@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { modesUnder } from "../../explorerFmea.js";
 import { dragBlock, dragSource } from "../../rcmDrag.js";
 import { ColumnChooser, EDITABLE } from "../../components/RcmWorksheet.jsx";
-import { tableCols, usualCols, withTableCols } from "../../explorerRcm.js";
+import { firstToDecide, tableCols, usualCols, withTableCols } from "../../explorerRcm.js";
 import { COLUMN, tasksOf } from "../../rcmWorksheet.js";
 import {
   TREE_HEAD as FMEA_TREE_HEAD, anyDue, columnOffered as fmeaColumn, columnsOffered as fmeaColumns, nextSort, phoneLine as fmeaPhoneLine, scoredWords,
@@ -55,7 +55,7 @@ export function buildColumns(scope) {
 // The table TreePane draws on this tab (the RCM's and FME(C)A's own is built here), the message, and the RCM's heading menu and column chooser.
 export function useExplorerTable(scope) {
   const {
-    phone, narrow, wide, tab, fmeaOn, rcmOn, measOn, modelsOn, missionTabOn, tasksOn, opsOn, tableOn, data, frame, colsOpen, setColsOpen, rcm,
+    phone, narrow, wide, tab, fmeaOn, rcmOn, measOn, setPanel, detailsHeading, modelsOn, missionTabOn, tasksOn, opsOn, tableOn, data, frame, colsOpen, setColsOpen, rcm,
     display, setSheetFor, setRcmFocus, editing, setEditing, setDeciding, rprefs, setRprefs, message, setMessage, setFprefs, fsort, setFsort, excel, picked,
     whole, shownWidth, selPos, reveal, pickMany, beginDrag, drag, exportRcm, exportExcel, commit, openItem, openPrint, nothing, what, row, posRow,
     shownCols, colsChoice, wideDetails, cols, widths, measTable, modelTable, missionTable, taskTable, opsTable,
@@ -76,6 +76,15 @@ export function useExplorerTable(scope) {
     canEditName: (r) => EDITABLE.has(r.type),
     onEdit: (key, col) => { scope.holdPanel(); setRcmFocus(key); setEditing({ key, col }); },
     onCommit: commit, onCancel: () => setEditing(null), onLost: (why) => scope.say(why, "error"), onDecision: (r) => setDeciding(r),
+    // "2 to decide" on a row above: down to the first failure mode with no decision, its details beside it.
+    onToDecide: async (key) => {
+      if (!(await scope.leaveTask())) return;
+      const at = firstToDecide(whole, key);
+      if (!at) return;
+      reveal(at);
+      setPanel(true);
+      setTimeout(() => detailsHeading.current?.focus({ preventScroll: true }), 0);
+    },
     // A double-click on a function, standard, failure or mode (on its name, not on a cell edited in place): its details, expanded.
     onOpen: openItem,
     // A decision's linked notes (evidence "working") in the table: the function is picked and its

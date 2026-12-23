@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildDisplay, computeFilter, flatten, levelSet, markersOf } from "./assetTree.js";
 import {
-  NARROW_TABLE, TASK_WITH_INTERVAL, functionSummary, causeKey, cellRow, functionModesText, failureRows, failureStatusWords, itemWrites, legacyKey, newStandardRows, noStdKey, opensItem, opensPanel, filterChoices, fitWidths, graftRcm, linkChoices, linkSectionTitle, unlinkEmptiesFailure, hasLinkedEvidence, isRcmRow, openFor, positionOf, rowActions, secondTaskHint, newFailureAt, standardKeys, tableCols,
+  NARROW_TABLE, TASK_WITH_INTERVAL, functionSummary, causeKey, cellRow, firstToDecide, functionModesText, failureRows, failureStatusWords, itemWrites, legacyKey, newStandardRows, noStdKey, opensItem, opensPanel, filterChoices, fitWidths, graftRcm, linkChoices, linkSectionTitle, unlinkEmptiesFailure, hasLinkedEvidence, isRcmRow, openFor, positionOf, rowActions, secondTaskHint, newFailureAt, standardKeys, tableCols,
   taskWithInterval, treeBeside, usualCols, withTableCols, modeTaskRows, taskKey, taskServes,
 } from "./explorerRcm.js";
 import { isolateOpen, levelsBelow } from "./treeIsolate.js";
@@ -771,6 +771,19 @@ test("a function explained by linked failures below says their failure modes, no
   assert.equal(functionModesText({ modes: 1, decided: 1, below: { modes: 1, decided: 0 } }), "1 failure mode, 1 decided · explained by 1 failure mode below, 0 decided");
   assert.equal(functionModesText({ modes: 0, decided: 0, below: null }), "no failure modes yet");
   assert.equal(functionModesText({ modes: 2, decided: 1, below: null }), "2 failure modes, 1 decided");
+});
+
+test("firstToDecide: the first failure mode with no decision under a row, then the lower failures linked as causes", () => {
+  const done = { outcome: "rtf" };
+  const d = graftRcm(buildDisplay(DATA, "positions"), RCM);
+  assert.equal(d.rows.get(firstToDecide(d, "plant")).ref.decision, null);
+  assert.equal(firstToDecide(d, "pump"), "m1");
+  const linked = graftRcm(buildDisplay(DATA, "positions"), EXPLAINED([mode("m1", "Winding burns out", done), mode("m2", "Bearing seizes")]));
+  assert.equal(firstToDecide(linked, "plant"), "m2");
+  assert.equal(firstToDecide(linked, "x1"), "m2"); // the failure itself, through its link
+  const all = graftRcm(buildDisplay(DATA, "positions"), EXPLAINED([mode("m1", "Winding burns out", done)]));
+  assert.equal(firstToDecide(all, "plant"), null);
+  assert.equal(firstToDecide(all, "gone"), null);
 });
 
 // ---- tasks: the tree's fifth level -------------------------------------------------------

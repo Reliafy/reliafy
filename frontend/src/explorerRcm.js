@@ -920,6 +920,29 @@ export function functionModesText({ modes, decided, below }) {
   return own ? `${own} · ${under}` : under;
 }
 
+// The first failure mode under a row with no decision yet, in the order the table shows them, or null:
+// where "2 to decide" goes. What's inside the row first, then the lower failures linked as its causes.
+export function firstToDecide(display, key) {
+  const seen = new Set();
+  const linked = [];
+  const walk = (k) => {
+    if (seen.has(k)) return null;
+    seen.add(k);
+    const r = display?.rows?.get(k);
+    if (!r) return null;
+    if (r.type === "mode") return r.ref.decision ? null : k;
+    if (r.type === "cause") { linked.push(r.ref.cause_id); return null; }
+    for (const kid of r.kids || []) {
+      const found = walk(kid);
+      if (found) return found;
+    }
+    return null;
+  };
+  let found = walk(key);
+  while (!found && linked.length) found = walk(linked.shift());
+  return found;
+}
+
 // A failure mode's failure reports in its panel (ModeFailureReports.jsx): the words and
 // where Open goes, or null with none. `found` {total, first}: the first report, newest.
 export function modeReportsLink(found, positionId) {

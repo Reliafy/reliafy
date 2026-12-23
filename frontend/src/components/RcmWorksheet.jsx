@@ -106,7 +106,8 @@ export function NotesMark({ r }) {
 // One cell's content (desktop).
 // onWorking(functionId): open a decision's linked function notes (evidence
 // type "working") in place (the Explorer); without it the link goes to their address.
-export function Cell({ col, r, query, onDecision, readOnly, linkChecks, onWorking = null }) {
+// onToDecide(r): "2 to decide" on a row that holds failure modes goes to the first of them.
+export function Cell({ col, r, query, onDecision, readOnly, linkChecks, onWorking = null, onToDecide = null }) {
   if (r.type === "task") return <TaskCell col={col} r={r} />;
   const d = r.ref.decision;
   const mode = r.type === "mode";
@@ -130,8 +131,15 @@ export function Cell({ col, r, query, onDecision, readOnly, linkChecks, onWorkin
         return <span className="rw-txt" title={[decisionText(d), d.notes].filter(Boolean).join(": ")}>{decisionText(d)}</span>;
       }
       {
+        // "2 to decide" where there's somewhere to go: a press goes to the first of them.
+        const goChip = (text, tip) => (
+          <button type="button" className="rw-todo rw-todo-btn" title={`${tip}: go to the first`} onDoubleClick={(e) => e.stopPropagation()}
+                  onClick={(e) => { e.stopPropagation(); if (e.detail < 2) onToDecide(r); }}>{text}</button>
+        );
+        const waiting = `${formatCount(r.sum.undecided)} to decide`;
+        const waitingTip = `${n(r.sum.undecided, "failure mode")} inside with no decision yet`;
         const own = r.sum.modes ? (r.sum.undecided
-          ? <span className="rw-sum text-muted xs rw-todo" title={`${n(r.sum.undecided, "failure mode")} inside with no decision yet`}>{formatCount(r.sum.undecided)} to decide</span>
+          ? onToDecide ? goChip(waiting, waitingTip) : <span className="rw-sum text-muted xs rw-todo" title={waitingTip}>{waiting}</span>
           : r.sum.review
           ? <span className="rw-sum text-muted xs rw-todo" title={`${n(r.sum.review, "decision")} inside that break${r.sum.review === 1 ? "s" : ""} the decision rules: look again`}>{formatCount(r.sum.review)} to review</span>
           : r.sum.open
@@ -142,7 +150,7 @@ export function Cell({ col, r, query, onDecision, readOnly, linkChecks, onWorkin
         // column is narrow); the whole words are in its tooltip.
         const bp = belowOf(r) ? belowPending(r) : false;
         const bb = belowOf(r);
-        const below = bb ? (
+        const below = bb ? !own && bb.undecided && onToDecide ? goChip(belowCellText(r), cellTip(col, r, false)) : (
           <span className={"rw-sum text-muted xs rw-below" + (bp ? " rw-todo" : "")} title={cellTip(col, r, false)}>
             {own ? `· ${bp ? (bb.undecided ? `${formatCount(bb.undecided)} below` : "not done below") : "below"}` : belowCellText(r)}
           </span>

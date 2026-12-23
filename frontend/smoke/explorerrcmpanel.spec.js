@@ -629,3 +629,47 @@ test("with a filter on, a save leaves the tree as it was: the row worked on open
   await expect(trow(page, `Shaft breaks ${tag}`)).toBeVisible();
   await expectHealthy(page, problems, { label: "rcm filter kept" });
 });
+
+// "1 to decide" on a row above goes to what's waiting: the way down opened, the first failure mode with no
+// decision picked and its details beside it. A pump explained by what's inside it says so on its card.
+test("a position's '1 to decide' opens the way down to it; a linked failure below counts on the pump's card", async ({ page, request, problems }) => {
+  const tag = `d${Date.now()}`;
+  const p = await plant(request, tag);
+  const motor = await postOk(request, `${M}/positions`, { name: `Panel motor ${tag}`, parent_id: p.pump.id });
+  const turn = await postOk(request, `${M}/positions/${motor.id}/functions`, { text: `Turn the shaft ${tag}` });
+  const stops = await postOk(request, `${M}/functions/${turn.id}/failures`, { text: `Doesn't turn ${tag}` });
+  await postOk(request, `${M}/positions/${motor.id}/failure-modes`, { text: `Winding burns out ${tag}`, functional_failure_id: stops.id });
+  const lift = await postOk(request, `${M}/positions/${p.pump.id}/functions`, { text: `Lift the water ${tag}` });
+  const low = await postOk(request, `${M}/functions/${lift.id}/failures`, { text: `Lifts too little ${tag}` });
+  await postOk(request, `${M}/functional-failures/${low.id}/causes`, { cause_id: stops.id });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${p.top.id}&pin=${p.top.id}&tab=rcm`);
+  // The pump's card: the function explained by its motor isn't "no failure modes yet".
+  await trow(page, `^Panel pump ${tag}`).locator(".tp-nm").click();
+  await expect(panel(page).getByRole("button", { name: `Lift the water ${tag}` })).toContainText("explained by 1 failure mode below, 0 decided");
+  // The pump closed, the plant's chip goes down to the failure mode.
+  await trow(page, `^Panel pump ${tag}`).locator(".tp-chev").click();
+  const mode = trow(page, `^Failure mode: Bearing seizes ${tag}`);
+  await expect(mode).toHaveCount(0);
+  await trow(page, `^Panel plant ${tag}`).getByRole("button", { name: "2 to decide" }).click();
+  await expect(mode).toHaveAttribute("aria-selected", "true");
+  await expect(mode).toBeInViewport();
+  await expect(panel(page).getByRole("heading", { level: 2, name: `Bearing seizes ${tag}` })).toBeFocused();
+  // Decided, it goes to the next one: the motor's.
+  const res = await request.put(`${M}/failure-modes/${p.mode.id}/decision`, { data: { hidden: false, consequence: "operational", decision: { outcome: "rtf", rtf_basis: "random" } } });
+  expect(res.ok()).toBeTruthy();
+  await page.reload();
+  await trow(page, `^Panel plant ${tag}`).getByRole("button", { name: "1 to decide" }).click();
+  await expect(trow(page, `^Failure mode: Winding burns out ${tag}`)).toHaveAttribute("aria-selected", "true");
+  await expect(panel(page).getByRole("heading", { level: 2, name: `Winding burns out ${tag}` })).toBeVisible();
+  // From the pump's failure it explains, through the link.
+  await trow(page, `^Functional failure: Lifts too little ${tag}`).getByRole("button", { name: "1 to decide" }).click();
+  await expect(trow(page, `^Failure mode: Winding burns out ${tag}`)).toHaveAttribute("aria-selected", "true");
+  // A name that fits is whole, whatever comes after it ("on Panel motor …" gives way).
+  const cut = await page.locator(".tp-row.tt .tp-on").evaluateAll((els) => els
+    .filter((el) => { const nm = el.parentElement.querySelector(".tp-nm"); return nm.scrollWidth > nm.clientWidth && el.clientWidth > 2; })
+    .map((el) => el.parentElement.textContent));
+  expect(cut).toEqual([]);
+  expect(await overflow(page)).toBe(0);
+  await expectHealthy(page, problems, { label: "rcm to decide" });
+});

@@ -627,7 +627,7 @@ function Row({ v, r, top, height, open, focused, dim, pinned, pinGap = false, un
               ? <CellEditor col={c} r={cr} onCommit={(raw) => table.onCommit(r, c.id, raw)} onCancel={table.onCancel}
                             onTab={tabFrom(c.id)} onLost={table.onLost} />
               : (rcmRow || cr.sum.modes) ? <Cell col={c} r={r.type === "pos" ? { ...cr, type: "fn" } : cr} query={query} readOnly={table.readOnly}
-                                               onDecision={table.onDecision} linkChecks
+                                               onDecision={table.onDecision} onToDecide={table.onToDecide && !pinned ? () => table.onToDecide(r.key) : null} linkChecks
                                                onWorking={table.onNotes ? (id) => table.onNotes({ type: "fn", key: id }) : null} /> : null}
           </div>
         );
