@@ -188,7 +188,10 @@ def test_a_saved_update_is_a_normal_model_that_rebuilds(db):
     summary = _model_summary(saved, ctx)
     assert summary["method"] == "bayesian_update" and "params_only" not in summary
     public = models_service.public_results(saved)
-    assert "credible" in public["functions"]["bands_note"]
+    note = public["functions"]["bands_note"]
+    # The level is the one asked for on the Calculator, never the stored 90%, and which figure is which is said.
+    assert "credible" in note and "90% credible" not in note and "the level shown" in note
+    assert "averaged over the posterior" in note and "posterior's median" in note
     # The calculator's bands and B-lives come from the posterior's credible intervals.
     assert public["functions"]["confidence_path"].endswith("/confidence")
     band = models_service.confidence(db, doc.id, {"on": "sf", "alpha_ci": 0.1, "bound": "lower"}, OWNERS)

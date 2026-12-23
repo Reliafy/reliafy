@@ -186,8 +186,10 @@ function bLifeWords(result, label = "B10") {
   if (b.lower == null && life.bounds_note) return `${label} ${withUnit(b.value, result.unit)} (no bound with this fit)`;
   if (!(b.lower != null && Number.isFinite(Number(b.lower)) && life.confidence)) return `${label} ${withUnit(b.value, result.unit)}`;
   // A credible interval says so after its level: "(at least 467, 90% one-sided credible)".
-  const text = formatBound(b.value, { lower: b.lower }, { side: "lower", level: life.confidence, unit: unitInText(result.unit), form: "sentence", credible: intervalLevel(result).credible });
-  return `${label} ${text}`;
+  const credible = intervalLevel(result).credible;
+  const text = formatBound(b.value, { lower: b.lower }, { side: "lower", level: life.confidence, unit: unitInText(result.unit), form: "sentence", credible });
+  // Which figure of a posterior it is: the Calculator's curve, the average over it, reaches 90% a little earlier.
+  return `${credible ? "posterior median " : ""}${label} ${text}`;
 }
 
 function meanWords(result) {

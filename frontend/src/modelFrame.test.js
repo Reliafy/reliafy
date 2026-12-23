@@ -261,7 +261,9 @@ test("a Bayesian update: credible intervals at its level, Model characteristics,
   assert.ok(labels(modelTabs({ ...bayes, life: undefined })).includes("Model characteristics"));
   const parts = answerParts(bayes);
   assert.ok(parts.includes("β 3.03 (2.33 to 3.93, 90% two-sided credible)"), parts.join(" | "));
-  assert.ok(parts.some((p) => /B10 .* \(at least .*, 90% one-sided credible\)/.test(p)), parts.join(" | "));
+  // Which of a posterior's figures the B10 is: the Calculator's curve is the average over it.
+  assert.ok(parts.some((p) => /^posterior median B10 .* \(at least .*, 90% one-sided credible\)/.test(p)), parts.join(" | "));
+  assert.ok(answerParts(weibull).some((p) => /^B10 /.test(p)));
 });
 
 test("the model list's n: none for a model made from parameters, data plus prior for an update", () => {
