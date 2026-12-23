@@ -92,7 +92,7 @@ export default function MaintenanceAssets() {
   );
   useEffect(() => {
     if (!sheet) return undefined;
-    const esc = (e) => { if (e.key === "Escape") setSheet(null); };
+    const esc = (e) => { if (e.key === "Escape" && !e.defaultPrevented) setSheet(null); };
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [sheet]);
