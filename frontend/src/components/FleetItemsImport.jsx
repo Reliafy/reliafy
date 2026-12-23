@@ -13,7 +13,7 @@ import {
 import { nextSheet } from "../sheetChoice.js";
 import { CONVERTIBLE_UNITS } from "../datasetGuess.js";
 import {
-  MAX_ITEMS, calendarUnit, capBlock, guessAgeUnit, leftOutText, mapColumn, mergeItems, readBlock, readItems, summary, targets,
+  MAX_ITEMS, ROWS_NOTE, calendarUnit, capBlock, guessAgeUnit, leftOutText, mapColumn, mergeItems, readBlock, readItems, summary, targets,
 } from "../fleetItemsImport.js";
 import { formatCount, formatNumber } from "../format.js";
 import Card, { CardHeader } from "./ui/Card.jsx";
@@ -196,8 +196,10 @@ export default function FleetItemsImport({
           {runningUnits.grouped ? ` ${runningUnits.grouped}` : ""}
         </p>
       )}
-      {/* The ages asked for are today's, whatever day the forecast starts. */}
-      {mode !== "model" && useNote && <p className="text-muted mb-0" data-testid="fleet-import-use">{useNote}</p>}
+      {/* The ages asked for are today's, whatever day the forecast starts; and the limit before a long list, not after. */}
+      {mode !== "model" && !pastedRows && (
+        <p className="text-muted mb-0" data-testid="fleet-import-use">{useNote ? `${useNote} ` : ""}{ROWS_NOTE}</p>
+      )}
       {error && <Callout tone="danger">{error}</Callout>}
       {pastedRows > 0 && (
         <Callout tone="warning" data-testid="fleet-import-cap">

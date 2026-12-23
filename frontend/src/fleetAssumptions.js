@@ -44,6 +44,13 @@ export function warrantyLeftOutText(forecast = {}) {
   return `Already out of warranty: ${units(out)}.${ends == null ? "" : ` Warranty ends during the forecast: ${units(ends)}.`}`;
 }
 
+// A dated month or quarter isn't given its own days: usage is per period, so February has January's.
+// null for periods of one length.
+export function equalUseText(label) {
+  const word = /^(month|quarter)s?$/i.exec(String(label || "").trim())?.[1]?.toLowerCase();
+  return word ? `Every ${word} counts as the same use, however many days it has.` : null;
+}
+
 // Which day the items' use is as at when the forecast starts later: today, carried on to the start (someone
 // typed the ages expected at the start, and the forecast aged them again). Null when it starts today.
 export function carriedUseText({ start, today }) {

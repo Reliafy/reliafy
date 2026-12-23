@@ -26,7 +26,7 @@ import ScrollCue from "../components/ui/ScrollCue.jsx";
 import FleetSparesCard from "../components/FleetSparesCard.jsx";
 import FleetStrategyCard, { FailureCostField, FleetStrategyFields } from "../components/FleetStrategy.jsx";
 import FleetItemsImport, { runningUnitsLabel, useRunningUnits } from "../components/FleetItemsImport.jsx";
-import { mergeItems, patchSelected, removeSelected, unitTotal } from "../fleetItemsImport.js";
+import { MAX_ITEMS, mergeItems, patchSelected, removeSelected, unitTotal } from "../fleetItemsImport.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, TextInput } from "../components/ui/Controls.jsx";
@@ -40,7 +40,7 @@ import { formatDate } from "../dates.js";
 import { modelChangedText } from "../modelChanged.js";
 import { capReason } from "../plan.js";
 import { usePlaces } from "../components/StorageCap.jsx";
-import { forecastAssumptions, itemChanceText, enteredUseText, carriedUseText, warrantyLeftOutText } from "../fleetAssumptions.js";
+import { forecastAssumptions, itemChanceText, enteredUseText, equalUseText, carriedUseText, warrantyLeftOutText } from "../fleetAssumptions.js";
 import { periodBands } from "../fleetStrategy.js";
 import ForecastPeriods from "../components/ForecastPeriods.jsx";
 import { workspaceToday } from "../workspaceDate.js";
@@ -703,6 +703,7 @@ export default function FleetForecastPage() {
               {periodBand && (
                 <p className="text-muted sm mt-1 mb-0">Whiskers: each {periodWord}’s likely range ({rangeLevelText(forecast.interval_level)}).</p>
               )}
+              {dated && equalUseText(forecast.period_label) && <p className="text-muted sm mt-1 mb-0" data-testid="fleet-equal-use">{equalUseText(forecast.period_label)}</p>}
               <ForecastPeriods forecast={forecast} returns={returns} />
             </>
           )}
@@ -744,7 +745,7 @@ export default function FleetForecastPage() {
         {items.length === 0 ? (
           !importMode && (
             <EmptyState card={false} title="No items yet"
-                        body={`Paste a list from Excel, upload a file${runningUnits?.running ? ", use the units in the model's data" : ""}, or add each in-service unit with its accumulated use.`}
+                        body={`Paste a list from Excel, upload a file${runningUnits?.running ? ", use the units in the model's data" : ""}, or add each in-service unit with its accumulated use. A forecast holds ${MAX_ITEMS} rows, and one row can be a batch of identical units.`}
                         action={!readOnly && <>
                           {runningUnits?.running > 0 && <button onClick={takeModelUnits}>{runningUnitsLabel(runningUnits)}</button>}
                           <button className={runningUnits?.running ? "secondary" : undefined} onClick={() => setImportMode("paste")}>

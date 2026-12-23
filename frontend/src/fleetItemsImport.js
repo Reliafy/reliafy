@@ -7,6 +7,7 @@ import { CONVERTIBLE_UNITS, guessUnit, timeUnitOf } from "./datasetGuess.js";
 import { formatDecimals, roundSig } from "./format.js";
 
 export const MAX_ITEMS = 500; // a fleet's limit on rows (backend/services/fleet.py)
+export const ROWS_NOTE = `A forecast holds ${MAX_ITEMS} rows: identical units can share one, with a Units column.`;
 export const MAX_UNITS = 20000; // and on units across every row (an item's count)
 
 // Hours in one of each calendar unit, to convert ages typed in another.
