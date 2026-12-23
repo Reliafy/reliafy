@@ -31,6 +31,7 @@ import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import { PlusIcon } from "./icons.jsx";
 import { RowMore } from "./LibRows.jsx";
 import RcmTaskDue from "./RcmTaskDue.jsx";
+import { PointModal } from "../views/MaintenancePosition.jsx";
 import TaskTwins from "./TaskTwins.jsx";
 import { tabPlace } from "../explorerTabs.js";
 import { modeRestorationBody, modeRestorationForm, modeRestorationProblem, restorationWords } from "../taskRestoration.js";
@@ -1132,6 +1133,7 @@ function TaskReading({ task, can, onSaid }) {
   const [data, setData] = useState(null);
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState("");
+  const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(null);
   const [tick, setTick] = useState(0);
@@ -1145,11 +1147,13 @@ function TaskReading({ task, can, onSaid }) {
   const tools = data.task?.resources?.tools || [];
   const reading = tools.find((x) => x.point_id);
   const point = reading ? (data.points || []).find((p) => p.id === reading.point_id) : null;
-  const save = async (pointId) => {
+  // A new one goes on what the task is on, and this check reads it straight away.
+  const at = ["position", "item"].includes(data.task?.subject?.kind) ? data.task.subject : null;
+  const save = async (pointId, made = null) => {
     setBusy(true);
     setFailed(null);
     try {
-      const chosen = (data.points || []).find((p) => p.id === pointId);
+      const chosen = made || (data.points || []).find((p) => p.id === pointId);
       const kept = tools.filter((x) => !x.point_id);
       const next = chosen ? [...kept, { name: chosen.name, qty: 1, note: "", point_id: chosen.id }] : kept;
       await updateMaintenanceTask(task.id, { resources: { tools: next } });
@@ -1182,6 +1186,7 @@ function TaskReading({ task, can, onSaid }) {
               {(data.points || []).map((p) => <option key={p.id} value={p.id}>{p.name}{p.unit ? ` (${p.unit})` : ""}{p.on ? ` · ${p.on}` : ""}</option>)}
             </Select>
           </Field>
+          {at && <p className="m-0"><button type="button" className="link" disabled={busy} onClick={() => setAdding(true)}>New measuring point on {at.name}…</button></p>}
           <div className="cluster items-stretch justify-end">
             <button type="button" className="secondary sm" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
             <button type="button" className="sm" disabled={busy || pick === (reading?.point_id || "")} onClick={() => save(pick)}>{busy ? "Saving…" : "Save"}</button>
@@ -1189,6 +1194,7 @@ function TaskReading({ task, can, onSaid }) {
         </div>
       )}
       {failed && <p className="field-error" role="alert">{failed}</p>}
+      {adding && <PointModal target={at} onClose={() => setAdding(false)} onDone={(p) => { setAdding(false); return save(p.id, p); }} />}
     </div>
   );
 }

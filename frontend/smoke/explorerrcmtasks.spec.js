@@ -483,6 +483,28 @@ test("Interval based on, in an on-condition task's details: the calculation in p
   await expectHealthy(page, problems, { label: "rcm interval calculator" });
 });
 
+test("a check's measurement: a new measuring point is made from its Outcome, and it reads it", async ({ page, request, problems }) => {
+  const tag = `o${Date.now()}`;
+  const p = await plant(request, tag);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${p.pool.id}&tab=rcm`);
+  await trow(page, `^Failure mode: Acid under-dosed ${tag}`).locator(".tp-nm").dblclick();
+  await goTask(tasksOf(page), `Weekly pH check ${tag}`).click();
+  const outcome = section(page, "Outcome");
+  await outcome.getByRole("button", { name: "Add a measurement…" }).click();
+  await expect(outcome).toContainText("No measuring points here yet"); // it used to end here
+  await outcome.getByRole("button", { name: `New measuring point on Tasks pool ${tag}…` }).click();
+  const form = page.getByRole("dialog", { name: "Add a measuring point" });
+  await form.getByRole("textbox", { name: "Name" }).fill(`Pool pH ${tag}`);
+  await form.getByRole("textbox", { name: "Unit" }).fill("pH");
+  await form.getByRole("spinbutton", { name: "Alarm above" }).fill("7.8");
+  await form.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(outcome).toContainText(`Reads: Pool pH ${tag}, pH`);
+  const pool = await (await request.get(`${M}/positions/${p.pool.id}`)).json();
+  expect(pool.tasks.find((t) => t.id === p.own).resources.tools.map((x) => x.name)).toEqual([`Pool pH ${tag}`]);
+  await expectHealthy(page, problems, { label: "a check's new measuring point" });
+});
+
 test("a task's due date in the RCM is the one Maintenance has: counted from the item fitted, or from the day it was added", async ({ page, request, problems }) => {
   const off = (await (await request.get("/api/config")).json()).work_management === false;
   const tag = `r${Date.now()}`;

@@ -191,8 +191,8 @@ fields, then the quieter things at the foot:
   calculation in place (see Working out the interval); **Then, if found**
   (**Then, if failed** for failure finding), what's done when the check finds
   something; for a check, **Outcome**: pass or fail unless you **Add a
-  measurement…** (the measuring point it reads, one line: *Reads: Belt
-  deflection, mm*); **Serves**, the failure modes it serves here, each a link
+  measurement…** (the measuring point it reads, picked or made there, one
+  line: *Reads: Belt deflection, mm*); **Serves**, the failure modes it serves here, each a link
   with **Remove** at its right, and **Link to another failure mode…**; and
   **Cost and needs**: its **Cost**, **Labour**, **Parts** and **Tools and
   method**, the same fold-outs as its details on the Maintenance tab, each with
