@@ -39,7 +39,7 @@ import math
 from typing import Any
 
 import numpy as np
-from scipy.optimize import minimize_scalar
+from scipy.optimize import brentq, minimize_scalar
 
 from backend.fitting import FitError, _json_safe
 from backend.optional import left_out
@@ -51,6 +51,8 @@ MAX_OVERHAULS = 60
 #: Lines drawn on the chart: N = 0 up to this many overhauls (plus the best N if it's beyond).
 _CHART_LINES = 5
 _GRID = 400
+#: How near the lowest cost rate an interval must be to count in ``near_best``, in %.
+_NEAR_PCT = 1.0
 
 
 def _number(value, label: str, *, minimum: float = 0.0, strict: bool = False, required: bool = True):
@@ -118,6 +120,28 @@ def best_interval(rep, cycles: int, factor: float, cp: float, scale: float) -> t
     return float(grid[i]), float(rates[i])
 
 
+def near_best(rep, cycles: int, factor: float, cp: float, best: float, lowest: float) -> dict[str, Any]:
+    """The intervals either side of ``best`` whose cost rate stays within ``_NEAR_PCT`` % of the lowest: how
+    far the replacement can move for next to nothing. An end that is never reached is None."""
+    limit = lowest * (1 + _NEAR_PCT / 100.0)
+
+    def over(x: float) -> float:
+        return float(_rate(rep, x, cycles, factor, cp)[0]) - limit
+
+    def end(step: float) -> float | None:
+        near, far = best, best * step
+        for _ in range(80):
+            v = over(far)
+            if not math.isfinite(v):
+                return None
+            if v > 0:
+                return float(brentq(over, min(near, far), max(near, far), xtol=1e-9 * best))
+            near, far = far, far * step
+        return None
+
+    return {"pct": _NEAR_PCT, "from": end(0.8), "to": end(1.25)}
+
+
 def _repairs_per_cycle(rep, x: float, cycles: int, factor: float, cp: float, rate: float) -> float:
     """Expected repairs over one replacement cycle, read back from the cost rate."""
     return max(0.0, (rate * cycles * x - (cycles - 1) * rep.co - cp) / rep.cr)
@@ -145,13 +169,14 @@ def _blank(value) -> bool:
 def optimal_overhaul_replace(model_or_params, *, cost_repair, cost_replace, cost_overhaul=None, overhaul_restores=None,
                              unit: str | None = "", downtime_repair=None, downtime_overhaul=None,
                              downtime_replace=None, downtime_cost=None, max_overhauls=None,
-                             current_interval=None) -> dict[str, Any]:
+                             current_interval=None, use_per_year=None) -> dict[str, Any]:
     """The best "overhaul every X, replace after N overhauls" rule, with the comparisons, the
     best X for each N and the cost-rate curves. ``overhaul_restores`` is the share of its age an
     overhaul takes off (0–100 %: 100 is as good as new). Downtimes are hours; ``downtime_cost``
     the cost of an hour down. With neither an overhaul cost nor what it takes off, the unit isn't
     overhauled: the best interval to replace it at. ``current_interval``: how often it's replaced
-    now, priced beside the others. Raises FitError with what to do for inputs it can't use."""
+    now, priced beside the others. ``use_per_year``: the model's units a unit runs a year, kept with the
+    answer so its cost rates can be said a year. Raises FitError with what to do for inputs it can't use."""
     # No overhauls: the same sums with one period a cycle (an overhaul that is a replacement never comes).
     replace_only = _blank(cost_overhaul) and _blank(overhaul_restores)
     if replace_only:
@@ -161,6 +186,7 @@ def optimal_overhaul_replace(model_or_params, *, cost_repair, cost_replace, cost
     co0 = _number(cost_overhaul, "overhaul cost", strict=True)
     restores = _number(overhaul_restores, "share of its age an overhaul takes off (%)")
     interval_now = _number(current_interval, "interval it's replaced at now", strict=True, required=False)
+    a_year = _number(use_per_year, "use a year", strict=True, required=False)
     if restores > 100:
         raise FitError("The share of its age an overhaul takes off is a percentage, 0 to 100 (100: as good as new).")
     factor = 1.0 - restores / 100.0
@@ -208,6 +234,7 @@ def optimal_overhaul_replace(model_or_params, *, cost_repair, cost_replace, cost
                   "downtime_hours": {"repair": hours["a repair"], "overhaul": 0.0 if replace_only else hours["an overhaul"],
                                      "replace": hours["a replacement"]}},
         "replace_only": replace_only,
+        "use_per_year": a_year,
         "overhaul_restores": None if replace_only else restores,
         "overhaul_factor": None if replace_only else factor,
         "max_overhauls": kmax,
@@ -281,6 +308,16 @@ def optimal_overhaul_replace(model_or_params, *, cost_repair, cost_replace, cost
         c["saving_pct"] = _saving(c.get("cost_rate"), g_best)
         c["vs_best_pct"] = _vs_best(c.get("cost_rate"), g_best)
 
+    # Replaced sooner or later than the best: what an age twice as long, or half, costs, so the saving
+    # can be read without an interval of one's own to compare.
+    either_side = []
+    if replace_only:
+        for key, label, x in (("half", "Replace at half the best interval", x_best / 2),
+                              ("twice", "Replace at twice the best interval", x_best * 2)):
+            g = float(_rate(rep, x, 1, factor, cp)[0])
+            either_side.append({"id": key, "label": label, "interval": x, "cost_rate": g if math.isfinite(g) else None,
+                                "saving_pct": _saving(g, g_best), "vs_best_pct": _vs_best(g, g_best)})
+
     repairs = _repairs_per_cycle(rep, x_best, k_best, factor, cp, g_best)
     best = {"interval": x_best, "overhauls": k_best - 1, "cycles": k_best, "replace_every": k_best * x_best,
             "cost_rate": g_best, "repairs_per_cycle": repairs}
@@ -312,6 +349,7 @@ def optimal_overhaul_replace(model_or_params, *, cost_repair, cost_replace, cost
 
     return _json_safe({
         **base, "pays": True, "best": best, "comparisons": comparisons, "by_overhauls": rows,
+        "either_side": either_side, "near_best": near_best(rep, k_best, factor, cp, x_best, g_best),
         "runner_up": runner["id"] if runner else None,
         "cheaper": cheaper["id"] if cheaper else None,
         "curve": {"t": t.tolist(), "series": series},
@@ -395,7 +433,7 @@ def _sentence(best: dict, unit: str, runner: dict | None, replace_only: bool = F
 
 #: The inputs a call, and a saved analysis, takes (besides the model).
 INPUTS = ("cost_repair", "cost_overhaul", "cost_replace", "overhaul_restores", "unit", "downtime_repair",
-          "downtime_overhaul", "downtime_replace", "downtime_cost", "max_overhauls", "current_interval")
+          "downtime_overhaul", "downtime_replace", "downtime_cost", "max_overhauls", "current_interval", "use_per_year")
 
 
 def _from_the_fit(out: dict, fit, data_end) -> dict[str, Any]:

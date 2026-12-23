@@ -42,7 +42,9 @@ Then enter:
   takes off half its age. There's no default: ask whoever does the overhaul.
 - **Most overhauls to search** (19 if left blank).
 - **Replaced now at** (optional): the interval you work to today, priced beside
-  the best one.
+  the best one and marked on the chart.
+- **Use a year** (optional): what the unit runs a year, in the model's unit. The
+  costs are then given a year as well.
 
 **Downtime (optional)** takes the hours a repair, an overhaul and a replacement
 keep the unit down, and the cost of an hour down. Each event's cost then
@@ -91,7 +93,12 @@ overhauls searched points the same way: search more and compare.
 **Repaired only** gives **Replace every** instead. For a pump modelled as a
 power law with alpha 1,000 and beta 2 hours, a repair at 100 and a replacement at
 1,000: **Replace every 3,160 hours**, at a cost rate of 0.6325 an hour with about
-10 repairs on the way. Replaced at 5,000 hours it costs 11% more.
+10 repairs on the way. Replaced at 5,000 hours it costs 11% more. The table also
+prices half and twice the best interval, 25% more each here.
+
+Under **Replace every**, and shaded on the chart, are the intervals **within 1% of
+the lowest cost**: 2,750 to 3,640 hours here. Anywhere between them costs nearly
+the same, so a replacement can move to suit a budget or a shutdown.
 
 **The best X for each number of overhauls** lists every N with its own best
 interval and cost rate, and **How it's worked out** gives the method and its

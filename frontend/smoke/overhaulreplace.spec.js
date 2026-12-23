@@ -61,6 +61,13 @@ for (const width of [1440, 400]) {
     await page.getByRole("button", { name: /^Calculate/ }).first().click();
     await expect(summary).toContainText(/Replace every\s*2,160 Flight hours/i);
     await expect(page.getByRole("row", { name: /Replace at the interval now/ })).toContainText("4,000");
+    await expect(summary).toContainText(/[\d,]+–[\d,]+ Flight hours: within 1% of the lowest cost/i);
+    await expect(page.getByRole("row", { name: /Replace at twice the best interval/ })).toContainText("4,320");
+    // The use a year puts the costs a year beside them.
+    await page.getByLabel(/^Use a year/).fill("3000");
+    await page.getByRole("button", { name: /^Calculate/ }).first().click();
+    await expect(summary).toContainText(/Cost a year/);
+    await expect(page.getByRole("columnheader", { name: "A year" })).toBeVisible();
     await shot(page, `overhaul-replace-only-${width}`, true);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await expectHealthy(page, problems, { label: "Overhaul and replace page" });

@@ -90,7 +90,8 @@ def overhaul_replace_endpoint(
     JSON: ``recurrent_model_id`` (a saved repairable model; its unit is used) or ``form`` +
     ``params``, with ``cost_repair``, ``cost_overhaul``, ``cost_replace``, ``overhaul_restores``
     (% of its age an overhaul takes off), optional downtimes (hours) with ``downtime_cost``,
-    ``max_overhauls`` and ``current_interval``. Leave out both ``cost_overhaul`` and
+    ``max_overhauls``, ``current_interval`` and ``use_per_year`` (what a unit runs a year, given back with
+    the answer). Leave out both ``cost_overhaul`` and
     ``overhaul_restores`` for a unit that's only repaired and replaced. Read-only: nothing is saved."""
     from backend.fitting import FitError
     from backend.schema import RecurrentModelDoc

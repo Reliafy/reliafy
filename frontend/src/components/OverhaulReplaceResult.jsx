@@ -4,18 +4,20 @@ import ColumnTip from "./ui/ColumnTip.jsx";
 import Plot from "./Plot.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { formatNumber, formatWithUnit } from "../format.js";
-import { optimumMarker } from "../plotTheme.js";
+import { ACCENT, optimumMarker, withAlpha } from "../plotTheme.js";
 import { unitInText } from "./unitText.js";
 import { useCurrency } from "../WorkspaceProvider.jsx";
-import { formatCostRate } from "../money.js";
-import { vsBestPct, vsBestWords } from "../overhaulReplace.js";
+import { formatCost, formatCostRate } from "../money.js";
+import { nearBestText, vsBestAYear, vsBestPct, vsBestWords } from "../overhaulReplace.js";
 import { beyondDataWords, intervalRangeText } from "../recurrentResults.js";
 import { LEVEL_TEXT } from "../levels.js";
 
 // An overhaul-and-replace answer (POST /api/strategy/overhaul-replace, or a saved analysis's
-// stored results): the plan as labelled figures, the cost rate against X for a few N, the comparisons,
-// the best X for every N, then how it's worked out. Used by the live tool (Strategy page, the
-// repairable model's Plan ahead tab, the Explorer's table pane) and the saved-analysis page.
+// stored results): the plan as labelled figures, the cost rate against X for a few N (shaded where it's
+// within 1% of the lowest, the interval in use now marked), the comparisons, the best X for every N, then
+// how it's worked out. With the use a year (`use_per_year`) the cost rates are said a year too. Used by the
+// live tool (Strategy page, the repairable model's Plan ahead tab, the Explorer's table pane) and the
+// saved-analysis page.
 export default function OverhaulReplaceResult({ result, name = null, actions = null, compact = false }) {
   const currency = useCurrency();
   const unit = result?.unit || "";
@@ -46,7 +48,14 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
   const cheaper = (result.comparisons || []).find((c) => c.id === result.cheaper) || null;
   // "Run to failure: repair, then replace at the 13th failure".
   const planOf = (c) => (c.failure_count ? c.label.replace(/at a failure$/, `at the ${ordinal(c.failure_count)} failure`) : c.label);
-  const timed = (result.comparisons || []).some((c) => c.expected_time != null);
+  // The interval in use now first, then the other plans, then sooner and later than the best.
+  const others = [...(result.comparisons || [])].sort((a, b) => (b.id === "now") - (a.id === "now")).concat(result.either_side || []);
+  const now = others.find((c) => c.id === "now") || null;
+  const timed = others.some((c) => c.expected_time != null);
+  const perYear = Number(result.use_per_year) > 0 ? Number(result.use_per_year) : null;
+  const money = (v) => formatCost(v, currency);
+  const near = result.near_best || null;
+  const nearText = nearBestText(near, ut);
   // Every other plan against this one, as a % of this plan's cost rate (from the rates, so a saved
   // analysis from before reads the same way).
   const vsBest = (c) => vsBestPct(c?.cost_rate, best.cost_rate);
@@ -57,11 +66,21 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
   }));
   traces.push(optimumMarker({ x: [best.interval], y: [best.cost_rate], name: "Best plan",
                               text: [only ? formatNumber(best.interval) : `X ${formatNumber(best.interval)}, N ${best.overhauls}`] }));
+  if (now?.cost_rate != null && only) {
+    traces.push(optimumMarker({ x: [now.interval], y: [now.cost_rate], name: "Now", marker: { symbol: "diamond" },
+                                text: [`Now ${formatNumber(now.interval)}`], textposition: "bottom center" }));
+  }
+  // Four tiles at most: the repairs are a row under Details when the cost a year and a range take their place.
+  const repairs = { label: "Repairs per replacement cycle", value: `≈ ${formatNumber(best.repairs_per_cycle)}` };
+  const repairsBelow = !!perYear && (!only || !!range);
   const layout = {
     height: compact ? 300 : 380, showlegend: !only,
+    // The intervals within 1% of the lowest cost rate, shaded.
+    shapes: nearText ? [{ type: "rect", xref: "x", yref: "paper", x0: near.from, x1: near.to, y0: 0, y1: 1,
+                          fillcolor: withAlpha(ACCENT, 0.08), line: { width: 0 }, layer: "below" }] : [],
     xaxis: { title: { text: `${only ? "Replacement interval" : "Overhaul interval X"}${u}` } },
     yaxis: { title: { text: `Long-run cost (${currency}) per ${ut ? ut.replace(/s$/, "") : "unit of time"}` },
-             rangemode: "tozero", range: [0, best.cost_rate * 2.2] },
+             rangemode: "tozero", range: [0, Math.max(best.cost_rate * 2.2, (only && now?.cost_rate * 1.15) || 0)] },
   };
 
   return (
@@ -70,11 +89,13 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
         tone={cheaper || beyond ? "caveat" : "neutral"}
         stats={[
           !only && { label: "Overhaul every", value: best.overhauls ? formatWithUnit(best.interval, ut) : "None" },
-          only ? { label: "Replace every", value: formatWithUnit(best.interval, ut) } : { label: "Replace after", value: best.overhauls ? `${best.overhauls} overhaul${best.overhauls === 1 ? "" : "s"}` : formatWithUnit(best.interval, ut),
+          only ? { label: "Replace every", value: formatWithUnit(best.interval, ut),
+                   hint: nearText ? `${nearText}: within ${formatNumber(near.pct)}% of the lowest cost` : undefined } : { label: "Replace after", value: best.overhauls ? `${best.overhauls} overhaul${best.overhauls === 1 ? "" : "s"}` : formatWithUnit(best.interval, ut),
             hint: `every ${formatWithUnit(best.replace_every, ut)}` },
           { label: "Cost rate", value: rate(best.cost_rate), hint: "Long-run average, not discounted" },
+          perYear && { label: "Cost a year", value: money(best.cost_rate * perYear), hint: `at ${formatWithUnit(perYear, ut)} a year` },
           range && { label: `Replace every, ${LEVEL_TEXT} two-sided range`, value: range, hint: result.interval_range.reason || "From the fit's uncertainty" },
-          { label: "Repairs per replacement cycle", value: `≈ ${formatNumber(best.repairs_per_cycle)}` },
+          !repairsBelow && repairs,
         ]}
       >
         {/* Labelled figures: the plan, when its failure comes, its cost rate and that against this plan's. */}
@@ -91,18 +112,20 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
       <Plot data={traces} layout={layout} download={`${name || "Overhaul and replace"} — cost rate`} />
 
       <CardHeader level={3} spaced title="Against the other plans" />
-      <div className="maint-scroll or-scroll">
+      <div className={`maint-scroll or-scroll or-plans${perYear ? " has-year" : ""}`}>
         <table className="table table-numbers">
-          <thead><tr><th scope="col">Plan</th><th scope="col">Interval{u}{timed && <> <ColumnTip about="Interval">≈ is when that failure comes, on average</ColumnTip></>}</th><th scope="col" className="num">Cost rate</th><th scope="col" className="num">Against this plan</th></tr></thead>
+          <thead><tr><th scope="col">Plan</th><th scope="col">Interval{u}{timed && <> <ColumnTip about="Interval">≈ is when that failure comes, on average</ColumnTip></>}</th><th scope="col" className="num or-rate">Cost rate</th><th scope="col" className="num">Against this plan</th>{perYear && <th scope="col" className="num">A year</th>}</tr></thead>
           <tbody>
             <tr className="or-best"><th scope="row">This plan: {best.overhauls ? `overhaul every X, replace after ${best.overhauls}` : only ? "replace at the best interval" : "replace every X"}</th>
-              <td>{formatNumber(best.interval)}</td><td className="num">{rate(best.cost_rate)}</td><td className="num">—</td></tr>
-            {(result.comparisons || []).map((c) => (
+              <td>{formatNumber(best.interval)}</td><td className="num or-rate">{rate(best.cost_rate)}</td><td className="num">—</td>
+              {perYear && <td className="num">—</td>}</tr>
+            {others.map((c) => (
               <tr key={c.id}>
                 <th scope="row">{planOf(c)}</th>
                 <td>{c.interval != null ? formatNumber(c.interval) : c.expected_time != null ? `≈ ${formatNumber(c.expected_time)}` : "—"}</td>
-                <td className="num">{c.cost_rate != null ? rate(c.cost_rate) : c.reason || "—"}</td>
+                <td className="num or-rate">{c.cost_rate != null ? rate(c.cost_rate) : c.reason || "—"}</td>
                 <td className="num">{vsBestWords(vsBest(c))}</td>
+                {perYear && <td className="num">{vsBestAYear(c.cost_rate, best.cost_rate, perYear, money) || "—"}</td>}
               </tr>
             ))}
           </tbody>
@@ -126,7 +149,7 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
           </table>
         </div>
       </ResultDetails>}
-      <ResultDetails summary="How it's worked out">
+      <ResultDetails summary="How it's worked out" rows={repairsBelow ? [repairs] : []}>
         {only ? (
           <p className="text-muted sm mt-1 mb-0">
             The interval with the lowest long-run cost per {ut ? ut.replace(/s$/, "") : "unit of time"}: the repairs expected

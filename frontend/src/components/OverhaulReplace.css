@@ -11,3 +11,12 @@
 /* Its tables scroll inside their own box wherever it's shown (Maintenance.css may not be loaded). */
 .or-scroll { overflow-x: auto; max-width: 100%; }
 .overhaul-replace { min-width: 0; max-width: 100%; }
+/* A phone: the boxes two to a row, and the plans' words wrap, so what each costs is in view beside its name. */
+@media (max-width: 720px) {
+  .overhaul-replace .strategy-costs { gap: var(--space-3); }
+  .overhaul-replace .strategy-costs > .field { flex: 1 1 calc(50% - var(--space-3)); min-width: 0; }
+  .overhaul-replace .strategy-costs > .field > input.ctl { width: 100%; }
+  .or-plans > .table { min-width: 0; }
+  .or-plans.has-year .or-rate { display: none; } /* the costs a year say it */
+  .or-plans > .table :is(th, td) { padding-left: var(--space-2); padding-right: var(--space-2); white-space: normal; }
+}
