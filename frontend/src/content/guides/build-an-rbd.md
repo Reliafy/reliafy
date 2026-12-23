@@ -36,8 +36,9 @@ in the diagram's settings (below).
 voting node or one of the other block types, and wires it in for you, whatever
 the type: on a new diagram between Input and Output, after the block you've
 selected, on the connection you've selected, or otherwise last in series,
-just before Output. (A right-click on the canvas offers the same list and drops
-the block where you clicked, unconnected.)
+just before Output. A new component opens straight away for its name and its life;
+press `Esc` to leave it empty and fill it in later. (A right-click on the canvas
+offers the same list and drops the block where you clicked, unconnected.)
 
 There are three ways to connect blocks yourself. Drag from one block's dot to
 another's; select two blocks and press `C` (below); or right-click a block and

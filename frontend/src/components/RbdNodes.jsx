@@ -484,6 +484,8 @@ export function StructureNode({ id, data: nodeData, type }) {
   }
 
   const placeholder = !!data.model?.placeholder;
+  // Units side by side: drawn as a stack, two deep or three, so a pair doesn't look like one unit.
+  const stack = data.kind === "parallel" && count > 1 ? ` is-stack${count > 2 ? " is-deep" : ""}` : "";
   const title = [
     data.label,
     data.model ? `Life: ${modelSummary(data.model)}` : null,
@@ -495,7 +497,7 @@ export function StructureNode({ id, data: nodeData, type }) {
   return (
     <div
       className={
-        "rbd-block " + (meta.cls || "") + (warn ? " unit-warn" : "") + (placeholder ? " placeholder" : "") + stateClass(data.state)
+        "rbd-block " + (meta.cls || "") + stack + (warn ? " unit-warn" : "") + (placeholder ? " placeholder" : "") + stateClass(data.state)
       }
       title={title}
     >

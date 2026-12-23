@@ -408,9 +408,9 @@ export function ReportShareDialog({ reportId, title, unsaved = false, onClose })
 
 // The share button that opens the dialog — render on detail pages when the
 // artifact is the user's own (not read-only, personal workspace).
-export function ShareButton({ collection, artifactId, name, readOnly, notice, className = "secondary" }) {
+export function ShareButton({ collection, artifactId, name, readOnly, notice, startOpen = false, className = "secondary" }) {
   const { workspace } = useWorkspace();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   // Only your own personal artifacts are sharable (team artifacts are already
   // shared with the team; read-only means it isn't yours).
   if (readOnly || workspace !== "personal") return null;

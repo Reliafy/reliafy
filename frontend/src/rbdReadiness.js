@@ -8,6 +8,9 @@
 export const NO_BLOCKS = "no_blocks";
 export const NOT_CONNECTED = "not_connected";
 
+// A block of any kind on the diagram, wired or not: Input and Output alone are a new, empty one.
+export const hasBlocks = (graph) => (graph?.nodes || []).some((n) => n && n.type !== "input" && n.type !== "output");
+
 // NO_BLOCKS when there are no blocks besides Input and Output, NOT_CONNECTED
 // when no block lies on a path from Input to Output, else null. A diagram
 // without exactly one Input and one Output is left to validation (null).

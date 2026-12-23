@@ -340,6 +340,19 @@
 .rbd-parallel .rbd-block-title {
   color: var(--text);
 }
+/* Two or more units side by side: the edge of the next one behind, and of a third. */
+.rbd-parallel.is-stack,
+.react-flow__node.selected .rbd-parallel.is-stack {
+  box-shadow: 5px 5px 0 -1px var(--accent-subtle), 5px 5px 0 0 var(--accent-border);
+}
+.rbd-parallel.is-stack.is-deep,
+.react-flow__node.selected .rbd-parallel.is-stack.is-deep {
+  box-shadow: 5px 5px 0 -1px var(--accent-subtle), 5px 5px 0 0 var(--accent-border),
+    10px 10px 0 -1px var(--accent-subtle), 10px 10px 0 0 var(--accent-border);
+}
+.react-flow__node.selected .rbd-parallel.is-stack {
+  border-color: var(--accent);
+}
 
 .rbd-subsystem {
   border-color: var(--border);
