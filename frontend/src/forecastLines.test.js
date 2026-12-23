@@ -252,6 +252,21 @@ test("the headline's failures carry their 90% two-sided range; one rounding for 
   assert.deepEqual(headline({ ...out, lines: { ...out.lines, lines: [] } }, "hours").tiles[0], { label: "Labour hours", value: "Not recorded" });
 });
 
+test("the Hours forecast leads with the hours it runs, where they're its own", () => {
+  const out = { of: { months: 12 }, hours_source: "plan", totals: { failures: 0.827, hours: 4176 }, rows: [{ hours: 112 }, { hours: 4064 }],
+    lines: { lines: [{ id: "c", kind: "corrective", times: { expected: 0.827, interval: [0, 2] } }],
+      totals: { hours: { expected: 0, known: false }, cost: { expected: 11582, known: true } } } };
+  assert.deepEqual(headline(out, "hours").tiles[0], { label: "Operating hours", value: "4,176 h", hint: "From its operating plan" });
+  assert.equal(headline({ ...out, hours_source: "rate" }, "hours").tiles[0].hint, "At its readings' rate");
+  assert.equal(headline(out, "costs").tiles[0].label, "Cost");
+  // Nothing in it to forecast: the hours it runs are still there to read.
+  const bare = { ...out, totals: { hours: 4176 }, lines: { lines: [], totals: { hours: { expected: 0 }, cost: { expected: 0 } } } };
+  assert.deepEqual(headline(bare, "hours").tiles.map((t) => t.label), ["Operating hours"]);
+  // Positions with hours of their own and none here: no one figure for them all.
+  const many = { ...out, rows: [{ hours: null }], hours_by_position: [{ position: { id: "a", name: "A" }, hours: [10], total: 10 }] };
+  assert.equal(headline(many, "hours").tiles[0].label, "Failures expected");
+});
+
 test("nothing to forecast from is said, never a bare 0 h (a rig with no duty and nothing fitted)", () => {
   const out = { of: { months: 12 }, totals: { failures: null },
     lines: { lines: [], not_counted: [{ kind: "not_forecast", text: "Hydraulic pump: nothing fitted here" }],

@@ -244,11 +244,11 @@ function WhenNext({ fc }) {
 
 // The tool page (ToolPage.md) with the Spares · Hours · Costs switch under its header. The purpose
 // line says it's a quick forecast, not saved: no chip repeating it.
-function ToolFrame({ view, children }) {
+function ToolFrame({ view, records = false, children }) {
   const location = useLocation();
   const navigate = useNavigate();
   return (
-    <ToolPage className="ft" section="forecasts" title={view.title} purpose={view.purpose} help={HELP}>
+    <ToolPage className="ft" section="forecasts" title={view.title} purpose={(records && view.recordsPurpose) || view.purpose} help={HELP}>
       <SegmentedControl label="Show" value={view.value}
                         onChange={(v) => navigate(`${VIEWS.find((x) => x.value === v).path}${location.search}`, { replace: true })}
                         options={VIEWS.map((v) => ({ value: v.value, label: v.label }))} />
@@ -350,7 +350,7 @@ function FromRecords({ view, from, root }) {
   );
   const altTotal = alt ? (altKey === "times" ? null : alt.lines.totals[altKey]?.expected) : null;
   return (
-    <ToolFrame view={view}>
+    <ToolFrame view={view} records>
       {/* A refusal or failure shows once, in the error box: the note is only for where it came from. */}
       {!out && !got.error && <Loading inline as="p" label={slow ? "Reading the records… Several hundred lives can take up to a minute." : "Reading the records…"} />}
       {out && (!got.error || refused) && <p className="ft-from text-muted sm" role="note">
@@ -360,7 +360,7 @@ function FromRecords({ view, from, root }) {
       {got.error && !out && <LoadFailed what="Couldn't forecast it from the Explorer." error={got.error} />}
       {out && (
         <Card className={"ft-result" + (busy && !moved ? " is-busy" : "")} aria-busy={busy || undefined}>
-          <CardHeader title={view.title} subtitle={metaLine(out)}
+          <CardHeader subtitle={metaLine(out)}
                       actions={(
                         <div className="cluster" role="group" aria-label="The forecast's window">
                           <span className="text-muted sm">From</span>
@@ -390,6 +390,7 @@ function FromRecords({ view, from, root }) {
           </ResultSummary>
           {h.more?.length > 0 && <ResultDetails summary="More figures" rows={h.more} />}
           {assumed && <Callout tone="warning" role="note">{assumed} <Link to={out.assumes_24h.link}>Set a duty in Operations</Link></Callout>}
+          {view.value === "hours" && <HoursByPeriod out={out} />}
           {view.value === "spares" && <FailuresByPeriod out={out} />}
           {view.value === "spares" && <RecordsHold out={out} level={level} setLevel={setLevel} window={windowField("Hold for")} />}
           {(out.lines.worth || []).length > 0 && (
@@ -596,23 +597,35 @@ function PlanWhatIf({ out, root, money, asked, onAsk, busy }) {
   );
 }
 
-// The failures (the changes to make) in each month, or week, of the window: what By month lists, as bars, with
-// each bar's number on it while there's room.
+// The failures (the changes to make) in each month, or week, of the window; and on the Hours forecast the
+// hours it runs in each, from its own plan or counter.
 function FailuresByPeriod({ out }) {
+  return <PeriodBars out={out} values={(out.rows || []).map((r) => r.failures)} title="Failures expected each" axis="Failures a" fmt={countText} />;
+}
+function HoursByPeriod({ out }) {
+  const cols = hoursCount(out) ? hourColumns(out) : [];
+  if (cols.length !== 1) return null;
+  return <PeriodBars out={out} values={cols[0].hours} title="Operating hours each" axis="Operating hours a" fmt={(v) => formatCount(v)} unit="h" />;
+}
+
+// One figure for each month, or week: what By month lists, as bars, with each bar's number on it while there's
+// room. A month the window covers only part of says so when it's pointed at, as its row in the table does.
+function PeriodBars({ out, values, title, axis, fmt, unit = "" }) {
   const rows = out.rows || [];
-  if (rows.length < 2 || !rows.some((r) => r.failures > 0)) return null;
+  if (rows.length < 2 || !values.some((v) => v > 0)) return null;
   const word = out.of?.period === "week" ? "week" : "month";
   const years = new Set(rows.map((r) => r.start.slice(0, 4))).size;
   const x = rows.map((r) => (word === "week" ? formatDate(r.start, { year: false }) : years > 1 ? formatMonth(r.start) : formatMonth(r.start).split(" ")[0]));
-  const y = rows.map((r) => r.failures || 0);
+  const y = values.map((v) => v || 0);
+  const said = (v) => `${fmt(v)}${unit && ` ${unit}`}`;
   return (
-    <Plot label={`Failures expected each ${word}`} download={`Failures expected each ${word}`}
+    <Plot label={`${title} ${word}`} download={`${title} ${word}`}
           data={[{ type: "bar", x: rows.map((_, k) => k), y, marker: { color: ACCENT },
-            ...(rows.length <= 14 ? { text: y.map(countText), textposition: "outside", cliponaxis: false } : {}),
-            customdata: rows.map((r, k) => `${periodLabel(r, word, k === 0)}: ${countText(r.failures)}`), hovertemplate: "%{customdata}<extra></extra>" }]}
+            ...(rows.length <= 14 ? { text: y.map(fmt), textposition: "outside", cliponaxis: false } : {}),
+            customdata: rows.map((r, k) => `${periodLabel(r, word, k === 0, k === rows.length - 1)}: ${said(y[k])}`), hovertemplate: "%{customdata}<extra></extra>" }]}
           layout={{ height: 240, bargap: 0.35, showlegend: false, uniformtext: { mode: "hide", minsize: 10 },
             xaxis: { ...barTicks(x), title: { text: word === "week" ? "Week starting" : years > 1 ? "Month" : `Month of ${rows[0].start.slice(0, 4)}` } },
-            yaxis: { title: { text: `Failures a ${word}` }, rangemode: "tozero" } }} />
+            yaxis: { title: { text: `${axis} ${word}` }, rangemode: "tozero" } }} />
   );
 }
 // At most a dozen or so labels under the bars, evenly spaced.
@@ -638,8 +651,8 @@ function ByPeriodRecords({ out, money, hoursView = false }) {
   const failures = rows.some((r) => r.failures != null);
   const unplanned = rows.some((r) => r.unplanned_cost != null);
   // A month reads "Dec 2026", the first one "Dec 2026 (from 2 Dec)" when the window starts part way
-  // through it; a week "Week of 7 Dec 2026".
-  const label = (r, k) => periodLabel(r, word, k === 0);
+  // through it, the last "Dec 2027 (to 1 Dec)" when it ends there; a week "Week of 7 Dec 2026".
+  const label = (r, k) => periodLabel(r, word, k === 0, k === rows.length - 1);
   const noLabour = rows.every((r) => !(Number(r.labour_hours) > 0));
   const open = hoursView && noLabour && all.length > 0;
   return (

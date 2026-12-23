@@ -27,7 +27,7 @@ A card carries no margin of its own. Where cards follow each other in the page's
 
 `CardHeader` is the card's heading row:
 
-- `title` (node) — `heading-sm` (16/24, 600).
+- `title` (node) — `heading-sm` (16/24, 600). Leave it out when it would only repeat the page's title: the subtitle then heads the card.
 - `subtitle` (node, optional) — `small` (13/20) in `text-secondary` under it (max 68ch).
 - `actions` (node, optional) — buttons, a select or a figure on the right.
 - `level` — heading level, 2 by default (3 inside a section).

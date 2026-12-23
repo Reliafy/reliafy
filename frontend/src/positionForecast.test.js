@@ -7,6 +7,14 @@ test("period labels say where a cut-short first period starts", () => {
   assert.equal(periodLabel({ start: "2026-12-01" }, "month"), "Dec 2026");
   assert.equal(periodLabel({ start: "2026-11-16" }, "quarter", true), "Q4 2026 (from 16 Nov)");
   assert.equal(periodLabel({ start: "2027-01-01" }, "year"), "2027");
+  // The last one says to when, if it ends before its month, week, quarter or year does.
+  assert.equal(periodLabel({ start: "2027-12-01", end: "2027-12-22" }, "month", false, true), "Dec 2027 (to 22 Dec)");
+  assert.equal(periodLabel({ start: "2027-11-01", end: "2027-11-30" }, "month", false, true), "Nov 2027");
+  assert.equal(periodLabel({ start: "2026-12-07", end: "2026-12-20" }, "month", true, true), "Dec 2026 (from 7 Dec to 20 Dec)");
+  assert.equal(periodLabel({ start: "2026-12-14", end: "2026-12-20" }, "week", false, true), "Week of 14 Dec 2026");
+  assert.equal(periodLabel({ start: "2026-12-14", end: "2026-12-16" }, "week", false, true), "Week of 14 Dec 2026 (to 16 Dec)");
+  assert.equal(periodLabel({ start: "2027-10-01", end: "2027-12-31" }, "quarter", false, true), "Q4 2027");
+  assert.equal(periodLabel({ start: "2027-01-01", end: "2027-06-30" }, "year", false, true), "2027 (to 30 Jun)");
 });
 
 test("numbers are rounded for the screen, with their 90% range", () => {

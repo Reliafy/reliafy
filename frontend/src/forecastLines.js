@@ -149,11 +149,15 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
     }
     return withNoFailure(out, { tiles, known: sp.known !== false, leavesOut: sp.leaves_out || [] });
   }
+  // On the Hours forecast, the hours it runs lead: its own plan's or counter's, over the window.
+  const own = view === "hours" && hoursCount(out) ? hourColumns(out).find((c) => c.key === "own") : null;
+  const runs = own ? [{ label: "Operating hours", value: `${formatNumber(own.total, { sig: 5 })} h`,
+    hint: out.hours_source === "rate" ? "At its readings' rate" : "From its operating plan" }] : [];
   // Nothing here to forecast from (no task, no item fitted with a life): never a bare "0 h" or "$0".
   const anything = ["hours", "cost"].some((k) => Number(tot[k]?.expected) > 0);
   if (!(out.lines?.lines || []).length && !anything) {
     const why = (out.lines?.not_counted || []).length ? " See Not counted for what's missing." : "";
-    return { tiles: [], more: [], known: false, leavesOut: [], empty: true,
+    return { tiles: runs, more: [], known: false, leavesOut: [], empty: true,
       gap: `Nothing here has a task, or an item fitted with a life model: add a task, or fit an item at a position with a life model.${why}` };
   }
   const key = view === "hours" ? "hours" : "cost";
@@ -174,7 +178,7 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
   const none = !known && !(Number(t.expected) > 0);
   const what = key === "hours" ? "labour hours" : "costs";
   const gap = none ? `The ${what} aren't recorded for this work (the tasks' and the repairs'), so none are counted: see Not counted for what to add.` : null;
-  const tiles = [];
+  const tiles = [...runs];
   const label = key === "hours" ? "Labour hours" : "Cost";
   if (!none) {
     const range = ranged ? formatBound(t.expected || 0, { lower: t.interval[0], upper: t.interval[1] }, { fmt }) : "";

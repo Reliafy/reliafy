@@ -64,7 +64,7 @@ export function detailsQuery({ root = null, subject = {}, basis = null, months =
 // hours ("0 to 100 h").
 export function rowLabel(d, row, i) {
   if (d.basis === "hours") return `${sig(row.from_hours)} to ${sig(row.to_hours)} h`;
-  return periodLabel(row, d.period, i === 0);
+  return periodLabel(row, d.period, i === 0, i === (d.rows || []).length - 1);
 }
 
 // The meter reading a span of hours is at ("1,180 to 1,280 h on the meter").

@@ -95,7 +95,7 @@ test("A first day before today is refused in words, with no figures under its da
   await expect(figures).toHaveCount(0);
   await first.fill(now);
   await expect(figures).toBeVisible();
-  await expectHealthy(page, problems, { label: "forecast from a past day", root: ".ft-result" });
+  await expectHealthy(page, problems, { label: "forecast from a past day", root: ".ft" });
 });
 
 test("A forecast starts on the workspace's day, not the device's", async ({ browser, request }) => {
@@ -109,6 +109,26 @@ test("A forecast starts on the workspace's day, not the device's", async ({ brow
   await expect(page.getByLabel("The window's first day")).toHaveValue(
     `${now.getUTCDate()} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][now.getUTCMonth()]} ${now.getUTCFullYear()}`);
   await context.close();
+});
+
+test("the Hours forecast leads with the hours it runs: their total, bars by month and part months marked", async ({ page, request, problems }) => {
+  const top = await deck(request, `o${Date.now()}`);
+  await open(page, `/forecasts/hours?from=position%3A${top.id}&root=${top.id}`);
+  const answer = page.locator(".ft-result .result-summary");
+  await expect(answer.locator(".stat").first()).toContainText("Operating hours", { timeout: 30_000 });
+  await expect(answer.locator(".stat").first()).toContainText(/\d+ h/);
+  await expect(page.locator(".ft")).toContainText("The hours it runs");
+  await expect(page.locator(".ft-result").getByRole("heading", { name: "Hours forecast" })).toHaveCount(0); // the page's title says it
+  await expect(page.getByRole("img", { name: "Operating hours each month" }).or(page.locator('[aria-label="Operating hours each month"]')).first()).toBeVisible();
+  // Twelve months from mid-month: the first and last rows both say what part of theirs the window covers.
+  await page.getByText("By month", { exact: true }).click();
+  const rows = page.locator(".ft-result table").last().locator("tbody tr");
+  await expect(rows).toHaveCount(new Date().getUTCDate() === 1 ? 12 : 13);
+  if (new Date().getUTCDate() !== 1) {
+    await expect(rows.first()).toContainText(/\(from \d+ \w+\)/);
+    await expect(rows.last()).toContainText(/\(to \d+ \w+\)/);
+  }
+  await expectHealthy(page, problems, { label: "hours forecast", root: ".ft" });
 });
 
 test("Not counted · Add opens what's done if it fails on the Maintenance tab; recorded, the failure line counts its hours", async ({ page, request, problems }) => {

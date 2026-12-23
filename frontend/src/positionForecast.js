@@ -9,14 +9,27 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 // A period's label: "Tue 1 Dec 2026", "Week of 7 Dec 2026", "Nov 2026", "Q4 2026", "2027"; a first
 // period cut short says from when (a last one, `last`, to when, when it ends early).
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-export function periodLabel(row, period, first = false) {
+export function periodLabel(row, period, first = false, last = false) {
   const [y, m, d] = row.start.split("-").map(Number);
   if (period === "day") return `${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${d} ${MONTHS[m - 1]} ${y}`;
-  if (period === "week") return `${first && new Date(Date.UTC(y, m - 1, d)).getUTCDay() !== 1 ? "From" : "Week of"} ${d} ${MONTHS[m - 1]} ${y}`;
-  let text = period === "year" ? String(y) : period === "quarter" ? `Q${Math.floor((m - 1) / 3) + 1} ${y}` : `${MONTHS[m - 1]} ${y}`;
-  if (first && d !== 1) text += ` (from ${d} ${MONTHS[m - 1]})`;
-  else if (first && period !== "month" && (period === "year" ? m !== 1 : (m - 1) % 3 !== 0)) text += ` (from ${d} ${MONTHS[m - 1]})`;
-  return text;
+  const to = last ? cutShort(row, period) : "";
+  if (period === "week") return `${first && new Date(Date.UTC(y, m - 1, d)).getUTCDay() !== 1 ? "From" : "Week of"} ${d} ${MONTHS[m - 1]} ${y}${to && ` (${to})`}`;
+  const text = period === "year" ? String(y) : period === "quarter" ? `Q${Math.floor((m - 1) / 3) + 1} ${y}` : `${MONTHS[m - 1]} ${y}`;
+  const late = first && (d !== 1 || (period !== "month" && (period === "year" ? m !== 1 : (m - 1) % 3 !== 0)));
+  const part = [late && `from ${d} ${MONTHS[m - 1]}`, to].filter(Boolean).join(" ");
+  return part ? `${text} (${part})` : text;
+}
+
+// "to 22 Dec" for a row whose last day (`end`) comes before its period's own; "" for a whole one.
+function cutShort(row, period) {
+  if (!row.end) return "";
+  const [y, m, d] = row.start.split("-").map(Number);
+  const months = period === "year" ? 12 : period === "quarter" ? 3 : 1;
+  const start = new Date(Date.UTC(y, m - 1, d));
+  const whole = period === "week" ? new Date(Date.UTC(y, m - 1, d + ((7 - start.getUTCDay()) % 7)))
+    : new Date(Date.UTC(y, Math.floor((m - 1) / months) * months + months, 0));
+  const [, em, ed] = row.end.split("-").map(Number);
+  return row.end < whole.toISOString().slice(0, 10) ? `to ${ed} ${MONTHS[em - 1]}` : "";
 }
 
 // A number to 3 significant figures for the screen, never a 15-digit float.
