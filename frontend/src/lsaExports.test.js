@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { needsCsv, NEED_COLUMNS, timesAYear, toolRows, toolsCsv, TOOL_COLUMNS } from "./lsaExports.js";
+import { needsCsv, NEED_COLUMNS, partsCsv, PART_COLUMNS, timesAYear, toolRows, toolsCsv, TOOL_COLUMNS } from "./lsaExports.js";
 import { cellText, lsaCsv, tradeText } from "./lsaTab.js";
 
 // A skid with two alike pump sets, five tasks each.
@@ -67,4 +67,19 @@ test("a task's trade is the one typed on it, or those its labour names", () => {
   assert.equal(tradeText({}), "");
   assert.equal(cellText(skid[1], "trade"), "Technician");
   assert.match(lsaCsv([skid[1]]).split("\n")[1], /,1 month,Technician,/);
+});
+
+test("partsCsv: every part with how many go into one, and what the planned tasks use of it in a year", () => {
+  const structure = { rollup: [
+    { id: "p0", level: "LRU", part_number: "CPL", name: "Coupling", total: 2, unit: "each", unit_cost: null },
+    { id: "p1", level: "SRU", part_number: "CE-42", name: "Coupling element", total: 2, unit: "each", unit_cost: 65 }] };
+  const rows = table(partsCsv(structure, skid));
+  assert.deepEqual(rows[0], PART_COLUMNS);
+  assert.deepEqual(rows[1], ["LRU", "CPL", "Coupling", "", "2", "each", "", "0", ""]);
+  // Two sets, two elements each, once a year.
+  assert.deepEqual(rows[2], ["SRU", "CE-42", "Coupling element", "", "2", "each", "65", "4", "Replace coupling"]);
+  // With no design to read tasks from the planned use is blank; a task by use has no yearly figure.
+  assert.deepEqual(table(partsCsv(structure))[2].slice(6), ["65", "", ""]);
+  const byUse = [{ name: "Swap", interval: 4000, unit: "hours", resources: { spares: [{ part_id: "p1", qty: 1 }] } }];
+  assert.deepEqual(table(partsCsv(structure, byUse))[2].slice(7), ["by use", "Swap"]);
 });

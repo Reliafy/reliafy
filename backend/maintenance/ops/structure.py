@@ -263,6 +263,7 @@ class StructureOps:
         for pid, total in totals.items():
             pt = self.s.node(self.org, pid, "Part")
             rows.append({**self._structure_part(pt), "total": round(total, 6), "lowest": not self._components(pid),
+                         "unit_cost": pt.get("unit_cost"),
                          "on_hand": sum(st["quantity"] for st in self._stocks(pid)),
                          **({"installed": round(total * items, 6)} if items else {})})
         return {"part": self._structure_part(root), "tree": tree, "rollup": self._level_order(rows),

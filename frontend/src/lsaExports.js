@@ -2,6 +2,8 @@
 //   needsCsv   one row for each thing each task needs (a trade, a tool, a spare, a consumable), with the
 //              quantity and its unit in columns of their own: the layout a logistics database reads.
 //   toolsCsv   the support equipment list: each tool once, with the tasks that use it and how often a year.
+//   partsCsv   the parts list a provisioning list starts from: every part with how many go into one, its
+//              price, and what the planned tasks use of it in a year.
 // The table itself, a row a task with what it needs named in one cell, is lsaTab.js's lsaCsv.
 import { csvNumber, toCsv } from "./csv.js";
 import { cellText, modeLine, yearlyCount } from "./lsaTab.js";
@@ -76,4 +78,30 @@ export function toolsCsv(tasks) {
   return toCsv([TOOL_COLUMNS, ...toolRows(tasks).map((r) => [
     r.name, csvNumber(r.qty), r.uses ? csvNumber(r.uses) : r.uncounted ? "" : 0, r.uncounted || "",
     [...new Set(r.tasks)].join("; "), [...r.positions].join("; ")])]);
+}
+
+export const PART_COLUMNS = ["Level", "Part number", "Name", "Manufacturer", "Quantity in one", "Unit", "Cost each",
+  "Planned use a year in one", "Tasks that use it"];
+
+// structure: a part's (GET /api/maintenance/parts/{id}/structure). tasks: its design's (the task table),
+// null where there's no design to read them from: planned use is then left blank, never 0.
+export function partsCsv(structure, tasks = null) {
+  const use = new Map();
+  for (const t of tasks || []) {
+    for (const x of t.resources?.spares || []) {
+      if (!x.part_id) continue;
+      const row = use.get(x.part_id) || { year: 0, uncounted: false, tasks: new Set() };
+      const a = yearlyCount(t);
+      if (a == null) row.uncounted = true; else row.year += a * (x.qty ?? 1);
+      row.tasks.add(t.name);
+      use.set(x.part_id, row);
+    }
+  }
+  return toCsv([PART_COLUMNS, ...(structure?.rollup || []).map((p) => {
+    const u = use.get(p.id);
+    // Only by use, or on an event: used, with no yearly figure to give.
+    const year = !tasks ? "" : u ? (u.year || !u.uncounted ? csvNumber(u.year) : "by use") : 0;
+    return [p.level || "", p.part_number, p.name || "", p.manufacturer || "", csvNumber(p.total), p.unit || "each",
+      p.unit_cost ?? "", year, u ? [...u.tasks].join("; ") : ""];
+  })]);
 }

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   addPartComponent, getMaintenanceOverview, getPartLevels, getPartStructure, importBom, isSpreadsheetFile,
-  listMaintenanceParts, positionsFromStructure, removePartComponent, setPartLevel, setPartLevels,
+  getTaskTable, listMaintenanceParts, positionsFromStructure, removePartComponent, setPartLevel, setPartLevels,
   updatePartComponent, SPREADSHEET_ACCEPT,
 } from "../api.js";
 import { Field, PositionPicker, flatten } from "./MaintenanceParts.jsx";
@@ -23,7 +23,11 @@ import EmptyState from "./ui/EmptyState.jsx";
 import Button from "./ui/Button.jsx";
 import { RowMore } from "./LibRows.jsx";
 import Section from "./ui/Section.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 import { explorerPath } from "../assetTree.js";
+import { partsCsv } from "../lsaExports.js";
+import { exportFilename } from "../rcmImport.js";
+import { saveText } from "../sparesPlan.js";
 import { itemPagePath, productViewPath } from "../products.js";
 
 const partLink = (id) => `/asset-register/parts/${id}`;
@@ -80,12 +84,26 @@ export function StructureTree({ tree, onEdit, onRemove, showTop = true }) {
 
 // On a product's design (`design`) it's the bill of materials only: how many go
 // into one, with no stock (on hand) and nothing installed (a design isn't operated).
-export function RollupCard({ structure, design = false }) {
+// design: a product's (its page has no stock), with `designId` its top position: the file then says
+// what its planned tasks use of each part in a year.
+export function RollupCard({ structure, design = false, designId = null }) {
   const [every, setEvery] = useState(false);
+  const [failed, setFailed] = useState(null);
+  const save = async () => {
+    setFailed(null);
+    try {
+      const tasks = designId ? (await getTaskTable({ position_id: designId })).tasks : null;
+      saveText(partsCsv(structure, tasks), exportFilename(structure.part.part_number, { what: "Parts list" }));
+    } catch (e) {
+      setFailed(e.message);
+    }
+  };
   const rows = (structure.rollup || []).filter((r) => every || r.lowest);
   const installed = !design && structure.items > 0;
   return (
-    <Panel.Section title="Quantities rolled up" headingLevel={2} page aside={<><Checkbox className="text-muted" checked={every} onChange={(e) => setEvery(e.target.checked)} label="Every level" /></>}>
+    <Panel.Section title="Quantities rolled up" headingLevel={2} page aside={<><Checkbox className="text-muted" checked={every} onChange={(e) => setEvery(e.target.checked)} label="Every level" />
+      <button type="button" className="secondary sm" onClick={save}>Export CSV</button></>}>
+      {failed && <InlineError>{failed}</InlineError>}
       <p className="text-muted">
         How many of each part go into one {structure.part.part_number}, multiplied down the tree (an SRU inside an LRU
         counts by both quantities). {every ? "Every part below it." : "The lowest level only: tick Every level for assemblies and replaceable units too."}

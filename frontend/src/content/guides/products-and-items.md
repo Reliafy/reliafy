@@ -63,7 +63,9 @@ under **⋯** at the end of the row):
     an item's own tree, not on the design.
   - **Bill of materials**: the parts list: the product's part and what it's
     made of, as designed, with the quantities rolled up (no stock: stock is
-    kept for assets). **Change it…** opens the part's page.
+    kept for assets). **Change it…** opens the part's page. **Export CSV**
+    gives every part with its level, how many go into one, its cost and what
+    the design's tasks use of it in a year: the start of a provisioning list.
   - **Analyses of this design**: the product's RBDs, **Make an RBD from this
     structure**, and a reliability prediction from its parts list. The RBD's
     blocks take each position's model in use (or its class's, or its
