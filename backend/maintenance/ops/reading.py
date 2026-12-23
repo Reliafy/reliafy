@@ -827,6 +827,7 @@ class ReadingOps:
                 out |= self.visit_lateness(raised[0], w, self._tolerance_days(raised[0]), self.today())
         if w.get("visit"):
             out["visit"] = self.wo_visit(w)  # put off, skipped or moved, with its original date
+        out["is_visit"] = self.is_visit(w)  # its due date goes later by Defer: visit_moves.py
         # Open with its due date passed (the same rule as its task's row, and every count).
         out["overdue"] = self._wo_overdue(w)
         return out

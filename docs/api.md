@@ -826,6 +826,16 @@ the three ids) can be put off or skipped:
 A reason is always needed. When a law, regulation or standard requires a task on
 the visit, both refuse without `legal_ok: true`. The original date is kept with
 every deferral (who, when, why), and lateness goes by the new one.
+`PATCH /work-orders/{id}` refuses a later `due` (or none) on a planned visit, a
+task's on its dates or a package's (`is_visit` on the work order): defer it. An
+earlier date is fine, and so is any date on other work.
+
+A visit that a law, a regulation or a standard requires (a task with source
+`statutory`, or a package's visit with one on it) never moves later for a
+non-working day: `after` is the working day before for it. Once that day has gone
+it stays on its own date. `by_law` (`task` or `package`) says when that's why it
+moved, and `on_time_until` is never later than its own date (a package keeps its
+window).
 `POST /products/{product_id}/apply` takes `spread_from`: a date to spread the new
 tasks' first dates from, over the items; a dry run lists them (`spread`). The new actions answer everywhere but
 aren't in the tool's action list either.

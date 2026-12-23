@@ -526,7 +526,10 @@ before it's due in the daily run; left out, the usual 14. work_orders.generate s
 workspace, or a place's own with location_id (read: get.working_days). moves is what a visit on a non-working day \
 does: stay (default, nothing moves), before or after (the working day before or after; there's no nearest). A visit \
 moved this way isn't late for it, and the next one counts from its original date. visits.set_non_working (target_id, \
-moves) sets one task's or package's own. Tasks by use, tasks done at shutdowns and jobs already raised don't move.
+moves) sets one task's or package's own. A task a law, regulation or standard requires (source statutory), and a \
+package's visit with one on it, never moves later: after is the working day before for it, or its own date once that \
+day has gone, and its on_time_until is never later than its own date (with a package's window). get.visit's by_law says \
+when that's why it moved. Tasks by use, tasks done at shutdowns and jobs already raised don't move.
   - The same task or package on several assets: maintenance visits.spread (ids in the order they start, start, dry_run \
 default true) spreads their first dates evenly across the interval, so they don't all fall on one day: four 3-monthly \
 from 1 Feb 2027 are 1 Feb, 24 Feb, 19 Mar and 10 Apr. products.apply takes spread_from for the tasks it adds. Reads: maintenance \
@@ -563,7 +566,8 @@ original one with every deferral, who and why. On a fixed pattern it stays befor
 (target_id, reason) doesn't hold it: the next is the next in its pattern, and an open job for it is cancelled; one \
 that's been started is closed instead. visits.put_back undoes the last of either. When a law, regulation or standard \
 requires a task on it (get.visit's law), both refuse without legal_ok: ask the person responsible, never assume. \
-get.visit_history lists the visits done, late and skipped by their original windows. A task in a package moves with \
+work_orders.update refuses a later due date on a planned visit (get.work_order's is_visit): defer it. An earlier one \
+is fine. get.visit_history lists the visits done, late and skipped by their original windows. A task in a package moves with \
 its package.
 - A paused package's open work order shows paused and isn't late (list.packages counts it out); out of season \
 the same. A task on equipment out of service shows out_of_service and isn't overdue.

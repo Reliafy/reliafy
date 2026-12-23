@@ -52,8 +52,8 @@ from backend.maintenance.core.measurements import (
 from backend.maintenance.core.terms import OPEN_STATUSES
 from backend.maintenance.projectors.tasks import _first_due, _rule_due
 from backend.maintenance.store import GraphStore
+from backend.maintenance.working_days import LAW
 
-LAW = "statutory"
 #: What a deferral keeps on the job and shows in lists.
 _SHOWN = ("from", "to", "to_reading", "reason", "on", "by")
 #: The most visits already passed that one skip steps over.
@@ -211,8 +211,8 @@ class VisitMoveOps:
                 or (counted.get("rule") or {}).get("kind") == "shutdowns":
             return due, None
         day = self.working_date(_subject(self.s, self.org, counted), due, counted)
-        if day < self.today() <= due:
-            return due, None  # brought forward and not done then: due on its own date after all
+        if day < due and (day < self.today() or day <= (counted.get("last_done") or "")):
+            return due, None  # brought forward to a day that's gone, or has the last one: on its own date
         return day, "non_working" if day != due else None
 
     def tree_due(self, counted: dict, dues: list[tuple[str, str]]) -> str | None:
@@ -236,6 +236,7 @@ class VisitMoveOps:
         return {"due": day, "original_due": deferral["original_due"] if moved == "deferred" else due, "moved": moved,
                 "to_reading": deferral["to_reading"] if deferral else None,
                 "deferrals": _shown(deferral["entries"]) if deferral else [],
+                "by_law": self.moved_by_law(_subject(self.s, self.org, task), task, due, day) if moved == "non_working" else None,
                 "skipped": skip and {k: skip.get(k) for k in ("original_due", "reason", "on", "by", "missed")}}
 
     def put_off_to(self, counted: dict) -> str | None:
@@ -266,7 +267,8 @@ class VisitMoveOps:
                                                     f"{visit['deferrals'][-1]['reason']}"}
         elif visit["moved"] and nxt["on"]:
             nxt = {**nxt, "on": visit["due"],
-                   "basis": f"Moved from {_long(visit['original_due'])}, which isn't a working day"}
+                   "basis": f"Moved from {_long(visit['original_due'])}, which isn't a working day" + (
+                       ": it's required by law, a regulation or a standard, so it never moves later" if visit["by_law"] else "")}
         elif visit["skipped"] and (nxt["on"] or _is_calendar(out["unit"])):
             nxt = {**nxt, "on": visit["due"], "why": None if visit["due"] else nxt["why"],
                    "basis": f"The one after {_long(visit['skipped']['original_due'])}, which was skipped"}
@@ -324,7 +326,8 @@ class VisitMoveOps:
         own, held = visit["original_due"], visit["due"]
         if not min(own, held) <= last["closed"] <= max(own, held):
             return last
-        after = self.working_date(self._package_subject(root), self._step(root, own), root)
+        step = self._step(root, own)
+        after = step and max(step, self.working_date(self._package_subject(root), step, root))
         return {**last, "closed": own} if after and after > last["closed"] else last
 
     def package_day(self, root: dict, day: str | None) -> str | None:
@@ -337,12 +340,46 @@ class VisitMoveOps:
             return deferral["to"]
         return self._package_working_day(root, day)
 
-    def _package_working_day(self, root: dict, day: str) -> str:
-        """The day a top package's visit is held by its working days alone, put off or not."""
+    def _package_working_day(self, root: dict, day: str, by_law=None) -> str:
+        """The day a top package's visit is held by its working days alone, put off or not. ``by_law``: as
+        working_date's, when what's on it is known already (its job is raised)."""
         if root["unit"] == "hours" or not self._calendars():
             return day
-        held = self.working_date(self._package_subject(root), day, root)
-        return day if held < self.today() <= day else held
+        held = self.working_date(self._package_subject(root), day, root, by_law or (lambda: self._law_on_visit(root, day)))
+        if held >= day:
+            return held
+        # Brought forward to a day that's gone, or one with the visit before it: on its own date.
+        last = self._package_state(root)["last"]
+        before = self._next_root_visit(root, (date.fromisoformat(held) - timedelta(days=1)).isoformat())
+        gone = held < self.today() or held <= (last or {}).get("closed", "")
+        return day if gone or (before and before < day) else held
+
+    def _law_on_visit(self, root: dict, day: str) -> bool:
+        """Whether a top package's visit (by its own date) has a task on it that's required by law, one
+        covered there by another included: that visit is when it's met."""
+        memo = self._memo.setdefault("law_on_visit", {})
+        key = (root["id"], day, self.today())
+        if key in memo:
+            return memo[key]
+        tree = self._package_tree(root, active_only=True)
+        ids = {m["task_id"] for p in tree for m in p.get("members") or []}
+        found = False
+        if any((self.s.node(self.org, tid) or {}).get("source") == LAW for tid in ids):
+            state = self._package_state(root)
+            wo, raised = state["open"], state["raised"]
+            coming = self._next_root_visit(root, wo.get("covers_to") or wo["visit_on"]) if wo else state["next_visit"]
+            first = wo is None and day == coming
+            for _ in range(self._LOOKAHEAD_VISITS):
+                if root["timing"] == "fixed" or not coming or coming >= day:
+                    break
+                coming, raised = self._next_root_visit(root, coming), raised + 1
+            own_open = self._own_open(root["id"], ids) if first else frozenset()
+            on = self._visit_tasks(root, tree, day, self._visit_number(root, day, raised), skip=own_open, owed=first,
+                                   with_covered=True)
+            on += self._catch_up(root, tree, day, own_open) if first else []
+            found = any(t.get("source") == LAW for t, _, _ in on)
+        memo[key] = found
+        return found
 
     def _package_visit(self, root: dict, day: str) -> dict | None:
         """What moved a package's coming visit (by its own date), or None."""
@@ -355,6 +392,7 @@ class VisitMoveOps:
         return {"due": held, "original_due": day,
                 "moved": "deferred" if deferral else "non_working" if held != day else None,
                 "deferrals": _shown(deferral["entries"]) if deferral else [],
+                "by_law": None if deferral else self.moved_by_law(self._package_subject(root), root, day, held),
                 "skipped": skip and {k: skip.get(k) for k in ("original_due", "reason", "on", "by", "missed")}}
 
     def package_task_due(self, root: dict, out: dict) -> dict:
@@ -418,19 +456,22 @@ class VisitMoveOps:
         visit = (w or {}).get("visit")
         if not visit:
             return None
-        out = dict(visit)
+        out = {"by_law": None, **visit}
+        if w.get("status") in OPEN_STATUSES and w.get("due"):
+            out["due"] = w["due"]  # made earlier by hand since
         if w.get("status") == "closed" and w.get("closed"):
             out["in_window"] = w["closed"] <= visit["on_time_until"]
         return out
 
     def _task_window(self, task: dict, own: str, unit) -> str:
         """The last day a task's visit is on time on the record: its own date, or the working day it was
-        moved to when that's later (moving for a non-working day isn't late), whatever it's put off to."""
+        moved to when that's later (moving for a non-working day isn't late), whatever it's put off to. One
+        required by law never moves later, so its own date is the last."""
         return max(own, self._held_on({**self.restarted(task), "deferral": None}, own, unit)[0] or own)
 
-    def _package_window(self, root: dict, own: str, tol: int) -> str:
+    def _package_window(self, root: dict, own: str, tol: int, by_law=None) -> str:
         """The same for a package's visit, with the days its own window gives it."""
-        return max((date.fromisoformat(own) + timedelta(days=tol)).isoformat(), self._package_working_day(root, own))
+        return max((date.fromisoformat(own) + timedelta(days=tol)).isoformat(), self._package_working_day(root, own, by_law))
 
     def note_visit(self, work_order_id: str, root: dict | None = None, day: str | None = None,
                    task: dict | None = None) -> None:
@@ -438,7 +479,8 @@ class VisitMoveOps:
         w = self._get(work_order_id, "WorkOrder")
         if root is not None:
             moved = self._package_visit_at_raise(root, day, w["due"])
-            until = self._package_window(root, day, self._tolerance_days(root))
+            law = any(t.get("source") == LAW for t in self.s.out(self.org, work_order_id, "FOR"))
+            until = self._package_window(root, day, self._tolerance_days(root), lambda: law)
         else:
             if not task or not w.get("due"):
                 return
@@ -448,7 +490,8 @@ class VisitMoveOps:
         if moved and moved["moved"]:
             self._emit("work_order.visit_set", {"id": w["id"], "visit": {
                 "original_due": moved["original_due"], "due": moved["due"], "on_time_until": until,
-                "moved": moved["moved"], "deferrals": moved["deferrals"]}})
+                "moved": moved["moved"], "deferrals": moved["deferrals"]}
+                | ({"by_law": moved["by_law"]} if moved["by_law"] else {})})
 
     def _package_visit_at_raise(self, root: dict, day: str, due: str) -> dict | None:
         """A package's visit just raised for ``day``: why it's due on ``due``."""
@@ -458,7 +501,8 @@ class VisitMoveOps:
         last = self._package_state(root)["last"]
         _, deferrals = _in_force(root.get("visit_changes"), _package_basis(root, last))
         return {"original_due": day, "due": due, "moved": "deferred" if deferrals else "non_working",
-                "deferrals": _shown(deferrals)}
+                "deferrals": _shown(deferrals),
+                "by_law": None if deferrals else self.moved_by_law(self._package_subject(root), root, day, due)}
 
     def count_from_own_date(self, w: dict, day: str) -> None:
         """After a job is closed: done on the day its visit had moved to (off a non-working day), its task's
@@ -516,6 +560,33 @@ class VisitMoveOps:
             raise Invalid("This job isn't a planned visit: change its due date instead.")
         return self._task_visit_at(tasks[0], node)
 
+    def is_visit(self, w: dict) -> bool:
+        """Whether an open job with a due date is a planned visit: a package's, or its task's on its dates.
+        Its date goes later only by being deferred."""
+        if w.get("status") not in OPEN_STATUSES or not w.get("due"):
+            return False
+        if self.s.out(self.org, w["id"], "RAISED_FROM"):
+            return True
+        tasks = self.s.out(self.org, w["id"], "FOR")
+        return len(tasks) == 1 and not (tasks[0].get("retired") or _on_event_only(tasks[0])
+                                        or tasks[0]["id"] in self._package_index())
+
+    def check_new_due(self, w: dict, due: str | None) -> None:
+        """Before a job's due date is changed by hand (update_work_order): a planned visit's doesn't go
+        later, or away, except by Defer, which keeps the original date, why, and what the law says of it.
+        Earlier is fine, and so is back to its own date."""
+        if (due and due <= (w.get("due") or due)) or not self.is_visit(w):
+            return
+        try:
+            visit = self._visit_at(w["id"])
+        except Invalid as err:  # paused, or out of service: Defer would say the same
+            raise Invalid(f"Job #{w['number']} is a planned visit, and its date can't move later now. {err}") from None
+        if due and due <= visit["original_due"]:
+            return
+        what = "it keeps a due date. To move it later, use Defer" if due is None else "use Defer to move it later"
+        raise Invalid(f"Job #{w['number']} is a planned visit: {what}, which keeps its original date and why it moved.",
+                      agent=f"visits.defer {{target_id: '{w['id']}', to, reason}}")
+
     def _task_visit_at(self, task: dict, wo: dict | None) -> dict:
         if task.get("retired"):
             raise Invalid(f"{task['name']} has been retired: restore it first.")
@@ -557,6 +628,8 @@ class VisitMoveOps:
                 "on_time_until": self._window_of(wo) or (own if wo else self._task_window(task, own, unit)),
                 "reading": reading, "work_order": wo, "following": following,
                 "deferrals": deferral["entries"] if deferral else [], "skip": counted.get("skip"),
+                "by_law": wo["visit"].get("by_law") if wo and wo.get("visit") else None if wo or not due else
+                self.moved_by_law(subject, task, due, self._held_on(counted, due, unit)[0] or due),
                 "law": [task] if task.get("source") == LAW else [], "tasks": [task], "schedule_due": due}
 
     @staticmethod
@@ -597,6 +670,8 @@ class VisitMoveOps:
         return {"kind": "package", "node": root, "name": root["name"], "basis": _package_basis(root, state["last"]),
                 "original_due": own, "due": (wo or {}).get("due") or self.package_day(root, own), "on_time_until": until,
                 "reading": reading, "work_order": wo, "following": following, "deferrals": deferrals, "skip": skip,
+                "by_law": (wo.get("visit") or {}).get("by_law") if wo else
+                self.moved_by_law(self._package_subject(root), root, own, self.package_day(root, own)),
                 "law": [t for t in tasks if t.get("source") == LAW], "tasks": tasks, "schedule_due": own}
 
     def _visit_mark(self, root: dict, day: str, state: dict) -> float | None:
@@ -831,6 +906,7 @@ class VisitMoveOps:
         return {"can": True, "why": None, "kind": visit["kind"], "id": visit["node"]["id"], "name": visit["name"],
                 "original_due": visit["original_due"], "due": visit["due"],
                 "on_time_until": visit["on_time_until"], "moved": moved,
+                "by_law": visit["by_law"] if moved == "non_working" else None,
                 "original_reading": reading and reading["original"], "reading": reading and reading["now"],
                 "unit": reading and reading["unit"],
                 "deferrals": _shown(visit["deferrals"]), "count": len(visit["deferrals"]),

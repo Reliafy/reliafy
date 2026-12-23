@@ -289,12 +289,13 @@ class PackageOps:
         return raised + 1
 
     def _visit_tasks(self, root: dict, tree: list[dict], visit_on: str, number: int, skip=frozenset(),
-                     covered_by=(), owed: bool = True) -> list[tuple[dict, dict, dict]]:
+                     covered_by=(), owed: bool = True, with_covered: bool = False) -> list[tuple[dict, dict, dict]]:
         """The tasks due on one visit of a top package, in order, as (task, package,
         member): the top package's by their visit rule, each layer's on its own visits,
         and (owed) any owed task. skip: tasks left off (on the work order already, or with a
         work order of their own). A task covered by another on the visit (or by
-        ``covered_by``: members already on its work order) is left off."""
+        ``covered_by``: members already on its work order) is left off (not when
+        ``with_covered``)."""
         due = []
         for pkg in tree:
             if pkg["id"] == root["id"]:
@@ -315,7 +316,7 @@ class PackageOps:
                 if by_rule or (owed and self._owed(task)):
                     due.append((task, pkg, member))
         covering = {sid for member in [*(m for _, _, m in due), *covered_by] for sid in member.get("suppresses") or []}
-        return [x for x in due if x[0]["id"] not in covering]
+        return [x for x in due if with_covered or x[0]["id"] not in covering]
 
     def _package_state(self, root: dict) -> dict:
         """A top package's work orders and visits now: open (its open work order, with

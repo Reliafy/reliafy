@@ -1182,7 +1182,7 @@ Events (all new; no existing event changed meaning or shape, and
 | `visit.deferred` | task_id or package_id, basis, original_due, original_reading?, on_time_until, from, to, to_reading?, reason, number, on, by, work_order_id?, approval | an entry on `visit_changes`; the open job's `due` and `visit` |
 | `visit.skipped` | task_id or package_id, basis, original_due, original_reading?, through, through_reading?, missed, reason, on, by, work_order_id?, approval | an entry on `visit_changes`; the job's `visit.skipped` (its cancelling is `work_order.cancelled`, after) |
 | `visit.put_back` | task_id or package_id, basis, was, due, on, by, work_order_id? | an entry on `visit_changes`; the open job's `due` and `visit` back |
-| `work_order.visit_set` | id, visit {original_due, due, on_time_until, moved, deferrals} | `visit`, on a job raised for a visit that had already moved |
+| `work_order.visit_set` | id, visit {original_due, due, on_time_until, moved, deferrals, by_law?} | `visit`, on a job raised for a visit that had already moved |
 | `task.counts_from_set` | id, from, done | `counts_from`: done on the day its visit moved to, the next one counts from the visit's own date |
 | `workspace.working_days_set` / `workspace.working_days_cleared` | location_id (null: the workspace's), days, holidays, moves, on, by? | a `WorkingDays` node, or its `cleared` |
 | `task.non_working_set` / `package.non_working_set` | id, moves (null: as its place says) | `non_working` |
@@ -1203,7 +1203,12 @@ by it, and the job's `visit` keeps the original date, every deferral and the end
 of the original window, which `visit_history` judges it by. A skip counts as held
 on its own date, for the next one's sake only (visits already past by then are
 missed with it). Working days are worked out on read, so changing them moves only
-visits still to come: a job already raised keeps its date. `visit_moves.py`,
+visits still to come: a job already raised keeps its date. One required by law (a
+`statutory` task's, or a package's with one on it that day) never moves later:
+"after" is the working day before for it. A visit brought forward stays on its
+own date when that day has gone, or already has the visit before it. A planned
+visit's `due` goes later only as a deferral: `update_work_order` refuses it.
+`visit_moves.py`,
 `working_days.py`, `service_return.py`.
 
 Pauses, seasons and equipment out of service (nothing about them runs on a

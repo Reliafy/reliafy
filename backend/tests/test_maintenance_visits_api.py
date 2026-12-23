@@ -56,6 +56,22 @@ def test_a_finished_job_and_a_paused_task_still_say_what_there_is(api):  # noqa:
     assert seen["can"] is False and "out of service" in seen["why"] and seen["settings"]["notice_default"] == 14
 
 
+def test_a_planned_visits_due_date_goes_later_only_by_defer_over_rest(api):  # noqa: F811
+    c = api["client"]
+    pump, tid = _pump(c)
+    job = c.post(f"{M}/work-orders", json={"type": "preventive", "task_id": tid, "due": _on(5)}).json()
+    fix = c.post(f"{M}/work-orders", json={"position_id": pump, "title": "Fix the leak", "due": _on(5)}).json()
+    assert (job["is_visit"], fix["is_visit"]) == (True, False)
+    bad = c.patch(f"{M}/work-orders/{job['id']}", json={"due": _on(8), "title": "Later"})
+    assert bad.status_code == 422 and "use Defer to move it later" in bad.json()["detail"]
+    assert "visits.defer" not in bad.json()["detail"]  # an agent's line, not a person's
+    assert c.get(f"{M}/work-orders/{job['id']}").json()["due"] == _on(5)
+    assert c.patch(f"{M}/work-orders/{job['id']}", json={"due": _on(3)}).json()["due"] == _on(3)
+    assert c.patch(f"{M}/work-orders/{fix['id']}", json={"due": _on(30)}).json()["due"] == _on(30)
+    rows = c.get(f"{M}/work-orders?status=open").json()["work_orders"]
+    assert {w["id"]: w["is_visit"] for w in rows} == {job["id"]: True, fix["id"]: False}
+
+
 def test_settings_working_days_and_spreading_over_rest(api):  # noqa: F811
     c = api["client"]
     pump, tid = _pump(c)
@@ -143,6 +159,8 @@ def test_over_mcp(env):  # noqa: F811
         out = _ok(await _get(client, "visit", task["id"]))
         history = _ok(await _get(client, "visit_history", task["id"]))
         days = _ok(await client.call_tool("maintenance", {"action": "get.working_days"}))
+        raised = _ok(await _do(client, "maintenance", "work_orders.generate", horizon_days=30))["work_orders"][0]
+        later = await _do(client, "maintenance", "work_orders.update", work_order_id=raised["id"], due=_on(9))
         skipped = _ok(await _do(client, "maintenance", "visits.skip", target_id=task["id"], reason="x", legal_ok=True))
         _ok(await _do(client, "maintenance", "visits.set_working_days", clear=True))
         other = _ok(await _do(client, "maintenance", "tasks.create", position_id=pump["id"], name="Other", interval=10,
@@ -155,10 +173,11 @@ def test_over_mcp(env):  # noqa: F811
         after = _ok(await _get(client, "visit", other["id"]))
         guide = _ok(await client.call_tool("maintenance", {"action": "guide", "topic": "run"}))
         listed = await client.list_tools()
-        return refused, batch, out, history, days, skipped, back, spread, after, guide, listed
+        return refused, later, batch, out, history, days, skipped, back, spread, after, guide, listed
 
-    refused, batch, out, history, days, skipped, back, spread, after, guide, listed = _session(env["token"], flow)
+    refused, later, batch, out, history, days, skipped, back, spread, after, guide, listed = _session(env["token"], flow)
     assert refused.is_error and "legal_ok: true" in str(refused.content)
+    assert later.is_error and "use Defer" in str(later.content) and "visits.defer" in str(later.content)
     assert batch["undo"] == [{**batch["undo"][0], "do": "visits.put_back"}]
     assert out["count"] == 1 and out["settings"]["notice_days"] == 21 and history["skipped"] == 0
     assert days["moves"] == "after" and skipped["skipped"]["original_due"] == _on(5)

@@ -7,7 +7,7 @@ from datetime import date
 import pytest
 
 from backend.maintenance import service
-from backend.maintenance.service import PROJECTORS, Maintenance
+from backend.maintenance.service import PROJECTORS, Invalid, Maintenance
 from backend.maintenance.store import GraphStore
 
 
@@ -128,8 +128,10 @@ def test_a_work_package_visit_keeps_its_on_time_days(m, today):
     assert listed["overdue"] and listed["late"] and view["overdue"]
     assert view["next_due"] == "2026-11-07" and view["due_by"] == "package"
     assert view["open_work_order"]["overdue"] and m.tree()[0]["status"]["overdue"] == 1
-    # A due date set by hand on it is the date that counts.
-    m.update_work_order(wo["id"], due="2026-11-13")
+    # A later date goes through Defer, not the job's own date; the new date is the one that counts.
+    with pytest.raises(Invalid, match="use Defer"):
+        m.update_work_order(wo["id"], due="2026-11-13")
+    m.defer_visit(wo["id"], "2026-11-13", "Waiting for access")
     assert not m.work_orders("open")[0]["overdue"]
     view = _view(m, task)
     assert view["next_due"] == "2026-11-13" and not view["overdue"]

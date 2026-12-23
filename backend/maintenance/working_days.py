@@ -11,6 +11,13 @@ Only the day a visit is held moves. Its own date is kept beside it (visit_moves.
 for having moved, and the next one counts from its own date. A date by use (the day a meter is
 expected to reach a reading) is an estimate and never moves.
 
+**Required by law.** A task that a law, a regulation or a standard requires (source ``statutory``), and
+a package's visit with one on it, never moves later: ``after`` is the working day before for it,
+whoever set it. Where that day has already gone, it stays on its own date.
+
+A visit brought forward stays on its own date too when the working day before already has the one
+before it: a daily check isn't done twice on a Friday for the weekend.
+
 With no working days set, nothing here moves anything: every date is as it was.
 
 **Notice.** How many days before it's due a job is raised by the daily run, on a task or a package.
@@ -29,6 +36,7 @@ The dates are the library's (``Recurrence`` on the working weekdays, less the ho
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date, timedelta
 
 from backend.maintenance.core.errors import Invalid, NotFound
@@ -36,6 +44,8 @@ from backend.maintenance.core.helpers import _day, _list, _text
 from backend.maintenance.core.measurements import _subject
 from backend.maintenance.store import GraphStore
 
+#: The source of a task that a law, a regulation or a standard requires.
+LAW = "statutory"
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 USUAL_WEEK = WEEKDAYS[:5]
 MOVES = ("stay", "before", "after")
@@ -167,17 +177,36 @@ class WorkingDaysOps:
                     return found[lid], lid
         return found.get(None), None
 
-    def working_date(self, subject: dict | None, day: str | None, owner: dict) -> str | None:
-        """The day a visit of ``owner`` (a task or a package) on ``subject`` due on ``day`` is held."""
-        if day is None or not self._calendars():
-            return day
+    def _moves_at(self, subject: dict | None, owner: dict) -> tuple[dict | None, str]:
+        """The working days in force where ``owner`` (a task or a package) is, and where its visits go by
+        them: its own setting, else the place's."""
         place = self._wo_area(subject) if subject else None
         calendar, _ = self._calendar_at(place and place["id"])
-        if calendar is None:
+        return calendar, (owner.get("non_working") or calendar["moves"]) if calendar else "stay"
+
+    def working_date(self, subject: dict | None, day: str | None, owner: dict,
+                     by_law: Callable[[], bool] | None = None) -> str | None:
+        """The day a visit of ``owner`` (a task or a package) on ``subject`` due on ``day`` is held. One
+        required by law never moves later: it goes to the working day before instead. ``by_law`` says so
+        for a package's visit (asked only when it would move later); a task's own source says for it."""
+        if day is None or not self._calendars():
             return day
-        moves = owner.get("non_working") or calendar["moves"]
-        if moves == "stay":
+        calendar, moves = self._moves_at(subject, owner)
+        if calendar is None or moves == "stay":
             return day
+        held = self._shifted(calendar, day, moves)
+        if held > day and (by_law() if by_law else owner.get("source") == LAW):
+            held = self._shifted(calendar, day, "before")
+        return held
+
+    def moved_by_law(self, subject: dict | None, owner: dict, own: str, held: str) -> str | None:
+        """Whether it's the law that put a visit on the day before (its place, or its own setting, says the
+        day after): "task" (the task itself is required), "package" (one on the visit is), or None."""
+        if held >= own or self._moves_at(subject, owner)[1] != "after":
+            return None
+        return "task" if owner["label"] == "Task" else "package"
+
+    def _shifted(self, calendar: dict, day: str, moves: str) -> str:
         memo = self._memo.setdefault("working_date", {})
         key = (calendar["id"], day, moves)
         if key not in memo:
@@ -273,16 +302,20 @@ class WorkingDaysOps:
 
     def visit_settings(self, target_id) -> dict:
         """A task's or package's notice and what its visits do on a non-working day, with what's in
-        force at its place."""
+        force at its place, and its tasks that are required by law (their visits never move later)."""
         node = self._visit_owner(target_id)
         subject = self._package_subject(node) if node["label"] == "WorkPackage" else _subject(self.s, self.org, node)
         place = self._wo_area(subject) if subject else None
         calendar, _ = self._calendar_at(place and place["id"])
         there = calendar["moves"] if calendar else "stay"
+        ids = [node["id"]] if node["label"] == "Task" else [
+            m["task_id"] for p in self._package_tree(node) for m in p.get("members") or []]
+        found = [t for t in (self.s.node(self.org, tid) for tid in ids) if t and t.get("source") == LAW and not t.get("retired")]
         return {"id": node["id"], "name": node["name"], "kind": "task" if node["label"] == "Task" else "package",
                 "notice_days": node.get("notice_days"), "notice_default": DEFAULT_NOTICE_DAYS,
                 "non_working": node.get("non_working"), "non_working_there": there,
-                "working_days_set": calendar is not None}
+                "working_days_set": calendar is not None,
+                "law": [{"id": t["id"], "name": t["name"], "reference": t.get("reference", "")} for t in found]}
 
     # -- notice in the daily run
 

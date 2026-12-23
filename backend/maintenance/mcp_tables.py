@@ -576,7 +576,7 @@ WORK_ORDERS: Table = {
         preventive, inspection, other. trade: the licence or competency it needs (a task's by default).
         include_positions: a location's checklist lists the positions there. Flags warranty."""),
     "update": ("work_order_id", "title due notes type assignee planned_for append_note trade readings", """Change an
-        open one's title, due ('' clears), notes (replaces the whole note), type, assignee, planned_for or trade
+        open one's title, due ('' clears; a planned visit's goes later only by visits.defer), notes (replaces the whole note), type, assignee, planned_for or trade
         ('' clears). append_note adds a dated line, also on closed and cancelled ones. readings records readings
         and settings taken at it now, linked to it (get.work_order reading_points lists what it asks for)."""),
     "status": ("work_order_id status", "note", "Move an open one along: planned, in_progress, waiting, or open."),
@@ -643,9 +643,11 @@ VISITS: Table = {
         pattern, and an open job for it is cancelled."""),
     "put_back": ("target_id", "", "Undo the last deferral or skip of the next visit."),
     "set_notice": ("target_id", "days", "How many days before it's due a task's or package's job is raised."),
-    "set_non_working": ("target_id", "moves", "What a task's or package's visit on a non-working day does."),
+    "set_non_working": ("target_id", "moves", """What a task's or package's visit on a non-working day
+        does. One required by law never moves later."""),
     "set_working_days": ("", "weekdays holidays moves location_id clear", """The workspace's working days and
-        holidays, or a place's own, and what a visit on a non-working day does."""),
+        holidays, or a place's own, and what a visit on a non-working day does (one required by law never
+        moves later)."""),
     "spread": ("ids", "start dry_run", """The same tasks or packages on several assets, begun evenly across their
         interval. dry_run (default true) only gives the dates."""),
 }

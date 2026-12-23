@@ -1,7 +1,7 @@
 """Putting a visit off, and skipping one: the original date and every deferral are kept, lists and counts
 go by the new date, and the next one counts as it always has. All synthetic data."""
 
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 import pytest
 
@@ -438,3 +438,55 @@ def test_a_packages_skipped_visits_are_read_by_date(m):
     m.put_visit_back(pid)
     assert [v["visit_on"] for v in m.skipped_visits(m._get(pid, "WorkPackage"))] == ["2027-01-08"]
     _same_after_rebuild(m)
+
+
+# -- a planned visit's date changed by hand
+
+def test_a_planned_visits_due_date_goes_later_only_by_defer(m, clock):
+    _, tid = _check(m)
+    wo = m.generate(60)["work_orders"][0]
+    due = wo["due"]
+    later = (date.fromisoformat(due) + timedelta(days=3)).isoformat()
+    sooner = (date.fromisoformat(due) - timedelta(days=2)).isoformat()
+    assert wo["is_visit"] is True and [w["is_visit"] for w in m.work_orders("open")] == [True]
+    for asked, words in ((later, "use Defer to move it later"), ("", "keeps a due date")):
+        with pytest.raises(Invalid, match=words) as err:
+            m.update_work_order(wo["id"], title="New title", due=asked)
+        assert "visits.defer" in err.value.agent
+    assert m.work_order(wo["id"])["title"] == wo["title"]  # nothing of it is kept
+    assert m.update_work_order(wo["id"], title="New title", due=due)["title"] == "New title"  # the same date, sent back
+    assert m.update_work_order(wo["id"], due=sooner)["due"] == sooner
+    assert m.update_work_order(wo["id"], due=due)["due"] == due  # back to its own date
+    assert m.defer_visit(wo["id"], later, "Waiting for the kit")["due"] == later
+    after = m.update_work_order(wo["id"], due=due)
+    assert after["due"] == after["visit"]["due"] == due and after["visit"]["original_due"] == due
+    with pytest.raises(Invalid, match="use Defer"):
+        m.update_work_order(wo["id"], due=later)
+    _same_after_rebuild(m)
+
+
+def test_a_packages_visit_goes_later_only_by_defer_and_other_jobs_keep_their_dates(m, clock):
+    pump, tid = _check(m)
+    look = m.create_task(pump, "Look", 1, "weeks")["id"]
+    pid = m.create_package("Round", position_id=pump, every=1, unit="weeks", tasks=[look])["id"]
+    wo = m.raise_package_visit(pid)["work_order"]
+    assert wo["is_visit"] is True
+    with pytest.raises(Invalid, match="is a planned visit: use Defer"):
+        m.update_work_order(wo["id"], due="2030-01-01")
+    fix = m.open_work_order(pump, "Fix the leak", due="2027-01-20")
+    flood = m.create_task(pump, "Pump out", 1, "months", trigger={"kind": "event", "event_type": "Flood"})["id"]
+    on_event = m.open_work_order(pump, "Pump out", task_id=flood, due="2027-01-20")
+    own = m.open_work_order(pump, "Look now", task_id=look, due="2027-01-20")  # a package's task, on its own job
+    undated = m.open_work_order(pump, "Check", task_id=tid)
+    for job in (fix, on_event, own, undated):
+        assert job["is_visit"] is False
+        assert m.update_work_order(job["id"], due="2030-01-01")["due"] == "2030-01-01"
+    assert m.update_work_order(fix["id"], due="")["due"] is None
+
+
+def test_a_visit_that_cant_be_put_off_now_says_why(m, clock):
+    pump, _ = _check(m)
+    wo = m.generate(60)["work_orders"][0]
+    m.take_out_of_service(pump, "Rebuild")
+    with pytest.raises(Invalid, match="can't move later now. .* is out of service"):
+        m.update_work_order(wo["id"], due="2030-01-01")

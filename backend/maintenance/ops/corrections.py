@@ -273,6 +273,7 @@ class CorrectionOps:
             changes["title"] = _text(title, "title", required=True)
         if due is not None:
             changes["due"] = _day(due, "due date") if due else None
+            self.check_new_due(wo, changes["due"])  # a planned visit's goes later by Defer: visit_moves.py
         if notes is not None:
             changes["notes"] = _text(notes, "notes")
         if type is not None:
