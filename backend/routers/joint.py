@@ -60,6 +60,12 @@ def _detail(model: Model, ctx: AccessCtx) -> dict:
     }
 
 
+def _refused(exc: FitError) -> JSONResponse:
+    """422 with what to fix, and a ``code`` where the fit can go on another way."""
+    code = getattr(exc, "code", None)
+    return JSONResponse(status_code=422, content={"detail": client_message(exc), **({"code": code} if code else {})})
+
+
 @router.get("/joint/options")
 def options(ctx: AccessCtx = Depends(get_access)) -> dict:
     """The path models and limits the new-model form offers."""
@@ -70,11 +76,12 @@ def options(ctx: AccessCtx = Depends(get_access)) -> dict:
 def check(body: dict = Body(...), session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
     """Read the dataset's two parts as a fit would and say what it would
     take: units, failures, running units, readings, and any readings that
-    match no unit. Free, quick and saves nothing."""
+    match no unit. Free, quick and saves nothing. A refusal with ``code``
+    ``late_readings`` can be fitted with ``leave_out_late``."""
     try:
         return JSONResponse(content=joint_service.check(session, body, ctx.write_owner))
     except FitError as exc:
-        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+        return _refused(exc)
 
 
 @router.post("/joint/models")
@@ -90,7 +97,8 @@ def fit_model(body: dict = Body(...), session=Depends(get_session), ctx: AccessC
     change; ``value_slope``, both; ``cumulative``, its total so far),
     ``exposure_above?`` (cumulative only: count the exposure above this
     reading level), ``unit``, ``marker?``, ``marker_unit?``,
-    ``c_invert?``. Answers 200 ``{model_id, model}`` when
+    ``c_invert?``, ``leave_out_late?`` (fit without the readings after
+    their unit's own age, which are refused otherwise). Answers 200 ``{model_id, model}`` when
     it ran here, 202 ``{job}`` to poll, 402 for a plan without it."""
     denied = access_service.workspace_write_denial(ctx)
     if denied is not None:
@@ -106,7 +114,7 @@ def fit_model(body: dict = Body(...), session=Depends(get_session), ctx: AccessC
         status, payload = joint_service.start_fit(session, uid=ctx.uid, owners=ctx.write_owner, body=body,
                                                   save=True, owner_id=ctx.write_owner)
     except FitError as exc:
-        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+        return _refused(exc)
     except Exception:  # pragma: no cover - defensive
         logger.exception("Joint model fit failed")
         return JSONResponse(status_code=500, content={"detail": "The fit failed. The error has been logged."})

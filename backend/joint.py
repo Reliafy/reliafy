@@ -248,6 +248,11 @@ def _some(names: list[str], limit: int = 8) -> str:
     return "; ".join(names[:limit]) + (f" and {len(names) - limit} more" if len(names) > limit else "")
 
 
+class LateReadings(FitError):
+    """Units with a reading after their own age: ``build_items(leave_out_late=True)`` fits without those."""
+    code = "late_readings"
+
+
 def build_items(
     life: pd.DataFrame,
     readings: pd.DataFrame,
@@ -256,6 +261,7 @@ def build_items(
     covariates: Optional[list] = None,
     c_invert: bool = False,
     c_map: Optional[dict] = None,
+    leave_out_late: bool = False,
 ) -> tuple[list[dict], dict]:
     """Each unit as a plain record, with its readings grouped, and a summary.
 
@@ -267,7 +273,9 @@ def build_items(
     ``age`` and ``value``. Ages are since new. ``covariates`` are numeric
     columns of the lifetimes table. ``c_invert`` flips 0 and 1 (a sheet
     with 1 = failed). ``c_map`` reads a status in words as the dataset's
-    reading does (``{"failed": 0, "running": 1}``), before any flip.
+    reading does (``{"failed": 0, "running": 1}``), before any flip. A reading
+    after its unit's age is refused (:class:`LateReadings`), or left out with
+    ``leave_out_late`` and named in the notes.
 
     A record: ``{"id", "x" | "xl"+"xr", "c", "tl", "z", "markers": [[age,
     value], ...]}``. Raises :class:`FitError` with what to fix."""
@@ -352,6 +360,7 @@ def build_items(
     items: list[dict] = []
     dropped_missing: list[str] = []
     late: list[str] = []
+    n_late = 0
     for k, uid in enumerate(ids):
         if np.isnan(Z[k]).any():
             dropped_missing.append(uid)
@@ -389,12 +398,15 @@ def build_items(
             rec["tl"] = float(tl[k])
         rec["z"] = [float(v) for v in Z[k]]
         markers = grouped.get(uid, [])
-        if markers and markers[-1][0] > end + 1e-9 * max(1.0, abs(end)):
-            late.append(f"{uid} (a reading at {markers[-1][0]:g}, its age is {end:g})")
+        after = [m for m in markers if m[0] > end + 1e-9 * max(1.0, abs(end))]
+        if after:
+            late.append(f"{uid} (a reading at {after[-1][0]:g}, its age is {end:g})")
+            n_late += len(after)
+            markers = markers[:-len(after)]
         rec["markers"] = markers
         items.append(rec)
-    if late:
-        raise FitError("A unit's readings are those taken while it was in service: these units have a reading "
+    if late and not leave_out_late:
+        raise LateReadings("A unit's readings are those taken while it was in service: these units have a reading "
                        f"after their age: {_some(late)}. Check the ages, or extend a running unit's age to its "
                        "last reading." + (f" Also check the units with several readings at one age: {twice}."
                                           if twice else ""))
@@ -421,6 +433,9 @@ def build_items(
     if doubled:
         notes.append(f"{doubled} reading(s) at an age a unit already had a reading at were averaged with it: "
                      f"{twice}.")
+    if late:
+        summary["n_late_left_out"] = n_late
+        notes.append(f"{n_late} reading(s) after their unit's age left out: {_some(late)}.")
     if blank:
         notes.append(f"{blank} reading row(s) with no id, age or value were skipped.")
     if summary["n_failed"] == 0:

@@ -156,6 +156,11 @@ def test_the_data_checks_say_what_to_fix():
     bad.loc[0, "age"] = 999.0
     with pytest.raises(joint.FitError, match="reading after their age"):
         joint.build_items(L, bad, LIFE_MAP, READ_MAP)
+    # Asked to, it goes on without that reading: as though the row weren't there, and the notes name it.
+    items, summary = joint.build_items(L, bad, LIFE_MAP, READ_MAP, leave_out_late=True)
+    same, plain = joint.build_items(L, R.drop(index=0), LIFE_MAP, READ_MAP)
+    assert items == same and summary["n_late_left_out"] == 1 and "n_late_left_out" not in plain
+    assert any("after their unit's age left out" in n and "999" in n for n in summary["notes"])
     twice = pd.concat([L, L.iloc[[0]]])
     with pytest.raises(joint.FitError, match="appears more than once"):
         joint.build_items(twice, R, LIFE_MAP, READ_MAP)
@@ -602,6 +607,14 @@ def test_fitting_is_pro_and_the_saved_model_reads_back(client):
     r = client.post("/api/joint/models", json=body)
     assert r.status_code == 402 and r.json()["code"] == "pro_required" and r.json()["upgrade"] is True
     assert client.post("/api/joint/check", json=body).json()["n_units"] == 60  # checking the data is free
+    # A reading after its unit's age: refused with a code, and left out if asked.
+    L, R = fleet(n=60)
+    late = pd.concat([R, pd.DataFrame([{"unit": L["unit"].iloc[0], "age": 9e4, "value": 3.0}])])
+    past = {**body, "dataset_id": paste_dataset(client, L, late)}
+    r = client.post("/api/joint/check", json=past)
+    assert r.status_code == 422 and r.json()["code"] == "late_readings" and "after their age" in r.json()["detail"]
+    r = client.post("/api/joint/check", json={**past, "leave_out_late": True}).json()
+    assert r["n_late_left_out"] == 1 and r["n_readings"] == len(R)
 
     client.act_as(PRO)
     body = _body(client)

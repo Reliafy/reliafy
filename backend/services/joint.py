@@ -107,6 +107,7 @@ def spec_from(body: dict) -> dict:
         "path_covariates": body.get("path_covariates"),
         "c_invert": bool(body.get("c_invert")),
         **({"c_map": _status_words(body.get("c_map"))} if body.get("c_map") else {}),
+        **({"leave_out_late": True} if body.get("leave_out_late") else {}),
         "path_model": path,
         "link": link,
         "exposure_above": level,
@@ -158,7 +159,8 @@ def items_for(db, spec: dict, owners) -> tuple[list, dict]:
     """The units of a spec's dataset, grouped (:func:`joint.build_items`)."""
     life, readings = frames_for(db, spec, owners)
     return joint.build_items(life, readings, spec.get("mapping") or {}, spec.get("readings_mapping") or {},
-                             spec.get("covariates") or [], bool(spec.get("c_invert")), spec.get("c_map"))
+                             spec.get("covariates") or [], bool(spec.get("c_invert")), spec.get("c_map"),
+                             leave_out_late=bool(spec.get("leave_out_late")))
 
 
 def check(db, body: dict, owners) -> dict:

@@ -5,9 +5,10 @@ import { expect, expectHealthy, open, test } from "./health.js";
 
 const FEED = "/models/joint/sample-joint-feed-pumps";
 
-test("two files of one fleet: the id is read as the item, so the next page asks for nothing", async ({ page, problems }) => {
+// Twelve gearboxes' lives and their readings, uploaded together; ``late`` adds a reading 400 h past GB-01's life.
+async function uploadFleet(page, late = false) {
   const lives = ["gearbox,hours,status"];
-  const reads = ["gearbox,hours,vibration"];
+  const reads = ["gearbox,hours,vibration", ...(late ? ["GB-01,3537,14"] : [])];
   for (let i = 1; i <= 12; i += 1) {
     const id = `GB-${String(i).padStart(2, "0")}`;
     lives.push(`${id},${3000 + 137 * i},${i % 3 ? "failed" : "running"}`);
@@ -22,8 +23,27 @@ test("two files of one fleet: the id is read as the item, so the next page asks 
   await expect(dialog.getByText("which item (unit, pump, tag) each row belongs to")).toBeVisible();
   await dialog.getByRole("button", { name: /Create dataset/ }).click();
   await expect(page.getByRole("button", { name: /^Fit model/ })).toBeEnabled({ timeout: 20_000 });
+}
+
+test("two files of one fleet: the id is read as the item, so the next page asks for nothing", async ({ page, problems }) => {
+  await uploadFleet(page);
   await expect(page.getByText(/Pick a column for/)).toHaveCount(0);
   await expectHealthy(page, problems);
+});
+
+test("a reading after its unit's age is left out in one press, and put back", async ({ page, problems }) => {
+  await uploadFleet(page, true);
+  const refused = page.waitForResponse((r) => r.url().includes("/api/joint/check") && r.status() === 422);
+  await page.getByRole("button", { name: "Check data" }).click();
+  await refused;
+  await expect(page.getByText(/GB-01 \(a reading at 3537, its age is 3137\)/)).toBeVisible();
+  await page.getByRole("button", { name: "Leave those readings out" }).click();
+  await expect(page.getByText(/1 reading\(s\) after their unit's age left out: GB-01/)).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Put them back" }).click();
+  await expect(page.getByRole("button", { name: "Leave those readings out" })).toBeVisible();
+  // The browser logs the two refusals.
+  problems.splice(0, problems.length, ...problems.filter((x) => !/status of 422/.test(x)));
+  await expectHealthy(page, problems, { label: "late readings left out" });
 });
 
 test("running units ranked over a stretch of your own, and a unit looked at the same way", async ({ page, problems }) => {

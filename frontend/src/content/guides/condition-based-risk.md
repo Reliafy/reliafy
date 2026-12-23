@@ -159,7 +159,10 @@ the **Diagnostics** tab: lower is better.
 
 Name what is read (vibration, say), and press
 **Check data**. It counts the units, failures, running units and readings, and
-says if anything doesn't line up. Then press **Fit model**. A small fleet takes
+says if anything doesn't line up. A reading taken after its unit's own age stops
+the fit, as one of the two is wrong: put it right in the dataset, or press
+**Leave those readings out** to fit without them (the dataset keeps them). Then
+press **Fit model**. A small fleet takes
 a few seconds and one with 500 readings can take minutes: the page says how long
 one of your size usually takes, and how long this one has been going.
 
