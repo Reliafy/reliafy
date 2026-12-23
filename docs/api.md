@@ -80,7 +80,7 @@ The REST calls are gated exactly as over MCP:
 | Pro, operators, self-hosted | every tool, no allowance |
 | A signed-in Free account (session) | the same monthly allowance of tool calls as over MCP, without fitting, fleets and simulations; `guide`, `get account`, `get upgrade_link` and the data library's lookups (`list library`, `get library_record`, `list library_sources`) aren't counted |
 | An API token on an account without Pro | `402` |
-| Reliafy Maintenance tools | only accounts with Reliafy Maintenance (today: operators); everyone else gets `404` and doesn't see them in `/api/v1/tools` or the spec |
+| Reliafy Maintenance tools | only accounts with Reliafy Maintenance (today: operators); everyone else gets `404` and doesn't see them in `/api/v1/tools` or the spec. Where a deployment has Maintenance come with Pro (`MAINTENANCE_FOR_PRO`), accounts with Pro; everyone else gets `402`, and one whose Pro has ended still reads what it had |
 
 Statuses: `401` no or bad credentials · `402` a Pro-only tool or feature ·
 `403` outside the token's scopes · `404` no such tool, action or item ·
@@ -101,6 +101,34 @@ curl -X POST https://reliafy.com/api/v1/get/job -H "Authorization: Bearer $TOKEN
 
 until `status` is `done` (with the result) or `failed`. The Python client and
 the command line wait for you.
+
+### Maintenance: who may use it, and work orders on or off
+
+With an API token (the tools, ingest, offline sync, field reports sent by a device) you act on your own
+workspace, never a team's.
+
+The app asks `GET /api/maintenance/access` for the workspace in `X-Workspace-Id`: `allowed` (all of
+Maintenance, to read at least), `tree` (the asset tree and its failure reports), `edit` and `edit_tree`
+(whether each may be changed) with `why` not and its `code`, `pro` (whether your own Pro would open more
+of it), `graph` and `work_orders`. A change that's refused is `402` with the same `code`:
+
+| `code` | Why |
+|---|---|
+| `pro_required` | a Free account, for anything past the tree and its failure reports |
+| `maintenance_ended` | your Pro has ended: everything still reads, and nothing is deleted. The tree and failure reports still change, within the Free limits |
+| `member_pro_required` | a team's member without Pro: they read, those with Pro change |
+| `team_frozen` | the team owner's Pro has ended: the team reads only |
+
+While a plan has ended the daily run leaves the workspace alone: no work orders are raised and no field
+report is deleted. With Pro again, the next run raises what is due then, once for each task or package,
+not once for every date that went by.
+
+A workspace can turn work orders off for itself: `PATCH /api/maintenance/settings {"work_orders": false}`
+(in a team, its owner), or `maintenance workspace.work_orders` with `work_orders`. They're hidden and none
+is raised; tasks, packages, due dates and forecasts stay, and `true` brings back the ones there were.
+`GET /api/maintenance/settings` answers `{digest, digest_available, work_orders, work_orders_available,
+open_work_orders, can_set_work_orders}`: `work_orders_available` is false where the whole deployment runs
+without them (`WORK_MANAGEMENT`), and `digest_available` false where the daily email couldn't reach you.
 
 ### Many maintenance changes in one call
 

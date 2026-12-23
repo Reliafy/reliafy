@@ -916,10 +916,21 @@ their agent acts on it with the ordinary tools and marks it `parsed`, then
   days after it was marked done if sooner; none while `keep`. The daily run
   emits `capture.expired` and deletes the content. A photo that also shows
   somewhere else is taken off the report (`photo.unlinked`) and stays; the
-  rest are removed (`photo.removed`).
+  rest are removed (`photo.removed`). A workspace whose plan has ended is passed
+  over: nobody there could press Keep.
 
 Events: `capture.created`, `capture.media_added`, `capture.status`,
 `capture.kept`, `capture.expired`.
+
+## A workspace's own settings: work orders on or off
+
+`workspace_settings.set {work_orders, on}` keeps one `WorkspaceSettings` node per
+workspace (`backend/maintenance/workspace_settings.py`); a workspace with none uses work
+orders. The deployment's `WORK_MANAGEMENT` is the ceiling: off there, no workspace has
+them. `work_management_on(m)` answers for the workspace of a `Maintenance`, read from
+its graph each time, so two requests, or two workspaces of one daily run, never share an
+answer. Off hides work orders and raises none; nothing is retired or cancelled, so
+turning them on again shows them as they were, and the next daily run raises what is due.
 
 ## Products: design trees and the items built from them
 
