@@ -23,7 +23,7 @@ import { BuildItemModal, DesignReports } from "./ProductPanels.jsx";
 import TreeSummary from "./TreeSummary.jsx";
 import { newPredictionPath } from "../predictions.js";
 import {
-  hoursText, itemPagePath, itemTreePath, itemsBuiltText, productRbds, revText,
+  builtText, hoursText, itemPagePath, itemTreePath, itemsBuiltText, productRbds, revText,
 } from "../products.js";
 import "../views/MaintenanceProducts.css";
 import LoadFailed from "./LoadFailed.jsx";
@@ -166,7 +166,7 @@ function BillOfMaterials({ product }) {
           <>
             <p className="text-muted sm m-0">As designed: what {part.part_number} ({part.name}) is made of.</p>
             <div className="maint-scroll"><StructureTree tree={structure.tree} /></div>
-            <RollupCard structure={structure} design />
+            <RollupCard structure={structure} design designId={product.id} rev={product.rev} />
           </>
         )}
     </Section>
@@ -322,7 +322,7 @@ export default function ProductSummary({ row, version: treeVersion = 0, actions 
   const { product, error } = useProduct(row.key, `${treeVersion}:${version}`);
   const built = useCallback((out) => {
     setBuilding(false);
-    setSaid(`Built ${out.name}: ${out.counts.positions} positions, with the item (serial ${out.serial}) fitted at the top.`);
+    setSaid(builtText(out));
     setVersion((v) => v + 1);
   }, []);
   const facts = error ? <p className="field-error" role="alert">The product didn't load: {error}</p>
@@ -377,7 +377,7 @@ export function ProductPartsList({ productId }) {
         {empty ? <p>Nothing inside {part.part_number} yet: add what goes in it on the part's page, or import a BOM below.</p>
           : <div className="maint-scroll"><StructureTree tree={structure.tree} /></div>}
       </Panel.Section>
-      {!empty && <RollupCard structure={structure} design />}
+      {!empty && <RollupCard structure={structure} design designId={productId} rev={product.rev} />}
     </>
   );
 }

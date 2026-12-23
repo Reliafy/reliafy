@@ -12,6 +12,7 @@ import { answerParts } from "../modelFrame.js";
 import AltResultView from "../components/AltResultView.jsx";
 import FaultTreeResult from "../components/FaultTreeResult.jsx";
 import PredictionResult from "../components/PredictionResult.jsx";
+import MaintainabilityResult from "../components/MaintainabilityResult.jsx";
 import { SELF_HOSTED } from "../firebase.js";
 import { degradationAnswer } from "../degradationFrame.js";
 import DegradationResultView from "../components/DegradationResultView.jsx";
@@ -37,6 +38,7 @@ import DownloadPythonItem from "../components/model/DownloadPythonItem.jsx";
 import { installPrintFit } from "../printFit.js";
 import { rangeLevelText } from "../levels.js";
 import "./Predictions.css";
+import "./Maintainability.css";
 import "./PublicPage.css";
 import Loading from "../components/ui/Loading.jsx";
 import { formatCount, formatFailureChance, formatNumber, formatRange } from "../format.js";
@@ -47,6 +49,9 @@ import { formatDate } from "../dates.js";
 import Callout from "../components/ui/Callout.jsx";
 import FleetStrategyCard from "../components/FleetStrategy.jsx";
 import ForecastPeriods from "../components/ForecastPeriods.jsx";
+import SparesAnswer from "../components/SparesAnswer.jsx";
+import ScrollCue from "../components/ui/ScrollCue.jsx";
+import { sparesTermsText } from "../sparesPlan.js";
 import ResultSummary from "../components/ui/ResultSummary.jsx";
 import Field from "../components/ui/Field.jsx";
 import { TextInput } from "../components/ui/Controls.jsx";
@@ -77,6 +82,7 @@ const KIND_LABEL = {
   alt_models: "Accelerated life model",
   fault_trees: "Fault tree",
   reliability_predictions: "Reliability prediction",
+  maintainability_predictions: "Maintainability prediction",
   reports: "Report",
 };
 
@@ -148,11 +154,18 @@ function FleetView({ a, inApp }) {
       {inApp && f.status === "ok" && (f.strategy?.kind === "age" || f.strategy?.total?.cost) && (
         <FleetStrategyCard forecast={f} note="Shown here and when printed; the report’s shared link leaves this table out." />
       )}
+      {f.status === "ok" && f.spares?.status === "ok" && (
+        <Card className="mt-4" data-testid="shared-spares">
+          <h2>Spares: how many to hold</h2>
+          <p className="text-muted">{sparesTermsText(f.spares, f.period_label)}</p>
+          <SparesAnswer forecast={f} />
+        </Card>
+      )}
       {(a.items || []).length > 0 && (
         <Card className="mt-4">
           <h2>Items</h2>
           {carried && <p className="text-muted">{carried}</p>}
-          <table className="table">
+          <ScrollCue className="table-scroll"><table className="table">
             <thead>
               <tr>
                 <th>Item</th>
@@ -176,7 +189,7 @@ function FleetView({ a, inApp }) {
                 );
               })}
             </tbody>
-          </table>
+          </table></ScrollCue>
         </Card>
       )}
     </>
@@ -207,6 +220,8 @@ export function Body({ collection, a, framed = false, inApp = false }) {
       );
     case "reliability_predictions":
       return <Card><PredictionResult results={a.results} name={a.name} /></Card>;
+    case "maintainability_predictions":
+      return <Card><MaintainabilityResult result={a.results} /></Card>;
     case "degradation_models": {
       const view = <DegradationResultView results={a.results} name={a.name} />;
       // A shared page: the model frame's tabs; a model in a report: the same

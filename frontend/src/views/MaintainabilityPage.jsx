@@ -12,6 +12,7 @@ import {
   deleteMaintainabilityPrediction, getMaintainabilityPrediction, renameMaintainabilityPrediction,
 } from "../api.js";
 import { MAINTAINABILITY_PATH } from "../maintainability.js";
+import { reportHref } from "../reportComposer.js";
 import "./Maintainability.css";
 import Loading from "../components/ui/Loading.jsx";
 
@@ -90,6 +91,11 @@ export default function MaintainabilityPage() {
         primary={<button onClick={editCopy}>Edit a copy</button>}
         menu={
           <>
+            {/* A prediction has no link of its own: a report holds it, to print or share. */}
+            <button type="button" className="ovm-item"
+                    onClick={() => navigate(reportHref({ add: { collection: "maintainability_predictions", artifact_id: doc.id } }))}>
+              Add to a report…
+            </button>
             {!doc.read_only && <button type="button" className="ovm-item" onClick={onRename}>Rename…</button>}
             <button type="button" className="ovm-item danger" onClick={onDelete}>
               {doc.read_only ? "Remove from my list" : "Delete"}

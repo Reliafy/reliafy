@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Plot from "../components/Plot.jsx";
-import { ACCENT, INK, sentence } from "../plotTheme.js";
+import { ACCENT, INK, REFERENCE, sentence } from "../plotTheme.js";
 import Select from "../components/Select.jsx";
 import FleetAlertsCard from "../components/FleetAlertsCard.jsx";
 import { ShareButton } from "../components/ShareDialog.jsx";
@@ -24,6 +24,7 @@ import { unitInText } from "../components/unitText.js";
 import { convertPeriod, horizonCheck, itemsWithoutUsage, periodDays, periodsText, periodWord as periodName, usageInputValue } from "../fleetUsage.js";
 import ScrollCue from "../components/ui/ScrollCue.jsx";
 import FleetSparesCard from "../components/FleetSparesCard.jsx";
+import FleetModelModal from "../components/FleetModelModal.jsx";
 import FleetStrategyCard, { FailureCostField, FleetStrategyFields } from "../components/FleetStrategy.jsx";
 import FleetItemsImport, { runningUnitsLabel, useRunningUnits } from "../components/FleetItemsImport.jsx";
 import { MAX_ITEMS, mergeItems, patchSelected, removeSelected, unitTotal } from "../fleetItemsImport.js";
@@ -123,6 +124,7 @@ export default function FleetForecastPage() {
   const full = usePlaces("fleets").hit; // the Free plan's places: a duplicate needs one
   // The assumptions line opens into its form (#311); a new forecast starts open.
   const [editing, setEditing] = useState(false);
+  const [pickingModel, setPickingModel] = useState(false);
   // Adding items in bulk: "paste", "file" or "model" (the model's running units).
   const [importMode, setImportMode] = useState(null);
   // Rows ticked for a change to many at once (indexes into items).
@@ -137,7 +139,7 @@ export default function FleetForecastPage() {
   const [periodDraft, setPeriodDraft] = useState(null);
   const [periodError, setPeriodError] = useState(null);
   const navigate = useNavigate();
-  const runningUnits = useRunningUnits(id, !!fleet && !fleet.read_only && fleet.model_kind !== "alt");
+  const runningUnits = useRunningUnits(id, !!fleet && !fleet.read_only && fleet.model_kind !== "alt", fleet?.model_id);
 
   const load = () => {
     getFleet(id)
@@ -459,6 +461,12 @@ export default function FleetForecastPage() {
         menu={
           <>
             {!readOnly && <button className="ovm-item" onClick={onRename}>Rename…</button>}
+            {!readOnly && fleet.model_kind === "life" && (
+              <button className="ovm-item" onClick={() => setPickingModel(true)} disabled={dirty}>
+                Change model…
+                {dirty && <span className="ovm-why">Save first: it works out the saved forecast again</span>}
+              </button>
+            )}
             {(!readOnly || fleet.is_sample) && (
               <button className="ovm-item" onClick={onDuplicate} disabled={dirty || !!full}
                       title={dirty || full ? undefined : "A copy to change for another scenario"}>
@@ -481,6 +489,11 @@ export default function FleetForecastPage() {
           )}
         </div>
       </PageHeader>
+
+      {pickingModel && (
+        <FleetModelModal fleet={fleet} unit={unit} onClose={() => setPickingModel(false)}
+                         onDone={(fresh) => { setPickingModel(false); setFleet(fresh); setSettings(fresh.settings || {}); setItems(fresh.items || []); }} />
+      )}
 
       {error && (
         <Callout tone="danger">
@@ -682,9 +695,10 @@ export default function FleetForecastPage() {
                       symmetric: false,
                       array: forecast.per_period.map((v, i) => Math.max(0, (periodBand[i]?.[1] ?? v) - v)),
                       arrayminus: forecast.per_period.map((v, i) => Math.max(0, v - (periodBand[i]?.[0] ?? v))),
-                      color: INK,
+                      color: forecast.per_period.length > 24 ? REFERENCE : INK,
                       thickness: 1,
-                      width: 3,
+                      // Past two years of months they run into each other (a black wall on a phone): no caps, and lighter.
+                      width: forecast.per_period.length > 24 ? 0 : 3,
                     },
                     customdata: periodBand,
                     hovertemplate: "%{y:.2f} expected (likely %{customdata[0]}–%{customdata[1]})<extra></extra>",

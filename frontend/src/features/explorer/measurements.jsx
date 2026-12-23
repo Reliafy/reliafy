@@ -7,7 +7,7 @@ import { exportFilename } from "../../rcmImport.js";
 import { saveText } from "../../sparesPlan.js";
 import { ColumnChooser } from "../../components/RcmWorksheet.jsx";
 import { liveKids, viewOnlyReason } from "../../treeRowMenu.js";
-import { isDesignScope } from "../../products.js";
+import { designRev as revisionOf, isDesignScope } from "../../products.js";
 
 // What a measurement row's menu does (and `viewOnly`, `designScope` and `kids`, which the other tabs' menus read).
 export function useMeasurementActions(scope) {
@@ -15,6 +15,7 @@ export function useMeasurementActions(scope) {
 
   const viewOnly = viewOnlyReason(activeTeam);
   const designScope = isDesignScope(data, root);
+  const designRev = revisionOf(data, root);
   const kids = useMemo(() => liveKids(data?.positions), [data]);
   // A measurement row's ⋯ (the Measurements tab).
   // A measurement row's details spread across the table, the tree kept (as an
@@ -43,7 +44,7 @@ export function useMeasurementActions(scope) {
     else if (id === "move") setMeasModal({ kind: "move", item: row.item });
     else if (id === "retire") retireMeasurement(confirm, row, (text) => { say(text); meas.load(); });
   };
-  Object.assign(scope, { viewOnly, designScope, kids, openMeas, measAdd, measAction });
+  Object.assign(scope, { viewOnly, designScope, designRev, kids, openMeas, measAdd, measAction });
 }
 
 // The Measurements tab's table.

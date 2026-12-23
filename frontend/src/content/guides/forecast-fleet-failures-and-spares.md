@@ -100,7 +100,9 @@ replacements against fleet hours, use **Stock to hold** in the Calculator of a
   the stock you hold now, the card says the chance it runs out and how many to
   order.
 - **Repairable: failed ones are repaired and come back** — for rotable parts,
-  with the **Repair turnaround**.
+  with the **Repair turnaround** in place of the lead time. The answer is then
+  the **Pool** to own, and **Sent for repair over the forecast** counts the
+  parts that come out, not parts to buy.
 
 Press **Save & forecast**. For the delivery trucks with a two-month lead time,
 the tiles read **Hold: 11** (the stock that covers the 2-month lead time at a
@@ -275,6 +277,12 @@ to four forecasts. Lead times and service levels compare the same way. **Export
 CSV** includes every period and every year with their ranges. The replacement
 age itself comes from
 [find the optimal replacement interval](/guides/optimal-replacement-interval).
+
+When the life is refitted later, with six more months of removals say, choose
+**Change model…** in the same menu and pick the new one: the items, usage and
+spares settings stay, and the page says what the model was, what it is now and
+the last figure. Only lives in the forecast's unit are offered. (Refitting the
+same saved model needs nothing here: its forecasts follow it.)
 
 Forecasts that count first failures only, or every failure of repairable
 items, show their years too, and take a **Cost of a failure** under **Change

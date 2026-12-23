@@ -9,7 +9,7 @@ import { ErrorNotice } from "./StorageCap.jsx";
 import { isCapRefusal } from "../plan.js";
 import { sig } from "../libraryModels.js";
 import {
-  VISIBILITY_LABEL, countsText, dataLine, entryAnchor, entryTags, filterEntries, modelBasis, modelHeadline, previewRowsText,
+  VISIBILITY_LABEL, countsText, dataLine, entryAnchor, entryTags, filterEntries, entrySource, modelBasis, modelHeadline, previewRowsText,
   usedLinks,
 } from "../libraries.js";
 import "../views/LibraryPages.css";
@@ -268,6 +268,7 @@ function EntryRow({ libraryId, entry, open, onToggle, onJump, signedIn, canEdit,
       ) : (
         <p className="lib-entry-line">{dataLine(entry.data)}</p>
       )}
+      {entrySource(entry) && <p className="lib-entry-line text-muted sm">From: {entrySource(entry)}</p>}
       <div className="lib-entry-actions">
         <UseEntry libraryId={entry.library_id || libraryId} entry={entry} signedIn={signedIn} />
       </div>

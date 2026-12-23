@@ -455,7 +455,10 @@ def _and(words: list[str]) -> str:
 # ---- snapshots ---------------------------------------------------------------------------------
 
 def basis_text(collection: str, mdoc: dict, entry_source: str = "") -> str:
-    """Where a model came from, in plain words (never a gap: a model needn't be fitted to data)."""
+    """Where a model came from, in plain words (never a gap: a model needn't be fitted to data).
+    ``entry_source``: what its owner said when adding it; one fitted to data says both."""
+    if entry_source and mdoc.get("dataset_id"):
+        return f"{basis_text(collection, mdoc)}: {entry_source}"
     if entry_source:
         return f"From a published source: {entry_source}"
     r = mdoc.get("results") or {}

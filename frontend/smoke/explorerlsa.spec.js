@@ -7,7 +7,8 @@
 // design has What it needs too (no packaging there), and its links stay on the product's page.
 // At 400 px nothing scrolls sideways. Each test makes its own small plant through the API.
 import { test, expect, open, expectHealthy, postOk } from "./health.js";
-import { subItem } from "./explorer.js";
+import { readFileSync } from "node:fs";
+import { headItem, subItem } from "./explorer.js";
 
 const M = "/api/maintenance";
 const SHOTS = process.env.SMOKE_SHOTS_DIR || "";
@@ -60,6 +61,99 @@ test("Package the tasks… on a level makes every draft; each package sits where
   await expect(pkgRows).toHaveCount(2);
   await shot(page, "lsa-package-made");
   await expectHealthy(page, problems, { label: "Package the tasks, made" });
+});
+
+// The tasks as files to hand over: a row a task, a row for each thing a task needs, and each tool once.
+test("the heading's menu exports the tasks, what each needs one per row, and the support equipment", async ({ page, request, problems }) => {
+  const tag = `x${Date.now()}`;
+  const set = await postOk(request, `${M}/positions`, { name: `Transfer skid ${tag}` });
+  for (const n of [1, 2]) {
+    const pump = await postOk(request, `${M}/positions`, { name: `Pump set ${n} ${tag}`, parent_id: set.id });
+    const task = await postOk(request, `${M}/positions/${pump.id}/tasks`, { name: `Replace coupling ${tag}`, interval: 12, unit: "months" });
+    const needs = await request.patch(`${M}/tasks/${task.id}`, { data: { resources: {
+      labour: [{ trade: "Fitter", people: 1, hours: 1.5 }], tools: [{ name: "Alignment kit" }, { name: "Torque wrench" }],
+      consumables: [{ name: "Grease", qty: 0.2, unit: "kg", cost: 4 }] } } });
+    expect(needs.ok(), await needs.text()).toBeTruthy();
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${set.id}&sel=${set.id}&tab=maintenance`);
+  await expect(nameRow(page, `Pump set 2 ${tag}`)).toBeVisible();
+  const file = async (name) => {
+    const item = await headItem(page, name);
+    const [download] = await Promise.all([page.waitForEvent("download"), item.click()]);
+    return { name: download.suggestedFilename(), rows: readFileSync(await download.path(), "utf8").trim().split("\n") };
+  };
+  const tasks = await file("Export CSV");
+  expect(tasks.rows).toHaveLength(3);
+  expect(tasks.rows[1]).toContain(",Fitter,"); // the trade its labour names
+  const needs = await file("Export needs, one per row");
+  expect(needs.name).toBe(`Transfer skid ${tag} Maintenance needs.csv`);
+  expect(needs.rows).toHaveLength(1 + 2 * 4);
+  const tools = await file("Export support equipment");
+  expect(tools.rows.slice(1).map((r) => r.split(",").slice(0, 3))).toEqual([["Alignment kit", "1", "2"], ["Torque wrench", "1", "2"]]);
+  await expectHealthy(page, problems, { label: "Maintenance exports" });
+});
+
+// The trace from a part to the work that uses it, and the ways in and out of a part.
+test("a part says which tasks use it and for what, an item's part opens the part, and a new part is made where it's listed", async ({ page, request, problems }) => {
+  const tag = `u${Date.now()}`;
+  const product = await postOk(request, `${M}/products`, { name: `Skid ${tag}`, part_number: `SK-${tag}`, rev: "A" });
+  const pump = await postOk(request, `${M}/positions`, { name: `Pump set ${tag}`, parent_id: product.id });
+  const part = await postOk(request, `${M}/parts`, { part_number: `CE-${tag}`, name: "Coupling element" });
+  const task = await postOk(request, `${M}/positions/${pump.id}/tasks`, { name: `Replace coupling ${tag}`, interval: 12, unit: "months" });
+  await request.patch(`${M}/tasks/${task.id}`, { data: { resources: { spares: [{ part_id: part.id, qty: 1 }] } } });
+  const built = await postOk(request, `${M}/products/${product.id}/build`, { serial: `S-${tag}`, dry_run: false, date_unknown: true });
+  await open(page, `/asset-register/items/${built.item.id}`);
+  await page.getByRole("link", { name: `SK-${tag}` }).click();
+  await expect(page).toHaveURL(new RegExp(`/asset-register/parts/${product.part.id}$`));
+  await open(page, `/asset-register/parts/${part.id}`);
+  await page.getByRole("link", { name: `Replace coupling ${tag}` }).first().click(); // the design's task
+  await expect(page).toHaveURL(new RegExp(`/products/${product.id}\\?.*mtask=${task.id}`));
+  await expect(nameRow(page, `Replace coupling ${tag}`)).toBeVisible();
+  await open(page, `/asset-register/positions/${pump.id}`);
+  await page.getByRole("button", { name: "Add part" }).click();
+  const dialog = page.getByRole("dialog", { name: `Add a part to Pump set ${tag}` });
+  await dialog.getByRole("combobox", { name: "Part", exact: true }).click();
+  await page.getByRole("option", { name: "New part…" }).click();
+  await dialog.getByLabel("Part number").fill(`NP-${tag}`);
+  await dialog.getByLabel("Name", { exact: true }).fill("Seal kit");
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText(`NP-${tag}`).first()).toBeVisible();
+  // The same on a part's own structure.
+  await open(page, `/asset-register/parts/${part.id}`);
+  await page.getByRole("button", { name: "Add a part", exact: true }).click();
+  const inside = page.getByRole("dialog", { name: `Add a part to CE-${tag}` });
+  await inside.getByRole("combobox", { name: "Part", exact: true }).click();
+  await page.getByRole("option", { name: "New part…" }).click();
+  await inside.getByLabel("Part number").fill(`SP-${tag}`);
+  await inside.getByLabel("Name", { exact: true }).fill("Spider");
+  await inside.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(inside).toHaveCount(0);
+  await expect(page.getByText(`SP-${tag}`).first()).toBeVisible();
+  await expectHealthy(page, problems, { label: "a part's uses" });
+});
+
+// A design's file says which revision it is, also straight after the revision is made (no reload between).
+test("a product's exports are named with its revision, the new one as soon as it's saved", async ({ page, request, problems }) => {
+  const tag = `r${Date.now()}`;
+  const product = await postOk(request, `${M}/products`, { name: `Skid ${tag}`, part_number: `SK-${tag}`, rev: "A" });
+  await postOk(request, `${M}/positions/${product.id}/tasks`, { name: `Look over ${tag}`, interval: 1, unit: "months" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/products/${product.id}`);
+  const exported = async () => {
+    await page.getByRole("tab", { name: "Maintenance" }).click();
+    await expect(nameRow(page, `Skid ${tag}`)).toBeVisible();
+    const item = await headItem(page, "Export CSV");
+    const [download] = await Promise.all([page.waitForEvent("download"), item.click()]);
+    return download.suggestedFilename();
+  };
+  expect(await exported()).toContain(`Skid ${tag} rev A`);
+  await open(page, `/products/${product.id}?apply=${product.id}&applyrev=1`);
+  await page.getByLabel("Revision", { exact: true }).fill("B");
+  await page.getByRole("button", { name: "Save the revision" }).click();
+  await expect(page.getByText("The design is on revision B now.")).toBeVisible();
+  expect(await exported()).toContain(`Skid ${tag} rev B`);
+  await expectHealthy(page, problems, { label: "exports by revision" });
 });
 
 test("Next due follows a task's first due date (start)", async ({ page, request, problems }) => {

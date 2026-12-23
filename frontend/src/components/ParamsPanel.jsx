@@ -18,17 +18,17 @@ import Card from "./ui/Card.jsx";
 // Build a model from known parameters — no data. For handbook values, a figure
 // from a report, or a fit done elsewhere. Produces reliability functions and
 // life metrics (no probability plot). Rendered as a page panel; calls
-// ``onCreated`` with the saved model and ``onCancel`` to back out.
-export default function ParamsPanel({ onCreated, onCancel, onPerDemand, initialName = "" }) {
+// ``onCreated`` with the saved model and ``onCancel`` to back out. ``asRate``: opens on a constant failure rate.
+export default function ParamsPanel({ onCreated, onCancel, onPerDemand, initialName = "", asRate = false }) {
   const [dists, setDists] = useState([]);
   // Failures in a running time from a prediction's field comparison (?failures=11&hours=9100000): filled in, as a
   // constant rate.
   const [seen] = useState(() => (positiveAsk("failures") && positiveAsk("hours")
     ? { failures: positiveAsk("failures"), time: positiveAsk("hours"), stopped: false } : null));
-  const [distribution, setDistribution] = useState(seen ? "exponential" : "weibull");
+  const [distribution, setDistribution] = useState(seen || asRate ? "exponential" : "weibull");
   const [values, setValues] = useState({}); // { paramName: string }
   // An exponential's figure (#1010): an MTBF first (what a data sheet gives), or a failure rate.
-  const [expAs, setExpAs] = useState(seen ? "counts" : "mtbf");
+  const [expAs, setExpAs] = useState(seen ? "counts" : asRate ? "rate" : "mtbf");
   // ...or the failures seen in a total running time, which bound the rate exactly.
   const [counts, setCounts] = useState(seen || NO_COUNTS);
   const [extras, setExtras] = useState({}); // { gamma|p|f0: string }

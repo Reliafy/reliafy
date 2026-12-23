@@ -31,6 +31,7 @@ const LINK_KIND = {
   alt_models: "Accelerated life model",
   fault_trees: "Fault tree",
   reliability_predictions: "Reliability prediction",
+  maintainability_predictions: "Maintainability prediction",
   degradation_models: "Degradation model",
   rbds: "Block diagram",
   strategy_analyses: "Strategy analysis",

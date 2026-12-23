@@ -33,7 +33,8 @@ export function buildHead(scope) {
     const more = list.filter((it) => !it.separator && !ids.has(it.id))
       .map((it) => ({ ...it, add: false, ...(it.disabled && !it.reason ? { reason: it.title || "Not available for this row." } : {}) }));
     // Every account has the full pages: each shows what the account can use (RolesProvider useCmms).
-    const page = fullPagePath(row);
+    // A product's page is its design's own full page (an asset's page would offer to fit and order work on it).
+    const page = designScope && row.key === root ? null : fullPagePath(row);
     const items = explorerRowMenu(row, [...own, ...more, ...(page ? [{ id: "open-full", label: "Open the full page", to: page }] : [])], { tree: treeChangesOf(row) });
     const bind = (it) => (it.separator ? it : {
       ...it, onSelect: it.onSelect || (it.to ? undefined : () => rowAction(row, it.id)), ...(it.items ? { items: it.items.map(bind) } : {}),

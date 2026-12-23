@@ -240,7 +240,7 @@ export const ROLES = [
   },
   {
     id: "logistics", label: "Supportability / logistics",
-    entries: ["assets", "products", "decisions", "modelling", "libraries", "reports"],
+    entries: ["assets", "products", "maintenance", "decisions", "modelling", "libraries", "reports"],
     home: ["spares", "due"],
   },
   {

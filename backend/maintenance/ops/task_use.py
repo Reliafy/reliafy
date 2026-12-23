@@ -1092,7 +1092,10 @@ class TaskUseOps:
         for pid, depth in order[:limit]:
             out.append({"id": pid, "name": names[pid], "depth": depth,
                         "description": descriptions.get(pid, ""), **self._position_rcm(index, pid)})
+        design = self._design_root_of(position_id)
         return {"position": {"id": root["id"], "name": root["name"], "tag": root.get("tag") or "",
+                             # A product's design: the revision this is, for what's printed and handed over.
+                             **({"rev": design["design"].get("rev") or ""} if design else {}),
                              "inside": [a["name"] for a in self._position_path(position_id) if a["kind"] == "Position"]},
                 "today": self.today(), "scope": scope, "positions": out,
                 "truncated": truncated, "total_positions": len(order)}

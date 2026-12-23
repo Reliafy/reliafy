@@ -52,8 +52,8 @@ the other items under **Sections** with **Add an item**: type part of a name in
 the search box or pick a kind (each item shows its kind and when it was saved),
 then **Add**. **Rename** gives an item of yours a clearer name on the spot.
 A report can hold models of every kind (accelerated life included), block
-diagrams, fault trees, reliability predictions, forecasts, analyses and
-datasets. Give each an optional note, reorder them with the arrows, then
+diagrams, fault trees, reliability and maintainability predictions, forecasts,
+analyses and datasets. Give each an optional note, reorder them with the arrows, then
 **Save report**. On the shared page a model leads with its answer line: its
 figures and bounds, labelled.
 

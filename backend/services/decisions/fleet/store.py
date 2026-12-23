@@ -17,6 +17,7 @@ from backend.services import models as models_service
 from backend.services import recurrent as recurrent_service
 from backend.services import time_zones
 from backend.services.access import list_query as _list_query
+from backend.units import normalize_unit, unit_in_text
 
 from backend.services.decisions.fleet.validation import (
     ESTIMATE_KEYS,
@@ -142,6 +143,36 @@ def rename_fleet(db, fleet_id: str, name: str, owner_id: str) -> Fleet:
         {"_id": fleet_id, "owner_id": owner_id},
         {"$set": {"name": name, "updated_at": fleet.updated_at}},
     )
+    return fleet
+
+
+def change_model(db, fleet_id: str, model_id: str, owner_id: str) -> Fleet:
+    """The same forecast (its items, settings and spares) worked out from another saved life: a refit
+    with six more months of data, saved as a model of its own. Only from one plain life to another
+    counted in the same unit: the items' use and rates are in it, and a model with covariates or a
+    repairable one needs other things of each item."""
+    fleet = get_fleet(db, fleet_id, owner_id)
+    if fleet is None or fleet.owner_id != owner_id:
+        raise FleetNotFound(fleet_id)
+    model = models_service.get_model(db, model_id, owner_id)
+    if model is None:
+        raise FleetValidationError("Non-repairable model not found.")
+    results = model.results or {}
+    if results.get("kind") in NOT_ONE_LIFE_KINDS:
+        raise FleetValidationError(NOT_ONE_LIFE)
+    if fleet.model_kind != "life" or results.get("kind") == "regression":
+        raise FleetValidationError("Only a forecast on a plain life can change to another one. For a model with "
+                                   "covariates, an accelerated life or a repairable model, make a new forecast.")
+    now = models_service.get_model(db, fleet.model_id, owner_id)
+    was = normalize_unit((now.results or {}).get("unit")) if now is not None else None
+    unit = normalize_unit(results.get("unit"))
+    if was and unit and was != unit:
+        raise FleetValidationError(f"{model.name} is in {unit_in_text(results.get('unit'))} and this forecast's items "
+                                   f"are in {unit_in_text(now.results.get('unit'))}: make a new forecast with it.")
+    fleet.model_id = model_id
+    fleet.updated_at = access.next_updated_at(fleet.updated_at)
+    db.fleets.update_one({"_id": fleet_id, "owner_id": owner_id},
+                         {"$set": {"model_id": model_id, "updated_at": fleet.updated_at}})
     return fleet
 
 

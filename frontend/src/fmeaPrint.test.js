@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { printMeta, printTable } from "./fmeaPrint.js";
+import { printLabel, printMeta, printTable } from "./fmeaPrint.js";
 
 const mode = (id, text, s, o, d, ap, more = {}) => ({ id, text, severity: s, occurrence: o, detection: d, ap, rpn: s * o * d, ...more });
 const sheet = {
@@ -16,6 +16,14 @@ const sheet = {
   ] }],
 };
 const names = (t) => t.rows.map((r) => r.cells[t.columns.indexOf("Failure mode")]);
+
+test("the printed worksheet has the end effect, after the local and next higher ones", () => {
+  const made = printTable({ ...sheet, positions: [{ ...sheet.positions[0], functions: [{ id: "f", text: "Move water", failures: [], modes: [
+    mode("a", "Seal leaks", 4, 4, 3, "L", { effects: "Tanker waits", effect_local: "Fuel weeps", effect_next: "Pump stopped" })] }] }] });
+  const heads = made.columns.map(printLabel);
+  assert.deepEqual(heads.slice(heads.indexOf("Local effect")).slice(0, 3), ["Local effect", "Next higher effect", "End effect"]);
+  assert.ok(made.rows[0].cells.includes("Tanker waits"));
+});
 
 test("the printed worksheet keeps the columns somebody filled in, and says which it left out", () => {
   const t = printTable(sheet);
@@ -41,4 +49,5 @@ test("an account with the FME(C)A alone has no functional failure column to be t
 test("the line under the heading: where it is, its tag and the day, with nothing left dangling", () => {
   assert.equal(printMeta(sheet, "22 Dec 2026"), "In Karri Flat pumping station · Tag PS-1 · 22 Dec 2026");
   assert.equal(printMeta({ position: { name: "Pump" } }, null), "");
+  assert.equal(printMeta({ position: { name: "FT-90", rev: "B" } }, "22 Dec 2026"), "Revision B · 22 Dec 2026");
 });

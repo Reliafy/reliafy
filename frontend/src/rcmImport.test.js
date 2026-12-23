@@ -6,7 +6,7 @@ const F = FMEA_HEADER.length;
 // A row's cells by column name.
 const cells = (row, ...names) => names.map((h) => row[EXPORT_HEADER.indexOf(h)]);
 const HEAD = ["Position", "Function", "Performance standard", "Standard working", "Functional failure", "Caused by (below)", "Failure mode", "Effects", "Consequence"];
-const TAIL = ["Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found", "Evidence check", "Failure mode notes"];
+const TAIL = ["Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found", "Evidence check", "Failure mode notes", "Evidence", "What the evidence shows"];
 
 test("the preview's counts in words: what it adds, and what's there already", () => {
   assert.deepEqual(importSummary({ functions: 2, failures: 3, modes: 4, tasks: 1, functions_existing: 0 }), {
@@ -54,7 +54,8 @@ const WS = {
                   decision: { outcome: "on_condition", task: "Walk the belt", interval: 1, interval_unit: "weeks",
                               status: "unevidenced" } },
                 { id: "m2", text: "=Bearing seizes", consequence: "non_operational",
-                  decision: { outcome: "rtf", rtf_basis: "random", task: "Replace when it fails", status: "contradicted" } },
+                  decision: { outcome: "rtf", rtf_basis: "random", task: "Replace when it fails", status: "contradicted",
+                              artifact_name: "Bearing life", summary: "Wear-out, not random." } },
               ],
             },
             { id: "x2", text: "Moves too little", modes: [] },
@@ -74,11 +75,13 @@ test("a position's RCM as rows named as the import reads them", () => {
   // The FME(C)A's columns sit between Consequence and Decision (blank here).
   assert.deepEqual(cells(rows[2], ...HEAD), ["Plant › Conveyor C-2", "Move grain", "40 t/h", "", "Moves no grain", "Conveyor drive › No torque", "Belt torn", "Line stops",
     "Operational"]);
-  assert.deepEqual(cells(rows[2], ...TAIL), ["On condition", "", "Walk the belt", 1, "weeks", "", "", "Severity 7"]);
+  assert.deepEqual(cells(rows[2], ...TAIL), ["On condition", "", "Walk the belt", 1, "weeks", "", "", "Severity 7", "", ""]);
   assert.deepEqual(cells(rows[2], ...FMEA_HEADER), FMEA_HEADER.map(() => ""));
   assert.equal(EXPORT_HEADER.indexOf("Decision"), EXPORT_HEADER.indexOf("Consequence") + F + 1);
   assert.deepEqual(cells(rows[3], "Consequence", ...TAIL.slice(0, 7)), ["Non-operational", "Run to failure", "random", "Replace when it fails", "", "",
     "", "Contradicted"]);
+  // What's linked to a decision, and what it shows, go with it.
+  assert.deepEqual(cells(rows[3], "Evidence", "What the evidence shows"), ["Bearing life", "Wear-out, not random."]);
   assert.deepEqual(cells(rows[4], ...HEAD.slice(1, 7)), ["Move grain", "40 t/h", "", "Moves too little", "", ""]); // a failure with no modes
   assert.deepEqual(cells(rows[5], ...HEAD.slice(1, 7)), ["Stop on the lanyard", "", "", "", "", ""]); // a function with no failures
   assert.deepEqual(positionRcmRows(null), [EXPORT_HEADER]);
@@ -113,6 +116,7 @@ test("the CSV keeps a formula-looking cell as text, and the file is named after 
   assert.equal(exportFilename("Conveyor C-2"), "Conveyor C-2 RCM.csv");
   assert.equal(exportFilename('Pump "A" / B'), "Pump A B RCM.csv");
   assert.equal(exportFilename(""), "Position RCM.csv");
+  assert.equal(exportFilename("FT-90", { what: "Maintenance", rev: "B/2" }), "FT-90 rev B 2 Maintenance.csv");
 });
 
 test("the Standard working column stays blank: a function's notes hold the working, quoted with their line breaks", () => {
@@ -141,7 +145,7 @@ test("a failure mode with several tasks is one row per task, the first carrying 
   assert.equal(rows.length, 3);
   assert.deepEqual(cells(rows[1], ...HEAD.slice(6), ...TAIL.slice(0, 5)), ["Acid under-dosed", "pH climbs", "Operational", "On condition", "", "Weekly pH check", 1, "weeks"]);
   assert.deepEqual(cells(rows[2], ...HEAD, ...TAIL), ["Pool", "Keep the water balanced", "pH 7.2-7.8", "", "pH above 7.8", "", "Acid under-dosed", "",
-    "", "Replace at age", "", "Replace the acid pump", 24, "months", "", "", ""]);
+    "", "Replace at age", "", "Replace the acid pump", 24, "months", "", "", "", "", ""]);
   assert.equal(rows[2].length, EXPORT_HEADER.length);
 });
 
@@ -190,6 +194,10 @@ test("the FME(C)A's columns: scores, effects, the action, the criticality figure
   assert.deepEqual([at(rows[2], "Functional failure"), at(rows[2], "Failure mode")], ["No thrust", "Prop breaks"]);
   assert.deepEqual(FMEA_HEADER.map((h) => at(rows[1], h)), ["Dust", "Shaft locks", "Thrust lost", "Vibration", 9, 4, 6, 216, "High", "Seal the bearing", "Design",
     "2026-12-01", "In progress", 8e-5, "hours", "From own data", 0.5, 1, 100, 0.004, "I"]);
+  // A product of four figures, without floating point's tail: 0.012, not 0.012000000000000002.
+  const long = positionRcmRows({ positions: [{ id: "p", name: "UAV", depth: 0, unassigned: [], functions: [
+    { id: "f", text: "Provide thrust", failures: [], modes: [{ ...m, cm: 0.012000000000000002 }] }] }] });
+  assert.equal(at(long[1], "Mode criticality"), 0.012);
   // Not scored: RPN, AP and Cm blank, never 0 or NaN.
   assert.deepEqual(["Severity", "RPN", "Action priority", "Mode criticality"].map((h) => at(rows[2], h)), ["", "", "", ""]);
   assert.equal(exportFilename("UAV", { what: "FMECA", ext: "xlsx" }), "UAV FMECA.xlsx");

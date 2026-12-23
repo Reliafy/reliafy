@@ -594,6 +594,31 @@ trade, tools, spares, consumables: what a visit brings). The app's routes are
 `GET /api/maintenance/tasks/{id}/lsa` (the task, the failure modes it serves,
 and the points, channels and parts its lines can pick from).
 
+With a token, `get.position` gives each task on a position with its `resources`. One row for each thing
+a task needs, for a whole product or asset (the Maintenance tab's **Export needs, one per row** is the
+same table as a file):
+
+```python
+from reliafy import Client
+
+client = Client()
+
+def tasks_below(position_id):
+    here = client.call("maintenance", "get.position", id=position_id)
+    yield from ((here["name"], task) for task in here["tasks"])
+    for child in here["children"]:
+        yield from tasks_below(child["id"])
+
+skid = next(p for p in client.call("maintenance", "list.products")["products"] if p["name"].startswith("FT-90"))
+for where, task in tasks_below(skid["id"]):
+    needs = task["resources"]
+    for x in needs["labour"]:
+        print(where, task["name"], "labour", x["trade"], x["people"] * x["hours"], "h", sep=",")
+    for kind in ("tools", "spares", "consumables"):
+        for x in needs[kind]:
+            print(where, task["name"], kind, x["name"], x.get("qty", 1), x.get("unit", "each"), sep=",")
+```
+
 When a calendar task first falls due is its `start`: `tasks.create`,
 `tasks.update` and `failure_modes.add_task` take `start` (a date like
 `2027-10-01`), and the task falls due then and every interval after (a
@@ -731,7 +756,7 @@ position it was made on (its hours counter) and `asset` the tree its tasks are
 on. `GET /api/maintenance/task-table?position_id=` (or
 `location_id=`) is the Explorer's Maintenance › Tasks and What it needs: every task there and on
 everything below it at any depth, one row each, with where it lives (`subject.within`), its failure
-modes, kind, interval, trade, next due and package. `within=` (a position or place: the asset
+modes, kind, interval, trade, next due, package and `resources` (its LSA record). `within=` (a position or place: the asset
 opened) lists only what's inside that asset; given alone, it lists the whole asset (the
 Explorer's Maintenance tab draws them as a tree).
 

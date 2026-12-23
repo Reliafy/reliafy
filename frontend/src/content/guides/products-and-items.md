@@ -51,7 +51,9 @@ under **⋯** at the end of the row):
   - **Built items**: the items built from it, with **Build an item…**: give
     the serial, the revision and the day it was built (or tick **Date
     unknown**; until you do, **Check** stays greyed and says so beside it),
-    check the positions it will make, then build. The item is
+    check the positions it will make, then build. For several built on the
+    same day, give their serials one per line, or a run such as *ET4-001 to
+    ET4-004* (up to 50 at a time). The item is
     fitted new on that day, so its age and its tasks count from it.
     To fit its parts, open the built item and use **Fit every empty
     position…** on its Summary: a new item in every empty position, on the
@@ -61,7 +63,9 @@ under **⋯** at the end of the row):
     an item's own tree, not on the design.
   - **Bill of materials**: the parts list: the product's part and what it's
     made of, as designed, with the quantities rolled up (no stock: stock is
-    kept for assets). **Change it…** opens the part's page.
+    kept for assets). **Change it…** opens the part's page. **Export CSV**
+    gives every part with its level, how many go into one, its cost and what
+    the design's tasks use of it in a year: the start of a provisioning list.
   - **Analyses of this design**: the product's RBDs, **Make an RBD from this
     structure**, and a reliability prediction from its parts list. The RBD's
     blocks take each position's model in use (or its class's, or its

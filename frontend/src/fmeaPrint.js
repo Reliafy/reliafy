@@ -12,6 +12,9 @@ const PRIORITY = { High: 3, Medium: 2, Low: 1 };
 
 export const ORDERS = [{ value: "tree", label: "As in the tree" }, { value: "first", label: "Highest first" }];
 
+// The export's "Effects" is the end effect: beside the local and next higher ones it says so.
+export const printLabel = (h) => (h === "Effects" ? "End effect" : h);
+
 const cell = (row, h) => row[EXPORT_HEADER.indexOf(h)];
 const filled = (v) => v != null && v !== "";
 
@@ -33,7 +36,8 @@ export function printTable(sheet, order = "tree") {
     rows = rows.filter((r) => cell(r, "Failure mode")).sort((a, b) => rank(b) - rank(a));
   }
   // An account with the FME(C)A alone writes no functional failures (the RCM's level).
-  const heads = [...PLACE, ...FMEA_HEADER].filter((h) => !(sheet?.fmea_only && h === "Functional failure"));
+  const own = FMEA_HEADER.flatMap((h) => (h === "Next higher effect" ? [h, "Effects"] : [h]));
+  const heads = [...PLACE, ...own].filter((h) => !(sheet?.fmea_only && h === "Functional failure"));
   const columns = heads.filter((h) => ALWAYS.has(h) || rows.some((r) => filled(cell(r, h))));
   return {
     columns,
@@ -42,9 +46,9 @@ export function printTable(sheet, order = "tree") {
   };
 }
 
-// The line under the heading: where the position sits and its tag, then the day.
+// The line under the heading: where the position sits, its tag and the design's revision, then the day.
 export function printMeta(sheet, day) {
   const at = sheet?.position || {};
-  return [at.inside?.length ? `In ${at.inside.join(" › ")}` : null, at.tag ? `Tag ${at.tag}` : null, day || null]
+  return [at.inside?.length ? `In ${at.inside.join(" › ")}` : null, at.tag ? `Tag ${at.tag}` : null, at.rev ? `Revision ${at.rev}` : null, day || null]
     .filter(Boolean).join(" · ");
 }

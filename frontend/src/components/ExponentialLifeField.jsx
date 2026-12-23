@@ -27,7 +27,7 @@ export default function ExponentialLifeField({ value = "", as = "mtbf", onChange
   const flip = as === "rate" ? "mtbf" : "rate";
   return (
     <div className="exp-life">
-      <Field label={exponentialLabel(as, unit)} help={other || null}>
+      <Field label={exponentialLabel(as, unit)} help={other || (as === "rate" && !value ? "Its own words are read too: 40 per million hours, 412 FIT." : null)}>
         <TextInput inputMode="decimal" value={value} onChange={(e) => onChange({ value: e.target.value, as })} />
       </Field>
       <Button variant="link" size="sm" className="exp-life-switch" onClick={() => onChange({ value: "", as: flip })}>

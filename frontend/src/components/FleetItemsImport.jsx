@@ -32,14 +32,15 @@ export function runningUnitsLabel(units) {
     : `Use the ${n} still-running unit${n === 1 ? "" : "s"} from this model's data`;
 }
 
-export function useRunningUnits(fleetId, enabled) {
+// modelId: asked again when the forecast changes to another model (the units are its data's).
+export function useRunningUnits(fleetId, enabled, modelId = null) {
   const [units, setUnits] = useState(null);
   useEffect(() => {
     if (!enabled) return undefined;
     let live = true;
     getFleetRunningUnits(fleetId).then((u) => live && setUnits(u)).catch(() => live && setUnits(null));
     return () => { live = false; };
-  }, [fleetId, enabled]);
+  }, [fleetId, enabled, modelId]);
   return units;
 }
 

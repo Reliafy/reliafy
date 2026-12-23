@@ -620,3 +620,11 @@ def test_build_date_dates_the_item_and_its_positions(m):
     before = m.s.snapshot()
     m.s.rebuild()
     assert m.s.snapshot() == before
+
+
+def test_a_designs_rcm_read_says_its_revision_and_an_assets_does_not(m):
+    """What's printed and handed over from a design names the revision it is."""
+    design = m.create_product("Skid", part_number="SK-1", rev="B")["id"]
+    pump = m.create_position("Pump set", parent_id=design)["id"]
+    assert m.rcm_worksheet(design)["position"]["rev"] == "B" == m.rcm_worksheet(pump)["position"]["rev"]
+    assert "rev" not in m.rcm_worksheet(m.create_position("Plant")["id"])["position"]

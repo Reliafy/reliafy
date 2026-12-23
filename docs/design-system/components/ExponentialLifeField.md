@@ -20,4 +20,4 @@ One figure in a shared `Field`, the **MTBF** by default, labelled with its unit 
 
 ## Words
 
-The box takes a figure with its own words too ("412 FIT", "35 per million hours", "12 years"). Never change the number for the user. Say what the figure means in both terms ("2,500 failures every flight hour is an MTBF of 0.0004 flight hours: it fails more than once an hour"), then offer the other reading.
+The box takes a figure with its own words too ("412 FIT", "35 per million hours", "12 years"); an empty failure-rate box says so under it, since a supplier's rate is rarely given per hour. Never change the number for the user. Say what the figure means in both terms ("2,500 failures every flight hour is an MTBF of 0.0004 flight hours: it fails more than once an hour"), then offer the other reading.

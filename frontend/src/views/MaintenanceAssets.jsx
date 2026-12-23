@@ -17,6 +17,7 @@ import {
   ASSET_TYPES, NOT_PLACED_PATH, assetNameText, assetOpenPath, assetRows, assetsSummary, dueText, itemHitText, openWorkPath,
   placePath, strayPositions,
 } from "../maintenanceAssets.js";
+import { pickAssetText } from "../explorerTabs.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { useCmms } from "../RolesProvider.jsx";
 import { DUE_HORIZON_KEY, dueDays, dueHorizonOf, dueWithinText } from "../maintenanceOrders.js";
@@ -178,7 +179,7 @@ export default function MaintenanceAssets() {
     <>
       <RegisterList
         title="Assets"
-        purpose={fromExplorer != null ? "Pick an asset to open it in the Explorer. Each asset opens on its own."
+        purpose={fromExplorer != null ? pickAssetText(fromExplorer)
           : "The places and equipment you look after, and everything in each."}
         help={HELP} primary={newAsset} menu={menu} pane={sheetPane} note={!sheet && <TreeCapNotice refreshKey={view} />}
         loadError={error} onRetry={reload} rows={all} noun={["asset", "assets"]} filter={filters}

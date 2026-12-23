@@ -189,6 +189,18 @@ export const TABS = [
 // The tabs on offer now (the hidden ones left out): the one search lists them as places to go.
 export const OFFERED_TABS = TABS.filter(offered);
 const BY_ID = new Map(OFFERED_TABS.map((t) => [t.id, t]));
+
+// Assets' line when the Explorer was opened with no asset in its address (a search for one of its
+// tabs): the tab asked for by name, and how to get to one that only an item class has. `carry`: the
+// query it was opened with.
+export function pickAssetText(carry) {
+  const tab = BY_ID.get(new URLSearchParams(carry || "").get("tab"));
+  const pick = "Pick an asset to open it in the Explorer";
+  if (!tab || tab.id === "summary") return `${pick}. Each asset opens on its own.`;
+  if (tab.kinds.includes("pos")) return `${pick}, on its ${tab.label} tab.`;
+  return `${pick}. ${tab.label} is a tab on an item class: arrange the asset by Classes and pick one.`
+    + (tab.id === "spares" ? " To size spares from a saved life, use Forecasts." : "");
+}
 export const DEFAULT_TAB = "summary";
 
 // Earlier tab ids and the tab they open now (Derryn, 9 Nov 2026: Packages became

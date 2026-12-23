@@ -14,6 +14,7 @@ import { changePackage, removePackageTask, retireMaintenanceTask } from "../../a
 import { exportFilename } from "../../rcmImport.js";
 import { saveText } from "../../sparesPlan.js";
 import { lsaCsv } from "../../lsaTab.js";
+import { needsCsv, toolsCsv } from "../../lsaExports.js";
 import { isRcmRow, opensItem, positionOf } from "../../explorerRcm.js";
 import { panelRow } from "../../assetTree.js";
 import { explorerRowMenu } from "../../explorerMenu.js";
@@ -294,12 +295,18 @@ export function buildTaskMenu(scope) {
     ...draftItem(taskHolder).map((it) => ({ ...it, onSelect: () => openDraft(taskHolder) })),
     { separator: true },
     // What the LSA tab's Export CSV gave: every task here and below with what each needs.
-    { id: "mt-csv", label: "Export CSV", title: "Every task here and below with what each needs (labour, tools, spares, method), for Excel",
-      disabled: !ptasks.tasks?.length, onSelect: () => {
-        const at = taskHolder.key;
-        const under = (t) => { for (let k = t.subject?.id; k != null; k = whole.rows.get(k)?.parent) if (k === at) return true; return false; };
-        saveText(lsaCsv((ptasks.tasks || []).filter(under)), exportFilename(taskHolder.ref.name, { what: "Maintenance" }));
-      } },
+    ...[
+      { id: "mt-csv", label: "Export CSV", what: "Maintenance", csv: lsaCsv,
+        title: "Every task here and below, one row each, with what it needs (labour, tools, spares, method), for Excel" },
+      { id: "mt-needs", label: "Export needs, one per row", what: "Maintenance needs", csv: needsCsv,
+        title: "One row for each trade, tool, spare and consumable each task needs, with its quantity, unit and part number in their own columns" },
+      { id: "mt-tools", label: "Export support equipment", what: "Support equipment", csv: toolsCsv,
+        title: "Each tool once, with the tasks that use it and how many times a year" },
+    ].map(({ what, csv, ...it }) => ({ ...it, disabled: !ptasks.tasks?.length, onSelect: () => {
+      const at = taskHolder.key;
+      const under = (t) => { for (let k = t.subject?.id; k != null; k = whole.rows.get(k)?.parent) if (k === at) return true; return false; };
+      saveText(csv((ptasks.tasks || []).filter(under)), exportFilename(taskHolder.ref.name, { what, rev: scope.designRev }));
+    } })),
     { id: "mt-rates", label: "Trade rates…", title: "The hourly rate of each trade: it prices every task's labour",
       onSelect: () => { setPanel(false); setQuery_((q) => { q.set("rates", "1"); q.delete("addtask"); }); } },
   ] : [];

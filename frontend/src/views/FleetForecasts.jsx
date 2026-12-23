@@ -50,6 +50,10 @@ function expectedCell(f) {
   );
 }
 
+// To typing in a life (NewModelPage's parameters), which comes back to the new forecast with it chosen.
+const paramsPath = (name, more = {}) =>
+  `/models/new?${new URLSearchParams({ mode: "params", then: "forecast", ...(name.trim() ? { fleet: name.trim() } : {}), ...more })}`;
+
 const HELP = { walkthrough: "fleet", guide: "forecast-fleet-failures-and-spares" };
 
 // 2–4 ticked forecasts side by side (a pane above the list, not a dialog):
@@ -341,9 +345,8 @@ export default function FleetForecasts() {
           {modelKind !== "recurrent" && (
             <p className="text-muted sm m-0">
               Know the life already?{" "}
-              <Link to={`/models/new?${new URLSearchParams({ mode: "params", then: "forecast", ...(name.trim() ? { fleet: name.trim() } : {}) })}`}>
-                Enter its shape and scale
-              </Link>, then come back here with it chosen.
+              <Link to={paramsPath(name)}>Enter its shape and scale</Link>, or{" "}
+              <Link to={paramsPath(name, { life: "rate" })}>a failure rate</Link>, then come back here with it chosen.
             </p>
           )}
           <p className="text-muted m-0">

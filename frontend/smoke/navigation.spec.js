@@ -118,7 +118,7 @@ test("no roles: every entry in one flat list, nothing under More", async ({ page
   // included) lands on the Assets list to pick one, and the asset picked opens on that tab.
   await open(page, "/systems/fmeca");
   await expect(page).toHaveURL(/\/asset-register$/);
-  await expect(page.getByText("Pick an asset to open it in the Explorer.")).toBeVisible();
+  await expect(page.getByText("Pick an asset to open it in the Explorer, on its FME(C)A tab.")).toBeVisible();
   await expect(page.locator("tr.is-clickable a.lib-name").first()).toHaveAttribute("href", /root=.*tab=fmea|tab=fmea.*root=/);
   await expect(mainMenu(page).locator(".side-item.active")).toHaveText("Assets");
   // RCM studies are a page under Maintenance.

@@ -223,7 +223,7 @@ export default function MaintenancePosition() {
         <TasksCard subject={{ kind: "position", id: p.id, name: p.name }} tasks={p.tasks} itemTasks={p.item_tasks || []}
                    modes={p.failure_modes} counters={p.measurements.filter((mp) => mp.kind === "counter")}
                    onChanged={refresh}
-                   emptyText="No scheduled tasks. Add one (from the maker's manual, a regulation or your own practice), or decide the position's failure modes on the Explorer's RCM tab: a decision with an interval schedules its task." />
+                   emptyText="No scheduled tasks on this position itself. Add one (from the maker's manual, a regulation or your own practice), or decide the position's failure modes on the Explorer's RCM tab: a decision with an interval schedules its task." />
 
         <MeasurementsCard measurements={p.measurements} target={{ kind: "position", id: p.id }} onChanged={refresh} />
 

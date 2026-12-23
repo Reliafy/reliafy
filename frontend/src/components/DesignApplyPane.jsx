@@ -171,7 +171,7 @@ function DryRun({ check, onFollow }) {
 }
 
 export default function DesignApplyPane({ product, item = null, revise = false, phone = false, headingRef = null,
-  onClose, onApplied, readOnly = null }) {
+  onClose, onApplied, onRevised, readOnly = null }) {
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(null);
   const [changes, setChanges] = useState(new Set());
@@ -235,7 +235,7 @@ export default function DesignApplyPane({ product, item = null, revise = false, 
         {said && <p className="pp-said" role="status">{said}</p>}
         {failed && <p className="field-error" role="alert">{failed}</p>}
         {revise && <NewRevision product={product} readOnly={readOnly}
-                                onSaved={(r) => { setSaid(`The design is on revision ${r} now.`); load(true); }} />}
+                                onSaved={(r) => { setSaid(`The design is on revision ${r} now.`); load(true); onRevised?.(); }} />}
         {!data ? (!failed && <Loading inline as="p" />) : follow ? (
           <FollowDesign target={follow} readOnly={readOnly} onCancel={() => setFollow(null)}
                         onDone={(text) => { setFollow(null); setSaid(text); setCheck(null); load(true); }} />
