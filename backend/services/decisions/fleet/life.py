@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import Counter
 
 import numpy as np
 
@@ -172,7 +173,7 @@ def _compute_life(inputs: _LifeInputs) -> dict:
         if warranty_note:
             out["warnings"] = [*(out.get("warnings") or []), warranty_note]
     if method == "renewals":
-        _item_expected(out, dist, ages, uses, settings)
+        _item_expected(out, dist, ages, uses, settings, rates, limits)
     for row, (rate, basis) in zip(out["per_item"], chosen):
         row["rate_used"] = rate
         row["rate_basis"] = basis  # "estimated" | "manual" | "default"
@@ -241,9 +242,11 @@ def _exact_constant_rate(out: dict, dist, uses, rates, periods: int, failure_cos
 # either, each item's expected failures stay simulated, labelled so.
 _EXACT_ITEM_GROUPS = 60
 _EXACT_ITEM_RENEWALS = 100.0
+# The same for its months: distinct items × periods × the lives each may use up (about two seconds).
+_EXACT_PERIOD_CELLS = 700.0
 
 
-def _item_expected(out: dict, dist, ages, uses, settings: dict) -> None:
+def _item_expected(out: dict, dist, ages, uses, settings: dict, rates=None, limits=None) -> None:
     """Each item's expected failures in a renewals forecast, exact where it
     can be: run to failure from today, the renewal expectation from the
     item's age over its use in the horizon (RePyability's numerical count
@@ -254,7 +257,9 @@ def _item_expected(out: dict, dist, ages, uses, settings: dict) -> None:
     later start, too many distinct items) the figures stay simulated, are
     marked so with their run count, and never read below the item's chance
     of at least one failure. Sets ``per_item_method`` ("exact" or
-    "simulated") and, when simulated, ``per_item_sims``."""
+    "simulated") and, when simulated, ``per_item_sims``. With ``rates`` (use a
+    period) and ``limits`` (each item's periods of warranty left, or None),
+    the periods are counted exactly too where that's quick (:func:`_periods_expected`)."""
     rows = out.get("per_item") or []
     if out.get("interval_method") == "exact":  # a constant rate: already exact (_exact_constant_rate)
         out["per_item_method"] = "exact"
@@ -286,6 +291,9 @@ def _item_expected(out: dict, dist, ages, uses, settings: dict) -> None:
             row["expected"] = means[(float(a), float(u))] if u > 0 else 0.0
         out["per_item_method"] = "exact"
         _add_up(out, sum(row["expected"] for row in rows))
+        months = _periods_expected(part, mean_life, ages, rates, limits, len(out.get("per_period") or []))
+        if months is not None:
+            _set_periods(out, months, settings.get("failure_cost"))
         return
     out["per_item_method"] = "simulated"
     if out.get("sims"):
@@ -294,6 +302,50 @@ def _item_expected(out: dict, dist, ages, uses, settings: dict) -> None:
         p = row.get("prob_any")
         if p is not None and row.get("expected") is not None and row["expected"] < p:
             row["expected"] = float(p)
+
+
+def _periods_expected(part, mean_life: float, ages, rates, limits, periods: int) -> list[float] | None:
+    """The fleet's expected failures in each period, exact: each distinct item's from its age, run to
+    failure, counted up to its warranty end (RePyability's ``cost_by_window``). None when there are too
+    many to count quickly: the months then stay the simulation's, brought to the exact total. A month
+    of a 12-month forecast read 78.4 and the same month of a 24-month one 78.9, for an exact 78.3."""
+    if rates is None or periods < 1:
+        return None
+    ends = np.full(len(ages), float(periods)) if limits is None else np.minimum(float(periods), limits)
+    same = Counter((float(a), float(r), float(e)) for a, r, e in zip(ages, rates, ends) if r > 0 and e > 0)
+    if sum(np.ceil(e) * (1.0 + r * e / mean_life) for _a, r, e in same) > _EXACT_PERIOD_CELLS:
+        return None
+    total = np.zeros(periods)
+    try:
+        for (age, rate, end), n in same.items():
+            stops = [float(k) for k in range(1, int(np.ceil(end)))] + [end]
+            with np.errstate(all="ignore"), ignore_warnings():
+                counted = part.cost_by_window([rate * k for k in stops], age=age).windows
+            total[:len(stops)] += n * np.array([float(w.expected_failures) for w in counted])
+    except (ValueError, TypeError, NotImplementedError, ArithmeticError, AttributeError):
+        return None
+    return total.tolist() if np.all(np.isfinite(total)) and np.all(total >= 0) else None
+
+
+def _set_periods(out: dict, months: list[float], failure_cost) -> None:
+    """The periods' and years' expected failures, parts and cost set to the exact ``months``, which add
+    up to the total already set. Run to failure, every failure is a part and a failure's cost. The
+    ranges stay the simulation's own."""
+    counted = sum(months)
+    months = [m * float(out["expected"]) / counted for m in months] if counted > 0 else months  # 1e-6 apart
+
+    def to(block: dict, exact: float) -> None:
+        for key, value in (("failures", exact), ("parts", exact), ("cost", exact * float(failure_cost or 0.0))):
+            if isinstance(block.get(key), dict) and block[key].get("expected") is not None:
+                block[key] = {**block[key], "expected": value}
+
+    out["per_period"] = list(months)
+    out["per_period_method"] = "exact"
+    st = out.get("strategy") or {}
+    for block, exact in zip(st.get("per_period") or [], months):
+        to(block, exact)
+    for year in st.get("yearly") or []:
+        to(year, sum(months[int(year["from_period"]) - 1:int(year["to_period"])]))
 
 
 def _add_up(out: dict, exact: float) -> None:

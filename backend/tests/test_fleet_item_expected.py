@@ -49,6 +49,31 @@ def test_run_to_failure_items_are_exact_and_never_below_their_chance():
     assert sum(y["failures"]["expected"] for y in st["yearly"]) == pytest.approx(total, rel=1e-9)
 
 
+def test_a_month_is_the_same_however_far_ahead_is_asked():
+    # Twelve months ahead the first month read 78.4 and twenty-four ahead 78.9, for an exact 78.3 (8,000
+    # drives): each month was the simulation's, scaled to the total.
+    year, two = _run({**SETTINGS, "warranty_periods": 24.0}), _run({**SETTINGS, "warranty_periods": 24.0, "periods": 24})
+    assert year["per_period_method"] == two["per_period_method"] == "exact"
+    assert year["per_period"] == pytest.approx(two["per_period"][:12], rel=1e-5)
+    # The first month, batch by batch: too short for a replacement to fail much too.
+    assert year["per_period"][0] == pytest.approx(sum(_cond(float(a), 1.0) for a in range(1, 13)), rel=2e-3)
+    assert year["per_period"][0] > sum(_cond(float(a), 1.0) for a in range(1, 13))
+    # The last batch's warranty ends eleven months in the second year: nothing is left to count after it.
+    assert two["per_period"][23] == 0
+    assert sum(two["per_period"]) == pytest.approx(two["expected"], rel=1e-9)
+    st = two["strategy"]
+    assert [p["failures"]["expected"] for p in st["per_period"]] == pytest.approx(two["per_period"], rel=1e-9)
+    assert [y["failures"]["expected"] for y in st["yearly"]] == pytest.approx(
+        [sum(two["per_period"][:12]), sum(two["per_period"][12:])], rel=1e-9)
+
+
+def test_months_too_many_to_count_stay_simulated_and_say_so(monkeypatch):
+    monkeypatch.setattr(life, "_EXACT_PERIOD_CELLS", 10.0)
+    out = _run()
+    assert "per_period_method" not in out
+    assert sum(out["per_period"]) == pytest.approx(out["expected"], rel=1e-9)
+
+
 def test_the_cost_of_the_failures_adds_up_with_them():
     out = _run({**SETTINGS, "failure_cost": 250.0})
     st = out["strategy"]
