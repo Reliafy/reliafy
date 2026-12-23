@@ -1,11 +1,11 @@
 import Plot from "./Plot.jsx";
 import Panel from "./Panel.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
-import ColumnTip from "./ui/ColumnTip.jsx";
-import { ACCENT, BAND_FILL, MUTED, bandPair, dataPoints, fitLine, legendBg, referenceShape, withAlpha } from "../plotTheme.js";
+import { ACCENT, BAND_FILL, MUTED, bandPair, dataPoints, fitLine, referenceShape, withAlpha } from "../plotTheme.js";
 import { formatDecimals, formatNumber, formatPercentDecimals } from "../format.js";
 import { ciPct } from "../levels.js";
 import { csvFileName } from "../csv.js";
+import { AIC_NOTE } from "../recurrentResults.js";
 import { blockAxis, trialsCsvRows, trialsModels, trialsRows } from "../trialsResults.js";
 
 // Success or failure trials, block by block (a version of the design, a lot): the reliability seen in each, the
@@ -43,8 +43,9 @@ export function TrialsPlot({ r, name }) {
     <Plot fill data={traces} download={`${title} — reliability by block`}
           csv={{ rows: () => trialsCsvRows(r), filename: csvFileName(title, "reliability by block") }}
           layout={{
-            margin: { t: 8, r: 12, b: 44 },
-            legend: { orientation: "v", x: 0.985, xanchor: "right", y: 0.03, yanchor: "bottom", bgcolor: legendBg() },
+            margin: { t: 32, r: 12, b: 44 },
+            // Above the chart: inside, it covered the next blocks' range.
+            legend: { orientation: "h", x: 0, xanchor: "left", y: 1.02, yanchor: "bottom" },
             xaxis: { title: { text: axis.title }, range: [0.5, rows.length + 0.5], zeroline: false,
               tickvals: x.filter((v) => (v - 1) % every === 0), ticktext: axis.ticks.filter((_, i) => i % every === 0) },
             yaxis: { title: { text: "Reliability, each trial" }, tickformat: ".0%", range: [Math.max(0, Math.floor(lowest * 10) / 10 - 0.05), 1.02] },
@@ -86,8 +87,8 @@ export function TrialsTable({ r }) {
         </table>
       </ScrollCue>
       <p className="text-muted xs mf-pad">
-        Fitted: 1 less the failures the model expects in the block, over its trials. The range is two-sided, on that: the middle
-        of 2,000 draws of the fit’s parameters.
+        Fitted: the average over the block’s trials, 1 less the failures the model expects in it over how many there are. The
+        Calculator gives the reliability at one trial. The range is two-sided: the middle of 2,000 draws of the fit’s parameters.
       </p>
     </Panel>
   );
@@ -108,7 +109,7 @@ export function TrialsModels({ r }) {
           <thead>
             <tr>
               <th>Model</th>
-              <th>AIC <ColumnTip about="AIC">How well each fits, for its number of parameters: lower fits better. Models under 2 apart fit about equally well, so the data can’t choose between them.</ColumnTip></th>
+              <th>AIC</th>
               {blocks.slice(from).map((b, k) => <th key={b.block} aria-label={b.name}>{axis.ticks[from + k]}</th>)}
             </tr>
           </thead>
@@ -125,7 +126,7 @@ export function TrialsModels({ r }) {
         </table>
       </ScrollCue>
       <p className="text-muted xs mf-pad">
-        None of these models has a limit below 100%: where failures come slower, each carries on towards it.
+        {AIC_NOTE} None of them has a limit below 100%: where failures come slower, each carries on towards it.
       </p>
     </Panel>
   );

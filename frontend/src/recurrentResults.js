@@ -534,6 +534,19 @@ export function trendCheck(r) {
   };
 }
 
+// Why there's no trend test: both tests read when each failure came.
+export function trendMissing(r) {
+  if (r?.panel) {
+    return `No trend test: the Laplace and MIL-HDBK-189C tests need the time of each failure, and these are counted ${
+      r.trials ? "a block of trials at a time" : "between inspections"}.`;
+  }
+  return r?.from_params ? "No trend test: this model was made from parameters, so there are no failures to test." : "No trend test for this model.";
+}
+
+// What AIC compares, under a table of growth models.
+export const AIC_NOTE = "AIC, the fit for the number of parameters: lower fits better, and models under 2 apart fit about "
+  + "equally well, so the data can’t choose between them.";
+
 // The data's step, carried on flat to the end of the record: hours with no failure are data too, and a line that
 // stops at the last failure reads as if they weren't there. The added end has no marker. { x, y, sizes }.
 export function observedSteps(r, size = 5) {

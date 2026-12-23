@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   rateWords, trialsRange, trialsReliability, trialsShare,
   constantRateCheck, observedSteps, cvmCheck, duanePoints, fittedToData, growingCheck, logSlope, mtbfWords, planViews, recurrentAnswer, recurrentTabs,
-  lastStep, resolveRecurrentTab, systemsCheck, trendCheck, poissonUpperTail, scaledParam,
+  lastStep, resolveRecurrentTab, systemsCheck, trendCheck, trendMissing, poissonUpperTail, scaledParam,
   beyondDataWords, boundsWords, intervalRangeText, restoresRange, clippedPct, signedPct, dataText, fitSystemsHref, ratioCiText, familyOf, growthReading, orderedParams, paramLabel, pct, perUnit, ratioText, terminationText,
   hasSpreadBand,
 } from "./recurrentResults.js";
@@ -183,6 +183,10 @@ test("trendCheck: each test's statistic and p-value, no verdict or tone", () => 
   const hpp = trendCheck({ ...crow, model: { id: "hpp" } });
   assert.equal(hpp.tone, undefined);
   assert.equal(trendCheck({ trend_tests: [] }), null);
+  // With none, why: both tests need the time of each failure.
+  assert.match(trendMissing({ panel: {}, trials: {} }), /need the time of each failure, and these are counted a block of trials at a time\.$/);
+  assert.match(trendMissing({ panel: {} }), /counted between inspections\.$/);
+  assert.match(trendMissing({ from_params: true }), /made from parameters/);
   // Which way, as numbers: the failures in each half of the record.
   const radar = { n_systems: 1, model: { id: "hpp" }, trend_tests: [{ id: "laplace", test: "Laplace", statistic: -2.49, p_value: 0.013, halves: [6, 0] }] };
   assert.equal(trendCheck(radar).words, "Laplace trend test: U = −2.49, p = 0.013. Null hypothesis: a constant failure rate. "
@@ -411,14 +415,14 @@ test("trials one block a row are said as blocks, with their own first tab", () =
   assert.equal(recurrentTabs({ ...r, trials: undefined })[0].label, "Failures over time");
 });
 
-  // Twenty trials ahead, 2.008 failures expected.
-  const next = trialsReliability("trials", 2.008, 20, [0.895, 3.28]);
-  assert.equal(trialsShare(next), "90.0%");
-  assert.equal(trialsRange(next), "83.6%–95.5%");
 test("on success or failure trials the rate is said as the reliability of a trial", () => {
   const now = trialsReliability("Trials", 0.11942, 1, [0.0668, 0.214]);
   assert.equal(trialsShare(now), "88.1%");
   assert.equal(trialsRange(now), "78.6%–93.3%");
+  // Twenty trials ahead, 2.008 failures expected.
+  const next = trialsReliability("trials", 2.008, 20, [0.895, 3.28]);
+  assert.equal(trialsShare(next), "90.0%");
+  assert.equal(trialsRange(next), "83.6%–95.5%");
   assert.equal(trialsReliability("hours", 0.12), null); // a rate per hour isn't a chance
   assert.equal(trialsReliability("trials", 1.4), null); // nor is more than one failure a trial
   assert.equal(trialsReliability("trials", null), null);
