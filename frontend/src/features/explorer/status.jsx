@@ -1,5 +1,5 @@
 // The Explorer's empty states and status line.
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import EmptyState from "../../components/ui/EmptyState.jsx";
 import { Link } from "react-router-dom";
 import FullScreenButton from "../../components/FullScreenButton.jsx";
@@ -21,8 +21,21 @@ export function useExplorerStatus(scope) {
   const {
     params, root, phone, fmeaOn, rcmOn, measOn, modelsOn, missionTabOn, tasksOn, opsOn, data, mode, notPlaced, error, query, setQuery, chips,
     setChips, setRpnRaw, setModal, fullBtn, full, toggleFull, load, rcmError, say, meas, pmodels, pops, pmissions, ptasks, whole, display, filter,
-    focus, selPos, detailKey, openFit, openSheet, chipsOn, floorOn,
+    focus, selPos, detailKey, openFit, openSheet, chipsOn, floorOn, tab, rcm,
   } = scope;
+
+  // A filter typed on one tab stays for the next ("HLP-01" finds its rows on every tab), unless it was
+  // about rows only that tab has (a failure mode's words) and finds nothing here: then it's cleared,
+  // and said, rather than leaving an empty table that reads as "no tasks".
+  const typedOn = useRef(tab);
+  useEffect(() => { typedOn.current = tab; }, [query]); // eslint-disable-line react-hooks/exhaustive-deps
+  const read = !!data && (tasksOn ? !!ptasks.tasks : rcmOn || fmeaOn ? !!rcm : measOn ? !!meas.data : modelsOn ? !!pmodels.links
+    : missionTabOn ? !!pmissions.links : opsOn ? !!pops.data : true);
+  useEffect(() => {
+    if (!read || !query.trim() || typedOn.current === tab || chips.length || !filter || filter.match.size) return;
+    say(`Nothing here matches “${query.trim()}”, so the filter was cleared.`, "ok", { fade: true });
+    setQuery("");
+  }, [read, tab, query, filter]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nothing = data && (mode === "locations" ? !data.locations.length && !data.positions.length : !data.positions.length);
   const EMPTY = {
