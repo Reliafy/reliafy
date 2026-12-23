@@ -130,6 +130,10 @@ test("other kinds answer in their own terms", () => {
   assert.deepEqual(joint, ["40 units (22 failed, 18 running)", "300 readings of vibration",
     "highest risk: unit P6, 92% in the next 30 days"]);
   // Near certain reads as the Risk now table says it: "> 99.9%", not "100%".
+  // The table set to a stretch of the reader's own: the line names that one.
+  const own = answerParts({ kind: "joint", horizons: { labels: ["2,160 hours"] }, risk: [{ id: "GB-60", risk: [0.9999] }] },
+    { ranked: { labels: ["1,000 hours"], col: 0, rows: [{ id: "GB-60", risk: [0.92] }, { id: "GB-53", risk: [0.86] }] } });
+  assert.ok(own.includes("highest risk: unit GB-60, 92% in the next 1,000 hours"), own.join(" | "));
   const sure = answerParts({ kind: "joint", risk: [{ id: "P-19", risk: [0.5, 0.9999] }],
     horizons: { labels: ["30 days", "90 days"] } });
   assert.deepEqual(sure, ["highest risk: unit P-19, > 99.9% in the next 90 days"]);
