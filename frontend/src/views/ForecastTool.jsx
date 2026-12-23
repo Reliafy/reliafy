@@ -30,16 +30,18 @@ import {
 import { formatCount, formatDecimals, formatNumber, formatRange, roundSig } from "../format.js";
 import { formatDate } from "../dates.js";
 import { periodLabel } from "../positionForecast.js";
-import { byPeriodCsv, cells, countText, headline, holdRows, hourColumns, hoursText, metaLine, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay, windowNote, RANGE_NOTE, windowProblem } from "../forecastLines.js";
+import { assumes24hText, byPeriodCsv, cells, countText, headline, holdRows, hourColumns, hoursText, metaLine, notCountedRows, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay, windowNote, RANGE_NOTE, windowProblem } from "../forecastLines.js";
 import { SERVICE_LEVELS, levelText } from "../sparesPlan.js";
 import { formFromPlan, planFromForm } from "../operatingPlan.js";
 import { PlanKind, SetRunsFirst } from "../components/OperatingPlanPane.jsx";
 import "./ForecastTool.css";
 import { typedNumber } from "../typedNumber.js";
+import { keepTyped, lastTyped } from "../typedMemory.js";
 import { LEVEL, LEVEL_TEXT } from "../levels.js";
 import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import Fold from "../components/ui/Fold.jsx";
 
 // Decisions › Forecasts › Spares, Hours and Cost forecast: one quick forecast tool (forecast plan step 1,
 // Nov 2026; quickForecast.js says what each part does). One inputs card on a grid: units, running and the
@@ -268,10 +270,15 @@ function FromRecords({ view, from, root }) {
   const money = useMoney();
   // The window: 12 months to start with; or so many days, weeks, months or operating hours (the hours go on
   // dates through the position's own duty or hours rate, said under the answer; refused with neither).
-  const [span, setSpan] = useState({ value: "12", unit: "months" });
+  // Kept for the tab, so going to Operations to set a duty and back asks the same window.
+  const windowKey = `forecast:${from.kind}:${from.id}`;
+  const [kept] = useState(() => lastTyped(windowKey));
+  const [span, setSpan] = useState(kept.span || { value: "12", unit: "months" });
   // The window's first day: today, or later (a campaign on its own; each item is aged to it by its plan
   // and taken to be working then). Sent only when it isn't today.
-  const [firstDay, setFirstDay] = useState(today());
+  const [firstDay, setFirstDay] = useState(kept.firstDay > today() ? kept.firstDay : today());
+  useEffect(() => keepTyped(windowKey, { span, firstDay }), [windowKey, span, firstDay]);
+  const [level, setLevel] = useState(0.95); // the service level of the stock to hold
   const [got, setGot] = useState({ key: "", out: null, error: null });
   // Supporting tasks changed for a what-if (step 7): {task_id: {mode: "" | "stretch" | "drop", every}}.
   const [changes, setChanges] = useState({});
@@ -301,6 +308,7 @@ function FromRecords({ view, from, root }) {
   const h = out ? headline(out, view.value, money) : null;
   const rows = out ? tableRows(out.lines) : [];
   const total = out?.lines?.totals;
+  const assumed = assumes24hText(out?.assumes_24h);
   const alt = out?.whatif || null;
   const altKey = view.value === "hours" ? "hours" : view.value === "costs" ? "cost" : "times";
   const altFmt = altKey === "hours" ? hoursText : altKey === "cost" ? tidyMoney(money) : countText;
@@ -349,6 +357,8 @@ function FromRecords({ view, from, root }) {
             {out.of?.starts_later ? ` From ${out.of.span_text}: each item is aged to the window's start by the hours its position runs (its plan) and taken to be working then, so a chance of no failure is the chance of getting through the window given it starts working.` : ""}
           </ResultSummary>
           {h.more?.length > 0 && <ResultDetails summary="More figures" rows={h.more} />}
+          {assumed && <Callout tone="warning" role="note">{assumed} <Link to={out.assumes_24h.link}>Set a duty in Operations</Link></Callout>}
+          {view.value === "spares" && <RecordsHold out={out} level={level} setLevel={setLevel} />}
           {(out.lines.worth || []).length > 0 && (
             <SupportWhatIf worth={out.lines.worth} changes={changes} setChanges={setChanges} alt={alt} busy={busy} money={money} />
           )}
@@ -383,13 +393,16 @@ function FromRecords({ view, from, root }) {
           {(out.lines.not_counted || []).length > 0 && (
             <section className="ft-gaps" aria-label="Not counted">
               <CardHeader level={3} spaced title="Not counted" />
-              <ul>{out.lines.not_counted.map((x, i) => (
-                <li key={i}>{x.text}{x.link && x.fix ? <> · <Link to={x.link}>{x.fix}</Link></> : null}</li>
+              <ul>{notCountedRows(out.lines.not_counted).map((x, i) => (
+                <li key={i}>{x.items ? (
+                  <Fold title={x.text}>
+                    <ul>{x.items.map((y, k) => <li key={k}>{y.name}{y.link && y.fix ? <> · <Link to={y.link}>{y.fix}</Link></> : null}</li>)}</ul>
+                  </Fold>
+                ) : <>{x.text}{x.link && x.fix ? <> · <Link to={x.link}>{x.fix}</Link></> : null}</>}</li>
               ))}</ul>
               <p className="text-muted sm mt-1 mb-0">A total with a gap is the known total: it leaves these out rather than guess them.</p>
             </section>
           )}
-          {view.value === "spares" && <RecordsHold out={out} />}
           </>}
           {/* Kept on a refusal: an unsaved plan that was refused is changed or cleared here. */}
           <PlanWhatIf out={out} root={root} money={money} asked={planAsk} onAsk={setPlanAsk} busy={busy} />
@@ -405,8 +418,7 @@ function FromRecords({ view, from, root }) {
 // the stock that reaches it, read off each part's count distribution through each position's own plan.
 // The same service levels as the quick tool's spares card (sparesPlan.js). Changing the level needs no
 // new forecast: the distribution is already here.
-function RecordsHold({ out }) {
-  const [level, setLevel] = useState(0.95);
+function RecordsHold({ out, level, setLevel }) {
   const sp = out.lines?.totals?.spares;
   const rows = holdRows(sp, level);
   const span = out.of?.starts_later ? `from ${out.of.span_text}` : `in ${out.of?.window?.text || `the next ${out.of?.months || 12} months`}`;
@@ -423,13 +435,13 @@ function RecordsHold({ out }) {
           <div className="maint-scroll ft-scroll">
             <table className="table">
               <caption className="sr-only">How many to hold at {levelText(level)}</caption>
-              <thead><tr><th scope="col">Part</th><th scope="col" className="num">Failures expected</th><th scope="col" className="num">Hold</th>
-                <th scope="col" className="num">Chance of enough</th><th scope="col" className="num">With one fewer</th></tr></thead>
+              <thead><tr><th scope="col">Part</th><th scope="col" className="num">Hold</th><th scope="col" className="num">Chance of enough</th>
+                <th scope="col" className="num">With one fewer</th><th scope="col" className="num">Failures expected</th></tr></thead>
               <tbody>{rows.map((r) => (
                 <tr key={r.key} className={r.total ? "ft-group" : undefined}>
                   <th scope="row"><span className="ft-owner">{r.name}</span>{r.where && <span className="ft-owner-meta text-muted xs">{r.where}</span>}</th>
-                  <td className="num">{countText(r.expected)}</td><td className="num"><b>{r.hold}</b></td>
-                  <td className="num">{percentText(r.enough)}</td><td className="num">{r.hold > 0 ? percentText(r.oneLess) : "\u2014"}</td>
+                  <td className="num"><b>{r.hold}</b></td><td className="num">{percentText(r.enough)}</td>
+                  <td className="num">{r.hold > 0 ? percentText(r.oneLess) : "\u2014"}</td><td className="num">{countText(r.expected)}</td>
                 </tr>
               ))}</tbody>
             </table>

@@ -125,3 +125,32 @@ test("Optimise… on a supporting task gives its break-even, not an interval", a
   await shot(page, "optimise-break-even-1440");
   await expectHealthy(page, problems, { label: "optimise break-even" });
 });
+
+for (const width of [1440, 400]) {
+  test(`the Spares forecast leads with the stock to hold, says 24 h a day and keeps its window (${width} px)`, async ({ page, request, problems }) => {
+    const tag = `h${Date.now()}`;
+    const top = await postOk(request, `${M}/positions`, { name: `Conveyor ${tag}` });
+    for (const k of [1, 2, 3, 4]) {
+      const p = await postOk(request, `${M}/positions`, { name: `Pulley ${k}`, parent_id: top.id, position_class: `Pulley bearing ${tag}` });
+      await postOk(request, `${M}/positions/${p.id}/fit`, { new_item: { name: `Bearing ${k} ${tag}` }, on: "2026-06-02" });
+      await postOk(request, `${M}/positions/${p.id}/models`, { model_id: "sample-model-bearings-weibull" });
+    }
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, `/forecasts/spares?from=position%3A${top.id}&root=${top.id}`);
+    const hold = page.locator(".ft-hold");
+    await expect(hold).toContainText(`4 positions: Pulley bearing ${tag}`, { timeout: 30_000 });
+    await expect(hold.getByRole("columnheader")).toHaveText(["Part", "Hold", "Chance of enough", "With one fewer", "Failures expected"]);
+    // The stock to hold comes before the lines it adds up from, its column on the page at any width.
+    expect((await hold.boundingBox()).y).toBeLessThan((await page.locator(".ft-lines").boundingBox()).y);
+    const column = await hold.getByRole("columnheader", { name: "Hold", exact: true }).boundingBox();
+    expect(column.x + column.width).toBeLessThanOrEqual(width);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await page.getByLabel("Next", { exact: true }).fill("10");
+    await expect(page.getByText(/counted at 24 h a day: no duty or hours counter is set/)).toBeVisible();
+    await page.getByRole("link", { name: "Set a duty in Operations" }).click();
+    await expect(page.getByText("No operating plan here or above it.")).toBeVisible({ timeout: 20_000 });
+    await page.goBack();
+    await expect(page.getByLabel("Next", { exact: true })).toHaveValue("10", { timeout: 30_000 });
+    await expectHealthy(page, problems, { label: "spares forecast" });
+  });
+}

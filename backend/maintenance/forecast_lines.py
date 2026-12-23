@@ -372,9 +372,10 @@ def build(m, fc: dict, model_rows: list[dict], tree, root) -> dict:
         number = "simulated" if "simulated" in g["methods"] else "worked out"
         prob = g["rows"][0].get("probability") if not found and not many else None
         gid = f"mode:{k}"
+        g["where"] = positions_words(m, g["positions"])
         rows0 = g["rows"][0]
         group = {"id": gid, "owner": owner, "owner_kind": "failure_mode", "kind": "failures", "number": number,
-                 "positions": g["positions"], "position": where, "on": on, "life": rows0.get("name"),
+                 "positions": g["positions"], "position": where, "on": on, "where": g["where"], "life": rows0.get("name"),
                  "distribution": rows0.get("distribution"), "unit": rows0.get("unit"),
                  "ages": [x.get("age") for x in g["rows"]],
                  "times": {"expected": _r(n_all), "interval": count_range(g, 1.0), "probability": prob},
@@ -513,7 +514,7 @@ def build(m, fc: dict, model_rows: list[dict], tree, root) -> dict:
     for g in groups.values():
         cdf = _count_cdf(g["pmfs"]) if g["ranged"] else None
         if cdf:
-            hold_parts.append({"name": g["owner"], "positions": len(g["positions"]),
+            hold_parts.append({"name": g["owner"], "positions": len(g["positions"]), "where": g["where"],
                                "expected": _r(sum(sum(n * q for n, q in enumerate(p)) for p in g["pmfs"])),
                                "cdf": cdf, "hold": hold_at(cdf)})
     likes_cdf = _count_cdf([x[0] for x in spare_parts]) if likes else None
@@ -587,6 +588,21 @@ MONTHS = (12, 24, 36, 60)
 
 
 MAX_WORTH = 8  # supporting tasks valued one by one in a forecast
+
+
+def positions_words(m, positions: list[dict]) -> str:
+    """Which positions a line is on, as people name them: one by its name; several by how many and their
+    names ("12 positions: Drive bearing", "3 positions: Motor 1, Motor 2, Motor 3"), or past three names the
+    class they share, else the first three and how many more."""
+    if len(positions) == 1:
+        return positions[0]["name"]
+    names = list(dict.fromkeys(x["name"] for x in positions))
+    words = ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
+    if len(names) > 3:
+        shared = {(m.s.node(m.org, x["id"]) or {}).get("position_class") or "" for x in positions}
+        if len(shared) == 1 and any(shared):
+            words = m._class_label(shared.pop())
+    return f"{len(positions)} positions: {words}"
 
 
 def _failure_side(lines: dict) -> tuple[float, float, bool]:
@@ -820,7 +836,7 @@ def node_forecast(m, fetch, kind: str, node_id: str, root: str | None = None, mo
     from dateutil.relativedelta import relativedelta
 
     from backend.maintenance import position_forecast as pf
-    from backend.maintenance.forecast_details import _package_tasks
+    from backend.maintenance.forecast_details import _package_tasks, _plan_link
     from backend.maintenance.service import Invalid, _subject
 
     if window in (None, "", {}):
@@ -925,6 +941,12 @@ def node_forecast(m, fetch, kind: str, node_id: str, root: str | None = None, mo
     from backend.maintenance.forecast_start import _path
 
     sel = {"task": f"MT:{node_id}", "package": f"MP:{node_id}"}.get(kind)
+    # Lives counted at 24 h a day, for want of a duty or an hours counter: how many, and where to set a duty
+    # (the opened position's own reaches everything inside it).
+    models = out.get("models") or []
+    assumed = sum(1 for x in models if x.get("assumes_24h"))
+    out["assumes_24h"] = ({"lives": assumed, "of": len(models),
+                           "link": _plan_link(position_id, root)} if assumed else None)
     out["from"] = {"kind": kind, "name": name, "path": _path(m, position_id, root),
                    "link": link_to(position_id, root, sel=sel)}
     return out

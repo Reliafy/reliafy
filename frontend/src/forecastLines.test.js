@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { byPeriodCsv, cells, countText, headline, holdAt, holdRows, hourColumns, metaLine, percentText, planCompareRows, RANGE_NOTE, spanToDay, tableRows, windowLastDay, windowNote, windowProblem } from "./forecastLines.js";
+import { assumes24hText, byPeriodCsv, cells, countText, headline, holdAt, holdRows, hourColumns, metaLine, notCountedRows, percentText, planCompareRows, RANGE_NOTE, spanToDay, tableRows, windowLastDay, windowNote, windowProblem } from "./forecastLines.js";
 
 // The conveyor gearbox (planning values): one shift as now against two shifts from 1 March.
 test("an unsaved what-if plan beside the plan as it is: hours, failures, the chance of none, costs, services", () => {
@@ -261,6 +261,31 @@ test("how many to hold: per part at a service level, read off its count distribu
   const two = { ...sp, parts: [...sp.parts, { name: "Seal leaks", positions: 1, expected: 0.2, cdf: [0.82, 0.98, 0.99999] }] };
   assert.deepEqual(holdRows(two, 0.95).map((r) => [r.name, r.hold]), [["Hydraulic pump fails", 5], ["Seal leaks", 1], ["All like items", 5]]);
   assert.equal(holdAt([], 0.95), null);
+});
+
+test("how many to hold: which positions, by name or by their class", () => {
+  const cdf = [0.7, 0.96, 1];
+  const sp = { parts: [{ name: "PB-220 life", positions: 24, where: "24 positions: Pulley bearing", expected: 0.4, cdf },
+    { name: "Motor life", positions: 1, where: "Motor 2", expected: 0.4, cdf }] };
+  assert.deepEqual(holdRows(sp).map((r) => r.where), ["24 positions: Pulley bearing", "Motor 2"]);
+});
+
+test("24 h a day is said once, with how many lives rest on it", () => {
+  assert.equal(assumes24hText(null), null);
+  assert.equal(assumes24hText({ lives: 12, of: 12 }), "All 12 lives here are counted at 24 h a day: no duty or hours counter is set.");
+  assert.equal(assumes24hText({ lives: 1, of: 12 }), "1 of the 12 lives here is counted at 24 h a day: no duty or hours counter is set.");
+  assert.equal(assumes24hText({ lives: 1, of: 1 }), "The life here is counted at 24 h a day: no duty or hours counter is set.");
+});
+
+test("not counted: many positions with no life model are one entry, each with its own link inside", () => {
+  const bare = (n) => Array.from({ length: n }, (_, i) => ({ kind: "no_life_model", position: { name: `Idler ${i + 1}` }, text: "x", fix: "Link a model", link: `/${i}` }));
+  const other = { kind: "no_response", text: "Seal: no response if it fails", fix: "Add", link: "/a" };
+  assert.deepEqual(notCountedRows([...bare(3), other]), [...bare(3), other]);
+  const rows = notCountedRows([...bare(30), other]);
+  assert.equal(rows.length, 2);
+  assert.deepEqual(rows[0], other);
+  assert.equal(rows[1].text, "30 positions with no life model, so their failures are not forecast");
+  assert.deepEqual(rows[1].items[29], { name: "Idler 30", link: "/29", fix: "Link a model" });
 });
 
 test("the window's last day, and a window to a last day (a campaign of 14 to 24 Dec)", () => {
