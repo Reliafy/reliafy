@@ -225,6 +225,13 @@ export function looksLikeGaps(x, i, columns, rows, known = false) {
   return false;
 }
 
+// The gaps are the app's own, made from dates when the data was saved (datesToDays.js: "Days since the failure
+// before"), so there's nothing to ask about them.
+export const madeGaps = (x) => /\bsince the failure before( \(\d+\))?$/.test(String(x || ""));
+
+// Those gaps added up: each time counts from the first failure on file, which is day 0 and not one of the rows.
+export const fromFirstFailure = (x) => /\bsince the failure before( \(\d+\))? summed( \d+)?$/.test(String(x || ""));
+
 // The rows with a column of the gaps summed within each system, in row order:
 // { columns, rows, column } (``column``: the new column's name, "<x> summed",
 // made unique). A blank gap stays blank and adds nothing.

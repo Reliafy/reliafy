@@ -73,4 +73,4 @@ from backend.stats.recurrent.fit import (  # noqa: F401
 )
 
 # Split out; imported last, as it reads this module's helpers.
-from backend.recurrent_overhaul import failure_limit, optimal_overhaul, renewed_at_end  # noqa: E402, F401
+from backend.recurrent_overhaul import failure_limit, optimal_overhaul, renewed_at_end, repairs_only  # noqa: E402, F401

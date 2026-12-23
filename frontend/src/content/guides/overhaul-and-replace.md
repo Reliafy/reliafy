@@ -61,12 +61,14 @@ beta 2.2 flight hours, a repair at 2,000, an overhaul at 15,000 that takes off
 60% of its age, and a replacement at 60,000: **Overhaul every 805 flight hours**
 and **Replace after 19 overhauls**. **Overhaul every: None** means the cheapest
 plan has no overhauls (replace only). When the failures don't get more frequent
-with age, the result is **Minimum cost rate: Run to failure**, with its cost
+with age, the result is **Lowest-cost plan: Run to failure**, with its cost
 rate.
 
 On a saved model fitted to data, a **Repaired only** answer also gives the
 interval's 90% two-sided range from the fit, and any plan says when its replacement
-is past the longest record in the data. A saved analysis keeps both.
+is past the longest record in the data. A saved analysis keeps both. One saved from
+a model's **Overhaul interval** also keeps the cost of repairs only that the interval was
+compared with there.
 
 The chart shows the cost rate against the overhaul interval for no overhauls
 (replace only) and for a few numbers of overhauls, with the best plan marked.

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   rateWords, trialsRange, trialsReliability, trialsShare,
   constantRateCheck, observedSteps, PLAN_LABELS, PLAN_STEPS, cvmCheck, duanePoints, fittedToData, growingCheck, logSlope, mtbfWords, planViews, recurrentAnswer, recurrentTabs,
-  lastStep, resolveRecurrentTab, systemsCheck, trendCheck, poissonUpperTail, scaledParam,
+  halvesWords, lastStep, resolveRecurrentTab, systemsCheck, trendCheck, poissonUpperTail, scaledParam,
   beyondDataWords, boundsWords, intervalRangeText, restoresRange, clippedPct, signedPct, dataText, fitSystemsHref, ratioCiText, familyOf, growthReading, orderedParams, paramLabel, pct, perUnit, ratioText, terminationText,
   hasSpreadBand,
 } from "./recurrentResults.js";
@@ -429,4 +429,15 @@ test("one system has no spread between systems, so no band is drawn or named", (
 
 test("every Plan ahead view has a line for Use this model", () => {
   assert.deepEqual(Object.keys(PLAN_STEPS).sort(), Object.keys(PLAN_LABELS).sort());
+});
+
+test("one system's headline counts the failures in each half of its record; a fleet's doesn't", () => {
+  const one = { n_systems: 1, trend_tests: [{ id: "laplace", halves: [8, 15] }] };
+  assert.equal(halvesWords(one), "8 failures in the first half of the record, 15 in the second");
+  assert.equal(halvesWords({ ...one, trend_tests: [{ id: "laplace", halves: [1, 4] }] }), "1 failure in the first half of the record, 4 in the second");
+  assert.equal(halvesWords({ ...one, n_systems: 4 }), null);
+  assert.equal(halvesWords({ n_systems: 1 }), null);
+  assert.ok(recurrentAnswer(one).includes("8 failures in the first half of the record, 15 in the second"));
+  // Counted from the first failure: the count agrees with a list that has that one too.
+  assert.ok(recurrentAnswer({ ...one, n_events: 23 }, { afterFirst: true }).includes("1 system, 23 failures after the first"));
 });

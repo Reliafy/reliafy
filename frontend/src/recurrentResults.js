@@ -237,7 +237,7 @@ export function boundsWords(r) {
 // words ("hours").
 export function beyondDataWords(beyond, unit = "") {
   if (!beyond?.data_end) return null;
-  const end = `${formatNumber(beyond.data_end)}${unit ? ` ${unit}` : ""}`;
+  const end = `${endNumber(beyond.data_end)}${unit ? ` ${unit}` : ""}`;
   // Not "1×": an answer a little past the end is said to be just that.
   const past = beyond.times < 1.05 ? "just past" : `${formatNumber(beyond.times, { sig: 2 })}×`;
   return `This is ${past} the longest record in the data (${end}). The data stop `
@@ -486,9 +486,18 @@ function strongestCoefficient(r) {
   return `${top.name.replace(": ", " ")}: failures ${withCi(ratioText(top.ratio), top.ratio_ci, ciLevelOf(r))}`;
 }
 
+// One system's failures in each half of its record: whether they come closer together, as two counts to compare
+// ("8 failures in the first half of the record, 15 in the second"). Null for a fleet: its records are averaged.
+export function halvesWords(r) {
+  const halves = r?.n_systems === 1 ? (r.trend_tests || []).find((t) => t.halves)?.halves : null;
+  return halves ? `${formatCount(halves[0])} failure${halves[0] === 1 ? "" : "s"} in the first half of the record, ${formatCount(halves[1])} in the second` : null;
+}
+
 // The answer line under the model's name: the model, the shape, the rate
 // now and the data, as short phrases. ``saved`` ends it.
-export function recurrentAnswer(r, { saved = null } = {}) {
+// ``afterFirst``: the times count from the first failure (recurrentMapping.js fromFirstFailure), so the count is of
+// those after it, and agrees with a list that has the first one too.
+export function recurrentAnswer(r, { saved = null, afterFirst = false } = {}) {
   const parts = [];
   const add = (p) => p && parts.push(p);
   const fam = familyOf(r);
@@ -521,8 +530,10 @@ export function recurrentAnswer(r, { saved = null } = {}) {
   }
   const ranked = r?.selection?.candidates?.length;
   if (ranked) add(`chosen by Fit best: lowest ${r.selection.criterion_label || "AIC"} of ${ranked} models`);
-  add(r?.from_params ? "made from parameters" : dataText(r));
+  const data = dataText(r);
+  add(r?.from_params ? "made from parameters" : data && afterFirst ? `${data} after the first` : data);
   if (!r?.from_params) add(terminationText(r));
+  add(halvesWords(r));
   add(saved);
   return parts.filter(Boolean);
 }

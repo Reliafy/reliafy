@@ -43,7 +43,7 @@ from scipy.optimize import minimize_scalar
 
 from backend.fitting import FitError, _json_safe
 from backend.optional import left_out
-from backend.recurrent import failure_limit, renewed_at_end
+from backend.recurrent import failure_limit, renewed_at_end, repairs_only
 
 #: The most overhauls before a replacement searched by default (RePyability's own default is
 #: 20 periods; N overhauls is N + 1 periods).
@@ -215,7 +215,7 @@ def optimal_overhaul_replace(model_or_params, *, cost_repair, cost_replace, cost
         "assumptions": [
             "Each failure is repaired back to how it was just before (minimal repair): the model's failure "
             "rate keeps rising with the unit's age.",
-            "A replacement makes it new; it isn't overhauled." if replace_only
+            _RENEWED if replace_only
             else f"An overhaul takes off {restores:g}% of the unit's age; a replacement makes it new.",
             f"Repairs{'' if replace_only else ', overhauls'} and replacements are counted at their cost; the model's clock stops while the "
             "unit is down, so downtime adds cost, not time.",
@@ -389,16 +389,25 @@ def _sentence(best: dict, unit: str, runner: dict | None, replace_only: bool = F
     return f"{plan}."
 
 
+_RENEWED = "A replacement makes it new; it isn't overhauled."
+_RENEWED_EITHER = "An overhaul or a replacement makes it as good as new."
+
 #: The inputs a call, and a saved analysis, takes (besides the model).
 INPUTS = ("cost_repair", "cost_overhaul", "cost_replace", "overhaul_restores", "unit", "downtime_repair",
           "downtime_overhaul", "downtime_replace", "downtime_cost", "max_overhauls", "current_interval")
 
 
-def _from_the_fit(out: dict, fit, data_end, one_system: bool = False) -> dict[str, Any]:
+def one_systems_failures(results: dict | None) -> int | None:
+    """The failures in the record of a fit of one system (``one_system``), or None for a fleet's."""
+    r = results or {}
+    return int(r["n_events"]) if r.get("n_systems") == 1 and r.get("n_events") else None
+
+
+def _from_the_fit(out: dict, fit, data_end, one_system: int | None = None) -> dict[str, Any]:
     """What the fit says about the answer, as Plan ahead › Overhaul interval gives it: how far the
     replacement is past the longest record (``beyond_data``) and, for a unit that's only replaced, the
     interval's 90% range from the fit's uncertainty (``interval_range``) and, when the fit is of one
-    system (``one_system``), where its record ends against the interval (``at_end``)."""
+    system (``one_system``: the failures in its record), where its record ends against the interval (``at_end``)."""
     from backend.recurrent import beyond_data
     from backend.recurrent_forecast import overhaul_range
 
@@ -413,7 +422,8 @@ def _from_the_fit(out: dict, fit, data_end, one_system: bool = False) -> dict[st
             more["interval_range"] = {"ci": None, "reason": "No range could be worked out for this fit."}
         if one_system:
             rep = _unit(_model(fit), out["costs"]["repair"], out["costs"]["replace"])
-            more["at_end"] = renewed_at_end(rep, data_end, out["best"]["cost_rate"])
+            end = renewed_at_end(rep, data_end, out["best"]["cost_rate"])
+            more["at_end"] = end and {**end, "failures": one_system}
     return {**out, **more}
 
 
@@ -427,13 +437,14 @@ def _same_model(params_or_model, fit) -> bool:
     return bool(np.allclose(got, own, rtol=1e-4, atol=0.0))
 
 
-def from_inputs(inputs: dict, live=None, *, fit=None, data_end=None, one_system: bool = False) -> dict[str, Any]:
+def from_inputs(inputs: dict, live=None, *, fit=None, data_end=None, one_system: int | None = None) -> dict[str, Any]:
     """Run it from an endpoint body or a saved analysis's inputs: the model is ``live`` (a saved
     repairable model, read by the caller) or ``form`` + ``params`` (crow_amsaa, duane, hpp,
     cox_lewis; params as numbers or ``{name, value}``). ``fit``: the fitted model those parameters came
     from (``live`` is its own), for the interval's range; ``data_end`` where its record stops, ``one_system`` when it's one
-    system's. ``either`` in the inputs: the renewal is an overhaul or a replacement (Plan ahead › Overhaul
-    interval, the same sums), kept with the answer so it's worded as it was."""
+    system's: the failures in it. ``either`` in the inputs: the renewal is an overhaul or a replacement (Plan
+    ahead › Overhaul interval, the same sums), kept with the answer so it's worded as it was, with what
+    repairs alone cost (``repairs_only``) as that page gives it."""
     if live is not None:
         fit = live
     else:
@@ -447,6 +458,10 @@ def from_inputs(inputs: dict, live=None, *, fit=None, data_end=None, one_system:
     out = optimal_overhaul_replace(live, **{k: inputs.get(k) for k in INPUTS})
     if inputs.get("either") and out.get("replace_only"):
         out["either"] = True
+        out["assumptions"] = [_RENEWED_EITHER if a == _RENEWED else a for a in out["assumptions"]]
+        if out["pays"]:
+            out["repairs_only"] = _json_safe(repairs_only(
+                _model(live), out["costs"]["repair"], 3.0 * out["best"]["interval"], out["best"]["cost_rate"]))
     return out if fit is None else _from_the_fit(out, fit, data_end, one_system)
 
 
@@ -456,7 +471,7 @@ def headline(results: dict) -> str:
 
     best = (results or {}).get("best")
     if not best:
-        return "Minimum cost rate: Repair on failure"
+        return "Lowest-cost plan: Repair on failure"
     u = f" {unit_in_text(results.get('unit'))}" if results.get("unit") else ""
     if best["overhauls"] == 0:
         return f"Optimal replacement interval: {_about(best['interval'])}{u}"

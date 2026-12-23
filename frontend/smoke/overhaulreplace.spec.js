@@ -112,7 +112,12 @@ for (const width of [1440, 400]) {
     // Where its record ends, in words and on the curve.
     const ends = side.locator(".stat", { hasText: "its record ends at 1,000 days" });
     await expect(ends).toContainText(/(From the end of its record to|Past) the interval/);
-    await expect(page.getByText("Record ends 1,000").first()).toBeVisible();
+    await expect(page.locator("svg text", { hasText: "Record ends" }).first()).toBeVisible();
+    // The other ways to run it stand under the chart, each with its cost rate.
+    const plans = page.getByRole("region", { name: "Against the other plans" });
+    await expect(plans.getByRole("row", { name: /^Best number of failures: renew at the \d+(st|nd|rd|th) \(its record has 23\)/ })).toContainText("less");
+    await expect(plans.getByRole("row", { name: /^Renewed at the end of its record 1,000/ })).toContainText("more");
+    await expect(plans.getByRole("row", { name: /^Repairs only, over 3 intervals/ })).toContainText("more");
     if (width < 700) {
       const answer = await side.boundingBox();
       const chart = await page.locator(".rec-plan-tool:not([hidden]) .js-plotly-plot").first().boundingBox();
@@ -121,6 +126,7 @@ for (const width of [1440, 400]) {
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await shot(page, `overhaul-interval-${width}`, true);
     const said = (await ends.textContent()).trim();
+    const against = (await side.locator(".stat", { hasText: "against repairs only" }).textContent()).trim();
     await side.getByRole("button", { name: "Save analysis" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
     const saved = side.getByRole("link", { name: "Open analysis" });
@@ -128,7 +134,11 @@ for (const width of [1440, 400]) {
     await saved.click();
     await expect(page.getByText("Overhaul or replace every").first()).toBeVisible();
     await expect(page.locator(".result-summary").first()).toContainText(said);
-    await expect(page.getByText("Record ends 1,000").first()).toBeVisible();
+    // What repairs alone cost is on the saved page too: it's what the interval was compared with.
+    await expect(page.locator(".result-summary").first()).toContainText(against);
+    await expect(page.getByRole("row", { name: /^Repairs only, over 3 intervals/ })).toContainText("more");
+    await expect(page.locator("svg text", { hasText: "Record ends" }).first()).toBeVisible();
+    await expect(page.getByRole("row", { name: /^Best number of failures/ })).toContainText("less");
     // The other views of Plan ahead open from the same button, and the address follows the switch.
     await open(page, `/models/recurrent/${model.id}?tab=overhaul`);
     await page.getByRole("button", { name: "Use this model" }).click();

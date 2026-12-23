@@ -110,7 +110,7 @@ script that works the answer out with SurPyval and RePyability from the same
 inputs, the interval now included, and prints the numbers on the page.
 
 Sometimes the cost rate has no minimum below running to failure: the result then
-shows **Minimum cost rate: Run to failure**, with the run-to-failure cost rate.
+shows **Lowest-cost plan: Run to failure**, with the run-to-failure cost rate.
 That happens whenever the component isn't wearing out. If
 your Weibull β is around 1, the failure rate is constant: a new unit is exactly
 as likely to fail as an old one, so swapping a working component for a fresh one

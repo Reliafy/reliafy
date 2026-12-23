@@ -72,7 +72,9 @@ since the one before. When that column is named like gaps (gap, interval, betwee
 TBF) and its values fall within a system, the Model step asks whether it holds
 the times between failures. **Sum the gaps** saves a new dataset with the gaps
 added up within each system, in row order, and fits from it; the dataset you
-uploaded stays as it is. A fit on such a column also carries a warning.
+uploaded stays as it is. A column Reliafy made itself from the file's dates (*Days
+since the failure before*) is added up without asking, and the step says so. Those times count from the first
+failure on file, which is day 0: the step gives its date, and 24 failure dates are 23 failures after the first. A fit on such a column also carries a warning.
 
 ### Counts at inspections
 
@@ -437,8 +439,9 @@ same tools with a line on what each gives.
   leaves the system as good as new), with its 90% range. **Cost rate change
   against repairs only** is the percentage the optimum's cost rate differs from
   repairing alone, with repairs only costed over the horizon shown under it (three intervals). For one
-  system, the curve also marks where its record ends. Where renewing at a set number of
-  failures costs less than at a set interval, that plan is given with its cost rate. A software growth model's rate
+  system, the curve also marks where its record ends. **Against the other plans**, under the curve, puts the
+  best interval beside the best number of failures to renew at, renewing where the record ends, and
+  repairs only, each with its cost rate. A software growth model's rate
   falls, so overhauls never pay: it has no Overhaul interval or Overhaul and
   replace, and it can't be a block in a repairable RBD.
 

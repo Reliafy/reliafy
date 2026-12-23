@@ -22,6 +22,14 @@ def renewed_at_end(rep, data_end, best: float) -> dict | None:
     return {"t": float(data_end), "cost_rate": g, "above_pct": (g - best) / best * 100.0} if np.isfinite(g) else None
 
 
+def repairs_only(model, cost_repair: float, horizon: float, best: float) -> dict:
+    """Never renewed: the repairs' cost rate over ``horizon`` (it has no long-run value when the failures keep
+    coming faster), and how much of it renewing at the best interval takes off (%)."""
+    with np.errstate(all="ignore"):
+        g = cost_repair * _cif_at(model, horizon) / horizon
+    return {"horizon": horizon, "cost_rate": g, "saving_pct": (g - best) / g * 100.0 if g > 0 else None}
+
+
 def failure_limit(rep) -> dict:
     """The best plan that counts failures instead of time: repair, then renew at the n-th failure (the best n),
     with its cost rate and when that failure comes, on average (RePyability's failure-limit policy)."""
@@ -126,9 +134,7 @@ def optimal_overhaul(model_or_params, cost_repair, cost_overhaul, t_max=None, ho
         curve = np.asarray(rep.cost_rate(grid), dtype=float)
 
     h = horizon if horizon is not None else t_hi
-    with np.errstate(all="ignore"):
-        none_rate = cr * _cif_at(model, h) / h
-    saving = (none_rate - g_star) / none_rate * 100.0 if none_rate > 0 else None
+    never = repairs_only(model, cr, h, g_star)
 
     try:  # the optimum's 90% range from the fit's uncertainty (a fit to data only)
         from backend.recurrent_forecast import overhaul_range
@@ -149,8 +155,8 @@ def optimal_overhaul(model_or_params, cost_repair, cost_overhaul, t_max=None, ho
             "cost_rate": g_star,
             "expected_failures_per_cycle": _cif_at(model, t_star),
         },
-        "never_overhaul": {"horizon": h, "cost_rate": none_rate, "limit_cost_rate": None},  # unbounded as T → ∞
-        "saving_pct": saving,
+        "never_overhaul": {"horizon": h, "cost_rate": never["cost_rate"], "limit_cost_rate": None},  # unbounded as T → ∞
+        "saving_pct": never["saving_pct"],
         "curve": {"t": grid.tolist(), "cost_rate": curve.tolist()},
     })
 

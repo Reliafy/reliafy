@@ -28,10 +28,10 @@ import { repairableRef } from "./ModelPicker.jsx";
 // projection, the overhaul interval); ``paramsOnly``: a model built from
 // parameters. ``datasetId`` links the Data tab to its data. ``tab`` /
 // ``onTab``: the open tab (a page keeps it in its address); without them the
-// view keeps its own. Handles data fits and models built from parameters.
+// view keeps its own. ``afterFirst``: its times count from the first failure. Handles data fits and models built from parameters.
 export default function RecurrentResultView({
   results, name = null, modelId = null, paramsOnly = false, datasetId = null, tab: wanted = undefined, onTab = null,
-  onSaveToPlan = null,
+  onSaveToPlan = null, afterFirst = false,
 }) {
   const r = results || {};
   // An unsaved fit (the wizard) with a way to save: Plan ahead shows, its saved-model tools asking for the save.
@@ -133,7 +133,7 @@ export default function RecurrentResultView({
       )}
       {plans.some((p) => p.value === "overhaul") && (
         <div className="rec-plan-tool" hidden={!(tab === "plan" && planView === "overhaul")}>
-          <RecurrentOverhaul modelId={modelId} unit={r.unit} name={label} systems={r.n_systems}
+          <RecurrentOverhaul modelId={modelId} unit={r.unit} name={label} systems={r.n_systems} failures={r.n_events} afterFirst={afterFirst}
                              model={repairableRef({ id: modelId, name: label, results: r })} />
         </div>
       )}

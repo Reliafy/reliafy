@@ -156,7 +156,7 @@ def compute(kind: str, inputs: dict, live=None, others=None) -> dict:
 
         try:
             return overhaul_replace.from_inputs(inputs, fit=live, data_end=inputs.get("data_end"),
-                                                one_system=bool(inputs.get("one_system")))
+                                                one_system=inputs.get("one_system"))
         except FitError as exc:
             raise StrategyError(str(exc)) from exc
     if kind == "demonstration_test":
@@ -231,14 +231,14 @@ def delete_analysis(db, analysis_id: str, owner_id: str) -> None:
 
 def headline(doc: StrategyAnalysis) -> str:
     """One line for list rows: the key figure as a label and its value ("Optimal replacement
-    age: 580 hours"), or a factual state ("Minimum cost rate: Run to failure"). Never advice."""
+    age: 580 hours"), or a factual state ("Lowest-cost plan: Run to failure"). Never advice."""
     r = doc.results or {}
     if doc.kind == "optimal_replacement":
         if r.get("beneficial"):
             unit = f" {unit_in_text(r['unit'])}" if r.get("unit") else ""
             t = r.get("optimal_time")
             return f"Optimal replacement age: {strategy_service.fmt_about(t)}{unit}" if t is not None else "Optimal replacement age"
-        return "Minimum cost rate: Run to failure"
+        return "Lowest-cost plan: Run to failure"
     if doc.kind == "compare_two":
         return strategy_service.compare_headline(r) or "Comparison"
     if doc.kind == "failure_finding":

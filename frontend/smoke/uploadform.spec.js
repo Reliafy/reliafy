@@ -129,8 +129,15 @@ test("days since the one before: the life fit says they're all one machine, and 
   await expect(note).toBeVisible();
   await page.getByRole("button", { name: "Fit a repairable model" }).click();
   await expect(page).toHaveURL(/\/models\/recurrent\/new\?dataset=/);
-  await page.getByRole("button", { name: "Sum the gaps" }).click();
+  // The app made that column, so it adds the days up without asking, and says so.
   await expect(page.getByText("Days since the failure before summed").first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/^The times between failures were added up/)).toBeVisible();
+  await expect(page.getByText(/^Counted from: \d{1,2} \w{3} \d{4}, the first failure, which is day 0\. The 5 failures after it/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sum the gaps" })).toHaveCount(0);
+  // One machine: no systems to choose between, and the usual model is a line to open.
+  await expect(page.getByRole("radiogroup", { name: "Which systems" })).toHaveCount(0);
+  await expect(page.getByRole("radiogroup", { name: "Kind of model" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^How it's modelled/ })).toBeVisible();
   // The dates run beside the days, so the end of the record can be given as a date.
   await page.getByLabel("Or the date it ended").fill("31 Mar 2025");
   await page.keyboard.press("Tab");
@@ -144,7 +151,10 @@ test("days since the one before: the life fit says they're all one machine, and 
   await expect(page).toHaveURL(/\/models\/recurrent\/new/);
   await expectHealthy(page, problems, { label: "one machine's gaps" });
   const sets = await (await request.get("/api/datasets")).json();
-  for (const d of (sets.datasets || sets).filter((x) => x.name.startsWith(name))) await request.delete(`/api/datasets/${d.id}`);
+  // Once: the file's dataset and the one with its gaps added up.
+  const made = (sets.datasets || sets).filter((x) => x.name.startsWith(name));
+  expect(made.map((d) => d.name).sort()).toEqual([name, `${name} (gaps summed)`]);
+  for (const d of made) await request.delete(`/api/datasets/${d.id}`);
 });
 
 test("three columns to read: the item is in the open, and what a date list doesn't need stays folded", async ({ page, problems }) => {

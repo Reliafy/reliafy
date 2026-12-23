@@ -4,17 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import { positiveAsk } from "../urlAsks.js";
 import Plot from "./Plot.jsx";
 import { fitLine, optimumMarker, referenceShape } from "../plotTheme.js";
-import { cheaperLimitWords, recordEndMarker, recordEndWords } from "../overhaulAnswer.js";
+import { intervalFigure, intervalPlans, intervalWords, recordEndMarker, recordEndWords, repairsOnlyWords } from "../overhaulAnswer.js";
 import { recurrentOverhaul } from "../api.js";
 import { unitInText } from "./unitText.js";
 import { PlotCard, PlotPanel } from "./model/ModelLayouts.jsx";
 import Panel from "./Panel.jsx";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
-import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
-import { formatDecimals, formatNumber, formatWithUnit } from "../format.js";
+import ResultSummary from "./ui/ResultSummary.jsx";
+import { formatNumber } from "../format.js";
+import OverhaulPlans from "./OverhaulPlans.jsx";
 import { costLabel, formatCost, workspaceCurrency } from "../money.js";
-import { beyondDataWords, horizonWords, intervalRangeText } from "../recurrentResults.js";
+import { beyondDataWords, intervalRangeText } from "../recurrentResults.js";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import useShowAnswer from "../useShowAnswer.js";
@@ -26,13 +27,14 @@ import { keepTyped, lastTyped } from "../typedMemory.js";
 // overhauls, an overhaul renews the system. Minimises the long-run cost rate
 // (cr·Λ(T) + co) / T server-side (RePyability's Repairable). Styled like the
 // Strategy › Optimal replacement tool: the answer first (#311), the cost-rate
-// curve, the cost rates under Details. Laid out for the model frame's Plan
+// curve, and under it the other ways to run the system (OverhaulPlans). Laid out for the model frame's Plan
 // ahead tab: the curve fills the tab, the costs and the answer beside it.
 //
 // ``model``: the model's reference (ModelPicker's repairableRef), so the answer can be saved as a strategy
 // analysis: replace every T is Overhaul and replace with no overhauls, the same sums. ``systems``: how many
-// systems it was fitted to; one system's age is where its record ends, so the time left is shown.
-export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null, model = null, systems = null }) {
+// systems it was fitted to; one system's age is where its record ends, so the time left is shown. ``failures``:
+// how many the record has, for a plan that counts them ("23 after the first": ``afterFirst``).
+export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null, model = null, systems = null, failures = null, afterFirst = false }) {
   const unit = rawUnit ? String(rawUnit).toLowerCase() : rawUnit;
   // ?repair=<cost>&overhaul=<cost> (urlAsks.js): the costs filled in and worked out as the tab opens.
   // Else as they were left (typedMemory.js): a reload used to empty them.
@@ -79,7 +81,8 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null,
   const none = result?.never_overhaul;
   const end = systems === 1 ? result?.at_end : null;
   const recordEnd = opt && recordEndWords(end, opt.interval, ut);
-  const limit = opt && cheaperLimitWords(result.failure_limit, opt.cost_rate, { currency: workspaceCurrency(), unit: rawUnit, ut });
+  const had = systems === 1 && failures ? `${failures}${afterFirst ? " after the first" : ""}` : null;
+  const plans = opt ? intervalPlans(result, { end, ut, had }) : [];
   const stale = !!ran && (ran.cr !== cr || ran.co !== co);
   let plot = null;
   if (opt && result.curve) {
@@ -88,8 +91,8 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null,
       fitLine({ x: c.t, y: c.cost_rate, name: "Cost rate", connectgaps: false }),
       // One system: where its record ends, so its age stands against the interval. Its label is put below the line,
       // out of the way of the optimum's.
-      ...(end ? [recordEndMarker(end)] : []),
-      optimumMarker({ x: [opt.interval], y: [opt.cost_rate], name: "Optimum T*", text: [`T* ${formatNumber(opt.interval)}`] }),
+      ...(end ? [recordEndMarker(end, opt.interval)] : []),
+      optimumMarker({ x: [opt.interval], y: [opt.cost_rate], name: "Optimum T*", text: [`T* ${intervalFigure(opt.interval, end)}`] }),
     ];
     const layout = {
       xaxis: { title: { text: `Overhaul or replacement interval${u}` } },
@@ -111,6 +114,7 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null,
           )}
         </PlotCard>
       }
+      below={plans.length > 1 && <OverhaulPlans plans={plans} ut={ut} />}
       side={
         <>
           <Panel mode="inline" compact className="mf-flex-none rec-plan-form" title="Optimal overhaul or replacement interval">
@@ -134,7 +138,7 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null,
           {result && !opt && none?.limit_cost_rate != null && (
             <ResultSummary
               stats={[
-                { label: "Minimum cost rate", value: "No overhaul (repairs only)" },
+                { label: "Lowest-cost plan", value: "No overhaul (repairs only)" },
                 { label: "Repairs-only cost rate", value: formatCost(none.limit_cost_rate, workspaceCurrency(), { sig: 4 }),
                   hint: "the limit as the interval grows" },
               ]}
@@ -145,14 +149,10 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null,
               <ResultSummary
                 tone={beyond ? "caveat" : "neutral"}
                 stats={[
-                  { label: "Optimal overhaul or replacement interval", value: formatWithUnit(opt.interval, ut) },
+                  { label: "Optimal overhaul or replacement interval", value: intervalWords(opt.interval, end, ut) },
                   recordEnd,
                   // A labelled number (FLT-J06: "−26% repairs only over 97,400 hours" read as a broken sentence).
-                  result.saving_pct != null && {
-                    label: "Cost rate change against repairs only",
-                    value: `${result.saving_pct > 0 ? "−" : result.saving_pct < 0 ? "+" : ""}${formatDecimals(Math.abs(result.saving_pct), { min: 0, max: 0 })}%`,
-                    hint: `repairs only, costed over ${horizonWords(none?.horizon, opt.interval, ut)}`,
-                  },
+                  repairsOnlyWords(result.saving_pct, none?.horizon, opt.interval, ut),
                   {
                     label: `Interval, ${LEVEL_TEXT} two-sided range`,
                     value: intervalRangeText(result.interval_range, ut) || "—",
@@ -162,23 +162,7 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null,
                 ]}
               >
                 {beyond ? beyondDataWords(beyond, ut) : null}
-                {limit && <p className="m-0">{limit}</p>}
               </ResultSummary>
-              <ResultDetails
-                rows={[
-                  end && {
-                    label: `Renewed at the end of its record (${formatWithUnit(end.t, ut)})`,
-                    value: `${formatCost(end.cost_rate, workspaceCurrency(), { sig: 4 })} (+${formatNumber(end.above_pct, { sig: 2 })}%)`,
-                  },
-                  { label: "Cost rate at the optimum", value: formatCost(opt.cost_rate, workspaceCurrency(), { sig: 4 }) },
-                  {
-                    label: `Repairs only (to ${formatWithUnit(none?.horizon, ut)})`,
-                    value: formatCost(none?.cost_rate, workspaceCurrency(), { sig: 4 }),
-                  },
-                ].filter(Boolean)}
-              >
-                <p className="text-muted sm mt-1 mb-0">Cost rates are long-run costs per {ut ? ut.replace(/s$/, "") : "unit of time"}, not discounted.</p>
-              </ResultDetails>
               {model && !stale && ran && (
                 <div>
                   <SaveAnalysisButton kind="overhaul_replace" defaultName={`Overhaul or replace${name ? ` · ${name}` : ""}`}

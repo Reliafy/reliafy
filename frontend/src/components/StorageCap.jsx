@@ -12,27 +12,32 @@ import { CAPPED_KINDS, capPhrase, capReason, deleteCount, errorText, isCapRefusa
 
 // The Free plan's places for ``kind``: ``hit`` ({used, cap}) when they're all taken, and ``last``, the
 // words to say beside the save that takes the last one (plan.js lastPlaceNote). Both null on Pro,
-// self-hosted, not read yet, or in a team's workspace, which has no limits.
-const NO_LIMIT = { hit: null, last: null };
+// self-hosted, not read yet, or in a team's workspace, which has no limits. ``known`` is false while
+// it isn't read yet, for a page that takes a place without being asked to.
+const NO_LIMIT = { hit: null, last: null, known: false };
 export function usePlaces(kind, refreshKey = 0) {
   const config = useAppConfig();
   const [places, setPlaces] = useState(NO_LIMIT);
   useEffect(() => {
-    if (!config.billing || getWorkspace() !== "personal") return undefined;
+    if (!config.loaded) return undefined;
+    if (!config.billing || getWorkspace() !== "personal") {
+      setPlaces({ ...NO_LIMIT, known: true });
+      return undefined;
+    }
     let alive = true;
     let full = false;
     const read = () => getBilling().then((b) => {
       if (!alive) return;
       const hit = storageCapReached(b, kind);
       full = !!hit;
-      setPlaces({ hit, last: lastPlaceNote(b, kind) });
+      setPlaces({ hit, last: lastPlaceNote(b, kind), known: true });
     }).catch(() => {});
     read();
     // Back from another tab with Pro taken, or one deleted: a greyed Save comes back by itself.
     const again = () => { if (full) read(); };
     window.addEventListener("focus", again);
     return () => { alive = false; window.removeEventListener("focus", again); };
-  }, [config.billing, kind, refreshKey]);
+  }, [config.loaded, config.billing, kind, refreshKey]);
   return places;
 }
 
