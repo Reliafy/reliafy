@@ -71,3 +71,37 @@ def test_refusals(m):
     with pytest.raises(Invalid, match="has a job open"):
         m.spread_first_dates([a, b], "2027-02-01", dry_run=False)
     assert not _events(m, "task.rescheduled")
+
+
+def test_applying_a_design_spreads_the_tasks_it_adds(m):
+    root = m.create_product("P-200 pump", part_number="P-200", rev="B")["id"]
+    seal = m.create_position("Seal", parent_id=root)["id"]
+    for k in range(4):
+        m.build_item(root, f"SN-{k}", dry_run=False, on="2026-01-05")
+    service = m.create_task(seal, "Service", 3, "months")["id"]
+    m.create_task(seal, "Oil", 500, "hours")
+    new = m.create_position("Cooling jacket", parent_id=root)["id"]
+    flush = m.create_task(new, "Flush", 1, "months")["id"]
+    with pytest.raises(Invalid, match="date to spread from"):
+        m.apply_design(root, dry_run=False, spread_from="soon")
+    assert "spread" not in m.apply_design(root, spread_from="2027-02-01")
+    out = m.apply_design(root, dry_run=False, spread_from="2027-02-01")
+
+    def firsts(design_task):
+        found = [t for t in m.s.nodes(m.org, "Task") if (t.get("from_design") or {}).get("task_id") == design_task]
+        return sorted(m._task_view(t)["next_due"] for t in found)
+
+    assert firsts(service) == FOUR and firsts(flush)[:2] == ["2027-02-01", "2027-02-09"]
+    assert len(out["spread"]) == 8
+    _same_after_rebuild(m)
+    m.undo_apply(out["apply_id"])
+
+
+def test_applying_a_design_as_before_starts_every_task_today(m):
+    root = m.create_product("P-200 pump", part_number="P-200", rev="B")["id"]
+    seal = m.create_position("Seal", parent_id=root)["id"]
+    for k in range(2):
+        m.build_item(root, f"SN-{k}", dry_run=False, on="2026-01-05")
+    m.create_task(seal, "Service", 3, "months")
+    out = m.apply_design(root, dry_run=False)
+    assert "spread" not in out and not _events(m, "task.rescheduled")
