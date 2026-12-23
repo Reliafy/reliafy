@@ -39,7 +39,7 @@ const per = (unit) => (unit ? `/${unit.toLowerCase().replace(/s$/, "")}` : "/uni
 
 const BASIS_TEXT = {
   exact:
-    "Each effect is the diagram's exact long-run availability (and cost) recomputed with the lever moved — no simulation. " +
+    "Each effect is the diagram's exact long-run figure (and cost) recomputed with the lever moved — no simulation. " +
     "The slopes are RePyability's central differences of the same exact values.",
   numerical:
     "Each effect is RePyability's numerical (deterministic, to about 1e-7) value recomputed with the lever moved — no simulation.",
@@ -63,7 +63,8 @@ function jobText(job) {
   return `Queued — ${ahead} ahead of you…`;
 }
 
-// "8.37 → 7.54 h", "720 → 648 h", "1 → 2".
+// "8.37 → 7.54 h", "720 → 648 h", "1 → 2"; a whole number in full, as it was typed ("17,520 → 15,768 h").
+const whole = (v) => (Number.isInteger(v) ? formatCount(v) : formatNumber(v));
 // A time lever's unit: running hours for a task counted in them (#365).
 const leverUnit = (row, unit) => (row.kind === "mean" || row.kind === "time")
   ? (row.running ? `running ${unit ? unit.toLowerCase() : "time"}` : unit ? unit.toLowerCase() : "") : "";
@@ -71,7 +72,7 @@ const leverUnit = (row, unit) => (row.kind === "mean" || row.kind === "time")
 function span(row, unit) {
   if (row.shown_value == null || row.shown_to == null) return null;
   const u = leverUnit(row, unit) ? ` ${leverUnit(row, unit)}` : "";
-  return `${formatNumber(row.shown_value)} → ${formatNumber(row.shown_to)}${u}`;
+  return `${whole(row.shown_value)} → ${whole(row.shown_to)}${u}`;
 }
 
 // ``onTop`` hears the top lever for the calculator's answer card (#311):
