@@ -339,6 +339,23 @@ def test_an_fmea_sheet_imports_with_its_scores(m):
     _rebuilds_the_same(m)
 
 
+def test_an_exported_action_with_no_status_reads_open_and_comes_back_unchanged(m):
+    pump, fn, ff = _pump(m)
+    waiting = m.add_failure_mode(pump["id"], "Impeller worn", functional_failure_id=ff["id"])
+    m.score_failure_mode(waiting["id"], {"action": "Quarterly test"})
+    m.score_failure_mode(m.add_failure_mode(pump["id"], "Seal leaks", functional_failure_id=ff["id"])["id"], {"severity": 4})
+    header, *body = fmea_sheet.rows(m.rcm_worksheet(pump["id"], "this"))
+    mode, status = header.index("Failure mode"), header.index("Action status")
+    assert {r[mode]: r[status] for r in body} == {"Impeller worn": "open", "Seal leaks": ""}  # as the tab says it
+    table = rcm_sheet.read_table(_xlsx(header, body), "pump.xlsx")
+    opts = rcm_sheet.default_options(table)
+    assert opts["mapping"]["action_status"] == "Action status"
+    before = m.s.snapshot()
+    out = rcm_sheet.run(m, pump["id"], table, opts, dry_run=False)
+    assert out["ok"], out["errors"]
+    assert m.rcm_mode(waiting["id"])["action_status"] is None and m.s.snapshot() == before
+
+
 # ---- the routes, MCP and the Excel export --------------------------------------------------
 
 def test_over_the_routes_with_the_excel_export(api):  # noqa: F811

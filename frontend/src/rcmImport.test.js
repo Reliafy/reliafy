@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EXPORT_HEADER, FMEA_HEADER, PLAN_FIELDS, causedBy, columnsAllMatched, exportFilename, importSummary, isCsvFile, planFields, planImportedText, planMapping, planSummary, positionRcmCsv, positionRcmRows } from "./rcmImport.js";
+import { EXPORT_HEADER, FMEA_HEADER, PLAN_FIELDS, causedBy, columnsAllMatched, exportFilename, fmeaCells, importSummary, isCsvFile, planFields, planImportedText, planMapping, planSummary, positionRcmCsv, positionRcmRows } from "./rcmImport.js";
 import { NEEDS_HEADER, needsCells } from "./taskNeedsCells.js";
 
 const F = FMEA_HEADER.length;
@@ -205,6 +205,9 @@ test("the FME(C)A's columns: scores, effects, the action, the criticality figure
   const long = positionRcmRows({ positions: [{ id: "p", name: "UAV", depth: 0, unassigned: [], functions: [
     { id: "f", text: "Provide thrust", failures: [], modes: [{ ...m, cm: 0.012000000000000002 }] }] }] });
   assert.equal(at(long[1], "Mode criticality"), 0.012);
+  // An action nobody has given a status reads Open, as the tab and the print have it; no action, no status.
+  const status = (over) => fmeaCells({ ...m, ...over })[FMEA_HEADER.indexOf("Action status")];
+  assert.deepEqual([status({ action_status: null }), status({ action_status: null, action: "" }), status({ action_status: "done" })], ["Open", "", "Done"]);
   // Not scored: RPN, AP and Cm blank, never 0 or NaN.
   assert.deepEqual(["Severity", "RPN", "Action priority", "Mode criticality"].map((h) => at(rows[2], h)), ["", "", "", ""]);
   assert.equal(exportFilename("UAV", { what: "FMECA", ext: "xlsx" }), "UAV FMECA.xlsx");

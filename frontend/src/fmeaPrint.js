@@ -33,7 +33,7 @@ const placeIn = (path, top) => (top && String(path).startsWith(`${top} › `) ? 
 // `left` the columns nobody has filled in, `same` ([{ label, value }]) those said once. In the tree's
 // order each function is a heading row, with its position, over its failure modes; order "first" keeps both
 // as columns, as its rows mix: the scored modes by action priority, then RPN (as the tab's Highest first), then those not scored,
-// without the functions that have no failure mode. An action with no status reads Open, as the tab counts it.
+// without the functions that have no failure mode.
 export function printTable(sheet, order = "tree") {
   const all = positionRcmRows(sheet).slice(1).filter((r) => cell(r, "Failure mode") || cell(r, "Function"));
   // A mode with several tasks repeats, one row a task, and the tasks aren't on this page.
@@ -51,10 +51,9 @@ export function printTable(sheet, order = "tree") {
   // An account with the FME(C)A alone writes no functional failures (the RCM's level).
   const own = FMEA_HEADER.flatMap((h) => (h === "Next higher effect" ? [h, "Effects"] : [h]));
   const heads = [...PLACE, ...own].filter((h) => !(sheet?.fmea_only && h === "Functional failure"));
-  const value = (r, h) => (h === "Action status" && !filled(cell(r, h)) && filled(cell(r, "Recommended action")) ? "Open" : cell(r, h));
   const modes = rows.filter((r) => cell(r, "Failure mode"));
   const once = modes.length < 2 ? [] : SAID_ONCE.filter((h) => filled(cell(modes[0], h)) && modes.every((r) => cell(r, h) === cell(modes[0], h)));
-  const shown = heads.filter((h) => ALWAYS.has(h) || rows.some((r) => filled(value(r, h))));
+  const shown = heads.filter((h) => ALWAYS.has(h) || rows.some((r) => filled(cell(r, h))));
   const top = sheet?.position?.name || sheet?.positions?.[0]?.name || "";
   const grouped = order !== "first";
   const several = new Set(rows.map((r) => cell(r, "Position"))).size > 1;
@@ -66,7 +65,7 @@ export function printTable(sheet, order = "tree") {
     const own = [place, cell(r, "Function")].join("|");
     if (grouped && own !== at) out.push({ place: several ? placeIn(place, top) : "", fn: cell(r, "Function") || "Under no function" });
     at = own;
-    out.push({ mode: Boolean(cell(r, "Failure mode")), cells: columns.map((h) => (h === "Position" ? placeIn(place, top) : value(r, h))) });
+    out.push({ mode: Boolean(cell(r, "Failure mode")), cells: columns.map((h) => (h === "Position" ? placeIn(place, top) : cell(r, h))) });
   }
   return {
     columns,
