@@ -124,6 +124,10 @@ export const DETAIL_IDS = {
   "/maintenance/work-orders/:id": ["/api/maintenance/work-orders", list("work_orders")],
   // A work package: smoke/seed.js packages the smoke test position's weekly check.
   "/maintenance/packages/:id": ["/api/maintenance/packages", list("packages")],
+  // An asset's plan (any position's or place's id opens it, with or without a record), and the draft of
+  // changes smoke/seed.js starts.
+  "/maintenance/plans/:id": ["/api/maintenance/overview", list("tree")],
+  "/maintenance/plans/drafts/:id": ["/api/maintenance/plan-drafts", list("drafts")],
   "/asset-register/items/:id": ["/api/maintenance/items", list("items")],
   // A product: smoke/seed.js adds the smoke test pump skid.
   "/products/:id": ["/api/maintenance/products", list("products")],

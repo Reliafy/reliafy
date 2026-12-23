@@ -1,0 +1,10 @@
+/* Maintenance › Plans: the plan of an asset or place, a draft of changes to it, and the list of plans. */
+
+.plan-drafts { list-style: none; margin: 0; padding: 0; }
+.plan-drafts li { padding: var(--space-2) 0; }
+.plan-drafts li + li { border-top: 1px solid var(--border-subtle); }
+
+/* Words in a cell wrap to a readable width, on a table that scrolls sideways. */
+.plan-why { min-width: 12rem; max-width: 22rem; }
+/* Steps and instructions, as they were typed. */
+.plan-words { white-space: pre-line; min-width: 8rem; max-width: 24rem; overflow-wrap: anywhere; }

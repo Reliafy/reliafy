@@ -127,6 +127,15 @@ const SIGNED_IN = [
   ["GET", "/api/maintenance/due"], // Maintenance › Orders › Due soon, by window
   ["GET", "/api/maintenance/packages"], // work packages: tasks done on one visit
   ["GET", "/api/maintenance/packages/propose"],
+  ["GET", "/api/maintenance/plans"], // Maintenance › Plans: the plans with a record
+  ["GET", "/api/maintenance/plans/on/smoke"], // the plan of an asset or place
+  ["GET", "/api/maintenance/plans/smoke/compare?version=1"],
+  ["POST", "/api/maintenance/plans"],
+  ["GET", "/api/maintenance/plan-drafts"], // drafts of changes to it
+  ["POST", "/api/maintenance/plan-drafts"],
+  ["PATCH", "/api/maintenance/plan-drafts/smoke"],
+  ["POST", "/api/maintenance/plan-drafts/smoke/preview"],
+  ["POST", "/api/maintenance/plan-drafts/smoke/issue"],
   ["GET", "/api/maintenance/tasks/smoke/lsa"], // a task's LSA (what it needs to be done)
   ["GET", "/api/maintenance/packages/smoke"],
   ["POST", "/api/maintenance/packages"],

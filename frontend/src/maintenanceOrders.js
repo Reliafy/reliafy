@@ -5,6 +5,7 @@ import { horizonText, sameHorizon, validHorizon, wholeDays } from "./horizon.js"
 
 export const ORDERS_PATH = "/maintenance/work-orders";
 export const PACKAGES_PATH = "/maintenance/packages";
+export const PLANS_PATH = "/maintenance/plans";
 export const packagePath = (id) => `${PACKAGES_PATH}/${encodeURIComponent(id)}`;
 export const workOrderPath = (id) => `${ORDERS_PATH}/${encodeURIComponent(id)}`;
 // Packages are made where the tasks are: the Explorer's Maintenance tab on the tree picked, isolated to
