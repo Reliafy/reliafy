@@ -35,12 +35,17 @@ test("a job in progress on a phone: permits first, and its menu edits and cancel
 test("a visit's line found failed offers a repair job once the visit is closed", async ({ page, request, problems }) => {
   const tag = `v${Date.now()}`;
   const post = (path, data) => postOk(request, `${M}${path}`, data);
-  const plant = await post("/positions", { name: `Station ${tag}` });
+  // A place of its own: raising what's due there leaves the other tests' work alone.
+  const site = await post("/locations", { name: `Site ${tag}` });
+  const plant = await post("/positions", { name: `Station ${tag}`, location_id: site.id });
   const pump = await post("/positions", { name: `Pump ${tag}`, parent_id: plant.id });
   const task = async (name) => (await post(`/positions/${pump.id}/tasks`, { name: `${name} ${tag}`, interval: 1, unit: "months" })).id;
   const tasks = [await task("Check seal"), await task("Grease")];
   const pkg = await post("/packages", { name: `Visit ${tag}`, position_id: plant.id, every: 1, unit: "months", day: 1, anchor: day(-40), tasks });
-  const visit = (await post("/work-orders/generate", { package_id: pkg.id })).work_orders[0];
+  await post("/work-orders/generate", { horizon_days: 40, location_id: site.id });
+  const { work_orders: raised } = await (await request.get(`${M}/work-orders`)).json();
+  const visit = raised.find((w) => w.package?.id === pkg.id);
+  expect(visit, "the package's visit was raised").toBeTruthy();
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await open(page, `/maintenance/work-orders/${visit.id}`);
