@@ -213,9 +213,9 @@ BEST_LEFT_OUT = (
 # Jelinski-Moranda and Littlewood-Verrall take one test campaign, not a fleet: compared by their predictions.
 BEST_LEFT_OUT += (
     {"id": "jelinski_moranda", "name": "Jelinski-Moranda",
-     "reason": "takes one test campaign's failures: compare it under Diagnostics › Prediction check"},
+     "reason": "takes one test campaign's failures: compare it under Diagnostics › Which software model predicts best?"},
     {"id": "littlewood_verrall", "name": "Littlewood-Verrall",
-     "reason": "takes one test campaign's failures: compare it under Diagnostics › Prediction check"},
+     "reason": "takes one test campaign's failures: compare it under Diagnostics › Which software model predicts best?"},
 )
 #: Counts at inspections: the models that need each failure's time are left out.
 PANEL_LEFT_OUT = (

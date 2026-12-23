@@ -28,9 +28,19 @@ for (const width of [1440, 400]) {
     await page.setViewportSize({ width, height: 900 });
 
     await open(page, `/models/recurrent/${id}`);
-    const others = page.locator(".life-card", { hasText: "Other growth models" });
-    await expect(others).toContainText(/Inflection S-shaped\s*[\d.,]+ left/);
-    await expect(others).toContainText(/Musa-Okumoto\s*no total/);
+    const models = page.locator(".mf-main table", { hasText: "Faults left" });
+    await expect(models.getByRole("row", { name: /^Inflection S-shaped [\d.,]+ [\d.,]+ [\d.,]+$/ })).toBeVisible();
+    await expect(models.getByRole("row", { name: /^Musa-Okumoto [\d.,]+ no total —$/ })).toBeVisible();
+    await expect(models.getByRole("row", { name: /this model/ })).toContainText("Goel-Okumoto");
+    // The curve goes on to where 95% are found, and to 99% once that's asked for.
+    await expect(page.locator(".rec-growth-plot")).toContainText("95% found");
+    await expect(page.locator(".rec-growth-plot")).toContainText("End of test");
+    await shot(page, `software-growth-${width}`);
+    await page.getByRole("radio", { name: "99% found" }).click();
+    await expect(page.locator(".rec-growth-plot")).toContainText("99% found");
+    await expect(page.locator(".life-card", { hasText: "More testing for 99%" })).toContainText("90% two-sided");
+    await expect(models).toContainText("99% found by");
+    await page.getByRole("radio", { name: "95% found" }).click();
     await expect(page.locator(".life-card", { hasText: "More testing for 95%" })).toContainText("90% two-sided");
     expect(await sideways(page)).toBeLessThanOrEqual(0);
 

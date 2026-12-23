@@ -95,6 +95,44 @@ def other_growth(model_id: str, para, t_end: float, refit) -> list[dict]:
     return sorted(rows, key=lambda r: r["aic"]) + failed
 
 
+#: The shares of all faults a page can ask the testing for: the usual one, and one either side of it.
+SHARES = (0.90, FAULT_SHARE, 0.99)
+
+
+def _testing_to_find(model_id: str, para, total: float, t_end: float) -> list[dict]:
+    """For each of SHARES, when that share of all the faults is found: the time (``at``), how much more
+    testing than ``t_end`` (``more``), and each one's 90% two-sided range from the fit's parameter draws."""
+    from backend import recurrent_forecast as rf
+    from backend.levels import Q_HIGH, Q_LOW
+
+    shares = np.array(SHARES)
+    out = []
+    with ignore_warnings(), np.errstate(all="ignore"):
+        times = np.asarray(para.inv_cif(shares * total), dtype=float).ravel()
+        P = rf.param_draws(para)
+        drawn = np.full((0 if P is None else P.shape[0], shares.size), np.nan)
+        for d in range(drawn.shape[0]):
+            try:
+                m = MODELS[model_id]["fitter"].from_params(list(P[d]))
+                drawn[d] = np.asarray(m.inv_cif(shares * P[d][0]), dtype=float).ravel()
+            except Exception:  # noqa: BLE001 - a draw outside the support
+                left_out("recurrent.growth_faults#2")
+    for k, share in enumerate(SHARES):
+        to = {"share": share, "at": float(times[k]) if np.isfinite(times[k]) else None, "ci": None}
+        if to["at"] is not None:
+            to["more"] = max(0.0, to["at"] - float(t_end))
+            to["reached"] = to["at"] <= float(t_end)
+            ok = drawn[np.isfinite(drawn[:, k]), k]
+            if ok.size and ok.size >= 0.9 * drawn.shape[0]:
+                lo, hi = np.quantile(ok, [Q_LOW, Q_HIGH])
+                to["ci"] = [float(lo), float(hi)]
+                # The same range as testing still to do: 0 where that share may already have been found.
+                to["more_ci"] = [max(0.0, float(lo) - float(t_end)), max(0.0, float(hi) - float(t_end))]
+                to["method"] = "parameter draws"
+        out.append(to)
+    return out
+
+
 def growth_faults(model_id: str, para, n_events: int, n_systems: int, t_end: float, cis: dict) -> dict:
     """What a software reliability growth model says about the faults: the
     expected number in all (``total``, the model's ``a``) and how many of them
@@ -102,7 +140,7 @@ def growth_faults(model_id: str, para, n_events: int, n_systems: int, t_end: flo
     two-sided interval; the share of the total found by then; and the testing
     that would find 95% of all faults (``to_share``: the time, how much more
     than ``t_end``, and the time's 90% two-sided range from the fit's
-    parameter draws). With several systems, every count is per system.
+    parameter draws; ``shares``: the same for 90%, 95% and 99%). With several systems, every count is per system.
 
     Musa-Okumoto expects failures without limit (only ever slower), so it has
     no total or faults left: ``finite`` is False and ``reason`` says why. Its
@@ -110,9 +148,6 @@ def growth_faults(model_id: str, para, n_events: int, n_systems: int, t_end: flo
     still apply. The bounds are Wald (delta method on the log), from
     SurPyval's ``remaining_faults_cb``; with few faults found, or little of
     the levelling off seen, the upper one is too low, as the note says."""
-    from backend import recurrent_forecast as rf
-    from backend.levels import Q_HIGH, Q_LOW
-
     out: dict = {"model": model_id, "finite": model_id in FINITE_FAULTS, "at": float(t_end),
                  "found": float(n_events) / max(n_systems, 1), "per_system": n_systems > 1,
                  "share": FAULT_SHARE, "level": CI_LEVEL}
@@ -124,7 +159,7 @@ def growth_faults(model_id: str, para, n_events: int, n_systems: int, t_end: flo
         return out
     t = np.array([float(t_end)])
     with ignore_warnings(), np.errstate(all="ignore"):
-        expected_found, remaining, target_t = _left_and_share_time(para, t_end)
+        expected_found, remaining, _ = _left_and_share_time(para, t_end)
         total = expected_found + remaining
         try:
             remaining_ci = _cb_pair(para.remaining_faults_cb(t, alpha_ci=1 - CI_LEVEL))
@@ -145,31 +180,8 @@ def growth_faults(model_id: str, para, n_events: int, n_systems: int, t_end: flo
         "expected_found": expected_found,
         "share_found": expected_found / total if total > 0 else None,
     })
-    to = {"share": FAULT_SHARE, "at": target_t if np.isfinite(target_t) else None, "ci": None}
-    if to["at"] is not None:
-        to["more"] = max(0.0, target_t - float(t_end))
-        to["reached"] = target_t <= float(t_end)
-        P = rf.param_draws(para)
-        if P is not None:
-            fitter = MODELS[model_id]["fitter"]
-            times = np.full(P.shape[0], np.nan)
-            with ignore_warnings(), np.errstate(all="ignore"):
-                for d, row in enumerate(P):
-                    try:
-                        m = fitter.from_params(list(row))
-                        times[d] = float(np.asarray(m.inv_cif(np.array([FAULT_SHARE * row[0]])),
-                                                    dtype=float).ravel()[0])
-                    except Exception:  # noqa: BLE001 - a draw outside the support
-                        left_out("recurrent.growth_faults#2")
-                        continue
-            ok = times[np.isfinite(times)]
-            if ok.size >= 0.9 * P.shape[0]:
-                lo, hi = np.quantile(ok, [Q_LOW, Q_HIGH])
-                to["ci"] = [float(lo), float(hi)]
-                # The same range as testing still to do: 0 where 95% may already have been found.
-                to["more_ci"] = [max(0.0, float(lo) - float(t_end)), max(0.0, float(hi) - float(t_end))]
-                to["method"] = "parameter draws"
-    out["to_share"] = to
+    out["shares"] = _testing_to_find(model_id, para, total, t_end)
+    out["to_share"] = next(to for to in out["shares"] if to["share"] == FAULT_SHARE)
     out["note"] = ("Wald bounds (delta method on the log, from the fit). With few faults found, or little of the "
                    "levelling off seen yet, the upper bound on the faults left is too low.")
     return out

@@ -1,6 +1,9 @@
 import Plot from "./Plot.jsx";
 import Panel from "./Panel.jsx";
-import { COLORWAY, DATA_INK, NEUTRAL_BAND_FILL, band, dataLine, dataPoints, fitLine, legendBg, withAlpha, lineDash } from "../plotTheme.js";
+import { ACCENT, COLORWAY, DATA_INK, INK, NEUTRAL_BAND_FILL, band, dataLine, dataPoints, fitLine, legendBg, optimumMarker,
+  referenceShape, seriesDash, withAlpha, lineDash } from "../plotTheme.js";
+import { growthAhead } from "../otherGrowth.js";
+import { pct } from "../recurrentResults.js";
 import { formatBound, formatNumber } from "../format.js";
 import { ciText, familyOf, ratioText } from "../recurrentResults.js";
 import { ForestChart } from "./model/Effects.jsx";
@@ -32,9 +35,28 @@ function bandTrace(obs, extra = {}) {
   });
 }
 
+// A software growth model past the end of its test: its curve on (dashed) to where ``share`` of the faults are
+// found, that point with its range, and the curves of the others fitted to the same data (otherGrowth.js).
+function aheadTraces(ahead, unit) {
+  const u = unit ? ` ${String(unit).toLowerCase()}` : "";
+  const { beyond, reach } = ahead;
+  return [
+    ...ahead.others.map((o, k) => fitLine({ x: o.x, y: o.y, name: o.name,
+      line: { color: withAlpha(COLORWAY[(k + 1) % COLORWAY.length], 0.75), width: 1.25, dash: seriesDash(k + 1) } })),
+    fitLine({ x: beyond.x, y: beyond.y, name: "If testing goes on", line: { color: ACCENT, dash: "dash" }, showlegend: false }),
+    ...(reach ? [optimumMarker({
+      x: [reach.t], y: [reach.y], name: `${pct(reach.share)} found`, textposition: "top left",
+      ...(reach.ci ? { error_x: { type: "data", symmetric: false, array: [reach.ci[1] - reach.t], arrayminus: [reach.t - reach.ci[0]],
+        color: INK, thickness: 1.25, width: 5 } } : {}),
+      hovertemplate: `${pct(reach.share)} of all faults found by ${formatNumber(reach.t, { sig: 3 })}${u}`
+        + `${reach.ci ? ` (${formatNumber(reach.ci[0], { sig: 3 })} to ${formatNumber(reach.ci[1], { sig: 3 })})` : ""}<extra></extra>`,
+    })] : []),
+  ];
+}
+
 // The MCF: the observed step with its band (90%), and the fitted model's
 // curve (one per level of a covariate model's first text covariate).
-export function McfPlot({ r, name }) {
+export function McfPlot({ r, name, share = 0.95 }) {
   const obs = r.mcf?.observed || {};
   const fit = r.mcf?.fitted || {};
   const groups = r.mcf?.groups || [];
@@ -55,10 +77,15 @@ export function McfPlot({ r, name }) {
     const label = fit.simulated ? `${r.model?.name || "Fitted"} (simulated)` : r.model?.name || "Fitted";
     traces.push(fitLine({ x: fit.x, y: fit.mcf, name: label }));
   }
+  const ahead = growthAhead(r, share);
+  if (ahead) traces.push(...aheadTraces(ahead, r.unit));
   const layout = {
     margin: MARGIN,
-    legend: LEGEND_IN,
-    xaxis: { title: { text: xTitle(r.unit) }, rangemode: "tozero" },
+    // Curves that level off leave the bottom right empty, not the top left.
+    legend: ahead ? { ...LEGEND_IN, x: 0.985, xanchor: "right", y: 0.03, yanchor: "bottom" } : LEGEND_IN,
+    xaxis: { title: { text: xTitle(r.unit) }, rangemode: "tozero", ...(ahead ? { range: [0, ahead.until] } : {}) },
+    ...(ahead ? { shapes: [referenceShape({ x: ahead.at })],
+      annotations: [{ x: ahead.at, y: 0, yref: "paper", yanchor: "bottom", xanchor: "right", xshift: -4, text: "End of test", showarrow: false }] } : {}),
     yaxis: { title: { text: "Cumulative failures per system (MCF)" }, rangemode: "tozero" },
   };
   const title = name || r.model?.name || "Repairable model";

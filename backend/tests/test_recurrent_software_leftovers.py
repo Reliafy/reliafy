@@ -78,7 +78,7 @@ def test_fault_count_models_take_one_campaign():
 def test_fit_best_leaves_them_out_with_why():
     payload, _ = rec.fit(_defects(), MAPPING, "best", "hours", gof_test=False, record_end=T_END)
     left = {f["id"]: f["reason"] for f in payload["selection"]["left_out"]}
-    assert "Prediction check" in left["jelinski_moranda"] and "littlewood_verrall" in left
+    assert "Which software model predicts best?" in left["jelinski_moranda"] and "littlewood_verrall" in left
 
 
 # ---- the best release time ----------------------------------------------------------------------

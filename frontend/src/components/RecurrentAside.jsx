@@ -1,8 +1,8 @@
 import { Meanings, MeaningsButton, useMeanings } from "./FigureMeanings.jsx";
 import { repairableMeanings } from "../figureMeanings.js";
-import { formatNumber, formatWithUnit } from "../format.js";
+import { formatDecimals, formatNumber, formatWithUnit } from "../format.js";
 import { unitInText } from "./unitText.js";
-import { otherGrowthFacts } from "../otherGrowth.js";
+import { growthModels, shareOf } from "../otherGrowth.js";
 import { boundWords } from "../lifeResults.js";
 import { COLORWAY } from "../plotTheme.js";
 import { ciLevelOf, ciPct } from "../levels.js";
@@ -10,6 +10,10 @@ import Panel from "./Panel.jsx";
 import { boundText } from "./panel.js";
 import "./RecurrentAside.css";
 import Swatch from "./ui/Swatch.jsx";
+import SegmentedControl from "./ui/SegmentedControl.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
+import ScrollCue from "./ui/ScrollCue.jsx";
+import { pText } from "../modelChecks.js";
 import { trialsRange, trialsReliability, trialsShare,
   endNumber,
   ciText, clippedPct, dataText, faultsReading, familyOf, growthReading, lastStep, pct, ratioText, restoresRange,
@@ -32,7 +36,9 @@ const twoSided = (ci, r, n = 3) => (ciText(ci, n)
 // MTBF now (for imperfect repair, how much a repair restores and the systems
 // due soonest), the model in words, and a card with the model, its data and
 // links to its fit statistics (Diagnostics) and every parameter (Data).
-export default function RecurrentAside({ r, onStats = null, onData = null, onNext = null }) {
+//
+// ``share``: on a software growth model, the share of the faults the testing is asked for (GrowthModels' choice).
+export default function RecurrentAside({ r, onStats = null, onData = null, onNext = null, share = 0.95 }) {
   const fam = familyOf(r);
   const meanings = useMeanings();
   const unit = String(r.unit || "").trim().toLowerCase();
@@ -57,12 +63,7 @@ export default function RecurrentAside({ r, onStats = null, onData = null, onNex
 
   return (
     <>
-      {r.faults?.finite && <FaultsCard r={r} unit={unit} />}
-      {r.faults?.others?.length > 0 && (
-        <Panel mode="inline" compact className="life-card" title="Other growth models"
-               sub="Same data. AIC against this model’s: lower fits better."
-               facts={otherGrowthFacts(r.faults, unit ? unitInText(unit) : "")} />
-      )}
+      {r.faults?.finite && <FaultsCard r={r} unit={unit} share={share} />}
       {fam !== "renewal" && r.mtbf != null && <NowCard r={r} unit={unit} />}
       {fam === "renewal" && rest && <RepairCard rest={rest} level={ciPct(r)} />}
       {fam === "renewal" && r.next_failure?.units?.length > 0 && <NextCard nf={r.next_failure} unit={unit} onNext={onNext} />}
@@ -83,6 +84,9 @@ export default function RecurrentAside({ r, onStats = null, onData = null, onNex
                  return { key: "shape", label: d.label, value: sig(d.value), bound: twoSided(d.ci, r) };
                })(),
                data && { key: "data", label: "Data", value: data },
+               r.faults && r.gof_test?.p_value != null && {
+                 key: "gof", label: "Fit test", value: pText(r.gof_test.p_value), bound: "Cramér-von Mises",
+                 title: "The chance of failures at least this far from the model's curve, if the model were right." },
                onStats && { key: "stats", label: "Fit statistics", value: aic ? `AIC ${formatNumber(aic.value, { sig: 5 })}` : "Checks",
                             onClick: onStats, ariaLabel: `Fit statistics: ${aic ? `AIC ${formatNumber(aic.value, { sig: 5 })}` : "checks"}. Open Diagnostics` },
                onData && { key: "params", label: "Every parameter", value: String((r.params || []).length + (r.coefficients || []).length),
@@ -135,12 +139,51 @@ function NowCard({ r, unit }) {
   );
 }
 
+// The growth models fitted to the same data, side by side under the chart: two of them an AIC point apart can
+// leave very different numbers of faults. The share of the faults to find is chosen here, for the chart and the
+// Faults card too.
+export function GrowthModels({ r, share = 0.95, onShare = null }) {
+  const shares = r.faults?.shares || [];
+  const rows = growthModels(r, share);
+  if (!rows.length) return null;
+  const u = r.unit ? ` (${unitInText(String(r.unit).toLowerCase())})` : "";
+  return (
+    <Panel mode="inline" compact className="mf-flex-none" title="Growth models on this data"
+           aside={onShare && shares.length > 1 && (
+             <SegmentedControl size="sm" label="Share of the faults to find" value={share} onChange={onShare}
+                               options={shares.map((s) => ({ value: s.share, label: `${pct(s.share)} found` }))} />
+           )}>
+      <ScrollCue>
+        <table className="table table-numbers table-compact">
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>AIC <ColumnTip about="AIC">How well each fits, for its number of parameters: lower fits better. Models under 2 apart fit about equally well, so the data can’t choose between them.</ColumnTip></th>
+              <th>Faults left</th><th>{pct(share)} found by{u}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((m) => (
+              <tr key={m.id} className={m.own ? "is-selected" : undefined}>
+                <td>{m.name}{m.own && <span className="text-muted xs"> · this model</span>}</td>
+                <td>{m.aic == null ? "—" : formatDecimals(m.aic, { min: 1, max: 1 })}</td>
+                <td>{m.reason ? <span className="text-muted xs">{m.reason}</span> : m.left == null ? "no total" : sig(m.left)}</td>
+                <td>{m.foundBy == null ? "—" : sig(m.foundBy)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ScrollCue>
+    </Panel>
+  );
+}
+
 // A software growth model's faults: how many are left and expected in all
 // (each with its 90% two-sided interval), how many were found, and the
 // testing that would find 95% of them.
-function FaultsCard({ r, unit }) {
+function FaultsCard({ r, unit, share: asked }) {
   const f = r.faults;
-  const to = f.to_share || {};
+  const to = shareOf(f, asked) || {};
   const each = f.per_system ? ", per system" : "";
   const share = pct(to.share ?? f.share);
   return (
@@ -164,7 +207,8 @@ function FaultsCard({ r, unit }) {
              },
            ]}>
       {f.total_ci && f.remaining_ci && (
-        <p className="text-muted xs mf-pad">Each range is worked out on its own: left and found don’t add up to the range in all.</p>
+        <p className="text-muted xs mf-pad">Each range is worked out on its own: left and found don’t add up to the range in all.
+          With little of the levelling off seen yet, their upper ends are too low.</p>
       )}
     </Panel>
   );

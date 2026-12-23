@@ -629,8 +629,11 @@ export function faultsReading(r) {
 export function growthCurve(r) {
   // (Jelinski-Moranda and Littlewood-Verrall aren't Poisson processes: no Calculator curve.)
   if (!isSoftwareGrowth(r) || r.fault_count) return null;
-  const p = Object.fromEntries((r.params || []).map((q) => [q.name, Number(q.value)]));
-  const id = r.model.id;
+  return growthForm(r.model.id, Object.fromEntries((r.params || []).map((q) => [q.name, Number(q.value)])));
+}
+
+// One model's N(t) and λ(t) from its parameters by name.
+export function growthForm(id, p) {
   if (id === "goel_okumoto" && p.a > 0 && p.b > 0) {
     return { mcf: (t) => -p.a * Math.expm1(-p.b * t), rocof: (t) => p.a * p.b * Math.exp(-p.b * t) };
   }

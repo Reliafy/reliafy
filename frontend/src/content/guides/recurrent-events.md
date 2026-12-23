@@ -277,10 +277,14 @@ coming faster while the rest are steady.
 faults **left** after the test and the number **expected in all**, each with
 its 90% two-sided range, how many were **found**, and the testing that would
 find **95% of all faults** and how much **more testing** that is (each with
-its 90% two-sided range from the fit's uncertainty). **Other growth models**,
-under it, gives what the others fitted to the same data say: the faults each
-leaves, when it has 95% of them found, and its AIC against this model's. The
-**Now** card gives the failure rate at the end of the test; the
+its 90% two-sided range from the fit's uncertainty). The chart carries the
+model on past the **End of test**, dashed, to the point where that share is
+found, with its range, and draws the other growth models fitted to the same
+data over the same time. **Growth models on this data**, under the chart,
+lists them all, lowest AIC first: the faults each leaves and when it has that
+share of them found. Choose **90% found** or **99% found** there if that's your
+target: the card and the chart follow. Models less than 2 apart on AIC fit about equally well,
+so the data can't choose between them: say both answers. The **Now** card gives the failure rate at the end of the test; the
 **Calculator**'s window gives the failures to expect over more testing (for
 example from 400 to 600 hours). The range on the faults left is a Wald
 range: with few faults found, or little of the levelling off seen yet, its

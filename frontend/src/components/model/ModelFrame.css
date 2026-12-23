@@ -175,7 +175,8 @@
 .mf-check-finding { flex: none; margin: var(--space-1-5) 0 var(--space-1); }
 .mf-check-plot { flex: 1 1 auto; min-height: 140px; display: flex; flex-direction: column; }
 .mf-check-plot .plot-fill { min-height: 130px; }
-.mf-check-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; font-size: var(--fs-13); line-height: var(--lh-13); }
+/* No overscroll containment: over a table that fits, the wheel must still scroll the page behind it. */
+.mf-check-body { flex: 1 1 auto; min-height: 0; overflow: auto; font-size: var(--fs-13); line-height: var(--lh-13); }
 /* In the side column the checks keep their own height and the column scrolls:
    shrunk to share it, a card's body (the goodness-of-fit test's button) went
    to nothing on a laptop screen. */

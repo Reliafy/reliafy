@@ -17,3 +17,8 @@ button.rec-cause-row.on .rec-cause-k { color: var(--text); font-weight: 500; }
 @media (max-width: 720px) {
   button.rec-cause-row { min-height: var(--control-touch); }
 }
+/* A software growth model's chart names every model fitted beside it: on a phone the legend takes five lines,
+   so the chart is taller by them. */
+@media (max-width: 720px) {
+  .rec-growth-plot .plot-fill { height: 440px; }
+}
