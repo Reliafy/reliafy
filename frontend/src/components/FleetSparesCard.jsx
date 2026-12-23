@@ -74,7 +74,7 @@ export function SparesOut({ forecast, name, overall = true }) {
       </SparesAnswer>
       <Fold title="How it’s worked out">
         <YearRule year={answer.year} fitToo={!!forecast.fit_uncertainty} pool={!!answer.repairable} />
-        <p className="text-muted sm mt-1 mb-0">{answer.basis} {answer.waiting?.note ? `${answer.waiting.note} ` : ""}{answer.repairable ? "One site: every unit sent for repair comes back." : ""}</p>
+        <p className="text-muted sm mt-1 mb-0">{answer.basis} {answer.waiting?.note ? `${answer.waiting.note} ` : ""}{answer.repairable ? "One site, counting every unit sent for repair as coming back, so none scrapped." : ""}</p>
       </Fold>
       <div className="mt-2">
         <button type="button" className="secondary" onClick={() => saveText(fleetSparesCsv(answer, { fleet: name, periodLabel: label, today: workspaceToday() }),
