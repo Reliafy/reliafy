@@ -44,6 +44,7 @@ import Field from "./ui/Field.jsx";
 import LibraryRecordPicker from "./LibraryRecordPicker.jsx";
 import { useRecordCovariates } from "./LibraryParts.jsx";
 import { FitOutcome, PriorFields } from "./PriorFit.jsx";
+import { fitAsks } from "../fitMethods.js";
 import { METHOD_CHOICES, METHOD_LINE, initialFit, refusalWords, showsTrust } from "../fitDialog.js";
 import {
   DATASET_PRIOR_CHOICES, priorAsksDistribution, priorBlocked, priorProblem, priorRequest,
@@ -138,8 +139,9 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   const [formula, setFormula] = useState("");
   const [distributions, setDistributions] = useState([]);
   // The model whose column reading a dataset's fit started from, or null.
-  const [distribution, setDistribution] = useState("weibull");
-  const [fitOpts, setFitOpts] = useState({});
+  // ?dist= and ?how= (fitMethods.js): the same data fitted another way, from a saved model's panel.
+  const [distribution, setDistribution] = useState(() => fitAsks(window.location.search).distribution || "weibull");
+  const [fitOpts, setFitOpts] = useState(() => fitAsks(window.location.search).options || {});
   const [coxOpts, setCoxOpts] = useState({}); // Cox PH: ties, strata, cluster (#61)
   // A shared-frailty model's Group by column (#179), sent with the mapping.
   const [group, setGroup] = useState("");
@@ -1069,7 +1071,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
               options={METHOD_CHOICES.map((o) => (o.value === "bayes" && priorBlock
                 ? { ...o, disabled: true, title: priorBlock } : o))}
             />
-            <span className="fit-method-note text-muted sm">{priorBlock && method !== "bayes" ? priorBlock : METHOD_LINE[bayes ? "bayes" : "mle"]}</span>
+            <span className="fit-method-note text-muted sm">{priorBlock && method !== "bayes" ? priorBlock : METHOD_LINE[bayes ? "bayes" : fitOpts.how] || METHOD_LINE.mle}</span>
           </div>
           {bayes ? (
             <div className="fit-prior rw-sg rw-steps-first fit2-grid">

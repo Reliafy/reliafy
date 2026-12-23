@@ -10,7 +10,8 @@ import NoMaximumNotice from "./NoMaximumNotice.jsx";
 import CompetingRisksResult from "./CompetingRisksResult.jsx";
 import TwoClockResult from "./TwoClockResult.jsx";
 import CorrelatedLivesResult from "./CorrelatedLivesResult.jsx";
-import LifeAside, { paramView } from "./LifeSummary.jsx";
+import LifeAside, { dataText, paramView } from "./LifeSummary.jsx";
+import { plotCaption } from "../fitMethods.js";
 import ModelCharacteristics from "./ModelCharacteristics.jsx";
 import { distColor } from "../instrument.js";
 import Chip from "./ui/Chip.jsx";
@@ -253,9 +254,10 @@ function LifeResult({ result, modelId = null, name = null, split = null, compare
       body = (
         <PlotPanel
           plot={<PlotCard><ProbabilityPlot fill plot={result.plot} unit={result.unit} download={`${label} — probability plot`}
+                                                  caption={plotCaption(result, { data: dataText(result, split) })}
                                                   {...(intervalLevel(result).credible ? { bandName: `${intervalLevel(result).label} band`, lineName: "Updated model" } : {})} /></PlotCard>}
           side={<LifeAside result={result} split={split} bestFit={bestFit} compare={compare} onPick={onPick} name={label}
-                           modelId={modelId} onStats={onStats} showUse={false} />}
+                           modelId={modelId} datasetId={modelId ? datasetId : null} onStats={onStats} showUse={false} />}
         />
       );
       break;

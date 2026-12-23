@@ -9,7 +9,8 @@
 // its chart. `download="Bearings — probability plot"` adds small PNG and SVG
 // buttons that save the chart named after it (the Plotly toolbar is off);
 // `csv={{ rows: () => [[…]], filename }}` adds a CSV button beside them that
-// saves the numbers drawn (csv.js downloadCsv).
+// saves the numbers drawn (csv.js downloadCsv). `caption` (lines of text) goes
+// under the title of the saved picture only: the figures the page shows beside it.
 //
 // Zoom: every chart can be zoomed (drag a box) and panned. While any
 // axis is off the range it was drawn with, a "Reset zoom" button shows in the
@@ -56,23 +57,24 @@ function useMedia(query) {
 // on white, at a readable width, titled with its name. `height`: the chart's
 // height on screen plus any row it gave up to the buttons, so the image is the
 // same wherever the buttons sit.
-async function downloadImage(gd, title, format, height = 0) {
+async function downloadImage(gd, title, format, height = 0, caption = []) {
   if (!gd) return;
   height = height || gd.offsetHeight || gd.layout?.height || 400;
+  const extra = 18 * caption.length; // a line of its own for each line of the caption, under the title
   const layout = {
     ...gd.layout,
     paper_bgcolor: SURFACE,
     plot_bgcolor: SURFACE,
     title: {
-      text: title, x: 0, xref: "paper", xanchor: "left", y: 1, yref: "container", yanchor: "top",
+      text: [title, ...caption.map((line) => `<span style="font-size:12px">${line}</span>`)].join("<br>"), x: 0, xref: "paper", xanchor: "left", y: 1, yref: "container", yanchor: "top",
       pad: { t: 16 }, font: { size: 15, color: INK },
     },
     // Room for the title above the legend, which the theme puts above the plot.
-    margin: { ...(gd.layout?.margin || {}), t: Math.max(gd.layout?.margin?.t || 0, 80) },
+    margin: { ...(gd.layout?.margin || {}), t: Math.max(gd.layout?.margin?.t || 0, 80) + extra },
     width: 1000,
-    height: height + 48,
+    height: height + 48 + extra,
   };
-  const size = { width: 1000, height: height + 48, scale: format === "png" ? 2 : 1 };
+  const size = { width: 1000, height: height + 48 + extra, scale: format === "png" ? 2 : 1 };
   const url = await Plotly.toImage({ data: gd.data, layout, config: DATE_LOCALE }, { format, ...size });
   saveUrl(url, chartFileName(title, format), { append: true });
 }
@@ -94,6 +96,7 @@ export default function Plot({
   layout,
   config,
   download = null,
+  caption = undefined,
   csv = null,
   style,
   useResizeHandler = true,
@@ -236,7 +239,7 @@ export default function Plot({
   if (fill) {
     return (
       <div className={"plot-fill plot-frame" + own + (className ? " " + className : "")} ref={frame}>
-        {download && <DownloadButtons title={download} gd={gd} height={height} csv={csv} />}
+        {download && <DownloadButtons title={download} caption={caption} gd={gd} height={height} csv={csv} />}
         <div className="plot-fill-inner" ref={box}>{plot}{reset}</div>
       </div>
     );
@@ -245,7 +248,7 @@ export default function Plot({
   // the chart without remounting it (a remount would drop the zoom).
   return (
     <div className={"plot-frame" + own} ref={frame}>
-      {download && <DownloadButtons title={download} gd={gd} height={height} csv={csv} />}
+      {download && <DownloadButtons title={download} caption={caption} gd={gd} height={height} csv={csv} />}
       {plot}
       {reset}
     </div>
@@ -261,7 +264,7 @@ function ResetIcon() {
   );
 }
 
-function DownloadButtons({ title, gd, height, csv = null }) {
+function DownloadButtons({ title, caption, gd, height, csv = null }) {
   return (
     <div className="plot-dl" role="group" aria-label={`Download ${title}`}>
       <DownloadIcon />
@@ -272,7 +275,7 @@ function DownloadButtons({ title, gd, height, csv = null }) {
           className="plot-dl-btn"
           title={`Download ${format.toUpperCase()}`}
           aria-label={`Download ${title} as ${format.toUpperCase()}`}
-          onClick={() => downloadImage(gd.current, title, format, height?.())}
+          onClick={() => downloadImage(gd.current, title, format, height?.(), caption)}
         >
           {format.toUpperCase()}
         </button>

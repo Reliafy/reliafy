@@ -6,7 +6,7 @@ Every trace takes its colour and style from the role helpers in `plotTheme.js`; 
 
 ## Props
 
-`data`, `layout`, `config` (merged over the theme's), `download` (the chart's name: adds PNG and SVG buttons), `csv` (`{ rows, filename }`: adds a CSV button), `fill` (take the container's height, for the model pages), `label` (what the chart is, for a screen reader, when neither its `download` name nor its axis titles say it), `className`, and Plotly's own events (`onUpdate`, `onRelayout`, `onClick`, …).
+`data`, `layout`, `config` (merged over the theme's), `download` (the chart's name: adds PNG and SVG buttons), `caption` (lines of text under the title of the saved picture only: the figures the page shows beside the chart), `csv` (`{ rows, filename }`: adds a CSV button), `fill` (take the container's height, for the model pages), `label` (what the chart is, for a screen reader, when neither its `download` name nor its axis titles say it), `className`, and Plotly's own events (`onUpdate`, `onRelayout`, `onClick`, …).
 
 ## Its name
 
@@ -14,10 +14,11 @@ Every chart is one image to a screen reader, named by `Plot.jsx`: `label`, else 
 
 ## Downloads
 
-- A download icon then PNG, SVG (and CSV when given), over the chart's top right corner. They show on hover or keyboard focus, and always on a touch screen.
+- A download icon with PNG, SVG (and CSV when given), over the chart's top right corner. With a mouse the icon alone shows until the pointer is on the chart or the keyboard reaches the buttons; on a touch screen they always show, icon first.
 - When legend text reaches that corner, or on a narrow or touch screen, they take a slim row of their own above the chart; the chart gives up that height, so the frame is no taller.
-- The saved image is on white, 1000 px wide, titled with the chart's name.
+- The saved image is on white, 1000 px wide, titled with the chart's name, and its `caption` under the title: a probability plot carries its parameters, B10 life, data, fit method and where its points sit, so it can go straight into a report.
 - The drawn fault tree isn't a chart, but it takes the same icon and quiet PNG and SVG buttons, always shown, at the right of its tools. Its picture is built from the tree's own layout (`faultTreePicture.js`).
+- A block diagram's picture (⋯ › Download picture) is read off the canvas as drawn and saved the same way (`diagramPicture.js`): the diagram's name, its kind and unit above it, and its outlines dark enough to print.
 
 ## Zoom and reset
 

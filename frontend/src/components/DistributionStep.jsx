@@ -93,7 +93,7 @@ const OPTION_HELP = {
 export default function DistributionStep({ options, value, onChange, fitOpts, onFitOpts,
                                           fitMethods = [], mppChoices = null, mapping = {}, columns = [], usedColumns = null,
                                           group = "", onGroup = null }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => !!fitOpts?.how); // a method asked for by the address shows
   const selected = options.find((d) => d.id === value);
   // Advanced fit options (offset/LFP/ZI/fixed) apply to continuous parametric
   // distributions only — not to discrete, non-parametric or regression models.

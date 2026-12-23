@@ -136,6 +136,10 @@ export default function ModelPage() {
           <DownloadPythonItem download={() => downloadModelPython("life", model.id)} onError={setError} />
           {!model.read_only && <button className="ovm-item" onClick={onRename}>Rename</button>}
           {canEdit && <button className="ovm-item" onClick={() => setEditing(true)}>Edit fit</button>}
+          {canEdit && (
+            <button className="ovm-item" title="A second model of the same data; this one stays as it is"
+                    onClick={() => navigate(`/models/new?dataset=${encodeURIComponent(model.dataset_id)}`)}>Fit another model</button>
+          )}
           {entered && <button className="ovm-item" onClick={() => setEditingParams(true)}>Edit parameters</button>}
           {canAdjust && <button className="ovm-item" onClick={() => setAdjust(true)}>Adjust for conditions…</button>}
           {canAddToLibrary && <button className="ovm-item" onClick={() => setAdding(true)}>Add to library… <ProTag /></button>}

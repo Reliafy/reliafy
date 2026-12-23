@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import Modal from "./Modal.jsx";
 import GoodnessOfFit from "./GoodnessOfFit.jsx";
 import Panel from "./Panel.jsx";
@@ -19,6 +20,7 @@ import { csvFileName } from "../csv.js";
 import { paramsCsvRows } from "../modelCsv.js";
 import { intervalLevel } from "../modelFrame.js";
 import Callout from "./ui/Callout.jsx";
+import { fitMethodName, fitMethodOf, otherMethodLink } from "../fitMethods.js";
 import ColumnTip from "./ui/ColumnTip.jsx";
 
 // The side panel beside a fitted life distribution's plot (#311): its
@@ -149,7 +151,7 @@ export function b10Fact(result) {
 
 // The data in words: failed and still running when the caller counted them,
 // otherwise the observation count.
-function dataText(result, split) {
+export function dataText(result, split) {
   if (split && split.failed + split.running + split.other === result.n) {
     const parts = [`${formatDecimals(split.failed)} failed`];
     if (split.running) parts.push(`${formatDecimals(split.running)} running`);
@@ -273,7 +275,7 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
 // Fit statistics row instead of a dialog; ``showUse`` false leaves "Use this
 // model" to the page's header.
 export default function LifeAside({ result, split = null, bestFit = false, compare = null, onPick = null,
-                                   modelId = null, onUse = null, onStats = null, showUse = true, name = "" }) {
+                                   modelId = null, datasetId = null, onUse = null, onStats = null, showUse = true, name = "" }) {
   const [statsOpen, setStatsOpen] = useState(false);
   const [readingOpen, setReadingOpen] = useState(false);
   const aic = (result.gof || []).find((g) => g.id === "aic") || (result.gof || [])[0];
@@ -286,9 +288,11 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
   const data = dataText(result, split);
   const friendly = useFriendlyUnit(result.unit, headlineLife(result));
   const reading = lifeFigure(result, friendly);
-  // Maximum likelihood goes without saying; another method is named.
-  // A Bayesian update says so above its parameters already.
-  const method = result.options?.how && result.options.how !== "MLE" && result.method !== "bayesian_update" ? result.options.how : null;
+  // The method that chose the parameters, and the same data fitted the other way: a hand plot and
+  // maximum likelihood give different numbers. A Bayesian update says so above its parameters already.
+  const how = fitMethodOf(result);
+  const other = otherMethodLink(result, datasetId);
+  const method = !how && result.options?.how && result.options.how !== "MLE" && result.method !== "bayesian_update" ? result.options.how : null;
   const caveat = result.fit_warning && !result.no_finite_maximum;
   const nonparametric = result.kind === "nonparametric";
   const meanings = useMeanings();
@@ -344,6 +348,7 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
                reading && { key: "reading", label: reading.label, value: reading.short, onClick: () => setReadingOpen(true),
                             ariaHaspopup: "dialog", ariaLabel: `${reading.label}: ${reading.short}. Details` },
                data && { key: "data", label: "Data", value: data },
+               how && { key: "how", label: "Fit method", value: fitMethodName(how), bound: result.mpp?.words || null },
                // "AIC (MPS)" on a fit by another method than maximum likelihood: not comparable with an MLE fit's.
                aic && { key: "aic", label: "Fit statistics", value: `${aic.label || "AIC"} ${formatNumber(aic.value, { sig: 5 })}`,
                         title: result.gof_note || undefined,
@@ -364,6 +369,7 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
           : <div key={w} className="life-reading caveat">{w}</div>))}
       {showUse && <ModelNextSteps result={result} modelId={modelId} onUse={onUse} />}
       {method && <p className="life-method text-muted xs">{method} fit{result.mpp?.words ? `: ${result.mpp.words}` : ""}.</p>}
+      {other && <p className="m-0 sm"><Link className="link quiet" to={other.to}>{other.label} ›</Link></p>}
       {readingOpen && reading && (
         <Modal title={reading.title} className="modal-sm reading-modal" onClose={() => setReadingOpen(false)}
                footer={<div className="row m-0 ml-auto">

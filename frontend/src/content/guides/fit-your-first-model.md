@@ -518,7 +518,15 @@ systematically, or fall into two distinct groups, that's telling you something
 real — often that you have two failure modes mixed together and would be better
 off splitting the data.
 
-To fit the line on the paper itself, as by hand, set **Fit method** under
+The key says where the points sit (**Data (Nelson-Aalen)**), and **Fit method**
+in the panel says what chose the line. Hover over the plot to save it (PNG, SVG):
+the picture carries the parameters to four figures, B10 life, data and method.
+
+A line fitted by hand on Weibull paper gives different numbers from maximum
+likelihood, as the two weigh the points differently, and suspensions most of all.
+**Fit by probability plot** under the panel of a saved model opens the same
+data with median ranks set; the model you have stays as it is. From a new fit, set
+**Fit method** under
 Advanced fit options to **Probability plot (MPP)**. Two more choices then
 appear. **Plotting position** is how each failure's point is placed:
 Nelson-Aalen by default, or median ranks (Benard), Kaplan-Meier and others.

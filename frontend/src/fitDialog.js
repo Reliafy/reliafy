@@ -143,6 +143,10 @@ export const DATA_CHIPS = [
 export const METHOD_LINE = {
   mle: "Maximum likelihood: the numbers that make the data most likely, with 90% confidence bounds.",
   bayes: "Bayesian: the prior moved by the data, with 90% credible intervals.",
+  MPP: "Probability plot: a straight line through the points on probability paper, as drawn by hand. No bounds on the B-lives.",
+  MPS: "Maximum product spacing: the numbers that space the data most evenly along the curve.",
+  MSE: "Mean square error: the curve closest to the data's own estimate, by least squares.",
+  MOM: "Method of moments: the distribution's mean and spread matched to the data's.",
 };
 
 // "For": every failure of the position, one mode by name, or "3 of 8 picked".

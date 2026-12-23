@@ -12,6 +12,7 @@
 //                      ?testing=<$>&fixing=<$>&in_use=<$>       Plan ahead › Release time, worked out
 //   Dataset            ?compare=<column>&run=1                  Compare groups, worked out
 //   New model          ?mode=params&failures=11&hours=9100000   a constant rate from failures in a running time
+//                      ?dataset=<id>&dist=weibull&how=MPP&points=Median   that data, that fit method (fitMethods.js)
 //   Life model         ?calc=time                               Calculator on Time at reliability
 //   Correlated lives   ?at=4000  ?at=1000,2000                  the times worked out: every life's, or one each
 //   Explorer History   ?status=<chip>  ?fview=ranking  ?group=failure_mode|part|position

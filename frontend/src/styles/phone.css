@@ -148,11 +148,15 @@
   line-height: var(--lh-12); font-weight: 500;
 }
 .plot-dl-btn:hover:not(:disabled) { background: var(--accent-subtle); color: var(--accent-text); }
-/* Out of the way until wanted: shown on hover or keyboard focus, and always
-   on touch screens (no hover there), where the muted labels keep it quiet. */
-.plot-dl { opacity: 0; transition: opacity var(--duration-base); }
-.plot-frame:hover .plot-dl, .plot-dl:focus-within { opacity: 1; }
-@media (hover: none) { .plot-dl { opacity: 1; } }
+/* With a mouse the icon alone shows, in the corner, so the chart is seen to be downloadable; its
+   buttons come with the pointer or the keyboard. On touch screens (no hover there) they always show. */
+@media (hover: hover) {
+  .plot-frame > .plot-dl { background: none; }
+  .plot-frame > .plot-dl > svg { order: 1; margin: 0 var(--space-1); }
+  .plot-frame > .plot-dl > .plot-dl-btn { opacity: 0; transition: opacity var(--duration-base); }
+  .plot-frame:hover > .plot-dl, .plot-frame > .plot-dl:focus-within { background: var(--bg-surface); }
+  .plot-frame:hover > .plot-dl > .plot-dl-btn, .plot-frame > .plot-dl:focus-within > .plot-dl-btn { opacity: 1; }
+}
 /* A narrow screen or a touch one: the legend above the plot runs the chart's whole width there (and on
    a touch screen the buttons never hide), so they'd sit on its last entry. They take a row of their
    own above the chart: in the frame's flow, or, where the chart fills a box of a set height

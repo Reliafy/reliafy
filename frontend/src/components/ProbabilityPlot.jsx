@@ -3,6 +3,7 @@ import { GRID, band, dataPoints, fitLine, probabilityHoverText as hoverText, leg
 import { levelPct } from "../levels.js";
 import { valueAxisTitle } from "../lifeData.js";
 import { formatDecimals } from "../format.js";
+import { pointsName } from "../fitMethods.js";
 
 // Renders a probability plot from the backend payload. The backend has already
 // linearised both axes with the distribution's own probability-paper
@@ -20,11 +21,13 @@ const hover = (text, name) => (text
   ? { text, hovertemplate: `%{text}<extra>${name}</extra>` }
   : { hoverinfo: "skip" });
 
-export default function ProbabilityPlot({ plot, unit, download = null, fill = false, bandName = null, lineName = "Fit" }) {
+export default function ProbabilityPlot({ plot, unit, download = null, fill = false, bandName = null, lineName = "Fit", caption = undefined }) {
   // The band's level as the fit gives it (90% two-sided; 95% on a plot saved before the rule).
   bandName = bandName || `${levelPct(plot?.bounds?.level ?? 0.95)} CI`;
   const { scatter, line, bounds, x_range, y_range, x_ticks, y_ticks } = plot;
   const xTitle = valueAxisTitle(unit);
+  // Where the points sit, in the key: median ranks and Nelson-Aalen put the same failures at different heights.
+  const points = pointsName(plot);
 
   const traces = [
     // Confidence bounds, when the fit produced a covariance matrix. A mixture
@@ -35,7 +38,7 @@ export default function ProbabilityPlot({ plot, unit, download = null, fill = fa
       name: bandName,
     })] : []),
     fitLine({ x: line.x, y: line.y, name: lineName, ...hover(line.x.length === line.t?.length ? hoverText(line.t, line.F, unit) : null, lineName) }),
-    dataPoints({ x: scatter.x, y: scatter.y, name: "Data",
+    dataPoints({ x: scatter.x, y: scatter.y, name: points ? `Data (${points})` : "Data",
                  ...hover(scatter.x.length === plot.empirical?.x?.length ? hoverText(plot.empirical.x, plot.empirical.F, unit) : null, "Data") }),
   ];
 
@@ -70,5 +73,5 @@ export default function ProbabilityPlot({ plot, unit, download = null, fill = fa
     },
   };
 
-  return <Plot data={traces} layout={layout} download={download} fill={fill} />;
+  return <Plot data={traces} layout={layout} download={download} caption={caption} fill={fill} />;
 }
