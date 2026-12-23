@@ -226,6 +226,22 @@ test("forecast: its spares answer is on the shared page, and it changes to a ref
   await expectHealthy(page, problems, { label: "fleet forecast, another model" });
 });
 
+test("forecast: items with rates of their own are said so on the shared page", async ({ page, request, problems }) => {
+  const res = await request.post("/api/models/from-params", { data: { name: `Tread ${Date.now()}`, distribution: "weibull", unit: "hours",
+    params: [{ name: "alpha", value: 3000 }, { name: "beta", value: 2.2 }] } });
+  const fid = await fleetOn(request, (await res.json()).id, `Four deliveries ${Date.now()}`);
+  const saved = await request.put(`/api/fleet/fleets/${fid}/items`, { data: { settings: { periods: 12, period_label: "months", default_rate: 125 },
+    items: [null, 93.75, 62.5, 31.25].map((rate, i) => ({ name: `Batch ${i + 1}`, current_use: 0, count: 8, rate })) } });
+  expect(saved.ok(), await saved.text()).toBeTruthy();
+  const link = await (await request.post("/api/public-links", { data: { collection: "fleets", artifact_id: fid } })).json();
+  await page.setViewportSize({ width: 400, height: 850 });
+  await open(page, link.path);
+  await expect(page.getByText(/31\.25 to 125 hours of use a month, by item \(4 rates\)/)).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Use a month (hours)" })).toBeAttached();
+  await expect(page.getByRole("row", { name: /^Batch 2/ })).toContainText("93.75");
+  await expectHealthy(page, problems, { label: "shared forecast, rates of their own", chart: true });
+});
+
 test("forecast: a report read in the app has the cost by year, and its shared link doesn't", async ({ page, request, problems }) => {
   const tag = `c${Date.now()}`;
   const made = await request.post("/api/models/from-params", { data: {

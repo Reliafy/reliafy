@@ -84,14 +84,26 @@ export function itemChanceText(forecast = {}, today) {
   return `The chance a unit fails at least once in the ${horizonWords(forecast, today)}, from its use today.${before}${how}`;
 }
 
+// The use each item is forecast at, as the server takes it: its estimate from API readings (when rates come from
+// them), else its own rate, else the fleet's usage per period. "125 hours of use a month per item" only when that
+// is every item's; else the lowest and highest, and how many different rates there are.
+export function usageText({ settings = {}, items = [], unit = "" }) {
+  const word = String(settings.period_label || "periods").replace(/s$/i, "");
+  const estimated = (settings.rate_source || "manual") === "estimated";
+  const used = items.map((it) => (estimated && Number(it.estimated_rate_n) >= 1 && !blank(it.estimated_rate) ? it.estimated_rate
+    : blank(it.rate) ? settings.default_rate : it.rate));
+  if (!items.length) used.push(settings.default_rate);
+  if (itemsWithoutUsage(settings, items) > 0 || used.some(blank) || (!items.length && !(Number(settings.default_rate) > 0))) return `no usage per ${word} yet`;
+  const rates = [...new Set(used.map(Number))].sort((a, b) => a - b);
+  if (rates.length === 1) return `${inUnit(rates[0], unit)} of use a ${word} per item`;
+  return `${typed(rates[0])} to ${inUnit(rates.at(-1), unit)} of use a ${word}, by item (${formatCount(rates.length)} rates)`;
+}
+
 export function forecastAssumptions({ settings = {}, items = [], repairable = false, unit = "", today }) {
   const period = String(settings.period_label || "periods");
-  const word = period.replace(/s$/i, "");
   const start = laterStart(settings.start_date, today);
   return [
-    Number(settings.default_rate) > 0
-      ? `${inUnit(settings.default_rate, unit)} of use a ${word} per item`
-      : items.length > 0 && itemsWithoutUsage(settings, items) === 0 ? "each item at its own rate" : `no usage per ${word} yet`,
+    usageText({ settings, items, unit }),
     periodsText(settings.periods ?? 12, period),
     start ? `starting ${formatDate(settings.start_date)}` : null,
     countingText({ settings, repairable, unit }),

@@ -102,6 +102,8 @@ function FleetView({ a, inApp }) {
   const returns = f.out_of_warranty != null; // a warranty limit applied: the failures counted are returns
   // How many units each row stands for, when any stands for more than one.
   const counted = (a.items || []).some((it) => Number(it.count) > 1);
+  // Rates that differ between the items: each row says its own.
+  const ownRates = new Set((f.per_item || []).map((r) => r.rate_used).filter((v) => v != null)).size > 1;
   return (
     <>
       {f.status === "stale" && (
@@ -154,6 +156,7 @@ function FleetView({ a, inApp }) {
                 <th>Item</th>
                 {counted && <th>Units</th>}
                 <th>Current use{unit ? ` (${unit})` : ""}</th>
+                {ownRates && <th>Use a {String(f.period_label || "periods").replace(/s$/i, "")}{unit ? ` (${unit})` : ""}</th>}
                 <th>P(failure)</th>
                 <th>Expected {returns ? "returns" : "failures"}</th>
               </tr>
@@ -166,6 +169,7 @@ function FleetView({ a, inApp }) {
                     <td>{it.name}</td>
                     {counted && <td className="lib-n">{formatCount(it.count ?? 1)}</td>}
                     <td className="lib-n">{formatCount(it.current_use)}</td>
+                    {ownRates && <td className="lib-n">{r.rate_used == null ? "—" : formatNumber(r.rate_used, { sig: 6 })}</td>}
                     <td className="lib-n">{formatFailureChance(r.prob_any)}</td>
                     <td className="lib-n">{formatNumber(r.expected, { sig: 3 })}</td>
                   </tr>

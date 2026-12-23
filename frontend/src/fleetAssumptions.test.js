@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { countingText, forecastAssumptions, itemChanceText, notListedText, enteredUseText, equalUseText, carriedUseText, plannedFromText,
-  warrantyLeftOutText, warrantyText } from "./fleetAssumptions.js";
+  usageText, warrantyLeftOutText, warrantyText } from "./fleetAssumptions.js";
 
 const today = "2026-12-22";
 const settings = { periods: 12, period_label: "months", default_rate: 1, method: "single", warranty_periods: 12, warranty_use: 20000 };
@@ -11,6 +11,20 @@ test("a forecast's assumptions, in the words its page and its shared copy use", 
     ["1 month of use a month per item", "12 months", "first failures only", "warranty 12 months in service or 20,000 months"]);
   assert.deepEqual(forecastAssumptions({ settings: { ...settings, method: "renewals", warranty_periods: null, warranty_use: "", start_date: "2027-01-01" }, items: [{}], unit: "km", today }),
     ["1 km of use a month per item", "12 months", "starting 1 Jan 2027", "failed items replaced"]);
+});
+
+test("the use says each item's own rate, not the fleet's for all", () => {
+  const month = { default_rate: 125, period_label: "months" };
+  const own = (...rates) => rates.map((rate) => ({ rate }));
+  assert.equal(usageText({ settings: month, items: own(null, null), unit: "Hours" }), "125 hours of use a month per item");
+  assert.equal(usageText({ settings: month, items: own(null, 93.75, 62.5, 31.25), unit: "Hours" }), "31.25 to 125 hours of use a month, by item (4 rates)");
+  assert.equal(usageText({ settings: month, items: own(60, 60), unit: "Hours" }), "60 hours of use a month per item"); // none takes the fleet's
+  assert.equal(usageText({ settings: { ...month, default_rate: 0 }, items: own(60, 0), unit: "Hours" }), "0 to 60 hours of use a month, by item (2 rates)");
+  assert.equal(usageText({ settings: { ...month, default_rate: 0 }, items: own(60, null), unit: "Hours" }), "no usage per month yet");
+  assert.equal(usageText({ settings: { ...month, default_rate: 0 }, items: [], unit: "Hours" }), "no usage per month yet");
+  const read = [{ rate: 10, estimated_rate: 40, estimated_rate_n: 3 }, { rate: 10, estimated_rate_n: 0 }];
+  assert.equal(usageText({ settings: { ...month, rate_source: "estimated" }, items: read, unit: "km" }), "10 to 40 km of use a month, by item (2 rates)");
+  assert.equal(usageText({ settings: month, items: read, unit: "km" }), "10 km of use a month per item");
 });
 
 test("a repairable forecast counts every failure, not first failures", () => {
