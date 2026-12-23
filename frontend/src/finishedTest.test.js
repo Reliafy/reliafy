@@ -23,5 +23,7 @@ test("an MTBF test read back, with no failures: a bound but no estimate", () => 
   const r = { finished: true, method: "mtbf", unit: "hours", total_test_time: 2303, failures: 0, confidence: 0.9, mtbf: 1000,
     demonstrated_mtbf: 1000.18, best_estimate: null, confidence_in_target: 0.90003, met: true };
   assert.deepEqual(finishedTiles(r).map((t) => t.value), ["≥ 1,000 hours", "—", "90.0%", "Met"]);
+  // Total time ÷ failures, to four figures: 1,945 hours with one failure isn't "1,950".
+  assert.equal(finishedTiles({ ...r, total_test_time: 1945, failures: 1, best_estimate: 1945 })[1].value, "1,945 hours");
   assert.equal(finishedName({ ...r, failures: 1 }), "Test result: 1 failure in 2,303 hours");
 });

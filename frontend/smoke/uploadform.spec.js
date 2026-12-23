@@ -472,3 +472,17 @@ test("a supplier column leads from the fit to a comparison, kept on coming back 
   await expect(page.getByRole("dialog")).toContainText("The comparison isn't included");
   await expectHealthy(page, problems, { label: "compare from the fit" });
 });
+
+test("a growth plan is entered as an MTBF and a growth rate", async ({ page, problems }) => {
+  await open(page, "/models/recurrent/new");
+  await page.getByText("From parameters", { exact: true }).click();
+  await page.getByLabel("Model name").fill("Growth plan");
+  await page.getByRole("radio", { name: "MTBF and growth rate" }).click();
+  await page.getByLabel("First phase, test time").fill("200");
+  await page.getByLabel("Average MTBF in it").fill("120");
+  await page.getByLabel("Planned test time, in all").fill("1000");
+  await expect(page.getByText("Enter a growth rate between 0 and 1 (a number).")).toBeVisible();
+  await page.getByLabel("Growth rate", { exact: true }).fill("0.35");
+  await expect(page.getByText(/MTBF at 1,000.*324\.3/)).toBeVisible();
+  await expectHealthy(page, problems, { label: "growth plan form" });
+});

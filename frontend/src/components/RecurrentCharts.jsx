@@ -40,7 +40,8 @@ export function McfPlot({ r, name }) {
   const groups = r.mcf?.groups || [];
   const fam = familyOf(r);
   const traces = [];
-  if (obs.lower && obs.upper) traces.push(bandTrace(obs, { name: `${ciPct(r)} band` }));
+  // One system has no spread between systems to draw a band from.
+  if (obs.lower?.length && obs.upper?.length) traces.push(bandTrace(obs, { name: `${ciPct(r)} band` }));
   if (obs.x?.length) {
     traces.push(dataPoints({
       x: obs.x, y: obs.mcf, mode: "lines+markers",
@@ -75,7 +76,7 @@ export function CausesPlot({ r, name, chosen }) {
   const traces = [];
   causes.forEach((c, k) => {
     const color = COLORWAY[k % COLORWAY.length];
-    if (c.label === pick && c.mcf.lower && c.mcf.upper) {
+    if (c.label === pick && c.mcf.lower?.length && c.mcf.upper?.length) {
       traces.push(bandTrace(c.mcf, { name: `${c.label}: ${ciPct(r)} band`, fillcolor: hexA(color, 0.12) }));
     }
     traces.push(dataLine({

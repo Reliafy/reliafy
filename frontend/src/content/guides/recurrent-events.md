@@ -217,8 +217,10 @@ If a fit gets no answer (the connection dropped, or the server failed), it says
 so in plain words with **Try again**, which runs the same fit again. A fit the
 data can't support says why instead, with no Try again.
 
-You can also build one **from parameters** if you already know α and β and just
-want the calculator — handy for growth planning before you have data.
+You can also build one **from parameters**, with no data: type α and β, or
+choose **MTBF and growth rate** to enter a growth plan the way it's usually
+written. A first phase of 200 hours averaging 120 hours between failures, growing
+at 0.35, is α 91.15 and β 0.65: an MTBF of 324 hours at 1,000 hours of test.
 
 ![Mapping a repair history and choosing a growth model](/guides/img/recurrent-01-new.png)
 

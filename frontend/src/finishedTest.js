@@ -31,7 +31,7 @@ export function finishedTiles(result) {
       : { label: `Reliability shown (${at})`, value: shownText(result.demonstrated_reliability) },
     result.best_estimate == null
       ? { label: "Best estimate", value: "—", hint: "No failures yet" }
-      : { label: "Best estimate", value: mtbf ? formatWithUnit(result.best_estimate, unit) : formatPercentDecimals(result.best_estimate, { decimals: 1 }) },
+      : { label: "Best estimate", value: mtbf ? formatWithUnit(result.best_estimate, unit, { sig: 4 }) : formatPercentDecimals(result.best_estimate, { decimals: 1 }) },
     target != null && result.confidence_in_target != null
       && { label: "Confidence in the target", value: formatPercentDecimals(Math.floor(result.confidence_in_target * 1000 + 1e-9) / 1000, { decimals: 1 }) },
     target != null && { label: `Target at ${levelPct(result.confidence)} confidence`, value: result.met ? "Met" : "Not met" },

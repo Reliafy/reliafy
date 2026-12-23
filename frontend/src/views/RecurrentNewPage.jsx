@@ -506,7 +506,7 @@ export default function RecurrentNewPage() {
           : mode === "params" ? "From parameters"
           : "New repairable model"}
         meta={mode === "data" ? "Pick the failure log of one machine or a fleet, fit a growth model, then review and save."
-          : mode === "params" ? "Build a simple model from known parameters — for repair-vs-replace decisions."
+          : mode === "params" ? "A model with no data, for reliability-growth planning and repair-vs-replace decisions."
           : "How do you want to build the model?"}
       />
       <NewCapNotice kind="models" can="make one and see its results here" />
@@ -521,8 +521,8 @@ export default function RecurrentNewPage() {
                             + "model, with confidence bounds, trend tests and a goodness-of-fit test. Or a design's growth "
                             + "over success/fail trials: trials so far, and failures in each block." },
                         { value: "params", title: "From parameters",
-                          body: "No data — enter a growth model's parameters (α, β) directly. A simple model for "
-                            + "reliability-growth planning and repair-vs-replace decisions." },
+                          body: "No data. Enter a growth model's α and β, or a growth plan's starting MTBF and growth rate. "
+                            + "For reliability-growth planning and repair-vs-replace decisions." },
                       ]} />
         </Card>
       )}
