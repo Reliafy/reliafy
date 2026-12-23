@@ -10,6 +10,7 @@ A fleet forecast's spares answer, read-only: how many to hold (or the size of a 
 Used on the forecast's own page (inside `FleetSparesCard`, under its inputs) and on its shared copy and in reports, so all three say the same. The words come from `src/sparesPlan.js`.
 
 - **A hold that rises says both ends**, and so does its cost: "0 → 4" and "$0 → $1,680".
+- **A repair pool isn't bought by the year**: its demand is labelled "Sent for repair over the forecast", not "Needed", and nothing asks for its stock to say what to buy.
 - **Two ranges on one page say how they differ.** The demand over the forecast is chance only; when the forecast's own range allows for the fit too, the demand's says "chance only".
 - Figures are `ResultSummary` tiles, never a table of one row a figure: at 400 px a long range would scroll the page.
 - The shared copy says the lead time, turnaround and price it was worked out for (`sparesTermsText`): nobody there can see the settings.

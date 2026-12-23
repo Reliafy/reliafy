@@ -43,7 +43,7 @@ export default function SparesAnswer({ forecast, children = null }) {
           Counted from today, not from the start date ({formatDate(forecast.start_date)}): the stock to hold now.
         </p>
       )}
-      {answer.year && <YearAnswer year={answer.year} fitToo={!!forecast.fit_uncertainty} />}
+      {answer.year && <YearAnswer year={answer.year} fitToo={!!forecast.fit_uncertainty} pool={!!answer.repairable} />}
       {children}
       <Fold className="spares-by-period-fold" title={`Stock to hold by ${word}`}>
         <ScrollCue className="table-scroll"><table className="table table-compact table-numbers">
@@ -61,14 +61,15 @@ export default function SparesAnswer({ forecast, children = null }) {
 }
 
 // The answer for the whole forecast (spares for the year): the demand, what to
-// order now and to buy over it. Prices stay in your own budget: this gives the quantities.
-function YearAnswer({ year, fitToo }) {
+// order now and to buy over it. Prices stay in your own budget: this gives the quantities. A repair
+// pool isn't bought by the year: its demand is the parts that come out and go for repair.
+function YearAnswer({ year, fitToo, pool }) {
   const needed = yearParts(year, { chanceOnly: fitToo });
   return (
     <div data-testid="fleet-spares-year">
       <ResultSummary
         stats={[
-          { label: "Needed over the forecast", value: needed.value, hint: needed.detail },
+          { label: pool ? "Sent for repair over the forecast" : "Needed over the forecast", value: needed.value, hint: needed.detail },
           year.order_now != null && { label: "Order now", value: formatNumber(year.order_now) },
           year.buy != null && { label: "Buy over the forecast", value: formatNumber(year.buy), hint: `high case ${formatNumber(year.buy_high_case)}` },
         ]}

@@ -71,6 +71,7 @@ export default function NewModelPage() {
   }, []);
 
   // ?then=forecast&fleet=<name> (a new forecast's "Enter its parameters"): back to that forecast with the model chosen.
+  // &life=rate (its "a failure rate"): a constant failure rate's box, not a Weibull's two.
   const forFleet = query.get("then") === "forecast" ? query.get("fleet") || "" : null;
   const openModel = (model) => navigate(forFleet === null ? `/models/m/${model.id}`
     : `/forecasts?${new URLSearchParams({ new: "1", model: model.id, ...(forFleet ? { name: forFleet } : {}) })}`);
@@ -168,6 +169,7 @@ export default function NewModelPage() {
       {mode === "params" && (
         <ParamsPanel
           initialName={forFleet ? `${forFleet}: life` : query.get("name") || ""}
+          asRate={query.get("life") === "rate"}
           onCreated={openModel}
           onCancel={() => start(null)}
           onPerDemand={() => start("perdemand")}

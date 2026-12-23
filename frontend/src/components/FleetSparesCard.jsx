@@ -52,7 +52,7 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
         Over a window: it gives the stock to hold for that window.
       </p>
       <div className="row" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap", marginTop: 0 }}>
-        {field("lead_time", `Lead time (${label})`, { placeholder: "required", chars: 9 }, label)}
+        {field("lead_time", `Lead time (${label})`, { placeholder: sp.repairable ? "" : "required", chars: 9 }, label)}
         <Field label="Service level" className="fleet-fld-spares">
           <Select value={sp.service_level ?? ""} disabled={readOnly}
                   onChange={(e) => set("service_level", e.target.value === "" ? "" : Number(e.target.value))}>
@@ -70,17 +70,17 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
         <Checkbox checked={!!sp.repairable} disabled={readOnly}
                   onChange={(e) => set("repairable", e.target.checked || null)}
                   label="Repairable: failed ones are repaired and come back" />
-        {sp.repairable && field("turnaround", `Repair turnaround (${label})`, {}, label)}
+        {sp.repairable && field("turnaround", `Repair turnaround (${label})`, { placeholder: "required", chars: 9 }, label)}
       </div>
       {dirty && runWord && <p className="text-muted">{runWord} to update the answer.</p>}
       {!dirty && !answer && (
-        <p className="text-muted">Set the replacement part’s lead time{runWord ? <>, then {runWord}</> : ": the answer follows"}.</p>
+        <p className="text-muted">Set the {sp.repairable ? "repair turnaround" : "replacement part’s lead time"}{runWord ? <>, then {runWord}</> : ": the answer follows"}.</p>
       )}
       {answer && !ok && <p className="text-muted">{answer.summary || answer.reason}</p>}
       {ok && (
         <>
           <SparesAnswer forecast={forecast}>
-            <YearRule year={answer.year} fitToo={!!forecast.fit_uncertainty} />
+            <YearRule year={answer.year} fitToo={!!forecast.fit_uncertainty} pool={!!answer.repairable} />
             <SparesWhatIf curve={answer.risk_curve} over={over} initial={answer.hold} idPrefix="fleet" />
           </SparesAnswer>
           <div className="mt-2">
@@ -94,14 +94,17 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
   );
 }
 
-// What to enter to see what to buy, and the rule the figures for the whole forecast follow.
-function YearRule({ year, fitToo }) {
+// What to enter to see what to buy, and the rule the figures for the whole forecast follow. A repair
+// pool has neither: it isn't bought by the year.
+function YearRule({ year, fitToo, pool }) {
   if (!year) return null;
+  const chance = "That range is chance only, taking the model as right; the forecast’s likely range at the top adds the fit’s uncertainty.";
+  if (pool) return fitToo ? <p className="text-muted">{chance}</p> : null;
   return (
     <>
       {year.buy == null && year.order_now == null && <p className="text-muted">Enter what’s in stock now to see what to order and buy.</p>}
       <p className="text-muted">{year.rule} The high case uses the top of the demand’s {LEVEL_TEXT} two-sided range, and never less than the expected.
-        {fitToo && " That range is chance only, taking the model as right; the forecast’s likely range at the top adds the fit’s uncertainty."}</p>
+        {fitToo && ` ${chance}`}</p>
     </>
   );
 }

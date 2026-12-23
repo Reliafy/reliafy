@@ -164,6 +164,28 @@ test("forecast: from a typed shape and scale to a month-by-month table", async (
   await expect(rows).toHaveCount(12);
   await expect(rows.last().locator("td").last()).toHaveText(Math.round(forecast.expected).toLocaleString("en-US"));
   await expectHealthy(page, problems, { label: "fleet forecast, month by month" });
+  // ", or a failure rate" opens on a constant rate's one box.
+  await open(page, "/forecasts?new=1");
+  await page.getByRole("dialog").getByRole("link", { name: "a failure rate" }).click();
+  await expect(page.getByLabel(/^Failure rate/)).toBeVisible();
+  await expect(page.getByLabel(/^Shape/)).toHaveCount(0);
+});
+
+// A repair pool isn't bought by the year: nothing asks for its lead time or calls its demand a need.
+test("forecast: a repair pool's spares are what goes for repair", async ({ page, request, problems }) => {
+  const res = await request.post("/api/models/from-params", { data: { name: `Exchange cells ${Date.now()}`, distribution: "weibull", unit: "hours",
+    params: [{ name: "alpha", value: 3000 }, { name: "beta", value: 2.2 }] } });
+  const fid = await fleetOn(request, (await res.json()).id, `Exchange pool ${Date.now()}`);
+  const saved = await request.put(`/api/fleet/fleets/${fid}/items`, { data: { items: [{ name: "Cells", current_use: 0, count: 12 }],
+    settings: { periods: 24, period_label: "months", default_rate: 125, spares: { repairable: true, turnaround: 1.5, stock: 1 } } } });
+  expect(saved.ok(), await saved.text()).toBeTruthy();
+  await open(page, `/forecasts/${fid}`);
+  const card = page.getByTestId("fleet-spares");
+  await expect(card.getByText("Sent for repair over the forecast")).toBeVisible();
+  await expect(card.getByText("Needed over the forecast")).toHaveCount(0);
+  await expect(card.getByText(/what to order and buy/)).toHaveCount(0);
+  await expect(card.getByLabel(/^Lead time/)).not.toHaveAttribute("placeholder", "required");
+  await expectHealthy(page, problems, { label: "fleet forecast, a repair pool" });
 });
 
 test("forecast: its spares answer is on the shared page, and it changes to a refit keeping its items", async ({ page, request, problems }) => {

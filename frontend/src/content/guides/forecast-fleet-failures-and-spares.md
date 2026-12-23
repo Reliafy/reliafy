@@ -100,7 +100,9 @@ replacements against fleet hours, use **Stock to hold** in the Calculator of a
   the stock you hold now, the card says the chance it runs out and how many to
   order.
 - **Repairable: failed ones are repaired and come back** — for rotable parts,
-  with the **Repair turnaround**.
+  with the **Repair turnaround** in place of the lead time. The answer is then
+  the **Pool** to own, and **Sent for repair over the forecast** counts the
+  parts that come out, not parts to buy.
 
 Press **Save & forecast**. For the delivery trucks with a two-month lead time,
 the tiles read **Hold: 11** (the stock that covers the 2-month lead time at a
