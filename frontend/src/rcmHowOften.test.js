@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { decisionTiming, newRcmHow, rcmHowProblem, rcmTaskBody, rcmUnits, seasonSummary, takesFirstDate, timingWords, withCalculated } from "./rcmHowOften.js";
+import { decisionTiming, isCalculated, newRcmHow, rcmHowProblem, rcmTaskBody, rcmUnits, seasonSummary, takesFirstDate, timingWords, withCalculated } from "./rcmHowOften.js";
 import { formFromTask } from "./howOften.js";
 
 const TODAY = "2026-12-23";
@@ -33,6 +33,10 @@ test("a calculated interval takes a pattern's place and leaves the second limit"
   const months = withCalculated(form, 9, "months");
   assert.deepEqual([months.type, months.every, months.unit, months.also, months.alsoUnit], ["interval", "9", "months", "500", "hours"]);
   assert.equal(withCalculated(form, 800, "hours").also, ""); // the same unit: the calculated one is meant
+  // The calculation is kept with the task only while the form still says its answer.
+  const worked = { value: 9, unit: "months" };
+  assert.ok(isCalculated(months, worked) && !isCalculated({ ...months, every: "10" }, worked));
+  assert.ok(!isCalculated({ ...months, type: "rule" }, worked) && !isCalculated(months, null));
 });
 
 test("what's wrong is said in words", () => {

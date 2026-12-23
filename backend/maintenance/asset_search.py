@@ -18,10 +18,16 @@ orders.
 """
 
 from __future__ import annotations
+
+from datetime import date
+
+from backend.codes import code_in, code_key, is_code
 from backend.maintenance.core import errors as _errors
 from backend.maintenance.core import terms as _terms
 
 MAX_SEARCH = 50  # results of each kind one search returns
+# What the one search finds for an account with the asset tree alone (access.py): the kinds whose pages it has.
+TREE_KINDS = frozenset({"asset", "location", "position", "item", "failure_report"})
 
 
 def _words(q) -> list[str]:
@@ -29,12 +35,14 @@ def _words(q) -> list[str]:
 
 
 def _rank(words: list[str], exact: list) -> int:
-    """0 for an exact tag or serial, 1 for one starting with the query, else 2."""
+    """0 for an exact tag or serial (however it's typed: dp1a is DP-1A), 1 for one starting with
+    the query, else 2."""
     whole = " ".join(words)
     keys = [str(x or "").lower() for x in exact if x]
-    if whole in keys:
+    codes = [code_key(k) for k in keys] if is_code(whole) else []
+    if whole in keys or code_key(whole) in codes:
         return 0
-    if any(k.startswith(whole) for k in keys):
+    if any(k.startswith(whole) for k in keys) or any(k.startswith(code_key(whole)) for k in codes):
         return 1
     return 2
 
@@ -86,7 +94,7 @@ class AssetSearchOps:
 
         def hit(*texts) -> bool:
             text = " ".join(str(t or "") for t in texts).lower()
-            return all(w in text for w in words)
+            return all(w in text or code_in(w, *texts) for w in words) or code_in(" ".join(words), *texts)
 
         found_pos = []
         for p in self.s.nodes(self.org, "Position"):
@@ -126,10 +134,14 @@ class AssetSearchOps:
         {kind, id, name, tier, context, path}, best first, the first ``limit`` of each.
         ``tier(keys, extra)`` ranks a record (None: no match; global_search.Matcher.tier).
         Kinds: asset (a top place), location, position (a product's design positions too,
-        opening on the product), item, part, product, work_order, package. Each opens where it lives:
+        opening on the product), item, failure_report, part, product, work_order, package. An account
+        with the asset tree alone (``cmms`` off) finds TREE_KINDS, and no design. Each opens where it lives:
         a place, position or item in the Explorer on its own asset (?root=) with it picked;
-        a design's position on its product's page; a part, product or work order on its page."""
+        a design's position on its product's page; a report on its position, open; a part, product or
+        work order on its page."""
         designs = self._design_ids()
+        if not self.cmms:
+            kinds = set(kinds) & TREE_KINDS
         found: dict[str, list] = {k: [] for k in kinds}
 
         def keep(kind, node, keys, extra=()):
@@ -149,12 +161,20 @@ class AssetSearchOps:
             for p in self.s.nodes(self.org, "Position"):
                 if p.get("retired") or (p.get("design") and self._parent(p["id"]) is None):
                     continue
+                if p["id"] in designs and not self.cmms:
+                    continue
                 keep("position", p, [p.get("name"), p.get("tag")])
         if "item" in found:
             for it in self.s.nodes(self.org, "Item"):
                 if not it.get("retired"):
                     keep("item", it, [it.get("name"), it.get("serial"), it.get("part_number")],
                          [it.get("manufacturer"), it.get("model")])
+        if "failure_report" in found:
+            for r in self.s.nodes(self.org, "FailureReport"):
+                where = self.s.node(self.org, r["position_id"], "Position")
+                if where and not where.get("retired"):
+                    keep("failure_report", r, [self._report_label(r), r.get("title")],
+                         [where.get("name"), where.get("tag"), r.get("item_serial")])
         if "part" in found:
             for pt in self.s.nodes(self.org, "Part"):
                 if not pt.get("retired"):
@@ -219,7 +239,7 @@ class AssetSearchOps:
             site = self._site_of_position(node["id"], way)
             where = site.get("unit") or site.get("name") or "Not at an asset yet"
             down = " › ".join(n["name"] for n in way)
-            return {"name": title, "context": " · ".join(x for x in (where, down) if x and x != name),
+            return {"name": title, "context": " · ".join(x for x in dict.fromkeys((where, down)) if x and x != name),
                     "path": at_position(node["id"], node["id"])}
         if kind == "item":
             hit = self._item_hit(node)
@@ -235,6 +255,18 @@ class AssetSearchOps:
             serial = hit["serial"] and hit["serial"] not in name and f"serial {hit['serial']}"
             product = hit["product"] and f"{'built from' if hit['product']['built'] else 'a'} {hit['product']['name']}"
             return {"name": name, "context": " · ".join(x for x in (serial, where, product) if x), "path": path}
+        if kind == "failure_report":
+            brief = self._report_brief(node, None, {})
+            n = brief["open_actions"]
+            day = date.fromisoformat(node["occurred_on"]) if node.get("occurred_on") else None
+            q = {"arrange": "positions", "root": self._asset_top(node["position_id"]), "sel": node["position_id"],
+                 "tab": "reports", "report": node["id"]}
+            return {"name": f"{brief['label']} · {node.get('title') or 'Failure report'}",
+                    "context": " · ".join(x for x in (
+                        brief["position"]["name"], day and f"{day.day} {day:%b %Y}",
+                        _terms.REPORT_STATUS_WORDS.get(node.get("status"), ""),
+                        n and f"{n} open action{'' if n == 1 else 's'}") if x),
+                    "path": "/asset-register/explorer?" + urlencode({k: v for k, v in q.items() if v})}
         if kind == "part":
             pt = self.part(node["id"])
             # A critical spare says its keep, what's usable and how short, as its part page and

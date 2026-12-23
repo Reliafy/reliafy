@@ -3,10 +3,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   MAX_SECTIONS, addSection, applyDraft, duplicateNames, isDuplicate, moveSection, pickerGroups, pickerKinds,
-  pickerRows, removeSection, renameItem, reportBody, setNote,
+  pickerRows, readAtHint, removeSection, renameItem, reportBody, setAt, setNote,
 } from "./reportComposer.js";
 import { parseAdd, reportHref } from "./reportComposer.js";
-import { printZoom } from "./printFit.js";
+import { printStrip, printZoom } from "./printFit.js";
 
 const item = (id, extra = {}) => ({ collection: "models", artifact_id: id, name: `M${id}`, kind: "Non-repairable model", ...extra });
 
@@ -42,6 +42,17 @@ test("the API body carries only what the server takes", () => {
     sections: [{ collection: "models", artifact_id: "a", note: "n" }] });
 });
 
+test("a section's own time goes with it, and an empty one is left to the diagram", () => {
+  const s = setAt([item("a"), item("b")], 1, "2000");
+  assert.equal(s[0].at, undefined);
+  assert.equal(reportBody({ sections: s }).sections[1].at, 2000);
+  assert.equal("at" in reportBody({ sections: setAt(s, 1, "") }).sections[1], false);
+  assert.match(readAtHint({ unit: "Hours", t: 28430 }, "hours"), /28,430 hours/);
+  assert.match(readAtHint({ unit: "Years", t: null, network: true }, "years"), /about 90% likely to be connected/);
+  assert.match(readAtHint({ unit: "Years", t: 1, network: true }, "years"), /Blank: 1 year, /);
+  assert.match(readAtHint({ unit: "Hours", t: null }, "hours"), /hasn't been calculated at a time yet, so type the one your reader needs/);
+});
+
 test("the picker groups own items by kind, then samples, without chosen items", () => {
   const items = [item("a"), item("s", { is_sample: true }), { ...item("r"), collection: "rbds", kind: "Block diagram" }];
   const groups = pickerGroups(items, [item("a")]);
@@ -55,6 +66,14 @@ test("print zoom shrinks a drawing to its room and never enlarges it", () => {
   assert.equal(printZoom(0, 640), 1);
   assert.equal(printZoom(1000, 0), 1);
   assert.ok(printZoom(683, 655) * 683 <= 655);
+});
+
+test("a printed diagram keeps the strip its blocks are in, not the blank box around them", () => {
+  const row = [{ top: 200, bottom: 240 }, { top: 210, bottom: 290 }];
+  assert.deepEqual(printStrip(row, 500, 20), { top: 180, height: 130 });
+  // Panned so a block is cut off: as it is on the screen.
+  assert.equal(printStrip([...row, { top: -10, bottom: 30 }], 500), null);
+  assert.equal(printStrip([], 500), null);
 });
 
 test("the picker finds items by words in their name or kind, of one kind, own first", () => {

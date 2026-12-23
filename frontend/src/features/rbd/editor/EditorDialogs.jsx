@@ -2,6 +2,7 @@
 // load-sharing, standby and sub-system; Connect to; the diagram's costs, crews and safety
 // function; Save and Save as new.
 import LifeModelModal from "../../../components/LifeModelModal.jsx";
+import { sourceLikeOthers, typicalLife } from "../../../modelPickerSource.js";
 import CcfModal from "../../../components/CcfModal.jsx";
 import KNodeModal from "../../../components/KNodeModal.jsx";
 import CountModal from "../../../components/CountModal.jsx";
@@ -13,6 +14,7 @@ import RbdCostsModal from "../../../components/RbdCostsModal.jsx";
 import RbdCrewsModal from "../../../components/RbdCrewsModal.jsx";
 import { BLOCK_TYPES } from "../../../components/RbdNodes.jsx";
 import { blockName, connectTargets } from "../../../rbdBuilderOps.js";
+import { hasCapacity } from "../../../rbdCapacity.js";
 import { treeRow } from "../../../rbdTreePlan.js";
 import ConnectToModal from "./ConnectToModal.jsx";
 import { SAMPLE_SUFFIX, policyFields } from "./constants.js";
@@ -20,7 +22,7 @@ import { SAMPLE_SUFFIX, policyFields } from "./constants.js";
 export default function EditorDialogs({
   modal, setModal, nodes, edges, rbdUnit, repairable, policies, setPolicies, setRepairable, conditions, groupNames,
   treePlan, pane, modalNodeId, setModalNodeId, setNodeModel, openPlanFor, ccfCtx, setCcfCtx, labelFor, submitCcf,
-  knodeCtx, setKnodeCtx, submitKnode, countCtx, setCountCtx, submitCount, loadshareCtx, setLoadshareCtx,
+  unitIds = null, setUnitIds, togetherIds = null, setTogetherIds, knodeCtx, setKnodeCtx, submitKnode, countCtx, setCountCtx, submitCount, loadshareCtx, setLoadshareCtx,
   submitLoadshare, standbyCtx, setStandbyCtx, submitStandby, connectFrom, setConnectFrom, connectTo,
   setSubsystemNodeId, pickSubsystem, diagramCosts, setDiagramCosts, savedRbdId, savedRbdName, saveError, onSaveRbd,
 }) {
@@ -28,9 +30,11 @@ export default function EditorDialogs({
     <>
       {modal === "lifemodel" && (
         <LifeModelModal
-          initial={nodes.find((n) => n.id === modalNodeId)?.data}
+          initial={togetherIds ? { ...nodes.find((n) => n.id === modalNodeId)?.data, label: null } : unitIds ? { ...nodes.find((n) => n.id === modalNodeId)?.data, label: "Unit" } : nodes.find((n) => n.id === modalNodeId)?.data}
+          units={unitIds?.length ?? null}
+          together={togetherIds?.length ?? null}
           repairable={repairable}
-          crews={!!policies.repair_crews}
+          crews={Number(policies.repair_crews?.crews ?? policies.repair_crews) || 0}
           groups={groupNames}
           safety={repairable && !!policies.safety_function}
           capacity={nodes.find((n) => n.id === modalNodeId)?.type === "component"}
@@ -39,14 +43,19 @@ export default function EditorDialogs({
           canNeverFail={nodes.find((n) => n.id === modalNodeId)?.type === "component"}
           conditions={conditions}
           nodeId={modalNodeId}
+          startSource={(meanEntry) => sourceLikeOthers(nodes, modalNodeId, meanEntry)}
+          otherLives={nodes.filter((n) => n.id !== modalNodeId).map((n) => typicalLife(n.data?.model)).filter(Boolean)}
           onClose={() => {
             setModal(null);
             setModalNodeId(null);
+            setUnitIds(null);
+            setTogetherIds(null);
           }}
           onSubmit={setNodeModel}
-          tree={repairable ? treeRow(treePlan, modalNodeId) : null}
+          onCrews={repairable ? (payload) => { setNodeModel(payload); setModal("crews"); } : null}
+          tree={repairable && !togetherIds ? treeRow(treePlan, modalNodeId) : null}
           onTreeLink={pane?.onOpenFull || null}
-          onEditPlan={repairable && nodes.find((n) => n.id === modalNodeId)?.type === "component"
+          onEditPlan={repairable && !togetherIds && nodes.find((n) => n.id === modalNodeId)?.type === "component"
             ? (payload) => { const id = modalNodeId; setNodeModel(payload); openPlanFor(id); }
             : null}
         />
@@ -120,8 +129,10 @@ export default function EditorDialogs({
           onPick={pickSubsystem}
         />
       )}
-      {modal === "costs" && (
+      {(modal === "costs" || modal === "contract") && (
         <RbdCostsModal
+          only={modal === "contract" ? "contract" : null}
+          capacities={hasCapacity({ nodes })}
           initial={diagramCosts}
           unit={rbdUnit}
           onClose={() => setModal(null)}

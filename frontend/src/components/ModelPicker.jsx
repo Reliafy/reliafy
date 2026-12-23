@@ -7,13 +7,13 @@ import { TextInput } from "./ui/Controls.jsx";
 import JointBlockSource from "./JointBlockSource.jsx";
 import OneShotFields from "./OneShotFields.jsx";
 import WearFields from "./WearFields.jsx";
-import { paramLabel } from "../paramLabels.js";
+import { PARAMS, paramLabel } from "../paramLabels.js";
 import { unitInText } from "./unitText.js";
 import { blockConversion } from "../unitConvert.js";
 import { formatNumber, formatPlain, roundSig } from "../format.js";
 import Button from "./ui/Button.jsx";
 import { rateLooksLikeMean } from "../rateCheck.js";
-import { exponentialMean, numberEntryError, pickerStartSource } from "../modelPickerSource.js";
+import { exponentialMean, logMeanOf, meanLooksLikeRate, medianOf, numberEntryError, pickerStartSource, readEntry, smallRateText, stillToEnter, typedModel } from "../modelPickerSource.js";
 import ExponentialLifeField from "./ExponentialLifeField.jsx";
 import { exponentialRate } from "../explorerModels.js";
 import { DEG, degradationLifeRef, latestOnly, savedModelRef, twoClockAt } from "../modelNext.js";
@@ -83,12 +83,13 @@ function FieldOr({ grid, label, children }) {
 const REP = "rep:"; // a repairable model's id in the saved-model list
 const TYPE_ENTRY = "__type__"; // "Type parameters…" in the saved-model list (typeEntry)
 
-export default function ModelPicker({ label, value, onChange, rbdBlock = false, meanEntry = null, unit = "",
+export default function ModelPicker({ label, value: stored, onChange, rbdBlock = false, meanEntry = null, unit = "",
                                       preferSaved = false, wanted = null, autoPick = true, initialSavedId = "", wt,
                                       joint = null, onSource = null, repairableModels = false,
                                       degradationModels = false, typeEntry = false, layout = "stack",
                                       children = null, initialSource = null,
-                                      oneShot = false, wear = false }) {
+                                      oneShot = false, wear = false, otherLives = null, onMissing = null }) {
+  const value = useMemo(() => typedModel(stored), [stored]);
   const [source, setSource] = useState(() => pickerStartSource({ value, initialSource, oneShot, wear, joint, initialSavedId, preferSaved, meanEntry }));
 
   const [dists, setDists] = useState([]);
@@ -145,7 +146,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
       // Fits by failure mode (#177) have no single life distribution to pick.
       .then((d) => setSaved(d.models.filter((m) => m.kind !== "competing_risks"
         && !(rbdBlock && m.kind === "nonparametric")
-        // A per-demand fit is a chance per demand, not a life: picked under One-shot.
+        // A per-demand fit is a chance per demand, not a life: picked under Fixed reliability.
         && !(rbdBlock && m.kind === "per_demand"))))
       .catch(() => {})
       .finally(() => setSavedLoaded(true));
@@ -177,35 +178,41 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
     };
   };
 
+  // What a parameter's box takes: a time or a rate also with its unit ("12 years", "35 per million hours").
+  const [medianText, setMedianText] = useState(null); // a lognormal's median as typed, else null
+  const boxKind = (id, p) => PARAMS[id]?.[p]?.[1] || null;
+  const boxValue = (id, p, text) => readEntry(text, unit, boxKind(id, p))?.value ?? null;
+
   const emitParams = (id, values, kept = keptRates) => {
     const d = dists.find((x) => x.id === id);
     const names = d?.params || [];
-    const ok =
-      names.length &&
-      names.every(
-        (p) => values[p] !== "" && values[p] !== undefined && !Number.isNaN(Number(values[p]))
-      );
+    const ok = names.length && names.every((p) => boxValue(id, p, values[p]) !== null);
     const held = meanEntry && names.some((p) => rateLooksLikeMean(id, p, values[p], unit)
       && kept[p] !== String(values[p]));
-    onChange(ok && !held ? modelOf(id, names.map((p) => ({ name: p, value: Number(values[p]) }))) : null);
+    onChange(ok && !held ? modelOf(id, names.map((p) => ({ name: p, value: boxValue(id, p, values[p]) }))) : null);
   };
 
   // A mean (and its shape/spread) to parameters, on the server: SurPyval's
   // own mean, solved for the parameter it leaves free. The latest typing wins.
   const emitMean = (id, mean, givenVals) => {
     const need = forms?.[id]?.given || [];
-    const blank = (v) => v === "" || v === undefined || Number.isNaN(Number(v));
-    if (blank(mean) || need.some((g) => blank(givenVals[g]))) {
+    const meanValue = readEntry(mean, unit, "mean")?.value ?? null;
+    // Counted for a blank or a word too: an answer still on its way (for the "12" of "12 years") is dropped.
+    const n = ++reqRef.current;
+    if (meanValue === null || need.some((g) => boxValue(id, g, givenVals[g]) === null)) {
       setMeanOut(null);
       onChange(null);
       return;
     }
-    const n = ++reqRef.current;
     onChange(null);
+    if (meanValue === 0) {
+      setMeanOut({ error: repairEntry ? "Must be above 0. For a repair that takes no time, tick “Repaired instantly”." : "Must be above 0." });
+      return;
+    }
     rbdBlockModel({
       distribution_id: id,
-      mean: Number(mean),
-      given: Object.fromEntries(need.map((g) => [g, Number(givenVals[g])])),
+      mean: meanValue,
+      given: Object.fromEntries(need.map((g) => [g, boxValue(id, g, givenVals[g])])),
     })
       .then((out) => {
         if (n !== reqRef.current) return;
@@ -229,12 +236,12 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
     setDistId(id);
     setGiven(nextGiven);
     const names = dists.find((x) => x.id === id)?.params || [];
-    const complete = id === distId && names.length && names.every((p) => pvals[p] !== "" && pvals[p] != null);
+    const complete = id === distId && names.length && names.every((p) => boxValue(id, p, pvals[p]) !== null);
     if (!complete) {
       emitMean(id, meanVal, nextGiven);
       return;
     }
-    rbdBlockModel({ distribution_id: id, params: names.map((p) => ({ name: p, value: Number(pvals[p]) })) })
+    rbdBlockModel({ distribution_id: id, params: names.map((p) => ({ name: p, value: boxValue(id, p, pvals[p]) })) })
       .then((out) => {
         const m = out.mean != null ? String(roundSig(out.mean, 6)) : "";
         setMeanVal(m);
@@ -328,12 +335,31 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
   }, []);
 
   const u = unit ? unitInText(unit) : "";
+  // 5e-4 hours, or 35 beside blocks that last 60,000 hours: a failure rate in the mean's box, most likely.
+  const looksRate = meanEntry && !repairEntry ? meanLooksLikeRate(meanVal, otherLives, unit) : null;
   const grid = layout === "grid";
   // A repair time's exponential rate is a repair rate, not a failure rate (NET-J07).
-  const paramFieldLabel = (p) => {
-    const l = paramLabel(distId, p, unit);
-    return repairEntry ? l.replace(/^Failure rate/, "Repair rate") : l;
-  };
+  const rateWord = (l) => (repairEntry ? l.replace(/^Failure rate/, "Repair rate") : l);
+  const paramFieldLabel = (p) => rateWord(paramLabel(distId, p, unit));
+  // A lognormal's log-mean from the median people have ("half are back within 24 h"): typed here, it
+  // fills the log-mean in, and a log-mean typed shows its median.
+  const medianBox = (
+    <Field key="median" label={`Median${u ? ` (${u})` : ""}`} size={grid ? undefined : "compact"} optional
+           error={numberEntryError(medianText, unit, "time")} help={readEntry(medianText, unit, "time")?.note || "Fills in the log-mean."}>
+      <TextInput type="text" inputMode="decimal" value={medianText ?? medianOf(boxValue("lognormal", "mu", pvals.mu))} onChange={(e) => {
+        setMedianText(e.target.value);
+        const next = { ...pvals, mu: logMeanOf(e.target.value, unit) };
+        setPvals(next);
+        emitParams("lognormal", next);
+      }} />
+    </Field>
+  );
+  // What's still blank of a half-typed entry, for the dialog's line beside its greyed Save.
+  const missing = source === "mean"
+    ? stillToEnter([{ label: meanEntry, value: readEntry(meanVal, unit, "mean")?.value ?? null },
+      ...(forms?.[meanDistId]?.given || []).map((g) => ({ label: GIVEN_LABEL[meanDistId]?.[g] || paramLabel(meanDistId, g, unit), value: boxValue(meanDistId, g, given[g]) }))])
+    : source === "params" ? stillToEnter((dist?.params || []).map((p) => ({ label: paramFieldLabel(p), value: boxValue(distId, p, pvals[p]) }))) : null;
+  useEffect(() => { onMissing?.(missing); }, [missing]); // eslint-disable-line react-hooks/exhaustive-deps
   const distSelect = (options, valueId, onPick) => (grid ? (
     <Field label="Distribution">
       <Select value={valueId} onChange={onPick} options={options.map((d) => ({ value: d.id, label: d.name }))} />
@@ -369,7 +395,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
           { value: "params", label: "Type parameters" },
           ...(meanEntry ? [{ value: "mean", label: "Mean" }] : []),
           ...(wear ? [{ value: "wear", label: "Wear", title: "Wear that builds up to a limit (a liner worn to 12 mm): its life from the wear measured today" }] : []),
-          ...(oneShot ? [{ value: "oneshot", label: "One-shot", title: "A chance per demand: it works or fails each time it's called on (an igniter, a relay)" }] : []),
+          ...(oneShot ? [{ value: "oneshot", label: "Fixed reliability", title: "A chance of working that isn't a life: 98% for the mission, or one-shot, each time it's called on (an igniter, a relay)" }] : []),
           ...(joint ? [{ value: "joint", label: "Condition and life", title: "One unit of a condition and life model (remaining life from its readings)" }] : []),
         ]}
       />}
@@ -391,7 +417,10 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
             emitMean(id, meanVal, nextGiven);
           })}
           <div className="param-fields">
-            <Field label={`${meanEntry}${u ? ` (${u})` : ""}`} size="compact" error={numberEntryError(meanVal)}>
+            <Field label={`${meanEntry}${u ? ` (${u})` : ""}`} size="compact" className="param-mean" error={numberEntryError(meanVal, unit, "mean")}
+                   // Before anything's typed: that it takes a figure as the supplier quotes it.
+                   help={readEntry(meanVal, unit, "mean")?.note || (String(meanVal).trim() ? null
+                     : repairEntry ? "As quoted: 8, 30 min or 2 days." : "As quoted: 60,000, 12 years, 5e-4 per hour or 35 per million hours.")}>
               <TextInput
                 type="text" inputMode="decimal"
                 value={meanVal}
@@ -403,7 +432,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
             </Field>
             {(forms?.[meanDistId]?.given || []).map((g) => (
               <Field label={GIVEN_LABEL[meanDistId]?.[g] || paramLabel(meanDistId, g, unit)} key={g} size="compact"
-                     error={numberEntryError(given[g])}>
+                     error={numberEntryError(given[g], unit, boxKind(meanDistId, g))} help={readEntry(given[g], unit, boxKind(meanDistId, g))?.note}>
                 <TextInput
                   type="text" inputMode="decimal"
                   value={given[g] ?? ""}
@@ -416,11 +445,19 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
               </Field>
             ))}
           </div>
+          {looksRate && (
+            <InlineError warning className="rbd-dlg-echo" data-testid="mean-looks-like-rate">
+              {looksRate.text}{" "}
+              <Button variant="link" size="sm" onClick={() => { setMeanVal(looksRate.use); emitMean(meanDistId, looksRate.use, given); }}>
+                Use {looksRate.use}
+              </Button>
+            </InlineError>
+          )}
           {meanOut?.error && <InlineError>{meanOut.error}</InlineError>}
           {meanOut?.params && (
             <p className="rbd-dlg-echo text-muted sm">
               {meanOut.params
-                .map((p) => `${paramLabel(meanDistId, p.name, unit)} ${formatNumber(p.value, { sig: 4 })}`)
+                .map((p) => rateWord(smallRateText(p, unit) || `${paramLabel(meanDistId, p.name, unit)} ${formatNumber(p.value, { sig: 4 })}`))
                 .join(" · ")}
             </p>
           )}
@@ -435,34 +472,40 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
           {distSelect(dists, distId, (id) => {
             setDistId(id);
             setPvals({});
+            setMedianText(null);
             setExpEntry({ value: "", as: "mtbf" });
             onChange(null);
           })}
           {distId === "exponential" && !meanEntry ? (
             <ExponentialLifeField value={expEntry.value} as={expEntry.as} unit={unit} onChange={(e) => {
               setExpEntry(e);
-              const rate = exponentialRate(e.as, e.value);
+              const rate = exponentialRate(e.as, e.value, unit);
               const next = { failure_rate: Number.isFinite(rate) ? rate : "" };
               setPvals(next);
               emitParams("exponential", next);
             }} />
-          ) : grid ? (dist?.params || []).map((p) => (
-            <Field key={p} label={paramFieldLabel(p)} error={numberEntryError(pvals[p])}>
+          ) : grid ? [...(distId === "lognormal" ? [medianBox] : []), ...(dist?.params || []).map((p) => (
+            <Field key={p} label={paramFieldLabel(p)} error={numberEntryError(pvals[p], unit, boxKind(distId, p))}
+                   help={readEntry(pvals[p], unit, boxKind(distId, p))?.note}>
               <TextInput inputMode="decimal" value={pvals[p] ?? ""} onChange={(e) => {
                 const next = { ...pvals, [p]: e.target.value };
                 setPvals(next);
+                if (p === "mu") setMedianText(null);
                 emitParams(distId, next);
               }} />
             </Field>
-          )) : <div className="param-fields">
+          ))] : <div className="param-fields">
+            {distId === "lognormal" && medianBox}
             {(dist?.params || []).map((p) => (
-              <Field label={paramFieldLabel(p)} key={p} size="compact" error={numberEntryError(pvals[p])}>
+              <Field label={paramFieldLabel(p)} key={p} size="compact" error={numberEntryError(pvals[p], unit, boxKind(distId, p))}
+                     help={readEntry(pvals[p], unit, boxKind(distId, p))?.note}>
                 <TextInput
                   type="text" inputMode="decimal"
                   value={pvals[p] ?? ""}
                   onChange={(e) => {
                     const next = { ...pvals, [p]: e.target.value };
                     setPvals(next);
+                    if (p === "mu") setMedianText(null);
                     emitParams(distId, next);
                   }}
                 />
@@ -533,6 +576,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
               ...saved.map((m) => ({
                 value: m.id,
                 label: m.name,
+                savedAt: m.created_at,
                 // The unit too: a class's model fitted from maintenance records is in days.
                 hint: m.distribution + (m.kind === "regression" ? ", covariates" : "")
                   + (m.unit ? ` · ${unitInText(m.unit)}` : ""),
@@ -541,12 +585,14 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
               ...degradations.map((m) => ({
                 value: m.id,
                 label: m.name,
+                savedAt: m.created_at,
                 hint: (m.path_model ? `${m.path_model} path` : "Degradation") + (m.unit ? ` · ${unitInText(m.unit)}` : ""),
               })),
               ...(repairables.length ? [{ heading: "Repairable models" }] : []),
               ...repairables.map((m) => ({
                 value: REP + m.id,
                 label: m.name,
+                savedAt: m.created_at,
                 hint: (m.model || "Repairable") + (m.unit ? ` · ${unitInText(m.unit)}` : ""),
               })),
             ]}

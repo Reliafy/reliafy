@@ -4,19 +4,20 @@ import { listRbds, deleteRbd, duplicateRbd, renameRbd, importRbdFile, downloadRb
 import ShareDialog from "../components/ShareDialog.jsx";
 import RbdExcelImportPane from "../components/RbdExcelImportPane.jsx";
 import usePhone from "../usePhone.js";
+import { copyAsked } from "../calcMemory.js";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { relativeTime } from "../instrument.js";
 import Chip from "../components/ui/Chip.jsx";
 import { missionRbdLine } from "../rbdMission.js";
-import { nestRbds, rbdNames } from "../rbdList.js";
+import { blocksIn, nestRbds, rbdNames } from "../rbdList.js";
 import { SectionHeader, SectionList } from "../components/SectionPage.jsx";
 import SafetyStarterCard from "../components/RbdSafetyStarter.jsx";
 import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/LibRows.jsx";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
 import { RBDS_TITLE } from "../navigation.js";
-import { ErrorNotice, StorageCapNotice } from "../components/StorageCap.jsx";
-import { isCapRefusal } from "../plan.js";
+import { ErrorNotice, StorageCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import { capReason, isCapRefusal } from "../plan.js";
 import { formatCount } from "../format.js";
 
 import Card from "../components/ui/Card.jsx";
@@ -36,6 +37,7 @@ export default function RbdHome() {
   const [error, setError] = useState(null);
   const [sharing, setSharing] = useState(null); // rbd being shared
   const { workspace } = useWorkspace();
+  const full = usePlaces("rbds", rbds).hit; // the Free plan's places: a duplicate needs one
   const fileRef = useRef(null);
   const [importing, setImporting] = useState(false);
   const [imported, setImported] = useState(null); // {file, diagrams} when a file holds several
@@ -109,7 +111,8 @@ export default function RbdHome() {
     setError(null);
     setDuplicating(r.id);
     try {
-      await duplicateRbd(r.id, `${itemName(r)} (copy)`);
+      const copy = await duplicateRbd(r.id, `${itemName(r)} (copy)`);
+      copyAsked(`rbd:${r.id}`, `rbd:${copy.id}`);
       refresh();
     } catch (err) {
       setError(err); // past the Free limit: the upgrade card
@@ -135,7 +138,7 @@ export default function RbdHome() {
       />
       <SectionHeader
         title={RBDS_TITLE}
-        purpose="Your systems as block diagrams: reliability, availability and what matters most."
+        purpose="Your systems as block diagrams, or as networks of lines that work both ways: reliability, availability and what matters most."
         help={HELP}
         actions={
           <button
@@ -148,7 +151,11 @@ export default function RbdHome() {
           </button>
         }
         primary={newDiagram}
-        menu={
+        menu={<>
+          <button className="ovm-item" title="Pipes, feeders or links that work both ways: whether points stay connected"
+                  onClick={() => navigate("/systems/b?kind=network")}>
+            New network
+          </button>
           <button
             className="ovm-item"
             title="An Excel template for building a diagram from a list of blocks and connections"
@@ -156,7 +163,7 @@ export default function RbdHome() {
           >
             Download Excel template
           </button>
-        }
+        </>}
       />
 
       {/* A workbook to map by hand: the import in the list's place, at its full width (× or Esc back to it). */}
@@ -196,7 +203,7 @@ export default function RbdHome() {
               {imported.diagrams.map((d, i) => (
                 <tr key={i} className={d.graph ? "is-clickable" : undefined} onClick={d.graph ? () => openImported(d) : undefined}>
                   <td><div className="lib-name">{d.name}</div></td>
-                  <td className="lib-n">{d.graph ? `${d.n_nodes} nodes` : ""}</td>
+                  <td className="lib-n">{d.graph ? `${blocksIn(d.graph)} block${blocksIn(d.graph) === 1 ? "" : "s"}` : ""}</td>
                   <td className="text-muted sm">
                     {d.error ? d.error : d.warnings?.length ? `${d.warnings.length} note${d.warnings.length > 1 ? "s" : ""}` : ""}
                   </td>
@@ -219,7 +226,7 @@ export default function RbdHome() {
         help={HELP}
         empty={{
           title: "No diagrams yet",
-          body: "Lay out blocks in series and parallel, or import one from BlockSim, Open-PSA, Galileo or Excel.",
+          body: "Lay out blocks in series and parallel, or a network of lines that work both ways, or import one from BlockSim, Open-PSA, Galileo or Excel.",
           action: newDiagram,
         }}
         head={[
@@ -238,16 +245,17 @@ export default function RbdHome() {
               <div className="lib-name">
                 <RowLink to={pathOf(r.id)}>{itemName(r)}</RowLink>
                 {r.shared_by && <Chip title={`Shared by ${r.shared_by}`}>Shared</Chip>}
+                {r.network && <Chip title="Its connections work both ways: whether points stay connected">Network</Chip>}
                 {r.mission && <Chip tone="accent" title="A mission's own RBD, built on its position (Assets › Explorer › Models, under the model it is flown on)">Mission</Chip>}
               </div>
               {r.mission && <div className="text-muted sm lib-mission wrap-anywhere">{missionRbdLine(r)}</div>}
               {r.depth > 0 && !r.mission && <div className="text-muted sm lib-mission wrap-anywhere">Part of {parentName(r)}</div>}
             </td>
-            <td className="lib-n lib-opt">{formatCount(r.n_nodes ?? 0)}</td>
+            <td className="lib-n lib-opt">{formatCount(r.n_blocks ?? r.n_nodes ?? 0)}</td>
             <td className="lib-n lib-opt">{formatCount(r.n_edges ?? 0)}</td>
             <td className="text-muted sm lib-opt">{relativeTime(r.updated_at || r.created_at)}</td>
             <RowActions item={r} to={pathOf(r.id)} onDelete={() => onDelete(r)} actions={[
-              { id: "duplicate", label: "Duplicate", disabled: duplicating === r.id, onSelect: () => onDuplicate(r) },
+              { id: "duplicate", label: "Duplicate", disabled: !!full || duplicating === r.id, reason: capReason("rbds", full) || undefined, onSelect: () => onDuplicate(r) },
               !r.read_only && { id: "rename", label: "Rename…", onSelect: () => onRename(r) },
               !r.read_only && workspace === "personal" && { id: "share", label: "Share…", onSelect: () => setSharing(r) },
             ]} />

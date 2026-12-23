@@ -125,7 +125,9 @@ def _compute(db, fleet: Fleet, owners, *, item_periods: bool = False, spares_opt
     # The rest is a pure function of these inputs (seeded draws, no clock, no reads), so a
     # forecast already worked out for exactly them is handed back, not simulated again.
     life_results = {k: results.get(k) for k in _LIFE_RESULT_KEYS}
-    cov = _fit_covariance(db, model, owners, len(results.get("params") or []))
+    # A mixture's parameters have no covariance: its ranges are chance only, given the model.
+    cov = None if results.get("distribution_id") == "mixture" else _fit_covariance(
+        db, model, owners, len(results.get("params") or []))
     if cov is not None:
         life_results["covariance"] = cov  # the ranges allow for the fit's uncertainty (fit_spread.py)
     inputs = _LifeInputs(model.id, model.name, life_results,
@@ -191,7 +193,7 @@ def scratch_forecast(body: dict) -> dict:
     base = {"periods": body.get("periods", 12), "period_label": body.get("period_label") or "months",
             "default_rate": body.get("rate", 0), "method": "renewals",
             "strategy": body.get("strategy") or "run_to_failure", "replace_at": body.get("replace_at"),
-            "spares": body.get("spares")}
+            "spares": body.get("spares"), "period_days": body.get("period_days")}
     results = {"params": body.get("params"), "distribution_id": distribution_id,
                "extras": body.get("extras") or None, "unit": body.get("unit") or ""}
     units_list = [it for it in items for _ in range(item_count(it))]

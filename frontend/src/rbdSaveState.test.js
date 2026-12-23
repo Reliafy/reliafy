@@ -2,7 +2,7 @@
 // Whether an RBD has changes to save, as the Explorer's pane is told.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { autosaveActive, lastEditedText, rbdDirty, rbdSaveSnapshot, rbdSaveStatus } from "./rbdSaveState.js";
+import { autosaveActive, editedOf, lastEditedText, rbdDirty, rbdSaveSnapshot, rbdStepSnapshot, rbdSaveStatus } from "./rbdSaveState.js";
 import { setWorkspaceTimeZone } from "./workspaceDate.js";
 
 const io = [
@@ -59,5 +59,31 @@ test("the diagram says when it was last edited and by whom, as fleets and RCM do
     assert.equal(lastEditedText(null, null), "");
   } finally {
     setWorkspaceTimeZone(null);
+  }
+});
+
+test("a save that only kept the Design tab's prices isn't the diagram's last edit", () => {
+  const row = { updated_at: "2026-12-10T10:00:00+00:00", updated_by: "Sam" };
+  assert.deepEqual(editedOf(row), { at: row.updated_at, by: "Sam" });
+  assert.deepEqual(editedOf({ ...row, edited_at: "2026-12-09T10:00:00+00:00", edited_by: "Ann" }),
+    { at: "2026-12-09T10:00:00+00:00", by: "Ann" });
+  assert.deepEqual(editedOf(null), { at: null, by: null });
+});
+
+test("the Design and Targets tabs' settings are saved, and no step for Undo", () => {
+  const g = { nodes: [], edges: [], unit: "Hours" };
+  const priced = { ...g, tab_settings: { design: { t: "500" } } };
+  assert.notEqual(rbdSaveSnapshot(priced), rbdSaveSnapshot(g));
+  assert.equal(rbdStepSnapshot(priced), rbdStepSnapshot(g));
+});
+
+test("in a workspace this person can only view, the diagram says so before anything is changed", () => {
+  const viewOnly = "View only: editing this team needs a Pro plan.";
+  for (const savedId of [null, "d1"]) {
+    const s = rbdSaveStatus({ savedId, readOnly: !!savedId, dirty: false, viewOnly });
+    assert.equal(s.text, "View only");
+    assert.equal(s.action, "view"); // no Save to press
+    assert.match(s.title, /needs a Pro plan\. You can try changes here; they aren't saved\./);
+    assert.equal(rbdSaveStatus({ savedId, readOnly: !!savedId, dirty: true, viewOnly }).text, "View only: changes aren't saved");
   }
 });

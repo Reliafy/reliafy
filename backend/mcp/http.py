@@ -149,6 +149,13 @@ class McpHttpApp:
 _SNIFF_BYTES = 8192
 
 
+def _log_word(value) -> str:
+    """A name a client sent, for one log line: short, on one line, "?" when it isn't text."""
+    if not isinstance(value, str):
+        return "?"
+    return "".join(c if c.isprintable() else " " for c in value[:80])
+
+
 def _rpc_summary(raw: bytes | None) -> str:
     """What a JSON-RPC body (or batch) carries, for the request log: each
     message's method, or ``response`` for a client's reply. Never the
@@ -169,9 +176,10 @@ def _rpc_summary(raw: bytes | None) -> str:
         if not isinstance(m, dict):
             parts.append("?")
         elif "method" in m:
-            name = m["method"]
+            name = _log_word(m["method"])
             if name == "tools/call":
-                name += ":" + str((m.get("params") or {}).get("name", "?"))
+                params = m.get("params")
+                name += ":" + _log_word(params.get("name") if isinstance(params, dict) else None)
             parts.append(name)
         else:
             parts.append("response")

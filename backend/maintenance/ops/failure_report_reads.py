@@ -3,17 +3,23 @@
 from __future__ import annotations
 
 from datetime import date
+from statistics import median
 
 from backend.maintenance.rcm_decisions import norm_unit as _norm_unit
 from backend.maintenance.core.dates_costs import UNKNOWN, _flag_value, date_range
 from backend.maintenance.core.errors import Invalid
 from backend.maintenance.core.helpers import _day
 from backend.maintenance.core.limits import MAX_REPORT_LIST
-from backend.maintenance.core.measurements import _is_calendar, _readings, _use_chain, _use_counter_at
-from backend.maintenance.core.terms import (
-    NOT_FAILURE_STATUSES, OPEN_REPORT_STATUSES, REPORT_CONSEQUENCES, REPORT_SORTS, REPORT_STATUSES,
-    REPORT_STATUS_WORDS,
+from backend.maintenance.core.measurements import (
+    _carrier_counter, _is_calendar, _readings, _use_chain, _use_counter_at,
 )
+from backend.maintenance.core.terms import (
+    OPEN_REPORT_STATUSES, REPORT_CONSEQUENCES, REPORT_SORTS, REPORT_STATUSES,
+    REPORT_STATUS_WORDS, counts_as_failure,
+)
+
+# What a life row (life_data) says of how long a fitment lasted.
+LIFE_KEYS = ("x", "xl", "xr", "from", "from_precision")
 
 
 class FailureReportReadOps:
@@ -49,14 +55,17 @@ class FailureReportReadOps:
     def _repeat_check(self, r: dict, reports: list[dict]) -> dict:
         """Worked out on read, never stored: the reports at the same position (any
         status but rejected, this one aside) that occurred after the fix: the latest
-        corrective action done, else the verification, else the report itself."""
+        corrective action done, else the verification, else the report itself. A planned
+        check that says the day it counts from is taken at its word (set). waiting: how many
+        actions are still open, so a clean record since isn't read as the fix's."""
         done = [a["done_on"] for a in r.get("actions") or [] if a.get("done_on")]
         verified = (r.get("verification") or {}).get("verified_on")
-        since = max(done) if done else verified or r["occurred_on"]
+        planned = (r.get("check") or {}).get("since")
+        since = planned or (max(done) if done else verified or r["occurred_on"])
         later = [x for x in reports if x["id"] != r["id"] and x.get("position_id") == r["position_id"]
-                 and x["status"] not in NOT_FAILURE_STATUSES and x["occurred_on"] > since]
+                 and counts_as_failure(x) and x["occurred_on"] > since]
         same = r.get("failure_mode_id")
-        return {"since": since, "repeats": len(later),
+        return {"since": since, **({"set": True} if planned else {}), "repeats": len(later), "waiting": self._open_actions(r),
                 "same_mode_repeats": sum(1 for x in later if same and x.get("failure_mode_id") == same),
                 "latest": max((x["occurred_on"] for x in later), default=None)}
 
@@ -65,6 +74,8 @@ class FailureReportReadOps:
         reasons = []
         if r["status"] not in OPEN_REPORT_STATUSES:
             reasons.append(f"{self._report_label(r)} is {REPORT_STATUS_WORDS[r['status']].lower()}: reopen it first.")
+        if r.get("to_look_at"):  # nothing failed: what was found is all it needs (the sign-off note)
+            return {"close": not reasons} | ({"reasons": reasons} if reasons else {})
         verification = r.get("verification")
         if not verification:
             reasons.append("No verification yet: record whether the corrective action worked.")
@@ -108,6 +119,8 @@ class FailureReportReadOps:
         day it occurred), the fitment and its item; or why it doesn't count."""
         if r.get("status") == "rejected":
             return {"counts": False, "why": "rejected: not counted as a failure"}
+        if r.get("to_look_at"):
+            return {"counts": False, "why": "something to look at: not counted as a failure unless it's confirmed as one"}
         if r.get("status") == "no_fault_found":
             return {"counts": False, "removal": True,
                     "why": "no fault found: kept as a removal, not counted as a failure (if the item came off for "
@@ -119,11 +132,14 @@ class FailureReportReadOps:
             if rep["id"] == r["id"]:
                 f = next(x for x in fitments if x["id"] == fid)
                 item = self.s.inn(self.org, fid, "IN")
+                life = next((x for x in self.life_data(r["position_id"]) if x["fitment_id"] == fid), None)
                 return {"counts": True, "on": r["occurred_on"], "fitment_id": fid,
+                        # How long it had been fitted when it failed (days; xl to xr when a date is rough).
+                        "life": life and {k: life[k] for k in LIFE_KEYS if k in life},
                         "item": self._item_brief(item[0]) if item else None,
                         "replaced": bool(f.get("to")), "found_failed": bool(f.get("found_failed"))}
         others = [x for x in self.s.inn(self.org, r["position_id"], "REPORTED_AT")
-                  if x["label"] == "FailureReport" and x["id"] != r["id"] and x.get("status") not in NOT_FAILURE_STATUSES]
+                  if x["label"] == "FailureReport" and x["id"] != r["id"] and counts_as_failure(x)]
         if others and r.get("item_id"):
             return {"counts": False, "why": "an earlier report already counts this item's failure here: a repeat "
                                             "failure of the same fitted item"}
@@ -156,10 +172,20 @@ class FailureReportReadOps:
             "life_data": self._report_in_life_data(r),
             "verification": r.get("verification"),
             "repeat_check": self._repeat_check(r, self.s.nodes(self.org, "FailureReport")),
-            "closed": r.get("closed"), "rejected": r.get("rejected"), "no_fault_found": r.get("no_fault_found"),
+            "closed": r.get("closed"), "rejected": self._rejected_view(r), "no_fault_found": r.get("no_fault_found"),
+            "to_look_at": bool(r.get("to_look_at")), "with": r.get("with"), "notes": r.get("notes") or [],
+            "links": r.get("links") or [], "check": r.get("check"), "earlier_checks": r.get("earlier_checks") or [], "duplicates": self._duplicates_of(r),
+            "fitted_since": self._fitted_since(r),
             "history": r.get("history") or [],
             "photos": self.photos_of(r["id"]), "open_actions": self._open_actions(r), "can": self._report_can(r),
         }
+
+    def _rejected_view(self, r: dict) -> dict | None:
+        """The rejection, with the report it repeats named (duplicate_report), not just its id."""
+        rejected = r.get("rejected")
+        if not rejected or not rejected.get("duplicate_of"):
+            return rejected
+        return {**rejected, "duplicate_report": self._report_ref(rejected["duplicate_of"])}
 
     def _report_mode_view(self, fm: dict, position_id: str) -> dict:
         """A report's failure mode; on, when it's analysed on another position (one above)."""
@@ -194,6 +220,10 @@ class FailureReportReadOps:
             if r.get("item_id") else None,
             "part": {"id": r["part_id"], "part_number": r.get("part_number") or ""} if r.get("part_id") else None,
             "open_actions": self._open_actions(r), "last_change": history[-1] if history else None,
+            "to_look_at": bool(r.get("to_look_at")), "filed_on": r.get("filed_on"),
+            "failure": counts_as_failure(r), "closed_on": (r.get("closed") or {}).get("on"),
+            "with": r.get("with") and {k: r["with"].get(k) for k in ("name", "uid", "due")},
+            "duplicate_of": self._report_ref((r.get("rejected") or {}).get("duplicate_of")),
         }
 
     def failure_reports(self, position_id=None, below=True, location_id=None, item_id=None, status=None,
@@ -298,6 +328,8 @@ class FailureReportReadOps:
         for r in reports:
             counts[r["status"]] += 1
             counts["open"] += r["status"] in OPEN_REPORT_STATUSES
+        closing = self._closing([r for r in reports if counts_as_failure(r)])
+        not_failures = sum(1 for r in reports if not counts_as_failure(r))  # so the count can be squared with the ranking's
         if status == "open":
             reports = [r for r in reports if r["status"] in OPEN_REPORT_STATUSES]
         elif status not in (None, "all"):
@@ -317,7 +349,14 @@ class FailureReportReadOps:
             reports.sort(key=lambda r: " › ".join(n for n in brief(r)["level"] if n).lower())
         page = reports[offset:offset + limit]
         return {"reports": [brief(r) for r in page], "total": len(reports),
-                "counts": counts, "scope": scope}
+                "counts": counts, "scope": scope, "closing": closing, "not_failures": not_failures}
+
+    @staticmethod
+    def _closing(reports: list[dict]) -> dict:
+        """How long the closed ones took, from the day each was reported to the day it was signed off."""
+        days = sorted((date.fromisoformat(r["closed"]["on"]) - date.fromisoformat(r["filed_on"])).days
+                      for r in reports if r["status"] == "closed" and (r.get("closed") or {}).get("on") and r.get("filed_on"))
+        return {"closed": len(days), "median_days": median(days) if days else None, "longest_days": days[-1] if days else None}
 
     def _position_reports(self, position_id: str) -> dict:
         """The reports raised at a position itself (not inside it): how many are open,
@@ -325,6 +364,36 @@ class FailureReportReadOps:
         own = [r for r in self.s.inn(self.org, position_id, "REPORTED_AT") if r["label"] == "FailureReport"]
         return {"open": sum(1 for r in own if r["status"] in OPEN_REPORT_STATUSES), "total": len(own),
                 "latest_on": max((r["occurred_on"] for r in own), default=None)}
+
+    def _open_reports_here(self, position_id: str, limit: int = 3) -> list[dict]:
+        """The newest few of a position's own open failure reports, for its page and Summary."""
+        still = [r for r in self.s.inn(self.org, position_id, "REPORTED_AT")
+                 if r["label"] == "FailureReport" and r["status"] in OPEN_REPORT_STATUSES]
+        still.sort(key=lambda r: (r["occurred_on"], r["number"]), reverse=True)
+        out = []
+        for r in still[:limit]:
+            row = {"id": r["id"], "label": self._report_label(r),
+                   **{k: r.get(k) for k in ("title", "status", "occurred_on")},
+                   **({"to_look_at": True} if r.get("to_look_at") else {})}
+            mode = r.get("failure_mode_id") and self.s.node(self.org, r["failure_mode_id"], "FailureMode")
+            if mode:  # how it failed, already said: a replacement's form starts from it
+                row["failure_mode"] = {"id": mode["id"], "text": mode["text"]}
+            out.append(row)
+        return out
+
+    def _reported_failures(self, fitments: list[dict]) -> dict[str, dict]:
+        """The fitments a failure report ended (:meth:`life_data`), each with the day it
+        failed, how long it had been fitted and the report: {fitment_id: row}. For an
+        item's page, whose fitments are at several positions."""
+        places = {at[0]["id"] for f in fitments if (at := self.s.out(self.org, f["id"], "AT"))}
+        wanted = {f["id"] for f in fitments}
+        out: dict[str, dict] = {}
+        for pid in sorted(places):
+            if any(r["label"] == "FailureReport" for r in self.s.inn(self.org, pid, "REPORTED_AT")):
+                out |= {row["fitment_id"]: {"on": row["failed_on"], "report": row["report"],
+                                            **{k: row[k] for k in LIFE_KEYS if k in row}}
+                        for row in self.life_data(pid) if row.get("report") and row["fitment_id"] in wanted}
+        return out
 
     def items(self, item_class_id=None, manufacturer_id=None) -> list[dict]:
         """Every item, by name, with where it is, its item class and its manufacturer in
@@ -370,7 +439,7 @@ class FailureReportReadOps:
         the item fitted then, the one that went in first when two meet on that day). One
         report counts for at most one fitment."""
         reports = sorted((r for r in self.s.inn(self.org, position_id, "REPORTED_AT")
-                          if r["label"] == "FailureReport" and r.get("status") not in NOT_FAILURE_STATUSES
+                          if r["label"] == "FailureReport" and counts_as_failure(r)
                           and r.get("occurred_on")),
                          key=lambda r: (r["occurred_on"], r["number"]))
         if not reports:
@@ -496,9 +565,11 @@ class FailureReportReadOps:
 
     def _use_counter(self, position_id: str, unit: str) -> dict | None:
         """The counter that counts a position's use in ``unit``: its own, else the nearest
-        position (or item) above it with one. A propeller runs whenever its air vehicle
-        flies, so its flight hours are the air vehicle's."""
-        return _use_counter_at(self.s, self.org, position_id, unit)
+        position (or item) above it with one, else the one on the item it's inside (a truck's
+        hour meter kept on its serial). A propeller runs whenever its air vehicle flies, so its
+        flight hours are the air vehicle's."""
+        return (_use_counter_at(self.s, self.org, position_id, unit)
+                or _carrier_counter(self.s, self.org, position_id, unit))
 
     def life_units(self, position_class: str) -> list[str]:
         """The units a class's lives can be counted in: days, and the unit of every use

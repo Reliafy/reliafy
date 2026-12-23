@@ -33,7 +33,7 @@ export {
 export const ARRANGEMENTS = [
   { value: "positions", label: "Positions", title: "What each position does, inside what", tree: "Positions" },
   { value: "locations", label: "Locations", title: "Where things are", tree: "Locations" },
-  { value: "classes", label: "Classes", title: "What kind of thing is fitted: the item classes, each with its positions", tree: "Classes" },
+  { value: "classes", label: "Classes", title: "What kind of thing is fitted: the item classes (not the positions' own classes), each with its positions", tree: "Classes" },
 ];
 const MODES = new Set(ARRANGEMENTS.map((a) => a.value));
 
@@ -308,15 +308,28 @@ export function panelRow(r) {
 }
 
 // The last group in Classes: positions with nothing fitted, or whose item has
-// no item class.
-export const NO_CLASS = { name: "No class", note: "Positions with nothing fitted, or whose item has no item class" };
+// no item class. It says "item class": a position may well have a position class.
+export const NO_CLASS = { name: "No item class", note: "Positions with nothing fitted, or whose item has no item class. "
+  + "Classes here are the items'; a position's own class is separate." };
+
+// The position classes of the positions in a row's group, most positions first: [{name, n}]. The way
+// from "No item class" to the class someone gave the positions.
+export function positionClassesIn(row, rows) {
+  const n = new Map();
+  for (const k of row?.kids || []) {
+    const name = rows.get(k)?.ref?.position_class;
+    if (name) n.set(name, (n.get(name) || 0) + 1);
+  }
+  return [...n].map(([name, count]) => ({ name, n: count })).sort((a, b) => b.n - a.n || byName(a, b));
+}
 
 // An item class's row key in the Classes arrangement (a class id alone could
 // be mistaken for a position's).
 export const classKey = (id) => `cls:${id}`;
 
 // Rows with the same name as another row of their kind (four "Hydraulic pump"s, one in each rig)
-// carry `where`: the name of the row they sit in, shown after the name so a click lands on the
+// carry `where`: the name of the row they sit in (by Classes, of the position they're inside: 32 units'
+// "Door engine D01"s are all in one class), shown after the name so a click lands on the
 // right one (persona runs, Dec 2026). Rows named uniquely carry none.
 export function markTwins(rows) {
   const seen = new Map();
@@ -329,7 +342,8 @@ export function markTwins(rows) {
   for (const same of seen.values()) {
     if (same.length < 2) continue;
     for (const r of same) {
-      const up = r.parent != null ? rows.get(r.parent) : null;
+      const over = r.parent != null ? rows.get(r.parent) : null;
+      const up = over && (over.type === "cls" || over.key === "G:noclass") ? rows.get(r.ref?.parent_id) : over;
       if (up?.ref?.name) r.where = up.ref.name;
     }
   }
@@ -603,6 +617,15 @@ export function chipsFor({ tab = null, design = false } = {}) {
   return CHIPS.filter((c) => (!c.rcmOnly || (tab && (!c.tab || c.tab === tab))) && !(design && c.asset));
 }
 
+// A tag, serial or part number found however its dashes and spaces are typed: dp1a is DP-1A
+// (backend/codes.py, the same rule as the search).
+const codeKey = (text) => String(text || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+function hasCode(r, q) {
+  const code = codeKey(q);
+  if (code.length < 3 || !/\d/.test(code) || isRcmRow(r) || !r.ref) return false;
+  return [r.ref.tag, r.ref.item?.serial, r.ref.serial, r.ref.part_number].some((t) => t && codeKey(t).includes(code));
+}
+
 // The filter: the rows that match the text and every chip that's on (and the
 // extra test, if any), and every row on the way down to one (keep). null when
 // nothing filters.
@@ -610,7 +633,7 @@ export function computeFilter(display, { query = "", chips = [], extra = null } 
   const q = query.trim().toLowerCase();
   const tests = CHIPS.filter((c) => chips.includes(c.id));
   if (!q && !tests.length && !extra) return null;
-  return filterRows(display, (r) => (!q || rowText(r).includes(q))
+  return filterRows(display, (r) => (!q || rowText(r).includes(q) || hasCode(r, q))
     && (!tests.length || tests.every((c) => c.test(r)))
     && (!extra || extra(r)));
 }

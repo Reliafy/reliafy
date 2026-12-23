@@ -270,6 +270,15 @@ def blocks(graph: dict) -> list[dict]:
     return out
 
 
+def same_at_any_time(graph: dict, missing: set = frozenset()) -> bool:
+    """Every block works or doesn't, however long the mission: one-shot over a number of demands. No
+    running time changes such a diagram's figures. ``missing``: blocks with no model yet, passed over."""
+    counted = {b["id"] for b in blocks(graph) if demand_count(b["model"]) is not None}
+    drawn = {n.get("id") for n in graph.get("nodes") or []
+             if n.get("type") not in ("input", "output", "knode") and not (n.get("data") or {}).get("repeat_of")}
+    return bool(drawn) and drawn <= counted | set(missing)
+
+
 def refuse_in_repairable(graph: dict) -> None:
     """A one-shot block in an availability diagram: refused, in plain words (AnalysisError)."""
     from backend.services.rbd_analysis import AnalysisError

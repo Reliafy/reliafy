@@ -20,6 +20,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from backend import config
 from backend.tests.test_availability_paid import (  # noqa: F401 - fixtures
     ADMIN, FREE, PRO, client, _analyze, _save,
 )
@@ -85,7 +86,6 @@ def test_an_in_process_run_is_in_the_history_with_what_it_ran_on(client):
 
 
 def test_run_ttl_is_configurable(client, monkeypatch):
-    from backend import config
 
     monkeypatch.setattr(config, "RBD_RUN_PRO_TTL_DAYS", 30)
     client.act_as(PRO)
@@ -127,7 +127,6 @@ def test_a_queued_run_carries_its_quote_runtime_and_engines(client, queue):
 
 
 def test_jobs_ahead_give_a_wait_estimate(client, queue, monkeypatch):
-    from backend import config
     from backend.services import runtime_quote as rq
 
     monkeypatch.setattr(config, "COMPUTE_PARALLEL_JOBS", 1)
@@ -231,6 +230,24 @@ def test_rerun_runs_the_same_inputs_again(client):
     assert old["request"]["graph"] == new["request"]["graph"]
 
 
+def test_a_run_made_on_pro_after_pro_ends(client):
+    """It opens, says until when it's kept (the Pro time it was made with), and a re-run says why not."""
+    client.act_as(PRO)
+    graph = _graph()
+    rbd_id = _save(client, graph)
+    _analyze(client, graph, rbd_id)
+    row = _runs(client)["runs"][0]
+    made, kept = (datetime.fromisoformat(row[k]) for k in ("created_at", "kept_until"))
+    client.db.users.update_one({"_id": PRO}, {"$set": {"plan": "free"}})
+    after = client.get(f"/api/rbd-runs/{row['run_id']}")
+    assert after.status_code == 200 and after.json()["kept_until"] == row["kept_until"]
+    assert (kept - made).days in (config.RBD_RUN_PRO_TTL_DAYS - 1, config.RBD_RUN_PRO_TTL_DAYS)
+    r = client.post(f"/api/rbd-runs/{row['run_id']}/rerun")
+    assert r.status_code == 402 and r.json()["code"] == "pro_required"
+    assert "already keeps a full simulation" in r.json()["detail"]
+    assert len(_runs(client)["runs"]) == 1
+
+
 def test_rerun_through_the_queue_and_without_pro(client, queue):
     client.act_as(PRO)
     graph = _graph()
@@ -315,7 +332,6 @@ def test_mcp_quote_list_and_get_runs(env):
 
 
 def test_mcp_pending_job_carries_the_estimate(env, monkeypatch):
-    from backend import config
     from backend.tests.test_compute_service import _mcp_queue
 
     monkeypatch.setattr(config, "MCP_JOB_WAIT_S", 0.1)

@@ -553,6 +553,15 @@ def repairable_rate_now(m, link: dict, doc, model: dict) -> dict:
     return {**model, "numbers": out}
 
 
+def _counter_row(m, counter: dict) -> dict:
+    """The counter an age was read on, and where it is: {id, name, on {id, name, kind}, reading, read_on}."""
+    held = m.s.out(m.org, counter["id"], "ON")
+    return {"id": counter["id"], "name": counter.get("name") or "",
+            "on": {"id": held[0]["id"], "name": held[0].get("name") or "",
+                   "kind": held[0]["label"].lower()} if held else None,
+            "reading": counter.get("reading"), "read_on": counter.get("read_on")}
+
+
 def ages_now(m, fetch, position_id: str) -> list[dict]:
     """Each life attached to a position (not its RBD or a parts count), with the fitted item's age now
     in that life's own unit: the age its forecasts, missions and model panel read
@@ -560,9 +569,13 @@ def ages_now(m, fetch, position_id: str) -> list[dict]:
     item's own, the position's, one on a position above it, or one on the asset it's at (a set, an
     aircraft), so a counter on the asset ages every part in it. Each row: {link_id, model, unit, age,
     basis, note, fitted_on, counter {id, name, on {id, name, kind}}} or {link_id, model, unit, age None,
-    reason}; with ``unit_check`` where no counter ageing it counts its life's unit (:func:`unit_check`).
-    ``life_data`` stays the calendar (days in service, for fitting)."""
+    reason, needs}, ``needs`` saying what would give it one where nothing is fitted: {reading: whether a counter's
+    reading would do (a life in a measure of use), counter: the one there with no reading yet, design: a design's
+    position, which never has an age}; with ``unit_check`` where no counter ageing it counts its life's unit (:func:`unit_check`), and
+    ``mission_age`` {age, note, counter} where nothing is fitted but a counter counts its use: the age a
+    mission started as today takes. ``life_data`` stays the calendar (days in service, for fitting)."""
     from backend.maintenance import rbd_tree_plan
+    from backend.maintenance.service import _is_calendar, _norm_unit
 
     position = m.s.node(m.org, position_id)
     if position is None:
@@ -583,17 +596,25 @@ def ages_now(m, fetch, position_id: str) -> list[dict]:
             continue
         got = rbd_tree_plan.block_age(m, position, unit)
         if got.get("age") is None:
-            out.append(row | {"age": None, "reason": got.get("reason") or "no age to read"})
+            row |= {"age": None, "reason": got.get("reason") or "no age to read"}
+            # Nothing fitted, but a counter counts its use: the age a mission started as today takes.
+            taken = {} if m.current_fitment(position_id) else rbd_tree_plan.block_age(m, position, unit,
+                                                                                      unfitted_counter=True)
+            if taken.get("age") is not None:
+                row["mission_age"] = {"age": round(float(taken["age"]), 2), "note": taken["note"],
+                                      "counter": _counter_row(m, taken["counter"])}
+            elif taken:
+                unread = taken.get("counter")
+                row["needs"] = {"reading": not _is_calendar(_norm_unit(unit)),
+                                "design": bool(m._top_of(position_id).get("design")),
+                                "counter": _counter_row(m, unread) if unread else None}
+            out.append(row)
             continue
         row |= {"age": round(float(got["age"]), 2), "basis": got.get("basis") or "", "note": got.get("note") or "",
                 "fitted_on": got.get("fitted_on")}
         counter = got.get("counter")
         if counter and counter.get("id"):
-            held = m.s.out(m.org, counter["id"], "ON")
-            row["counter"] = {"id": counter["id"], "name": counter.get("name") or "",
-                              "on": held and {"id": held[0]["id"], "name": held[0].get("name") or "",
-                                              "kind": held[0]["label"].lower()} or None,
-                              "reading": counter.get("reading"), "read_on": counter.get("read_on")}
+            row["counter"] = _counter_row(m, counter)
             # Read some days ago: the age is the reading plus what its plan (or rate) adds since.
             if got.get("projected"):
                 row["projected"] = {"added": round(float(got["projected"]["added"]), 2), "by": got["projected"]["by"]}
@@ -1020,7 +1041,9 @@ def source_text(link: dict, position_name: str = "") -> str:
             start = library_source(src)
         else:
             start = f"From {adj.get('from_name') or 'a saved model'}"
-        return f"{start}, adjusted for conditions (×{float(adj.get('hazard_ratio') or 1):.4g} hazard)"
+        how = (f"life ×{float(adj['life_scale']):.4g}" if adj.get("life_scale")
+               else f"×{float(adj.get('hazard_ratio') or 1):.4g} hazard")
+        return f"{start}, adjusted for conditions ({how})"
     return f"Assigned: {link.get('name') or 'a saved model'}"
 
 

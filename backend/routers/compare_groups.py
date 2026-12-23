@@ -1,7 +1,7 @@
 """Compare groups within a dataset (#175): POST /api/datasets/{id}/compare-groups.
 
-Non-parametric (Kaplan-Meier curves, log-rank, RMST, Gray's test): nothing is
-fitted or simulated, so it is open to every plan, like the two-model
+Kaplan-Meier curves, log-rank, RMST and Gray's test, with a plain Weibull per
+group: nothing is simulated, so it is open to every plan, like the two-model
 comparison under Strategy.
 """
 
@@ -17,6 +17,7 @@ from backend.db import get_session
 from backend.schema import Dataset
 from backend.services import access as access_service
 from backend.services import compare_groups as compare_service
+from backend.services import dataset_reading
 from backend.services import datasets as datasets_service
 from backend.services.access import AccessCtx, get_access
 from backend.errors import client_message
@@ -29,10 +30,12 @@ router = APIRouter(prefix="/api")
 def compare_groups_endpoint(
     dataset_id: str,
     time_column: str = Body(...),
+    time_right_column: Optional[str] = Body(default=None),
     group_column: str = Body(...),
     censor_column: Optional[str] = Body(default=None),
     count_column: Optional[str] = Body(default=None),
     cause_column: Optional[str] = Body(default=None),
+    entry_column: Optional[str] = Body(default=None),
     c_invert: bool = Body(default=False),
     c_map: Optional[dict] = Body(default=None),
     all_failed: bool = Body(default=False),
@@ -43,21 +46,20 @@ def compare_groups_endpoint(
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
-    """Split the dataset by ``group_column`` and compare the groups' life."""
+    """Split the dataset by ``group_column`` and compare the groups' life. The count and entry-age columns are the
+    ones the dataset is read with unless named here ("" for none). Failures found at inspections: ``time_column``
+    is the age each unit was last seen working and ``time_right_column`` the age it was found failed (blank: still
+    running), again the dataset's own unless named."""
     dataset, _ = access_service.fetch_readable(session, "datasets", Dataset, dataset_id, ctx)
     if dataset is None or dataset.id in ctx.hidden:
         return JSONResponse(status_code=404, content={"detail": "Dataset not found."})
     try:
         df = datasets_service.load_dataframe(dataset)
-        # No status column chosen: one the data has is read, never "all failed" by default.
-        censor_column, hint, flip = compare_service.auto_status(
-            df, time_column=time_column, group_column=group_column, censor_column=censor_column or None,
-            cause_column=cause_column or None, all_failed=all_failed)
-        data = compare_service.prepare(
-            df, time_column=time_column, group_column=group_column, censor_column=censor_column,
-            count_column=count_column or None, cause_column=cause_column or None, c_invert=c_invert or flip,
-            c_map=c_map or None)
-        data["status_hint"] = hint
+        reading, _ = dataset_reading.for_dataset_db(session, dataset, ctx.read_owners, ctx.hidden)
+        data = compare_service.from_dataset(
+            df, reading, time_column=time_column, group_column=group_column, time_right_column=time_right_column,
+            censor_column=censor_column, count_column=count_column, cause_column=cause_column,
+            entry_column=entry_column, c_invert=c_invert, c_map=c_map, all_failed=all_failed)
         result = compare_service.compare_groups(
             data, groups=groups, reference=reference or None, tau=tau, unit=unit, group_column=group_column)
     except ValueError as exc:
@@ -66,3 +68,20 @@ def compare_groups_endpoint(
         logger.exception("Group comparison failed")
         return JSONResponse(status_code=500, content={"detail": "Comparison failed. The error has been logged."})
     return JSONResponse(content=result)
+
+
+@router.post("/datasets/{dataset_id}/by-group")
+def datasets_by_group(
+    dataset_id: str,
+    column: str = Body(..., embed=True),
+    session=Depends(get_session),
+    ctx: AccessCtx = Depends(get_access),
+) -> JSONResponse:
+    """Save a dataset for each value of ``column`` ("<name> – <value>"), each read as this one is, so a
+    group can have a model of its own. The answer and the plan's room are an upload's split by a column."""
+    from backend.routers.models.dataset_create import _split_upload
+
+    dataset, _ = access_service.fetch_readable(session, "datasets", Dataset, dataset_id, ctx)
+    if dataset is None or dataset.id in ctx.hidden:
+        return JSONResponse(status_code=404, content={"detail": "Dataset not found."})
+    return _split_upload(session, ctx, bytes(dataset.data), column, dataset.name, dataset.reading or None)

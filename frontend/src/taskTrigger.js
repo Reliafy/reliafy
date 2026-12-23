@@ -61,8 +61,10 @@ export function taskDueText(t, fmt, note = null) {
 
 // What a task's next date rests on, in words, for beside the date (the server's next.basis:
 // "From its running-hours readings, about 3.66 h a day (no duty set)", "1 year after it was last
-// done"), first letter lowered to follow "Next due 31 Aug 2027 · ". Null with no date or basis.
+// done"), first letter lowered to follow "Next due 31 Aug 2027 · ". With no record of when it was
+// last done, that it's counted from the day it was added. Null with no date or basis.
 export function dueBasisText(t) {
+  if (t?.next_due && t.next?.counted && !t.next.on) return "counted from the day it was added";
   const b = t?.next?.on ? t.next.basis : null;
   if (!b || typeof b !== "string") return null;
   return b[0].toLowerCase() + b.slice(1);

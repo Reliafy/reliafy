@@ -15,6 +15,21 @@ export function createProduct(body) {
 export function listProductItems(id) {
   return request(`/api/maintenance/products/${encodeURIComponent(id)}/items`);
 }
+// Every built item's meters with their last readings: {today, meters, items, left_out}.
+export function getItemReadings(id) {
+  return request(`/api/maintenance/products/${encodeURIComponent(id)}/readings`);
+}
+// {readings: [{position_id, unit, value, on?}], on}: all of them or none ({ok, saved, problems}).
+export function saveItemReadings(id, body) {
+  return postJson(`/api/maintenance/products/${encodeURIComponent(id)}/readings`, body);
+}
+// The counters a design gives each item built from it: {position_id?, unit, name?} → {design_meters}.
+export function addDesignMeter(id, body) {
+  return postJson(`/api/maintenance/products/${encodeURIComponent(id)}/meters`, body);
+}
+export function removeDesignMeter(id, meterId) {
+  return request(`/api/maintenance/products/${encodeURIComponent(id)}/meters/${encodeURIComponent(meterId)}`, { method: "DELETE" });
+}
 // Build an item from a product: {serial, rev?, dry_run} (dry_run true only says what it would make).
 export function buildProductItem(id, body) {
   return postJson(`/api/maintenance/products/${encodeURIComponent(id)}/build`, body);

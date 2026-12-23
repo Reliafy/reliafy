@@ -75,9 +75,10 @@ export function useSelection(scope) {
   const arrivedDetail = useRef(false);
   useEffect(() => {
     if (arrivedDetail.current || !phone || !data || !selParam || selParam === root) return;
-    if (location.state?.treeDetail || tableOn || !display.rows.has(selParam)) return;
+    if (location.state?.treeDetail) arrivedDetail.current = true; // the link opened them itself
+    if (arrivedDetail.current || tableOn || !display.rows.has(selParam)) return;
     arrivedDetail.current = true;
-    navigate(location.pathname + location.search, { state: { ...(location.state || {}), treeDetail: selParam } });
+    navigate(location.pathname + location.search, { state: { ...(location.state || {}), treeDetail: selParam, fromTree: true } });
   }, [phone, data, display, selParam, tableOn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // With a tab open beyond Summary, the address follows the row picked

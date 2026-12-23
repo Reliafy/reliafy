@@ -483,10 +483,10 @@ def test_web_app_cap_message_uses_the_users_own_plan(env, monkeypatch):
     monkeypatch.setattr(config, "FREE_MAX_RBDS", 1)
     monkeypatch.setattr(config, "AGENT_MAX_RBDS", 25)
     assert billing.cap_message(env.db, FREE, "rbds") == (
-        "You've reached the free-plan limit of 1 saved RBD. Upgrade to Pro for unlimited RBDs."
+        "You've reached the free-plan limit of 1 saved RBD. Pro has unlimited RBDs, or delete one you no longer need."
     )
     assert billing.cap_message(env.db, AGENT, "rbds") == (
-        "You've reached the Agent plan limit of 25 saved RBDs. Upgrade to Pro for unlimited RBDs."
+        "You've reached the Agent plan limit of 25 saved RBDs. Pro has unlimited RBDs, or delete one you no longer need."
     )
 
 

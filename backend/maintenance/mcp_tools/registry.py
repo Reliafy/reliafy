@@ -25,8 +25,11 @@ GRAPH_TOOL_NAMES: list[str] = []
 #: topic failures).
 GUIDE_ONLY = frozenset({"products.changes", "products.apply", "products.undo", "products.revise",
                         "products.follow_design", "packages.set_overlap", "get.package_strategy",
-                        "get.task_impact", "tasks.settle", "failure_reports.propose_change",
-                        "failure_reports.make_change", "failure_reports.withdraw_change"})
+                        "get.task_impact", "tasks.settle",
+                        # topic failures
+                        "failure_reports.give", "failure_reports.add_note", "failure_reports.attach", "failure_reports.detach",
+                        "failure_reports.plan_check", "failure_reports.propose_change", "failure_reports.make_change",
+                        "failure_reports.withdraw_change"})
 # The one tool's table, as the REST layer and guide(action=...) read it: {"maintenance": (selector, table)}.
 TOOL_TABLES: dict = {}
 # Each area function (maintenance positions.…, ...): (function, selector or None, table or None, read?).

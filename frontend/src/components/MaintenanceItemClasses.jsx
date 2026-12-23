@@ -16,7 +16,6 @@ import {
   subtreeIds, viaText,
 } from "../maintenanceItemClasses.js";
 import { DESCRIPTION_HINT, tooLong } from "../maintenanceText.js";
-import { partsPath } from "../redirects.js";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
@@ -111,7 +110,7 @@ export function ItemKindCard({ item, kinds, onChanged }) {
         <dd>{item.item_class ? <>{item.item_class.display}
           {viaText(item.item_class.via) && <span className="text-muted"> ({viaText(item.item_class.via)})</span>}</> : "—"}</dd>
         <dt>Model (part)</dt>
-        <dd>{item.part ? <Link to={partsPath()}>{item.part.part_number}</Link> : "—"}
+        <dd>{item.part ? <Link to={`/asset-register/parts/${item.part.id}`}>{item.part.part_number}</Link> : "—"}
           {item.part && <span className="text-muted"> · {item.part.name}</span>}</dd>
         <dt>Manufacturer</dt>
         <dd>{item.manufacturer_entry ? <>{item.manufacturer_entry.name}

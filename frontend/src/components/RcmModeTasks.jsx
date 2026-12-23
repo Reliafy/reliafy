@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { urlAsk } from "../urlAsks.js";
 import { Link, useLocation } from "react-router-dom";
-import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { saveErrorText } from "../confirm.js";
 import { DEFAULT_OUTCOMES, TASK_ORDER, allowedChoices, modeAnswers, startUnit, worthLine } from "../decisionCheck.js";
 import {
@@ -14,7 +13,7 @@ import { appendNotes, calculatorFor } from "../rcmIntervals.js";
 import IntervalCalculator from "./IntervalCalculator.jsx";
 import { asksInterval, triggerBody, triggerState, triggerWhy } from "../taskTrigger.js";
 import TriggerFields from "./TriggerFields.jsx";
-import { dueText, startBody, startWhy, takesStart } from "../taskStart.js";
+import { madeTask, startBody, startWhy, takesStart } from "../taskStart.js";
 import { modeTaskRows, secondTaskHint, taskKey } from "../explorerRcm.js";
 import { explorerPath } from "../assetTree.js";
 import { explorerHere } from "../products.js";
@@ -29,9 +28,11 @@ import InputGroup from "./ui/InputGroup.jsx";
 import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import { PlusIcon } from "./icons.jsx";
 import { RowMore } from "./LibRows.jsx";
+import RcmTaskDue from "./RcmTaskDue.jsx";
+import { PointModal } from "../views/MaintenancePosition.jsx";
 import TaskTwins from "./TaskTwins.jsx";
 import RcmHowOften, { RcmHowOftenFields } from "./RcmHowOften.jsx";
-import { decisionTiming, newRcmHow, rcmHowProblem, rcmTaskBody, takesFirstDate, withCalculated } from "../rcmHowOften.js";
+import { decisionTiming, isCalculated, newRcmHow, rcmHowProblem, rcmTaskBody, takesFirstDate, withCalculated } from "../rcmHowOften.js";
 import { formFromTask } from "../howOften.js";
 import { workspaceToday } from "../workspaceDate.js";
 import { tabPlace } from "../explorerTabs.js";
@@ -592,6 +593,10 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
   // "First due", folded behind a link: most tasks start one interval from today.
   const [dueOpen, setDueOpen] = useState(false);
   const [due, setDue] = useState("");
+  // "Calculate…" before the task exists: the calculator beneath the form, its answer in the interval
+  // box; the calculation is kept as the task's evidence once it's saved with that interval.
+  const [calcOpen, setCalcOpen] = useState(false);
+  const [worked, setWorked] = useState(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(null);
   const [tried, setTried] = useState(false);
@@ -611,6 +616,8 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
   const why = !kind ? "Choose the kind of task." : !scheduled ? null
     : use === "existing" ? (picked ? null : "Choose a task.")
       : !name.trim() ? "Name the task." : rcmHowProblem(how) || (asksDue && startWhy(due)) || null;
+  const canWork = scheduled && use === "new" && !!calculatorFor(kind) && !!ops?.set;
+  useEffect(() => { setCalcOpen(false); setWorked(null); }, [kind, use]);
   const hint = kinds && scheduled && use === "new" ? secondTaskHint(r) : null;
   const here = r.ref.position_id;
   const save = async (e) => {
@@ -623,10 +630,19 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
         : { outcome: kind, task: name.trim(), ...decisionTiming(how, workspaceToday(), asksDue ? due.trim() : ""), ...said };
     setBusy(true);
     setFailed(null);
+    const before = [...(r.ref.tasks || []), ...(r.ref.decision?.tasks || [])].map((t) => t.id);
     try {
-      await onSave(member);
+      const out = await onSave(member);
+      let done = use === "existing" && scheduled ? "Linked the task." : "Added the task.";
+      if (canWork && isCalculated(how, worked)) {
+        const task = madeTask(before, out, member.task);
+        // The task is made whatever happens here: what couldn't be kept is said, not refused.
+        done = await applyInterval({ r: { ...r, ref: { ...r.ref, ...out } }, ops, task, fill: () => {} }, worked)
+          .then(() => "Added the task, with how its interval was worked out.",
+            (err) => `Added the task. Its calculation wasn't kept: ${saveErrorText(err, { offline: navigator.onLine === false })}`);
+      }
       if (alive.current) setBusy(false);
-      onDone?.(use === "existing" && scheduled ? "Linked the task." : "Added the task.");
+      onDone?.(done);
     } catch (err) {
       if (!alive.current) return;
       setBusy(false);
@@ -642,6 +658,7 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
     </>
   );
   return (
+    <>
     <form className="rim-tform rim-addform rim-onecard" onSubmit={save}
           onKeyDown={(e) => {
             if (e.key !== "Escape" || !onCancel || busy) return;
@@ -672,6 +689,11 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
           <>
             <TextInput className="rim-in-name" value={name} readOnly={busy} placeholder="e.g. Replace the acid pump" aria-label="Task"
                        aria-invalid={tried && !name.trim() ? "true" : undefined} onChange={(e) => setName(e.target.value)} />
+            {canWork && (
+              <button type="button" className="link" disabled={busy} aria-expanded={calcOpen} onClick={() => setCalcOpen((o) => !o)}>
+                {calcOpen ? "Close the calculator" : "Calculate…"}
+              </button>
+            )}
           </>
         ) : choices === null ? <Loading inline label="Reading the tasks…" /> : choices.length === 0 ? (
           <span className="rim-empty">No other task on this position or above it: choose New task.</span>
@@ -714,6 +736,15 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
         </div>
       )}
     </form>
+    {canWork && calcOpen && (
+      <IntervalCalculator inline r={r} task={{ name, unit: how.unit }} kind={kind} onClose={() => setCalcOpen(false)}
+                          onUse={async (payload) => {
+                            setHow((h) => withCalculated(h, payload.value, payload.unit));
+                            setWorked(payload);
+                            setCalcOpen(false);
+                          }} />
+    )}
+    </>
   );
 }
 
@@ -1035,7 +1066,7 @@ export function RcmTaskSections({ r, mode, ops, readOnly = false, onSaid, basis 
             ) : <span className="rim-tevery">{every(t) || "No interval yet"}</span>}
           </div>
           {!eventOnly && takesStart(t) && (
-            <DueLine key={`${t.id}:${t.first_due || ""}:${t.next_due || ""}`} task={t} can={can} busy={busy}
+            <RcmTaskDue key={t.id} task={t} can={can} busy={busy}
                      onSave={(value) => save(startBody(value), value ? "Saved when it's first due." : "Back to one interval from when it was last done.", "interval")} />
           )}
           {/* What raises it besides its interval (a reading past a limit, an event someone logs) is
@@ -1110,6 +1141,7 @@ function TaskReading({ task, can, onSaid }) {
   const [data, setData] = useState(null);
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState("");
+  const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(null);
   const [tick, setTick] = useState(0);
@@ -1123,11 +1155,13 @@ function TaskReading({ task, can, onSaid }) {
   const tools = data.task?.resources?.tools || [];
   const reading = tools.find((x) => x.point_id);
   const point = reading ? (data.points || []).find((p) => p.id === reading.point_id) : null;
-  const save = async (pointId) => {
+  // A new one goes on what the task is on, and this check reads it straight away.
+  const at = ["position", "item"].includes(data.task?.subject?.kind) ? data.task.subject : null;
+  const save = async (pointId, made = null) => {
     setBusy(true);
     setFailed(null);
     try {
-      const chosen = (data.points || []).find((p) => p.id === pointId);
+      const chosen = made || (data.points || []).find((p) => p.id === pointId);
       const kept = tools.filter((x) => !x.point_id);
       const next = chosen ? [...kept, { name: chosen.name, qty: 1, note: "", point_id: chosen.id }] : kept;
       await updateMaintenanceTask(task.id, { resources: { tools: next } });
@@ -1160,6 +1194,7 @@ function TaskReading({ task, can, onSaid }) {
               {(data.points || []).map((p) => <option key={p.id} value={p.id}>{p.name}{p.unit ? ` (${p.unit})` : ""}{p.on ? ` · ${p.on}` : ""}</option>)}
             </Select>
           </Field>
+          {at && <p className="m-0"><button type="button" className="link" disabled={busy} onClick={() => setAdding(true)}>New measuring point on {at.name}…</button></p>}
           <div className="cluster items-stretch justify-end">
             <button type="button" className="secondary sm" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
             <button type="button" className="sm" disabled={busy || pick === (reading?.point_id || "")} onClick={() => save(pick)}>{busy ? "Saving…" : "Save"}</button>
@@ -1167,6 +1202,7 @@ function TaskReading({ task, can, onSaid }) {
         </div>
       )}
       {failed && <p className="field-error" role="alert">{failed}</p>}
+      {adding && <PointModal target={at} onClose={() => setAdding(false)} onDone={(p) => { setAdding(false); return save(p.id, p); }} />}
     </div>
   );
 }
@@ -1305,52 +1341,6 @@ function ModeRestoration({ task, modeId, can, busy, onSave }) {
       {changed && <button type="submit" className="sm" disabled={busy}>{busy ? "Saving…" : "Save"}</button>}
       {tried && problem && <InlineError className="rim-why">{problem}</InlineError>}
       <p className="rw-fhelp text-muted xs">For this failure mode only. The task serves others too? Each can say its own; an RBD takes the least restoring.</p>
-    </form>
-  );
-}
-
-// "First due 1 Oct 2027 · Change…" (a date set for it) or "Next due 9 Nov 2027 · Change…": when
-// a calendar task falls due. Change… puts a date box in place (Save, Cancel; a date set can go
-// back to one interval from when it was last done). A summer task made in November can first
-// fall due in October, then every interval after.
-function DueLine({ task, can, busy, onSave }) {
-  const [open, setOpen] = useState(false);
-  const [value, setValue] = useState(task.first_due || task.next_due || "");
-  const [tried, setTried] = useState(false);
-  const why = startWhy(value);
-  // Work management off (workManagement.js): the plan's planned date, not a due date.
-  const plan = !useWorkManagementOn();
-  const text = dueText(task, { plan });
-  if (!open) {
-    if (!text && !can) return null;
-    return (
-      <p className="text-muted sm rim-tdue wrap-anywhere">
-        {text ? text.charAt(0).toUpperCase() + text.slice(1) : plan ? "No planned date yet" : "No due date yet"}
-        {can && <> · <button type="button" className="link" disabled={busy} onClick={() => setOpen(true)}>Change…</button></>}
-      </p>
-    );
-  }
-  const submit = (e) => {
-    e?.preventDefault();
-    setTried(true);
-    if (why || !value || busy) return;
-    onSave(value).then((ok) => { if (ok) setOpen(false); });
-  };
-  return (
-    <form className="rim-tdue rim-tdueform" aria-label="When it's first due" onSubmit={submit}
-          onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setOpen(false); } }}>
-      <label className="rim-trole" htmlFor={`due-${task.id}`}>First due</label>
-      <TextInput id={`due-${task.id}`} type="date" value={value} readOnly={busy} autoFocus
-                 aria-invalid={tried && why ? "true" : undefined} onChange={(e) => setValue(e.target.value)} />
-      <button type="submit" className="sm" disabled={busy || !value}>{busy ? "Saving…" : "Save"}</button>
-      <button type="button" className="secondary sm" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
-      {task.first_due && (
-        <button type="button" className="link" disabled={busy}
-                onClick={() => onSave("").then((ok) => { if (ok) setOpen(false); })}>
-          Count from last done instead
-        </button>
-      )}
-      {tried && why && <InlineError as="span" className="rim-why">{why}</InlineError>}
     </form>
   );
 }

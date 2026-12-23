@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { toastClass, toastDelay, toastDismissible, toastRole } from "./toast.js";
+import { readingTime, toastClass, toastDelay, toastDismissible, toastRole } from "./toast.js";
 
 test("a failed action interrupts; anything else waits its turn; quiet when the page speaks", () => {
   assert.equal(toastRole({}), "status");
@@ -25,6 +25,16 @@ test("the ✕ is on a box with onClose, never on a toolbar line", () => {
   assert.equal(toastDismissible({ placement: "inline", onClose }), true);
   assert.equal(toastDismissible({ placement: "toolbar", onClose }), false);
   assert.equal(toastDismissible({}), false);
+});
+
+test("a message longer than a toolbar's gap floats whole, for as long as it takes to read", () => {
+  const long = "Added Component 4 after Flame scanner B, in series. For one beside it instead: + Add block › New block beside it.";
+  assert.equal(toastClass({ placement: "toolbar", message: long }), "toast toast-toolbar is-long");
+  assert.equal(toastClass({ placement: "toolbar", message: "Copied 2 blocks" }), "toast toast-toolbar");
+  assert.equal(toastClass({ message: long }), "toast toast-screen"); // a box of its own already holds it
+  assert.equal(readingTime("Copied 2 blocks"), 2600);
+  assert.ok(readingTime(long) > 6000 && readingTime(long.repeat(9)) === 10000);
+  assert.equal(readingTime("Saved. Undo", 8000), 8000);
 });
 
 test("the classes: placement, tone, empty", () => {

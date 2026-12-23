@@ -10,7 +10,7 @@ test("fit and save a Weibull model from a sample dataset", async ({ page, proble
   await page.getByRole("button", { name: "Fit a model" }).click();
   await expect(page).toHaveURL(/\/models\/new\?dataset=sample-ds-bearings/);
   // No column step: the dataset's reading in one line, then the model.
-  await expect(page.locator('[data-wt="reading-summary"]')).toContainText("x = ");
+  await expect(page.locator('[data-wt="reading-summary"]')).toContainText("Time to failure (x) = ");
   await page.getByRole("button", { name: "Fit Weibull" }).click();
   await expect(page.getByText("Shape β").first()).toBeVisible({ timeout: 30_000 });
   await expectHealthy(page, problems, { label: "fitted model", chart: true });
@@ -34,7 +34,7 @@ test("data with covariates that change over time fits a covariate model", async 
   // The reading has the start and stop rows; a life model reads one life per item,
   // a regression on Z fits the covariates over time.
   const summary = page.locator('[data-wt="reading-summary"]');
-  await expect(summary).toContainText("range = start_h to stop_h");
+  await expect(summary).toContainText("Start of the row (xl) = start_h · End of the row (xr) = stop_h");
   await expect(summary).toContainText("a life model reads one life per item");
   await page.getByRole("radio", { name: /Regression on Z/ }).click();
   await expect(page.getByText(/Covariates change over time/)).toBeVisible();
@@ -62,7 +62,7 @@ test("fit a new model from a saved dataset picked in the list", async ({ page, p
     await expect(page.getByRole("radio", { name: "Saved data" })).toHaveAttribute("aria-checked", "true");
     await page.getByRole("searchbox", { name: "Search datasets" }).fill("smoke saved");
     await page.getByRole("radio", { name: /Smoke saved lives/ }).click();
-    await expect(page.locator('[data-wt="reading-summary"]')).toContainText("c = censored");
+    await expect(page.locator('[data-wt="reading-summary"]')).toContainText("Failed or still running (c) = censored");
     await expect(page.getByText(/3\s+failures, 2 still running/)).toBeVisible();
     // A repairable sample is listed, greyed, with what to fit it with instead.
     await page.getByRole("searchbox", { name: "Search datasets" }).fill("compressor fleet");
@@ -90,6 +90,49 @@ test("fit a new model from a saved dataset picked in the list", async ({ page, p
   }
 });
 
+// A sample read another way for one fit (seal leaks failed, the rest running): the saved model says how it
+// was read, and the dataset keeps its own count.
+test("a reading for one fit stays with that fit, not the dataset", async ({ page, problems }) => {
+  const sample = async () => {
+    const got = await (await page.request.get("/api/datasets")).json();
+    return got.datasets.find((d) => d.name === "Pump failures by mode");
+  };
+  const before = await sample();
+  let model = null;
+  try {
+    await page.goto(`/models/new?dataset=${before.id}`);
+    await page.getByRole("button", { name: "Change", exact: true }).click();
+    const change = page.locator(".reading-change");
+    await expect(change).toContainText("used for this fit only");
+    await change.getByRole("combobox", { name: /^Failed or still running/ }).click();
+    await page.getByRole("option", { name: /^failure_mode/ }).click();
+    for (const [value, read] of [["bearing wear", "1 running"], ["impeller damage", "1 running"], ["(blank)", "1 running"], ["seal leak", "0 failed"]]) {
+      await change.getByRole("radiogroup", { name: `${value} is read as` }).getByText(read, { exact: true }).click();
+    }
+    await change.getByRole("button", { name: "Use this reading" }).click();
+    const line = page.locator('[data-wt="reading-summary"]');
+    await expect(line).toContainText("failure_mode (seal leak = failed)");
+    await expect(line).toContainText("this fit only");
+    await expect(line).not.toContainText("guessed");
+    await page.getByRole("button", { name: "Fit best model" }).click();
+    await page.getByRole("button", { name: "Save this model" }).click({ timeout: 60_000 });
+    await page.getByRole("dialog").getByRole("button", { name: "Save model" }).click();
+    await page.waitForURL(/\/models\/m\/[\w-]+/);
+    model = page.url().match(/\/m\/([\w-]+)/)[1];
+    // The saved model's own page, not the fit's, which has a Data tab too.
+    await expect(page.locator("main").getByRole("button", { name: "Share", exact: true })).toBeVisible();
+    // A failure rate in powers of ten isn't cut off beside its name.
+    const cut = await page.locator(".life-params .pnl-fact").evaluateAll((rows) => rows.filter((r) => r.scrollWidth > r.clientWidth).length);
+    expect(cut).toBe(0);
+    await page.getByRole("tab", { name: "Data" }).click();
+    await expect(page.locator("main")).toContainText("seal leak = failed");
+    expect((await sample()).summary).toBe(before.summary);
+    await expectHealthy(page, problems, { label: "a model with its own reading" });
+  } finally {
+    if (model) await page.request.delete(`/api/models/${model}`);
+  }
+});
+
 // New model › Model step › With a prior: the prior asked as the Explorer asks it, fitted through the
 // same prior path, the prior's curve under the fit, and saved as a Bayesian model keeping its prior.
 test("fit a new model with a prior and save it with its prior", async ({ page, problems }) => {
@@ -105,6 +148,12 @@ test("fit a new model with a prior and save it with its prior", async ({ page, p
   await expect(page.getByRole("status").filter({ hasText: "Posterior B10:" })).toContainText("90% one-sided credible", { timeout: 30_000 });
   await expect(page.getByText("90% credible band")).toBeVisible();
   await expectHealthy(page, problems, { label: "fit with a prior", chart: true });
+  // Its numbers scroll inside their own box on a phone, never the page.
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 400, height: 850 });
+  await expect(page.getByRole("columnheader", { name: /^Fitted: posterior median/ })).toBeAttached();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.setViewportSize(size);
   await page.getByRole("textbox", { name: "Model name" }).fill("Smoke bearings with a prior");
   await page.getByRole("button", { name: "Save this model", exact: true }).click();
   await page.waitForURL(/\/models\/m\/[0-9a-f]{32}$/, { timeout: 30_000 });
@@ -115,6 +164,27 @@ test("fit a new model with a prior and save it with its prior", async ({ page, p
     expect(model.results.bayes.baseline.source).toBe("params");
   } finally {
     await page.request.delete(`/api/models/${id}`);
+  }
+});
+
+// One failure among many: the Model step offers what the same rows can still answer, and the chance
+// per check opens with their counts already in it.
+test("one failure in the data: the Model step offers a prior and the chance per check", async ({ page, problems }) => {
+  const rows = Array.from({ length: 12 }, (_, i) => `${500 + 10 * i},${i ? 1 : 0}`).join("\n");
+  const made = await (await page.request.post("/api/datasets/paste", { data: { name: "Smoke one failure", content: `hours,status\n${rows}`,
+    reading: { x: "hours", c: "status", unit: "hours" } } })).json();
+  try {
+    await open(page, `/models/new?dataset=${made.id}`);
+    const offers = page.getByRole("group", { name: "One failure or none" });
+    await expect(offers).toContainText("One failure among 12");
+    await expect(offers.getByRole("button", { name: "Fit with a prior" })).toBeVisible();
+    await offers.getByRole("button", { name: "Chance per check (1 in 12)" }).click();
+    await expect(page.getByRole("heading", { name: "Per check or demand" })).toBeVisible();
+    await expect(page.getByLabel("Checks or demands")).toHaveValue("12");
+    await expect(page.getByLabel("Failures or findings")).toHaveValue("1");
+    await expectHealthy(page, problems, { label: "chance per check from one failure" });
+  } finally {
+    await page.request.delete(`/api/datasets/${made.id}`);
   }
 });
 
@@ -248,16 +318,17 @@ async function uploadAndFit(page) {
   // A new file is saved as a dataset first, through New dataset's reading screen.
   const dialog = page.getByRole("dialog", { name: "Save the data as a dataset" });
   await expect(dialog.getByText("Your first row looks like data, so we've treated it as data.")).toBeVisible();
-  // One selector per input, labelled x, c, n…: col 1 is read as x.
-  await expect(dialog.getByRole("combobox", { name: "x", exact: true })).toContainText("col 1");
+  // One selector per input, by its plain name with its letter after it: col 1 is read as the time.
+  await expect(dialog.getByRole("combobox", { name: "Time to failure (x)" })).toContainText("col 1");
 
   // The column of decimals is offered as n (a count) only with the reason, and can't be picked.
+  await dialog.getByRole("button", { name: /^More columns/ }).click();
   const count = page.getByRole("option", { name: /^col 2/ });
   // Open the list once the dialog has read the file (CI can be slower than the click),
   // and check the option while it's open: the list closes on any scroll or re-render,
   // and a second click on its button would close it, so it's opened only when shut.
   await expect(async () => {
-    if (!(await count.isVisible())) await dialog.getByRole("combobox", { name: "n", exact: true }).click();
+    if (!(await count.isVisible())) await dialog.getByRole("combobox", { name: "How many units (n)" }).click();
     await expect(count).toBeVisible({ timeout: 2_000 });
     await expect(count).toBeDisabled({ timeout: 1_000 });
     await expect(count).toContainText("has decimals", { timeout: 1_000 });
@@ -268,12 +339,12 @@ async function uploadAndFit(page) {
 
   // c is required: a status column, or "every row failed" said on purpose.
   await expect(dialog.getByRole("button", { name: "Create dataset" })).toBeDisabled();
-  await expect(dialog.getByText(/beside c/)).toBeVisible();
+  await expect(dialog.getByText(/^Pick a column for Failed or still running \(c\).*still running\.$/).last()).toBeVisible();
   await dialog.getByLabel("No status column: every row failed").check();
   // No unit can be guessed from "col 1": the unit box is empty, but nothing is blocked.
   await expectChosen(dialog.getByRole("combobox", { name: "Unit of the values" }), "");
   await dialog.getByRole("button", { name: "Create dataset" }).click();
-  await expect(page.locator('[data-wt="reading-summary"]')).toContainText("c = every row failed");
+  await expect(page.locator('[data-wt="reading-summary"]')).toContainText("Failed or still running (c) = every row failed");
   // The unit is one required choice on the Model step: these numbers have none.
   await expect(page.getByRole("button", { name: "Fit Weibull" })).toBeDisabled();
   await page.getByLabel("No unit (just numbers)").check();
@@ -319,6 +390,8 @@ test("a fit left unsaved is offered for saving on the next visit to Models", asy
 // service 200 days old is kept to the next shut.
 test("replacement over a shutdown calendar: the rule, the next months and one unit now", async ({ page, problems }) => {
   await open(page, "/strategy/replacement");
+  // The age tool stays as it was left while the calendar is open.
+  await page.getByLabel("Planned replacement cost").fill("90");
   await page.getByRole("radio", { name: "Shutdown calendar" }).click();
   await expect(page).toHaveURL(/mode=calendar/);
   await page.getByRole("radio", { name: "Type parameters" }).click();
@@ -348,6 +421,11 @@ test("replacement over a shutdown calendar: the rule, the next months and one un
   await now.getByRole("button", { name: "Check this unit" }).click();
   await expect(now).toContainText("Lowest net cost: At the Annual shutdown", { timeout: 30_000 });
   await expect(now).toContainText("replace now once older than");
+  await page.getByRole("radio", { name: "Age replacement" }).click();
+  await expect(page.getByLabel("Planned replacement cost")).toHaveValue("90");
+  await expect(rule).toBeHidden();
+  await page.getByRole("radio", { name: "Shutdown calendar" }).click();
+  await expect(rule).toBeVisible();
 });
 
 // A photo added to a work order (a nameplate, say) moved to the work order's
@@ -504,8 +582,8 @@ test("the Calculator answers for a model entered from parameters", async ({ page
   // The Stress-strength panel (#1315) has its own .calc-note, so pick the bounds note by its text.
   await expect(page.locator(".calc-note", { hasText: "entered from parameters" })).toBeVisible();
   // 3,000 hours is past the 99% life the curves stop at: still answered, not "—".
-  // The time box is "Age" since Age now / Further time (#977): with no age now, it's the age asked about.
-  await page.getByRole("textbox", { name: "Age", exact: true }).fill("3000");
+  // The time box is "At age" since Age now / Further time (#977): with no age now, it's the age asked about.
+  await page.getByRole("textbox", { name: "At age", exact: true }).fill("3000");
   await expect(answer).toContainText(/at 3,000 hours:\s*\d[\d.]*%/);
   await page.getByRole("radio", { name: "Time at reliability" }).click();
   await expect(answer).toContainText("(the B10 life)");
@@ -727,4 +805,42 @@ test("Maintenance at 400 px: a long task name wraps in its row, nothing scrolls 
   expect(box).toBeLessThanOrEqual(0);
   await expectHealthy(page, problems, { label: "maintenance on a phone" });
   await postOk(request, `/api/maintenance/positions/${p.id}/retire`, { reason: "smoke test" });
+});
+
+// "Saved" belongs to the inputs it was saved with: calculated again with another cost, the answer isn't
+// saved yet (it kept the old tick).
+test("a replacement interval calculated again offers to be saved again", async ({ page, request, problems }) => {
+  await open(page, "/strategy/replacement");
+  await page.getByRole("radio", { name: "Type parameters" }).click();
+  await page.getByLabel(/Scale η/).fill("365");
+  await page.getByLabel(/Shape β/).fill("2");
+  await page.getByLabel(/^Planned replacement cost/).fill("100");
+  await page.getByLabel(/^Unplanned/).fill("400");
+  await page.getByLabel("Unit of the model's times").fill("days");
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  await page.getByRole("button", { name: "Save analysis" }).click();
+  const name = `Saved again ${Date.now()}`;
+  await page.getByRole("dialog").getByLabel("Name").fill(name);
+  await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Open analysis" })).toBeVisible();
+  await page.getByLabel(/^Unplanned/).fill("900");
+  await page.getByRole("button", { name: "Calculate again" }).click();
+  await expect(page.getByRole("button", { name: "Save analysis" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("link", { name: "Open analysis" })).toHaveCount(0);
+  await expectHealthy(page, problems, { label: "saved, then calculated again" });
+  const all = await (await request.get("/api/strategy/analyses")).json();
+  for (const a of (all.analyses || all).filter((x) => x.name === name)) await request.delete(`/api/strategy/analyses/${a.id}`);
+});
+
+// The ranking of other distributions shows what the guide says it does: each one's number of
+// parameters, and the scores.
+test("the ranking of distributions gives each one's parameters and the scores", async ({ page, request, problems }) => {
+  const { models } = await (await request.get("/api/models")).json();
+  const m = models.find((x) => /Bearing life/.test(x.name));
+  await open(page, `/models/m/${m.id}?tab=diagnostics`);
+  const card = page.locator(".mf-check-compare");
+  await expect(card.getByText(/^Lowest AIC: .+, [\d.]+/)).toBeVisible({ timeout: 30_000 });
+  await expect(card.getByRole("columnheader", { name: /^k/ })).toBeVisible();
+  await expect(card.getByRole("row", { name: /^Weibull/ }).first().getByRole("cell").nth(1)).toHaveText("2");
+  await expectHealthy(page, problems, { label: "the ranking", chart: true });
 });

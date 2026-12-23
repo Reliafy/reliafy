@@ -8,7 +8,7 @@ import Chip from "../components/ui/Chip.jsx";
 import Card, { CardHeader } from "../components/ui/Card.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import ScrollCue from "../components/ui/ScrollCue.jsx";
-import { CAPPED_KINDS } from "../plan.js";
+import { CAPPED_KINDS, whenProEnds } from "../plan.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { formatCount } from "../format.js";
@@ -101,8 +101,11 @@ export default function BillingPage() {
     agentEnabled && { label: "Reliability Agent", free: "With purchased credits", pro: "Included" },
     {
       label: "Availability simulation (repairable RBDs)",
-      free: "View saved results; run locally via Download as Python",
-      pro: "Included",
+      free: `${data.free_sims_per_day > 0 ? `${num(data.free_sims_per_day)} quick runs a day; full runs` : "Run"} on your own computer via Download as Python`,
+      pro: "Full runs, here",
+    },
+    data.run_days && data.run_days.free !== data.run_days.pro && {
+      label: "Simulation runs kept for", free: `${num(data.run_days.free)} days`, pro: `${num(data.run_days.pro)} days`,
     },
     {
       label: mcpOn ? "Use Reliafy from AI agents (MCP)" : "Use Reliafy from AI agents (MCP connector, on request)",
@@ -111,7 +114,7 @@ export default function BillingPage() {
         : "—",
       pro: "Unlimited",
     },
-    { label: "Programmatic API & data ingestion", free: "—", pro: "Included" },
+    { label: "Programmatic API & data ingestion", free: "—", pro: "Included, for your personal workspace" },
     { label: "Team workspaces", free: "Join teams (view-only)", pro: "Create teams and edit together" },
     { label: "Libraries", free: "Browse public libraries and copy from them", pro: "Make your own, share and publish them" },
   ].filter(Boolean);
@@ -140,6 +143,9 @@ export default function BillingPage() {
               </span>
             }
           />
+          <p className="m-0">
+            What you save stays yours if you stop paying. <a href="#pro-ends">What stays, and what stops</a>
+          </p>
           <ScrollCue className="bill-compare-wrap">
             <table className="table">
               <thead>
@@ -207,7 +213,10 @@ export default function BillingPage() {
             {ARTIFACTS.map(([label, key]) => (
               <li key={key}>
                 <span>{label}</span>
-                <span className="bill-usage-n text-muted">{num(usage[key])} / {noCaps || myCaps[key] == null ? "Unlimited" : num(myCaps[key])}</span>
+                <span className="bill-usage-n text-muted">
+                  {num(usage[key])} / {noCaps || myCaps[key] == null ? "Unlimited" : num(myCaps[key])}
+                  {!noCaps && usage[key] > myCaps[key] ? ` (${num(usage[key] - myCaps[key])} over, all kept)` : ""}
+                </span>
               </li>
             ))}
           </ul>
@@ -242,6 +251,16 @@ export default function BillingPage() {
             </p>
           )}
         </Card>
+
+        {/* Said before paying and while on Pro, not found out by opening each thing after it ends. */}
+        {data.billing_enabled && !isAdmin && !isAgent && (
+          <Card className="stack gap-3" id="pro-ends">
+            <CardHeader title={isPro ? "If your Pro plan ends" : "If you take Pro and it ends"} />
+            <ul className="stack gap-2 m-0">
+              {whenProEnds(data).map((line) => <li key={line}>{line}</li>)}
+            </ul>
+          </Card>
+        )}
 
         {/* MCP use against a quota: Free's monthly allowance or the
             grandfathered Agent plan's daily quota. Pro and operators have

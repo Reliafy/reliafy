@@ -66,6 +66,15 @@ export function groupLibraries(cards = []) {
   return out;
 }
 
+// Which of your other workspaces a library was made in ("Client A pumps", "Personal"), or null for this
+// one's own and for someone else's. ``madeIn``: a card's made_in; ``workspace``: the active one's id.
+export function otherWorkspaceOf(madeIn, { workspace = "personal", teams = [] } = {}) {
+  if (!madeIn) return null;
+  const team = teams.find((t) => String(t.id) === String(madeIn));
+  if (team) return String(team.id) === String(workspace) ? null : team.name;
+  return workspace === "personal" ? null : "Personal";
+}
+
 const norm = (s) => String(s ?? "").toLowerCase();
 
 // A card matches a search by its name, purpose, source or citation.
@@ -135,6 +144,13 @@ export function modelBasis(model) {
   return model.basis_text ? { text: model.basis_text } : null;
 }
 
+// What its owner said it came from, unless the line above (modelBasis) says it already.
+export function entrySource(entry) {
+  if (!entry?.source) return null;
+  const said = entry.type === "model" ? modelBasis(entry.model)?.text : null;
+  return said?.includes(entry.source) ? null : entry.source;
+}
+
 // A data entry's line: its columns read as, and its size.
 export function dataLine(data) {
   if (!data) return "";
@@ -159,6 +175,16 @@ export function addWorkspaceId(list = [], id = "") {
   const t = String(id).trim();
   if (!t || list.includes(t)) return list;
   return [...list, t];
+}
+
+// A library's workspaces with the names of the ones that are the person's own teams, and those teams
+// not yet on the list (offered by name: nobody has to look up their own team's ID).
+export function namedWorkspaces(ids = [], teams = []) {
+  const names = new Map(teams.map((t) => [String(t.id), t.name]));
+  return {
+    shared: ids.map((id) => ({ id, name: names.get(String(id)) || null })),
+    teams: teams.filter((t) => !ids.includes(String(t.id))),
+  };
 }
 
 // The body PUT /api/libraries/:id/visibility takes for the panel's choice.

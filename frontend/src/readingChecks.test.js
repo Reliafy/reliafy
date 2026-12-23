@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { csvWithoutRepeats, inchesToMm, partRoles, lifeRepeatsChecked, suspectReadings, withoutRows } from "./readingChecks.js";
+import { csvWithoutRepeats, inchesToMm, partRoles, pastedAsCsv, lifeRepeatsChecked, suspectReadings, withoutRows } from "./readingChecks.js";
 
 // CMA-J06: FP-3's 2024 reading in inches (0.328 among mm) and FP-4's 2026 row twice went in silently.
 const PLATES = [
@@ -22,7 +22,7 @@ test("an exact repeated row and a reading about 25 times off its plate's are fla
 
 test("ordinary thinning isn't flagged, and nothing is flagged without a readings column", () => {
   const clean = "plate,years,mm\nA,0,10\nA,5,8\nA,10,6\nA,15,4";
-  assert.deepEqual(suspectReadings(clean, { i: "plate", m: "mm" }), { duplicates: [], scale: [] });
+  assert.deepEqual(suspectReadings(clean, { i: "plate", m: "mm" }), { duplicates: [], repeated: [], scale: [] });
   assert.deepEqual(suspectReadings(PLATES, {}).scale, []);
 });
 
@@ -46,6 +46,7 @@ test("life data with an item column: exact repeated rows are flagged on upload (
   assert.equal(lifeRepeatsChecked(reading), true);
   const got = suspectReadings(log, { i: reading.i, m: "" });
   assert.deepEqual(got.duplicates, [3]);
+  assert.deepEqual(got.repeated, ["S08"]);
   assert.deepEqual(got.scale, []);
   assert.equal(withoutRows(log, got.duplicates).left, 1);
   // No item column: two identical rows are two units, not flagged; readings keep their own check.
@@ -57,4 +58,9 @@ test("a saved table's copy without its repeated rows (NEW-J14)", () => {
   const out = csvWithoutRepeats(["Seal", "Life"], [["S1", 10], ["S2", 20], ["S1", 10], ["S3", null]]);
   assert.equal(out.left, 1);
   assert.equal(out.text, "Seal,Life\nS1,10\nS2,20\nS3,");
+});
+
+test("a spreadsheet's copy as the CSV the upload form reads", () => {
+  assert.equal(pastedAsCsv("Tag\tFitted\tNote\nP-1\t14/03/2024\tseal, inner\n\n"), 'Tag,Fitted,Note\nP-1,14/03/2024,"seal, inner"');
+  assert.equal(pastedAsCsv("2024-01-05\n2024-02-01\n"), "2024-01-05\n2024-02-01");
 });

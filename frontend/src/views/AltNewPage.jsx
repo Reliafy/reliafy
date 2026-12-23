@@ -16,7 +16,9 @@ import { altAnswerParts } from "../altFrame.js";
 import {
   getAltOptions, listDatasets, getDataset, fitAlt, saveAltModel, SPREADSHEET_ACCEPT,
 } from "../api.js";
-import { ErrorNotice } from "../components/StorageCap.jsx";
+import { ErrorNotice, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import Button from "../components/ui/Button.jsx";
+import { capReason } from "../plan.js";
 import {
   altDataIssues, altMapping, altMappingFromReading, altStressFromReading, altStressIssues, altStressPool, isThermal,
   stressLevelsWarning, suggestLifeModelFromReading,
@@ -27,6 +29,9 @@ import { InlineError } from "../components/ui/Callout.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 
 import Card from "../components/ui/Card.jsx";
+import { useConfirm } from "../components/ConfirmProvider.jsx";
+import { FIT_LEAVE_CONFIRM, fitLeaveDirty } from "../fitLeave.js";
+import { useLeaveGuard } from "../useLeaveGuard.js";
 // A thermal model's temperature must be absolute: the unit is asked, and °C or
 // °F are converted to kelvin before the fit.
 const TEMPERATURE_OPTIONS = [
@@ -85,6 +90,10 @@ export default function AltNewPage() {
   const [result, setResult] = useState(null);
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
+  const room = usePlaces("models"); // the Free plan's places
+  // A fit not saved: leaving asks first, as the life fit does.
+  const confirmLeave = useConfirm();
+  useLeaveGuard(() => fitLeaveDirty({ step: result ? 4 : 1, result, kept: null }), () => confirmLeave(FIT_LEAVE_CONFIRM));
 
   useEffect(() => {
     getAltOptions().then((o) => { setLifeModels(o.life_models || []); setDists(o.distributions || []); }).catch(() => {});
@@ -257,7 +266,8 @@ export default function AltNewPage() {
       </button></>);
   } else {
     nav = (<><button className="secondary" onClick={goBack} disabled={saving}>Back</button>
-      <button onClick={onSave} disabled={!name.trim() || saving}>{saving ? "Saving…" : "Save model"}</button></>);
+      {room.last && <span className="text-muted sm">{room.last}</span>}
+      <Button onClick={onSave} disabled={!!room.hit || !name.trim() || saving} reason={capReason("models", room.hit) || null}>{saving ? "Saving…" : "Save model"}</Button></>);
   }
 
   // The stresses: the reading's Z (else the numeric columns with no role),
@@ -274,6 +284,7 @@ export default function AltNewPage() {
         title="New accelerated-life model"
         meta="Pick data, choose a distribution, a life-stress relationship and its stresses, then fit and save."
       />
+      <NewCapNotice kind="models" can="fit one and see its results here" />
 
       <Card className="fit-flow">
         <div className="fit-flow-head">{stepper}</div>
@@ -315,7 +326,7 @@ export default function AltNewPage() {
 
         {step === 2 && csv && rd.reading && (
           <div className="fit-step">
-            <ReadingSummary name={sourceName} reading={rd.reading} source={rd.source} use={USES}
+            <ReadingSummary name={sourceName} reading={rd.reading} source={rd.source} use={USES} kind={rd.kind}
                             note={codedStatusNote(derived?.status)}
                             onChange={rd.editing ? null : rd.startChange}
                             onConfirm={rd.confirm} confirming={rd.saving} readOnly={rd.readOnly} />

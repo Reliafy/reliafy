@@ -50,6 +50,10 @@ export function withCalculated(form, value, unit) {
   return { ...form, type: isCalendar(unit) ? "interval" : "hours", every: String(value), unit, ...(same ? { also: "" } : {}) };
 }
 
+// Whether the form still says the interval that was worked out: then the calculation is kept with the task.
+export const isCalculated = (form, worked) => !!worked && (form.type === "interval" || form.type === "hours")
+  && Number(form.every) === Number(worked.value) && form.unit === worked.unit;
+
 // A task's timing on its own row, without the event that also raises it (said on a line of its own).
 export const timingWords = (task) => everyText(task ? { ...task, trigger: null } : null);
 

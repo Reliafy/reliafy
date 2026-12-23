@@ -133,7 +133,7 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   await expect(found).toHaveAttribute("placeholder", "Say what's done when the check finds it");
   await found.fill(`Dose acid by hand ${tag}`);
   await found.press("Enter");
-  await expect(section(page, "Then, if found").getByRole("status")).toHaveText("✓ Saved");
+  await expect(section(page, "Then, if found").getByRole("status").filter({ hasText: "✓ Saved" })).toBeVisible();
   await expect(checkRow.locator(".tp-found")).toHaveText(`Then, if found: Dose acid by hand ${tag}`);
   await expect(section(page, "Serves").getByRole("listitem")).toHaveCount(1);
   await expect(section(page, "Serves")).toContainText("Serves 1 failure mode here");
@@ -184,7 +184,7 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   const how = every.getByRole("form", { name: `How often to do “Replace the acid pump ${tag}”` });
   await how.getByRole("spinbutton", { name: "How many" }).fill("36");
   await how.getByRole("spinbutton", { name: "How many" }).press("Enter");
-  await expect(every.getByRole("status")).toHaveText("✓ Saved");
+  await expect(every.getByRole("status").filter({ hasText: "✓ Saved" })).toBeVisible();
   await expect(how).toHaveCount(0);
   await expect(every).toContainText("Every 36 months");
   // Its name, a click on the title: kept on Enter (the row follows).
@@ -483,6 +483,83 @@ test("Interval based on, in an on-condition task's details: the calculation in p
   await panel(page).getByRole("button", { name: "Back to table" }).click();
   await expect(row).toContainText("every 5 weeks");
   await expectHealthy(page, problems, { label: "rcm interval calculator" });
+});
+
+test("how often is worked out before the task is saved, and kept with it", async ({ page, request, problems }) => {
+  const tag = `w${Date.now()}`;
+  const p = await plant(request, tag);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${p.pool.id}&tab=rcm`);
+  await trow(page, `^Failure mode: Stabiliser low ${tag}`).locator(".tp-nm").dblclick();
+  await panel(page).getByRole("radio", { name: "Evident" }).click();
+  await panel(page).getByRole("radio", { name: "Operational", exact: true }).click();
+  const tasks = tasksOf(page);
+  await tasks.getByRole("radio", { name: "Task(s) worth doing" }).click();
+  await tasks.getByRole("radio", { name: "On condition" }).click();
+  await tasks.getByRole("textbox", { name: "Task", exact: true }).fill(`Test the stabiliser ${tag}`);
+  await tasks.getByRole("button", { name: "Calculate…" }).click();
+  const calc = tasks.getByRole("group", { name: "Calculate the check interval" });
+  await calc.getByRole("spinbutton", { name: "P-F interval" }).fill("8");
+  await choose(calc.getByRole("combobox", { name: "P-F interval unit" }), "weeks");
+  await calc.getByRole("button", { name: "Calculate", exact: true }).click();
+  await calc.getByRole("button", { name: "Use 4 weeks" }).click();
+  await expect(calc).toHaveCount(0);
+  await expect(tasks.getByRole("spinbutton", { name: "How many" })).toHaveValue("4");
+  await tasks.getByRole("button", { name: "Save", exact: true }).click();
+  // The task's own details: how often, and the calculation it rests on, kept as its evidence.
+  await expect(titleOf(page)).toHaveText(`Test the stabiliser ${tag}`);
+  await expect(section(page, "Interval based on")).toContainText("Supported", { timeout: 20_000 });
+  await expect(section(page, "Interval based on")).toContainText("from a P-F interval of 8 weeks");
+  await expectHealthy(page, problems, { label: "worked out before saving" });
+});
+
+test("a check's measurement: a new measuring point is made from its Outcome, and it reads it", async ({ page, request, problems }) => {
+  const tag = `o${Date.now()}`;
+  const p = await plant(request, tag);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${p.pool.id}&tab=rcm`);
+  await trow(page, `^Failure mode: Acid under-dosed ${tag}`).locator(".tp-nm").dblclick();
+  await goTask(tasksOf(page), `Weekly pH check ${tag}`).click();
+  const outcome = section(page, "Outcome");
+  await outcome.getByRole("button", { name: "Add a measurement…" }).click();
+  await expect(outcome).toContainText("No measuring points here yet"); // it used to end here
+  await outcome.getByRole("button", { name: `New measuring point on Tasks pool ${tag}…` }).click();
+  const form = page.getByRole("dialog", { name: "Add a measuring point" });
+  await form.getByRole("textbox", { name: "Name" }).fill(`Pool pH ${tag}`);
+  await form.getByRole("textbox", { name: "Unit" }).fill("pH");
+  await form.getByRole("spinbutton", { name: "Alarm above" }).fill("7.8");
+  await form.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(outcome).toContainText(`Reads: Pool pH ${tag}, pH`);
+  const pool = await (await request.get(`${M}/positions/${p.pool.id}`)).json();
+  expect(pool.tasks.find((t) => t.id === p.own).resources.tools.map((x) => x.name)).toEqual([`Pool pH ${tag}`]);
+  await expectHealthy(page, problems, { label: "a check's new measuring point" });
+});
+
+test("a task's due date in the RCM is the one Maintenance has: counted from the item fitted, or from the day it was added", async ({ page, request, problems }) => {
+  const off = (await (await request.get("/api/config")).json()).work_management === false;
+  const tag = `r${Date.now()}`;
+  const pump = await postOk(request, `${M}/positions`, { name: `Due pump ${tag}` });
+  const due = async (text, outcome, task) => {
+    const fm = await postOk(request, `${M}/positions/${pump.id}/failure-modes`, { text: `${text} ${tag}` });
+    const res = await request.put(`${M}/failure-modes/${fm.id}/decision`, {
+      data: { hidden: false, consequence: "operational", decision: { outcome, task: `${task} ${tag}`, interval: 30, interval_unit: "days" } } });
+    expect(res.ok()).toBeTruthy();
+  };
+  const ago = new Date(Date.now() - 100 * 864e5).toISOString().slice(0, 10);
+  await postOk(request, `${M}/positions/${pump.id}/fit`, { new_item: { name: `Seal ${tag}` }, on: ago });
+  await due("Seal worn", "fixed_interval", "Replace the seal");
+  await due("Bearing worn", "on_condition", "Listen to the bearing");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${pump.id}&tab=rcm`);
+  const at = section(page, "Interval").locator(".rim-tdue");
+  for (const [mode, task, says] of [
+    ["Seal worn", "Replace the seal", off ? /30 days after the item there was fitted/ : /\(overdue\), 30 days after the item there was fitted/],
+    ["Bearing worn", "Listen to the bearing", /counted from the day it was added/]]) {
+    await trow(page, `^Failure mode: ${mode} ${tag}`).locator(".tp-nm").dblclick();
+    await goTask(tasksOf(page), `${task} ${tag}`).click();
+    await expect(at).toContainText(says);
+  }
+  await expectHealthy(page, problems, { label: "RCM due dates" });
 });
 
 test("a task's first due date: set on Add a task (behind a link), shown and changed in its Interval row, cleared", async ({ page, request, problems }) => {

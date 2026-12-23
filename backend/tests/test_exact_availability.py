@@ -202,6 +202,68 @@ def test_exact_results_are_cached_by_graph_and_window(client, monkeypatch):
     assert "availability_cache" not in client.db.rbds.find_one({"_id": rbd_id})
 
 
+def test_figures_worked_out_before_the_save_are_kept_for_the_shared_page(client):
+    """Calculated first and saved after (or a copy of a sample already calculated): the answer came
+    from the process's cache, was never kept with the diagram, and its shared page said nobody had
+    calculated it. Changed since, the page says that instead."""
+    client.act_as(PRO)
+    graph = _rbd_graph(repairable=True)
+    assert _analyze(client, graph).json()["exact"]["cached"] is False  # not saved yet
+    rbd_id = _save(client, graph)
+    token = client.post("/api/public-links", json={"collection": "rbds", "artifact_id": rbd_id}).json()["token"]
+
+    def shared():
+        return client.get(f"/api/public/{token}").json()["artifact"]
+
+    kept = lambda: client.get(f"/api/rbds/{rbd_id}/calc").json()["availability"]  # noqa: E731
+    assert kept() == "none" and shared()["analysis"] is None
+    assert "hasn't calculated" in shared()["analysis_note"]
+    assert _analyze(client, graph, rbd_id).json()["exact"]["cached"] is True
+    assert kept() == "kept" and shared()["analysis"]["exact"]["mission_availability"] > 0.99
+
+    changed = copy.deepcopy(graph)
+    changed["nodes"][2]["data"]["model"]["params"][0]["value"] = 2500
+    r = client.post("/api/rbds", json={"id": rbd_id, "name": "Loop", "graph": changed})
+    assert r.status_code == 200, r.text
+    assert kept() == "changed" and "has changed since" in shared()["analysis_note"]
+
+
+def test_the_shared_page_and_the_script_cover_the_window_last_calculated(client):
+    """The default window first, then the year asked about: the page and the downloaded script are
+    over that year, and the script says so (it ran Reliafy's own 64 years without a word). A saved
+    simulation's window is still the page's."""
+    client.act_as(FREE)
+    graph = _rbd_graph(repairable=True)
+    graph["phases"] = [{"name": "Full load", "duration": 10}]
+    rbd_id = _save(client, graph)
+    token = client.post("/api/public-links", json={"collection": "rbds", "artifact_id": rbd_id}).json()["token"]
+    script = lambda: " ".join(client.get(f"/api/rbds/{rbd_id}/export.py").text.split())  # noqa: E731
+
+    default = script()
+    assert "Reliafy's own window for this diagram" in default and "no window had been calculated" in default
+    assert "The diagram's phased mission is not in this script." in default
+    first = _analyze(client, graph, rbd_id).json()["exact"]["window"]
+    year = client.post("/api/rbds/analyze", json={"graph": graph, "rbd_id": rbd_id, "t_max": 8760})
+    assert year.json()["exact"]["window"] == 8760 and first != 8760
+    shared = client.get(f"/api/public/{token}").json()["artifact"]["analysis"]["exact"]
+    assert shared["window"] == 8760  # as the owner last asked
+    now = script()
+    assert "cover 8,760 hours, the window last calculated in Reliafy." in now
+    assert "T_SIMULATION = 8760" in now
+    # Asked about the default again (from the figures kept): that's the last one now.
+    assert _analyze(client, graph, rbd_id).json()["exact"]["cached"] is True
+    assert client.get(f"/api/public/{token}").json()["artifact"]["analysis"]["exact"]["window"] == first
+
+    client.act_as(PRO)
+    own = _save(client, graph)
+    link = client.post("/api/public-links", json={"collection": "rbds", "artifact_id": own}).json()["token"]
+    assert _analyze(client, graph, own).json()["has_simulation"] is True
+    client.post("/api/rbds/analyze", json={"graph": graph, "rbd_id": own, "t_max": 8760, "simulate": False})
+    page = client.get(f"/api/public/{link}").json()["artifact"]["analysis"]
+    assert page["t_simulation"] == page["exact"]["window"] == first
+    assert "cover 8,760 hours" in " ".join(client.get(f"/api/rbds/{own}/export.py").text.split())
+
+
 def test_large_diagrams_compute_on_request(client, monkeypatch):
     calls = {"n": 0}
     real = ra.exact_availability
@@ -427,3 +489,58 @@ def test_export_script_of_a_simulation_only_diagram_still_runs(tmp_path):
     code = rbd_export.to_python(_tested_graph(), "Tested", exported_at=WHEN)
     results, proc = _run(code, tmp_path, n_sims="20")
     assert results["exact"] is None and "No exact availability over time" in proc.stdout
+
+
+# ---------------------------------------------------------------------------
+# Planned stops: short dips the evenly spaced times stepped over
+# ---------------------------------------------------------------------------
+def _two_pumps(**task):
+    """Two pumps in parallel, replaced at the same age: out together for the time it takes."""
+    from backend.tests.test_rbd_costs import _io, _ln, _node, _w
+
+    pump = {"model": _w(4000, 2.8), "repair": _ln(2.0, 0.3)}
+    nodes = [_node(n, 200, **pump, preventive={"policy": "age", "interval": 2209, "duration": 8, **task})
+             for n in ("a", "b")]
+    return {"repairable": True, "unit": "hours", "nodes": [*_io(), *nodes],
+            "edges": [{"source": s, "target": t} for n in ("a", "b") for s, t in (("input", n), (n, "output"))]}
+
+
+def test_the_curve_is_read_where_the_planned_work_falls():
+    """The chart showed one drop of many, and the lowest availability missed them."""
+    exact = ra.exact_availability(_two_pumps(), horizon=50000)
+    t, a = exact["curve"]["t"], exact["curve"]["availability"]
+    at = dict(zip(t, a))
+    rbd = ra._build_repairable_rbd(_two_pumps())[0]
+    first = float(rbd.point_availability(np.array([2210.0]))[0])
+    assert first < 0.5  # both out, unless one failed since new
+    assert at[2209.0] == pytest.approx(first, abs=0.01)
+    assert at[max(x for x in t if x < 2209.0)] > 0.99  # an upright edge
+    assert exact["availability_min"] == pytest.approx(first, abs=0.01)
+    assert exact["availability_min_at"] == pytest.approx(2209.0, abs=8)
+    # The next: an interval after the last replacement finished.
+    assert any(abs(x - (2 * 2209 + 8)) < 1e-6 for x in t)
+    assert t == sorted(set(t)) and t[-1] == pytest.approx(50000)
+    assert exact["planned_dips"] is True
+    assert ra.exact_availability(_two_pumps(duration=None), horizon=50000)["planned_dips"] is False
+
+
+def test_planned_work_reads_each_kind_of_task():
+    from backend.services.rbd_analysis import planned_times as pt
+
+    assert pt.planned_work(_two_pumps()) == [(2209.0, 2217.0, 8.0)]  # the same plan once
+    assert pt.planned_work(_two_pumps(policy="block")) == [(2209.0, 2209.0, 8.0)]
+    assert pt.planned_work(_two_pumps(duration=None)) == []  # it takes no time: no dip
+    g = _two_pumps(basis="operating")
+    for n in g["nodes"][2:]:
+        n["data"]["duty"] = 0.5
+    assert pt.planned_work(g) == [(4418.0, 4426.0, 8.0)]  # running hours, on the diagram's clock
+    old = ra._node_states({"a": {"age": 2000.0}, "b": {"age": 0.0}})
+    assert pt.planned_work(_two_pumps(), old) == [(209.0, 2217.0, 8.0), (2209.0, 2217.0, 8.0)]
+    test = _two_pumps()
+    for n in test["nodes"][2:]:
+        n["data"].pop("preventive")
+        n["data"].update(inspection={"interval": 4380, "duration": 4, "offset": 730}, instant_repair=True)
+    assert pt.planned_work(test) == [(730.0, 4380.0, 4.0)]
+    grid = np.linspace(0.0, 1000.0, 5)
+    assert pt.with_planned_times(grid, [], 1000.0) is grid
+    assert len(pt.with_planned_times(grid, [(1.0, 1.0, 0.5)], 1e6)) <= 5 + 8 * pt.MAX_STOPS

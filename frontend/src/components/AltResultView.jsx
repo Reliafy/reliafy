@@ -1,6 +1,6 @@
 import { useState } from "react";
 import Plot from "./Plot.jsx";
-import { COLORWAY, GRID, SURFACE, legendBg } from "../plotTheme.js";
+import { COLORWAY, GRID, SURFACE, lineDash, percentTicks, seriesSymbol } from "../plotTheme.js";
 import AltCalculator, { initAltCalc } from "./AltCalculator.jsx";
 import NoMaximumNotice from "./NoMaximumNotice.jsx";
 import { ModelTabs } from "./model/ModelFrame.jsx";
@@ -9,7 +9,7 @@ import Panel from "./Panel.jsx";
 import AltLifeStress from "./alt/AltLifeStress.jsx";
 import AltDiagnostics from "./alt/AltDiagnostics.jsx";
 import AltData from "./alt/AltData.jsx";
-import { altTabs, defaultUse, resolveAltTab, seriesLabel, shapeParam, stressAtUseFor } from "../altFrame.js";
+import { altTabs, defaultUse, levelKey, resolveAltTab, seriesLabel, shapeParam, stressAtUseFor } from "../altFrame.js";
 import { formatNumber } from "../format.js";
 import "./alt/AltFrame.css";
 import Callout from "./ui/Callout.jsx";
@@ -103,27 +103,29 @@ function ProbabilityTab({ results, name }) {
   const r = results;
   const prob = r.probability_plot || {};
   const traces = [];
+  // The legend in the user's units ("Temperature (°C)" over "114"), not kelvin.
+  const full = (prob.series || []).map((raw) => seriesLabel(raw, r.stresses));
+  const key = levelKey(full);
   (prob.series || []).forEach((raw, i) => {
-    // The legend in the user's units ("Temperature (°C)=114"), not kelvin.
-    const s = { ...raw, label: seriesLabel(raw, r.stresses) };
+    const s = { ...raw, label: key.labels[i] };
     const color = COLORWAY[i % COLORWAY.length];
     if (s.line) {
       traces.push({
         x: s.line.x, y: s.line.y, mode: "lines", type: "scatter",
-        line: { color, width: 2 }, name: s.label, legendgroup: `p${i}`, hoverinfo: "skip",
+        line: { color, width: 2, dash: lineDash(i) }, name: s.label, legendgroup: `p${i}`, hoverinfo: "skip",
       });
     }
     if (s.scatter) {
       traces.push({
         x: s.scatter.x, y: s.scatter.y, mode: "markers", type: "scatter",
-        marker: { color, size: 6, line: { color: SURFACE, width: 0.5 } },
+        marker: { color, size: 7, symbol: seriesSymbol(i), line: { color: SURFACE, width: 0.5 } },
         name: s.label, legendgroup: `p${i}`, showlegend: !s.line,
-        hovertemplate: `${s.label}<extra></extra>`,
+        hovertemplate: `${full[i]}<extra></extra>`,
       });
     }
   });
   const layout = {
-    margin: { t: 8, r: 12, b: 44, l: 58 },
+    margin: { r: 12, b: 44, l: 58 },
     xaxis: {
       title: { text: r.unit ? `Time (${r.unit})` : "Time" },
       tickvals: prob.x_ticks?.vals, ticktext: prob.x_ticks?.labels,
@@ -131,10 +133,10 @@ function ProbabilityTab({ results, name }) {
     },
     yaxis: {
       title: { text: "Unreliability, F(t)" },
-      tickvals: prob.y_ticks?.vals, ticktext: prob.y_ticks?.labels,
+      tickvals: prob.y_ticks?.vals, ticktext: percentTicks(prob.y_ticks?.labels),
     },
     showlegend: true,
-    legend: { x: 0, xanchor: "left", y: 1, yanchor: "top", bgcolor: legendBg() },
+    ...(key.title ? { legend: { title: { text: key.title, side: "top" } } } : {}),
   };
   const shape = shapeParam(r);
   return (
@@ -144,7 +146,7 @@ function ProbabilityTab({ results, name }) {
         <Panel mode="inline" compact className="mf-flex-none" title="Reading it"
                facts={[shape && { key: "shape", label: shape.label, value: formatNumber(shape.value) }]}>
           <p className="text-muted sm mf-pad">
-            Each colour is a tested level on {prob.distribution || r.distribution} paper: the points are its failures,
+            Each line is a tested level on {prob.distribution || r.distribution} paper: the points are its failures,
             the line the model's fit for it.
           </p>
           <p className="text-muted sm mf-pad">

@@ -49,13 +49,15 @@ def optimal_replacement_endpoint(
     extras: dict | None = Body(default=None),
     use_per_year: float | None = Body(default=None),
     units: float | None = Body(default=None),
+    current_interval: float | None = Body(default=None),
     position_id: str | None = Body(default=None, max_length=200),
     model_id: str | None = Body(default=None, max_length=200),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
     """Compute the cost-optimal preventive-replacement interval (and the
-    saving a year with ``use_per_year``). With ``model_id`` (the saved model the parameters are from),
+    saving a year with ``use_per_year``). ``current_interval``: the replacement age in use now, in the
+    model's unit; ``current`` then gives its cost rate and how far that is above the lowest. With ``model_id`` (the saved model the parameters are from),
     the best age gets its 90% two-sided interval from that fit's covariance. With
     ``position_id`` and a model in running hours, ``calendar`` gives the interval in days at
     the position's duty (else running all the time)."""
@@ -64,7 +66,8 @@ def optimal_replacement_endpoint(
             content=strategy_store.compute("optimal_replacement", {
                 "distribution_id": distribution_id, "params": params, "planned_cost": planned_cost,
                 "unplanned_cost": unplanned_cost, "unit": unit, "extras": extras, "use_per_year": use_per_year,
-                "units": units, **_covariance(session, ctx, model_id, distribution_id, params),
+                "units": units, "current_interval": current_interval,
+                **_covariance(session, ctx, model_id, distribution_id, params),
                 **running_clock.position_clock(ctx, position_id, unit)})
         )
     except StrategyError as exc:
@@ -86,15 +89,16 @@ def overhaul_replace_endpoint(
     against running to failure, overhauling only and replacing only (RePyability, exact: free).
     JSON: ``recurrent_model_id`` (a saved repairable model; its unit is used) or ``form`` +
     ``params``, with ``cost_repair``, ``cost_overhaul``, ``cost_replace``, ``overhaul_restores``
-    (% of its age an overhaul takes off), optional downtimes (hours) with ``downtime_cost``, and
-    ``max_overhauls``. Read-only: nothing is saved."""
+    (% of its age an overhaul takes off), optional downtimes (hours) with ``downtime_cost``,
+    ``max_overhauls`` and ``current_interval``. Leave out both ``cost_overhaul`` and
+    ``overhaul_restores`` for a unit that's only repaired and replaced. Read-only: nothing is saved."""
     from backend.fitting import FitError
     from backend.schema import RecurrentModelDoc
     from backend.services import overhaul_replace
     from backend.services import recurrent as recurrent_service
 
     inputs = dict(body or {})
-    live = None
+    live, data_end = None, None
     try:
         mid = inputs.get("recurrent_model_id")
         if mid:
@@ -103,7 +107,8 @@ def overhaul_replace_endpoint(
                 return JSONResponse(status_code=404, content={"detail": "Repairable model not found."})
             live = recurrent_service.get_live_model(session, doc.id, [*ctx.read_owners, doc.owner_id])
             inputs["unit"] = (doc.results or {}).get("unit") or inputs.get("unit") or ""
-        return JSONResponse(content=overhaul_replace.from_inputs(inputs, live))
+            data_end = (doc.results or {}).get("end_of_observation")
+        return JSONResponse(content=overhaul_replace.from_inputs(inputs, live, data_end=data_end))
     except recurrent_service.ModelNotFound:
         return JSONResponse(status_code=404, content={"detail": "Repairable model not found."})
     except (FitError, StrategyError, ValueError, TypeError) as exc:
@@ -362,9 +367,12 @@ def demonstration_test_endpoint(
     shape_interval: list[float] | None = Body(default=None),
     shape_model: str | None = Body(default=None, max_length=200),
     failure_terminated: bool | None = Body(default=None),
+    finished: bool | None = Body(default=None),
+    test_time: float | None = Body(default=None),
     user: dict = Depends(get_current_user),
 ) -> JSONResponse:
-    """Plan a reliability demonstration test: units, test time and allowed failures
+    """Plan a reliability demonstration test: units, test time and allowed failures, or with ``finished``
+    read one that is over: what its units (or total ``test_time``) and failures show
     (with ``producer_risk`` and the good design, a plan that keeps both risks;
     with ``b_life``, for a B-life requirement; with ``shape_interval``, how far
     the plan moves across β's interval — #295)."""
@@ -376,7 +384,7 @@ def demonstration_test_endpoint(
                 method=method, mtbf=mtbf, design_reliability=design_reliability,
                 design_mtbf=design_mtbf, unit=unit, producer_risk=producer_risk,
                 b_life=b_life, shape_interval=shape_interval, shape_model=shape_model,
-                failure_terminated=failure_terminated,
+                failure_terminated=failure_terminated, finished=finished, test_time=test_time,
             )
         )
     except StrategyError as exc:
@@ -442,6 +450,26 @@ def _analysis_summary(doc, ctx: AccessCtx) -> dict:
     }
 
 
+def _growth_model(session, ctx: AccessCtx, model_id) -> tuple | None:
+    """A saved repairable model the caller can read: the fitted model, what a saved release time keeps of
+    it (its id, name, unit and where its data stop), and the other growth models' fits; None when there's none."""
+    from backend.schema import RecurrentModelDoc
+    from backend.services import recurrent as recurrent_service
+
+    if not isinstance(model_id, str) or not model_id:
+        return None
+    doc, _ = access_service.fetch_readable(session, "recurrent_models", RecurrentModelDoc, model_id, ctx)
+    if doc is None or doc.id in ctx.hidden:
+        return None
+    try:
+        live = recurrent_service.get_live_model(session, doc.id, [*ctx.read_owners, doc.owner_id])
+    except recurrent_service.ModelNotFound:
+        return None
+    results = doc.results or {}
+    return live, {"model_id": doc.id, "model_name": doc.name, "unit": results.get("unit") or "",
+                  "data_end": results.get("end_of_observation")}, (results.get("faults") or {}).get("others")
+
+
 @router.post("/analyses")
 def save_analysis(
     name: str = Body(...),
@@ -465,7 +493,18 @@ def save_analysis(
             # A saved model's fit gives the optimum its 90% interval; kept with the inputs, so it recomputes the same.
             inputs = {**(inputs or {}), **_covariance(session, ctx, (inputs or {}).get("model_id"),
                                                       (inputs or {}).get("distribution_id"), (inputs or {}).get("params"))}
-        doc = strategy_store.save_analysis(session, name, kind, inputs, ctx.write_owner)
+        live, others = None, None
+        if kind == "release_time":
+            found = _growth_model(session, ctx, (inputs or {}).get("model_id"))
+            if found is None:
+                return JSONResponse(status_code=404, content={"detail": "Repairable model not found."})
+            live, about, others = found
+            inputs = {**{k: v for k, v in inputs.items() if k in strategy_store.RELEASE_INPUTS}, **about}
+        if kind == "overhaul_replace" and (found := _growth_model(session, ctx, (inputs or {}).get("model_id"))):
+            # Worked out from the parameters sent, with the range and the length of record of the fit they came from.
+            live, about, _ = found
+            inputs = {**inputs, "data_end": about["data_end"]}
+        doc = strategy_store.save_analysis(session, name, kind, inputs, ctx.write_owner, live, others)
         access_service.stamp_editor(session, "strategy_analyses", doc.id, ctx)
     except StrategyError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})

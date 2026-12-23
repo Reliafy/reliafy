@@ -31,3 +31,21 @@ test("an age read days ago says it's projected from the reading, and how", () =>
   assert.equal(ageText({ ...row, projected: { added: 9, by: "rate" } }, "pump"),
     "2,626 hours, projected at its usual rate from Hours on Impeller (2,610 hours on 1 Dec 2026)");
 });
+
+test("nothing fitted and no age: what would give it one", () => {
+  const row = { unit: "Hours", age: null, reason: "nothing is fitted at Engine" };
+  assert.equal(ageText({ ...row, needs: { reading: true, counter: null, design: false } }, "eng"),
+    "No age yet: add a counter in hours with its reading, here or on what it's inside, or fit an item here.");
+  const counter = { id: "c", name: "Hour meter", on: { id: "it", name: "HT-01" } };
+  assert.equal(ageText({ ...row, needs: { reading: true, counter, design: false } }, "eng"), "No age yet: enter a reading for Hour meter on HT-01, or fit an item here.");
+  assert.equal(ageText({ ...row, needs: { reading: true, counter, design: false } }, "it"), "No age yet: enter a reading for Hour meter, or fit an item here.");
+  assert.equal(ageText({ ...row, unit: "Days", needs: { reading: false, counter: null, design: false } }, "eng"), "No age yet: fit an item here, with the day it went in.");
+  assert.equal(ageText({ ...row, needs: { reading: true, counter: null, design: true } }, "eng"), "None on a design: each item built from it has its own.");
+});
+
+test("nothing fitted but a counter counts it: the age its missions start from, and which counter", () => {
+  const row = { unit: "Hours", age: null, reason: "nothing is fitted at Engine",
+    mission_age: { age: 2000, note: "", counter: { id: "c", name: "Hour meter", on: { id: "it", name: "HT-03", kind: "item" } } } };
+  assert.equal(ageText(row, "eng"), "2,000 hours, from Hour meter on HT-03. Nothing is fitted here, so it's counted from that counter's 0.");
+  assert.deepEqual(countedFrom([row], "eng").map((c) => c.name), ["Hour meter"]);
+});

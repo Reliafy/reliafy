@@ -68,3 +68,20 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+/* More than the gap holds: whole, under the toolbar's row and over what's below it. */
+.toast-toolbar.is-long {
+  position: absolute;
+  z-index: calc(var(--z-sticky) + 3);
+  top: calc(100% - var(--space-1));
+  right: 0;
+  max-width: min(560px, 100%);
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  text-align: left;
+  pointer-events: none;
+  -webkit-line-clamp: unset;
+}

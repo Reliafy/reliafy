@@ -24,7 +24,7 @@ export function useDetailsAcross(scope) {
     const name = fmeaOn ? "FMECA" : "RCM";
     getPositionRcm(r.key, "below")
       .then((ws) => {
-        saveText(positionRcmCsv(ws), exportFilename(r.ref.name, { what: name }));
+        saveText(positionRcmCsv(ws), exportFilename(r.ref.name, { what: name, rev: ws.position?.rev || scope.designRev }));
         say(`Downloaded the ${scope.what} as CSV.`, "ok", { fade: true });
       }, (e) => say(e.message, "error"));
   };
@@ -34,7 +34,7 @@ export function useDetailsAcross(scope) {
   const exportExcel = (r) => {
     getFmeaExcelBlob(r.key)
       .then((blob) => {
-        saveBlob(blob, exportFilename(r.ref.name, { what: "FMECA", ext: "xlsx" }));
+        saveBlob(blob, exportFilename(r.ref.name, { what: "FMECA", ext: "xlsx", rev: scope.designRev }));
         say("Downloaded the FME(C)A as Excel.", "ok", { fade: true });
       }, (e) => say(e.message, "error"));
   };
@@ -165,6 +165,15 @@ export function useDetailsAcross(scope) {
   useEffect(() => { if (!tasksOn) setTfilters((f) => (Object.keys(f).length ? {} : f)); }, [tasksOn, setTfilters]);
   // Esc with Excel import and export open: back to the row's details (a dialog or menu over it first).
   const sheetOpen = !!sheet;
+  // Another row or another tab picked: its page takes the place of Excel import and export (it stayed
+  // over whatever was picked next). Not while the picked row is still being found.
+  const at = `${focus}|${params.get("tab") || ""}`;
+  const sheetAt = useRef(null);
+  useEffect(() => {
+    if (!sheetOpen) { sheetAt.current = null; return; }
+    if (sheetAt.current == null) sheetAt.current = at;
+    else if (sheetAt.current !== at) setSheet(null);
+  }, [sheetOpen, at, setSheet]);
   useEffect(() => {
     if (!sheetOpen) return undefined;
     const onKey = (e) => {

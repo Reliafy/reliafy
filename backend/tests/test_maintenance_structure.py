@@ -141,6 +141,31 @@ def test_where_used_lists_parent_parts_positions_and_items(m):
         m.where_used("nope")
 
 
+def test_where_used_lists_the_tasks_that_use_it_and_the_modes_they_serve(m):
+    element = m.create_part("CE-42", "Coupling element", unit="each")["id"]
+    product = m.create_product("Transfer skid", part_number="FT-90")["id"]
+    pump = m.create_position("Pump set 1", parent_id=product)["id"]
+    fn = m.add_function(pump, "Move fuel")["id"]
+    ff = m.add_functional_failure(fn, "Moves none")["id"]
+    mode = m.add_failure_mode(pump, "Coupling element fails", functional_failure_id=ff)["id"]
+    m.decide_failure_mode(mode, consequence="operational", decision={
+        "outcome": "fixed_interval", "task": "Replace coupling element", "interval": 12, "interval_unit": "months"})
+    task = m.position(pump)["tasks"][0]["id"]
+    m.set_task_resources(task, {"spares": [{"part_id": element, "qty": 2}]})
+    other = m.create_task(pump, "Look at it", 1, "weeks")["id"]
+    m.set_task_resources(other, {"tools": [{"name": "Torch"}]})
+    m.build_item(product, "0001", dry_run=False)  # its copy of the task uses the part too
+
+    used = m.where_used(element)
+    assert used["tasks_total"] == 2
+    design, built = used["tasks"]
+    assert (design["name"], design["quantity"], design["on"]["name"]) == ("Replace coupling element", 2, "Pump set 1")
+    assert design["design"] == {"id": product, "name": "Transfer skid"} and built["design"] is None
+    assert [x["text"] for x in design["failure_modes"]] == ["Coupling element fails"]
+    m.retire_task(task)
+    assert m.where_used(element)["tasks_total"] == 1
+
+
 def test_quantities_roll_up_for_a_component_shared_by_two_assemblies(m):
     part = lambda number, level="": m.create_part(number, number.title(), unit="each")["id"]  # noqa: E731
     system, drive, gearbox, motor, bearing = (part(n) for n in ("SYSTEM", "DRIVE", "GEARBOX", "MOTOR", "BEARING"))

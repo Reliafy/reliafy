@@ -88,6 +88,16 @@ def _check_life(printed, results):
     close(printed["Mean life"]["bound"], life["mttf"]["lower"])
 
 
+def _check_fit_measures(printed, results):
+    """The log-likelihood, AIC, AICc and BIC the page shows under Diagnostics, with the page's labels."""
+    if results.get("no_finite_maximum"):  # the page shows none
+        assert not results["gof"] and "AIC" not in printed
+        return
+    assert {"log_likelihood", "aic", "bic"} <= {g["id"] for g in results["gof"]}
+    for g in results["gof"]:
+        close(printed[g["label"]]["value"], g["value"])
+
+
 @pytest.mark.parametrize("form", [
     {"distribution": "weibull", "x": "months", "c": "censored", "unit": "months"},
     {"distribution": "lognormal", "x": "months", "c": "censored", "unit": "months"},
@@ -104,6 +114,7 @@ def test_a_fitted_distribution_prints_the_pages_numbers(client, tmp_path, form):
     results = model["results"]
     _check_params(printed, results)
     _check_life(printed, results)
+    _check_fit_measures(printed, results)
     for extra in results.get("extra_params") or []:
         got = printed[extra["name"]]
         close(got["value"], extra["value"])
@@ -137,6 +148,7 @@ def test_inspection_data_fits_on_intervals(client, tmp_path):
     printed = run(_script(client, model["id"]), tmp_path)
     _check_params(printed, model["results"])
     _check_life(printed, model["results"])
+    _check_fit_measures(printed, model["results"])
 
 
 def test_a_mixture_prints_each_component_and_its_lives(client, tmp_path):
@@ -145,6 +157,7 @@ def test_a_mixture_prints_each_component_and_its_lives(client, tmp_path):
     printed = run(_script(client, model["id"]), tmp_path)
     _check_params(printed, model["results"], intervals=False)
     _check_life(printed, model["results"])
+    _check_fit_measures(printed, model["results"])
 
 
 @pytest.mark.parametrize("estimator", ["kaplan_meier", "nelson_aalen"])
@@ -162,6 +175,7 @@ def test_a_discrete_fit_prints_its_parameters_and_metrics(client, tmp_path):
     close(printed["Median"]["value"], results["metrics"]["median"])
     close(printed["B10"]["value"], results["metrics"]["b10"])
     close(printed["Mean life"]["value"], results["metrics"]["mttf"])
+    _check_fit_measures(printed, results)
 
 
 def test_a_model_from_parameters_and_a_per_demand_model(client, tmp_path):
@@ -184,6 +198,20 @@ def test_a_model_from_parameters_and_a_per_demand_model(client, tmp_path):
     rel = printed["Reliability per demand"]
     close(rel["value"], d["reliability"])
     close(rel["bound"], d["reliability_lower"])
+
+
+def test_a_filed_script_says_when_it_was_made_and_how_to_run_it(client, monkeypatch):
+    """Neither was there: no date, and a run line for "this_file.py"."""
+    from datetime import datetime, timezone
+
+    from backend import clock
+
+    monkeypatch.setattr(clock, "utc_now", lambda: datetime(2027, 3, 4, 23, tzinfo=timezone.utc))
+    model = _save(client, PUMPS, distribution="weibull", x="months", c="censored", unit="months")
+    res = client.get(f"/api/models/{model['id']}/export.py")
+    name = res.headers["content-disposition"].split('filename="')[1].rstrip('"')
+    assert "Made on 2027-03-04 (UTC) with SurPyval " in res.text
+    assert f"    python {name}\n" in res.text and "this_file.py" not in res.text
 
 
 def test_only_viewers_can_download(client):

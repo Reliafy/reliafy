@@ -1,20 +1,20 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import useShowAnswer from "../useShowAnswer.js";
 import { runLabel } from "./ToolPage.jsx";
-import Plot from "./Plot.jsx";
-import { fitLine, optimumMarker, referenceShape } from "../plotTheme.js";
 import { recurrentReleaseTime } from "../api.js";
 import { unitInText } from "./unitText.js";
 import { PlotCard, PlotPanel } from "./model/ModelLayouts.jsx";
 import Panel from "./Panel.jsx";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
-import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
-import { formatBound, formatNumber, formatWithUnit } from "../format.js";
-import { costLabel, formatCost, workspaceCurrency } from "../money.js";
+import { ResultDetails } from "./ui/ResultSummary.jsx";
+import { costLabel, workspaceCurrency } from "../money.js";
+import { ReleaseFigures, ReleasePlot } from "./ReleaseResult.jsx";
+import SaveAnalysisButton from "./SaveAnalysisButton.jsx";
+import { RELEASE_ASKS as ASKS } from "../releaseResult.js";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
-
-const BINDING = { cost: "the least expected cost", reliability: "the reliability target", life: "the end of use" };
 
 // The best time to stop testing and release (Okumoto and Goel 1980) for a
 // saved software growth model: the expected cost of the faults found in
@@ -25,15 +25,21 @@ const BINDING = { cost: "the least expected cost", reliability: "the reliability
 export default function RecurrentRelease({ modelId, unit: rawUnit, name = null, needsLife = false }) {
   const unit = rawUnit ? String(rawUnit).toLowerCase() : rawUnit;
   const ut = unit ? unitInText(unit) : "";
-  const [test, setTest] = useState("");
-  const [fix, setFix] = useState("");
-  const [field, setField] = useState("");
-  const [life, setLife] = useState("");
-  const [rel, setRel] = useState("");
-  const [mission, setMission] = useState("");
+  // The figures typed are kept in the address once calculated, so a reload, Back or a link shows the same answer.
+  const [params, setParams] = useSearchParams();
+  const asked = (key) => params.get(ASKS[key]) || "";
+  const [test, setTest] = useState(() => asked("test_cost"));
+  const [fix, setFix] = useState(() => asked("fix_cost"));
+  const [field, setField] = useState(() => asked("field_cost"));
+  const [life, setLife] = useState(() => asked("life"));
+  const [rel, setRel] = useState(() => asked("reliability"));
+  const [mission, setMission] = useState(() => asked("mission"));
+  const [week, setWeek] = useState(() => asked("per_week"));
+  const [ran, setRan] = useState(null); // the figures the answer shown was worked out from
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+  const answerRef = useShowAnswer(result);
   const cur = workspaceCurrency();
 
   const canRun = Number(test) > 0 && Number(fix) >= 0 && fix !== "" && Number(field) > 0 && (!needsLife || Number(life) > 0);
@@ -43,8 +49,18 @@ export default function RecurrentRelease({ modelId, unit: rawUnit, name = null, 
     try {
       const body = { test_cost: Number(test), fix_cost: Number(fix), field_cost: Number(field) };
       if (Number(life) > 0) body.life = Number(life);
+      if (Number(week) > 0) body.per_week = Number(week);
       if (rel !== "" || mission !== "") Object.assign(body, { reliability: Number(rel), mission: Number(mission) });
       setResult(await recurrentReleaseTime(modelId, body));
+      setRan(body);
+      setParams((p) => {
+        const next = new URLSearchParams(p);
+        for (const [key, name_] of Object.entries(ASKS)) {
+          if (body[key] == null) next.delete(name_);
+          else next.set(name_, String(body[key]));
+        }
+        return next;
+      }, { replace: true, preventScrollReset: true });
     } catch (err) {
       setError(err.message);
       setResult(null);
@@ -53,28 +69,16 @@ export default function RecurrentRelease({ modelId, unit: rawUnit, name = null, 
     }
   };
 
+  // Asked for in the address: worked out as the page opens.
+  const first = useRef(canRun && params.has(ASKS.test_cost));
+  useEffect(() => {
+    if (!first.current) return;
+    first.current = false;
+    run();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const u = unit ? ` (${unit})` : "";
-  let plot = null;
-  if (result?.curve) {
-    const c = result.curve;
-    const shapes = [referenceShape({ x: result.time, line: { dash: "dot" } })];
-    if (result.data_end != null) shapes.push(referenceShape({ x: result.data_end }));
-    plot = (
-      <Plot fill download={`${name || "Repairable model"} — release cost`}
-            data={[
-              fitLine({ x: c.t, y: c.cost, name: "Expected total cost" }),
-              optimumMarker({ x: [result.time], y: [result.cost], name: "Release", text: [`Release ${formatNumber(result.time)}`] }),
-            ]}
-            layout={{
-              xaxis: { title: { text: `Testing time at release${u}` } },
-              yaxis: { title: { text: `Expected total cost (${cur})` }, rangemode: "tozero" },
-              shapes,
-            }} />
-    );
-  }
-  const range = result?.ci
-    ? formatBound(result.time, { lower: result.ci[0], upper: result.ci[1] }, { level: result.ci_level, unit: ut, form: "row" })
-    : null;
+  const plot = result?.curve ? <ReleasePlot result={result} unit={unit || ""} name={name} /> : null;
 
   return (
     <PlotPanel
@@ -95,8 +99,12 @@ export default function RecurrentRelease({ modelId, unit: rawUnit, name = null, 
               Faults found in testing are fixed; those left are found in use, at a higher cost.
             </p>
             <div className="rec-oh-inputs">
-              <Field size="compact" label={costLabel(`Testing, per ${ut ? ut.replace(/s$/, "") : "unit of time"}`, cur)}>
+              <Field size="compact" label={costLabel(`Testing, per ${ut ? ut.replace(/s$/, "") : "unit of time"}`, cur)}
+                     help={ut === "hours" ? "Per hour of testing, on the model's clock: divide a week's cost by the hours tested in a week." : null}>
                 <TextInput type="number" inputMode="decimal" min="0" step="any" value={test} onChange={(e) => setTest(e.target.value)} />
+              </Field>
+              <Field size="compact" label={`Testing in a week${u}`} optional help="Gives the testing still to do in weeks too.">
+                <TextInput type="number" inputMode="decimal" min="0" step="any" value={week} onChange={(e) => setWeek(e.target.value)} />
               </Field>
               <Field size="compact" label={costLabel("A fault fixed in testing", cur)}>
                 <TextInput type="number" inputMode="decimal" min="0" step="any" value={fix} onChange={(e) => setFix(e.target.value)} />
@@ -130,32 +138,13 @@ export default function RecurrentRelease({ modelId, unit: rawUnit, name = null, 
           {error && <Callout tone="danger">{error}</Callout>}
 
           {result && (
-            <>
-              <ResultSummary
-                stats={[
-                  { label: "Release at", value: formatWithUnit(result.time, ut), hint: "testing time from the start" },
-                  { label: "Release time range", value: range || "—",
-                    hint: result.ci ? result.ci_method : result.ci_reason },
-                  result.more != null && { label: "More testing than the data", value: formatWithUnit(result.more, ut) },
-                  { label: "Expected total cost", value: formatCost(result.cost, cur, { sig: 4 }) },
-                ].filter(Boolean)}
-              />
-              <ResultDetails
-                rows={[
-                  { label: "Set by", value: BINDING[result.binding] || result.binding },
-                  { label: "Within 1% of the least cost", value: `${formatWithUnit(result.band[0], ut)} to ${formatWithUnit(result.band[1], ut)}` },
-                  result.binding !== "cost" && { label: "Cheapest time, without the target", value: formatWithUnit(result.cost_time, ut) },
-                  result.binding !== "cost" && { label: "Least cost, without the target", value: formatCost(result.least_cost, cur, { sig: 4 }) },
-                  result.reliability_time != null && { label: "Reliability target met at", value: formatWithUnit(result.reliability_time, ut) },
-                  { label: "Failure rate at release", value: `${formatNumber(result.rate_at_release, { sig: 3 })} per ${ut ? ut.replace(/s$/, "") : "unit of time"}` },
-                ].filter(Boolean)}
-              >
-                <p className="text-muted sm mt-1 mb-0">{result.method}</p>
-                <ul className="text-muted sm mb-0">
-                  {(result.assumptions || []).map((a) => <li key={a}>{a}</li>)}
-                </ul>
-              </ResultDetails>
-            </>
+            <div className="stack gap-3" ref={answerRef}>
+              <ReleaseFigures result={result} unit={unit || ""} />
+              <div className="cluster">
+                <SaveAnalysisButton kind="release_time" inputs={{ model_id: modelId, ...ran }}
+                                    defaultName={`Release time${name ? ` · ${name}` : ""}`} />
+              </div>
+            </div>
           )}
         </>
       }

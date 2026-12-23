@@ -4,7 +4,7 @@ import {
   assetOf, assetOpenMode, nextGutter,
   ARRANGEMENTS, CHIPS, CHIP_MARK, chipsFor, ancestorsOf, arrangementFor, arrangementOf, buildDisplay, carryOver, clampWidth, computeFilter, explorerPath,
   filterOpen, findByPrefix, flatten, insideWords, levelSet, loadTreeState, markersOf, TREE_ROW_MARKERS, pinnedRows, saveTreeState,
-  classKey, scopedArrangeQuery, scopedArrangements, statusWords, structuralRow, viaKey, windowOf,
+  classKey, positionClassesIn, scopedArrangeQuery, scopedArrangements, statusWords, structuralRow, viaKey, windowOf,
   riskWord, scheduleFix, summaryStatus, withNewRow,
 } from "./assetTree.js";
 import { scopeHasClasses, scopeTree } from "./products.js";
@@ -399,9 +399,9 @@ const CLASSED = {
 
 test("Classes: the item-class taxonomy, each class opening to its sub-classes and then its positions", () => {
   const d = buildDisplay(CLASSED, "classes");
-  // Classes with nothing under them anywhere (Fan, Positive displacement pump) aren't shown; No class is last.
+  // Classes with nothing under them anywhere (Fan, Positive displacement pump) aren't shown; No item class is last.
   assert.deepEqual(d.roots, ["cls:rot", "cls:elec", "G:noclass"]);
-  assert.deepEqual(names(d, d.roots), ["Rotating equipment", "Electrical", "No class"]);
+  assert.deepEqual(names(d, d.roots), ["Rotating equipment", "Electrical", "No item class"]);
   assert.deepEqual(d.rows.get("cls:rot").kids, ["cls:pump"]);
   // Sub-classes first, then the class's own positions, A–Z ("Pump 2" before "Pump 10").
   assert.deepEqual(d.rows.get("cls:pump").kids, ["cls:cf", "boost"]);
@@ -431,7 +431,7 @@ test("Classes: a position's Summary counts what's inside it, as in Positions", (
   const classes = buildDisplay(CLASSED, "classes");
   const structure = buildDisplay(CLASSED, "positions");
   const listed = classes.rows.get("station");
-  // Listed flat under No class, the station has no rows under it in this tree...
+  // Listed flat under No item class, the station has no rows under it in this tree...
   assert.equal(listed.kids.length, 0);
   // ...but its Summary reads its row in the Positions tree: 6 positions inside, 1 overdue inside.
   const { row, display } = structuralRow(structure, listed, classes);
@@ -445,14 +445,14 @@ test("Classes: a position's Summary counts what's inside it, as in Positions", (
   assert.equal(structuralRow(null, listed, classes).row, listed);
 });
 
-test("Classes with no taxonomy loaded or nothing classed: everything is in No class", () => {
+test("Classes with no taxonomy loaded or nothing classed: everything is in No item class", () => {
   const d = buildDisplay({ positions: CLASSED.positions }, "classes");
   assert.deepEqual(d.roots, ["G:noclass"]);
   assert.equal(d.rows.get("G:noclass").kids.length, 7);
   assert.deepEqual(buildDisplay({ positions: [], classes: TAXONOMY }, "classes").roots, []);
 });
 
-test("one asset's tree by Classes: only the classes, counts and No class of the positions inside it", () => {
+test("one asset's tree by Classes: only the classes, counts and No item class of the positions inside it", () => {
   // Two stations with pumps of one class; a product's design beside them.
   const data = {
     classes: TAXONOMY,
@@ -851,4 +851,31 @@ test("a place asset opens by Locations, where it's a row, not by Positions (#101
   assert.equal(assetOpenMode({ type: "loc", key: "p" }, "positions"), "locations");
   assert.equal(assetOpenMode({ type: "loc", key: "p" }, "locations"), "locations");
   assert.equal(assetOpenMode({ type: "pos", key: "a" }, "positions"), "positions");
+});
+
+test("the filter finds a tag or a serial however its dashes are typed", () => {
+  const d = buildDisplay({ positions: [
+    { id: "skid", name: "Dosing skid", parent_id: null }, { id: "a", name: "Pump A", tag: "DP-1A", parent_id: "skid", item: { id: "i", name: "Diaphragm pump", serial: "GD 41505" } },
+    { id: "b", name: "Pump B", tag: "DP-1B", parent_id: "skid" }], locations: [], spares: [], unhomed: [] }, "positions");
+  const found = (query) => [...computeFilter(d, { query }).match].sort();
+  assert.deepEqual(found("dp1a"), ["a"]);
+  assert.deepEqual(found("gd41505"), ["a"]);
+  assert.deepEqual(found("p1"), []); // too short to be a code
+  assert.deepEqual(found("dosingskid"), []); // a name isn't squashed
+});
+
+test("No item class leads to the classes the positions do have", () => {
+  const d = buildDisplay({ classes: TAXONOMY, positions: [
+    { id: "a", name: "D01", position_class: "Door engine" }, { id: "b", name: "D02", position_class: "Door engine" },
+    { id: "c", name: "HVAC", position_class: "Compressor" }, { id: "u", name: "Unit 1" } ] }, "classes");
+  assert.deepEqual(positionClassesIn(d.rows.get("G:noclass"), d.rows), [{ name: "Door engine", n: 2 }, { name: "Compressor", n: 1 }]);
+  assert.deepEqual(positionClassesIn(null, d.rows), []);
+});
+
+test("By Classes, positions of one name say the position they're inside, not the class they share", () => {
+  const d = buildDisplay({ classes: TAXONOMY, positions: [
+    { id: "u1", name: "U01" }, { id: "u2", name: "U02" },
+    { id: "a", name: "D01", parent_id: "u1" }, { id: "b", name: "D01", parent_id: "u2" },
+    { id: "c", name: "Pump", parent_id: "u1", item: { id: "i1" }, item_class_id: "cf" }, { id: "d", name: "Pump", parent_id: "u2", item: { id: "i2" }, item_class_id: "cf" } ] }, "classes");
+  assert.deepEqual(["a", "b", "c", "d"].map((k) => d.rows.get(k).where), ["U01", "U02", "U01", "U02"]);
 });

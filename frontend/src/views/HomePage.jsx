@@ -6,20 +6,21 @@ import { SAMPLE_MODEL, useFirstRun } from "../firstRun.js";
 import { TYPE_LABEL } from "../modelRows.js";
 import {
   ATTENTION_ROWS, RECENT_ROWS, attentionFailed, attentionReady, attentionRest, attentionRows, dueRows, fleetRows,
-  lateFigures, lateSummary, maintenanceRecent, otherRecent, planFigures, recentFor, recentRows, sparesRows, startersPlace, waitingFigures,
-  workTodayRows,
+  lateFigures, lateSummary, maintenanceRecent, otherRecent, planFigures, recentFor, recentRows, sparesFigure, sparesNoneShort, sparesRows,
+  startersPlace, waitingFigures, workTodayRows,
 } from "../home.js";
 import { PACKAGES_PATH } from "../maintenanceOrders.js";
 import { RBDS_LABEL, RBDS_PATH, homeCards } from "../navigation.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { useRoles } from "../RolesProvider.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
-import { openedRecently } from "../recentOpened.js";
+import { openedRecently, pagesOpened } from "../recentOpened.js";
 import { SectionHeader } from "../components/SectionPage.jsx";
 import { RolesCard } from "../components/RolePicker.jsx";
 import { StartHere, StartHereCompact, useActivation } from "../components/FirstRun.jsx";
 import WhatChangedPanel, { ChangeList } from "../components/WhatChanged.jsx";
 import UnsavedFitReminder from "../components/UnsavedFitReminder.jsx";
+import TeamInvites from "../components/TeamInvites.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import { partsPath, partsShown } from "../redirects.js";
@@ -178,7 +179,7 @@ function RoleCard({ card, recent, attention, maintenance, rcm, has, failedParts,
             <Figures items={[
               ...lateFigures(maintenance),
               { label: `due in ${within}`, n: (maintenance.due || []).length, to: dueList },
-              { label: "critical spares short", n: (maintenance.critical_spares || []).length, to: partsShown() ? partsPath() : null, alert: true },
+              sparesFigure(maintenance, partsShown() ? partsPath() : null),
               { label: "changes proposed", n: (maintenance.proposals || []).length, to: ORDERS_PATH },
             ]} />
           )}
@@ -202,7 +203,7 @@ function RoleCard({ card, recent, attention, maintenance, rcm, has, failedParts,
       return (
         <HomeList id={id} title="Maintenance plan and risk" all={{ to: "/forecasts", label: "Forecasts" }}
                   rows={first(sparesRows(maintenance))} loading={maintenance === undefined} failed={overviewFailed}
-                  empty={maintenance ? "Every critical spare is stocked." : NO_OVERVIEW}>
+                  empty={maintenance ? sparesNoneShort(maintenance) : NO_OVERVIEW}>
           {maintenance && <Figures items={planFigures(maintenance)} />}
           {maintenance && (
             <p className="home-note text-muted">
@@ -216,7 +217,7 @@ function RoleCard({ card, recent, attention, maintenance, rcm, has, failedParts,
       return (
         <HomeList id={id} title="Critical spares short" all={partsShown() ? { to: partsPath(), label: "Parts and stock" } : null}
                   rows={first(sparesRows(maintenance))} loading={maintenance === undefined} failed={overviewFailed}
-                  empty={maintenance ? "Every critical spare is stocked." : NO_OVERVIEW} />
+                  empty={maintenance ? sparesNoneShort(maintenance) : NO_OVERVIEW} />
       );
     case "waiting": {
       // The RCM on the asset tree and the maintenance overview: both are
@@ -299,10 +300,11 @@ export default function HomePage() {
   useActivation(lists?.models);
 
   const { workspace } = useWorkspace() || {};
-  // Maintenance packages and tasks changed or opened lately: operators only.
-  const recentMaintenance = access ? maintenanceRecent(home?.maintenanceRecent, openedRecently(workspace)) : [];
+  // Maintenance packages and tasks changed or opened lately; with the asset tree alone, the assets and reports changed.
+  const recentMaintenance = maintenanceRecent(home?.maintenanceRecent, access ? openedRecently(workspace) : []);
   const recent = lists
-    ? recentRows({ ...lists, models: lists.models.map((m) => ({ ...m, kind: TYPE_LABEL[m.type] })), maintenance: recentMaintenance })
+    ? recentRows({ ...lists, models: lists.models.map((m) => ({ ...m, kind: TYPE_LABEL[m.type] })), maintenance: recentMaintenance,
+        opened: pagesOpened(workspace) })
     : [];
   const ownCount = recent.length;
   // A list that failed makes the count a guess: no new-account welcome then.
@@ -312,10 +314,11 @@ export default function HomePage() {
   const lifeSamples = (lists?.models || []).filter((r) => r.is_sample && r.type === "life");
   const sampleModelId = (lifeSamples.find((r) => r.id === SAMPLE_MODEL) || lifeSamples[0])?.id || null;
   const tracked = lists ? (lists.trackedFailed ? null : lists.tracked) : undefined;
-  const attention = attentionRows({ changes, tracked, maintenance });
+  const reports = home?.openReports;
+  const attention = attentionRows({ changes, tracked, maintenance, reports });
   const attentionIn = attentionReady({ changes, tracked, access, maintenance });
   // Something it reads failed (or the lists Home is built from): say so, with Try again.
-  const attentionError = attentionIn && (attentionFailed({ changes, tracked, access, maintenance }) || lists?.failed);
+  const attentionError = attentionIn && (attentionFailed({ changes, tracked, access, maintenance, reports }) || lists?.failed);
   const late = maintenance ? lateSummary(maintenance) : "";
 
   // The roles' cards, and what they already show (left out of the lists below).
@@ -324,7 +327,9 @@ export default function HomePage() {
   const cardShows = (r) => (cards.includes("due") && (r.key.startsWith("due-") || r.key.startsWith("order-")))
     || (cards.includes("fleets") && (r.key.startsWith("alert-") || r.key.startsWith("track-")))
     || (cards.includes("spares") && r.key.startsWith("spare-"));
-  const needs = attention.filter((r) => !cardShows(r));
+  // What waits on this person by name (a report given to them, an action of theirs) leads the page.
+  const forYou = attention.filter((r) => r.mine);
+  const needs = attention.filter((r) => !r.mine && !cardShows(r));
   const rest = otherRecent(cards, recent);
 
   return (
@@ -337,6 +342,9 @@ export default function HomePage() {
             : "what changed, what needs you and where to start.")}
       />
 
+      {/* An invitation is answered here, where the bar's chip leads. */}
+      <TeamInvites className="home-slot" />
+
       {/* A fit left without saving, with its one-click save (#434). */}
       <UnsavedFitReminder />
 
@@ -344,6 +352,8 @@ export default function HomePage() {
         <HomeWaiting />
       ) : (
         <>
+          {forYou.length > 0 && <HomeList id="home-for-you" title="Waiting for you" rows={forYou} />}
+
           {place === "large" && (firstRun === null
             ? <div className="wc-card home-start-wait"><Loading label="Loading the ways to start…" /></div>
             : <StartHere info={firstRun} sampleModelId={sampleModelId} />)}
@@ -370,7 +380,7 @@ export default function HomePage() {
             : changes === null
               ? <HomeList id="home-changes" title="What changed" rows={[]}
                           failed={{ text: "Couldn't load what changed.", onRetry: retry }} />
-              : <WhatChangedPanel data={changes} />}
+              : <WhatChangedPanel data={changes} listed={rest.slice(0, RECENT_ROWS).map((r) => r.url)} />}
 
           {/* "Nothing" before every source has answered would be a guess. */}
           <HomeList id="home-attention" title="Needs attention" rows={allAttention ? needs : needs.slice(0, ATTENTION_ROWS)}
@@ -387,7 +397,7 @@ export default function HomePage() {
             <HomeList id="home-recent" title={rest.length < recent.length ? "Other recent work" : "Recent"}
                       rows={rest.slice(0, RECENT_ROWS)}
                       failed={cardFailed("recent", failedParts) ? { text: "Couldn't load all of your work.", onRetry: retry } : null}
-                      note={recentMaintenance.length ? "Your work, most recently saved, edited or opened first" : "Your work, most recently saved or edited first"} />
+                      note="Your work, most recently opened or edited first" />
           )}
 
           {place === "last" && <StartHereCompact sampleModelId={sampleModelId} />}

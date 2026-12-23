@@ -33,7 +33,7 @@ gathers the records they need and writes back what the user chose.
 from __future__ import annotations
 
 import math
-from datetime import date
+from datetime import date, datetime, timedelta
 from typing import Any, Optional
 
 from backend.services import running_clock
@@ -307,6 +307,23 @@ def _to_task_unit(value: float, model_unit, task_unit, clock) -> tuple[Optional[
     return value * conv["factor"], running_clock.note(conv, value)
 
 
+def _to_model_unit(value, task_unit, model_unit, clock) -> Optional[float]:
+    """The task's ``value`` (its interval now) in the model's unit, the other way round from
+    :func:`_to_task_unit`; None for no interval, or when the two units can't meet."""
+    if not value or float(value) <= 0:
+        return None
+    value = float(value)
+    one, _how = _to_task_unit(1.0, model_unit, task_unit, clock)
+    if one is None:
+        return None
+    if running_clock.is_running_hours(model_unit) and running_clock.is_calendar(task_unit) \
+            and running_clock.has_timeline(clock):
+        start = datetime.fromisoformat(str(clock.start)[:10])
+        end = start + timedelta(days=value * running_clock.days_in(task_unit))
+        return running_clock.hours_between(clock, start, end) or None
+    return value / one
+
+
 def _source(value, source: str, text: str) -> dict:
     return {"value": value, "source": source, "text": text}
 
@@ -375,18 +392,23 @@ def _replacement(m, mode, position, task, life, previous, over: dict, covariance
         return {"inputs": inputs}
     if planned["value"] is None or unplanned["value"] is None:
         return {"inputs": inputs, "problem": (planned if planned["value"] is None else unplanned)["text"]}
+    clock = running_clock.for_position(m, position["id"])
+    now = _to_model_unit(task.get("interval"), task["unit"], life.get("unit"), clock)
     try:
         out = strategy.optimal_replacement(life["distribution_id"], life["params"], planned["value"],
                                            unplanned["value"], unit=life.get("unit") or None, extras=life.get("extras"),
-                                           covariance=covariance)
+                                           covariance=covariance, current_interval=now)
     except StrategyError as exc:
         return {"inputs": inputs, "problem": str(exc)}
     sent = {"distribution_id": life["distribution_id"], "params": life["params"], "planned_cost": planned["value"],
-            "unplanned_cost": unplanned["value"], "unit": life.get("unit") or None, "extras": life.get("extras")}
+            "unplanned_cost": unplanned["value"], "unit": life.get("unit") or None, "extras": life.get("extras"),
+            **({} if now is None else {"current_interval": now})}
+    if out.get("current"):
+        # The task's own interval, as it's planned, beside the figure at it.
+        out = {**out, "current": {**out["current"], "task_interval": task["interval"], "task_unit": task["unit"]}}
     if not out.get("beneficial") or out.get("optimal_time") is None:
         return {"inputs": inputs, "result": out, "sent": sent, "words": out.get("recommendation") or "",
                 "use": None, "none": out.get("recommendation") or "No replacement age pays off."}
-    clock = running_clock.for_position(m, position["id"])
     value, how = _to_task_unit(float(out["optimal_time"]), life.get("unit"), task["unit"], clock)
     if value is None:
         return {"inputs": inputs, "result": out, "sent": sent, "problem": how}

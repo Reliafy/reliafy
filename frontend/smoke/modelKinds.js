@@ -74,9 +74,9 @@ export const MODEL_KINDS = [
     tabs: ["Failures over time", "Calculator", "Plan ahead", "Data"] },
   // Competing risks: life data by failure mode; with covariates, Effects too.
   { slug: "competing-risks", find: { id: "sample-model-pump-modes" },
-    tabs: ["Failure modes", "Calculator", "Diagnostics", "Data"] },
+    tabs: ["Failure modes", "Life by mode", "Calculator", "Diagnostics", "Data"] },
   { slug: "competing-risks-fine-gray", find: { name: "Smoke kinds — competing risks, Fine-Gray" },
-    tabs: ["Failure modes", "Effects", "Calculator", "Diagnostics", "Data"] },
+    tabs: ["Failure modes", "Effects", "Life by mode", "Calculator", "Diagnostics", "Data"] },
   { slug: "degradation",
     find: { path: "/models/degradation/:id", list: "/api/degradation/models", name: "Brake pad wear — linear degradation" },
     tabs: ["Paths", "Calculator", "Model characteristics", "Diagnostics", "Data"] },

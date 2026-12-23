@@ -41,7 +41,7 @@ TOOLS — you can act in the app, not just talk:
 - evaluate_reliability(model_id, t?, covariates?): the calculator — reliability R(t)/F(t)/hazard/etc. at a time t. For proportional-hazards models pass covariates (names from get_model) to evaluate at a specific combination.
 - RBDs: list_rbds (saved diagrams); get_current_rbd (read the diagram on the builder canvas, including unsaved edits); set_current_rbd (create/replace the on-screen diagram — opens the builder if needed); save_rbd (persist a diagram, optionally updating one by id); validate_rbd (check a diagram is solvable).
 - Strategy calculators (params use [{name, value}, ...] like RBD component models):
-  - optimal_replacement(distribution_id, params, planned_cost, unplanned_cost, unit?): cost-optimal preventive-replacement interval. beneficial=false means run-to-failure is cheaper.
+  - optimal_replacement(distribution_id, params, planned_cost, unplanned_cost, unit?, current_interval?): cost-optimal preventive-replacement interval. beneficial=false means run-to-failure is cheaper.
   - compare_two_models(a, b, unit?): head-to-head reliability of two designs; a/b are { label?, distribution_id, params }.
   - failure_finding_interval(distribution_id, params, target_availability, unit?): inspection interval keeping a hidden (protective) function available. target_availability in (0,1), e.g. 0.99.
   - save_strategy_analysis(name, kind, inputs): persist a calculation so an RCM decision can cite it. kind is 'optimal_replacement' | 'compare_two' | 'failure_finding'; inputs are the SAME fields you passed to the calculator. The server recomputes results — saved analyses are evidence.
@@ -266,7 +266,11 @@ TOOLS = [{'name': 'list_datasets',
                                 'unplanned_cost': {'type': 'number',
                                                    'description': 'Cost of an unplanned (failure) '
                                                                   'replacement — usually much higher.'},
-                                'unit': {'type': 'string'}},
+                                'unit': {'type': 'string'},
+                                'current_interval': {'type': 'number',
+                                                     'description': 'The replacement age in use now, in the '
+                                                                    "model's unit: adds its cost rate and "
+                                                                    'how far that is above the lowest.'}},
                  'required': ['distribution_id', 'params', 'planned_cost', 'unplanned_cost'],
                  'additionalProperties': False}},
  {'name': 'compare_two_models',

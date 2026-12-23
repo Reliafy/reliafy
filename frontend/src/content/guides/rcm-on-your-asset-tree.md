@@ -193,8 +193,8 @@ fields, then the quieter things at the foot:
   calculation in place (see Working out the interval); **Then, if found**
   (**Then, if failed** for failure finding), what's done when the check finds
   something; for a check, **Outcome**: pass or fail unless you **Add a
-  measurement…** (the measuring point it reads, one line: *Reads: Belt
-  deflection, mm*); **Serves**, the failure modes it serves here, each a link
+  measurement…** (the measuring point it reads, picked or made there, one
+  line: *Reads: Belt deflection, mm*); **Serves**, the failure modes it serves here, each a link
   with **Remove** at its right, and **Link to another failure mode…**; and
   **Cost and needs**: its **Cost**, **Labour**, **Parts** and **Tools and
   method**, the same fold-outs as its details on the Maintenance tab, each with
@@ -704,12 +704,33 @@ and any rows it will skip, before you press **Add to “…”**.
 
 The import only adds. A function or functional failure with the same text is
 used as it is, and a failure mode already on the position is left alone, so
-importing the same file again adds nothing. The one exception is notes: a
+importing the same file again adds nothing. Two things fill a blank. A failure
+mode already there with nothing decided takes the file's decision. And a
 function, performance standard or functional failure already there with no
 notes takes the file's; one with notes of its own keeps them. **Export CSV**, beside **Import
 worksheet…**, downloads a position's RCM (and everything inside it) one row per
 failure mode, with each decision's evidence and status and every row's notes,
 in the same layout the import reads.
+
+A **Position** column says which position each row is on, by name, tag or path
+(*HLP-02 › Pump › Mechanical seal*), so one file covers a pump, its seal and
+its bearing. The export writes it. The preview says how much goes on each
+position, and a name it can't find there is a row to fix before anything is
+added.
+
+### The same analysis on like positions
+
+Four pumps that fail the same way need the analysis written once:
+
+1. On the pump that has it, choose **Export CSV** in its row menu.
+2. On the next pump, choose **Import worksheet…** and pick that file.
+3. Check the preview (*The sheet is for “High-lift pump HLP-01”: each row goes
+   on the same place in High-lift pump HLP-02*), then press **Add to “…”**.
+
+Each pump gets its own functions, failure modes, decisions and tasks, with its
+own due dates; changing one later doesn't change the others. The evidence
+linked to a decision and the measuring point a check reads aren't in the file:
+link each pump's own.
 
 ### Start from the plan you have
 
@@ -758,7 +779,8 @@ the rows:
   another to change the order (from the keyboard: **Move up** and **Move
   down** in its menu).
 - Which performance standard a functional failure breaches is where it sits in
-  the tree. To change it, drag it onto another performance standard (or onto
+  the tree. Added from a function with one performance standard, it goes under
+  that one; with several, under **No performance standard** until you say. To change it, drag it onto another performance standard (or onto
   **No performance standard**, for the whole function, as a total loss is), or
   use **Move to…** in its menu.
 - A performance standard's Details have its text and the functional failures

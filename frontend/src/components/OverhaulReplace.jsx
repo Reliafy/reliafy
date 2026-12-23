@@ -1,6 +1,6 @@
 import { RunButton } from "./ToolPage.jsx";
 import "./OverhaulReplace.css";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Select from "./Select.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import Fold from "./ui/Fold.jsx";
@@ -12,8 +12,9 @@ import { unitInText } from "./unitText.js";
 import { useCurrency } from "../WorkspaceProvider.jsx";
 import { costLabel, formatCost } from "../money.js";
 import {
-  TYPED_FORMS, modelUnit, overhaulReplaceBody, overhaulReplaceInputs, overhaulReplaceMissing, usableRepairable,
+  TYPED_FORMS, modelUnit, overhaulReplaceBody, overhaulReplaceInputs, overhaulReplaceMissing, startsReplaceOnly, usableRepairable,
 } from "../overhaulReplace.js";
+import { keepTyped, lastTyped } from "../typedMemory.js";
 import Callout from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
@@ -30,22 +31,27 @@ import { QuantityInput } from "./ui/QuantityInput.jsx";
 export default function OverhaulReplace({ modelId = null, lockModel = false, presets = {}, extraInputs = null,
   defaultName = null, compact = false }) {
   const currency = useCurrency();
-  const [source, setSource] = useState("saved");
+  // Back, a reload or another tab: the form as it was left (typedMemory.js), unless the address fills it in.
+  const preset = Object.fromEntries(Object.entries(presets || {})
+    .filter(([, v]) => v !== null && v !== undefined && v !== "").map(([k, v]) => [k, String(v)]));
+  const memory = `overhaul-replace:${lockModel ? modelId : "page"}`;
+  const [kept] = useState(() => (Object.keys(preset).length || (modelId && !lockModel) ? {} : lastTyped(memory)));
+  const [source, setSource] = useState(kept.source || "saved");
   const [saved, setSaved] = useState(null); // the list of usable saved models
-  const [savedId, setSavedId] = useState(modelId || "");
+  const [savedId, setSavedId] = useState(modelId || kept.savedId || "");
   const [model, setModel] = useState(null);
   const [modelError, setModelError] = useState(null);
-  const [form, setForm] = useState("crow_amsaa");
-  const [alpha, setAlpha] = useState("");
-  const [beta, setBeta] = useState("");
-  const [unit, setUnit] = useState("");
-  const [f, setF] = useState(() => ({ ...Object.fromEntries(Object.entries(presets || {})
-    .filter(([, v]) => v !== null && v !== undefined && v !== "").map(([k, v]) => [k, String(v)])) }));
+  const [form, setForm] = useState(kept.form || "crow_amsaa");
+  const [alpha, setAlpha] = useState(kept.alpha || "");
+  const [beta, setBeta] = useState(kept.beta || "");
+  const [unit, setUnit] = useState(kept.unit || "");
+  const [f, setF] = useState(() => kept.f || { ...preset, replace_only: startsReplaceOnly(preset) });
   const [result, setResult] = useState(null);
   const [ran, setRan] = useState(null); // the inputs the result is for
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const none = !!f.replace_only; // not overhauled: when to replace it
 
   useEffect(() => {
     if (lockModel) return undefined;
@@ -84,6 +90,17 @@ export default function OverhaulReplace({ modelId = null, lockModel = false, pre
   const stale = !!result && inputsNow !== ran;
   const ut = unitInText(modelUnit(chosen, unit) || "");
 
+  useEffect(() => {
+    keepTyped(memory, { source, savedId, form, alpha, beta, unit, f, asked: !!result });
+  }, [memory, source, savedId, form, alpha, beta, unit, f, result]);
+  // An answer was showing when the page was left: worked out again as it opens.
+  const again = useRef(!!kept.asked);
+  useEffect(() => {
+    if (!again.current || !inputsNow) return;
+    again.current = false;
+    run();
+  }, [inputsNow]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const run = async () => {
     setLoading(true);
     setError(null);
@@ -112,7 +129,7 @@ export default function OverhaulReplace({ modelId = null, lockModel = false, pre
 
   return (
     <div className={"strategy-tool overhaul-replace" + (compact ? " is-compact" : "")}>
-      <div className="strategy-form">
+      <div className="strategy-form stack gap-4">
         {!lockModel && (
           <SegmentedControl size="sm" label="Repairable model" value={source} onChange={setSource}
             options={[{ value: "saved", label: "Saved model" }, { value: "params", label: "Type parameters" }]} />
@@ -121,7 +138,7 @@ export default function OverhaulReplace({ modelId = null, lockModel = false, pre
           <Field label="Repairable model (minimal repair)" className="or-model">
             <Select value={savedId} onChange={setSavedId} searchable ariaLabel="Repairable model"
               placeholder={saved && !saved.length ? "No saved repairable models yet" : "— choose —"}
-              options={(saved || []).map((m) => ({ value: m.id, label: m.name, hint: [m.model, m.unit].filter(Boolean).join(" · ") }))} />
+              options={(saved || []).map((m) => ({ value: m.id, label: m.name, hint: [m.model, m.unit].filter(Boolean).join(" · "), savedAt: m.created_at }))} />
           </Field>
         )}
         {lockModel && model && (
@@ -144,25 +161,38 @@ export default function OverhaulReplace({ modelId = null, lockModel = false, pre
             </Field>
           </div>
         )}
+        <Field label="Between replacements" as="fieldset">
+          <SegmentedControl size="sm" label="Between replacements" value={none ? "repair" : "overhaul"}
+            onChange={(v) => setF((x) => ({ ...x, replace_only: v === "repair" }))}
+            options={[{ value: "overhaul", label: "Repaired and overhauled" }, { value: "repair", label: "Repaired only" }]} />
+        </Field>
         <div className="strategy-costs items-start">
           {money("cost_repair", "Repair cost, per failure")}
-          {money("cost_overhaul", "Overhaul cost")}
+          {!none && money("cost_overhaul", "Overhaul cost")}
           {money("cost_replace", "Replacement cost")}
-          <Field label="Most overhauls to search">
-            <TextInput type="number" inputMode="numeric" min="1" max="60" step="1" value={f.max_overhauls ?? ""}
-              onChange={set("max_overhauls")} placeholder="19" />
+          <Field label="Replaced now at" help={`${ut || "the model's unit"} · optional: priced beside the best`}>
+            <TextInput type="number" inputMode="decimal" min="0" step="any" value={f.current_interval ?? ""}
+              onChange={set("current_interval")} placeholder="optional" />
           </Field>
+          {!none && (
+            <Field label="Most overhauls to search">
+              <TextInput type="number" inputMode="numeric" min="1" max="60" step="1" value={f.max_overhauls ?? ""}
+                onChange={set("max_overhauls")} placeholder="19" />
+            </Field>
+          )}
           {/* Last in the row: its help sits under it, never under the field before (it was a line under the row). */}
-          <Field label="An overhaul takes off (% of its age)"
-                 help="100% makes it as good as new; 50% takes off half its age. Ask whoever does the overhaul.">
-            <QuantityInput label="An overhaul takes off (% of its age)" unit="%" chars={4} min="0" max="100"
-              value={f.overhaul_restores ?? ""} onChange={(v) => setF((x) => ({ ...x, overhaul_restores: v }))} />
-          </Field>
+          {!none && (
+            <Field label="An overhaul takes off (% of its age)"
+                   help="100% makes it as good as new; 50% takes off half its age. Ask whoever does the overhaul.">
+              <QuantityInput label="An overhaul takes off (% of its age)" unit="%" chars={4} min="0" max="100"
+                value={f.overhaul_restores ?? ""} onChange={(v) => setF((x) => ({ ...x, overhaul_restores: v }))} />
+            </Field>
+          )}
         </div>
         <Fold className="or-downtime" title="Downtime (optional)" summary={downtimeSummary(f, currency)}>
           <div className="strategy-costs">
             {hours("downtime_repair", "Hours down per repair")}
-            {hours("downtime_overhaul", "Hours down per overhaul")}
+            {!none && hours("downtime_overhaul", "Hours down per overhaul")}
             {hours("downtime_replace", "Hours down per replacement")}
             {money("downtime_cost", "Cost of an hour down", "optional")}
           </div>
@@ -182,7 +212,7 @@ export default function OverhaulReplace({ modelId = null, lockModel = false, pre
             <SaveAnalysisButton
               kind="overhaul_replace"
               inputs={overhaulReplaceInputs(chosen, f, unit, extraInputs || {})}
-              defaultName={defaultName || `Overhaul and replace${chosen.name ? ` · ${chosen.name}` : ""}`}
+              defaultName={defaultName || `${none ? "Replace" : "Overhaul and replace"}${chosen.name ? ` · ${chosen.name}` : ""}`}
             />
           )}
         />
@@ -197,7 +227,7 @@ function downtimeSummary(f, currency) {
   const set = (k) => f?.[k] !== "" && f?.[k] != null && Number.isFinite(Number(f[k]));
   return [
     set("downtime_repair") && `${f.downtime_repair} h a repair`,
-    set("downtime_overhaul") && `${f.downtime_overhaul} h an overhaul`,
+    !f?.replace_only && set("downtime_overhaul") && `${f.downtime_overhaul} h an overhaul`,
     set("downtime_replace") && `${f.downtime_replace} h a replacement`,
     set("downtime_cost") && `${formatCost(f.downtime_cost, currency)} an hour down`,
   ].filter(Boolean).join(" · ");

@@ -23,9 +23,10 @@ import {
 import { charCount } from "../maintenanceText.js";
 import { modeAnswers } from "../decisionCheck.js";
 import RcmFunctionStandards from "./RcmFunctionStandards.jsx";
-import { COMPARATORS, COMPARATOR_LABEL, limitReads, limitWords } from "../rcmStandards.js";
+import { COMPARATORS, COMPARATOR_LABEL, addedFailureText, limitReads, limitWords, onlyStandard } from "../rcmStandards.js";
 import RcmModeTasks, { IntervalBasis, RcmTaskSections, StepLabel, removeTaskFromMode } from "./RcmModeTasks.jsx";
 import ModeResponseLinks from "./ModeResponseLinks.jsx";
+import { foundNote } from "../failureCosts.js";
 import TaskExtras from "./TaskExtras.jsx";
 import { costWords, labourWords, partWords } from "../taskExtras.js";
 import { getTaskLsa } from "../api.js";
@@ -42,7 +43,8 @@ import { saveErrorText } from "../confirm.js";
 import { CausedBySection, CausesSection } from "./FailureLinks.jsx";
 import { failureRows, failureStatusWords, failureSummary, taskServes } from "../explorerRcm.js";
 import { AP_LABEL, AP_TONE } from "../fmea.js";
-import { apWords } from "../fmeaWorksheet.js";
+import { apWords, phoneLine as fmeaPhoneLine } from "../fmeaWorksheet.js";
+import { explorerCmms } from "../explorerTabs.js";
 import { CriticalityGroup, FmeaGroup } from "./FmeaPanels.jsx";
 import { PanelField } from "./PanelField.jsx";
 import "./RcmWorksheet.css";
@@ -268,8 +270,10 @@ function TaskCell({ col, r }) {
 // `onCommit` returns true (kept), the reason it isn't (a string), or a promise
 // of either (the Explorer writes at once): meanwhile the cell keeps the text
 // as typed (read-only, so it's sent once), and if it isn't saved it stays open
-// with that text, to try again or Escape.
-export function CellEditor({ col, r, onCommit, onCancel }) {
+// with that text, to try again or Escape. `onTab(1 | -1)` gives what opens
+// the row's next (previous) cell, or null; `onLost(reason)` says why a value
+// left with Tab wasn't saved.
+export function CellEditor({ col, r, onCommit, onCancel, onTab = null, onLost = null }) {
   const d = r.ref.decision || {};
   // The column itself says which field it edits (the RCM's and the FME(C)A's
   // columns alike): a decision's field, or the mode's own.
@@ -283,18 +287,20 @@ export function CellEditor({ col, r, onCommit, onCancel }) {
   // reason, as the drag refusal shows), the cell outlined red, its text kept.
   const [refused, setRefused] = useState(null);
   const done = useRef(false);
+  const left = useRef(false);
   const field = useRef(null);
   const commit = (v = value) => {
     if (done.current) return;
     if (String(v) === String(start)) { done.current = true; onCancel(); return; }
     const out = onCommit(v);
     if (out === true) done.current = true;
-    else if (typeof out === "string") { setRefused(out); field.current?.focus({ preventScroll: true }); }
+    else if (typeof out === "string") { setRefused(out); field.current?.focus({ preventScroll: true }); return false; }
     else if (out && typeof out.then === "function") {
       done.current = true;
       setBusy(true);
       out.then((ok) => {
         if (ok === true) return;
+        if (left.current) { onLost?.(`${label}: ${ok || "not saved."}`); return; }
         done.current = false;
         setBusy(false);
         if (typeof ok === "string") setRefused(ok);
@@ -306,6 +312,16 @@ export function CellEditor({ col, r, onCommit, onCancel }) {
     e.stopPropagation();
     if (e.key === "Enter") { e.preventDefault(); commit(); }
     if (e.key === "Escape") { e.preventDefault(); done.current = true; onCancel(); }
+    // Tab goes on to the row's next cell, as in a spreadsheet: this one is kept as it goes. A
+    // value refused at once keeps its cell; past the row's last cell, Tab leaves the table.
+    if (e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey && onTab) {
+      const next = onTab(e.shiftKey ? -1 : 1);
+      if (!next) return;
+      e.preventDefault();
+      if (busy || commit() === false) return;
+      left.current = true;
+      next();
+    }
   };
   const label = `${col.label} of ${nameOf(r) || LEVEL_OF[r.type].label.toLowerCase()}`;
   // A date cell: the shared date field (day first, whatever the browser's language), typed.
@@ -457,6 +473,9 @@ export function Details({
   options = null, workings = [],
 }) {
   const level = LEVEL_OF[r.type];
+  // With the asset tree alone (explorerTabs.js), the FME(C)A tab's rows are the FME(C)A's: no
+  // decision, task, evidence, consequence or notes, which are the rest of Maintenance's.
+  const cmms = explorerCmms();
   const d = r.ref.decision;
   const up = ancestorsOf(display, r.key).map((k) => display.rows.get(k)).filter(Boolean);
   // A task's row: its failure mode's row holds the decision, and every save goes through it.
@@ -554,6 +573,7 @@ export function Details({
       taskSharedText(r.ref.task) ? { text: taskSharedText(r.ref.task), tone: "neutral", title: taskServesTip(r.ref.task) } : null,
       r.ref.task?.package ? { text: `In: ${r.ref.task.package.name}`, tone: "neutral", title: "Done on this work package's visits" } : null,
     ].filter(Boolean)
+    : !cmms ? (r.type === "mode" ? [] : [{ text: r.sum.modes ? n(r.sum.modes, "failure mode") : "No failure modes yet", tone: "neutral" }])
     : r.type === "mode"
     ? [
       consequenceText(r.ref) ? { text: consequenceText(r.ref), tone: "neutral" } : null,
@@ -687,7 +707,7 @@ export function Details({
   const fmeaGroups = r.type === "mode" && fmea && (
     <>
       <FmeaGroup key={`${r.key}:fmea`} r={r} opts={fmea.opts} readOnly={readOnly} saved={saved}
-                 onCommit={(col, raw) => keep(col, onCommit(r, col, raw))} consequence={fmea.on ? consequenceField : null} />
+                 onCommit={(col, raw) => keep(col, onCommit(r, col, raw))} consequence={fmea.on && cmms ? consequenceField : null} />
       <CriticalityGroup key={`${r.key}:crit`} r={r} opts={fmea.opts} readOnly={readOnly} saved={saved}
                         onCommit={(col, raw) => keep(col, onCommit(r, col, raw))} />
     </>
@@ -723,7 +743,7 @@ export function Details({
              {d?.status && shownStatus(d.status) && <RcmStatusBadge status={d.status} kind={d.evidence_kind} />}
              <SavedMark saved={saved.name} />
            </> : null}>
-      {((r.type === "mode" && (r.ref.advice || ops)) || (hasNotesField(r) && r.type !== "mode")) && <Panel.Section className="rw-lead">
+      {((r.type === "mode" && (r.ref.advice || ops)) || (cmms && hasNotesField(r) && r.type !== "mode")) && <Panel.Section className="rw-lead">
         {/* The note the guide promises on a decision the rules wouldn't make now (and a hidden
             mode's missing category): kept as saved, with what to look at. */}
         {r.type === "mode" && r.ref.advice && (
@@ -732,7 +752,7 @@ export function Details({
         {r.type === "mode" && ops && <ModeFailureReports modeId={r.ref.id} positionId={r.ref.position_id} />}
         {/* Notes and rationale come first among the sections, directly below the chips, the
             same section at every level: a failure mode's are its notes. */}
-        {hasNotesField(r) && r.type !== "mode" && (
+        {cmms && hasNotesField(r) && r.type !== "mode" && (
           <RcmNotes key={`${r.key}:notes`} r={r} readOnly={readOnly} onSave={(value) => keep("notes", onCommit(r, "notes", value))}
                     openToken={r.type === "fn" ? ops?.notesView?.token(r) ?? null : null}>
             {/* A function's notes hold the working behind its standards: its PDFs close the section. */}
@@ -784,7 +804,7 @@ export function Details({
           <section className="rw-sg" aria-label="Failure consequences">
             {consequenceRows}
             {/* What's done if it fails (and when it's found), read-only: edited on the Maintenance tab. */}
-            {ops && r.ref.id && <ModeResponseLinks key={`${r.key}:resp`} modeId={r.ref.id} positionId={r.ref.position_id} />}
+            {ops && r.ref.id && <ModeResponseLinks key={`${r.key}:resp`} modeId={r.ref.id} positionId={r.ref.position_id} noted={foundNote(r.ref.decision)} />}
           </section>
         )}
         {(r.type === "mode" || isTask) && linkingEvidence && (isTask ? modeRow?.ref.decision : d) && (
@@ -792,7 +812,7 @@ export function Details({
                           onClose={() => setLinkingEvidence(null)}
                           onDone={() => { setLinkingEvidence(null); said("Saved the evidence."); }} />
         )}
-        {r.type === "mode" && (
+        {r.type === "mode" && cmms && (
           <section className={"rw-sgwrap" + (fmea?.on ? " rw-steps-first" : "")} aria-label="Proactive task or default action">
             <RcmModeTasks key={`${r.key}:tasks`} r={r} ops={ops} readOnly={readOnly} addStart={startOf("task")} onSaid={said}
                           options={options} own={ownBlock} onPick={onSelect ? (k) => onSelect(k) : null}
@@ -801,7 +821,7 @@ export function Details({
         )}
         {/* The foot of a failure mode's grid: its rationale, based on its evidence (Derryn,
             9 Nov 2026), in place of the notes over the steps and the separate Evidence row. */}
-        {r.type === "mode" && (
+        {r.type === "mode" && cmms && (
           <section className="rw-sg rw-rationale" aria-label="Rationale">
             <StepLabel>Rationale</StepLabel>
             <div className="rw-sc">
@@ -928,14 +948,14 @@ function InsideList({ r, kids, ops, readOnly, addLabel, addStart, status = null,
   const where = {
     positionId: r.ref.position_id,
     functionId: r.type === "fn" ? r.ref.id : r.type === "std" || r.type === "nostd" ? r.ref.function_id : null,
-    standardId: r.type === "std" ? r.ref.standard_id ?? null : null,
+    standardId: r.type === "std" ? r.ref.standard_id ?? null : r.type === "fn" && failures ? onlyStandard(r.ref)?.id ?? null : null,
     failureId: r.type === "fail" ? r.ref.id : null,
   };
   const add = useInlineAdd({
     disabled: readOnly,
     startToken: addStart,
     onSave: (text) => ops.create(failures ? "fail" : "mode", where, text)
-      .then(() => { onSaid?.(failures ? "Added the functional failure." : "Added the failure mode."); }),
+      .then(() => { onSaid?.(failures ? addedFailureText(r) : "Added the failure mode."); }),
     errorText: (e) => saveErrorText(e, { offline: navigator.onLine === false }),
   });
   const kind = failures ? "fail" : "mode";
@@ -958,9 +978,11 @@ function InsideList({ r, kids, ops, readOnly, addLabel, addStart, status = null,
                         title={`Show the ${LEVEL_OF[k.type].label.toLowerCase()}`}>
                   {nameOf(k) || `(${LEVEL_OF[k.type].label.toLowerCase()})`}
                 </button>
-                <span className={"rw-fhelp text-muted xs" + (k.type === "mode" && !k.ref.decision ? " rw-todo" : "")}>
-                  {k.type === "fail" ? failureSummary(k) : k.ref.decision ? decisionText(k.ref.decision) : "To decide"}
-                </span>
+                {explorerCmms() ? (
+                  <span className={"rw-fhelp text-muted xs" + (k.type === "mode" && !k.ref.decision ? " rw-todo" : "")}>
+                    {k.type === "fail" ? failureSummary(k) : k.ref.decision ? decisionText(k.ref.decision) : "To decide"}
+                  </span>
+                ) : <span className="rw-fhelp text-muted xs">{fmeaPhoneLine(k)}</span>}
               </span>
             </li>
           ))}

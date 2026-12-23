@@ -117,6 +117,52 @@ def test_no_capacity_no_demand_and_bad_values():
         rc.graph_capacities(bad)
 
 
+def _inverters(drawn: bool, repairable=True, demand=100.0):
+    """Four 25 MW inverters feeding a 100 MW transformer: one block of four, or four blocks."""
+    data = {"model": _exp(1 / 8760), "capacity": 25, **({"repair": _exp(1 / 96)} if repairable else {})}
+    big = _node("tx", model=_exp(1 / 87600), capacity=100, **({"repair": _exp(1 / 175)} if repairable else {}))
+    if drawn:
+        units = [_node(f"inv{i}", **data) for i in range(4)]
+        pairs = [p for u in units for p in (("input", u["id"]), (u["id"], "tx"))]
+    else:
+        units = [_node("inv", "parallel", n=4, **data)]
+        pairs = [("input", "inv"), ("inv", "tx")]
+    return {"nodes": [_node("input", "input"), _node("output", "output"), *units, big], "unit": "Hours",
+            "edges": [{"id": f"{a}-{b}", "source": a, "target": b} for a, b in [*pairs, ("tx", "output")]],
+            "production": {"demand": demand, "unit": "MW", "period": 8760}, **({"repairable": True} if repairable else {})}
+
+
+@pytest.mark.parametrize("repairable", [True, False])
+def test_a_block_of_identical_units_takes_each_units_capacity(repairable):
+    one, four = rc.production(_inverters(False, repairable)), rc.production(_inverters(True, repairable))
+    assert one["production_availability"] == pytest.approx(four["production_availability"], rel=1e-12)
+    assert [lv["capacity"] for lv in one["levels"]] == [0, 25, 50, 75, 100]
+    assert one["full_output"] == 100.0 and one["share_of_full"] == pytest.approx(one["production_availability"])
+    # Checked and kept on the block as it's drawn; the script and the JSON draw its units out.
+    graph = _inverters(False, repairable)
+    assert rbd_graph.normalize_graph(graph)["nodes"][2]["data"]["capacity"] == 25
+    from backend.services import rbd_export
+
+    code = rbd_export.to_python(graph, "Plant")
+    assert code.count(": 25.0,") == 4 and "production()" in code
+    assert len(rbd_json.core(graph)[0]["capacity"]) == 5
+
+
+def test_the_output_lost_is_shared_between_the_blocks_that_lose_it():
+    one, four = rc.production(_inverters(False)), rc.production(_inverters(True))
+    # By hours the transformer is all of the downtime; by output the inverters lose most of it.
+    assert [r["label"] for r in one["lost_by"]] == ["Inv", "Tx"]
+    top = one["lost_by"][0]
+    down = 96 / (8760 + 96)
+    assert top["gain"] == pytest.approx(down * 87600 / (87600 + 175), rel=1e-9)
+    assert top["share"] == pytest.approx(top["gain"] / (1 - one["production_availability"]))
+    assert len(four["lost_by"]) == 5 and four["lost_by"][0]["gain"] == pytest.approx(top["gain"] / 4)
+    # With no demand it's a share of the most the plant can deliver.
+    free = rc.production(_inverters(False, demand=None))
+    assert "production_availability" not in free and free["full_output"] == 100.0
+    assert free["lost_by"][0]["gain"] == pytest.approx(top["gain"])
+
+
 def test_solar_farm_sample_reports_energy_lost():
     spec = next(s for s in samples.SAMPLE_RBDS if s["id"] == "sample-rbd-solar-farm")
     res = rc.production(spec["graph"])
@@ -145,7 +191,7 @@ def test_compact_graph_and_edit_rbd_carry_capacities():
     compact = rbd_graph.compact_graph(normal)
     assert compact["production"] == normal["production"]
     assert next(n for n in compact["nodes"] if n["id"] == "p")["capacity"] == p["data"]["capacity"]
-    with pytest.raises(rbd_graph.GraphError, match="only component and standby"):
+    with pytest.raises(rbd_graph.GraphError, match="each unit's\\) and standby"):
         rbd_graph.normalize_node({"id": "v", "type": "knode", "n": 1, "capacity": 5})
 
     res = rbd_edit.apply_ops(normal, [{"op": "update_node", "id": "p", "capacity": 70},

@@ -9,6 +9,14 @@
 // Words that don't say what the button does.
 const VAGUE = new Set(["ok", "okay", "yes", "confirm", "continue", "sure"]);
 
+// Leaving a page with changes not saved (useLeaveGuard). ``what``: "diagram", "fault tree"…
+export const leaveConfirm = (what) => ({
+  title: "Leave without saving?",
+  body: `Your changes to this ${what} aren't saved.`,
+  confirmLabel: "Leave without saving",
+  cancelLabel: "Stay",
+});
+
 // Fill in defaults and check a request. The confirm button names the action
 // ("Delete diagram"), never "OK".
 export function normaliseConfirm(opts = {}) {
@@ -28,6 +36,8 @@ export function normaliseConfirm(opts = {}) {
     ...confirmDetails(opts),
     confirmLabel,
     cancelLabel: String(opts.cancelLabel || "Cancel"),
+    // A third way out ("Save…" beside "Leave without saving"): the dialog then answers with `value`.
+    ...(opts.other?.label ? { other: { label: String(opts.other.label), value: opts.other.value ?? "other" } } : {}),
     destructive: opts.destructive !== false,
     // What goes is asked first (a dry run): `load()` resolves to the details
     // ({title, body, lines, note, warning, confirmLabel, blocked}); meanwhile the

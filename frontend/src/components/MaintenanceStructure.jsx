@@ -2,14 +2,15 @@
 // collapse, quantities, refs, indenture levels), the quantities rolled up, where a
 // part is used, and the modals that change a structure, the indenture level list,
 // import a BOM and make positions from a structure.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   addPartComponent, getMaintenanceOverview, getPartLevels, getPartStructure, importBom, isSpreadsheetFile,
-  listMaintenanceParts, positionsFromStructure, removePartComponent, setPartLevel, setPartLevels,
+  getTaskTable, listMaintenanceParts, positionsFromStructure, removePartComponent, setPartLevel, setPartLevels,
   updatePartComponent, SPREADSHEET_ACCEPT,
 } from "../api.js";
 import { Field, PositionPicker, flatten } from "./MaintenanceParts.jsx";
+import { BLANK_PART, NEW_PART, NewPartFields, createNewPart, newPartReady } from "./PartForms.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import { useSpreadsheet } from "./ExcelSheetPicker.jsx";
 import {
@@ -23,8 +24,19 @@ import EmptyState from "./ui/EmptyState.jsx";
 import Button from "./ui/Button.jsx";
 import { RowMore } from "./LibRows.jsx";
 import Section from "./ui/Section.jsx";
+import { InlineError } from "./ui/Callout.jsx";
+import { explorerPath } from "../assetTree.js";
+import { partsPath, partsShown } from "../redirects.js";
+import { partsCsv } from "../lsaExports.js";
+import { exportFilename } from "../rcmImport.js";
+import { saveText } from "../sparesPlan.js";
+import { itemPagePath, productViewPath } from "../products.js";
 
 const partLink = (id) => `/asset-register/parts/${id}`;
+// A task on its Maintenance tab: the product's page for a design's, the Explorer for an asset's.
+const taskPath = (t) => (t.design ? productViewPath(t.design.id, "maintenance", { sel: t.on.id, mtask: t.id })
+  : t.on_kind === "item" ? itemPagePath(t.on.id)
+  : explorerPath(t.on_kind === "location" ? "locations" : "positions", { sel: t.on.id, tab: "maintenance", mtask: t.id }));
 
 // ---- the tree ------------------------------------------------------------------------
 
@@ -74,12 +86,26 @@ export function StructureTree({ tree, onEdit, onRemove, showTop = true }) {
 
 // On a product's design (`design`) it's the bill of materials only: how many go
 // into one, with no stock (on hand) and nothing installed (a design isn't operated).
-export function RollupCard({ structure, design = false }) {
+// design: a product's (its page has no stock), with `designId` its top position: the file then says
+// what its planned tasks use of each part in a year.
+export function RollupCard({ structure, design = false, designId = null, rev = "" }) {
   const [every, setEvery] = useState(false);
+  const [failed, setFailed] = useState(null);
+  const save = async () => {
+    setFailed(null);
+    try {
+      const tasks = designId ? (await getTaskTable({ position_id: designId })).tasks : null;
+      saveText(partsCsv(structure, tasks), exportFilename(structure.part.part_number, { what: "Parts list", rev }));
+    } catch (e) {
+      setFailed(e.message);
+    }
+  };
   const rows = (structure.rollup || []).filter((r) => every || r.lowest);
   const installed = !design && structure.items > 0;
   return (
-    <Panel.Section title="Quantities rolled up" headingLevel={2} page aside={<><Checkbox className="text-muted" checked={every} onChange={(e) => setEvery(e.target.checked)} label="Every level" /></>}>
+    <Panel.Section title="Quantities rolled up" headingLevel={2} page aside={<><Checkbox className="text-muted" checked={every} onChange={(e) => setEvery(e.target.checked)} label="Every level" />
+      <button type="button" className="secondary sm" onClick={save}>Export CSV</button></>}>
+      {failed && <InlineError>{failed}</InlineError>}
       <p className="text-muted">
         How many of each part go into one {structure.part.part_number}, multiplied down the tree (an SRU inside an LRU
         counts by both quantities). {every ? "Every part below it." : "The lowest level only: tick Every level for assemblies and replaceable units too."}
@@ -108,10 +134,11 @@ export function RollupCard({ structure, design = false }) {
 // ---- where used --------------------------------------------------------------------------
 
 export function WhereUsedCard({ used }) {
-  const nothing = !used.parents.length && !used.positions.length && !used.items.length;
+  const tasks = used.tasks || [];
+  const nothing = !used.parents.length && !used.positions.length && !used.items.length && !tasks.length;
   return (
     <Panel.Section title="Where used" headingLevel={2} page>
-      {nothing ? <EmptyState inline>Not in any other part's structure, on any position's parts list, or fitted anywhere.</EmptyState> : (
+      {nothing ? <EmptyState inline>Not in any other part's structure, on any position's parts list, in any task's spares, or fitted anywhere.</EmptyState> : (
         <>
           {used.parents.length > 0 && (
             <Section className="ruled" title="In these parts">
@@ -122,6 +149,19 @@ export function WhereUsedCard({ used }) {
                     {a.level && <> <span className="maint-badge">{a.level}</span></>}
                     <span className="text-muted"> · {qtyNumber(a.total)} in one{a.direct ? "" : " (further up)"}
                       {a.direct && (used.parents.find((p) => p.id === a.id)?.ref) ? ` · ${used.parents.find((p) => p.id === a.id).ref}` : ""}</span>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+          {tasks.length > 0 && (
+            <Section className="ruled" title="Tasks that use it" count={used.tasks_total}>
+              <ul className="maint-list">
+                {tasks.map((t) => (
+                  <li key={t.id}>
+                    <Link to={taskPath(t)}>{t.name}</Link>
+                    <span className="text-muted"> · {[...t.on.path, t.on.name].join(" › ")} · {qtyNumber(t.quantity)} each time
+                      {t.failure_modes.length > 0 && ` · for ${t.failure_modes.map((m) => m.text).join(", ")}`}</span>
                   </li>
                 ))}
               </ul>
@@ -164,35 +204,42 @@ export function WhereUsedCard({ used }) {
 
 // ---- changing a structure ---------------------------------------------------------------
 
-// Add a line to a part's structure (line: null), or change one ({parentId, node}).
+// Add a line to a part's structure (line: null), or change one ({parentId, node}). A part the catalogue
+// hasn't got is made here, as on a position's parts list (PartForms.jsx).
 export function ComponentModal({ part, line, onClose, onDone }) {
   const [catalogue, setCatalogue] = useState(null);
   const [childId, setChildId] = useState("");
   const [qty, setQty] = useState(line ? qtyNumber(line.node.qty) : "1");
   const [ref, setRef] = useState(line?.node.ref || "");
+  const [fresh, setFresh] = useState(BLANK_PART);
+  const made = useRef(null); // the new part once it's in the catalogue, so a second try doesn't make it again
   useEffect(() => {
     if (!line) listMaintenanceParts().then((d) => setCatalogue(d.parts)).catch(() => setCatalogue([]));
   }, [line]);
   const options = (catalogue || []).filter((p) => p.id !== part.id && !(part.components || []).some((c) => c.id === p.id));
+  const making = !line && childId === NEW_PART;
   const submit = async () => {
     if (line) return onDone(await updatePartComponent(line.parentId, line.node.id, { quantity: qty, ref }));
-    return onDone(await addPartComponent(part.id, { childId, quantity: qty, ref }));
+    if (making) made.current = made.current || await createNewPart(fresh);
+    return onDone(await addPartComponent(part.id, { childId: making ? made.current.id : childId, quantity: qty, ref }));
   };
   return (
     <FormModal title={line ? `${line.node.part_number} in ${line.parentId === part.id ? part.part_number : "its assembly"}`
                              : `Add a part to ${part.part_number}`}
-               submitLabel={line ? "Save" : "Add"} canSubmit={(line || childId) && Number(qty) > 0} onClose={onClose}
+               submitLabel={line ? "Save" : "Add"} canSubmit={(line || (making ? newPartReady(fresh) : childId)) && Number(qty) > 0} onClose={onClose}
                onSubmit={submit}>
       {!line && (
         <Field label="Part">
           {catalogue === null ? <Loading inline /> : (
             <Select autoFocus value={childId} onChange={(e) => setChildId(e.target.value)}>
               <option value="">Choose…</option>
+              <option value={NEW_PART}>New part…</option>
               {options.map((p) => <option key={p.id} value={p.id}>{p.part_number} {p.name}{p.level ? ` (${p.level})` : ""}</option>)}
             </Select>
           )}
         </Field>
       )}
+      {making && <NewPartFields part={fresh} onChange={setFresh} />}
       <Field label={`How many in one ${part.part_number}`}>
         <TextInput type="number" inputMode="decimal" min="0" step="any" value={qty} onChange={(e) => setQty(e.target.value)} />
       </Field>
@@ -225,7 +272,7 @@ export function LevelModal({ part, onClose, onDone }) {
         </Select>
       </Field>
       <p className="text-muted">Where it sits in a structure: a system, an assembly, a line-replaceable unit… The list is the
-        workspace's own: change it from the Parts page.</p>
+        workspace's own{partsShown() ? <>: change it from the <Link to={partsPath()}>Parts page</Link></> : ""}.</p>
     </FormModal>
   );
 }

@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import Plot from "../components/Plot.jsx";
-import { ACCENT, sentence } from "../plotTheme.js";
 import Logo from "../components/Logo.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import { useAuth } from "../AuthProvider.jsx";
@@ -12,6 +10,7 @@ import { answerParts } from "../modelFrame.js";
 import AltResultView from "../components/AltResultView.jsx";
 import FaultTreeResult from "../components/FaultTreeResult.jsx";
 import PredictionResult from "../components/PredictionResult.jsx";
+import MaintainabilityResult from "../components/MaintainabilityResult.jsx";
 import { SELF_HOSTED } from "../firebase.js";
 import { degradationAnswer } from "../degradationFrame.js";
 import DegradationResultView from "../components/DegradationResultView.jsx";
@@ -21,23 +20,38 @@ import ReplacementResult from "../components/ReplacementResult.jsx";
 import CompareResult from "../components/CompareResult.jsx";
 import FfiResult from "../components/FfiResult.jsx";
 import CalendarReplacementResult from "../components/CalendarReplacementResult.jsx";
+import OverhaulReplaceResult from "../components/OverhaulReplaceResult.jsx";
+import ReleaseResult from "../components/ReleaseResult.jsx";
 import DemoTestResult from "../components/DemoTestResult.jsx";
 import { SequentialResult } from "../components/SequentialTestPlan.jsx";
 import { ComparisonResult } from "../components/ComparisonPlan.jsx";
 import IntervalAnalysisResult from "../components/IntervalAnalysisResult.jsx";
 import PreviewTable from "../components/PreviewTable.jsx";
-import { shareExpiryText, sharedRowsHeading } from "../sharedRows.js";
+import { publicRbdAnswer } from "../rbdCalcText.js";
+import { figuresDateText, shareExpiryText, sharedRowsHeading } from "../sharedRows.js";
 import PublicRbd from "../components/PublicRbd.jsx";
 import ReportView from "./PublicReport.jsx";
-import { downloadPublicModelPython, getPublicArtifact, unlockPublicLink } from "../api.js";
+import { PYTHON_EXPORT_TIP, downloadPublicModelPython, downloadPublicRbdPython, getPublicArtifact, unlockPublicLink } from "../api.js";
 import DownloadPythonItem from "../components/model/DownloadPythonItem.jsx";
 import { installPrintFit } from "../printFit.js";
 import { rangeLevelText } from "../levels.js";
 import "./Predictions.css";
+import "./Maintainability.css";
 import "./PublicPage.css";
 import Loading from "../components/ui/Loading.jsx";
-import { formatChance, formatCount, formatNumber, formatRange } from "../format.js";
+import { formatCount, formatFailureChance, formatNumber, formatRange } from "../format.js";
+import { forecastAssumptions, carriedUseText, warrantyLeftOutText } from "../fleetAssumptions.js";
+import { chartBars } from "../fleetStrategy.js";
+import { workspaceToday } from "../workspaceDate.js";
+import { formatDate } from "../dates.js";
 import Callout from "../components/ui/Callout.jsx";
+import FleetStrategyCard from "../components/FleetStrategy.jsx";
+import ForecastChart from "../components/ForecastChart.jsx";
+import ForecastPeriods from "../components/ForecastPeriods.jsx";
+import SparesAnswer from "../components/SparesAnswer.jsx";
+import ScrollCue from "../components/ui/ScrollCue.jsx";
+import { sparesTermsText } from "../sparesPlan.js";
+import ResultSummary from "../components/ui/ResultSummary.jsx";
 import Field from "../components/ui/Field.jsx";
 import { TextInput } from "../components/ui/Controls.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
@@ -67,6 +81,7 @@ const KIND_LABEL = {
   alt_models: "Accelerated life model",
   fault_trees: "Fault tree",
   reliability_predictions: "Reliability prediction",
+  maintainability_predictions: "Maintainability prediction",
   reports: "Report",
 };
 
@@ -77,32 +92,70 @@ function ModelAnswer({ result, split = null }) {
 
 const art = (data) => data.artifact || {};
 
-function FleetView({ a }) {
+// ``inApp``: a report read in the workspace, which has the forecast's cost and planned replacements as its
+// own page does. The share page leaves them out, and the card says so.
+function FleetView({ a, inApp }) {
   const f = a.forecast || {};
   const unit = f.unit || "";
+  const today = workspaceToday();
+  const carried = carriedUseText({ start: f.start_date, today });
+  const returns = f.out_of_warranty != null; // a warranty limit applied: the failures counted are returns
+  // How many units each row stands for, when any stands for more than one.
+  const counted = (a.items || []).some((it) => Number(it.count) > 1);
   return (
     <>
       {f.status === "stale" && (
         <Card className="note">{f.reason || "The linked non-repairable model is unavailable."}</Card>
       )}
       {f.status === "ok" && (
-        <div className="stats">
-          <div className="stat"><div className="k">Expected failures</div><div className="v">{formatNumber(f.expected)}</div></div>
-          <div className="stat"><div className="k">Likely range ({rangeLevelText(f.interval_level ?? "P10–P90")} two-sided)</div><div className="v sm">{formatRange(f.interval?.[0], f.interval?.[1])}</div></div>
-          <div className="stat"><div className="k">Horizon</div><div className="v sm">{f.periods} {f.period_label}</div></div>
-          <div className="stat"><div className="k">Counting</div><div className="v sm">{f.method === "renewals" ? "with replacement" : "first failures"}</div></div>
-        </div>
+        <ResultSummary
+          className="mt-4"
+          stats={[
+            { label: returns ? "Expected warranty returns" : "Expected failures", value: formatNumber(f.expected) },
+            { label: `Likely range (${rangeLevelText(f.interval_level ?? "P10–P90")} two-sided)`, value: formatRange(f.interval?.[0], f.interval?.[1]) },
+            { label: "Horizon", value: `${f.periods} ${f.period_label}` },
+          ]}
+        >
+          {warrantyLeftOutText(f)}
+        </ResultSummary>
+      )}
+      {f.status === "ok" && (
+        <p className="text-muted">
+          {f.model_name ? `Model: ${f.model_name}. ` : ""}
+          Assumes {forecastAssumptions({ settings: a.settings, items: a.items, repairable: a.model_kind === "recurrent", unit, today }).join(" · ")}
+          {f.start_date ? `. From ${formatDate(f.start_date)}` : ""}
+        </p>
+      )}
+      {f.status === "ok" && (f.warnings || []).map((w) => <Callout key={w} tone="warning" role={null}>{w}</Callout>)}
+      {f.status === "ok" && (f.per_period || []).some((v) => v > 0) && (
+        <Card className="mt-4">
+          <h2>Expected {returns ? "returns" : "failures"} per {chartBars(f).word}</h2>
+          <ForecastChart forecast={f} returns={returns} height={300} />
+          <ForecastPeriods forecast={f} returns={returns} />
+        </Card>
+      )}
+      {inApp && f.status === "ok" && (f.strategy?.kind === "age" || f.strategy?.total?.cost) && (
+        <FleetStrategyCard forecast={f} note="Shown here and when printed; the report’s shared link leaves this table out." />
+      )}
+      {f.status === "ok" && f.spares?.status === "ok" && (
+        <Card className="mt-4" data-testid="shared-spares">
+          <h2>Spares: how many to hold</h2>
+          <p className="text-muted">{sparesTermsText(f.spares, f.period_label)}</p>
+          <SparesAnswer forecast={f} />
+        </Card>
       )}
       {(a.items || []).length > 0 && (
         <Card className="mt-4">
           <h2>Items</h2>
-          <table className="table">
+          {carried && <p className="text-muted">{carried}</p>}
+          <ScrollCue className="table-scroll"><table className="table">
             <thead>
               <tr>
                 <th>Item</th>
+                {counted && <th>Units</th>}
                 <th>Current use{unit ? ` (${unit})` : ""}</th>
                 <th>P(failure)</th>
-                <th>Expected failures</th>
+                <th>Expected {returns ? "returns" : "failures"}</th>
               </tr>
             </thead>
             <tbody>
@@ -111,36 +164,15 @@ function FleetView({ a }) {
                 return (
                   <tr key={it.id} className="is-clickable">
                     <td>{it.name}</td>
+                    {counted && <td className="lib-n">{formatCount(it.count ?? 1)}</td>}
                     <td className="lib-n">{formatCount(it.current_use)}</td>
-                    <td className="lib-n">{formatChance(r.prob_any)}</td>
-                    <td className="lib-n">{formatNumber(r.expected)}</td>
+                    <td className="lib-n">{formatFailureChance(r.prob_any)}</td>
+                    <td className="lib-n">{formatNumber(r.expected, { sig: 3 })}</td>
                   </tr>
                 );
               })}
             </tbody>
-          </table>
-        </Card>
-      )}
-      {f.status === "ok" && (f.per_period || []).some((v) => v > 0) && (
-        <Card className="mt-4">
-          <h2>Expected failures per {String(f.period_label || "period").replace(/s$/, "")}</h2>
-          <Plot
-            data={[{
-              type: "bar",
-              x: Array.from({ length: f.periods || 0 }, (_, i) => i + 1),
-              y: f.per_period,
-              marker: { color: ACCENT },
-            }]}
-            layout={{
-              height: 300,
-              bargap: 0.35,
-              xaxis: {
-                title: { text: sentence(f.period_label || "period") },
-                tick0: 1, dtick: Math.max(1, Math.ceil((f.periods || 0) / 12)),
-              },
-              yaxis: { title: { text: "Expected failures" }, rangemode: "tozero" },
-            }}
-          />
+          </table></ScrollCue>
         </Card>
       )}
     </>
@@ -148,7 +180,7 @@ function FleetView({ a }) {
 }
 
 // Exported for Reports' View (a report read inside the app), which renders sections the same way.
-export function Body({ collection, a, token, unlock, framed = false }) {
+export function Body({ collection, a, framed = false, inApp = false }) {
   switch (collection) {
     case "models": {
       // A condition and life model is shared from the models collection too.
@@ -171,6 +203,8 @@ export function Body({ collection, a, token, unlock, framed = false }) {
       );
     case "reliability_predictions":
       return <Card><PredictionResult results={a.results} name={a.name} /></Card>;
+    case "maintainability_predictions":
+      return <Card><MaintainabilityResult result={a.results} /></Card>;
     case "degradation_models": {
       const view = <DegradationResultView results={a.results} name={a.name} />;
       // A shared page: the model frame's tabs; a model in a report: the same
@@ -189,6 +223,8 @@ export function Body({ collection, a, token, unlock, framed = false }) {
           {a.kind === "compare_two" && <CompareResult result={a.results} name={a.name} />}
           {a.kind === "failure_finding" && <FfiResult result={a.results} />}
           {a.kind === "calendar_replacement" && <CalendarReplacementResult result={a.results} />}
+          {a.kind === "overhaul_replace" && <OverhaulReplaceResult result={a.results} name={a.name} />}
+          {a.kind === "release_time" && <ReleaseResult result={a.results} name={a.name} />}
           {a.kind === "demonstration_test" && <DemoTestResult result={a.results} />}
           {a.kind === "sequential_test" && <SequentialResult result={a.results} />}
           {a.kind === "comparison_test" && <ComparisonResult result={a.results} />}
@@ -217,9 +253,9 @@ export function Body({ collection, a, token, unlock, framed = false }) {
         </Card>
       );
     case "fleets":
-      return <FleetView a={a} />;
+      return <FleetView a={a} inApp={inApp} />;
     case "rbds":
-      return <PublicRbd a={a} token={token} unlock={unlock} />;
+      return <PublicRbd a={a} />;
     default:
       return <EmptyState body="This artifact type doesn't have a public view." />;
   }
@@ -353,6 +389,8 @@ export default function PublicArtifact() {
     };
   }, [data]);
 
+  const dates = data ? [figuresDateText(data.collection, data.artifact), shareExpiryText(data.expires_at)].filter(Boolean) : [];
+
   return (
     <div className="landing public-page">
       <header className="landing-nav share-bar">
@@ -365,7 +403,7 @@ export default function PublicArtifact() {
           <Link className="cta cta-solid" to="/login?signup">Create free account</Link>
         )}
       </header>
-      <div className="public-artifact">
+      <main className="public-artifact">
         {error && (
           <EmptyState level={2} title="Link unavailable" body={error} style={{ margin: "3rem auto", maxWidth: 520 }} />
         )}
@@ -373,9 +411,7 @@ export default function PublicArtifact() {
         {!error && !locked && !data && (
           <div style={{ margin: "3rem auto", maxWidth: 520 }}><Loading card /></div>
         )}
-        {data && shareExpiryText(data.expires_at) && (
-          <p className="text-muted sm public-app share-expiry">{shareExpiryText(data.expires_at)}</p>
-        )}
+        {dates.length > 0 && <p className="text-muted sm public-app share-dates">{dates.join(" · ")}</p>}
         {data?.collection === "reports" && (
           <div className="app public-app">
             <ReportView report={data.artifact} sharedBy={data.shared_by} Item={Body} />
@@ -385,49 +421,54 @@ export default function PublicArtifact() {
           // A shared model: the model page's frame, read-only (no actions).
           <ModelFrame
             className="public-app"
-            crumbs={[{ label: `${art(data).kind === "joint" ? "Condition and life model" : KIND_LABEL.models} · shared by ${data.shared_by}` }]}
+            crumbs={[{ label: `${art(data).kind === "joint" ? "Condition and life model" : KIND_LABEL.models} · shared by ${data.shared_by} · view only` }]}
             title={data.artifact.name}
             answer={<ModelAnswer result={art(data).kind === "joint" ? { ...art(data).results, kind: "joint" } : art(data).results}
                                  split={art(data).results?.split || null} />}
             menu={<DownloadPythonItem download={() => downloadPublicModelPython(token, unlock)} />}
           >
-            <Body collection={data.collection} a={data.artifact} token={token} unlock={unlock} framed />
+            <Body collection={data.collection} a={data.artifact} framed />
           </ModelFrame>
         )}
         {data && data.collection === "degradation_models" && (
           // A shared degradation model: the same frame, read-only.
           <ModelFrame
             className="public-app"
-            crumbs={[{ label: `${KIND_LABEL.degradation_models} · shared by ${data.shared_by}` }]}
+            crumbs={[{ label: `${KIND_LABEL.degradation_models} · shared by ${data.shared_by} · view only` }]}
             title={data.artifact.name}
             answer={degradationAnswer(data.artifact.results)}
             menu={<DownloadPythonItem download={() => downloadPublicModelPython(token, unlock)} />}
           >
-            <Body collection={data.collection} a={data.artifact} token={token} unlock={unlock} framed />
+            <Body collection={data.collection} a={data.artifact} framed />
           </ModelFrame>
         )}
         {data && data.collection === "recurrent_models" && (
           // A shared repairable model: the model page's frame, read-only.
           <ModelFrame
             className="public-app"
-            crumbs={[{ label: `${KIND_LABEL.recurrent_models} · shared by ${data.shared_by}` }]}
+            crumbs={[{ label: `${KIND_LABEL.recurrent_models} · shared by ${data.shared_by} · view only` }]}
             title={data.artifact.name}
             answer={recurrentAnswer(art(data).results || {})}
             menu={<DownloadPythonItem download={() => downloadPublicModelPython(token, unlock)} />}
           >
-            <Body collection={data.collection} a={data.artifact} token={token} unlock={unlock} framed />
+            <Body collection={data.collection} a={data.artifact} framed />
           </ModelFrame>
         )}
         {data && data.collection !== "reports" && data.collection !== "models" && data.collection !== "degradation_models" && data.collection !== "recurrent_models" && (
           <div className="app public-app">
             <PageHeader
               title={data.artifact.name}
-              meta={<>{KIND_LABEL[data.collection] || "Analysis"} · shared by {data.shared_by}</>}
-            />
-            <Body collection={data.collection} a={data.artifact} token={token} unlock={unlock} />
+              meta={<>{KIND_LABEL[data.collection] || "Analysis"} · shared by {data.shared_by} · view only</>}
+              menu={data.collection === "rbds" && (
+                <DownloadPythonItem download={() => downloadPublicRbdPython(token, unlock)} title={PYTHON_EXPORT_TIP} />
+              )}
+            >
+              {data.collection === "rbds" && <AnswerLine parts={publicRbdAnswer(data.artifact)} />}
+            </PageHeader>
+            <Body collection={data.collection} a={data.artifact} />
           </div>
         )}
-      </div>
+      </main>
     </div>
   );
 }

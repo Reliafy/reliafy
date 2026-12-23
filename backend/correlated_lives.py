@@ -52,6 +52,12 @@ KEY = "correlated"
 NAME = "Correlated lives (copula)"
 #: The most lives one fit takes (the Gaussian and Student-t copulas take any number).
 MAX_LIVES = 6
+#: The most units drawn on the chart of one life against another (evenly spread through the rows when more).
+MAX_POINTS = 500
+#: The regions drawn on it: the shares of units the fitted model puts inside each.
+REGIONS = (0.5, 0.9)
+#: The comparison's row for lives that don't move together (each life's own fit, no copula).
+UNRELATED = "unrelated"
 
 #: The copula families offered: id -> (SurPyval family, name, how many lives it takes (None: any)).
 FAMILIES = {
@@ -84,6 +90,7 @@ MARGINS = {
     "normal": {"dist": sp.Normal, "name": "Normal"},
 }
 DEFAULT_MARGIN = "weibull"
+#: A life may also ask for ``BEST``: every distribution above fitted to that life on its own, the lowest AIC kept.
 
 #: What a copula's parameters are, in words (the dependence parameter's range differs per family).
 PARAM_WORDS = {
@@ -161,8 +168,9 @@ def clean_options(raw: Any) -> dict:
         raise CorrelatedLivesError("margins must be a distribution id, or a list of one per life.")
     margins = [str(m or DEFAULT_MARGIN).strip().lower() for m in margins]
     for m in margins:
-        if m not in MARGINS:
-            raise CorrelatedLivesError(f"Unknown life distribution '{m}'. Choose one of: {', '.join(MARGINS)}.")
+        if m != BEST and m not in MARGINS:
+            raise CorrelatedLivesError(f"Unknown life distribution '{m}'. Choose best, or one of: "
+                                       f"{', '.join(MARGINS)}.")
     return {"lives": lives, "margins": margins, "copula": copula}
 
 
@@ -270,6 +278,36 @@ def prepare(df: pd.DataFrame, mapping: dict, opts: dict, c_invert: bool = False,
 
 # ---- the fit --------------------------------------------------------------------------
 
+def _best_margins(data: dict, margins: list) -> tuple[list, dict]:
+    """``(margins, compared)``: each life that asks for ``BEST`` given the distribution with the lowest AIC on
+    that life alone (the first of the two stages, so the lowest for the lives together before the copula), and
+    what was tried for it: ``{life: [{"id", "name", "aic", "delta_aic", "chosen"}]}``, lowest first."""
+    kept, compared = list(margins), {}
+    frame = data["frame"]
+    n = frame[data["n_col"]].to_numpy() if data["n_col"] else None
+    for k, margin in enumerate(margins):
+        if margin != BEST:
+            continue
+        x, c = frame[data["x_cols"][k]].to_numpy(dtype=float), frame[data["c_cols"][k]].to_numpy()
+        tried = []
+        for m, entry in MARGINS.items():
+            try:
+                with ignore_warnings():
+                    aic = _aic(entry["dist"].fit(x=x, c=c, n=n))
+            except Exception:  # noqa: BLE001 - a distribution that can't fit this life sits out
+                left_out("correlated_lives._best_margins")
+                aic = None
+            if aic is not None:
+                tried.append({"id": m, "name": entry["name"], "aic": aic})
+        if not tried:
+            raise CorrelatedLivesError(f"No distribution could be fitted to {data['names'][k]} on its own. "
+                                       "Check that column.")
+        tried.sort(key=lambda t: t["aic"])
+        kept[k] = tried[0]["id"]
+        compared[k] = [{**t, "delta_aic": t["aic"] - tried[0]["aic"], "chosen": i == 0} for i, t in enumerate(tried)]
+    return kept, compared
+
+
 def _fit_family(family: str, data: dict, margins: list, unit: Optional[str]):
     entry = FAMILIES[family]
     kwargs = {"x_cols": data["x_cols"], "c_cols": data["c_cols"],
@@ -301,7 +339,7 @@ def fit(df: pd.DataFrame, mapping: dict, raw_options: Any, unit: Optional[str] =
     opts = clean_options(raw_options)
     data = prepare(df, mapping, opts, c_invert, c_map)
     n_lives = len(data["names"])
-    margins = _margins_for(n_lives, opts["margins"])
+    margins, compared = _best_margins(data, _margins_for(n_lives, opts["margins"]))
     label = fitting.surpyval_unit(unit)
     family = opts["copula"]
     comparison = None
@@ -339,7 +377,10 @@ def fit(df: pd.DataFrame, mapping: dict, raw_options: Any, unit: Optional[str] =
             raise
         except Exception as exc:
             raise CorrelatedLivesError(str(exc) or type(exc).__name__) from exc
-    return build_result(model, data, margins, family, opts, caught, comparison, unit)
+    result = build_result(model, data, margins, family, opts, caught, comparison, unit)
+    for k, tried in compared.items():
+        result["lives"][k]["compared"] = tried
+    return result
 
 
 def _margin_block(model, k: int, data: dict, margin_id: str) -> dict:
@@ -460,9 +501,92 @@ def _joint_rows(model) -> list:
     return rows
 
 
+def _unrelated_aic(model) -> Optional[float]:
+    """The AIC with no copula: the lives' own fits, unrelated (a copula's log-likelihood is theirs plus its own)."""
+    try:
+        return _f(sum(float(m.aic()) for m in model.margins))
+    except Exception:  # noqa: BLE001 - no row rather than a wrong one
+        left_out("correlated_lives._unrelated_aic")
+        return None
+
+
+def _with_unrelated(comparison: Optional[list], model, family: str) -> Optional[list]:
+    """The copulas compared, with a row for lives that don't move together, by AIC. A copula chosen by name has
+    only that one beside it."""
+    alone = _unrelated_aic(model)
+    kept = _aic(model)
+    if alone is None or kept is None:
+        return comparison
+    rows = comparison or [{"id": family, "name": FAMILIES[family]["name"], "aic": kept, "delta_aic": 0.0,
+                           "chosen": True}]
+    rows = [*rows, {"id": UNRELATED, "name": "None: lives unrelated", "aic": alone, "delta_aic": alone - kept,
+                    "chosen": False}]
+    return sorted(rows, key=lambda r: (r["aic"] is None, r["aic"] or 0))
+
+
+def _pairs(data: dict) -> dict:
+    """Each unit's lives, for the chart of one life against another: ``{"x": [[...] per life], "running": [[0/1]
+    per life], "units", "drawn"}``. At most ``MAX_POINTS`` rows, evenly spread."""
+    frame = data["frame"]
+    rows = np.arange(len(frame))
+    if len(rows) > MAX_POINTS:
+        rows = np.unique(np.linspace(0, len(frame) - 1, MAX_POINTS).round().astype(int))
+    picked = frame.iloc[rows]
+    return {"x": [[_f(v) for v in picked[c]] for c in data["x_cols"]],
+            "running": [[int(v == 1) for v in picked[c]] for c in data["c_cols"]],
+            "rows": int(len(frame)), "drawn": int(len(rows))}
+
+
+def _regions(model, data: dict, cells: int = 160) -> list:
+    """Two lives: where the fitted model puts ``REGIONS`` of the units, and where it would if the lives were
+    unrelated: ``[{"share", "related", "x", "y"}]``, each outline the density's contour that holds that share
+    (``None`` between its pieces). Empty when the density can't be summed over the chart (a life whose density
+    has no limit at 0), or without contourpy."""
+    if len(model.margins) != 2:
+        return []
+    try:
+        import contourpy
+    except ImportError:  # pragma: no cover - matplotlib brings it
+        return []
+    try:
+        with ignore_warnings():
+            ends = [max(float(np.ravel(m.qf(0.9995))[0]), float(data["frame"][c].max()) * 1.05)
+                    for m, c in zip(model.margins, data["x_cols"])]
+            axes = [(np.arange(cells) + 0.5) * end / cells for end in ends]
+            area = (ends[0] / cells) * (ends[1] / cells)
+            grid = np.array([[a, b] for b in axes[1] for a in axes[0]])
+            joint_pdf = np.asarray(model.pdf(grid), dtype=float).reshape(cells, cells)
+            apart = np.outer(*[np.asarray(m.df(axis), dtype=float).ravel()
+                               for m, axis in zip(reversed(model.margins), reversed(axes))])
+        out = []
+        for related, density in ((True, joint_pdf), (False, apart)):
+            mass = density.ravel() * area
+            if not np.isfinite(mass).all() or abs(mass.sum() - 1.0) > 0.02:
+                continue
+            order = np.sort(density.ravel())[::-1]
+            held = np.cumsum(order) * area
+            lines = contourpy.contour_generator(*axes, density, line_type=contourpy.LineType.Separate)
+            for share in REGIONS:
+                xs: list = []
+                ys: list = []
+                for seg in lines.lines(float(order[int(np.searchsorted(held, share))])):
+                    if xs:
+                        xs.append(None)
+                        ys.append(None)
+                    xs += [float(f"{v:.5g}") for v in seg[:, 0]]
+                    ys += [float(f"{v:.5g}") for v in seg[:, 1]]
+                if xs:
+                    out.append({"share": share, "related": related, "x": xs, "y": ys})
+        return out
+    except Exception:  # noqa: BLE001 - the units alone are drawn, rather than a wrong outline
+        left_out("correlated_lives._regions")
+        return []
+
+
 def _curve(model, data: dict, points: int = 60) -> Optional[dict]:
-    """The joint reliability with every life at the same time t, over the data's range, its lower
-    bound and the product of the lives' own reliabilities: the chance all of them last to t."""
+    """With every life at the same time t, over the data's range: the joint reliability (the chance all of them
+    last to t), its lower bound and the product of the lives' own reliabilities; and the chance every life has
+    failed by t (``all_fail``), its upper bound and the product of the lives' own chances of failure."""
     xs = data["frame"][data["x_cols"]].to_numpy(dtype=float)
     hi = float(np.nanmax(xs)) * 1.1 if xs.size else 1.0
     grid = np.linspace(0.0, hi, points)
@@ -478,9 +602,21 @@ def _curve(model, data: dict, points: int = 60) -> Optional[dict]:
         except Exception:  # noqa: BLE001
             left_out("correlated_lives._curve#2")
             lower = np.full_like(r, np.nan)
-        prod = np.prod([np.asarray(m.sf(grid), dtype=float).ravel() for m in model.margins], axis=0)
+        own = [np.asarray(m.sf(grid), dtype=float).ravel() for m in model.margins]
+        prod = np.prod(own, axis=0)
+        try:
+            fail = np.asarray(model.ff(pts), dtype=float).ravel()
+            fail_upper = np.asarray(model.cb(pts, on="ff", bound="upper", alpha_ci=levels.ALPHA),
+                                    dtype=float).ravel()
+        except Exception:  # noqa: BLE001
+            left_out("correlated_lives._curve#3")
+            fail = fail_upper = None
     clean = lambda a: [_f(v) for v in a]  # noqa: E731
-    return {"x": grid.tolist(), "joint": clean(r), "lower": clean(lower), "independent": clean(prod)}
+    out = {"x": grid.tolist(), "joint": clean(r), "lower": clean(lower), "independent": clean(prod)}
+    if fail is not None:
+        out.update(all_fail=clean(fail), all_fail_upper=clean(fail_upper),
+                   all_fail_independent=clean(np.prod([1.0 - s for s in own], axis=0)))
+    return out
 
 
 def build_result(model, data: dict, margins: list, family: str, opts: dict, caught: list,
@@ -517,6 +653,7 @@ def build_result(model, data: dict, margins: list, family: str, opts: dict, caug
         "copula": _copula_block(model, family),
         "joint": _joint_rows(model),
         "curve": _curve(model, data),
+        "pairs": {**_pairs(data), "regions": _regions(model, data)},
         "gof": gof,
         "maximum": maximum,
         "fit_ok": maximum == "verified",
@@ -525,9 +662,12 @@ def build_result(model, data: dict, margins: list, family: str, opts: dict, caug
         # Kept with a saved model so a refit makes the same fit (the family chosen, not "best").
         "options": {KEY: {"lives": opts["lives"], "margins": margins, "copula": family}},
     }
+    every = bool(comparison)
+    comparison = _with_unrelated(comparison, model, family)
     if comparison:
         result["comparison"] = comparison
-        result["comparison_note"] = "Every family that takes this many lives was fitted; the lowest AIC was kept."
+        result["comparison_note"] = ("Every family that takes this many lives was fitted; the lowest AIC was kept."
+                                     if every else "The copula chosen, beside each life's own fit with no copula.")
     if warnings:
         result["warnings"] = warnings
     if maximum != "verified":

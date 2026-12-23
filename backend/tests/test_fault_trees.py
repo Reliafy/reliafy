@@ -79,7 +79,7 @@ def test_time_based_events_over_time():
 
 
 def test_the_time_to_evaluate_at_is_saved_with_the_tree():
-    """SYS-FTA-01: the time typed in Evaluate at t is kept with the tree, and its analysis (no t given)
+    """The time typed in Running time is kept with the tree, and its analysis (no t given)
     is at that time: UPS (MTBF 100,000 h) OR both channels (MTBF 20,000 h each) at 8,760 h is 0.199."""
     nodes = [_gate("top", "or", ["ups", "both"]), _gate("both", "and", ["a", "b"]),
              _ev("ups", rate=1e-5), _ev("a", rate=5e-5), _ev("b", rate=5e-5)]

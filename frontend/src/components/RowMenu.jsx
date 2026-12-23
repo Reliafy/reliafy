@@ -82,8 +82,13 @@ export default function RowMenu({ items, at, label, anchorId, onChoose, onClose 
     el.style.left = "0px";
     el.style.top = "0px";
     const r = el.getBoundingClientRect();
-    setPos(placeMenu(at, { w: r.width, h: r.height }, { vw: window.innerWidth, vh: window.innerHeight }));
-  }, [at, phone && sub?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    const spot = placeMenu(at, { w: r.width, h: r.height }, { vw: window.innerWidth, vh: window.innerHeight });
+    // Put back here too: placed again at the same spot, React sees no change in the style and would
+    // leave the menu in the corner it was measured in.
+    el.style.left = `${spot.left}px`;
+    el.style.top = `${spot.top}px`;
+    setPos(spot);
+  }, [at.x, at.y, phone && sub?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (pos && !sub) ref.current?.querySelector("[role^='menuitem']")?.focus({ preventScroll: true });

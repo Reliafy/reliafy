@@ -66,3 +66,14 @@ def test_duane_says_how_it_is_fitted_and_matches_crow_amsaa():
     alpha = next(p["value"] for p in duane["params"] if p["name"] == "alpha")
     assert alpha == pytest.approx(crow["beta"], rel=1e-4)
     assert duane["mtbf"] == pytest.approx(crow["mtbf"], rel=1e-4)
+
+
+def test_one_unit_typed_two_ways_is_pointed_out():
+    """412 and SN 00412: two systems to the fit, so twice the hours for one pump's failures."""
+    df = pd.DataFrame({"sn": ["412", "SN 00412", "0407", "419"], "t": [300.0, 700.0, 500.0, 900.0]})
+    r, _ = rec.fit(df, {"i": "sn", "x": "t"}, "hpp", "hours", record_end=1000, gof_test=False)
+    note = next(w["text"] for w in r["warnings"] if w["id"] == "systems_typed_two_ways")
+    assert "“412” and “SN 00412”" in note and "0407" not in note
+    clean = df.assign(sn=["412", "412", "407", "419"])
+    r, _ = rec.fit(clean, {"i": "sn", "x": "t"}, "hpp", "hours", record_end=1000, gof_test=False)
+    assert not any(w["id"] == "systems_typed_two_ways" for w in r.get("warnings") or [])

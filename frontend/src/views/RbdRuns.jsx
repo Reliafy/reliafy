@@ -4,7 +4,7 @@ import { listRbdRunDiagrams, listRbdRuns } from "../api.js";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import { SectionHeader } from "../components/SectionPage.jsx";
 import Chip from "../components/ui/Chip.jsx";
-import { formatDateTime } from "../dates.js";
+import { formatDate, formatDateTime } from "../dates.js";
 import { relativeTime } from "../instrument.js";
 import { availabilityText, byText, keptLine, runtimeText, statusChip, viaText } from "../rbdRuns.js";
 import "../components/RbdRuns.css";
@@ -120,6 +120,7 @@ export default function RbdRuns() {
                 <th className="lib-opt">Method</th>
                 <th className="lib-opt">Runtime</th>
                 <th className="lib-opt">Ran by</th>
+                <th className="lib-opt">Kept until</th>
                 <th><span className="sr-only">Status</span></th>
                 <th><span className="sr-only">Actions</span></th>
               </tr>
@@ -152,6 +153,7 @@ export default function RbdRuns() {
                       {byText(r)}
                       <span className="text-muted sm"> · {viaText(r)}</span>
                     </td>
+                    <td className="lib-opt">{r.kept_until ? formatDate(r.kept_until) : "—"}</td>
                     <td className="rbd-runs-status">
                       {r.status !== "done" && <Chip tone={chip.tone}>{chip.label}</Chip>}
                     </td>

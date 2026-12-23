@@ -130,7 +130,7 @@ def _nonrepairable_body(script: _Script, graph, resolve_model,
     out.append("# found by system_horizon() below — exactly as Reliafy sizes it.")
     out.append(f"T_MAX_CEILING = {_num(t_max)}")
     out.append("GRID_POINTS = 200")
-    out.append("# The Calculator's \"Evaluate at t\" when this was downloaded; None")
+    out.append("# The Calculator's \"Running time\" when this was downloaded; None")
     out.append("# is the default, where the system reliability falls to 90%.")
     out.append("# Change it to rank the blocks at another time.")
     out.append(f"EVALUATE_AT = {_num(evaluate_at) if evaluate_at is not None else 'None'}")
@@ -313,7 +313,7 @@ def main():
     b50 = b_life(rbd, times, system_sf, 0.50, **overrides)
 
     # The time the importance measures are read at: the Calculator's
-    # "Evaluate at t" when one was typed (EVALUATE_AT), else Reliafy's
+    # "Running time" when one was typed (EVALUATE_AT), else Reliafy's
     # default, when the system reliability falls to 90%.
     t_rep = (EVALUATE_AT if EVALUATE_AT is not None
              else default_time(rbd, times, system_sf, **overrides))

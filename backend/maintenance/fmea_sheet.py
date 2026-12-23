@@ -34,7 +34,7 @@ HEADER = [
     "Time unit", "Rate source", "Mode ratio", "Loss probability", "Operating time", "Mode criticality",
     "Severity class",
     "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found", "Evidence check",
-    "Failure mode notes",
+    "Failure mode notes", "Evidence", "What the evidence shows",
 ]
 SHEET = "FMECA"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -87,7 +87,8 @@ def _scores(m: dict) -> list:
         _AP.get(m.get("ap") or "", ""), m.get("action") or "", m.get("action_owner") or "", m.get("action_due") or "",
         (m.get("action_status") or "").replace("_", " "), _rate(m), m.get("time_unit") or "",
         _rate_source(m), m.get("mode_ratio"), m.get("loss_probability"), m.get("operating_time"),
-        m.get("cm"), m.get("severity_class") or "",
+        # A product of four figures: 0.012, not the 0.012000000000000002 of floating point.
+        m.get("cm") if m.get("cm") is None else float(f"{m['cm']:.6g}"), m.get("severity_class") or "",
     ]
 
 
@@ -101,9 +102,26 @@ def _interval_cells(x: dict, unit) -> list:
     return [said, x.get("interval") if x.get("interval") is not None else "", (unit or "") if x.get("interval") else ""]
 
 
+# The columns that are the RCM's, left out for an account with the FME(C)A alone (fmea_read.py).
+RCM_COLUMNS = frozenset((
+    "Function notes", "Performance standard", "Standard notes", "Standard working", "Functional failure notes",
+    "Caused by (below)", "Consequence", "Decision", "Run-to-failure basis", "Task", "How often",
+    "Interval", "Interval unit", "On found", "Evidence check", "Failure mode notes", "Evidence", "What the evidence shows",
+))
+
+
 def rows(worksheet: dict) -> list[list]:
     """The header and one row per failure mode of a resolved RCM read
-    (rcm_graph.resolve over Maintenance.rcm_worksheet)."""
+    (rcm_graph.resolve over Maintenance.rcm_worksheet); of the FME(C)A alone
+    (fmea_read.fmea_only), without the RCM's columns."""
+    out = _rows(worksheet)
+    if not worksheet.get("fmea_only"):
+        return out
+    kept = [i for i, h in enumerate(HEADER) if h not in RCM_COLUMNS]
+    return [[row[i] for i in kept] for row in out]
+
+
+def _rows(worksheet: dict) -> list[list]:
     out = [list(HEADER)]
     blank_scores = [""] * len(_scores({}))
     path: list[str] = []
@@ -138,6 +156,8 @@ def rows(worksheet: dict) -> list[list]:
                 (_LINKED.get(d.get("evidence_kind"), "Linked") if status == "linked" else _STATUS.get(status, status))
                 if status and status != "unevidenced" else "",
                 (m or {}).get("notes") or "",
+                # What's linked to the decision and what it shows, as the RCM tab's columns say them.
+                d.get("artifact_name") or "", d.get("summary") or d.get("reason") or "",
             ]
 
         def task_row(fn, fail, m, t) -> list:
@@ -146,7 +166,7 @@ def rows(worksheet: dict) -> list[list]:
                 (fail or {}).get("text") or "", "", _caused_by(fail or {}), m.get("text") or "", "", "", *blank_scores,
                 _OUTCOME.get(t.get("outcome") or (m.get("decision") or {}).get("outcome") or "", ""), "",
                 t.get("text") or t.get("name") or "", *_interval_cells(t, t.get("unit")), t.get("on_found") or "",
-                "", "",
+                "", "", "", "",
             ]
 
         def mode_rows(fn, fail, m) -> None:
@@ -175,7 +195,7 @@ def rows(worksheet: dict) -> list[list]:
                     out.append([where, fn.get("text") or "", (first and i == 0 and fn.get("notes")) or "",
                                 st.get("text") or "", st.get("notes") or "",
                                 "", "", "", "", "", "", "",
-                                *blank_scores, "", "", "", "", "", "", "", ""])
+                                *blank_scores, "", "", "", "", "", "", "", "", "", ""])
             for m in fn.get("modes") or []:  # directly under the function: no functional failure yet
                 mode_rows(fn, None, m)
             if not fn.get("failures") and not fn.get("modes") and not fn.get("standards"):

@@ -6,6 +6,9 @@
 
 import { Link } from "react-router-dom";
 import { formatDate } from "../dates.js";
+import { formatNumber } from "../format.js";
+import { figuresDateText } from "../sharedRows.js";
+import { publicEvalTime, timeWasChosen } from "../rbdCalcText.js";
 
 import Card from "../components/ui/Card.jsx";
 const fmtDate = (iso) => (iso && formatDate(iso, { long: true })) || null;
@@ -17,6 +20,20 @@ export function Paragraphs({ text, className }) {
     <div className={className}>
       {parts.map((p, i) => <p key={i}>{p}</p>)}
     </div>
+  );
+}
+
+// Read in the app, a diagram with no time set here and none of its own says so, and where to set it:
+// its reader sees the lives first, and a reliability at a time nobody chose after them.
+function ReadAt({ s }) {
+  const a = s.artifact;
+  if (s.collection !== "rbds" || timeWasChosen(a?.evaluated_at) || !a?.analysis?.system?.sf || a.analysis.kind === "repairable" || a.analysis.any_time) return null;
+  const t = publicEvalTime(null, a.analysis.time);
+  return (
+    <p className="text-muted sm mt-2 mb-0 report-open">
+      No time was chosen for its reliability, so the lives come first and the reliability is
+      at {formatNumber(t)} {String(a.graph?.unit || "").toLowerCase()}, the middle of its chart. Set the time your reader needs under Edit.
+    </p>
   );
 }
 
@@ -40,13 +57,15 @@ export default function ReportView({ report, sharedBy, Item, openPath = null }) 
         <section className="report-section" key={`${s.collection}-${i}`} aria-labelledby={`report-s${i}`}>
           <div className="report-section-head">
             <div className="report-section-kind text-muted sm">
-              {s.kind}
+              {/* The report shows each item as it is now, so its reader sees when that last moved. */}
+              {[s.kind, figuresDateText(s.collection, s.artifact)].filter(Boolean).join(" · ")}
               {openPath && openPath(s) && (
-                <> · <Link className="link quiet sm report-open" to={openPath(s)}>Open ›</Link></>
+                <span className="report-open"> · <Link className="link quiet sm" to={openPath(s)}>Open ›</Link></span>
               )}
             </div>
             <h2 id={`report-s${i}`}>{s.name || "Unavailable item"}</h2>
             <Paragraphs text={s.note} className="report-text" />
+            {openPath && openPath(s) && <ReadAt s={s} />}
           </div>
           {s.artifact ? (
             <Item collection={s.collection} a={s.artifact} />

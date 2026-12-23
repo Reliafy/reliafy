@@ -2,11 +2,8 @@
 // so a rename keeps them. Groups of links, each { label, items: [{ key, text, to }] }, empty ones
 // left out. `uses` is GET /api/models/:id/used-in.
 import { explorerPath } from "./assetTree.js";
+import { ANALYSIS_KINDS } from "./analysisKinds.js";
 
-const KIND = {
-  optimal_replacement: "Optimal replacement", failure_finding: "Failure finding", compare_two: "Two-model comparison",
-  calendar_replacement: "Shutdown calendar", overhaul_replace: "Overhaul and replace",
-};
 
 export function usedInGroups(uses) {
   if (!uses) return [];
@@ -19,7 +16,7 @@ export function usedInGroups(uses) {
       text: p.top && p.top !== p.name ? `${p.name} (${p.top})` : p.name })) },
     { label: "Fleet forecasts", items: (uses.fleets || []).map((f) => ({ key: `fleet-${f.id}`, to: `/forecasts/${f.id}`, text: f.name })) },
     { label: "Saved analyses", items: (uses.analyses || []).map((a) => ({
-      key: `sa-${a.id}`, to: `/strategy/analyses/${a.id}`, text: KIND[a.kind] ? `${a.name} (${KIND[a.kind]})` : a.name })) },
+      key: `sa-${a.id}`, to: `/strategy/analyses/${a.id}`, text: ANALYSIS_KINDS[a.kind] ? `${a.name} (${ANALYSIS_KINDS[a.kind]})` : a.name })) },
   ];
   return groups.filter((g) => g.items.length);
 }

@@ -280,3 +280,69 @@ def test_gaps_between_failures_read_as_times_are_named():
     df["hours"] = df.hours_since_previous
     payload, _ = rec.fit(df, {"x": "hours", "one_stream": True}, "crow_amsaa", "hours", gof_test=False)
     assert not any(w["id"] == "gaps_as_times" for w in payload.get("warnings") or [])
+
+
+# ---------------------------------------------------------------------------
+# What the other growth models say, beside the chosen one
+# ---------------------------------------------------------------------------
+
+def test_other_growth_models_give_their_own_figures(go):
+    """Each other growth model on the same data, closest AIC first, with the figures its own fit gives."""
+    others = go["faults"]["others"]
+    own_aic = next(g["value"] for g in go["gof"] if g["id"] == "aic")
+    assert {o["id"] for o in others} == {"yamada_delayed_s", "inflection_s", "musa_okumoto"}
+    fitted = [o for o in others if o.get("params")]
+    assert [o["aic"] for o in fitted] == sorted(o["aic"] for o in fitted)
+    for o in fitted:
+        alone, _ = rec.fit(_defects(), MAPPING, o["id"], "Hours", record_end=T_END, gof_test=False, others=False)
+        assert o["delta"] == pytest.approx(next(g["value"] for g in alone["gof"] if g["id"] == "aic") - own_aic)
+        if o["id"] == "musa_okumoto":
+            assert "remaining" not in o  # it has no total number of faults
+            continue
+        assert o["remaining"] == pytest.approx(alone["faults"]["remaining"])
+        assert o["found_by"] == pytest.approx(alone["faults"]["to_share"]["at"])
+    # The candidates of a Fit best carry their own figures: the others are worked out once, for the model kept.
+    assert "others" not in rec.fit(_defects(), MAPPING, "goel_okumoto", "Hours", record_end=T_END, gof_test=False,
+                                   others=False)[0]["faults"]
+
+
+def test_more_testing_has_the_range_of_its_time(go):
+    to = go["faults"]["to_share"]
+    assert to["more_ci"] == pytest.approx([max(0.0, v - T_END) for v in to["ci"]])
+    assert to["more_ci"][0] <= to["more"] <= to["more_ci"][1]
+
+
+def test_release_time_in_weeks_and_by_the_other_models():
+    """The release time by another model is the one its own fit gives; weeks are the testing still to do
+    over the testing done in a week."""
+    from backend import recurrent_software as software
+
+    payload, cache_id = rec.fit(_defects(), MAPPING, "goel_okumoto", "Hours", record_end=T_END, gof_test=False)
+    live = rec.get_live(cache_id)
+    costs = {"test_cost": 50, "fix_cost": 200, "field_cost": 5000}
+    plan = software.release_plan(live, **costs, data_end=T_END, per_week=40, others=payload["faults"]["others"])
+    assert plan["weeks"]["more"] == pytest.approx(plan["more"] / 40)
+    assert plan["weeks"]["ci"] == pytest.approx([max(0.0, v - T_END) / 40 for v in plan["ci"]])
+    by_id = {o["id"]: o for o in plan["others"]}
+    assert "musa_okumoto" not in by_id  # its failures never stop: no answer without an end of use
+    timed = [o for o in by_id.values() if o.get("time") is not None]
+    assert timed
+    for o in timed:
+        _, cache_id = rec.fit(_defects(), MAPPING, o["id"], "Hours", record_end=T_END, gof_test=False, others=False)
+        alone = software.release_plan(rec.get_live(cache_id), **costs, data_end=T_END)
+        assert (o["time"], o["cost"], o["left"]) == pytest.approx(
+            (alone["time"], alone["cost"], alone["at_release"]["left"]), rel=1e-6)
+    plain = software.release_plan(live, **costs, data_end=T_END)
+    assert plain["weeks"] is None and plain["others"] == []
+    with pytest.raises(rec.FitError, match="testing done in a week"):
+        software.release_plan(live, **costs, data_end=T_END, per_week=0)
+
+
+@pytest.mark.parametrize("model", ["goel_okumoto", "inflection_s", "crow_amsaa"])
+def test_a_failure_at_time_0_is_refused_in_plain_words(model):
+    """What to do about it, not the library's words for it."""
+    df = pd.DataFrame({"x": [0.0, 5, 12, 30, 70, 140]})
+    with pytest.raises(rec.FitError, match="A failure is at time 0, and .+ needs every failure at a time above 0") as said:
+        rec.fit(df, {"x": "x", "one_stream": True}, model, "Hours", record_end=200, gof_test=False)
+    assert "support" not in str(said.value) and "likelihood" not in str(said.value)
+    rec.fit(df, {"x": "x", "one_stream": True}, "hpp", "Hours", record_end=200, gof_test=False)  # as it says

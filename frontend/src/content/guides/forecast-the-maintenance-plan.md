@@ -22,6 +22,15 @@ shows the spares, the labour hours (planned plus corrective) and the costs
 (planned, corrective and spares) by period, each with its 90% two-sided range.
 Nothing is saved.
 
+A life in km, cycles or landings goes on dates the same way as one in hours: by
+the use its operating plan gives (**Other use**: *About 3,220 km a week*), else
+by the rate its counter's readings show. With neither, the forecast says which
+positions it left out, and what to set. A replacement task that goes by km isn't
+counted against a life in km yet, and is listed as not counted.
+
+Opened on a whole fleet, the lines add up every position below it, up to 1,000;
+past that the page says so. Several hundred lives take up to a minute to work out.
+
 See [Quick forecasts: spares, labour hours and costs](/guides/forecast-tools).
 
 The table's **Next due** column says when each task is next due, only when

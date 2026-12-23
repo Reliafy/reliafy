@@ -126,7 +126,7 @@ from backend.services.rbd_analysis.simulation import (
 )
 from backend.services.rbd_analysis.exact import (
     window_mean_exact_ok, window_routes, _window_exact, EXACT_POINTS, EXACT_EARLY_POINTS, EXACT_AUTO_MAX_BLOCKS,
-    EXACT_MAX_BLOCKS, EXACT_WINDOW_MEAN_MAX_BLOCKS, _EXACT_ROUTE_KEYS, _OVER_TIME_OK, PHASES_HELD, count_blocks,
+    EXACT_MAX_BLOCKS, EXACT_WINDOW_MEAN_MAX_BLOCKS, _EXACT_ROUTE_KEYS, _OVER_TIME_OK, phases_held, count_blocks,
     exact_deferral, _priced, _routes_summary, _availability_routes, _is_ccf_identity_refusal,
     _CCF_IDENTITY_REFUSALS, common_cause_left_out, NO_STOPPAGE_PINNED, _SIMULATE_TAIL, _stoppage_reason,
     no_stoppage, _exact_grid, availability_at_times, _PEAK_TESTS, _test_times, _safety_pfd_at, exact_availability,

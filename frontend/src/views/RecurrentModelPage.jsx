@@ -17,6 +17,7 @@ import { recurrentAnswer, recurrentTabs } from "../recurrentResults.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import { AddToLibraryDialog } from "../components/LibraryParts.jsx";
 import ProTag from "../components/ProTag.jsx";
+import { usePageGuide } from "../components/HelpButton.jsx";
 import FromLibrary from "../components/FromLibrary.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
@@ -33,6 +34,7 @@ export default function RecurrentModelPage() {
   // Not on this list (404): ModelNotFound looks in the others.
   const [missing, setMissing] = useState(false);
   const [tab, setTab] = useTabParam();
+  usePageGuide("recurrent-events"); // the top bar's "?"
 
   useEffect(() => {
     setModel(null);
@@ -76,7 +78,10 @@ export default function RecurrentModelPage() {
       menu={model && (
         <>
           <DownloadPythonItem download={() => downloadModelPython("recurrent", model.id)} onError={setError} />
-          {!model.read_only && <button className="ovm-item" onClick={onRename}>Rename</button>}
+          {model.dataset_id && !paramsOnly && (
+            <button type="button" className="ovm-item" onClick={() => navigate(`/models/recurrent/new?from=${encodeURIComponent(model.id)}`)}>Fit another model</button>
+          )}
+          {!model.read_only && <button className="ovm-item" onClick={onRename}>Rename…</button>}
           <button type="button" className="ovm-item" onClick={() => setAdding(true)}>Add to library… <ProTag /></button>
           <button className="ovm-item danger" onClick={onDelete}>
             {model.read_only ? "Remove from my view" : "Delete"}

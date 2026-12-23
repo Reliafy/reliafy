@@ -18,7 +18,8 @@ export default function StrategyCompare() {
     >
       <p className="text-muted">
         One file with a column saying which group each unit is in? Open it in <Link to="/data">Data</Link> and
-        use Compare groups: it tests every group at once.
+        use Compare groups: it tests every group at once. Repairable models (growth and software reliability) aren&rsquo;t
+        listed here: <Link to="/models/recurrent/new">Fit best</Link> ranks them on the same data.
       </p>
       <Card>
         <CompareTwoModels />

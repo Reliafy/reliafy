@@ -79,3 +79,62 @@ def test_end_of_test_and_costs_read_the_words_too():
     df = df.assign(cost=[10] * 8)
     costs = recurrent_systems.system_costs(df, {**MAPPING, "cost": "cost"})
     assert sum(s["failures"] for s in costs["systems"]) == 6
+
+
+@pytest.fixture()
+def client(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import mongomock
+
+    from backend import config, db
+    from backend.auth import get_current_user
+    from backend.main import app
+
+    monkeypatch.setattr(config, "AUTH_DISABLED", False)
+    monkeypatch.setattr(config, "BILLING_ENABLED", False)
+    monkeypatch.setattr(db, "_db", mongomock.MongoClient()["reliafy_test"])
+    monkeypatch.setattr(db, "_simulated", True)
+    app.dependency_overrides[get_current_user] = lambda: {"uid": "log-owner", "email": "log-owner@x.org", "name": "L"}
+    try:
+        yield TestClient(app)
+    finally:
+        app.dependency_overrides.clear()
+
+
+def _numbers(results):
+    return [p["value"] for p in results["params"]] + [results["n_events"]]
+
+
+def test_the_readings_meanings_are_used_for_words_and_for_1_as_a_failure(client):
+    """A log whose words only the person can read ("popped", "shift over"), or with 1 = a failure: the same
+    model as the codes, in the preview, the saved model, a projection-free refit and the script."""
+    def table(status):
+        return _frame(status).to_csv(index=False).encode()
+
+    def post(path, status, **extra):
+        r = client.post(path, data={**MAPPING, "model": "crow_amsaa", "unit": "hours", "name": "Log", **extra},
+                        files={"file": ("log.csv", table(status), "text/csv")})
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    want = _numbers(post("/api/recurrent/fit", CODES)["results"])
+    own = ["popped", "popped", "popped", "shift over"] * 2
+    for status, extra in ((own, {"c_map": '{"popped": 0, "shift over": 1}'}), ([1 - c for c in CODES], {"c_invert": "true"})):
+        assert _numbers(post("/api/recurrent/fit", status, **extra)["results"]) == pytest.approx(want)
+        saved = post("/api/recurrent/models", status, **extra)
+        assert _numbers(saved["results"]) == pytest.approx(want)
+        kept = saved["spec"]["mapping"]
+        assert kept[next(iter(extra))]
+        # A new fit from the dataset starts with the same meanings.
+        again = client.get(f"/api/datasets/{saved['dataset_id']}").json()["last_recurrent_mapping"]["mapping"]
+        assert again[next(iter(extra))] == kept[next(iter(extra))]
+        script = client.get(f"/api/recurrent/models/{saved['id']}/export.py")
+        assert script.status_code == 200, script.text
+        compile(script.text, "log.py", "exec")
+    bad = client.post("/api/recurrent/fit", data={**MAPPING, "c_map": '{"popped": 7}'},
+                      files={"file": ("log.csv", table(own), "text/csv")})
+    assert bad.status_code == 422 and "c_map" in bad.json()["detail"]
+    # Without a meaning the words are still refused by name.
+    odd = client.post("/api/recurrent/fit", data={**MAPPING}, files={"file": ("log.csv", table(own), "text/csv")})
+    assert odd.status_code == 422 and "popped" in odd.json()["detail"]

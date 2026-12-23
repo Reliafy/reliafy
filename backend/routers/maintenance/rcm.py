@@ -14,18 +14,23 @@ from backend.maintenance.service import Invalid, Maintenance, NotFound
 from backend.services import access as access_service
 from backend.services.access import AccessCtx, get_access
 from backend.errors import client_message
-from backend.routers.maintenance._base import maintenance, maintenance_write, remove_function, router, _run
+from backend.routers.maintenance._base import (
+    maintenance, maintenance_write, remove_function, router, tree_maintenance, tree_maintenance_write, _run,
+)
 
 
 # ---- a position's RCM: functions, functional failures, decisions ------------------------
 
 def _rcm_read(session, ctx: AccessCtx, fn, *args, m: Maintenance | None = None) -> JSONResponse:
     """A read of the RCM with the evidence checked as the reader sees it (with ``m``, each failure
-    mode's failure rate and where it came from: rcm_graph.with_rate)."""
-    from backend.maintenance import rcm_graph
+    mode's failure rate and where it came from: rcm_graph.with_rate). An account without the rest
+    of Maintenance reads the FME(C)A alone (fmea_read.py)."""
+    from backend.maintenance import fmea_read, rcm_graph
 
     def go():
         out = fn(*args)
+        if m is not None and not m.cmms:
+            return fmea_read.fmea_only(out)
         if "positions" in out:
             return rcm_graph.resolve(session, out, ctx.read_owners, ctx.hidden, m=m)
         return rcm_graph.mode_status(session, out, ctx.read_owners, ctx.hidden, m=m)
@@ -34,12 +39,14 @@ def _rcm_read(session, ctx: AccessCtx, fn, *args, m: Maintenance | None = None) 
 
 @router.get("/rcm")
 def workspace_rcm(within: str | None = None, rollup_only: bool = False, session=Depends(get_session),
-                  ctx: AccessCtx = Depends(get_access), m: Maintenance = Depends(maintenance)) -> JSONResponse:
+                  ctx: AccessCtx = Depends(get_access), m: Maintenance = Depends(tree_maintenance)) -> JSONResponse:
     """Every position's RCM (those with any), for the asset tree's RCM tab, with each
     decision's evidence check as the reader sees it. within: one asset's alone (a
     position, or a place: everything the Explorer opened on it shows). rollup_only:
     the whole rollup alone, {rollup} (Home's counts), the same numbers without every
     position's worksheet."""
+    if rollup_only and not m.cmms:  # counts of decisions: the rest of Maintenance's
+        return JSONResponse(status_code=404, content={"detail": "Not found."})
     if rollup_only:
         return _run(lambda: {"rollup": rcm_rollup(session, ctx, m, within or None)})
     return _rcm_read(session, ctx, m.rcm_all, within or None, m=m)
@@ -57,7 +64,7 @@ def rcm_rollup(session, ctx: AccessCtx, m: Maintenance, within: str | None = Non
 
 @router.get("/positions/{position_id}/rcm")
 def position_rcm(position_id: str, scope: str = "below", session=Depends(get_session),
-                 ctx: AccessCtx = Depends(get_access), m: Maintenance = Depends(maintenance)) -> JSONResponse:
+                 ctx: AccessCtx = Depends(get_access), m: Maintenance = Depends(tree_maintenance)) -> JSONResponse:
     """The position's RCM from the graph (scope below: it and everything inside it; this: it alone):
     functions › functional failures › failure modes, each mode's decision, task and evidence check."""
     return _rcm_read(session, ctx, m.rcm_worksheet, position_id, scope, m=m)
@@ -65,16 +72,18 @@ def position_rcm(position_id: str, scope: str = "below", session=Depends(get_ses
 
 @router.get("/positions/{position_id}/fmea.xlsx")
 def position_fmea_xlsx(position_id: str, scope: str = "below", session=Depends(get_session),
-                       ctx: AccessCtx = Depends(get_access), m: Maintenance = Depends(maintenance)) -> Response:
+                       ctx: AccessCtx = Depends(get_access), m: Maintenance = Depends(tree_maintenance)) -> Response:
     """The position's FME(C)A as an Excel workbook (scope below: it and everything inside it; this:
     it alone): one row per failure mode with its scores, action priority and criticality, the
     columns named as the worksheet import reads them, so the file imports again."""
     from urllib.parse import quote
 
-    from backend.maintenance import fmea_sheet, rcm_graph
+    from backend.maintenance import fmea_read, fmea_sheet, rcm_graph
 
     try:
-        sheet = rcm_graph.resolve(session, m.rcm_worksheet(position_id, scope), ctx.read_owners, ctx.hidden, m=m)
+        sheet = m.rcm_worksheet(position_id, scope)
+        sheet = rcm_graph.resolve(session, sheet, ctx.read_owners, ctx.hidden, m=m) if m.cmms \
+            else fmea_read.fmea_only(sheet)
     except NotFound:
         return JSONResponse(status_code=404, content={"detail": "Not found."})
     except Invalid as err:
@@ -88,11 +97,15 @@ def position_fmea_xlsx(position_id: str, scope: str = "below", session=Depends(g
 
 
 @router.post("/positions/{position_id}/functions")
-def add_function(position_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def add_function(position_id: str, body: dict = Body(...),
+                 m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """A function with its performance standard and its notes and rationale (which hold
     the working behind the standard; standard_basis, deprecated, is added to them)."""
-    return _run(m.add_function, position_id, body.get("text"), body.get("standard", ""),
-                standard_basis=body.get("standard_basis", ""), notes=body.get("notes"))
+    from backend.maintenance.fmea_read import answer, words_only
+
+    return _run(lambda: answer(m, m.add_function(
+        position_id, words_only(m, body).get("text"), body.get("standard", ""),
+        standard_basis=body.get("standard_basis", ""), notes=body.get("notes"))))
 
 
 @router.get("/functions/{function_id}")
@@ -103,27 +116,40 @@ def get_function(function_id: str, m: Maintenance = Depends(maintenance)) -> JSO
 
 @router.patch("/functions/{function_id}")
 def update_function(function_id: str, body: dict = Body(...),
-                    m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+                    m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """text, standard or notes (its rationale and the working behind the standard; standard_basis,
     deprecated, is added to them); "" clears one."""
-    return _run(m.update_function, function_id, body.get("text"), body.get("standard"),
-                body.get("standard_basis"), notes=body.get("notes"))
+    from backend.maintenance.fmea_read import answer, words_only
+
+    return _run(lambda: answer(m, m.update_function(
+        function_id, words_only(m, body).get("text"), body.get("standard"), body.get("standard_basis"),
+        notes=body.get("notes"))))
 
 
 @router.delete("/functions/{function_id}")
 def delete_function(function_id: str, cascade: bool = False, dry_run: bool = False,
-                    m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+                    m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """Delete a function and its functional failures (their failure modes stay, unassigned)
     and the documents on it. cascade: everything under it goes too (POST /rcm/{id}/restore
     undoes it); dry_run: only count what that would take."""
-    return _run(remove_function, m, function_id, cascade, dry_run)
+    from backend.maintenance.fmea_read import check_delete
+
+    def go():
+        check_delete(m, "function", function_id)
+        return remove_function(m, function_id, cascade, dry_run)
+    return _run(go)
 
 
 @router.post("/rcm/{root_id}/restore")
-def restore_rcm(root_id: str, m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def restore_rcm(root_id: str, m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """Undo the latest delete with cascade of a function, performance standard, functional failure
     or failure mode (root_id: the one deleted): everything it took comes back."""
-    return _run(m.restore_rcm, root_id)
+    from backend.maintenance.fmea_read import check_restore
+
+    def go():
+        check_restore(m, root_id)
+        return m.restore_rcm(root_id)
+    return _run(go)
 
 
 @router.post("/functions/{function_id}/failures")
@@ -214,7 +240,7 @@ def unlink_functional_failure_cause(ff_id: str, cause_id: str,
 
 @router.post("/failure-modes/{mode_id}/assign")
 def assign_failure_mode(mode_id: str, body: dict = Body(...),
-                        m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+                        m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """Under one of its position's functional failures (functional_failure_id), directly under one of its
     functions (function_id, no functional failure between), or none (both null)."""
     return _run(m.assign_failure_mode, mode_id, body.get("functional_failure_id"), body.get("function_id"))
@@ -320,10 +346,15 @@ def failure_mode_costs(mode_id: str, m: Maintenance = Depends(maintenance)) -> J
 
 @router.delete("/failure-modes/{mode_id}")
 def retire_failure_mode(mode_id: str, cascade: bool = False, dry_run: bool = False,
-                        m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+                        m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """Delete it from the position's RCM, with its task (failures recorded against it keep it).
     cascade: recorded so POST /rcm/{id}/restore brings it back with its tasks and their links."""
-    return _run(m.retire_failure_mode, mode_id, cascade, dry_run)
+    from backend.maintenance.fmea_read import check_delete
+
+    def go():
+        check_delete(m, "failure_mode", mode_id)
+        return m.retire_failure_mode(mode_id, cascade, dry_run)
+    return _run(go)
 
 
 @router.post("/failure-modes/{mode_id}/move")

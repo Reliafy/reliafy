@@ -77,13 +77,14 @@ export const EXPLORER_SIGNALS_TAB = false;
 // (maintenanceRedirect turns its ?package=, ?task= and ?mview= into the table's own).
 export const EXPLORER_LSA_TAB = false;
 
-// The asset tree and failure reports are open to every account (Derryn, 12 Dec 2026); the rest of
-// Maintenance (tasks, packages, strategy, RCM, measurements, models, operations, stock) stays with
-// the accounts allowed it. Without it, a row has Summary and Failure reports alone. Set once the
+// The asset tree and failure reports are open to every account (Derryn, 12 Dec 2026), and FME(C)A
+// scoring (22 Dec 2026); the rest of Maintenance (tasks, packages, strategy, RCM, measurements,
+// models, operations, stock) stays with the accounts allowed it. Without it, a row has Summary,
+// FME(C)A and Failure reports alone, and the FME(C)A tab nothing of the RCM's. Set once the
 // app knows (RolesProvider, from GET /api/maintenance/access); until then nothing is hidden, so an
 // address naming another tab isn't turned to Summary before the answer.
 let cmmsOn = true;
-export const TREE_ONLY_TABS = new Set(["summary", "reports"]);
+export const TREE_ONLY_TABS = new Set(["summary", "fmea", "reports"]);
 export function setExplorerCmms(on) {
   cmmsOn = on !== false;
 }
@@ -188,6 +189,18 @@ export const TABS = [
 // The tabs on offer now (the hidden ones left out): the one search lists them as places to go.
 export const OFFERED_TABS = TABS.filter(offered);
 const BY_ID = new Map(OFFERED_TABS.map((t) => [t.id, t]));
+
+// Assets' line when the Explorer was opened with no asset in its address (a search for one of its
+// tabs): the tab asked for by name, and how to get to one that only an item class has. `carry`: the
+// query it was opened with.
+export function pickAssetText(carry) {
+  const tab = BY_ID.get(new URLSearchParams(carry || "").get("tab"));
+  const pick = "Pick an asset to open it in the Explorer";
+  if (!tab || tab.id === "summary") return `${pick}. Each asset opens on its own.`;
+  if (tab.kinds.includes("pos")) return `${pick}, on its ${tab.label} tab.`;
+  return `${pick}. ${tab.label} is a tab on an item class: arrange the asset by Classes and pick one.`
+    + (tab.id === "spares" ? " To size spares from a saved life, use Forecasts." : "");
+}
 export const DEFAULT_TAB = "summary";
 
 // Earlier tab ids and the tab they open now (Derryn, 9 Nov 2026: Packages became
@@ -295,7 +308,7 @@ export function shownTab(wanted, row) {
 
 // Does the row's panel have a tab bar? With two tabs or more, and with one that isn't Summary
 // (an item class's Condition monitoring): a row with Summary alone has none. That's only a group
-// made for the arrangement ("No home yet", "No class", "Elsewhere"): a position above a place's
+// made for the arrangement ("No home yet", "No item class", "Elsewhere"): a position above a place's
 // positions is a group in the tree but a position in the panel (assetTree.js panelRow), with
 // every tab a position has.
 export function hasTabBar(row) {

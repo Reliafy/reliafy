@@ -415,7 +415,7 @@ def _with_conversion(result: dict, decision: dict, evidence_unit, amount=None) -
     from backend.services import running_clock
 
     try:
-        amount = float(amount) if amount is not None else None
+        amount = _as_shown(amount) if amount is not None else None
     except (TypeError, ValueError):
         amount = None
     note = running_clock.note(conv, amount if conv.get("clock") is not None else None, "task interval", "evidence")
@@ -1379,6 +1379,12 @@ def _check_randomness(model) -> dict:
             "reason": "No confidence interval on β — re-save the model to compute it."}
 
 
+def _as_shown(value) -> float:
+    """An interval at the 3 figures the analysis' own page and the task show it at (5,650 h, not the
+    5,649 h of a whole number of hours beside them)."""
+    return float(f"{float(value):.3g}")
+
+
 def _check_replacement(analysis, want_beneficial: bool, conv: dict | None = None) -> dict:
     """Evidence check against a saved optimal-replacement analysis. ``conv``: the analysis's
     unit converted to the task's, so its interval is also given in the task's unit."""
@@ -1395,7 +1401,7 @@ def _check_replacement(analysis, want_beneficial: bool, conv: dict | None = None
         if conv is not None and t is not None:
             also = f", about {fmt_num(float(t) * conv['factor'])} {unit_in_text(conv['to'])}"
         return {"status": "supported",
-                "summary": f"Optimal interval ≈ {fmt_num(t)}{unit}{also} ({savings:.0%} saving vs run-to-failure)."}
+                "summary": f"Optimal interval ≈ {fmt_num(_as_shown(t))}{unit}{also} ({savings:.0%} saving vs run-to-failure)."}
     if not beneficial and not want_beneficial:
         return {"status": "supported",
                 "summary": "Preventive replacement shows no cost benefit — run-to-failure is optimal."}
@@ -1403,7 +1409,7 @@ def _check_replacement(analysis, want_beneficial: bool, conv: dict | None = None
         t = r.get("optimal_time")
         savings = r.get("savings") or 0
         return {"status": "contradicted",
-                "summary": f"The analysis finds replacement at ~{fmt_num(t)}{unit} saves {savings:.0%} — run-to-failure is uneconomic."}
+                "summary": f"The analysis finds replacement at ~{fmt_num(_as_shown(t))}{unit} saves {savings:.0%} — run-to-failure is uneconomic."}
     return {"status": "contradicted",
             "summary": "The analysis finds no beneficial interval — fixed-interval replacement isn't justified."}
 

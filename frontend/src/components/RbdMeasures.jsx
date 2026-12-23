@@ -3,9 +3,10 @@ import Fold from "./ui/Fold.jsx";
 import { getRbdJob, rbdMeasures } from "../api.js";
 import { pollJob } from "../jobPolling.js";
 import Plot from "./Plot.jsx";
-import { CATEGORY, COLORWAY, DATA_INK } from "../plotTheme.js";
+import { CATEGORY, COLORWAY, DATA_INK, lineDash } from "../plotTheme.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
+import { pfdStats } from "../rbdAtTime.js";
 import { formatCount, formatDecimals, formatNumber, formatPercentDecimals } from "../format.js";
 import { unitInText } from "./unitText.js";
 import "./RbdMeasures.css";
@@ -216,9 +217,9 @@ function MeasureBody({ data, unit, colorOf, onUseSteps = null }) {
 const xTitle = (unit) => `Time from new${unit ? ` (${unit})` : ""}`;
 
 function lineChart({ x, series, colorOf, yTitle, unit, yRange, tickformat, name }) {
-  const traces = series.map((s) => ({
+  const traces = series.map((s, i) => ({
     x, y: s.values, mode: "lines", type: "scatter", name: s.label,
-    line: { color: colorOf(s.id), width: 2 },
+    line: { color: colorOf(s.id), width: 2, dash: lineDash(i) },
     hovertemplate: `${s.label}: %{y${tickformat ? `:${tickformat}` : ""}}<extra></extra>`,
   }));
   const layout = {
@@ -411,8 +412,11 @@ function Uncertainty({ data, unit }) {
   const rows = (data.shares || []).map((r) => ({
     label: `${r.label} · ${r.what}`, value: Math.min(1, Math.max(0, r.first_order ?? 0)),
   }));
+  const level = `${Math.round((data.level || 0.95) * 100)}%`;
   const stats = [
-    { label: "Long-run availability", value: pct(a.nominal, d), hint: `${Math.round((data.level || 0.95) * 100)}%: ${lo} – ${hi}` },
+    // A safety function's answer is its PFDavg (the long-run unavailability) and the SIL each end falls in.
+    ...(data.pfd ? pfdStats(data.pfd, level) : [
+      { label: "Long-run availability", value: pct(a.nominal, d), hint: `${level}: ${lo} – ${hi}` }]),
     { label: "Uncertain inputs", value: String((data.shares || []).length), hint: "saved fitted models" },
   ];
   return (
@@ -462,7 +466,7 @@ function Uncertainty({ data, unit }) {
           </ScrollCue>
         )}
         <p className="text-muted">
-          {formatCount(data.n_draws || 0)} draws of the fitted models' parameters (each fit's covariance); blocks
+          {formatCount(data.n_draws || 0)} draws of the fitted models' parameters (each fit's covariance; a constant rate's exact bounds); blocks
           sharing a saved model are drawn together. Shares: {sobol
             ? `Sobol indices from ${formatCount(data.n_draws_sobol || 0)} draws a set (the total counts interactions)`
             : "the delta method (each input's slopes against its covariance)"}.

@@ -25,12 +25,16 @@ export function overhaulReplaceMissing({ model, f, unit }) {
   if (!model) return "Choose a repairable model, or enter its parameters.";
   if (model.source === "params" && (model.params || []).some((p) => !(Number(p) > 0))) return "Enter the model's parameters, both above 0.";
   if (blank(f.cost_repair)) return "Enter the cost of a repair.";
-  if (blank(f.cost_overhaul)) return "Enter the cost of an overhaul.";
+  if (!f.replace_only && blank(f.cost_overhaul)) return "Enter the cost of an overhaul.";
   if (blank(f.cost_replace)) return "Enter the replacement cost.";
-  if (Number(f.cost_overhaul) <= Number(f.cost_repair)) return "An overhaul must cost more than a repair.";
-  if (blank(f.overhaul_restores)) return "Enter how much of its age an overhaul takes off.";
-  const r = Number(f.overhaul_restores);
-  if (!(r > 0 && r <= 100)) return "An overhaul takes off more than 0% and up to 100% of the unit's age.";
+  if (f.replace_only) {
+    if (Number(f.cost_replace) <= Number(f.cost_repair)) return "A replacement must cost more than a repair.";
+  } else {
+    if (Number(f.cost_overhaul) <= Number(f.cost_repair)) return "An overhaul must cost more than a repair.";
+    if (blank(f.overhaul_restores)) return "Enter how much of its age an overhaul takes off.";
+    const r = Number(f.overhaul_restores);
+    if (!(r > 0 && r <= 100)) return "An overhaul takes off more than 0% and up to 100% of the unit's age.";
+  }
   const down = ["downtime_repair", "downtime_overhaul", "downtime_replace"].some((k) => Number(f[k]) > 0);
   if (down && !(Number(f.downtime_cost) > 0)) return "Enter the cost of an hour down, or leave the downtimes blank.";
   if (!modelUnit(model, unit)) return "Enter the unit of the model's times (e.g. flight hours).";
@@ -38,7 +42,13 @@ export function overhaulReplaceMissing({ model, f, unit }) {
 }
 
 const FIELDS = ["cost_repair", "cost_overhaul", "cost_replace", "overhaul_restores", "downtime_repair",
-  "downtime_overhaul", "downtime_replace", "downtime_cost", "max_overhauls"];
+  "downtime_overhaul", "downtime_replace", "downtime_cost", "max_overhauls", "current_interval"];
+// What only a plan with overhauls takes: left out of a replace-only plan, whatever the form still holds.
+const OVERHAUL_FIELDS = ["cost_overhaul", "overhaul_restores", "downtime_overhaul", "max_overhauls"];
+
+// A unit that's only repaired and replaced: the starting figures (an address, a saved analysis) have a
+// replacement cost and nothing about overhauls.
+export const startsReplaceOnly = (f) => !blank(f?.cost_repair) && !blank(f?.cost_replace) && blank(f?.cost_overhaul) && blank(f?.overhaul_restores);
 
 // The inputs as the server takes them (and a saved analysis keeps): the model as form + params
 // (so a saved analysis can be worked out again), plus the saved model's id and name to show and
@@ -47,6 +57,7 @@ export function overhaulReplaceInputs(model, f, unit, extra = {}) {
   const out = { form: model.form, params: (model.params || []).map((p) => (typeof p === "object" ? p : Number(p))),
     unit: modelUnit(model, unit) };
   for (const k of FIELDS) {
+    if (f.replace_only && OVERHAUL_FIELDS.includes(k)) continue;
     const v = num(f[k]);
     if (v !== null) out[k] = v;
   }
