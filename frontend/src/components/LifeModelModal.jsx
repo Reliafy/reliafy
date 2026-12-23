@@ -270,6 +270,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
     </Panel.Section>
   );
 
+  const capacityFold = hasCap && !safety && !degrading && <RbdCapacityFold initial={initial?.capacity} onChange={setCap} each={!!countKind} />;
   return (
     <FormModal title={together ? `Edit ${together} blocks together` : units ? `The ${units} units` : initial?.label || "Block"} onClose={close} className="rbd-block-dlg" submitLabel={together ? `Save ${together} blocks` : "Save block"} pendingLabel="Checking the rate…"
                canSubmit={valid} missing={why} onSubmit={submit}>
@@ -288,9 +289,11 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
       {units && <p className="text-muted sm m-0">Each of the {units} blocks gets this model, named {name.trim() || "Unit"} 1 to {name.trim() || "Unit"} {units}. Open one later to change it on its own.</p>}
       {countKind && (
         <Panel.Section>
-          <CountField kind={countKind} value={count} onChange={setCount} />
+          <CountField kind={countKind} value={count} onChange={setCount} capacity={cap.valid && cap.value != null} />
         </Panel.Section>
       )}
+      {/* What each of several units delivers goes with how many there are. */}
+      {!!countKind && capacityFold}
       {canNeverFail && (
         <Panel.Section>
           <Checkbox className="rbd-never-fails" checked={neverFails} onChange={(e) => setNeverFails(e.target.checked)}
@@ -411,7 +414,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
           <CostFields ctl={ctl} unit={unit} />
         </Panel.Section>
       )}
-      {hasCap && !safety && !degrading && <RbdCapacityFold initial={initial?.capacity} onChange={setCap} each={!!countKind} />}
+      {!countKind && capacityFold}
       {initial?.label != null && (
         <Panel.Section title="Source" fold={false}>
           <Field label="Where the figures came from" size="compact" optional
