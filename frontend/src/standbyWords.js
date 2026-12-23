@@ -31,6 +31,17 @@ export function kindOf(data) {
   return d <= 0 ? "cold" : d >= 1 ? "hot" : "warm";
 }
 
+// The units on the block itself, the counts where its width can't cut them off (a group of several
+// running read "cold · 4 running · …"): "4 running + 3 cold spares"; one running: "cold · 1 spare".
+export function standbyCounts(data) {
+  const k = whole(data?.k, 1);
+  const spares = data?.spares ?? 1;
+  const d = dormancyOf(data);
+  const kind = d > 0 && d < 1 ? `warm (${d})` : kindOf(data);
+  const s = Number(spares) === 1 ? "" : "s";
+  return k > 1 ? `${k} running + ${spares} ${kind} spare${s}` : `${kind} · ${spares} spare${s}`;
+}
+
 function ownList(data, key) {
   return Array.isArray(data?.[key]) ? data[key] : [];
 }

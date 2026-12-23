@@ -22,7 +22,7 @@ Ops (plain dicts, already shape-checked by the MCP layer's pydantic models)::
     {"op": "remove_ccf", "id": ...}
 
 Layout: whenever an op changes which nodes exist or how they connect, the
-whole diagram is re-laid out with :func:`rbd_graph.layout_graph` — the same
+whole diagram is re-laid out with :func:`rbd_graph.arrange` — the same
 layered left-to-right layout ``change rbd_create`` gives a new diagram (and the
 builder's Auto-arrange), so new and rewired blocks never overlap. Positions
 can't simply be cleared: the builder loads saved nodes as they are and needs
@@ -56,8 +56,8 @@ _FIELD_TYPES = {
     # A repairable block's costs and maintenance (#99, #100, #156, #157).
     "instant_repair": ("component",),
     "costs": ("component", "standby"),
-    "preventive": ("component",),
-    "inspection": ("component",),
+    "preventive": ("component", "series", "parallel"),  # n identical: every unit's
+    "inspection": ("component", "series", "parallel"),
     "maintenance_group": ("component",),
     "crew_priority": ("component", "standby"),
     "repair_one_at_a_time": ("standby",),
@@ -743,5 +743,5 @@ def apply_ops(
     relaid = ed.topology_changed
     if relaid:
         nodes = [{k: v for k, v in n.items() if k != "positionAbsolute"} for n in ed.nodes]
-        ed.graph["nodes"] = rbd_graph.layout_graph(nodes, ed.edges)
+        ed.graph["nodes"] = rbd_graph.arrange(nodes, ed.edges, network=bool(ed.graph.get("network")))
     return EditResult(graph=ed.graph, name=ed.name, applied=applied, relaid_out=relaid)

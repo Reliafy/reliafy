@@ -186,12 +186,89 @@ def test_best_keeps_the_lowest_aic_of_the_families_that_fit():
     out = fitting.fit("correlated_lives", brakes(), MAPPING, options={"correlated": OTHER})
     ranked = {r["id"]: r for r in out["comparison"]}
     assert set(ranked) == {"gaussian", "student_t", "frank", "clayton", "gumbel", "joe",
-                           "gumbel_survival", "clayton_survival", "joe_survival"}
+                           "gumbel_survival", "clayton_survival", "joe_survival", "unrelated"}
     chosen = min((r for r in ranked.values() if r["aic"] is not None and "note" not in r), key=lambda r: r["aic"])
     assert out["copula"]["id"] == chosen["id"] == "clayton"  # the family the data were drawn from
     assert ranked["clayton"]["aic"] == pytest.approx(float(_direct(Clayton).aic()), rel=1e-6)
     # Saved as the family chosen, so a refit is the same fit.
     assert out["options"]["correlated"]["copula"] == "clayton"
+
+
+def test_best_for_a_life_keeps_the_distribution_with_the_lowest_aic_on_that_life():
+    X = np.column_stack([sp.Gamma.from_params([2.0, 0.02]).random(300, random_state=2),
+                         sp.Weibull.from_params([200, 3]).random(300, random_state=3)])
+    df = pd.DataFrame(np.round(X, 1), columns=["seal", "bearing"])
+    fit = lambda margins: fitting.fit("correlated_lives", df, {"x": "seal"}, unit="hours", options={  # noqa: E731
+        "correlated": {"lives": [{"x": "bearing"}], "margins": margins, "copula": "gaussian"}})
+    out = fit(["best", "weibull"])
+    tried = out["lives"][0]["compared"]
+    alone = {m: float(e["dist"].fit(df["seal"].to_numpy()).aic()) for m, e in correlated_lives.MARGINS.items()}
+    assert {t["id"]: t["aic"] for t in tried} == pytest.approx(alone, rel=1e-9)
+    assert out["lives"][0]["distribution_id"] == min(alone, key=alone.get) == tried[0]["id"]
+    assert [t["chosen"] for t in tried] == [True] + [False] * (len(tried) - 1) and tried[0]["delta_aic"] == 0
+    # The other life was named, so nothing was tried for it; a refit makes this same fit.
+    assert "compared" not in out["lives"][1]
+    assert out["options"]["correlated"]["margins"] == [tried[0]["id"], "weibull"]
+    aic = lambda o: next(g["value"] for g in o["gof"] if g["id"] == "aic")  # noqa: E731
+    assert aic(out) == pytest.approx(aic(fit([tried[0]["id"], "weibull"])), rel=1e-9)
+
+
+def test_the_copulas_are_compared_with_lives_that_dont_move_together():
+    """No copula: each life's own fit, so its AIC is theirs added up."""
+    out = fitting.fit("correlated_lives", brakes(), MAPPING, options={"correlated": {**OTHER, "copula": "frank"}})
+    direct = _direct(Frank)
+    rows = {r["id"]: r for r in out["comparison"]}
+    assert set(rows) == {"frank", "unrelated"} and rows["frank"]["chosen"]
+    alone = sum(float(m.aic()) for m in direct.margins)
+    assert rows["unrelated"]["aic"] == pytest.approx(alone, rel=1e-9)
+    assert rows["unrelated"]["delta_aic"] == pytest.approx(alone - float(direct.aic()), rel=1e-6)
+    assert rows["unrelated"]["delta_aic"] > 10  # these brakes do
+
+
+def test_the_curve_gives_every_life_failing_too():
+    out = fitting.fit("correlated_lives", brakes(), MAPPING, options={"correlated": {**OTHER, "copula": "frank"}})
+    direct = _direct(Frank)
+    c = out["curve"]
+    k = 20
+    t = c["x"][k]
+    assert c["all_fail"][k] == pytest.approx(float(direct.ff([[t, t]])[0]), rel=1e-6)
+    assert c["all_fail_upper"][k] == pytest.approx(
+        float(np.ravel(direct.cb([[t, t]], on="ff", bound="upper", alpha_ci=0.10))[0]), rel=1e-6)
+    own = [1 - float(m.sf(t)) for m in direct.margins]
+    assert c["all_fail_independent"][k] == pytest.approx(own[0] * own[1], rel=1e-9)
+
+
+def _inside(outline, X):
+    """Which points lie inside an outline of one or more pieces."""
+    from matplotlib.path import Path
+
+    x = np.array([np.nan if v is None else v for v in outline["x"]], dtype=float)
+    y = np.array([np.nan if v is None else v for v in outline["y"]], dtype=float)
+    within = np.zeros(len(X), dtype=bool)
+    for piece in np.split(np.arange(len(x)), np.flatnonzero(np.isnan(x))):
+        piece = [i for i in piece if not np.isnan(x[i])]
+        within ^= Path(np.column_stack([x[piece], y[piece]])).contains_points(X)
+    return within
+
+
+def test_the_pairs_chart_has_every_unit_and_outlines_that_hold_the_share_they_say():
+    df = brakes()
+    out = fitting.fit("correlated_lives", df, MAPPING, options={"correlated": {**OTHER, "copula": "frank"}})
+    pairs = out["pairs"]
+    assert pairs["x"][0] == pytest.approx(list(df["left"])) and pairs["running"][1] == list(df["right_status"])
+    assert pairs["drawn"] == pairs["rows"] == len(df)
+    live = fitting._MODEL_STORE[out["functions"]["model_id"]]["model"]
+    drawn = live.random(20000, random_state=1)
+    apart = np.column_stack([m.random(20000) for m in live.margins])
+    assert {(r["share"], r["related"]) for r in pairs["regions"]} == {(0.5, True), (0.9, True), (0.5, False), (0.9, False)}
+    for r in pairs["regions"]:
+        assert _inside(r, drawn if r["related"] else apart).mean() == pytest.approx(r["share"], abs=0.02)
+
+
+def test_the_pairs_chart_draws_at_most_500_units():
+    big = pd.concat([brakes()] * 8, ignore_index=True)
+    out = fitting.fit("correlated_lives", big, MAPPING, options={"correlated": {**OTHER, "copula": "frank"}})
+    assert out["pairs"]["drawn"] == len(out["pairs"]["x"][0]) == 500 and out["pairs"]["rows"] == len(big)
 
 
 def test_best_sees_lives_that_fail_early_together_through_the_survival_families():
@@ -388,6 +465,22 @@ def test_tools_fit_and_save_correlated_lives_and_a_cure_regression(monkeypatch):
     listed = client.post("/api/v1/list/models", json={}, headers=head).json()
     assert mid in {m["id"] for m in listed.get("correlated_lives_models", [])}
     assert mid not in {m["id"] for m in listed["life_models"]}
+    # The joint chances at times of one's own: every life at each time, or one time per life.
+    direct = _direct(Frank)
+    at = lambda **kw: client.post("/api/v1/analyse/reliability_at", json={"model_id": mid, **kw}, headers=head)  # noqa: E731
+    r = at(times=[50, 120])
+    assert r.status_code == 200, r.text
+    assert r.json()["lives"] == ["left", "right"] and [p["t"] for p in r.json()["points"]] == [50, 120]
+    p = r.json()["points"][1]
+    assert p["every_life_survives"] == pytest.approx(float(direct.sf([[120, 120]])[0]), rel=1e-5)
+    assert p["every_life_fails"] == pytest.approx(float(direct.ff([[120, 120]])[0]), rel=1e-5)
+    assert p["every_life_survives_lower_90"] < p["every_life_survives"]
+    assert p["every_life_fails_upper_90"] > p["every_life_fails"] > p["if_unrelated"]["every_life_fails"]
+    each = at(times=[50, 120], each_life=True).json()["points"]
+    assert len(each) == 1 and each[0]["times"] == [50, 120]
+    assert each[0]["every_life_fails"] == pytest.approx(float(direct.ff([[50, 120]])[0]), rel=1e-5)
+    assert "one time per life" in at(times=[50], each_life=True).text
+    assert "drop conditional_age" in at(times=[50], conditional_age=10).text
     # Refused in words: one life, or lives with another model.
     one = client.post("/api/v1/analyse/fit", json={**body, "lives": body["lives"][:1]}, headers=head)
     assert one.status_code >= 400

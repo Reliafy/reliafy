@@ -52,12 +52,12 @@ export const CAPPED_KINDS = [
   ["degradation_models", "Degradation models", "degradation model", "degradation models"],
   ["tracked_items", "Tracked items", "tracked item", "tracked items"],
   ["rcm_studies", "RCM studies", "RCM study", "RCM studies"],
-  ["fleets", "Fleet forecasts", "fleet failure forecast", "fleet failure forecasts"],
+  ["fleets", "Fleet forecasts", "fleet forecast", "fleet forecasts"],
   ["outage_logs", "Outage logs", "outage log", "outage logs"],
   ["fault_trees", "Fault trees", "fault tree", "fault trees"],
   ["reliability_predictions", "Reliability predictions", "reliability prediction", "reliability predictions"],
   ["maintainability_predictions", "Maintainability predictions", "maintainability prediction", "maintainability predictions"],
-  ["tree_lines", "Asset tree", "line in the asset tree", "lines in the asset tree"],
+  ["tree_lines", "Asset tree (positions, items and locations)", "line in the asset tree", "lines in the asset tree"],
   ["failure_reports", "Failure reports", "failure report", "failure reports"],
 ];
 
@@ -67,6 +67,52 @@ export function capPhrase(kind, caps = FREE_CAPS) {
   const n = caps?.[kind];
   if (!row || n == null) return null;
   return `${n} ${n === 1 ? row[2] : row[3]}`;
+}
+
+// Why a save is greyed at the limit (``hit``: storageCapReached), for the note beside it; "" with room.
+export function capReason(kind, hit) {
+  return hit ? `The Free plan keeps ${capPhrase(kind, { [kind]: hit.cap })}, and you have ${hit.used}` : "";
+}
+
+// What to delete to save another, where the limit is said: one at the limit, more when an account that
+// was on Pro is over it ("delete 2 you no longer need to save another. You have 4, and they all stay").
+export function overCapText(hit) {
+  return `delete ${deleteCount(hit)} you no longer need to save another`
+    + (hit.used > hit.cap ? `. You have ${hit.used}, and they all stay` : "");
+}
+export const deleteCount = (hit) => (hit.used > hit.cap ? String(hit.used - hit.cap + 1) : "one");
+
+// What someone keeps when their Pro plan ends, for Billing: before they pay and while they're on Pro.
+// ``data``: GET /api/billing. Each line is what the server does (billing.py, access.py, rbd_runs.py,
+// the ingest routes).
+export function whenProEnds(data = {}) {
+  const caps = data.caps || FREE_CAPS;
+  const days = data.run_days;
+  return [
+    "Everything you've saved stays. You can open it, change it, share it and download it, and links you've shared keep working.",
+    `To save a new one you have to be under the Free limit for its kind (${joinAnd(["datasets", "models", "rbds"].map((k) => capPhrase(k, caps)).filter(Boolean))}, for example).`,
+    days && `A simulation run on Pro is kept for its ${days.pro} days. New full simulations need Pro.`,
+    "A team you own goes read-only for everyone in it. Nothing in it is lost, and it opens again with Pro.",
+    "API tokens stop working and aren't deleted: the same ones work again with Pro.",
+    "Your libraries stay readable to you. You can delete them or make them private, not add to or share them.",
+  ].filter(Boolean);
+}
+
+// Said before a save that takes the last place the Free plan has, not only once it's gone;
+// null otherwise.
+export function lastPlaceNote(billing, kind) {
+  if (!billing?.billing_enabled || billing.admin) return null;
+  const cap = billing.plan_caps?.[kind];
+  const used = billing.usage?.[kind];
+  if (cap == null || used == null || used + 1 !== cap) return null;
+  return `The Free plan keeps ${capPhrase(kind, billing.plan_caps)}${cap === 1 ? ": this one" : ", and this is the last of them"}. Delete ${cap === 1 ? "it" : "one"} or go Pro to save another.`;
+}
+
+// On the sub-system picker of an account whose plan keeps one diagram, the one being edited: none of
+// its own can be saved to use here. Null otherwise. ``own``: its other saved diagrams.
+export function noSubsystemNote(billing, own) {
+  if (!billing?.billing_enabled || billing.admin || own > 0 || billing.plan_caps?.rbds !== 1) return null;
+  return `The Free plan keeps ${capPhrase("rbds", billing.plan_caps)}, this one, so only the samples can go in it as a sub-system. Go Pro to save another of your own.`;
 }
 
 const joinAnd = (parts) =>
@@ -87,10 +133,11 @@ export function freeStorageLines(caps = FREE_CAPS) {
   return lines.map((l) => l.charAt(0).toUpperCase() + l.slice(1));
 }
 
-// A refused save past a storage limit (the server's 402 with ``code: "cap"``)?
-// Plain-string errors and other refusals aren't.
+// A save refused for want of Pro: past a storage limit (the server's 402 with ``code: "cap"``), or in a
+// team's workspace by a member on Free. Plain-string errors and other refusals aren't (a team whose
+// owner's Pro lapsed: only the owner can change that).
 export function isCapRefusal(error) {
-  return !!error && typeof error === "object" && error.code === "cap";
+  return !!error && typeof error === "object" && (error.code === "cap" || error.code === "member_pro_required");
 }
 
 // An error's text, whether it's an Error or already a string.

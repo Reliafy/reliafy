@@ -12,6 +12,7 @@ import numpy as np
 from backend.services import (rbd_analysis, rbd_ccf, rbd_next_failure, rbd_repeats, rbd_sensitivity,
                               rbd_start_chance)
 from backend.units import unit_in_text
+from backend.services.rbd_analysis import planned_times
 from backend.services.rbd.export.text import _lit, _num, _one_line
 from backend.services.rbd.export.models import _beta_factor, _ccf_imports, _wrapped
 from backend.services.rbd.export.script import _Script
@@ -81,7 +82,7 @@ def _scheduled_life(script: _Script, data: dict, label: str, var: str) -> tuple[
     return life_var, sched_var
 
 
-def _repairable_body(script: _Script, graph) -> str:
+def _repairable_body(script: _Script, graph, window=None) -> str:
     from backend.services import rbd_export_costs, rbd_maintenance
 
     L = script.lines
@@ -205,7 +206,7 @@ def _repairable_body(script: _Script, graph) -> str:
         L.append(line)
         comps.append((nid, var, label))
 
-    horizon = rbd_analysis._availability_horizon(graph)
+    horizon = window or rbd_analysis._availability_horizon(graph)
 
     out = list(L)
     out.append("")
@@ -278,9 +279,12 @@ def _repairable_body(script: _Script, graph) -> str:
     out.append("# " + "-" * 75)
     out.append(f"UNIT = {_lit(script.unit)}")
     out.append(f"UNIT_TEXT = {_lit(unit_in_text(script.unit))}  # the unit in sentences")
-    out.append("# Reliafy's default simulation length: 10x the largest "
-               "parameter in the")
-    out.append("# diagram, long enough to reach steady state.")
+    if window:
+        out.append("# The window the availability was last calculated over in Reliafy.")
+    else:
+        out.append("# Reliafy's default simulation length: 10x the largest "
+                   "parameter in the")
+        out.append("# diagram, long enough to reach steady state.")
     out.append(f"T_SIMULATION = {_num(horizon)}")
     out.append("# Reliafy runs the simulation to a precision target: antithetic "
                "pairs of")
@@ -309,6 +313,12 @@ def _repairable_body(script: _Script, graph) -> str:
     out.append("WINDOW = T_SIMULATION")
     out.append(f"EXACT_POINTS = {rbd_analysis.EXACT_POINTS}")
     out.append(f"EXACT_EARLY_POINTS = {rbd_analysis.EXACT_EARLY_POINTS}")
+    planned = planned_times.planned_work(graph, None, script.resolve_model)
+    out.append("# and the times around each planned stop, a short dip the others step over: (first, then "
+               "every, takes)")
+    out.append(f"MAX_STOPS = {planned_times.MAX_STOPS}")
+    out.append(f"READ_AT = {planned_times.READ_AT!r}")
+    out.append("PLANNED = [" + ", ".join(f"({_num(a)}, {_num(b)}, {_num(c)})" for a, b, c in planned) + "]")
     out.append("# The simulated window's mean availability (and cost) is "
                "reported exactly, as")
     out.append("# in Reliafy, for a diagram of up to EXACT_WINDOW_MEAN_MAX_BLOCKS "
@@ -544,6 +554,19 @@ def window_mean(overrides, name):
     return min(1.0, max(0.0, value)), route
 
 
+def grid_times():
+    """The times the availability curve is read at, as Reliafy reads them."""
+    times = np.concatenate([
+        np.linspace(0.0, WINDOW, EXACT_POINTS),
+        np.geomspace(WINDOW * 1e-4, WINDOW * 0.05, EXACT_EARLY_POINTS),
+    ])
+    stops = sorted({(first + k * every, takes) for first, every, takes in PLANNED
+                    for k in range(MAX_STOPS) if first + k * every <= WINDOW})[:MAX_STOPS]
+    near = np.array([t for at, takes in stops
+                     for t in (at * (1.0 - 1e-9), *(at + f * takes for f in READ_AT))])
+    return np.unique(np.concatenate([times, near[near <= WINDOW]]))
+
+
 def exact_over_window(overrides):
     """The availability over WINDOW, computed exactly with no simulation, as
     Reliafy's free figures: A(t) on the app's grid, the mission availability,
@@ -557,10 +580,7 @@ def exact_over_window(overrides):
                   f"{routes[name].reason}")
             return None
     state = node_states()
-    times = np.unique(np.concatenate([
-        np.linspace(0.0, WINDOW, EXACT_POINTS),
-        np.geomspace(WINDOW * 1e-4, WINDOW * 0.05, EXACT_EARLY_POINTS),
-    ]))
+    times = grid_times()
     try:
         with np.errstate(all="ignore"):
             curve = rbd.point_availability(times, state=state, **overrides)

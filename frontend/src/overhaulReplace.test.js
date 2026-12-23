@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { modelUnit, overhaulReplaceBody, overhaulReplaceInputs, overhaulReplaceMissing, savingPctText, vsBestPct, vsBestWords } from "./overhaulReplace.js";
+import { modelUnit, overhaulReplaceBody, overhaulReplaceInputs, overhaulReplaceMissing, savingPctText, startsReplaceOnly, vsBestPct, vsBestWords } from "./overhaulReplace.js";
 
 const saved = { source: "saved", modelId: "r1", name: "Gearbox", form: "crow_amsaa",
   params: [{ name: "alpha", value: 100 }, { name: "beta", value: 2.5 }], unit: "Flight hours" };
@@ -40,4 +40,17 @@ test("other plans against the best plan, as a % of the best plan's cost", () => 
   assert.equal(vsBestWords(vsBestPct(null, 39.31)), "—");
   assert.equal(savingPctText(12.4), "12");
   assert.equal(savingPctText(1.234), "1.2");
+});
+
+test("a unit that's only repaired and replaced needs two costs, and sends nothing about overhauls", () => {
+  const two = { cost_repair: "16500", cost_replace: "78000", replace_only: true };
+  assert.equal(overhaulReplaceMissing({ model: saved, f: two, unit: "" }), null);
+  assert.match(overhaulReplaceMissing({ model: saved, f: { ...two, cost_replace: "100" }, unit: "" }), /replacement must cost more/);
+  // What was typed about overhauls before the switch stays out.
+  const body = overhaulReplaceBody(saved, { ...f, ...two, current_interval: "25000", max_overhauls: "9" }, "");
+  assert.deepEqual(Object.keys(body).filter((k) => /overhaul/.test(k)), []);
+  assert.equal(body.current_interval, 25000);
+  assert.ok(startsReplaceOnly({ cost_repair: 1, cost_replace: 5 }));
+  assert.ok(!startsReplaceOnly({ cost_replace: 5 }));
+  assert.ok(!startsReplaceOnly(f));
 });

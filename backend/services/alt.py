@@ -52,7 +52,7 @@ def save_model(db, name: str, dataset, spec: dict, owner_id: str, *, criterion: 
     from backend.services import dataset_reading
 
     spec = dataset_reading.with_reading(spec, dataset)
-    df = datasets_service.load_dataframe(dataset)
+    df = alt_fit.with_status_codes(datasets_service.load_dataframe(dataset), spec)
     if alt_fit.is_best(spec):
         # Best fit: the model keeps the winner (and how its stresses were
         # converted), so every refit is that one fit; the ranking stays in
@@ -201,8 +201,8 @@ def _fit_inputs(db, doc: AltModelDoc) -> dict:
     if dataset is None:
         raise FitError(DATASET_DELETED)
     spec = doc.spec or {}
-    return alt_fit.build_inputs(datasets_service.load_dataframe(dataset), spec.get("mapping", {}),
-                                spec.get("stress_cols", []), spec.get("kelvin_from"))
+    df = alt_fit.with_status_codes(datasets_service.load_dataframe(dataset), spec)
+    return alt_fit.build_inputs(df, spec.get("mapping", {}), spec.get("stress_cols", []), spec.get("kelvin_from"))
 
 
 def bounds(db, model_id: str, owner_id, *, uid: str, use_stress: list, method: str = "wald",
@@ -346,8 +346,8 @@ def _refit(db, doc: AltModelDoc):
     if dataset is None:
         # The model exists; its data doesn't (#265) — say so, not "not found".
         raise FitError(DATASET_DELETED)
-    df = datasets_service.load_dataframe(dataset)
     spec = doc.spec or {}
+    df = alt_fit.with_status_codes(datasets_service.load_dataframe(dataset), spec)
     _, cache_id = alt_fit.fit(
         df,
         spec.get("mapping", {}),

@@ -81,7 +81,9 @@ the hours in a typical week and a strip of the next two weeks, one bar a day.
 Two optional parts:
 
 - **Other use** is for use that isn't time: *About 400 km a day*, or cycles,
-  or landings. A model counted in km or cycles meets the calendar through it.
+  or landings. A life counted in km or cycles goes on dates through it: its
+  forecast and spares take the km a day from here, else from its km counter's
+  readings.
   Hours and starts come from how it runs, so they are not entered here.
 - **Add runs on top (optional)** takes the runs you already know about, such
   as a campaign or today's and tomorrow's runs. From the start of the first

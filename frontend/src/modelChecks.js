@@ -51,3 +51,17 @@ export function checkFigure({ symbol = "", statistic = null, p = null, fmtP = pT
   if (pt) parts.push(pt);
   return parts.length ? parts.join(" · ") : null;
 }
+
+// The model's own test of proportional hazards, for the panel whose test (Grambsch-Therneau) needs exact failure
+// times: { available, test, global: { p }, alpha, flagged } in that test's shape, or null without one.
+export function ownHazardsTest(mc) {
+  const rows = (mc?.rows || []).filter((r) => r.check === "proportional_hazards" && Number.isFinite(r.p));
+  if (!rows.length) return null;
+  const joint = (r) => /\(GLOBAL\)/.test(r.test || "");
+  const alpha = mc.alpha ?? 0.05;
+  return {
+    available: true, alpha, global: { p: (rows.find(joint) || rows[0]).p },
+    test: String(rows[0].test || "").split(" of ")[0],
+    flagged: rows.filter((r) => !joint(r) && r.p < alpha).map((r) => (r.covariates || []).map((c) => termName(c).label).join(", ")),
+  };
+}

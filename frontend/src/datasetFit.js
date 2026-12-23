@@ -66,7 +66,9 @@ export function datasetActions(ds, parts = datasetParts(ds)) {
 //               table holding both)
 const USABLE = {
   life: (t) => t.includes("Non-repairable"),
-  repairable: (t) => t.includes("Repairable"),
+  // Several rows for the same item, with times that don't run on (each since the one before): the
+  // repairable fit offers to add them up (recurrentMapping.looksLikeGaps).
+  repairable: (t, d) => t.includes("Repairable") || !!d.same_items,
   accelerated: (t) => t.includes("Non-repairable") && t.includes("Covariates"),
   degradation: (t) => t.includes("Measurements"),
   joint: (t) => t.includes("Measurements") && t.includes("Non-repairable"),
@@ -75,7 +77,7 @@ const USABLE = {
 export function usableFor(kind, d) {
   if (!Array.isArray(d?.tags)) return true;
   const rule = USABLE[kind];
-  return rule ? rule(d.tags) : true;
+  return rule ? rule(d.tags, d) : true;
 }
 
 export const usableDatasets = (kind, datasets) => (datasets || []).filter((d) => usableFor(kind, d));
@@ -94,7 +96,7 @@ export function datasetParts(d) {
   const table = {
     columns: d.preview_columns || (d.columns || []).map((c) => c.name),
     preview: d.preview || [], n_rows: d.n_rows ?? 0, n_columns: d.n_columns ?? (d.columns || []).length,
-    dtypes: d.dtypes, blanks: d.blanks, values: d.values, whole: d.whole, n_unique: d.n_unique,
+    dtypes: d.dtypes, blanks: d.blanks, values: d.values, whole: d.whole, years: d.years, n_unique: d.n_unique,
     types: Object.fromEntries((d.columns || []).map((c) => [c.name, c.dtype])),
   };
   if (d.measurements) {
@@ -104,7 +106,7 @@ export function datasetParts(d) {
       measurements: {
         columns: m.preview_columns || (m.columns || []).map((c) => c.name),
         preview: m.preview || [], n_rows: m.n_rows ?? 0, n_columns: m.n_columns ?? (m.columns || []).length,
-        dtypes: m.dtypes, blanks: m.blanks, values: m.values, whole: m.whole, n_unique: m.n_unique,
+        dtypes: m.dtypes, blanks: m.blanks, values: m.values, whole: m.whole, years: m.years, n_unique: m.n_unique,
         types: Object.fromEntries((m.columns || []).map((c) => [c.name, c.dtype])),
       },
       readingsOnly: false, combined: false,
@@ -137,4 +139,12 @@ export function splitText(plan) {
     text += ` ${n(plan.n_without_outcome)} unit${plan.n_without_outcome === 1 ? " has" : "s have"} no outcome flag and would be left out of the life data.`;
   }
   return text;
+}
+
+// A life fit from rows about the same item (the server's same_items): what the rows are, in a line,
+// or null. Each row is read as a unit of its own, which is right only when every repair is as new.
+export function sameItemsText(d) {
+  const s = d?.same_items;
+  if (!s) return null;
+  return s.item ? `All ${formatCount(s.rows)} rows are ${s.item}` : `${formatCount(s.rows)} rows are about ${formatCount(s.items)} items`;
 }

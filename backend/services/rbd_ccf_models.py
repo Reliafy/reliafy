@@ -239,6 +239,29 @@ def overlap_errors(graph: dict, labels: Optional[dict] = None) -> list[str]:
     return out
 
 
+def held_errors(graph: dict, labels: Optional[dict] = None) -> list[str]:
+    """One error per group with a block set to working or failed, in a non-repairable diagram:
+    RePyability doesn't work a group out with one of its blocks held. Said by the check, so the
+    diagram isn't "Valid" until Calculate, and by Calculate in the same words."""
+    nodes = {n.get("id"): n.get("data") or {} for n in graph.get("nodes") or []}
+    names = labels or {nid: d.get("label") or nid for nid, d in nodes.items()}
+    out = []
+    for g in graph.get("ccf_groups") or []:
+        if is_shocks(g) or not (is_mgl(g) or is_alpha(g) or 0.0 < (effective_beta(g) or 0.0) < 1.0):
+            continue  # shocks take a held block; a group with no beta is left out
+        members = [m for m in dict.fromkeys(g.get("members") or []) if m in nodes]
+        held = [m for m in members if nodes[m].get("state") in ("working", "failed")]
+        if len(members) < 2 or not held:
+            continue
+        name = names.get(held[0], str(held[0]))
+        mates = ", ".join(names.get(m, str(m)) for m in members if m != held[0])
+        out.append(
+            f"{name} is set to {nodes[held[0]]['state']} and is in a common-cause group with {mates}. The two can't "
+            "be worked out together yet: set its status back to Not set, or take it out of the group "
+            "(Common-cause groups in the builder).")
+    return out
+
+
 def errors(graph: dict, labels: dict) -> list[str]:
     """The Validate step's errors on the groups' MGL letters and alpha factors."""
     out = []

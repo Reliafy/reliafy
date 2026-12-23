@@ -56,7 +56,23 @@ class Dataset(BaseModel):
     from_library: Optional[dict] = None
 
 
-class Model(BaseModel):
+class _DatedFigures(BaseModel):
+    """A saved model that says when its figures last changed (its shared page shows it): when it was saved,
+    then each refit or change of its parameters. A new name or a note moves ``updated_at`` only."""
+
+    # None for a model saved before this was recorded: its page gives the date it was saved instead.
+    figures_changed_at: Optional[datetime] = None
+
+    @model_validator(mode="after")
+    def _figures_from_new(self):
+        """A model being made now takes its own ``created_at``. One read from the database always carries
+        its ``created_at``, so it's left as stored."""
+        if self.figures_changed_at is None and "created_at" not in self.model_fields_set:
+            self.figures_changed_at = self.created_at
+        return self
+
+
+class Model(_DatedFigures):
     id: str
     name: str
     owner_id: Optional[str] = None
@@ -112,10 +128,13 @@ class Rbd(BaseModel):
     updated_by: Optional[dict] = None
     created_at: datetime = Field(default_factory=_now)
     updated_at: datetime = Field(default_factory=_now)
+    # Who last changed the diagram itself, when the last save (at ``saved_at``) only kept what was
+    # typed on its Design or Targets tab: {at, by, saved_at} (services/rbds.py, last_edited).
+    edited: Optional[dict] = None
     graph: dict = Field(default_factory=dict)
 
 
-class DegradationModelDoc(BaseModel):
+class DegradationModelDoc(_DatedFigures):
     """A saved degradation model: the fit recipe (dataset + column mapping +
     threshold + path form) plus cached results. Like ``Model``, the live
     SurPyval object can't be pickled, so predictions re-fit on demand."""
@@ -140,7 +159,7 @@ class DegradationModelDoc(BaseModel):
         return _canonical_unit(results)  # #265: "hours" is shown "Hours"
 
 
-class RecurrentModelDoc(BaseModel):
+class RecurrentModelDoc(_DatedFigures):
     """A saved recurrent-event (repairable-system) model: the fit recipe
     (dataset + column mapping + model form) plus cached results. Like the other
     fits, the live SurPyval object can't be pickled, so it re-fits on demand."""

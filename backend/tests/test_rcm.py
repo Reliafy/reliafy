@@ -290,3 +290,16 @@ def test_a_failure_finding_task_longer_than_the_analysis_interval_is_contradicte
     assert "target availability 99.5%" in long["summary"]
     short = _status(session, A, {"outcome": "failure_finding", "evidence": ev, "interval": 8, "interval_unit": "h"})
     assert short["status"] == "supported" and "target availability 99.5%)" in short["summary"]
+
+
+def test_the_evidence_says_its_interval_at_the_figures_its_own_page_does():
+    """The decision said 5,649 hours and the analysis' page and the task 5,650: one number, one reading."""
+    from types import SimpleNamespace
+
+    from backend.maintenance.rcm_decisions import _check_replacement
+
+    found = SimpleNamespace(kind="optimal_replacement", results={
+        "beneficial": True, "optimal_time": 5649.31, "savings": 0.72, "unit": "hours"})
+    said = _check_replacement(found, want_beneficial=True, conv={"factor": 1 / 730.5, "to": "months"})["summary"]
+    assert said == "Optimal interval ≈ 5,650 hours, about 7.73 months (72% saving vs run-to-failure)."
+    assert "~5,650 hours" in _check_replacement(found, want_beneficial=False)["summary"]

@@ -322,6 +322,7 @@ def mine(db, owners, hidden=frozenset(), can_write=None) -> dict[str, Any]:
     for lib in libs:
         src = source_of(lib, by_lib[lib["_id"]])
         src["read_only"] = not can_write(lib.get("owner_id")) if can_write else False
+        src["made_in"] = str(lib.get("owner_id") or "").removeprefix("team:")
         sources[lib["_id"]] = src
         records.extend(by_lib[lib["_id"]])
     return {"sources": sources, "records": records}

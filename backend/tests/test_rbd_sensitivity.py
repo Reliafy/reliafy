@@ -5,6 +5,8 @@ Checked against RePyability directly (the same derivatives, its own
 ``unit_costs`` ranking), by a finite difference and the closed form of one
 block, and through the app, the queue and MCP."""
 
+import copy
+import math
 import json
 
 import matplotlib
@@ -199,6 +201,20 @@ def test_ranked_by_benefit_with_plain_words():
     assert all((r["effect"]["cost_rate"] or 0) <= 0 for r in by_cost["levers"] if r.get("effect"))
     with pytest.raises(AnalysisError, match="no costs"):
         rs.analyze_sensitivity(_one(), rank_by="cost")
+
+
+def test_a_shape_or_spread_step_says_how_it_moves_the_mean():
+    """The model's other parameters are held: a lognormal's mean is exp(mu + sigma²/2), so sigma from 1
+    to 0.9 takes a 48 h mean repair to 48 e^((0.81 - 1)/2) = 43.65 h (it was read as a gain from
+    steadier repairs alone)."""
+    mu = math.log(48) - 0.5
+    repair = {"source": "params", "distribution_id": "lognormal",
+              "params": [{"name": "mu", "value": mu}, {"name": "sigma", "value": 1.0}]}
+    out = rs.analyze_sensitivity(_parallel(_node("a", model=_exp(1e-3), repair=repair),
+                                           _node("b", model=_exp(1e-3), repair=_exp(0.05))))
+    rows = _rows(out)
+    assert rows["a|repairability.sigma"]["mean_moves"] == pytest.approx([48.0, 48 * math.exp((0.81 - 1) / 2)])
+    assert "mean_moves" not in rows["a|repairability.mu"]
 
 
 def test_a_bigger_step_and_counts():
@@ -530,3 +546,36 @@ def test_simulated_levers_take_the_way_that_helps_not_the_noisier_one():
             seen_unclear = True
         elif seen_unclear and (row.get("benefit") or 0) > 0:
             raise AssertionError(f"{row['id']} ranks below a step inside the noise")
+
+
+def test_a_pairs_shared_proof_test_interval_has_its_effect():
+    """Two channels in a common-cause group are tested together: the library has no derivative for that
+    interval, and the table showed "—" for it. Its effect is the rebuilt diagram's, and near the pair's own
+    formula, (1 − β)²λ²T²/3 + βλT/2."""
+    def tested(node_id, rate):
+        node = _node(node_id, model=_exp(rate), inspection={"interval": 8760})
+        node["data"].update(instant_repair=True)
+        node["data"].pop("repair", None)
+        return node
+
+    rate, beta = 3e-7, 0.05
+    edges = [("in", "a"), ("in", "b"), ("a", "v"), ("b", "v"), ("v", "out")]
+    graph = {"nodes": [{"id": "in", "type": "input", "data": {}}, tested("a", rate), tested("b", rate),
+                       tested("v", 1e-6), {"id": "out", "type": "output", "data": {}}],
+             "edges": [{"id": f"{a}-{b}", "source": a, "target": b} for a, b in edges],
+             "repairable": True, "unit": "hours", "safety_function": True,
+             "ccf_groups": [{"id": "g", "members": ["a", "b"], "beta": beta}]}
+    out = rs.analyze_sensitivity(graph)
+    pair, = [r for r in out["levers"] if r["lever"] == "inspection.interval" and r["block_id"] != "v"]
+    assert not pair.get("unranked") and pair["direction"] == "decrease" and pair["to"] == pytest.approx(7884)
+
+    def pfd(t):
+        moved = copy.deepcopy(graph)
+        for node in moved["nodes"]:
+            if node["id"] in ("a", "b"):
+                node["data"]["inspection"]["interval"] = t
+        return ra.analyze_availability(moved, t_simulation=8760)["safety"]["pfd_avg"]
+
+    assert pair["effect"]["availability"] == pytest.approx(pfd(8760) - pfd(7884), rel=1e-6)
+    by_hand = [((1 - beta) * rate * t) ** 2 / 3 + beta * rate * t / 2 for t in (8760, 7884)]
+    assert pair["effect"]["availability"] == pytest.approx(by_hand[0] - by_hand[1], rel=0.03)

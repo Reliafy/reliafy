@@ -127,6 +127,17 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     await expect(dialog).toBeHidden({ timeout: 120000 }); // copies the design's tree: slow on a busy machine
     await expect(built.locator(".psec-count").first()).toHaveText(String(before + 1), { timeout: 60000 });
     await expect(page.locator(".pp-said")).toContainText(`Built ${SMOKE_PRODUCT}`);
+    // Several at once: a run of serials, checked together and built one after another.
+    await built.getByRole("button", { name: "Build an item…" }).click();
+    await dialog.getByLabel("Serial number").fill(`${serial}-01 to ${serial}-03`);
+    await dialog.getByRole("checkbox", { name: "Date unknown" }).check();
+    await dialog.getByRole("button", { name: "Check" }).click();
+    await expect(dialog).toContainText(`3 items: ${serial}-01, ${serial}-02, ${serial}-03`, { timeout: 30000 });
+    await shot(page, `${w}-build-several`);
+    await dialog.getByRole("button", { name: "Build 3 items" }).click();
+    await expect(dialog).toBeHidden({ timeout: 120000 });
+    await expect(built.locator(".psec-count").first()).toHaveText(String(before + 4), { timeout: 60000 });
+    await expect(page.locator(".pp-said")).toContainText(`Built 3 items (${serial}-01, ${serial}-02 and ${serial}-03)`);
     // The same serial again: refused, in plain words.
     await built.getByRole("button", { name: "Build an item…" }).click();
     await dialog.getByLabel("Serial number").fill(serial);

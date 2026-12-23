@@ -155,9 +155,10 @@ export default function SparesYear({ id, root = null, name = "", design = false,
             </button>
           </div>
           <ResultDetails summary="How it's worked out" rows={[]}>
-            <p className="text-muted">{data.rule} The high case puts the demand&apos;s 90th percentile in place of the
-              expected. A shutdown task done only on an older item counts at its chance of being done. Stock to hold is
-              read off {formatNumber(data.sims)} simulated runs.</p>
+            <p className="text-muted">{data.rule} The high case puts the top of the demand&apos;s range in place of the
+              expected. A shutdown task done only on an older item counts at its chance of being done. Failures over a
+              lead time are counted exactly, given each life; a year&apos;s from a life that wears, and anything with a
+              planned job in its lead time, is read off {formatNumber(data.sims)} simulated runs.</p>
             <ul className="text-muted">{(data.notes || []).map((n) => <li key={n}>{n}</li>)}</ul>
           </ResultDetails>
           {(data.parts || []).some((r) => r.jobs?.length) && (

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   contextLine, featureHref, featureList, flatResults, highlight, matchTier, mergeGroups, moveActive, near,
   searchFeatures, searchGuides, SYNONYMS,
+  noRecordsLine,
 } from "./globalSearch.js";
 import { flatEntries, liveEntries } from "./navigation.js";
 import { OFFERED_TABS } from "./explorerTabs.js";
@@ -52,6 +53,11 @@ test("the pages come from the live menu, so a page this workspace lacks isn't of
   assert.ok(!plainPaths.has("/billing") && !plainPaths.has("/team"));
   const both = featureList({ live: liveEntries({}), has: {}, billing: true, team: true });
   assert.ok(both.some((f) => f.path === "/billing") && both.some((f) => f.path === "/team"));
+  // Comparing suppliers is a job of one dataset's groups, not of two saved models.
+  assert.equal(searchFeatures(plain, "compare suppliers").results[0].path, "/data?compare=1");
+  assert.equal(searchFeatures(plain, "which supplier").results[0].path, "/data?compare=1");
+  assert.equal(searchFeatures(plain, "PFDavg formula").results[0].path, "/systems/rbds");
+  assert.equal(searchFeatures(plain, "proof test results").results[0].path, "/models/life");
   // One entry per page: RBDs and System models share one.
   assert.equal(features.filter((f) => f.path === "/systems/rbds").length, 1);
 });
@@ -77,8 +83,15 @@ test("a feature is found by the words people use for it", () => {
   const features = featureList({ live: liveEntries(ALL), has: ALL, billing: true });
   const top = (q) => searchFeatures(features, q).results[0];
   assert.equal(top("test planning").path, "/strategy/test-planning");
+  for (const q of ["critical spares", "stock on hand", "spares availability"]) assert.equal(top(q)?.id, "/forecasts/spares", q);
+  for (const q of ["spares short", "critical spares short"]) assert.equal(top(q)?.path, "/home", q); // its card
+  assert.ok(!searchFeatures(featureList({ live: liveEntries({}), has: {} }), "spares short").results.some((r) => r.path === "/home"));
+  assert.equal(top("spares to hold").path, "/forecasts/spares");
   assert.equal(top("spares").tier, 0);
   assert.ok(["/forecasts", "tab:spares"].includes(top("spares").id));
+  // An airline's words for repeat failures, and a check's findings.
+  for (const q of ["removal rate", "unscheduled removals", "MTBUR", "mean time between unscheduled removals"]) assert.equal(top(q).path, "/models/recurrent", q);
+  assert.equal(top("chance per check").path, "/models/life");
   assert.equal(top("FMECA").tab, "fmea");
   assert.equal(top("rcm").tier, 0);
   assert.equal(top("fleet forecast").tier, 0);
@@ -88,6 +101,19 @@ test("a feature is found by the words people use for it", () => {
   assert.equal(top("bom import").path, "/products");
   assert.equal(top("api keys").path, "/settings?tab=api");
   assert.equal(top("availability").tier, 0);
+  // One machine's failure log: the repairable fit, by the words its owner uses.
+  for (const q of ["MTBF", "failure rate", "keeps failing"]) assert.equal(top(q).path, "/models/recurrent", q);
+  // A supportability engineer's words: none of these found anything.
+  for (const q of ["provisioning", "initial spares", "depot", "rotable pool"]) assert.equal(top(q).path, "/forecasts", q);
+  assert.equal(top("how many to hold").path, "/forecasts/spares");
+  for (const q of ["support equipment", "task analysis", "trade rates"]) assert.equal(top(q).tab, "maintenance", q);
+  assert.equal(top("parts and stock").path, "/products");
+  // The reliability prediction keeps its own way in.
+  assert.ok(searchFeatures(features, "MTBF").results.some((r) => r.path === "/predictions"));
+  // Methods, by the name an engineer types (Dec 2026).
+  for (const [q, path] of [["stress-strength", "/models/life"], ["Kaplan-Meier", "/models/life"], ["cox", "/models/life"],
+    ["standby", "/systems/rbds"], ["2oo3", "/systems/rbds"], ["common cause", "/systems/rbds"], ["upgrade", "/billing"],
+    ["import readings", "/data"], ["warranty table", "/data"]]) assert.equal(top(q)?.path, path, q);
   assert.equal(top("tset planning").path, "/strategy/test-planning"); // a typo
   assert.equal(searchFeatures(features, "zzzz").results.length, 0);
 });
@@ -102,6 +128,12 @@ test("guides: the drawer's filter, near spellings of a title, title matches firs
   assert.deepEqual(searchGuides(guides, "wiebull").results.map((g) => g.slug), ["a"]);
   assert.deepEqual(searchGuides(guides, "shape").results.map((g) => g.slug), ["a"]);
   assert.equal(searchGuides(guides, "nothing like it").results.length, 0);
+  // Only mentioned: the one that says most about it comes first.
+  const said = [{ slug: "once", title: "A", body: "a cox model" }, { slug: "often", title: "B", body: "cox, then cox again" }];
+  assert.deepEqual(searchGuides(said, "cox").results.map((g) => g.slug), ["often", "once"]);
+  // The word itself comes before one that only starts with it.
+  const near = [{ slug: "priority", title: "A", task: "Get an action priority", body: "Priority. Priorities." }, { slug: "prior", title: "B", body: "Use a prior." }];
+  assert.deepEqual(searchGuides(near, "prior").results.map((g) => g.slug), ["prior", "priority"]);
 });
 
 const g = (kind, tiers) => ({ kind, label: kind, total: tiers.length, results: tiers.map((tier, i) => ({ id: `${kind}${i}`, tier })) });
@@ -151,4 +183,27 @@ test("a tab only an item class has says so in its context line", () => {
   assert.equal(tabs.find((f) => f.tab === "rcm").context, "Tab in the Explorer, on an asset");
   // Tabs switched off (Parts and stock, Classes) aren't offered at all.
   assert.ok(!tabs.some((f) => f.tab === "parts" || f.tab === "classes"));
+});
+
+test("a single letter isn't marked in every word, and nothing saved here is said", () => {
+  assert.deepEqual(highlight("Share with a client", "Client A").filter((p) => p.hit).map((p) => p.text), ["client"]);
+  assert.deepEqual(highlight("Bay A", "a").filter((p) => p.hit).map((p) => p.text), ["a", "A"]);
+  const guides = [{ kind: "guide", results: [{ id: "g" }] }];
+  assert.equal(noRecordsLine([], guides, "Client A", "Client B"), "Nothing saved in Client B matches “Client A”.");
+  assert.equal(noRecordsLine([{ kind: "data", results: [{ id: "d" }] }], guides, "Client A", "Client B"), "");
+  assert.equal(noRecordsLine([], [], "zzz", "Client B"), ""); // "Nothing matches" has its own line
+});
+
+test("a guaranteed output or energy finds the block diagrams, whose Targets hold it", () => {
+  for (const q of ["energy guarantee", "guaranteed energy", "output guarantee", "guaranteed output"]) {
+    assert.equal(searchFeatures(featureList({ live: liveEntries(ALL), has: ALL }), q).results[0]?.path, "/systems/rbds", q);
+  }
+});
+
+test("words from aviation find the page that does the work", () => {
+  const list = featureList({ live: liveEntries(ALL), has: ALL });
+  const first = (q) => searchFeatures(list, q).results[0]?.path;
+  for (const q of ["soft life", "opportunity", "shop visit"]) assert.equal(first(q), "/strategy/replacement", q);
+  assert.equal(first("alert level"), "/models/recurrent");
+  assert.equal(first("prior"), "/models/life");
 });

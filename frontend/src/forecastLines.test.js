@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { byPeriodCsv, cells, countText, headline, holdAt, holdRows, hourColumns, metaLine, percentText, planCompareRows, RANGE_NOTE, spanToDay, tableRows, windowLastDay, windowNote, windowProblem } from "./forecastLines.js";
+import { assumes24hText, byPeriodCsv, cells, countText, headline, holdAt, holdRows, holdSpan, hourColumns, metaLine, notCountedLines, percentText, planCompareRows, RANGE_NOTE, spanToDay, tableRows, windowLastDay, windowNote, windowProblem, hoursCount, countedColumns, countedText } from "./forecastLines.js";
 
 // The conveyor gearbox (planning values): one shift as now against two shifts from 1 March.
 test("an unsaved what-if plan beside the plan as it is: hours, failures, the chance of none, costs, services", () => {
@@ -164,6 +164,33 @@ test("hours by month: the opened position's own, a total, and the CSV with every
   assert.deepEqual(csv[1], ["p0", "q0", 488, 0, 0, 0, 0.0646, 904.6]);
 });
 
+// A class of units whose door engines wear by the kilometre: 460 km a day each, on the fleet's own plan.
+test("a life in km: its distance by month in place of the hours, in the table and the CSV", () => {
+  const out = { use_only: true, tasks: [], totals: { hours: 1416 }, use_basis: ["kilometres from the operating plan"],
+    use_by_period: [{ unit: "kilometres", amounts: [14260, 12880], total: 27140, items: 512, positions: [{ id: "a", name: "D01" }] }],
+    rows: [{ start: "2027-01-01", end: "2027-01-31", hours: 744, tasks: 0, labour_hours: 0, planned_cost: 0, failures: 8.03, unplanned_cost: null },
+      { start: "2027-02-01", end: "2027-02-28", hours: 672, tasks: 0, labour_hours: 0, planned_cost: 0, failures: 7.32, unplanned_cost: null }] };
+  assert.equal(hoursCount(out), false);
+  const [km] = countedColumns(out);
+  assert.deepEqual([km.label, km.unit, km.total], ["Distance, each", "km", 27140]);
+  assert.equal(countedText(km.amounts[0], km.unit), "14,260 km");
+  const csv = byPeriodCsv(out);
+  assert.deepEqual(csv[0].slice(0, 4), ["from", "to", "Distance, each (km)", "tasks"]);
+  assert.equal(csv[2][2], 12880);
+  // A task by hours here: the hours are in it too. Two kinds of use: each says whose.
+  assert.equal(hoursCount({ ...out, tasks: [{ by_use: true }] }), true);
+  const two = countedColumns({ use_by_period: [out.use_by_period[0], { unit: "landings", amounts: [80, 72], total: 152, items: 1, positions: [{ id: "g", name: "Nose gear" }] }] });
+  assert.deepEqual(two.map((u) => u.label), ["Distance: 512 positions, each", "Landings: Nose gear"]);
+  assert.deepEqual(countedColumns({ rows: [] }), []);
+});
+
+test("a what-if in km sets the distance beside the plan's", () => {
+  const side = { position: { id: "f", name: "Class fleet" }, as_is: { use: [{ unit: "km", total: 167900, items: 512 }], failures: 98.2, target_hours: 8760 },
+    whatif: { use: [{ unit: "km", total: 200000, items: 512 }], failures: 118, target_hours: 8760 } };
+  const [use] = planCompareRows(side);
+  assert.deepEqual([use.key, use.label, use.now, use.alt, use.change], ["use", "Distance, each", "167,900 km", "200,000 km", "+32,100 km"]);
+});
+
 test("hours by month for a fleet with no plan of its own: one column per position with its own hours", () => {
   const out = { totals: { hours: null }, rows: [{ start: "a", end: "b", hours: null }],
     hours_by_position: [{ position: { id: "r1", name: "Rig 1" }, hours: [744], total: 8760 },
@@ -263,6 +290,28 @@ test("how many to hold: per part at a service level, read off its count distribu
   assert.equal(holdAt([], 0.95), null);
 });
 
+test("the stock to hold says the time it covers", () => {
+  assert.equal(holdSpan({ months: 12, window: null }), "12 months");
+  assert.equal(holdSpan({ months: null, window: { value: 10, unit: "weeks" } }), "10 weeks");
+  assert.equal(holdSpan({ window: { value: 1, unit: "months" } }), "1 month");
+  assert.equal(holdSpan({ window: { value: 2000, unit: "operating hours" } }), "2,000 operating hours");
+  assert.equal(holdSpan({ starts_later: true, span_text: "14 Dec 2026 to 24 Dec 2026", window: { value: 11, unit: "days" } }), "14 Dec 2026 to 24 Dec 2026");
+});
+
+test("how many to hold: which positions, by name or by their class", () => {
+  const cdf = [0.7, 0.96, 1];
+  const sp = { parts: [{ name: "PB-220 life", positions: 24, where: "24 positions: Pulley bearing", expected: 0.4, cdf },
+    { name: "Motor life", positions: 1, where: "Motor 2", expected: 0.4, cdf }] };
+  assert.deepEqual(holdRows(sp).map((r) => r.where), ["24 positions: Pulley bearing", "Motor 2"]);
+});
+
+test("24 h a day is said once, with how many lives rest on it", () => {
+  assert.equal(assumes24hText(null), null);
+  assert.equal(assumes24hText({ lives: 12, of: 12 }), "All 12 lives here are counted at 24 h a day: no duty or hours counter is set.");
+  assert.equal(assumes24hText({ lives: 1, of: 12 }), "1 of the 12 lives here is counted at 24 h a day: no duty or hours counter is set.");
+  assert.equal(assumes24hText({ lives: 1, of: 1 }), "The life here is counted at 24 h a day: no duty or hours counter is set.");
+});
+
 test("the window's last day, and a window to a last day (a campaign of 14 to 24 Dec)", () => {
   assert.equal(windowLastDay("2026-12-14", { value: "11", unit: "days" }), "2026-12-24");
   assert.equal(windowLastDay("2026-12-01", { value: "2", unit: "weeks" }), "2026-12-14");
@@ -299,6 +348,14 @@ test("the window as typed: a date, a word, nothing or a part month is said; a nu
   }
 });
 
+test("a window that starts before today is refused, so its dates never sit over another window's figures", () => {
+  const year = { value: "12", unit: "months" };
+  assert.equal(windowProblem(year, { firstDay: "2026-12-01", today: "2026-12-23" }),
+    "A forecast starts today (23 Dec 2026) or later: 1 Dec 2026 has passed. Change From.");
+  assert.equal(windowProblem(year, { firstDay: "2026-12-23", today: "2026-12-23" }), null);
+  assert.equal(windowProblem(year, { firstDay: "2027-02-01", today: "2026-12-23" }), null);
+});
+
 test("the range note says what a count's whole-number range means (#993)", () => {
   assert.match(RANGE_NOTE, /90% two-sided/);
   assert.match(RANGE_NOTE, /whole numbers/);
@@ -323,4 +380,38 @@ test("a plan what-if compares the position's own hours on both sides, and each p
   assert.equal(rows.hours.change, "");
   assert.equal(rows["part:Pump"].label, "Pump: failures expected");
   assert.equal(rows["part:Pump"].change, "+0.15");
+});
+
+test("lives in km: the line under the header says what lays them on dates, not the hours; a fleet's ages as a range", () => {
+  const km = "km from the operating plan (All the time; about 3,220 km a week, from Class fleet)";
+  const group = (ages) => ({ kind: "failures", unit: "km", ages });
+  const out = { use_basis: [km], use_only: true, hours_basis: "All the time (24 h a day)", lines: { lines: [group([357900, 189300])] } };
+  assert.equal(metaLine(out), "2 lives (357,900, 189,300 km) · Km from the operating plan (All the time; about 3,220 km a week, from Class fleet)");
+  assert.match(metaLine({ ...out, use_only: false }), / · All the time \(24 h a day\)$/);
+  assert.match(metaLine({ ...out, tasks: [{ by_use: true }] }), / · All the time \(24 h a day\)$/);
+  const fleet = { ...out, lines: { lines: [group([45000, 1, 2, 3, 4, 5, 512000].map((x) => x + 1000))] } };
+  assert.match(metaLine(fleet), /^7 lives \(1,001 to 513,000 km\) · Km from/);
+});
+
+test("not counted: over three positions left out for one reason are one line, and the rest stay their own", () => {
+  const engine = (n, reason = "this life is in km: nothing gives its km a day") => (
+    { kind: "not_forecast", position: { id: `e${n}`, name: `Door engine D0${n}` }, text: `Door engine D0${n}: ${reason}`, link: `/maintenance/explorer?id=e${n}`, fix: "Open" });
+  const pump = { kind: "no_response", position: { id: "p", name: "Pump" }, text: "Seal worn: no response if it fails", fix: "Add", link: "/p" };
+  const got = notCountedLines([engine(1), pump, engine(2), engine(3), engine(4)]);
+  assert.deepEqual(got[0].items[3], { name: "Door engine D04", link: "/maintenance/explorer?id=e4", fix: "Open" });
+  delete got[0].items;
+  assert.deepEqual(got, [
+    { text: "4 positions (Door engine D01 and 3 more): this life is in km: nothing gives its km a day", link: "/maintenance/explorer?id=e1", fix: "Open the first", n: 4 },
+    { text: pump.text, link: "/p", fix: "Add", n: 1 }]);
+  // Three or fewer are listed, and another reason is another line.
+  assert.equal(notCountedLines([engine(1), engine(2), engine(3)]).length, 3);
+  assert.equal(notCountedLines([engine(1), engine(2), engine(3), engine(4, "nothing fitted here")]).length, 4);
+  assert.deepEqual(notCountedLines(undefined), []);
+});
+
+test("spares: a life that couldn't be forecast is not known, never none recorded", () => {
+  const out = (notCounted) => ({ of: { months: 12 }, totals: {}, lines: { lines: [], not_counted: notCounted, totals: { spares: { items: [], like_items: null } } } });
+  const tile = (o) => headline(o, "spares").tiles.find((t) => t.label === "Spares");
+  assert.equal(tile(out([{ kind: "not_forecast", text: "Engine: this life is in km" }])).value, "Not known");
+  assert.equal(tile(out([])).value, "None recorded");
 });

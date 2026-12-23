@@ -87,7 +87,7 @@ test("W13: inspection ranges, the status words and the late-entry column are all
 test("each issue is shown beside the selector it concerns; one about no column beside x", () => {
   const facts = columnFacts(SHEETS.seals);
   const none = dataStepIssues({ ...EMPTY_MAPPING }, facts, 80);
-  assert.deepEqual(none, [{ col: null, text: "Pick x: the column with the value when each unit failed or was removed." }]);
+  assert.deepEqual(none, [{ col: null, kind: "no-x", text: "Pick a column for Time to failure (x): the hours, cycles or km each unit had run when it failed, or has run so far. If you only know it was found failed at an inspection, give a range instead.", short: "Pick a column for Time to failure (x): the hours, cycles or km each unit had run when it failed, or has run so far." }]);
   assert.equal(issueRow(none[0], EMPTY_MAPPING), "x");
   const m = { ...EMPTY_MAPPING, x: "Hours", c: "Failure mode" };
   const issues = dataStepIssues(m, facts, 80);
@@ -170,7 +170,7 @@ test("x and a range together: x where filled, the range where x is blank, all se
   // Only one of the pair is a problem beside x.
   const half = { ...m, xr: "" };
   const issues = dataStepIssues(half, facts, csv.n_rows);
-  assert.equal(issues[0].text, "Pick both xl and xr for the range, or neither.");
+  assert.equal(issues[0].text, "Pick both Last seen working (xl) and Found failed (xr) for the range, or neither.");
   assert.equal(issueRow(issues[0], half), "x");
 });
 
@@ -273,5 +273,5 @@ test("a text column where numbers go that looks like the item column says to giv
   const s = start("window");
   const m = setMappingField(s.mapping, "tr", "Pump", s.facts);
   const [issue] = dataStepIssues(m, s.facts, s.csv.n_rows, "Hours");
-  assert.match(issue.text, /holds text.*It looks like the item column: give it i/);
+  assert.match(issue.text, /holds text.*It looks like the item column: give it Item \(i\) instead/);
 });

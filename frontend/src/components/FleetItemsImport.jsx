@@ -13,7 +13,7 @@ import {
 import { nextSheet } from "../sheetChoice.js";
 import { CONVERTIBLE_UNITS } from "../datasetGuess.js";
 import {
-  MAX_ITEMS, calendarUnit, capBlock, guessAgeUnit, mergeItems, readBlock, readItems, summary, targets,
+  MAX_ITEMS, ROWS_NOTE, calendarUnit, capBlock, guessAgeUnit, leftOutText, mapColumn, mergeItems, readBlock, readItems, summary, targets,
 } from "../fleetItemsImport.js";
 import { formatCount, formatNumber } from "../format.js";
 import Card, { CardHeader } from "./ui/Card.jsx";
@@ -32,20 +32,21 @@ export function runningUnitsLabel(units) {
     : `Use the ${n} still-running unit${n === 1 ? "" : "s"} from this model's data`;
 }
 
-export function useRunningUnits(fleetId, enabled) {
+// modelId: asked again when the forecast changes to another model (the units are its data's).
+export function useRunningUnits(fleetId, enabled, modelId = null) {
   const [units, setUnits] = useState(null);
   useEffect(() => {
     if (!enabled) return undefined;
     let live = true;
     getFleetRunningUnits(fleetId).then((u) => live && setUnits(u)).catch(() => live && setUnits(null));
     return () => { live = false; };
-  }, [fleetId, enabled]);
+  }, [fleetId, enabled, modelId]);
   return units;
 }
 
 export default function FleetItemsImport({
   mode, onMode, existing, onApply, unit, fields = [], repairable = false, warranty = false, defaultRate,
-  periodLabel, runningUnits,
+  periodLabel, runningUnits, useNote = null,
 }) {
   const [text, setText] = useState("");
   const [fileNote, setFileNote] = useState(null);
@@ -134,6 +135,7 @@ export default function FleetItemsImport({
 
   if (!mode) return null;
   const options = targets(opts);
+  const leftOut = block ? leftOutText(block.headers, map, options) : null;
   const room = MAX_ITEMS - existing.length;
   const n = result?.items?.length || 0;
   const counted = (result?.items || []).some((it) => Number(it.count) > 1);
@@ -195,6 +197,10 @@ export default function FleetItemsImport({
           {runningUnits.grouped ? ` ${runningUnits.grouped}` : ""}
         </p>
       )}
+      {/* The ages asked for are today's, whatever day the forecast starts; and the limit before a long list, not after. */}
+      {mode !== "model" && !pastedRows && (
+        <p className="text-muted mb-0" data-testid="fleet-import-use">{useNote ? `${useNote} ` : ""}{ROWS_NOTE}</p>
+      )}
       {error && <Callout tone="danger">{error}</Callout>}
       {pastedRows > 0 && (
         <Callout tone="warning" data-testid="fleet-import-cap">
@@ -210,11 +216,12 @@ export default function FleetItemsImport({
               <div className="alt-map-row" key={`${h}-${j}`}>
                 <span className="alt-map-k" title={h}>{h}</span>
                 <Select value={map[j] || ""} ariaLabel={`Column ${h}`}
-                        onChange={(v) => setMapping(map.map((m, k) => (k === j ? v : m === v && v ? "" : m)))}
+                        onChange={(v) => setMapping(mapColumn(map, j, v, options))}
                         options={[{ value: "", label: "Leave out" }, ...options.map((t) => ({ value: t.key, label: t.label }))]} />
               </div>
             ))}
           </div>
+          {leftOut && <p className="text-muted mb-0" data-testid="fleet-import-left-out">{leftOut}</p>}
           {ageCol >= 0 && modelCal && (
             <Field label="Ages in the file are in" className="fleet-import-pick fleet-import-ageunit">
               <Select value={fromUnit || modelCal} onChange={setAgeUnit}

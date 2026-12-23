@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canSplit, limitReads, limitWords, proposeSplit, splitLines, standardsShown, unbreachedWords } from "./rcmStandards.js";
+import { addedFailureText, canSplit, limitReads, limitWords, onlyStandard, proposeSplit, splitLines, standardsShown, unbreachedWords } from "./rcmStandards.js";
 import { rowText } from "./rcmWorksheet.js";
 import { EXPORT_HEADER, positionRcmRows } from "./rcmImport.js";
 
@@ -65,4 +65,15 @@ test("limitReads says a limit in words: a range, a single limit, a condition", (
   assert.equal(limitReads({ parameter: "Noise", comparator: "<=", value: "80", when: "running" }), "Noise at most 80 when running");
   assert.equal(limitReads({ comparator: "between" }), "it between …");
   assert.equal(limitReads({ parameter: "pH" }), "");
+});
+
+test("a functional failure added from its function goes under its one standard, and says where it went", () => {
+  const one = { type: "fn", ref: { standards: [{ id: "s1", text: "180 L/s at 55 m" }] } };
+  const two = { type: "fn", ref: { standards: [{ id: "s1", text: "180 L/s" }, { id: "s2", text: "55 m head" }] } };
+  assert.equal(onlyStandard(one.ref).id, "s1");
+  assert.equal(addedFailureText(one), "Added the functional failure under “180 L/s at 55 m”.");
+  assert.equal(onlyStandard(two.ref), null); // which it breaches is for the reader to say
+  assert.match(addedFailureText(two), /under No performance standard: drag it onto the one it breaches/);
+  assert.equal(onlyStandard({ standard: "180 L/s", standards: [] }), null); // its one text: every failure is under it already
+  assert.equal(addedFailureText({ type: "std", ref: {} }), "Added the functional failure.");
 });

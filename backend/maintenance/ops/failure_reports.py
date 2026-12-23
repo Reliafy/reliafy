@@ -33,7 +33,7 @@ def report_by(given, user: dict | None) -> str:
     return shortened(named, max(1, SHORT_TEXT - len(tail)))[0] + tail
 
 
-def _one_at_a_time(fn):
+def one_at_a_time(fn):
     """A change to failure reports runs alone in this process, from its checks to its
     events (GraphStore.exclusive). Without it, two people filing at once read the same
     "next number" and both reports got it; two closing at once both signed off."""
@@ -144,21 +144,26 @@ class FailureReportOps:
         highest = max((r.get("number", 0) for r in self.s.nodes(self.org, "FailureReport")), default=0)
         return self.s.next_number(self.org, "FailureReport", highest)
 
-    @_one_at_a_time
+    def _reportable(self, position: dict) -> None:
+        """Refuse a position no report can be at: a retired one, or a product's design."""
+        if position.get("retired"):
+            raise Invalid("That position has been retired. Restore it, or report the failure at a position in use.")
+        if self._design_root_of(position["id"]):
+            raise Invalid("A report is about an item: pick one of the items built from this product.")
+
+    @one_at_a_time
     def file_failure_report(self, position_id: str, title, description="", occurred_on=None, found_by="",
                             consequence=None, failure_mode_id=None, failure_mode_text=None, item_id=None,
-                            by=None) -> dict:
+                            by=None, to_look_at=False) -> dict:
         """A failure report at a position: what happened (title), when (occurred_on,
         default today, never in the future), who found it, the consequence (the RCM
         vocabulary, or none when not sure), the failure mode by id or in words (the
         position's mode of that name, else a new ad-hoc one), and the item involved
         (item_id; by default the item fitted there that day), kept as a snapshot.
-        Numbered FR-1, FR-2, ... in the order filed."""
+        Numbered FR-1, FR-2, ... in the order filed. to_look_at: something noticed that
+        may not be a failure (a rattle, a smell); it counts as none until it's confirmed."""
         position = self._get(position_id, "Position")
-        if position.get("retired"):
-            raise Invalid("That position has been retired. Restore it, or report the failure at a position in use.")
-        if self._design_root_of(position_id):
-            raise Invalid("A report is about an item: pick one of the items built from this product.")
+        self._reportable(position)
         title = _text(title, "report's title", required=True)
         description = _text(description, "description")
         found_by = _text(found_by, "name of who found it")
@@ -168,14 +173,14 @@ class FailureReportOps:
         snapshot = self._report_item_snapshot(str(item_id) if item_id else self._item_fitted_on(position_id, day))
         self._quota("FailureReport", _limits.MAX_REPORTS, what="failure reports")
         rid = new_id()
-        self._emit("failure_report.filed", {
+        self._emit("failure_report.noticed" if to_look_at else "failure_report.filed", {
             "id": rid, "number": self._next_report_number(), "position_id": position_id, **snapshot,
             "title": title, "description": description, "occurred_on": day, "found_by": found_by,
             "consequence": consequence, "failure_mode_id": self._mode_id(position_id, ref), **self._report_stamp(by),
         })
         return self.failure_report(rid)
 
-    @_one_at_a_time
+    @one_at_a_time
     def update_failure_report(self, report_id: str, by=None, **changes) -> dict:
         """Change a report's own fields while it's open: title, description, occurred_on,
         found_by, consequence, failure_mode_id or failure_mode_text (none clears the
@@ -208,12 +213,31 @@ class FailureReportOps:
                 out["failure_mode_id"] = mode_id
         if not out:
             return self.failure_report(report_id)
-        words = list(dict.fromkeys(self._REPORT_WORDS[k] for k in self._REPORT_WORDS if k in out))
-        self._emit("failure_report.updated", {"id": report_id, "changes": out, "change": "Changed " + ", ".join(words),
+        self._emit("failure_report.updated", {"id": report_id, "changes": out, "change": self._what_changed(r, out),
                                               **self._report_stamp(by)})
         return self.failure_report(report_id)
 
-    @_one_at_a_time
+    def _what_changed(self, r: dict, out: dict) -> str:
+        """An edit's line in the history: from what to what, so a reader needn't have seen the report before."""
+        def said(k, v):
+            if k == "failure_mode_id":
+                v = (v and self.s.node(self.org, v, "FailureMode") or {}).get("text")
+            return shortened(str(v), 60)[0] if v not in (None, "") else "not said"
+
+        parts = []
+        for k in ("title", "occurred_on", "found_by", "consequence", "failure_mode_id"):
+            if k in out:
+                parts.append(f"{self._REPORT_WORDS[k]}: {said(k, r.get(k))} → {said(k, out[k])}")
+        if any(k in out for k in _REPORT_ITEM_FIELDS):
+            old, new = ({**r, **out} if which else r for which in (False, True))
+            parts.append(f"the item: {said('item_name', old.get('item_name'))} → {said('item_name', new.get('item_name'))}")
+        if "description" in out:
+            before, after = r.get("description") or "", out["description"]
+            added = after[len(before):].strip() if before and after.startswith(before) else ""
+            parts.append(f"the details, adding: {shortened(added, 120)[0]}" if added else "the details")
+        return "Changed " + "; ".join(parts)
+
+    @one_at_a_time
     def set_failure_report_status(self, report_id: str, status, note="", duplicate_of=None, tested_with="",
                                   by=None) -> dict:
         """Move a report along. Among the open statuses: any direction. closed needs a
@@ -246,7 +270,10 @@ class FailureReportOps:
                                                          **self._report_stamp(by)})
             return self.failure_report(report_id)
         payload = {"id": report_id, "status": status, "note": note, **self._report_stamp(by)}
-        if status == "closed":
+        if status == "closed" and r.get("to_look_at"):
+            if not note:
+                raise Invalid("Say what was found or done about it: the note is what the next person reads.")
+        elif status == "closed":
             verification = r.get("verification")
             if not verification:
                 raise Invalid("Record a verification first (did the corrective action work?), then close the report.")
@@ -268,7 +295,7 @@ class FailureReportOps:
         self._emit("failure_report.status", payload)
         return self.failure_report(report_id)
 
-    @_one_at_a_time
+    @one_at_a_time
     def investigate_failure_report(self, report_id: str, notes=None, root_cause_category=None, root_cause=None,
                                    whys=None, by=None, base=None) -> dict:
         """The investigation, saved whole (a field left out keeps what it had): notes,
@@ -343,7 +370,7 @@ class FailureReportOps:
                           "kept elsewhere, use work_order_ref.")
         return work_order_id
 
-    @_one_at_a_time
+    @one_at_a_time
     def add_corrective_action(self, report_id: str, what, owner="", due=None, work_order_id=None, work_order_ref="",
                               by=None) -> dict:
         """A corrective action on an open report: what to do, who owns it, when it's
@@ -360,11 +387,11 @@ class FailureReportOps:
         })
         return self.failure_report(report_id)
 
-    @_one_at_a_time
+    @one_at_a_time
     def update_corrective_action(self, report_id: str, action_id: str, by=None, **changes) -> dict:
         """Change one corrective action: what, owner, due, status (open, done or
-        dropped), done_on (default today when marked done), work_order_id,
-        work_order_ref."""
+        dropped), done_on (default today when marked done), done_note (what was done and
+        how it was checked, or why it was dropped), work_order_id, work_order_ref."""
         r = self._open_report(report_id)
         action = next((a for a in r.get("actions") or [] if a["id"] == action_id), None)
         if action is None:
@@ -383,6 +410,8 @@ class FailureReportOps:
             out["work_order_id"] = self._report_work_order(changes["work_order_id"])
         if "work_order_ref" in changes:
             out["work_order_ref"] = _text(changes["work_order_ref"], "work order reference")
+        if "done_note" in changes:
+            out["done_note"] = _text(changes["done_note"], "note")
         if "status" in changes:
             if changes["status"] not in ACTION_STATUSES:
                 raise Invalid(f"An action's status is one of {', '.join(ACTION_STATUSES)}.")
@@ -394,14 +423,14 @@ class FailureReportOps:
             out["done_on"] = self.today()
         elif status != "done" and "done_on" not in out and action.get("done_on"):
             out["done_on"] = None
-        out = {k: v for k, v in out.items() if action.get(k) != v}
+        out = {k: v for k, v in out.items() if action.get(k) != v and (v or action.get(k) or k != "done_note")}
         if not out:
             return self.failure_report(report_id)
         self._emit("failure_report.action_updated", {"id": report_id, "action_id": action_id, "changes": out,
                                                      **self._report_stamp(by)})
         return self.failure_report(report_id)
 
-    @_one_at_a_time
+    @one_at_a_time
     def raise_action_work_order(self, report_id: str, action_id: str, by=None) -> dict:
         """A corrective work order for one corrective action, on the report's position,
         linked to the action (its work_order_id), so the report and the work order name
@@ -419,15 +448,16 @@ class FailureReportOps:
                                   notes=f"Corrective action on {label} ({r.get('title') or ''}): {action['what']}")
         return self.update_corrective_action(report_id, action_id, by=by, work_order_id=wo["id"])
 
-    @_one_at_a_time
+    @one_at_a_time
     def verify_failure_report(self, report_id: str, result, notes="", verified_on=None, by=None) -> dict:
         """Did the corrective action work? result worked, not_worked or unclear, with
-        notes and the date checked (default today). Saved whole; read repeat_check on
-        the report for the failures at the position since."""
-        self._open_report(report_id)
+        notes and the date checked (default today). Read repeat_check on the report
+        for the failures at the position since. A check after another keeps the earlier
+        one (earlier_checks): who looked, when and what they said."""
+        r = self._open_report(report_id)
         if result not in VERIFICATION_RESULTS:
             raise Invalid(f"The result is one of {', '.join(VERIFICATION_RESULTS)}.")
-        self._emit("failure_report.verified", {
+        self._emit("failure_report.checked_again" if r.get("verification") else "failure_report.verified", {
             "id": report_id, "result": result, "notes": _text(notes, "notes"),
             "verified_on": self._not_future(verified_on, "verification date"), **self._report_stamp(by),
         })

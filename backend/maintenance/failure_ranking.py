@@ -41,7 +41,7 @@ from dateutil.relativedelta import relativedelta
 from scipy import stats
 
 from backend.maintenance import service as svc
-from backend.maintenance.service import Invalid, Maintenance, NOT_FAILURE_STATUSES
+from backend.maintenance.service import Invalid, Maintenance, _day, counts_as_failure
 from backend.services import running_clock
 
 RANK_BY = ("failures", "rate", "downtime", "cost")
@@ -282,6 +282,60 @@ def _same(r: dict, e: dict) -> bool:
     return not a or not b or a == b
 
 
+def _not_reported(reports: list[dict], events: list[dict]) -> list[dict]:
+    """The events (oldest first) that none of these reports is about; each report answers for one."""
+    taken: set = set()
+    kept = []
+    for e in sorted(events, key=lambda e: e["day"]):
+        match = next((r for r in reports if r["id"] not in taken and _same(r, e)), None)
+        if match is None:
+            kept.append(e)
+        else:
+            taken.add(match["id"])
+    return kept
+
+
+#: How many of the newest removals are read to say who took a part off.
+REMOVALS = 1000
+
+
+def _took_off(m: Maintenance, fitments: set) -> dict[str, str]:
+    """Who recorded each of these fitments' ends, by fitment id, from the log."""
+    if not fitments:
+        return {}
+    return {e["payload"]["fitment_id"]: e["actor"] for e in reversed(m.s.events(m.org, REMOVALS, type="item.removed"))
+            if e.get("actor") and e["payload"].get("fitment_id") in fitments}
+
+
+def unreported_failures(m: Maintenance, position_id, since=None, until=None, limit: int = 20) -> dict:
+    """The failures recorded in the history of a position, or of one inside it, that no failure report was
+    filed for: what a reader of its reports would otherwise miss. ``{total, failures: [{position: {id, name,
+    path}, on, item, failure_mode, how, by}]}``, newest first; since / until bound the day it failed; ``by`` is
+    the id of who took the part off (None when the log doesn't say). A product's design has none of its own."""
+    m._get(position_id, "Position")
+    if m._design_root_of(position_id):
+        return {"total": 0, "failures": []}
+    lo, hi = (_day(x, what) if x else None for x, what in ((since, "since date"), (until, "until date")))
+    positions, _ = _scope_tree(m, position_id)
+    wanted = set(positions)
+    reports = sorted((r for r in m.s.nodes(m.org, "FailureReport")
+                      if r.get("position_id") in wanted and r.get("occurred_on") and r.get("status") != "rejected"),
+                     key=lambda r: (r["occurred_on"], r["number"]))
+    rows = [e for e in _not_reported(reports, _events(m, positions))
+            if (not lo or e["day"] >= lo) and (not hi or e["day"] <= hi)][::-1]
+    out = []
+    shown = rows[:max(1, min(int(limit), 200))]
+    who = _took_off(m, {e["fitment_id"] for e in shown if e.get("fitment_id")})
+    for e in shown:
+        at = m.s.node(m.org, e["position_id"]) or {}
+        mode = m.s.node(m.org, e["mode_id"], "FailureMode") if e["mode_id"] else None
+        out.append({"position": {"id": e["position_id"], "name": at.get("name"), "path": [{"id": x["id"], "name": x["name"]} for x in m._position_path(e["position_id"])]},
+                    "on": e["day"], "item": (e["item"] or {}).get("name"),
+                    "serial": (e["item"] or {}).get("serial"),
+                    "failure_mode": (mode or {}).get("text"), "how": e["source"], "by": who.get(e.get("fitment_id"))})
+    return {"total": len(rows), "failures": out}
+
+
 # ---- the ranking ---------------------------------------------------------------------------
 
 def failure_ranking(m: Maintenance, position_id, group_by="position", rank_by="failures", window=None,
@@ -362,17 +416,10 @@ def failure_ranking(m: Maintenance, position_id, group_by="position", rank_by="f
         return lo <= day[:10] <= hi
 
     nff = [r for r in reports if r["status"] == "no_fault_found" and inside(r["occurred_on"])]
-    counted_reports = sorted((r for r in reports if r["status"] not in NOT_FAILURE_STATUSES),
+    counted_reports = sorted((r for r in reports if counts_as_failure(r)),
                              key=lambda r: (r["occurred_on"], r["number"]))
-    taken: set = set()
-    kept_events, merged = [], 0
-    for e in sorted(events, key=lambda e: e["day"]):
-        match = next((r for r in counted_reports if r["id"] not in taken and _same(r, e)), None)
-        if match is not None:
-            taken.add(match["id"])
-            merged += 1
-        else:
-            kept_events.append(e)
+    kept_events = _not_reported(counted_reports, events)
+    merged = len(events) - len(kept_events)
     failures = []
     for r in counted_reports:
         if inside(r["occurred_on"]):

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getWorkspaceChanges } from "../api.js";
-import { changeRows, sentenceParts } from "../changes.js";
+import { changeRows, homeChangeRows, sentenceParts } from "../changes.js";
 import { relativeTime } from "../instrument.js";
 import Chip from "./ui/Chip.jsx";
 import "./WhatChanged.css";
@@ -50,8 +50,8 @@ const PANEL_ROWS = 4;
 // Home's panel: the last 30 days in one sentence, then the few changes that
 // matter most, and a link to the full page. Hidden while the workspace has
 // nothing of its own. ``data`` (GET /api/changes), when the page already has
-// it; otherwise the panel fetches it.
-export default function WhatChangedPanel({ data: given }) {
+// it; otherwise the panel fetches it. ``listed``: the addresses Home's Recent shows.
+export default function WhatChangedPanel({ data: given, listed }) {
   const [fetched, setFetched] = useState(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -67,7 +67,7 @@ export default function WhatChangedPanel({ data: given }) {
   const data = given !== undefined ? given : fetched;
   // Nothing saved in this workspace yet: "Start here" says what to do.
   if (failed || !data || !data.counts?.items) return null;
-  const rows = changeRows(data);
+  const rows = homeChangeRows(changeRows(data), listed);
   return (
     <section className="wc-panel" aria-labelledby="wc-title">
       <div className="recent-models-head">

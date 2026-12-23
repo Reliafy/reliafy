@@ -13,9 +13,13 @@ import { TextInput } from "./ui/Controls.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { formatDecimals, formatNumber, formatWithUnit } from "../format.js";
 import { costLabel, formatCost, workspaceCurrency } from "../money.js";
-import { beyondDataWords } from "../recurrentResults.js";
+import { beyondDataWords, intervalRangeText } from "../recurrentResults.js";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import useShowAnswer from "../useShowAnswer.js";
+import SaveAnalysisButton from "./SaveAnalysisButton.jsx";
+import { overhaulReplaceInputs } from "../overhaulReplace.js";
+import { keepTyped, lastTyped } from "../typedMemory.js";
 
 // Optimal overhaul interval for a saved recurrent model: minimal repair between
 // overhauls, an overhaul renews the system. Minimises the long-run cost rate
@@ -23,11 +27,19 @@ import EmptyState from "./ui/EmptyState.jsx";
 // Strategy › Optimal replacement tool: the answer first (#311), the cost-rate
 // curve, the cost rates under Details. Laid out for the model frame's Plan
 // ahead tab: the curve fills the tab, the costs and the answer beside it.
-export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null }) {
+//
+// ``model``: the model's reference (ModelPicker's repairableRef), so the answer can be saved as a strategy
+// analysis: replace every T is Overhaul and replace with no overhauls, the same sums. ``systems``: how many
+// systems it was fitted to; one system's age is where its record ends, so the time left is shown.
+export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null, model = null, systems = null }) {
   const unit = rawUnit ? String(rawUnit).toLowerCase() : rawUnit;
   // ?repair=<cost>&overhaul=<cost> (urlAsks.js): the costs filled in and worked out as the tab opens.
-  const [cr, setCr] = useState(() => positiveAsk("repair") || "");
-  const [co, setCo] = useState(() => positiveAsk("overhaul") || "");
+  // Else as they were left (typedMemory.js): a reload used to empty them.
+  const memory = `overhaul:${modelId}`;
+  const [kept] = useState(() => lastTyped(memory));
+  const [cr, setCr] = useState(() => positiveAsk("repair") || kept.cr || "");
+  const [co, setCo] = useState(() => positiveAsk("overhaul") || kept.co || "");
+  const [ran, setRan] = useState(null); // the costs the answer is for
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -40,6 +52,7 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
     setError(null);
     try {
       setResult(await recurrentOverhaul(modelId, Number(cr), Number(co)));
+      setRan({ cr, co });
     } catch (err) {
       setError(err.message);
       setResult(null);
@@ -48,7 +61,11 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
     }
   };
 
-  const asked = useRef(!!(positiveAsk("repair") && positiveAsk("overhaul")));
+  useEffect(() => {
+    if (modelId && (cr || co)) keepTyped(memory, { cr, co, asked: !!result });
+  }, [memory, modelId, cr, co, result]);
+
+  const asked = useRef(!!((positiveAsk("repair") && positiveAsk("overhaul")) || (kept.asked && kept.cr && kept.co)));
   useEffect(() => {
     if (!asked.current || !modelId) return;
     asked.current = false;
@@ -56,8 +73,12 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
   }, [modelId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const opt = result?.optimal;
+  const answerRef = useShowAnswer(result);
   const beyond = result?.beyond_data;
   const none = result?.never_overhaul;
+  const end = systems === 1 ? result?.at_end : null;
+  const left = opt && end ? opt.interval - end.t : null;
+  const stale = !!ran && (ran.cr !== cr || ran.co !== co);
   let plot = null;
   if (opt && result.curve) {
     const c = result.curve;
@@ -98,7 +119,7 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
               </Field>
               <p className="text-muted sm">Same currency for both.</p>
               <button onClick={run} disabled={!canRun || loading}>
-                {runLabel({ busy: loading })}
+                {runLabel({ busy: loading, stale: !!result && stale })}
               </button>
             </div>
           </Panel>
@@ -115,7 +136,7 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
             />
           )}
           {opt && (
-            <>
+            <div className="stack gap-3" ref={answerRef}>
               <ResultSummary
                 tone={beyond ? "caveat" : "neutral"}
                 stats={[
@@ -128,29 +149,40 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
                   },
                   {
                     label: `Interval, ${LEVEL_TEXT} two-sided range`,
-                    value: result.interval_range?.ci
-                      ? `${formatWithUnit(result.interval_range.ci[0], ut)} to ${result.interval_range.ci[1] != null
-                        ? formatWithUnit(result.interval_range.ci[1], ut) : "no upper limit"}`
-                      : "—",
+                    value: intervalRangeText(result.interval_range, ut) || "—",
                     hint: result.interval_range?.reason || "From the fit's uncertainty",
                   },
                   { label: "Repairs between renewals", value: `≈ ${formatNumber(opt.expected_failures_per_cycle)}` },
                 ]}
               >
                 {beyond ? beyondDataWords(beyond, ut) : null}
+                {left != null && (
+                  <p className="m-0">{left >= 0 ? "From the end of its record to the interval" : "Past the interval at the end of its record"}:{" "}
+                    <b>{formatWithUnit(Math.abs(left), ut)}</b> (its record ends at {formatWithUnit(end.t, ut)})</p>
+                )}
               </ResultSummary>
               <ResultDetails
                 rows={[
+                  end && {
+                    label: `Renewed at the end of its record (${formatWithUnit(end.t, ut)})`,
+                    value: `${formatCost(end.cost_rate, workspaceCurrency(), { sig: 4 })} (+${formatNumber(end.above_pct, { sig: 2 })}%)`,
+                  },
                   { label: "Cost rate at the optimum", value: formatCost(opt.cost_rate, workspaceCurrency(), { sig: 4 }) },
                   {
                     label: `Repairs only (to ${formatWithUnit(none?.horizon, ut)})`,
                     value: formatCost(none?.cost_rate, workspaceCurrency(), { sig: 4 }),
                   },
-                ]}
+                ].filter(Boolean)}
               >
-                <p className="text-muted sm mt-1 mb-0">Cost rates are long-run costs per {ut ? ut.replace(/s$/, "") : "unit of time"}.</p>
+                <p className="text-muted sm mt-1 mb-0">Cost rates are long-run costs per {ut ? ut.replace(/s$/, "") : "unit of time"}, not discounted.</p>
               </ResultDetails>
-            </>
+              {model && !stale && ran && (
+                <div>
+                  <SaveAnalysisButton kind="overhaul_replace" defaultName={`Replace${name ? ` · ${name}` : ""}`}
+                    inputs={overhaulReplaceInputs(model, { cost_repair: ran.cr, cost_replace: ran.co, replace_only: true }, unit)} />
+                </div>
+              )}
+            </div>
           )}
         </>
       }

@@ -12,7 +12,7 @@ import pandas as pd
 from surpyval import Binomial
 from surpyval import success_run as _success_run
 
-from backend import levels, life_bounds
+from backend import exact_exponential, levels, life_bounds
 from backend.method_labels import hides_solver_names, note_fit
 
 from backend.fitting.common import FitError
@@ -138,12 +138,15 @@ def result_from_params(
     params: list,
     extras: Optional[dict] = None,
     unit: Optional[str] = None,
+    evidence: Optional[dict] = None,
 ) -> dict:
     """Build a result payload from parameters alone (no data).
 
     Used by model import when only the fitted parameters are supplied: there
     are no observations, so there's no probability plot or goodness-of-fit —
     but the reliability functions and life metrics are fully available.
+    ``evidence`` (:func:`backend.exact_exponential.experience`): the failures and total time a constant
+    rate was entered as, which bound it exactly.
     """
     entry = DISTRIBUTIONS.get(distribution_id)
     if entry is None:
@@ -162,6 +165,10 @@ def result_from_params(
     except Exception as exc:
         raise FitError(str(exc) or f"{type(exc).__name__}") from exc
 
+    if evidence:
+        if distribution_id != "exponential" or kwargs:
+            raise FitError("Failures in a total time give a constant rate: an exponential, with no offset or shares.")
+        model.rate_evidence = evidence
     names = list(getattr(dist, "parameter_names", []) or [f"p{i}" for i in range(len(values))])
     result = {
         "distribution": entry["name"],
@@ -175,6 +182,11 @@ def result_from_params(
         "unit": model_unit(model, unit),
         "params_only": True,
     }
+    if evidence:
+        said = exact_exponential.rate_fields(evidence, levels.LEVEL)
+        result["params"][0]["ci"] = said["ci"]
+        result.update(ci_note=said["ci_note"], ci_level=levels.LEVEL, bounds_method=said["bounds_method"],
+                      rate_evidence=evidence)
     if kwargs:
         result["extras"] = kwargs
         result["extra_params"] = [{"name": _EXTRA_LABELS[k], "value": v} for k, v in kwargs.items()]

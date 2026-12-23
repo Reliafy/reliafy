@@ -58,7 +58,24 @@ rate at every replacement age, with the run-to-failure cost rate as a line.
 
 ![The answer for the bearing model: replace at about 563 hours, saving 52%](/guides/img/replacement-01-result.png)
 
-Three more things sit with the answer:
+## What your interval costs now
+
+If you already change it on a schedule, type that interval under **Interval now**
+(optional, in the model's unit). The result adds **Cost rate now vs the optimum**:
+how far the long-run cost rate at your interval is above the lowest one, with the
+rate itself under it. The curve marks it **Now**, beside the **Optimum**, so you
+can see how flat the cost is between the two. **Details** gives both cost rates,
+and the cost a year now when you give a **Use a year, per unit**.
+
+For example, a seal with a Weibull life of β = 1.86 and η = 1,370.5 hours, $300
+for a planned change and $2,400 for a failure: the best age is about **530
+hours**, at $1.26 an hour. Changed at 1,000 hours it costs $1.43 an hour, **14%**
+more. Left to fail it costs $1.97 an hour.
+
+**Optimise** on a task in the asset tree shows the same figure from the task's own
+interval, read in the model's unit.
+
+## What else sits with the answer
 
 - **How sure the age is.** For a saved model fitted to data by maximum likelihood,
   the **Optimal replacement age** tile shows the best age's **90% two-sided
@@ -90,7 +107,7 @@ model's page lists the saved analyses that use it under **Used in**.
 To take the answer elsewhere, the chart's **CSV** button (beside **PNG** and
 **SVG**) downloads the cost-rate curve, and **Download as Python** downloads a
 script that works the answer out with SurPyval and RePyability from the same
-inputs, interval included, and prints the numbers on the page.
+inputs, the interval now included, and prints the numbers on the page.
 
 Sometimes the cost rate has no minimum below running to failure: the result then
 shows **Minimum cost rate: Run to failure**, with the run-to-failure cost rate.
@@ -128,7 +145,11 @@ switch the **Replacement mode** from **Age replacement** to
 - **Replacing between shuts costs** — what a planned change on an ordinary day
   costs. Leave it blank if you'd never do that.
 
-Today is time 0, and the dates follow from it.
+Today is time 0, and the dates follow from it. A model in hours is taken to run 24
+hours a day here. For a unit that runs fewer (an aircraft flying 1,393 hours a
+year), give its life in years instead: **Type parameters**, with the life in hours
+divided by its hours a year (9,790 ÷ 1,393 = 7.03; the shape stays as it is), and
+**Years** as the **Model time unit**.
 
 ### A worked example
 
@@ -152,6 +173,9 @@ more, and age replacement at 298 days, ignoring the shuts, about 13% more.
 **Where the cost goes** splits the yearly cost between shut changes and
 failures, and the schedule below it lists the coming shuts by date with the
 chance that each one will need a change.
+
+Airlines call that age a **soft life**: past it, the unit stays on until the next
+opportunity (a shop visit, a check) and is changed then.
 
 **One unit now** answers the question for the part in service today. Enter its
 age and Reliafy compares replacing it now, at each coming shut (the next, the

@@ -218,12 +218,11 @@
   "unit": "Hours",
   "m_unit": "",
   "x2_unit": "",
-  "z": [
-   "Wear failure"
-  ],
+  "z": [],
   "z_units": {},
   "not_used": [
-   "Seal"
+   "Seal",
+   "Wear failure"
   ]
  },
  "w13": {
@@ -256,7 +255,7 @@
   "not_used": []
  },
  "mixed": {
-  "x": "",
+  "x": "Cycles",
   "xl": "Last good (cycles)",
   "xr": "Found failed (cycles)",
   "c": "Status",
@@ -280,9 +279,7 @@
   "unit": "Cycles",
   "m_unit": "",
   "x2_unit": "",
-  "z": [
-   "Cycles"
-  ],
+  "z": [],
   "z_units": {},
   "not_used": []
  },
@@ -564,5 +561,91 @@
   "z": [],
   "z_units": {},
   "not_used": []
+ },
+ "trials": {
+  "x": "trials",
+  "xl": "",
+  "xr": "",
+  "c": "",
+  "n": "failures",
+  "tl": "",
+  "tr": "",
+  "i": "item",
+  "m": "",
+  "e": "",
+  "s": "",
+  "u": "",
+  "x2": "",
+  "c_invert": false,
+  "c_map": null,
+  "all_failed": true,
+  "one_stream": false,
+  "record_end": null,
+  "unit": "Trials",
+  "m_unit": "",
+  "x2_unit": "",
+  "z": [],
+  "z_units": {},
+  "not_used": []
+ },
+ "cassettes": {
+  "x": "",
+  "xl": "last_pass_day",
+  "xr": "first_fail_day",
+  "c": "",
+  "n": "",
+  "tl": "",
+  "tr": "",
+  "i": "",
+  "m": "",
+  "e": "",
+  "s": "",
+  "u": "",
+  "x2": "",
+  "c_invert": false,
+  "c_map": null,
+  "all_failed": false,
+  "one_stream": false,
+  "record_end": null,
+  "unit": "Days",
+  "m_unit": "",
+  "x2_unit": "",
+  "z": [],
+  "z_units": {},
+  "not_used": [
+   "cassette",
+   "result"
+  ]
+ },
+ "boxes": {
+  "x": "",
+  "xl": "km_last_clear",
+  "xr": "km_found_cracked",
+  "c": "",
+  "n": "",
+  "tl": "",
+  "tr": "",
+  "i": "",
+  "m": "",
+  "e": "",
+  "s": "",
+  "u": "",
+  "x2": "",
+  "c_invert": false,
+  "c_map": null,
+  "all_failed": false,
+  "one_stream": false,
+  "record_end": null,
+  "unit": "Kilometres",
+  "m_unit": "",
+  "x2_unit": "",
+  "z": [
+   "route"
+  ],
+  "z_units": {},
+  "not_used": [
+   "axle_box",
+   "finding"
+  ]
  }
 }

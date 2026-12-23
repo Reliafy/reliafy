@@ -5,6 +5,10 @@ import { dueText, madeTask, startBody, startWhy, takesStart } from "./taskStart.
 test("dueText says the first due date set for a task, else the next due date", () => {
   assert.equal(dueText({ first_due: "2027-10-01", next_due: "2027-10-01" }), "first due 1 Oct 2027");
   assert.equal(dueText({ next_due: "2027-11-09" }), "next due 9 Nov 2027");
+  assert.equal(dueText({ next_due: "2027-11-09", next: { on: null, counted: "2027-11-09" } }), "next due 9 Nov 2027, counted from the day it was added");
+  const late = { next_due: "2026-08-06", overdue: true, next: { on: "2026-08-06", basis: "12 months after the item there was fitted" } };
+  assert.equal(dueText(late), "next due 6 Aug 2026 (overdue), 12 months after the item there was fitted");
+  assert.equal(dueText(late, { plan: true }), "next planned 6 Aug 2026, 12 months after the item there was fitted");
   assert.equal(dueText({ next_due: null }), "");
   assert.equal(dueText(null), "");
 });

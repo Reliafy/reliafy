@@ -24,13 +24,13 @@ export function contourFigure(c, distId, unit = "") {
   const traces = [];
   (c.lines || []).forEach((l, k) => {
     traces.push(referenceLine({
-      x: l.x, y: l.y, name: "Log-likelihood contours", legendgroup: "levels", showlegend: k === 0,
+      x: l.x, y: l.y, name: "Contours", legendgroup: "levels", showlegend: k === 0,
       line: { width: 1 }, hoverinfo: "text", text: l.x.map(() => `Log-likelihood ${levelText(l.level)}`),
       hovertemplate: "%{text}<extra></extra>",
     }));
   });
   traces.push(fitLine({
-    x: c.region.x, y: c.region.y, name: `${pct} joint region (log-likelihood ${levelText(c.cut)})`,
+    x: c.region.x, y: c.region.y, name: `${pct} joint region`,
     hovertemplate: `${xTitle} %{x:,.4~g}, ${yTitle} %{y:,.4~g}<extra>${pct} joint region</extra>`,
   }));
   traces.push(optimumMarker({

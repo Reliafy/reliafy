@@ -42,6 +42,9 @@ CENSOR_MAP_KEY = "c_map"
 # Censor codes SurPyval understands (see the module docstring).
 _CENSOR_CODES = (0, 1, -1, 2)
 
+# Set on a table's ``attrs`` when its status column held words, not codes (``uses_codes``).
+_WORDS = "status_words"
+
 
 def map_censor_column(df: pd.DataFrame, column: str, codes: dict) -> pd.DataFrame:
     """Return a copy of ``df`` with ``column``'s values replaced by the censor
@@ -79,6 +82,7 @@ def map_censor_column(df: pd.DataFrame, column: str, codes: dict) -> pd.DataFram
         raise FitError(f"Say whether these values in '{column}' mean failed or still running: {shown}.")
     out = df.copy()
     out[column] = mapped.astype(int)
+    out.attrs[_WORDS] = not set(lookup) <= {str(k) for k in _CENSOR_CODES}
     return out
 
 
@@ -163,18 +167,41 @@ def failure_count(kwargs: dict) -> tuple[int, int]:
     return int(np.sum(weights[c != 1])), int(np.sum(weights))
 
 
-def check_fittable(kwargs: dict, distribution_name: str) -> None:
+def uses_codes(df: pd.DataFrame, mapping: dict) -> bool:
+    """Whether the data's status is a column of codes (0, 1), which can be the wrong way round: not
+    words ("clear", "finding") already read one by one, nor the ends of an inspection window."""
+    return bool(mapping.get("c")) and not df.attrs.get(_WORDS)
+
+
+# Named so the MCP server can say which action each is (backend/mcp/actions/fitting.py).
+PRIOR_WAY = "a fit with a prior (a life you already have, updated by these rows)"
+PER_CHECK_WAY = "if each one is a check or a demand, the chance per check"
+
+
+def few_failures_ways(kwargs: dict, failures: int, total: int) -> str:
+    """What the same rows can still answer with one failure or none, in words."""
+    ways = []
+    if kwargs.get("x") is not None:  # a prior takes one time per row, not the ends of a window
+        ways.append(PRIOR_WAY)
+    if failures == 1:
+        ways.append("an Exponential (a constant rate, from one failure)")
+    ways.append(f"{PER_CHECK_WAY} ({failures} in {total})")
+    return f"What these rows can give: {'; '.join(ways)}."
+
+
+def check_fittable(kwargs: dict, distribution_name: str, codes: bool = True) -> None:
     """Refuse a fit that cannot work, with a message that names the likely cause.
 
     SurPyval guards the all-censored case but raises a bare ``IndexError`` when
     exactly one observation is a failure, which reaches the user as "list index
-    out of range". Both cases nearly always mean an inverted censor column.
+    out of range". With a column of 0s and 1s (``codes``) both cases nearly
+    always mean it is inverted.
     """
     failures, total = failure_count(kwargs)
     if total and failures == 0:
         raise FitError(
             f"Every one of the {total} rows is marked as censored, so there is "
-            f"nothing for {distribution_name} to fit. " + CENSOR_CONVENTION
-            + " If no unit really has failed, the zero-failure bound says what you can still claim (in the "
-              "app, on the Model step; over the API, analyse zero_failure)."
+            f"nothing for {distribution_name} to fit. " + (CENSOR_CONVENTION + " " if codes else "")
+            + "If no unit really has failed, the zero-failure bound says what you can still claim (in the "
+              "app, on the Model step; over the API, analyse zero_failure). " + few_failures_ways(kwargs, failures, total)
         )

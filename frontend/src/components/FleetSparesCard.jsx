@@ -1,23 +1,19 @@
 // A fleet forecast's spares answer (#31, #297): the replacement part's lead time
-import Fold from "./ui/Fold.jsx";
 // and service level (saved with the fleet, in its periods) give how many to hold,
 // when to reorder and the chance the stock in hand runs out, read off the
 // forecast's own distribution.
 import { Link } from "react-router-dom";
 import { formatNumber } from "../format.js";
 import { LEVEL_TEXT } from "../levels.js";
-import { money } from "../maintenanceForecast.js";
-import { costLabel, prefixCurrency, workspaceCurrency } from "../money.js";
+import { costLabel, workspaceCurrency } from "../money.js";
 import Card, { CardHeader } from "./ui/Card.jsx";
-import ResultSummary from "./ui/ResultSummary.jsx";
+import SparesAnswer from "./SparesAnswer.jsx";
 import SparesWhatIf from "./SparesWhatIf.jsx";
-import { SERVICE_LEVELS, fleetSparesCsv, holdText, leadTimeHint, levelText, overText, riskText, risingText, saveText, demandText, yearText } from "../sparesPlan.js";
+import { LENGTH_UNITS, SERVICE_LEVELS, fleetSparesCsv, leadTimeHint, lengthUnit, levelText, overText, saveText } from "../sparesPlan.js";
 import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
-import { laterStart } from "../fleetUsage.js";
 import { workspaceToday } from "../workspaceDate.js";
-import { formatDate } from "../dates.js";
 
 const blank = (v) => v === null || v === undefined || v === "";
 const fileName = (name) => `${String(name).replace(/[^\w\- ]+/g, "").trim() || "fleet"} — spares plan.csv`;
@@ -25,8 +21,9 @@ const fileName = (name) => `${String(name).replace(/[^\w\- ]+/g, "").trim() || "
 // A fleet's spares question and answer: the replacement part's lead time and
 // service level (saved with the fleet, in its periods) → how many to hold.
 // `runWord`: what updates the answer (null: it follows the inputs as you type, the quick tool; "Save & forecast" on a saved fleet; "Forecast" on the quick,
-// unsaved forecast tool).
-export default function FleetSparesCard({ fleet, settings, forecast, readOnly, dirty, onChange, runWord = "Save & forecast" }) {
+// unsaved forecast tool). `ownUnits`: each length of time is typed in a unit of its own (the quick tool), not
+// in the forecast's periods.
+export default function FleetSparesCard({ fleet, settings, forecast, readOnly, dirty, onChange, runWord = "Save & forecast", ownUnits = false }) {
   const sp = settings.spares || {};
   const label = String(settings.period_label || "periods");
   const answer = !dirty ? forecast.spares : null;
@@ -42,7 +39,19 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
       )}
     </Field>
   );
-  const leadHint = leadTimeHint(sp.lead_time, label);
+  // A length of time: in its own unit beside the number, or in the fleet's periods.
+  const length = (key, text, extra = {}) => {
+    if (!ownUnits) return field(key, `${text} (${label})`, extra, label);
+    const unit = lengthUnit(sp, key);
+    return (
+      <Field label={text} className="fleet-fld-spares">
+        <QuantityInput label={text} min="0" units={LENGTH_UNITS} unit={unit} value={sp[key] ?? ""} {...extra}
+                       onChange={(v) => onChange({ ...sp, [key]: v === "" ? null : v, [`${key}_unit`]: unit })}
+                       onUnitChange={(u) => onChange({ ...sp, [`${key}_unit`]: u })} />
+      </Field>
+    );
+  };
+  const leadHint = ownUnits ? "" : leadTimeHint(sp.lead_time, label);
   const ok = answer?.status === "ok";
   const over = overText(answer?.repairable, answer?.review);
   return (
@@ -56,7 +65,7 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
         Over a window: it gives the stock to hold for that window.
       </p>
       <div className="row" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap", marginTop: 0 }}>
-        {field("lead_time", `Lead time (${label})`, { placeholder: "required", chars: 9 }, label)}
+        {length("lead_time", "Lead time", { placeholder: sp.repairable ? "not used" : "required", chars: 9 })}
         <Field label="Service level" className="fleet-fld-spares">
           <Select value={sp.service_level ?? ""} disabled={readOnly}
                   onChange={(e) => set("service_level", e.target.value === "" ? "" : Number(e.target.value))}>
@@ -64,62 +73,31 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
             {SERVICE_LEVELS.map((l) => <option key={l} value={l}>{levelText(l)}</option>)}
           </Select>
         </Field>
-        {field("review", `Review every (${label})`, { placeholder: "0" }, label)}
+        {length("review", "Review every", { placeholder: "0" })}
         {field("per_failure", "Parts per failure", { placeholder: "1" }, "parts")}
         {field("stock", "In stock now", {}, "parts")}
         {field("unit_cost", costLabel("Cost each", workspaceCurrency()))}
       </div>
       {!readOnly && leadHint && <p className="text-muted" data-testid="fleet-spares-lead-hint" style={{ margin: "0.4rem 0 0" }}>Lead time: {leadHint}.</p>}
-      <div className="row" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap" }}>
+      <div className="row mb-4" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap" }}>
         <Checkbox checked={!!sp.repairable} disabled={readOnly}
                   onChange={(e) => set("repairable", e.target.checked || null)}
                   label="Repairable: failed ones are repaired and come back" />
-        {sp.repairable && field("turnaround", `Repair turnaround (${label})`, {}, label)}
+        {sp.repairable && length("turnaround", "Repair turnaround", { placeholder: "required", chars: 9 })}
       </div>
       {dirty && runWord && <p className="text-muted">{runWord} to update the answer.</p>}
       {!dirty && !answer && (
-        <p className="text-muted">Set the replacement part’s lead time{runWord ? <>, then {runWord}</> : ": the answer follows"}.</p>
+        <p className="text-muted">Set {sp.repairable ? "how long a repair takes" : "the replacement part’s lead time"}{runWord ? <>, then {runWord}</> : ": the answer follows"}.</p>
       )}
       {answer && !ok && <p className="text-muted">{answer.summary || answer.reason}</p>}
       {ok && (
         <>
-          <ResultSummary
-            stats={[
-              { label: answer.repairable ? "Pool" : "Hold", value: holdText(answer),
-                hint: [answer.service_level != null ? `${levelText(answer.service_level)} service level` : null,
-                  risingText(answer, label), answer.hold_cost != null ? prefixCurrency(money(answer.hold_cost)) : null]
-                  .filter(Boolean).join(" · ") || undefined },
-              { label: "Reorder at",
-                value: answer.reorder_at == null ? "repair each"
-                  : !answer.review && answer.hold > 0 && answer.reorder_at >= answer.hold ? "one for one"
-                    : formatNumber(answer.reorder_at) },
-              { label: "Expected use", value: demandText(answer.expected_demand), hint: `over ${over}` },
-              answer.stock != null && {
-                label: `Runs out with ${formatNumber(answer.stock)}`, value: riskText(answer.risk_at_stock),
-                hint: answer.to_order > 0 ? `order ${formatNumber(answer.to_order)}` : undefined,
-              },
-            ]}
-          />
-          {laterStart(forecast.start_date, workspaceToday()) && (
-            <p className="text-muted sm" data-testid="fleet-spares-from-today">
-              Counted from today, not from the start date ({formatDate(forecast.start_date)}): the stock to hold now.
-            </p>
-          )}
-          {answer.year && <YearAnswer year={answer.year} />}
-          <SparesWhatIf curve={answer.risk_curve} over={over} initial={answer.hold} idPrefix="fleet" />
-          <Fold className="spares-by-period-fold" title={`Stock to hold by ${label.replace(/s$/i, "")}`}>
-            <div className="maint-scroll"><table className="table table-compact table-numbers">
-              <thead><tr><th>{label[0].toUpperCase() + label.slice(1).replace(/s$/i, "")}</th><th>Expected use over {over}</th><th>Hold</th><th>Reorder at</th></tr></thead>
-              <tbody>
-                {answer.per_period.map((p) => (
-                  <tr key={p.period}><td>{p.period}</td><td className="num">{demandText(p.expected_demand)}</td>
-                    <td className="num">{formatNumber(p.hold)}</td><td className="num">{p.reorder_at == null ? "—" : formatNumber(p.reorder_at)}</td></tr>
-                ))}
-              </tbody>
-            </table></div>
-          </Fold>
+          <SparesAnswer forecast={forecast}>
+            <YearRule year={answer.year} fitToo={!!forecast.fit_uncertainty} pool={!!answer.repairable} />
+            <SparesWhatIf curve={answer.risk_curve} over={over} initial={answer.hold} idPrefix="fleet" />
+          </SparesAnswer>
           <div className="mt-2">
-            <button className="secondary" onClick={() => saveText(fleetSparesCsv(answer, { fleet: fleet.name, periodLabel: label }),
+            <button className="secondary" onClick={() => saveText(fleetSparesCsv(answer, { fleet: fleet.name, periodLabel: label, today: workspaceToday() }),
               fileName(fleet.name))}>Export spares plan (CSV)</button>
           </div>
           <p className="text-muted sm mt-1 mb-0">{answer.basis} {answer.repairable ? "One site: every unit sent for repair comes back." : ""}</p>
@@ -129,24 +107,17 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
   );
 }
 
-// The answer for the whole forecast (spares for the year): the demand, what to
-// order now and what to buy over it, with the rule it follows. Prices stay in
-// your own budget: this gives the quantities.
-function YearAnswer({ year }) {
-  const rows = [
-    ["Needed over the forecast", yearText(year)],
-    year.order_now != null && ["Order now", formatNumber(year.order_now)],
-    year.buy != null && ["Buy over the forecast", `${formatNumber(year.buy)} (high case ${formatNumber(year.buy_high_case)})`],
-  ].filter(Boolean);
+// What to enter to see what to buy, and the rule the figures for the whole forecast follow. A repair
+// pool has neither: it isn't bought by the year.
+function YearRule({ year, fitToo, pool }) {
+  if (!year) return null;
+  const chance = "That range is chance only, taking the model as right; the forecast’s likely range at the top adds the fit’s uncertainty.";
+  if (pool) return fitToo ? <p className="text-muted">{chance}</p> : null;
   return (
-    <div className="maint-scroll" data-testid="fleet-spares-year">
-      <table className="table table-compact table-numbers">
-        <tbody>
-          {rows.map(([k, v]) => <tr key={k}><th scope="row">{k}</th><td>{v}</td></tr>)}
-        </tbody>
-      </table>
+    <>
       {year.buy == null && year.order_now == null && <p className="text-muted">Enter what’s in stock now to see what to order and buy.</p>}
-      <p className="text-muted">{year.rule} The high case uses the top of the demand’s {LEVEL_TEXT} two-sided range, and never less than the expected.</p>
-    </div>
+      <p className="text-muted">{year.rule} The high case uses the top of the demand’s {LEVEL_TEXT} two-sided range, and never less than the expected.
+        {fitToo && ` ${chance}`}</p>
+    </>
   );
 }

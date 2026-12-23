@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  censorInverted, guessSplit, guessCompareColumns, dtypeLabel, nameSaysDistribution, parsePreview, fileStem,
+  columnTypeLabel, looksLikeDate, censorInverted, guessSplit, guessCompareColumns, dtypeLabel, nameSaysDistribution, parsePreview, fileStem,
   guessLifeColumns, guessStatusMeaning, guessUnit, firstRowIsData, withGenericHeader, splitCells, sizeLines,
 } from "./datasetGuess.js";
 
@@ -249,6 +249,10 @@ test("guessLifeColumns: a state at detection on a failure log is never the statu
     { name: "Equipment state", dtype: "object", values }]).c;
   assert.equal(state({ Failed: 2, Running: 1 }), "Equipment state");
   assert.equal(state({ Operating: 3 }), "");
+  // A proof test's result, by its words.
+  assert.equal(guessLifeColumns([{ name: "days", dtype: "int64", values: null },
+    { name: "result", dtype: "object", values: { passed: 116, "found failed": 4 } }]).c, "result");
+  assert.equal(guessStatusMeaning("passed"), 1);
   // …a header that plainly says status doesn't.
   assert.equal(guessLifeColumns([{ name: "Hours", dtype: "int64", values: null },
     { name: "Status", dtype: "object", values: { Running: 3 } }]).c, "Status");
@@ -290,4 +294,42 @@ test("A trial-number column isn't guessed as x; the measure is", async () => {
   assert.equal(guessLifeColumns([{ name: "Run no", dtype: "int64", values: null }, { name: "load_kN", dtype: "float64", values: null }]).x, "load_kN");
   // Only a counter is: a column named like a time still wins first.
   assert.equal(guessLifeColumns([{ name: "trial", dtype: "int64", values: null }, { name: "hours", dtype: "float64", values: null }]).x, "hours");
+});
+
+test("dates read as text are called dates", () => {
+  for (const d of ["2024-03-14", "2024-03-14 08:00", "2024/03/14", "14/03/2024", "14/03/2024 08:00", "14.3.24", "14 Mar 2024", "14-Mar-24", "March 14, 2024"]) {
+    assert.equal(looksLikeDate(d), true, d);
+  }
+  for (const t of ["P-102", "1200", "1,200.5", "12-34", "may fail 2024", "", null]) assert.equal(looksLikeDate(t), false, String(t));
+  assert.equal(columnTypeLabel({ dtype: "str", sample: "2024-03-14" }), "date");
+  assert.equal(columnTypeLabel({ dtype: "str", sample: "P-102" }), "text");
+  assert.equal(columnTypeLabel({ dtype: "int64", sample: 20240314 }), "integer");
+});
+
+test("still in service, in use and returned are flags; months in service is a time", () => {
+  const cols = [
+    { name: "months_in_service", dtype: "float64", values: null },
+    { name: "still_in_service", dtype: "int64", values: { 0: 101, 1: 699 } },
+  ];
+  assert.deepEqual(guessLifeColumns(cols), { x: "months_in_service", c: "still_in_service", n: "", unit: "Months" });
+  assert.equal(censorInverted("still_in_service"), false);
+  assert.equal(censorInverted("returned"), true);
+  assert.equal(guessLifeColumns([cols[0], { name: "Returned", dtype: "int64", values: { 0: 699, 1: 101 } }]).c, "Returned");
+  // Two whole values of a time aren't a flag.
+  assert.equal(guessLifeColumns([{ name: "years_in_service", dtype: "int64", values: { 1: 5, 2: 9 } }]).c, "");
+  assert.equal(guessLifeColumns([{ name: "In service (years)", dtype: "int64", values: { 1: 5, 2: 9 } }]).c, "");
+  const g = guessCompareColumns(cols, { distinct: { months_in_service: 590, still_in_service: 2 } });
+  assert.equal(g.censor, "still_in_service");
+  assert.equal(g.invert, false);
+});
+
+test("success or failure trials: the trials are the clock and the failures of each block the count", () => {
+  const int = (name) => ({ name, dtype: "int64", values: null, whole: true });
+  assert.deepEqual(guessLifeColumns([{ name: "design", dtype: "str", values: null }, int("trials"), int("failures")]),
+    { x: "trials", c: "", n: "failures", unit: "Trials" });
+  assert.deepEqual(guessLifeColumns([int("failures"), int("cumulative_firings"), int("misfires")]).x, "cumulative_firings");
+  // A failure count is never the time while there's another number; with hours it stays a covariate to check.
+  assert.deepEqual(guessLifeColumns([int("failures"), { name: "level", dtype: "float64" }]), { x: "level", c: "", n: "", unit: "" });
+  assert.deepEqual(guessLifeColumns([int("failures"), int("hours")]), { x: "hours", c: "", n: "", unit: "Hours" });
+  assert.equal(guessLifeColumns([int("failures")]).x, "failures"); // the only number there is
 });

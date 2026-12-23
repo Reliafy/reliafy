@@ -3,7 +3,7 @@ import { listPositionMissions } from "../api.js";
 import Chip from "./ui/Chip.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import {
-  canAddMission, noMissionWhy, completesText, modelsChangedText, covStatus, feedsList, isCovRow, isPhaseRow, isRuleRow, latestOnly, missionLengthText, pct, phaseLengthText, phaseOfText, phasesText,
+  AS_TODAY_TITLE, canAddMission, noMissionWhy, completesText, worksOutWhenOpened, modelsChangedText, covStatus, feedsList, isCovRow, isPhaseRow, isRuleRow, latestOnly, missionLengthText, pct, phaseLengthText, phaseOfText, phasesText,
   placeholderTitle, placeholderTone, ruleText, newMissionLabel,
 } from "../explorerMissions.js";
 
@@ -109,6 +109,7 @@ export function MissionCell({ r, col, unsaved = null }) {
       return m.phases ? <span className="ml-num" title={missionLengthText(m)}>{missionLengthText(m)}</span> : <span className="rw-blank">—</span>;
     case "reliability": {
       const text = completesText(m);
+      if (!m.result && worksOutWhenOpened(m)) return <span className="ml-src" title={AS_TODAY_TITLE}>{text}</span>;
       if (!m.result) return <span className="rw-blank" title="Open it and Calculate">—</span>;
       if (m.result.reliability == null) return <Chip tone="warning" title={text}>Needs values</Chip>;
       // A position's model in use changed since it was built: the old figure, said to be out of date.

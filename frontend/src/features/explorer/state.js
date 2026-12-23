@@ -101,6 +101,7 @@ export function useExplorerState(scope) {
   // (leaving it for another row asks first only then).
   const [paneSeed, setPaneSeed] = useState(null);
   const paneDirty = useUnsavedRef("explorer-pane"); // also the update bar's unsaved signal
+  const taskDirty = useUnsavedRef("explorer-task"); // the Maintenance tab's task form, changed and not saved
   const paneKindRef = useRef(null); // the pane open now, for the leave guard (set where it's worked out)
   // The mission open in the pane with unsaved changes (its id), so its tree rows don't show the old
   // figure as if it were final.
@@ -116,6 +117,6 @@ export function useExplorerState(scope) {
     mergeHeading, sheetHeading, newParent, setNewParent, newAt, setNewAt, fresh, askDismissed, setAskDismissed, askBusy, setAskBusy, rowModal,
     setRowModal, reportFor, setReportFor, eventFor, setEventFor, buildFor, setBuildFor, headingRef, detailsHeading, frame, fullBtn, setTabMenu,
     tabMenu, colsOpen, setColsOpen, measCols, setMeasCols, measModal, setMeasModal, modelCols, setModelCols, modelModal, setModelModal, lifeAdd,
-    setLifeAdd, paneSeed, setPaneSeed, paneDirty, paneKindRef, setUnsavedMission, unsavedMission, paneSaving, paneHeading, full, toggleFull, pending,
+    setLifeAdd, paneSeed, setPaneSeed, paneDirty, taskDirty, paneKindRef, setUnsavedMission, unsavedMission, paneSaving, paneHeading, full, toggleFull, pending,
   });
 }

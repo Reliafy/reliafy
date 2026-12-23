@@ -6,11 +6,12 @@ import { RunButton } from "./ToolPage.jsx";
 import { useEffect, useState } from "react";
 import Plot from "./Plot.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
-import { Assumptions, Choice, Field, PlanAnswer, SimulationCheck, usePlan } from "./TestPlanShared.jsx";
+import { Assumptions, Choice, Field, PlanAnswer, PlanAnswerFor, SimulationCheck, usePlan } from "./TestPlanShared.jsx";
 import { getAltModel } from "../api.js";
 import { formatNumber, formatPercent, formatWithUnit, roundSig } from "../format.js";
 import { ACCENT, COLORWAY } from "../plotTheme.js";
 import { PLAN_DISTRIBUTIONS, PLAN_LIFE_MODELS, activationEnergy, altPrefill, arrheniusA, num } from "../testPlanning.js";
+import { samePlan } from "../savedPlans.js";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { unitInText } from "./unitText.js";
@@ -145,7 +146,7 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
     setStressUnit(next);
   };
   const pcts = readPercents("acceleratedTest", { confidence, bLife });
-  const compute = () => {
+  const request = () => {
     const body = {
       mode,
       distribution,
@@ -161,7 +162,7 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
     };
     if (mode === "plan") Object.assign(body, { high_stress: num(highStress), units: num(units), levels: num(levels) });
     else Object.assign(body, { stresses: list(stresses), units_at: list(unitsAt) });
-    run(body);
+    return body;
   };
 
   const u = result?.unit ? unitInText(result.unit) : "";
@@ -175,6 +176,7 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
   const alt = result?.alternatives?.[0];
   // The answer on screen came from the other mode's form.
   const otherMode = !!(result && inputs && inputs.mode !== mode);
+  const stale = !!result && !samePlan(request(), inputs);
 
   return (
     <div className="strategy-tool">
@@ -249,7 +251,7 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
           <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={pcts.checks.confidence}
                         hint="Two-sided: of the interval around the estimate" />
         </div>
-        <RunButton onClick={compute} busy={loading} stale={!!result && otherMode} disabled={!pcts.ready} />
+        <RunButton onClick={() => run(request())} busy={loading} stale={stale} disabled={!pcts.ready} />
       </div>
 
       {error && <Callout tone="danger">{error}</Callout>}
@@ -262,7 +264,7 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
         </p>
       )}
       {result && !otherMode && (
-        <>
+        <PlanAnswerFor stale={stale}>
           <PlanAnswer kind="accelerated" inputs={inputs}
             result={result}
             stats={stats}
@@ -296,7 +298,7 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
               { label: "Interval", value: `${formatWithUnit(result.interval[0], u)} to ${formatWithUnit(result.interval[1], u)}` },
             ]}
           />
-        </>
+        </PlanAnswerFor>
       )}
     </div>
   );

@@ -87,6 +87,41 @@ def _empirical_points(model, data: dict, keep, heuristic: str) -> dict | None:
         return None
 
 
+#: Fractions failed that make round tick labels on a plot with its own axes.
+_TICKS = (0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9, 0.99)
+
+
+def plot_data(model, heuristic: str) -> dict:
+    """SurPyval's plot data, with the band at the 90% rule. Where every failure is at one time (each
+    found at the same proof test) its axis has no width and neither line nor band can be seen, so the
+    curve is drawn from nought to twice that time instead."""
+    try:  # a mixture's plot data takes no level and has no band
+        data = model.get_plot_data(heuristic=heuristic, alpha_ci=levels.ALPHA)
+    except TypeError:
+        data = model.get_plot_data(heuristic=heuristic)
+    at = float(data["x_scale_max"])
+    if float(data["x_scale_min"]) < at or not at > 0:
+        return data
+    grid = np.linspace(0.0, 2 * at, 101)[1:]
+    ff = np.asarray(model.ff(grid), dtype=float)
+    top = float(ff[-1])
+    band = None
+    if data.get("cbs") is not None:
+        band = np.asarray(model.cb(grid, on="ff", alpha_ci=levels.ALPHA), dtype=float)
+        top = max(top, float(np.nanmax(band)))
+    top = min(max(top, float(np.nanmax(data["F"]))) * 1.1, 0.999)
+    # The four highest that fit: on this paper the low ones crowd together at the foot.
+    ticks = [p for p in _TICKS if p <= top][-4:]
+    marks = [at / 2, at, 1.5 * at, 2 * at]
+    return {
+        **data, "x_model": grid, "cdf": ff, "cbs": band,
+        "x_scale_min": 0.0, "x_scale_max": 2 * at,
+        "x_ticks": marks, "x_ticks_labels": [f"{m:.4g}" for m in marks],
+        "y_scale_min": 0.0, "y_scale_max": top,
+        "y_ticks": ticks, "y_ticks_labels": [f"{100 * p:.3g}%" for p in ticks],
+    }
+
+
 def _shape_plot(model, dist, heuristic: str = "Nelson-Aalen", paper_params=None) -> dict:
     """Shape SurPyval's plot data into Plotly-ready (already-linearised) arrays.
 
@@ -99,10 +134,7 @@ def _shape_plot(model, dist, heuristic: str = "Nelson-Aalen", paper_params=None)
     scalar (Gamma reads ``params[0]`` as its shape). The paper is only a choice
     of axes, so one component's parameters define it perfectly well.
     """
-    try:  # the band at the 90% rule (a mixture's plot data takes no level and has no band)
-        data = model.get_plot_data(heuristic=heuristic, alpha_ci=levels.ALPHA)
-    except TypeError:
-        data = model.get_plot_data(heuristic=heuristic)
+    data = plot_data(model, heuristic)
     params = model.params if paper_params is None else paper_params
 
     def ty(p):

@@ -72,6 +72,7 @@ that replace that name stay as they are.
 | Home | What it is for |
 |---|---|
 | `backend/numbers.py` `finite_or_none` | A value as a float, or `None` when it is not a finite number. |
+| `backend/codes.py` | Tags and serials compared however they were typed: DP-1A, dp1a; 412, SN 00412 (`unit_key`, `typed_two_ways`). |
 | `backend/clock.py` `utc_now` | The server's "now", as an aware UTC datetime. |
 | `backend/hashing.py` `sha256_hex` | The stored form of a token or key. |
 | `backend/levels.py` | The 90% rule: `LEVEL`, `ALPHA`, the quantiles `Z` (two-sided) and `Z_ONE` (one-sided), and the words results use. |
@@ -84,6 +85,7 @@ that replace that name stay as they are.
 | `backend/services/access.py` | Who may read and write what: `AccessCtx`, `owner_in`, `list_query`, the write denials. |
 | `backend/services/billing.py` | Plans and caps: `would_exceed_cap`, `cap_message`, what Pro unlocks. |
 | `backend/services/save_requests.py` | What a route that saves something new does first: `creation_denied`, `resolve_dataset`. |
+| `backend/services/renewal_counts.py` | How many times a part fails in a window from now, replaced each time (`count_pmf`), and a fleet's total (`together`): the exact count a stock level reads off. |
 | `backend/services/time_zones.py` | A workspace's time zone and its "today". |
 | `backend/services/excel.py` | Reading uploaded workbooks and CSV files as plain tables. |
 | `backend/services/table_files.py` | Writing large tables a row at a time: `XlsxWriter`, `write_csv`. |

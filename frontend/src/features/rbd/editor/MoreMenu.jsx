@@ -11,10 +11,11 @@ import ToolbarMenu from "./ToolbarMenu.jsx";
 export default function MoreMenu({
   moreBtnRef, full, toggleFull, undo, redo, history, dirtySinceStep, saveStatus, savedRbdId, setModal, autosavePref,
   autosaveHeld, autosave, toggleAutosave, autoLayout, network, repairable, setPhasesOpen, mission, everyInstant,
-  toggleAllInstant, diagramCosts, rbdUnit, policies, exportAs, exporting, pane,
+  toggleAllInstant, diagramCosts, rbdUnit, policies, exportAs, exporting, exportPicture,
+  pane,
 }) {
   return (
-    <ToolbarMenu label={<MoreIcon />} title="More" aria="More" caret={false} look="ghost sm" triggerRef={moreBtnRef}>
+    <ToolbarMenu label={<MoreIcon />} title="More for the diagram: costs, crews, phases, auto-arrange" aria="More" caret={false} look="ghost sm" triggerRef={moreBtnRef}>
       {/* What a narrow toolbar had no room for (shown by the builder's width, rbdEditorLayout.js). */}
       {!full && (
         <button className="ovm-item rbd-mi-tight" onClick={toggleFull} aria-keyshortcuts="F" title="Full screen (F)">Full screen</button>
@@ -26,7 +27,7 @@ export default function MoreMenu({
         <button className="ovm-item rbd-mi-cramped" onClick={() => setModal("saveasnew")}>Save a copy…</button>
       )}
       <div className="rbd-menu-sep rbd-mi-tight" role="separator" />
-      {savedRbdId && (
+      {savedRbdId && saveStatus.action !== "view" && (
         <button className="ovm-item" onClick={() => setModal("saveasnew")}>Save as new…</button>
       )}
       {/* Autosave starts once the diagram has been saved and named: before that the item says so,
@@ -96,6 +97,9 @@ export default function MoreMenu({
       >
         Safety function…{repairable && policies.safety_function ? " ✓" : ""}
       </button>
+      {/* The canvas as it's drawn, saved or not. */}
+      <button className="ovm-item" onClick={() => exportPicture("png")}>Download picture (PNG)</button>
+      <button className="ovm-item" onClick={() => exportPicture("svg")}>Download picture (SVG)</button>
       {/* The saved diagram as a script or a RePyability file. Shown before
           it's saved too, greyed, with the reason under it. */}
       {[

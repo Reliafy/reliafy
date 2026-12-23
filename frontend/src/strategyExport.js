@@ -1,8 +1,9 @@
 // Strategy results: the 90% interval on the optimum in words (gap 1.5) and what their CSV downloads hold
 // (gap 3.4). The replacement's CSV is the cost-rate curve the chart draws; the failure-finding answer has no
 // chart, so its CSV is its labelled figures.
-import { formatBound, formatNumber, formatRange } from "./format.js";
+import { formatBound, formatNumber, formatPercent, formatRange, formatWithUnit } from "./format.js";
 import { LEVEL_TEXT } from "./levels.js";
+import { formatCostRate } from "./money.js";
 
 const RTF = "run to failure";
 
@@ -14,7 +15,7 @@ export function optimumInterval(ci, unit = "") {
   const highRtf = !!ci.upper_run_to_failure || ci.upper == null;
   const u = (s) => (unit ? `${s} ${unit}` : s);
   if (lowRtf && highRtf) return `${RTF} at both ends · ${LEVEL_TEXT} two-sided`;
-  if (highRtf) return `${u(formatNumber(ci.lower))} – ${RTF} · ${LEVEL_TEXT} two-sided`;
+  if (highRtf) return `${u(formatNumber(ci.lower))} up to ${RTF} · ${LEVEL_TEXT} two-sided`;
   return formatBound(null, { lower: ci.lower, upper: ci.upper }, { unit });
 }
 
@@ -23,6 +24,23 @@ export function sensitivityRange(span, unit = "") {
   if (!span || span.lower == null || span.upper == null) return "";
   const text = formatRange(span.lower, span.upper, (v) => formatNumber(v));
   return unit ? `${text} ${unit}` : text;
+}
+
+// The replacement interval in use now (the result's ``current``), beside the optimum: its tile, "Cost rate now
+// vs the optimum: +14%" with the rate and the interval as its hint, and the row for Details. The interval of a
+// task in another unit is given as it's planned, then in the model's ("10 days (240 hours)"). null without one.
+export function currentInterval(current, unit = "", currency = undefined) {
+  if (!current || current.cost_rate == null) return null;
+  const model = formatWithUnit(current.interval, unit);
+  const { task_interval: every, task_unit: per } = current;
+  const planned = every != null && per && per !== unit ? `${formatWithUnit(every, per)} (${model})` : model;
+  const rate = formatCostRate(current.cost_rate, currency, unit, { sig: 3 });
+  const share = current.above_minimum;
+  const against = current.minimum === "run_to_failure" ? "run to failure" : "the optimum";
+  const stat = share == null
+    ? { label: "Cost rate now", value: rate, hint: `at ${planned}` }
+    : { label: `Cost rate now vs ${against}`, value: `${share < 0 ? "−" : "+"}${formatPercent(Math.abs(share))}`, hint: `${rate} at ${planned}` };
+  return { stat, row: { label: `Cost rate now, at ${planned}`, value: formatCostRate(current.cost_rate, currency, unit, { sig: 4 }) } };
 }
 
 const n = (v) => (v == null || !Number.isFinite(Number(v)) ? "" : Number(v));
@@ -56,7 +74,7 @@ export function ffiCsvRows(result) {
 
 // The calculator's inputs as the Python download takes them: the fields its export route knows.
 const PY_FIELDS = {
-  "optimal-replacement": ["distribution_id", "params", "planned_cost", "unplanned_cost", "unit", "extras", "use_per_year", "units", "model_id", "model_name"],
+  "optimal-replacement": ["distribution_id", "params", "planned_cost", "unplanned_cost", "unit", "extras", "use_per_year", "units", "current_interval", "model_id", "model_name"],
   "failure-finding": ["distribution_id", "params", "target_availability", "unit", "extras", "test_duration", "test_cost", "renewed_at_test", "model_id", "model_name"],
 };
 

@@ -290,6 +290,10 @@ def _hours(m: Maintenance, position_id: str, root, horizon, every, reading, only
             def windows(life_unit, use, _usage=usage):
                 if life_unit == "hours":
                     return edges
+                if life_unit not in svc.CALENDAR_UNITS:
+                    # Use that isn't hours (km): what it adds up to by the moment each window's hours are run.
+                    ends = [_usage.moment(float(e)) or datetime(far.year, far.month, far.day) for e in edges]
+                    return np.atleast_1d(use.model_time(ends, unit=life_unit))
                 per = svc._DAYS_PER.get(life_unit, 1.0)
                 out = []
                 for e in edges:
@@ -299,7 +303,7 @@ def _hours(m: Maintenance, position_id: str, root, horizon, every, reading, only
 
             for link, mode_ids in lives:
                 found, why = pf._model_forecast(m, fetch, node, hm, today, far + timedelta(days=1), "month", link,
-                                                mode_ids, windows=windows)
+                                                mode_ids, windows=windows, root=root)
                 if why:
                     not_forecast.append({**why, "position": here})
                 if found:

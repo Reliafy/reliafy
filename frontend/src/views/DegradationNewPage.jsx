@@ -2,22 +2,27 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Fold from "../components/ui/Fold.jsx";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { DataSourceStep } from "../components/DatasetPicker.jsx";
-import { ErrorNotice } from "../components/StorageCap.jsx";
+import { ErrorNotice, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import Button from "../components/ui/Button.jsx";
+import { capReason } from "../plan.js";
 import {
   getDataset,
   getDegradationOptions,
+  getDegradationReadings,
   listDatasets,
   saveDegradationModel,
   SPREADSHEET_ACCEPT,
 } from "../api.js";
 import {
-  degradationIssues, degradationMappingFromReading, guessDirection, thresholdProblem, usableForDegradation,
+  degradationIssues, degradationMappingFromReading, guessDirection, readingsFor, thresholdProblem, usableForDegradation,
 } from "../degradation.js";
 import { emptyReading } from "../datasetReading.js";
 import { useDatasetReading } from "../useDatasetReading.js";
 import { columnFacts } from "../lifeData.js";
 import ReadingSummary, { ReadingChange } from "../components/ReadingSummary.jsx";
 import MeasurementsReadingChange from "../components/MeasurementsReadingChange.jsx";
+import ReadingsToLeaveOut from "../components/ReadingsToLeaveOut.jsx";
+import { unitInText } from "../components/unitText.js";
 import NewDatasetModal from "../components/NewDatasetModal.jsx";
 import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import Select from "../components/Select.jsx";
@@ -52,6 +57,7 @@ export default function DegradationNewPage() {
   const [params] = useSearchParams();
   const fromData = params.get("dataset");
   const [step, setStep] = useState(1);
+  const room = usePlaces("degradation_models"); // the Free plan's places
   // A file to save as a dataset first (the upload screen), then fit from.
   const [pending, setPending] = useState(null);
   const [datasetId, setDatasetId] = useState(null);
@@ -60,6 +66,9 @@ export default function DegradationNewPage() {
   const [threshold, setThreshold] = useState("");
   // Which way m goes to failure: a check on the threshold (the fit reads each item's path).
   const [direction, setDirection] = useState(null);
+  // The server's look at every reading (which way they go, which move away), and the ones ticked to leave out.
+  const [check, setCheck] = useState(null);
+  const [leftOut, setLeftOut] = useState([]);
   const [nameTyped, setNameTyped] = useState(null);
   const [measEditing, setMeasEditing] = useState(false);
   const [options, setOptions] = useState({ paths: [], distributions: [], population_methods: [] });
@@ -99,7 +108,7 @@ export default function DegradationNewPage() {
     if (!table) return null;
     return { columns: table.preview_columns || [], preview: table.preview || [], n_rows: table.n_rows,
              n_unique: table.n_unique, dtypes: table.dtypes, values: table.values, blanks: table.blanks,
-             whole: table.whole };
+             whole: table.whole, years: table.years };
   }, [detail]);
   const measFacts = useMemo(() => (hasPart && csv ? columnFacts(csv) : {}), [hasPart, csv]);
   const processes = options.processes || [];
@@ -111,7 +120,20 @@ export default function DegradationNewPage() {
 
   // What stops the Data step, beside its selector (at least 2 items, each read twice).
   const dataIssues = derived?.missing ? [] : csv ? degradationIssues(csv, mapping) : [];
-  const way = direction ?? guessDirection(csv, mapping);
+  const readable = !!datasetId && !!csv && !!mapping.i && !!mapping.x && !!mapping.y && !dataIssues.length;
+  const checkOf = readable ? JSON.stringify([datasetId, mapping, direction]) : null;
+  useEffect(() => {
+    if (!checkOf) return undefined;
+    let live = true;
+    const [id, columns, chosen] = JSON.parse(checkOf);
+    setCheck((was) => (was?.of === JSON.stringify([id, columns]) ? was : null));
+    setLeftOut([]);
+    getDegradationReadings(id, columns, chosen)
+      .then((d) => { if (live) setCheck({ ...d, of: JSON.stringify([id, columns]) }); })
+      .catch(() => { if (live) setCheck(null); }); // the fit says what's wrong with the readings
+    return () => { live = false; };
+  }, [checkOf]);
+  const way = direction ?? check?.direction ?? guessDirection(csv, mapping);
 
   // A file is saved as a dataset first (with how its columns are read), then used.
   const pickFile = (picked) => {
@@ -169,6 +191,7 @@ export default function DegradationNewPage() {
         ...(isProcess ? { y0: y0.trim() } : { distribution, populationMethod }),
         unit: unit.trim(),
         measurementUnit: measurementUnit.trim(),
+        leaveOut: readingsFor(check, leftOut),
       });
       navigate(`/models/degradation/${saved.id}`);
     } catch (err) {
@@ -213,9 +236,10 @@ export default function DegradationNewPage() {
         : thresholdBlocks ? "First enter the failure threshold." : null;
     nav = (<><button className="secondary" onClick={goBack} disabled={loading}>Back</button>
       {why && <InlineError as="span" warning className="ds-next-why">{why}</InlineError>}
-      <button onClick={onFit} disabled={loading || !name.trim() || !!why}>
+      {room.last && <span className="text-muted sm">{room.last}</span>}
+      <Button onClick={onFit} disabled={loading || !!room.hit || !name.trim() || !!why} reason={capReason("degradation_models", room.hit) || null}>
         {loading ? "Fitting…" : "Fit and save"}
-      </button></>);
+      </Button></>);
   }
 
   // Folded, Advanced says what was changed from its defaults (Weibull, method of moments).
@@ -251,6 +275,7 @@ export default function DegradationNewPage() {
         title="Fit a degradation model"
         meta="Pick readings taken over time, say the level that counts as a failure, then fit and save."
       />
+      <NewCapNotice kind="degradation_models" hit={room.hit} />
 
       <Card className="fit-flow">
         <div className="fit-flow-head">{stepper}</div>
@@ -346,15 +371,17 @@ export default function DegradationNewPage() {
               <div className="xcn-row">
                 <span className="xcn-key"><span className="xcn-name">Fixed inputs</span><span className="text-muted sm">when an item counts as failed</span></span>
                 <div className="xcn-fields">
-                  <span className="text-muted sm">Fails when <code>m</code></span>
-                  <SegmentedControl size="sm" label="Which way m goes to failure" value={way} onChange={setDirection}
+                  <span className="text-muted sm">Fails when the reading</span>
+                  <SegmentedControl size="sm" label="Which way the reading goes to failure" value={way} onChange={setDirection}
                                     options={[{ value: "falls", label: "falls to" }, { value: "rises", label: "rises to" }]} />
                   <QuantityInput label="Failure threshold" placeholder="e.g. 3" suffix={measurementUnit || null}
                                  value={threshold} onChange={setThreshold} />
-                  {!measurementUnit && <span className="text-muted sm">(in m's unit)</span>}
+                  {!measurementUnit && <span className="text-muted sm">(in the reading's unit)</span>}
                 </div>
                 {thresholdWhy && <div className="xcn-below"><p className="xcn-issue" role="status">{thresholdWhy}</p></div>}
               </div>
+              <ReadingsToLeaveOut check={check} out={leftOut} onChange={setLeftOut}
+                                  units={{ time: unit ? unitInText(unit) : "", value: measurementUnit }} />
               <div className="xcn-row">
                 <span className="xcn-key"><span className="xcn-name">Path</span><span className="text-muted sm">the shape a reading follows on each item</span></span>
                 <div className="xcn-fields">
@@ -378,7 +405,7 @@ export default function DegradationNewPage() {
                     <QuantityInput label="A new part's reading" placeholder="e.g. 0" suffix={measurementUnit || null}
                                    value={y0} onChange={setY0} />
                     <span className="text-muted sm">
-                      {measurementUnit ? "Every" : "(in m's unit): every"} item then starts there at
+                      {measurementUnit ? "Every" : "(in the reading's unit): every"} item then starts there at
                       time 0, so that first step counts too. Blank: estimated from the readings.
                     </span>
                   </div>

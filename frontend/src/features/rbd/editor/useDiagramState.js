@@ -7,20 +7,25 @@ import { useEdgesState, useNodesState } from "reactflow";
 import { normalizeRbdGraph } from "../../../rbdGraph.js";
 import { normalizeUnit } from "../../../unitConvert.js";
 import { MISSION_KEYS, countedUnits, missionFields } from "../../../rbdMission.js";
-import { rbdSaveSnapshot } from "../../../rbdSaveState.js";
+import { rbdSaveSnapshot, rbdStepSnapshot } from "../../../rbdSaveState.js";
 import { INITIAL_NODES, POLICY_KEYS, TYPE_PREFIX, policyFields } from "./constants.js";
 
-// ``startsNew``: a new diagram (no id, nothing imported, no model to add). ``fitWhenMeasured``
+const NEW_NETWORK = { network: { source: "input", target: "output" } };
+
+// ``startsNew``: a new diagram (no id, nothing imported, no model to add); ``startsNetwork``: it's a
+// network from the start (the RBDs page's New network). ``fitWhenMeasured``
 // fits the view once the blocks just set have sizes (useCanvasView). ``setAutosaveHeld`` holds
 // autosave after a design is applied.
-export default function useDiagramState({ startsNew, fitWhenMeasured, setAutosaveHeld }) {
+export default function useDiagramState({ startsNew, startsNetwork = false, fitWhenMeasured, setAutosaveHeld }) {
   const [nodes, setNodes, onNodesChange] = useNodesState(INITIAL_NODES);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [savedRbdId, setSavedRbdId] = useState(null);
   const [savedRbdName, setSavedRbdName] = useState("");
   const [savedRbdUpdatedAt, setSavedRbdUpdatedAt] = useState(null);
-  // Who saved it last (the server's updated_by name), for the page's "Last edited".
-  const [savedRbdUpdatedBy, setSavedRbdUpdatedBy] = useState(null);
+  // Who last changed the diagram, and when ({at, by}: editedOf), for the page's "Last edited".
+  const [savedRbdEdited, setSavedRbdEdited] = useState(null);
+  // The time the saved diagram was last calculated at (the GET's calc_time), or null.
+  const [savedCalcTime, setSavedCalcTime] = useState(null);
   // The saved models its blocks link to, by their names now ({id: name}, the GET's model_names).
   const [linkedModelNames, setLinkedModelNames] = useState({});
   const [savedRbdReadOnly, setSavedRbdReadOnly] = useState(false);
@@ -42,10 +47,13 @@ export default function useDiagramState({ startsNew, fitWhenMeasured, setAutosav
   // The demand the blocks' capacities serve (#122): {demand, unit, period}.
   const [production, setProduction] = useState(null);
   // A phased mission's phases and a network's terminals (#160): {phases, network}.
-  const [mission, setMission] = useState({});
+  const [mission, setMission] = useState(startsNetwork ? NEW_NETWORK : {});
   // The diagram's Use and Environment values, which blocks with covariates left open at their
   // positions take (covariate_binding.py): [{name, role, unit, value}].
   const [conditions, setConditions] = useState([]);
+  // What was typed on the Design and Targets tabs (tabSettings.js): kept with the diagram, but no
+  // part of what it calculates, so not in costsField.
+  const [tabKept, setTabKept] = useState(null);
   const network = !!mission.network;
   // The measures (landings, starts) its phases or missions count: blocks in them need no usage rate.
   const countedMeasures = useMemo(() => countedUnits(mission, normalizeUnit), [mission]);
@@ -67,7 +75,7 @@ export default function useDiagramState({ startsNew, fitWhenMeasured, setAutosav
     setRepairable(v === "repairable");
     setMission((m) => {
       const { network: _n, ...rest } = m;
-      return v === "network" ? { ...rest, network: { source: "input", target: "output" } } : rest;
+      return v === "network" ? { ...rest, ...NEW_NETWORK } : rest;
     });
   }, []);
   const idRef = useRef(1);
@@ -81,11 +89,12 @@ export default function useDiagramState({ startsNew, fitWhenMeasured, setAutosav
     []
   );
   const saveGraph = useMemo(
-    () => ({ nodes, edges, unit: rbdUnit, repairable, ccf_groups: ccfGroups, ...costsField }),
-    [nodes, edges, rbdUnit, repairable, ccfGroups, costsField]
+    () => ({ nodes, edges, unit: rbdUnit, repairable, ccf_groups: ccfGroups, ...costsField, ...(tabKept ? { tab_settings: tabKept } : {}) }),
+    [nodes, edges, rbdUnit, repairable, ccfGroups, costsField, tabKept]
   );
   // The diagram as it is now, as a string to compare (what a save keeps).
-  const snapNow = useMemo(() => rbdSaveSnapshot(saveGraph), [saveGraph]);
+  // Trying a design on a sample or a view-only diagram isn't a change to it.
+  const snapNow = useMemo(() => (savedRbdReadOnly ? rbdStepSnapshot : rbdSaveSnapshot)(saveGraph), [saveGraph, savedRbdReadOnly]);
   const saveGraphRef = useRef(saveGraph);
   saveGraphRef.current = saveGraph;
   // A diagram opened with a change already made to it (a model's "Add to an RBD"): it counts as
@@ -94,7 +103,7 @@ export default function useDiagramState({ startsNew, fitWhenMeasured, setAutosav
 
   // Replace the canvas with a saved graph; bump the id counter past loaded ids.
   const loadGraph = useCallback(
-    (graph, id, name, updatedAt = null, readOnly = false, updatedBy = null, modelNames = null) => {
+    (graph, id, name, updatedAt = null, readOnly = false, edited = null, modelNames = null, calcTime = null) => {
       // Re-apply the input/output handle sides (and io styling): a saved graph
       // may not carry sourcePosition/targetPosition, so without this React Flow
       // would default the input's handle to the bottom and the output's to the
@@ -124,10 +133,12 @@ export default function useDiagramState({ startsNew, fitWhenMeasured, setAutosav
       setProduction(graph?.production || null);
       setMission(missionFields(graph));
       setConditions(graph?.conditions || []);
+      setTabKept(graph?.tab_settings || null);
       setSavedRbdId(id);
       setSavedRbdName(name);
       setSavedRbdUpdatedAt(updatedAt);
-      setSavedRbdUpdatedBy(updatedBy);
+      setSavedRbdEdited(edited);
+      setSavedCalcTime(calcTime);
       setLinkedModelNames(modelNames || {});
       setSavedRbdReadOnly(readOnly);
       rebaseRef.current = true;
@@ -149,10 +160,12 @@ export default function useDiagramState({ startsNew, fitWhenMeasured, setAutosav
     setProduction(null);
     setMission({});
     setConditions([]);
+    setTabKept(null);
     setSavedRbdId(null);
     setSavedRbdName("");
     setSavedRbdUpdatedAt(null);
-    setSavedRbdUpdatedBy(null);
+    setSavedRbdEdited(null);
+    setSavedCalcTime(null);
     setSavedRbdReadOnly(false);
     rebaseRef.current = true;
     fitWhenMeasured(INITIAL_NODES);
@@ -177,6 +190,7 @@ export default function useDiagramState({ startsNew, fitWhenMeasured, setAutosav
     if (POLICY_KEYS.some((k) => graph[k] !== undefined)) setPolicies(policyFields(graph));
     if (graph.production !== undefined) setProduction(graph.production || null);
     if (graph.conditions !== undefined) setConditions(graph.conditions || []);
+    if (graph.tab_settings !== undefined) setTabKept(graph.tab_settings || null);
     if (MISSION_KEYS.some((k) => graph[k] !== undefined)) setMission(missionFields(graph));
     fitWhenMeasured(norm.nodes);
   }, [setNodes, setEdges, fitWhenMeasured]);
@@ -228,11 +242,11 @@ export default function useDiagramState({ startsNew, fitWhenMeasured, setAutosav
   return {
     nodes, setNodes, onNodesChange, edges, setEdges, onEdgesChange,
     savedRbdId, setSavedRbdId, savedRbdName, setSavedRbdName, savedRbdUpdatedAt, setSavedRbdUpdatedAt,
-    savedRbdUpdatedBy, setSavedRbdUpdatedBy, linkedModelNames,
+    savedRbdEdited, setSavedRbdEdited, savedCalcTime, linkedModelNames,
     savedRbdReadOnly, setSavedRbdReadOnly,
     rbdUnit, setRbdUnit, askUnit, setAskUnit, repairable, setRepairable, ccfGroups, setCcfGroups,
     diagramCosts, setDiagramCosts, policies, setPolicies, production, setProduction, mission, setMission,
-    conditions, setConditions, network, countedMeasures, costsField, setMode, setSafety,
+    conditions, setConditions, tabKept, setTabKept, network, countedMeasures, costsField, setMode, setSafety,
     idRef, newId, rebaseRef, changedOnOpenRef, liveRef, saveGraph, snapNow, saveGraphRef,
     loadGraph, applyGraph, restoreGraph, applyDesign,
   };

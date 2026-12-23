@@ -76,7 +76,7 @@ def get_model(
     `life` (B1–B50 and MTTF with one-sided 90% lower bounds); regression models add `validation` (Harrell's C,
     Brier score, time-dependent AUC) and `diagnostics` (the proportional-hazards test with a plain reading;
     Cox PH: robust errors, ties, strata); by failure mode (competing_risks): each mode's share with 90%
-    intervals, Gray's test and the life if each mode were eliminated. Recurrent: the growth shape β with its 90% interval and what it means (no verdict), ROCOF and MTBF with bounds,
+    intervals, Gray's test, each mode's own Weibull and the life if each mode were eliminated. Recurrent: the growth shape β with its 90% interval and what it means (no verdict), ROCOF and MTBF with bounds,
     the demonstrated MTBF's lower bound, trend and goodness-of-fit tests, systems_vs_model, and where they
     apply covariate_effects, repair_effectiveness, repair_test, next_failure_by_system and by_cause."""
     user, db = _auth._caller(ctx), _db()

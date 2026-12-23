@@ -44,6 +44,12 @@ def fmt_num(value) -> str:
     return f"{v:.3g}"
 
 
+def fmt_about(value) -> str:
+    """An interval for a list row, rounded as the result page shows it (3 significant figures) before it's
+    written: "15,600 hours", not the "15,636" ``fmt_num`` gives beside the page's "15,600"."""
+    return fmt_num(float(f"{float(value):.3g}"))
+
+
 def _plain(value: float, sig: int = 3) -> str:
     """A number in plain figures at any size, never scientific notation: 2.01e-7 → "0.000000201",
     50000 → "50,000"."""

@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router-dom";
 import LoadFailed from "../components/LoadFailed.jsx";
 import { getMaintenancePart, getPartStructure, getPartWhereUsed, listMaintenanceLocations } from "../api.js";
 import { StockModal } from "./MaintenanceLists.jsx";
+import { PartStockingModal } from "../components/PartForms.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import { ShowMe } from "../components/SectionPage.jsx";
 import {
@@ -60,6 +61,7 @@ export default function MaintenancePart() {
         id={part.id}
         actions={<>
           <button className="secondary" onClick={() => setModal("stock")}>Stock…</button>
+          <button className="secondary" onClick={() => setModal("stocking")}>Lead time…</button>
           <button className="secondary" onClick={() => setModal("level")}>Indenture level</button>
           <ShowMe help={{ guide: "superseded-and-obsolete-parts" }} asHelp />
         </>}
@@ -84,6 +86,10 @@ export default function MaintenancePart() {
               parts lists and search say it. */}
           {part.critical_text && <><dt>Critical spare</dt>
             <dd className={part.critical_short ? "maint-overdue" : undefined}>{part.critical_text.replace(/^Critical spare · /, "")}</dd></>}
+          {/* What its stock levels rest on; a lead time left out is assumed there, so it's said here. */}
+          <dt>Lead time</dt><dd>{part.lead_time_days != null ? `${qtyNumber(part.lead_time_days)} days`
+            : <span className="text-muted">not set · stock levels assume 30 days</span>}
+            {part.repairable && <span className="text-muted"> · repairable{part.turnaround_days != null ? `, back in ${qtyNumber(part.turnaround_days)} days` : ""}</span>}</dd>
           <dt>Items of it</dt><dd>{part.items}</dd>
           {part.superseded_by && <><dt>Superseded by</dt><dd><Link to={`/asset-register/parts/${part.superseded_by.id}`}>{part.superseded_by.part_number}</Link></dd></>}
           {part.notes && <><dt>Notes</dt><dd>{part.notes}</dd></>}
@@ -96,7 +102,7 @@ export default function MaintenancePart() {
           </div></>}>
         {lines.length === 0 ? (
           <EmptyState inline>Nothing inside it yet. Add the parts it's made of (assemblies, replaceable units, components),
-            each with how many go into one, or import a BOM on the Parts page.</EmptyState>
+            each with how many go into one{partsShown() ? <>, or import a BOM on the <Link to={partsPath()}>Parts page</Link></> : ""}.</EmptyState>
         ) : (
           <>
             <p className="text-muted">{structure.counts.parts} part{structure.counts.parts === 1 ? "" : "s"} in {structure.counts.depth} level{structure.counts.depth === 1 ? "" : "s"} below it.
@@ -115,6 +121,7 @@ export default function MaintenancePart() {
         <ComponentModal part={part} line={modal.line} onClose={() => setModal(null)} onDone={() => { setModal(null); load(); }} />
       )}
       {modal === "stock" && <StockForm part={part} onClose={() => setModal(null)} onDone={() => { setModal(null); load(); }} />}
+      {modal === "stocking" && <PartStockingModal part={part} onClose={() => setModal(null)} onDone={() => { setModal(null); load(); }} />}
       {modal === "level" && <LevelModal part={part} onClose={() => setModal(null)} onDone={() => { setModal(null); load(); }} />}
       {modal === "positions" && (
         <PositionsFromStructureModal structure={structure} onClose={() => setModal(null)}

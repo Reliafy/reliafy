@@ -4,6 +4,9 @@
 // Pure functions (node --test covers them).
 import { formatNumber, formatTarget, roundSig } from "./format.js";
 import { formatCost } from "./money.js";
+import { savedPlanLink } from "./savedPlans.js";
+import { releaseAsk } from "./releaseResult.js";
+import { TYPED_FORMS } from "./overhaulReplace.js";
 
 const blank = (v) => v === null || v === undefined || v === "";
 
@@ -18,11 +21,14 @@ export function savedInputs(model) {
 export function modelText(inputs) {
   if (!inputs) return "—";
   if (inputs.model_name) return inputs.model_name;
+  const id = String(inputs.distribution_id || "model");
+  // A repairable model's form, typed in as its scale alpha and shape beta (plain numbers).
+  const form = TYPED_FORMS.find((f) => f.value === id)?.label.replace(/ \(.*$/, "");
   const params = (inputs.params || [])
-    .map((p) => (p && typeof p === "object" ? `${p.name} ${formatNumber(p.value, { sig: 4 })}` : formatNumber(p, { sig: 4 })))
+    .map((p, k) => (p && typeof p === "object" ? p : { name: form ? ["alpha", "beta"][k] : null, value: p }))
+    .map((p) => [p.name, formatNumber(p.value, { sig: 4 })].filter(Boolean).join(" "))
     .join(", ");
-  const dist = String(inputs.distribution_id || "model");
-  return params ? `${dist[0].toUpperCase()}${dist.slice(1)} (${params})` : dist;
+  return params ? `${form || `${id[0].toUpperCase()}${id.slice(1)}`} (${params})` : id;
 }
 
 const withUnit = (v, unit) => (blank(v) ? null : `${formatNumber(v, { sig: 4 })}${unit ? ` ${unit}` : ""}`);
@@ -32,6 +38,37 @@ function shutText(s, currency) {
   if (Array.isArray(s.dates) && s.dates.length) return `${s.name}: ${price}, on ${s.dates.join(", ")}`;
   const every = blank(s.every) ? "" : `, every ${formatNumber(s.every)} ${s.every_unit || "days"}`;
   return `${s.name}: ${price}${every}${s.start ? ` from ${s.start}` : ""}`;
+}
+
+// A demonstration test's inputs: a plan's, or a finished test's counts.
+function demonstrationRows(i, unit, add) {
+  const pct = (v) => (blank(v) ? null : formatTarget(v));
+  const mtbf = i.method === "mtbf";
+  const life = blank(i.mission_time) ? null : withUnit(i.mission_time, unit);
+  add("Test", i.finished ? "Finished" : "Planned");
+  add("Test type", mtbf ? "MTBF (failures against test time)" : "Pass/fail (failures against units)");
+  if (mtbf) add("Target MTBF", withUnit(i.mtbf, unit));
+  else if (!blank(i.b_life)) add("Target", `B${formatNumber(i.b_life)}${life ? ` ≥ ${life}` : ""}`);
+  else {
+    add("Target reliability", pct(i.reliability));
+    add("Mission time", life);
+  }
+  add("Confidence", blank(i.confidence) ? null : `${pct(i.confidence)} one-sided`);
+  add("Units tested", i.finished && !mtbf && !blank(i.units) ? formatNumber(i.units, { sig: 7 }) : null);
+  add(mtbf ? "Units on test" : "Units available", !i.finished && !blank(i.units) ? formatNumber(i.units, { sig: 7 }) : null);
+  add("Total test time", blank(i.test_time) ? null : `${formatNumber(i.test_time, { sig: 9 })}${unit ? ` ${unit}` : ""}`);
+  // With a producer's risk the plan chooses the failures allowed.
+  if (blank(i.producer_risk)) add(i.finished ? "Failures seen" : "Failures allowed", blank(i.failures) ? "0" : formatNumber(i.failures));
+  if (!mtbf && !blank(i.test_multiple) && Number(i.test_multiple) !== 1) {
+    add("Test length per unit", `${formatNumber(i.test_multiple, { sig: 4 })} × ${blank(i.b_life) ? "the mission" : "the life"}`);
+  }
+  // At a unit's test length of one mission the shape plays no part: left out, as in the plan's own words.
+  const usesShape = !mtbf && (blank(i.test_multiple) ? !blank(i.units) : Number(i.test_multiple) !== 1);
+  add("Weibull shape β", blank(i.shape) || !usesShape ? null : `${formatNumber(i.shape, { sig: 4 })}${i.shape_model ? `, from ${i.shape_model}` : ""}`);
+  add("Design's true reliability", pct(i.design_reliability));
+  add("Design's true MTBF", withUnit(i.design_mtbf, unit));
+  add("Producer's risk", pct(i.producer_risk));
+  if (mtbf) add("Stops", i.failure_terminated ? "At its last failure" : "At a set test time");
 }
 
 // [{ label, value }] for a saved analysis' inputs; [] for a kind it doesn't know.
@@ -45,6 +82,7 @@ export function inputRows(kind, inputs, currency = "$") {
     add("Time unit", i.unit);
     add("Planned replacement cost", blank(i.planned_cost) ? null : formatCost(i.planned_cost, currency));
     add("Unplanned (failure) cost", blank(i.unplanned_cost) ? null : formatCost(i.unplanned_cost, currency));
+    add("Interval now", withUnit(i.current_interval, unit));
     add("Use a year, per unit", withUnit(i.use_per_year, unit));
     add("Units", blank(i.units) ? null : formatNumber(i.units, { sig: 6 }));
   } else if (kind === "failure_finding") {
@@ -65,7 +103,19 @@ export function inputRows(kind, inputs, currency = "$") {
     add("Hours down per overhaul", blank(i.downtime_overhaul) ? null : formatNumber(i.downtime_overhaul, { sig: 4 }));
     add("Hours down per replacement", blank(i.downtime_replace) ? null : formatNumber(i.downtime_replace, { sig: 4 }));
     add("Cost of an hour down", blank(i.downtime_cost) ? null : formatCost(i.downtime_cost, currency));
+    add("Replaced now at", withUnit(i.current_interval, unit));
     add("Most overhauls searched", blank(i.max_overhauls) ? null : formatNumber(i.max_overhauls, { sig: 4 }));
+  } else if (kind === "release_time") {
+    const each = unit ? unit.replace(/s$/, "") : "unit of time";
+    add("Model", i.model_name);
+    add("Time unit", i.unit);
+    add("Tested so far", withUnit(i.data_end, unit));
+    add(`Testing, per ${each}`, blank(i.test_cost) ? null : formatCost(i.test_cost, currency));
+    add("Testing in a week", withUnit(i.per_week, unit));
+    add("A fault fixed in testing", blank(i.fix_cost) ? null : formatCost(i.fix_cost, currency));
+    add("A fault found in use", blank(i.field_cost) ? null : formatCost(i.field_cost, currency));
+    add("Use ends at", withUnit(i.life, unit));
+    add("Reliability target", blank(i.reliability) ? null : `${formatTarget(i.reliability)} over ${withUnit(i.mission, unit)}`);
   } else if (kind === "calendar_replacement") {
     add("Model", modelText(i));
     add("Time unit", i.unit);
@@ -92,6 +142,8 @@ export function inputRows(kind, inputs, currency = "$") {
     }
     add("Power", pct(i.power));
     add("Confidence", blank(i.confidence) ? null : `${pct(i.confidence)} ${i.one_sided ? "one-sided" : "two-sided"}`);
+  } else if (kind === "demonstration_test") {
+    demonstrationRows(i, unit, add);
   } else if (kind === "sequential_test") {
     const pct = (v) => (blank(v) ? null : `${formatNumber(v * 100, { sig: 4 })}%`);
     if (i.method === "attribute") {
@@ -115,13 +167,20 @@ export function inputRows(kind, inputs, currency = "$") {
 
 // The tool again with these inputs ({ to, label }), or null when the
 // analysis isn't on a saved model (typed parameters have no id to reopen).
-export function reopenLink(kind, inputs) {
+// A test plan reopens from the saved analysis itself (``id``), as it has no model.
+export function reopenLink(kind, inputs, id = null) {
+  const plan = savedPlanLink(kind, id);
+  if (plan) return { to: plan, label: "Open in Test planning" };
   const i = inputs || {};
   if (!i.model_id) return null;
+  if (kind === "release_time") {
+    return { to: `/models/recurrent/${encodeURIComponent(i.model_id)}?${releaseAsk(i)}`, label: "Open on the model" };
+  }
   const q = new URLSearchParams({ model: i.model_id });
   if (kind === "optimal_replacement") {
     if (!blank(i.planned_cost)) q.set("planned", String(i.planned_cost));
     if (!blank(i.unplanned_cost)) q.set("unplanned", String(i.unplanned_cost));
+    if (!blank(i.current_interval)) q.set("now", String(i.current_interval));
     if (!blank(i.use_per_year)) q.set("use", String(i.use_per_year));
     if (!blank(i.units)) q.set("units", String(i.units));
     return { to: `/strategy/replacement?${q}`, label: "Open in Optimal replacement" };
@@ -131,7 +190,7 @@ export function reopenLink(kind, inputs) {
     return { to: `/strategy/failure-finding?${q}`, label: "Open in Failure finding" };
   }
   if (kind === "overhaul_replace") {
-    for (const [k, key] of [["cost_repair", "repair"], ["cost_overhaul", "overhaul"], ["cost_replace", "replace"], ["overhaul_restores", "restores"]]) {
+    for (const [k, key] of [["cost_repair", "repair"], ["cost_overhaul", "overhaul"], ["cost_replace", "replace"], ["overhaul_restores", "restores"], ["current_interval", "now"]]) {
       if (!blank(i[k])) q.set(key, String(i[k]));
     }
     return { to: `/strategy/overhaul-replace?${q}`, label: "Open in Overhaul and replace" };

@@ -45,8 +45,31 @@ def trend_tests(model) -> list:
         }
         if getattr(tt, "dof", None) is not None:
             row["dof"] = int(tt.dof)
+        if test_id == "laplace" and (halves := failures_by_half(model)) is not None:
+            row["halves"] = halves
         out.append(row)
     return out
+
+
+def failures_by_half(model) -> list | None:
+    """``[first, second]``: the failures in each half of the record, each system's own (its entry to its
+    close), which is what the Laplace test compares. None when the model holds no data."""
+    d = getattr(model, "data", None)
+    if d is None or any(getattr(d, k, None) is None for k in ("x", "c", "i")):
+        return None
+    x, c, item = np.asarray(d.x, dtype=float), np.asarray(d.c), np.asarray(d.i)
+    if x.ndim != 1:  # failures counted between inspections have no time of their own
+        return None
+    n = np.asarray(d.n, dtype=float) if d.n is not None else np.ones(x.size)
+    tl = np.asarray(d.tl, dtype=float) if d.tl is not None else np.zeros(x.size)
+    start = np.where(np.isfinite(tl), np.maximum(tl, 0.0), 0.0)
+    first = total = 0.0
+    for s in np.unique(item):
+        mine, failed = item == s, (item == s) & (c == 0)
+        middle = (start[mine].min() + x[mine].max()) / 2
+        first += float(n[failed & (x <= middle)].sum())
+        total += float(n[failed].sum())
+    return [int(round(first)), int(round(total - first))] if total else None
 
 
 def cramer_von_mises(model, n_events: int) -> dict | None:

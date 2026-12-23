@@ -57,6 +57,8 @@ test("Optimise the plug's replacement → Use every 96 h → the evidence reads 
   await pane.getByRole("button", { name: "Calculate again" }).click();
   // A labelled figure (#1392): the optimal age, then Use every 96 h.
   await expect(pane).toContainText(/Optimal replacement age\s*96 hours/);
+  // The task's own 100 h, priced beside it: a hair above the lowest.
+  await expect(pane).toContainText(/Cost rate now vs the optimum\s*\+0\.\d+%.*at 100 hours/s);
   await shot(page, "optimise-desktop");
   await pane.getByRole("button", { name: "Use every 96 h" }).click();
   await expect(pane.getByRole("status").filter({ hasText: "The evidence reads supported" })).toBeVisible();

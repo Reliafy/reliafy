@@ -419,3 +419,18 @@ def test_a_stress_column_at_one_level_is_named_for_the_accelerated_fit():
     # A column the reading uses (here a constant count) is never offered; two levels aren't one level.
     df2 = df.assign(n=1, temp_C=[85] * 4 + [105] * 4)
     assert "one_level" not in detect_tags(df2, {"x": "hours", "c": "failed", "n": "n", "i": "unit"})
+
+
+def test_rows_about_the_same_item_that_do_not_run_on_are_named():
+    # One compressor's days between failures: a life fit reads 5 units, and the repairable picker refused it.
+    df = pd.DataFrame({"Item": ["K-101"] * 5, "days": [56, 145, 32, 85, 1]})
+    read = {"x": "days", "i": "Item", "all_failed": True}
+    out = detect_tags(df, read)
+    assert out["tags"] == ["Non-repairable"]
+    assert out["same_items"] == {"column": "Item", "items": 1, "rows": 5, "item": "K-101"}
+    # Its running days are a repairable log already; one row a unit, or a few repeats, says nothing.
+    assert "same_items" not in detect_tags(df.assign(days=df["days"].cumsum()), read)
+    assert "same_items" not in detect_tags(df.assign(Item=list("ABCDE")), read)
+    assert "same_items" not in detect_tags(df.assign(Item=list("AABCD")), read)
+    two = detect_tags(pd.concat([df, df.assign(Item="K-102")], ignore_index=True), read)
+    assert two["same_items"] == {"column": "Item", "items": 2, "rows": 10, "item": None}

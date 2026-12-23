@@ -175,6 +175,26 @@ def test_life_with_a_mode_eliminated_is_the_other_modes_weibull():
         assert e["gain"] > 0  # taking a mode out never shortens life on a like-for-like basis here
 
 
+def test_each_modes_own_life_is_its_weibull_with_the_others_still_running():
+    df, _ = _seals()
+    r = _seal_fit()
+    own = {e["cause"]: e for e in r["own_lives"]}
+    assert set(own) == {"Wear", "Installation"}
+    for mode, row in own.items():
+        fit = sp.Weibull.fit(df["Hours"].to_numpy(float), c=np.where(df["Failure mode"] == mode, 0, 1))
+        assert [p["name"] for p in row["params"]] == ["alpha", "beta"]
+        assert [p["value"] for p in row["params"]] == pytest.approx(list(fit.params), rel=1e-6)
+        assert all(p["ci"][0] < p["value"] < p["ci"][1] for p in row["params"])
+        assert row["b_life"] == pytest.approx(float(fit.qf(0.1)), rel=1e-6) and row["lower"] < row["b_life"]
+    # Two modes: taking one out leaves the other alone, so the two readings are the same life.
+    elim = {e["cause"]: e for e in r["eliminated"]}
+    assert elim["Installation"]["b_life"] == pytest.approx(own["Wear"]["b_life"], rel=1e-9)
+    # One failure from a mode: said, not fitted.
+    prep = {"x": np.array([10.0, 20.0, 30.0]), "e": np.array(["A", "A", "B"], dtype=object), "c": np.zeros(3, int),
+            "n": np.ones(3), "causes": ["A", "B"], "failures": {"A": 2.0, "B": 1.0}}
+    assert "too few" in cr.own_lives(prep)[1]["reason"] and "b_life" not in cr.own_lives(prep)[1]
+
+
 def test_a_time_to_a_share_is_a_life_with_a_one_sided_bound():
     r = _seal_fit()
     one = r["one_sided"]

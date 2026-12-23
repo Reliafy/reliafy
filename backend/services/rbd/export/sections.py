@@ -27,7 +27,7 @@ def _command_lines(commands: list[str]) -> list[str]:
 
 
 def _header(name, unit, repairable, versions, exported_at, placeholders,
-            file_name, lfp=False, what=None):
+            file_name, lfp=False, what=None, notes=None):
     title = _doc_text(name or "Untitled RBD")
     sp, rp = versions["surpyval"], versions["repyability"]
     what = (
@@ -84,6 +84,8 @@ def _header(name, unit, repairable, versions, exported_at, placeholders,
     lines.append("")
     lines.append(f"Times are in {_doc_text(unit_in_text(unit))}." if unit else
                  "Times are in the diagram's time unit (none was set).")
+    for note in notes or []:
+        lines += ["", *textwrap.wrap(_doc_text(note), 79)]
     if placeholders:
         lines.append("")
         lines += textwrap.wrap(

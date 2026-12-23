@@ -54,6 +54,9 @@ test("forecast: every still-running unit in the model's data is forecast", async
   const n = Number((await answer.innerText()).match(/≈ ([\d,]+)/)[1].replace(/,/g, ""));
   expect(n).toBeGreaterThan(680);
   expect(n).toBeLessThan(780);
+  // Share is a button on the page, as on a model's and a diagram's.
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: `Share — Warranty fleet ${tag}` })).toBeVisible();
   await expectHealthy(page, problems, { label: "fleet forecast, every unit" });
 });
 
@@ -89,4 +92,185 @@ test("forecast: a model typed from parameters has no running units and logs no e
   await expect(page.getByLabel(/^Usage per year/)).toHaveValue("12");
   await expect(page.getByText(/1 year ·|· 1 year\b/).first()).toBeVisible();
   await expectHealthy(page, problems, { label: "fleet forecast, typed model" });
+});
+
+// Returns where a few hidden failures are known only between two inspections, and two failure modes
+// in one population. The file's ages are read as the time without being asked, a two-group life drives the
+// forecast, and the warranty limit is on the form (not under Advanced) and on the shared copy.
+test("forecast: warranty returns from a two-group life, and what its shared copy says", async ({ page, request, problems }) => {
+  const rows = ["serial,age_months,last_ok_months,found_failed_months,status"];
+  let k = 0;
+  const add = (n, line) => { for (let i = 0; i < n; i += 1) { k += 1; rows.push(`S${k},${line}`); } };
+  for (let m = 1; m <= 24; m += 1) add(18, `${m + 0.5},,,Running`); // 11 ages (198 units) are still inside 12 months
+  for (const m of [0.5, 1, 2, 3, 5, 8, 12, 16]) add(4, `${m},,,Failed`);
+  for (const m of [18, 20, 21, 22, 23, 23.5, 24]) add(6, `${m},,,Failed`);
+  add(6, ",18,24,Failed");
+  const up = await request.post("/api/datasets", { multipart: { name: `Returns ${Date.now()}`,
+    file: { name: "returns.csv", mimeType: "text/csv", buffer: Buffer.from(rows.join("\n")) } } });
+  expect(up.ok(), await up.text()).toBeTruthy();
+  const ds = await up.json();
+  expect([ds.reading.x, ds.reading.xl, ds.reading.xr]).toEqual(["age_months", "last_ok_months", "found_failed_months"]);
+  const fit = await request.post("/api/models", { multipart: { name: "Returns, two groups", distribution: "mixture", dataset_id: ds.id,
+    x: "age_months", xl: "last_ok_months", xr: "found_failed_months", c: "status", c_map: JSON.stringify({ Failed: 0, Running: 1 }),
+    unit: "Months", mixture: "2", mixture_distribution: "weibull" } });
+  expect(fit.ok(), await fit.text()).toBeTruthy();
+  const model = await fit.json();
+  await open(page, `/forecasts?new=1&model=${model.id}`);
+  await page.getByRole("dialog").getByRole("button", { name: "Create forecast" }).click();
+  await page.waitForURL(/\/forecasts\/\w+$/);
+  await expect(page.getByLabel(/^Usage per month/)).toHaveValue("1"); // months of life pass by themselves
+  await page.getByRole("combobox", { name: "Counting method" }).click();
+  await page.getByRole("option", { name: /^First failures only/ }).click();
+  await page.getByLabel(/^Warranty: months in service/).fill("12");
+  await page.getByRole("button", { name: /^Use the 432 still-running units/ }).first().click();
+  await page.getByRole("button", { name: /^Save & forecast/ }).first().click();
+  await expect(page.locator('[data-wt="fleet-answer"]')).toBeVisible({ timeout: 30_000 });
+  const line = page.locator('[data-wt="fleet-assume"]');
+  await expect(line).toContainText("first failures only · warranty 12 months in service");
+  await expect(page.getByText(/isn't a supported/)).toHaveCount(0);
+  const fid = page.url().match(/forecasts\/(\w+)/)[1];
+  const link = await (await request.post("/api/public-links", { data: { collection: "fleets", artifact_id: fid } })).json();
+  await open(page, link.path);
+  await expect(page.getByText(/first failures only · warranty 12 months in service/)).toBeVisible();
+  await expectHealthy(page, problems, { label: "shared warranty forecast", chart: true });
+});
+
+// A life already known, typed in from the new forecast's own form, then the months as a table that adds up.
+test("forecast: from a typed shape and scale to a month-by-month table", async ({ page, request, problems }) => {
+  const name = `Drives sold ${Date.now()}`;
+  await open(page, "/forecasts?new=1"); // Home's "Forecast one": the form, with no model named in the link
+  await page.getByRole("dialog").getByLabel("Name").fill(name);
+  await page.getByRole("dialog").getByRole("link", { name: "Enter its shape and scale" }).click();
+  await expect(page.getByLabel("Model name")).toHaveValue(`${name}: life`);
+  await page.getByRole("combobox", { name: /unit/i }).first().fill("Months");
+  await page.keyboard.press("Tab");
+  await page.getByLabel(/^Scale/).fill("60");
+  await page.getByLabel(/^Shape/).fill("1.4");
+  await page.getByRole("button", { name: "Create model" }).click();
+  await expect(page.getByRole("dialog").getByLabel("Name")).toHaveValue(name);
+  await page.getByRole("dialog").getByRole("button", { name: "Create forecast" }).click();
+  await page.waitForURL(/\/forecasts\/\w+$/);
+  const id = page.url().split("/").pop();
+  const items = Array.from({ length: 12 }, (_, i) => ({ id: `b${i + 1}`, name: `Batch ${i + 1}`, count: 500, current_use: i + 1 }));
+  const put = await request.put(`/api/fleet/fleets/${id}/items`, { data: {
+    settings: { periods: 12, period_label: "months", default_rate: 1, method: "renewals", warranty_periods: 18 }, items } });
+  expect(put.ok(), await put.text()).toBeTruthy();
+  const { forecast } = await put.json();
+  await open(page, `/forecasts/${id}`);
+  await expect(page.locator('[data-wt="fleet-answer"]')).toContainText("Expected warranty returns");
+  await expect(page.locator('[data-wt="fleet-answer"]')).toContainText("Warranty ends during the forecast: 3,000 units.");
+  await page.getByRole("button", { name: "Month by month" }).click();
+  const rows = page.getByTestId("fleet-periods").locator("tbody tr");
+  await expect(rows).toHaveCount(12);
+  await expect(rows.last().locator("td").last()).toHaveText(Math.round(forecast.expected).toLocaleString("en-US"));
+  await expectHealthy(page, problems, { label: "fleet forecast, month by month" });
+  // ", or a failure rate" opens on a constant rate's one box.
+  await open(page, "/forecasts?new=1");
+  await page.getByRole("dialog").getByRole("link", { name: "a failure rate" }).click();
+  await expect(page.getByLabel(/^Failure rate/)).toBeVisible();
+  await expect(page.getByLabel(/^Shape/)).toHaveCount(0);
+});
+
+// A repair pool isn't bought by the year: nothing asks for its lead time or calls its demand a need.
+test("forecast: a repair pool's spares are what goes for repair", async ({ page, request, problems }) => {
+  const res = await request.post("/api/models/from-params", { data: { name: `Exchange cells ${Date.now()}`, distribution: "weibull", unit: "hours",
+    params: [{ name: "alpha", value: 3000 }, { name: "beta", value: 2.2 }] } });
+  const fid = await fleetOn(request, (await res.json()).id, `Exchange pool ${Date.now()}`);
+  const saved = await request.put(`/api/fleet/fleets/${fid}/items`, { data: { items: [{ name: "Cells", current_use: 0, count: 12 }],
+    settings: { periods: 24, period_label: "months", default_rate: 125, spares: { repairable: true, turnaround: 1.5, stock: 1 } } } });
+  expect(saved.ok(), await saved.text()).toBeTruthy();
+  await open(page, `/forecasts/${fid}`);
+  const card = page.getByTestId("fleet-spares");
+  await expect(card.getByText("Sent for repair over the forecast")).toBeVisible();
+  await expect(card.getByText("Needed over the forecast")).toHaveCount(0);
+  await expect(card.getByText(/what to order and buy/)).toHaveCount(0);
+  await expect(card.getByLabel(/^Lead time/)).not.toHaveAttribute("placeholder", "required");
+  await expectHealthy(page, problems, { label: "fleet forecast, a repair pool" });
+});
+
+test("forecast: its spares answer is on the shared page, and it changes to a refit keeping its items", async ({ page, request, problems }) => {
+  const tag = `m${Date.now()}`;
+  const life = async (name, alpha) => {
+    const res = await request.post("/api/models/from-params", { data: { name: `${name} ${tag}`, distribution: "weibull", unit: "hours",
+      params: [{ name: "alpha", value: alpha }, { name: "beta", value: 2.2 }] } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    return (await res.json()).id;
+  };
+  const fid = await fleetOn(request, await life("Tyres", 3000), `Tyre fleet ${tag}`);
+  await life("Tyres refit", 2700);
+  const saved = await request.put(`/api/fleet/fleets/${fid}/items`, { data: { items: [{ name: "Drive tyres", current_use: 0, count: 32 }],
+    settings: { periods: 60, period_label: "months", default_rate: 125, spares: { lead_time: 1, service_level: 0.95, unit_cost: 420 } } } });
+  expect(saved.ok(), await saved.text()).toBeTruthy();
+  const link = await request.post("/api/public-links", { data: { collection: "fleets", artifact_id: fid } });
+  await page.setViewportSize({ width: 400, height: 850 });
+  await open(page, `/p/${(await link.json()).token}`);
+  const spares = page.getByTestId("shared-spares");
+  await expect(spares.getByText("0 → 4", { exact: true })).toBeVisible();
+  await expect(spares.getByText("Lead time 1 month")).toBeVisible();
+  await expect(spares.getByText(/\$/)).toHaveCount(0); // what a part costs stays in the app
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/forecasts/${fid}`);
+  await expect(page.getByTestId("fleet-spares").getByText("$0 → $1,680")).toBeVisible();
+  await page.getByRole("button", { name: "More actions" }).last().click();
+  await page.getByRole("button", { name: /^Change model…/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Change the model" });
+  await dialog.getByRole("combobox").click();
+  await page.getByRole("option", { name: new RegExp(`Tyres refit ${tag}`) }).click();
+  await dialog.getByRole("button", { name: "Change and forecast" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("link", { name: `Tyres refit ${tag}` })).toBeVisible();
+  await expect(page.getByText(/^Model changed since .+Last figure ≈/)).toBeVisible();
+  await expect(page.getByText("1 item · 32 units")).toBeVisible();
+  await expectHealthy(page, problems, { label: "fleet forecast, another model" });
+});
+
+test("forecast: a report read in the app has the cost by year, and its shared link doesn't", async ({ page, request, problems }) => {
+  const tag = `c${Date.now()}`;
+  const made = await request.post("/api/models/from-params", { data: {
+    name: `Pump life ${tag}`, distribution: "weibull", unit: "Years",
+    params: [{ name: "alpha", value: 28 }, { name: "beta", value: 2.6 }] } });
+  expect(made.ok(), await made.text()).toBeTruthy();
+  const fid = await fleetOn(request, (await made.json()).id, `Pump plan ${tag}`);
+  const start = `${new Date().getUTCFullYear() + 1}-07-01`;
+  const saved = await request.put(`/api/fleet/fleets/${fid}/items`, { data: {
+    settings: { period_label: "years", periods: 10, default_rate: 1, start_date: start, strategy: "age", replace_at: 31,
+      failure_cost: 102000, planned_cost: 42000, spares: { lead_time: 3 } },
+    items: [{ name: "Fitted 1996", current_use: 30, count: 400 }, { name: "Fitted 2016", current_use: 10, count: 200 }] } });
+  expect(saved.ok(), await saved.text()).toBeTruthy();
+  const { spares } = (await saved.json()).forecast;
+  expect(spares.hold).toBeGreaterThan(60); // past here the curve once had every second stock
+
+  // On a phone the ten years' costs and their ranges fit their card, and each stock has its own chance.
+  await page.setViewportSize({ width: 400, height: 860 });
+  await open(page, `/forecasts/${fid}`);
+  await expect(page.getByTestId("fleet-use-carried")).toContainText("as it is today");
+  const years = page.getByTestId("fleet-strategy-years");
+  await expect(years.locator("tbody tr")).toHaveCount(10);
+  expect(await years.evaluate((t) => t.scrollWidth - t.parentElement.clientWidth)).toBeLessThanOrEqual(1);
+  const held = page.getByTestId("spares-whatif");
+  const chances = [];
+  for (const stock of [spares.hold - 1, spares.hold]) {
+    await page.getByLabel("If we hold").fill(String(stock));
+    await expect(held).toContainText(`with ${stock} held`);
+    chances.push(Number((await held.locator("b").innerText()).match(/[\d.]+/)[0]));
+  }
+  expect(chances[0]).toBeGreaterThan(chances[1]);
+  expect(chances[1]).toBeLessThanOrEqual(5);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const report = await request.post("/api/reports", { data: { title: `Budget ${tag}`, sections: [{ collection: "fleets", artifact_id: fid }] } });
+  expect(report.ok(), await report.text()).toBeTruthy();
+  const rid = (await report.json()).id;
+  await open(page, `/reports?open=${rid}`);
+  await expect(page.getByTestId("fleet-strategy")).toContainText("Cost");
+  await expect(page.getByTestId("fleet-strategy")).toContainText("shared link leaves this table out");
+  const link = await request.post("/api/public-links", { data: { collection: "reports", artifact_id: rid } });
+  expect(link.ok(), await link.text()).toBeTruthy();
+  await open(page, `/p/${(await link.json()).token}`);
+  await expect(page.getByRole("heading", { name: `Pump plan ${tag}` })).toBeVisible();
+  await expect(page.getByTestId("fleet-strategy")).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText("$");
+  await expectHealthy(page, problems, { label: "a shared report's forecast" });
 });

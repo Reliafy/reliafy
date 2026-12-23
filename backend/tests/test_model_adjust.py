@@ -1,4 +1,5 @@
-"""Adjust for conditions: a life model with a known hazard ratio (SurPyval's ``hr``).
+"""Adjust for conditions: a life model with a known hazard ratio (SurPyval's ``hr``), or a known
+factor on its life (``rescale_time``).
 
 The adjusted model is a new saved model that records its original and the ratio; the
 original is unchanged. Its numbers are SurPyval's: B-life bounds hold the ratio fixed,
@@ -138,17 +139,138 @@ def test_a_fitted_model_keeps_its_fit_and_the_b_life_bounds_hold_the_ratio_fixed
                                   "hours", None)
 
 
-def test_a_life_scale_is_converted_exactly_for_a_weibull_and_refused_where_it_isnt_exact(client):
+def _saved(client, model, **body):
+    r = client.post(f"/api/models/{model['id']}/adjust", json={**body, "save": True})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_a_life_scale_stretches_every_life_and_its_bounds_by_the_factor(client):
+    m = _fitted_model(client)
+    got = client.post(f"/api/models/{m['id']}/adjust", json={"life_scale": 8}).json()
+    for figure in ("b10", "b10_lower", "mean", "mean_lower"):
+        assert got["after"][figure] == pytest.approx(got["before"][figure] * 8, rel=1e-6), figure
+    # The ratio that gives a Weibull the same lives is said, but not what the model is made of: worked
+    # out from the fitted beta and then held fixed, its bounds aren't 8 times the original's (here they
+    # come out too high; for the cassettes in the module's docstring, too low).
+    beta = next(p["value"] for p in m["results"]["params"] if p["name"] == "beta")
+    assert got["hazard_ratio"] == pytest.approx(8 ** -beta)
+    by_ratio = client.post(f"/api/models/{m['id']}/adjust", json={"hazard_ratio": got["hazard_ratio"]}).json()
+    assert by_ratio["after"]["b10"] == pytest.approx(got["after"]["b10"], rel=1e-9)
+    assert by_ratio["after"]["b10_lower"] > 1.02 * got["after"]["b10_lower"]
+    assert got["default_name"] == "Bearings (life ×8)" and got["words"] == "lasts 8 times as long (milder conditions)"
+    assert "taken as known" in got["assumes"] and got["life_scale_note"] is None
+
+
+def test_a_scaled_model_has_its_own_parameters_and_keeps_the_factor_and_where_it_came_from(client):
+    from backend.services import models as models_service
+
+    m = _fitted_model(client)
+    child = _saved(client, m, life_scale=8, reason="  Rate doubles every 10 °C,\n55 to 25 °C ")
+    before = {p["name"]: p for p in m["results"]["params"]}
+    now = {p["name"]: p for p in child["results"]["params"]}
+    assert now["alpha"]["value"] == pytest.approx(before["alpha"]["value"] * 8, rel=1e-9)
+    assert now["alpha"]["se"] == pytest.approx(before["alpha"]["se"] * 8, rel=1e-6)
+    assert now["alpha"]["ci"] == pytest.approx([v * 8 for v in before["alpha"]["ci"]], rel=1e-6)
+    assert now["beta"]["value"] == pytest.approx(before["beta"]["value"], rel=1e-9)
+    assert now["beta"]["ci"] == pytest.approx(before["beta"]["ci"], rel=1e-6)
+    res = child["results"]
+    assert "hr" not in (res.get("extras") or {}) and res["plot"] is None and res["gof"] == []
+    assert res["data_range"]["last_seen"] == pytest.approx(m["results"]["data_range"]["last_seen"] * 8)
+    record = res["adjusted"]
+    assert record["life_scale"] == 8 and record["from_model_id"] == m["id"]
+    assert record["reason"] == "Rate doubles every 10 °C, 55 to 25 °C"
+    assert "lasts 8 times as long" in child["spec"]["notes"] and "55 to 25 °C" in child["spec"]["notes"]
+    # Brought back from its saved fit, or refitted from the data with the factor set again.
+    b10 = _b10(res["life"])
+    for drop_saved in (False, True):
+        models_service._LIVE.clear()
+        if drop_saved:
+            client.db.models.update_one({"_id": child["id"]}, {"$set": {"serialized": None}})
+        life = client.post(f"/api/models/{child['id']}/life", json={}).json()
+        assert _b10(life)["value"] == pytest.approx(b10["value"], rel=1e-9)
+        assert _b10(life)["lower"] == pytest.approx(b10["lower"], rel=1e-6)
+    # Adjusted again, the factors multiply, however the model comes back; a ratio on top is kept beside them.
+    models_service._LIVE.clear()
+    twice = _saved(client, child, life_scale=0.5)
+    assert twice["results"]["adjusted"]["total_life_scale"] == 4
+    assert _b10(twice["results"]["life"])["value"] == pytest.approx(b10["value"] / 2, rel=1e-9)
+    hot = _saved(client, twice, hazard_ratio=1.5)
+    assert hot["results"]["extras"]["hr"] == 1.5 and hot["results"]["adjusted"]["total_life_scale"] == 4
+    client.db.models.update_one({"_id": hot["id"]}, {"$set": {"serialized": None}})
+    models_service._LIVE.clear()
+    life = client.post(f"/api/models/{hot['id']}/life", json={}).json()
+    assert _b10(life)["value"] == pytest.approx(_b10(hot["results"]["life"])["value"], rel=1e-9)
+
+
+@pytest.mark.parametrize("distribution, params, extras", [
+    ("lognormal", [{"name": "mu", "value": 7}, {"name": "sigma", "value": 0.5}], None),
+    ("exponential", [{"name": "failure_rate", "value": 0.001}], None),
+    ("gamma", [{"name": "alpha", "value": 3}, {"name": "beta", "value": 0.01}], None),
+    ("weibull", WEIBULL, {"gamma": 200}),
+])
+def test_any_distribution_can_last_longer_offset_included(client, distribution, params, extras):
+    r = client.post("/api/models/from-params", json={"name": "Seal", "distribution": distribution, "unit": "hours",
+                                                     "params": params, **({"extras": extras} if extras else {})})
+    assert r.status_code == 200, r.text
+    m = r.json()
+    child = _saved(client, m, life_scale=2)
+    for t in (300, 900):
+        was = client.post(f"/api/models/{m['id']}/evaluate", json={"values": [t]}).json()
+        now = client.post(f"/api/models/{child['id']}/evaluate", json={"values": [2 * t]}).json()
+        assert now["curves"]["sf"] == pytest.approx(was["curves"]["sf"], rel=1e-9)
+    assert _b10(child["results"]["life"])["value"] == pytest.approx(2 * _b10(m["results"]["life"])["value"], rel=1e-9)
+    if extras:
+        assert child["results"]["extras"]["gamma"] == 400
+
+
+def test_a_saved_life_scale_from_before_keeps_the_ratio_it_was_saved_with(client):
+    from backend.services import models as models_service
+
+    m = _fitted_model(client)
+    old = _saved(client, m, hazard_ratio=2.5)
+    # As one was recorded then: the ratio in the extras, and the scale it was asked for as.
+    client.db.models.update_one({"_id": old["id"]}, {"$set": {"results.adjusted.life_scale": 0.667, "serialized": None}})
+    models_service._LIVE.clear()
+    life = client.post(f"/api/models/{old['id']}/life", json={}).json()
+    assert _b10(life)["value"] == pytest.approx(_b10(old["results"]["life"])["value"], rel=1e-9)
+
+
+def test_download_as_python_scales_the_life_and_gives_the_same_b10(client, tmp_path):
+    import re
+    import subprocess
+    import sys
+
+    child = _saved(client, _fitted_model(client), life_scale=8, reason="Rate doubles every 10 °C")
+    script = client.get(f"/api/models/{child['id']}/export.py").text
+    assert "LIFE_FACTOR = 8" in script and "bootstrap(model" not in script
+    # Said at the top too, so the lives it prints aren't taken for the test's own.
+    top = " ".join(script.split('"""')[1].split())
+    assert "every life 8 times as long. Assumed, not fitted. Where the factor comes from: Rate doubles every 10 °C." in top
+    path = tmp_path / "model.py"
+    path.write_text(script)
+    out = subprocess.run([sys.executable, str(path)], capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr
+    assert "Life factor, assumed: 8" in out.stdout
+    line = next(x for x in out.stdout.splitlines() if x.strip().startswith("B10"))
+    b10 = _b10(child["results"]["life"])
+    figures = [float(v.replace(",", "")) for v in re.findall(r"\d[\d,]*\.?\d*", line.split("B10", 1)[1])]
+    assert figures[0] == pytest.approx(b10["value"], rel=1e-3)
+    assert any(v == pytest.approx(b10["lower"], rel=1e-3) for v in figures)
+
+
+def test_any_words_for_where_the_factor_comes_from_leave_a_script_that_runs(client):
     m = _params_model(client)
-    got = client.post(f"/api/models/{m['id']}/adjust", json={"life_scale": 2 / 3}).json()
-    assert got["hazard_ratio"] == pytest.approx((2 / 3) ** -2)
-    # Lasting 2/3 as long: every B-life 2/3 of the original's.
-    assert got["after"]["b10"] == pytest.approx(got["before"]["b10"] * 2 / 3, rel=1e-9)
-    ln = _params_model(client, "lognormal", [{"name": "mu", "value": 7}, {"name": "sigma", "value": 0.5}], "Seal")
-    r = client.post(f"/api/models/{ln['id']}/adjust", json={"life_scale": 0.5})
-    assert r.status_code == 422 and "hazard ratio itself" in r.json()["detail"]
-    ok = client.post(f"/api/models/{ln['id']}/adjust", json={"hazard_ratio": 2}).json()
-    assert ok["life_scale_note"] and ok["after"]["b10"] < ok["before"]["b10"]
+    child = _saved(client, m, life_scale=2, reason='Report """R-1""" on N:\\new\\users, "final"')
+    script = client.get(f"/api/models/{child['id']}/export.py").text
+    compile(script, "model.py", "exec")
+    assert "N:\\\\new\\\\users" in script
+
+
+@pytest.mark.parametrize("body", [{"life_scale": 0}, {"life_scale": 2000}, {"life_scale": -3}])
+def test_a_bad_life_scale_is_refused_in_words(client, body):
+    r = client.post(f"/api/models/{_params_model(client)['id']}/adjust", json=body)
+    assert r.status_code == 422 and "life scale" in r.json()["detail"]
 
 
 @pytest.mark.parametrize("body", [{"hazard_ratio": 0}, {"hazard_ratio": -1}, {}, {"hazard_ratio": 1.5, "life_scale": 0.5}])

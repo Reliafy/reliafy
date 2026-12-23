@@ -320,8 +320,15 @@ export function overnightTimes(form) {
   return pairs.filter(([a, b]) => CLOCK.test(a || "") && CLOCK.test(b || "") && b < a && !seen.has(`${a}-${b}`) && seen.add(`${a}-${b}`));
 }
 
-// The plan in words: "Monday to Friday, 06:00 to 22:00", "3 hours a day".
-export function planWords(plan, { runs = true } = {}) {
+// The use a plan gives besides hours, to lead with where the people count in it: "About 3,220 km a week",
+// "About 3,220 km a week, 40 landings a day"; "" with none.
+export function otherUseWords(plan) {
+  const said = (plan?.meters || []).map((m) => `${formatDecimals(m.amount)} ${m.meter} a ${m.per}`).join(", ");
+  return said && `About ${said}`;
+}
+
+// The plan in words: "Monday to Friday, 06:00 to 22:00", "3 hours a day"; without `use`, when it runs alone.
+export function planWords(plan, { runs = true, use = true } = {}) {
   const bg = plan.background;
   let text;
   if (bg.kind === "continuous") text = "All the time";
@@ -337,7 +344,7 @@ export function planWords(plan, { runs = true } = {}) {
     }).join("; ");
   }
   if (plan.utilisation) text += `, ${Math.round(plan.utilisation * 100)}% utilisation`;
-  for (const m of plan.meters || []) text += `; about ${formatDecimals(m.amount)} ${m.meter} a ${m.per}`;
+  for (const m of (use && plan.meters) || []) text += `; about ${formatDecimals(m.amount)} ${m.meter} a ${m.per}`;
   const n = (plan.specific || []).reduce((t, s) => t + s.runs.length, 0);
   if (n && runs) text += `; ${n} set run${n === 1 ? "" : "s"} first`;
   return text;

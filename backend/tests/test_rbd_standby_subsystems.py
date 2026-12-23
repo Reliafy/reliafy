@@ -1,4 +1,4 @@
-"""Duty/standby sub-systems from the product structure (planning #1143): two pump sets (a pump and
+"""Duty/standby sub-systems from the product structure: two pump sets (a pump and
 a motor each, each set a diagram of its own), one running and one on cold standby, are one standby
 block whose units are the whole sets, switched in whole. Before, they were drawn as an active 1-of-2
 vote, which counts the standby set as running (and wearing) from the start.

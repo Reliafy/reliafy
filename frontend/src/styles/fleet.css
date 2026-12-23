@@ -75,6 +75,7 @@
 .page-header.trk-header, .page-header.rbd-header { flex-wrap: nowrap; }
 .page-header.trk-header .ph-main, .page-header.rbd-header .ph-main { flex-basis: 0; }
 /* Register item: initial readings as a two-column grid of standard inputs. */
+.trk-item { white-space: nowrap; }
 .trk-readings { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2) var(--space-3); }
 .trk-readings-add { margin-top: var(--space-3); }
 .trk-readings-h { font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); font-weight: 500; }
@@ -221,7 +222,8 @@
 .rbd-train { display: flex; flex-direction: column; gap: var(--space-1-5); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); }
 .rbd-train-name { flex: 1 1 160px; min-width: 0; max-width: 320px; }
 .rbd-train-singles { display: inline-flex; align-items: center; gap: var(--space-1-5); font-size: var(--fs-14); line-height: var(--lh-14); }
-.rbd-intervals { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: var(--space-2); }
+/* The Design tab's two parts on a repairable diagram: the second under a line. */
+.rbd-design + .rbd-design { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--border); }
 .rbd-intervals > .seg { align-self: flex-start; flex-wrap: wrap; }
 .rbd-intervals .param-fields { margin: 0; }
 .rbd-intervals .rbd-intervals-allowed { flex: 1 1 240px; max-width: 420px; }
@@ -250,6 +252,8 @@ button.rbd-icon-btn { width: var(--control-sm); padding-left: 0; padding-right: 
 /* The primary + Add block: its caret is the fill's text colour. */
 .rbd-add-menu .rbd-tb-trigger:not(.secondary) .rbd-tb-caret { color: inherit; }
 .rbd-tb-menu .ovm-menu { min-width: 200px; }
+/* Each block with what it is under it: wide enough that most take one line. */
+.rbd-tb-menu.rbd-add-menu .ovm-menu { width: 340px; max-width: calc(100vw - var(--space-8)); }
 .rbd-tb-menu .ovm-item:disabled { color: var(--text-tertiary); cursor: not-allowed; }
 /* Diagram settings: the trigger says what they are now; the popover holds the fields. */
 .rbd-settings-trigger { max-width: 280px; }

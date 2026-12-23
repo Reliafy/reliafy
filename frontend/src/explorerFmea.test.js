@@ -117,9 +117,13 @@ test("a position's summary for its details: the matrix over it and what's inside
   assert.ok(Math.abs(uav.cr.cr - 0.004) < 1e-12);
   assert.equal(uav.matrix.scored, 3);
   assert.deepEqual(uav.ranked.map((x) => x.id), ["m1"]);
+  // The scored ones by action priority then RPN, each with the position it's on inside this one.
+  assert.deepEqual(uav.first.map((x) => x.ap), ["H", "M", "L"]);
+  assert.ok(uav.first.every((x) => x.at && x.rpn > 0));
   const motor = positionSummary(d, "motor", opts);
   assert.equal(motor.inside, false);
   assert.equal(motor.own.cr, 0.004);
+  assert.ok(motor.first.every((x) => x.at === null));
   assert.equal(motor.own.scored, 2);
   assert.equal(motor.own.modes, 4);
   assert.deepEqual(motor.own.crByClass, { I: 0.004 });

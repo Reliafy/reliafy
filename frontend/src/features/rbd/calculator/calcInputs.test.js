@@ -2,7 +2,7 @@
 // the horizon's presets and words.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { autoWindowText, covNodesOf, currentStatePayload, exactAt, reportTimeText, presetAt, stateBlocksOf, windowLabelOf, WINDOW_PRESETS } from "./calcInputs.js";
+import { autoWindowText, covNodesOf, currentStatePayload, exactAt, reportTimeText, presetAt, stateBlocksOf, windowLabelOf, WINDOW_PRESETS, presetChip } from "./calcInputs.js";
 
 const life = { kind: "life", distribution: "Weibull" };
 const node = (id, data = {}, type = "component") => ({ id, type, data: { label: id.toUpperCase(), ...data } });
@@ -57,6 +57,7 @@ test("the horizon's presets and words", () => {
   assert.equal(windowLabelOf(730, 1, "Hours"), "1 month");
   assert.equal(windowLabelOf(200, 1, ""), "200");
   assert.match(windowLabelOf(200, 1, "Hours"), /^200 /);
+  assert.equal(windowLabelOf(1, 1, "Hours"), "1 hour");
   // The automatic window, in years, only while the horizon is automatic.
   const result = { kind: "repairable", exact: { window: 17520 } };
   assert.equal(autoWindowText(result, 1, true), "≈ 2 years");
@@ -81,4 +82,12 @@ test("the time shared pages and reports show a diagram at, and who kept it (MGR-
     "Shared pages and reports show this diagram at 2,000 hours (kept by Dana on on-2026-12-12).");
   assert.equal(reportTimeText({ evaluate_at: 4000 }, "Hours"), "Shared pages and reports show this diagram at 4,000 hours.");
   assert.match(reportTimeText({ evaluate_at: null }, "Hours"), /half its time axis: no time is kept/);
+  assert.match(reportTimeText({ evaluate_at: null }, "Years", undefined, true), /about 90% likely to be connected/);
+});
+
+test("a horizon preset says its length in the diagram's own unit", () => {
+  const chips = (hpu, unit) => WINDOW_PRESETS.map((w) => presetChip(w, hpu, unit));
+  assert.deepEqual(chips(1, "hours"), ["1 month (730 h)", "1 year (8,760 h)", "5 years (43,800 h)"]);
+  assert.deepEqual(chips(24, "days"), ["1 month (30.4 days)", "1 year (365 days)", "5 years (1,825 days)"]);
+  assert.deepEqual(chips(8760, "years").slice(1), ["1 year", "5 years"]);
 });

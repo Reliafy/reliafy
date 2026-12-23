@@ -184,3 +184,12 @@ def test_saved_celsius_model_refits_in_kelvin(session):
     lo = (out.get("b_lives") or {}).get("b10") or {}
     if b10 and lo.get("lower"):
         assert lo["lower"] < b10
+
+
+@pytest.mark.parametrize("label, plain", [
+    ("Temperature (°C)", "Temperature"), ("Oven [deg F] top", "Oven top"), ("T ( c )(℉)", "T"), ("(°C)", ""),
+    ("Load (N)", "Load (N)"), ("T" + " " * 200_000 + "x", "T" + " " * 200_000 + "x")])
+def test_a_label_loses_its_celsius_or_fahrenheit_unit(label, plain):
+    from backend.stats.alt.fit_model import _without_unit
+
+    assert _without_unit(label) == plain

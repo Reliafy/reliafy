@@ -17,7 +17,7 @@ import { unitInText } from "./unitText.js";
 import { useCurrency } from "../WorkspaceProvider.jsx";
 import { costLabel, formatCost } from "../money.js";
 import {
-  EVERY_UNITS, METHODS, TIME_UNITS, buildRequest, formatDate, localToday, newShut, timeUnit,
+  EVERY_UNITS, METHODS, TIME_UNITS, buildRequest, calendarClock, formatDate, localToday, newShut, timeUnit,
 } from "../calendarReplacement.js";
 import "./CalendarReplacement.css";
 import { useProTags } from "./ProTag.jsx";
@@ -214,9 +214,7 @@ export default function CalendarReplacement({ modelId = null, failure = null, ex
         <p className="text-muted">
           {result?.clock ? result.convention : (
             <>
-              Today ({formatDate(today)}) is time 0. Dates become model time at 24 hours, 7 days, an average month
-              (365.25/12 days) or 365.25 days per unit.
-              {extraInputs?.position_id ? " A model in hours runs at this position's duty (all the time where it has none)." : ""}
+              Today ({formatDate(today)}) is time 0. {calendarClock(unit, !!extraInputs?.position_id)}
             </>
           )}
         </p>

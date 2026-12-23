@@ -15,7 +15,7 @@ from backend.method_labels import note_fit
 from backend.fitting.common import FitError
 from backend.fitting.distributions import DISTRIBUTIONS
 from backend.fitting.store import _store_model, surpyval_unit
-from backend.fitting.censoring import check_fittable
+from backend.fitting.censoring import check_fittable, uses_codes
 from backend.fitting.messages import _fit_failure_hint
 from backend.fitting.inputs import build_fit_inputs
 from backend.fitting.curves import FUNCTIONS, _function_curves, _shape_plot
@@ -288,7 +288,7 @@ def _fit_mixture(distribution: str, df: pd.DataFrame, mapping: dict, m: int, raw
     kwargs = {}
     try:
         kwargs = build_fit_inputs(df, mapping)
-        check_fittable(kwargs, f"a {entry['name']} mixture")
+        check_fittable(kwargs, f"a {entry['name']} mixture", uses_codes(df, mapping))
         if raw is None:
             raw = _fit_raw_mixture(dist, m, kwargs, unit=unit)
         # MixtureModel exposes a SurpyvalData object (attribute access), unlike a
@@ -312,7 +312,8 @@ def _fit_mixture(distribution: str, df: pd.DataFrame, mapping: dict, m: int, raw
     except FitError:
         raise
     except Exception as exc:
-        raise FitError(_fit_failure_hint(exc, kwargs, f"a {entry['name']} mixture")) from exc
+        raise FitError(_fit_failure_hint(exc, kwargs, f"a {entry['name']} mixture",
+                                         codes=uses_codes(df, mapping))) from exc
 
     base_names = list(getattr(dist, "parameter_names", []) or [])
     values = np.asarray(raw.params, dtype=float).reshape(raw.m, -1)

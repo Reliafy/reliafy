@@ -51,7 +51,8 @@ import numpy as np
 DEFAULT_SERVICE_LEVEL = 0.95
 MIN_SERVICE_LEVEL, MAX_SERVICE_LEVEL = 0.5, 0.999
 MAX_LEAD_DAYS = 3 * 365.25  # a lead time, repair turnaround or review period, at most
-CURVE_POINTS = 60  # stock levels in a risk curve, at most
+CURVE_WHOLE = 60  # a risk curve up to this stock has every whole number in it
+CURVE_POINTS = 400  # stock levels in a risk curve, about at most
 _TINY = 1e-9
 
 
@@ -151,6 +152,14 @@ class Demand:
             return cls([0.0], [1.0])
         return cls(np.arange(pmf.size) * float(per), pmf / total)
 
+    def plus(self, other: "Demand") -> "Demand":
+        """The total of this and another demand independent of it."""
+        if self.values.size == 1 and self.values[0] == 0:
+            return Demand(other.values, other.probs)
+        values = np.round(np.add.outer(self.values, other.values).ravel(), 9)
+        found, at = np.unique(values, return_inverse=True)
+        return Demand(found, np.bincount(at.ravel(), weights=np.multiply.outer(self.probs, other.probs).ravel()))
+
     @property
     def mean(self) -> float:
         return float((self.values * self.probs).sum())
@@ -169,13 +178,33 @@ class Demand:
         """How many the stock is expected to be short: E[max(demand - stock, 0)]."""
         return float((np.maximum(self.values - stock, 0.0) * self.probs).sum())
 
-    def curve(self, pool: bool = False) -> list[list[float]]:
-        """[[stock, P(running out)], ...] from 0 to where the chance is under 0.1%
-        (at most CURVE_POINTS levels), for a risk readout at any stock; a pool's
-        with its units' waits in."""
+    def curve(self, pool: bool = False, near=()) -> list[list[float]]:
+        """[[stock, P(running out)], ...] from 0 to where the chance is under 0.1%, for a risk
+        readout at any stock: the chance only changes at an amount the demand can take, so with
+        each of those in it, the last level at or below a stock has that stock's own chance. A
+        pool's has its units' waits in.
+
+        A large stock's curve once had every second level (it stopped at 60 of them), and a
+        stock of 61 was given 60's chance, beside a tile that held 61 for less. Past
+        CURVE_WHOLE it now goes from 0 to the first stock with a chance under 99.9%, and on
+        by the demand's own amounts. Past CURVE_POINTS of those it is thinned away from
+        ``near`` (the stocks a page names)."""
         top = self.quantile(MAX_SERVICE_LEVEL)
-        step = max(1, math.ceil(top / CURVE_POINTS))
-        levels = np.arange(0, top + step, step, dtype=float)
+        steps = self.values
+        if pool and self.waiting is not None:
+            steps = np.union1d(steps, np.arange(0.0, top + self.waiting.per, self.waiting.per))
+        if top <= CURVE_WHOLE:
+            levels = np.union1d(np.arange(0.0, top + 1.0), steps[steps < top + 1.0])
+        else:
+            low = 0.0 if pool else self.quantile(1.0 - MAX_SERVICE_LEVEL)
+            levels = np.union1d([0.0], steps[(steps >= low) & (steps <= top)])
+            if levels.size > CURVE_POINTS:
+                keep = np.zeros(levels.size, dtype=bool)
+                keep[::math.ceil(2 * levels.size / CURVE_POINTS)] = keep[-1] = True
+                for stock in near:
+                    at = int(np.searchsorted(levels, stock + _TINY, side="right"))
+                    keep[max(0, at - CURVE_POINTS // 8):at + CURVE_POINTS // 8] = True
+                levels = levels[keep]
         risk = self.pool_risk if pool else self.prob_short
         return [[float(s), round(risk(s), 6)] for s in levels]
 
@@ -253,7 +282,7 @@ def answer(protect: Demand, lead: Demand | None, stock: float | None, level: flo
         if stock is not None:
             out["to_order_cost"] = out["to_order"] * float(unit_cost)
     if curve:
-        out["risk_curve"] = protect.curve(pool)
+        out["risk_curve"] = protect.curve(pool, [hold] if stock is None else [hold, float(stock)])
     return out
 
 
@@ -382,9 +411,11 @@ def constant_hazard(dist) -> float | None:
 
 
 def pct(p: float) -> str:
-    """A chance in words: '31%', or 'under 1%' (a simulation's 0 is a small chance,
-    not none)."""
-    return "under 1%" if p < 0.005 else f"{p:.0%}"
+    """A chance in words: '31%', '1.2%', or 'under 0.1%' (a simulation's 0 is a small chance,
+    not none), as the app shows it (sparesPlan.js riskText)."""
+    if p < 0.001:
+        return "under 0.1%"
+    return f"{p:.0%}" if p >= 0.1 else f"{p * 100:.2g}%"
 
 
 def _n(v: float) -> str:

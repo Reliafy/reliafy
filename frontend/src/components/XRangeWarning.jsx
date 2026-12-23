@@ -1,6 +1,7 @@
 import Fold from "./ui/Fold.jsx";
 import { formatCount } from "../format.js";
 import Callout from "./ui/Callout.jsx";
+import { roleName, roleNames } from "../roleNames.js";
 
 // Rows that give x and a range (xl to xr) both are left out of the fit: said
 // loudly on the Data step's x row, never blocking Next. ``reading``: the
@@ -14,13 +15,13 @@ export default function XRangeWarning({ reading }) {
   return (
     <Callout tone="warning" role="alert" className="xcn-x-range"
              title={<>
-               {formatCount(both.count)} {one ? "row has" : "rows have"} x and a range (xl–xr) both filled,
+               {formatCount(both.count)} {one ? "row has" : "rows have"} {roleName("x")} and a range ({roleNames(["xl", "xr"])}) both filled,
                so {one ? "it is" : "they are"} left out of the fit.
              </>}>
       <Fold className="xcn-which" title="Which rows">
         <span>
           {one ? "Row" : "Rows"} {both.rows.join(", ")}{more > 0 ? ` and ${formatCount(more)} more` : ""}, counted
-          from the first row under the headings. Clear x or the range on each to use {one ? "it" : "them"}.
+          from the first row under the headings. Clear one or the other on each to use {one ? "it" : "them"}.
         </span>
       </Fold>
     </Callout>

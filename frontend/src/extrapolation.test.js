@@ -33,3 +33,10 @@ test("a covariate past the data's range is said, with the range named (ANA-DEG-0
   assert.equal(covariateInputsText(cov, { hours_aged: 1635, site: "E" }), "hours_aged 1,635 · site E");
   assert.equal(covariateInputsText([], {}), "");
 });
+
+test("a repairable model's time past the end of its record is said, and nothing inside it", async () => {
+  const { recordExtrapolation } = await import("./extrapolation.js");
+  assert.match(recordExtrapolation(24000, 30000, "hours"),
+    /^30,000 hours is past the end of the record \(24,000 hours\)\. The answer carries the fitted trend on/);
+  for (const [end, at] of [[24000, 24000], [24000, 5000], [null, 30000], [undefined, 1], [0, 1], [24000, NaN]]) assert.equal(recordExtrapolation(end, at, "hours"), null);
+});

@@ -598,7 +598,13 @@ def spares_year(m: Maintenance, scope: dict | None = None, *, months=12, service
     opts = options(service_level, lead_time_days, review_days, months)
     horizon = opts["months"] * 30.4375
     ctx = build(m, scope or {}, horizon_days=horizon, fetch=fetch, leave_out=leave_out)
-    rows = part_rows(m, ctx, opts)
+    # A lead time longer than the horizon: the stock to hold covers all of it, not just the horizon.
+    parts = [pt for pt in (m.s.node(m.org, pid, "Part") for pid in _part_ids(ctx["units"])) if pt is not None]
+    longest = max([_settings(pt, opts["service_level"], opts["lead_time_days"])["lead_time_days"] for pt in parts]
+                  + [0.0]) + opts["review_days"]
+    if longest > horizon:
+        ctx = build(m, scope or {}, horizon_days=longest, fetch=fetch, leave_out=leave_out)
+    rows = part_rows(m, {**ctx, "horizon_days": horizon}, opts)
     if not curves:
         for r in rows:
             r.pop("risk_curve", None)
@@ -766,12 +772,12 @@ def class_spares(m: Maintenance, name: str, positions: list[dict], periods: int,
             "short": cumulative[-1]["p90"] > have + 1e-9, "summary": words,
         }
         level = inp["service_level"]
-        protect = [spares.Demand.from_samples(engine.window(events, w, k * days, k * days + inp["window_days"]))
+        protect = [engine.count(events, w, units, pid, k * days + inp["window_days"], k * days)
                    .with_waiting(engine.waiting(events, w, units, pid, k * days, k * days + inp["window_days"],
                                                 inp["repairable"]))
                    for k in range(periods)]
         lead = None if inp["repairable"] else [
-            spares.Demand.from_samples(engine.window(events, w, k * days, k * days + inp["lead_time_days"]))
+            engine.count(events, w, units, pid, k * days + inp["lead_time_days"], k * days)
             for k in range(periods)]
         now = spares.answer(protect[0], lead[0] if lead else None, have, level, pt.get("unit_cost"))
         plan = [{"start": starts[k], "hold": protect[k].hold(level, inp["repairable"]),
