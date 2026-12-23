@@ -6,6 +6,8 @@
 // WorkspaceProvider sets the zone when the workspace (or its zone) changes;
 // everything else just calls workspaceToday().
 
+import { asIssued } from "./asIssued.js";
+
 let current = null;
 
 export function setWorkspaceTimeZone(zone) {
@@ -13,7 +15,8 @@ export function setWorkspaceTimeZone(zone) {
 }
 
 export function workspaceTimeZone() {
-  return current;
+  const issued = asIssued();
+  return issued ? issued.timeZone : current;
 }
 
 // The browser's own zone ("Australia/Brisbane"), offered as the suggestion.
@@ -69,9 +72,9 @@ export function todayIn(zone, now = new Date()) {
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
-// Today in the active workspace.
-export function workspaceToday(now = new Date()) {
-  return todayIn(current, now);
+// Today in the active workspace; in an issue of a report, the day it was issued.
+export function workspaceToday(now = null) {
+  return (now == null && asIssued()?.today) || todayIn(current, now || new Date());
 }
 
 // The clock time ("14:05", 24-hour) it is in `zone` (UTC when unset) at `now`.

@@ -5,6 +5,10 @@ Saving a report publishes nothing. It is published like any other item,
 with a public link (``POST /api/public-links`` with ``collection:
 "reports"``), so the same passphrase, expiry and revoke apply.
 
+A report can be issued: a numbered, dated copy of its page that never
+changes, with links of its own (``backend/services/report_issues.py``).
+Making one is Pro; opening, linking and deleting those already made isn't.
+
 Reports belong to the active workspace (``X-Workspace-Id``), like every other
 saved item: every member of a team reads and (with edit rights) changes the
 team's reports, and nobody sees another workspace's.
@@ -19,8 +23,10 @@ from fastapi.responses import JSONResponse
 
 from backend.db import get_session
 from backend.services import assistant as assistant_service
+from backend.services import billing as billing_service
 from backend.services import report_draft
 from backend.services import report_facts
+from backend.services import report_issues as issues_service
 from backend.routers import report_view
 from backend.services import reports as reports_service
 from backend.services import access as access_service
@@ -31,6 +37,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/reports")
 
 _NOT_FOUND = {"detail": "Report not found."}
+_NO_ISSUE = {"detail": "Issue not found."}
 
 
 def _refuse(exc: reports_service.ReportError) -> JSONResponse:
@@ -55,9 +62,12 @@ def _with_access(ctx: AccessCtx, payload: dict, saved_by: dict | None = None) ->
 
 @router.get("")
 def list_reports(session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> dict:
-    """The active workspace's reports, newest first."""
-    return {"reports": [_with_access(ctx, reports_service.public(session, d), d.get("updated_by"))
-                        for d in reports_service.list_reports(session, ctx.write_owner)]}
+    """The active workspace's reports, newest first; one that has been issued with how many issues
+    it keeps and its last one (``issues``: count, number, date)."""
+    docs = reports_service.list_reports(session, ctx.write_owner)
+    issued = issues_service.latest(session, ctx.write_owner, [d["_id"] for d in docs])
+    return {"reports": [{**_with_access(ctx, reports_service.public(session, d), d.get("updated_by")),
+                         "issues": issued.get(d["_id"])} for d in docs]}
 
 
 @router.get("/items")
@@ -175,4 +185,69 @@ def delete_report(report_id: str, session=Depends(get_session),
     if (denied := _write_denied(ctx)) is not None:
         return denied
     reports_service.delete(session, ctx.write_owner, report_id)
+    return JSONResponse(content={"ok": True})
+
+
+# ---- issues: numbered copies that never change -----------------------------------
+
+@router.get("/{report_id}/issues")
+def list_issues(report_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
+    """The report's issues, newest first; ``changed``, what has changed in the report since the last one
+    (None with no issue); and whether this member can issue it (``can_issue``), or needs Pro to."""
+    report = reports_service.get_owned(session, ctx.write_owner, report_id)
+    if report is None:
+        return JSONResponse(status_code=404, content=_NOT_FOUND)
+    allowed = billing_service.report_issues_allowed(session, ctx.user)
+    can_edit = access_service.workspace_write_denial(ctx) is None
+    return JSONResponse(content={
+        "issues": [issues_service.public(d) for d in issues_service.of_report(session, ctx.write_owner, report_id)],
+        "changed": issues_service.changed_since(session, ctx.write_owner, report_id,
+                                                lambda: report_view.made_of(session, report, ctx.write_owner)),
+        "can_issue": can_edit and allowed,
+        "pro_needed": can_edit and not allowed,
+        "can_delete": can_edit,
+    })
+
+
+@router.post("/{report_id}/issues")
+def make_issue(report_id: str, note: str = Body(default="", embed=True), session=Depends(get_session),
+               ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
+    """Issue the report: keep its page as it reads now, with the next number, today's date (the
+    workspace's) and an optional note."""
+    report = reports_service.get_owned(session, ctx.write_owner, report_id)
+    if report is None:
+        return JSONResponse(status_code=404, content=_NOT_FOUND)
+    if (denied := _write_denied(ctx)) is not None:
+        return denied
+    if not billing_service.report_issues_allowed(session, ctx.user):
+        return JSONResponse(status_code=402, content=billing_service.REPORT_ISSUES_PRO_PAYLOAD)
+    try:
+        doc = issues_service.make(session, ctx.write_owner, report, report_view.build(session, report, ctx.write_owner),
+                                  report_view.made_of(session, report, ctx.write_owner), note, ctx.today(),
+                                  access_service.editor_of(ctx))
+    except reports_service.ReportError as exc:
+        return _refuse(exc)
+    return JSONResponse(content=issues_service.public(doc))
+
+
+@router.get("/{report_id}/issues/{issue_id}")
+def view_issue(report_id: str, issue_id: str, session=Depends(get_session),
+               ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
+    """An issue's page as it was when it was made, read inside the app."""
+    doc = issues_service.get_owned(session, ctx.write_owner, report_id, issue_id)
+    if doc is None:
+        return JSONResponse(status_code=404, content=_NO_ISSUE)
+    return JSONResponse(content={**issues_service.page_of(doc, shared=False), "id": doc["_id"],
+                                 "report_id": report_id, "read_only": access_service.workspace_write_denial(ctx) is not None})
+
+
+@router.delete("/{report_id}/issues/{issue_id}")
+def delete_issue(report_id: str, issue_id: str, session=Depends(get_session),
+                 ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
+    """Delete an issue and end its links. Needs no plan: an issue made on Pro can go after Pro ends."""
+    if issues_service.get_owned(session, ctx.write_owner, report_id, issue_id) is None:
+        return JSONResponse(status_code=404, content=_NO_ISSUE)
+    if (denied := _write_denied(ctx)) is not None:
+        return denied
+    issues_service.delete(session, ctx.write_owner, report_id, issue_id)
     return JSONResponse(content={"ok": True})

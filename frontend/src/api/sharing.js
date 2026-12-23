@@ -66,6 +66,14 @@ export const updateReport = (id, report) =>
 export const deleteReport = (id) => request(`/api/reports/${encodeURIComponent(id)}`, { method: "DELETE" });
 // The report as readers see it (each section as its share page shows it), for Reports' View.
 export const viewReport = (id) => request(`/api/reports/${encodeURIComponent(id)}/view`);
+// Its issues: numbered copies of the page as it read the day each was made. The list answers
+// { issues, changed: { number, changes }, can_issue, pro_needed, can_delete }.
+const issuesPath = (reportId, issueId) =>
+  `/api/reports/${encodeURIComponent(reportId)}/issues${issueId ? `/${encodeURIComponent(issueId)}` : ""}`;
+export const listReportIssues = (reportId) => request(issuesPath(reportId));
+export const issueReport = (reportId, note) => request(issuesPath(reportId), jsonBody("POST", { note }));
+export const viewReportIssue = (reportId, issueId) => request(issuesPath(reportId, issueId));
+export const deleteReportIssue = (reportId, issueId) => request(issuesPath(reportId, issueId), { method: "DELETE" });
 // The assistant words the items' stored figures; nothing is saved (#41).
 export const draftReportNotes = (title, sections) =>
   request("/api/reports/draft", jsonBody("POST", { title, sections }));

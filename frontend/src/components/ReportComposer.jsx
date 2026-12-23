@@ -5,7 +5,7 @@ import { useAskText, useConfirm } from "./ConfirmProvider.jsx";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import {
-  createReport, deleteReport, draftReportNotes, listReportItems, listReports, renameAltModel, renameDataset,
+  createReport, deleteReport, draftReportNotes, listReportIssues, listReportItems, listReports, renameAltModel, renameDataset,
   renameDegradationModel, renameFaultTree, renameFleet, renameMaintainabilityPrediction, renameModel, renameRbd,
   renameRecurrentModel, renameStrategyAnalysis, updatePrediction, updateReport,
 } from "../api.js";
@@ -16,6 +16,7 @@ import {
   MAX_SECTIONS, RENAMABLE, addSection, applyDraft, duplicateNames, isDuplicate, moveSection, pickerKinds,
   pickerRows, readAtHint, removeSection, renameItem, reportBody, setAt, setNote,
 } from "../reportComposer.js";
+import { deleteReportText } from "../reportIssues.js";
 import "./ReportComposer.css";
 import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
@@ -162,7 +163,6 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
   const [busy, setBusy] = useState(null); // "save" | "draft" | "delete"
   const [error, setError] = useState(null);
   const [draft, setDraft] = useState(null); // { unverified, undo: form }
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
     listReports().then((d) => setReports(d.reports || [])).catch(() => setReports([]));
@@ -242,14 +242,16 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
   };
 
   const onDelete = async () => {
-    setBusy("delete");
-    try {
-      await deleteReport(reportId);
-      (onDeleted || onClose)();
-    } catch (e) {
-      setError(e.message);
-      setBusy(null);
-    }
+    const gone = await confirm({
+      title: "Delete this report?",
+      confirmLabel: "Delete report",
+      pendingLabel: "Deleting…",
+      failedWhat: "delete it",
+      // Its issues go with it, so they're counted as it's asked: a colleague may have made one since this opened.
+      load: async () => ({ body: deleteReportText((await listReportIssues(reportId)).issues.length) }),
+      run: async () => { await deleteReport(reportId); return true; },
+    });
+    if (gone) (onDeleted || onClose)();
   };
 
   // Rename an item of the workspace's own, from the picker or a section.
@@ -287,20 +289,10 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
   const footer = (
         <>
           <div>
-            {reportId && !readOnly && !confirmDelete && (
-              <button type="button" className="secondary danger sm" onClick={() => setConfirmDelete(true)}
-                disabled={!!busy}>
-                Delete report
+            {reportId && !readOnly && (
+              <button type="button" className="secondary danger sm" onClick={onDelete} disabled={!!busy}>
+                Delete report…
               </button>
-            )}
-            {confirmDelete && (
-              <span className="text-muted sm">
-                Delete this report and its links?{" "}
-                <button type="button" className="secondary danger sm" onClick={onDelete} disabled={!!busy}>
-                  {busy === "delete" ? "Deleting…" : "Delete"}
-                </button>{" "}
-                <button type="button" className="ghost sm" onClick={() => setConfirmDelete(false)}>Keep</button>
-              </span>
             )}
           </div>
           <div className="rc-foot-actions actions flex-nowrap items-stretch">

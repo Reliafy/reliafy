@@ -56,6 +56,8 @@ MYPY_MODULES = [
     "backend/services/rbd_network_layout.py",
     "backend/services/page_records.py",
     "backend/services/renewal_counts.py",
+    "backend/services/report_basis.py",
+    "backend/services/report_issues.py",
     "backend/services/save_requests.py",
     "backend/services/text_tables.py",
     "backend/startup_once.py",

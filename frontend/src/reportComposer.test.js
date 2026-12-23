@@ -104,6 +104,7 @@ test("the picker finds items by words in their name or kind, of one kind, own fi
 test("a report's address: view, edit, or a new one with an item in it", () => {
   assert.equal(reportHref({ open: "r1" }), "/reports?open=r1");
   assert.equal(reportHref({ open: "r1", edit: true }), "/reports?open=r1&edit=1");
+  assert.equal(reportHref({ open: "r1", issue: "i1" }), "/reports?open=r1&issue=i1");
   assert.equal(reportHref({ add: { collection: "models", artifact_id: "m1" } }), "/reports?new=1&add=models%3Am1");
   assert.equal(reportHref(), "/reports?new=1");
 });

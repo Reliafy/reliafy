@@ -9,6 +9,7 @@ import { Link } from "react-router-dom";
 import { formatDate } from "../dates.js";
 import { figuresDateText } from "../sharedRows.js";
 import { noTimeChosen } from "../rbdCalcText.js";
+import { issueName } from "../reportIssues.js";
 
 import Card from "../components/ui/Card.jsx";
 import ReportDesigns from "../components/ReportDesigns.jsx";
@@ -39,19 +40,22 @@ function ReadAt({ s }) {
 
 // `openPath(section)`: where a section's item opens in the app, or null. Only the
 // report read inside the app passes it (Reports › a report › View); the share page
-// links nowhere.
+// links nowhere. An issue of a report (`report.issue`) is headed by its number, date and note.
 export default function ReportView({ report, sharedBy, Item, openPath = null }) {
-  const date = fmtDate(report.date);
+  const issue = report.issue || null;
+  const date = fmtDate(issue ? issue.date : report.date);
   const sections = report.sections || [];
   const designs = useMemo(() => reportDesigns(report.sections), [report.sections]);
   return (
-    <article className="report">
+    <article className={`report${issue ? " is-issue" : ""}`}>
       <header className="report-head">
         <h1>{report.name}</h1>
         <div className="report-meta text-muted">
           {report.author ? <span>{report.author}</span> : sharedBy ? <span>Shared by {sharedBy}</span> : null}
+          {issue && <span className="report-issue">{issueName(issue)}</span>}
           {date && <span>{date}</span>}
         </div>
+        {issue?.note && <p className="report-note text-muted">{issue.note}</p>}
       </header>
       <Paragraphs text={report.introduction} className="report-text report-intro" />
       {designs.length > 0 && <ReportDesigns designs={designs} idOf={sectionId} />}
@@ -59,7 +63,7 @@ export default function ReportView({ report, sharedBy, Item, openPath = null }) 
         <section className="report-section" key={`${s.collection}-${i}`} aria-labelledby={sectionId(i)}>
           <div className="report-section-head">
             <div className="report-section-kind text-muted sm">
-              {/* The report shows each item as it is now, so its reader sees when that last moved. */}
+              {/* A live report shows each item as it is now, so its reader sees when that last moved. */}
               {[s.kind, figuresDateText(s.collection, s.artifact)].filter(Boolean).join(" · ")}
               {openPath && openPath(s) && (
                 <span className="report-open"> · <Link className="link quiet sm" to={openPath(s)}>Open ›</Link></span>

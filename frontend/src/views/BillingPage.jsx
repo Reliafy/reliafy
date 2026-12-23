@@ -116,6 +116,7 @@ export default function BillingPage() {
     },
     { label: "Programmatic API & data ingestion", free: "—", pro: "Included, for your personal workspace" },
     { label: "Team workspaces", free: "Join teams (view-only)", pro: "Create teams and edit together" },
+    { label: "Reports", free: "Make, share and print them", pro: "Issue them too: numbered, dated copies that never change" },
     { label: "Libraries", free: "Browse public libraries and copy from them", pro: "Make your own, share and publish them" },
   ].filter(Boolean);
   // Pro exists (pricing.js); it can only be bought where Stripe is set up.

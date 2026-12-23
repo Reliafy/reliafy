@@ -15,6 +15,7 @@ function workspaceChosen() {
     return false;
   }
 }
+import { asIssued } from "./asIssued.js";
 import { setWorkspaceCurrency } from "./money.js";
 
 const WorkspaceContext = createContext({
@@ -157,7 +158,8 @@ export function useWorkspace() {
   return useContext(WorkspaceContext);
 }
 
-// The active workspace's currency symbol, for labelling costs (money.js).
+// The active workspace's currency symbol, for labelling costs (money.js); in an issue of a report, the issue's.
 export function useCurrency() {
-  return useContext(WorkspaceContext).currency || "$";
+  const { currency } = useContext(WorkspaceContext);
+  return asIssued()?.currency || currency || "$";
 }

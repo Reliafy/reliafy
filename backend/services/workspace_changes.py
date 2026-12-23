@@ -66,6 +66,7 @@ COLLECTIONS = {
     "degradation_models": ("Degradation model", "/models/degradation/"),
     "datasets": ("Dataset", "/data/"),
     "reports": ("Report", "/reports?open="),
+    "report_issues": ("Report issue", "/reports?open="),  # opened at its report: _issue_row
     "rbds": ("RBD", "/systems/b/"),  # as the menu names them ("RBDs")
     "fleets": ("Failure forecast", "/forecasts/"),
     "tracked_fleets": ("Tracked fleet", "/risk/"),
@@ -396,6 +397,12 @@ def _saved_by(doc: dict, uid: str) -> dict:
     return {"by_you": True} if (doc.get("updated_by") or {}).get("uid") == uid else {}
 
 
+def _issue_row(doc: dict) -> dict:
+    """An issue of a report, named as its report was then ("Pump review, issue 2") and opened from there."""
+    return {"name": f"{doc.get('name') or 'Untitled'}, issue {doc.get('number')}",
+            "url": f"{COLLECTIONS['report_issues'][1]}{doc.get('report_id')}&issue={doc['_id']}"}
+
+
 def _items(db, owners, since, until, uid) -> tuple[list, list, dict]:
     """New and changed items, newest first, and every in-scope id by collection."""
     new, changed = [], []
@@ -403,7 +410,8 @@ def _items(db, owners, since, until, uid) -> tuple[list, list, dict]:
     for coll in COLLECTIONS:
         ids[coll] = {}
         for doc in db[coll].find({"owner_id": {"$in": owners}},
-                                 {"name": 1, "created_at": 1, "updated_at": 1, "updated_by": 1, "kind": 1, "edited": 1}):
+                                 {"name": 1, "created_at": 1, "updated_at": 1, "updated_by": 1, "kind": 1, "edited": 1,
+                                  "report_id": 1, "number": 1}):
             ids[coll][doc["_id"]] = doc
             label, prefix = _label_and_prefix(coll, doc)
             if doc.get("edited"):  # a save that only kept a diagram's Design settings is no change to it
@@ -413,7 +421,7 @@ def _items(db, owners, since, until, uid) -> tuple[list, list, dict]:
                 doc = {**doc, "updated_at": at, "updated_by": by}
             created, updated = _aware(doc.get("created_at")), _aware(doc.get("updated_at"))
             row = {"collection": coll, "type": label, "id": doc["_id"], "name": doc.get("name") or "Untitled",
-                   "url": prefix + doc["_id"]}
+                   "url": prefix + doc["_id"], **(_issue_row(doc) if coll == "report_issues" else {})}
             who = _saved_by(doc, uid)
             if created and since <= created <= until:
                 # Whoever saved it last: its maker, unless it's been saved again since. A later edit is

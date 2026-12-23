@@ -20,6 +20,7 @@ from backend.request_ip import client_ip as _client_ip
 from backend.services import public_links as links_service
 from backend.services import rbd_live_models, rbd_network
 from backend.services import rbds as rbds_service
+from backend.services import report_issues as issues_service
 from backend.services.access import AccessCtx, get_access
 from backend.method_labels import generic_engine_fields
 from backend.services.rbd_analysis import AnalysisError
@@ -69,7 +70,9 @@ def list_links(
     found = links_service.list_links(session, ctx.uid, collection, artifact_id)
     if not artifact_id:
         found = links_service.in_workspace(session, found, ctx.write_owner)
-    links = [links_service.public(link) for link in found]
+    issues = issues_service.about_links(session, found)
+    links = [{**links_service.public(link), **({"issue": issues[link["artifact_id"]]} if link["artifact_id"] in issues else {})}
+             for link in found]
     return {"links": links, "link": links[0] if links else None}
 
 
@@ -395,9 +398,10 @@ def view_public(token: str, request: Request, session=Depends(get_session)) -> J
         from backend.routers import report_view
 
         report = report_view.build(session, doc, link["grantor_uid"])
-        for section in report["sections"]:
-            section["artifact"] = links_service.without_prices(section["collection"], section["artifact"])
-        return _shared(session, link, report)
+        return _shared(session, link, links_service.report_page(report, shared=True))
+    if link["collection"] == issues_service.COLLECTION:
+        # An issue of a report: the page as it was, by today's rules on what a reader may see.
+        return _shared(session, link, issues_service.page_of(doc, shared=True))
 
     ctx = links_service.guest_ctx(doc["owner_id"], link["grantor_uid"])
     response = _detail_handler(link["collection"])(link["artifact_id"], session, ctx)
