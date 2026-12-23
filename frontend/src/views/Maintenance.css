@@ -501,3 +501,10 @@ tr.field-report-open {
   .maint-record > .pnl-sec { margin-top: var(--space-4); }
   .maint-record > .pnl-sec > .pnl-sec-head { flex-wrap: wrap; }
 }
+/* A work order's ⋯ on a phone: the header's button wraps to the left there, so its menu drops under
+   the whole header instead of opening off the screen's left edge. */
+@media (max-width: 720px) {
+  .wo-head { position: relative; }
+  .wo-head .ovm { position: static; }
+  .wo-head .ovm-menu { left: 0; right: 0; }
+}
