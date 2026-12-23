@@ -62,7 +62,7 @@ export default function AllModelsPage() {
 
       {error && <Callout tone="danger">{error}</Callout>}
       {/* The Free limit counts every saved model kind (the server's "models"). */}
-      <StorageCapNotice kind="models" one="saved model" many="saved models" refreshKey={rows} />
+      <StorageCapNotice kind="models" one="saved model" many="saved models" rows={rows} />
 
       <SectionList
         loadError={loadError}

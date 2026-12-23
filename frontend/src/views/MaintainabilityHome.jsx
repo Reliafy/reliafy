@@ -55,7 +55,7 @@ export default function MaintainabilityHome() {
 
       {error && <Callout tone="danger">{error}</Callout>}
       <StorageCapNotice kind="maintainability_predictions" one="saved maintainability prediction"
-        many="saved maintainability predictions" refreshKey={rows} />
+        many="saved maintainability predictions" rows={rows} />
 
       <SectionList
         loadError={loadError}

@@ -10,8 +10,7 @@ import { dateColumns } from "../datesToDays.js";
 import { holdsDates } from "../datasetGuess.js";
 import { guardedClose, useTypedLeaveGuard } from "../useLeaveGuard.js";
 import Button from "./ui/Button.jsx";
-import { ErrorNotice, UploadCapNotice, usePlaces } from "./StorageCap.jsx";
-import { capReason } from "../plan.js";
+import { CapDialog, ErrorNotice, LastPlaceNote, UploadCapNotice, usePlaces } from "./StorageCap.jsx";
 import PreviewTable from "./PreviewTable.jsx";
 import { useSpreadsheet } from "./ExcelSheetPicker.jsx";
 import {
@@ -568,7 +567,7 @@ export default function NewDatasetModal({
     submitLabel: "Create dataset", pendingLabel: "Creating…", onSubmit: run,
     // Entering data: Back to the file drop.
     onBack: enter ? () => go("upload") : null,
-    canSubmit: !!valid, missing: valid ? null : createWait || "Settle the notes above first.", note: last,
+    canSubmit: !!valid, missing: valid ? null : createWait || "Settle the notes above first.",
   };
 
   // The optional second table: readings on the dataset's units.
@@ -603,12 +602,13 @@ export default function NewDatasetModal({
   // Saved as several datasets: the list of them (links to each), and Done.
   if (split.saved) typedIn.current = false; // saved: its links and Done just go
   if (split.saved) return <SplitSavedDialog title={title} list={split.savedList} onClose={onClose} />;
+  if (full) return <CapDialog title={title} onClose={onClose}><UploadCapNotice onNavigate={onClose} /></CapDialog>;
   return (
-    <FormModal title={title} className="ds-new" onClose={close} {...submit}
-               {...(full ? { canSubmit: false, missing: capReason("datasets", full) } : null)}>
+    <FormModal title={title} className="ds-new" onClose={close} {...submit}>
       {({ busy }) => (<>
       {/* A fit's page has said it already, beside the file drop this dialog came from. */}
       {!initialFile && <UploadCapNotice onNavigate={close} />}
+      <LastPlaceNote last={last} />
       {step === "upload" && (
         <div className="fit-step">
           {!picked ? (

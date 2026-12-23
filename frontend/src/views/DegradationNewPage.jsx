@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Fold from "../components/ui/Fold.jsx";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { DataSourceStep } from "../components/DatasetPicker.jsx";
-import { ErrorNotice, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import { ErrorNotice, LastPlaceNote, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
 import Button from "../components/ui/Button.jsx";
 import { capReason } from "../plan.js";
 import {
@@ -236,7 +236,6 @@ export default function DegradationNewPage() {
         : thresholdBlocks ? "First enter the failure threshold." : null;
     nav = (<><button className="secondary" onClick={goBack} disabled={loading}>Back</button>
       {why && <InlineError as="span" warning className="ds-next-why">{why}</InlineError>}
-      {room.last && <span className="text-muted sm">{room.last}</span>}
       <Button onClick={onFit} disabled={loading || !!room.hit || !name.trim() || !!why} reason={capReason("degradation_models", room.hit) || null}>
         {loading ? "Fitting…" : "Fit and save"}
       </Button></>);
@@ -427,6 +426,7 @@ export default function DegradationNewPage() {
 
         <ErrorNotice error={error} onRetry={retry?.error === error ? onFit : null} busy={loading} />
 
+        {step === 2 && <LastPlaceNote last={room.last} />}
         <div className="fit-flow-foot">
           <div className="row m-0">{nav}</div>
         </div>

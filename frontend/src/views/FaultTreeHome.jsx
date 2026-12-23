@@ -102,7 +102,7 @@ export default function FaultTreeHome() {
       />
 
       {error && <Callout tone="danger">{error}</Callout>}
-      <StorageCapNotice kind="fault_trees" one="saved fault tree" many="saved fault trees" refreshKey={trees} />
+      <StorageCapNotice kind="fault_trees" one="saved fault tree" many="saved fault trees" rows={trees} />
 
       {imported && (
         <Card>

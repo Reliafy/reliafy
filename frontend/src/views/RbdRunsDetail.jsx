@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import LoadFailed from "../components/LoadFailed.jsx";
-import { cancelRbdJob, downloadRbdRun, getRbdRun, rerunRbdRun } from "../api.js";
+import { cancelRbdJob, downloadRbdRun, getRbdRun, listRbdRuns, rerunRbdRun } from "../api.js";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import { ResultDetails } from "../components/ui/ResultSummary.jsx";
+import RunsKept from "../components/RunsKept.jsx";
+import { isNotFound } from "../components/loadFailed.js";
 import { AvailabilityView } from "../components/RbdCalculator.jsx";
 import { hoursPerUnit } from "../components/rbdModelText.js";
 import { windowLabelOf } from "../features/rbd/calculator/calcInputs.js";
@@ -45,6 +47,7 @@ export default function RbdRunsDetail() {
   const [run, setRun] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [gone, setGone] = useState(null); // no such run: how long runs are kept (GET /api/rbd-runs)
 
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -52,6 +55,7 @@ export default function RbdRunsDetail() {
     let timer = null;
     setRun(null);
     setError(null);
+    setGone(null);
     const load = () =>
       getRbdRun(runId)
         .then((r) => {
@@ -60,7 +64,11 @@ export default function RbdRunsDetail() {
           // Still queued or running: look again shortly.
           if (r.status === "queued" || r.status === "running") timer = setTimeout(load, 3000);
         })
-        .catch((err) => live && setError(err.status === 404 ? "This run isn't there any more, or isn't yours." : err.message));
+        .catch((err) => {
+          if (!live) return;
+          setError(err);
+          if (isNotFound(err)) listRbdRuns({ limit: 1 }).then((d) => live && setGone({ retention: d.retention })).catch(() => {});
+        });
     load();
     return () => {
       live = false;
@@ -101,7 +109,11 @@ export default function RbdRunsDetail() {
     return (
       <div className="app rbd-runs">
         <PageHeader crumbs={[{ label: SYSTEM_MODELS_LABEL, to: RBDS_PATH }, { label: "Simulation runs", to: runsPath() }]} title="Simulation run" />
-        {error ? <LoadFailed onRetry={() => setAttempt((n) => n + 1)} error={error} to={runsPath()} label="See all simulation runs" /> : <Loading card />}
+        {error ? (
+          <LoadFailed onRetry={() => setAttempt((n) => n + 1)} error={error} to={runsPath()} label="See all simulation runs"
+                      notFound="This run isn't there any more, or isn't yours." />
+        ) : <Loading card />}
+        <RunsKept data={gone} />
       </div>
     );
   }

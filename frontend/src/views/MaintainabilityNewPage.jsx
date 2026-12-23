@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import ToolPage, { RunButton } from "../components/ToolPage.jsx";
-import { NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import { LastPlaceNote, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
 import { capReason } from "../plan.js";
 import Button from "../components/ui/Button.jsx";
 import Card from "../components/ui/Card.jsx";
@@ -303,8 +303,9 @@ export default function MaintainabilityNewPage() {
 
       {saving && (
         <FormModal title="Save this prediction" className="modal-sm" submitLabel="Save" submitOnEnter
-                   canSubmit={!!saving.name.trim()} missing={saving.name.trim() ? null : "Give the prediction a name to save it."} note={room.last}
+                   canSubmit={!!saving.name.trim()} missing={saving.name.trim() ? null : "Give the prediction a name to save it."}
                    onClose={() => setSaving(null)} onSubmit={onSave}>
+          <LastPlaceNote last={room.last} />
           <Field label="Name">
             <TextInput value={saving.name} autoFocus onChange={(e) => setSaving({ name: e.target.value })} />
           </Field>

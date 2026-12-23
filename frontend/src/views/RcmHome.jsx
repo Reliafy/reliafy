@@ -15,8 +15,7 @@ import { formatCount } from "../format.js";
 import Callout from "../components/ui/Callout.jsx";
 import { TextArea, TextInput } from "../components/ui/Controls.jsx";
 import Field from "../components/ui/Field.jsx";
-import { capReason } from "../plan.js";
-import { NewCapNotice, StorageCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import { CapDialog, LastPlaceNote, NewCapNotice, StorageCapNotice, usePlaces } from "../components/StorageCap.jsx";
 
 import Section from "../components/ui/Section.jsx";
 // The RCM section's landing page, its studies: rollup badge strip per study, create modal, free-plan cap
@@ -81,7 +80,7 @@ export default function RcmHome() {
       />
 
       {error && <Callout tone="danger">{error}</Callout>}
-      <StorageCapNotice kind="rcm_studies" one="RCM study" many="RCM studies" refreshKey={studies} />
+      <StorageCapNotice kind="rcm_studies" one="RCM study" many="RCM studies" rows={studies} />
 
       <SectionList
         loadError={loadError}
@@ -161,19 +160,22 @@ export default function RcmHome() {
         </Section>
       )}
 
-      {modalOpen && (
+      {modalOpen && full && (
+        <CapDialog title="New RCM study" onClose={() => setModalOpen(false)}><NewCapNotice kind="rcm_studies" hit={full} /></CapDialog>
+      )}
+      {modalOpen && !full && (
         <FormModal
           title="New RCM study"
           onClose={() => setModalOpen(false)}
           submitLabel="Create study"
           pendingLabel="Creating…"
-          canSubmit={!full && !!name.trim()}
-          missing={full ? capReason("rcm_studies", full) : name.trim() ? "" : "Name the study to create it."}
-          note={last}
+          canSubmit={!!name.trim()}
+          missing={name.trim() ? "" : "Name the study to create it."}
           submitOnEnter
           onSubmit={onCreate}
         >
-          <NewCapNotice kind="rcm_studies" hit={full} />
+          <NewCapNotice kind="rcm_studies" hit={null} />
+          <LastPlaceNote last={last} />
           {onTree !== null && (
             <p className="text-muted m-0">
               A study here stands on its own. To tie the RCM to your equipment (its tasks then go on the positions), start it on the
