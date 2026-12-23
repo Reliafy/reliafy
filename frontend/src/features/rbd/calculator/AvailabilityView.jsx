@@ -1,6 +1,7 @@
 // Availability results for a repairable RBD: the headline uptime, up/down-time
 // figures, and each component's share of downtime (what drags uptime down).
 // Also used by the public read-only view.
+import { useMemo } from "react";
 import Fold from "../../../components/ui/Fold.jsx";
 import { Link } from "react-router-dom";
 import AvailabilityCosts, { ContractResult, DowntimeRisk, DowntimeSplit, PlanEffect, fmtMoney, per } from "../../../components/AvailabilityCosts.jsx";
@@ -27,6 +28,7 @@ import { pctOf, headlineMethod, hoursText, weakestLink, methodLine, noDowntimeTe
 import { DowntimeBars, AvailabilityChart, SimulatedChart } from "./AvailabilityCharts.jsx";
 import { AnswerCard, SifAnswer, AtTimeAnswer } from "./AvailabilityAnswers.jsx";
 import { SimulationActions, QuickTag } from "./SimulationActions.jsx";
+import { alikeGroups } from "../../../rbdAlike.js";
 import { hasCapacity, outputAnswer } from "../../../rbdCapacity.js";
 import { contractAnswers, contractRoutes } from "../../../rbdDowntimeRisk.js";
 import { meanMovesText } from "../../../rbdImportance.js";
@@ -80,6 +82,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
                                   output = null }) {
   const u = unit ? ` ${unitInText(unit)}` : "";
   const hpu = hoursPerUnit(unit);
+  const alike = useMemo(() => alikeGroups(graph), [graph]);
   // A result saved before #154 is a simulation result (no has_simulation flag).
   const hasSim = result.has_simulation !== false;
   const exact = result.exact || null;
@@ -154,7 +157,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
   const simOver = `over the ${fromNow ? "next" : "first"} ${windowWords(result.t_simulation, unit, sameWindow ? windowLabel : null)}`;
   const noDown = hasSim ? noDowntimeText(result.downtime_risk) : null;
   const split = horizonOn && exact.downtime != null ? windowDownUp(exact.window, exact.downtime, unit) : null;
-  const weakest = weakestLink(result);
+  const weakest = weakestLink(result, alike);
   // Blocks with capacities: what's delivered is the answer, and the hours with any output at all come second.
   const made = safety ? null : outputAnswer(output, { windowed: !!windowLabel && !simulatedOnly, over });
   const spend = runningCost(result.costs, hpu, result.t_simulation);

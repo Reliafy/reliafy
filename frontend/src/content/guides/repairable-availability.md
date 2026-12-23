@@ -269,7 +269,9 @@ downtime a year.
 life, its repair time, its proof-test interval, a common-cause β, one more repair
 crew. Blocks replaced together in a maintenance group have one interval
 lever for the group, moved together, so the group's stop is never split. A
-lever whose step changes nothing is listed as **No effect**, not ranked. On a
+lever whose step changes nothing is listed as **No effect**, not ranked. Blocks that are
+alike and joined the same way (32 identical units at one vote) are one row: *any one of
+the 32*. On a
 simulated diagram, a step the simulation can't tell from no change goes the
 way the lever helps (a longer life, a shorter repair) and ranks below the
 gains it can tell. In the example the pumps' levers are worth about a thirtieth of the

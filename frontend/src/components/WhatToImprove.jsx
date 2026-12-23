@@ -9,6 +9,7 @@ import { formatBound, formatCount, formatNumber } from "../format.js";
 import { intervalWords } from "../levels.js";
 import { hasCapacity } from "../rbdCapacity.js";
 import { meanMovesText } from "../rbdImportance.js";
+import { alikeGroups, leversOnce } from "../rbdAlike.js";
 import Callout from "./ui/Callout.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
@@ -175,7 +176,9 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
     });
   }, [jobId]);
 
-  const rows = data?.status === "ok" ? data.levers || [] : [];
+  // Blocks that are alike are one row: any one of them does the same, and ranking them ranks nothing.
+  const alike = useMemo(() => alikeGroups(graph), [graph]);
+  const rows = useMemo(() => (data?.status === "ok" ? leversOnce(data.levers, alike) : []), [data, alike]);
   const ranked = rows.filter((r) => r.effect);
   const visible = showAll ? rows : ranked.slice(0, SHOWN);
   const withCosts = rows.some((r) => r.cost_to_change);

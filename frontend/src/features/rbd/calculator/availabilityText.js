@@ -5,6 +5,7 @@ import { jobStatusLine } from "../../../rbdRuns.js";
 import { unitInText } from "../../../components/unitText.js";
 import { formatBound, formatChanceSig, formatCount, formatNumber, roundSig } from "../../../format.js";
 import { formatDate } from "../../../dates.js";
+import { alikeWords } from "../../../rbdAlike.js";
 import { hoursPerUnit } from "../../../components/rbdModelText.js";
 import { downtimeText, upDownSplit } from "../../../rbdCalcText.js";
 
@@ -23,7 +24,8 @@ export const hoursText = downtimeText;
 // The block with the largest share of system downtime (the failure-oriented
 // criticality, exact at the long-run availabilities) — the one "weakest link"
 // view kept (#313).
-export function weakestLink(result) {
+// ``groups``: the diagram's alike blocks (rbdAlike.js). A simulation ranks those by chance, so their mean is given.
+export function weakestLink(result, groups = null) {
   let best = null;
   const shares = new Map(); // a block's units counted once
   for (const [id, i] of Object.entries(result.importance || {})) {
@@ -51,7 +53,10 @@ export function weakestLink(result) {
     if (share == null || !Number.isFinite(share) || share <= 0) continue;
     if (!best || share > best.share) best = { id: n.id, label: n.label || n.id, share, simulated: true };
   }
-  return best;
+  const group = best && groups?.get(String(best.id));
+  if (!group) return best;
+  const share = (result.per_node || []).filter((n) => group.ids.includes(String(n.id))).reduce((a, n) => a + (n.share || 0), 0) / group.ids.length;
+  return { id: null, share, simulated: true, alike: group.ids.length, label: alikeWords(group).replace(/^a/, "A") };
 }
 
 // How the headline availability was found, for the tag beside it: "exact", "numerical" or "simulated".
