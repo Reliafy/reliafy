@@ -1,7 +1,7 @@
 // Another system's sheet brought in from the Orders page: closed work orders with their own headings
 // and codes. The columns are suggested, the codes explained, every row checked, and then it all goes
 // in, closed. The same file again has nothing to import, and a file with a mistake says which row and
-// column to fix. At 1280 px, and at 400 px where the pane takes the screen. The sheet is invented.
+// column to fix. At 1280 px, and at 400 px where the pane takes the screen. The sheets are invented.
 import { test, expect, open, expectHealthy, postOk } from "./health.js";
 import { choose } from "./select.js";
 
@@ -90,3 +90,58 @@ test("the import opens from an asset's tree options, with the table's room to wo
   await expect(page.locator(".tp-row").filter({ hasText: top.name }).first()).toBeVisible(); // the tree stays beside it
   await expectHealthy(page, problems);
 });
+
+// What's painted at the middle of each of the footer's buttons (and of a phone's ‹ Back), with the
+// preview's header row scrolled right behind it: the control itself, or the class of what covers it.
+async function coveredBehind(page, edge) {
+  return pane(page).evaluate((el, where) => {
+    const mid = (n) => { const b = n.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+    const scroller = el.closest(".table-pane-phone") || document.scrollingElement;
+    const head = el.querySelector(".import-pane-body .table-sticky thead th");
+    const controls = where === "foot" ? [...el.querySelectorAll(".import-pane-btns > button")] : [el.querySelector(".table-pane-back")];
+    return controls.map((c) => {
+      scroller.scrollTop += mid(head).y - mid(c).y;
+      const at = mid(c);
+      const hit = document.elementFromPoint(at.x, at.y);
+      const table = head.closest(".preview-wrap").getBoundingClientRect();
+      const behind = Math.abs(mid(head).y - at.y) < 3 && table.left < at.x && at.x < table.right;
+      return { name: c.innerText.trim(), behind, seen: c.contains(hit) ? "itself" : hit?.className || hit?.tagName };
+    });
+  }, edge);
+}
+
+const KINDS = {
+  "Items and failures": ["Functional Loc.;Equipment;Description;Manufacturer;Start-up date;Date removed;Failure text", "Plant > Pump;1001;Pump 65;Acme;2020-02-03;2022-04-05;Seal leaking"],
+  "Closed work orders": [HEAD, "7001;Plant > Pump;Corrective;Seal changed;2024-03-01;2024-03-04;yes;10"],
+  "Parts and stock": ["Material;Material description;Manufacturer;Storage location;Unrestricted stock;Reorder point;Moving price", "M-1;Seal kit;Acme;Main store;4;2;55"],
+  "Maintenance plan": ["Maintenance item;Functional loc.;Item text;Cycle;Cycle unit;Last completion;Next planned date", "8001;Plant > Pump;Check the seal;3;months;2026-02-03;2026-05-03"],
+};
+
+// Short screens and a few rows, so there's enough to scroll for the preview to reach both ends.
+for (const [width, height] of [[1280, 600], [400, 480]]) {
+  test(`the preview scrolls under the import's footer, never over it, at ${width} px`, async ({ page, problems }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, "/maintenance/work-orders");
+    await page.getByRole("button", { name: "Import from a spreadsheet" }).click();
+    for (const [kind, [head, line]] of Object.entries(KINDS)) {
+      await page.getByRole("radio", { name: kind }).click();
+      await pane(page).locator("input[type=file]").setInputFiles({ name: "sheet.csv", mimeType: "text/csv", buffer: Buffer.from([head, ...Array(6).fill(line)].join("\r\n")) });
+      await expect(pane(page).getByText(/Mapped preview/)).toBeVisible();
+      const clear = (name) => ({ name, behind: true, seen: "itself" });
+      expect(await coveredBehind(page, "foot"), kind).toEqual(["Cancel", "Back", "Check every row"].map(clear));
+      if (width === 400) {
+        expect((await coveredBehind(page, "head")).map((c) => [c.behind, c.seen]), kind).toEqual([[true, "itself"]]);
+        // Full-width buttons have their words in the middle.
+        const off = await pane(page).locator(".import-pane-btns > button").evaluateAll((all) => all.map((b) => {
+          const words = document.createRange();
+          words.selectNodeContents(b);
+          const [w, box] = [words.getBoundingClientRect(), b.getBoundingClientRect()];
+          return Math.abs(w.x + w.width / 2 - (box.x + box.width / 2));
+        }));
+        expect(Math.max(...off), kind).toBeLessThan(2);
+      }
+      await pane(page).locator(".import-pane-btns").getByRole("button", { name: "Back" }).click();
+    }
+    await expectHealthy(page, problems);
+  });
+}

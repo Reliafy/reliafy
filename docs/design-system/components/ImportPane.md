@@ -13,7 +13,9 @@ A spreadsheet import as work in the table's room, not a dialog: a [`TablePane`](
 - **The footer**, FormModal's: Cancel, Back (`onBack`), then the step's action, primary last; beside them the note (`note`, what it adds) or why the action is greyed (`missing`). Sent once, with `pendingLabel` while it runs. The props are FormModal's, passed per step.
 - **One error place** above the footer: the refusal in a danger `Callout`, or at the Free plan's limit the upgrade card.
 - **× and Esc** go back to the table or list; Cancel does the same. Once there's something to lose (`dirty`: a file chosen) they ask first with `useConfirm` ("Discard this import?", Keep importing). While a step sends, neither closes it. Esc leaves a list, menu or dialog open over the pane to close that first.
-- **A phone**: it takes the screen with ‹ Back, scrolling as one; the footer stays at its foot with full-width buttons. Nothing scrolls sideways.
+- **A phone**: it takes the screen with ‹ Back, scrolling as one; the footer stays at its foot with full-width buttons, their words centred. Nothing scrolls sideways.
+
+- **Layers**: the body has its own (`isolation: isolate`), so what is sticky inside a step (a preview's header row) passes under the footer and a phone's heading, never over them. A list or menu a step opens is drawn outside the pane (`Select` does), so it still opens over both.
 
 ## Props
 
