@@ -21,7 +21,7 @@ import { exactAt } from "./calcInputs.js";
 import SeriesParts from "./SeriesParts.jsx";
 import Button from "../../../components/ui/Button.jsx";
 import { Importance, PathAndCutSets } from "./Structure.jsx";
-import { firstFailureStartsText } from "./availabilityText.js";
+import { firstFailureStartsText, setBlocksText } from "./availabilityText.js";
 
 // Linear interpolation of y at xq on the (x, y) grid (null y = gap).
 function interp(x, y, xq) {
@@ -241,7 +241,9 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   });
 
   const aim = target && rAtT != null && Number(tTold) === Number(t) ? againstTarget(rAtT, target) : null;
-  const tiles = figures.tiles.map((tile) => (tile.key === "answer" && aim
+  // Blocks set as failed or working on the diagram: said under the first figure.
+  const given = setBlocksText(result.nodes);
+  const tiles = figures.tiles.map((tile, i) => (i === 0 && given ? { ...tile, hint: [given, tile.hint].filter(Boolean).join(" · ") } : tile)).map((tile) => (tile.key === "answer" && aim
     ? { ...tile, hint: [tile.hint, `${targetName(target)}: ${aim.value.toLowerCase()}, ${aim.hint}`].filter(Boolean).join(" · ") } : tile));
 
   return (
