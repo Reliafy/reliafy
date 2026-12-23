@@ -90,6 +90,12 @@ test("a task never recorded as done says the day it's counted to, not a dash bes
   assert.equal(taskFacts(row, 12).find((r) => r.label === "Next due").after, "12 Jan 2027, counted from the day it was added");
 });
 
+test("a visit that has passed and is still to do is late, before and after", () => {
+  const owed = { ...OIL, before: { ...OIL.before, next_due: "2026-09-01", late: true }, after: { ...OIL.after, next_due: "2026-10-01" } };
+  const row = taskFacts(owed, 12).find((r) => r.label === "Next due");
+  assert.deepEqual([row.now, row.after], ["1 Sep 2026, late", "1 Oct 2026"]);
+});
+
 test("the question opens on the answer with its fix picked, read until the lines that come off agree", async () => {
   const job = (needed) => ({ id: "w1", number: 1, needed, can_take_off: true, taken_off: false });
   const answer = (needed) => ({ tasks: [{ ...OIL, jobs: [job(needed)] }] });

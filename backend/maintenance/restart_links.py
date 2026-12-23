@@ -205,7 +205,7 @@ class RestartLinkOps:
                         f"{cause_words(cause, mark.get('reason', ''))}"}
         done = task.get("last_done") or ""
         if (cause or {}).get("kind") == "also_did":
-            out["words"] = f"Counted from {_day_words(mark['from'])}, done with {job_words(cause) or 'other work'}"
+            out["words"] = f"Counted from {_day_words(mark['from'])}, done with {job_words(cause or {}) or 'other work'}"
         if not entry:
             return None if done > mark["from"] else out
         clock = self._own_clock(task, entry) if entry["active"] else None

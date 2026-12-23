@@ -258,6 +258,14 @@ class PackageOps:
         again = entry and in_force(entry["root"])
         return max(done, again["from"]) if again else done
 
+    def _carried_overdue(self, task: dict) -> dict | None:
+        """What a task was overdue by when it joined its package ({due, on, last_done}): until it's done, or
+        it or its package restarts (as a visit it was left off, _owed_since)."""
+        carried = task.get("carried_overdue")
+        if not carried or carried.get("last_done") != task.get("last_done"):
+            return None
+        return carried if carried["due"] > self._owed_since(task) else None
+
     def _step(self, pkg: dict, day: str | None) -> str | None:
         """``day`` plus the package's interval: calendar units, or (by operating hours) the day
         the counter reaches its reading on ``day`` plus the interval (a day later at least)."""
@@ -496,6 +504,10 @@ class PackageOps:
         while day and (day <= until or (coming == 0 and not wo)) and coming < count:
             number = self._visit_number(root, day, state["raised"] + coming)
             ids = {t["id"] for t, _, _ in self._visit_tasks(root, tree, day, number, owed=not wo and coming == 0)}
+            if wo and root["timing"] == "fixed" and day < self.today() and ids <= state["on_open"]:
+                # Passed since, and all its tasks are on the open job: that job does them, once.
+                day = self._next_root_visit(root, day)
+                continue
             out.append({"on": day, "task_ids": sorted(ids)}
                        | ({"owed": True, "late": owed["late"], "visits_missed": owed["visits_missed"]}
                           if owed and coming == 0 else {})

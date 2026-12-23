@@ -367,8 +367,7 @@ class PackageLimitOps:
             return (season is not None and not season.includes(day)) or any(
                 a <= day and (b is None or day < b) for a, b, _ in spans)
 
-        carried = task.get("carried_overdue")
-        late_already = self._owed(task) or bool(carried and carried.get("last_done") == task.get("last_done"))
+        late_already = self._owed(task) or self._carried_overdue(task) is not None
         row = compare(limits, dues, visits, self.today(), bases, skip_day=skip_day, firm=firm,
                       skip_next=late_already or (on is None and hours is None))
         out = dict(nothing)

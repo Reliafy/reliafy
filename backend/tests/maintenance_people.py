@@ -79,7 +79,7 @@ def params(path: str) -> list[str]:
     return re.findall(r"\{(\w+)[^}]*\}", path)
 
 
-def call(client, method: str, path: str, ids: dict, headers: dict, **kw):
+def ask(client, method: str, path: str, ids: dict, headers: dict, **kw):
     """One route asked with the ids of what was seeded in its path, and an empty body for a change."""
     for name in params(path):
         path = path.replace("{" + name + "}", str(ids.get(name, "nope")))

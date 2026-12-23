@@ -13,11 +13,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend import config
-from backend.maintenance import daily
+from backend.maintenance import daily, importer
 from backend.maintenance.service import PROJECTORS, Invalid, Maintenance, WorkManagementOff, work_management_on
 from backend.maintenance.store import GraphStore
 from backend.tests.maintenance_people import (
-    ENDED, LAPSED, M, MARK, MEMBER_FREE, MEMBER_PRO, OWNER, PRO, WORK, call, deployment, routes, seed,
+    ENDED, LAPSED, M, MARK, MEMBER_FREE, MEMBER_PRO, OWNER, PRO, WORK, ask, deployment, routes, seed,
 )
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -75,6 +75,38 @@ def test_off_hides_work_orders_and_keeps_the_plan(store):
     point = m.add_point(ids["pump"], "Vibration", "condition", "mm/s", alarm_above=7.0)["id"]
     m.record_reading(point, 9.0, TODAY)
     assert len(m.s.nodes(m.org, "WorkOrder")) == 1
+
+
+def test_off_reaches_the_repair_jobs_lines_restarts_owed_visits_and_old_work(store):
+    """Each of the other ways a work order is raised, changed or shown: refused, or with nothing to show."""
+    m = _m(store)
+    ids = _plant(m)
+    job = m.open_work_order(ids["pump"], "Look at the seal", task_id=ids["seal"])["id"]
+    m.close_work_order(ids["order"], [{"kind": "inspect", "finding": "degraded", "notes": "Weeping"}])
+    [found] = m.work_order(ids["order"])["follow_ups"]
+    monthly = m.create_package("Monthly", position_id=ids["pump"], every=1, unit="months", anchor="2026-12-01",
+                               tasks=[m.create_task(ids["pump"], "Grease", 1, "months")["id"]])["id"]
+    m.today = lambda: "2026-12-15"
+    change = {"interval": 1, "unit": "months"}
+
+    def shown():
+        m._memo.clear()
+        restart = m.restart_schedule("task", ids["seal"], "New seal", dry_run=True)
+        return (len(restart["open_jobs"]), bool(m.package(monthly)["owed_visit"]),
+                len(m.task_impact(ids["seal"], change)["tasks"][0]["jobs"]))
+
+    assert shown() == (1, True, 1)
+    m.set_work_orders(False)
+    assert shown() == (0, False, 0)
+    for refused in (lambda: m.raise_follow_up(ids["order"], found["key"]),
+                    lambda: m.take_line_off(job, ids["seal"], "Not wanted"),
+                    lambda: m.close_preview(job, []),
+                    lambda: importer.run(m, [{"title": "Old work", "closed": "2020-11-09", "position": "Pump"}],
+                                         kind="work_orders")):
+        with pytest.raises(WorkManagementOff, match="turned off in this workspace.*back on in Settings"):
+            refused()
+    m.set_work_orders(True)
+    assert shown() == (1, True, 1)
 
 
 def test_on_again_loses_nothing(store):
@@ -258,7 +290,7 @@ def test_every_route_with_work_orders_off(on):
     found = sorted(((r, method) for r in routes(on["app"]) for method in r.methods - {"HEAD"}
                     if r.path not in SWITCHES), key=lambda x: x[1] != "GET")
     for r, method in found:
-        got = call(c, method, r.path, ids, headers)
+        got = ask(c, method, r.path, ids, headers)
         gated = _base._work_management_on in {d.call for d in r.dependant.dependencies}
         theirs += gated
         if got.status_code >= 500 or (gated and (got.status_code != 409 or "turned off" not in got.json()["detail"])):

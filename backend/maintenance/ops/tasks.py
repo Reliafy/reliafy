@@ -426,9 +426,9 @@ class TaskOps:
             if not open_wo.get("visit_on"):
                 out["due_by"] = "work_order"
         # Overdue when it went into its package (Nov 2026): still overdue from its own due
-        # date until it's done, whenever the package's visit is.
-        carried = task.get("carried_overdue")
-        if entry and entry["active"] and carried and carried.get("last_done") == task.get("last_done"):
+        # date until it's done or restarted, whenever the package's visit is.
+        carried = self._carried_overdue(task) if entry and entry["active"] else None
+        if carried:
             out["next_due"] = min(out["next_due"] or carried["due"], carried["due"])
             out["overdue"] = True
             out["overdue_before_package"] = {"due": carried["due"], "since": carried.get("on")}

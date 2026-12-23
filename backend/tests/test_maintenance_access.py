@@ -17,7 +17,7 @@ from backend.maintenance.access import (
 from backend.maintenance.service import Maintenance
 from backend.services.access import FROZEN_MSG, MEMBER_PRO_MSG, get_access
 from backend.tests.maintenance_people import (
-    ENDED, FREE, LAPSED, LISTED, M, MARK, MEMBER_FREE, MEMBER_PRO, OPERATOR, OWNER, PRO, call, deployment, params, routes,
+    ENDED, FREE, LAPSED, LISTED, M, MARK, MEMBER_FREE, MEMBER_PRO, OPERATOR, OWNER, PRO, ask, deployment, params, routes,
     seed, user_of,
 )
 
@@ -396,7 +396,7 @@ def _walk(d, uid, team, expected):
     count = d["store"].event_count(org) if uid else 0
     wrong = []
     for method, path, gate in _routes_by_gate(d["app"]):
-        got = call(d["client"], method, path, ids, headers)
+        got = ask(d["client"], method, path, ids, headers)
         want = expected.get(gate)
         body = got.json() if got.headers.get("content-type", "").startswith("application/json") else {}
         code = body.get("code") if isinstance(body, dict) else None
@@ -429,10 +429,17 @@ def test_every_route_with_the_setting_off(off, uid, team, expected):
 
 @pytest.mark.parametrize("uid,team", [(PRO, None), (MEMBER_PRO, None), (OPERATOR, None), (PRO, "t-live"),
                                       (FREE, None)])
-def test_no_route_answers_with_another_workspaces_records(on, uid, team):
+def test_no_route_answers_with_another_workspaces_records(on, uid, team, monkeypatch):
     """Every route, asked with the ids of a team's records in its path and its query, by someone outside
     the team, by a member in their own workspace, and by someone naming the team in the header."""
+    from backend.maintenance import webhook_events
+    from backend.services import webhooks
+
     ids = _had_pro(on, "team:t-live", OWNER)
+    monkeypatch.setattr(webhooks, "_address", str)  # no name to look up
+    ids["webhook_id"] = webhooks.create(on["db"], "team:t-live", OWNER, f"https://tool.example/{MARK}", ["work_order.opened"],
+                                        webhook_events.EVENT_TYPES, 0)[0]["_id"]
+    hook = on["db"].webhook_endpoints.find_one({})
     before = on["store"].event_count("team:t-live")
     headers = on["as_"](uid, team)
     wrong = []
@@ -448,3 +455,4 @@ def test_no_route_answers_with_another_workspaces_records(on, uid, team):
                 wrong.append((method, route.path, got.status_code, got.text[:200]))
     assert not wrong, "\n".join(map(str, wrong))
     assert on["store"].event_count("team:t-live") == before
+    assert on["db"].webhook_endpoints.find_one({"_id": hook["_id"]}) == hook

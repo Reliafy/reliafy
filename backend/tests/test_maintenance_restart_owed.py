@@ -161,3 +161,20 @@ def test_by_hours_too(m, today):
     m.set_last_done(x["A"], "2026-12-15", 10_100)  # 500 h on is 10,600 h, before the visit at 10,900 h
     m.restart_schedule("package", x["pkg"], "Compressor swapped", reading=10_400)
     assert [_row(m, x["pkg"], n)["own_limit"] for n in "ABC"] == [None, None, None]
+
+
+def test_a_task_overdue_when_it_joined_its_package_is_not_once_the_package_restarts(m, today):
+    p = m.create_position("Pump")["id"]
+    late, law = (m.create_task(p, name, 1, "months", last_done="2026-07-15", **kw)["id"]
+                 for name, kw in (("Grease", {}), ("Relief valve test", {"source": "statutory"})))
+    pkg = m.create_package("Monthly", position_id=p, every=1, unit="months", anchor="2026-10-01", tasks=[late, law])["id"]
+    for name in ("Grease", "Relief valve test"):
+        row = _row(m, pkg, name)
+        assert row["overdue"] and row["overdue_before_package"]["due"] == "2026-08-15"
+    today.set("2026-09-20")
+    m.restart_schedule("package", pkg, "New pump")
+    row = _row(m, pkg, "Grease")
+    assert not row["overdue"] and row["overdue_before_package"] is None and row["next_due"] == "2026-10-20"
+    row = _row(m, pkg, "Relief valve test")
+    assert row["overdue"] and row["overdue_before_package"]["due"] == "2026-08-15"  # still to do, by law
+    _same_after_rebuild(m, pkg)
