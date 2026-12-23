@@ -865,7 +865,7 @@ test("Fit a life model… with a prior around a value, between two bounds", asyn
   await rows.getByLabel("Shape (beta) between").fill("1.5");
   await rows.getByLabel("Shape (beta) and").fill("4");
   await choose(rows.getByLabel("Unit"), "days");
-  await expect(dialog.getByRole("status")).toContainText("(as stated)");
+  await expect(dialog.getByRole("status")).toContainText("1 failure at 350 days, 1 unit still running");
   await expect(dialog.locator(".fit2-how")).toContainText("alpha about 400, 90% between 267 and 600 (widened from 300–600 to keep 400 in the middle); beta 90% between 1.5 and 4");
   // A bound the wrong way round is refused in words, before asking.
   await rows.getByLabel("Shape (beta) and").fill("1");

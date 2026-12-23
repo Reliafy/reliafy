@@ -107,13 +107,13 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     // By hand: each pump up 60/68 of the time, and 60/64 when it's repaired in 4 h.
     await expect(table).toContainText("88.235%", { timeout: 60_000 });
     await expect(table).toContainText("93.750%");
-    await expect(table).toContainText("+5.515 points");
+    await expect(table).toContainText("−5.515 points");
     await expect(table).toContainText("Chance a month falls below 95%, by output");
     await expect(page.locator(".rbd-compare")).toContainText("Long-run availability, any output");
     await page.getByRole("button", { name: "What to improve, by time with any output" }).click();
     await expect(page.locator(".rbd-improve-q")).toHaveText("Which change gains most in time with any output?");
     if (width < 720) {
-      for (const words of ["88.235%", "93.750%", "+5.515 points"]) {
+      for (const words of ["88.235%", "93.750%", "−5.515 points"]) {
         const cell = await table.getByText(words).boundingBox();
         expect(cell.x + cell.width).toBeLessThanOrEqual(width);
       }
