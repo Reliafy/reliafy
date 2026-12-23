@@ -15,7 +15,7 @@ import ColumnTip from "./ui/ColumnTip.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { pText } from "../modelChecks.js";
 import { trialsRange, trialsReliability, trialsShare,
-  endNumber,
+  endNumber, constantRateCheck,
   ciText, clippedPct, dataText, faultsReading, familyOf, growthReading, lastStep, pct, ratioText, restoresRange,
   rateWords, scaledParam,
 } from "../recurrentResults.js";
@@ -44,6 +44,7 @@ export default function RecurrentAside({ r, onStats = null, onData = null, onNex
   const unit = String(r.unit || "").trim().toLowerCase();
   const aic = (r.gof || []).find((g) => g.id === "aic");
   const data = dataText(r);
+  const steady = constantRateCheck(r);
   const rest = r.restoration;
   const b = r.growth_basis;
   const shape = b && (r.params || []).find((p) => p.name === b.parameter);
@@ -87,6 +88,8 @@ export default function RecurrentAside({ r, onStats = null, onData = null, onNex
                r.faults && r.gof_test?.p_value != null && {
                  key: "gof", label: "Fit test", value: pText(r.gof_test.p_value), bound: "Cramér-von Mises",
                  title: "The chance of failures at least this far from the model's curve, if the model were right." },
+               onStats && steady && { key: "trend", label: "Trend test (Laplace)", value: steady, onClick: onStats,
+                            ariaLabel: `Trend test (Laplace): ${steady}. Null hypothesis: a constant failure rate. Open Diagnostics` },
                onStats && { key: "stats", label: "Fit statistics", value: aic ? `AIC ${formatNumber(aic.value, { sig: 5 })}` : "Checks",
                             onClick: onStats, ariaLabel: `Fit statistics: ${aic ? `AIC ${formatNumber(aic.value, { sig: 5 })}` : "checks"}. Open Diagnostics` },
                onData && { key: "params", label: "Every parameter", value: String((r.params || []).length + (r.coefficients || []).length),

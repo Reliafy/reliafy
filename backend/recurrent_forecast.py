@@ -751,7 +751,7 @@ def calculate(model, results: dict, t: float, start: float | None = None, profil
     out.update(_rates(n_t, n_ci, rocof, r_ci, r_up))
     if n_ci is None:
         out["bounds_note"] = "No bounds: this model was built from parameters, not fitted, so it has no uncertainty."
-    elif _same_bounds_as_headline(out, results, t):
+    elif _exact_constant_rate(out, results, t) or _same_bounds_as_headline(out, results, t):
         pass
     else:
         out["bounds_method"] = "wald"
@@ -767,6 +767,9 @@ def calculate(model, results: dict, t: float, start: float | None = None, profil
             means = lam[:, 1] - lam[:, 0]
             lo, hi = _quantiles(means)
             win["mean_ci"] = [float(lo), float(hi)]
+            if out.get("bounds_method") == "chi_square" and out["rocof"].get("ci"):
+                # The span at the rate's own exact range, so one expected number never shows two.
+                win["mean_ci"] = [r * (t - start) for r in out["rocof"]["ci"]]
             pmf = _mixture_pmf(means)
             win["range_note"] = COUNT_NOTE
         else:  # built from parameters: chance only
@@ -797,6 +800,21 @@ def _with_constant_rate(win: dict, model, span: float, systems: int = 1) -> dict
 
 
 _METHOD_NAMES = {"crow": "Crow's exact method (MIL-HDBK-189C)", "chi_square": "the exact (chi-square) method"}
+
+
+def _exact_constant_rate(out: dict, results: dict, t: float) -> bool:
+    """A constant rate's exact (chi-square) range is the same at every time: the headline's rate and MTBF
+    bounds, and that rate times ``t`` for the expected failures. Returns True when it took them."""
+    dm = (results or {}).get("demonstrated_mtbf") or {}
+    rate, mtbf = (results or {}).get("rocof_ci"), (results or {}).get("mtbf_ci")
+    if (results or {}).get("bounds_method") != "chi_square" or not rate or not mtbf or dm.get("lower") is None:
+        return False
+    out["rocof"] = {**out["rocof"], "ci": list(rate)}
+    out["mtbf"] = {**out["mtbf"], "ci": list(mtbf), "lower": dm["lower"]}
+    out["expected"] = {**out["expected"], "ci": [r * t for r in rate]}
+    out["bounds_method"] = "chi_square"
+    out["bounds_note"] = "Exact (chi-square) bounds: the rate is constant, so its range is the same at every time."
+    return True
 
 
 def _same_bounds_as_headline(out: dict, results: dict, t: float) -> bool:

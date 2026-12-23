@@ -5,7 +5,7 @@ import { ACCENT, COLORWAY, DATA_INK, INK, NEUTRAL_BAND_FILL, band, dataLine, dat
 import { growthAhead } from "../otherGrowth.js";
 import { pct } from "../recurrentResults.js";
 import { formatBound, formatNumber } from "../format.js";
-import { ciText, familyOf, ratioText } from "../recurrentResults.js";
+import { ciText, familyOf, observedSteps, ratioText } from "../recurrentResults.js";
 import { ForestChart } from "./model/Effects.jsx";
 import { PlotCard, PlotPanel, ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
 import { ciLevelOf, ciPct } from "../levels.js";
@@ -65,10 +65,11 @@ export function McfPlot({ r, name, share = 0.95 }) {
   // One system has no spread between systems to draw a band from (its bounds sit on the step).
   if (r.n_systems !== 1 && obs.lower?.length && obs.upper?.length) traces.push(bandTrace(obs, { name: `${ciPct(r)} band` }));
   if (obs.x?.length) {
+    const steps = observedSteps(r);
     traces.push(dataPoints({
-      x: obs.x, y: obs.mcf, mode: "lines+markers",
+      x: steps.x, y: steps.y, mode: "lines+markers",
       line: { color: DATA_INK, width: 1.25, shape: "hv" },
-      marker: { size: 5, line: { width: 0 } }, name: "Failures so far (per system)",
+      marker: { size: steps.sizes, line: { width: 0 } }, name: "Failures so far (per system)",
     }));
   }
   if (fam === "regression" && groups.length) {

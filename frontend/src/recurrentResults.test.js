@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   rateWords, trialsRange, trialsReliability, trialsShare,
-  cvmCheck, duanePoints, fittedToData, growingCheck, logSlope, mtbfWords, planViews, recurrentAnswer, recurrentTabs,
+  constantRateCheck, observedSteps, cvmCheck, duanePoints, fittedToData, growingCheck, logSlope, mtbfWords, planViews, recurrentAnswer, recurrentTabs,
   lastStep, resolveRecurrentTab, systemsCheck, trendCheck, poissonUpperTail, scaledParam,
   beyondDataWords, boundsWords, restoresRange, clippedPct, signedPct, dataText, fitSystemsHref, ratioCiText, familyOf, growthReading, orderedParams, paramLabel, pct, perUnit, ratioText, terminationText,
 } from "./recurrentResults.js";
@@ -155,6 +155,20 @@ test("recurrentAnswer: the verdict, the shape, MTBF now and the data", () => {
   assert.deepEqual(recurrentAnswer(hpp), ["Constant failure rate", "MTBF at the horizon 500 hours", "made from parameters"]);
 });
 
+test("the data's step runs on to the end of the record", () => {
+  const r = { end_of_observation: 30650, mcf: { observed: { x: [1100, 13900], mcf: [1, 6] } } };
+  assert.deepEqual(observedSteps(r), { x: [1100, 13900, 30650], y: [1, 6, 6], sizes: [5, 5, 0] });
+  assert.deepEqual(observedSteps({ ...r, end_of_observation: 13900 }).x, [1100, 13900]); // stopped at a failure
+  assert.deepEqual(observedSteps({ end_of_observation: 10 }), { x: [], y: [], sizes: [] });
+});
+
+test("a constant rate's interval is said to be exact, never Wald too", () => {
+  const words = boundsWords({ model: { id: "hpp" }, bounds_method: "chi_square", params: [{ name: "lambda", ci: [1, 2] }],
+    demonstrated_mtbf: { lower: 3050, confidence: 0.9, method: "chi_square" } }).join(" ");
+  assert.match(words, /exact \(chi-square\)/);
+  assert.doesNotMatch(words, /Wald/);
+});
+
 test("trendCheck: each test's statistic and p-value, no verdict or tone", () => {
   const c = trendCheck(crow);
   assert.equal(c.tone, undefined);
@@ -164,6 +178,15 @@ test("trendCheck: each test's statistic and p-value, no verdict or tone", () => 
   const hpp = trendCheck({ ...crow, model: { id: "hpp" } });
   assert.equal(hpp.tone, undefined);
   assert.equal(trendCheck({ trend_tests: [] }), null);
+  // Which way, as numbers: the failures in each half of the record.
+  const radar = { n_systems: 1, model: { id: "hpp" }, trend_tests: [{ id: "laplace", test: "Laplace", statistic: -2.49, p_value: 0.013, halves: [6, 0] }] };
+  assert.equal(trendCheck(radar).words, "Laplace trend test: U = −2.49, p = 0.013. Null hypothesis: a constant failure rate. "
+    + "Failures in the first half of the record: 6; in the second half: 0.");
+  assert.match(trendCheck({ ...radar, n_systems: 44 }).words, /first half of each record: 6;/);
+  // The same test beside a constant-rate model's figures; no other model assumes one.
+  assert.equal(constantRateCheck(radar), "p = 0.013");
+  assert.equal(constantRateCheck({ ...radar, model: { id: "crow_amsaa" } }), null);
+  assert.equal(constantRateCheck({ model: { id: "hpp" } }), null);
 });
 
 test("the Duane plot: cumulative MTBF over the data's span, and its slope", () => {

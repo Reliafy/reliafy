@@ -457,3 +457,45 @@ def test_blank_failure_mode_rows_are_not_failures():
     df3 = df.assign(status=0)
     r3, _ = rec.fit(df3, {"i": "sys", "x": "t", "tr": "end", "mode": "mode", "c": "status"}, "hpp", "hours")
     assert r3["n_events"] == 7
+
+
+def _radar():
+    """One system, six failures by 13,900 h of a 30,650 h record."""
+    times = [1100.0, 3100.0, 3200.0, 4700.0, 12200.0, 13900.0]
+    return pd.DataFrame({"sys": "radar", "t": times, "end": 30650.0}), {"i": "sys", "x": "t", "tr": "end"}
+
+
+def test_a_constant_rate_has_one_range_wherever_it_is_read():
+    """The Calculator at any time, and over a window from now: the headline's exact rate, times the time."""
+    from scipy.stats import chi2
+
+    from backend import recurrent as rec
+    from backend import recurrent_forecast as rf
+
+    df, mapping = _radar()
+    r, key = rec.fit(df, mapping, "hpp", "hours")
+    model = rec.get_live(key)
+    lo, hi = chi2.ppf(0.05, 12) / 2 / 30650, chi2.ppf(0.95, 14) / 2 / 30650
+    for t in (2500.0, 30650.0, 60000.0):
+        out = rf.calculate(model, r, t)
+        assert out["rocof"]["ci"] == pytest.approx([lo, hi], rel=1e-9)
+        assert out["expected"]["ci"] == pytest.approx([lo * t, hi * t], rel=1e-9)
+        assert out["mtbf"]["lower"] == pytest.approx(2 * 30650 / chi2.ppf(0.9, 14), rel=1e-9)
+        assert out["bounds_method"] == "chi_square" and "Wald" not in out["bounds_note"]
+    window = rf.calculate(model, r, 33150.0, start=30650.0)["window"]
+    assert window["expected"] == pytest.approx(6 * 2500 / 30650)
+    assert window["mean_ci"] == pytest.approx([lo * 2500, hi * 2500], rel=1e-9)
+
+
+def test_the_failures_in_each_half_of_the_record():
+    from backend import recurrent as rec
+
+    df, mapping = _radar()
+    r, _ = rec.fit(df, mapping, "hpp", "hours")
+    by_id = {t["id"]: t for t in r["trend_tests"]}
+    assert by_id["laplace"]["halves"] == [6, 0]
+    assert "halves" not in by_id["mil_hdbk_189c"]
+    # Each system by its own record: 100 h of a 150 h record is its second half, of a 1,000 h one its first.
+    two = pd.DataFrame({"sys": ["a", "a", "b", "b"], "t": [20.0, 100.0, 100.0, 900.0], "end": [150.0, 150.0, 1000.0, 1000.0]})
+    r2, _ = rec.fit(two, mapping, "hpp", "hours")
+    assert next(t for t in r2["trend_tests"] if t["id"] == "laplace")["halves"] == [2, 2]

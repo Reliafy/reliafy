@@ -215,6 +215,7 @@ export function boundsWords(r) {
   if (params.some((p) => p.ci)) {
     out.push(r.bounds_method === "lr"
       ? `Parameter, failure rate and faults intervals are ${lv} two-sided, by the likelihood ratio; the number of faults is a whole number, and an interval with no upper limit says the data don't rule out any number.`
+      : r.bounds_method === "chi_square" ? `The rate's interval is ${lv} two-sided, exact (chi-square).`
       : `Parameter intervals are ${lv} two-sided, from the fit's information (Wald; a positive parameter's on the log scale).`);
     const q = params.find((p) => p.ci && p.ci_method === "lr");
     if (q) {
@@ -501,18 +502,42 @@ const pText = (p) => (p < 0.001 ? "p < 0.001" : `p = ${formatNumber(p, { sig: 2 
 
 // "Is the failure rate changing?" from the Laplace and MIL-HDBK-189C trend
 // tests (null hypothesis: a constant rate): each test's statistic and p-value.
-// No verdict, no tone. { words } or null.
+// No verdict, no tone: the failures in each half of the record show which way. { words } or null.
 const TREND_STAT = { laplace: "U", mil_hdbk_189c: "χ²" };
 export function trendCheck(r) {
   const tests = (r?.trend_tests || []).filter((t) => t.p_value != null);
   if (!tests.length) return null;
   const rows = tests.map((t) => {
-    const stat = Number.isFinite(t.statistic) ? `${TREND_STAT[t.id] || "statistic"} = ${formatNumber(t.statistic, { sig: 3 })}, ` : "";
+    const stat = Number.isFinite(t.statistic) ? `${TREND_STAT[t.id] || "statistic"} = ${formatNumber(t.statistic, { sig: 3 }).replace(/^-/, "−")}, ` : "";
     return `${t.test} trend test: ${stat}${pText(t.p_value)}`;
   });
+  const halves = tests.find((t) => t.halves)?.halves;
+  const split = halves
+    ? ` Failures in the first half of ${r.n_systems > 1 ? "each record" : "the record"}: ${formatCount(halves[0])}; in the second half: ${formatCount(halves[1])}.` : "";
   return {
-    words: `${rows.join("; ")}. Null hypothesis: a constant failure rate.`,
+    words: `${rows.join("; ")}. Null hypothesis: a constant failure rate.${split}`,
   };
+}
+
+// The data's step, carried on flat to the end of the record: hours with no failure are data too, and a line that
+// stops at the last failure reads as if they weren't there. The added end has no marker. { x, y, sizes }.
+export function observedSteps(r, size = 5) {
+  const obs = r?.mcf?.observed || {};
+  const x = [...(obs.x || [])];
+  const y = [...(obs.mcf || [])];
+  const sizes = x.map(() => size);
+  if (x.length && Number(r.end_of_observation) > x[x.length - 1]) {
+    x.push(Number(r.end_of_observation));
+    y.push(y[y.length - 1]);
+    sizes.push(0);
+  }
+  return { x, y, sizes };
+}
+
+// A constant-rate model's own check, for its side card: the Laplace trend test's p, or null.
+export function constantRateCheck(r) {
+  const t = r?.model?.id === "hpp" ? (r.trend_tests || []).find((x) => x.id === "laplace" && x.p_value != null) : null;
+  return t ? pText(t.p_value) : null;
 }
 
 // The Duane plot's points: the cumulative MTBF (time ÷ failures per system so
@@ -556,7 +581,7 @@ export function growingCheck(r) {
   const d = duanePoints(r);
   const slope = logSlope(d.observed);
   const line = logSlope(d.fitted);
-  const minus = (v) => formatNumber(v, { sig: 2 }).replace(/^-/, "−");
+  const minus = (v) => formatNumber(Math.abs(v) < 1e-9 ? 0 : v, { sig: 2 }).replace(/^-/, "−"); // a flat line's rounding error
   // Both slopes, so the straight line through the points isn't taken for the model's (ANL-J03: −0.24 beside β 1.4).
   const slopeWords = slope == null ? ""
     : `Slope of this plot: ${minus(slope)} through the data${line == null ? "" : `, ${minus(line)} on the model's line${[r?.model?.id, r?.baseline?.id].includes("crow_amsaa") ? " (1 − β)" : ""}`}.`;

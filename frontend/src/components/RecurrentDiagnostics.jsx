@@ -13,7 +13,7 @@ import { DATA_INK, REFERENCE, dataPoints, fitLine, legendBg, logTicks } from "..
 import { formatDecimals, formatNumber } from "../format.js";
 import {
   cvmCheck, dataText, duanePoints, fitSystemsHref, growingCheck, predictionCheckApplies, predictionRows, predictionWords, systemsCheck,
-  trendCheck,
+  observedSteps, trendCheck,
 } from "../recurrentResults.js";
 import { recurrentPredictionCheck } from "../api.js";
 import Callout from "./ui/Callout.jsx";
@@ -44,8 +44,9 @@ function TrendCheck({ r, name }) {
     traces.push({ type: "scatter", mode: "lines", x: [0, end], y: [0, last],
                   line: { color: REFERENCE, width: 1, dash: "dash" }, hoverinfo: "skip", name: "A constant rate" });
   }
-  traces.push(dataPoints({ x: obs.x, y: obs.mcf, mode: "lines+markers", line: { color: DATA_INK, width: 1.25, shape: "hv" },
-                           marker: { size: 4, line: { width: 0 } }, name: "The data" }));
+  const steps = observedSteps(r, 4);
+  traces.push(dataPoints({ x: steps.x, y: steps.y, mode: "lines+markers", line: { color: DATA_INK, width: 1.25, shape: "hv" },
+                           marker: { size: steps.sizes, line: { width: 0 } }, name: "The data" }));
   return (
     <CheckCard chart question="Is the failure rate changing?" term="Laplace and MIL-HDBK-189C trend tests"
                finding={c?.words || "No trend test for this model."}>
