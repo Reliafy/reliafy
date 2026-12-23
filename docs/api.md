@@ -817,6 +817,32 @@ answer**: with an API token, over MCP or from the command line `approvals.answer
 says so. Setting up the rules is for people too: the workspace's owner, or an administrator where
 the app is self-hosted.
 
+**A change a rule covers isn't made: it answers 409** and writes nothing, whichever way it came (an
+action over MCP, REST or the CLI, `apply`, an import, the app's own routes). The answer says who would be
+asked and how to send it:
+
+```json
+{
+  "detail": "This needs approval: Reliability, then Operations supervisors. Nothing has been changed.",
+  "needs_approval": {
+    "kind": "plan_change", "who": "Reliability, then Operations supervisors",
+    "steps": [["Reliability"], ["Operations supervisors"]],
+    "rules": [{"id": "…", "title": "Changing a plan at North Plant"}],
+    "says": ["“Grease the bearings”: every 6 months, was every 3 months"],
+    "facts": ["…"], "reason": "", "now": false, "waiting": null, "send": "approvals.send"
+  }
+}
+```
+
+Send it with `maintenance approvals.send` (`changes`: the same `[{do, args}]`, `reason`): the answer is
+202 with `sent_for_approval`, the request. Nothing changes until its last yes; then it's made as sent, all
+of it or none, as whoever sent it. `now` true makes it at once and asks after, only where the held answer's
+`now` is true. `reason` is the one the change came with (a deferral has one): it's sent unless you give another.
+`waiting` is the request already waiting for a change to the same thing: one at a time.
+A dry run (`apply` with `dry_run`, `preview_draft`) carries `needs_approval` too, so an assistant can say
+so before anything is tried for real. `plans.issue_draft` of a draft a rule covers is held the same way,
+and `approvals.send` with that one action sends the draft.
+
 The app's own routes, for a team's workspace (`X-Workspace-Id`):
 
 - `GET /api/maintenance/approvals/settings`: `groups`, `rules`, `stand_ins`, the `people` of the
@@ -836,6 +862,11 @@ The app's own routes, for a team's workspace (`X-Workspace-Id`):
 - `GET /api/maintenance/approvals/waiting` (what waits for you; `count=true` for the number),
   `GET /api/maintenance/approvals?status=`, `GET .../approvals/{id}`, `GET .../approvals/about/{id}`
   (the requests about one task, package or job) and `GET .../approvals/history`.
+- Any of the app's routes that changes something, held: the same request again with `X-Approval: send`
+  (and `X-Approval-Reason`, percent-encoded) sends it, or `X-Approval: now` makes it and asks after. Where
+  the held answer says `together: true`, a save that takes several requests can wait as one: send each with
+  `X-Approval: gather` and, after the first, the `X-Approval-Draft` it answered with. Each answers as if it
+  had been made; `POST /api/maintenance/plan-drafts/{id}/issue` with `X-Approval: send` then sends the lot.
 - `POST /api/maintenance/approvals/{id}/answer {answer, text, for_person}` (`approve`, `reject` or
   `send_back`; the last two need `text`), `.../withdraw`, `.../again` (a new request with today's
   rules) and `.../retry` (approved, but the change couldn't be made).

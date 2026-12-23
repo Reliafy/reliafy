@@ -963,6 +963,37 @@ replays unchanged.
   a change to the plan, a record of what happened, work, set-up, or not
   controlled. A test fails on a new action or event type that isn't in it.
 
+### Holding a change back
+
+Every way in goes through `approvals/gate.py` before it writes: a route
+(`routers/maintenance/_gate.py`), a tool's action (`mcp_tools/gate.py`), a
+batch, an import, a device's queued changes, a draft being issued.
+
+- With no rule for its class, a change is made as it always was: nothing is
+  copied and nothing more is read.
+- A plan change is made on a throwaway copy first; what it touched there is
+  what the rules are matched on. A match raises `Held` and writes nothing.
+- Deferring, skipping and closing know what they touch, so the method that
+  does it asks (`decide_one` in `approvals/gate_ops.py`), with no copy.
+- **Sent, a plan change is a draft** (`plan_draft.opened`, `.sent`) holding the
+  change as it was made: `{do, args}` of an action, or `{do: "app.<route
+  function>", args}` from a screen. The last yes issues it, as its author, in
+  the same step. A deferral, a skip or a close is kept on its request
+  (`context.change`) with what has to be the same still (`context.still`).
+- One save on a screen that's several requests is gathered in one draft
+  (`approvals/gather.py`), so it's asked about and made whole. A new record's
+  id is worked out from a key kept with the change (`store.ids_from`): the one
+  the screen was given is the one it has.
+- Approved, but it can't be made (somebody changed the same thing): the
+  request is approved and says why (`approval.finished`, `ok` false), the draft
+  stays with its author, and making it again needs no new yes. Changing it
+  does.
+- Made now and approved after: `approval.requested` with `after`, the change's
+  own events, then `approval.finished`. A rejection only records.
+- Underneath, `_emit` on a workspace with rules refuses a covered event that
+  nobody looked at (`gate.check`): it is there to catch a way in added later.
+  The daily run, projections and imports of history aren't held.
+
 ## Products: design trees and the items built from them
 
 For a user who designs and builds things, not only runs a plant. A product is
