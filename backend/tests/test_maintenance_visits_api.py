@@ -37,7 +37,23 @@ def test_defer_skip_and_put_back_over_rest(api):  # noqa: F811
     assert c.post(f"{M}/visits/{tid}/skip", json={"reason": "Off"}).json()["due"] == _on(15)
     history = c.get(f"{M}/visits/{tid}/history").json()
     assert history["skipped"] == 1 and history["visits"][0]["original_due"] == _on(5)
+    assert history["visits"][0]["by_name"]  # by name, not only by id
     assert c.get(f"{M}/visits/nope").status_code == 404 and c.post(f"{M}/visits/nope/skip", json={}).status_code == 404
+
+
+def test_a_finished_job_and_a_paused_task_still_say_what_there_is(api):  # noqa: F811
+    c = api["client"]
+    pump, tid = _pump(c)
+    job = c.post(f"{M}/work-orders", json={"type": "preventive", "task_id": tid, "due": _on(5)}).json()["id"]
+    c.post(f"{M}/visits/{job}/defer", json={"to": _on(7), "reason": "Parts"})
+    c.post(f"{M}/work-orders/{job}/close", json={"actions": [{"kind": "other", "position_id": pump}]})
+    seen = c.get(f"{M}/visits/{job}").json()
+    assert seen["can"] is False and "closed" in seen["why"]
+    assert seen["record"]["in_window"] is True and seen["record"]["deferrals"][0]["reason"] == "Parts"
+    assert "by_name" in seen["record"]["deferrals"][0]
+    c.post(f"{M}/positions/{pump}/out-of-service", json={"reason": "Rebuild"})
+    seen = c.get(f"{M}/visits/{tid}").json()
+    assert seen["can"] is False and "out of service" in seen["why"] and seen["settings"]["notice_default"] == 14
 
 
 def test_settings_working_days_and_spreading_over_rest(api):  # noqa: F811

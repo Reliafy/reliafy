@@ -7,43 +7,75 @@ from __future__ import annotations
 from fastapi import Body, Depends, HTTPException
 from fastapi.responses import JSONResponse
 
+from backend.db import get_session
+from backend.maintenance.report_requests import named
 from backend.maintenance.service import Maintenance
 from backend.routers.maintenance._base import _run, maintenance, maintenance_write, router
+from backend.services.access import AccessCtx, get_access
+
+
+class _Names:
+    """Who moved a visit, by name (``by_name`` beside each ``by``): the member's in this workspace, or None
+    for somebody no longer in it."""
+
+    def __init__(self, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)):
+        self.session, self.ctx, self.found = session, ctx, {}
+
+    def _of(self, row: dict) -> dict:
+        uid = row["by"]
+        if uid not in self.found:
+            self.found[uid] = named(self.session, self.ctx, uid) if uid else None
+        return {**row, "by_name": self.found[uid]}
+
+    def on(self, view):
+        if isinstance(view, list):
+            return [self.on(x) for x in view]
+        if not isinstance(view, dict):
+            return view
+        out = {k: self.on(v) for k, v in view.items()}
+        return self._of(out) if "by" in out else out
+
+    def run(self, fn, *args) -> JSONResponse:
+        return _run(lambda: self.on(fn(*args)))
 
 
 @router.get("/visits/{target_id}")
-def get_visit(target_id: str, m: Maintenance = Depends(maintenance)) -> JSONResponse:
+def get_visit(target_id: str, m: Maintenance = Depends(maintenance), who: _Names = Depends()) -> JSONResponse:
     """The next visit of a task, a work package or an open job (its id): the date it's due, its original
     date, every time it was put off, what a skip would do, what the law requires on it, and its
     settings. can false (with why) when there's nothing to move."""
-    return _run(m.visit, target_id)
+    return who.run(m.visit, target_id)
 
 
 @router.get("/visits/{target_id}/history")
-def visit_history(target_id: str, limit: int = 50, m: Maintenance = Depends(maintenance)) -> JSONResponse:
+def visit_history(target_id: str, limit: int = 50, m: Maintenance = Depends(maintenance),
+                  who: _Names = Depends()) -> JSONResponse:
     """A task's or package's visits, newest first: done, skipped or open, each with its original date,
     every deferral, and whether it was done inside its original window."""
-    return _run(m.visit_history, target_id, limit)
+    return who.run(m.visit_history, target_id, limit)
 
 
 @router.post("/visits/{target_id}/defer")
-def defer_visit(target_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def defer_visit(target_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write),
+                who: _Names = Depends()) -> JSONResponse:
     """Put the next visit off: {to (a date) or to_reading, reason, legal_ok? (needed when a law,
     regulation or standard requires a task on it)}."""
-    return _run(m.defer_visit, target_id, body.get("to"), body.get("reason"), body.get("to_reading"),
-                body.get("legal_ok") is True)
+    return who.run(m.defer_visit, target_id, body.get("to"), body.get("reason"), body.get("to_reading"),
+                   body.get("legal_ok") is True)
 
 
 @router.post("/visits/{target_id}/skip")
-def skip_visit(target_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def skip_visit(target_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write),
+               who: _Names = Depends()) -> JSONResponse:
     """Don't hold the next visit: {reason, legal_ok?}. The next one is the next in its pattern."""
-    return _run(m.skip_visit, target_id, body.get("reason"), body.get("legal_ok") is True)
+    return who.run(m.skip_visit, target_id, body.get("reason"), body.get("legal_ok") is True)
 
 
 @router.post("/visits/{target_id}/put-back")
-def put_visit_back(target_id: str, m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def put_visit_back(target_id: str, m: Maintenance = Depends(maintenance_write),
+                   who: _Names = Depends()) -> JSONResponse:
     """Undo the last deferral or skip of the next visit."""
-    return _run(m.put_visit_back, target_id)
+    return who.run(m.put_visit_back, target_id)
 
 
 @router.put("/visits/{target_id}/settings")

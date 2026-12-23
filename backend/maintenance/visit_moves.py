@@ -784,7 +784,7 @@ class VisitMoveOps:
 
     def visit(self, target_id) -> dict:
         """The next visit of a task, a package or an open job, for the defer and skip dialogs: {can, why
-        (when it can't be moved), kind, id, name, original_due, due, original_reading?, reading?, unit?,
+        (when it can't be moved: then only that, ``record``, what moved a finished job, and ``settings``), kind, id, name, original_due, due, original_reading?, reading?, unit?,
         moved, deferrals, count, last_skipped, before (the next in its pattern: a new date comes
         before it), after_skip (when the next one is if this is skipped), law: [{id, name, reference}],
         work_order, started, settings (visit_settings)}."""
@@ -793,7 +793,7 @@ class VisitMoveOps:
         try:
             visit = self._visit_at(target_id)
         except Invalid as err:
-            return {"can": False, "why": str(err)}
+            return {"can": False, "why": str(err), **self._not_moving(str(target_id))}
         wo, reading, skip = visit["work_order"], visit["reading"], visit["skip"]
         _, _, missed, following = self._skip_through(visit)
         moved = "deferred" if visit["deferrals"] else "non_working" if visit["due"] != visit["original_due"] \
@@ -809,6 +809,17 @@ class VisitMoveOps:
                 "law": [{"id": t["id"], "name": t["name"], "reference": t.get("reference", "")} for t in visit["law"]],
                 "work_order": wo and {"id": wo["id"], "number": wo["number"]},
                 "started": bool(wo and self._job_started(wo)), "settings": self.visit_settings(visit["node"]["id"])}
+
+    def _not_moving(self, target_id: str) -> dict:
+        """What there is to say of a target with no visit to move: a job's record of what moved it, and a
+        task's or package's settings."""
+        node = self.s.node(self.org, target_id) or {}
+        if node.get("label") == "WorkOrder":
+            return {"record": self.wo_visit(node)}
+        try:
+            return {"settings": self.visit_settings(target_id)}
+        except Invalid:  # retired, or done on its package's visits
+            return {}
 
     def visit_history(self, target_id, limit: int = 50) -> dict:
         """Every visit of a task or a package that was held, skipped or is open, newest first: {visits:

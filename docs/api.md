@@ -786,7 +786,7 @@ the three ids) can be put off or skipped:
 
 | Route (`/api/maintenance`) | MCP and CLI | Does |
 |---|---|---|
-| `GET /visits/{target_id}` | `get visit` | When it's due, its original date, every deferral, what a skip would do, what a law requires on it, its notice and non-working days. `can` false, with `why`, when there's nothing to move |
+| `GET /visits/{target_id}` | `get visit` | When it's due, its original date, every deferral, what a skip would do, what a law requires on it, its notice and non-working days. `can` false, with `why`, when there's nothing to move (then only its `settings`, or a job's `record` of what moved it). Each change names who made it (`by_name`) |
 | `GET /visits/{target_id}/history?limit=` | `get visit_history` | Its visits, newest first: done, skipped or open, judged by the original window |
 | `POST /visits/{target_id}/defer` | `visits.defer` | `to` (a later date) or `to_reading` (by use), `reason`, `legal_ok` |
 | `POST /visits/{target_id}/skip` | `visits.skip` | `reason`, `legal_ok`. The next one is the next in its pattern; an open job is cancelled |
