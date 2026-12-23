@@ -157,7 +157,7 @@ test("update a baseline with a position's one failure, and save it as the positi
   await choose(dialog.getByRole("combobox", { name: "Prior model" }), { label: /Bearing life — Weibull/ });
   // A fit with a prior runs on SurPyval's grid: on a shared CI runner it can still be
   // "Calculating…" after an expect's 10 s (release PR #884), so wait for the answer as saveFit does.
-  await expect(dialog.getByRole("status")).toContainText("90% one-sided credible)", { timeout: 60_000 }); // B-life bounds are one-sided (#818)
+  await expect(dialog.locator(".fit2-numbers tr", { hasText: "B10 life" }).locator("td").nth(1)).toContainText("90% one-sided", { timeout: 60_000 }); // B-life bounds are one-sided (#818)
   await expect(dialog.locator(".js-plotly-plot")).toBeVisible();
   await expect(dialog.getByRole("checkbox")).toHaveCount(2);
   await saveFit(page, dialog, pump.id);
@@ -548,7 +548,7 @@ test("a Bayesian update from numbers I know, on a position whose class has no mo
   await choose(dialog.getByLabel("Unit"), "years");
   // A fit with a prior runs on SurPyval's grid: on a shared CI runner it can still be
   // "Calculating…" after an expect's 10 s (release PR #884), so wait for the answer as saveFit does.
-  await expect(dialog.getByRole("status")).toContainText("90% one-sided credible)", { timeout: 60_000 }); // B-life bounds are one-sided (#818)
+  await expect(dialog.locator(".fit2-numbers tr", { hasText: "B10 life" }).locator("td").nth(1)).toContainText("90% one-sided", { timeout: 60_000 }); // B-life bounds are one-sided (#818)
   await expect(dialog.getByRole("status")).toContainText("1 failure at");
   await expect(dialog.locator(".js-plotly-plot")).toBeVisible();
   await expect(dialog.getByRole("checkbox")).toHaveCount(2);
@@ -750,7 +750,7 @@ test("Fit a life model… through each Data choice on a class of two positions",
   await expect(dialog).toContainText(`2 positions of ${klass}: 5 failures, 2 suspensions`);
   await expect(dialog.getByRole("status")).toContainText("5 failures and 2 suspensions in the class");
   await choose(dialog.getByRole("combobox", { name: "Data" }), "both");
-  await expect(dialog.getByRole("status")).toContainText("counted as half of its evidence");
+  await expect(dialog.locator(".fit2-how")).toContainText("counted as half of its evidence");
   await expect(dialog.locator(".fit2-numbers thead")).toContainText("90% credible interval");
   await expect(dialog.locator(".js-plotly-plot")).toBeVisible();
   await saveFit(page, dialog, b.id);
