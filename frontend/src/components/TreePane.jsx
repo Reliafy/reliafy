@@ -83,6 +83,8 @@ import IconButton from "./ui/IconButton.jsx";
 // Presentational: the page (AssetExplorer) holds the state.
 
 const HEAD_H = 30;
+// A title longer than this (a product's name) goes on two smaller lines beside the arrangement switch.
+const LONG_TITLE = 14;
 // The tree column's header on the RCM tab: what its rows are.
 // The table's vertical scrollbar (styled 12 px wide in AssetExplorer.css).
 const SCROLLBAR_W = 12;
@@ -979,11 +981,13 @@ export default function TreePane({ pane, tree, rows, tools, arrange, pin, slots 
   // height on every tab (a phone keeps it only where the switch shows).
   const line2 = wide || canArrange ? ((wide && status) || (lockWhy ? <Reason className="tt-line2" title={lockWhy}>{lockWhy}</Reason>
     : <span className="tt-line2" aria-hidden="true" />)) : null;
+  const titleClass = "tp-title" + (typeof title === "string" && title.length > LONG_TITLE ? " is-long" : "");
   const titleRow = (
     <div className={"tp-title-row" + (line2 ? " has-line2" : "")}>
-      {/* Cut short where the pane is narrow (the switch keeps its words): the whole title in its tooltip. */}
-      {wide ? <div className="tt-title"><TitleTag className="tp-title" title={typeof title === "string" ? title : undefined}>{title}</TitleTag></div>
-        : <TitleTag className="tp-title" title={typeof title === "string" ? title : undefined}>{title}</TitleTag>}
+      {/* A long name (a product's) takes two smaller lines in the same height; longer still, or where the pane is
+          narrow, it is cut short (the switch keeps its words): the whole title in its tooltip. */}
+      {wide ? <div className="tt-title"><TitleTag className={titleClass} title={typeof title === "string" ? title : undefined}>{title}</TitleTag></div>
+        : <TitleTag className={titleClass} title={typeof title === "string" ? title : undefined}>{title}</TitleTag>}
       {canArrange && <ArrangeSwitch value={mode} options={arrangements || arrangementsOffered()} onChange={onMode} locked={lockWhy ? true : arrangeLocked} />}
       {/* Folding is for the Summary tab; on the RCM and FME(C)A tabs the tree
           is the table's first column, so the button stays, greyed, and says

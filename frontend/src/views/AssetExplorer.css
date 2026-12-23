@@ -717,6 +717,16 @@ button.rw-cklink {
   justify-content: center;
 }
 .tt-title .tp-title { line-height: 1.25; }
+/* A long name: two lines in the title row's own 32px, so the bar and what's beside it stay put. */
+.tp-title.is-long {
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
 /* The line under the tree's title, the switch and the fold button (TreePane
    `line2`: a message, or the locked switch's reason): across the cell, one
    line cut with an ellipsis (the whole text in its tooltip), its room kept
