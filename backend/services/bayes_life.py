@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import io
 import math
+from statistics import NormalDist
 from typing import Any
 
 import numpy as np
@@ -43,6 +44,7 @@ from backend.services import model_split
 METHOD = "bayesian_update"
 LEVEL = 0.90  # the credible level shown everywhere (alpha 0.10)
 ALPHA = 1 - LEVEL
+Z90 = NormalDist().inv_cdf(1 - ALPHA / 2)  # half a 90% two-sided range, in standard deviations
 GRID = 120  # points on the plotted curves
 
 #: How much to trust the baseline, in words, and the prior width each means.
@@ -749,9 +751,10 @@ def update(base: dict, trust: str, rows: list[dict], age: float | None = None,
     def with_u(v):
         return f"{num(v, 3)}{(' ' + u) if u else ''}"
 
-    result["prior_words"] = f"{base['name']} ({how})"
+    shape = f". As given: {base['spreads']}" if base.get("spreads") else ""
+    result["prior_words"] = f"{base['name']} ({how}){shape}"
     weighs = result["prior_failures"]
-    result["words"] = (f"{result['moved']} Prior: {base['name']} ({how})."
+    result["words"] = (f"{result['moved']} Prior: {result['prior_words']}."
                        + (f" The prior weighs as much as about {num(weighs, 2)} failure{'' if weighs == 1 else 's'}; "
                           f"the data has {failures}." if weighs else "")
                        + (f" Prior B10: {with_u(prior_b10)}." if prior_b10 is not None else "")

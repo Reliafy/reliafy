@@ -244,6 +244,11 @@ test("which systems a repairable fit counts, and each one's own rate", () => {
   assert.equal(s.rows[0].range, "0.138–0.357");
   assert.deepEqual([s.rows[0].halves, s.rows[1].p], [[8, 6], null]);
   assert.equal(systemRates({}), null);
+  // Units of one kind: the highest rate first, wherever it was in the file. The chart keeps the file's order.
+  const units = { unit: "hours", system_rates: ["P1", "P2", "P3"].map((system, i) => ({ system, failures: [1, 4, 0][i], time: 1000, rate: [0.001, 0.004, 0][i],
+    ci: [0, 0.01], p_value: null, halves: null })) };
+  assert.deepEqual(systemRates(units).rows.map((x) => x.system), ["P2", "P1", "P3"]);
+  assert.deepEqual(units.system_rates.map((x) => x.system), ["P1", "P2", "P3"]);
 });
 
 test("poissonUpperTail", () => {

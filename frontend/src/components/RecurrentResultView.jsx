@@ -94,7 +94,7 @@ export default function RecurrentResultView({
         <PlotPanel
           sideClassName="rec-side"
           plot={
-            <PlotCard controls={controls} className={!byCause && r.faults?.others?.length ? "rec-growth-plot" : byRate ? "rec-rates-plot" : undefined}>
+            <PlotCard controls={controls} className={!byCause && r.faults?.others?.length ? "rec-growth-plot" : byRate ? "rec-rates-plot" : showRates(r) && !byCause ? "rec-over-rates" : undefined}>
               {byCause ? <CausesPlot r={r} name={label} chosen={chosen} /> : byRate ? <SystemRatesPlot r={r} name={label} /> : <McfPlot r={r} name={label} share={share} />}
             </PlotCard>
           }

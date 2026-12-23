@@ -669,7 +669,10 @@ export function systemRates(r) {
   const unit = String(r.unit || "").trim().toLowerCase();
   const top = Math.max(...list.map((s) => Number(s.rate) || 0));
   const { k, per } = rateWords(top, unit, 3);
-  const rows = list.map((s) => ({
+  // Units of one kind: the highest rate first (a table in a report shows its first rows). Parts and months keep the
+  // file's order.
+  const shown = apart(r) ? list : [...list].sort((a, b) => b.rate - a.rate);
+  const rows = shown.map((s) => ({
     system: s.system, failures: s.failures, time: s.time,
     rate: formatNumber(s.rate * k, { sig: 3 }),
     range: ciText([s.ci[0] * k, s.ci[1] * k], 3),

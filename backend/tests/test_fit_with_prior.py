@@ -246,3 +246,14 @@ def test_the_prior_b10_lower_bound_is_its_10th_percentile():
     assert table["mean"]["lower"] == pytest.approx(724.7, rel=0.01) and table["mean"]["upper"] is None
     # Parameters stay two-sided: the characteristic life 769 to 1,300 h.
     assert table["alpha"]["lower"] == pytest.approx(769.2, rel=0.01) and table["alpha"]["upper"] == pytest.approx(1300, rel=0.01)
+
+
+def test_the_answer_and_the_saved_model_say_how_an_around_prior_was_spread(web):
+    _, dsid = _fitted_model(web)
+    prior = {"kind": "around", "distribution": "weibull", "unit": "hours",
+             "params": {"alpha": {"about": 1000, "between": [500, 2000]}, "beta": {"about": 2, "between": [1.5, 2.7]}}}
+    out = web.post("/api/models/fit-with-prior", json=_body(dataset_id=dsid, prior=prior, save=True, name="Spread")).json()
+    words = out["results"]["bayes"]["words"]
+    # 1.645 standard deviations either side of ln 1000 reach 500 and 2000. 1.5 to 2.7 isn't even about 2, so the
+    # prior takes the wider side: ln(2.7 / 2) / 1.645.
+    assert "As given: alpha log-normal, spread 0.421 on the log scale; beta log-normal, spread 0.182 on the log scale" in words

@@ -108,7 +108,7 @@ function Counts({ result, split, datasetId }) {
   if (result.tvc) {
     rows.push(["Items", result.tvc.items], ["Rows", result.tvc.rows], ["Failures", result.tvc.failures]);
   } else if (s && Number.isFinite(s.failed)) {
-    rows.push(["Failed", s.failed]);
+    if (s.failed || !s.other) rows.push(["Failed", s.failed]);
     if (s.running) rows.push(["Still running", s.running]);
     if (s.other) rows.push(["Found failed, at a check or between two", s.other]);
   }

@@ -165,7 +165,8 @@ export default function PerDemandPanel({ onCreated, onBack, initial = null }) {
       )}
 
       <div className="mt-3">
-        <PercentField label="Confidence" value={conf} onChange={setConf} check={confCheck} />
+        <PercentField label="Confidence" value={conf} onChange={setConf} check={confCheck}
+                      hint="For both bounds given: the two-sided range and the one-sided bound." />
       </div>
 
       {entered && (rLower != null ? (
