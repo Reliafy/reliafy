@@ -22,6 +22,13 @@ def person(db, ctx: AccessCtx, name, uid=None) -> tuple[str, str | None]:
     return str(found.get("name") or found.get("email") or given), found.get("uid")
 
 
+def named(db, ctx: AccessCtx, uid) -> str | None:
+    """A member's name by their id, in this workspace; None for somebody no longer in it."""
+    team = teams.get_team(db, ctx.write_owner[len(TEAM_PREFIX):], ctx.uid) if is_team_owner(ctx.write_owner) else None
+    found = next((x for x in (team or {}).get("members") or [ctx.user] if uid and x.get("uid") == uid), None)
+    return str(found.get("name") or found.get("email") or "") or None if found else None
+
+
 def attach(m, db, ctx: AccessCtx, report_id: str, url, title="", by=None) -> dict:
     """Attach an address to a report, named and labelled by what it opens; a record that isn't in this workspace is
     refused, since nobody else here could open it."""

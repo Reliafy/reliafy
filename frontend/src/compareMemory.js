@@ -30,3 +30,34 @@ export function lastCompare(datasetId, columns, splitBy = null, store = tab()) {
   const names = new Set((columns || []).map((c) => c.name));
   return COLUMNS.every((k) => !hit[k] || names.has(hit[k])) ? hit : null;
 }
+
+// The same settings in the page's address, so a link to a comparison (attached to a failure report, sent to a
+// colleague) opens on it for anyone who can open the data, and not on an empty form:
+// ?compare=<group column>&run=1&time=<column>&status=<column>&… A setting not in it is empty.
+const IN_ADDRESS = { timeCol: "time", endCol: "until", censorCol: "status", causeCol: "mode", entryCol: "from", countCol: "count",
+  unit: "unit", tau: "window", reference: "against" };
+export const COMPARE_PARAMS = ["compare", "run", ...Object.values(IN_ADDRESS), "read"];
+
+// The address's params for these settings: { compare, run, time, … }, null for one it leaves out.
+export function compareParams(asked) {
+  const out = { compare: asked.groupCol, run: "1" };
+  for (const [k, name] of Object.entries(IN_ADDRESS)) out[name] = asked[k] == null || asked[k] === "" ? null : String(asked[k]);
+  const read = asked.censorCol && asked.status ? { ...(asked.status.c_invert ? { invert: true } : {}), ...(asked.status.c_map ? { map: asked.status.c_map } : {}) } : {};
+  out.read = Object.keys(read).length ? JSON.stringify(read) : null;
+  return out;
+}
+
+// The settings an address asks for, or null: it names no time column (an older or shorter link, which starts
+// from the data's own reading), or a column the data doesn't have.
+export function askedCompare(query, columns) {
+  const q = new URLSearchParams(query || "");
+  if (!q.get("compare") || !q.get("time")) return null;
+  const out = { groupCol: q.get("compare"), reference: null, status: { c_invert: false, c_map: null } };
+  for (const [k, name] of Object.entries(IN_ADDRESS)) out[k] = q.get(name) ?? (k === "reference" ? null : "");
+  try {
+    const read = JSON.parse(q.get("read") || "{}");
+    out.status = { c_invert: read?.invert === true, c_map: read?.map && typeof read.map === "object" ? read.map : null };
+  } catch { return null; }
+  const names = new Set((columns || []).map((c) => c.name));
+  return COLUMNS.every((k) => !out[k] || names.has(out[k])) ? out : null;
+}

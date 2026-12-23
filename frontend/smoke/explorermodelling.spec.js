@@ -570,7 +570,7 @@ test("a position's row menu on the Modelling tab is two levels, and Enter parame
   // under More ›), then Delete… after a line.
   await expect(menu.locator(":scope > [role='menuitem']")).toHaveText(["Open", "Rename…", "Move to…", "Focus", "Pin this branch", "Copy link", "Life model", "RBD", "More", "Delete…"]);
   await expect(menu.locator(":scope > [role='separator']")).toHaveCount(2);
-  for (const gone of ["New position inside", "Add failure report…", "Log an event…"]) {
+  for (const gone of ["New position inside", "Report a problem…", "Log an event…"]) {
     await expect(menu.getByRole("menuitem", { name: gone })).toHaveCount(0);
   }
   // The keyboard: → opens a group.

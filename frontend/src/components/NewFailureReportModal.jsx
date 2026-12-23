@@ -7,6 +7,7 @@ import { positionPath } from "../reportHandover.js";
 import { LONG_TEXT } from "./FailureReportForms.jsx";
 import { useAuth } from "../AuthProvider.jsx";
 import { FailureModePicker, Field } from "./MaintenanceParts.jsx";
+import Button from "./ui/Button.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import Loading from "./ui/Loading.jsx";
@@ -23,7 +24,7 @@ import { InlineError } from "./ui/Callout.jsx";
 // who found it unless changed.
 const DESCRIPTION_HINT = "put the detail below";
 
-export default function NewFailureReportModal({ positionId, positionName, today, on = null, report = null, onClose, onDone }) {
+export default function NewFailureReportModal({ positionId, positionName, today, on = null, report = null, onMove = null, onClose, onDone }) {
   const { user } = useAuth();
   const editing = !!report;
   const [title, setTitle] = useState(report?.title || "");
@@ -56,15 +57,9 @@ export default function NewFailureReportModal({ positionId, positionName, today,
   const itemLine = editing ? itemText(report.item) : fitted ? itemText({ ...fitted, exists: true }) : "";
 
   const canSubmit = !!title.trim() && !tooLong(title) && !!occurredOn && !tooLong(foundBy) && !tooLong(description, LONG_TEXT) && failureModeReady(mode);
-  const submit = async () => {
+  // What an edit changes ({} for nothing).
+  const edits = () => {
     const modeBody = failureModeBody(mode);
-    if (!editing) {
-      onDone(await createFailureReport({
-        position_id: positionId, title: title.trim(), description: description.trim(), occurred_on: occurredOn,
-        found_by: foundBy.trim(), consequence: consequence || null, ...modeBody, ...(look ? { to_look_at: true } : {}),
-      }));
-      return;
-    }
     const changes = {};
     if (title.trim() !== (report.title || "")) changes.title = title.trim();
     if (description.trim() !== (report.description || "")) changes.description = description.trim();
@@ -76,6 +71,17 @@ export default function NewFailureReportModal({ positionId, positionName, today,
       if (modeBody.failure_mode_text) changes.failure_mode_text = modeBody.failure_mode_text;
       else changes.failure_mode_id = modeBody.failure_mode_id;
     }
+    return changes;
+  };
+  const submit = async () => {
+    if (!editing) {
+      onDone(await createFailureReport({
+        position_id: positionId, title: title.trim(), description: description.trim(), occurred_on: occurredOn,
+        found_by: foundBy.trim(), consequence: consequence || null, ...failureModeBody(mode), ...(look ? { to_look_at: true } : {}),
+      }));
+      return;
+    }
+    const changes = edits();
     if (!Object.keys(changes).length) {
       onClose();
       return;
@@ -86,7 +92,9 @@ export default function NewFailureReportModal({ positionId, positionName, today,
   return (
     <FormModal title={editing ? `Edit ${report.label}` : "New failure report"} submitLabel={editing ? "Save" : "Report it"}
                pendingLabel={editing ? "Saving…" : "Reporting…"} canSubmit={canSubmit} onClose={onClose} onSubmit={submit}>
-      <p className="text-muted fr-modal-where">At <strong>{positionPath(position) || positionName || "this position"}</strong></p>
+      <p className="text-muted fr-modal-where">At <strong>{positionPath(position) || positionName || "this position"}</strong>
+        {editing && onMove && !Object.keys(edits()).length && <>{" "}<Button variant="link" size="sm" onClick={onMove}>Move it to another position…</Button></>}
+      </p>
       {!editing && (
         <Field label="What it is" as="fieldset">
           <div role="radiogroup" aria-label="What it is">

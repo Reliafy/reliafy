@@ -28,6 +28,11 @@ def test_a_report_is_given_to_a_person_and_they_see_it(m):  # noqa: F811
     assert r["history"][-1]["change"] == "Given to Robin Vale, by 2030-01-22: Why does it keep losing its seal?"
     # The same again changes nothing; the next person replaces the last.
     assert len(m.give_failure_report(rid, "Robin Vale", "Why does it keep losing its seal?", "2030-01-22")["history"]) == len(r["history"])
+    # The question put right: said as that, not as a second hand-over, and kept whole.
+    longer = "Why does it keep losing its seal? " + "It's the third since May and the pump beside it lost one too. " * 4
+    r = m.give_failure_report(rid, "Robin Vale", longer, "2030-01-22", to_uid="u-robin", by="Alex")
+    assert r["history"][-1]["change"] == f"Changed what Robin Vale is asked, by 2030-01-22: {longer.strip()}"
+    m.give_failure_report(rid, "Robin Vale", "Why does it keep losing its seal?", "2030-01-22", to_uid="u-robin", by="Alex")
     (row,) = open_reports(m, me=ROBIN)
     assert row["mine"] and row["asked"] == "Why does it keep losing its seal?" and row["next_due"] == "2030-01-22"
     assert (row["with"], row["reported_by"]) == ("Robin Vale", "Jo")
@@ -50,6 +55,13 @@ def test_your_open_actions_are_yours_on_home_and_come_first(m):  # noqa: F811
     # Newest first otherwise; the older one is Robin's, so it leads, with their own action and its own date.
     assert [r["mine"] for r in rows] == [True, False]
     assert rows[0]["asked"] == "Fit the cut-out" and rows[0]["next_due"] == "2026-02-05" and rows[0]["overdue"] == 1
+    # Only an action of theirs: it isn't theirs to see the rest through. Given the report, it is.
+    assert rows[0]["given"] is False and rows[0]["actions"] == 2 and rows[0]["actions_late"] == 2
+    m.give_failure_report(mine, "Robin Vale", "see it through")
+    m.give_failure_report(mine, "Robin Vale", "see it through to the end", due="2030-01-01")
+    row = open_reports(m, me=ROBIN)[0]
+    assert row["given"] is True and row["given_due"] == {"on": "2030-01-01", "late": False}
+    assert row["own_actions"] == [{"what": "Fit the cut-out", "due": {"on": "2026-02-05", "late": True}}]
     # Nobody named: every action's dates, as before.
     assert open_reports(m)[1]["next_due"] == "2026-01-20" and open_reports(m)[1]["overdue"] == 2
 
@@ -111,7 +123,7 @@ def test_the_check_says_what_will_show_it_worked_and_the_repeats_count_from_it(m
     assert m.failure_report(rid)["repeat_check"]["repeats"] == 0
     _file(m, ids["pump"], "Leaking again", occurred_on="2026-03-01")
     assert m.failure_report(rid)["repeat_check"] | {"latest": None} == {
-        "since": "2026-02-12", "repeats": 1, "waiting": 1, "same_mode_repeats": 0, "latest": None}
+        "since": "2026-02-12", "set": True, "repeats": 1, "waiting": 1, "same_mode_repeats": 0, "latest": None}
     with pytest.raises(Invalid, match="before the day it counts from"):
         m.plan_report_check(rid, "x", due="2026-01-01", since="2026-02-01")
     assert m.plan_report_check(rid, due="2026-09-01")["check"]["due"] == "2026-09-01"  # only a day to look again
@@ -228,6 +240,7 @@ def test_what_went_in_since_and_the_failures_nobody_reported(m):  # noqa: F811
     assert got["total"] == 1
     (x,) = got["failures"]
     assert (x["on"], x["item"], x["serial"], x["failure_mode"]) == ("2026-03-01", "Pump unit 8", "MU-8", "Leaks")
+    assert x["by"] == m.actor is not None  # who took the part off, from the log
     assert x["position"]["id"] == ids["pump"] and [a["id"] for a in x["position"]["path"]] == [ids["plant"], ids["area"]]
     assert unreported_failures(m, ids["area"], until="2026-02-28")["total"] == 0
     # Reported: it's off the list.
@@ -280,6 +293,15 @@ def test_the_routes(api):  # noqa: F811
     fan = api.post(f"{M}/positions", json={"name": "Fan"}).json()["id"]
     assert api.post(f"{at}/move", json={"position_id": fan}).json()["position"]["id"] == fan
     assert api.put(f"{at}/with", json={"to": "", "note": "x"}).status_code == 422
+    # A part taken off for a failure nobody reported: who recorded it, by name and never by an id.
+    unit = api.post(f"{M}/items", json={"name": "Fan unit"}).json()["id"]
+    assert api.post(f"{M}/positions/{fan}/fit", json={"item_id": unit, "on": "2026-01-01"}).status_code == 200
+    api.post(f"{M}/positions/{fan}/replace", json={"new_item": {"name": "Fan unit 2"}, "on": "2026-02-01", "reason": "failure"})
+    # The name what you do on it is recorded under, for the sign-off: as the history has it.
+    seen = api.get(at).json()
+    assert seen["you"] == seen["history"][0]["by"]
+    (x,) = api.get(f"{M}/failure-reports/unreported", params={"position_id": fan}).json()["failures"]
+    assert x["by"] == api.get(f"{M}/failure-reports/{r['id']}").json()["history"][0]["by"] and x["by"] != UID
 
 
 def test_a_team_member_is_found_by_name_or_email(api):  # noqa: F811

@@ -33,10 +33,18 @@ export function buildSummary(scope) {
   const selectFromPanel = (k) => {
     if (!phone) return reveal(k);
     setSelected((s) => ({ ...s, [mode]: k }));
-    return navigate(location.pathname + location.search, { state: { treeDetail: k }, replace: true });
+    return navigate(location.pathname + location.search, { state: { ...location.state, treeDetail: k }, replace: true });
+  };
+  // Back to the tree, always: a step back when the tree is what's behind (the row was tapped there), else
+  // the tree itself (opened from a link, or after a report, one step back is this page again or another).
+  const toTree = () => {
+    if (location.state?.fromTree) return navigate(-1);
+    const q = new URLSearchParams(params);
+    q.delete("report");
+    return navigate(`${location.pathname}?${q}`, { state: null });
   };
   const back = phone && (
-    <button type="button" className="secondary td-back" onClick={() => navigate(-1)}>‹ {title}</button>
+    <button type="button" className="secondary td-back" onClick={toTree}>‹ {title}</button>
   );
   // The Failure reports tab (in the same panel): the report open (?report=),
   // opening one, filing one at a position (from the tab's button: shown under
@@ -44,7 +52,7 @@ export function buildSummary(scope) {
   const reportsApi = {
     id: params.get("report"),
     // Opening one is a step the browser's Back goes back over, to the list.
-    open: (id) => (id ? pushQuery((q) => q.set("report", id)) : setQuery_((q) => q.delete("report"))),
+    open: (id) => (id ? pushQuery((q) => q.set("report", id), location.state && { ...location.state, fromTree: false }) : setQuery_((q) => q.delete("report"))),
     onNew: (id, name, on) => setReportFor({ id, name, on, select: row?.key ?? id }),
     onChanged: load,
     viewOnly,

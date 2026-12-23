@@ -95,9 +95,9 @@ export function Attached({ report, editable, busy, said, onAttach, onDetach }) {
 function InvestigationFacts({ inv }) {
   return (
     <Panel.Facts label="Investigation" facts={[
-      inv.notes && { key: "notes", label: "Notes", value: <span className="fr-pre">{inv.notes}</span> },
-      { key: "cause", label: "Root cause", value: [rootCauseLabel(inv.root_cause_category), inv.root_cause].filter(Boolean).join(": ") || "Not said" },
-      inv.whys?.length > 0 && { key: "whys", label: "The whys", value: <ol className="fr-whys-read">{inv.whys.map((w, i) => <li key={i}>{w}</li>)}</ol> },
+      inv.notes && { key: "notes", label: "What was found", text: true, value: <span className="fr-pre">{inv.notes}</span> },
+      { key: "cause", label: "Root cause", text: true, value: [rootCauseLabel(inv.root_cause_category), inv.root_cause].filter(Boolean).join(": ") || "Not said" },
+      inv.whys?.length > 0 && { key: "whys", label: "The whys", text: true, value: <ol className="fr-whys-read">{inv.whys.map((w, i) => <li key={i}>{w}</li>)}</ol> },
       inv.on && { key: "on", label: "Recorded", value: fmtDate(inv.on), bound: inv.by ? `by ${inv.by}` : null },
     ]} />
   );
@@ -334,7 +334,7 @@ function CheckFacts({ v, label = "Verification" }) {
     <Panel.Facts label={label} facts={[
       { key: "result", label: "Result", value: resultLabel(v.result) },
       { key: "on", label: "Checked on", value: fmtDate(v.verified_on), bound: v.by ? `by ${v.by}` : null },
-      v.notes && { key: "notes", label: "Notes", value: <span className="fr-pre">{v.notes}</span> },
+      v.notes && { key: "notes", label: "Notes", text: true, value: <span className="fr-pre">{v.notes}</span> },
     ]} />
   );
 }
@@ -345,7 +345,8 @@ export function Verification({ report, editable, today, onSave, onPlan, busy, sa
   const v = report.verification;
   const plan = checkPlanText(report.check, fmtDate);
   const check = report.repeat_check;
-  const repeat = repeatSentence(check, fmtDate);
+  const repeat = repeatSentence(check, fmtDate, today);
+  const running = !!check?.since && !(today && check.since > today);
   const days = sinceDays(check, today);
   const [again, setAgain] = useState(false);
   const [on, setOn] = useState(today || "");
@@ -359,14 +360,14 @@ export function Verification({ report, editable, today, onSave, onPlan, busy, sa
   return (
     <>
       <Panel.Facts label="What will show it worked" facts={[
-        { key: "plan", label: "What will show it worked", value: plan || "Not said", bound: plan && report.check.by ? `said by ${report.check.by}, ${fmtDate(report.check.on)}` : null },
+        { key: "plan", label: "What will show it worked", text: true, value: plan || "Not said", bound: plan && report.check.by ? `said by ${report.check.by}, ${fmtDate(report.check.on)}` : null },
       ]} />
       {editable && (
         <div className="actions justify-end">
           <Button variant="secondary" size="sm" onClick={onPlan} disabled={busy}>{plan ? "Change it…" : "Say what will show it worked…"}</Button>
         </div>
       )}
-      {repeat && <p className={`fr-repeat${check?.repeats ? " maint-overdue" : check?.waiting ? "" : " td-ok"}`}>{repeat}{days && !check.repeats ? ` ${days} so far.` : ""}</p>}
+      {repeat && <p className={`fr-repeat${check?.repeats ? " maint-overdue" : check?.waiting || !running ? "" : " td-ok"}`}>{repeat}{days && !check.repeats ? ` ${days} so far.` : ""}</p>}
       {(report.earlier_checks || []).map((c, i) => <CheckFacts key={i} v={c} label={`Check ${i + 1}`} />)}
       {v && <CheckFacts v={v} />}
       {!v && !editable && <EmptyState inline>Not verified.</EmptyState>}

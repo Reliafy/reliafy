@@ -129,8 +129,12 @@ export function reportRows(reports) {
   return (reports || []).map((r) => {
     const late = r.overdue > 0;
     const due = r.next_due && `${late ? "was due" : "due"} ${dayText(r.next_due)}`;
+    const by = (d) => d && `${d.late ? "was due" : "due"} ${dayText(d.on)}`;
+    // Given to them, and actions of theirs in it too: each says its own date.
+    const own = r.given && (r.own_actions || []).map((a) => [`Your action: ${a.what}`, by(a.due)].filter(Boolean).join(", "));
     const detail = r.mine
-      ? [r.asked ? `For you: ${r.asked}` : "With you", due, r.position, statusLabel(r.status)]
+      ? [r.asked ? `For you: ${r.asked}` : "With you", r.given && r.own_actions ? by(r.given_due) : due, ...(own || []), r.position, statusLabel(r.status),
+        r.given && r.actions > 0 && `${plural(r.actions, "open action")}${r.actions_late ? `, ${r.actions_late} past ${r.actions_late === 1 ? "its date" : "their dates"}` : ""}`]
       : [r.position, r.to_look_at ? "Something to look at" : statusLabel(r.status), r.with ? `with ${r.with}` : r.status === "reported" && "with nobody yet",
         r.actions > 0 && plural(r.actions, "open action"),
         late ? `${r.overdue} past ${r.overdue === 1 ? "its date" : "their dates"}` : r.next_due && `next due ${dayText(r.next_due)}`,

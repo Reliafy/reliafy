@@ -17,12 +17,16 @@ def _stamp(p: dict) -> dict:
 
 
 def _failure_report_given(s: GraphStore, org: str, p: dict) -> None:
-    """Who has the report now, what they're asked and by when; to "" = nobody."""
+    """Who has the report now, what they're asked and by when; to "" = nobody. The history keeps the whole
+    question: the report shows it only while that person has it."""
     r = s.node(org, p["id"])
+    had = r.get("with") or {}
     given = {"name": p["to"], "uid": p.get("to_uid"), "note": p.get("note", ""), "due": p.get("due"),
              **_stamp(p)} if p.get("to") else None
-    label = f"Given to {p['to']}" + (f", by {p['due']}" if p.get("due") else "") if given else "Given to nobody"
-    s.patch_node(org, p["id"], {"with": given, "history": _report_history(r, p, _report_line(label, p.get("note")))})
+    who = f"Changed what {p['to']} is asked" if p.get("to") and p["to"] == had.get("name") else f"Given to {p['to']}"
+    label = who + (f", by {p['due']}" if p.get("due") else "") if given else "Given to nobody"
+    line = f"{label}: {p['note']}" if p.get("note") else label
+    s.patch_node(org, p["id"], {"with": given, "history": _report_history(r, p, line)})
 
 
 def _failure_report_noted(s: GraphStore, org: str, p: dict) -> None:

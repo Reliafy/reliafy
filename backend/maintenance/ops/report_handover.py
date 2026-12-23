@@ -16,7 +16,7 @@ from backend.maintenance.store import new_id
 
 # What an attached address opens (for its label); anything else is a plain "link".
 LINK_KINDS = ("model", "comparison", "dataset", "diagram", "forecast", "analysis", "report", "document", "link")
-MAX_URL = 1000
+MAX_URL = 2000  # a comparison's address carries its settings
 
 
 def same_person(name, user: dict | None, uid=None) -> bool:

@@ -29,7 +29,7 @@ Never a modal. Opening, closing and Expand are the caller's, as before: the Pane
 - `mode`, `ariaLabel` (the region's name: "Details" beside a table).
 - Head: `kind`, `kindIcon` (`LevelIcon` from `PanelKind.jsx` for RCM and task rows), `where`, `title` (an `h2` with `headingRef`, `h3` inline) or `heading` (a node of your own: the RCM's editable title), `path` (a line above the name: the way up), `sub` (a quiet line under it), `status`, `answer`, `actions`, `aside` (at the right of the title row), `more` (items for ⋯, as `MoreMenu`'s) with `moreLabel`.
 - Tools: `onExpand` and `onCollapse` (both, or neither), `onClose` and `closeLabel`.
-- `facts`: `[{ key?, label, value, bound?, onClick?, ariaLabel?, title? }]`; null and blank entries drop out, so `cond && {…}` works.
+- `facts`: `[{ key?, label, value, bound?, text?, onClick?, ariaLabel?, title? }]`; null and blank entries drop out, so `cond && {…}` works. `text: true` is for sentences somebody wrote (what an investigation found): under their label, from the left, in the text's own weight. A figure or a name stays at the right, in bold.
 - `footer`: a `Panel.Footer`.
 - `escIgnore`: the fields whose Esc is their own (default: inputs, textareas, selects and the shared Select); `""` for none.
 - `bare`: the children are the whole panel (a form that draws its own `Panel.Head`, `.pnl-body` and `Panel.Footer`, so its submit sits in the footer: a task).

@@ -295,11 +295,23 @@ def _not_reported(reports: list[dict], events: list[dict]) -> list[dict]:
     return kept
 
 
+#: How many of the newest removals are read to say who took a part off.
+REMOVALS = 1000
+
+
+def _took_off(m: Maintenance, fitments: set) -> dict[str, str]:
+    """Who recorded each of these fitments' ends, by fitment id, from the log."""
+    if not fitments:
+        return {}
+    return {e["payload"]["fitment_id"]: e["actor"] for e in reversed(m.s.events(m.org, REMOVALS, type="item.removed"))
+            if e.get("actor") and e["payload"].get("fitment_id") in fitments}
+
+
 def unreported_failures(m: Maintenance, position_id, since=None, until=None, limit: int = 20) -> dict:
     """The failures recorded in the history of a position, or of one inside it, that no failure report was
     filed for: what a reader of its reports would otherwise miss. ``{total, failures: [{position: {id, name,
-    path}, on, item, failure_mode, how}]}``, newest first; since / until bound the day it failed. A product's
-    design has none of its own."""
+    path}, on, item, failure_mode, how, by}]}``, newest first; since / until bound the day it failed; ``by`` is
+    the id of who took the part off (None when the log doesn't say). A product's design has none of its own."""
     m._get(position_id, "Position")
     if m._design_root_of(position_id):
         return {"total": 0, "failures": []}
@@ -312,13 +324,15 @@ def unreported_failures(m: Maintenance, position_id, since=None, until=None, lim
     rows = [e for e in _not_reported(reports, _events(m, positions))
             if (not lo or e["day"] >= lo) and (not hi or e["day"] <= hi)][::-1]
     out = []
-    for e in rows[:max(1, min(int(limit), 200))]:
+    shown = rows[:max(1, min(int(limit), 200))]
+    who = _took_off(m, {e["fitment_id"] for e in shown if e.get("fitment_id")})
+    for e in shown:
         at = m.s.node(m.org, e["position_id"]) or {}
         mode = m.s.node(m.org, e["mode_id"], "FailureMode") if e["mode_id"] else None
         out.append({"position": {"id": e["position_id"], "name": at.get("name"), "path": [{"id": x["id"], "name": x["name"]} for x in m._position_path(e["position_id"])]},
                     "on": e["day"], "item": (e["item"] or {}).get("name"),
                     "serial": (e["item"] or {}).get("serial"),
-                    "failure_mode": (mode or {}).get("text"), "how": e["source"]})
+                    "failure_mode": (mode or {}).get("text"), "how": e["source"], "by": who.get(e.get("fitment_id"))})
     return {"total": len(rows), "failures": out}
 
 

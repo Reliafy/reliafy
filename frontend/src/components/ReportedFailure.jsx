@@ -32,7 +32,7 @@ export function OpenReports({ reports, open = 0, positionId }) {
       {rows.map((r) => (
         <li key={r.id}>
           <Link className="link" to={reportLink({ id: r.id, position_id: positionId })} state={{ treeDetail: positionId }}>{r.label} {r.title}</Link>
-          <span className="text-muted sm"> · {statusLabel(r.status)}</span>
+          <span className="text-muted sm"> · {r.to_look_at ? "Something to look at" : statusLabel(r.status)}</span>
         </li>
       ))}
       {more > 0 && <li className="text-muted sm">and {more} more, under History</li>}

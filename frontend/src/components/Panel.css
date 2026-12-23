@@ -80,6 +80,10 @@ button.pnl-back {
 .pnl-b { font-variant-numeric: tabular-nums; }
 /* A bound wraps only at its " · ": the range and the kind of bound each stay whole. */
 .pnl-b-part { white-space: nowrap; }
+/* Sentences somebody wrote: under their label, from the left, at the row's full width. */
+.pnl-fact.is-text { flex-direction: column; gap: var(--space-1); }
+.pnl-fact.is-text > .pnl-fact-v { max-width: none; align-items: flex-start; text-align: left; }
+.pnl-fact.is-text .pnl-v { font-weight: 400; }
 /* The way deeper on the row: the value is the button, its hit area the whole row. */
 .pnl-fact.is-link:hover { background: var(--accent-wash); }
 button.pnl-fact-go {

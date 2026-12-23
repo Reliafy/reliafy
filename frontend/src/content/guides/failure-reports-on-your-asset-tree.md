@@ -61,7 +61,7 @@ open reports at it and inside it, so a branch with trouble stands out.
 ## Report a failure
 
 Right-click a position in the tree (on a phone, press its **⋯** button) and
-choose **Add failure report…**, or choose it from the **⋯** menu at the top
+choose **Report a problem…**, or choose it from the **⋯** menu at the top
 right of the panel (on a location or an item it asks which position first).
 Say what happened in a line, and add the detail if there is any. The
 date is today unless you change it, and the person signed in is who found it.
@@ -73,7 +73,8 @@ Choose the consequence in the same words RCM uses (safety, environmental,
 operational, non-operational, or hidden), so a report can be compared with
 what the RCM expected of that failure mode. Pick the failure mode from the
 position's own list, from the modes analysed on the positions above it, or
-describe a new one.
+describe a new one. A report made at the wrong position moves with its history:
+**Edit…** has **Move it to another position…**.
 
 Something noticed that may not be a failure (a rattle, a smell, a warm bearing)
 can be reported too: choose **Something to look at**. It takes the same path,
@@ -95,8 +96,8 @@ off. **Give to…** hands the report to the next of them: who has it, what you'r
 asking and by when. In a team's workspace you pick from its members, and the
 report goes to the top of that person's **Home**, under **Waiting for you**, with
 your question; so do the actions they own. Reliafy doesn't send an email, so tell
-anyone who isn't in the workspace yourself. The report's **With** line says who
-has it now, and Home's *What changed* lists every report that changed and who
+anyone who isn't in the workspace yourself. The report says who has it now and
+what they're asked; **Give to…** again opens on that, to put it right. Home's *What changed* lists every report that changed and who
 changed it.
 
 **Notes** are dated and carry the writer's name; nobody edits anyone else's.

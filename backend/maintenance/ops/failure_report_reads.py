@@ -56,15 +56,16 @@ class FailureReportReadOps:
         """Worked out on read, never stored: the reports at the same position (any
         status but rejected, this one aside) that occurred after the fix: the latest
         corrective action done, else the verification, else the report itself. A planned
-        check that says the day it counts from is taken at its word. waiting: how many
+        check that says the day it counts from is taken at its word (set). waiting: how many
         actions are still open, so a clean record since isn't read as the fix's."""
         done = [a["done_on"] for a in r.get("actions") or [] if a.get("done_on")]
         verified = (r.get("verification") or {}).get("verified_on")
-        since = (r.get("check") or {}).get("since") or (max(done) if done else verified or r["occurred_on"])
+        planned = (r.get("check") or {}).get("since")
+        since = planned or (max(done) if done else verified or r["occurred_on"])
         later = [x for x in reports if x["id"] != r["id"] and x.get("position_id") == r["position_id"]
                  and counts_as_failure(x) and x["occurred_on"] > since]
         same = r.get("failure_mode_id")
-        return {"since": since, "repeats": len(later), "waiting": self._open_actions(r),
+        return {"since": since, **({"set": True} if planned else {}), "repeats": len(later), "waiting": self._open_actions(r),
                 "same_mode_repeats": sum(1 for x in later if same and x.get("failure_mode_id") == same),
                 "latest": max((x["occurred_on"] for x in later), default=None)}
 
@@ -369,7 +370,8 @@ class FailureReportReadOps:
         out = []
         for r in still[:limit]:
             row = {"id": r["id"], "label": self._report_label(r),
-                   **{k: r.get(k) for k in ("title", "status", "occurred_on")}}
+                   **{k: r.get(k) for k in ("title", "status", "occurred_on")},
+                   **({"to_look_at": True} if r.get("to_look_at") else {})}
             mode = r.get("failure_mode_id") and self.s.node(self.org, r["failure_mode_id"], "FailureMode")
             if mode:  # how it failed, already said: a replacement's form starts from it
                 row["failure_mode"] = {"id": mode["id"], "text": mode["text"]}

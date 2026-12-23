@@ -95,3 +95,29 @@ test("a life model's page opens the guide about its kind of model", async () => 
   }
   assert.equal(lifeModelGuide({ kind: "regression" }), "covariates-and-regression");
 });
+
+test("the Explorer's help is about the tab you're on", async () => {
+  const { guideForPath } = await import("./guideFilter.js");
+  const { existsSync } = await import("node:fs");
+  const slugs = ["failure-reports-on-your-asset-tree", "rcm-on-your-asset-tree", "fmea-on-your-asset-tree"];
+  const guides = [{ slug: "tree", related: { href: "/asset-register" } }, ...slugs.map((slug) => ({ slug }))];
+  for (const slug of slugs) assert.ok(existsSync(new URL(`./content/guides/${slug}.md`, import.meta.url)), slug);
+  assert.equal(guideForPath(guides, "/asset-register", "?sel=p1&tab=history&report=r1"), slugs[0]);
+  assert.equal(guideForPath(guides, "/asset-register/failure-reports/r1/print", ""), slugs[0]);
+  assert.equal(guideForPath(guides, "/asset-register", "?tab=rcm"), slugs[1]);
+  assert.equal(guideForPath(guides, "/asset-register", "?tab=fmea"), slugs[2]);
+  assert.equal(guideForPath(guides, "/asset-register", "?tab=summary"), "tree");
+  assert.equal(guideForPath(guides, "/asset-registers", "?tab=history"), null);
+});
+
+test("the guide with the words together comes before those that only have both somewhere", () => {
+  const groups = [
+    { category: "Diagrams", items: [{ slug: "rbd", title: "Block diagrams", task: "", body: "Turn it off. A minus sign." }] },
+    { category: "Strategy", items: [
+      { slug: "spares", title: "Spares", task: "", body: "Switched off; sign here." },
+      { slug: "reports", title: "Record a failure", task: "", body: "Then sign-off by somebody else." }] },
+  ];
+  const got = filterGuideGroups(groups, "sign off");
+  assert.deepEqual(got.map((g) => g.category), ["Strategy", "Diagrams"]);
+  assert.deepEqual(got[0].items.map((g) => g.slug), ["reports", "spares"]);
+});

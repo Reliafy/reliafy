@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AddedToLibrary } from "../components/DatasetSplit.jsx";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import LoadFailed from "../components/LoadFailed.jsx";
@@ -16,6 +16,7 @@ import { distColor, relativeTime } from "../instrument.js";
 import Chip from "../components/ui/Chip.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import { itemName } from "../components/LibRows.jsx";
+import { COMPARE_PARAMS } from "../compareMemory.js";
 import { columnTypeLabel, nameSaysDistribution } from "../datasetGuess.js";
 import { datasetActions, datasetMeta, datasetParts, splitText } from "../datasetFit.js";
 import "../components/Datasets.css";
@@ -79,14 +80,20 @@ export default function DatasetPage() {
   const [params, setParams] = useSearchParams();
   const compareBy = params.get("compare");
   const comparing = compareBy !== null;
+  const compareOpen = useRef(comparing); // an answer that arrives after Close doesn't open it again
+  compareOpen.current = comparing;
   const part = params.get("part") === "measurements" ? "measurements" : "life";
-  const setParam = (key, value) => {
-    const next = new URLSearchParams(params);
-    if (value == null) next.delete(key);
-    else next.set(key, value);
+  const setAll = (values) => {
+    const next = new URLSearchParams(window.location.search); // as it is now: a comparison can finish after a tab changed
+    for (const [key, value] of Object.entries(values)) {
+      if (value == null) next.delete(key);
+      else next.set(key, value);
+    }
     setParams(next, { replace: true });
   };
-  const setComparing = (on) => setParam("compare", on ? "" : null);
+  const setParam = (key, value) => setAll({ [key]: value });
+  // The comparison's own settings are in the address too (compareMemory.js), and go with it.
+  const setComparing = (on) => setAll({ ...Object.fromEntries(COMPARE_PARAMS.map((k) => [k, null])), compare: on ? "" : null });
   const setPart = (p) => { setAllRows(false); setAsText(false); setParam("part", p === "life" ? null : p); };
 
   // How the columns are read, with Change: kept with the dataset for later fits.
@@ -291,7 +298,7 @@ export default function DatasetPage() {
       {ds && (
         <>
           {comparing && (
-            <CompareGroups dataset={ds} splitBy={compareBy || null} onClose={() => setComparing(false)} />
+            <CompareGroups dataset={ds} splitBy={compareBy || null} onCompared={(p) => compareOpen.current && setAll(p)} onClose={() => setComparing(false)} />
           )}
 
           {split && (

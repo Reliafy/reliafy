@@ -160,6 +160,10 @@ def open_reports(m, limit: int = 20, me: dict | None = None) -> list[dict]:
         asked = given.get("note", "") if own["given"] else own["actions"][0]["what"] if own["actions"] else ""
         rows.append({"id": row["id"], "name": row["name"], "path": row["path"], "position": row["detail"],
                      "status": r["status"], "actions": len(waiting), "overdue": sum(1 for d in dues if d < today),
+                     # Whoever has the report has all its actions to see to, their own or not.
+                     "given": bool(own["given"]), "given_due": _due(given, today) if own["given"] else None,
+                     "own_actions": [{"what": a["what"], "due": _due(a, today)} for a in own["actions"][:3]],
+                     "actions_late": sum(1 for a in waiting if a.get("due") and a["due"] < today),
                      "next_due": dues[0] if dues else None, "mine": mine[r["id"]], "asked": asked,
                      "with": given.get("name") or None, "reported_by": r["history"][0]["by"] or r.get("found_by") or None,
                      "reported_on": r.get("filed_on"), "to_look_at": bool(r.get("to_look_at")),
@@ -167,6 +171,10 @@ def open_reports(m, limit: int = 20, me: dict | None = None) -> list[dict]:
         if len(rows) >= limit:
             break
     return rows
+
+
+def _due(what: dict, today: str) -> dict | None:
+    return {"on": what["due"], "late": what["due"] < today} if what.get("due") else None
 
 
 def _row(m, node: dict) -> dict | None:

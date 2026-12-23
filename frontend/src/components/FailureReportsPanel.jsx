@@ -32,7 +32,7 @@ import { InlineError } from "./ui/Callout.jsx";
 // otherwise. The counts in a line, chips for the stage, a search box, the
 // consequence, failure mode, dates and order to narrow it, and "Show more"
 // for a long list. A row opens the report in place of the list (?report= in
-// the address, so a link opens on it). "Add failure report…" (a position's row
+// the address, so a link opens on it). "Report a problem…" (a position's row
 // menu, and the panel heading's "…" menu, given through `onMenu`) files one at
 // the position picked (a location or an item: which position, first).
 //
@@ -43,7 +43,7 @@ import { InlineError } from "./ui/Callout.jsx";
 // list is the reports raised on the items built from the product, at the position
 // implementing the row on each item and below it (the server rolls them up given
 // the design position), every one, open first; each row says which item (serial).
-// No report is filed on a design: "Report a failure" asks which built item it was
+// No report is filed on a design: "Report a problem" asks which built item it was
 // on and where on it (that item's position, or one inside it), then files it there.
 
 const HELP = { guide: "failure-reports-on-your-asset-tree" };
@@ -142,7 +142,7 @@ function Unreported({ data, rootId, onReport }) {
           <li key={i} className="cluster flex-nowrap items-baseline justify-between gap-3">
             <div className="fr-ref">
               {[x.position.id !== rootId && shortPath(x.position), x.failure_mode || "Failure mode not said"].filter(Boolean).join(" · ")}
-              <div className="text-muted sm">{[fmtDate(x.on), x.item && (x.serial ? `${x.item}, serial ${x.serial}` : x.item), x.how].filter(Boolean).join(" · ")}</div>
+              <div className="text-muted sm">{[fmtDate(x.on), x.item && (x.serial ? `${x.item}, serial ${x.serial}` : x.item), x.how, x.by && `recorded by ${x.by}`].filter(Boolean).join(" · ")}</div>
             </div>
             {onReport && <button type="button" className="link quiet sm" onClick={() => onReport(x)}>Report it…</button>}
           </li>
@@ -229,6 +229,12 @@ export default function FailureReportsPanel({ row, display, today, version, repo
       });
   }, [filters, scope?.position_id, scope?.location_id, scope?.item_id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { fetchList(0); }, [fetchList, version]);
+  // Back from a report: the list again, with what was changed in it.
+  const wasOpen = useRef(reports.id);
+  useEffect(() => {
+    if (wasOpen.current && !reports.id) fetchList(0);
+    wasOpen.current = reports.id;
+  }, [reports.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Between the same dates as the list.
   const [unreported, setUnreported] = useState(null);
   const around = !design && row?.type === "pos" ? row.key : null;
@@ -257,7 +263,7 @@ export default function FailureReportsPanel({ row, display, today, version, repo
     ? (built && !built.length ? "No items have been built from this product yet." : undefined)
     : row.type !== "pos" && !positions.length
       ? (row.type === "item" ? "This item isn't fitted to a position; a report sits at a position." : "No positions here to report a failure at.") : undefined);
-  usePanelMenu(onMenu, [{ id: "report-new", label: design ? "Report a failure…" : "Add failure report…", onSelect: addHere, disabled: !canAdd, title: addTitle }]);
+  usePanelMenu(onMenu, [{ id: "report-new", label: "Report a problem…", onSelect: addHere, disabled: !canAdd, title: addTitle }]);
 
   const openReports = (filter, name) => {
     if (filter.failure_mode_id) setModes((m) => new Map(m).set(filter.failure_mode_id, name));
@@ -294,12 +300,20 @@ export default function FailureReportsPanel({ row, display, today, version, repo
     body = (
       <EmptyState card={false} body="No failure reports on the items built from this product here yet." />
     );
+  } else if (!list.length && !narrowed && total > 0) {
+    body = (
+      <EmptyState inline>None open.{" "}
+        <button type="button" className="link" onClick={() => setFilters({ ...defaults, status: "all" })}>
+          {total === 1 ? "Show the 1 report" : `Show all ${formatCount(total)}`}
+        </button>
+      </EmptyState>
+    );
   } else if (!list.length && !narrowed) {
     body = (
       <EmptyState card={false} help={HELP} guideLabel="How failure reports work"
                   body={`No failure reports here yet.${canAdd
-                    ? " Report a failure (above) when something here fails or is found failed."
-                    : ` To add one, ${touch() ? "tap ⋯ on a position in the tree" : "right-click a position in the tree"} and choose Add failure report….`}`} />
+                    ? " Report a problem (above) when something here fails, is found failed or needs looking at."
+                    : ` To add one, ${touch() ? "tap ⋯ on a position in the tree" : "right-click a position in the tree"} and choose Report a problem….`}`} />
     );
   } else if (!list.length) {
     body = (
@@ -343,15 +357,15 @@ export default function FailureReportsPanel({ row, display, today, version, repo
       </div>
     );
   }
-  // A design: "Report a failure" (once the items built are read).
+  // A design: "Report a problem" (once the items built are read).
   let designAdd = null;
   if (design && !reports.viewOnly) {
     designAdd = builtError
       ? <InlineError>Couldn't read the items built from this product: {builtError}</InlineError>
-      : <button type="button" className="secondary sm" onClick={addHere} disabled={!built?.length}>Report a failure</button>;
+      : <button type="button" className="secondary sm" onClick={addHere} disabled={!built?.length}>Report a problem</button>;
   } else if (!design && !reports.viewOnly && canAdd) {
     // The same button on a position, a place or an item (a place or an item: which position, first).
-    designAdd = <button type="button" className="secondary sm" onClick={addHere}>Report a failure</button>;
+    designAdd = <button type="button" className="secondary sm" onClick={addHere}>Report a problem</button>;
   }
 
   return (

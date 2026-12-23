@@ -37,7 +37,7 @@ for (const width of [1440, 400]) {
     const field = page.getByTestId("prediction-field");
     await expect(field.getByRole("row", { name: /^Failures in that running time 3\.75 11$/ })).toBeVisible();
     await expect(field.locator(".js-plotly-plot")).toContainText("Predicted");
-    await expect(field.locator(".js-plotly-plot")).toContainText("Failure rate (FIT, per billion hours)");
+    await expect(field.locator(".js-plotly-plot")).toContainText(/Failure rate \(FIT, per ?billion hours\)/);
     // Rates given by hand have no handbook factors and no assembly: no empty columns for them.
     const lines = page.locator(".pred-scroll table");
     await expect(lines.getByRole("columnheader", { name: /^Share/ })).toBeVisible();
@@ -60,4 +60,37 @@ test("every column of a prediction's parts is on the paper", async ({ page, requ
   const [box, last] = await Promise.all([scroll.boundingBox(), scroll.getByRole("columnheader", { name: /^Share/ }).boundingBox()]);
   expect(last.x + last.width).toBeLessThanOrEqual(box.x + box.width + 1);
   await shot(page, "prediction-print");
+});
+
+test("a comparison's address opens on the same comparison in somebody else's browser", async ({ page, browser, request, problems }) => {
+  const rows = [["A", 120], ["A", 340], ["A", 510], ["A", 760], ["B", 900], ["B", 1300], ["B", 1700], ["B", 2100]]
+    .map(([clean, h], i) => `${h},${clean},${i % 4 === 3 ? "taken out" : "leaked"}`).join("\n");
+  const made = await request.post("/api/datasets/paste", { data: { name: `Seal lives ${Date.now()}`, content: `running_hours,clean,how_it_ended\n${rows}` } });
+  expect(made.ok(), await made.text()).toBeTruthy();
+  const id = (await made.json()).id;
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page, `/data/${id}?compare=`);
+  const pick = async (label, option) => {
+    await page.getByRole("combobox", { name: label }).click();
+    await page.getByRole("option", { name: option }).first().click();
+  };
+  await pick(/^Group by/, /^clean/);
+  await pick(/^Failed or still running/, /^how_it_ended/);
+  const taken = page.getByRole("group", { name: /taken out/ });
+  await page.getByRole("radiogroup", { name: "taken out means" }).getByRole("radio", { name: "Still running" }).click();
+  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(page.getByText(/Log-rank p-value/i).first()).toBeVisible();
+  await expect(page).toHaveURL(/compare=clean/);
+  const answer = await page.locator(".cg-card").innerText();
+  // Nothing kept in this browser: the address says it all.
+  const other = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const theirs = await other.newPage();
+  await theirs.goto(page.url());
+  await expect(theirs.getByText(/Log-rank p-value/i).first()).toBeVisible();
+  expect(await theirs.locator(".cg-card").innerText()).toBe(answer);
+  await other.close();
+  // Closed, none of it stays in the address.
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/data/${id}$`));
+  await expectHealthy(page, problems, { label: "a dataset after its comparison is closed" });
 });

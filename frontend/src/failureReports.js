@@ -164,9 +164,11 @@ export function itemText(item) {
 // 12 Oct 2026", or "2 repeat failures since 12 Oct 2026, 1 of the same
 // failure mode". With actions still open it says how many, so a clean record isn't read as the
 // whole fix's doing. `fmt` formats a date.
-export function repeatSentence(check, fmt = (d) => d) {
+export function repeatSentence(check, fmt = (d) => d, today = null) {
   if (!check) return "";
-  const since = check.since ? ` since ${fmt(check.since)}` : "";
+  // Counted from a day that hasn't come (a pump due back on its line): nothing to say yet.
+  if (check.since && today && check.since > today) return `Repeat failures are counted from ${fmt(check.since)}.`;
+  const since = check.since ? ` since ${fmt(check.since)}${check.set ? " (the day set for the check)" : ""}` : "";
   const n = check.repeats || 0;
   const open = check.waiting ? ` ${check.waiting} ${check.waiting === 1 ? "action is" : "actions are"} still open.` : "";
   if (!n) return `No repeat failure at this position${since}.${open}`;
@@ -317,7 +319,9 @@ export function actionWhoText(action, fmt = (d) => d) {
   if (action.status === "done" || action.status === "dropped") {
     const ended = action.ended || {};
     const on = action.status === "done" ? action.done_on || ended.on : ended.on;
-    parts.push(`${action.status}${ended.by ? ` by ${ended.by}` : ""}${on ? `, ${fmt(on)}` : ""}`);
+    // Entered on a later day than it was done: both, so nobody reads it as said at the time.
+    const late = on && ended.on && ended.on > on ? `, recorded ${fmt(ended.on)}` : "";
+    parts.push(`${action.status}${ended.by ? ` by ${ended.by}` : ""}${on ? `, ${fmt(on)}` : ""}${late}`);
   }
   return parts.join(" · ");
 }

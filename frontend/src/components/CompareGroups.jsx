@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { urlAsk } from "../urlAsks.js";
-import { keepCompare, lastCompare } from "../compareMemory.js";
+import { askedCompare, compareParams, keepCompare, lastCompare } from "../compareMemory.js";
 import { droppedText, medianText, readingWindows, windowsAside } from "../compareInspections.js";
 import { Link } from "react-router-dom";
 import Select from "./Select.jsx";
@@ -56,7 +56,7 @@ const HISTORY_FIT = {
   },
 };
 
-export default function CompareGroups({ dataset, splitBy, onClose }) {
+export default function CompareGroups({ dataset, splitBy, onCompared = null, onClose }) {
   const columns = dataset.columns || [];
   const distinct = dataset.profile?.distinct;
   const repeated = dataset.profile?.repeated_units;
@@ -80,7 +80,8 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
   // never counted as failures by default.
   const firstCensor = statusCol || first.censor;
   // Compared before in this tab: the same settings, worked out again as it opens (compareMemory.js).
-  const [kept] = useState(() => lastCompare(dataset.id, columns, splitBy));
+  // A link to a comparison says them itself.
+  const [kept] = useState(() => askedCompare(window.location.search, columns) || lastCompare(dataset.id, columns, splitBy));
   const [timeCol, setTimeCol] = useState(kept ? kept.timeCol : first.time);
   // Failures found at inspections: the age each unit was found failed, beside the one it was last seen working.
   const [endCol, setEndCol] = useState(kept?.endCol ?? (windows?.to || ""));
@@ -139,7 +140,9 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
       setResult(out);
       setReference(out.reference);
       setRan(settings);
-      keepCompare(dataset.id, { timeCol, endCol, groupCol, censorCol, causeCol, entryCol, countCol, status, unit, tau, reference: out.reference });
+      const asked = { timeCol, endCol, groupCol, censorCol, causeCol, entryCol, countCol, status, unit, tau, reference: out.reference };
+      keepCompare(dataset.id, asked);
+      onCompared?.(compareParams(asked));
       // On a phone the answer comes first, above the settings Compare was pressed under.
       if (window.matchMedia?.(NARROW).matches) card.current?.scrollIntoView({ block: "start" });
     } catch (e) {

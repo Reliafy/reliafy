@@ -45,13 +45,13 @@ test("a failure report handed on: given to somebody, noted, with its analysis, a
 
   await detail(page).getByRole("button", { name: "Give to…" }).click();
   const give = page.getByRole("dialog", { name: /^Give FR-\d+ to someone/ });
-  await expect(give.getByRole("button", { name: "Leave it with nobody" })).toBeDisabled();
+  await expect(give.getByRole("button", { name: "Give it to them" })).toBeDisabled();
   await give.getByRole("textbox", { name: "Who has it next" }).fill("Dev User");
   await give.getByRole("textbox", { name: /What you're asking/ }).fill("Why does it keep losing its seal?");
   await shot(page, "handover-give");
   await give.getByRole("button", { name: "Give it to them" }).click();
   await expect(give).toHaveCount(0);
-  await expect(detail(page)).toContainText("“Why does it keep losing its seal?”");
+  await expect(detail(page).getByTestId("fr-asked")).toHaveText("Why does it keep losing its seal?");
 
   // A note: dated, under the writer's name.
   await fold(page, "Notes").click();
@@ -155,6 +155,7 @@ test("a failure in the history that nobody reported is listed, and reported from
   await open(page, `/asset-register/explorer?arrange=positions&tab=reports&sel=${pump.id}`);
   const missed = page.getByRole("region", { name: "Failed, with no report" });
   await expect(missed).toContainText("Mechanical seal · Leaks at the faces");
+  await expect(missed).toContainText("recorded by Dev User");
   await shot(page, "handover-unreported");
   await missed.getByRole("button", { name: "Report it…" }).click();
   const dialog = page.getByRole("dialog", { name: "New failure report" });
@@ -164,14 +165,20 @@ test("a failure in the history that nobody reported is listed, and reported from
   await expect(dialog).toHaveCount(0);
   await expect(detail(page).locator(".pnl-title")).toContainText("Seal leaked");
   // The browser's Back goes to the list, which no longer has it as missed.
-  await detail(page).getByRole("button", { name: "Back to all reports" }).click();
+  await detail(page).getByRole("button", { name: "Back to the list of reports" }).click();
   await expect(page.getByRole("list", { name: "Failure reports" })).toContainText("Seal leaked");
   await expect(page.getByText("Failed, with no report")).toHaveCount(0);
-  // Opened from the list, the browser's Back returns to it.
+  // Opened from the list, the browser's Back returns to it, with what was changed in the report.
   await page.getByRole("list", { name: "Failure reports" }).getByRole("button", { name: /Seal leaked/ }).click();
-  await expect(detail(page)).toBeVisible();
+  await detail(page).getByRole("button", { name: "Edit…" }).click();
+  const edit = page.getByRole("dialog", { name: /^Edit FR-/ });
+  await expect(edit.getByRole("button", { name: "Move it to another position…" })).toBeVisible();
+  await edit.getByRole("textbox", { name: /What happened/ }).fill("Seal dripping");
+  await expect(edit.getByRole("button", { name: "Move it to another position…" })).toHaveCount(0); // it would lose the words
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toHaveCount(0);
   await page.goBack();
-  await expect(page.getByRole("list", { name: "Failure reports" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Failure reports" })).toContainText("Seal dripping");
 });
 
 test("something to look at isn't a failure until it's confirmed; at 400 px nothing scrolls sideways", async ({ page, request, problems }) => {
@@ -181,19 +188,55 @@ test("something to look at isn't a failure until it's confirmed; at 400 px nothi
   await postOk(request, `${M}/failure-reports/${fr.id}/actions`, {
     what: "Check the guard bolts", owner: "Alex Reid", work_order_ref: `https://files.example.com/${"y".repeat(90)}`,
   });
+  await postOk(request, `${M}/failure-reports/${fr.id}/actions`, { what: "Listen to it with the guard off", owner: "Dev User", due: daysAgo(-3) });
   await page.setViewportSize({ width: 400, height: 860 });
   await openReport(page, seal, fr.id);
   await expect(detail(page)).toContainText("Something to look at.");
+  // What's yours to do is at the top, with its button; somebody else's stays in the table.
+  const own = detail(page).getByTestId("fr-own");
+  await expect(own).toContainText("Listen to it with the guard off");
+  await expect(own).not.toContainText("Check the guard bolts");
+  await own.getByRole("button", { name: "Done…" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Listen to it with the guard off");
+  await page.keyboard.press("Escape");
   await fits(page, 400);
   await shot(page, "handover-phone", { fullPage: true });
   await detail(page).getByRole("button", { name: "Give to…" }).click();
   await fits(page, 400);
   await shot(page, "handover-phone-give");
-  await page.keyboard.press("Escape");
+  // A long question is read whole, and can be put right without starting again.
+  const give = page.getByRole("dialog", { name: /to someone$/ });
+  const question = "Is it safe to keep it running with this rattle over the weekend, or should somebody look at it with the guard off first?";
+  await give.getByRole("textbox", { name: "Who has it next" }).fill("Robin Vale");
+  await give.getByRole("textbox", { name: /What you're asking/ }).fill(question);
+  await give.getByRole("button", { name: "Give it to them" }).click();
+  const asked = detail(page).getByTestId("fr-asked");
+  await expect(asked).toHaveText(question);
+  const box = await asked.boundingBox();
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(400);
+  await fits(page, 400);
+  await shot(page, "handover-phone-asked");
+  await detail(page).getByRole("button", { name: "Give to…" }).click();
+  await expect(give.getByRole("textbox", { name: "Who has it next" })).toHaveValue("Robin Vale");
+  await expect(give.getByRole("button", { name: "Save" })).toBeDisabled();
+  await give.getByRole("textbox", { name: /What you're asking/ }).fill(`${question} Today, please.`);
+  await give.getByRole("button", { name: "Save" }).click();
+  await expect(asked).toHaveText(`${question} Today, please.`);
+  await expect(detail(page).locator(".fr-history")).toContainText(`Changed what Robin Vale is asked: ${question} Today, please.`);
   await detail(page).getByRole("button", { name: "It was a failure" }).click();
   await expect(said(page)).toHaveText("It counts as a failure now.");
   await expect(detail(page)).not.toContainText("Something to look at.");
   await expectHealthy(page, problems, { label: "a report to look at, at 400 px", root: ".tx-detail" });
+  // Back to the list, a report opened from it, then "‹ Explorer": the tree itself, not this page again.
+  await detail(page).getByRole("button", { name: /^(‹ )?Back/ }).click();
+  await page.getByRole("list", { name: "Failure reports" }).getByRole("button", { name: /Rattle at the guard/ }).click();
+  await expect(detail(page)).toBeVisible();
+  await detail(page).getByRole("button", { name: /^(‹ )?Back/ }).click();
+  await expect(page.getByRole("list", { name: "Failure reports" })).toBeVisible();
+  await page.getByRole("button", { name: "‹ Explorer" }).click();
+  await expect(page.getByPlaceholder("Filter: name, tag, item, serial")).toBeVisible();
+  await expect(page.getByRole("button", { name: "‹ Explorer" })).toHaveCount(0);
   await open(page, `/asset-register/failure-reports/${fr.id}/print`);
   await fits(page, 400);
 });

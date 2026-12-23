@@ -26,7 +26,7 @@ export function withFact(given, user, fmt = (d) => d) {
   const who = isMe(given.name, user, given.uid) ? "You" : given.name;
   return {
     value: given.due ? `${who}, by ${fmt(given.due)}` : who,
-    bound: [given.note && `“${given.note}”`, `given by ${given.by || "someone"}, ${fmt(given.on)}`].filter(Boolean).join(" · "),
+    bound: `given by ${given.by || "someone"}, ${fmt(given.on)}`,
   };
 }
 
@@ -87,6 +87,7 @@ export function ownPart(report, user) {
   if (isMe(report.investigation?.by, user)) parts.push("recorded the cause");
   const done = (report.actions || []).filter((a) => a.status === "done" && (isMe(a.owner, user) || isMe(a.ended?.by, user))).length;
   if (done) parts.push(`did ${formatCount(done)} ${done === 1 ? "action" : "actions"}`);
+  if (isMe(report.verification?.by, user)) parts.push("checked the fix");
   return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0] || "";
 }
 
@@ -124,4 +125,22 @@ export const leavesApp = (url) => /^https?:\/\//i.test(url || "");
 export function sinceDays(check, today) {
   const n = check?.since && today ? Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${check.since}T00:00:00Z`)) / 86400000) : 0;
   return n > 0 ? `${formatCount(n)} ${n === 1 ? "day" : "days"}` : "";
+}
+
+// Whether anything was recorded at a stage of the loop, for its step on the report.
+export function workRecorded(report, stage) {
+  if (stage === "investigating") {
+    const inv = report.investigation;
+    return !!(inv && (inv.notes || inv.root_cause || (inv.whys || []).length)) || (report.links || []).length > 0;
+  }
+  if (stage === "corrective_action") return (report.actions || []).length > 0;
+  if (stage === "verifying") return !!report.verification;
+  return true;
+}
+
+// What "Give to…" opens with: a hand-over you're correcting is filled in as it stands. One that's
+// with you is empty, since what you ask next is a question of your own.
+export function giveStart(given, user) {
+  if (!given?.name || isMe(given.name, user, given.uid)) return { to: { name: "", uid: null }, note: "", due: "" };
+  return { to: { name: given.name, uid: given.uid || null }, note: given.note || "", due: given.due || "" };
 }

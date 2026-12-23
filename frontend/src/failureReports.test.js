@@ -55,6 +55,12 @@ test("the words: consequence, item line, repeat check, sign-off", () => {
     "No repeat failure at this position since 2026-10-12.");
   assert.equal(repeatSentence({ since: "2026-10-12", repeats: 2, same_mode_repeats: 1, latest: "2026-10-30" }, (d) => `[${d}]`),
     "2 repeat failures at this position since [2026-10-12], 1 of the same failure mode.");
+  assert.equal(repeatSentence({ since: "2026-10-12", set: true, repeats: 0, same_mode_repeats: 0 }),
+    "No repeat failure at this position since 2026-10-12 (the day set for the check).");
+  // Counted from a day still to come: no clean record to report yet.
+  const later = { since: "2027-02-12", repeats: 0, same_mode_repeats: 0 };
+  assert.equal(repeatSentence(later, (d) => d, "2027-01-20"), "Repeat failures are counted from 2027-02-12.");
+  assert.equal(repeatSentence(later, (d) => d, "2027-02-13"), "No repeat failure at this position since 2027-02-12.");
   assert.equal(repeatSentence({ since: null, repeats: 1, same_mode_repeats: 0 }), "1 repeat failure at this position, none of the same failure mode.");
   assert.equal(signOffText("Closed", { on: "2026-10-12", by: "Sam", note: "Seal replaced" }, (d) => d), "Closed on 2026-10-12 by Sam: Seal replaced");
   assert.equal(signOffText("Rejected", { on: "2026-10-12", by: "", note: "" }), "Rejected on 2026-10-12");
@@ -224,6 +230,8 @@ test("who added an action and who finished it", () => {
   const added = { on: "2026-12-01", by: "Ana" };
   assert.equal(actionWhoText({ status: "open", added, ended: null }), "added by Ana");
   assert.equal(actionWhoText({ status: "done", done_on: "2026-12-12", added, ended: { on: "2026-12-13", by: "Ben", status: "done" } }),
+    "added by Ana · done by Ben, 2026-12-12, recorded 2026-12-13");
+  assert.equal(actionWhoText({ status: "done", done_on: "2026-12-12", added, ended: { on: "2026-12-12", by: "Ben", status: "done" } }),
     "added by Ana · done by Ben, 2026-12-12");
   assert.equal(actionWhoText({ status: "dropped", added, ended: { on: "2026-12-13", by: "Cy", status: "dropped" } }, (d) => `[${d}]`),
     "added by Ana · dropped by Cy, [2026-12-13]");

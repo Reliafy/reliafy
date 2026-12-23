@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  attachAsk, checkPlanText, closingText, isMe, leavesApp, ownPart, positionPath, shortPath, sinceDays, whoDidWhat, withFact, youOr,
+  attachAsk, checkPlanText, closingText, giveStart, isMe, leavesApp, ownPart, positionPath, shortPath, sinceDays, whoDidWhat, withFact, workRecorded, youOr,
 } from "./reportHandover.js";
 
 const LEE = { uid: "u-lee", displayName: "Lee Carter", email: "lee@example.com" };
@@ -19,10 +19,10 @@ test("a name on a report is the person signed in by uid when picked from the tea
   assert.equal(youOr("Alex", LEE), "Alex");
 });
 
-test("who has it: you or their name, by when, what's asked and who asked", () => {
+test("who has it: you or their name, by when, and who asked (the question is a card of its own, in full)", () => {
   assert.deepEqual(withFact(null, LEE), { value: "Nobody yet", bound: null });
   assert.deepEqual(withFact({ name: "Lee Carter", due: "2027-01-22", note: "Sign it off?", by: "Alex", on: "2027-01-19" }, LEE),
-    { value: "You, by 2027-01-22", bound: "“Sign it off?” · given by Alex, 2027-01-19" });
+    { value: "You, by 2027-01-22", bound: "given by Alex, 2027-01-19" });
   assert.deepEqual(withFact({ name: "Robin", on: "2027-01-19" }, LEE), { value: "Robin", bound: "given by someone, 2027-01-19" });
 });
 
@@ -83,10 +83,10 @@ test("who did what, in the order it's done, with the day the work was done and n
 
 test("the person signing off is told what of it they did themselves", () => {
   const alex = { uid: "a", displayName: "Alex Reid" };
-  assert.equal(ownPart(REPORT, alex), "did 1 action");
+  assert.equal(ownPart(REPORT, alex), "did 1 action and checked the fix");
   assert.equal(ownPart(REPORT, LEE), "");
   assert.equal(ownPart(REPORT, { uid: "j", displayName: "Jo Mason" }), "reported it");
-  assert.equal(ownPart({ ...REPORT, found_by: "Alex Reid", investigation: { by: "Alex Reid" } }, alex), "reported it, recorded the cause and did 1 action");
+  assert.equal(ownPart({ ...REPORT, found_by: "Alex Reid", investigation: { by: "Alex Reid" }, verification: null }, alex), "reported it, recorded the cause and did 1 action");
 });
 
 test("how long the closed ones took", () => {
@@ -107,4 +107,20 @@ test("an address pasted to attach, or words to look for", () => {
   assert.deepEqual(attachAsk("seal life", at), { url: null, q: "seal life" });
   assert.equal(leavesApp("https://files.example.com/a.pdf"), true);
   assert.equal(leavesApp("/models/m1"), false);
+});
+
+test("Give to… opens on the hand-over as it stands, to put right; one that's with you starts empty", () => {
+  const given = { name: "Robin Vale", uid: "u-robin", note: "Is it running dry?", due: "2027-01-22" };
+  assert.deepEqual(giveStart(given, LEE), { to: { name: "Robin Vale", uid: "u-robin" }, note: "Is it running dry?", due: "2027-01-22" });
+  const empty = { to: { name: "", uid: null }, note: "", due: "" };
+  assert.deepEqual(giveStart({ ...given, name: "Lee Carter", uid: LEE.uid }, LEE), empty);
+  assert.deepEqual(giveStart(null, LEE), empty);
+});
+
+test("a stage is done when something was recorded at it, not because the report was closed past it", () => {
+  const closed = { status: "closed", investigation: null, links: [], actions: [], verification: null };
+  assert.deepEqual(["reported", "investigating", "corrective_action", "verifying"].map((s) => workRecorded(closed, s)), [true, false, false, false]);
+  const worked = { investigation: { root_cause: "Runs dry" }, actions: [{ id: "a" }], verification: { result: "worked" } };
+  assert.ok(["investigating", "corrective_action", "verifying"].every((s) => workRecorded(worked, s)));
+  assert.ok(workRecorded({ investigation: {}, links: [{ id: "l" }] }, "investigating"));
 });

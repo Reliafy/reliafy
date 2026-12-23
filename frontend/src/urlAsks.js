@@ -10,7 +10,7 @@
 //   Repairable model   ?next=<hours>                            Calculator › From now on, worked out
 //                      ?repair=<$>&overhaul=<$>                 Plan ahead › Overhaul interval, worked out
 //                      ?testing=<$>&fixing=<$>&in_use=<$>       Plan ahead › Release time, worked out
-//   Dataset            ?compare=<column>&run=1                  Compare groups, worked out
+//   Dataset            ?compare=<column>&run=1                  Compare groups, worked out (its other settings: compareMemory.js)
 //   New model          ?mode=params&failures=11&hours=9100000   a constant rate from failures in a running time
 //                      ?dataset=<id>&dist=weibull&how=MPP&points=Median   that data, that fit method (fitMethods.js)
 //   Life model         ?calc=time                               Calculator on Time at reliability

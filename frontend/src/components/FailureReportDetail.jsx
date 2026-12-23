@@ -8,7 +8,7 @@ import {
   STATUSES, canMoveTo, closeBlock, consequenceLabel, fmtWhen, historyRows, isOpen, itemText, lifeDataText, reportLink, resultLabel, rootCauseLabel,
   signOffText, stageOf, statusLabel,
 } from "../failureReports.js";
-import { positionPath, withFact } from "../reportHandover.js";
+import { isMe, positionPath, withFact, workRecorded } from "../reportHandover.js";
 import { useAuth } from "../AuthProvider.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import MaintenancePhotos from "./MaintenancePhotos.jsx";
@@ -61,13 +61,16 @@ function Fold({ id, title, summary, open, onToggle, children, className = "" }) 
 // The loop as steps: the stage it's at is marked; an open report can be moved
 // to any other open stage by its step (Closed goes through the Close card);
 // a closed or rejected one back into the loop (a reopen, asked first).
-function Stepper({ status, onMove, busy }) {
+// A step passed is marked done when something was recorded at it (workRecorded): a report closed
+// straight from Reported didn't have its cause found or its fix checked.
+function Stepper({ report, onMove, busy }) {
+  const status = report.status;
   const at = STATUSES.indexOf(status);
   return (
     <ol className="fr-steps" aria-label="Stage">
       {STATUSES.map((s, i) => {
         const can = s !== "closed" && canMoveTo(status, s);
-        const cls = ["fr-step", s === status ? "current" : "", at >= 0 && i < at ? "done" : ""].filter(Boolean).join(" ");
+        const cls = ["fr-step", s === status ? "current" : "", at >= 0 && i < at && workRecorded(report, s) ? "done" : ""].filter(Boolean).join(" ");
         return (
           <li key={s} className={cls}>
             {can ? (
@@ -87,7 +90,10 @@ function Stepper({ status, onMove, busy }) {
 
 export default function FailureReportDetail({ id, today, viewOnly, onBack, onStatusChanged }) {
   const confirm = useConfirm();
-  const { user } = useAuth();
+  const { user: signedIn } = useAuth();
+  // The name the server records what you do under (`you`): the sign-off, and what's yours, go by it.
+  const [you, setYou] = useState("");
+  const user = signedIn && you ? { ...signedIn, displayName: you } : signedIn;
   const [report, setReport] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -103,7 +109,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
 
   const load = useCallback(() => {
     setError(null);
-    return getFailureReport(id).then(setReport).catch((e) => setError(e.message));
+    return getFailureReport(id).then((r) => { setYou(r.you || ""); setReport(r); }).catch((e) => setError(e.message));
   }, [id]);
   useEffect(() => {
     setReport(null);
@@ -167,7 +173,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
   // A wide Panel in place of the list (a sheet on a phone): × (‹ Back on a phone) and Esc go back to
   // the list.
   const mode = panelMode({ phone, expanded: true });
-  const frame = { mode, legacyClass: "", className: "fr-detail", kind: "Failure report", onClose: onBack, closeLabel: "Back to all reports" };
+  const frame = { mode, legacyClass: "", className: "fr-detail", kind: "Failure report", onClose: onBack, closeLabel: "Back to the list of reports" };
   if (error) {
     return (
       <Panel {...frame} ariaLabel="Failure report">
@@ -220,6 +226,8 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
       </span>
     ) : null;
   const fm = report.failure_mode;
+  // What's yours to do comes first, not three screens down among everyone's.
+  const ownActions = actions.filter((a) => a.status === "open" && isMe(a.owner, user, a.owner_uid));
 
   return (
     <Panel {...frame} busy={busy} ariaLabel={`Failure report ${report.label}`} where={p.name || ""}
@@ -247,8 +255,28 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
              report.duplicates?.length > 0 && { key: "also", label: "Also reported as", value: report.duplicates.map((d, i) => (
                <span key={d.id}>{i > 0 && ", "}<Link to={reportLink(d)}>{d.label} {d.title}</Link>{d.found_by ? ` (${d.found_by})` : ""}</span>)) },
            ].filter(Boolean)}>
-      <Stepper status={report.status} onMove={move} busy={busy || !!viewOnly} />
+      <Stepper report={report} onMove={move} busy={busy || !!viewOnly} />
       {viewOnly && <p className="text-muted">{viewOnly}</p>}
+      {open && report.with?.note && (
+        <Panel.Section className="fr-card" title={isMe(report.with.name, user, report.with.uid) ? "What you're asked" : `What ${report.with.name} is asked`} fold={false}>
+          <p className="fr-pre m-0" data-testid="fr-asked">{report.with.note}</p>
+        </Panel.Section>
+      )}
+      {editable && ownActions.length > 0 && (
+        <Panel.Section className="fr-card" title={ownActions.length === 1 ? "Your action" : "Your actions"} fold={false}>
+          <ul className="fr-links" data-testid="fr-own">
+            {ownActions.map((a) => (
+              <li key={a.id} className="cluster flex-nowrap items-baseline justify-between gap-3">
+                <div className="fr-ref">
+                  <span className="fr-pre">{a.what}</span>
+                  {a.due && <div className={a.due < today ? "maint-overdue sm" : "text-muted sm"}>by {fmtDate(a.due)}</div>}
+                </div>
+                <Button variant="secondary" size="sm" disabled={busy} onClick={() => setDialog({ what: "done", action: a })}>Done…</Button>
+              </li>
+            ))}
+          </ul>
+        </Panel.Section>
+      )}
       {report.to_look_at && (
         <Panel.Section className="fr-card">
           <p className="m-0"><strong>Something to look at.</strong> It isn't counted as a failure unless it's confirmed as one.</p>
@@ -338,9 +366,10 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
 
       {dialog?.what === "edit" && (
         <NewFailureReportModal positionId={p.id} positionName={positionPath(p)} today={today} report={report}
+                               onMove={() => setDialog({ what: "move" })}
                                onClose={() => setDialog(null)} onDone={(view) => saved(view, "Saved.")} />
       )}
-      {dialog?.what === "give" && <GiveModal report={report} today={today} members={members} onClose={() => setDialog(null)} onDone={saved} />}
+      {dialog?.what === "give" && <GiveModal report={report} user={user} today={today} members={members} onClose={() => setDialog(null)} onDone={saved} />}
       {dialog?.what === "move" && (
         <MoveModal report={report} onClose={() => setDialog(null)} onDone={(view, text) => { saved(view, text); onStatusChanged?.(); }} />
       )}
