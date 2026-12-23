@@ -32,7 +32,7 @@ import QuantityInput from "../../../components/ui/QuantityInput.jsx";
 import Callout from "../../../components/ui/Callout.jsx";
 import { ProLink } from "../../../components/ui/ProPrompt.jsx";
 import { savedOn } from "./availabilityText.js";
-import ReportTime from "./ReportTime.jsx";
+import ReportTime, { useReportTime } from "./ReportTime.jsx";
 import { sameAtAnyTime } from "../../../oneShot.js";
 import { AvailabilityUpgrade } from "./SimulationActions.jsx";
 import { AvailabilityView } from "./AvailabilityView.jsx";
@@ -143,6 +143,8 @@ export default function RbdCalculator({
   // failure). A non-repairable diagram has the reliability only. Each view keeps its own result.
   const [view, setView] = useState("availability");
   const relView = !graph.repairable || view === "reliability";
+  const timed = !graph.repairable && !sameAtAnyTime(graph.nodes);
+  const [reportTime, setReportTime] = useReportTime(timed ? rbdId : null, result);
   const viewRef = useRef(view);
   viewRef.current = view;
   const stash = useRef({});
@@ -577,6 +579,9 @@ export default function RbdCalculator({
           action={action}
         />
       )}
+      {timed && (
+        <ReportTime before rbdId={rbdId} unit={graph.unit} result={stale ? null : result} kept={reportTime} onKept={setReportTime} />
+      )}
 
       {relView && asOf && (
         <div className="rbd-asof stack">
@@ -756,8 +761,8 @@ export default function RbdCalculator({
           ranking={phase === "calculating"}
         />
       )}
-      {result && !stale && result.kind !== "repairable" && !graph.repairable && rbdId && !result.any_time && (
-        <ReportTime rbdId={rbdId} unit={graph.unit} result={result} />
+      {result && !stale && result.kind !== "repairable" && timed && (
+        <ReportTime rbdId={rbdId} unit={graph.unit} result={result} kept={reportTime} onKept={setReportTime} />
       )}
       {result && !stale && result.kind !== "repairable" && !graph.repairable && (
         <RbdProduction graph={graph} t={evalT === "" ? null : Number(evalT)} onProduction={onProduction} />

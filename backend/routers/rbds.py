@@ -19,6 +19,7 @@ from backend.services import import_guard
 from backend.services import rbd_import
 from backend.services import rbd_standby
 from backend.services import rbds as rbds_service
+from backend.services import reports as reports_service
 from backend.services import samples as samples_service
 from backend.services import access as access_service
 from backend.services import shares as shares_service
@@ -377,11 +378,14 @@ def _remember_calc(session, ctx: AccessCtx, rbd_id: str, graph: dict, evaluate_a
                    only_if_none: bool = False) -> None:
     """A non-repairable diagram calculated (or saved) as saved, by someone who may edit it: keep the
     time and band, so its shared page and report sections show it at that time, and who kept it.
-    ``only_if_none`` (a Calculate): only when none is kept yet, so a later Calculate never moves what a
-    shared report shows without a save or "Use for shared pages and reports"."""
+    ``only_if_none`` (a Calculate): only when none is kept yet. A diagram that has a public link, or is in a
+    report, keeps the time it has (none included) either way: what somebody was sent changes only when
+    "Show … on shared pages" is pressed (:func:`set_rbd_calc`)."""
     try:
         doc = session.rbds.find_one({"_id": rbd_id})
         if doc is None or not access_service.can_write(ctx, doc.get("owner_id")) or not matches_saved(doc, graph):
+            return
+        if any(reports_service.shown_on(session, "rbds", doc).values()):
             return
         rbds_service.remember_calc(session, doc, evaluate_at, band, by=access_service.editor_of(ctx).get("name"),
                                    only_if_none=only_if_none)
@@ -401,14 +405,15 @@ def _shared_graph(session, ctx: AccessCtx, rbd: Rbd) -> tuple[dict, dict]:
 @router.get("/rbds/{rbd_id}/calc")
 def get_rbd_calc(rbd_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
     """The time (and band) the diagram's shared pages and report sections show it at, and who kept
-    it: ``{"evaluate_at", "band", "set_by", "set_at"}`` (None each when not kept). An availability
-    diagram has no time to keep: ``availability`` says whether its page has figures to show ("kept",
-    "changed" since they were calculated, or "none")."""
+    it: ``{"evaluate_at", "band", "set_by", "set_at"}`` (None each when not kept), and ``shared``,
+    how many public links and reports show it at that time. An availability diagram has no time to
+    keep: ``availability`` says whether its page has figures to show ("kept", "changed" since they
+    were calculated, or "none")."""
     rbd, _ = access_service.fetch_readable(session, "rbds", Rbd, rbd_id, ctx)
     if rbd is None or rbd.id in ctx.hidden:
         return JSONResponse(status_code=404, content={"detail": "RBD not found."})
     doc = session.rbds.find_one({"_id": rbd_id})
-    kept = rbds_service.saved_calc(doc)
+    kept = {**rbds_service.saved_calc(doc), "shared": reports_service.shown_on(session, "rbds", doc)}
     if (rbd.graph or {}).get("repairable"):
         graph, models = _shared_graph(session, ctx, rbd)
         kept = {**kept, "availability": rbds_service.availability_kept(doc, graph, models)}
@@ -431,7 +436,7 @@ def set_rbd_calc(
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
     """Use a time (and band) for the saved diagram's shared pages and report sections (non-repairable):
-    the Calculator's "Use for shared pages and reports". Kept with who set it and when."""
+    the Calculator's "Show … on shared pages". Kept with who set it and when."""
     rbd, _ = access_service.fetch_readable(session, "rbds", Rbd, rbd_id, ctx)
     if rbd is None or rbd.id in ctx.hidden:
         return JSONResponse(status_code=404, content={"detail": "RBD not found."})
@@ -447,7 +452,8 @@ def set_rbd_calc(
                                                                 "diagram's unit."})
     doc = session.rbds.find_one({"_id": rbd_id})
     rbds_service.remember_calc(session, doc, evaluate_at, _saved_band(band), by=access_service.editor_of(ctx).get("name"))
-    return JSONResponse(content=rbds_service.saved_calc(session.rbds.find_one({"_id": rbd_id}, {"calc": 1})))
+    return JSONResponse(content={**rbds_service.saved_calc(session.rbds.find_one({"_id": rbd_id}, {"calc": 1})),
+                                 "shared": reports_service.shown_on(session, "rbds", doc)})
 
 
 def _saved_band(band) -> dict | None:

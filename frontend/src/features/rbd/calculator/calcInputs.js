@@ -108,8 +108,17 @@ export function exactAt(x, y, xq) {
   return null;
 }
 
+// Whether somebody may already be reading a diagram: it has a public link, or is in a report.
+export const isShown = (kept) => (kept?.shared?.links || 0) + (kept?.shared?.reports || 0) > 0;
+
+// Where they read it: "1 public link and 2 reports".
+export function shownOn({ links = 0, reports = 0 } = {}) {
+  const n = (count, one) => (count ? `${count} ${one}${count === 1 ? "" : "s"}` : null);
+  return [n(links, "public link"), n(reports, "report")].filter(Boolean).join(" and ");
+}
+
 // The line under a saved non-repairable diagram's result: the time its shared pages and report
-// sections show it at, and who kept it (MGR-J11: a Calculate never moves it on its own). ``kept`` is
+// sections show it at, and who kept it (a Calculate never moves it on its own). ``kept`` is
 // GET /rbds/{id}/calc; ``unit`` the diagram's; ``when`` formats the kept date.
 export function reportTimeText(kept, unit, when = (iso) => iso, network = false) {
   const u = unitInText(unit || "");

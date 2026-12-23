@@ -1042,8 +1042,8 @@ def remember_calc(db, doc: dict, evaluate_at, band, by: str | None = None, only_
     """Keep the time (and band) shared pages and reports show the saved diagram at, when it changed;
     True when it was written. A time is needed: one with no time (the page's own Calculate on
     opening, or a plain Calculate with "Running time" left automatic) keeps what was kept.
-    ``only_if_none``: only when no time is kept yet (a Calculate: a later one never moves the time a
-    shared report already shows; a save or "Use for shared pages and reports" does, and says who)."""
+    ``only_if_none``: only when no time is kept yet (a Calculate: a later one never moves it; a save or
+    "Show … on shared pages" does, and says who)."""
     t = (float(evaluate_at) if isinstance(evaluate_at, (int, float)) and not isinstance(evaluate_at, bool)
          and math.isfinite(evaluate_at) and evaluate_at > 0 else None)
     if t is None:

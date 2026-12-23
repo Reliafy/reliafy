@@ -379,7 +379,7 @@ export function getRbdCalc(id) {
   return request(`/api/rbds/${id}/calc`);
 }
 
-// "Use for shared pages and reports": keep this time (and band) for them.
+// "Show … on shared pages": keep this time (and band) for them.
 export function setRbdCalc(id, evaluateAt, band = null) {
   return request(`/api/rbds/${id}/calc`, {
     method: "PUT",

@@ -409,12 +409,21 @@ the box holds the automatic time), a note above the table says so, with a
 **Rank at** button that ranks the components at the time in the box.
 
 A saved diagram's shared pages and report sections show it at one time, kept
-with the diagram. Under the result, a line says which time that is and who
-kept it ("Shared pages and reports show this diagram at 2,000 hours"). The
-first time you calculate at a typed **Running time** sets it; after that a
-Calculate never moves it on its own, so a colleague's look at another time
-doesn't change a report a customer already has. To move it, press **Use …
-for shared pages and reports** on that line.
+with the diagram. The first time you calculate at a typed **Running time**
+sets it, and a line under the result says which time that is and who kept it
+("Shared pages and reports show this diagram at 2,000 hours").
+
+Once the diagram has a public link, or is in a report, somebody may already be
+reading it, so calculating or saving never changes that time. A note beside
+**Running time** says so before you press Calculate: "On 1 public link and 2
+reports. Shared pages and reports show this diagram at 2,000 hours." To move
+it, calculate at the time you want, then press **Show … on shared pages** in
+that note. **Share** shows the same time, and changes it there too, before or
+after you make a link. A report's section with a time of its own keeps its own.
+
+With a target for that time on the **Targets** or **Design** tab, the answer
+says whether it's met and by how many percentage points, and the chart has a
+line at it.
 
 With **Confidence band** on, the MTTF, B-lives and design life each get a
 one-sided lower bound under the value ("≥ 1,880 hours · 90% one-sided": at

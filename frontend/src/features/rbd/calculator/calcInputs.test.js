@@ -2,7 +2,7 @@
 // the horizon's presets and words.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { autoWindowText, covNodesOf, currentStatePayload, exactAt, reportTimeText, presetAt, stateBlocksOf, windowLabelOf, WINDOW_PRESETS, presetChip } from "./calcInputs.js";
+import { autoWindowText, covNodesOf, currentStatePayload, exactAt, isShown, reportTimeText, shownOn, presetAt, stateBlocksOf, windowLabelOf, WINDOW_PRESETS, presetChip } from "./calcInputs.js";
 
 const life = { kind: "life", distribution: "Weibull" };
 const node = (id, data = {}, type = "component") => ({ id, type, data: { label: id.toUpperCase(), ...data } });
@@ -90,4 +90,12 @@ test("a horizon preset says its length in the diagram's own unit", () => {
   assert.deepEqual(chips(1, "hours"), ["1 month (730 h)", "1 year (8,760 h)", "5 years (43,800 h)"]);
   assert.deepEqual(chips(24, "days"), ["1 month (30.4 days)", "1 year (365 days)", "5 years (1,825 days)"]);
   assert.deepEqual(chips(8760, "years").slice(1), ["1 year", "5 years"]);
+});
+
+test("where a diagram is already being read: its links and the reports it's in", () => {
+  assert.equal(shownOn({ links: 1, reports: 2 }), "1 public link and 2 reports");
+  assert.equal(shownOn({ links: 0, reports: 1 }), "1 report");
+  assert.equal(isShown({ evaluate_at: 2000, shared: { links: 0, reports: 1 } }), true);
+  assert.equal(isShown({ evaluate_at: 2000, shared: { links: 0, reports: 0 } }), false);
+  assert.equal(isShown(null), false);
 });
