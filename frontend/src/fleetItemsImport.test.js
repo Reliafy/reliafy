@@ -4,7 +4,7 @@ import {
   MAX_ITEMS, capBlock, targets, unitTotal,
   calendarUnit, guessAgeUnit, guessMapping, hasHeader, mergeItems, patchSelected, readBlock, readDate, readItems,
   readNumber, removeSelected, sniffDelimiter, splitRows, summary, unitFactor,
-  ADD_TO_NAME, leftOutText, mapColumn,
+  ADD_TO_NAME, LATER_NOTE, leftOutText, mapColumn,
 } from "./fleetItemsImport.js";
 
 const TODAY = Date.UTC(2026, 10, 12); // 12 Nov 2026
@@ -100,6 +100,17 @@ test("a replacement date gives the age at the item's usage rate, and its time in
   assert.equal(days.items[0].current_use, 10);
   const none = readItems([["S1", "2026-11-02"]], ["name", "last_replaced"], { modelUnit: "Cycles", today: TODAY });
   assert.equal(none.skipped[0].why, "an age from a date needs the usage per period set first");
+});
+
+test("units that enter service later are left out, and why is said", () => {
+  const block = readBlock("Batch\tUnits\tIn service from\nDelivery 1\t8\t2026-10-01\nDelivery 2\t8\t2027-01-01\nDelivery 3\t8\t1 Apr 2027");
+  assert.deepEqual(block.mapping, ["name", "count", "last_replaced"]);
+  assert.match(targets().find((t) => t.key === "last_replaced").label, /^In service since/);
+  const out = readItems(block.rows, block.mapping, { modelUnit: "Hours", defaultRate: 125, periodLabel: "months", today: TODAY });
+  assert.equal(out.items.length, 1);
+  assert.deepEqual(out.skipped, [{ row: 3, why: "its date, 1 Jan 2027, is after today" }, { row: 4, why: "its date, 1 Apr 2027, is after today" }]);
+  assert.ok(out.notes.includes(LATER_NOTE));
+  assert.match(LATER_NOTE, /every item from its first day/);
 });
 
 test("covariate levels are matched to the model's, numbers read as numbers", () => {

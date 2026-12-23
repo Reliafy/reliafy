@@ -168,11 +168,13 @@ date, horizon and period, how failures were counted, and when it was exported.
      unit is taken: a row of the data with a count (say 450 units still running
      at 6 months) becomes one item for 450 **Units**, and when there are more
      ages than a forecast's 500 rows, units of close ages share a row at their
-     average age, and the preview says so.
+     average age, and the preview says so. They are the units the model was fitted to:
+     when its life came from another fleet's records, add your own instead.
    - **Paste from Excel** — copy the rows (a name and an age; a header row is
      optional) and paste them in. Columns are matched by their headers, and you
-     can change each one: name, current use, the date it was last replaced
-     (turned into an age at the usage rate), its own rate, **Units (count)** for a
+     can change each one: name, current use, the date it went into service or
+     was last replaced (turned into an age at the usage rate; a date after today is
+     left out, as a forecast counts every item from its first day), its own rate, **Units (count)** for a
      batch (a column headed Units, Qty or Count is matched to it), and for a
      regression model its covariates. A column with no place, such as a site, is
      named under the list as not kept; **Add to the name** puts it after each

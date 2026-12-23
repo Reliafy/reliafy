@@ -4,10 +4,13 @@
 // out. Pure, so `node --test src/` covers it (FleetItemsImport.jsx is the panel).
 
 import { CONVERTIBLE_UNITS, guessUnit, timeUnitOf } from "./datasetGuess.js";
+import { dayText } from "./dates.js";
 import { formatDecimals, roundSig } from "./format.js";
 
 export const MAX_ITEMS = 500; // a fleet's limit on rows (backend/services/fleet.py)
 export const ROWS_NOTE = `A forecast holds ${MAX_ITEMS} rows: identical units can share one, with a Units column.`;
+// Units that arrive during the forecast can't be told to it: said where their rows are left out.
+export const LATER_NOTE = "A forecast counts every item from its first day, so a unit that enters service later can't be added with its date.";
 export const MAX_UNITS = 20000; // and on units across every row (an item's count)
 
 // Hours in one of each calendar unit, to convert ages typed in another.
@@ -106,7 +109,7 @@ export function readDate(cell) {
 const NAME_RE = /^(name|id|unit|units|unit id|serial|serial no|serial number|s n|sn|asset|asset id|asset tag|item|item id|tag|tag no|equipment|equipment id|pump|truck|machine|position|system|description|fleet no)\b/;
 const AGE_RE = /\b(age|current|use|used|hours?|hrs?|running|run|operating|km|kms|miles?|cycles?|starts?|life|time|odometer|meter|reading)\b/;
 const RATE_RE = /\b(rate|per (day|week|month|quarter|year)|a (day|week|month|quarter|year)|usage|utili[sz]ation|duty)\b/;
-const DATE_RE = /\b(date|replaced|installed|fitted|changed|in service|commissioned|since)\b/;
+const DATE_RE = /\b(date|replaced|installed|fitted|changed|in service|commissioned|delivered|delivery|since)\b/;
 const NEXT_SERVICE_RE = /\b(next service|service due|due at|next overhaul|next pm)\b/;
 const IN_SERVICE_RE = /\b(in service|time in service|service (months?|periods?))\b/;
 // How many identical units a row stands for ("Units", "Qty", "Count", "Drives").
@@ -130,7 +133,7 @@ export function targets({ fields = [], repairable = false, warranty = false } = 
     // be one of the model's systems, whose own history the forecast uses.
     ...(repairable ? [] : [{ key: ADD_TO_NAME, label: "Add to the name", many: true }]),
     { key: "current_use", label: "Current use (age)" },
-    { key: "last_replaced", label: "Last replaced (date)" },
+    { key: "last_replaced", label: "In service since, or last replaced (date)" },
     { key: "rate", label: "Own usage rate" },
     { key: "count", label: "Units (count)" },
     ...(warranty ? [{ key: "service_periods", label: "Time in service" }] : []),
@@ -284,20 +287,23 @@ export function readItems(rows, mapping, {
       const when = readDate(replaced);
       if (when === null) return skip(`“${replaced.slice(0, 20)}” isn't a date`);
       const days = (todayUtc - when) / day;
-      if (days < 0) return skip("the replacement date is in the future");
+      if (days < 0) {
+        notes.add(LATER_NOTE);
+        return skip(`its date, ${dayText(new Date(when).toISOString().slice(0, 10))}, is after today`);
+      }
       const use = item.rate ?? (Number(defaultRate) > 0 ? Number(defaultRate) : null);
       if (use !== null && perDays) {
         item.current_use = clean((days / perDays) * use);
-        notes.add(`Ages from the replacement dates: the time since, at each item's usage per ${String(periodLabel).replace(/s$/i, "")}.`);
+        notes.add(`Ages from the dates: the time since, at each item's usage per ${String(periodLabel).replace(/s$/i, "")}.`);
       } else if (target) {
         item.current_use = clean(days * (HOURS.Days / HOURS[target]));
-        notes.add(`Ages from the replacement dates: the ${target.toLowerCase()} since.`);
+        notes.add(`Ages from the dates: the ${target.toLowerCase()} since.`);
       } else {
         return skip("an age from a date needs the usage per period set first");
       }
       if (perDays) item.service_periods = clean(days / perDays);
     }
-    if (item.current_use === null) return skip("no current use or replacement date");
+    if (item.current_use === null) return skip("no current use or date");
     const count = at(r, "count");
     if (count) {
       const n = readNumber(count);
