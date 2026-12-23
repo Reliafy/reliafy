@@ -58,3 +58,26 @@ test("a safety function's blocks open on their rate, and together say what they'
   await expect(page.getByText("Proof-test every block, every")).toBeVisible();
   await expectHealthy(page, problems, { label: "safety function blocks" });
 });
+
+for (const [width, height] of [[1440, 900], [400, 860]]) {
+  test(`two test intervals of a safety function, compared a figure to a row (${width} px)`, async ({ page, request, problems }) => {
+    const other = await save(request, `Smoke trip tested yearly ${width}`, 8760);
+    const { id } = await save(request, `Smoke trip tested two-yearly ${width}`, 17520);
+    await page.setViewportSize({ width, height });
+    await open(page, `/systems/b/${id}?tab=calc`);
+    await page.getByRole("button", { name: /^Calculate/ }).first().click();
+    const bar = page.locator(".rbd-compare-bar");
+    await bar.getByRole("combobox").click({ timeout: 30_000 });
+    await page.getByRole("option", { name: other.name }).click();
+    await bar.getByRole("button", { name: /^Compare/ }).click();
+    const table = page.locator(".rbd-compare table").first();
+    // λT/2 for the valve, and for the pair β of it with the rest's (λT)²/3: 0.0072 at two years, 0.0036 at one.
+    await expect(table.getByRole("row", { name: /^PFDavg/ })).toContainText(/0\.007\d+.*0\.003\d+/, { timeout: 30_000 });
+    await expect(table.getByRole("row", { name: /^Risk reduction/ })).toBeVisible();
+    await expect(page.getByText("Availability and downtime")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await table.scrollIntoViewIfNeeded();
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/safety-compare-${width}.png` });
+    await expectHealthy(page, problems, { label: "safety functions compared" });
+  });
+}

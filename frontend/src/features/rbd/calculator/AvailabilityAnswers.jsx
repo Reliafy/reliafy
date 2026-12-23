@@ -3,6 +3,7 @@
 import { unitInText } from "../../../components/unitText.js";
 import Chip from "../../../components/ui/Chip.jsx";
 import { expectedTitle, formatExpected, formatNumber, formatPercent } from "../../../format.js";
+import { pfdText } from "../../../rbdOwnership.js";
 import { AT_TIME_NOTE, atTimeLabel, peakPastLimit, peakPfdText, pfdAtLabel } from "../../../rbdAtTime.js";
 import { chanceText, chanceTitle, pctOf } from "./availabilityText.js";
 
@@ -64,7 +65,7 @@ export function SifAnswer({ safety, peak = null }) {
       label: "PFDavg",
       value: (
         <span className="rbd-answer-big cluster inline-flex items-baseline">
-          <b>{formatNumber(pfd)}</b>
+          <b>{pfdText(pfd)}</b>
           <Chip tone={chipTone} title={safety.sil_optimistic ? safety.sil_note : undefined}>
             {safety.sil ? `SIL ${safety.sil}` : "No SIL"}{safety.sil && optimistic ? " (optimistic)" : ""}
           </Chip>

@@ -41,5 +41,18 @@ export function pfdRange(values, pfdAvg, limit) {
   return [lo, Math.max(hi, lo + 1)];
 }
 
+// A PFD as a safety function's figures show it, the average and its peak alike: four figures ("0.01297"), so an
+// average that rounds to two ("0.013") can still be checked.
+export const pfdText = (v) => formatNumber(v, { sig: 4 });
+
+// Where a PFD axis over [lo, hi] (powers of ten) is labelled: 1, 2 and 5 of each decade, so a value between two
+// powers can be read off it; the powers alone over more than three.
+export function pfdTicks([lo, hi]) {
+  const steps = hi - lo > 3 ? [1] : [1, 2, 5];
+  const out = [];
+  for (let d = lo; d <= hi; d += 1) for (const k of steps) if (k === 1 || d < hi) out.push(k / 10 ** -d);
+  return out;
+}
+
 // The SIL bands (1–4) inside a range of decades.
 export const bandsIn = (range) => [1, 2, 3, 4].filter((n) => -(n + 1) < range[1] && -n > range[0]);
