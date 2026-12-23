@@ -62,7 +62,7 @@ export function MeanEcho({ model, unit, label = "Mean", rate = false }) {
 
 // The block's name, at the top of each block dialog (#289): what every result
 // calls it. Blank keeps the name it had.
-export function BlockNameField({ value, onChange, placeholder = "e.g. Feed pump A" }) {
+export function BlockNameField({ value, onChange, placeholder = "e.g. Supply fan A" }) {
   return (
     <Field label="Name" size="compact" className="rbd-dlg-name">
       <TextInput

@@ -92,7 +92,7 @@ export function GiveModal({ report, user, today, members, onClose, onDone }) {
                onClose={onClose} onSubmit={submit}>
       {had?.name && <p className="text-muted m-0">{had.name} has it now.</p>}
       <PersonField label="Who has it next" value={to} onChange={pick} members={members} />
-      <Field label="What you're asking" optional text={note} max={LONG_TEXT} help="Such as: find out why it failed.">
+      <Field label="What you're asking" optional text={note} max={LONG_TEXT} help="Such as: is the spare on the shelf the right one?">
         <TextArea rows={3} value={note} disabled={!name} onChange={(e) => setNote(e.target.value)} />
       </Field>
       <Field label="By when" optional>
@@ -204,7 +204,7 @@ export function CheckModal({ report, onClose, onDone }) {
   const submit = async () => onDone(await planFailureReportCheck(report.id, { text: text.trim(), due: due || null, since: since || null }), "Saved.");
   return (
     <FormModal title="What will show it worked" submitLabel="Save" canSubmit={!wrong && !tooLong(text, LONG_TEXT)} onClose={onClose} onSubmit={submit}>
-      <Field label="How long, and how hard, it must run without failing again" text={text} max={LONG_TEXT} help="Such as: six months in service without another one.">
+      <Field label="How long, and how hard, it must run without failing again" text={text} max={LONG_TEXT} help="Such as: one whole harvest without another one.">
         <TextArea autoFocus rows={2} value={text} onChange={(e) => setText(e.target.value)} />
       </Field>
       <div className="fr-modal-row">

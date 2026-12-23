@@ -29,11 +29,11 @@ Every change is kept with who made it and when, so the history is the record.
 ## Start with a position
 
 A report sits at a position: a slot in your asset tree that something fills,
-such as "Duty pump" or the motor inside it.
+such as "Supply fan" or the motor inside it.
 
 1. Open **Assets** and choose **New asset**. Give it the name of the site
-   (for example "Riverside pumping station").
-2. Add a position at it (for example "Pump set 1"), and positions inside that
+   (for example "North Road greenhouses").
+2. Add a position at it (for example "Greenhouse 2 fan"), and positions inside that
    one with **New position inside** from its row's menu (right-click, or its
    **⋯**).
 3. To record what's fitted, pick the position and choose **Fit an item…** on
@@ -64,8 +64,8 @@ choose **Report a problem…**, or choose it from the **⋯** menu at the top
 right of the panel (on a location or an item it asks which position first).
 Say what happened in a line, and add the detail if there is any. The
 date is today unless you change it, and the person signed in is who found it.
-**Which part** starts on the position you picked and lists what's inside it, so a leak
-found at the pump can be put on its seal. If a report is already open there, on what
+**Which part** starts on the position you picked and lists what's inside it, so a fault
+found at the fan can be put on its belt. If a report is already open there, on what
 it's in or inside it, the form names it with a link.
 The item fitted at the position is recorded with the report, so the report
 still says what was there even if the item is replaced later. A position with
@@ -79,7 +79,7 @@ describe a new one. **Give it to** hands it on as it's filed, with what you're a
 left blank, nobody has it yet. A report made at the wrong position moves with its
 history: **Edit…** has **Move it to another position…**.
 
-Something noticed that may not be a failure (a rattle, a smell, a warm bearing)
+Something noticed that may not be a failure (a smell, a flickering lamp, a gauge that sticks)
 can be reported too: choose **Something to look at**. It takes the same path,
 but isn't counted as a failure anywhere until somebody presses **It was a
 failure** on it. If it turns out to be nothing, close it with a note.
