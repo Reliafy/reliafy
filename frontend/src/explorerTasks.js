@@ -39,17 +39,19 @@ export const extraKey = (taskId, section, i = 0) => `MX:${taskId}:${section}:${i
 // Any of the Maintenance tab's own rows (a task, a package, a reference, a task's extra).
 export const isMaintRow = (r) => isTaskRow(r) || isPackageRow(r) || isPackageRef(r) || r?.type === EXTRA_TYPE;
 
-// Next due is the first column (a level's roll-up runs on after its soonest next due) and sorts.
+// Next due is the first column (a level's roll-up runs on after its soonest next due) and sorts. Each
+// column's least width holds its heading with its filter, and Next due's "29 Nov 2026 · overdue", so the
+// word is never cut to its "…"; `head`: the heading in the table, where the whole label is too long.
 export const TASK_COLUMNS = [
-  { id: "due", label: "Next due", width: 132, min: 112, sort: true, sortWords: ["soonest first", "latest first"],
+  { id: "due", label: "Next due", width: 158, min: 156, sort: true, sortWords: ["soonest first", "latest first"],
     title: "When it's next due, only when that's known: blank when there's no record to count from (overdue in red)" },
-  { id: "interval", label: "Interval", width: 140, min: 112, title: "How often it's done, or what raises it" },
-  { id: "cost", label: "Cost each time", width: 120, min: 112, num: true, title: "What it costs each time it's done: typed on the task, or from its LSA" },
+  { id: "interval", label: "Interval", width: 140, min: 100, title: "How often it's done, or what raises it" },
+  { id: "cost", label: "Cost each time", head: "Cost each", width: 120, min: 104, num: true, title: "What it costs each time it's done: typed on the task, or from its LSA" },
   { id: "trade", label: "Trade", width: 110, min: 90, title: "Who does it" },
   // Derryn, 22 Nov 2026: "There should be a 'packaged' column": the package it's in, a link to it.
-  { id: "package", label: "Packaged", width: 170, min: 116, title: "The work package it's in (click to open it), or blank when it's in none" },
-  { id: "from", label: "From", width: 210, min: 120, title: "Where it came from: an RCM decision, or added directly (and why)" },
-  { id: "kind", label: "Kind", width: 140, min: 100, title: "On condition, replace at age or failure finding; a task raised by an event says which" },
+  { id: "package", label: "Packaged", width: 170, min: 108, title: "The work package it's in (click to open it), or blank when it's in none" },
+  { id: "from", label: "From", width: 210, min: 100, title: "Where it came from: an RCM decision, or added directly (and why)" },
+  { id: "kind", label: "Kind", width: 140, min: 96, title: "On condition, replace at age or failure finding; a task raised by an event says which" },
 ];
 export const TASK_TREE_HEAD = "Position, and its tasks";
 

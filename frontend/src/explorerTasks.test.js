@@ -204,6 +204,9 @@ test("a new package goes on the lowest position over all its tasks", () => {
   assert.equal(commonHolder(out, [mower[2]]).key, "m1");
   assert.equal(commonHolder(out, [mower[1], mower[3]]).key, "st");
   assert.equal(TASK_COLUMNS.find((c) => c.id === "package").label, "Packaged");
+  // "29 Nov 2026 · overdue" (13 px, bold) and the cell's padding: the word is never cut, however narrow the table.
+  assert.ok(TASK_COLUMNS.find((c) => c.id === "due").min >= 154);
+  assert.equal(TASK_COLUMNS.find((c) => c.id === "cost").head, "Cost each");
 });
 
 // ---- where a package lives (Derryn, 22 Nov 2026) ----

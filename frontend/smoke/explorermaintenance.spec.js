@@ -60,7 +60,7 @@ test("Maintenance: the tasks in the tree with a roll-up at each level; open one,
   // The level's roll-up: its own and everything below it.
   await expect(page.locator(".mt-rollup")).toHaveText("2 here · 3 tasks at and below");
   // With work management off (SMOKE_WORK_MANAGEMENT=off) the column still reads Next due here.
-  await expect(page.getByRole("columnheader")).toHaveText([/Position, and its tasks/, "Next due", "Interval", "Cost each time", "Trade", "Packaged", "From", "Kind"]);
+  await expect(page.getByRole("columnheader")).toHaveText([/Position, and its tasks/, "Next due", "Interval", "Cost each", "Trade", "Packaged", "From", "Kind"]);
   // No record of when it was last done: Next due is a dash saying why, never a date from today.
   const due = nameRow(page, `Inspect the guard ${tag}`).locator(".mt-c-due span");
   await expect(due).toHaveText("—");
