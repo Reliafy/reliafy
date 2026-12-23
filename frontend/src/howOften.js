@@ -2,7 +2,7 @@
 // Pick the type, then fill a short sentence:
 //
 //   Running hours           Every [2,000] [operating hours]            (a unit of use, through the duty)
-//   Days, weeks or months   Every [3] [months]
+//   Days, weeks or months   Every [3] [months] (from the day it was done or the plan's dates: countsFrom.js)
 //   Calendar rule           On [the first] [Saturday] of [every month]; [the 1st] of [every 6 months]
 //                           from [March]; every [2 weeks] on [Tuesday]; [the last day] of [every 3 months]
 //   At shutdowns            At the first planned shutdown [12] [months] after it was last done
@@ -34,7 +34,7 @@ const UNIT_WORDS = { hours: ["operating hour", "operating hours"], km: ["km", "k
 // The four types, in the order they're offered.
 export const TYPES = [
   { value: "hours", label: "Running hours", title: "Every so many operating hours (or km, cycles), dated through the position's duty" },
-  { value: "interval", label: "Days, weeks or months", title: "Every so many days, weeks, months or years after it was last done" },
+  { value: "interval", label: "Days, weeks or months", title: "Every so many days, weeks, months or years" },
   { value: "rule", label: "Calendar rule", title: "On set dates: the first Saturday of every month, 1 March and 1 September" },
   { value: "shutdowns", label: "At shutdowns", title: "At the position's next planned shutdown once it's due" },
 ];
@@ -66,7 +66,7 @@ export function unitWord(unit, n = 2) {
 }
 
 // The types a control offers: running hours only where a unit of use is offered; a rule only where
-// patterns are allowed (a package counted from its last visit has none); shutdowns on a position's task.
+// patterns are allowed (a package counted from the day it was done has none); shutdowns on a position's task.
 export function typesFor(units, { patterns = true, shutdowns = false } = {}) {
   return TYPES.filter((t) => (t.value === "hours" ? units.some((u) => !isCalendar(u))
     : t.value === "interval" ? units.some(isCalendar)
@@ -357,8 +357,9 @@ export function taskUnitChoices({ place = false, counters = [], form = null } = 
 }
 
 // "More scheduling options", folded: one line saying what's set in it, so nothing is hidden
-// silently ("" when nothing is). `replace`: the task's own When the item is replaced ("" = default).
-export function moreScheduleSummary(form, { replace = "" } = {}) {
+// silently ("" when nothing is). `counts`: "plan" when the next one counts from the plan's dates;
+// `replace`: the task's own When the item is replaced ("" = default).
+export function moreScheduleSummary(form, { counts = "", replace = "" } = {}) {
   const bits = [];
   if (form.type === "rule") bits.push("on set calendar dates");
   if (form.type === "shutdowns") bits.push("at planned shutdowns");
@@ -372,6 +373,7 @@ export function moreScheduleSummary(form, { replace = "" } = {}) {
   const ex = (form.excluding || []).filter((r) => r.from).length;
   if (takesSeason(form) && ex) bits.push(`${ex} excluded ${ex === 1 ? "date" : "dates"}`);
   if (takesFirstDue(form) && form.firstDue) bits.push(`first due ${formatDate(form.firstDue)}`);
+  if (counts === "plan") bits.push("the next one counts from the plan's dates");
   if (replace === "restart") bits.push("restarts when the item is replaced");
   if (replace === "keep") bits.push("keeps its schedule when the item is replaced");
   const text = bits.join(" · ");
@@ -408,7 +410,7 @@ function plain(every, unit) {
 //   after:      true when `from` itself is done (a task last done that day): only later dates count
 //   anchor:     what a rule counts its weeks, months and years from (a task's rule, a package's anchor)
 //   positionId: a task at shutdowns: the position whose shutdowns it's done at
-//   fixed:      a package on set dates (its plain interval counts from its anchor, not from `from`)
+//   fixed:      on the plan's dates (its plain interval counts from its anchor, not from `from`)
 export function previewFor(form, { from, after = false, anchor = null, positionId = null, fixed = false, count = 5 } = {}) {
   const none = (note) => ({ request: null, lead: "Next", note, after: "" });
   if (howOftenProblem(form)) return none("");
@@ -416,7 +418,7 @@ export function previewFor(form, { from, after = false, anchor = null, positionI
   if (form.type === "hours") {
     const also = Number(form.also);
     if (also > 0 && isCalendar(form.alsoUnit)) {
-      return { request: { ...base, rule: plain(also, form.alsoUnit) }, lead: `By the ${formatDecimals(also)}-${unitWord(form.alsoUnit, 1)} limit`,
+      return { request: { ...base, rule: { ...plain(also, form.alsoUnit), ...(fixed && anchor ? { anchor } : {}) } }, lead: `By the ${formatDecimals(also)}-${unitWord(form.alsoUnit, 1)} limit`,
         note: "", after: "or sooner, when the meter gets there first." };
     }
     return none(`By ${unitWord(form.unit, 2)}: its dates come from the operating plan where there is one, else its meter readings.`);

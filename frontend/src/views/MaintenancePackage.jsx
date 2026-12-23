@@ -6,6 +6,8 @@ import LoadFailed from "../components/LoadFailed.jsx";
 import TablePane from "../components/TablePane.jsx";
 import PackageParts from "../components/PackageParts.jsx";
 import PackageOverlap from "../components/PackageOverlap.jsx";
+import VisitActions from "../components/VisitMoves.jsx";
+import { movedFrom, visitHeldOn } from "../visitMoves.js";
 import PackageLimits from "../components/PackageLimits.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import { PageTitle } from "../components/usePageTitle.js";
@@ -15,8 +17,10 @@ import { PauseDialog, RetireDialog, StatusChips } from "../components/LsaPanel.j
 import { SubjectCell } from "./MaintenanceHome.jsx";
 import usePhone from "../usePhone.js";
 import { nthVisitsText, rollupLines, visitRuleText } from "../lsaTab.js";
-import HowOften from "../components/HowOften.jsx";
-import { HOURS_PACKAGE_NOTE, previewFor } from "../howOften.js";
+import HowOften, { usePreview } from "../components/HowOften.jsx";
+import CountsFrom from "../components/CountsFrom.jsx";
+import { countsExample, countsOfTiming, planOfMeter, timingOfCounts } from "../countsFrom.js";
+import { HOURS_PACKAGE_NOTE, cadenceOf, previewFor } from "../howOften.js";
 import { PACKAGES_PATH, linesText, packagePath, pauseRangeText, workOrderPath } from "../maintenanceOrders.js";
 import { missedText } from "../visitLate.js";
 import {
@@ -144,7 +148,9 @@ export default function MaintenancePackage() {
           <PackageOverlap pkg={pkg} onChanged={(fresh) => fresh?.id === pkg.id && setPkg(fresh)}
                           onEditWindow={() => setEditing(true)} />
           {pkg.status !== "retired" && pkg.tasks?.length > 0 && <PackageParts packageId={pkg.id} className={cardClass()} />}
-          <NextVisits pkg={pkg} today={today} canRaiseAny={workOrders} viewOnly={!!viewOnly} onRaise={async () => {
+          <NextVisits pkg={pkg} today={today} canRaiseAny={workOrders} viewOnly={!!viewOnly}
+                      onMoved={async (text) => { setPkg(await getPackage(pkg.id)); setSaid(text); }}
+                      onRaise={async () => {
             try {
               const out = await raisePackageVisit(pkg.id);
               setPkg(await getPackage(pkg.id));
@@ -186,7 +192,7 @@ function Details({ pkg }) {
     <Card as="section">
       <dl className="maint-dl">
         {pkg.subject && <><dt>On</dt><dd><Link className="link quiet" to={subjectPath(pkg.subject)}>{pkg.subject.name}</Link></dd></>}
-        <dt>Timing</dt><dd>{pkg.cadence?.text}{pkg.cadence?.unit === "hours" ? "" : pkg.timing === "from_last_visit" ? "" : " (set dates)"}</dd>
+        <dt>Timing</dt><dd>{pkg.cadence?.text}{pkg.cadence?.unit === "hours" ? "" : pkg.timing === "from_last_visit" ? "" : ", on the plan's dates"}</dd>
         {pkg.cadence?.by_hours && (
           <><dt>Hour meter</dt><dd>
             {pkg.cadence.by_hours.counter?.name || "None"}
@@ -213,14 +219,14 @@ function Details({ pkg }) {
         )}
         {wo && (
           <><dt>Open visit</dt><dd>
-            <Link to={workOrderPath(wo.id)}>#{wo.number}</Link> for {fmtDate(wo.visit_on)}
+            <Link to={workOrderPath(wo.id)}>#{wo.number}</Link> for {fmtDate(visitHeldOn(wo))}
             {wo.late && <> <Chip tone="danger">late</Chip></>}
             {wo.by_meter && <div className="text-muted">{wo.by_meter.text}</div>}
           </dd></>
         )}
         {!wo && owed && (
           <><dt>Visit still to do</dt><dd>
-            {fmtDate(owed.visit_on)}{owed.late && <> <Chip tone="danger">late</Chip></>}
+            {fmtDate(visitHeldOn(owed))}{owed.late && <> <Chip tone="danger">late</Chip></>}
             <div className="text-muted">{owed.by_meter?.text || (owed.on_time_until ? `On time until ${fmtDate(owed.on_time_until)}` : "")}</div>
           </dd></>
         )}
@@ -229,7 +235,7 @@ function Details({ pkg }) {
         ) : (
           <><dt>Paused</dt><dd>
             {pauseRangeText(pkg.pause, fmtDate) || pkg.pause.text}{pkg.pause.reason ? `: ${pkg.pause.reason}` : ""}
-            <div className="text-muted sm">Visits inside the pause are skipped.{pkg.timing === "fixed" ? " Visits after it keep their set dates." : ""}</div>
+            <div className="text-muted sm">Visits inside the pause are skipped.{pkg.timing === "fixed" ? " Visits after it stay on the plan's dates." : ""}</div>
           </dd></>
         ))}
         {pkg.notes && <><dt>Notes</dt><dd className="pkg-notes">{pkg.notes}</dd></>}
@@ -254,7 +260,7 @@ function Details({ pkg }) {
   );
 }
 
-function NextVisits({ pkg, today, onRaise, canRaiseAny = true, viewOnly = false }) {
+function NextVisits({ pkg, today, onRaise, onMoved, canRaiseAny = true, viewOnly = false }) {
   const visits = pkg.next_visits || [];
   const [busy, setBusy] = useState(false);
   // Raise the next visit's work order now, on its own (nothing else that's due).
@@ -266,6 +272,9 @@ function NextVisits({ pkg, today, onRaise, canRaiseAny = true, viewOnly = false 
             {busy ? "Raising…" : `Raise the ${fmtDate(visits[0].on)} visit now`}
           </button>
         )}</>}>
+      {pkg.status === "active" && !pkg.parent && (
+        <VisitActions targetId={pkg.id} settings onChanged={onMoved} stamp={`${pkg.next_visit}:${pkg.open_work_order?.id}:${pkg.open_work_order?.moved_to}`} />
+      )}
       {visits.length === 0 ? (
         <p className="text-muted">
           {pkg.status === "paused" ? (pkg.after_pause && pkg.pause?.until
@@ -285,6 +294,7 @@ function NextVisits({ pkg, today, onRaise, canRaiseAny = true, viewOnly = false 
                   {/* No duty and no meter rate: an hours visit is due at a reading, with no date. */}
                   {v.on ? visitDay(v.on, today) : v.due_at}
                   {v.on && v.hours != null && <div className="text-muted sm">at {formatDecimals(v.hours)} h</div>}
+                  {movedFrom(v.visit) && <div className="text-muted sm">{movedFrom(v.visit)}</div>}
                   {v.open_work_order && (
                     <div>
                       <Link to={workOrderPath(v.open_work_order.id)}>#{v.open_work_order.number} open</Link>
@@ -386,8 +396,10 @@ function EditPane({ pkg, phone, onClose, onSaved }) {
   const fixed = layer || form.timing === "fixed";
   const today = workspaceToday();
   const hours = form.how.unit === "hours";
-  // The next dates, from the server: on set dates from its anchor; counted from the last visit, from today.
+  // The next dates, from the server: on the plan's dates from its anchor; counted from the day it was done, from today.
   const preview = problem || hours ? null : previewFor(form.how, { from: today, anchor: pkg.cadence?.anchor || today, fixed });
+  const dates = usePreview(preview);
+  const step = cadenceOf(form.how);
   const save = async (e) => {
     e.preventDefault();
     if (problem || nothing) return;
@@ -405,22 +417,18 @@ function EditPane({ pkg, phone, onClose, onSaved }) {
                className="pkg-edit">
       <form className="pkg-edit-form" onSubmit={save}>
         <Field label="Name" text={form.name}><TextInput value={form.name} maxLength={200} onChange={set("name")} /></Field>
-        {!layer && (
-          <Field label="Dates">
-            <Select value={form.timing} onChange={set("timing")}>
-              <option value="fixed">Set dates</option>
-              <option value="from_last_visit">Counted from the last visit</option>
-            </Select>
-          </Field>
-        )}
         <fieldset className="mt-how">
           <legend>How often</legend>
           <HowOften value={form.how} onChange={(how) => setForm((f) => ({ ...f, how }))} units={unitsFor(pkg)} patterns={fixed && !hours}
                     preview={preview} datesNote={hours ? HOURS_PACKAGE_NOTE : ""} />
-          {!fixed && !hours && <p className="field-help">Counted from the last visit: each visit is the interval after the one before closes.</p>}
         </fieldset>
+        {!layer && (
+          <CountsFrom value={countsOfTiming(form.timing)} onChange={(v) => setForm((f) => ({ ...f, timing: timingOfCounts(v) }))} disabled={busy}
+                      example={problem ? "" : countsExample({ value: countsOfTiming(form.timing), every: step.every, unit: step.unit, today,
+                        plan: hours ? planOfMeter(pkg.cadence?.by_hours, step.every) : null, planned: dates.dates })} />
+        )}
         {layer ? (
-          <p className="text-muted">A layer visits on some of {pkg.parent.name}&apos;s set dates; its on-time window is {pkg.parent.name}&apos;s.</p>
+          <p className="text-muted">A layer visits on some of {pkg.parent.name}&apos;s dates; its on-time window is {pkg.parent.name}&apos;s.</p>
         ) : (
           <div className="pk-dialog-row">
             <Field label="On time within (0: none)">

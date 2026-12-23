@@ -299,12 +299,14 @@ def failure_mode_tasks(mode_id: str, m: Maintenance = Depends(maintenance)) -> J
 def add_failure_mode_task(mode_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     """Another task for the failure mode: name, interval, unit (default months), outcome (default: the
     decision's, when it schedules work), instructions, start (the date it first falls due; default one
-    interval from today), and the rest of a task's timing: rule (the interval may then be left out),
+    interval from today), counts_from (what the next one counts from: done, the day it was done, or plan,
+    the plan's dates), and the rest of a task's timing: rule (the interval may then be left out),
     also_interval, also_unit, season, excluding, point_id, trigger. Another field is refused."""
     def go():
-        timing = decision_timing.of_request(body, ("name", "interval", "unit", "outcome", "instructions"))
+        timing = decision_timing.of_request(body, ("name", "interval", "unit", "outcome", "instructions", "counts_from"))
         return m.add_mode_task(mode_id, body.get("name"), body.get("interval"), body.get("unit") or "months",
-                               body.get("outcome"), body.get("instructions", ""), **timing)
+                               body.get("outcome"), body.get("instructions", ""),
+                               counts_from=body.get("counts_from"), **timing)
     return _run(go)
 
 

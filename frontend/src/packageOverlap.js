@@ -91,8 +91,8 @@ export function clockHelp(pkg) {
   if (!ov) return "";
   if (ov.when_covered) return "What its own dates do after a visit of it is covered or moved.";
   if (pkg.cadence?.unit === "hours") return "By its timing: by operating hours, it counts again.";
-  if (pkg.timing === "from_last_visit") return "By its timing: counted from the last visit, it counts again.";
-  return "By its timing: set dates keep their dates.";
+  if (pkg.timing === "from_last_visit") return "By its timing: counted from the day it was done, it counts again.";
+  return "By its timing: the plan's dates stay.";
 }
 
 // The packages a row can add: the asset's other live top packages not already in that row. Its

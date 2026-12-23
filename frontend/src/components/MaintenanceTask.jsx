@@ -19,10 +19,13 @@ import LoadFailed from "./LoadFailed.jsx";
 import LastWork from "./LastWork.jsx";
 import Loading from "./ui/Loading.jsx";
 import TaskSchedule from "./TaskSchedule.jsx";
+import CountsFrom, { LaterNote } from "./CountsFrom.jsx";
+import VisitActions from "./VisitMoves.jsx";
 import { useRoles } from "../RolesProvider.jsx";
 import TaskExtras from "./TaskExtras.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
-import { formFromTask, howOftenProblem, newTaskHow, previewFor, seasonProblem, taskAnchor, taskBody, taskUnitChoices, takesFirstDue, lastDoneChange } from "../howOften.js";
+import { formFromTask, howOftenProblem, newTaskHow, previewFor, seasonProblem, taskAnchor, taskBody, taskUnitChoices, takesAlso, takesFirstDue, lastDoneChange } from "../howOften.js";
+import { countsExample, planOf, planPreview } from "../countsFrom.js";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import { costFields, figureText, placeholderFor, RESPONSE_KIND, responseKindOf, responseTrigger, usedText } from "../failureCosts.js";
 import { costWords, labourWords, partWords } from "../taskExtras.js";
@@ -97,6 +100,8 @@ function startFrom(task) {
     ...restorationForm(task),
     ...supportForm(task),
     onReplace: task?.on_replace?.set || "",
+    // What the next one counts from: the day it was done, or the plan's dates (countsFrom.js).
+    countsFrom: task?.counts_from?.value || "done",
     // When it was last done (a plan input the next due date and the forecasts count from).
     lastDone: task?.last_done || "",
     // What raises it besides (or instead of) its interval: a reading past a limit, an event logged
@@ -252,6 +257,9 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   // Why the greyed button is greyed, beside it: the first thing to do, in the field's own words.
   const why = viewOnly || !ready || can ? viewOnly : [!f.name.trim() ? "Type what's done first." : null, howProblem, trigProblem, restoreProblem,
     supportIssue, failProblem, respProblem].find(Boolean) || (tooLong(f.name) ? "Shorten what's done first." : "Enter the costs as numbers, 0 or more.");
+  // A task on an interval says what its next one counts from; one at shutdowns or raised by an event counts
+  // from the day done, and a pattern has its own dates (plan_dates.py).
+  const countsChoice = !resp && !eventOnly && takesAlso(f.how) && (adding || !!task?.counts_from?.choice);
   const howShown = adding && !tried && !howEdited ? null : howProblem;
 
   // The failure's own figures, when changed (on the failure mode: failure_costs.py).
@@ -268,6 +276,13 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
     || Object.values(rates).some((v) => v !== "") || (!adding && Object.keys(needs.body()).length > 0));
   useEffect(() => { if (dirtyRef) dirtyRef.current = changed; }, [dirtyRef, changed]);
   useEffect(() => () => { if (dirtyRef) dirtyRef.current = false; }, [dirtyRef]);
+
+  // Its visit deferred, skipped or put back: the task's own dates read again, what's typed kept.
+  const refreshDue = async () => {
+    onChanged?.();
+    const { task: fresh } = await getTaskLsa(task.id);
+    setLoaded((x) => (x.key === key ? { ...x, task: fresh } : x));
+  };
 
   const send = useSendOnce(async () => {
     for (const [trade, rate] of Object.entries(rates)) if (rate !== "") await setTradeRate(trade, Number(rate));
@@ -295,6 +310,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
       const made = await createSubjectTask(subject, {
         ...fields, also_interval: how.also_interval || null, rule: how.rule || null, source: f.source, reference: f.docRef,
         ...(ids.length && subject.kind === "position" ? { failure_mode_ids: ids } : {}),
+        ...(countsChoice && f.countsFrom === "plan" ? { counts_from: "plan" } : {}),
       });
       if (f.cost !== "") await updateMaintenanceTask(made.id, { cost: Number(f.cost) });
       // The labour typed in its Labour boxes: kept as its LSA labour (PLN-HND-01: it used to be dropped).
@@ -338,6 +354,8 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
     const sup = supportBody(task, supportable ? f : { ...f, supporting: false }, { modes: served, unit: f.unit });
     if (Object.keys(sup).length) await updateMaintenanceTask(task.id, sup);
     if ((f.onReplace || null) !== (task.on_replace?.set || null)) await updateMaintenanceTask(task.id, { on_replace: f.onReplace || null });
+    // After its interval and last done: the plan's dates go on from the date those give it.
+    if (countsChoice && f.countsFrom !== task.counts_from.value) await updateMaintenanceTask(task.id, { counts_from: f.countsFrom });
     // A new interval: the same task on identical positions may be brought in line (offered first).
     if (Number(f.interval) !== Number(task.interval) || f.unit !== task.unit) {
       setTwinCheck({ taskId: task.id, name: f.name.trim(), interval: Number(f.interval), unit: f.unit });
@@ -420,8 +438,25 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   // A first due date set (and not done since): the dates start from it.
   const lastDone = f.lastDone || null;
   const firstDue = !lastDone && takesFirstDue(f.how) && f.how.firstDue ? f.how.firstDue : null;
-  const preview = resp ? null : previewFor(f.how, { from: firstDue || lastDone || today, after: !!lastDone && !firstDue,
-    anchor: taskAnchor(task, today, f.how), fixed: !!firstDue, positionId: onPosition ? subject.id : null, count: 3 });
+  // Its interval and dates as saved: the plan's own date still stands (a changed one is worked out here).
+  const asSaved = !!task && !firstDue && Number(f.interval) === Number(task.interval) && f.unit === task.unit && f.lastDone === (task.last_done || "");
+  const plan = task ? { ...planOf(task), ...(asSaved ? {} : { due: null, due_reading: null }) } : null;
+  const onPlan = countsChoice && f.countsFrom === "plan" && !!plan && !firstDue;
+  const preview = resp ? null : previewFor(f.how, onPlan
+    ? { ...planPreview(plan, { today, lastDone }), count: 3 }
+    : { from: firstDue || lastDone || today, after: !!lastDone && !firstDue,
+      anchor: taskAnchor(task, today, f.how), fixed: !!firstDue, positionId: onPosition ? subject.id : null, count: 3 });
+  const lawful = f.source === "statutory" || task?.source === "statutory";
+  const countsField = countsChoice || (task && !resp && takesAlso(f.how) && (task.counts_from?.package || task.counts_from?.why)) ? {
+    value: countsChoice ? f.countsFrom : "", onPlan: (countsChoice ? f.countsFrom : task.counts_from.value) === "plan",
+    node: (
+      <CountsFrom value={countsChoice ? f.countsFrom : task.counts_from.value} disabled={send.busy}
+                  follows={countsChoice ? null : task.counts_from.package} why={countsChoice ? "" : task.counts_from.why}
+                  onChange={(v) => setF((x) => ({ ...x, countsFrom: v }))}
+                  example={countsExample({ value: f.countsFrom, every: f.how.every, unit: f.how.unit, plan, today, law: lawful,
+                    lastDone: asSaved ? "" : f.lastDone, firstDue: firstDue || "" })} />
+    ),
+  } : null;
   const firstMode = rcm ? (task.failure_modes || [])[0] : null;
   const rcmPath = task ? explorerHere(location.pathname, location.search, {
     sel: task.subject?.id, tab: "rcm", ...(firstMode ? { fm: rcmTaskKey(firstMode.id, task.id) } : {}),
@@ -492,13 +527,14 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
           <Section title="How often" className="ruled mt-sec"
                    action={onOptimise ? { label: "Optimise…", quiet: true, onClick: onOptimise, ariaLabel: `Optimise how often to do ${task.name}`, disabled: send.busy } : null}>
             <TaskSchedule value={f.how} onChange={setHow} units={units} shutdowns={onPosition} disabled={send.busy}
-                          problem={howShown} preview={preview} replace={replaceField} fromToday={!!task && !f.lastDone} seasons
+                          problem={howShown} preview={preview} counts={countsField} replace={replaceField} fromToday={!!task && !f.lastDone} seasons
                           allDates={operator}
                           trigger={task ? { task, state: f.trig, set: (trig) => setF((x) => ({ ...x, trig })) } : null} />
             {trigProblem && f.trig.mode === "event" && <p className="field-error" role="alert">{trigProblem}</p>}
             {task && !eventOnly && (
               <Field label="Last done" optional className="mt-last-done"
-                     help={task.restart ? "It was restarted after this, so its dates count from the restart below." : "The next due date and the forecasts count from it."}>
+                     help={task.restart ? "It was restarted after this, so its dates count from the restart below."
+                       : onPlan ? "The next is the first of the plan's dates after it." : "The next due date and the forecasts count from it."}>
                 <DateInput value={f.lastDone} max={today} disabled={send.busy} aria-label="Last done"
                            onChange={(e) => setF((x) => ({ ...x, lastDone: e.target.value }))} />
               </Field>
@@ -506,6 +542,12 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
             {task && <LastWork work={loaded.data?.last_work} className="field-help mt-due-line" />}
             {task && <DueBasis task={task} positionId={task.subject?.kind === "position" ? task.subject.id : null}
                                root={new URLSearchParams(location.search).get("root")} />}
+            {countsChoice && task?.counts_from?.later && (f.countsFrom === "plan" || task.counts_from.value === "plan") && (
+              <LaterNote later={task.counts_from.later} chosen={f.countsFrom === "done"} disabled={send.busy}
+                         after={`Next due ${formatDate(task.counts_from.later.if_done)} once saved, counted from the day it was done.`}
+                         onChoose={(instead) => setF((x) => ({ ...x, countsFrom: instead ? "done" : "plan" }))} />
+            )}
+            {task && <VisitActions targetId={task.id} settings stamp={task.next_due} onChanged={refreshDue} />}
             {task?.package && <PackageLimits own pkg={task.package} tasks={[{ ...task, task_id: task.id }]} onChanged={limitsSaved} />}
             {limitSaid && <p className="text-muted sm m-0" role="status">{limitSaid}</p>}
             {task && rcm && firstMode && !eventOnly && <RcmBasis modeId={firstMode.id} task={task} to={rcmPath} />}

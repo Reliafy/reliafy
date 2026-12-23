@@ -13,7 +13,8 @@ Two things can count again from a day (restart_links.py records them):
   its interval, or up to the package's window (its tolerance) after its limit. When no visit fits,
   someone chooses: ``wait`` for the first visit after its limit, ``visit`` (do it again on the last
   one before it), or ``own_job``, a job of its own on the day its limit runs out. Nobody chose: its
-  own job, so it never passes its limit.
+  own job, so it never passes its limit. That job is put off or skipped as a task's own visit is
+  (visit_moves.py); skipped, the task goes on the next visit.
 
 A task's limit here is the shorter of its own interval(s) and its turn on the package's visits, from
 the day it counts from. The dates themselves come from the package's cadence (schedule.py), the
@@ -241,7 +242,18 @@ class RestartVisitOps:
             if number is not None:
                 return {"phase": number}
             start, reading, choice = done, task.get("last_done_reading"), None  # done away from a visit since
-        return self._visit_after(task, pkg, root, member, start, reading, choice)
+        out = self._visit_after(task, pkg, root, member, start, reading, choice)
+        skipped = self.own_job_skipped(task) if out["own_job"] else None
+        visit = self._visit_past(entry, out["own_job"], skipped["on"]) if skipped else None
+        if visit is None:
+            return out
+        late = (date.fromisoformat(visit["on"]) - date.fromisoformat(out["limit"])).days
+        return {**out, "visit": visit, "after": visit, "days_late": late, "own_job": None, "choice": "wait"}
+
+    def _visit_past(self, entry: dict, limit: str, day: str) -> dict | None:
+        """The first of a package's visits after ``limit``, a restarted task's own, on ``day`` or later."""
+        before = (date.fromisoformat(day) - timedelta(days=1)).isoformat()
+        return next(self._visits_from(entry["root"], entry["package"], max(limit, before), None), None)
 
     def _visit_done_on(self, root: dict, pkg: dict, task: dict, day: str, again: dict | None) -> int | None:
         """The number of the package's visit a task was done on that ``day``; None: on another job."""
@@ -396,6 +408,14 @@ class RestartVisitOps:
             return False
         return (number - visit["number"]) % nth == 0
 
+    def own_job_limit(self, task: dict) -> str | None:
+        """The day a packaged task's limit runs out, when it's due then on a job of its own and not on a
+        visit; None for any other task."""
+        entry = self._package_index().get(task["id"]) if task.get("restart") else None
+        if not entry or not entry["active"] or self._own_job_due(task, entry) is None:
+            return None
+        return (self._own_clock(task, entry) or {}).get("own_job")
+
     def _own_job_due(self, task: dict, entry: dict) -> dict | None:
         """A packaged task due on a job of its own, not on a visit: the package part of its due date
         (as _package_due gives it); None when a visit does it."""
@@ -403,8 +423,10 @@ class RestartVisitOps:
         if clock is None or "phase" in clock or clock["visit"] is not None or self._owed(task):
             return None
         root, pkg = entry["root"], entry["package"]
-        out = {"package": {"id": pkg["id"], "name": pkg["name"], "active": entry["active"]}, "next_due": clock["own_job"],
-               "overdue": bool(clock["own_job"]) and clock["own_job"] < self.today(), "due_by": "own_job"}
+        # Its limit, or the day it's been put off to (visit_moves.py).
+        due = clock["own_job"] and self.own_job_day(task, clock["own_job"])
+        out = {"package": {"id": pkg["id"], "name": pkg["name"], "active": entry["active"]}, "next_due": due,
+               "overdue": bool(due) and due < self.today(), "due_by": "own_job"}
         if root["unit"] == "hours":
             out["due_at_reading"] = clock["limit_reading"]
         return out

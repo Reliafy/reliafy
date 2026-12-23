@@ -69,6 +69,14 @@ def _mark(p: dict) -> dict:
                               "after_number") if p.get(k) is not None}
 
 
+def mark_key(node: dict) -> dict | None:
+    """What tells a task's restart (or a package's) from any other, for what's kept beside its dates: a
+    visit put off (visit_moves.py), the plan's dates as they were chosen (plan_dates.py). None: it has none."""
+    mark = node.get("restart")
+    return {k: mark[k] for k in ("from", "reading", "step", "on", "after_number") if mark.get(k) is not None} \
+        if mark else None
+
+
 def _kept(node: dict, key: str, entry: dict) -> list:
     return (list(node.get(key) or []) + [entry])[-HISTORY:]
 
@@ -116,6 +124,20 @@ def _task_credited(s: GraphStore, org: str, p: dict) -> None:
         _task_counts_from(s, org, s.node(org, p["id"]), _mark({**p, "from": p["on"]}))
     s.put_edge(org, "CREDITED", p["work_order_id"], p["id"])
     _on_job(s, org, p, "credited", {"kind": "task", "id": p["id"]})
+
+
+def counted_from(task: dict, counted: dict) -> dict:
+    """``counted`` (the task as its last doing, or a new item, has it), counted from its restart when
+    that's later."""
+    mark = task.get("restart")
+    if not mark or (counted.get("last_done") or "") > mark["from"]:
+        return counted
+    out = {**counted, "last_done": mark["from"], "last_done_reading": mark.get("reading"),
+           "restarted_on": mark["from"], "last_done_reading_estimated": False}
+    if out.get("first_due"):
+        # Set after the restart (which cleared any set before): it stands until the task is done.
+        out["rescheduled_on"] = "9999-12-31"
+    return out
 
 
 PROJECTORS = {"restart.links_set": _links_set, "schedule.restarted": _schedule_restarted,
@@ -179,17 +201,8 @@ class RestartLinkOps:
     # ---- what a task counts from (restart.py and _task_view call these) ------------------------
 
     def _from_restart(self, task: dict, counted: dict) -> dict:
-        """``counted`` (the task as its last doing, or a new item, has it), counted from its restart
-        when that's later."""
-        mark = task.get("restart")
-        if not mark or (counted.get("last_done") or "") > mark["from"]:
-            return counted
-        out = {**counted, "last_done": mark["from"], "last_done_reading": mark.get("reading"),
-               "restarted_on": mark["from"], "last_done_reading_estimated": False}
-        if out.get("first_due"):
-            # Set after the restart (which cleared any set before): it stands until the task is done.
-            out["rescheduled_on"] = "9999-12-31"
-        return out
+        """:func:`counted_from`, as the task's own reads ask for it."""
+        return counted_from(task, counted)
 
     def _restart_view(self, task: dict, entry: dict | None) -> dict | None:
         """What a task's dates count from, when that's a restart: {from, reading, words, cause,
@@ -767,6 +780,7 @@ class RestartLinkOps:
                 "id": tid, "work_order_id": plan["job"]["work_order_id"], "on": day, "by": self.actor,
                 "cause": {"kind": "also_did", **plan["job"]}, **own,
                 **({"choice": choices[tid]} if own.get("package_id") and choices.get(tid) else {})})
+        self.note_done_for({tid: plan["was_due"][tid] for tid in plan["credited"] if tid in plan["was_due"]}, day)
         dropped = self._drop_open_jobs(plan["drop"], plan["offered"], f"Restarted by {job_words(plan['job'])}")
         for target in plan["targets"]:
             self._emit_restart(target, day, choice=choices.get(target["id"]))
@@ -806,10 +820,20 @@ class RestartLinkOps:
 
     def _restart_after_fit(self, position_id: str, day: str) -> None:
         """A new item fitted with no work order: the packaged tasks there and inside set to restart
-        count from it, as when a job replaces it."""
+        count from it, as when a job replaces it. One that went in before their dates were set (the item's
+        history brought in after the plan) is history: the dates stand."""
         plan = self._restart_plan({}, {}, [position_id], [], set(), day)
         for target in plan["targets"]:
-            self._emit_restart(target, day)
+            if day >= self._dates_set_on(target["kind"], target["id"]):
+                self._emit_restart(target, day)
+
+    def _dates_set_on(self, kind: str, ref: str) -> str:
+        """The day a package's visits were last set, or a packaged task and its package were both there."""
+        node = self.s.node(self.org, ref)
+        if kind == "package":
+            return node.get("timing_changed") or node.get("created") or ""
+        entry = self._package_index().get(ref)
+        return max(node.get("start") or "", (entry or {"root": {}})["root"].get("created") or "")
 
     # ---- by hand -----------------------------------------------------------------------------------
 

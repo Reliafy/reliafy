@@ -229,3 +229,54 @@ def test_mistakes_are_said_by_row_and_column_and_nothing_goes_in(m):
     with pytest.raises(ImportProblems, match="Row 2, position: There's no position 'Mill > Pmp' here"):
         bring(m, [plain(position="Mill > Pmp")], None)
     assert m.s.snapshot() == before
+
+
+# ---- what the next one counts from ------------------------------------------------------------
+
+def done(m, clock_day, name):
+    """The task's own work order closed on that day."""
+    task = next(t for t in m.s.nodes(m.org, "Task") if t["name"] == name)
+    m.close_work_order(m.open_work_order(None, None, "preventive", task["id"])["id"], on=clock_day)
+    return m._task_view(m.s.node(m.org, task["id"]))["next_due"]
+
+
+def test_what_the_next_one_counts_from_comes_with_the_task(m):
+    rows = [plain(task="Relief valve", interval="1 year", **{"last done": "2026-01-02", "The next one counts from": "The plan's dates"}),
+            plain(task="Filter", interval="1 year", **{"last done": "2026-01-02", "The next one counts from": "the day it was done"}),
+            plain(task="Strainer", interval="1 year", **{"last done": "2026-01-02", "The next one counts from": ""}),
+            plain(task="Test", interval="1 year", **{"last done": "2026-01-02", "next due": "2027-01-05",
+                                                      "The next one counts from": "plan"})]
+    said = bring(m, rows, None)
+    assert said["tasks_created"] == 4 and not said["notes"]
+    assert {n: t["counts_from"]["value"] for n, t in tasks(m).items()} == {
+        "Relief valve": "plan", "Filter": "done", "Strainer": "done", "Test": "plan"}
+    assert (done(m, TODAY, "Relief valve"), done(m, TODAY, "Filter")) == ("2028-01-02", "2027-12-23")
+    assert done(m, TODAY, "Test") == "2028-01-05"  # on from the date in the sheet
+    rebuilt(m)
+    again = bring(m, [rows[0] | {"The next one counts from": "done"}], None)
+    assert again["already_there"] == 1 and any("counts from the plan's dates: left as it is" in n for n in again["notes"])
+    with pytest.raises(ImportProblems, match="The next one counts from"):
+        bring(m, [plain(task="Other", **{"The next one counts from": "sometimes"})], None)
+
+
+def test_a_package_counts_from_what_its_most_frequent_tasks_say(m):
+    def on(task, interval, counts, last, package):
+        return plain(task=task, interval=interval, package=package,
+                     **{"last done": last, "The next one counts from": counts})
+
+    said = bring(m, [on("Grease", "1 month", "plan", "2026-10-05", "Plan round"),
+                     on("Clean", "1 month", "done", "2026-12-05", "Plan round"),
+                     on("Check", "1 month", "", "2026-12-02", "Done round"),
+                     on("Yearly", "first Monday of every month", "done", "", "")], None)
+    here = tasks(m)
+    assert m.package(here["Grease"]["package"]["id"])["timing"] == "fixed"
+    assert m.package(here["Check"]["package"]["id"])["timing"] == "from_last_visit"
+    # Late when it came in, it stays late; the visits owed since aren't made up.
+    assert here["Grease"]["overdue"] and here["Grease"]["next_due"] == "2026-11-05"
+    assert m.package(here["Grease"]["package"]["id"])["next_visit"] == "2027-01-05"
+    assert [n for n in said["notes"] if "counts from" in n] == [
+        "Row 3: The next one counts from the plan's dates, as the package Plan round's visits do."]
+    assert any("Its pattern sets its dates" in n for n in said["notes"])
+    rebuilt(m)
+    joined = bring(m, [on("Strainer", "1 month", "plan", "2026-12-02", "Done round")], None)
+    assert any("counts from the day it was done, as the package Done round's visits do" in n for n in joined["notes"])

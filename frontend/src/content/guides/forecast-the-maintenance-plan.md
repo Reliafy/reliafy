@@ -34,8 +34,8 @@ past that the page says so. Several hundred lives take up to a minute to work ou
 See [Quick forecasts: spares, labour hours and costs](/guides/forecast-tools).
 
 The table's **Next due** column says when each task is next due, only when
-that's known: from when it was last done, a start date set on it, or a calendar
-rule. A task by running hours shows the reading it falls due at ("at 1,250 h"),
+that's known: from when it was last done, the plan's dates, a start date set on
+it, or a calendar rule. A task by running hours shows the reading it falls due at ("at 1,250 h"),
 with a date only when the position has a duty or measured readings. A task with
 no record of when it was last done shows a dash, and its tooltip says why.
 
@@ -49,8 +49,8 @@ whether a new item restarts the task's schedule or not:
   spindle doesn't restart the deck's greasing: only a new item at the task's
   position or above it does.
 - **Keep** (the default for a calendar pattern, such as the first
-  Tuesday, and for a task in a package, whose visits set its dates): it runs on
-  from when it was last done, whatever is fitted.
+  Tuesday, for a task on the plan's dates, and for a task in a package, whose
+  visits set its dates): its dates run on, whatever is fitted.
 
 In forecasts, a task that replaces the part follows the same setting: restart
 is age replacement (a failure restarts its clock, so how many planned changes

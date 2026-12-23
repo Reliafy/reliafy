@@ -126,8 +126,9 @@ def describe(task: dict) -> str | None:
 def next_due(task: dict, interval, unit) -> str | None:
     """A calendar task's next date with its season and excluded dates: on its rule, the first after
     it was last done (else on or after it was made); on an interval, the first whole interval from
-    when it was last done (else made) that falls in. A date it was set to fall due on comes first."""
-    from backend.maintenance import how_often, schedule
+    when it was last done (else made), or of the plan's dates, that falls in. A date it was set to
+    fall due on comes first."""
+    from backend.maintenance import how_often, plan_dates, schedule
     from backend.maintenance import service as sv
 
     first = sv._first_due(task)
@@ -139,13 +140,15 @@ def next_due(task: dict, interval, unit) -> str | None:
         rec = with_limits(how_often.recurrence(rule, task["start"]), task)
         found = rec.after(done) if done else rec.on_or_after(task["start"])
     else:
-        base = done or task["start"]
+        plan = task.get("plan_from")
+        base = plan["date"] if plan else done or task["start"]
         norm = sv._norm_unit(unit) or "days"
         if float(interval).is_integer() and interval >= 1:
             rec = schedule.Recurrence.every(int(interval), norm, base)
         else:
             rec = schedule.Recurrence.every(max(1, round(float(interval) * sv._DAYS_PER[norm])), "days", base)
-        found = with_limits(rec, task).after(base)
+        rec = with_limits(rec, task)
+        found = rec.after(plan_dates.dealt_with(plan, interval, unit) or base) if plan else rec.after(base)
     return found.isoformat() if found else None
 
 

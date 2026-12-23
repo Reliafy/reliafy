@@ -24,7 +24,7 @@ GRAPH_TOOL_NAMES: list[str] = []
 #: Actions that answer but aren't in the maintenance tool's listing (its action enum is at its cap, Dec 2026):
 #: guide topic products names them, with their arguments (packages.set_overlap and accept_limit, get.package_strategy,
 #: get.task_impact and tasks.*: topic plan; workspace.work_orders: topic data; the failure reports' ones: topic failures;
-#: work_orders.* and measurements.meter_replaced: topic run).
+#: work_orders.* and measurements.meter_replaced: topic run; visits.… and what they read: topics run and plan).
 GUIDE_ONLY = frozenset({"products.changes", "products.apply", "products.undo", "products.revise",
                         "products.follow_design", "packages.set_overlap", "packages.accept_limit",
                         "get.package_strategy", "get.task_impact", "tasks.settle", "tasks.set_restarts", "tasks.restart",
@@ -32,6 +32,9 @@ GUIDE_ONLY = frozenset({"products.changes", "products.apply", "products.undo", "
                         "list.webhooks",
                         # Mappings for sheets from other systems (Dec 2026): guide topic import names them.
                         "list.import_profiles", "workspace.save_import_profile", "workspace.remove_import_profile",
+                        "visits.defer", "visits.skip", "visits.put_back", "visits.set_notice", "visits.set_non_working",
+                        "visits.set_working_days", "visits.spread", "get.visit", "get.visit_history",
+                        "get.service_return", "get.working_days",
                         # topic failures
                         "failure_reports.give", "failure_reports.add_note", "failure_reports.attach", "failure_reports.detach",
                         "failure_reports.plan_check", "failure_reports.propose_change", "failure_reports.make_change",

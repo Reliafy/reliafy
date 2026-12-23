@@ -93,6 +93,54 @@ Map the other system's own ids too, if the export has them. They're kept on
 what they belong to, you can search by them, and a row is found again even
 after a rename. The same file twice adds nothing the second time.
 
+## Defer or skip a visit
+
+A visit is the next time a task, or a package, is due. **Defer…** and **Skip…**
+are on the work order, on the package's page beside its next visits, and on the
+task in the Explorer, whether or not its work order is raised yet. Both ask why.
+
+- **Defer** gives this one a later date, before the next one is due. The work
+  order moves with it, and lists, Home and counts go by the new date. The
+  original date is always kept, with every deferral, who made it and when, and
+  the record says whether the work was done inside its original window. A task
+  that goes by use can move to a later reading.
+- **Skip** means this one isn't held. It counts as missed, its work order is
+  cancelled, and the next one is the next in the pattern. One that has been
+  started can't be skipped: close it with what was done.
+
+Neither moves the plan's dates: every Saturday, or a task or package whose next
+one counts from **The plan's dates**, keeps the ones after it.
+If a law, a regulation or a standard requires the task, the dialog says so, and
+you tick that you've checked it may be deferred or skipped. **Undo** takes the
+last one back.
+
+A package's visit that has passed stays due until it's done, skipped or
+deferred, and those that pass after it wait with it on one work order. **Skip…**
+skips the first; tick **Skip the 3 since as well** to skip them all.
+
+**Edit work order…** shows a planned visit's date with **Defer…** beside it, so a
+later date always keeps the original one and says why. Other work, like a repair,
+has a plain due date to change.
+
+## Notice, working days and holidays
+
+A task's or a package's work order is raised **14 days** before it's due. For
+more or less notice, use **Change…** beside its next visit.
+
+Set the days you work, and your holidays, on **Settings** (or on the team's
+page). A place can have its own, on its page. A visit that falls on another day
+then stays on its day, or moves to the working day before or after: with New
+Year's Day set as a holiday, one due Friday 1 Jan 2027 moves to Monday 4 Jan.
+Moving isn't late, and it doesn't move the plan's dates. **Change…**
+on a task or a package gives it its own rule. Until working days are set,
+nothing moves. A task that goes by use never does.
+
+A visit required by law, a regulation or a standard never moves later. Where
+others move to the working day after, it goes to the working day before: a
+pressure test due Saturday 2 Jan 2027 is on Thursday 31 Dec. If that day has
+already gone, it stays on its own date. A package's visit does the same when one
+of these tasks is on it.
+
 ## Before you start: what the job needs
 
 Permits and isolation come first on an open work order, in a box headed
@@ -119,6 +167,10 @@ planned, in progress or waiting: from its page's **⋯** menu, or from its row's
 **⋯** on **Orders**. Cancel work that won't be done; close work that was.
 Cancelling records no work, so it says when some lines are already answered or
 parts have been taken from stock.
+
+Cancelling a planned visit's work order doesn't settle the visit. It's still
+due, and a new work order is raised on the next run. If it won't be held, choose
+**Skip this visit** in the cancel form and say why.
 
 ## Parts taken from stock
 
@@ -241,8 +293,8 @@ nothing raised and is still to do, each marked when late), how many tasks it
 holds and whether it's active or paused. A paused package shows its reason
 beside **Paused until …** and, with a return date, its first visit once it's
 back ("21 Dec 2026, after the pause"). On the package's page the pause
-shows from–until: visits inside it are skipped, and a package on set dates keeps
-the dates after it. The top search finds a
+shows from–until: visits inside it are skipped, and a package on the plan's dates keeps
+those after it. The top search finds a
 package by its name. Open one to see its
 tasks, its next visits and its recent work orders. Packages are made from the
 tasks on the Explorer's **Maintenance** tab: select the tasks, then **Package…**

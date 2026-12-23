@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from collections import Counter
 
-from backend.maintenance.core.dates_costs import add_interval, warranty_view
+from backend.maintenance import plan_dates
+from backend.maintenance.core.dates_costs import warranty_view
 from backend.maintenance.core.errors import Invalid, NotFound, work_management_on
 from backend.maintenance.core.helpers import _PRODUCT_MARKS, _add_status, _blank_status, _product_marks, _walk_down
 from backend.maintenance.core.measurements import _is_calendar, _manual_readings, _on_event_only
@@ -222,8 +223,9 @@ class ReadingOps:
             """Whether a fitting can move this task's schedule (restart.py's ``restarted``, from the
             bulk read): an item fitted above it since it was made (restart), or its last done a
             fitting at its own position (keep counts from its last real doing)."""
-            if t.get("restart"):
-                return True  # restarted by a job or by hand (restart_links.py)
+            if t.get("restart") or t.get("visit_changes") or t.get("counts_from") == "plan":
+                return True  # restarted by a job or by hand (restart_links.py), a visit skipped or put off
+                # (visit_moves.py), or on the plan's dates (plan_dates.py)
             subject = on.get(t["id"])
             done = t.get("last_done")
             if done and ((t.get("done_before_fit") or {}).get("fit_on") == done or done in fit_days.get(subject, ())):
@@ -418,12 +420,12 @@ class ReadingOps:
                     and not (subject_label == "Item" and task.get("while_stored") == "pause"):
                 due = self.seasonal_due(task, interval, unit)
             elif _is_calendar(unit) and not (subject_label == "Item" and task.get("while_stored") == "pause"):
-                due = _first_due(task) or add_interval(task.get("last_done") or task["start"], interval, unit)
+                due = _first_due(task) or plan_dates.interval_due(task, interval, unit)
             else:
                 due = self._due_by(task, interval, unit)["next_due"]
             if due:
-                dues.append(due)
-        return min(dues) if dues else None
+                dues.append((due, unit))
+        return self.tree_due(task, dues)
 
     def _latest_value(self, mp: dict) -> float | None:
         """A measurement point's latest reading (None: no readings yet)."""
@@ -826,8 +828,10 @@ class ReadingOps:
             out["lines_answered"] = sum(1 for c in task_lines if self._line_state(c) != "todo")
             out["lines_total"] = len(w.get("lines") or [])
             if w["status"] in OPEN_STATUSES:
-                out |= self._lateness(raised[0], w["visit_on"], self._tolerance_days(raised[0]), self.today(),
-                                      w.get("visit_hours"))
+                out |= self.visit_lateness(raised[0], w, self._tolerance_days(raised[0]), self.today())
+        if w.get("visit"):
+            out["visit"] = self.wo_visit(w)  # put off, skipped or moved, with its original date
+        out["is_visit"] = self.is_visit(w)  # its due date goes later by Defer: visit_moves.py
         # Open with its due date passed (the same rule as its task's row, and every count).
         out["overdue"] = self._wo_overdue(w)
         return out
@@ -1026,6 +1030,9 @@ class ReadingOps:
             # Permits, isolation, tools, parts, people and why, as copied when it was raised (job_needs.py).
             "needs": self._job_needs(w, task),
         }
+        if w["status"] in OPEN_STATUSES:
+            # Done today, its tasks required by law whose next date is more than an interval on (plan_dates.py).
+            out["next_by_plan"] = self.after_closing(id)["later"]
         if subject["label"] == "Item":
             out["item"] = {**self._item_brief(subject), **self.whereabouts(subject["id"])}
         # The positions inside its own (the seal inside the pump): an action may record a

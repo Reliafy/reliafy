@@ -28,12 +28,14 @@ from backend import config
 from backend.maintenance import forecast, loop, webhook_runner
 from backend.maintenance.access import active, allowed
 from backend.maintenance.service import Maintenance, work_management_on
+from backend.maintenance.working_days import DEFAULT_NOTICE_DAYS
 from backend.services import time_zones
 from backend.services.access import is_team_owner
 
 logger = logging.getLogger(__name__)
 
-HORIZON_DAYS = 14
+#: How early a job is raised, unless its task or package has its own notice (working_days.py).
+HORIZON_DAYS = DEFAULT_NOTICE_DAYS
 
 
 def _digest(work_orders: list[dict], overdue: list[dict], proposals=(), short_spares=(),
@@ -114,9 +116,10 @@ def digest_for(org: str, user: dict) -> bool:
 def _run_org(db, store, org: str, result: dict, dry_run: bool, email_service) -> None:
     """The daily run for one organisation: its work orders, refits and digest."""
     m = Maintenance(store, org, "scheduler", limited=False, time_zone=time_zones.of_owner(db, org))
+    m.by_notice = True  # a task or package with its own notice is raised that many days before (working_days.py)
     if dry_run:
         # A task in an active work package goes on its package's work order, not its own.
-        due = [t for t in m.due_tasks(HORIZON_DAYS)
+        due = [t for t in m.tasks_to_raise(HORIZON_DAYS)
                if not t["open_work_order"] and not (t.get("package") or {}).get("active")]
         result["orgs"] += 1
         # Work management off: the run would raise none (generate raises nothing either).

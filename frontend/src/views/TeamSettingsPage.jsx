@@ -17,6 +17,7 @@ import TeamInvites from "../components/TeamInvites.jsx";
 import WorkOrdersSetting from "../components/WorkOrdersSetting.jsx";
 import TimeZonePicker from "../components/TimeZonePicker.jsx";
 import CurrencyPicker from "../components/CurrencyPicker.jsx";
+import { WorkingDaysCard } from "../components/WorkingDays.jsx";
 import { CreateTeamModal } from "../components/NavBar.jsx";
 import Button from "../components/ui/Button.jsx";
 import Chip from "../components/ui/Chip.jsx";
@@ -315,6 +316,8 @@ export default function TeamSettingsPage() {
       </Card>
 
       <WorkOrdersSetting team={team} className="mt-4" />
+
+      <WorkingDaysCard team={team.id} />
 
     </div>
   );

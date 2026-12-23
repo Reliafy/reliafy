@@ -43,7 +43,7 @@ import hashlib
 import json
 
 from backend.maintenance.store import GraphStore, new_id
-from backend.maintenance.task_copy import SETTINGS, copy_settings, emit_settings, settings_view
+from backend.maintenance.task_copy import SETTINGS, copy_settings, settings_view
 from backend.maintenance.core import helpers as _helpers
 from backend.maintenance.core import limits as _limits
 from backend.maintenance.core import errors as _errors
@@ -492,12 +492,17 @@ class DesignApplyOps:
 
     # -- Apply
 
-    def apply_design(self, product_id: str, items=None, changes=None, rev=None, dry_run: bool = True) -> dict:
+    def apply_design(self, product_id: str, items=None, changes=None, rev=None, dry_run: bool = True,
+                     spread_from=None) -> dict:
         """Apply a product's design changes to items built from it. items: their tree tops (default:
         every item with a change that applies). changes: the change keys from design_changes (default:
         those ticked by default; a retired design position is never ticked by default). rev: the
         revision the items are marked with (default the design's). dry_run (default) writes nothing
-        and says, per item, what would be added, changed or skipped and why."""
+        and says, per item, what would be added, changed or skipped and why. spread_from: a date to
+        spread the new tasks' first dates from, evenly across their interval over the items
+        (first_dates.py; ``spread`` lists them, in a dry run too); None: each starts from today, as
+        always."""
+        spread_from = _helpers._day(spread_from, "date to spread from") if spread_from not in (None, "") else None
         design = self._live_design(product_id)
         ctx = self._design_context(design)
         tops = {t["id"]: t for t in self._live_tops(design["id"])}
@@ -547,7 +552,8 @@ class DesignApplyOps:
         out = {"dry_run": dry_run, "product": {"id": design["id"], "name": design["name"]}, "rev": rev_text,
                "counts": counts, "items": rows}
         if dry_run:
-            return out
+            planned = [(self._built_serial(top), take) for top, take, *_, writes in plans if writes]
+            return out | ({"spread": self.spread_to_apply(planned, spread_from)} if spread_from else {})
         apply_id = new_id()
         record = []
         self._event_tag = {"apply_id": apply_id}
@@ -555,12 +561,13 @@ class DesignApplyOps:
             for top, take, *_, writes in plans:
                 if writes:
                     record.append(self._apply_one(top, take, rev_text, ctx))
+            spread = self.spread_applied(record, spread_from) if spread_from else []
         finally:
             self._event_tag = None
         self._emit("design.applied", {"apply_id": apply_id, "design_position_id": design["id"],
                                       "items": [r["top"] for r in record], "rev": rev_text, "on": self.today(),
                                       "counts": counts, "record": record})
-        return out | {"apply_id": apply_id,
+        return out | {"apply_id": apply_id, **({"spread": spread} if spread_from else {}),
                       "message": f"Applied to {_plural(len(record), 'item')}; they're on revision {rev_text}."}
 
     def _carried_map(self, top_id: str) -> dict[str, str]:
@@ -609,7 +616,7 @@ class DesignApplyOps:
             rec["task_changes"].append({"id": copy["id"], "old": {k: copy.get(k) for k in changes},
                                         "old_settings": {k: copy.get(k) for k in SETTINGS if copy.get(k) is not None},
                                         "old_from_design": copy.get("from_design")})
-            emit_settings(self._emit, copy["id"], self._settings_for(dt, self._task_subject(copy)), copy)
+            self.give_settings(copy["id"], self._settings_for(dt, self._task_subject(copy)), copy)
             self._emit("task.updated", {"id": copy["id"], "changes": changes | {
                 "from_design": {"task_id": dt["id"], "hash": self._task_print(dt)}}})
         for c in by_kind.get("task_retired", []):
@@ -642,7 +649,7 @@ class DesignApplyOps:
             **{k: dt.get(k) for k in ("outcome", "interval", "unit")},
             **{k: dt[k] for k in _TASK_EXTRAS if k in dt and k != "point_id"}, "name": dt.get("name") or "",
         } | ({"failure_mode_ids": linked} if len(linked) > 1 else {}))
-        emit_settings(self._emit, tid, self._settings_for(dt, built_pid))
+        self.give_settings(tid, self._settings_for(dt, built_pid))
         self._emit("task.updated", {"id": tid, "changes": {"from_design": {"task_id": dt["id"],
                                                                             "hash": self._task_print(dt)}}})
         return tid
@@ -691,7 +698,7 @@ class DesignApplyOps:
                         skipped.append(f"{task.get('name') or 'A task'} was edited on the item since: left as it is.")
                         continue
                     if "old_settings" in ch:
-                        emit_settings(self._emit, ch["id"], ch["old_settings"], task)
+                        self.give_settings(ch["id"], ch["old_settings"], task)
                     self._emit("task.updated", {"id": ch["id"], "changes": dict(ch["old"])
                                                 | {"from_design": ch.get("old_from_design")}})
                 for tid in (rec.get("tasks_retired") or []):
@@ -793,7 +800,7 @@ class DesignApplyOps:
             self._emit("position.model_relinked", {"id": copy["id"], "model_id": design["model_id"],
                                                    "name": design.get("name") or "", "note": design.get("note") or ""})
         else:
-            emit_settings(self._emit, copy["id"], self._settings_for(design, self._task_subject(copy)), copy)
+            self.give_settings(copy["id"], self._settings_for(design, self._task_subject(copy)), copy)
             self._emit("task.updated", {"id": copy["id"], "changes": {k: design.get(k) for k in TASK_FIELDS} | {
                 "from_design": {"task_id": design["id"], "hash": self._task_print(design)}}})
         self._emit("copy.follow_reset", {"kind": kind, "copy_id": copy["id"], "design_id": design["id"],

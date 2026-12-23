@@ -3,6 +3,7 @@
 // open work order's, or one that has passed with no work order yet (a package's owed_visit).
 import { formatDate } from "./dates.js";
 import { formatDecimals } from "./format.js";
+import { visitHeldOn } from "./visitMoves.js";
 
 // "10 h", "3 days", "" (not late). `days`: the count to use for one that goes by dates.
 export function lateBy(visit, days = visit?.days_late) {
@@ -27,7 +28,7 @@ export function stillToDoText(task) {
   if (!visit || task.left_off) return "";
   const by = visit.late && lateBy(visit);
   const more = [by && `${by} late`, missedText(visit)].filter(Boolean).join(", ");
-  return `Its package's visit of ${formatDate(visit.visit_on)} is still to do${more ? `: ${more}` : ""}.`;
+  return `Its package's visit of ${formatDate(visitHeldOn(visit))} is still to do${more ? `: ${more}` : ""}.`;
 }
 
 // The earliest visit still to do among a package's tasks (each says its own), or null.

@@ -58,18 +58,20 @@ def _limit_next(task: dict, lim: dict, unit) -> dict:
     if _calendar(unit):
         first = lim.get("first_due") or task.get("first_due")
         pattern = rule and rule.get("kind") not in (None, "every", "shutdowns")
-        if not (done or first or pattern):
+        planned = lim.get("on_plan")  # its dates are the plan's, whenever it was last done
+        if not (done or first or pattern or planned):
             return _blank(NO_RECORD)
         if not lim.get("next_due"):
             return _blank(NO_RECORD)
         basis = ("Set to fall due on this date" if first and not done
                  else f"On its pattern: {lim['limit']}" if pattern and not done
+                 else f"On the plan's dates, every {lim['limit']}" if planned
                  else f"{lim['limit']} after the item there was fitted" if task.get("fitted_on")
                  else f"{lim['limit']} after it was restarted" if task.get("restarted_from") == done
                  else f"{lim['limit']} after it was last done")
         return {"on": lim["next_due"], "at_reading": None, "unit": None, "basis": basis, "why": None, "overdue": False}
     # By use: from the reading it was last done at.
-    if not done and task.get("last_done_reading") is None:
+    if not done and task.get("last_done_reading") is None and not lim.get("on_plan"):
         return _blank(NO_RECORD_USE)
     target = lim.get("due_at_reading")
     if target is None:
@@ -186,7 +188,7 @@ def package_next(pkg_out: dict, basis_kind: str | None = None) -> dict:
         return _blank("Retired")
     wo = pkg_out.get("open_work_order")
     if wo and wo.get("visit_on"):
-        return {"on": wo["visit_on"], "at_reading": None, "unit": None,
+        return {"on": wo.get("moved_to") or wo["visit_on"], "at_reading": None, "unit": None,
                 "basis": f"The visit on work order #{wo['number']}", "why": None, "overdue": bool(wo.get("late"))}
     if status == "paused":
         pause = pkg_out.get("pause") or {}

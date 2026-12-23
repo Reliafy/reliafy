@@ -1196,8 +1196,10 @@ When things are due, worked out on read (nothing about visits is projected):
   weeks, months or years from the anchor; a weekday every N weeks; the nth
   weekday or a day of every N months). The next visit is the first one after
   the last dealt with, not the first from today on (`visits_owed.py`). Dealt
-  with: raised on a work order that's closed (with the visits that passed while
-  it was open), or every task due on it done since. So a visit nobody raised
+  with: skipped, raised on a work order that's closed (with the visits that
+  passed while it was open), or every task due on it done since. A cancelled work
+  order deals with nothing. One put off, or moved to the working day after, is
+  owed from the day it's held. So a visit nobody raised
   (the daily run was down, a reading typed in days late) stays owed, late by
   the package's window, and is raised as one work order that also covers any
   passed since. Never owed: a visit before the package was made or restored or
@@ -1254,12 +1256,55 @@ events that always carried them):
 | `work_order.task_released` | id, task_id, reason, on, visit_on | `FOR` removed, `released`, the task's `owed_from` |
 | `service.stopped` | id (a position or an item), from, until?, reason, on, by? | `out_of_service`, a `service_history` entry |
 | `service.resumed` | id, on, by? | `out_of_service` cleared, the entry's `ended` |
+| `service.dates_set` | id, on, by, out {from, to}, tasks [{task_id, choice, was, due, work_order_id?, owed_from?}] | after a return: each task's `first_due` and `rescheduled_on` (as `task.rescheduled`), its open job's `due` and `visit`, or `owed_from`. Not written when every date is kept |
+| `visit.deferred` | task_id or package_id, basis, original_due, original_reading?, on_time_until, from, to, to_reading?, reason, number, on, by, work_order_id?, approval | an entry on `visit_changes`; the open job's `due` and `visit` |
+| `visit.skipped` | task_id or package_id, basis, original_due, original_reading?, through, through_reading?, missed, reason, on, by, work_order_id?, approval | an entry on `visit_changes`; the job's `visit.skipped` (its cancelling is `work_order.cancelled`, after) |
+| `visit.put_back` | task_id or package_id, basis, was, due, on, by, work_order_id? | an entry on `visit_changes`; the open job's `due` and `visit` back |
+| `work_order.visit_set` | id, visit {original_due, due, on_time_until, moved, deferrals, by_law?} | `visit`, on a job raised for a visit that had already moved |
+| `task.counts_from_set` | id, counts_from ("plan", or null: the day it was done), plan {on, date, first, reading, unit, point_id, first_due, rescheduled_on} | `counts_from` and `plan`, where the plan's dates and readings count from |
+| `task.done_for` | id, done, date, reading | `done_for`: done on `done`, ahead of the plan's date (or reading) its work order was for |
+| `workspace.working_days_set` / `workspace.working_days_cleared` | location_id (null: the workspace's), days, holidays, moves, on, by? | a `WorkingDays` node, or its `cleared` |
+| `task.non_working_set` / `package.non_working_set` | id, moves (null: as its place says) | `non_working` |
+| `task.notice_set` / `package.notice_set` | id, days (null: the usual 14) | `notice_days` |
 | `work_order.needs_copied` | id, on, tasks (see "What a job needs") | `needs` on the work order |
 | `work_order.line_marked` | id, task_id, state (todo, done, not_done, problem), reason?, finding?, on | the task line's `done` and `mark` {state, reason?, finding?, on} (replaced each time; todo and done clear it) |
 | `work_order.line_taken_off` | id, task_id, name, reason, on, by | the task's line, its steps and its `FOR` edge removed from a work order that hasn't started (the plan changed); kept under `taken_off`. The task isn't owed, unlike `work_order.task_released`. A work order only for that task is `work_order.cancelled` instead |
 
 Projectors write only through `put_node`, `patch_node`, `put_edge` and
 `delete_edge`, so both stores stay in step; no store method was added.
+
+**A visit that moved.** `visit_changes` on a task or a top package lists every
+deferral, skip and undo. Each carries its `basis`: what the next visit counted
+from when it was made (last done, a date set, the last finished job and the
+cadence). A change stands only while that's still so: once the task is done, or
+its schedule is changed, the next visit is worked out as it always was. A
+deferral moves the visit's date and nothing else: lists, counts and lateness go
+by it, and the job's `visit` keeps the original date, every deferral and the end
+of the original window, which `visit_history` judges it by. A skip counts as held
+on its own date, for the next one's sake only (visits already past by then are
+missed with it; a fixed package's stay owed unless they're skipped too). Work
+raised by hand for a planned visit with a date after the visit's is a deferral,
+with its reason, its limit and its law (`raise_by_hand`).
+
+**What the next one counts from.** A task counts from the day it was done, or,
+with `counts_from` "plan", from the plan's dates: every interval from `plan.date`
+(its `reading` for a limit by use), each worked out from that first one, so they
+don't drift (31 Jan, 28 Feb, 31 Mar). Choosing it keeps the date the task has;
+a date set for it since (`task.rescheduled`) is where they go on from. The next
+is the first of them after the last visit dealt with: done, skipped, or done
+early for it (on its own work order in the half interval before, `done_for`;
+else in the last tenth, read from the dates). `restarted` is the one place the
+answer is put together, so every read of a due date has it; a task in an active
+package goes by the package's `timing` instead. `plan_dates.py`.
+
+Working days are worked out on read, so changing them moves only
+visits still to come: a job already raised keeps its date. One required by law (a
+`statutory` task's, or a package's with one on it that day) never moves later:
+"after" is the working day before for it. A visit brought forward stays on its
+own date when that day has gone, or already has the visit before it. A planned
+visit's `due` goes later only as a deferral: `update_work_order` refuses it.
+`visit_moves.py`,
+`working_days.py`, `service_return.py`.
 
 Pauses, seasons and equipment out of service (nothing about them runs on a
 clock: each is worked out on read from its dates and the workspace's today):

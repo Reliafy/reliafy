@@ -580,7 +580,7 @@ test("a task's first due date: set on Add a task (behind a link), shown and chan
   await expect(add.getByLabel("First due")).toHaveCount(0);
   await add.getByRole("textbox", { name: "Task" }).fill(`Raise the acid dose for summer ${tag}`);
   await setEvery(add, 12, "months");
-  await add.getByRole("button", { name: "Set when it's first due…" }).click();
+  await add.getByRole("button", { name: /^Set when it's first due/ }).click();
   await add.getByLabel("First due").fill(`${year}-10-01`);
   await add.getByRole("button", { name: "Save" }).click();
   await expect(titleOf(page)).toHaveText(`Raise the acid dose for summer ${tag}`);
@@ -594,7 +594,7 @@ test("a task's first due date: set on Add a task (behind a link), shown and chan
   await expect(iv.locator(".rim-tdue")).toContainText(`First ${due} 1 Apr ${year}`);
   // Cleared: one interval from when it was made again.
   await iv.getByRole("button", { name: "Change…" }).click();
-  await iv.getByRole("button", { name: "Count from last done instead" }).click();
+  await iv.getByRole("button", { name: "Clear this date" }).click();
   await expect(iv.locator(".rim-tdue")).toContainText(`Next ${due}`);
   // A task by the calendar without a date set says its next due date too.
   await page.setViewportSize({ width: 400, height: 860 });

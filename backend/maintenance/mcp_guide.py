@@ -358,6 +358,18 @@ failure_finding (a hidden function), on_condition, or none for routine work. sou
 other) with reference; trade (who may do it); last_done.
 - When it first falls due: start (a date) on tasks.create / tasks.update / failure_modes.add_task; then every interval (a 12-monthly summer task made in November, start next October). Left out: one interval from today or last done; tasks.update start '' clears it. Calendar tasks only.
 - A decision holds any timing its task can, beside interval and interval_unit (each member of outcomes its own; add_task too): rule (a calendar pattern: {kind: 'yearly', month: 9, weekday: 'Monday', nth: 1} is the first Monday of September every year; the interval may be left out), also_interval + also_unit, season, excluding, start, point_id, trigger. Left out, the task keeps what it has, so sending the decision back never loses it; null clears one. A new interval sent without its rule is the schedule now and the rule goes. A field decide doesn't take is refused, nothing saved.
+- What the next one counts from: counts_from on tasks.create / tasks.update / failure_modes.add_task (a decision's or \
+member's counts_from; a worksheet's Next one counts from column). done (default): the day it was done. plan: the \
+plan's dates, or its readings: due at 100 h and done at 95 h or 130 h is next due at 200 h; due 2 Jan and done 31 Dec \
+or 9 Jan is next due 2 Jan a year on. Choosing plan keeps the date it has now and goes on from there; start moves it. \
+If more than one has passed there's one job, for the first, and the next is the first of its dates after the day it's \
+done. Done early counts for that date on its own work order in the half interval before it, otherwise in the last \
+tenth. Deferring or skipping never moves the plan's dates, and an item replaced keeps them unless on_replace is \
+restart. A task in a package follows the package's timing; a calendar pattern keeps its own dates; shutdown and event \
+tasks count from the day done (get.task counts_from: value, choice, why). The law doesn't fix it either way: ask \
+which. On plan, a task from a law, regulation or standard whose next date is more than an interval after it was done \
+says so (get.task counts_from.later; before closing, get.work_order next_by_plan): tell the user. work_orders.close \
+count_from_done [task ids] counts those from the day it was done from now on.
 - Raised by an event instead of (or as well as) the interval: trigger on tasks.create / tasks.update. A reading past a limit: {kind: 'reading', point_id: a condition point, above: 120} (after 120 mm of rain in 24 h, test and re-dose the pool: the rain gauge POOL-RAIN's reading of 128 raises the work order, dated the reading's day). A named event: {kind: 'event', event_type: 'Lightning strike'}, raised when someone logs it with maintenance positions.log_event (position_id, event_type, note, on) on the task's position or one above it. with_interval true keeps the interval running too; otherwise the task waits for the event (status 'Waiting for the event', never overdue). One work order per event: another reading or event while it's open raises nothing. clear_trigger true: the interval alone again.
 - How each task is done (LSA, the logistic support analysis: the RCM says what and why, the LSA says how): maintenance tasks.set_resources (task_id, resources). E.g. {labour: [{trade: 'Pool technician', people: 1, hours: 0.5}], tools: [{name: 'Photometer', point_id: '<the free-chlorine point>'}], spares: [{part_id: '<id>', qty: 1}], consumables: [{name: 'DPD tablets', qty: 2, unit: 'each'}], access: {downtime_hours: 0, permits: []}, method: 'Home kit'}. Each section sent replaces that one, null clears it. Which measuring point or channel an instrument reads goes on its tool line (point_id), not on the RCM decision. Task reads carry resources with labour_hours; list.packages gives each package's rollup (labour by trade, tools, spares, consumables): what a visit brings.
 - What a fixed-interval task leaves the item as (an RBD on the position reads it): tasks.update restoration {kind: 'kijima2', restores: 70, replace_every: 3, replacement_cost: 5000}: an overhaul that takes away 70% of its age, every 3rd a full replacement (kijima1: 70% of the age gained since the last task; as_new, the default, renews it). On a decision: decision.restoration (or a member's). basis 'operating' counts a calendar interval in running hours. A shutdown: packages.update shutdown {duration_hours: 72, cost?, scope?: [position ids]}; its tasks are done at each shut, tasks.update older_than {value: 18, unit: 'months'} only on an older item.
@@ -474,7 +486,8 @@ all of them are on or inside, worked out on read, so packages.add_task or remove
 was made (its hours counter and a shutdown go by that), asset the tree its tasks are all on.
   - create: name; exactly one of position_id (its tasks on it or positions inside it) or location_id (tasks at \
 it); tasks (task ids). A task has one home package: a job needed on two schedules is two tasks.
-  - When: timing fixed (default: set dates) or from_last_visit (the close date plus the interval). every + unit \
+  - When: timing is what the next one counts from: fixed (default: the plan's dates) or from_last_visit (the day it \
+was done: the close date plus the interval). every + unit \
 (days, weeks, months, years) from anchor (default today), with a pattern for fixed dates: weekday with weeks \
 (every Saturday: every 1, unit weeks, weekday saturday), weekday with nth and months (the first Saturday: unit \
 months, weekday saturday, nth 1), or day with months (the 15th). tolerance: days after the visit's date it's \
@@ -548,7 +561,25 @@ owed; full_visit (default true) makes the first visit back carry every task that
 every-Nth task's turn and a layer's included; false carries on from the next visit. resume ends it early.
   - Equipment out of service isn't a pause either: maintenance positions.out_of_service or items.out_of_service \
 (reason, until, start) holds the tasks on it and on positions inside it (not due, raised or late; a package leaves \
-their lines off its visits and raises the rest); in_service ends it early, and it ends by itself on until. Reads: maintenance \
+their lines off its visits and raises the rest); in_service ends it early, and it ends by itself on until. Before \
+in_service, read maintenance get.service_return (id: the position or item): each task on it with its date kept, \
+carried on and started again. Then in_service with dates: keep (default: one that came due meanwhile is due now, and \
+late), carry_on (the time out doesn't count) or restart (those that came due are due the day it's back); task_dates \
+{task_id: choice} for the ones that differ. A task from a law, regulation or standard always keeps its date, one by \
+use isn't changed, and one in a package goes on its next visit. Ask which when anything came due.
+  - Notice: maintenance visits.set_notice (target_id: a task or package; days 0-366) raises its job that many days \
+before it's due in the daily run; left out, the usual 14. work_orders.generate still goes by horizon_days.
+  - Working days: maintenance visits.set_working_days (weekdays, holidays [{from, to?, name?}], moves) for the \
+workspace, or a place's own with location_id (read: get.working_days). moves is what a visit on a non-working day \
+does: stay (default, nothing moves), before or after (the working day before or after; there's no nearest). A visit \
+moved this way isn't late for it. visits.set_non_working (target_id, \
+moves) sets one task's or package's own. A task a law, regulation or standard requires (source statutory), and a \
+package's visit with one on it, never moves later: after is the working day before for it, or its own date once that \
+day has gone, and its on_time_until is never later than its own date (with a package's window). get.visit's by_law says \
+when that's why it moved. Tasks by use, tasks done at shutdowns and jobs already raised don't move.
+  - The same task or package on several assets: maintenance visits.spread (ids in the order they start, start, dry_run \
+default true) spreads their first dates evenly across the interval, so they don't all fall on one day: four 3-monthly \
+from 1 Feb 2027 are 1 Feb, 24 Feb, 19 Mar and 10 Apr. products.apply takes spread_from for the tasks it adds. Reads: maintenance \
 get.package (tasks with next due, next visits, open work order) and list.packages (next visit, open work orders, \
 late).
 - A whole RCM in one call (every function, functional failure, mode and decision for a position, or a new \
@@ -578,6 +609,20 @@ order). A line ticked that found a problem: an action with position_id \
 the life data stays right. The result's packages, lines_added and packages_skipped say what happened. \
 work_orders.generate with package_id raises that package's next visit now and nothing else. A task overdue when it went \
 into a package stays overdue from its own due date until it's done (overdue_before_package).
+- Moving a visit: maintenance get.visit (id: a task, a package or an open work order) says when it's due, its \
+original date, every time it was put off, and what a skip would do. visits.defer (target_id, reason, to: a later \
+date, or to_reading for a task by use) puts it off: lists and lateness go by the new date, and the record keeps the \
+original one with every deferral, who and why. On a fixed pattern it stays before the next one. visits.skip \
+(target_id, reason) doesn't hold it: the next is the next in its pattern, and an open job for it is cancelled; one \
+that's been started is closed instead. A package's visits that have passed since (get.visit's passed) stay due unless \
+passed_too skips them with it. Cancelling a visit's work order doesn't settle the visit: the next generate raises \
+another, so skip it when it won't be held. work_orders.open for a planned task with a due date after its visit's is a \
+deferral: it needs a reason, stays before the next visit and asks for legal_ok the same way; an earlier or equal \
+date is free. visits.put_back undoes the last of either. When a law, regulation or standard \
+requires a task on it (get.visit's law), both refuse without legal_ok: ask the person responsible, never assume. \
+work_orders.update refuses a later due date on a planned visit (get.work_order's is_visit): defer it. An earlier one \
+is fine. get.visit_history lists the visits done, late and skipped by their original windows. A task in a package moves with \
+its package.
 - A paused package's open work order shows paused and isn't late (list.packages counts it out); out of season \
 the same. A task on equipment out of service shows out_of_service and isn't overdue.
 - Before the work: maintenance get.work_order's needs. Each of needs.tasks has the task's permits, isolation, \

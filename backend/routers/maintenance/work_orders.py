@@ -59,10 +59,12 @@ def due_tasks(horizon_days: int = 30, m: Maintenance = Depends(maintenance)) -> 
 def open_work_order(body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     """On a position, an item or a location (exactly one of position_id, item_id, location_id;
     from a task, the task's when none is given). include_positions: a location's work order
-    lists the positions there on its checklist."""
-    return _run(m.open_work_order, body.get("position_id"), body.get("title"), body.get("type", "corrective"),
+    lists the positions there on its checklist. A task's, due later than its next visit, puts that
+    visit off: {reason, legal_ok?} as /visits/{id}/defer takes them."""
+    return _run(m.raise_by_hand, body.get("position_id"), body.get("title"), body.get("type", "corrective"),
                 body.get("task_id"), body.get("due"), body.get("notes", ""), body.get("trade"),
-                body.get("item_id"), body.get("location_id"), body.get("include_positions"))
+                body.get("item_id"), body.get("location_id"), body.get("include_positions"),
+                body.get("reason"), body.get("legal_ok") is True)
 
 
 @router.post("/work-orders/generate", dependencies=WORK_ORDERS)

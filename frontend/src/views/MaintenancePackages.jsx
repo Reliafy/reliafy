@@ -17,6 +17,7 @@ import {
 } from "../maintenanceOrders.js";
 import { lateBy } from "../visitLate.js";
 import { PACKAGES_LABEL } from "../navigation.js";
+import { visitHeldOn } from "../visitMoves.js";
 import { tabPlace } from "../explorerTabs.js";
 import "./Maintenance.css";
 import LoadFailed from "../components/LoadFailed.jsx";
@@ -164,12 +165,12 @@ function PackageRow({ p, navigate, actions }) {
       <td className="maint-nowrap">
         {wo ? (
           <>
-            <span className="text-muted sm">#{wo.number} · {fmtDate(wo.visit_on)}</span>
+            <span className="text-muted sm">#{wo.number} · {fmtDate(visitHeldOn(wo))}</span>
             {wo.late && <> <span className="chip chip-danger">{lateBy(wo) ? `${lateBy(wo)} late` : "late"}</span></>}
           </>
         ) : owed ? (
           <>
-            <span className="text-muted sm" title="Its day has passed and no work order was raised for it">{fmtDate(owed.visit_on)}, still to do</span>
+            <span className="text-muted sm" title="Its day has passed and no work order was raised for it">{fmtDate(visitHeldOn(owed))}, still to do</span>
             {owed.late && <> <span className="chip chip-danger">{lateBy(owed) ? `${lateBy(owed)} late` : "late"}</span></>}
           </>
         ) : next?.afterPause ? (

@@ -19,7 +19,7 @@ from typing import Callable
 
 #: Node fields that are a task's settings (each set by its own event).
 SETTINGS = ("support", "trigger", "resources", "restoration", "restorations", "basis", "older_than", "rule",
-            "season", "excluding", "on_replace", "cost", "visit_cost")
+            "season", "excluding", "on_replace", "cost", "visit_cost", "counts_from")
 
 
 def _blank(v) -> bool:
@@ -71,7 +71,8 @@ def copy_settings(task: dict, mode_map: Callable[[str], str | None]) -> dict:
 
 def emit_settings(emit: Callable[[str, dict], None], tid: str, want: dict, have: dict | None = None) -> None:
     """The events that give task ``tid`` the settings ``want`` (from copy_settings), where they
-    differ from ``have`` (its own now; None: a new task, which has none)."""
+    differ from ``have`` (its own now; None: a new task, which has none). What its next one counts
+    from is the caller's (plan_dates.give_settings): the plan's dates are the copy's own."""
     have = have or {}
 
     def changed(*keys) -> bool:

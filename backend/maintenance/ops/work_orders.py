@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-from datetime import date, timedelta
 
 from backend.maintenance.store import new_id
 from backend.maintenance.core.dates_costs import _end_reason, _flag_value
@@ -109,6 +108,7 @@ class WorkOrderOps:
             "on": opened or self.today(),
         } | ({"trade": trade} if trade else {})
           | ({"round": self._round(node["id"])} if include_positions else {}))
+        self.note_visit(wid, task=task)
         self._copy_needs(wid, [task] if task else [])
         return self.work_order(wid)
 
@@ -145,13 +145,12 @@ class WorkOrderOps:
         packaged = bool(self.s.nodes(self.org, "WorkPackage"))
         members: set = set()
         if packaged:
-            until = (date.fromisoformat(self.today()) + timedelta(days=horizon_days)).isoformat()
             raised = self._generate_packages(
-                until, None if inside is None else (lambda p: there(self._package_subject(p))))
+                horizon_days, None if inside is None else (lambda p: there(self._package_subject(p))))
             made += raised["work_orders"]
             # Every task in an active package goes on its work orders; a paused one's are held.
             members = {tid for tid, entry in self._package_index().items() if entry["active"] or entry["held"]}
-        for task in self.due_tasks(horizon_days):
+        for task in self.tasks_to_raise(horizon_days):
             if task["id"] in members and task.get("due_by") != "own_job":
                 continue  # on its package's visits (own_job: none fits, restart_visits.py)
             if task["open_work_order"] or not task.get("subject"):
@@ -190,7 +189,7 @@ class WorkOrderOps:
         return None
 
     def close_work_order(self, work_order_id: str, actions=(), on=None, notes="", readings=(),
-                         not_done=(), restarts=None, rehearse=None) -> dict:
+                         not_done=(), restarts=None, rehearse=None, count_from_done=()) -> dict:
         """Close a work order with what was done. Replacements end the fitted
         item's fitment and start the new one's. An action may name a catalogue
         part used doing it (part_id, quantity, from_location_id: issued from stock
@@ -218,7 +217,10 @@ class WorkOrderOps:
         class or name.
 
         ``restarts`` {also_did, choices, cancel}: planned tasks this job did as well, and how what
-        it restarts is settled (restart_links.py; ``rehearse``: its preview's)."""
+        it restarts is settled (restart_links.py; ``rehearse``: its preview's).
+
+        ``count_from_done``: ids of its tasks on the plan's dates whose next one is to count from
+        the day this was done instead, from now on (plan_dates.py)."""
         self._need_work_management()
         wo = self._get(work_order_id, "WorkOrder")
         if wo["status"] not in OPEN_STATUSES:
@@ -228,6 +230,7 @@ class WorkOrderOps:
         position_id = self._work_position(subject)
         actions, readings = _dicts(actions, "actions"), _dicts(readings, "readings")
         released = self._not_done(wo, not_done)
+        as_done = self._counted_as_done(work_order_id, count_from_done)
         # Problems marked during the visit are recorded now, after the actions given, each at
         # its line's position, through the same action recording.
         actions += [{**c["mark"]["finding"], **({"position_id": c["position_id"]} if c.get("position_id") else {})}
@@ -331,6 +334,9 @@ class WorkOrderOps:
         restart_plan = self._close_restarts(wo, day, released, [
             (kind, at, finding, kind == "replace" and bool(a.get("item_id") or (a.get("new_item") or {}).get("name")))
             for kind, _, finding, a, _, at in plans], restarts)
+        for task_id in as_done:
+            self.set_task_counts_from(task_id, "done")
+        planned = self.plan_visits(work_order_id, restart_plan["credited"])
         # Meter readings and settings taken during the work go in first, so a task by
         # use records the reading it was done at.
         self._record_planned_readings(reading_plans)
@@ -388,7 +394,8 @@ class WorkOrderOps:
             task_readings.pop(task_id, None)
         self._emit("work_order.closed", {"id": work_order_id, "on": day, "notes": _text(notes, "notes"),
                                          "task_readings": task_readings})
-        done = self._apply_restarts(restart_plan, rehearse)
+        self.note_done_for(planned, day)
+        done = self._apply_restarts(restart_plan | {"was_due": planned}, rehearse)
         return self.work_order(work_order_id) | done
 
     def _replacement_name(self, position_id: str | None) -> str:

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PackageLayers from "./PackageLayers.jsx";
 import PackageOverlap from "./PackageOverlap.jsx";
+import VisitActions from "./VisitMoves.jsx";
+import { visitHeldOn } from "../visitMoves.js";
 import PackageLimits from "./PackageLimits.jsx";
 import Section from "./ui/Section.jsx";
 import { CardHeader } from "./ui/Card.jsx";
@@ -12,7 +14,9 @@ import {
 import { Field, fmtDate, today as workspaceToday } from "./MaintenanceParts.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import { useSendOnce } from "./ui/useSendOnce.js";
-import HowOften from "./HowOften.jsx";
+import HowOften, { usePreview } from "./HowOften.jsx";
+import CountsFrom from "./CountsFrom.jsx";
+import { countsExample, countsOfTiming, timingOfCounts } from "../countsFrom.js";
 import PackageParts from "./PackageParts.jsx";
 import { CALENDAR, HOURS_PACKAGE_NOTE, cadenceOf, formFromPackage, howOftenProblem, packageBody, previewFor, stepChoices } from "../howOften.js";
 import Chip from "./ui/Chip.jsx";
@@ -147,12 +151,12 @@ function WhenCell({ pkg }) {
     <span className="pk-when">
       {wo ? (
         <Link to={`/maintenance/work-orders/${wo.id}`} onClick={(e) => e.stopPropagation()}
-              title={`Work order #${wo.number} is open for the visit on ${fmtDate(wo.visit_on)}`}>
-          #{wo.number} · {fmtDate(wo.visit_on)}
+              title={`Work order #${wo.number} is open for the visit on ${fmtDate(visitHeldOn(wo))}`}>
+          #{wo.number} · {fmtDate(visitHeldOn(wo))}
         </Link>
       ) : workOrders && pkg.owed_visit ? (
         <span title="Its day has passed and no work order was raised for it">
-          {[`Visit of ${fmtDate(pkg.owed_visit.visit_on)} still to do`, missedText(pkg.owed_visit)].filter(Boolean).join(" · ")}
+          {[`Visit of ${fmtDate(visitHeldOn(pkg.owed_visit))} still to do`, missedText(pkg.owed_visit)].filter(Boolean).join(" · ")}
         </span>
       ) : pkg.next_visit ? (
         <span title="The next visit">Next {fmtDate(pkg.next_visit)}</span>
@@ -302,6 +306,7 @@ export function AddPackageDialog({ scope, where, tasks = [], onClose, onDone, Fr
   const preview = problem || hours ? null : previewFor(fixed ? how : { ...how, ...cadenceOf(how), type: "interval" },
     { from: today, anchor: today, fixed });
   const step = cadenceOf(how);
+  const dates = usePreview(preview);
   const submit = async () => {
     const { clear_pattern: _none, ...cadence } = packageBody(fixed && !hours ? how : { ...how, ...cadenceOf(how), type: "interval" });
     const body = {
@@ -337,18 +342,13 @@ export function AddPackageDialog({ scope, where, tasks = [], onClose, onDone, Fr
         </p>
       )}
       <Field label="Name" text={name}><TextInput autoFocus value={name} maxLength={200} onChange={(e) => setName(e.target.value)} placeholder="e.g. Weekly inspection" /></Field>
-      <Field label="Dates">
-        <Select value={timing} onChange={(e) => setTiming(e.target.value)}>
-          <option value="fixed">Set dates</option>
-          <option value="from_last_visit">Counted from the last visit</option>
-        </Select>
-      </Field>
       <fieldset className="mt-how">
         <legend>How often</legend>
         <HowOften value={how} onChange={setHow} units={units} patterns={fixed && !hours} problem={problem} preview={preview}
                   datesNote={hours ? HOURS_PACKAGE_NOTE : ""} />
-        {!fixed && !hours && <p className="field-help">Counted from the last visit: each visit is the interval after the one before closes.</p>}
       </fieldset>
+      <CountsFrom value={countsOfTiming(timing)} onChange={(v) => setTiming(timingOfCounts(v))}
+                  example={problem ? "" : countsExample({ value: countsOfTiming(timing), every: step.every, unit: step.unit, today, planned: dates.dates })} />
       <div className="pk-dialog-row">
         <Field label="Trade (optional)" text={trade}><TextInput value={trade} maxLength={200} onChange={(e) => setTrade(e.target.value)} placeholder="e.g. Fitter" /></Field>
         <Field label="On time up to">
@@ -646,6 +646,10 @@ export function PackageView({ id, today, onBack = null, onOpen, onChanged, onTas
       <Rollup rollup={pkg.rollup} title="Each visit needs"
               empty={pkg.tasks.length ? <EmptyState inline>No labour, tools or spares set on its tasks yet: open a task on the table to add them.</EmptyState> : null} />
       {live && pkg.tasks.length > 0 && <PackageParts packageId={pkg.id} />}
+      {pkg.status === "active" && !pkg.parent && (
+        <VisitActions targetId={pkg.id} settings stamp={`${pkg.next_visit}:${pkg.open_work_order?.id}:${pkg.open_work_order?.moved_to}`}
+                      onChanged={(text) => done(null, text)} />
+      )}
       {pkg.next_visits?.length > 0 && (
         <p className="text-muted">Next visits: {pkg.next_visits.map((v) => `${fmtDate(v.on)} (${plural(v.tasks, "task")})`).join(", ")}</p>
       )}

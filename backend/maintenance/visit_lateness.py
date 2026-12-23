@@ -74,10 +74,12 @@ class VisitLatenessOps:
                 total += max(0.0, cad.reading_on(b) - cad.reading_on(a))
         return total
 
-    def _meter_lateness(self, root: dict, visit_on: str, hours: float | None, today: str) -> dict | None:
+    def _meter_lateness(self, root: dict, visit_on: str, hours: float | None, today: str,
+                        put_off_to: float | None = None) -> dict | None:
         """``_lateness`` for a tolerance in hours: late once a reading is past the visit's hours plus the
         tolerance. by_meter: {due_at, late_after, reading, over, known, text}; known is False when the
-        latest reading is too old to say. None: this package's lateness goes by dates."""
+        latest reading is too old to say. ``put_off_to``: the reading the visit was put off to, on time until
+        then when that's later. None: this package's lateness goes by dates."""
         tol = self._meter_tolerance(root)
         if tol is None:
             return None
@@ -87,7 +89,7 @@ class VisitLatenessOps:
             return None
         due_at = self._hours_owed_from(root, cad, float(due_at))
         paused_hours = self._hours_paused(root, cad, visit_on, today)
-        late_after = due_at + tol + paused_hours
+        late_after = max(due_at + tol, put_off_to or 0.0) + paused_hours
         last = cad.readings[-1] if cad.readings else None
         until, dated = self._meter_day(cad, late_after)
         over = float(last["value"]) - late_after if last else 0.0
@@ -98,7 +100,7 @@ class VisitLatenessOps:
         missed = 0
         while late and missed < 1000:
             mark = due_at + missed * cad.every
-            if mark + tol + paused_hours >= float(last["value"]) - 1e-9:
+            if max(mark + tol, put_off_to or 0.0) + paused_hours >= float(last["value"]) - 1e-9:
                 break
             missed += 1
         reading = last and {"value": last["value"], "on": last["on"][:10]}

@@ -29,6 +29,9 @@ def maintenance_products(
         dry_run: Annotated[bool | None, Field(description="build: only list what it would make (default true).")]
         = None, items: list[str] | None = None, changes: list[str] | None = None, apply_id: str | None = None,
         note: str | None = None,
+        spread_from: Annotated[str | None, Field(description=(
+            "apply: spread the new tasks' first dates over the items from this date, evenly across each "
+            "interval (left out: each starts today)."))] = None,
         kind: Annotated[Literal["group", "model", "task", "mission"] | None, Field(description=(
             "follow_design: what the copy is."))] = None, copy_id: str | None = None) -> dict[str, Any]:
     """Products (what the user designs and builds): a product is a design tree (its functional
@@ -45,7 +48,7 @@ def maintenance_products(
     if action == "changes":
         return run(m.design_changes, product_id)
     if action == "apply":
-        return run(m.apply_design, product_id, items, changes, rev, _d(dry_run, True))
+        return run(m.apply_design, product_id, items, changes, rev, _d(dry_run, True), spread_from)
     if action == "undo":
         return run(m.undo_apply, apply_id)
     if action == "revise":

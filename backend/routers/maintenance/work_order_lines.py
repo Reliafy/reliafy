@@ -40,7 +40,16 @@ def get_work_order(work_order_id: str, m: Maintenance = Depends(maintenance)) ->
 def close_work_order(work_order_id: str, body: dict = Body(...),
                      m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     return _run(m.close_work_order, work_order_id, body.get("actions") or [], body.get("on"), body.get("notes", ""),
-                body.get("readings") or [], body.get("not_done") or [], body.get("restarts"))
+                body.get("readings") or [], body.get("not_done") or [], body.get("restarts"),
+                count_from_done=body.get("count_from_done") or [])
+
+
+@router.get("/work-orders/{work_order_id}/after-closing", dependencies=WORK_ORDERS)
+def after_closing(work_order_id: str, on: str | None = None, m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """Its tasks required by law whose next date would be more than an interval after ``on`` (the day it's
+    done, default today): {on, later: [{task_id, name, text, next_due, if_done, package}]}. The close's
+    count_from_done takes the ids of those to count from the day it was done instead."""
+    return _run(m.after_closing, work_order_id, on)
 
 
 @router.post("/work-orders/{work_order_id}/follow-ups", dependencies=WORK_ORDERS)

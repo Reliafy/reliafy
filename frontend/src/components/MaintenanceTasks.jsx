@@ -13,19 +13,30 @@ import { TaskMeasurementField } from "./TaskMeasurement.jsx";
 import HowOften from "./HowOften.jsx";
 import { useTaskChange } from "./TaskChange.jsx";
 import { timingChange } from "../taskImpact.js";
+import { MoveVisitDialog } from "./VisitMoves.jsx";
 import { LAST_DONE_NOTE, planWords } from "../workManagement.js";
-import { formFromTask, howOftenProblem, newTaskHow, previewFor, previewStart, taskAnchor, taskBody } from "../howOften.js";
+import { formFromTask, howOftenProblem, newTaskHow, previewFor, previewStart, takesAlso, taskAnchor, taskBody } from "../howOften.js";
+import { countsExample, planOf, planPreview } from "../countsFrom.js";
+import CountsFrom, { LaterNote } from "./CountsFrom.jsx";
 import { Checkbox, Select, TextArea, TextInput } from "./ui/Controls.jsx";
 
 // What a task's "how often" shows under it: the next dates, from when it was last done (the saved one,
 // or the Last done typed in the form: lastDone), else today; a task at shutdowns, its position's shutdowns.
-function preview(how, task, subject, lastDone = task?.last_done) {
+// On the plan's dates (`plan`, countsFrom.js planOf), those.
+function preview(how, task, subject, lastDone = task?.last_done, plan = null) {
   const day = today();
   const positionId = subject?.kind === "position" ? subject.id : null;
   return {
-    preview: previewFor(how, { ...previewStart(lastDone, day), anchor: taskAnchor(task, day), positionId }),
+    preview: previewFor(how, plan ? planPreview(plan, { today: day, lastDone })
+      : { ...previewStart(lastDone, day), anchor: taskAnchor(task, day), positionId }),
     shutdowns: !!positionId,
   };
+}
+
+// The next one counts from: a task on an interval's own choice (null where it has none: at shutdowns, a
+// pattern, one that pauses in a store).
+function countsChoice(how, task, whileStored) {
+  return takesAlso(how) && whileStored !== "pause" && (!task || !!task.counts_from?.choice || task.while_stored === "pause");
 }
 
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
@@ -99,6 +110,8 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
         { id: "edit", label: "Edit…", onSelect: () => setModal({ task: t }) },
         { id: "last-done", label: "Set last done…", onSelect: () => setModal({ lastDone: t }) },
         workOrders && !t.open_work_order && { id: "work-order", label: "Create work order", onSelect: () => workOrderFor(t) },
+        workOrders && t.next_due && { id: "defer", label: "Defer…", onSelect: () => setModal({ move: t, what: "defer" }) },
+        workOrders && t.next_due && { id: "skip", label: "Skip…", onSelect: () => setModal({ move: t, what: "skip" }) },
       ]} />
     </tr>
   ));
@@ -117,6 +130,7 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
       {!workOrders && (tasks.length > 0 || itemTasks.length > 0) && <p className="text-muted">{LAST_DONE_NOTE}</p>}
       {modal === "add" && <AddTaskModal subject={subject} modes={modes} counters={counters} onClose={() => setModal(null)} onDone={done} />}
       {modal?.task && <TaskModal task={modal.task} modes={modes} onClose={() => setModal(null)} onDone={done} />}
+      {modal?.move && <MoveVisitDialog targetId={modal.move.id} name={modal.move.name} what={modal.what} onClose={() => setModal(null)} onDone={done} />}
       {modal?.lastDone && <LastDoneModal task={modal.lastDone} onClose={() => setModal(null)} onDone={done} />}
     </Panel.Section>
   );
@@ -131,8 +145,9 @@ function AddTaskModal({ subject, modes, counters, onClose, onDone }) {
   const [f, setF] = useState({
     name: "", outcome: "", source: "manual",
     reference: "", point_id: "", failure_mode_id: "", instructions: "", checklist: "", last_done: "", trade: "",
-    while_stored: "run", include_positions: false,
+    while_stored: "run", include_positions: false, counts: "done",
   });
+  const choice = countsChoice(how, null, f.while_stored);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
     <FormModal title={`Add a task to ${subject.name}`} submitLabel="Add task" canSubmit={!!f.name.trim() && !tooLong(f.name) && !howOftenProblem(how)}
@@ -144,12 +159,18 @@ function AddTaskModal({ subject, modes, counters, onClose, onDone }) {
                  checklist: f.checklist.split("\n").map((x) => x.trim()).filter(Boolean), last_done: f.last_done || null,
                  ...(kind === "item" ? { while_stored: f.while_stored } : {}),
                  ...(kind === "location" ? { include_positions: f.include_positions } : {}),
+                 ...(choice && f.counts === "plan" ? { counts_from: "plan" } : {}),
                }))}>
       <Field label="Task" text={f.name} hint={TASK_HINT}><TextInput autoFocus value={f.name} onChange={set("name")}
              placeholder={kind === "item" ? "e.g. Calibrate, Statutory inspection, Overhaul"
                : kind === "location" ? "e.g. Area walkdown, Ex inspection" : "e.g. Replace sacrificial anode"} /></Field>
       <HowOften value={how} onChange={setHow} units={units} withAlso problem={how.every !== "" ? howOftenProblem(how) : null}
                 {...preview(how, null, subject, f.last_done)} />
+      {choice && (
+        <CountsFrom value={f.counts} onChange={(counts) => setF((x) => ({ ...x, counts }))}
+                    example={countsExample({ value: f.counts, every: how.every, unit: how.unit, lastDone: f.last_done, today: today(),
+                      law: f.source === "statutory" })} />
+      )}
       {counters.length > 0 && (
         <Field label="Measurement (for a task by use, optional)">
           <Select value={f.point_id} onChange={set("point_id")}>
@@ -219,6 +240,11 @@ function TaskModal({ task, modes = [], onClose, onDone }) {
   const [trade, setTrade] = useState(task.trade || "");
   const [whileStored, setWhileStored] = useState(task.while_stored || "run");
   const [includePositions, setIncludePositions] = useState(!!task.include_positions);
+  const [counts, setCounts] = useState(task.counts_from?.value || "done");
+  const choice = countsChoice(how, task, whileStored);
+  const own = task.counts_from || {};
+  const asSaved = Number(how.every) === Number(task.interval) && how.unit === task.unit;
+  const plan = { ...planOf(task), ...(asSaved ? {} : { due: null, due_reading: null }) };
   const [meas, setMeas] = useState({ body: null, error: null });
   const [busy, setBusy] = useState(false);
   // A new timing, or retiring it, asks first where it touches a package or an open work order.
@@ -234,12 +260,24 @@ function TaskModal({ task, modes = [], onClose, onDone }) {
                  ...(byHand && kind === "position" ? { failure_mode_id: mode || null } : {}),
                  ...(kind === "item" ? { while_stored: whileStored } : {}),
                  ...(kind === "location" ? { include_positions: includePositions } : {}),
+                 ...(choice && counts !== own.value ? { counts_from: counts } : {}),
+                 // Pausing while its item is in a store: it counts from the day it was done.
+                 ...(whileStored === "pause" && own.choice && own.value === "plan" ? { counts_from: "done" } : {}),
                }))}>
       {kind !== "position" && task.subject && (
         <p className="text-muted">On the {kind} <Link to={subjectPath(task.subject)}>{task.subject.name}</Link>.</p>
       )}
       <Field label="Task" text={name} hint={TASK_HINT}><TextInput value={name} onChange={(e) => setName(e.target.value)} /></Field>
-      <HowOften value={how} onChange={setHow} units={units} withAlso problem={howOftenProblem(how)} {...preview(how, task, task.subject)} />
+      <HowOften value={how} onChange={setHow} units={units} withAlso problem={howOftenProblem(how)} {...preview(how, task, task.subject, task.last_done, choice && counts === "plan" ? plan : null)} />
+      {takesAlso(how) && (choice || own.why) && (
+        <CountsFrom value={choice ? counts : own.value} onChange={setCounts} follows={choice ? null : own.package}
+                    why={choice ? "" : own.why}
+                    example={countsExample({ value: counts, every: how.every, unit: how.unit, today: today(), law: source === "statutory", plan })} />
+      )}
+      {choice && own.later && (
+        <LaterNote later={own.later} chosen={counts === "done"} onChoose={(instead) => setCounts(instead ? "done" : "plan")}
+                   after={`Next due ${fmtDate(own.later.if_done)} once saved, counted from the day it was done.`} />
+      )}
       {kind !== "location" && (
         <TaskMeasurementField taskId={task.id} unit={unit} disabled={busy} onChange={(body, error) => setMeas({ body, error })} />
       )}

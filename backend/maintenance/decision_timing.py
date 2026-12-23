@@ -38,10 +38,10 @@ from backend.maintenance.rcm_decisions import SCHEDULED, RcmValidationError, nor
 FIELDS = ("rule", "also_interval", "also_unit", "season", "excluding", "start", "point_id", "trigger")
 
 #: What a decision takes, and what a combination's member takes.
-DECISION_FIELDS = ("outcome", "rtf_basis", "task", "interval", "interval_unit", *FIELDS, "on_found", "evidence",
-                   "restoration", "task_id", "outcomes", "notes")
-MEMBER_FIELDS = ("outcome", "task", "interval", "interval_unit", *FIELDS, "on_found", "evidence", "restoration",
-                 "task_id")
+DECISION_FIELDS = ("outcome", "rtf_basis", "task", "interval", "interval_unit", *FIELDS, "counts_from", "on_found",
+                   "evidence", "restoration", "task_id", "outcomes", "notes")
+MEMBER_FIELDS = ("outcome", "task", "interval", "interval_unit", *FIELDS, "counts_from", "on_found", "evidence",
+                 "restoration", "task_id")
 
 #: What a read adds to a decision (worked out, or the task's own): sent back, it changes nothing.
 READ_ONLY = frozenset((
@@ -61,13 +61,14 @@ def check_fields(given: dict, outcome, on_tree: bool = True, member: bool = Fals
     """Refuse a field a decision (or a combination's member) doesn't take, rather than dropping it
     without a word. ``on_tree`` False: a study's decision, which holds a plain interval only (it has
     no task on the asset tree, so no dates)."""
-    timed = [k for k in FIELDS if not _empty(given.get(k))
+    timed = [k for k in (*FIELDS, "counts_from") if not _empty(given.get(k))
              and not (k == "trigger" and isinstance(given[k], dict) and "text" in given[k])]  # a read's, sent back
     if not on_tree:
         if timed:
             raise RcmValidationError(f"A study's decision holds a plain interval, so it can't take {', '.join(timed)}. "
                                      "Decide the failure mode on the asset tree to give its task a calendar pattern, a "
-                                     "second limit, a season, a start date or a counter.")
+                                     "second limit, a season, a start date or a counter, or to say what its next one counts "
+                                     "from.")
         return
     takes = MEMBER_FIELDS if member else DECISION_FIELDS
     extra = sorted(str(k) for k in given if k not in takes and k not in READ_ONLY)

@@ -10,6 +10,10 @@ visits. A task whose own dates don't fit its package's (its interval isn't a who
 it goes by use, or it isn't due for some visits yet) stays on its own schedule, and the report says
 which: a package never quietly moves a task's work to another time of year.
 
+What the next one counts from (the day it was done, or the plan's dates: plan_dates.py) is the package's
+for its tasks: what the most frequent of them says when it's made here. A task that says the other one, or
+has a rule that sets its dates, is noted.
+
 What's here already is left as it is, and the report says where the sheet differs.
 """
 
@@ -18,7 +22,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from functools import partial
 
-from backend.maintenance import how_often
+from backend.maintenance import how_often, plan_dates
 from backend.maintenance.core.dates_costs import add_interval
 from backend.maintenance.core.errors import Invalid, LimitReached
 from backend.maintenance.core.measurements import _is_calendar
@@ -47,6 +51,7 @@ class Planned:
     source: str
     last_done: str
     next_due: str
+    counts_from: str  # done or plan; '' when the sheet doesn't say
     package: str
     trade: str
     instructions: str
@@ -91,6 +96,7 @@ def _planned(row: Cells) -> Planned | None:
         row.bad("name", "The task has no name.")
     often = _often(row)
     source, last_done, next_due = row.choice("source"), row.day("last_done"), row.day("next_due", past=False)
+    counts_from = row.choice("counts_from")
     if often is None:
         return None
     if next_due and not any(_is_calendar(u) for _, u in often.limits):
@@ -100,7 +106,7 @@ def _planned(row: Cells) -> Planned | None:
     if next_due and last_done and next_due <= last_done:
         row.bad("next_due", f"It can't be next due ({next_due}) on or before it was last done ({last_done}).")
     return Planned(row.n, row.text("external_id", "task ID"), position, item, name, often, source or "manual", last_done,
-                   next_due, squash(row.text("package", "package's name")), row.text("trade", "trade"),
+                   next_due, counts_from or "", squash(row.text("package", "package's name")), row.text("trade", "trade"),
                    row.long("instructions", "instructions"), row.text("reference", "reference"))
 
 
@@ -242,10 +248,18 @@ class _Run:
         rule = often.pop("rule")
         if rule and rule["kind"] != "shutdowns" and (p.next_due or p.last_done):
             rule = {**rule, "anchor": p.next_due or p.last_done}  # its months count from then, not from today
+        counts = p.counts_from
+        if rule and counts:
+            settled = "done" if rule["kind"] == "shutdowns" else "plan"
+            if counts != settled:
+                self.notes.add(p.n, "", "At shutdowns it counts from the day it was done, not the plan's dates."
+                               if settled == "done" else "Its pattern sets its dates, whenever it was last done.")
+            counts = ""
         self.r.also("task.added", external_id=p.external_id)
         made = self.r.create_task(node_id if kind == "position" else None, p.name, item_id=node_id if kind == "item" else None,
                                   **often, rule=rule, source=p.source, reference=p.reference, trade=p.trade,
-                                  instructions=p.instructions, last_done=p.last_done or None, start=p.next_due or None)
+                                  instructions=p.instructions, last_done=p.last_done or None, start=p.next_due or None,
+                                  counts_from=counts or None)
         self.report["tasks_created"] += 1
         self.by_name.setdefault((node_id, fold(p.name)), []).append(made)
         if p.external_id:
@@ -267,6 +281,9 @@ class _Run:
                                     "the sheet is right.")
         if p.last_done and p.last_done != task.get("last_done"):
             self.notes.add(p.n, "", "The task is here already with another last done date: left as it is.")
+        if p.counts_from and not p.package and p.counts_from != (now := self.r.counts_from(task))["value"]:
+            self.notes.add(p.n, "", f"The task is here already, and its next one counts from {_counted(now['value'])}: left "
+                                    "as it is. Change it on its page if the sheet is right.")
 
     # ---- the packages ------------------------------------------------------------------------
 
@@ -321,14 +338,27 @@ class _Run:
         pattern = {k: rule.get(k) for k in ("weekday", "nth", "day", "month")} if rule else {}
         if rule and rule["kind"] == "weekly":
             pattern["weekday"] = rule["weekdays"][0]
-        if rule and first < r.today():
+        # What the most frequent of its tasks counts from is what its visits do.
+        said = next((p.counts_from for p in sorted((p for p, _ in fits if p.counts_from), key=lambda p: (_in_days(p.often), p.n))),
+                    "done")
+        counts = "plan" if rule else said
+        if counts == "plan" and first < r.today():
             # Its next date from today on is its first visit; the tasks late already stay late until done.
-            first = how_often.cadence({**rule, "anchor": first}, first).on_or_after(r.today()).isoformat()
+            on = rule or {"kind": "every", "every": every, "unit": unit}
+            first = how_often.cadence({**on, "anchor": first}, first).on_or_after(r.today()).isoformat()
         on_it = self._members(fits, base, max(first, r.today()), due)
-        r.create_package(name, position_id=top, timing="fixed" if rule else "from_last_visit", every=every, unit=unit,
+        r.create_package(name, position_id=top, timing="fixed" if counts == "plan" else "from_last_visit", every=every, unit=unit,
                          anchor=first, tasks=on_it, **pattern)
         self.report["packages_created"] += 1
         self.report["packaged"] += len(on_it)
+        self._follows(fits, on_it, name, counts)
+
+    def _follows(self, fits: list[tuple[Planned, str]], on_it: list[dict], name: str, counts: str) -> None:
+        """Say which of a package's tasks the sheet has counting from the other thing."""
+        there = {member["task_id"] for member in on_it}
+        for p, tid in fits:
+            if tid in there and p.counts_from and p.counts_from != counts:
+                self.notes.add(p.n, "", f"The next one counts from {_counted(counts)}, as the package {name}'s visits do.")
 
     def _join(self, home: dict, fits: list[tuple[Planned, str]]) -> None:
         """Into the package that's here, on its own dates."""
@@ -340,9 +370,11 @@ class _Run:
             return
         rule = how_often.rule_of_package(home)
         base = Often((how_often.interval_of(rule),), rule if rule["kind"] != "every" else None)
-        for member in self._members(fits, base):
+        on_it = self._members(fits, base)
+        for member in on_it:
             r.add_package_task(home["id"], **member)
             self.report["packaged"] += 1
+        self._follows(fits, on_it, home["name"], plan_dates.OF_TIMING.get(home["timing"], "plan"))
 
     def _members(self, fits: list[tuple[Planned, str]], base: Often, first: str = "",
                  due: dict[str, str | None] | None = None) -> list[dict]:
@@ -365,6 +397,11 @@ class _Run:
                 continue
             out.append({"task_id": tid, **({"visit_rule": "nth", "every_nth": times} if times > 1 else {})})
         return out
+
+
+def _counted(value: str) -> str:
+    words = plan_dates.WORDS[value]
+    return words[0].lower() + words[1:]
 
 
 def _whole(often: Often) -> tuple[int, str] | None:

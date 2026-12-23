@@ -84,7 +84,7 @@ export function extraBody(x, expected) {
   // A task it had goes back by its id, so the server keeps that task (members are told apart by task).
   const out = { outcome: x.outcome, ...(x.taskId ? { task_id: x.taskId } : {}),
     ...(String(x.task || "").trim() ? { task: x.task.trim() } : {}),
-    interval: Number(x.interval), interval_unit: x.intervalUnit };
+    interval: Number(x.interval), interval_unit: x.intervalUnit, ...(x.counts && x.counts !== x.hadCounts ? { counts_from: x.counts } : {}) };
   const e = x.evidence;
   if (e?.type && e?.id && (e.type === "report" || e.type === "working" || e.type === expected || e === x.had)) {
     out.evidence = { type: e.type, id: e.id };

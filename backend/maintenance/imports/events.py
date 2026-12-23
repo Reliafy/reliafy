@@ -29,8 +29,9 @@ def _work_order_imported(s: GraphStore, org: str, p: dict) -> None:
     s.put_edge(org, "ON", p["id"], p.get("position_id") or p["subject"]["id"])
     fitted = p.get("fitted")
     if fitted:
+        # past_work: no task counts its schedule from it (restart.py, plan_dates.py).
         s.put_node(org, fitted["fitment_id"], "Fitment", {"from": p["closed"], "to": None, "end_reason": None,
-                                                         "failure_mode_id": None})
+                                                         "failure_mode_id": None, "past_work": True})
         s.put_edge(org, "IN", fitted["item_id"], fitted["fitment_id"])
         s.put_edge(org, "AT", fitted["fitment_id"], p["position_id"])
     failed = p.get("failed")

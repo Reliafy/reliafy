@@ -249,7 +249,7 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onC
         </>
       )}
       {editing && (
-        <EditWorkOrder wo={editing} onClose={() => setEditing(null)}
+        <EditWorkOrder wo={editing} onClose={() => setEditing(null)} onMoved={onChanged}
                        onDone={() => { setEditing(null); onChanged?.(); }} />
       )}
       {cancelling && (

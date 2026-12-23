@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from backend.maintenance import decision_timing, rcm_decisions, restoration as _restoration
+from backend.maintenance import decision_timing, plan_dates, rcm_decisions, restoration as _restoration
 from backend.maintenance.rcm_decisions import norm_unit as _norm_unit
 from backend.maintenance.store import new_id
 from backend.maintenance.core.dates_costs import _norm_text, _same_text, _unit
@@ -98,14 +98,15 @@ class RcmTaskOps:
         return self._task_view(self._get(task["id"], "Task"))
 
     def add_mode_task(self, mode_id: str, name, interval=None, unit="months", outcome=None, instructions="",
-                      strict=True, start=None, **timing) -> dict:
+                      strict=True, start=None, counts_from=None, **timing) -> dict:
         """Another task for a failure mode (its decision's task stays the first):
         on the mode's position, part of its RCM (no source of its own). outcome:
         what kind of task it is (left out: the decision's, when that schedules
         work). start: the date it first falls due (left out: one interval from
         today). timing: the rest of what a task can hold (decision_timing.FIELDS): rule,
         also_interval and also_unit, season, excluding, point_id, trigger; the interval may be left
-        out with a rule. On a decided mode the task joins the decision (a combination of
+        out with a rule. counts_from: what its next one counts from (done or plan; plan_dates.py).
+        On a decided mode the task joins the decision (a combination of
         tasks, or a redesign beside its task), checked by the same rules as
         decide_failure_mode, with the same words when they refuse: run to failure
         and accept stand alone, failure finding is for hidden failures only, and
@@ -121,6 +122,7 @@ class RcmTaskOps:
             raise Invalid(f"The outcome is one of {', '.join(SCHEDULED_OUTCOMES)}, or none.")
         text = _text(instructions, "instructions", max_len=LONG_TEXT)
         first = self._first_due_of(start, unit, timed.get("also_unit"))
+        counted = plan_dates.choice(counts_from, blank="")
         hidden, category = rcm_decisions.mode_consequence(fm)
         if fm.get("outcome") and outcome is None:
             raise Invalid("Say what kind of task it is (outcome: on_condition, fixed_interval or failure_finding): "
@@ -138,7 +140,7 @@ class RcmTaskOps:
                     # The start given: the date the new member first falls due.
                     self._emit("task.rescheduled", {"id": joined, "first_due": first["first_due"], "on": self.today()})
                 self._set_decision_timing(joined, timed)
-                return self._task_view(self._get(joined, "Task"))
+                return self._counting_from(joined, counted)
         self._quota("Task", MAX_TASKS)
         tid = new_id()
         self._emit("task.added", {
@@ -146,7 +148,11 @@ class RcmTaskOps:
             "outcome": outcome, "interval": interval, "unit": unit, "start": self.today(),
         } | ({"instructions": text} if text else {}) | first)
         self._set_decision_timing(tid, timed)
-        return self._task_view(self._get(tid, "Task"))
+        return self._counting_from(tid, counted)
+
+    def _counting_from(self, task_id: str, counted: str) -> dict:
+        """A new task's view, counting from what was asked ('' when nothing was: one on a pattern has no choice)."""
+        return self.set_task_counts_from(task_id, counted) if counted else self._task_view(self._get(task_id, "Task"))
 
     def _join_decision(self, fm: dict, mode_id: str, name, interval, unit, outcome, strict) -> str | None:
         """A new task made a member of the mode's decision (decide_failure_mode with
@@ -220,9 +226,18 @@ class RcmTaskOps:
         """A failure mode's RCM decision (:meth:`_decide_failure_mode`), with what its fixed-interval
         task leaves the item as: decision.restoration, or a combination member's restoration
         (restoration.py), checked before anything is written and set on the decision's task for
-        this mode (task.restoration_set with failure_mode_id)."""
+        this mode (task.restoration_set with failure_mode_id); and what its tasks' next ones count
+        from: decision.counts_from, or a member's (plan_dates.py)."""
         wanted = self._decision_restorations(decision)
+        counted = self.decision_counts_from(mode_id, decision, task_id)
         out = self._decide_failure_mode(mode_id, consequence, decision, task_id, hidden, strict)
+        if counted:
+            fm = self._get(mode_id, "FailureMode")
+            made = [o.get("task_id") for o in fm.get("outcomes") or [] if o.get("outcome") in SCHEDULED_OUTCOMES]
+            for tid, value in zip(made or [fm.get("task_id")], counted):
+                if tid and value:
+                    self.set_task_counts_from(tid, value)
+            out = self.rcm_mode(mode_id)
         if wanted:
             fm = self._get(mode_id, "FailureMode")
             fixed = ([o["task_id"] for o in fm.get("outcomes") or [] if o.get("outcome") == "fixed_interval"

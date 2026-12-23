@@ -15,7 +15,8 @@ the history or the tree in first):
 made; stock already recorded here is left.
   - plan: position or item, name, interval ("3 months", "500 h or 6 months", "first Monday of every month", "1 March \
 every year") with unit, also_interval and also_unit when they have columns of their own, source (manual, oem, \
-statutory, other), last_done, next_due, package, trade, instructions, reference, external_id. The next date follows \
+statutory, other), last_done, next_due, counts_from (done: the day it was done, the default; plan: \
+the plan's dates), package, trade, instructions, reference, external_id. The next date follows \
 from last_done, or is next_due. Tasks of one package share its visits; one whose dates don't fit stays on its own, \
 and notes say so.
   - work_orders: closed ones only (rows with no closing date are left out and counted): position or item, title, type, \

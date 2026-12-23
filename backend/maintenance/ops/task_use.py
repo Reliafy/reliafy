@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from backend.maintenance import decision_timing, failure_costs as _failure_costs, fmea, rcm_decisions, task_season
+from backend.maintenance import decision_timing, failure_costs as _failure_costs, fmea, plan_dates, rcm_decisions, \
+    task_season
 from backend.maintenance.rcm_decisions import norm_unit as _norm_unit
-from backend.maintenance.core.dates_costs import _same_text, _unit, add_interval
+from backend.maintenance.core.dates_costs import _same_text, _unit
 from backend.maintenance.core.errors import Invalid, NeedsChoice
 from backend.maintenance.core.helpers import _interval, _number, basis_preview, merged_notes, mode_notes, shortened
 from backend.maintenance.core.measurements import (
@@ -15,6 +16,7 @@ from backend.maintenance.core.rcm_links import _rcm_covered, _rcm_links, _shares
 from backend.maintenance.core.terms import SCHEDULED_OUTCOMES
 from backend.maintenance.projectors.rcm import _links_note, _tasks_unlinked_note
 from backend.maintenance.projectors.tasks import _first_due, _rule_due
+from backend.maintenance.restart_links import counted_from
 from backend.maintenance.core import limits as _limits
 
 
@@ -659,6 +661,8 @@ class TaskUseOps:
                 | ({"restorations": t["restorations"]} if t.get("restorations") else {})
                 # A supporting task (supporting.py): what it supports and its impact, for the RCM.
                 | ({"support": t["support"]} if t.get("support") else {})
+                # Its next one counts from the plan's dates, not the day it was done (plan_dates.py).
+                | ({"counts_from": "plan"} if t.get("counts_from") == "plan" else {})
                 # Its pattern, second limit, season and counter, where it has them, and when it was last
                 # done (what its next dates count from).
                 | ({"last_done": t["last_done"]} if t.get("last_done") else {})
@@ -671,15 +675,18 @@ class TaskUseOps:
         left out at shutdowns (the position's, not the task's own dates)."""
         if not t.get("unit") or not _is_calendar(t["unit"]) or _on_event_only(t) or not t.get("start"):
             return {}
+        t = counted_from(t, t)  # from a restart by another job or by hand (restart_links.py)
         first = _first_due(t)
-        said = {"first_due": first} if first else {}
         if t.get("rule"):
             due = _rule_due(t)  # on its pattern: the first Monday of September, not 12 months on
-            return ({"next_due": due} if due else {}) | said
+            return ({"next_due": due} if due else {}) | ({"first_due": first} if first else {})
+        node = plan_dates.from_node(t)
         if t.get("season") or t.get("excluding"):
-            return {"next_due": task_season.next_due(t, t["interval"], t["unit"])} | said
-        due = first or add_interval(t.get("last_done") or t["start"], t["interval"], t["unit"])
-        return {"next_due": due} | said
+            due = task_season.next_due(node, t["interval"], t["unit"])
+        else:
+            due = first if first and node is t else plan_dates.interval_due(node, t["interval"], t["unit"])
+        first = first if first == due else None  # on the plan's dates, done early for it
+        return ({"next_due": due} if due else {}) | ({"first_due": first} if first else {})
 
     @staticmethod
     def _decision_of(fm: dict, tasks: list[dict], shares=None) -> dict | None:

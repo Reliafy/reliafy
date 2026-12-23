@@ -15,7 +15,7 @@ const read = {
   packages: [
     { id: "ann", name: "Annual overhaul", status: "active", timing: "rule", cadence: { every: 1, unit: "years", text: "first Tuesday of November" },
       trade: "", shutdown: true, overlap: ov({ covers: [ref("qtr", "Quarterly service"), ref("mon", "Monthly inspection")] }) },
-    { id: "qtr", name: "Quarterly service", status: "active", timing: "last", cadence: { every: 3, unit: "months", text: "every 3 months after the last visit" },
+    { id: "qtr", name: "Quarterly service", status: "active", timing: "last", cadence: { every: 3, unit: "months", text: "every 3 months, counted from the day it was done" },
       trade: "", shutdown: false, overlap: ov({ early_days: 30, late_days: 14, clock: "restart", covered_by: [ref("ann", "Annual overhaul")] }) },
     { id: "mon", name: "Monthly inspection", status: "paused", timing: "rule", cadence: { every: 1, unit: "months", text: "first Monday of every month" },
       trade: "", shutdown: false, overlap: ov({ clock: "keep", covered_by: [ref("ann", "Annual overhaul")], needs: [ref("gone", null, "missing")] }) },
@@ -68,7 +68,7 @@ test("the rows keep the read's order (longest first) with their status, shutdown
   const rows = strategyRows(read);
   assert.deepEqual(rows.map((r) => [r.name, r.every, r.window, r.status, r.shutdown, r.notes.length]), [
     ["Annual overhaul", "first Tuesday of November", "on the day", "active", true, 2],
-    ["Quarterly service", "every 3 months after the last visit", "30 d early, 14 d late", "active", false, 0],
+    ["Quarterly service", "every 3 months, counted from the day it was done", "30 d early, 14 d late", "active", false, 0],
     ["Monthly inspection", "first Monday of every month", "on the day", "paused", false, 1],
   ]);
   assert.deepEqual(strategyRows({ packages: [], flags: [] }), []);

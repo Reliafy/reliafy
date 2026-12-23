@@ -326,10 +326,11 @@ def _planned(m: Maintenance, positions: list[dict], starts: list[str], end: str,
                     counts[k] += 1
                 if not svc._is_calendar(task["unit"]):
                     break
-                due = svc.add_interval(due, task["interval"], task["unit"])
-                while due and view.get("due_by") == "package" and due <= today.isoformat():
-                    # A package's passed visits are one job, for the first of them (visits_owed.py).
-                    due = svc.add_interval(due, task["interval"], task["unit"])
+                due = m.due_after(task, due)
+                one_job = view.get("due_by") == "package" or view["counts_from"]["value"] == "plan"
+                while due and one_job and due <= today.isoformat():
+                    # Those that have passed are one job, for the first of them (visits_owed.py, plan_dates.py).
+                    due = m.due_after(task, due)
     return counts
 
 

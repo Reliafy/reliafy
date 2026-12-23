@@ -985,7 +985,10 @@ A visit that has passed with no work order raised for it stays the package's
 `on_time_until` and `by_meter`. It's on a package read, on each of its tasks
 (`package.owed_visit`) and on the first of `next_visits` (`owed`, `late`,
 `visits_missed`). `work_orders.generate` raises one work order for it, which
-covers any visits passed since. `list packages` counts it in `late`.
+covers any visits passed since. `list packages` counts it in `late`. Skipped, it's
+dealt with and isn't raised again; deferred (or moved to the working day after),
+it's owed only once its new date has passed, with `moved_to`. Cancelling its work
+order doesn't deal with it: the next run raises another.
 
 How a top package's visits relate to other top packages on the same asset is
 recorded with `packages.set_overlap` (`PUT /api/maintenance/packages/{package_id}/overlap`,
@@ -993,7 +996,8 @@ recorded with `packages.set_overlap` (`PUT /api/maintenance/packages/{package_id
 theirs falls in its window), `joins` (it moves to their nearby visit), `needs`
 (done only at theirs, such as a shutdown), `early_days` (0 to 366; the late side
 is the package's `tolerance` in days) and `when_covered` (`restart`, `keep` or
-`by_timing`: fixed dates keep, counted from the last visit or by hours restart).
+`by_timing`: on the plan's dates keep, counted from the day it was done or by
+hours restart).
 Each call carries the whole setting: a field left out keeps what's stored, `[]`
 clears a list. A layer takes none, a package on a location takes no links, and
 links may not loop. A package read gains `overlap` (the lists with names and
@@ -1073,6 +1077,53 @@ by the job, and one with no choice gets a job of its own on its limit. `tasks.re
 `dry_run: true` shows what moves. A restarted task isn't recorded as done: its view gains `restart`
 (what it counts from, in `words`) and `restarts_on_done`, and `GET
 /api/maintenance/tasks/{id}/restarts` its history.
+
+The next visit of a task, a work package or an open job (`{target_id}` is any of
+the three ids) can be put off or skipped:
+
+| Route (`/api/maintenance`) | MCP and CLI | Does |
+|---|---|---|
+| `GET /visits/{target_id}` | `get visit` | When it's due, its original date, every deferral, what a skip would do, what a law requires on it, its notice and non-working days. `can` false, with `why`, when there's nothing to move (then only its `settings`, or a job's `record` of what moved it). Each change names who made it (`by_name`) |
+| `GET /visits/{target_id}/history?limit=` | `get visit_history` | Its visits, newest first: done, skipped or open, judged by the original window |
+| `POST /visits/{target_id}/defer` | `visits.defer` | `to` (a later date) or `to_reading` (by use), `reason`, `legal_ok` |
+| `POST /visits/{target_id}/skip` | `visits.skip` | `reason`, `legal_ok`, `passed_too`. The next one is the next in its pattern; an open job is cancelled. A package's visits that have passed since (`passed` on the visit read: `count`, `first`, `last`, `after`) stay due unless `passed_too` skips them with it |
+| `POST /visits/{target_id}/put-back` | `visits.put_back` | Undoes the last deferral or skip |
+| `PUT /visits/{target_id}/settings` | `visits.set_notice`, `visits.set_non_working` | `notice_days` (0 to 366; null: the usual 14) and `non_working` (`stay`, `before`, `after`; null: as its place says) |
+| `GET`, `PUT /working-days` | `get working_days`, `visits.set_working_days` | `days`, `holidays` (`[{from, to?, name?}]`), `moves` (`stay`, the default, `before` or `after`), for the workspace or `location_id`; `clear` |
+| `GET /positions/{id}/service-return`, `/items/{id}/service-return` | `get service_return` | Each task on something out of service, with its date kept, carried on and started again |
+| `POST /positions/{id}/back-in-service`, `/items/{id}/back-in-service` | `positions.in_service`, `items.in_service` (`dates`, `task_dates`) | Back now: `choice` for every task (`keep`, the default, `carry_on`, `restart`), `tasks` `{task id: choice}` for the ones that differ |
+| `POST /first-dates/spread` | `visits.spread` | The same tasks or packages (`ids`) on several assets, begun evenly across their interval from `start`; `dry_run` (default true) |
+
+**What the next one counts from.** `counts_from` on a task (`tasks.create`,
+`tasks.update`, `failure_modes.add_task`, and a decision's `counts_from`):
+`done`, the default, the day it was done; `plan`, the plan's dates (or its
+readings), so one done early or late doesn't move them. A package's `timing`
+says the same: `fixed` is the plan's dates, `from_last_visit` the day it was
+done, and a task in a package follows it. A task's read has `counts_from`
+(`value`, `words`, whether there's a `choice` and `why` not, `later`). For a
+task a law, a regulation or a standard requires, `later` says when the plan's next
+date is more than an interval after the day it was done. Before closing its job,
+`GET /work-orders/{id}/after-closing?on=` says the same for that day (`next_by_plan`
+on `get work_order`, for today), and `count_from_done` on the close (task ids)
+counts them from the day it was done from then on. Deferring and skipping don't
+move the plan's dates.
+
+A reason is always needed. When a law, regulation or standard requires a task on
+the visit, both refuse without `legal_ok: true`. The original date is kept with
+every deferral (who, when, why), and lateness goes by the new one.
+`PATCH /work-orders/{id}` refuses a later `due` (or none) on a planned visit, a
+task's on its dates or a package's (`is_visit` on the work order): defer it. An
+earlier date is fine, and so is any date on other work.
+
+A visit that a law, a regulation or a standard requires (a task with source
+`statutory`, or a package's visit with one on it) never moves later for a
+non-working day: `after` is the working day before for it. Once that day has gone
+it stays on its own date. `by_law` (`task` or `package`) says when that's why it
+moved, and `on_time_until` is never later than its own date (a package keeps its
+window).
+`POST /products/{product_id}/apply` takes `spread_from`: a date to spread the new
+tasks' first dates from, over the items; a dry run lists them (`spread`). The new actions answer everywhere but
+aren't in the tool's action list either.
 
 ### Things only the API can do
 

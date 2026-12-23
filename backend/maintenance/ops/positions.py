@@ -10,7 +10,7 @@ from backend.maintenance.core.helpers import _text, _with_first, derived_title, 
 from backend.maintenance.core.limits import MAX_PART_LISTINGS
 from backend.maintenance.projectors.rcm import _STANDARD_FIELDS, _links_note
 from backend.maintenance.projectors.tasks import _ANALYSIS, _TASK_EXTRAS
-from backend.maintenance.task_copy import copy_settings, emit_settings
+from backend.maintenance.task_copy import copy_settings
 from backend.maintenance.core import limits as _limits
 
 
@@ -329,7 +329,7 @@ class PositionOps:
         # tool reads, what it restores, its rule, season and costs: task_copy.py), its failure modes
         # the copies'. A mode outside the branch isn't copied: left out.
         for task, tid in settings_of:
-            emit_settings(self._emit, tid, copy_settings(task, copied_modes.get))
+            self.give_settings(tid, copy_settings(task, copied_modes.get))
         self._copy_restart_links(task_copies)  # what finishing each restarts, within the copy (restart_links.py)
         # A combination of tasks comes with its copies (a task above the branch isn't copied: none).
         for plan_row in plan:

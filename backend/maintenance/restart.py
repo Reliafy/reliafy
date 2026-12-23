@@ -6,7 +6,8 @@ Each task has one setting, ``on_replace``:
 * **restart**: a new item fitted at the task's position, or at a position above it, restarts the
   schedule from the day it was fitted. The default for a task on its own (by the item's hours or age).
 * **keep**: the schedule runs on regardless. The default for a calendar-rule task (the first
-  Tuesday) and for a task done in a package (the package's visits set its dates).
+  Tuesday), for one that counts from the plan's dates (plan_dates.py) and for a task done in a package
+  (the package's visits set its dates).
 
 Where it matters:
 
@@ -71,9 +72,11 @@ class RestartOps:
     def task_on_replace(self, task: dict) -> dict:
         """{value (in force), set (as typed, or None), default, words, why}."""
         packaged = task["id"] in self._package_index()
-        default = "keep" if task.get("rule") or packaged else "restart"
+        planned = task.get("counts_from") == "plan"
+        default = "keep" if task.get("rule") or packaged or planned else "restart"
         why = ("in a package: its visits set the dates" if packaged else
                "a calendar pattern: it keeps its dates" if task.get("rule") else
+               "it counts from the plan's dates, and keeps them" if planned else
                "a task on its own: it counts from the item fitted")
         value = task.get("on_replace") or default
         return {"value": value, "set": task.get("on_replace"), "default": default, "words": WORDS[value],
@@ -109,7 +112,7 @@ class RestartOps:
         days = []
         for pid in self._ancestor_ids(subject["id"]):
             fit = self.current_fitment(pid)
-            if fit and fit.get("from") and str(fit["from"])[:10] >= (task.get("start") or ""):
+            if fit and fit.get("from") and not fit.get("past_work") and str(fit["from"])[:10] >= (task.get("start") or ""):
                 days.append(str(fit["from"])[:10])
         if self._replaces_by_age(task):
             # Never done: a scheduled replacement counts from when the item here now was fitted, even
@@ -182,9 +185,12 @@ class RestartOps:
         return {k: task.get(k) for k in ("last_done", "last_done_reading")}
 
     def restarted(self, task: dict) -> dict:
-        """The task as its schedule counts it: as :meth:`_counted`, or from a later restart by a job or
-        by hand (restart_links.py)."""
-        return self._from_restart(task, self._counted(task))
+        """The task as its schedule counts it: as its doings and fittings have it (``_counted``), or from a
+        later restart by a job or by hand (restart_links.py), with the visits skipped or put off since
+        (visit_moves.py), and on the plan's dates when it counts from those (plan_dates.py)."""
+        if "plan_from" in task:
+            return task  # counted already
+        return self.on_plan(task, self.with_visits(task, self._from_restart(task, self._counted(task))))
 
     def _counted(self, task: dict) -> dict:
         """The task as its doings and fittings count it: a restart task with an item fitted since it was last done

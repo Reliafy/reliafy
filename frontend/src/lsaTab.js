@@ -23,7 +23,7 @@ export function packageScope(row) {
   return null;
 }
 
-// "Every Saturday", "The first Saturday of every month", "Every 4 weeks after the last visit".
+// "Every Saturday", "The first Saturday of every month", "Every 4 weeks, counted from the day it was done".
 export function cadenceWords(pkg) {
   const text = pkg?.cadence?.text || pkg?.cadence_text || "";
   return text ? text[0].toUpperCase() + text.slice(1) : "";
@@ -60,7 +60,9 @@ export function daysLate(pkg, today) {
   // A window in hours is counted on the meter, not in days.
   if (pkg.tolerance?.unit === "hours") return 0;
   const tol = pkg.tolerance?.enforced ? pkg.tolerance.amount || 0 : 0;
-  const over = Math.round((toDay(today) - toDay(pkg.next_visit)) / DAY) - tol;
+  // A visit that moved is on time to its new day, or to the end of its own window when that's later.
+  const until = Math.max(toDay(pkg.next_visit) + (pkg.visit ? 0 : tol * DAY), pkg.visit ? toDay(pkg.visit.original_due) + tol * DAY : 0);
+  const over = Math.round((toDay(today) - until) / DAY);
   return over > 0 ? over : 0;
 }
 

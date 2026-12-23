@@ -26,7 +26,7 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 //   value / onChange   the form (howOften.js formFromTask / formFromPackage)
 //   units              the units offered (packages: the calendar, or hours)
 //   withAlso           offer the second limit, whichever comes first
-//   patterns           false: no calendar rule (a package counted from its last visit)
+//   patterns           false: no calendar rule (a package counted from the day it was done)
 //   shutdowns          offer "At shutdowns" (a position's task)
 //   label              the group's name for screen readers
 export default function HowOften({ value, onChange, units, withAlso = false, patterns = true, shutdowns = false, preview = null,
@@ -62,7 +62,6 @@ export default function HowOften({ value, onChange, units, withAlso = false, pat
                            units={(type === "hours" ? useUnits : calUnits).map((u) => ({ value: u, label: unitWord(u, n) }))}
                            unit={value.unit} onUnitChange={put("unit")} disabled={disabled} />
           </span>
-          {type === "interval" && <span className="ho-word">after it was last done</span>}
         </div>
       )}
       {type === "rule" && <RuleLine value={value} onChange={onChange} set={set} disabled={disabled} stepUnit={stepUnit} />}

@@ -36,7 +36,7 @@
 .callout-body > :where(p, ul) { margin: 0; }
 .callout-body > * + * { margin-top: var(--space-1); }
 .callout-body ul { padding-left: var(--space-4); }
-.callout-body a, .callout-body .link { color: inherit; font-weight: 600; }
+.callout-body a, .callout-body .link { color: inherit; font-weight: 600; text-align: start; }
 .callout-title { font-weight: 600; }
 .callout-actions { margin-top: var(--space-2); }
 

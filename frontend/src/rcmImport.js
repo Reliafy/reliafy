@@ -48,7 +48,7 @@ export function importSummary(counts) {
 // task's own columns (each row a task on the position, no failure modes). The
 // columns the plain-task path reads, in the order the mapper shows them: Task
 // and Interval required, the rest optional; the decision column is the task's type.
-export const PLAN_FIELDS = ["task", "interval", "interval_unit", "outcome", "task_ref", "trade", "labour_hours"];
+export const PLAN_FIELDS = ["task", "interval", "interval_unit", "counts_from", "outcome", "task_ref", "trade", "labour_hours"];
 const PLAN_REQUIRED = new Set(["task", "interval"]);
 const PLAN_LABEL = { outcome: "Task type", task: "Task" };
 const PLAN_HELP = {
@@ -103,10 +103,13 @@ export const EXPORT_HEADER = [
   "Position", "Function", "Function notes", "Performance standard", "Standard notes", "Standard working",
   "Functional failure", "Functional failure notes", "Caused by (below)", "Failure mode", "Effects", "Consequence",
   ...FMEA_HEADER,
-  "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found", "Evidence check", "Failure mode notes",
-  "Evidence", "What the evidence shows",
+  "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found", "Next one counts from",
+  "Evidence check", "Failure mode notes", "Evidence", "What the evidence shows",
 ];
 const BLANK_FMEA = FMEA_HEADER.map(() => "");
+
+// The "Next one counts from" cell: said when it's the plan's dates (blank: the day it was done).
+const countsCell = (task) => (task?.counts_from === "plan" ? "The plan's dates" : "");
 
 // A failure mode's FME(C)A cells, in FMEA_HEADER's order (blank for none).
 export function fmeaCells(m) {
@@ -177,6 +180,7 @@ export function positionRcmRows(worksheet) {
         onEventOnly(d) ? triggerText(d.trigger) : d.interval ?? "", d.interval && !onEventOnly(d) ? d.interval_unit || "" : "",
         // What's done when the check finds it: a combination's is its first member's (this row's task).
         (Array.isArray(d.outcomes) && d.outcomes.length ? d.outcomes[0].on_found : d.on_found) || "",
+        countsCell(d.tasks?.[0]),
         checkLabel(d), m?.notes || "",
         // What's linked to the decision and what it shows, as the RCM tab's columns say them.
         d.artifact_name || "", d.summary || d.reason || "",
@@ -187,14 +191,14 @@ export function positionRcmRows(worksheet) {
       const first = firstRow(fn);
       for (const [i, st] of fn.standards.entries()) {
         rows.push([where, fn.text || "", (first && i === 0 && fn.notes) || "", st.text || "", st.notes || "",
-          "", "", "", "", "", "", "", ...BLANK_FMEA, "", "", "", "", "", "", "", "", "", ""]);
+          "", "", "", "", "", "", "", ...BLANK_FMEA, "", "", "", "", "", "", "", "", "", "", ""]);
       }
     };
     const taskRow = (fn, fail, m, t) => [
       where, fn?.text || "", "", standardCell(fn, fail), "", "", fail?.text || "", "", causedBy(fail), m.text || "", "",
       "", ...BLANK_FMEA, OUTCOME_LABEL[t.outcome] || OUTCOME_LABEL[m.decision?.outcome] || "", "", t.text || t.name || "",
       onEventOnly(t) ? triggerText(t.trigger) : t.interval ?? "", t.interval && !onEventOnly(t) ? t.unit || "" : "",
-      t.on_found || "", "", "", "", "",
+      t.on_found || "", countsCell(m.decision?.tasks?.find((x) => x.id === t.id)), "", "", "", "",
     ];
     // A combination of tasks: a row per further member, in its order (a redesign
     // with no task too), so the import builds the same combination; then any
@@ -203,7 +207,7 @@ export function positionRcmRows(worksheet) {
       rows.push(modeRow(fn, fail, m));
       const members = m?.decision?.outcomes || [];
       for (const o of members.slice(1)) {
-        rows.push(taskRow(fn, fail, m, { outcome: o.outcome, text: o.task || "", interval: o.interval, unit: o.interval_unit, on_found: o.on_found }));
+        rows.push(taskRow(fn, fail, m, { outcome: o.outcome, text: o.task || "", interval: o.interval, unit: o.interval_unit, on_found: o.on_found, id: o.task_id }));
       }
       const inMembers = new Set(members.map((o) => o.task_id).filter(Boolean));
       for (const t of (m?.decision?.tasks || []).slice(1)) if (!inMembers.has(t.id)) rows.push(taskRow(fn, fail, m, t));
@@ -235,8 +239,8 @@ export function positionRcmCsv(worksheet) {
 }
 // The export's columns that are the RCM's (backend fmea_sheet.py RCM_COLUMNS).
 const RCM_HEADER = new Set(["Function notes", "Performance standard", "Standard notes", "Standard working", "Functional failure notes",
-  "Caused by (below)", "Consequence", "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found", "Evidence check",
-  "Failure mode notes", "Evidence", "What the evidence shows"]);
+  "Caused by (below)", "Consequence", "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found",
+  "Next one counts from", "Evidence check", "Failure mode notes", "Evidence", "What the evidence shows"]);
 
 // "Conveyor C-2 RCM.csv": the position's name, without characters a file name
 // can't have; the FME(C)A tab's file is "… FMECA.csv" (or .xlsx). rev: a product's revision, said in

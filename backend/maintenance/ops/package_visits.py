@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-from datetime import date, timedelta
 
 from backend.maintenance import how_often, next_due as _next_due
 from backend.maintenance.rcm_decisions import norm_unit as _norm_unit
@@ -72,7 +71,7 @@ class PackageVisitOps:
                                            "lines": len(lines), "through": through})
             return
         day = state["next_visit"]
-        while day and day <= until:
+        while day and self.package_day(root, day) <= until:
             number = self._visit_number(root, day, state["raised"])
             found = self._visit_lines(root, tree, day, number, skip=own_open)
             have = {t["id"] for t, _, _ in found}
@@ -87,11 +86,13 @@ class PackageVisitOps:
                     {"subject": {"kind": "location", "id": subject["id"]}}
                 self._emit("work_order.package_opened", {
                     "id": wid, "number": self._next_number(), "title": shortened(root["name"])[0], "type": "preventive",
-                    "package_id": root["id"], **ref, "due": day, "visit_on": day, "visit_number": number,
+                    "package_id": root["id"], **ref, "due": self.package_day(root, day), "visit_on": day,
+                    "visit_number": number,
                     "notes": "", "on": today, "lines": [self._package_line(t, p) for t, p, _ in found],
                 } | ({"trade": root["trade"]} if root.get("trade") else {})
                     # By operating hours: the counter reading the visit is for (the 100 h service).
                     | ({"visit_hours": hours} if root["unit"] == "hours" else {}))
+                self.note_visit(wid, root=root, day=day)
                 self._copy_needs(wid, [t for t, _, _ in found])
                 if day < today:
                     # It had passed: the visits since are on it too, as on any open job.
@@ -110,22 +111,26 @@ class PackageVisitOps:
             return []
         wos = [w for w in self.s.inn(self.org, root["id"], "RAISED_FROM")
                if w["label"] == "WorkOrder" and w.get("status") != "cancelled"]
-        cad = self._cadence(root)
+        cad, settled, put_off = self._cadence(root), self._visits_dealt_with(root, None), self.package_deferral(root)
         out, seen = [], set()
         for start, end, full in self._pause_spans(root):
             if not full or end is None or end > day:
                 continue
             if any((w.get("covers_to") or w.get("visit_on") or "") >= start for w in wos):
                 continue
-            visit = cad.on_or_after(start)
+            due, visit = [], cad.on_or_after(start)
             while visit is not None and visit.isoformat() < end:
                 v = visit.isoformat()
-                if self._in_season(root, v):
-                    for x in self._visit_tasks(root, tree, v, cad.number(v), skip=skip):
-                        if x[0]["id"] not in seen:
-                            seen.add(x[0]["id"])
-                            out.append(x)
+                if self._in_season(root, v) and not all(settled.covers(v, h) for h in self._visit_marks(root, v)):
+                    due.append(v)
                 visit = cad.after(v)
+            if put_off and put_off["original_due"] < start <= put_off["to"] < end:
+                due.append(put_off["original_due"])  # put off to a day it then turned out to be paused on
+            for v in due:
+                for x in self._visit_tasks(root, tree, v, cad.number(v), skip=skip):
+                    if x[0]["id"] not in seen:
+                        seen.add(x[0]["id"])
+                        out.append(x)
         return out
 
     def raise_package_visit(self, package_id: str) -> dict:
@@ -149,7 +154,7 @@ class PackageVisitOps:
             wo = self.work_order(state["open"]["id"])
             return {"work_order": wo, "raised": False, "lines_added": sum(x["lines"] for x in out["lines_added"]),
                     "package": {"id": root["id"], "name": root["name"]}}
-        until = state["next_visit"]
+        until = self.package_day(root, state["next_visit"])
         if until is None:
             raise Invalid(f"{root['name']} has no visit to come (out of season for good, or its dates have ended).")
         self._generate_package(root, until, today, out)
@@ -163,12 +168,12 @@ class PackageVisitOps:
     def packages_due(self, horizon_days: int) -> int:
         """How many active top packages would get a work order within the horizon (their
         next visit inside it, none open): for a dry run's count."""
-        until = (date.fromisoformat(self.today()) + timedelta(days=horizon_days)).isoformat()
         return sum(1 for p in self.s.nodes(self.org, "WorkPackage")
                    if not p.get("retired") and not self._pause_now(p) and not self._package_parent(p["id"])
-                   and (self._package_state(p)["next_visit"] or "9999") <= until)
+                   and (self.package_day(p, self._package_state(p)["next_visit"]) or "9999")
+                   <= self.raise_until(p, horizon_days))
 
-    def _generate_packages(self, until: str, keep=None) -> dict:
+    def _generate_packages(self, horizon_days: int, keep=None) -> dict:
         """Every active top package's turn in generate (``keep``: only those it accepts).
         Each stands alone: one that can't is listed in skipped, and the others go ahead."""
         out: dict = {"work_orders": [], "visits": [], "lines_added": [], "skipped": []}
@@ -179,7 +184,7 @@ class PackageVisitOps:
                        key=lambda p: (p["name"].lower(), p["id"]))
         for root in roots:
             try:
-                self._generate_package(root, until, today, out)
+                self._generate_package(root, self.raise_until(root, horizon_days), today, out)
             except Invalid as err:
                 logger.warning("maintenance: no work order for package %s in %s: %s", root["id"], self.org, err)
                 out["skipped"].append({"package": {"id": root["id"], "name": root["name"]}, "why": str(err)})
@@ -195,15 +200,15 @@ class PackageVisitOps:
     @staticmethod
     def _cadence_text(pkg: dict) -> str:
         """A package's cadence in words: "every Saturday", "the first Saturday of every
-        3 months", "every 2 weeks after the last visit"."""
+        3 months", "every 2 weeks, counted from the day it was done"."""
         n, unit, pattern = pkg["every"], pkg["unit"], pkg.get("pattern") or {}
         if unit == "hours":
             every = f"every {n:g} operating hour{'s' if n != 1 else ''}"
-            return f"{every} after the last visit" if pkg["timing"] == "from_last_visit" else every
+            return f"{every}, counted from the day it was done" if pkg["timing"] == "from_last_visit" else every
         every = f"every {unit[:-1]}" if n == 1 else f"every {n} {unit}"
         months = "every month" if n == 1 else f"every {n} months"
         if pkg["timing"] == "from_last_visit":
-            return f"{every} after the last visit"
+            return f"{every}, counted from the day it was done"
         if pattern.get("month") or pattern.get("nth") in (5, -5):
             # A named month each year, or a fifth weekday: the shared words (how_often.py).
             return how_often.describe(how_often.rule_of_package(pkg))
@@ -301,6 +306,7 @@ class PackageVisitOps:
             out["next_visit"] = found and found.isoformat()
         if pkg["unit"] == "hours" and out["next_visit"]:
             out["next_visit_hours"] = self._visit_hours(pkg, out["next_visit"])
+        self.package_moved(root, state, out)
         out["next"] = self._package_next(pkg, out)
         return out
 
