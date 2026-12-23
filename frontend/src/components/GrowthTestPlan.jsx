@@ -18,10 +18,10 @@ const above0 = (v) => String(v).trim() !== "" && Number(v) > 0;
 
 export default function GrowthTestPlan() {
   const navigate = useNavigate();
-  const [hours, setHours] = useState("200");
-  const [mtbf, setMtbf] = useState("120");
-  const [rate, setRate] = useState("0.35");
-  const [target, setTarget] = useState("500");
+  const [hours, setHours] = useState("150");
+  const [mtbf, setMtbf] = useState("30");
+  const [rate, setRate] = useState("0.4");
+  const [target, setTarget] = useState("100");
   const [total, setTotal] = useState("");
   const [unit, setUnit] = useState("hours");
   const [name, setName] = useState("");

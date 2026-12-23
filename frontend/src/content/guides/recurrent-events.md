@@ -57,9 +57,9 @@ dataset's reading (under **Item (i)**), so the dataset itself carries it,
 for example 216,000 fleet hours, and says so on its page. Every fit then
 starts from it; **When did the record end?** on the Model step (as a number, or as a date where the data keeps its dates beside the days) can still give
 another end for one fit. Either way it is one value for every system (a growth
-test on one prototype that ran to 1,000 hours, say). Leave it empty only if
+test on one prototype that ran to 750 hours, say). Leave it empty only if
 the test stopped at the last failure. The
-result says which it is: *time-terminated at 1,000 hours*, or
+result says which it is: *time-terminated at 750 hours*, or
 *record ends at the last failure: failure-terminated*. A dataset
 saved before it kept a reading starts from the columns and unit its last
 repairable model used. With no **Item (i)** in the reading, the Model step says so and
@@ -113,26 +113,28 @@ Firings, launches or starts that either work or don't have their own way in: on
 **Models > Repairable > New model**, choose [Success or failure trials](/models/recurrent/new?start=trials).
 Each row is one block of trials (a version of the design, a lot, a day): its name, how many trials it
 had and how many failed, or how many worked. Type the rows, paste them from a spreadsheet or
-choose a CSV file. Five versions of an igniter, each fired 20 times:
+choose a CSV file. Six versions of a toaster's latch, each pushed down 25 to 50 times, with a failure
+counted when it didn't hold:
 
 ```
-configuration,trials,failures
-1,20,8
-2,20,5
-3,20,4
-4,20,2
-5,20,2
+version,trials,failures
+1,25,9
+2,25,6
+3,40,7
+4,40,5
+5,50,4
+6,50,3
 ```
 
 The model opens on **Reliability by block**: the reliability seen in each block beside the
 model's, with its range, and the same for the next five blocks if the design keeps improving
-at the same pace. Crow-AMSAA gives a shape β of 0.569, 87.5% for the fifth version and
-90.0% (83.6% to 95.5%, 90% two-sided) for the eighth. **Reliability, each trial** is where the
-curve is at the end of the data: 88.0% (78.6% to 93.3%).
+at the same pace. Crow-AMSAA gives a shape β of 0.552, 91.4% for the sixth version and
+92.2% (89.0% to 95.4%, 90% two-sided) for the seventh. **Reliability, each trial** is where the
+curve is at the end of the data: 91.8% (87.4% to 94.7%).
 
 **Growth models on this data** sets the same blocks under the other growth models beside it,
-with each one's AIC. On these data they give the eighth version 90.0% to 99.6% with AICs within 2 of each
-other, which is too close to choose by, and a constant rate gives 79.0%. None of them has a limit below 100%, so
+with each one's AIC. On these data Crow-AMSAA and three others give the seventh version 92.2% to 96.8% with AICs
+within 2 of each other, which is too close to choose by, and a constant rate gives 85.2%. None of them has a limit below 100%, so
 none gives a reliability the design is levelling off at.
 
 A file with the running count of trials and the failures in each block is read as counts at
@@ -236,8 +238,8 @@ data can't support says why instead, with no Try again.
 
 You can also build one **from parameters**, with no data: type α and β, or
 choose **MTBF and growth rate** to enter a growth plan the way it's usually
-written. A first phase of 200 hours averaging 120 hours between failures, growing
-at 0.35, is α 91.14 and β 0.65: an MTBF of 324 hours at 1,000 hours of test.
+written. A first phase of 150 hours averaging 30 hours between failures, growing
+at 0.4, is α 10.26 and β 0.6: an MTBF of 74 hours at 400 hours of test.
 [Test planning › Reliability growth](/strategy/test-planning/growth) writes the same plan
 from a target MTBF: the test time it takes, drawn as it is typed, and saved as a model.
 
@@ -423,7 +425,7 @@ the model at that tool.
 - **MTBF and target** (minimal repair, a failure rate that changes with time): the
   MTBF against time with its 90% range. Type an **MTBF to reach** for the time it gets
   there, its range, and how much more test time that is than the data. In the growth plan
-  above, 500 hours is reached at 3,450 hours of test. The range has no upper end when more
+  above, 100 hours is reached at 849 hours of test. The range has no upper end when more
   than 5% of the curves the fit allows never get there. **Beside another model** draws another saved
   repairable model on the same chart, so a growth test sits beside its plan, with
   both MTBFs at the end of the data and both times to the target. For success or

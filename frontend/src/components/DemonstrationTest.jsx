@@ -275,7 +275,7 @@ export default function DemonstrationTest({ initial: link = null, saved = null }
           <div className="strategy-costs">
             {attribute
               ? field("Units tested", units, setUnits, { min: "1", step: "1" })
-              : field("Total test time, all units", testTime, setTestTime, { min: "0", placeholder: "e.g. 1945" })}
+              : field("Total test time, all units", testTime, setTestTime, { min: "0", placeholder: "e.g. 3200" })}
             {field("Failures seen", failures, setFailures, { min: "0", step: "1" })}
           </div>
         )}

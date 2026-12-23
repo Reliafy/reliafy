@@ -198,8 +198,8 @@ own numbers. Every plan is free.
   stopping boundaries under **Strategy**, on record before the first look.
 - **[Reliability growth](/strategy/test-planning/growth)**: how long a test, analyse and fix
   programme takes to reach an MTBF. Give the first phase's test time, the average MTBF
-  you expect over it, the growth rate and the target. The example (200 hours averaging
-  120, growing at 0.35) reaches 500 hours after 3,450 hours of test. There's no **Calculate**: the
+  you expect over it, the growth rate and the target. The example (150 hours averaging
+  30, growing at 0.4) reaches 100 hours after 849 hours of test. There's no **Calculate**: the
   answer follows what you type. **Save as a model** keeps the plan as a
   [repairable model](/guides/recurrent-events), and once the test has run its fitted
   curve can be drawn beside it.

@@ -10,8 +10,11 @@ for (const width of [1440, 400]) {
     await page.setViewportSize({ width, height: 900 });
     await open(page, "/strategy/test-planning/growth");
     const answer = page.getByTestId("plan-answer").filter({ visible: true });
-    await expect(answer).toContainText("Reaches 500 hours at");
-    await expect(answer).toContainText("3,450 hours");
+    await expect(answer).toContainText("Reaches 100 hours at");
+    await expect(answer).toContainText("849 hours");
+    for (const [field, v] of [["First phase, test time", "200"], ["Average MTBF in it", "120"], ["Growth rate", "0.35"]]) {
+      await page.getByRole("spinbutton", { name: field }).fill(v);
+    }
     await page.getByRole("spinbutton", { name: "Target MTBF" }).fill("");
     await expect(page.locator(".strategy-tool:visible")).toContainText("Needs a target MTBF.");
     await page.getByRole("spinbutton", { name: "Target MTBF" }).fill("400");

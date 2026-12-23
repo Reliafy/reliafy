@@ -63,7 +63,7 @@ take four connections, not one between every pair. Right-click a junction and
 choose **Rename…** (or select it and press F2) to name it ("A", "Substation 2"):
 the name shows under its dot. An unnamed junction is listed in **Connect to**,
 **From** and **To** by its number and the blocks wired to it ("Junction 1,
-joining S-A, A-B, A-C"), so you can tell them apart. **Voting node** isn't
+joining Line 1, Line 3, Tie line"), so you can tell them apart. **Voting node** isn't
 offered in a network: any working path joins the terminals, so a vote has no
 meaning there. The two ends, **In** and **Out**, can be renamed the same way ("Plant", "Town").
 

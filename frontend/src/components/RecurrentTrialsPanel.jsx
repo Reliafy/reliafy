@@ -138,9 +138,9 @@ export default function RecurrentTrialsPanel({ onCreated, onBack }) {
             <div className="trials-row" key={i} onPaste={onPaste(i)}>
               <TextInput aria-label={`Block ${i + 1} name`} placeholder={i === 0 ? "e.g. Mk 1" : `Block ${i + 1}`} value={r.name}
                          onChange={(e) => setRow(i, "name", e.target.value)} />
-              <TextInput type="number" inputMode="numeric" min="1" step="1" aria-label={`${which}: trials`} placeholder={i === 0 ? "e.g. 20" : ""}
+              <TextInput type="number" inputMode="numeric" min="1" step="1" aria-label={`${which}: trials`} placeholder={i === 0 ? "e.g. 25" : ""}
                          value={r.trials} onChange={(e) => setRow(i, "trials", e.target.value)} />
-              <TextInput type="number" inputMode="numeric" min="0" step="1" aria-label={`${which}: ${what.toLowerCase()}`} placeholder={i === 0 ? "e.g. 8" : ""}
+              <TextInput type="number" inputMode="numeric" min="0" step="1" aria-label={`${which}: ${what.toLowerCase()}`} placeholder={i === 0 ? "e.g. 9" : ""}
                          value={r.count} onChange={(e) => setRow(i, "count", e.target.value)} />
               <output aria-label={`${which}: reliability`}>{seen == null ? "—" : formatPercentDecimals(seen, { decimals: 1 })}</output>
               <button type="button" className="secondary pd-remove" aria-label={`Remove ${which}`} disabled={rows.length < 2}

@@ -98,7 +98,7 @@ export default function RecurrentReach({ modelId, unit: rawUnit, name = null, sh
             <div className="rec-oh-inputs mt-3">
               <Field size="compact" label={w.trials ? "Reliability to reach" : "MTBF to reach"}>
                 <QuantityInput min={0} max={w.trials ? 100 : undefined} chars={8} suffix={w.trials ? "%" : w.unit || null}
-                               placeholder={w.trials ? "e.g. 95" : "e.g. 500"} value={typed} onChange={setTyped} />
+                               placeholder={w.trials ? "e.g. 95" : "e.g. 100"} value={typed} onChange={setTyped} />
               </Field>
               {(models.length > 0 || beside) && (
                 <Field size="compact" label="Beside another model" optional help="A growth plan beside what the test achieved, or one test beside another.">
