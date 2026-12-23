@@ -254,6 +254,8 @@ test("stock and lead times lead to the Spares forecast and a product's parts, ne
   for (const q of ["stocking", "reorder level", "reorder point", "service level"]) assert.equal(paths(q)[0], "/forecasts/spares", q);
   assert.equal(paths("stocking settings")[0], "/products");
   assert.equal(paths("inventory")[0], "/products");
+  // It says where they are, not only "Products": the way there is the part's own name in this box.
+  assert.match(contextLine(searchFeatures(list, "parts and stock").results[0]), /search its part number or name here/);
 });
 
 test("someone after a way to copy an RCM finds the guide's section that says how, with Maintenance on", () => {

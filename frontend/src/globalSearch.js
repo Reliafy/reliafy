@@ -79,8 +79,7 @@ const byTier = (a, b) => a.tier - b.tier;
 export const SYNONYMS = {
   "/home": ["dashboard", "start"],
   "/products": ["designs", "bom", "bom import", "import a bom", "bill of materials", "parts list", "parts",
-    // A part's stock, lead time and cost are on its own page, opened from a product's parts list.
-    "parts and stock", "part number", "stock", "stocking settings", "lead time", "stock of a part", "part cost", "inventory",
+    "part number",
     "serial numbers", "build items", "revision"],
   "/asset-register": ["asset register", "sites", "equipment", "hierarchy", "register", "explorer"],
   "/maintenance/work-orders": ["work orders", "jobs", "due work", "overdue"],
@@ -250,6 +249,15 @@ export function featureList({ live = [], has = {}, billing = false, team = false
       kind: "feature", id: "export:parts", saysWhy: true, label: "A product's parts list as a file", path: "/products",
       context: "CSV, from Export on its Maintenance tab: quantities and planned use. How many spares to hold is under Forecasts",
       words: ["parts list", "provisioning", "provisioning list", "initial provisioning list", "bom export", "export a bom", "quantities rolled up"],
+    });
+  }
+  // A part's stock, lead time and cost are on its own page, which the menu has no entry for: the quick way is its
+  // name in this very box. Bare, "Products" opened a list with nothing about stock on it.
+  if (has.maintenance) {
+    out.push({
+      kind: "feature", id: "part:stock", saysWhy: true, label: "A part's stock, lead time and cost", path: "/products",
+      context: "On the part's own page: search its part number or name here. How many to hold is in a spares forecast",
+      words: ["parts and stock", "stock", "stocking settings", "lead time", "stock of a part", "part cost", "inventory"],
     });
   }
   // What a customer's support-data contract asks for: what can be taken out, and that it isn't the exchange
