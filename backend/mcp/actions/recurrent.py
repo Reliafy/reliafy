@@ -423,6 +423,9 @@ def compare_groups(
     ctx: Context,
     dataset_id: _FitDataset = None,
     time_column: _FitTimeCol = None,
+    time_right_column: Annotated[Optional[str], Field(description=(
+        "Failures found at inspections: the column of the age each unit was found failed (blank = still running), "
+        "with time_column the age it was last seen working. The dataset's own unless named; \"\" for none."))] = None,
     group_column: Annotated[Optional[str], Field(description="Dataset column to split by (supplier, site, design "
                                                             "revision…); required with dataset_id.")] = None,
     censor_column: Annotated[Optional[str], Field(description="Dataset column of censoring flags: 0 = failed, "
@@ -465,15 +468,16 @@ def compare_groups(
     """Is A better than B? Split life data by a column (or a group per time) and compare
     without fitting: the log-rank test (and Gehan-Wilcoxon, Tarone-Ware), each group's restricted mean life to
     tau with 90% CIs and the difference from the reference, Gray's test per failure mode, and a one-line numeric summary.
-    Right-censored only (0 = failed, 1 = still running; c_invert flips). Units first watched late count from then
+    Right-censored (0 = failed, 1 = still running; c_invert flips) or, from a dataset, failures found between two
+    inspections: those give the Turnbull curve and its tests, and no restricted mean life. Units first watched late count from then
     (trunc_left). From a dataset, its reading's count and entry-age columns are used unless named ("" for none)."""
     user, db = _auth._caller(ctx), _db()
     if (data is None) == (dataset_id is None):
         raise ToolError("Give either inline `data` (with `group`) or a `dataset_id` — exactly one.")
     url = None
     if data is not None:
-        stray = [k for k, v in (("time_column", time_column), ("group_column", group_column),
-                                ("censor_column", censor_column), ("count_column", count_column),
+        stray = [k for k, v in (("time_column", time_column), ("time_right_column", time_right_column),
+                                ("group_column", group_column), ("censor_column", censor_column), ("count_column", count_column),
                                 ("cause_column", cause_column), ("trunc_left_column", trunc_left_column)) if v]
         if stray:
             raise ToolError(f"{', '.join(stray)} only appl{'ies' if len(stray) == 1 else 'y'} with dataset_id.")
@@ -513,27 +517,19 @@ def compare_groups(
         df = datasets_service.load_dataframe(dataset)
         label = group_column
         url = _url(f"/data/{dataset.id}?compare={quote(group_column)}")
-    hint = aside = None
     if data is None:
-        censor_column, hint, flip = compare_groups_service.auto_status(
-            df, time_column=time_column, group_column=group_column, censor_column=censor_column,
-            cause_column=cause_column, all_failed=all_failed)
-        c_invert = c_invert or flip
         reading, _ = dataset_reading.for_dataset_db(db, dataset, _auth._owners(user["uid"]))
-        aside = compare_groups_service.entry_set_aside(reading, df, time_column=time_column, group_column=group_column) \
-            if trunc_left_column == "" else None
-        count_column, trunc_left_column = compare_groups_service.read_as_the_data_is(
-            reading, time_column=time_column, group_column=group_column, count_column=count_column,
-            entry_column=trunc_left_column)
-    prepared = compare_groups_service.prepare(
-        df, time_column=time_column, group_column=group_column, censor_column=censor_column,
-        count_column=count_column, cause_column=cause_column, entry_column=trunc_left_column, c_invert=c_invert,
-        c_map=c_map,
-        # Inline data: errors name the arguments, not the frame's columns (#211).
-        names={"c": "`censored`", "n": "`counts`", "e": "`cause`", "tl": "`trunc_left`"} if data is not None else None)
-    prepared["status_hint"] = hint
-    if aside:
-        prepared["read_as"]["entry_set_aside"] = aside
+        prepared = compare_groups_service.from_dataset(
+            df, reading, time_column=time_column, group_column=group_column, time_right_column=time_right_column,
+            censor_column=censor_column, count_column=count_column, cause_column=cause_column,
+            entry_column=trunc_left_column, c_invert=c_invert, c_map=c_map, all_failed=all_failed)
+    else:
+        prepared = compare_groups_service.prepare(
+            df, time_column=time_column, group_column=group_column, censor_column=censor_column,
+            count_column=count_column, cause_column=cause_column, entry_column=trunc_left_column, c_invert=c_invert,
+            c_map=c_map,
+            # Errors name the arguments, not the frame's columns (#211).
+            names={"c": "`censored`", "n": "`counts`", "e": "`cause`", "tl": "`trunc_left`"})
     result = compare_groups_service.compare_groups(
         prepared, groups=groups, reference=reference, tau=tau, unit=unit, group_column=label)
     verdict = result["verdict"]

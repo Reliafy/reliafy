@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import Select from "./Select.jsx";
 import RefLink from "./RefLink.jsx";
 import { CRITERION_CHOICES, CRITERION_HELP, FRAILTY_FAMILIES, MORE_DESCRIPTIONS, familyApplies,
-  pickerGroups } from "../moreModels.js";
+  pickerGroups, pickerOption } from "../moreModels.js";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import { paramLabel } from "../paramLabels.js";
@@ -177,7 +177,7 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
   // covariate path lists regression models — split into proportional-hazards
   // and accelerated-failure-time; the no-covariate path splits into Continuous /
   // Discrete / Non-parametric.
-  const asOpt = (d) => ({ value: d.id, label: d.name });
+  const asOpt = (d) => pickerOption(d, mapping);
   const isCovariateList = options.some((d) => d.covariates);
   // Rare and advanced models sit last, under "More models" (#179).
   const groups = pickerGroups(options, isCovariateList);

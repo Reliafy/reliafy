@@ -9,7 +9,7 @@ import { calendarUnit } from "./friendlyTime.js";
 export function windowText(result, window) {
   const g = result.tau_group;
   const ends = g != null ? ` the last time seen in group ${g}, whose data ends first` : "";
-  const past = g != null ? `Past it, group ${g}'s curve has no data, so averages over longer would be guesses.`
+  const past = g != null ? `Past it, group ${g}'s curve has no data${result.windows ? "" : ", so averages over longer would be guesses"}.`
     : "Past it, a group's curve has no data.";
   if (result.tau_source === "auto") {
     return `Window ${window}, set automatically:${ends || " the shortest group's last time"}. ${past} `
@@ -18,7 +18,7 @@ export function windowText(result, window) {
   if (result.tau_source === "capped") {
     return `Window ${window}: the one you typed was longer, so it was cut to${ends || " the shortest group's last time"}. ${past}`;
   }
-  return `Window ${window}, as you set it. Average lives count time up to it only.`;
+  return `Window ${window}, as you set it.${result.windows ? "" : " Average lives count time up to it only."}`;
 }
 
 // The fraction failed by the end of the window, as labelled numbers.
@@ -96,6 +96,11 @@ export function rateText(rate, scale) {
 // watched from “entry_age_days” (84,067 entered late)."
 export function readAsText(r) {
   if (!r) return "";
+  if (r.found_failed_column) {
+    const exact = r.exact_column ? `; an age in “${r.exact_column}” is exact` : "";
+    return `Read as ${formatCount(r.failed)} found failed between “${r.last_working_column}” and “${r.found_failed_column}”, `
+      + `${formatCount(r.running)} still running${exact}${r.count_column ? `, with “${r.count_column}” units a row` : ""}.`;
+  }
   const from = r.status_column ? ` (from “${r.status_column}”)`
     : r.cause_column ? ` (a blank “${r.cause_column}” is still running)` : ": every row counted as a failure";
   const many = r.count_column ? `, with “${r.count_column}” units a row` : "";
@@ -147,14 +152,14 @@ export function comparisonRows(result) {
   const quoted = (v) => (v == null || !scale ? v : v * scale.factor);
   const ranged = (name) => [name, `${name}: ${level} lower`, `${name}: ${level} upper`];
   const head = [result.group_column || "Group", "Units", "Failed", by, `${by}: ${level} one-sided upper`,
-    ...ranged(`${by}, difference from ${result.reference}`), `Median${u}`, ...ranged(`Average life within ${result.tau}${u}`),
+    ...ranged(`${by}, difference from ${result.reference}`), ...(result.windows ? [`Median, from${u}`, `Median, to${u}`] : [`Median${u}`]), ...ranged(`Average life within ${result.tau}${u}`),
     ...ranged(`Average life, difference from ${result.reference}${u}`), ...ranged(rate),
     ...ranged("Weibull shape β"), ...ranged(`Weibull scale η${u}`), `B10 life${u}`, `B10 life${u}: ${level} one-sided lower`];
   const pairs = result.pairwise?.pairs || [];
   const pair = (d) => [d?.difference, d?.lower, d?.upper];
   const rows = result.groups.map((g) => {
     const w = g.weibull || {};
-    return [g.group, g.units, g.failures, g.failed_by_tau, g.failed_by_tau_upper, ...pair(failed[g.group]), g.median, g.rmst, g.rmst_lower,
+    return [g.group, g.units, g.failures, g.failed_by_tau, g.failed_by_tau_upper, ...pair(failed[g.group]), ...(result.windows ? [g.median_from] : []), g.median, g.rmst, g.rmst_lower,
       g.rmst_upper, ...pair(life[g.group]), quoted(g.rate?.value), ...(g.rate?.ci || [null, null]).map(quoted), w.beta, ...(w.beta_ci || [null, null]), w.alpha, ...(w.alpha_ci || [null, null]), w.b10, w.b10_lower]
       .map((v) => v ?? "");
   });

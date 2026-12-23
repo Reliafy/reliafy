@@ -3,7 +3,7 @@
 // answer is worked out afresh from the data. Never sent anywhere; the newest 20 datasets.
 const KEY = "reliafy.compare.asked";
 const MOST = 20;
-const COLUMNS = ["timeCol", "groupCol", "censorCol", "causeCol", "entryCol", "countCol"];
+const COLUMNS = ["timeCol", "endCol", "groupCol", "censorCol", "causeCol", "entryCol", "countCol"];
 
 const tab = () => { try { return globalThis.sessionStorage || null; } catch { return null; } };
 const read = (store) => {
@@ -13,7 +13,7 @@ const read = (store) => {
   } catch { return []; }
 };
 
-// ``asked``: { timeCol, groupCol, censorCol, causeCol, entryCol, countCol, status, unit, tau, reference }.
+// ``asked``: { timeCol, endCol, groupCol, censorCol, causeCol, entryCol, countCol, status, unit, tau, reference }.
 export function keepCompare(datasetId, asked, store = tab()) {
   if (!datasetId || !store) return;
   const id = String(datasetId);

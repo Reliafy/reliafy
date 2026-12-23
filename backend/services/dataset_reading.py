@@ -253,10 +253,12 @@ _COUNT_NAMES = re.compile(r"^(n|count|counts|qty|quantity|units|how many(?: \w+)
 _CHECKED = re.compile(r"\b(last (?:checked|seen|inspected|tested)|inspected|inspection|checked)\b", re.IGNORECASE)
 _LATE_ENTRY = re.compile(r"\b(entered|entry|enters|observed from|observation start|left truncat\w*|truncat\w*|tl)\b",
                          re.IGNORECASE)
-_EARLIEST = re.compile(r"\b(xl|last(?: (?:checked|seen|inspected|tested|known))? (?:ok|good|working|fine|pass|passed|clean)|passed"
+_EARLIEST = re.compile(r"\b(xl|last(?: (?:checked|seen|inspected|tested|known))? (?:ok|good|working|fine|pass|passed|clean|clear|sound|intact)|passed"
                        r"|earliest|shortest|lower|left)\b", re.IGNORECASE)
 _LATEST = re.compile(r"\b(xr|found failed|found|failed|first (?:fail|failure|bad)|latest|longest|upper|right)\b",
                      re.IGNORECASE)
+#: What an inspection found, in words ("cracked", "no crack at last inspection"): the outcome, never what drove it.
+_FINDINGS = re.compile(r"\b(finding|findings|as found|found condition|condition found)\b", re.IGNORECASE)
 _MODE = re.compile(r"\b(mode|modes|cause|causes)\b", re.IGNORECASE)
 _UNIT_NAMES = [
     (re.compile(r"\b(hours?|hrs?|hr|h)\b", re.I), "Hours"), (re.compile(r"\b(days?)\b", re.I), "Days"),
@@ -571,6 +573,8 @@ def not_used_reason(f: dict, n_rows: int) -> str | None:
         return "a status"
     if _MODE.search(words) and not _numeric(dtype):
         return "a failure mode"
+    if _FINDINGS.search(words) and not _numeric(dtype):
+        return "what was found"
     if not _numeric(dtype) and vals and all(_TIME_UNIT_VALUES.match(v.strip()) for v in vals):
         return "units"
     return None

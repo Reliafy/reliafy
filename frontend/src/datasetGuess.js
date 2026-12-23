@@ -313,7 +313,7 @@ export function guessLateEntry(columns, exclude = []) {
 // "last ok" and "found failed", earliest / latest, lower / upper, shortest /
 // longest, xl / xr. Null when no two numeric columns pair up (two usage
 // measures, or the start and stop of an item's rows, aren't an interval).
-const EARLIEST = /\b(xl|last(?: (?:checked|seen|inspected|tested|known))? (?:ok|good|working|fine|pass|passed|clean)|passed|earliest|shortest|lower|left)\b/i;
+const EARLIEST = /\b(xl|last(?: (?:checked|seen|inspected|tested|known))? (?:ok|good|working|fine|pass|passed|clean|clear|sound|intact)|passed|earliest|shortest|lower|left)\b/i;
 const LATEST = /\b(xr|found failed|found|failed|first (?:fail|failure|bad)|latest|longest|upper|right)\b/i;
 export function guessIntervalPair(columns, exclude = []) {
   const numeric = columns.filter((c) => isNumeric(c.dtype) && !exclude.includes(c.name));

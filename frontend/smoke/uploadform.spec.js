@@ -513,3 +513,36 @@ test("comparing groups counts each unit from the age it was first watched, and s
   expect(await card.getByTestId("cg-weibull").innerText()).not.toBe(before);
   await expectHealthy(page, problems, { label: "compare with entry ages", chart: true });
 });
+
+// Cracks found at inspections: compared by the window each lies in, with the boxes never found cracked still running.
+test("groups whose failures were found at inspections are compared by the windows", async ({ page, problems }) => {
+  const rows = ["coastal", "inland"].flatMap((r, k) => Array.from({ length: 40 }, (_, i) => {
+    const seen = 100_000 * (1 + ((i * 7) % (6 + 4 * k)));
+    const crack = k === 0 || i % 5 !== 0;
+    return `${r[0]}${i},${r},${crack ? seen : 1_000_000},${crack ? seen + 100_000 : ""},${crack ? "cracked" : "no crack"}`;
+  }));
+  await open(page, "/data");
+  await page.getByRole("button", { name: /New dataset/ }).click();
+  await page.locator('input[type="file"]').first().setInputFiles(csv(`axle-boxes-${Date.now()}.csv`, `axle_box,route,km_last_clear,km_found_cracked,finding\n${rows.join("\n")}`));
+  await page.getByRole("button", { name: "Create dataset" }).click({ timeout: 20_000 });
+  await expect(page).toHaveURL(/\/data\/[^?]+$/, { timeout: 30_000 });
+  const at = page.url();
+  await page.goto(`${at}?compare=route&run=1`);
+  const card = page.locator(".cg-card");
+  await expect(card.getByText("Read as 72 found failed between “km_last_clear” and “km_found_cracked”, 8 still running.")).toBeVisible({ timeout: 30_000 });
+  await expect(card.getByText("Log-rank p-value")).toBeVisible();
+  await expect(card.getByRole("columnheader", { name: /Average life/ })).toHaveCount(0);
+  await expectHealthy(page, problems, { label: "compare inspections", chart: true });
+  // By the found age alone, the boxes still running have none: the answer says how many it left out.
+  await card.getByRole("combobox", { name: "Found failed by" }).click();
+  await page.getByRole("option", { name: "— the exact time is known —" }).click();
+  await card.getByRole("combobox", { name: "Time column" }).click();
+  await page.getByRole("option", { name: "km_found_cracked" }).click();
+  await card.getByRole("button", { name: "Compare again" }).click();
+  await expect(card.getByText(/8 rows left out: no time, or no group\./)).toBeVisible({ timeout: 30_000 });
+  // The models that need exact ages say so in the list.
+  await page.goto(`/models/new?dataset=${at.split("/").pop()}`);
+  await page.getByText("Regression on Z", { exact: false }).first().click();
+  await page.getByRole("combobox", { name: "Model", exact: true }).click();
+  await expect(page.getByRole("option", { name: /Cox PH.*needs exact failure ages/ }).first()).toBeDisabled();
+});

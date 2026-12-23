@@ -616,5 +616,36 @@
    "cassette",
    "result"
   ]
+ },
+ "boxes": {
+  "x": "",
+  "xl": "km_last_clear",
+  "xr": "km_found_cracked",
+  "c": "",
+  "n": "",
+  "tl": "",
+  "tr": "",
+  "i": "",
+  "m": "",
+  "e": "",
+  "s": "",
+  "u": "",
+  "x2": "",
+  "c_invert": false,
+  "c_map": null,
+  "all_failed": false,
+  "one_stream": false,
+  "record_end": null,
+  "unit": "Kilometres",
+  "m_unit": "",
+  "x2_unit": "",
+  "z": [
+   "route"
+  ],
+  "z_units": {},
+  "not_used": [
+   "axle_box",
+   "finding"
+  ]
  }
 }

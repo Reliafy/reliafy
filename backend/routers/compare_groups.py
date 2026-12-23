@@ -30,6 +30,7 @@ router = APIRouter(prefix="/api")
 def compare_groups_endpoint(
     dataset_id: str,
     time_column: str = Body(...),
+    time_right_column: Optional[str] = Body(default=None),
     group_column: str = Body(...),
     censor_column: Optional[str] = Body(default=None),
     count_column: Optional[str] = Body(default=None),
@@ -46,30 +47,19 @@ def compare_groups_endpoint(
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
     """Split the dataset by ``group_column`` and compare the groups' life. The count and entry-age columns are the
-    ones the dataset is read with unless named here ("" for none)."""
+    ones the dataset is read with unless named here ("" for none). Failures found at inspections: ``time_column``
+    is the age each unit was last seen working and ``time_right_column`` the age it was found failed (blank: still
+    running), again the dataset's own unless named."""
     dataset, _ = access_service.fetch_readable(session, "datasets", Dataset, dataset_id, ctx)
     if dataset is None or dataset.id in ctx.hidden:
         return JSONResponse(status_code=404, content={"detail": "Dataset not found."})
     try:
         df = datasets_service.load_dataframe(dataset)
-        # No status column chosen: one the data has is read, never "all failed" by default.
-        censor_column, hint, flip = compare_service.auto_status(
-            df, time_column=time_column, group_column=group_column, censor_column=censor_column or None,
-            cause_column=cause_column or None, all_failed=all_failed)
         reading, _ = dataset_reading.for_dataset_db(session, dataset, ctx.read_owners, ctx.hidden)
-        aside = compare_service.entry_set_aside(reading, df, time_column=time_column, group_column=group_column) \
-            if entry_column == "" else None
-        count_column, entry_column = compare_service.read_as_the_data_is(
-            reading, time_column=time_column, group_column=group_column, count_column=count_column,
-            entry_column=entry_column)
-        data = compare_service.prepare(
-            df, time_column=time_column, group_column=group_column, censor_column=censor_column,
-            count_column=count_column, cause_column=cause_column or None, entry_column=entry_column,
-            c_invert=c_invert or flip,
-            c_map=c_map or None)
-        data["status_hint"] = hint
-        if aside:
-            data["read_as"]["entry_set_aside"] = aside
+        data = compare_service.from_dataset(
+            df, reading, time_column=time_column, group_column=group_column, time_right_column=time_right_column,
+            censor_column=censor_column, count_column=count_column, cause_column=cause_column,
+            entry_column=entry_column, c_invert=c_invert, c_map=c_map, all_failed=all_failed)
         result = compare_service.compare_groups(
             data, groups=groups, reference=reference or None, tau=tau, unit=unit, group_column=group_column)
     except ValueError as exc:

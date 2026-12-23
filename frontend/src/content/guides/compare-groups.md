@@ -29,6 +29,10 @@ top of the page. When you fit a model to data with a column such as *supplier*,
 the fit page has a link to the comparison too. The panel on the right asks for:
 
 - **Time column**: the time to failure or removal. It starts at the dataset's own x (the column its reading uses for time), else a column named like a time (hours, cycles); check it before you compare.
+- **Found failed by (optional)**: for failures found at inspections, the age each
+  unit was found failed. The time column is then the age it was *last seen
+  working*. A dataset read with those two columns has both picked for you (see
+  [Failures found at inspections](#failures-found-at-inspections)).
 - **Group by**: the column that names each unit's group.
 - **Failed or still running?**: the column that says which units failed and
   which are still running. A status column the data has (say *Status*, with
@@ -103,6 +107,27 @@ against. Each of those intervals is that pair on its own, not adjusted for
 multiple comparisons, and the table says so. Groups that are all numbers (30,
 32, 34 kV) are listed in numeric order; otherwise in the order they first
 appear in your data, so put the rows in the order you want them shown.
+
+### Failures found at inspections
+
+An axle box that was sound at 600,000 km and cracked at 720,000 km failed somewhere
+between the two. Set **Time column** to the age each unit was last seen working and
+**Found failed by** to the age it was found failed, blank for a unit still running.
+A dataset read with those two columns has them picked already.
+
+The comparison then uses each unit's whole window:
+
+- The curve is Turnbull's, the Kaplan–Meier for windows. It drops at the
+  inspection a failure was found at, so a figure at 600,000 km is the share *found*
+  failed by then.
+- The log-rank test is the one made for windows (Sun's scores), and each Weibull is
+  fitted to the windows.
+- The median is the pair of inspections it lies between. There is no average
+  life within the window and no failure rate: both need exact ages.
+
+Don't use the found-failed age alone as the time. Units still running have none, so
+they would drop out and the better group would look worse than it is. When rows are
+left out of a comparison, the count is shown above the chart.
 
 ### Fit each group on its own
 

@@ -109,17 +109,21 @@ def _natural_order(labels) -> list[str]:
 
 
 def _pairwise(x, c, n, lab, order, tl=None) -> Optional[dict]:
-    """The log-rank test of each pair of groups (three groups or more), with Holm's adjustment of the
-    p-values for the number of pairs (step-down: the i-th smallest p times (m − i + 1), kept in order,
-    capped at 1)."""
+    """The log-rank test of each pair of groups (three groups or more), adjusted by :func:`holm`."""
+    return holm(order, lambda m: logrank(x[m], lab[m], c=c[m], n=n[m], tl=_of(tl, m)), lab)
+
+
+def holm(order, test, lab) -> Optional[dict]:
+    """``test(rows)`` for each pair of groups (three groups or more; ``rows`` a mask of the two), with Holm's
+    adjustment of the p-values for the number of pairs (step-down: the i-th smallest p times (m − i + 1), kept
+    in order, capped at 1)."""
     if len(order) < 3:
         return None
     pairs = []
     with ignore_warnings():
         for i, a in enumerate(order):
             for b in order[i + 1:]:
-                m = (lab == a) | (lab == b)
-                r = logrank(x[m], lab[m], c=c[m], n=n[m], tl=_of(tl, m))
+                r = test((lab == a) | (lab == b))
                 pairs.append({"a": a, "b": b, "statistic": float(r.statistic), "dof": int(r.dof),
                               "p_value": float(r.p_value)})
     k = len(pairs)
@@ -128,6 +132,7 @@ def _pairwise(x, c, n, lab, order, tl=None) -> Optional[dict]:
         running = max(running, min(1.0, (k - rank) * pair["p_value"]))
         pair["p_adjusted"] = running
     return {"method": "Holm", "pairs": pairs, "count": k}
+
 
 
 #: How strong each half must be, in standard errors, for a pair's failure rates to be said to swap: with the age
@@ -272,6 +277,13 @@ def _entry_ages(df: pd.DataFrame, column: str, x: np.ndarray, keep: np.ndarray, 
     return np.where(np.isnan(raw), -np.inf, raw)
 
 
+def _windows():
+    """The comparison for inspection windows, which is built on this module."""
+    from backend.services import compare_windows
+
+    return compare_windows
+
+
 def _columns_check(df: pd.DataFrame, **columns) -> None:
     names = [str(c) for c in df.columns]
     for role, col in columns.items():
@@ -292,6 +304,7 @@ def prepare(
     c_invert: bool = False,
     c_map: Optional[dict] = None,
     names: Optional[dict] = None,
+    windows: Optional[dict] = None,
 ) -> dict:
     """Pull times, flags, counts, group labels (and failure modes) out of a
     dataset, dropping rows with no time or no group. Only right-censoring
@@ -303,7 +316,8 @@ def prepare(
     first watched at (late entry, left truncation; blank = from new): it's at
     risk only from then on. ``names`` says how a column reads in an
     error message (for inline data, the argument that filled it, e.g.
-    ``{"c": "`censored`"}``, #211)."""
+    ``{"c": "`censored`"}``, #211). ``windows`` (:func:`compare_windows.the_data_has`) names the two columns of
+    data whose failures were found at inspections, compared as such."""
     names = names or {}
 
     def called(col: str, role: str) -> str:
@@ -313,7 +327,7 @@ def prepare(
     if not group_column:
         raise CompareGroupsError("Choose the column to split the data by.")
     _columns_check(df, time_column=time_column, group_column=group_column,
-                   censor_column=censor_column, count_column=count_column, cause_column=cause_column,
+                   time_right_column=(windows or {}).get("xr"), censor_column=censor_column, count_column=count_column, cause_column=cause_column,
                    entry_column=entry_column)
     if group_column == time_column:
         raise CompareGroupsError("Split by a column other than the time column.")
@@ -331,8 +345,16 @@ def prepare(
                 text = text.replace(f"Censor column '{censor_column}'", names[censor_column])
             raise CompareGroupsError(text) from exc
 
-    x = pd.to_numeric(df[time_column], errors="coerce").to_numpy(dtype=float)
     labels = np.array([_label(v) for v in df[group_column]], dtype=object)
+    if windows:
+        if group_column in windows.values():
+            raise CompareGroupsError("Split by a column other than the ones that hold the ages.")
+        out = _windows().read(df, windows, labels=labels, censor_column=censor_column, count_column=count_column,
+                              entry_column=entry_column, cause_column=cause_column)
+        if status_words:
+            out["read_as"]["meanings"] = status_words
+        return out
+    x = pd.to_numeric(df[time_column], errors="coerce").to_numpy(dtype=float)
     keep = np.isfinite(x) & np.array([lab is not None for lab in labels])
     dropped = int((~keep).sum())
 
@@ -460,6 +482,47 @@ def _read_status_words(df: pd.DataFrame, column: str, c_map: Optional[dict], cal
     return out, words
 
 
+def from_dataset(
+    df: pd.DataFrame,
+    reading: Optional[dict],
+    *,
+    time_column: str,
+    group_column: str,
+    time_right_column: Optional[str] = None,
+    censor_column: Optional[str] = None,
+    count_column: Optional[str] = None,
+    cause_column: Optional[str] = None,
+    entry_column: Optional[str] = None,
+    c_invert: bool = False,
+    c_map: Optional[dict] = None,
+    all_failed: bool = False,
+) -> dict:
+    """:func:`prepare` for a saved dataset, read as its ``reading`` says wherever a column wasn't named: its
+    inspection windows, its status column (never "all failed" by default), its count and its entry ages."""
+    windows = _windows().the_data_has(reading, time_column=time_column, group_column=group_column,
+                                      time_right_column=time_right_column)
+    hint = None
+    if windows is None:
+        censor_column, hint, flip = auto_status(
+            df, time_column=time_column, group_column=group_column, censor_column=censor_column or None,
+            cause_column=cause_column or None, all_failed=all_failed)
+        c_invert = c_invert or flip
+    elif not censor_column and not all_failed and (reading or {}).get("c") not in (None, "", group_column):
+        # A blank found-failed age says still running; a status column the windows were saved with says it too.
+        censor_column, c_invert, c_map = reading["c"], bool(reading.get("c_invert")), reading.get("c_map")
+    clock = windows["xr"] if windows else time_column
+    aside = entry_set_aside(reading, df, time_column=clock, group_column=group_column) if entry_column == "" else None
+    count_column, entry_column = read_as_the_data_is(
+        reading, time_column=clock, group_column=group_column, count_column=count_column, entry_column=entry_column)
+    data = prepare(df, time_column=time_column, group_column=group_column, censor_column=censor_column or None,
+                   count_column=count_column, cause_column=cause_column or None, entry_column=entry_column,
+                   c_invert=c_invert, c_map=c_map or None, windows=windows)
+    data["status_hint"] = hint
+    if aside:
+        data["read_as"]["entry_set_aside"] = aside
+    return data
+
+
 # ---------------------------------------------------------------------------
 # The comparison
 # ---------------------------------------------------------------------------
@@ -472,8 +535,8 @@ def _p_text(p: float) -> str:
     return f"p = {p:.2g}" if p < 0.01 else f"p = {p:.2f}"
 
 
-def _curve(km) -> dict:
-    """The Kaplan-Meier step curve from (0, 1), thinned for plotting."""
+def step_curve(km) -> dict:
+    """A non-parametric estimate's step curve from (0, 1), thinned for plotting."""
     xs = np.concatenate([[0.0], np.asarray(km.x, dtype=float)])
     R = np.concatenate([[1.0], np.asarray(km.R, dtype=float)])
     if xs.size > _CURVE_POINTS:
@@ -537,15 +600,19 @@ def _rate(x, n, failures: int, tl=None) -> dict:
 def _weibull(x, c, n, unit: Optional[str], tl=None) -> dict:
     """A plain Weibull of one group's rows, as the fit page gives it: the shape and scale with their 90%
     two-sided intervals and the B10 with its 90% one-sided lower bound; or ``{"reason"}`` where there's none."""
-    failures = int(n[c == 0].sum())
+    rows, roles = {"x": x, "c": c, "n": n}, {"x": "x", "c": "c", "n": "n"}
+    if tl is not None:
+        rows["tl"], roles["tl"] = np.where(np.isfinite(tl), tl, np.nan), "tl"
+    return weibull_of(pd.DataFrame(rows), roles, int(n[c == 0].sum()), unit)
+
+
+def weibull_of(rows: pd.DataFrame, roles: dict, failures: int, unit: Optional[str]) -> dict:
+    """:func:`_weibull` for rows whose columns take the ``roles`` a fit reads."""
     if failures < 2:
         return {"reason": "needs at least 2 failures"}
     try:
         with ignore_warnings():
-            rows, roles = {"x": x, "c": c, "n": n}, {"x": "x", "c": "c", "n": "n"}
-            if tl is not None:
-                rows["tl"], roles["tl"] = np.where(np.isfinite(tl), tl, np.nan), "tl"
-            fit = fitting.fit("weibull", pd.DataFrame(rows), roles, unit=unit)
+            fit = fitting.fit("weibull", rows, roles, unit=unit)
     except Exception:  # noqa: BLE001 - the comparison stands without it
         left_out("compare_groups._weibull")
         return {"reason": "no fit"}
@@ -556,6 +623,40 @@ def _weibull(x, c, n, unit: Optional[str], tl=None) -> dict:
     return {"beta": params["beta"]["value"], "beta_ci": params["beta"].get("ci"),
             "alpha": params["alpha"]["value"], "alpha_ci": params["alpha"].get("ci"),
             "b10": b10.get("value"), "b10_lower": b10.get("lower")}
+
+
+def window(tau: Optional[float], longest: dict) -> tuple[float, str, list[str]]:
+    """The time to compare over: ``tau``, or without one the last time seen in the group whose data ends first
+    (``longest``: {group: its last time}), where a longer one is capped. Returns ``(tau, how it was set, notes)``."""
+    short = min(longest, key=lambda g: longest[g])
+    horizon = longest[short]
+    notes: list[str] = []
+    source = "given"
+    if tau is None:
+        tau, source = horizon, "auto"
+    else:
+        tau = float(tau)
+        if not np.isfinite(tau) or tau <= 0:
+            raise CompareGroupsError("The RMST horizon must be a positive time.")
+        if tau > horizon:
+            notes.append(
+                f"The horizon {fmt_num(tau)} goes past the last time in group '{short}' "
+                f"({fmt_num(horizon)}), so it was capped there: beyond it that group's curve has no data, "
+                "and its average life would be extrapolated.")
+            tau, source = horizon, "capped"
+    if tau <= 0:
+        raise CompareGroupsError("Every time in one group is 0: there is no window to average life over.")
+    return tau, source, notes
+
+
+def few_failures(group: str, failures: int) -> list[str]:
+    """What to know about a group with no failures or only a few, as notes."""
+    if failures == 0:
+        return [f"Group '{group}' has no failures, so its curve stays at 1."]
+    if failures < 5:
+        return [f"Group '{group}' has only {failures} failure{'s' if failures > 1 else ''}: "
+                "the tests have little power to find a difference."]
+    return []
 
 
 def compare_groups(
@@ -576,7 +677,7 @@ def compare_groups(
     backed by data up to it). A longer ``tau`` is capped there, with a note
     (#211): past it a curve would be held flat and the average life — and
     the verdict on it — extrapolated."""
-    x, c, n, lab, tl = data["x"], data["c"], data["n"], data["group"], data.get("tl")
+    lab = data["group"]
     present = _natural_order(lab.tolist())
     if groups:
         wanted = [g for g in (_label(g) for g in groups) if g is not None]
@@ -598,13 +699,17 @@ def compare_groups(
             "A column with a different value on almost every row (a continuous measurement) isn't a "
             "grouping — to see its effect on life, fit a proportional-hazards model on it instead.")
     sel = np.isin(lab, order)
-    x, c, n, lab, tl = x[sel], c[sel], n[sel], lab[sel], _of(tl, sel)
     if reference is not None:
         reference = _label(reference)
         if reference not in order:
             raise CompareGroupsError(f"The reference group '{reference}' isn't one of: {', '.join(order)}.")
     else:
         reference = order[0]
+    if "windows" in data:
+        rows = {k: data[k][sel] for k in ("lo", "hi", "c", "n", "group")}
+        return _windows().compare({**data, **rows}, order=order, reference=reference, tau=tau, unit=unit,
+                                  group_column=group_column)
+    x, c, n, lab, tl = data["x"][sel], data["c"][sel], data["n"][sel], lab[sel], _of(data.get("tl"), sel)
 
     kms: dict = {}
     for g in order:
@@ -614,32 +719,12 @@ def compare_groups(
         except Exception as exc:  # noqa: BLE001 - surfaced as a user message
             raise CompareGroupsError(f"Group '{g}': {exc}") from exc
 
-    longest = {g: float(np.max(x[lab == g])) for g in order}
-    horizon = min(longest.values())
-    # The group whose data ends first sets the longest window every curve has data for.
-    ends_first = min(longest, key=longest.get)
-    notes: list[str] = []
-    tau_source = "given"
-    if tau is None:
-        tau = horizon
-        tau_source = "auto"
-    else:
-        tau = float(tau)
-        if not np.isfinite(tau) or tau <= 0:
-            raise CompareGroupsError("The RMST horizon must be a positive time.")
-        if tau > horizon:
-            short = min(longest, key=longest.get)
-            notes.append(
-                f"The horizon {fmt_num(tau)} goes past the last time in group '{short}' "
-                f"({fmt_num(horizon)}), so it was capped there: beyond it that group's curve has no data, "
-                "and its average life would be extrapolated.")
-            tau = horizon
-            tau_source = "capped"
-    if tau <= 0:
-        raise CompareGroupsError("Every time in one group is 0: there is no window to average life over.")
-
     # With no unit, say "time units" rather than leave a bare number (#211).
     us = f" {unit_in_text(unit)}" if unit and unit.strip() else " time units"
+    longest = {g: float(np.max(x[lab == g])) for g in order}
+    tau, tau_source, notes = window(tau, longest)
+    # The group whose data ends first sets the longest window every curve has data for.
+    ends_first = min(longest, key=lambda g: longest[g])
     summaries = []
     for g in order:
         m = lab == g
@@ -661,15 +746,11 @@ def compare_groups(
             # 90% one-sided upper bound.
             "failed_by_tau": _failed_by(kms[g], tau)[0],
             "failed_by_tau_upper": _failed_by_upper(kms[g], tau),
-            "curve": _curve(kms[g]),
+            "curve": step_curve(kms[g]),
             "rate": _rate(x[m], n[m], failures, _of(tl, m)),
             "weibull": _weibull(x[m], c[m], n[m], unit, _of(tl, m)),
         })
-        if failures == 0:
-            notes.append(f"Group '{g}' has no failures, so its curve stays at 1.")
-        elif failures < 5:
-            notes.append(f"Group '{g}' has only {failures} failure{'s' if failures > 1 else ''}: "
-                         "the tests have little power to find a difference.")
+        notes += few_failures(g, failures)
 
     if tl is not None:
         # Before a group's first entry age nobody was watched, so its curve can only start there.

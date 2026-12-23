@@ -57,6 +57,8 @@ const FREE_TEXT_NAMES = /\b(notes?|remarks?|comments?|description|desc|details?|
 // The end of each row's observation: tr ("Observed until", "Records end", "Trial end").
 const END_NAMES = /^(tr|t end)$|\b(observed to|observed until|observation end|end of (record|records|observation|test|trial|history|data)|records? end|record end|records? to|trial end|test end|window end|last seen|censor(ed)? (time|at)|cutoff|cut off|horizon)\b/i;
 const MODE_NAMES = /\b(mode|modes|cause|causes)\b/i;
+// What an inspection found, in words ("cracked", "no crack at last inspection"): the outcome, never what drove it.
+const FINDINGS = /\b(finding|findings|as found|found condition|condition found)\b/i;
 const STATUS_NAMES = /\b(status|state|fail|failed|failure|failures|censor|censored|censoring|cens|event|events|suspend|suspended|suspension|running|survived|alive|dead)\b/i;
 const CODES = new Set(["0", "1", "-1", "2"]);
 const TIME_UNIT_VALUES = /^(min|mins|minutes?|h|hr|hrs|hours?|d|days?|wk|wks|w|weeks?|mo|mth|mths|months?|y|yr|yrs|years?)\.?$/i;
@@ -93,6 +95,7 @@ export function notUsedReason(name, fact = {}, nRows = 0) {
   if (STATUS_NAMES.test(w) && !MODE_NAMES.test(w) && vals.length && vals.every((v) => CODES.has(String(v)))) return "a status";
   if (text && saysOutcome(name, vals)) return "a status";
   if (MODE_NAMES.test(w) && text) return "a failure mode";
+  if (FINDINGS.test(w) && text) return "what was found";
   if (text && vals.length && vals.every((v) => TIME_UNIT_VALUES.test(String(v).trim()))) return "units";
   return null;
 }
