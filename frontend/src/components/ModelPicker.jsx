@@ -360,8 +360,11 @@ export default function ModelPicker({ label, value: stored, onChange, rbdBlock =
       ...(forms?.[meanDistId]?.given || []).map((g) => ({ label: GIVEN_LABEL[meanDistId]?.[g] || paramLabel(meanDistId, g, unit), value: boxValue(meanDistId, g, given[g]) }))])
     : source === "params" ? stillToEnter((dist?.params || []).map((p) => ({ label: paramFieldLabel(p), value: boxValue(distId, p, pvals[p]) }))) : null;
   useEffect(() => { onMissing?.(missing); }, [missing]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A plain MTBF is an exponential's: one press, not a search of the list, until a number is typed.
+  const typedAny = Object.values(pvals).some((v) => v != null && v !== "");
   const distSelect = (options, valueId, onPick) => (grid ? (
-    <Field label="Distribution">
+    <Field label="Distribution" help={source === "params" && valueId !== "exponential" && !typedAny && options.some((d) => d.id === "exponential")
+      ? <Button variant="link" size="sm" onClick={() => onPick("exponential")}>Only have an MTBF?</Button> : null}>
       <Select value={valueId} onChange={onPick} options={options.map((d) => ({ value: d.id, label: d.name }))} />
     </Field>
   ) : (

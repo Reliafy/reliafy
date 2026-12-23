@@ -45,7 +45,7 @@ or both of these sections (each has **Add** and **Remove** at its right):
   running.
 - **A part that fails**: its life, **Saved model** (it brings its own unit) or
   **Type parameters** (the distribution, its parameters such as **Scale η** and
-  **Shape β**, and the **Unit**, hours unless you pick another: days, weeks,
+  **Shape β**, or **Only have an MTBF?** for the exponential, and the **Unit**, hours unless you pick another: days, weeks,
   months, years, cycles, starts, km, miles or operations); its **Age now**, in
   the same unit; and what a failure needs (**if it fails**). Its failures are a chance, so they
   come with a likely range. They're *worked out* (exact arithmetic, the same
@@ -64,7 +64,14 @@ into equal periods of about a week, and the answer says how long each is.
 Each view asks only its own extra: on **Hours**, the hours each time and
 the hours if it fails; on **Costs**, the cost each time and the cost if it
 fails; on **Spares**, how many of which spare each time (a failure uses a like
-part). A value typed in one view is kept in the others.
+part). A value typed in one view is kept in the others, and what's typed stays
+until the browser tab is closed.
+
+**Spares** also asks **How many to hold**: the part's **Lead time**, what's
+**In stock now**, the **Service level** (the chance of not running out, 95%
+unless you change it) and the cost of a spare. For a part that's repaired and
+comes back, tick **Repairable** and give the repair turnaround in place of the
+lead time. **Review every** and **Parts per failure** are under More options.
 
 With both filled in, say what the work does to the part: it **doesn't change
 the part's life** (an oil change, a test), or it **replaces the part** (a
@@ -77,9 +84,28 @@ when it's replaced shows its scheduled count with a note on how many fewer
 replacements may make it.
 
 **More options**, at the bottom, holds the rest: a different age for each unit,
-the cost of a spare (added to each failure and replacement), and the other
-views' figures. A life in cycles or kilometres asks how many a unit adds a day,
+the cost of a spare on **Hours** and **Costs** (added to each failure and
+replacement), and the other views' figures. A life in cycles or kilometres asks how many a unit adds a day,
 beside its age.
+
+## How many to hold
+
+With a lead time given, **Spares** answers this first. **Hold** is the smallest
+stock with at least the service level's chance of lasting the lead time.
+**Runs out with 2** is the chance of running out with the 2 in stock now, and
+how many to order. The chart draws that chance for every stock level: grey bars
+are the levels that run out more often than the service level allows. For
+example, 10 fan belts with an MTBF of 20,000 hours, running all the time, and a
+6 week lead time: 0.5 failures expected, so hold 2. With 1 in stock the chance
+of running out is 9.1%.
+
+The lead time keeps the time you typed: 26 weeks stays 26 weeks when a longer
+window counts in quarters. At a constant failure rate (an exponential life) the
+age makes no difference, so it's optional.
+
+This is one part at a time. To see what the spares of several parts do for one
+system's availability, draw them as standby groups: see
+[Spares on the shelf](/guides/repairable-availability).
 
 ## Read the answer
 
@@ -117,12 +143,7 @@ card's header. Then:
 The chart shows each period with its likely range as whiskers, and **By
 month** gives the same numbers in a table. **Export CSV** saves them. On
 **Spares**, **When next** gives the period by which each of the first spares is
-likely used, and **Spares: how many to hold** takes the part's lead time and
-your service level. The lead time keeps the time you typed: 26 weeks stays 26
-weeks when a longer window counts in quarters (it shows as 1.993 quarters). For
-a part that's repaired and comes back, tick **Repairable** and give the repair
-turnaround in place of the lead time. At a constant failure rate (an
-exponential life) the age makes no difference, so it's optional.
+likely used.
 
 ## Supporting work: what if it isn't done?
 
@@ -191,7 +212,8 @@ found**, on the Maintenance tab). The same
 On **Spares**, **Spares: how many to hold** takes a **Service level** (the
 chance of not running out over the window, the window being the lead time)
 and gives, for each part, the stock that reaches it, through each position's
-own plan. For example, four drill rigs' hydraulic pumps, each rig on its own
+own plan. 
+For example, four drill rigs' hydraulic pumps, each rig on its own
 plan, 2.65 failures expected in the year: hold 5 for 95% (97.9% chance of
 enough; 4 gives 91.7%).
 

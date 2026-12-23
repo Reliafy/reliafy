@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { daysText, fleetSparesCsv, holdCostText, holdText, leadTimeHint, lengthUnit, LENGTH_UNITS, levelText, overText, riskAt, riskText, risingText, stockingCsv, demandText, windowText, yearParts } from "./sparesPlan.js";
+import { daysText, fleetSparesCsv, holdCostText, holdText, leadTimeHint, lengthUnit, LENGTH_UNITS, levelText, overText, riskAt, riskBars, riskText, risingText, stockingCsv, demandText, windowText, yearParts } from "./sparesPlan.js";
 
 test("service levels and chances read plainly", () => {
   assert.equal(levelText(0.95), "95%");
@@ -155,4 +155,11 @@ test("a length of time keeps the unit it was typed in", () => {
   assert.equal(lengthUnit(null, "turnaround"), "days");
   assert.equal(lengthUnit({ lead_time: "2", lead_time_unit: "months" }, "lead_time"), "months");
   assert.ok(LENGTH_UNITS.includes(lengthUnit({}, "review")));
+});
+
+test("the chart's bars: whole stocks up to the hold or the stock in hand, one of them past it", () => {
+  const curve = [[0, 0.66], [1, 0.29], [2, 0.095], [3, 0.024], [4, 0.0049], [5, 0.0009]];
+  assert.deepEqual(riskBars(curve, { hold: 3, stock: 2 }).map((b) => b.stock), [0, 1, 2, 3, 4, 5]);
+  assert.equal(riskBars(curve, { hold: 3 })[2].risk, 0.095);
+  assert.deepEqual(riskBars(null, { hold: 3 }), []);
 });

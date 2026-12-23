@@ -5,9 +5,14 @@ A fleet forecast's spares answer, read-only: how many to hold (or the size of a 
 `frontend/src/components/SparesAnswer.jsx`
 
 - `forecast`: the forecast as the server gives it (`spares`, `period_label`, `start_date`, `fit_uncertainty`). Draws nothing until the spares answer is worked out (`spares.status` is `ok`).
-- `children`: what the forecast's own page puts between the figures and the table (the rule, "If we hold …").
+- `children`: what the forecast's own page puts between the figures and the table (the chart, "If we hold …").
+- `overall`: `false` leaves out the demand over the whole forecast, where a card beside it says it (the quick Spares forecast).
 
-Used on the forecast's own page (inside `FleetSparesCard`, under its inputs) and on its shared copy and in reports, so all three say the same. The words come from `src/sparesPlan.js`.
+Used on the forecast's own page (inside `FleetSparesCard`, under its inputs), on the quick Spares forecast, and on the shared copy and in reports, so all of them say the same. The words come from `src/sparesPlan.js`.
+
+- **Its inputs are `SparesField`**, one field of the question by name (`lead_time`, `turnaround`, `service_level`, `stock`, `unit_cost`, `review`, `per_failure`, `repairable`). A fleet forecast asks them on this card, in the forecast's periods; the quick Spares forecast asks them on its form, each time with a unit of its own (`ownUnits`). The words and defaults are the same in both.
+- **The chance of running out at each stock is `SparesRiskChart`**: a bar a level with its chance on it, "hold" and "in stock" named under theirs, and the levels the service level rules out in grey. It draws the answer's own `risk_curve`, so it agrees with the tiles.
+- **How it's worked out is folded** under the figures: the rule, the basis and what the range covers.
 
 - **A hold that rises says both ends**, and so does its cost: "0 → 4" and "$0 → $1,680".
 - **A repair pool isn't bought by the year**: its demand is labelled "Sent for repair over the forecast", not "Needed", and nothing asks for its stock to say what to buy.
@@ -15,4 +20,4 @@ Used on the forecast's own page (inside `FleetSparesCard`, under its inputs) and
 - Figures are `ResultSummary` tiles, never a table of one row a figure: at 400 px a long range would scroll the page.
 - The shared copy says the lead time, turnaround and price it was worked out for (`sparesTermsText`): nobody there can see the settings.
 
-Built on `ResultSummary`, `Fold` and the `.table` styles; it adds no styles of its own.
+Built on `ResultSummary`, `Fold`, `Field` and the `.table` styles; it adds no styles of its own.

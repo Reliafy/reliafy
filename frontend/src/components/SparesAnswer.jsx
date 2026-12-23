@@ -12,7 +12,7 @@ import { workspaceToday } from "../workspaceDate.js";
 import { formatDate } from "../dates.js";
 import { demandText, holdCostText, holdText, levelText, overText, riskText, risingText, yearParts } from "../sparesPlan.js";
 
-export default function SparesAnswer({ forecast, children = null }) {
+export default function SparesAnswer({ forecast, children = null, overall = true }) {
   const answer = forecast.spares;
   if (answer?.status !== "ok") return null;
   const label = String(forecast.period_label || "periods");
@@ -26,17 +26,17 @@ export default function SparesAnswer({ forecast, children = null }) {
         stats={[
           { label: answer.repairable ? "Pool" : "Hold", value: holdText(answer),
             hint: [answer.service_level != null ? `${levelText(answer.service_level)} service level` : null,
-              risingText(answer, label)].filter(Boolean).join(" · ") || undefined },
-          answer.unit_cost != null && { label: answer.repairable ? "Cost of the pool" : "Cost of the hold", value: holdCostText(answer) },
-          { label: "Reorder at",
-            value: answer.reorder_at == null ? "repair each"
-              : !answer.review && answer.hold > 0 && answer.reorder_at >= answer.hold ? "one for one"
-                : formatNumber(answer.reorder_at) },
-          { label: "Expected use", value: demandText(answer.expected_demand), hint: `over ${over}` },
+              risingText(answer, label), holdCostText(answer)].filter(Boolean).join(" · ") || undefined },
           answer.stock != null && {
             label: `Runs out with ${formatNumber(answer.stock)}`, value: riskText(answer.risk_at_stock),
             hint: answer.to_order > 0 ? `order ${formatNumber(answer.to_order)}` : undefined,
           },
+          { label: "Expected use", value: demandText(answer.expected_demand), hint: `over ${over}` },
+          { label: "Reorder at",
+            value: answer.reorder_at == null ? "repair each"
+              : !answer.review && answer.hold > 0 && answer.reorder_at >= answer.hold ? "one for one"
+                : formatNumber(answer.reorder_at),
+            hint: !answer.repairable && !answer.review && answer.hold > 0 && answer.reorder_at >= answer.hold ? "order one each time one is used" : undefined },
         ]}
       />
       {fromToday && (
@@ -44,7 +44,7 @@ export default function SparesAnswer({ forecast, children = null }) {
           Counted from today, not from the start date ({formatDate(forecast.start_date)}): the stock to hold now.
         </p>
       )}
-      {answer.year && <YearAnswer year={answer.year} fitToo={!!forecast.fit_uncertainty} pool={!!answer.repairable} fromToday={fromToday} />}
+      {overall && answer.year && <YearAnswer year={answer.year} fitToo={!!forecast.fit_uncertainty} pool={!!answer.repairable} fromToday={fromToday} />}
       {children}
       <Fold className="spares-by-period-fold" title={`Stock to hold by ${word}`}>
         <ScrollCue className="table-scroll"><table className="table table-compact table-numbers">

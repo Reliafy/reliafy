@@ -17,7 +17,8 @@ import Select from "../components/Select.jsx";
 import ResultSummary, { ResultDetails } from "../components/ui/ResultSummary.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import ModelPicker from "../components/ModelPicker.jsx";
-import FleetSparesCard from "../components/FleetSparesCard.jsx";
+import { SparesOut } from "../components/FleetSparesCard.jsx";
+import SparesField from "../components/SparesField.jsx";
 import Plot from "../components/Plot.jsx";
 import { ACCENT, INK } from "../plotTheme.js";
 import { costLabel, formatCost, workspaceCurrency } from "../money.js";
@@ -26,7 +27,7 @@ import { unitInText } from "../components/unitText.js";
 import { VIEWS, fromParam, parseAges, viewOf, whenNext, whenText } from "../sparesForecast.js";
 import {
   ageless, BLANK, BLANK_WORK, CALENDAR_WINDOW, EFFECTS, HOURS_WINDOW, ON_REPLACE, PART_UNITS, RUNNING, WHATIFS, WORK_UNITS, answerOf, noFailureTile,
-  changeText, formWindowWords, isCalendar, isHours, kindWords, lineCells, problems, requestOf, seriesOf, viewKey, windowUnits, windowWords,
+  changeText, formWindowWords, isCalendar, heldFor, isHours, kindWords, lineCells, problems, requestOf, seriesOf, viewKey, windowUnits, windowWords,
 } from "../quickForecast.js";
 import { formatCount, formatDecimals, formatNumber, formatRange, roundSig } from "../format.js";
 import { formatDate, formatMonth } from "../dates.js";
@@ -37,6 +38,7 @@ import { formFromPlan, planFromForm } from "../operatingPlan.js";
 import { OtherUse, PlanKind, SetRunsFirst } from "../components/OperatingPlanPane.jsx";
 import "./ForecastTool.css";
 import { typedNumber } from "../typedNumber.js";
+import useAnswerInView from "../useAnswerInView.js";
 import { keepTyped, lastTyped } from "../typedMemory.js";
 import { LEVEL, LEVEL_TEXT } from "../levels.js";
 import Loading from "../components/ui/Loading.jsx";
@@ -155,8 +157,11 @@ function csvOf(out, view) {
     ["exported_at", new Date().toISOString()]];
 }
 
-function Answer({ out, view, money }) {
+function Answer({ out, view, money, held = false }) {
   const a = answerOf(out, view, money);
+  // Beside the stock to hold: what to buy over the whole window, with it.
+  const buy = held ? out.part.spares.year?.buy : null;
+  if (buy != null) a.tiles.push({ label: "Buy over the window", value: formatCount(buy), hint: `high case ${formatCount(out.part.spares.year.buy_high_case)}` });
   const fail = out.lines.find((l) => l.owner_kind === "failure");
   const work = out.lines.find((l) => l.owner_kind === "task");
   const notes = [];
@@ -744,9 +749,20 @@ function horizonHelp(windowUnit, partUnit, runPer) {
   return null;
 }
 
+// A kept life back in the picker: typed parameters as they were; a saved model by its id, read again.
+const typedLife = (m) => (m?.source === "params" ? m : null);
+const savedLife = (m) => (m?.source === "saved" ? m.modelId || "" : "");
+
 function SentenceTool({ view }) {
-  const [form, setForm] = useState(() => (view.value === "spares" ? { ...BLANK, part: true } : { ...BLANK, work: { ...BLANK_WORK } }));
-  const [model, setModel] = useState(null);
+  // What's typed is kept for the tab: Back, a reload or another page doesn't empty the form.
+  const typedKey = `forecast-quick:${view.value}`;
+  const [kept] = useState(() => lastTyped(typedKey));
+  const [form, setForm] = useState(() => (kept.form ? { ...BLANK, ...kept.form }
+    : view.value === "spares" ? { ...BLANK, part: true } : { ...BLANK, work: { ...BLANK_WORK } }));
+  const [model, setModel] = useState(() => typedLife(kept.model));
+  // The life picker starts from a kept life.
+  const [picker] = useState({ savedId: savedLife(kept.model) });
+  useEffect(() => keepTyped(typedKey, { form, model }), [typedKey, form, model]);
   const [source, setSource] = useState("saved"); // the life picker's source: saved | params
   const [run, setRun] = useState({ busy: false, out: null, error: null, sent: null });
   // The problems shown after Calculate was pressed: each stays beside its field until it's fixed.
@@ -758,7 +774,7 @@ function SentenceTool({ view }) {
 
   // A saved model brings its unit; typed parameters take the unit picked (hours by default).
   const unit = form.part ? (model?.unit || (source === "params" ? form.partUnit : "")) : "";
-  const probs = problems(form, form.part ? model : null, unit);
+  const probs = problems(form, form.part ? model : null, unit, view.value);
   const body = useMemo(() => (probs.length ? null : requestOf(form, model, unit, today())), [probs.length, form, model, unit]); // eslint-disable-line react-hooks/exhaustive-deps
   const errorOf = (field) => (asked.has(field) ? probs.find((p) => p.field === field)?.text || null : null);
   const stale = !!run.out && !!run.sent && JSON.stringify(body) !== run.sent;
@@ -777,22 +793,164 @@ function SentenceTool({ view }) {
     const sent = JSON.stringify(body);
     setRun((r) => ({ ...r, busy: true, error: null }));
     quickForecast(body)
-      .then((out) => setRun({ busy: false, out, error: null, sent }))
+      .then((out) => setRun({ busy: false, out, error: null, sent, typed: { form, model } }))
       .catch((err) => setRun((r) => ({ ...r, busy: false, error: err.message, sent })));
   };
 
   const out = run.out?.status === "ok" ? run.out : null;
+  const spares = view.value === "spares";
+  const held = spares && out?.part?.spares?.status === "ok";
+  // One line that says the tiles' own number again: folded, under how it's counted.
+  const lone = spares && out?.lines.length === 1;
+  const repairable = !!form.spares?.repairable;
+  const asks = { spares: form.spares || {}, onChange: (v) => set({ spares: v }), ownUnits: true };
+  const answerRef = useAnswerInView(out);
   const ages = parseAges(form.ages);
   const anyAge = ageless(model);
   const otherUnit = form.part && unit && !isHours(unit) && !isCalendar(unit);
   const partNow = unit ? unitInText(unit) : "";
   const viewWord = view.value === "hours" ? "Hours" : view.value === "costs" ? `Cost (${currency})` : "Spares";
 
+  // The Spares forecast asks about the part first, then what its stock has to cover; the other views lead with
+  // the work. Keyed, so switching views moves a section with what's typed in it.
+  const workSection = (
+    <Section key="work" title="Work on a schedule" className="ft-sec"
+             action={form.work ? { label: "Remove", quiet: true, onClick: () => set({ work: null }), ariaLabel: "Remove the work on a schedule" }
+               : { label: "Add", plus: true, onClick: () => set({ work: { ...BLANK_WORK } }), ariaLabel: "Add work on a schedule" }}>
+      {!form.work ? <p className="ft-quiet text-muted sm">Not included. Add work done on a schedule (greasing, a test, a planned replacement): no model needed.</p> : (
+        <div className="ft-fields">
+          <Field label="What's done" optional>
+            <TextInput placeholder="e.g. Grease deck spindles" value={form.work.name} onChange={(e) => setWork({ name: e.target.value })} />
+          </Field>
+          <Field label="Every" id="ft-every" error={errorOf("every")}>
+            <QuantityInput type="text" label="Every" value={form.work.every} onChange={(x) => setWork({ every: x })}
+                           units={WORK_UNITS} unit={form.work.unit} unitLabel="Unit of the interval" onUnitChange={(v) => setWork({ unit: v })} />
+          </Field>
+          {view.value === "hours" && (
+            <Field label="Hours each time" optional>
+              <QuantityInput type="text" label="Hours each time" suffix="h" chars={5} value={form.work.hoursEach} onChange={(x) => setWork({ hoursEach: x })} />
+            </Field>
+          )}
+          {view.value === "costs" && (
+            <Field label={`Cost each time (${currency})`} optional>
+              <TextInput inputMode="decimal" value={form.work.costEach} onChange={(e) => setWork({ costEach: e.target.value })} />
+            </Field>
+          )}
+          {view.value === "spares" && !(form.part && form.work.effect === "replaces") && (
+            <Field label="Spares each time" optional>
+              <InputGroup label="How many of which spare">
+                <TextInput inputMode="decimal" className="ft-n" aria-label="How many" value={form.work.sparesEach} onChange={(e) => setWork({ sparesEach: e.target.value })} />
+                <Addon>×</Addon>
+                <TextInput aria-label="Which spare" placeholder="e.g. grease" value={form.work.spareName} onChange={(e) => setWork({ spareName: e.target.value })} />
+              </InputGroup>
+            </Field>
+          )}
+          {form.part && (
+            <Field label="What it does to the part" id="ft-effect" error={errorOf("effect")}>
+              <Select value={form.work.effect} options={EFFECTS.map((x) => ({ ...x, label: x.label[0].toUpperCase() + x.label.slice(1) }))}
+                      onChange={(v) => setWork({ effect: v })} />
+            </Field>
+          )}
+          {form.part && form.work.effect === "supports" && (
+            <Field label="If it isn't done: failure rate ×" id="ft-impact" optional error={errorOf("impact")}>
+              <TextInput inputMode="decimal" placeholder="e.g. 2" value={form.work.impactK} onChange={(e) => setWork({ impactK: e.target.value })} />
+            </Field>
+          )}
+          {form.part && form.work.effect === "supports" && (
+            <Field label="What if it's">
+              <Select value={form.work.whatif} options={WHATIFS.map((x) => ({ ...x, label: x.label[0].toUpperCase() + x.label.slice(1) }))}
+                      onChange={(v) => setWork({ whatif: v })} />
+            </Field>
+          )}
+          {form.part && form.work.effect === "supports" && form.work.whatif === "stretch" && (
+            <Field label="Stretched to every" id="ft-whatifEvery" error={errorOf("whatifEvery")}>
+              <QuantityInput type="text" label="Stretched to every" suffix={form.work.unit}
+                             value={form.work.whatifEvery} onChange={(x) => setWork({ whatifEvery: x })} />
+            </Field>
+          )}
+        </div>
+      )}
+    </Section>
+  );
+  const partSection = (
+    <Section key="part" title="A part that fails" className="ft-sec"
+             action={form.part ? { label: "Remove", quiet: true, onClick: () => set({ part: false }), ariaLabel: "Remove the part that fails" }
+               : { label: "Add", plus: true, onClick: () => set({ part: true }), ariaLabel: "Add a part that fails" }}>
+      {!form.part ? <p className="ft-quiet text-muted sm">Not included. Add a part with a life model to forecast its failures.</p> : (
+        <>
+          <div id="ft-life" className="ft-life">
+            <ModelPicker layout="grid" value={model} onChange={setModel} preferSaved unit={unit}
+                         initialSavedId={picker.savedId} onSource={setSource}>
+              {source !== "params" ? (model?.unit && (
+                <Field label="Unit">
+                  <span className="ft-fixed" title="A saved model brings its own unit">{unitInText(model.unit)} (the model&apos;s)</span>
+                </Field>
+              )) : (
+                <Field label="Unit" id="ft-unit" error={errorOf("unit")} help="Of its age and its life.">
+                  <Select value={form.partUnit} options={PART_UNITS} onChange={(v) => set({ partUnit: v })} />
+                </Field>
+              )}
+              <Field label="Age now" id="ft-age" error={errorOf("age")}
+                     optional={anyAge}
+                     help={ages.ages?.length > 1 ? `${ages.ages.length} ages under More options.` : anyAge ? "Makes no difference at a constant failure rate." : "How old it is today."}>
+                <QuantityInput type="text" label="Age now" suffix={partNow} chars={8} value={ages.ages?.length > 1 ? "" : form.ages}
+                               disabled={ages.ages?.length > 1} placeholder="e.g. 9,000" onChange={(x) => set({ ages: x })} />
+              </Field>
+            </ModelPicker>
+            {errorOf("life") && <p className="field-error" role="alert">{errorOf("life")}</p>}
+          </div>
+          <div className="ft-fields">
+            {view.value === "hours" && (
+              <Field label="Hours if it fails" optional>
+                <QuantityInput type="text" label="Hours if it fails" suffix="h" chars={5} value={form.hoursIfFails} onChange={(x) => set({ hoursIfFails: x })} />
+              </Field>
+            )}
+            {view.value === "costs" && (
+              <Field label={`Cost if it fails (${currency})`} optional>
+                <TextInput inputMode="decimal" value={form.costIfFails} onChange={(e) => set({ costIfFails: e.target.value })} />
+              </Field>
+            )}
+            {view.value === "costs" && (
+              <Field label={`Budget for the window (${currency})`} optional help="Adds the chance the cost passes it.">
+                <TextInput inputMode="decimal" value={form.budget || ""} onChange={(e) => set({ budget: e.target.value })} />
+              </Field>
+            )}
+            {otherUnit && (
+              <Field label={`${partNow[0].toUpperCase()}${partNow.slice(1)} a unit adds a day`} id="ft-usePerDay" error={errorOf("usePerDay")}>
+                <TextInput inputMode="decimal" value={form.usePerDay} onChange={(e) => set({ usePerDay: e.target.value })} />
+              </Field>
+            )}
+          </div>
+        </>
+      )}
+    </Section>
+  );
+  const stockSection = form.part && (
+    <Section key="stock" title="How many to hold" className="ft-sec">
+      <div className="ft-fields">
+        {repairable
+          ? <SparesField name="turnaround" {...asks} id="ft-turnaround" error={errorOf("turnaround")} placeholder="e.g. 30" help="From failing to back on the shelf." />
+          : <SparesField name="lead_time" {...asks} id="ft-leadTime" error={errorOf("leadTime")} placeholder="e.g. 8" help="From ordering one to having it." />}
+        <SparesField name="stock" {...asks} optional placeholder="e.g. 2" />
+        <SparesField name="service_level" {...asks} help="The chance of not running out." />
+        <Field label={`Cost of a spare (${currency})`} optional>
+          <TextInput inputMode="decimal" value={form.spareCost} onChange={(e) => set({ spareCost: e.target.value })} />
+        </Field>
+      </div>
+      <div className="mt-3"><SparesField name="repairable" {...asks} /></div>
+    </Section>
+  );
+
   return (
     <ToolFrame view={view}>
       <form className="ft-form" onSubmit={calculate} noValidate aria-label="What to forecast">
         <Card className="ft-inputs">
           <div className="ft-fields">
+            {spares && (
+              <Field label="Part" id="ft-partName" optional>
+                <TextInput value={form.partName} placeholder="e.g. Fan belt B-75" onChange={(e) => set({ partName: e.target.value })} />
+              </Field>
+            )}
             <Field label="Units" id="ft-units" error={errorOf("units")} help={ages.ages?.length > 1 ? "Counted from the ages under More options." : null}>
               <TextInput inputMode="numeric" value={ages.ages?.length > 1 ? String(ages.ages.length) : form.units}
                          disabled={ages.ages?.length > 1} onChange={(e) => set({ units: e.target.value })} />
@@ -815,116 +973,7 @@ function SentenceTool({ view }) {
             </Field>
           </div>
 
-          <Section title="Work on a schedule" className="ft-sec"
-                   action={form.work ? { label: "Remove", quiet: true, onClick: () => set({ work: null }), ariaLabel: "Remove the work on a schedule" }
-                     : { label: "Add", plus: true, onClick: () => set({ work: { ...BLANK_WORK } }), ariaLabel: "Add work on a schedule" }}>
-            {!form.work ? <p className="ft-quiet text-muted sm">Not included. Add work done on a schedule (greasing, a test, a planned replacement): no model needed.</p> : (
-              <div className="ft-fields">
-                <Field label="What's done" optional>
-                  <TextInput placeholder="e.g. Grease deck spindles" value={form.work.name} onChange={(e) => setWork({ name: e.target.value })} />
-                </Field>
-                <Field label="Every" id="ft-every" error={errorOf("every")}>
-                  <QuantityInput type="text" label="Every" value={form.work.every} onChange={(x) => setWork({ every: x })}
-                                 units={WORK_UNITS} unit={form.work.unit} unitLabel="Unit of the interval" onUnitChange={(v) => setWork({ unit: v })} />
-                </Field>
-                {view.value === "hours" && (
-                  <Field label="Hours each time" optional>
-                    <QuantityInput type="text" label="Hours each time" suffix="h" chars={5} value={form.work.hoursEach} onChange={(x) => setWork({ hoursEach: x })} />
-                  </Field>
-                )}
-                {view.value === "costs" && (
-                  <Field label={`Cost each time (${currency})`} optional>
-                    <TextInput inputMode="decimal" value={form.work.costEach} onChange={(e) => setWork({ costEach: e.target.value })} />
-                  </Field>
-                )}
-                {view.value === "spares" && !(form.part && form.work.effect === "replaces") && (
-                  <Field label="Spares each time" optional>
-                    <InputGroup label="How many of which spare">
-                      <TextInput inputMode="decimal" className="ft-n" aria-label="How many" value={form.work.sparesEach} onChange={(e) => setWork({ sparesEach: e.target.value })} />
-                      <Addon>×</Addon>
-                      <TextInput aria-label="Which spare" placeholder="e.g. grease" value={form.work.spareName} onChange={(e) => setWork({ spareName: e.target.value })} />
-                    </InputGroup>
-                  </Field>
-                )}
-                {form.part && (
-                  <Field label="What it does to the part" id="ft-effect" error={errorOf("effect")}>
-                    <Select value={form.work.effect} options={EFFECTS.map((x) => ({ ...x, label: x.label[0].toUpperCase() + x.label.slice(1) }))}
-                            onChange={(v) => setWork({ effect: v })} />
-                  </Field>
-                )}
-                {form.part && form.work.effect === "supports" && (
-                  <Field label="If it isn't done: failure rate ×" id="ft-impact" optional error={errorOf("impact")}>
-                    <TextInput inputMode="decimal" placeholder="e.g. 2" value={form.work.impactK} onChange={(e) => setWork({ impactK: e.target.value })} />
-                  </Field>
-                )}
-                {form.part && form.work.effect === "supports" && (
-                  <Field label="What if it's">
-                    <Select value={form.work.whatif} options={WHATIFS.map((x) => ({ ...x, label: x.label[0].toUpperCase() + x.label.slice(1) }))}
-                            onChange={(v) => setWork({ whatif: v })} />
-                  </Field>
-                )}
-                {form.part && form.work.effect === "supports" && form.work.whatif === "stretch" && (
-                  <Field label="Stretched to every" id="ft-whatifEvery" error={errorOf("whatifEvery")}>
-                    <QuantityInput type="text" label="Stretched to every" suffix={form.work.unit}
-                                   value={form.work.whatifEvery} onChange={(x) => setWork({ whatifEvery: x })} />
-                  </Field>
-                )}
-              </div>
-            )}
-          </Section>
-
-          <Section title="A part that fails" className="ft-sec"
-                   action={form.part ? { label: "Remove", quiet: true, onClick: () => set({ part: false }), ariaLabel: "Remove the part that fails" }
-                     : { label: "Add", plus: true, onClick: () => set({ part: true }), ariaLabel: "Add a part that fails" }}>
-            {!form.part ? <p className="ft-quiet text-muted sm">Not included. Add a part with a life model to forecast its failures.</p> : (
-              <>
-                <div id="ft-life" className="ft-life">
-                  <ModelPicker layout="grid" value={model} onChange={setModel} preferSaved unit={unit}
-                               onSource={setSource}>
-                    {source !== "params" ? (model?.unit && (
-                      <Field label="Unit">
-                        <span className="ft-fixed" title="A saved model brings its own unit">{unitInText(model.unit)} (the model&apos;s)</span>
-                      </Field>
-                    )) : (
-                      <Field label="Unit" id="ft-unit" error={errorOf("unit")} help="Of its age and its life.">
-                        <Select value={form.partUnit} options={PART_UNITS} onChange={(v) => set({ partUnit: v })} />
-                      </Field>
-                    )}
-                  </ModelPicker>
-                  {errorOf("life") && <p className="field-error" role="alert">{errorOf("life")}</p>}
-                </div>
-                <div className="ft-fields">
-                  <Field label="Age now" id="ft-age" error={errorOf("age")}
-                         optional={anyAge}
-                         help={ages.ages?.length > 1 ? `${ages.ages.length} ages under More options.` : anyAge ? "Makes no difference at a constant failure rate." : "How old it is today."}>
-                    <QuantityInput type="text" label="Age now" suffix={partNow} chars={8} value={ages.ages?.length > 1 ? "" : form.ages}
-                                   disabled={ages.ages?.length > 1} placeholder="e.g. 9,000" onChange={(x) => set({ ages: x })} />
-                  </Field>
-                  {view.value === "hours" && (
-                    <Field label="Hours if it fails" optional>
-                      <QuantityInput type="text" label="Hours if it fails" suffix="h" chars={5} value={form.hoursIfFails} onChange={(x) => set({ hoursIfFails: x })} />
-                    </Field>
-                  )}
-                  {view.value === "costs" && (
-                    <Field label={`Cost if it fails (${currency})`} optional>
-                      <TextInput inputMode="decimal" value={form.costIfFails} onChange={(e) => set({ costIfFails: e.target.value })} />
-                    </Field>
-                  )}
-                  {view.value === "costs" && (
-                    <Field label={`Budget for the window (${currency})`} optional help="Adds the chance the cost passes it.">
-                      <TextInput inputMode="decimal" value={form.budget || ""} onChange={(e) => set({ budget: e.target.value })} />
-                    </Field>
-                  )}
-                  {otherUnit && (
-                    <Field label={`${partNow[0].toUpperCase()}${partNow.slice(1)} a unit adds a day`} id="ft-usePerDay" error={errorOf("usePerDay")}>
-                      <TextInput inputMode="decimal" value={form.usePerDay} onChange={(e) => set({ usePerDay: e.target.value })} />
-                    </Field>
-                  )}
-                </div>
-                {view.value === "spares" && <p className="ft-quiet text-muted sm">If it fails: a like part each time.</p>}
-              </>
-            )}
-          </Section>
+          {spares ? [partSection, stockSection, workSection] : [workSection, partSection]}
           {errorOf("add") && <p className="field-error" role="alert">{errorOf("add")}</p>}
 
           <ResultDetails summary="More options">
@@ -934,7 +983,9 @@ function SentenceTool({ view }) {
                   <TextArea value={ages.ages?.length > 1 ? form.ages : ""} placeholder="e.g. 120 900 1,450" onChange={(e) => set({ ages: e.target.value })} />
                 </Field>
               )}
-              {form.part && (
+              {form.part && spares && <SparesField name="review" {...asks} optional placeholder="0" help="How often the stock is checked and reordered." />}
+              {form.part && spares && <SparesField name="per_failure" {...asks} optional placeholder="1" help="How many of the part one failure uses." />}
+              {form.part && !spares && (
                 <Field label={`Cost of a spare (${currency})`} optional help="Added to each failure and each replacement.">
                   <TextInput inputMode="decimal" value={form.spareCost} onChange={(e) => set({ spareCost: e.target.value })} />
                 </Field>
@@ -974,27 +1025,35 @@ function SentenceTool({ view }) {
           <p className="ft-quiet text-muted sm">{viewWord} for {Number(form.units) === 1 ? "1 unit" : `${form.units} units`} over {formWindowWords(form)}, by period, with the likely range ({LEVEL_TEXT} two-sided). Nothing is saved.</p>
         </EmptyState>
       )}
-      {out && (
-        <Card className={"ft-result" + (run.busy || stale ? " is-busy" : "")} aria-busy={run.busy || undefined}>
-          <CardHeader title={view.title}
-                      subtitle={stale ? "Inputs changed: Calculate again to update this answer."
-                        : `${formatCount(out.units)} ${out.units === 1 ? "unit" : "units"} · ${windowWords(out)}`}
-                      actions={<button type="button" className="secondary sm" onClick={() => downloadCsv(csvOf(out, view.value), `${view.title.toLowerCase().replace(/ /g, "-")}.csv`)}>Export CSV</button>} />
-          <Answer out={out} view={view.value} money={money} />
-          <WhatIf out={out} view={view.value} money={money} />
-          <Lines out={out} view={view.value} money={money} />
-          <NotCounted out={out} view={view.value} />
-          <Chart out={out} view={view.value} money={money} />
-          <ResultDetails summary={`By ${String(out.period_label).replace(/s$/, "")}`}>
-            <ByPeriod out={out} view={view.value} money={money} />
-          </ResultDetails>
-          {view.value === "spares" && out.part && <WhenNext fc={out.part} />}
+      {/* How many to hold leads, where a lead time (or a repair's) was given; the use over the window follows. */}
+      {held && (
+        <Card ref={answerRef} className={"ft-result" + (run.busy || stale ? " is-busy" : "")} aria-busy={run.busy || undefined} data-testid="fleet-spares">
+          <CardHeader title={`${run.typed.form.partName.trim() || "Spares"}: ${out.part.spares.repairable ? "the pool to hold" : "how many to hold"}`}
+                      subtitle={stale ? "Inputs changed: Calculate again to update this answer." : heldFor(run.typed.form.spares, out.units)} />
+          <SparesOut forecast={out.part} name={run.typed.form.partName.trim() || "Spares forecast"} overall={false} />
         </Card>
       )}
-      {out?.part && view.value === "spares" && (
-        <FleetSparesCard fleet={{ name: "Spares forecast" }} forecast={out.part}
-                         settings={{ ...out.part.settings, spares: form.spares }} ownUnits
-                         dirty={stale} runWord="Calculate" onChange={(v) => set({ spares: v })} />
+      {out && (
+        <Card ref={held ? undefined : answerRef} className={"ft-result" + (run.busy || stale ? " is-busy" : "")} aria-busy={run.busy || undefined}>
+          <CardHeader title={held ? `Spares used over ${windowWords(out)}` : view.title}
+                      subtitle={stale ? "Inputs changed: Calculate again to update this answer."
+                        : `${formatCount(out.units)} ${out.units === 1 ? "unit" : "units"}${held ? "" : ` · ${windowWords(out)}`}`}
+                      actions={<button type="button" className="secondary sm" onClick={() => downloadCsv(csvOf(out, view.value), `${view.title.toLowerCase().replace(/ /g, "-")}.csv`)}>Export CSV</button>} />
+          <Answer out={out} view={view.value} money={money} held={held} />
+          <WhatIf out={out} view={view.value} money={money} />
+          {!lone && <Lines out={out} view={view.value} money={money} />}
+          <NotCounted out={out} view={view.value} />
+          {spares && out.part && !held && (
+            <p className="ft-quiet text-muted sm">{out.part.spares ? out.part.spares.summary || out.part.spares.reason : "Enter a lead time above for how many to hold."}</p>
+          )}
+          {!held && <Chart out={out} view={view.value} money={money} />}
+          <ResultDetails summary={`By ${String(out.period_label).replace(/s$/, "")}`}>
+            {held && <Chart out={out} view={view.value} money={money} />}
+            <ByPeriod out={out} view={view.value} money={money} />
+          </ResultDetails>
+          {lone && <ResultDetails summary="How it&apos;s counted"><Lines out={out} view={view.value} money={money} /></ResultDetails>}
+          {view.value === "spares" && out.part && <WhenNext fc={out.part} />}
+        </Card>
       )}
     </ToolFrame>
   );

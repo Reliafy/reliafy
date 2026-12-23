@@ -194,3 +194,20 @@ test("a budget goes with the request, and its chance of being passed is a tile o
   assert.equal(a.note, "No chance of passing the budget.");
   assert.ok(!a.tiles.some((t) => t.label.startsWith("Chance above")));
 });
+
+test("the stock question: a time it needs is asked for once it's started, and the price goes with it", async () => {
+  const { problems, requestOf, heldFor, BLANK } = await import("./quickForecast.js");
+  const model = { source: "params", distribution_id: "exponential", params: [{ name: "failure_rate", value: 1 / 6000 }] };
+  const form = (spares, more = {}) => ({ ...BLANK, part: true, units: "4", spares, ...more });
+  const said = (f, view = "spares") => problems(f, model, "hours", view).map((p) => p.field);
+  assert.deepEqual(said(form({})), []); // nothing typed: the use over the window is answered
+  assert.deepEqual(said(form({ stock: "2" })), ["leadTime"]);
+  assert.deepEqual(said(form({ repairable: true })), ["turnaround"]);
+  assert.deepEqual(said(form({ repairable: true }), "costs"), []); // not asked there
+  assert.deepEqual(said(form({ stock: "2", lead_time: "8" })), []);
+  const body = requestOf(form({ lead_time: "8" }, { spareCost: "1,400" }), model, "hours", "2026-12-01");
+  assert.equal(body.spares.unit_cost, 1400);
+  assert.equal(requestOf(form({ lead_time: "8" }), model, "hours", "2026-12-01").spares.unit_cost, undefined);
+  assert.equal(heldFor({ lead_time: "8", review: "1", review_unit: "months", per_failure: "2" }, 24), "24 units · lead time 8 weeks · stock checked every 1 month · 2 a failure");
+  assert.equal(heldFor({ repairable: true, turnaround: "30", turnaround_unit: "days" }, 1), "1 unit · back from repair in 30 days");
+});

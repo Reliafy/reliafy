@@ -53,7 +53,8 @@
 .ft-life .picker-grid > .picker-seg { grid-column: 1 / -1; justify-self: start; }
 .ft-life .picker-grid > p { grid-column: 1 / -1; margin: 0; }
 .ft-life + .ft-fields { margin-top: var(--space-3); }
-.ft-fields .ctl-group { width: 100%; }
+.ft-fields .ctl-group, .ft-life .picker-grid .ctl-group { width: 100%; }
+.ft-fields .ctl-group.qty > .ctl.qty-num, .ft-life .picker-grid .ctl-group.qty > .ctl.qty-num { flex-grow: 1; }
 .ft-inputs .ft-sec { margin-top: var(--space-6); }
 .ft-quiet { margin: var(--space-2) 0 0; }
 .ft-fixed { display: flex; align-items: center; min-height: var(--control-md); color: var(--text); font-size: var(--fs-14); line-height: var(--lh-14); }
