@@ -483,6 +483,34 @@ test("Interval based on, in an on-condition task's details: the calculation in p
   await expectHealthy(page, problems, { label: "rcm interval calculator" });
 });
 
+test("how often is worked out before the task is saved, and kept with it", async ({ page, request, problems }) => {
+  const tag = `w${Date.now()}`;
+  const p = await plant(request, tag);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${p.pool.id}&tab=rcm`);
+  await trow(page, `^Failure mode: Stabiliser low ${tag}`).locator(".tp-nm").dblclick();
+  await panel(page).getByRole("radio", { name: "Evident" }).click();
+  await panel(page).getByRole("radio", { name: "Operational", exact: true }).click();
+  const tasks = tasksOf(page);
+  await tasks.getByRole("radio", { name: "Task(s) worth doing" }).click();
+  await tasks.getByRole("radio", { name: "On condition" }).click();
+  await tasks.getByRole("textbox", { name: "Task", exact: true }).fill(`Test the stabiliser ${tag}`);
+  await tasks.getByRole("button", { name: "Calculate…" }).click();
+  const calc = tasks.getByRole("group", { name: "Calculate the check interval" });
+  await calc.getByRole("spinbutton", { name: "P-F interval" }).fill("8");
+  await choose(calc.getByRole("combobox", { name: "P-F interval unit" }), "weeks");
+  await calc.getByRole("button", { name: "Calculate", exact: true }).click();
+  await calc.getByRole("button", { name: "Use 4 weeks" }).click();
+  await expect(calc).toHaveCount(0);
+  await expect(tasks.getByRole("spinbutton", { name: "Interval" })).toHaveValue("4");
+  await tasks.getByRole("button", { name: "Save", exact: true }).click();
+  // The task's own details: how often, and the calculation it rests on, kept as its evidence.
+  await expect(titleOf(page)).toHaveText(`Test the stabiliser ${tag}`);
+  await expect(section(page, "Interval based on")).toContainText("Supported", { timeout: 20_000 });
+  await expect(section(page, "Interval based on")).toContainText("from a P-F interval of 8 weeks");
+  await expectHealthy(page, problems, { label: "worked out before saving" });
+});
+
 test("a check's measurement: a new measuring point is made from its Outcome, and it reads it", async ({ page, request, problems }) => {
   const tag = `o${Date.now()}`;
   const p = await plant(request, tag);

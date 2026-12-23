@@ -611,6 +611,10 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
   // "First due", folded behind a link: most tasks start one interval from today.
   const [dueOpen, setDueOpen] = useState(false);
   const [due, setDue] = useState("");
+  // "Calculate…" before the task exists: the calculator beneath the form, its answer in the interval
+  // box; the calculation is kept as the task's evidence once it's saved with that interval.
+  const [calcOpen, setCalcOpen] = useState(false);
+  const [worked, setWorked] = useState(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(null);
   const [tried, setTried] = useState(false);
@@ -631,6 +635,8 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
   const why = !kind ? "Choose the kind of task." : !scheduled ? null
     : use === "existing" ? (picked ? null : "Choose a task.")
       : !name.trim() ? "Name the task." : intervalWhy(interval) || (asksDue && startWhy(due)) || null;
+  const canWork = scheduled && use === "new" && !!calculatorFor(kind) && !!ops?.set;
+  useEffect(() => { setCalcOpen(false); setWorked(null); }, [kind, use]);
   const hint = kinds && scheduled && use === "new" ? secondTaskHint(r) : null;
   const here = r.ref.position_id;
   const save = async (e) => {
@@ -649,8 +655,16 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
       // A first due date: set on the task just made (the decision makes it; then its start).
       const made = asksDue && due.trim() ? madeTask(before, out, member.task) : null;
       if (made) await ops.editTask(made.id, startBody(due));
+      let said = use === "existing" && scheduled ? "Linked the task." : "Added the task.";
+      if (canWork && worked && worked.value === n && worked.unit === unit) {
+        const task = madeTask(before, out, member.task);
+        // The task is made whatever happens here: what couldn't be kept is said, not refused.
+        said = await applyInterval({ r: { ...r, ref: { ...r.ref, ...out } }, ops, task, fill: () => {} }, worked)
+          .then(() => "Added the task, with how its interval was worked out.",
+            (err) => `Added the task. Its calculation wasn't kept: ${saveErrorText(err, { offline: navigator.onLine === false })}`);
+      }
       if (alive.current) setBusy(false);
-      onDone?.(use === "existing" && scheduled ? "Linked the task." : "Added the task.");
+      onDone?.(said);
     } catch (err) {
       if (!alive.current) return;
       setBusy(false);
@@ -666,6 +680,7 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
     </>
   );
   return (
+    <>
     <form className="rim-tform rim-addform rim-onecard" onSubmit={save}
           onKeyDown={(e) => {
             if (e.key !== "Escape" || !onCancel || busy) return;
@@ -698,6 +713,11 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
                        aria-invalid={tried && !name.trim() ? "true" : undefined} onChange={(e) => setName(e.target.value)} />
             <EveryInputs interval={interval} unit={unit} onInterval={setInterval_} onUnit={setUnit} busy={busy}
                          invalid={tried && !!intervalWhy(interval)} />
+            {canWork && (
+              <button type="button" className="link" disabled={busy} aria-expanded={calcOpen} onClick={() => setCalcOpen((o) => !o)}>
+                {calcOpen ? "Close the calculator" : "Calculate…"}
+              </button>
+            )}
           </>
         ) : choices === null ? <Loading inline label="Reading the tasks…" /> : choices.length === 0 ? (
           <span className="rim-empty">No other task on this position or above it: choose New task.</span>
@@ -736,6 +756,16 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
         </div>
       )}
     </form>
+    {canWork && calcOpen && (
+      <IntervalCalculator inline r={r} task={{ name, unit }} kind={kind} onClose={() => setCalcOpen(false)}
+                          onUse={async (payload) => {
+                            setInterval_(String(payload.value));
+                            setUnit(payload.unit);
+                            setWorked(payload);
+                            setCalcOpen(false);
+                          }} />
+    )}
+    </>
   );
 }
 
