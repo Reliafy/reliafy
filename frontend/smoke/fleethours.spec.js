@@ -77,7 +77,7 @@ for (const width of [1440, 400]) {
     await expect(page.locator(".tp-table, .tp").getByText("96.4", { exact: false }).first()).toBeVisible();
     await page.getByText("Next week", { exact: true }).first().click();
     // The design's own answers are folded to its figure under them.
-    const folded = page.getByRole("button", { name: /^› ?Answers for the design/ });
+    const folded = page.getByRole("button", { name: /^Answers for the design/ });
     await expect(folded).toContainText("from new", { timeout: 30_000 });
     await folded.click();
     await expect(page.locator(".mission-answers.is-quiet")).toBeVisible();

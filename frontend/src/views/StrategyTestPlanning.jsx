@@ -13,6 +13,7 @@ import SequentialTestPlan from "../components/SequentialTestPlan.jsx";
 import LifeTestPlan from "../components/LifeTestPlan.jsx";
 import AcceleratedTestPlan from "../components/AcceleratedTestPlan.jsx";
 import ComparisonPlan from "../components/ComparisonPlan.jsx";
+import GrowthTestPlan from "../components/GrowthTestPlan.jsx";
 import { parseDemoPrefill } from "../requirement.js";
 import { TEST_PLAN_TABS, tabFromPath } from "../testPlanning.js";
 import { savedPlanTab } from "../savedPlans.js";
@@ -24,6 +25,7 @@ const INTRO = {
   life: "How precisely a life test will estimate a B-life or the mean life, and the units or test time a precision needs.",
   accelerated: "The stresses to test at, the units at each, and the failures to expect, to estimate the life at use.",
   comparison: "Did the change work? The operating time or units it takes to tell a real improvement from luck.",
+  growth: "How long a test, analyse and fix programme takes to reach an MTBF, from its first phase and its growth rate.",
 };
 
 // Strategy › Test planning: planning reliability tests before they're run,
@@ -98,6 +100,7 @@ export default function StrategyTestPlanning() {
           </div>
         )}
         {show("comparison") && <div hidden={tab !== "comparison"}><ComparisonPlan key={saved.comparison?.id} saved={saved.comparison} /></div>}
+        {show("growth") && <div hidden={tab !== "growth"}><GrowthTestPlan /></div>}
       </Card>
       {(tab === "demonstration" || tab === "sequential" || tab === "comparison") && <SavedOfKind kind={tool.kind} noun={tool.noun} />}
     </ToolPage>

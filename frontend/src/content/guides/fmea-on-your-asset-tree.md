@@ -18,7 +18,7 @@ the design or maintenance effort goes where it matters. An FMECA adds the
 by how much loss they are expected to cause, not only by opinion.
 
 In Reliafy, the FMEA sits on your asset tree, so each failure mode belongs to
-the pump, motor or valve it happens to.
+the fan, motor or damper it happens to.
 
 ## Open the FME(C)A tab
 
@@ -33,14 +33,16 @@ row each, the way an FMEA worksheet reads.
 ## Add a function, then its failure modes
 
 1. Open the row menu of a position (**⋯** on the row, or right-click) and choose
-   **Add function**. Say what the position must do: *Pump 500 litres a minute to the
-   header tank*.
+   **Add function**. Say what the position must do: *Move 2 cubic metres of air a second
+   through the greenhouse*.
 2. In the function's row menu choose **Add failure mode**, and say what goes wrong:
-   *Seal leaks*, *Bearing seizes*. The function's **Details** lists its failure modes
+   *Belt slips*, *Blade cracks*. The function's **Details** lists its failure modes
    too, with an add row at the end of the list.
-3. Open a failure mode to fill in the rest beside the table, or double-click a cell to
-   edit it in place. **Tab** keeps what you typed and moves to the next cell, so a row
-   can be filled in like a spreadsheet.
+3. Open a failure mode to fill in the rest beside the table, or click a cell of the row
+   you've picked (or double-click any cell) to edit it in place. **Tab** keeps what you
+   typed and moves to the next cell, so a row can be filled in like a spreadsheet, and
+   cells copied from one row of a sheet paste across it: 8, 5 and 3 into **S**, **O** and
+   **D**. Writing over a score or a text says what it was, with **Undo**.
 
 The columns beside the tree are the worksheet:
 
@@ -91,12 +93,12 @@ Two rankings come from the three scores:
   Details show the band each score fell in.
 
 A failure mode with all three scores shows its RPN and AP; one with fewer
-shows neither. Function and position rows add up what is inside them: *2 high ·
-1 medium*, the highest RPN, and *3 of 5 scored*. The **⋯** beside the tree's
+shows neither. Function and position rows add up what is inside them: *1 high ·
+2 medium*, the highest RPN, and *3 of 5 scored*. The **⋯** beside the tree's
 search box filters with **Show only**: **High priority**, **Medium priority**, **Not scored** and
 **Has an action open**, each with the number of failure modes it keeps beside it. **RPN at least**,
-under them, keeps only the failure modes whose RPN is that number or more: type *150* to see every
-mode at 150 and above. The rows stay in the tree's order, with the functions and positions they sit
+under them, keeps only the failure modes whose RPN is that number or more: type *200* to see every
+mode at 200 and above. The rows stay in the tree's order, with the functions and positions they sit
 under, so you can still see where each one belongs. Clear the box, or choose **Reset to the usual
 view**, to see everything again. Click a column header to sort the rows under each
 function by that column (RPN, AP, severity, criticality or the due date),
@@ -124,10 +126,10 @@ The fields, in the **Criticality** group of a failure mode's Details:
   mission, a year or the design life.
 - **Severity class**: I Catastrophic, II Critical, III Marginal, IV Minor.
 
-The formula is C<sub>m</sub> = β × α × λ × t. For a pump's bearing seizure,
+The formula is C<sub>m</sub> = β × α × λ × t. For a fan's cracked blade,
 with a loss probability of 1.0, a mode ratio of 0.5, a failure rate of 0.00008 per
 hour and 1,000 running hours, that is 1.0 × 0.5 × 0.00008 × 1,000 = 0.04: roughly
-the chance, over those 1,000 hours, of losing the pump to that one mode. The **item
+the chance, over those 1,000 hours, of losing the fan to that one mode. The **item
 criticality** C<sub>r</sub> of a position is the sum of its modes'
 C<sub>m</sub>, shown on the position's row and in its Details, with the sum
 per severity class.

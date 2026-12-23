@@ -22,6 +22,7 @@ import { scopedArrangements } from "../../assetTree.js";
 import { pinPath } from "../../treePin.js";
 import { MoveModal, RenameModal } from "../../components/TreeRowModals.jsx";
 import NewFailureReportModal from "../../components/NewFailureReportModal.jsx";
+import { positionsInScope } from "../../failureReports.js";
 import LogEventModal from "../../components/LogEventModal.jsx";
 import { BuildItemModal } from "../../components/ProductPanels.jsx";
 import Toast from "../../components/ui/Toast.jsx";
@@ -279,6 +280,7 @@ export function explorerLayout(scope) {
       )}
       {reportFor && (
         <NewFailureReportModal positionId={reportFor.id} positionName={reportFor.name} today={data?.today || ""} on={reportFor.on}
+                               inside={positionsInScope(display, display?.rows.get(reportFor.id))}
                                onClose={() => setReportFor(null)} onDone={reportFiled} />
       )}
       {eventFor && (

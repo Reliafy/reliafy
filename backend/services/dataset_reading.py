@@ -78,7 +78,7 @@ def _record_end(value) -> float | None:
         return parse_record_end(value)
     except Exception:  # noqa: BLE001 - FitError: say it as a reading's
         raise ReadingError("The end of the record must be a positive number: the time observation stopped, "
-                           "in the same unit as x (for example 216000 fleet hours).") from None
+                           "in the same unit as x (for example 90000 fleet hours).") from None
 
 
 def _names(columns) -> list[str]:
@@ -261,7 +261,7 @@ _LATEST = re.compile(r"\b(xr|found failed|found|failed|first (?:fail|failure|bad
 _FINDINGS = re.compile(r"\b(finding|findings|as found|found condition|condition found)\b", re.IGNORECASE)
 _MODE = re.compile(r"\b(mode|modes|cause|causes)\b", re.IGNORECASE)
 _UNIT_NAMES = [
-    (re.compile(r"\b(hours?|hrs?|hr|h)\b", re.I), "Hours"), (re.compile(r"\b(days?)\b", re.I), "Days"),
+    (re.compile(r"\b(hours?|hrs?|hr|h|fh|efh)\b", re.I), "Hours"), (re.compile(r"\b(days?)\b", re.I), "Days"),
     (re.compile(r"\b(weeks?)\b", re.I), "Weeks"), (re.compile(r"\b(months?)\b", re.I), "Months"),
     (re.compile(r"\b(years?|yrs?)\b", re.I), "Years"), (re.compile(r"\b(cycles?)\b", re.I), "Cycles"),
     (re.compile(r"\b(km|kms|kilomet(?:re|er)s?)\b", re.I), "Kilometres"),

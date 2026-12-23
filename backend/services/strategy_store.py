@@ -18,6 +18,7 @@ from backend.services import access
 from backend.db import from_doc, to_doc
 from backend.schema import StrategyAnalysis
 from backend.services import strategy as strategy_service
+from backend.services.decisions.strategy.common import fmt_needed
 from backend.services.strategy import StrategyError
 from backend.units import unit_in_text, with_unit
 from backend.services.access import list_query as _list_query
@@ -155,7 +156,8 @@ def compute(kind: str, inputs: dict, live=None, others=None) -> dict:
         from backend.services import overhaul_replace
 
         try:
-            return overhaul_replace.from_inputs(inputs, fit=live, data_end=inputs.get("data_end"))
+            return overhaul_replace.from_inputs(inputs, fit=live, data_end=inputs.get("data_end"),
+                                                one_system=inputs.get("one_system"))
         except FitError as exc:
             raise StrategyError(str(exc)) from exc
     if kind == "demonstration_test":
@@ -230,14 +232,14 @@ def delete_analysis(db, analysis_id: str, owner_id: str) -> None:
 
 def headline(doc: StrategyAnalysis) -> str:
     """One line for list rows: the key figure as a label and its value ("Optimal replacement
-    age: 580 hours"), or a factual state ("Minimum cost rate: Run to failure"). Never advice."""
+    age: 580 hours"), or a factual state ("Lowest-cost plan: Run to failure"). Never advice."""
     r = doc.results or {}
     if doc.kind == "optimal_replacement":
         if r.get("beneficial"):
             unit = f" {unit_in_text(r['unit'])}" if r.get("unit") else ""
             t = r.get("optimal_time")
             return f"Optimal replacement age: {strategy_service.fmt_about(t)}{unit}" if t is not None else "Optimal replacement age"
-        return "Minimum cost rate: Run to failure"
+        return "Lowest-cost plan: Run to failure"
     if doc.kind == "compare_two":
         return strategy_service.compare_headline(r) or "Comparison"
     if doc.kind == "failure_finding":
@@ -324,7 +326,7 @@ def demonstration_headline(r: dict) -> str:
     if r.get("method") == "mtbf":
         total = r.get("total_test_time")
         return (
-            f"{with_unit(fmt(total), unit)} total test time, {allowed}"
+            f"{with_unit(fmt_needed(total), unit)} total test time, {allowed}"
             if total is not None
             else "MTBF test"
         )
@@ -334,7 +336,7 @@ def demonstration_headline(r: dict) -> str:
     per_unit = r.get("test_time_per_unit")
     k = r.get("test_multiple") or 1
     length = (
-        with_unit(fmt(per_unit), unit)
+        with_unit(fmt_needed(per_unit), unit)
         if per_unit is not None
         else f"{fmt(k)} mission{'s' if k != 1 else ''}"
     )

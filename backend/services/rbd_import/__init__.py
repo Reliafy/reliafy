@@ -133,14 +133,16 @@ def note_vote_nodes(diagrams: list[ImportedDiagram]) -> None:
                 d.warnings.append(note["message"])
 
 
-def link_references(diagrams: list[ImportedDiagram], saved_model=None, saved_rbd=None) -> None:
+def link_references(diagrams: list[ImportedDiagram], saved_model=None, saved_rbd=None, named=None) -> None:
     """Restore the links an imported diagram may carry to the user's saved
     models and sub-system diagrams (RePyability JSON written by Reliafy).
 
     ``saved_model`` / ``saved_rbd`` map an id to the saved model / diagram the
-    importing user can open (None otherwise). Without this call a diagram
+    importing user can open (None otherwise). ``named`` maps a name to the ids
+    of their models called that, so a model copied here is found by its name
+    and parameters. Without this call a diagram
     keeps no links: each block keeps its own parameters and each sub-system
     is drawn in place, so the graph is valid for anyone."""
     for d in diagrams:
         if d.links is not None:
-            d.links(saved_model, saved_rbd)
+            d.links(saved_model, saved_rbd, named)

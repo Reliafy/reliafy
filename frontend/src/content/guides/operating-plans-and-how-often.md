@@ -23,7 +23,7 @@ tree with each position's operations beside it, one row a position:
 - **Duty**: how it runs, in words (*Monday to Friday, 06:00 to 22:00 · about
   80 hours a week*), or *All the time (no duty set)*.
 - **Booked runs**: set times booked on top of the duty, such as a campaign or a
-  night's pumping (*14 runs, 4 Jan 2027 to 17 Jan 2027 · 224 h*). On those days
+  night's pumping (*9 runs, 5 Oct 2026 to 13 Oct 2026 · 153 h*). On those days
   only these times run; the duty applies again after them.
 - **From**: *Own* when the duty is set on the position, or *From Site A* when it
   runs to the duty of a position above it.
@@ -45,9 +45,9 @@ plan, then its shutdowns and outages. A position's **Summary** keeps a short
 runs (how many, the days they fall on and their hours); and the **Hours meter**
 its ages count on, with the latest reading and its date (forecasts count the
 age on from this reading). With no duty but hour readings, it says the rate the readings give
-(*about 3.66 h a day*), because that is what its dates by use rest on. Each
-task's next date says what it rests on, for example *Next planned 31 Aug 2027 ·
-from its running-hours readings, about 3.66 h a day (no duty set)*. Older links
+(*about 2.4 h a day*), because that is what its dates by use rest on. Each
+task's next date says what it rests on, for example *Next planned 27 Apr 2027 ·
+from its running-hours readings, about 2.4 h a day (no duty set)*. Older links
 to a position's operating plan open here too.
 
 ## Say how it runs
@@ -93,12 +93,12 @@ Two optional parts:
   as a campaign or today's and tomorrow's runs. From the start of the first
   run's day to the end of the last, they are all the running there is. Before
   and after them the plan you picked runs as usual, with no gap, and no hours
-  appear or vanish at the handover. For example, a pump on day shifts (Every
-  week, Monday to Friday 06:00 to 22:00) with a dredging campaign from 06:00
-  to 02:00 every day from 7 to 20 December: pick **Every week** for the day
-  shifts, then fill in **Every day from** 7 Dec **to** 20 Dec **running**
-  06:00 **to** 02:00 and press **Add 14 runs**: the 14 campaign runs go in
-  the box, one a line, each ending at 02:00 the next morning. You can also
+  appear or vanish at the handover. For example, a cider press on day shifts (Every
+  week, Monday to Friday 08:00 to 17:00) with a harvest run from 08:00
+  to 01:00 every day from 5 to 13 October: pick **Every week** for the day
+  shifts, then fill in **Every day from** 5 Oct **to** 13 Oct **running**
+  08:00 **to** 01:00 and press **Add 9 runs**: the 9 harvest runs go in
+  the box, one a line, each ending at 01:00 the next morning. You can also
   type, paste or import runs there. **Runs** on its own
   is for a position that runs only when you list it.
 
@@ -247,8 +247,8 @@ unit, and offers two ways to use it: the plain interval, or the nearest rule
 like the one it has (*every 8 weeks on Monday* in place of *every Monday*).
 When the life is in operating hours and the task goes by the calendar, the
 best age is put on the calendar through the position's operating plan as it
-runs from today, not its yearly average: 1,390 h on weekday shifts with a
-fortnight's campaign first is 111.5 days (to 12:00 on 22 Mar 2027), and the
+runs from today, not its yearly average: 620 h on weekday shifts with a
+nine-day harvest first is 82.7 days (to 16:00 on 22 Dec 2026), and the
 answer says what the average would have given. Optimal replacement opened
 from a position (**Open in › Optimise**) does the same.
 

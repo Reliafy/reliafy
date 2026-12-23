@@ -7,7 +7,7 @@ import { formatChanceSig, formatCount, formatNumber, formatPercent } from "../fo
 import { blockUnit, lifeLine, linkedModelName, repairLine } from "./rbdModelText.js";
 import { capacitySummary } from "../rbdCapacity.js";
 import { jointBlockLine } from "../joint.js";
-import { describeStandby, hasOwnUnits, kindOf, standbyCounts } from "../standbyWords.js";
+import { describeStandby, hasOwnUnits, kindOf, standbyCounts, standbyWaiting } from "../standbyWords.js";
 import { endName } from "../rbdBuilderOps.js";
 import { junctionTip, voteLabel, voteNeed, voteNote, voteState, voteWords } from "../rbdVotes.js";
 import { TextInput } from "./ui/Controls.jsx";
@@ -406,6 +406,9 @@ export const BLOCK_TYPES = {
   subsystem: { label: "Sub-system", sub: "nested RBD", cls: "rbd-subsystem" },
 };
 
+// A parallel block of n works while any one of its units does.
+const enoughWords = (n) => (n === 2 ? "either is enough" : "any one is enough");
+
 export const BLOCK_HAS_MODEL = (kind) => kind === "series" || kind === "parallel";
 
 export function StructureNode({ id, data: nodeData, type }) {
@@ -429,24 +432,32 @@ export function StructureNode({ id, data: nodeData, type }) {
     body = data.model && repairs ? (
       // On a repairable diagram, as a single block: a unit's life, then its repair.
       <>
-        <div className="rbd-block-model one-line">{lifeLine(data.model, lineUnit(data.model, rbdUnit), { short: true, repairable: true, rate })}{count > 1 && " each"}</div>
-        {rep ? <div className="rbd-block-model one-line">{rep}</div> : <div className="rbd-comp-empty warn">No repair time — double-click</div>}
+        {/* "each" on the shorter line: on the life's it was cut off, and the shape with it. */}
+        <div className="rbd-block-model one-line">{lifeLine(data.model, lineUnit(data.model, rbdUnit), { short: true, repairable: true, rate })}{count > 1 && !rep && " each"}</div>
+        {rep ? <div className="rbd-block-model one-line">{rep}{count > 1 && " each"}</div> : <div className="rbd-comp-empty warn">No repair time — double-click</div>}
       </>
     ) : data.model ? (
-      // The life is one unit's, not the group's: "MTTF 2,000 h each".
-      <div className="rbd-block-model">{lifeLine(data.model, lineUnit(data.model, rbdUnit))}{count > 1 && " each"}</div>
+      // The life is one unit's, not the group's: "MTTF 2,000 h each". Units side by side say how many must work.
+      <>
+        <div className="rbd-block-model">{lifeLine(data.model, lineUnit(data.model, rbdUnit))}{count > 1 && " each"}</div>
+        {data.kind === "parallel" && count > 1 && <div className="rbd-block-sub one-line">{enoughWords(count)}</div>}
+      </>
     ) : data.state === "working" ? (
       <div className="rbd-block-sub">Never fails</div>
     ) : (
       <div className="rbd-block-sub">No failure data — double-click</div>
     );
   } else if (data.kind === "standby") {
-    // "cold · 1 spare" ("4 running + 3 cold spares"), then a line each for the unit's life and (repairable,
-    // #156) each failed unit's repair.
+    // "4 running + 3 spares", how they wait ("cold · starts 98%"), then a line each for the unit's life and
+    // (repairable, #156) each failed unit's repair.
     body = (
       <>
-        <div className="rbd-block-sub one-line" title={describeStandby(data)}>
+        {/* The stock held is what's read here: a long count wraps, never ends in an ellipsis. */}
+        <div className="rbd-block-sub" title={describeStandby(data)}>
           {standbyCounts(data)}
+        </div>
+        <div className="rbd-block-sub one-line">
+          {standbyWaiting(data)}
           {/* A spare's chance of starting is part of the answer: shown on the block (cold always,
               warm or hot once it's set below 100%). */}
           {kindOf(data) === "cold" || (!repairable && startWords(data.startProb) !== "100%")
@@ -489,6 +500,8 @@ export function StructureNode({ id, data: nodeData, type }) {
   }
 
   const placeholder = !!data.model?.placeholder;
+  // Units side by side: drawn as a stack, two deep or three, so a pair doesn't look like one unit.
+  const stack = data.kind === "parallel" && count > 1 ? ` is-stack${count > 2 ? " is-deep" : ""}` : "";
   const title = [
     data.label,
     data.model ? `Life: ${modelSummary(data.model)}` : null,
@@ -500,7 +513,7 @@ export function StructureNode({ id, data: nodeData, type }) {
   return (
     <div
       className={
-        "rbd-block " + (meta.cls || "") + (warn ? " unit-warn" : "") + (placeholder ? " placeholder" : "") + stateClass(data.state)
+        "rbd-block " + (meta.cls || "") + stack + (warn ? " unit-warn" : "") + (placeholder ? " placeholder" : "") + stateClass(data.state)
       }
       title={title}
     >

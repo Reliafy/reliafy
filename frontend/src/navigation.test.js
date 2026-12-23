@@ -37,6 +37,7 @@ const REACHED_FROM = {
   "/strategy/test-planning/life": "Test planning's tabs",
   "/strategy/test-planning/accelerated": "Test planning's tabs",
   "/strategy/test-planning/comparison": "Test planning's tabs",
+  "/strategy/test-planning/growth": "Test planning's tabs",
   "/requirements": "a preview-only placeholder, by address",
   "/failures": "a preview-only placeholder, by address",
   "/asset-register/fleets": "a preview-only placeholder, by address",

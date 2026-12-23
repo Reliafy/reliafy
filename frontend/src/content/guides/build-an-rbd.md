@@ -16,10 +16,10 @@ Two in parallel, each 90%, gives 99%. An RBD makes those interactions explicit.
 
 The important thing to understand up front: an RBD is about **logical
 dependency, not physical layout**. Blocks go in series if *both* are needed for
-the system to work, and in parallel if *either one* is enough. Two pumps sitting
-side by side in the plant room are in series on the diagram if you need them
-both, and in parallel if either alone can carry the duty. Draw the logic, not the
-pipework.
+the system to work, and in parallel if *either one* is enough. Two escalators
+next to each other in a station are in series on the diagram if you need them
+both, and in parallel if one alone can carry everyone. Draw the logic, not the
+building.
 
 ## Laying out the diagram
 
@@ -36,8 +36,9 @@ in the diagram's settings (below).
 voting node or one of the other block types, and wires it in for you, whatever
 the type: on a new diagram between Input and Output, after the block you've
 selected, on the connection you've selected, or otherwise last in series,
-just before Output. (A right-click on the canvas offers the same list and drops
-the block where you clicked, unconnected.)
+just before Output. A new component opens straight away for its name and its life;
+press `Esc` to leave it empty and fill it in later. (A right-click on the canvas
+offers the same list and drops the block where you clicked, unconnected.)
 
 There are three ways to connect blocks yourself. Drag from one block's dot to
 another's; select two blocks and press `C` (below); or right-click a block and
@@ -53,7 +54,7 @@ menu starts with four choices, next to that block:
 - **New block after it (in series)** puts a new block between that block and
   whatever it fed.
 - **New block beside it (in parallel)** puts a new, empty block beside it: fed
-  by what feeds it and merged with it through a junction, so either one is
+  by what feeds it and merged with it through a junction, so one of them is
   enough. Give it its own model. This is how you build two different trains
   side by side.
 - **Copy of it beside it (a separate unit, in parallel)** does the same with a
@@ -192,7 +193,7 @@ from typical values still tells you where the weak points are.
 
 ### Wear blocks: a measured wear to a limit
 
-A part that fails when its wear reaches a limit (a liner worn to 12 mm, a brake
+A part that fails when its wear reaches a limit (a floor coating worn by 3 mm, a brake
 lining) can be a **Wear** block. Choose how it wears: **Only grows** (a gamma
 process: shape per unit of time α and rate per unit of wear β; its mean wear is
 α ÷ β a unit of time) or **Can dip** (a Wiener process: drift μ and spread σ).
@@ -202,8 +203,8 @@ then the time its wear takes to climb from that reading to the limit, whatever
 its age. Fitted the wear already? **From a saved model** takes a gamma or
 Wiener process saved on the [Degradation page](/guides/degradation-modelling):
 its numbers fill the fields, and the block follows the model when it is
-refitted (change a number to use your own instead). A liner at 9.6 mm of 12 mm, wearing 1 mm per 1,000 hours on average,
-has a 98.6% chance of the next 1,000 hours; by its 9,000 hours alone it would
+refitted (change a number to use your own instead). A workshop floor's coating with 2.1 mm of its 3 mm worn away, wearing 0.25 mm a year on average,
+has a 98.7% chance of the next year; by its 10 years alone it would
 look worse than it is. A wear block in a unit of use (tonnes) runs in a phased
 mission whose phases count that unit, so a busy month wears it faster.
 
@@ -234,19 +235,19 @@ a degrading block: its stages only go one way.
 Some parts don't wear out with time: they work or fail each time they're called
 on. An igniter, a squib, a parachute, a relay. Others come with a reliability for the
 mission and no life behind it ("98%", from a supplier). Choose **Fixed reliability** in the block's
-model and give its **Chance it works per demand** as a percentage (99.95 for 99.95%;
-a value of 1 or less asks "Did you mean 99.95%?" and waits for your answer), or pick a per-demand
+model and give its **Chance it works per demand** as a percentage (99.8 for 99.8%;
+a value of 1 or less asks "Did you mean 99.8%?" and waits for your answer), or pick a per-demand
 model fitted from test counts (see [one-shot devices](/guides/one-shot-devices)). If your
 figure is a chance of failing (a PFD of 0.05%), choose **Fails** and type it as it is.
 Then say how often it's **Called on**:
 
 - **Once** over the mission (the default);
 - **A number of times**: it must work every time, so its chance is raised to that
-  power (99.98% at each of 42 landings is 99.16%);
-- **At a rate**: 40 a day, say, so over *t* its chance is 0.9995^(40 t / 24 h);
+  power (99.9% at each of 30 openings is 97.04%);
+- **At a rate**: 12 a day, say, so over *t* its chance is 0.998^(12 t / 24 h);
 - **Once per…** landing, start or cycle: in a phased mission, each phase's count
-  of it is the block's demands there. A generator's start (98% a start) called on
-  once per start takes the 7 starts a week's phase counts: 0.98⁷ = 86.8%. A phase
+  of it is the block's demands there. A boiler's light-up (97% a time) called on
+  once per start takes the 5 starts a week's phase counts: 0.97⁵ = 85.9%. A phase
   can still set its own demands for the block, and with nothing counting starts
   it is called on once.
 
@@ -417,20 +418,29 @@ the box holds the automatic time), a note above the table says so, with a
 **Rank at** button that ranks the components at the time in the box.
 
 A saved diagram's shared pages and report sections show it at one time, kept
-with the diagram. Under the result, a line says which time that is and who
-kept it ("Shared pages and reports show this diagram at 2,000 hours"). The
-first time you calculate at a typed **Running time** sets it; after that a
-Calculate never moves it on its own, so a colleague's look at another time
-doesn't change a report a customer already has. To move it, press **Use …
-for shared pages and reports** on that line.
+with the diagram. The first time you calculate at a typed **Running time**
+sets it, and a line under the result says which time that is and who kept it
+("If you share this diagram or put it in a report, it shows at 1,550 hours").
+
+Once the diagram has a public link, or is in a report, somebody may already be
+reading it, so calculating or saving never changes that time. A note beside
+**Running time** says so before you press Calculate: "On 1 public link and 2
+reports. Shared pages and reports show this diagram at 1,550 hours." To move
+it, calculate at the time you want, then press **Show … on shared pages** in
+that note. **Share** shows the same time, and changes it there too, before or
+after you make a link. A report's section with a time of its own keeps its own.
+
+With a target for that time on the **Targets** or **Design** tab, the answer
+says whether it's met and by how many percentage points, and the chart has a
+line at it.
 
 With **Confidence band** on, the MTTF, B-lives and design life each get a
 one-sided lower bound under the value ("≥ 1,880 hours · 90% one-sided": at
 least that long, 90% sure), as on a model's page. So does the reliability
 over the time in **Running time**, a chance of surviving: the **Reliability over
-the first 2,000 hours** tile shows 93.59% with "≥ 89.21% · 90% one-sided" under
+the first 1,550 hours** tile shows 95.553% with "≥ 92.264% · 90% one-sided" under
 it, and **Details** gives the failure probability with its upper bound
-("≤ 11% · 90% one-sided", the cautious side of a chance of failing). The shaded band on the curve is
+("≤ 7.7% · 90% one-sided", the cautious side of a chance of failing). The shaded band on the curve is
 two-sided 90%, and its legend says so. Say a drive train is a bearing and a motor, each fitted to
 its own lives, and a coupling from a supplier's MTBF: its B10 life is 2,657
 hours, and the B10 tile adds "≥ 1,880 hours · 90% one-sided", because the
@@ -461,8 +471,8 @@ way, every result says in one line under the answer which bounds it has, or why
 it has none (the band is off, or the blocks' models were entered by hand, so
 there is no fit uncertainty to carry through).
 
-A failure rate typed into the λ box that looks like an MTBF (4,000 per hour,
-a mean life of 0.00025 hours) is pointed out as you type, and **Save block**
+A failure rate typed into the λ box that looks like an MTBF (1,250 per hour,
+a mean life of 0.0008 hours) is pointed out as you type, and **Save block**
 asks once before keeping it. Closing the block's window with Escape, **Cancel**
 or the ✕ after typing in it asks **Discard the changes to this block?** first:
 **Keep editing** goes back to it. It isn't refused: a rate above 1 is right in
@@ -473,13 +483,17 @@ and the note under the chart says so.
 
 **Parts in series**, under the chart, is the working behind the answer: each
 block every path goes through, or group of blocks side by side, with how many of
-it must work and its reliability at your **Running time**. They multiply to the
-system's: 90.48% × 84.52% × 91.33% = 69.85%. It isn't shown where they wouldn't: a
+it must work and its reliability at your **Running time**. Where the group's units are alike,
+**One unit alone** is the reliability of one of them by itself, so you can see what the
+redundancy adds. The parts multiply to the system's: 90.48% × 84.52% × 91.33% = 69.85%. It isn't shown where they wouldn't: a
 block drawn in two of the parts, or a common-cause group across them.
 
 **Compare with other designs**, under the results, puts this diagram beside
-other saved non-repairable designs: the reliability at your **Running time**,
-MTTF, B10, B50 and single points of failure for each, side by side.
+other saved non-repairable designs. Choose one and it's compared at once: the
+reliability at your **Running time**, MTTF, B10, B50 and single points of failure
+for each, the blocks that differ, and the reliability curves on one chart. With a
+target for that time on the **Targets** tab, each design says whether it's met and
+by how many percentage points.
 
 **Minimal cut sets** are the smallest groups of components whose combined failure
 takes the system down. A cut set of size one is a single point of failure, and

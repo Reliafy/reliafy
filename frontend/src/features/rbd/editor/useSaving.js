@@ -17,11 +17,12 @@ import { useWorkspace } from "../../../WorkspaceProvider.jsx";
 
 const NO_OP = () => {};
 
+// ``drawn``: the diagram has a block on it, so there's something to save and share.
 // ``dirty`` and ``snapNow``: changed since opened or saved, and the diagram now as a string
 // (useDiagramHistory, useDiagramState). ``autosaveHeld``: a design was applied and not saved yet.
 export default function useSaving({
   embedded, saveGraphRef, snapNow, dirty, savedRbdId, savedRbdName, savedRbdUpdatedAt, savedRbdReadOnly,
-  savedRbdEdited = null, setSavedRbdEdited = NO_OP, savedCalcTime = null, saveFromTab = null, repairable = false,
+  savedRbdEdited = null, setSavedRbdEdited = NO_OP, savedCalcTime = null, saveFromTab = null, repairable = false, drawn = false,
   setSavedRbdId, setSavedRbdName, setSavedRbdUpdatedAt, setSavedRbdReadOnly, setSavedSnap, setModal, setTab,
   setConnectHint, autosaveHeld, setAutosaveHeld, onSaved, onMeta, onDirty,
 }) {
@@ -31,6 +32,7 @@ export default function useSaving({
   const loadedRef = useRef(null);
   // Persist the current diagram as a saved RBD (updates the open one if any).
   // ``asNew`` (Save as new) saves a copy under a new id and opens it.
+  // ``share``: saved from Share, so the page opens its Share box next.
   // ``auto``: autosave's, which leaves any open dialog alone and isn't a new id for the page.
   // The last saved time is kept in a ref too, so one save straight after another sends the
   // newer one (else the server would call it a conflict).
@@ -50,7 +52,7 @@ export default function useSaving({
     return c && (c.rbdId == null || c.rbdId === id) ? { evaluate_at: c.evaluate_at, band: c.band ?? null } : null;
   };
   const onSaveRbd = useCallback(
-    async (name, asNew = false, { auto = false } = {}) => {
+    async (name, asNew = false, { auto = false, share = false } = {}) => {
       const graph = saveGraphRef.current;
       const saved = await saveRbd(name, graph, asNew ? null : savedRbdId, asNew ? null : updatedAtRef.current,
         { auto, calc: calcFor(savedRbdId) || (asNew && savedCalcTime ? { evaluate_at: savedCalcTime } : null) });
@@ -65,9 +67,9 @@ export default function useSaving({
       setSavedRbdReadOnly(false);
       if (!auto) setModal(null);
       // The first save: where the answer is (Dec 2026).
-      if (!auto && !savedRbdId && !embedded) setConnectHint("Saved. Its reliability is on the Calculator tab.");
+      if (!auto && !savedRbdId && !embedded && !share) setConnectHint("Saved. Its reliability is on the Calculator tab.");
       if (!auto) setAutosaveHeld(false);
-      onSaved?.(saved.id, { auto });
+      onSaved?.(saved.id, { auto, share });
     },
     [savedRbdId, savedCalcTime, onSaved, saveGraphRef, setSavedSnap, setSavedRbdId, setSavedRbdName, setSavedRbdUpdatedAt, setSavedRbdEdited, setSavedRbdReadOnly, setModal, setAutosaveHeld, embedded, setConnectHint]
   );
@@ -85,8 +87,9 @@ export default function useSaving({
   // The page header shows the diagram's name and holds Rename…, Share and Copy ID.
   useEffect(() => {
     onMeta?.({ id: savedRbdId, name: savedRbdName, readOnly: savedRbdReadOnly, rename: renameSaved,
-      saveAsNew: saveFromTab ? () => saveFromTab("saveasnew") : null, edited: savedRbdEdited, repairable });
-  }, [onMeta, savedRbdId, savedRbdName, savedRbdReadOnly, renameSaved, saveFromTab, savedRbdEdited, repairable]);
+      saveAsNew: saveFromTab ? () => saveFromTab("saveasnew") : null,
+      saveToShare: !savedRbdId && drawn && saveFromTab ? () => saveFromTab("savetoshare") : null, edited: savedRbdEdited, repairable });
+  }, [onMeta, savedRbdId, savedRbdName, savedRbdReadOnly, renameSaved, saveFromTab, savedRbdEdited, repairable, drawn]);
 
   // Save (#303): a diagram the user has named and can write saves straight
   // away; an unsaved one, or a shared sample (saved as a copy), asks for a

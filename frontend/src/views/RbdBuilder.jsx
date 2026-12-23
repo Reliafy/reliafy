@@ -17,6 +17,7 @@ import { RBD_EVALUATE_AT_EVENT, RBD_PICTURE_EVENT } from "../rbdBuilderOps.js";
 import { rbdDeleteConfirm, rbdDeleteLabel } from "../rbdDelete.js";
 import { lastEditedText } from "../rbdSaveState.js";
 
+import { useWorkspace } from "../WorkspaceProvider.jsx";
 import Card from "../components/ui/Card.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import { NewCapNotice } from "../components/StorageCap.jsx";
@@ -98,6 +99,9 @@ export default function RbdBuilder() {
     window.addEventListener(RBD_EVALUATE_AT_EVENT, onAt);
     return () => window.removeEventListener(RBD_EVALUATE_AT_EVENT, onAt);
   }, []);
+  // Share pressed on a diagram not saved yet: it's saved first, then the Share box opens by itself.
+  const { workspace } = useWorkspace();
+  const [shareOnSave, setShareOnSave] = useState(false);
   const [tab, setTab] = useState("builder");
   const [loadError, setLoadError] = useState(null); // { id, missing, message }
   const onLoadError = useCallback((err) => setLoadError({
@@ -147,8 +151,11 @@ export default function RbdBuilder() {
         badges={SAMPLE_SUFFIX.test(meta.name || "") && <Chip>Sample</Chip>}
         id={meta.id || id}
         meta={meta.id ? lastEditedText(meta.edited?.at, meta.edited?.by) || null : null}
-        actions={meta.id && (
-          <ShareButton collection="rbds" artifactId={meta.id} name={meta.name || "Untitled RBD"} readOnly={meta.readOnly} />
+        actions={meta.id ? (
+          <ShareButton key={meta.id} collection="rbds" artifactId={meta.id} name={meta.name || "Untitled RBD"} readOnly={meta.readOnly}
+                       startOpen={shareOnSave} />
+        ) : meta.saveToShare && workspace === "personal" && (
+          <button type="button" className="secondary" onClick={meta.saveToShare}>Share</button>
         )}
         menu={meta.id && (
           <>
@@ -162,7 +169,7 @@ export default function RbdBuilder() {
         )}
       />
       {renameError && <Callout tone="danger">{renameError}</Callout>}
-      {!id && !meta.id && <NewCapNotice kind="rbds" can="draw one and calculate it here" />}
+      {!id && !meta.id && <NewCapNotice kind="rbds" can="draw one and calculate it here" sayLast />}
       {imported && !notesHidden && (
         <Card className="note rbd-import-note">
           {imported.starter ? (
@@ -212,8 +219,9 @@ export default function RbdBuilder() {
         rbdId={id}
         imported={imported}
         onDraft={keepKey ? onDraft : null}
-        onSaved={(savedId, { auto = false } = {}) => {
+        onSaved={(savedId, { auto = false, share = false } = {}) => {
           clearDraft(keepKey);
+          setShareOnSave(share);
           // Saved: the "added as a block — not saved yet" note no longer holds.
           setAdded(null);
           // An autosave keeps the diagram already at this address.

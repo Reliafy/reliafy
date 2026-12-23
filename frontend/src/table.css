@@ -184,6 +184,12 @@ button.link.lib-name:is(:hover, :focus-visible):not(:disabled) { color: var(--ac
    million hours"), so a long unit never looks like a clipped heading. */
 .th-unit { display: block; font-weight: 400; white-space: nowrap; }
 .cell-range { display: block; font-weight: 400; }
+/* Designs side by side (DesignsSideBySide.jsx): two designs' figures fit a phone beside their names. On one
+   line an interval or a block's model was wider than the figures, and held them off the screen. */
+@media (max-width: 720px) {
+  .designs-box :is(th, td) { padding-inline: var(--space-1-5); }
+  .designs-box td { white-space: normal; }
+}
 
 /* A wide table scrolls inside its card on a phone, not the page. */
 .table-scroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }

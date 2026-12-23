@@ -101,6 +101,31 @@ partner already wired in (or **New block beside it** for a different one).
 
 ![A controller in series with two redundant pumps](/guides/img/availability-05-wired.png)
 
+## Spares on the shelf
+
+A spare in the store is a standby unit: it does nothing until a running one
+fails, and the failed one comes back after its repair. So each part with spares
+is one **Standby group** (**+ Add block → Standby group**):
+
+- **Units running**: how many the plant needs working at once.
+- **Spares**: how many you hold, on standby or on the shelf.
+- **Mean repair time**: the repair turnaround, from failing to back on the
+  shelf. For a part that's bought new instead, its lead time.
+
+Put one group for each part in a line, and **Calculate**. The availability is
+the plant's with those spares. **Which change gains most?** gives what one more
+spare of each part adds, the largest first, so you can add spares one at a time
+and see what each is worth. With **Add costs to change…** and a price for each,
+**Benefit per cost** orders them by gain for the money.
+
+For example, a cooling plant that needs three fans (MTBF 9,000 hours, 14 days to
+repair) and two compressors (12,000 hours, 21 days), with one spare of each, is
+available 99.10% of the time. One more fan takes it to 99.65%, one more
+compressor to 99.42%.
+
+For one part and its lead time alone, the
+[Spares forecast](/forecasts/spares) is quicker.
+
 ## A unit that gets worse with each repair
 
 Some units don't come back as good as new: each repair patches them up, and the
@@ -176,10 +201,10 @@ needs no simulation wherever it can be worked out exactly:
   can fail and be repaired while its partner keeps the system up.
 
 It works from new, or from **As of now** (the blocks' ages and any block in repair).
-A worn conveyor shows why the ages matter: a gearbox at 15,000 h (Weibull, scale
-20,000 h, shape 2.5) in series with a belt at 6,500 h (Weibull, scale 8,000 h, shape
-1.8) has a **54.55%** chance of no stoppage over the next 2,000 h. From new it would
-be 91.79%. A block that's down now in a series diagram makes it 0.
+A worn lathe shows why the ages matter: a spindle at 9,000 h (Weibull, scale
+14,000 h, shape 2.2) in series with a chuck at 5,000 h (Weibull, scale 7,000 h, shape
+1.7) has a **62.50%** chance of no stoppage over the next 1,500 h. From new it would
+be 92.29%. A block that's down now in a series diagram makes it 0.
 
 Wear-out lives or other repair-time models in a redundant arrangement, standby
 groups, planned work and common-cause groups have no exact answer. The answer then
@@ -218,11 +243,11 @@ stoppage, and the simulation. Each is worked out for every way the blocks can st
 or not, then weighted by how likely that is, so a figure that was exact stays exact.
 The answer lists the blocks under **Starts on demand**.
 
-For example, two generator sets, either one enough, each with an MTBF of 1,000 h
-and a mean repair of 12 h. The mains fail now, set B is 6 h into a repair and set A
-must start, with a 98% chance. Over the next 72 h the chance of power throughout is
-**96.73%**: the 98.71% it would be if A always started, times A's 98%. Power is on
-for **99.73%** of the 72 h, on average.
+For example, a plant nursery's two frost heaters, either one enough, each with an
+MTBF of 600 h and a mean repair of 8 h. The frost comes now, heater B is 3 h into a
+repair and heater A must light, with a 95% chance. Over the next 48 h the chance of
+heat throughout is **93.62%**: the 98.55% it would be if A always lit, times A's
+95%. The heat is on for **99.46%** of the 48 h, on average.
 
 Spares that may not start when a running unit fails are a standby group's
 **Chance a spare starts** instead: that one counts at every switch-over.
@@ -241,10 +266,10 @@ life model ([how](/guides/condition-based-risk)).
 
 Repairs count: one pump can fail and be repaired while its partner keeps the system up, so a redundant system
 lasts longer than the same diagram without repairs. In series no repair can come before the first stoppage, so
-the answer is the non-repairable one for the same lives. For example, a pump set (a controller with an MTBF of
-20,000 h and a mean repair of 8 h, then two pumps, either one enough, each with an MTBF of 2,000 h and a mean
-repair of 24 h), the chance of a week with no stoppage is **99.00%** from new, and **97.85%** with pump B 10 h
-into a repair.
+the answer is the non-repairable one for the same lives. For example, a drying room (a thermostat with an MTBF of
+30,000 h and a mean repair of 6 h, then two dehumidifiers, either one enough, each with an MTBF of 1,500 h and a
+mean repair of 36 h), the chance of 30 days with no stoppage is **95.65%** from new, and **93.50%** with
+dehumidifier B 12 h into a repair.
 
 The note under the answer says how it was worked out. Blocks in series (any life models) or exponential lives and
 repairs are exact and free. Anything else is simulated, from thousands of histories: that's Pro, and the Free plan

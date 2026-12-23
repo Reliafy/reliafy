@@ -1,5 +1,7 @@
 import Plot from "./Plot.jsx";
 import ProbabilityPlot from "./ProbabilityPlot.jsx";
+import PriorRateChart from "./PriorRateChart.jsx";
+import { ratesTogether } from "../constantRate.js";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import { Select, TextInput } from "./ui/Controls.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
@@ -8,7 +10,7 @@ import { RecordCovariatesField } from "./LibraryParts.jsx";
 import { ACCENT, BAND_FILL, MUTED } from "../plotTheme.js";
 import { TRUST_CHOICES, priorEntry, trustMeans } from "../bayesUpdate.js";
 import { AROUND_PARAMS, countsWords, libraryPriorWords } from "../fitDialog.js";
-import { fmt, rangeBound } from "../explorerModels.js";
+import { fmt, hoursIn, rangeBound } from "../explorerModels.js";
 import "./RcmWorksheet.css";
 import "./FitLifeModel.css";
 import { paramLabel } from "../paramLabels.js";
@@ -126,6 +128,12 @@ export function PriorFields({ state, set, kind, kinds = null, onKind, trust = tr
           {PARAM_NAMES[dist].map((k) => priorEntry(k, state.params[k], (unit || state.unit || "").toLowerCase())?.note).filter(Boolean).map((note) => (
             <p key={note} className="fit2-sum text-muted xs">{note}</p>
           ))}
+          {/* What a datasheet gives is one constant rate: which distribution takes it, and how it can be typed. */}
+          {!PARAM_NAMES[dist].some((k) => state.params[k]) && (
+            <p className="fit2-sum text-muted xs">
+              {dist === "exponential" ? "As quoted: 6e-7 per hour, 0.6 per million hours or 600 FIT." : "For one constant failure rate, as a datasheet gives, choose Exponential."}
+            </p>
+          )}
         </div>
       )}
       {kind === "b10" && (
@@ -145,7 +153,9 @@ export function PriorFields({ state, set, kind, kinds = null, onKind, trust = tr
 }
 
 // The charts a fit offers: the probability plot (a plain fit's), reliability, hazard.
-export function fitCharts(d, bayes) {
+// A constant rate with a prior has its rates side by side instead of a flat hazard, and opens on them.
+export function fitCharts(d, bayes, rates = null) {
+  if (rates) return [{ value: "rate", label: "Failure rate" }, { value: "sf", label: "Reliability" }];
   return [...(d?.plot && !bayes ? [{ value: "paper", label: "Probability plot" }] : []), { value: "sf", label: "Reliability" },
     ...(d?.curves?.hf ? [{ value: "hf", label: "Hazard" }] : [])];
 }
@@ -154,7 +164,7 @@ export function fitCharts(d, bayes) {
 //   d          the preview (fit_life.fit's or fit_dataset's result)
 //   priorKind  what the prior is (names the dashed curve)
 //   unit       the result's unit, lower case
-//   chart      "paper" | "sf" | "hf"; onChart (chart) => void
+//   chart      "paper" | "sf" | "hf" | "rate" (null: the first that says most); onChart (chart) => void
 //   download   the charts' download name
 //   age        the age typed; onAge (text) => void
 //   dataWords  where the data came from, for "How it was computed" ("this position's history")
@@ -171,9 +181,10 @@ export function FitOutcome({ d, priorKind, unit: u = "", chart, onChart, downloa
     ? <span className="text-muted sm wrap-anywhere" role="status">Calculating…</span>
     : askRefused ? <span className="field-error" role="alert">{askRefused}</span> : null);
   const bayes = d.method === "bayes";
-  const charts = fitCharts(d, bayes);
-  const shownChart = charts.some((c) => c.value === chart) ? chart : "sf";
   const priorName = priorKind === "class" ? "The class's own fit" : "The prior";
+  const rates = bayes ? ratesTogether(d, u, priorName) : null;
+  const charts = fitCharts(d, bayes, rates);
+  const shownChart = charts.some((c) => c.value === chart) ? chart : rates ? "rate" : "sf";
   const priorOf = (name) => {
     const b = (d.prior || []).find((x) => x.name === name);
     return b ? <Range p={b} /> : "—";
@@ -185,6 +196,8 @@ export function FitOutcome({ d, priorKind, unit: u = "", chart, onChart, downloa
       {charts.length > 1 && <SegmentedControl size="sm" label="What to plot" value={shownChart} onChange={onChart} options={charts} />}
       {shownChart === "paper" && d.plot ? (
         <ProbabilityPlot plot={d.plot} unit={u} download={`${download} — probability plot`} />
+      ) : shownChart === "rate" ? (
+        <PriorRateChart rates={rates} download={`${download} — failure rate`} />
       ) : d.curves?.x && (
         <Plot data={shownChart === "hf" ? [
           ...(d.curves.baseline_hf ? [{ x: d.curves.x, y: d.curves.baseline_hf, mode: "lines", line: { color: MUTED, width: 1.5, dash: "dash" },
@@ -217,6 +230,13 @@ export function FitOutcome({ d, priorKind, unit: u = "", chart, onChart, downloa
                 <td className="num"><Range p={p} /></td>
               </tr>
             ))}
+            {rates && hoursIn(u) && (
+              <tr>
+                <td>{rates.label}</td>
+                <td className="num">{rates.rows.find((r) => r.name === priorName)?.text || "—"}</td>
+                <td className="num">{rates.rows.at(-1).text}</td>
+              </tr>
+            )}
             {d.b10 && <tr><td>B10 life{u ? ` (${u})` : ""}</td>{bayes && <td className="num">{priorOf("B10")}</td>}<td className="num"><Range p={d.b10} /></td></tr>}
             {d.mean && <tr><td>Mean life{u ? ` (${u})` : ""}</td>{bayes && <td className="num">{priorOf("mean")}</td>}
               <td className="num"><Range p={d.mean} />{bayes && <span className="rw-sum text-muted xs"> posterior mean</span>}</td></tr>}

@@ -207,9 +207,9 @@ function phraseMeaning(v) {
 }
 
 // A time unit from a column name: "Operating Hours" → "Hours", "km" →
-// "Kilometres". The spellings match the Data step's unit suggestions.
+// "Kilometres". The spellings match the Data step's unit suggestions. "fh" is flight hours, "efh" an engine's.
 const UNIT_NAMES = [
-  [/\b(hours?|hrs?|hr|h)\b/i, "Hours"], [/\b(days?)\b/i, "Days"], [/\b(weeks?)\b/i, "Weeks"],
+  [/\b(hours?|hrs?|hr|h|fh|efh)\b/i, "Hours"], [/\b(days?)\b/i, "Days"], [/\b(weeks?)\b/i, "Weeks"],
   [/\b(months?)\b/i, "Months"], [/\b(years?|yrs?)\b/i, "Years"], [/\b(cycles?)\b/i, "Cycles"],
   [/\b(km|kms|kilomet(?:re|er)s?)\b/i, "Kilometres"], [/\b(miles?|mileage)\b/i, "Miles"],
   [/\b(minutes?|mins?)\b/i, "Minutes"], [/\b(operations?)\b/i, "Operations"], [/\b(starts?)\b/i, "Starts"],
@@ -218,6 +218,13 @@ const UNIT_NAMES = [
 export function guessUnit(name) {
   const w = words(name);
   return UNIT_NAMES.find(([re]) => re.test(w))?.[1] || "";
+}
+
+// The unit once another column holds the times: a unit guessed from the old column's name follows the new one's.
+// A name that says nothing ("at_removal") leaves the unit already known, still there to change, as does a unit typed.
+export function unitAfter(unit, oldName, newName) {
+  const named = guessUnit(newName);
+  return named && (!unit || unit === guessUnit(oldName)) ? named : unit;
 }
 
 // A cell that is a calendar time unit, in the unit picker's spelling ("hrs" →

@@ -440,7 +440,7 @@ can't fail in that phase: **Guaranteed working** in the phase pane), a phase's `
 block's `start_probability` (0–1, **Chance it starts**) and `dormancy` (0–1, **Ages while idle**), and a block's own `state: "working"` (it never fails at all: structure such as a
 frame or base, which then needs no model; `"failed"` pins it failed) on `change rbd_create`'s nodes or
 `change rbd_edit` `update_node` (`clear: ["state"]` unpins it). Usage counts are phase behaviour: a
-phase's `usage` (`{"starts": 84}`, `{"landings": 50}`) counts a two-clock block's second clock, or a life
+phase's `usage` (`{"starts": 72}`, `{"landings": 24}`) counts a two-clock block's second clock, or a life
 in landings, in that phase, and no block then needs a `usage_rate`. A block's own `usage_rate` only fills in
 a phase that counts none (with no rate, such a phase is refused, asking for its count: type 0 if it has
 none); the older `usage_rates` (`{block id: rate per
@@ -1079,17 +1079,17 @@ works in missions, RBD blocks, positions and forecasts the same way. None has co
 | `crow_amsaa`, `duane` | `alpha` (scale), `beta` (shape) | `horizon` (required: the time its curve runs to) | a repairable model |
 
 An RBD block takes a saved wear process with `model: {wear_model_id: …}`; `analyse rbd` then starts it from
-its measured wear with `current_state: {<block id>: {level: 9.6}}`. A two-clock block takes
+its measured wear with `current_state: {<block id>: {level: 2.1}}`. A two-clock block takes
 `{saved_model_id}` (plus `usage_rate`, the fallback for answers over time), and a mission phase's `usage`
-(`{"starts": 84}`) counts its starts there.
+(`{"starts": 72}`) counts its starts there.
 
 ```bash
-reliafy change model_save --name "Engine" --distribution weibull_two_clock --unit hours \
-    --params '[{"name":"alpha","value":8000},{"name":"beta","value":1.8},{"name":"k","value":3}]'
-reliafy change model_save --name "Liner wear" --distribution gamma_process --unit hours \
-    --params '[{"name":"alpha","value":0.004},{"name":"beta","value":4}]' --threshold 12 --measurement-unit mm
-reliafy change model_save --name "Compressor K-2" --distribution crow_amsaa --unit hours \
-    --params '[{"name":"alpha","value":502.1},{"name":"beta","value":1.272}]' --horizon 4000
+reliafy change model_save --name "Van engine" --distribution weibull_two_clock --unit hours \
+    --params '[{"name":"alpha","value":6500},{"name":"beta","value":2.1},{"name":"k","value":2}]'
+reliafy change model_save --name "Floor coating wear" --distribution gamma_process --unit years \
+    --params '[{"name":"alpha","value":1.5},{"name":"beta","value":6}]' --threshold 3 --measurement-unit mm
+reliafy change model_save --name "Dishwasher D-4" --distribution crow_amsaa --unit hours \
+    --params '[{"name":"alpha","value":310},{"name":"beta","value":1.15}]' --horizon 2500
 ```
 
 ---
@@ -1135,7 +1135,7 @@ reliafy push model.json
 reliafy upload bearings.xlsx --name Bearings
 reliafy upload --notation "120, 310, [400, 450], 1000+" --name Seals --unit hours   # a few lives typed in
 reliafy upload returns.csv --layout warranty --name Returns --unit months   # a warranty table (Nevada chart)
-reliafy upload replacements.csv --x-col fleet_hours --one-stream --record-end 216000   # no item column: one stream of events, record ending at 216000
+reliafy upload replacements.csv --x-col fleet_hours --one-stream --record-end 90000   # no item column: one stream of events, record ending at 90000
 reliafy import rbd plant.xml
 reliafy import rcm fmea.csv --position POSITION_ID --dry-run   # preview, then again without --dry-run
 reliafy change model_fit_degradation --name "Liner wear" --dataset-id DATASET_ID \

@@ -39,6 +39,7 @@ def _model_summary(doc, ctx: AccessCtx, n_items: int = 0) -> dict:
         "threshold": results.get("threshold"),
         "n_units": results.get("n_units"),
         "unit": results.get("unit", ""),
+        "time_zero": degradation_service.time_zero(doc),
         "measurement_unit": results.get("measurement_unit", ""),
         "n_items": n_items,
         "dataset_id": doc.dataset_id,
@@ -373,13 +374,40 @@ def reliability(
     return JSONResponse(content=degradation_fit._json_safe(curves))
 
 
+@router.get("/degradation/models/{model_id}/reached")
+def reached(
+    model_id: str, by: float, session=Depends(get_session), ctx: AccessCtx = Depends(get_access),
+) -> JSONResponse:
+    """The chance each item the model was fitted to has reached the threshold by the time ``by`` (in the
+    model's unit), and that at least one has: ``{by, items: [{id, chance}], any}``."""
+    from backend import degradation as degradation_fit
+
+    doc, _ = access_service.fetch_readable(session, "degradation_models", DegradationModelDoc, model_id, ctx)
+    if doc is None or doc.id in ctx.hidden:
+        return JSONResponse(status_code=404, content={"detail": "Model not found."})
+    if degradation_fit.is_process(doc.results or {}):
+        return JSONResponse(status_code=422, content={"detail": "A wear process has no path for each item."})
+    live = degradation_service.get_live_model(session, model_id, [*ctx.read_owners, doc.owner_id])
+    if live is None:
+        return JSONResponse(status_code=404, content={"detail": "Model not found."})
+    try:
+        return JSONResponse(content=degradation_fit._json_safe(degradation_fit.reached_by(live, by)))
+    except FitError as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+
+
 @router.patch("/degradation/models/{model_id}")
 def rename_model(
     model_id: str,
-    name: str = Body(..., embed=True),
+    name: str | None = Body(default=None, embed=True),
+    time_zero: str | None = Body(default=None, embed=True),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
+    """Rename a model (``name``), or give the day every item's times count from (``time_zero``, an ISO day;
+    "" for none) so its times can be read as dates."""
+    if name is None and time_zero is None:
+        return JSONResponse(status_code=422, content={"detail": "Give a name or a time_zero."})
     existing, _ = access_service.fetch_readable(session, "degradation_models", DegradationModelDoc, model_id, ctx)
     if existing is not None:
         denial = access_service.write_denial(ctx, existing.owner_id)
@@ -387,9 +415,11 @@ def rename_model(
             status, payload = denial
             return JSONResponse(status_code=status, content=payload)
     try:
-        doc = degradation_service.rename_model(session, model_id, name, ctx.write_owner)
+        doc = degradation_service.update_model(session, model_id, ctx.write_owner, name=name, zero=time_zero)
     except degradation_service.ModelNotFound:
         return JSONResponse(status_code=404, content={"detail": "Model not found."})
+    except FitError as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
     return JSONResponse(content=_model_summary(doc, ctx))
 
 

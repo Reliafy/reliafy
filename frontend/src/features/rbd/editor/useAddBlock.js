@@ -4,16 +4,19 @@
 import { useCallback, useMemo, useRef } from "react";
 import {
   addParallelPair, allInstant, blockName, clearSpot, copyForAlongside, gatherable, inPlaceItems, insertAfter,
-  insertAlongside, insertOnEdge, splitIdentical, unwiredBlocks, voteFedBy, wireNewBlock, wrapInStandby,
+  insertAlongside, insertOnEdge, nextLabel, splitIdentical, unwiredBlocks, voteFedBy, wireNewBlock, wrapInStandby,
 } from "../../../rbdBuilderOps.js";
 import { makeRepeat } from "../../../rbdRepeats.js";
 import { BESIDE_HINT, EDGE_OPTIONS, HORIZONTAL, WIRING_HINT } from "./constants.js";
 
 // ``placeNewRef`` and ``placeVoteRef`` are given the current placeNew and placeVote each render: the
-// dialogs' answers add through them (useBlockDialogs). ``clickOrder``: the order the selection was clicked in (useConnectBlocks).
+// dialogs' answers add through them (useBlockDialogs). ``openLife(id)``: the block's own dialog, opened as an
+// empty component goes in, since it needs a name and a life before anything can be calculated (Escape
+// leaves it empty, for a sketch). ``clickOrder``: the order the selection was clicked in (useConnectBlocks).
 export default function useAddBlock({
   wrapper, screenToFlowPosition, nodes, edges, setNodes, setEdges, repairable, network, idRef, newId,
   fitWhenMeasured, setConnectHint, dropBlock, makeBlock, placeNewRef, placeVoteRef, clickOrder, setCcfGroups, inView = (list) => list,
+  openLife,
 }) {
   // "+ Add block" (#299): the block lands in the middle of the canvas in view,
   // a step down and right of the last one so a few in a row don't stack.
@@ -83,7 +86,8 @@ export default function useAddBlock({
         : key === "alongside" ? `Added ${block.data.label}, a copy of ${name(choice.ids[0])}, in parallel: a separate unit. The same unit drawn twice? Use Repeat it elsewhere.`
         : `Added ${block.data.label} beside the ${choice.ids.length} selected blocks, in parallel.`
     );
-  }, [nodes, edges, repairable, network, newId, setNodes, setEdges, fitWhenMeasured, idRef, setConnectHint]);
+    if (!copy) openLife(block.id);
+  }, [nodes, edges, repairable, network, newId, setNodes, setEdges, fitWhenMeasured, idRef, setConnectHint, openLife]);
 
   // "+ Add block > Parallel" on a repairable diagram: a block for n identical units can't go there
   // (each unit is repaired on its own), so two components side by side through a junction, each
@@ -127,7 +131,7 @@ export default function useAddBlock({
       out.how === "branches" ? `Added ${label} with the ${out.count} selected blocks wired into it, side by side.`
         : out.how === "after" ? `Added ${label} after ${name2(out.target)}, in series. ${BESIDE_HINT}`
         : out.how === "split" ? `Added ${label} on the line, in series.`
-        : out.how === "first" ? `Added ${label} between Input and Output, in series.`
+        : out.how === "first" ? `Added ${label} between Input and Output.`
         : `Added ${label} last in series, before Output. Select a block or a line first to put it elsewhere.`
     );
   }, [nodes, edges, dropBlock, centrePos, setNodes, setEdges, fitWhenMeasured, setConnectHint]);
@@ -158,7 +162,8 @@ export default function useAddBlock({
     ? wrapInStandby({ nodes, edges }, gathering, { id: "probe", type: "standby", data: {}, position: { x: 0, y: 0 } })
     : null;
   const addStandbyFromMenu = useCallback(() => {
-    const block = makeBlock("standby");
+    const made = makeBlock("standby");
+    const block = { ...made, data: { ...made.data, label: nextLabel(nodes, made.data.label) } };
     // The duty unit is the one clicked first, when they were clicked one at a time.
     const order = clickOrder.current;
     const ids = gathering && order.ordered && order.ids.length === gathering.length
@@ -189,7 +194,8 @@ export default function useAddBlock({
       position: { x: 0, y: 0 },
       ...HORIZONTAL,
     });
-  }, [nodes, repairable, placeNew, idRef]);
+    openLife(`c${n}`);
+  }, [nodes, repairable, placeNew, idRef, openLife]);
 
   return {
     inPlace, gathering, unwired, addInPlace, addPairFromMenu, placeNew, standbyWraps, addStandbyFromMenu,

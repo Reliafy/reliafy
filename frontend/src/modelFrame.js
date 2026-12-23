@@ -221,7 +221,7 @@ function shapeWords(result) {
   const beta = (result.params || []).find((p) => p.name === "beta");
   if (String(result.distribution_id) !== "weibull" || !beta) return null;
   const lv = intervalLevel(result);
-  return `β ${formatBound(beta.value, { lower: beta.ci?.[0], upper: beta.ci?.[1] }, { level: lv.pct, form: "sentence", fmt: shape3, credible: lv.credible })}`;
+  return `shape β ${formatBound(beta.value, { lower: beta.ci?.[0], upper: beta.ci?.[1] }, { level: lv.pct, form: "sentence", fmt: shape3, credible: lv.credible })}`;
 }
 
 // A constant rate as the trade quotes it, with its interval: "1,209 FIT (677.9 to 2,001, 90% two-sided)", or per
@@ -253,10 +253,36 @@ export function groupTestWords(g) {
   return `log-rank test ${p}`;
 }
 
+// A phrase of the answer line as its figure and what goes with it, so the figure can lead:
+// "B10 582 hours (at least 467, 90% one-sided)" is ["B10 582 hours", "at least 467, 90% one-sided", ""].
+// null for a phrase with no figure before a bracket, or with several brackets.
+export function answerFigure(part) {
+  const m = /^([^()]*\d[^()]*) \(([^()]+)\)([^()]*)$/.exec(String(part ?? ""));
+  return m ? [m[1], m[2], m[3]] : null;
+}
+
+// The same phrases for a page someone was sent: the lives as tiles named in words, for a reader who doesn't know
+// "B10", and what's left for the line under them. { stats: [{ label, value, hint }], rest: [phrase] }.
+const IN_WORDS = [
+  { start: /^B10 (?=\d)/, label: "1 in 10 failed by (B10 life)" },
+  { start: /^mean (?=\d)/, label: "Average life (mean)" },
+];
+export function sharedFigures(parts) {
+  const stats = [], rest = [];
+  for (const p of (parts || []).filter(Boolean)) {
+    const [figure, hint, after] = answerFigure(p) || [String(p), null, ""];
+    const words = IN_WORDS.find((w) => w.start.test(figure));
+    if (words) stats.push({ label: words.label, value: figure.replace(words.start, ""), hint: hint ? `${hint}${after}` : null });
+    else rest.push(p);
+  }
+  return { stats, rest };
+}
+
 // The three or four numbers that answer "what does this model say?", as
 // short phrases for the line under the model's name. ``saved`` (a phrase,
-// e.g. "saved 3 min ago") ends it.
-export function answerParts(result, { split = null, saved = null } = {}) {
+// e.g. "saved 3 min ago") ends it. ``ranked`` ({ rows, labels, col }): what a condition and life model's
+// table ranks by now, where that isn't the stretch it opens on.
+export function answerParts(result, { split = null, saved = null, ranked = null } = {}) {
   const r = result || {};
   const parts = [];
   const add = (p) => p && parts.push(p);
@@ -303,9 +329,9 @@ export function answerParts(result, { split = null, saved = null } = {}) {
       add(r.n_readings != null && `${formatCount(Number(r.n_readings))} readings of ${r.marker || "the reading"}`);
       add(r.link && r.link !== "value" && `risk follows its ${String(r.link_label || "rate of change").toLowerCase()}`);
       // The horizon and order the Risk now table ranks by (rankColumn), in its words: "> 99.9%", never "100%".
-      const labels = r.horizons?.labels || [];
-      const scored = (r.risk || []).filter((x) => x.risk);
-      const col = rankColumn(scored, labels);
+      const labels = ranked?.labels || r.horizons?.labels || [];
+      const scored = ((ranked ? ranked.rows : r.risk) || []).filter((x) => x.risk);
+      const col = ranked ? ranked.col : rankColumn(scored, labels);
       const top = sortRiskRows(scored, col)[0];
       if (top && labels[col]) add(`highest risk: unit ${top.id}, ${riskText(top.risk?.[col])} in the next ${labels[col]}`);
       add(r.fit_ok === false && "fit not verified");

@@ -277,6 +277,11 @@ const firstFew = (names) => {
   return all.length > 4 ? `${all.slice(0, 3).join(", ")} and ${formatCount(all.length - 3)} more` : names;
 };
 // The library's usual phrases, each in the reader's words; a reason may join several.
+const AT_EACH_MOMENT = { // what the long run is averaged over (averagedOver), in place of LONG_RUN's words
+  tests: "The diagram worked out from each block's chance of being up at each moment of the proof-test cycle, then averaged over the cycle",
+  calendar: "The diagram worked out from each block's chance of being up at each moment of the replacement calendar, then averaged over it",
+};
+const LONG_RUN = /The structure function over the components' long-run availabilities, exactly/;
 const PHRASES = [
   [/A structure that is not a series follows .* as phases, and the chain of components \[(.*?)\] would have more than the ([\d,]+) states it is followed over(?: \(about [\d,]+\))?/,
     (_, names, most) => `${firstFew(names)} back each other up, and following their lives and repairs exactly takes more than ${most} combinations, too many to work out. The simulation gives it`],
@@ -284,8 +289,7 @@ const PHRASES = [
     "and the exact long-run figures need every combination of blocks up, down and waiting: here there are more than $1, too many to work out. The simulation gives them."],
   [/Its Markov chain has more than the ([\d,]+) states it is (?:solved for|followed over)/,
     "There are more than $1 combinations of blocks up and down, too many for the exact chance. The simulation gives it"],
-  [/The structure function over the components' long-run availabilities, exactly/,
-    "The diagram worked out from each block's long-run availability"],
+  [LONG_RUN, "The diagram worked out from each block's long-run availability"],
   [/, and over each common-cause group's members' joint states \(a Markov chain\)/,
     ", with each common-cause group's blocks also failing together"],
   [/Each component's renewal equation solved on a grid \(to about 1e-7\), and the system exactly at its components' availabilities at each time/,
@@ -300,8 +304,12 @@ const PHRASES = [
 // A sentence that names a Python call ("Estimate it with method='simulate'.") says nothing here.
 const CALLS = /\w\([^)\s]*\)|\w='/;
 const said = (text) => text.split(/(?<=\.)\s+/).filter((s) => !CALLS.test(s)).join(" ");
-export function plainWhy(reason) {
-  const plain = PHRASES.reduce((text, [re, words]) => text.replace(re, words), reason || "");
+// What a result's exact long-run values are averaged over: "tests", "calendar" or null. A result saved before it
+// was kept says it by its proof-tested blocks.
+export const averagedOver = (result) => result?.long_run_method?.averaged_over
+  || (result?.safety?.proof_tested_blocks > 0 ? "tests" : null);
+export function plainWhy(reason, over = null) {
+  const plain = PHRASES.reduce((text, [re, words]) => text.replace(re, (re === LONG_RUN && AT_EACH_MOMENT[over]) || words), reason || "");
   return said(plain).replace(/\bcomponent(s?)\b/g, "block$1").replace(/\bComponent(s?)\b/g, "Block$1");
 }
 
@@ -326,6 +334,7 @@ export function crewWork(crews, unit) {
   };
 }
 
-export function routeLine(key, r = {}) {
-  return { figure: FIGURES[key] || key.replace(/_/g, " "), how: HOW[r.route] || r.route, why: plainWhy(r.reason) };
+// ``over``: what the long run is averaged over (averagedOver); the other figures' reasons don't change with it.
+export function routeLine(key, r = {}, over = null) {
+  return { figure: FIGURES[key] || key.replace(/_/g, " "), how: HOW[r.route] || r.route, why: plainWhy(r.reason, over) };
 }

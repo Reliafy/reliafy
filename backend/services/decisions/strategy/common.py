@@ -50,6 +50,20 @@ def fmt_about(value) -> str:
     return fmt_num(float(f"{float(value):.3g}"))
 
 
+def fmt_needed(value) -> str:
+    """A test time that has to be run, for a list row: 4 significant figures, rounded up, as the result page
+    shows it (``REQUIRED`` in DemoTestResult.jsx). A test run a little short of it doesn't show the target."""
+    v = float(value)
+    if not 1e-3 <= v < 1e7:
+        return fmt_num(v)
+    places = 3 - math.floor(math.log10(v))
+    x = v * 10.0**places
+    near = round(x)
+    up = (near if abs(x - near) < 1e-9 * x else math.ceil(x)) / 10.0**places
+    text = f"{up:,.{max(places, 0)}f}"
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
 def _plain(value: float, sig: int = 3) -> str:
     """A number in plain figures at any size, never scientific notation: 2.01e-7 → "0.000000201",
     50000 → "50,000"."""

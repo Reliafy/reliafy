@@ -20,19 +20,16 @@
 }
 .model-frame > .page-header { flex: none; }
 .model-frame .mf-header .title-row h1 { font-size: var(--fs-24); line-height: var(--lh-24); }
-.mf-answer {
+p.mf-answer {
   margin: var(--space-1) 0 0;
+  gap: var(--space-1) var(--space-5);
   max-width: none;
   font-size: var(--fs-14);
   line-height: var(--lh-14);
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
-.mf-answer .mf-sep { color: var(--text-disabled); }
-.mf-answer-part { white-space: nowrap; }
-@media (max-width: 720px) {
-  .mf-answer-part { white-space: normal; }
-}
+.mf-answer-part b { font-weight: 600; }
 
 /* What the page holds under its header: the tab row on the page, then the
    tab's body in its card (Tabs.md, "Where tabs go"). */

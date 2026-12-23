@@ -165,11 +165,13 @@ for (const width of [1440, 400]) {
     await page.setViewportSize({ width, height: 900 });
     await open(page, `/forecasts/spares?from=position%3A${top.id}&root=${top.id}`);
     const hold = page.locator(".ft-hold");
-    await expect(hold).toContainText(`4 positions: Pulley bearing ${tag}`, { timeout: 30_000 });
+    // Named as the storeroom would, how many positions have it and its life model beside it.
+    await expect(hold).toContainText(`Pulley bearing ${tag}`, { timeout: 30_000 });
+    await expect(hold).toContainText("4 positions · ");
     await expect(hold).toContainText("For 12 months");
     for (const label of ["Hold", "Chance of enough", "With one fewer", "Failures expected"]) await expect(hold.getByText(label, { exact: true })).toBeVisible();
-    // The stock to hold comes before the lines it adds up from.
-    expect((await hold.boundingBox()).y).toBeLessThan((await page.locator(".ft-lines").boundingBox()).y);
+    // The stock to hold comes before the use it's read from.
+    expect((await hold.boundingBox()).y).toBeLessThan((await page.getByText(/Nothing here is written back/).boundingBox()).y);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     // Nothing here has hours, costs or tasks: no columns of gaps for them.
     await expect(page.locator(".ft-lines").getByRole("columnheader")).toHaveText(["Task or failure", "Times", "Spares", "How it's counted"]);
@@ -183,13 +185,13 @@ for (const width of [1440, 400]) {
     await hold.getByRole("button", { name: "Calculate" }).click();
     await expect(hold).toContainText("For 14 weeks", { timeout: 30_000 });
     await expect(hold.locator(".is-stale")).toHaveCount(0);
-    await expect(hold.getByRole("img", { name: /^The chance of enough over 14 weeks for each number held/ })).toBeVisible();
+    await expect(hold.getByRole("img", { name: "Chance of running out over 14 weeks, by how many are held" })).toBeVisible();
     await expect(page.getByLabel("Next", { exact: true })).toHaveValue("12");
     await hold.getByRole("button", { name: "Use the page's window" }).click();
     await expect(hold).toContainText("For 12 months");
     await page.getByLabel("Next", { exact: true }).fill("10");
     await expect(hold).toContainText("For 10 months", { timeout: 30_000 });
-    await expect(page.getByText(/counted at 24 h a day: no duty or hours counter is set/)).toBeVisible();
+    await expect(page.getByText(/counted at 24 h a day: no duty is set/)).toBeVisible();
     await page.getByRole("link", { name: "Set a duty in Operations" }).click();
     await expect(page.getByText("No operating plan here or above it.")).toBeVisible({ timeout: 20_000 });
     await page.goBack();

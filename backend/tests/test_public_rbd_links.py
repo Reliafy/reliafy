@@ -246,11 +246,6 @@ def test_rbd_link_reads_r_at_the_owners_calculated_time(client):
     # which renders the same payload) reads R(t) there, not at the middle of the axis.
     client.act_as(A)
     rbd_id = _save_rbd(client)
-    token = _link_rbd(client, rbd_id)
-    client.act_as(None)
-    assert client.get(f"/api/public/{token}").json()["artifact"]["evaluated_at"] is None  # none kept yet
-
-    client.act_as(A)
     assert client.get(f"/api/rbds/{rbd_id}").json()["calc_time"] is None
     r = client.post("/api/rbds/analyze", json={"graph": _rbd_graph(), "rbd_id": rbd_id, "evaluate_at": 400})
     assert r.status_code == 200, r.text
@@ -260,6 +255,7 @@ def test_rbd_link_reads_r_at_the_owners_calculated_time(client):
     other = _rbd_graph()
     other["nodes"][2]["data"]["model"]["params"][0]["value"] = 5000
     assert client.post("/api/rbds/analyze", json={"graph": other, "rbd_id": rbd_id, "evaluate_at": 9}).status_code == 200
+    token = _link_rbd(client, rbd_id)
     client.act_as(None)
     a = client.get(f"/api/public/{token}").json()["artifact"]
     assert a["evaluated_at"] == 400
@@ -273,11 +269,11 @@ def test_rbd_link_keeps_the_typed_time_when_reopened_and_calculated_with_no_time
     # with "Running time" left automatic) sends no time. The shared page stays at 4,000 h, band and all.
     client.act_as(A)
     rbd_id = _save_rbd(client)
-    token = _link_rbd(client, rbd_id)
     band = {"level": 0.9, "b_lives": [1, 10, 50], "times": None}
     r = client.post("/api/rbds/analyze", json={"graph": _rbd_graph(), "rbd_id": rbd_id, "evaluate_at": 4000,
                                                "band": band})
     assert r.status_code == 200, r.text
+    token = _link_rbd(client, rbd_id)
     client.act_as(None)
     before = client.get(f"/api/public/{token}").json()["artifact"]
     assert before["evaluated_at"] == 4000
@@ -300,13 +296,10 @@ def test_rbd_save_keeps_a_calculation_made_just_before_it(client):
     first = _rbd_graph()
     first["nodes"][2]["data"]["model"]["params"][0]["value"] = 5000
     rbd_id = _save_rbd(client, graph=first)
-    token = _link_rbd(client, rbd_id)
     assert client.post("/api/rbds/analyze", json={"graph": _rbd_graph(), "rbd_id": rbd_id,
                                                   "evaluate_at": 4000}).status_code == 200
-    client.act_as(None)
-    assert client.get(f"/api/public/{token}").json()["artifact"]["evaluated_at"] is None  # not the saved one
+    assert client.get(f"/api/rbds/{rbd_id}/calc").json()["evaluate_at"] is None  # not the saved one
 
-    client.act_as(A)
     r = client.post("/api/rbds", json={"name": "Cooling loop", "graph": _rbd_graph(), "id": rbd_id,
                                        "calc": {"evaluate_at": 4000, "band": {"level": 0.9, "b_lives": [10]}}})
     assert r.status_code == 200, r.text
@@ -314,6 +307,7 @@ def test_rbd_save_keeps_a_calculation_made_just_before_it(client):
     for calc in ({"evaluate_at": None}, {"evaluate_at": "soon"}, {"evaluate_at": -3}):
         assert client.post("/api/rbds", json={"name": "Cooling loop", "graph": _rbd_graph(), "id": rbd_id,
                                               "calc": calc}).status_code == 200
+    token = _link_rbd(client, rbd_id)
     client.act_as(None)
     assert client.get(f"/api/public/{token}").json()["artifact"]["evaluated_at"] == 4000
 
@@ -342,38 +336,77 @@ def _r_cooling_loop(t):
     return math.exp(-((t / 2000.0) ** 1.6)) * (1.0 - (1.0 - pump) ** 2)
 
 
-def test_a_later_calculate_never_moves_what_a_shared_report_shows(client):
-    # MGR-J11: the evidence was kept at 400 h; a later Calculate at another time (an unsaved look, by
-    # anyone who may edit it) used to move the shared report there silently. Now only "Use for shared
-    # pages and reports" (or a save) moves it, and it says who did.
+def _calculate(client, rbd_id, at):
+    r = client.post("/api/rbds/analyze", json={"graph": _rbd_graph(), "rbd_id": rbd_id, "evaluate_at": at})
+    assert r.status_code == 200, r.text
+
+
+def _shown_at(client, token):
+    client.act_as(None)
+    artifact = client.get(f"/api/public/{token}").json()["artifact"]
+    client.act_as(A)
+    return artifact["evaluated_at"], artifact["analysis"]["importance"]["reliability"]
+
+
+def test_a_later_calculate_never_moves_what_a_shared_page_shows(client):
+    # The evidence was kept at 400 h; a later Calculate at another time (a look, by anyone who may edit
+    # it) mustn't move the shared page. Only "Show … on shared pages" does, and it says who did.
     client.act_as(A)
     rbd_id = _save_rbd(client)
+    _calculate(client, rbd_id, 400)
     token = _link_rbd(client, rbd_id)
-    assert client.post("/api/rbds/analyze", json={"graph": _rbd_graph(), "rbd_id": rbd_id,
-                                                  "evaluate_at": 400}).status_code == 200
-    assert client.post("/api/rbds/analyze", json={"graph": _rbd_graph(), "rbd_id": rbd_id,
-                                                  "evaluate_at": 9000}).status_code == 200
-    client.act_as(None)
-    a = client.get(f"/api/public/{token}").json()["artifact"]
-    assert a["evaluated_at"] == 400
+    _calculate(client, rbd_id, 9000)
+    at, r = _shown_at(client, token)
     # Hand: R(400) = e^-(0.2^1.6) x (1 - (1 - e^-((400/900)^1.4))^2) = 0.92300.
-    assert abs(a["analysis"]["importance"]["reliability"] - _r_cooling_loop(400)) < 1e-9
+    assert at == 400 and abs(r - _r_cooling_loop(400)) < 1e-9
 
-    client.act_as(A)
     kept = client.get(f"/api/rbds/{rbd_id}/calc").json()
     assert kept["evaluate_at"] == 400 and kept["set_by"] == "Alice" and kept["set_at"]
+    assert kept["shared"] == {"links": 1, "reports": 0}
     r = client.put(f"/api/rbds/{rbd_id}/calc", json={"evaluate_at": 2000})
     assert r.status_code == 200, r.text
     assert r.json()["evaluate_at"] == 2000 and r.json()["set_by"] == "Alice"
+    assert r.json()["shared"] == {"links": 1, "reports": 0}
     assert client.put(f"/api/rbds/{rbd_id}/calc", json={"evaluate_at": -1}).status_code == 422
-    client.act_as(None)
-    a = client.get(f"/api/public/{token}").json()["artifact"]
-    assert a["evaluated_at"] == 2000
-    assert abs(a["analysis"]["importance"]["reliability"] - _r_cooling_loop(2000)) < 1e-9
+    at, r = _shown_at(client, token)
+    assert at == 2000 and abs(r - _r_cooling_loop(2000)) < 1e-9
 
     # Someone who can't edit it can't move it.
     client.act_as(B)
     assert client.put(f"/api/rbds/{rbd_id}/calc", json={"evaluate_at": 5}).status_code in (403, 404)
+
+
+def test_calculating_or_saving_never_changes_a_page_somebody_has(client):
+    # A link made before any time was chosen: the first typed Calculate, or a save carrying the time of the
+    # last one, changed what its reader saw with nothing said first.
+    client.act_as(A)
+    rbd_id = _save_rbd(client)
+    token = _link_rbd(client, rbd_id)
+    before = _shown_at(client, token)
+    assert before[0] is None
+    _calculate(client, rbd_id, 400)
+    saved = client.post("/api/rbds", json={"name": "Cooling loop", "graph": _rbd_graph(), "id": rbd_id, "calc": {"evaluate_at": 400}})
+    assert saved.status_code == 200, saved.text
+    assert _shown_at(client, token) == before
+    # With the link gone, nobody is reading it: a Calculate keeps its time again.
+    assert client.delete(f"/api/public-links/{token}").status_code == 200
+    _calculate(client, rbd_id, 400)
+    assert client.get(f"/api/rbds/{rbd_id}/calc").json()["evaluate_at"] == 400
+
+
+def test_a_diagram_in_a_report_keeps_its_time_too(client):
+    client.act_as(A)
+    rbd_id = _save_rbd(client)
+    _calculate(client, rbd_id, 400)
+    section = {"collection": "rbds", "artifact_id": rbd_id}
+    report = client.post("/api/reports", json={"title": "Own time", "sections": [{**section, "at": 900}]}).json()
+    shared = lambda: client.get(f"/api/rbds/{rbd_id}/calc").json()["shared"]  # noqa: E731
+    assert shared() == {"links": 0, "reports": 0}  # that section doesn't follow the diagram's time
+    assert client.put(f"/api/reports/{report['id']}", json={"title": "The diagram's", "sections": [section]}).status_code == 200
+    assert shared() == {"links": 0, "reports": 1}
+    client.post("/api/rbds", json={"name": "Cooling loop", "graph": _rbd_graph(), "id": rbd_id, "calc": {"evaluate_at": 9000}})
+    (shown,) = client.get(f"/api/reports/{report['id']}/view").json()["sections"]
+    assert shown["artifact"]["evaluated_at"] == 400
 
 
 def test_rbd_repairable_link_reads_a_simulation_run_over_a_chosen_window(client, monkeypatch):

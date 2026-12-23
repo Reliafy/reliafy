@@ -671,13 +671,14 @@ export function ForecastCard({ name, label = name, show = "all", note = null, re
   const [periods, setPeriods] = useState(12);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const [noModel, setNoModel] = useState(false); // refused, not failed: the class has nothing to forecast from
   const [allRisk, setAllRisk] = useState(false);
   // The spares' stock levels (#31): a service level for every part, and how often stock is checked.
   const [stocking, setStocking] = useState({ serviceLevel: "", reviewDays: "" });
   const load = useCallback(() => {
     setError(null);
     getClassForecast(name, { period, periods, ...stocking })
-      .then(setData).catch((e) => { setData(null); setError(e.message); });
+      .then(setData).catch((e) => { setData(null); setError(e.message); setNoModel(e.status >= 400 && e.status < 500); });
   }, [name, period, periods, stocking]);
   useEffect(() => { load(); }, [name, stocking]);  // eslint-disable-line react-hooks/exhaustive-deps
   const most = FORECAST_PERIODS.find((p) => p.id === period)?.most || 120;
@@ -697,7 +698,8 @@ export function ForecastCard({ name, label = name, show = "all", note = null, re
                        onUnitChange={(v) => { setPeriod(v); setPeriods({ month: 12, quarter: 4, year: 3 }[v]); }} />
         <button className="secondary" onClick={load}>Forecast</button>
       </div>
-      {error && <Callout tone="danger">{error}</Callout>}
+      {/* No model to forecast from isn't a failure where there's somewhere else to go: said plainly, with the way there. */}
+      {error && <Callout tone={refused && noModel ? "info" : "danger"}>{error}</Callout>}
       {error && refused}
       {data === null && !error && <Loading inline as="p" label="Calculating…" />}
       {/* Fitted on other records than today's: said beside every number it feeds (never refitted for them). */}

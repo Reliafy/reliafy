@@ -42,8 +42,8 @@ test("storage cap reached: only at or past the plan's cap", async () => {
 test("the Free plan's last place is said before it's taken", async () => {
   const { lastPlaceNote } = await import("./plan.js");
   const free = (used, cap = 1) => ({ billing_enabled: true, plan: "free", admin: false, plan_caps: { rbds: cap }, usage: { rbds: used } });
-  assert.equal(lastPlaceNote(free(0), "rbds"), "The Free plan keeps 1 RBD: this one. Delete it or go Pro to save another.");
-  assert.equal(lastPlaceNote(free(2, 3), "rbds"), "The Free plan keeps 3 RBDs, and this is the last of them. Delete one or go Pro to save another.");
+  assert.equal(lastPlaceNote(free(0), "rbds"), "You can save this one. The Free plan keeps 1 RBD: for another, delete it or go Pro.");
+  assert.equal(lastPlaceNote(free(2, 3), "rbds"), "You can save this one, the last of the 3 RBDs the Free plan keeps. For another, delete one or go Pro.");
   assert.equal(lastPlaceNote(free(1), "rbds"), null);
   assert.equal(lastPlaceNote(free(1, 3), "rbds"), null);
   assert.equal(lastPlaceNote({ ...free(0), plan_caps: null }, "rbds"), null);

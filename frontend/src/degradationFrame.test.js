@@ -3,9 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   processBLife, processLabel,
-  bLives, bandLevel, bandWords, crossingCsvRows, degradationAnswer, degradationTabs, hasResiduals, itemsWords, leftOutWords, lowerBoundWords, meanAnswer,
+  bLives, bandLevel, bandWords, chanceText, crossingCsvRows, degradationAnswer, degradationTabs, hasResiduals, itemsWords, leftOutWords, lowerBoundWords, meanAnswer,
   lifeBoundLevel, oneSidedLevel,
-  pathParams, pathRanking, reliabilityAt, resolveDegradationTab, routesCheck, scatterCheck, timeAtReliability, crossingRows, notHeading, pathChosenText
+  pathParams, pathRanking, reliabilityAt, resolveDegradationTab, routesCheck, scatterCheck, timeAtReliability, crossingRows, notHeading, pathChosenText, rateAtLast, rateUnit
 } from "./degradationFrame.js";
 
 // A straight-line curve from 1 at t = 0 to 0 at t = 1000, with a band 0.1
@@ -101,6 +101,7 @@ test("the answer line: the path, the life, B10 with its band, the mean and the d
   const parts = degradationAnswer(results, { saved: "saved just now" });
   assert.deepEqual(parts, [
     "Linear path to 8 mm",
+    "first item, A: 800 hours",
     "Weibull life",
     "a new item's B10 100 hours (at least 0, 95% one-sided)",
     "mean 5,960 hours",
@@ -114,8 +115,8 @@ test("the answer line: the path, the life, B10 with its band, the mean and the d
   assert.equal(meanAnswer(noMean).kind, "none");
   // SurPyval warned the between-unit covariance is on its boundary (CMA-J08): B10's bound is marked.
   const clipped = degradationAnswer({ ...results, bounds_caveat: "…" });
-  assert.equal(clipped[3], "life bounds unreliable: the readings scatter too much");
-  assert.equal(clipped[2], "a new item's B10 100 hours (at least 0, 95% one-sided)");
+  assert.equal(clipped[4], "life bounds unreliable: the readings scatter too much");
+  assert.equal(clipped[3], "a new item's B10 100 hours (at least 0, 95% one-sided)");
 });
 
 test("the life-bound caveat sits beside every life bound on the page (CMA-J08)", async () => {
@@ -245,11 +246,11 @@ test("the Model characteristics tab shows no two-sided B-life band", async () =>
 
 test("the two crossing figures say what each is based on (CMA-J01)", async () => {
   const { readFileSync } = await import("node:fs");
-  const view = readFileSync(new URL("./components/DegradationResultView.jsx", import.meta.url), "utf8");
+  const view = readFileSync(new URL("./components/DegradationCrossings.jsx", import.meta.url), "utf8");
   const tracking = readFileSync(new URL("./views/StrategyTracking.jsx", import.meta.url), "utf8");
-  assert.match(view, />Best estimate<\/th>.*>At least \(90%\)<\/th>/);
-  assert.match(view, />Its own line<\/th>/);
-  assert.match(view, /The own line is where the "\s*\+ "item's fitted line alone reaches the threshold/);
+  assert.match(view, />Best estimate <ColumnTip about="Best estimate">\{BEST\}<.*>At least \(90%\)<\/th>/);
+  assert.match(view, />Its own line <ColumnTip about="Its own line">\{OWN\}</);
+  assert.match(view, /Where the item's fitted line alone reaches the threshold/);
   assert.match(tracking, /\{TRACKED_BASIS\}/);
   assert.match(tracking, /readings registered here, starting from the spread of the model's/);
 });
@@ -265,14 +266,41 @@ test("each item's time to the threshold, soonest first, with its lower bound; on
   assert.match(pathChosenText({ path_choice: { too_few: 2 }, path_selection: null }), /^the only shape two readings an item can settle/);
 });
 
+test("the items' own first date comes before a new item's life", () => {
+  const r = { ...results, units: [{ ...unit("SP-28"), ahead: { time: 19.03, lower: 18.4, level: 0.9 } }, { ...unit("SP-24"), ahead: { time: 17.49, lower: 17.01, level: 0.9 } }], unit: "Years" };
+  assert.equal(degradationAnswer(r)[1], "first item, SP-24: 17.5 years (at least 17, 90% one-sided)");
+  assert.equal(degradationAnswer(r, { timeZero: "2012-01-01" })[1], "first item, SP-24: 17.5 years (at least 17, 90% one-sided), Jun 2029");
+});
+
+test("a chance is shown by one rule, and no finer than it was drawn", () => {
+  assert.deepEqual([null, 0, 0.0022, 0.0131, 0.413, 0.9985, 0.9991, 0.9996, 1].map(chanceText),
+    ["—", "< 0.1%", "0.22%", "1.3%", "41.3%", "99.9%", "99.9%", "> 99.9%", "> 99.9%"]);
+});
+
+test("an item's rate is its own line's slope at its last reading", () => {
+  assert.equal(rateAtLast({ scatter: { x: [4, 12] }, line: { x: [4, 8, 12, 16], y: [12, 11, 10, 9] } }), -0.25);
+  // A curve: over the step that ends at the last reading, not the stretch run on to the threshold.
+  assert.equal(rateAtLast({ scatter: { x: [0, 2] }, line: { x: [0, 1, 2, 3], y: [0, 1, 4, 9] } }), 3);
+  assert.equal(rateAtLast({ scatter: { x: [4] }, line: {} }), null);
+  assert.equal(rateUnit({ unit: "Years", measurement_unit: "mm" }), "mm per year");
+  assert.equal(rateUnit({ unit: "Hours" }), "per hour");
+  assert.equal(rateUnit({}), "");
+});
+
 test("the items' times as CSV, soonest first, and the readings left out in words", () => {
   const r = { unit: "Years", measurement_unit: "mm", left_out: [{ item: "S1", time: 8, value: 12.28 }], units: [
     { id: "S1", scatter: { x: [4, 12] }, pseudo_failure_time: 20.1, ahead: { time: 19.2, lower: 18.6, level: 0.9 } },
     { id: "S2", scatter: { x: [4, 8, 12] }, censored: true },
     { id: "S3", scatter: { x: [4, 8, 12] }, pseudo_failure_time: 17.5, ahead: { time: 17.49, lower: 17.01, level: 0.9 } }] };
   assert.deepEqual(crossingCsvRows(r), [
-    ["Item", "Best estimate (years)", "At least (90% one-sided) (years)", "Its own line (years)", "Last read at (years)", "Readings"],
-    ["S3", 17.49, 17.01, 17.5, 12, 3], ["S1", 19.2, 18.6, 20.1, 12, 2], ["S2", "", "", "never reaches it", 12, 3]]);
+    ["Item", "Best estimate (years)", "At least (90% one-sided) (years)", "Its own line (years)", "Last read at (years)", "Readings",
+      "Rate at the last reading (mm per year)"],
+    ["S3", 17.49, 17.01, 17.5, 12, 3, ""], ["S1", 19.2, 18.6, 20.1, 12, 2, ""], ["S2", "", "", "never reaches it", 12, 3, ""]]);
+  // With the day the times count from and a time asked about: dates and chances on the end.
+  const rows = crossingCsvRows(r, { start: "2012-01-01", chances: { S3: 0.04, S1: 0 }, when: "30 Jun 2028" });
+  assert.deepEqual(rows[0].slice(7), ["Best estimate (date)", "At least (90% one-sided) (date)", "Chance by 30 Jun 2028"]);
+  assert.deepEqual(rows[1].slice(7), ["2029-06-28", "2029-01-04", 0.04]);
+  assert.deepEqual([rows[2][9], rows[3][9]], [0, ""]);
   assert.equal(leftOutWords(r), "S1 at 8 years (12.28 mm)");
   assert.equal(leftOutWords({}), "");
   assert.match(itemsWords({ ...r, n_measurements: 8 }), /^3 items, 8 readings, 1 left out, 1 not heading/);

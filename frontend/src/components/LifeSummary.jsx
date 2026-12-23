@@ -294,10 +294,16 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
   const other = otherMethodLink(result, datasetId);
   const method = !how && result.options?.how && result.options.how !== "MLE" && result.method !== "bayesian_update" ? result.options.how : null;
   const caveat = result.fit_warning && !result.no_finite_maximum;
+  const converted = result.unit_conversion?.note;
+  const warnings = (result.warnings || []).filter((w) => w !== converted);
   const nonparametric = result.kind === "nonparametric";
   const meanings = useMeanings();
   return (
     <div className="aside">
+      {/* Warnings about the fit itself (a whole-line distribution's chance of failing before 0, data with no spread)
+          above the numbers they're about: under them they were past the end of the column beside the plot. */}
+      {caveat && <div className="life-reading caveat">{result.fit_warning}</div>}
+      {warnings.map((w) => <div key={w} className="life-reading caveat">{w}</div>)}
       {/* The side column's card: a compact inline Panel, its figures as ruled rows (label left,
           value right over its bound). */}
       <Panel mode="inline" compact className="life-params" title={nonparametric ? "Estimate" : "Parameters"}
@@ -360,13 +366,8 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
                     guide="fit-your-first-model" anchor="reading-the-fit" />
         )}
       </Panel>
-      {caveat && <div className="life-reading caveat">{result.fit_warning}</div>}
-      {/* Warnings about the fit itself (a whole-line distribution's chance of failing before 0, data with
-          no spread): beside the numbers, not only on Diagnostics. */}
-      {(result.warnings || []).map((w) => (
-        // Rows converted to one unit, as their own column says: a note of what was done, not a warning.
-        w === result.unit_conversion?.note ? <p key={w} className="life-method text-muted xs">{w}</p>
-          : <div key={w} className="life-reading caveat">{w}</div>))}
+      {/* Rows converted to one unit, as their own column says: a note of what was done, not a warning. */}
+      {warnings.length < (result.warnings || []).length && <p className="life-method text-muted xs">{converted}</p>}
       {showUse && <ModelNextSteps result={result} modelId={modelId} onUse={onUse} />}
       {method && <p className="life-method text-muted xs">{method} fit{result.mpp?.words ? `: ${result.mpp.words}` : ""}.</p>}
       {other && <p className="m-0 sm"><Link className="link quiet" to={other.to}>{other.label} ›</Link></p>}

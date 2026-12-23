@@ -38,7 +38,7 @@ class ImportedDiagram:
     #: Those of ``warnings`` that hold only while the diagram is non-repairable: the builder takes
     #: them down once it's switched to Repairable.
     non_repairable_notes: list[str] = field(default_factory=list)
-    #: ``links(saved_model, saved_rbd)`` restores links to the importing
+    #: ``links(saved_model, saved_rbd, named)`` restores links to the importing
     #: user's saved models / diagrams (see :func:`.link_references`); None
     #: for formats that carry none.
     links: Optional[Callable] = field(default=None, repr=False, compare=False)

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import ErrorBoundary from "../components/ErrorBoundary.jsx";
 import ModelNotFound, { ModelDrawFailed } from "../components/ModelNotFound.jsx";
 import RecurrentResultView from "../components/RecurrentResultView.jsx";
+import RepairableNextSteps from "../components/RepairableNextSteps.jsx";
 import { ShareButton } from "../components/ShareDialog.jsx";
 import { getRecurrentModel, deleteRecurrentModel, downloadModelPython, renameRecurrentModel } from "../api.js";
 import { relativeTime } from "../instrument.js";
@@ -13,6 +14,7 @@ import useTabParam from "../components/model/useTabParam.js";
 import { itemName } from "../components/LibRows.jsx";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
+import { fromFirstFailure } from "../recurrentMapping.js";
 import { recurrentAnswer, recurrentTabs } from "../recurrentResults.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import { AddToLibraryDialog } from "../components/LibraryParts.jsx";
@@ -63,6 +65,7 @@ export default function RecurrentModelPage() {
 
   const r = model?.results || {};
   const paramsOnly = !!model?.spec?.params_only;
+  const afterFirst = fromFirstFailure(model?.spec?.mapping?.x);
   const first = model ? recurrentTabs(r, { modelId: model.id, paramsOnly })[0]?.id : null;
   return (
     <ModelFrame
@@ -70,8 +73,9 @@ export default function RecurrentModelPage() {
       crumbs={[{ label: "Models", to: "/models" }, { label: "Repairable", to: "/models/recurrent" }]}
       title={model ? itemName(model) : "Model"}
       badges={model?.is_sample && <Chip>Sample</Chip>}
-      answer={model ? recurrentAnswer(r, { saved: `saved ${relativeTime(model.created_at)}` }) : null}
+      answer={model ? recurrentAnswer(r, { saved: `saved ${relativeTime(model.created_at)}`, afterFirst }) : null}
       id={model?.id}
+      primary={model && <RepairableNextSteps results={r} modelId={model.id} paramsOnly={paramsOnly} onOpen={(view) => setTab(view, first)} />}
       actions={model && (
         <ShareButton collection="recurrent_models" artifactId={model.id} name={model.name} readOnly={model.read_only} />
       )}
@@ -99,7 +103,7 @@ export default function RecurrentModelPage() {
         // A model this page can't draw shows a card here, not the whole-app error page.
         <ErrorBoundary key={model.id} fallback={<ModelDrawFailed />}>
           <RecurrentResultView results={r} name={model.name} modelId={model.id} paramsOnly={paramsOnly}
-                               datasetId={model.dataset_id || null} tab={tab} onTab={(t) => setTab(t, first)} />
+                               datasetId={model.dataset_id || null} afterFirst={afterFirst} tab={tab} onTab={(t) => setTab(t, first)} />
         </ErrorBoundary>
       ) : missing ? <ModelNotFound id={id} kind="recurrent" />
         : !error && <div className="mf-body mf-single"><Loading /></div>}

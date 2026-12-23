@@ -49,7 +49,8 @@ const yearNumber = (cell) => (looksLikeYear(cell) ? Math.round(Number(val(cell))
 
 // The file's columns of dates: every value but the blanks reads as one. [{ name, order, first, last,
 // blanks }] (first and last as ISO days; ``order`` as dayOrder). A column of calendar years ("install_year")
-// is one too, with ``years`` and its first and last as years: the ages are then counted in years.
+// is one too, with ``years`` and its first and last as years: the ages are then counted in years. ``atFirst``:
+// how many of its rows give the first year, of how many.
 export function dateColumns(text, noHeader = false) {
   if (!text) return [];
   const { header, rows } = readSheet(text, noHeader);
@@ -58,7 +59,8 @@ export function dateColumns(text, noHeader = false) {
     const given = cells.filter(Boolean);
     if (given.length && namedYear(name) && given.every(looksLikeYear)) {
       const all = given.map(yearNumber);
-      return [{ name, years: true, order: "", first: String(Math.min(...all)), last: String(Math.max(...all)), blanks: cells.length - given.length }];
+      const first = Math.min(...all);
+      return [{ name, years: true, order: "", first: String(first), atFirst: { n: all.filter((y) => y === first).length, of: all.length }, last: String(Math.max(...all)), blanks: cells.length - given.length }];
     }
     if (!given.length || !given.every(looksLikeDate)) return [];
     const order = dayOrder(given);

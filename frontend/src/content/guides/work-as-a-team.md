@@ -108,15 +108,20 @@ Things a team does differently from your personal workspace:
 
 Your personal items don't move into a team, but you can copy them there:
 
-- **A dataset or a model:** in your personal workspace, open its **⋯** menu and
-  choose **Add to library…**. Switch to the team, open that
+- **A dataset or a model:** in your personal workspace, open the dataset and
+  choose **Add to library…** beside its main action; **With its models** adds the
+  models fitted to it too. A model on its own has **Add to library…** in its
+  **⋯** menu. Switch to the team, open that
   [library](/guides/build-and-share-a-library) under **[Libraries](/libraries)**
   and choose **Use this data** or **Use this model** on it. Your own
-  libraries are listed for you in every team you're in. Your teammates see one
-  only if you share it.
+  libraries are listed for you in every team you're in, folded under **From your
+  other workspaces**. Your teammates see one only if you share it. A copied model
+  brings the failure times it was fitted to with it.
 - **A block diagram:** open the **⋯** menu in its toolbar and choose **Download as
   RePyability JSON**. Switch to the team and
-  [import the file](/guides/import-a-diagram).
+  [import the file](/guides/import-a-diagram). Copy the saved models its blocks
+  use first: a block is linked to the team's model of the same name and
+  parameters, and the import notes name any block that has none.
 
 ## Work that will belong to someone else
 

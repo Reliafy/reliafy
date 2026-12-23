@@ -5,7 +5,7 @@ from datetime import date, timedelta
 import pytest
 
 from backend.maintenance.core.errors import Invalid, LimitReached, NotFound
-from backend.maintenance.failure_ranking import unreported_failures
+from backend.maintenance.failure_ranking import put_in, unreported_failures
 from backend.maintenance.ops.report_handover import same_person
 from backend.maintenance.recent_work import open_reports
 from backend.tests.test_maintenance_failure_reports import UID, _file, _plant, api, m  # noqa: F401 - fixtures
@@ -246,6 +246,7 @@ def test_what_went_in_since_and_the_failures_nobody_reported(m):  # noqa: F811
     m.replace(ids["pump"], new_item={"name": "Pump unit 8", "serial": "MU-8"}, on="2026-01-18", reason="failure")
     since = m.failure_report(r["id"])["fitted_since"]
     assert (since["item"]["serial"], since["from"]) == ("MU-8", "2026-01-18")
+    assert put_in(m, {since["fitment_id"]}) == {since["fitment_id"]: m.actor}  # who recorded it, from the log
     m.replace(ids["pump"], new_item={"name": "Pump unit 9", "serial": "MU-9"}, on="2026-03-01", reason="failure",
               failure_mode_text="Leaks")
     # Asked at the area above it: the one nobody reported, not the one FR-1 is about.
@@ -315,6 +316,11 @@ def test_the_routes(api):  # noqa: F811
     assert seen["you"] == seen["history"][0]["by"]
     (x,) = api.get(f"{M}/failure-reports/unreported", params={"position_id": fan}).json()["failures"]
     assert x["by"] == api.get(f"{M}/failure-reports/{r['id']}").json()["history"][0]["by"] and x["by"] != UID
+    # What's fitted now: who recorded it going in, on the position and on a report of the failure before it.
+    assert api.get(f"{M}/positions/{fan}").json()["fitted"]["recorded_by"] == x["by"]
+    before = api.post(f"{M}/failure-reports", json={"position_id": fan, "title": "Fan stopped", "occurred_on": "2026-02-01",
+                                                    "item_id": unit}).json()
+    assert api.get(f"{M}/failure-reports/{before['id']}").json()["fitted_since"]["recorded_by"] == x["by"]
 
 
 def test_a_team_member_is_found_by_name_or_email(api):  # noqa: F811

@@ -21,7 +21,7 @@ plausibly be from the estimate. A B10 of 582 hours means something quite
 different when the data can only promise 467.
 
 This guide reads both from the sample bearing model: a Weibull fit to 30
-bearing failure times, with shape β = 2.50 and scale α = 1,440 hours.
+bearing failure times, with shape β = 2.50 and scale η = 1,440 hours.
 
 ## Read a B-life
 

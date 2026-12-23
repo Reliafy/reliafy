@@ -24,7 +24,7 @@ import ColumnTip from "../../../components/ui/ColumnTip.jsx";
 import Card from "../../../components/ui/Card.jsx";
 import Button from "../../../components/ui/Button.jsx";
 import MethodTag from "../../../components/MethodTag.jsx";
-import { chanceText, chanceTitle, pctOf, headline, downText, weakestLink, methodLine, noDowntimeText, simulatedWindow, windowDownUp, windowWords, startChanceText, downPerYear, plainWhy, crewWork, crewsTaken, routeLine, runningCost, downInWindow } from "./availabilityText.js";
+import { averagedOver, chanceText, chanceTitle, pctOf, headline, downText, weakestLink, methodLine, noDowntimeText, simulatedWindow, windowDownUp, windowWords, startChanceText, downPerYear, plainWhy, crewWork, crewsTaken, routeLine, runningCost, downInWindow } from "./availabilityText.js";
 import { DowntimeBars, AvailabilityChart, SimulatedChart } from "./AvailabilityCharts.jsx";
 import { AnswerCard, SifAnswer, AtTimeAnswer } from "./AvailabilityAnswers.jsx";
 import { SimulationActions, QuickTag } from "./SimulationActions.jsx";
@@ -411,7 +411,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
     exact.cost && { label: "Expected cost", value: formatNumber(exact.cost.mean) },
   ].filter(Boolean) : [];
   const routes = [
-    ...Object.entries(exact?.routes || {}).map(([k, r]) => routeLine(k, r)),
+    ...Object.entries(exact?.routes || {}).map(([k, r]) => routeLine(k, r, averagedOver(result))),
     ...(safety ? [] : contractRoutes(result.contract, unit, hpu, { capacities })),
   ];
 

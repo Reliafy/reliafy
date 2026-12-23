@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assumes24hText, byPeriodCsv, cells, countText, enoughText, headline, holdAt, holdCurve, holdRows, holdSpan, hourColumns, metaLine, notCountedLines, percentText, planCompareRows, RANGE_NOTE, spanToDay, tableRows, windowLastDay, windowNote, windowProblem, hoursCount, countedColumns, countedText } from "./forecastLines.js";
+import { assumes24hText, byPeriodCsv, cells, countText, enoughText, headline, holdAt, holdRows, holdSpan, hourColumns, metaLine, notCountedLines, percentText, planCompareRows, RANGE_NOTE, spanToDay, tableRows, windowLastDay, windowNote, windowProblem, hoursCount, countedColumns, countedText } from "./forecastLines.js";
 
 // The conveyor gearbox (planning values): one shift as now against two shifts from 1 March.
 test("an unsaved what-if plan beside the plan as it is: hours, failures, the chance of none, costs, services", () => {
@@ -293,10 +293,6 @@ test("how many to hold: per part at a service level, read off its count distribu
   const two = { ...sp, parts: [...sp.parts, { name: "Seal leaks", positions: 1, expected: 0.2, cdf: [0.82, 0.98, 0.99999] }] };
   assert.deepEqual(holdRows(two, 0.95).map((r) => [r.name, r.hold]), [["Hydraulic pump fails", 5], ["Seal leaks", 1], ["All like items", 5]]);
   assert.equal(holdAt([], 0.95), null);
-  // The picture of it: every number held from a 1% chance of enough to a 99.9% one, with the one to hold.
-  assert.deepEqual(holdCurve(cdf, 0.95), { x: [0, 1, 2, 3, 4, 5, 6, 7], y: cdf, hold: 5, enough: 0.979 });
-  assert.deepEqual(holdCurve([0.001, 0.002, 0.5, 0.96, 0.9995, 1], 0.95).x, [2, 3, 4]);
-  assert.deepEqual(holdCurve([], 0.95).x, []);
 });
 
 test("the stock to hold says the time it covers", () => {
@@ -314,11 +310,22 @@ test("how many to hold: which positions, by name or by their class", () => {
   assert.deepEqual(holdRows(sp).map((r) => r.where), ["24 positions: Pulley bearing", "Motor 2"]);
 });
 
+test("a part to hold is named as the storeroom would, with its life model under it", () => {
+  const cdf = [0.7, 0.96, 1];
+  const part = (name, more) => ({ name, positions: 12, where: "12 positions: Drive bearing", expected: 0.4, cdf, ...more });
+  const [row] = holdRows({ parts: [part("Bearing life", { part: "Drive bearing", part_number: "BRG-26K" })] });
+  assert.deepEqual([row.name, row.where], ["Drive bearing (BRG-26K)", "12 positions · Bearing life"]);
+  assert.deepEqual(row.cdf, cdf);
+  // Two failure modes of one part: each row says its own.
+  const two = holdRows({ parts: [part("Seizes", { part: "Drive bearing" }), part("Cage breaks", { part: "Drive bearing" })] });
+  assert.deepEqual(two.map((r) => [r.name, r.where]), [["Seizes", "12 positions: Drive bearing"], ["Cage breaks", "12 positions: Drive bearing"]]);
+});
+
 test("24 h a day is said once, with how many lives rest on it", () => {
   assert.equal(assumes24hText(null), null);
-  assert.equal(assumes24hText({ lives: 12, of: 12 }), "All 12 lives here are counted at 24 h a day: no duty or hours counter is set.");
-  assert.equal(assumes24hText({ lives: 1, of: 12 }), "1 of the 12 lives here is counted at 24 h a day: no duty or hours counter is set.");
-  assert.equal(assumes24hText({ lives: 1, of: 1 }), "The life here is counted at 24 h a day: no duty or hours counter is set.");
+  assert.equal(assumes24hText({ lives: 12, of: 12 }), "All 12 lives here are counted at 24 h a day: no duty is set, and no hours counter has the two readings a rate needs.");
+  assert.equal(assumes24hText({ lives: 1, of: 12 }), "1 of the 12 lives here is counted at 24 h a day: no duty is set, and no hours counter has the two readings a rate needs.");
+  assert.equal(assumes24hText({ lives: 1, of: 1 }), "The life here is counted at 24 h a day: no duty is set, and no hours counter has the two readings a rate needs.");
 });
 
 test("the window's last day, and a window to a last day (a campaign of 14 to 24 Dec)", () => {

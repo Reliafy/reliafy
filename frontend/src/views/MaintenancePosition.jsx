@@ -339,8 +339,8 @@ function FitModal({ positionId, position = null, onClose, onDone }) {
       <Field label="Item name" help="What the item is, as you'd call it: its make and model or part name. Its serial goes in the next box.">
         <TextInput autoFocus value={name} placeholder="e.g. Cummins QSK19 engine" onChange={(e) => setName(e.target.value)} />
       </Field>
-      <Field label="Serial number (optional)" help="The number on this one unit, such as ENG-1123: it tells this unit apart from others of the same kind.">
-        <TextInput value={serial} placeholder="e.g. ENG-1123" onChange={(e) => setSerial(e.target.value)} />
+      <Field label="Serial number (optional)" help="The number on this one unit, such as GBX-2087: it tells this unit apart from others of the same kind.">
+        <TextInput value={serial} placeholder="e.g. GBX-2087" onChange={(e) => setSerial(e.target.value)} />
       </Field>
       <Field label="Part or model number (optional)"><TextInput value={partNumber} onChange={(e) => setPartNumber(e.target.value)} /></Field>
       <Field label="Manufacturer (optional)"><TextInput value={manufacturer} onChange={(e) => setManufacturer(e.target.value)} /></Field>
