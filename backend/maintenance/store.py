@@ -37,7 +37,7 @@ import threading
 import time
 import uuid
 from datetime import datetime, timezone
-from typing import Callable
+from typing import Callable, Iterator
 
 logger = logging.getLogger(__name__)
 
@@ -727,6 +727,19 @@ class GraphStore:
     def nodes(self, org: str, label: str) -> list[dict]:
         rows = self._all("SELECT id, label, props FROM nodes WHERE org = ? AND label = ?", (org, label))
         return [self._node(r) for r in rows]
+
+    def each(self, org: str, label: str, batch: int = 1000) -> Iterator[dict]:
+        """The label's nodes one at a time, read ``batch`` at a time, in the order ``nodes``
+        gives them: for a read of every one that's too many to hold at once (an export),
+        with room for other requests between the batches. The ids are those there when it
+        starts; each node is as it is when its batch is read."""
+        ids = [r["id"] for r in self._all("SELECT id FROM nodes WHERE org = ? AND label = ?", (org, label))]
+        for at in range(0, len(ids), batch):
+            part = ids[at:at + batch]
+            rows = self._all(f"SELECT id, label, props FROM nodes WHERE org = ? AND id IN ({', '.join('?' * len(part))})",
+                             (org, *part))
+            found = {r["id"]: r for r in rows}
+            yield from (self._node(found[id]) for id in part if id in found)
 
     def out(self, org: str, src: str, type: str) -> list[dict]:
         """Nodes at the end of ``src``'s outgoing ``type`` edges."""

@@ -201,6 +201,7 @@ POST /api/maintenance/locations/adopt-placements
 PATCH /api/maintenance/locations/{location_id}
 POST /api/maintenance/locations
 GET /api/maintenance/work-orders
+GET /api/maintenance/work-orders/export
 GET /api/maintenance/due
 POST /api/maintenance/work-orders
 POST /api/maintenance/work-orders/generate

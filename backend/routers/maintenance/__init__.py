@@ -123,7 +123,7 @@ from backend.routers.maintenance.items import (
     adopt_placements, update_location, create_location,
 )
 from backend.routers.maintenance.work_orders import (
-    list_work_orders, due_tasks, open_work_order, generate_work_orders, update_work_order,
+    list_work_orders, export_work_orders, due_tasks, open_work_order, generate_work_orders, update_work_order,
     record_work_order_readings, set_work_status, log_labour, add_part_used,
 )
 from backend.routers.maintenance.parts import (

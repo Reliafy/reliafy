@@ -33,6 +33,7 @@ import logging
 import math
 import threading
 import time
+from typing import Iterator
 
 from backend.maintenance import store as _store
 from backend.maintenance.store import Projector, SqliteEventLog, UnknownEvent, _notify, _now, new_id, open_sqlite
@@ -267,6 +268,15 @@ RETURN n.id AS id, n.label AS label, n.props AS props
 _NODES = """
 MATCH (n:Node {ns: $ns, org: $org, label: $label})
 RETURN n.id AS id, n.label AS label, n.props AS props ORDER BY n._w
+"""
+_NODE_IDS = """
+MATCH (n:Node {ns: $ns, org: $org, label: $label})
+RETURN n.id AS id ORDER BY n._w
+"""
+_NODES_BY_ID = """
+UNWIND $ids AS id
+MATCH (n:Node {ns: $ns, org: $org, id: id}) WHERE n.label IS NOT NULL
+RETURN n.id AS id, n.label AS label, n.props AS props
 """
 # The ends of a node's edges of one type, in the order they were written, and
 # (for a projection's own edges not written yet) a few more nodes by id.
@@ -675,6 +685,14 @@ class Neo4jGraphStore:
         rows = [r for r in rows if r["id"] not in held]
         return rows + [{"id": id, "label": n["label"], **n["props"]}
                        for id, n in sorted(held.items(), key=lambda kv: kv[1]["w"]) if n["label"] == label]
+
+    def each(self, org: str, label: str, batch: int = 1000) -> Iterator[dict]:
+        """As GraphStore.each: for a read outside a change, so nothing is pending."""
+        ids = [r["id"] for r in self.conn.run(_NODE_IDS, {"ns": self.ns, "org": org, "label": label})]
+        for at in range(0, len(ids), batch):
+            part = ids[at:at + batch]
+            found = {r["id"]: r for r in self.conn.run(_NODES_BY_ID, {"ns": self.ns, "org": org, "ids": part})}
+            yield from (_node(found[id]) for id in part if id in found)
 
     def _ends(self, org: str, at: str, type: str, outgoing: bool) -> list[dict]:
         if not isinstance(at, str):

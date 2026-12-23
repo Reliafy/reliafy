@@ -1127,6 +1127,32 @@ Add `--json` to any command for JSON instead of the readable summary. See
 
 ---
 
+## Taking maintenance data out
+
+One call gives a workspace's Reliafy Maintenance data as files: assets, places, items and where each was
+fitted, tasks (when each is done in words, and as its parts), packages and their tasks, work orders with their
+lines, work done, labour, parts and costs, readings, parts and stock, functions and failure modes with what was
+decided, failure reports, and a list of the attached files. Every row keeps its id, and the ids it points at.
+
+```sh
+curl -L -H "Authorization: Bearer $TOKEN" -o maintenance.xlsx \
+  "https://reliafy.com/api/v1/maintenance/export?format=xlsx"
+```
+
+- `format=xlsx` is an Excel workbook with a sheet for each kind of record. `format=zip` has each of the same
+  tables as a CSV (UTF-8) and as JSON, for loading into another system.
+- **A large workspace takes a few minutes.** The call waits up to 20 seconds; if the file isn't ready it answers
+  `202` with `Retry-After`: ask again after that many seconds until it answers `200` with the file.
+- The file can be up to 15 minutes old: asking again within that time gives the same one.
+- In the workbook and the CSV, text that a spreadsheet could take for a formula has an apostrophe in front.
+  The JSON has the text exactly as it was typed.
+- A reading or fitment that was struck out is there, marked **Struck out**; a cost line or document that was
+  removed isn't. Attached files are listed with their names, sizes and links, not included.
+- Needs a token with the read scope. In the app it's under **Settings, Export maintenance data**, for anyone who
+  can open the workspace.
+
+---
+
 ## Webhooks: being told when maintenance work changes
 
 Reliafy Maintenance can tell another system when something happens: a ticketing system, a chat

@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from fastapi import Body, Depends
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 
-from backend.maintenance.service import Maintenance
+from backend.errors import client_message
+from backend.maintenance.service import Invalid, Maintenance, NotFound
 from backend.routers.maintenance._base import maintenance, maintenance_write, router, _run, WORK_ORDERS
 from backend.routers.maintenance.overview_tree import horizon_days_within
 
@@ -25,6 +26,24 @@ def list_work_orders(status: str | None = None, location_id: str | None = None, 
         cap = None if limit is None else max(1, min(limit, 1000))
         return {"work_orders": found if cap is None else found[:cap], "total": len(found)}
     return _run(read)
+
+
+@router.get("/work-orders/export", dependencies=WORK_ORDERS)
+def export_work_orders(status: str = "open", location_id: str | None = None, kind: str | None = None,
+                       q: str | None = None, format: str = "xlsx", m: Maintenance = Depends(maintenance)) -> Response:
+    """The Orders page's list as a file (order_list.py): its Open or Closed tab (status open or
+    done) with the filters it shows, as an Excel workbook or a CSV."""
+    from backend.maintenance import order_list
+
+    try:
+        file, name = order_list.write(m, format, tab=status, location_id=location_id or None, kind=kind or None, q=q)
+    except NotFound:
+        return JSONResponse(status_code=404, content={"detail": "Not found."})
+    except Invalid as err:
+        return JSONResponse(status_code=422, content={"detail": client_message(err)})
+    return StreamingResponse(iter(lambda: file.read(1024 * 1024), b""), media_type=order_list.FORMATS[format],
+                             headers={"Content-Disposition": f'attachment; filename="{name}"',
+                                      "Cache-Control": "no-store"})
 
 
 @router.get("/due", dependencies=WORK_ORDERS)

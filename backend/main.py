@@ -94,6 +94,7 @@ from backend.routers import ingest as ingest_router
 from backend.routers import public_api as public_api_router
 from backend.routers import api_tools as api_tools_router
 from backend.routers import field_reports as field_reports_router
+from backend.routers import maintenance_exports as maintenance_exports_router
 from backend.routers import maintenance_sync as maintenance_sync_router
 from backend.routers import webhooks as webhooks_router
 from backend.routers import support as support_router
@@ -333,6 +334,8 @@ app.include_router(field_reports_router.router)
 # routes win over the generic {tool}/{action} ones.
 # A device that works offline: its queued changes, once each (fixed routes, before the generic ones).
 app.include_router(maintenance_sync_router.router)
+# The workspace's maintenance data as files (fixed routes, before the generic ones).
+app.include_router(maintenance_exports_router.router)
 app.include_router(api_tools_router.router)
 app.include_router(email_prefs_router.router)
 app.include_router(editor_prefs_router.router)
