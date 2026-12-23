@@ -12,7 +12,7 @@ import { relativeTime } from "../instrument.js";
 import Chip from "../components/ui/Chip.jsx";
 import { SectionHeader, SectionList } from "../components/SectionPage.jsx";
 import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/LibRows.jsx";
-import { formatNumber } from "../format.js";
+import { formatExpected } from "../format.js";
 import { notListedText } from "../fleetAssumptions.js";
 import { modelFromSearch, plainName } from "../modelNext.js";
 import ClassForecastList from "../components/ClassForecastList.jsx";
@@ -40,7 +40,7 @@ function expectedCell(f) {
   const periods = f.settings?.periods ?? 12;
   const label = String(f.settings?.period_label || "months");
   const word = Number(periods) === 1 ? label.replace(/s$/i, "") : label;
-  const figure = `≈ ${formatNumber(f.expected)} in ${periods} ${word}`;
+  const figure = `${formatExpected(f.expected, { approx: true })} in ${periods} ${word}`;
   if (!f.figure_at) return figure;
   return (
     <>

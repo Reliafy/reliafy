@@ -1,15 +1,16 @@
 // Saved forecasts side by side (Forecasts list, 2–4 ticked): one row per
 // figure, one column per forecast. Pure, so `node --test src/` covers it.
-import { formatNumber } from "./format.js";
+import { formatExpected, formatNumber, formatRange } from "./format.js";
 import { formatCost } from "./money.js";
 
 export const MAX_COMPARE = 4;
 
 const range = (block, fmt) => {
   const [lo, hi] = block?.interval || [];
-  return lo == null || hi == null ? "" : ` (${fmt(lo)}–${fmt(hi)})`;
+  return lo == null || hi == null ? "" : ` (${formatRange(lo, hi, fmt)})`;
 };
 const n3 = (v) => formatNumber(v, { sig: 3 });
+const expected = (v) => formatExpected(v, { approx: true });
 const plural = (label, n) => (Number(n) === 1 ? String(label || "periods").replace(/s$/i, "") : String(label || "periods"));
 
 function methodText(f) {
@@ -45,14 +46,14 @@ export function compareRows(fleets, currency) {
       : "each item's own")) },
     { label: "Counting", values: fleets.map(methodText) },
     { label: "Failures, whole horizon", values: fleets.map((f) => (f.forecast?.status === "ok"
-      ? `≈ ${n3(f.forecast.expected)}${range({ interval: f.forecast.interval }, n3)}` : "—")) },
+      ? `${expected(f.forecast.expected)}${range({ interval: f.forecast.interval }, formatExpected)}` : "—")) },
     { label: "Failures, year 1", values: fleets.map((f) => {
       const y = f.forecast?.strategy?.yearly?.[0];
-      return y ? `≈ ${n3(y.failures.expected)}${range(y.failures, n3)}` : "—";
+      return y ? `${expected(y.failures.expected)}${range(y.failures, formatExpected)}` : "—";
     }) },
     { label: "Planned replacements", values: fleets.map((f) => {
       const st = f.forecast?.strategy;
-      return st?.kind === "age" ? `≈ ${n3(st.total.planned.expected)}${range(st.total.planned, n3)}` : "—";
+      return st?.kind === "age" ? `${expected(st.total.planned.expected)}${range(st.total.planned, formatExpected)}` : "—";
     }) },
     { label: "Spares to hold", values: fleets.map((f) => sparesText(f.forecast?.spares, f.settings?.period_label)) },
     { label: "Cost, whole horizon", values: fleets.map((f) => {
