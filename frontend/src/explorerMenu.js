@@ -54,7 +54,7 @@ const reasonsFor = (type) => {
   return out;
 };
 
-// The Monitoring tab's four adds in one submenu: Add › [Measuring point… · Setting… · Consumable… ·
+// The Monitoring tab's five adds in one submenu: Add › [Counter… · Measuring point… · Setting… · Consumable… ·
 // Sensor channel…].
 const MEAS_ADD_GROUP = { id: "meas-add", label: "Add", add: true, test: (it) => /^meas-add-/.test(String(it.id)) };
 

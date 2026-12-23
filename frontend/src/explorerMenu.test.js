@@ -38,10 +38,10 @@ test("a position on the Maintenance and Models tabs gets Move to… and Delete�
   assert.equal(maint[2].disabled, undefined);
 });
 
-test("a position on the Monitoring tab: its four adds in Add ›", () => {
+test("a position on the Monitoring tab: its five adds in Add ›", () => {
   const m = check("monitoring", explorerRowMenu(POS, [...measAddActions(POS), { id: "plan-open", label: "Operating plan…" }, ...tree, ...focus, ...pin], { tree }));
   assert.equal(m[7].label, "Add");
-  assert.equal(m[7].items.length, 4);
+  assert.equal(m[7].items.length, 5);
   assert.equal(m.at(-1).label, "Delete…");
 });
 

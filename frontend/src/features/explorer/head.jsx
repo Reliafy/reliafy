@@ -19,7 +19,7 @@ export function buildHead(scope) {
   const {
     root, phone, tab, fmeaOn, rcmOn, measOn, modelsOn, missionTabOn, tasksOn, opsOn, tableOn, heading, headingRef, tabMenu, rcm, panel, message,
     setTfilters, base, meas, pmodels, pops, pmissions, ptasks, whole, display, focusRow, setTab, reveal, openPane, leavePane, crumbGo, above,
-    viewOnly, designScope, addMission, missionAction, addTaskAt, treeChangesOf, tabActions, rowAction, posRow, fullButton, msg, summaryRow, rcmMenu,
+    viewOnly, designScope, measAdd, addMission, missionAction, addTaskAt, treeChangesOf, tabActions, rowAction, posRow, fullButton, msg, summaryRow, rcmMenu,
     columns, measMenu, measColumns, modelMenu, modelColumns, taskHolder, taskMenu,
   } = scope;
   // The panel heading's ⋯: the same menu as the row's (right-click, its ⋯), with what the tab adds
@@ -92,7 +92,14 @@ export function buildHead(scope) {
   ) : measOn ? posRow && posRow.type === "pos" && (
     <SlimHeader display={whole} row={posRow} onSelect={reveal} onCrumb={(k) => crumbGo(k, reveal)} above={above}
                 headingRef={headingRef} fullScreenButton={fullButton} message={msg} heading={heading}
-                meta={meas.data ? <span className="tt-rollup mt-rollup">{measRollup(posRow, false) || "Nothing measured here yet"}</span> : null}
+                meta={meas.data ? (
+                  <span className="tt-rollup mt-rollup">
+                    {measRollup(posRow, false) || (viewOnly || designScope ? "Nothing measured here yet" : (
+                      <span className="mt-rollup-in"><span className="mt-rollup-text">Nothing measured here yet{" · "}</span>
+                        <button type="button" className="link mt-add-mission" onClick={() => measAdd(posRow, "add-counter")}>Add a counter…</button></span>
+                    ))}
+                  </span>
+                ) : null}
                 menu={headMenu(posRow, measMenu)} popover={measColumns} />
   ) : rcmOn ? posRow && posRow.type === "pos" && (
     <SlimHeader display={whole} row={posRow} onSelect={reveal} onCrumb={(k) => crumbGo(k, reveal)} above={above}

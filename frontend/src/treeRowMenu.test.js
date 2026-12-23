@@ -151,9 +151,9 @@ test("New position inside is first on the Summary tab only: another tab's adds c
   assert.deepEqual(ids(reports), ["report-new", undefined, "tree-new", "tree-backup", "event-log", "fit-change", "tree-rename", "tree-move", "tree-export", "tree-delete"]);
   assert.equal(reports[1].separator, true);
   assert.deepEqual(TAB_LEADS.reports, ["report-new"]);
-  // Measurements: its four adds, a line, then the Summary menu.
+  // Measurements: its five adds, a line, then the Summary menu.
   const meas = addsFirst(measAddActions(d.rows.get("skim")), skim);
-  assert.deepEqual(ids(meas).slice(0, 6), ["meas-add-point", "meas-add-setting", "meas-add-consumable", "meas-add-channel", undefined, "tree-new"]);
+  assert.deepEqual(ids(meas).slice(0, 7), ["meas-add-counter", "meas-add-point", "meas-add-setting", "meas-add-consumable", "meas-add-channel", undefined, "tree-new"]);
   // Pin this branch still goes before Delete….
   assert.deepEqual(ids(withPin(meas, [{ id: "pin", label: "Pin this branch" }])).slice(-2), ["pin", "tree-delete"]);
   assert.deepEqual(addsFirst([], skim), skim);

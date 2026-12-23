@@ -207,8 +207,8 @@ counter…**. A position's **Summary** has the same under **Measurements**, for 
 counter of its own (a position's own page has **Add a counter** under
 **Measurements** too, and its dialog takes an optional **First reading** and the
 day it was **Read on**, saved as the counter's first reading). It asks what it counts (running hours, flight hours,
-landings, starts, cycles, km and so on; running hours and flight hours are the
-same clock) and its first reading: the value on a day, 0 on
+landings, starts, cycles, km and so on, starting on the unit the lives there are
+in; running hours and flight hours are the same clock) and its first reading: the value on a day, 0 on
 the day a new unit went in. Type numbers as 2,900 or 2900. It says which parts
 it ages: every part here and below with a life model in that unit, unless one
 has a nearer counter in the same unit, and names any part whose life is in

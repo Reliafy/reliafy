@@ -28,7 +28,8 @@ export function useMeasurementActions(scope) {
   // Adding under a position (its row's menu, or the heading's "…": explorerMeasurements.js measAddActions).
   const measAdd = (r, id) => {
     const target = { kind: "position", id: r.key };
-    if (id === "add-point") setMeasModal({ kind: "add", target, preset: "condition" });
+    if (id === "add-counter") setMeasModal({ kind: "add", target, preset: "counter" });
+    else if (id === "add-point") setMeasModal({ kind: "add", target, preset: "condition" });
     else if (id === "add-setting") setMeasModal({ kind: "add", target, preset: "setting" });
     else if (id === "add-consumable") setMeasModal({ kind: "consumable", position: { id: r.key, name: r.ref.name || "(no name)" } });
     else if (id === "add-channel") setMeasModal({ kind: "channel", target });

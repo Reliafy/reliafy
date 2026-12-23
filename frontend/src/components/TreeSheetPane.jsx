@@ -96,8 +96,9 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
     <section className="ts-part" aria-labelledby="ts-import">
       <CardHeader level={3} id="ts-import" title="Import from Excel" />
       <p className="text-muted sm ts-intro wrap-anywhere m-0">
-        One row per position: its Path (Plant 1 &gt; Unit 2 &gt; Feed pump A), and if you like its tag, class, location
-        and the item fitted there. Start from an export to get the columns. Rows match by ID, else Path: matches are
+        One row per position: its Path (Plant 1 &gt; Unit 2 &gt; Feed pump A), and if you like its tag, class, location,
+        the item fitted there and what its counter reads (Counter: hours or km, Reading, Read on). Start from an export
+        to get the columns. Rows match by ID, else Path: matches are
         updated, new rows added, and nothing is deleted. You see what will change before anything is written. A plain
         equipment list works too: a column of names (Equipment), then Tag, Unit fitted, Serial and Fitted on.
       </p>

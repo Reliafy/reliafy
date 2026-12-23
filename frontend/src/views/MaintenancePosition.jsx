@@ -14,6 +14,7 @@ import {
   getMaintenancePosition,
   getMaintenanceTree,
   listMaintenanceLocations,
+  listPositionModels,
   addMeasurementPoint,
   addItemMeasurementPoint,
   recordMeasurementReading,
@@ -72,7 +73,7 @@ import { Checkbox, Select, TextInput } from "../components/ui/Controls.jsx";
 import QuantityInput from "../components/ui/QuantityInput.jsx";
 import { COUNTER_UNITS, UNIT_LABELS } from "../lifeUnits.js";
 import { typedNumber } from "../typedNumber.js";
-import { firstReading } from "../addCounter.js";
+import { counterName, firstReading, startUnit } from "../addCounter.js";
 import Panel from "../components/Panel.jsx";
 import { FailedLine, OpenReports } from "../components/ReportedFailure.jsx";
 import { TreeCapNotice, useTreeFull } from "../components/StorageCap.jsx";
@@ -879,6 +880,17 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const counter = f.kind === "counter";
   const setting = f.kind === "setting";
+  // A counter starts on the unit the lives at the position are in: the counter a life model reads.
+  const [lifeUnit, setLifeUnit] = useState("");
+  useEffect(() => {
+    if (target.kind === "item") return undefined;
+    let alive = true;
+    listPositionModels(null, { within: target.id }).then((d) => alive && setLifeUnit(startUnit({ rootKey: target.id, units: COUNTER_UNITS,
+      models: (d.links || []).filter((l) => l.model && l.model_type !== "rbd").map((l) => ({ position_id: l.position_id, unit: l.model.unit })) })),
+    () => {});
+    return () => { alive = false; };
+  }, [target.kind, target.id]);
+  const unit = counter ? f.unit || lifeUnit : f.unit;
   const blank = (v) => (v === "" ? null : v);
   // A counter read by hand takes its First reading here (FLT-J02), optional: a value and its day,
   // saved as the counter's first reading (the same reading event Record makes).
@@ -888,7 +900,7 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
   const firstGot = takesFirst ? firstReading(first, firstOn, today()) : { reading: null, error: null };
   const submit = async () => {
     const point = await (target.kind === "item" ? addItemMeasurementPoint : addMeasurementPoint)(target.id, {
-      ...f, alarm_above: f.kind === "condition" ? blank(f.alarm_above) : null,
+      ...f, unit, alarm_above: f.kind === "condition" ? blank(f.alarm_above) : null,
       alarm_below: f.kind === "condition" ? blank(f.alarm_below) : null,
       range_min: setting ? blank(f.range_min) : null, range_max: setting ? blank(f.range_max) : null,
     });
@@ -897,7 +909,7 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
   };
   return (
     <FormModal title={kind === "setting" ? "Add a setting" : kind === "counter" ? "Add a counter" : "Add a measuring point"} submitLabel="Add"
-               canSubmit={(counter ? !!f.unit : !!f.name.trim()) && !tooLong(f.name) && (f.source === "manual" || !!f.tag.trim()) && !firstGot.error}
+               canSubmit={(counter ? !!unit : !!f.name.trim()) && !tooLong(f.name) && (f.source === "manual" || !!f.tag.trim()) && !firstGot.error}
                onClose={onClose} onSubmit={submit}>
       <Field label="What it is">
         <Select value={f.kind} onChange={set("kind")}>
@@ -906,10 +918,10 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
           <option value="setting">Setting (output %, hours a day, a setpoint)</option>
         </Select>
       </Field>
-      <Field label="Name" text={f.name}><TextInput value={f.name} placeholder={counter ? "e.g. Hour meter" : setting ? "e.g. Chlorinator output" : "e.g. Vibration"} onChange={set("name")} /></Field>
+      <Field label="Name" text={f.name} optional={counter} help={counter ? `Blank: ${counterName(unit) || "named for what it counts"}.` : null}><TextInput value={f.name} placeholder={counter ? "e.g. Hour meter" : setting ? "e.g. Chlorinator output" : "e.g. Vibration"} onChange={set("name")} /></Field>
       {counter ? (
         <>
-          <Field label="Counts"><Select value={f.unit} onChange={set("unit")}>
+          <Field label="Counts"><Select value={unit} onChange={set("unit")}>
             <option value="">Choose…</option>
             {COUNTER_UNITS.map((u) => <option key={u} value={u}>{UNIT_LABELS[u] || u}</option>)}
           </Select></Field>
@@ -939,7 +951,7 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
         <>
           <Field label="First reading" optional error={firstGot.field === "value" ? firstGot.error : null}
                  help="What it reads now, or on the day the item was fitted: 0 if it went in new. Blank: record it later.">
-            <QuantityInput label="First reading" type="text" value={first} suffix={f.unit ? (UNIT_LABELS[f.unit] || f.unit) : null} chars={8}
+            <QuantityInput label="First reading" type="text" value={first} suffix={unit ? (UNIT_LABELS[unit] || unit) : null} chars={8}
                            placeholder="e.g. 6100" onChange={setFirst} invalid={firstGot.field === "value"} />
           </Field>
           {first.trim() !== "" && (
