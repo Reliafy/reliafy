@@ -95,8 +95,9 @@ interval, read in the model's unit.
   remembers your choice in this browser.
 - **The saving a year.** Fill in **Use a year, per unit** (the hours, cycles or
   days one unit runs in a year, in the model's unit) and, if you like, **Units
-  in the fleet**: the result adds the **Saving a year**, per unit and for the
-  fleet: the run-to-failure cost a year less the cost a year at the optimal age.
+  in the fleet**: the result adds the **Saving a year vs run to failure**, per unit
+  and for the fleet: the run-to-failure cost a year less the cost a year at the
+  optimal age. With an **Interval now** typed, the saving against that is given too.
 
 A saved analysis lists its inputs (the model and the costs) above the answer,
 with **Open in Optimal replacement** to rerun it with a new price. Its answer is
