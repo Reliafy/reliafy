@@ -53,10 +53,11 @@ export function opsPhoneRow(r, op) {
   return { line: opsPhoneLine(op), status: null };
 }
 
-// The heading's one line for the position picked: "Own · Monday to Friday …".
+// The heading's one line for the position picked: "Own · Monday to Friday …"; "All the time (no duty set)".
 export function opsHeadline(op) {
   if (!op) return "";
-  return `${sourceText(op)} · ${opsCellText(op, "duty")}`;
+  const duty = opsCellText(op, "duty");
+  return op.duty?.source === "none" ? duty : `${sourceText(op)} · ${duty}`;
 }
 
 // The details' shutdowns section: every window that takes the position off-line in the year ahead

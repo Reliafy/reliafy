@@ -121,7 +121,8 @@ export default function ClassForecastList() {
           </div>
           </>
         )}
-      {open && classes?.length > 0 && (
+      {/* A class with no fitted model isn't in the list: opened by its address, its card says why. */}
+      {open && classes && (
         <div ref={openRef} className="class-forecast-open">
           <div className="maint-row">
             <button type="button" className="secondary sm" onClick={() => setOpen(null)}>

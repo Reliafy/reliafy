@@ -77,10 +77,10 @@ export function tableRows(lines) {
     marker: l.does?.marker || null, line: l,
   }));
   for (const g of groups) {
-    const on = g.on || g.position?.name || "";
+    const on = g.where || g.on || g.position?.name || "";
     const found = g.found_share != null ? `finds ${Math.round(g.found_share * 100)}% in time` : "";
     rows.push({ id: g.id, depth: 0, owner: g.owner, link: g.link || null,
-      meta: [on, g.life, found].filter(Boolean).join(" · "), line: g, group: true });
+      meta: [on, g.life === g.owner ? "" : g.life, found].filter(Boolean).join(" · "), line: g, group: true });
     for (const id of g.lines || []) {
       const l = all.find((x) => x.id === id);
       if (l) rows.push({ id: l.id, depth: 1, owner: KIND_LABEL[l.kind] || l.kind, meta: "", line: l });
@@ -354,7 +354,7 @@ export function holdRows(spares, level = 0.95) {
   const rows = [];
   for (const [k, p] of (spares?.parts || []).entries()) {
     const h = holdAt(p.cdf, level);
-    if (h) rows.push({ key: `p${k}`, name: p.name, where: p.positions > 1 ? `${p.positions} positions` : "", expected: p.expected, ...h });
+    if (h) rows.push({ key: `p${k}`, name: p.name, where: p.where || (p.positions > 1 ? `${p.positions} positions` : ""), expected: p.expected, ...h });
   }
   const all = spares?.like_items;
   if (rows.length > 1 && all?.cdf) {
@@ -362,6 +362,24 @@ export function holdRows(spares, level = 0.95) {
     if (h) rows.push({ key: "all", name: "All like items", where: "if one stock covers every part", expected: all.expected, ...h, total: true });
   }
   return rows;
+}
+
+// What the hours rest on where nothing says how it runs: said once above the figures, with the link to set a
+// duty. null when every life here has a duty or a counter.
+export function assumes24hText(a) {
+  if (!a?.lives) return null;
+  const who = a.lives < a.of ? `${a.lives} of the ${a.of} lives here` : a.of === 1 ? "The life here" : `All ${a.of} lives here`;
+  return `${who} ${a.lives === 1 ? "is" : "are"} counted at 24 h a day: no duty or hours counter is set.`;
+}
+
+// Not counted, with the same gap on many positions as one entry: {text, items} (each position and its own
+// link) past three with no life model; the rest one by one as they came. [{text, link, fix} | {text, items}]
+export function notCountedRows(list = []) {
+  const bare = list.filter((x) => x.kind === "no_life_model");
+  if (bare.length <= 3) return list;
+  return [...list.filter((x) => x.kind !== "no_life_model"),
+    { text: `${bare.length} positions with no life model, so their failures are not forecast`,
+      items: bare.map((x) => ({ name: x.position?.name || x.text, link: x.link, fix: x.fix })) }];
 }
 
 // The window's last day ("2026-12-24") from its first day and {value, unit} (days, weeks, months), as the

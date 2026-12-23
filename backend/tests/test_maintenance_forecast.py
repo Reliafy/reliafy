@@ -297,5 +297,5 @@ def test_no_class_model_names_the_routes_for_a_typed_model(m):
     with pytest.raises(Invalid) as typed:
         forecast.class_forecast(m, "Pump", "month", 10)
     text = str(typed.value)
-    assert "1 of its 3 positions carries a saved model of their own" in text
-    assert "Fleet forecasts" in text and "different age for each unit under More options" in text
+    assert "1 of its 3 positions carries a saved model of its own: its failures, and how many spares to hold" in text
+    assert "the Spares forecast opened from the asset" in text and "Fit a life model" in text

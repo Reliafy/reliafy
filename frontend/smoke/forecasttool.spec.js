@@ -100,3 +100,29 @@ for (const width of [1440, 400]) {
     await expectHealthy(page, problems, { label: `forecast tool saved ${width}` });
   });
 }
+
+for (const width of [1440, 400]) {
+  test(`a constant rate asks for no age, and a repairable part for its turnaround (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await open(page, "/forecasts/spares");
+    await label(page, "Units").fill("4");
+    const life = page.locator("#ft-life");
+    await life.getByRole("radio", { name: "Type parameters" }).click();
+    await life.getByRole("combobox", { name: "Distribution" }).click();
+    await page.getByRole("option", { name: /^Exponential/ }).first().click();
+    await life.getByRole("textbox").first().fill("6000");
+    await expect(page.locator(".field", { hasText: "Age now" })).toContainText("Makes no difference at a constant failure rate.");
+    await page.getByRole("button", { name: "Calculate", exact: true }).click();
+    const card = page.getByTestId("fleet-spares");
+    await expect(card).toContainText("Set the replacement part’s lead time", { timeout: 30_000 });
+    await card.getByRole("checkbox", { name: /Repairable/ }).check();
+    await expect(card.getByLabel(/^Lead time/)).toHaveAttribute("placeholder", "not used");
+    await card.getByLabel(/^Repair turnaround/).fill("1");
+    await page.getByRole("button", { name: "Calculate again", exact: true }).click();
+    await expect(card.locator(".stat", { hasText: "Pool" })).toContainText("2", { timeout: 30_000 });
+    // Small chances are shown, so one more spare can be told from the next.
+    await expect(card).toContainText(/running out over the repair turnaround is\s*1\.\d%/);
+    await shot(page, `after-constant-rate-${width}`);
+    if (width <= 400) expect(await sideways(page)).toBeLessThanOrEqual(0);
+  });
+}

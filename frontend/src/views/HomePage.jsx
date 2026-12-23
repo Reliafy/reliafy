@@ -6,8 +6,8 @@ import { SAMPLE_MODEL, useFirstRun } from "../firstRun.js";
 import { TYPE_LABEL } from "../modelRows.js";
 import {
   ATTENTION_ROWS, RECENT_ROWS, attentionFailed, attentionReady, attentionRest, attentionRows, dueRows, fleetRows,
-  lateFigures, lateSummary, maintenanceRecent, otherRecent, planFigures, recentFor, recentRows, sparesRows, startersPlace, waitingFigures,
-  workTodayRows,
+  lateFigures, lateSummary, maintenanceRecent, otherRecent, planFigures, recentFor, recentRows, sparesFigure, sparesNoneShort, sparesRows,
+  startersPlace, waitingFigures, workTodayRows,
 } from "../home.js";
 import { PACKAGES_PATH } from "../maintenanceOrders.js";
 import { RBDS_LABEL, RBDS_PATH, homeCards } from "../navigation.js";
@@ -179,7 +179,7 @@ function RoleCard({ card, recent, attention, maintenance, rcm, has, failedParts,
             <Figures items={[
               ...lateFigures(maintenance),
               { label: `due in ${within}`, n: (maintenance.due || []).length, to: dueList },
-              { label: "critical spares short", n: (maintenance.critical_spares || []).length, to: partsShown() ? partsPath() : null, alert: true },
+              sparesFigure(maintenance, partsShown() ? partsPath() : null),
               { label: "changes proposed", n: (maintenance.proposals || []).length, to: ORDERS_PATH },
             ]} />
           )}
@@ -203,7 +203,7 @@ function RoleCard({ card, recent, attention, maintenance, rcm, has, failedParts,
       return (
         <HomeList id={id} title="Maintenance plan and risk" all={{ to: "/forecasts", label: "Forecasts" }}
                   rows={first(sparesRows(maintenance))} loading={maintenance === undefined} failed={overviewFailed}
-                  empty={maintenance ? "Every critical spare is stocked." : NO_OVERVIEW}>
+                  empty={maintenance ? sparesNoneShort(maintenance) : NO_OVERVIEW}>
           {maintenance && <Figures items={planFigures(maintenance)} />}
           {maintenance && (
             <p className="home-note text-muted">
@@ -217,7 +217,7 @@ function RoleCard({ card, recent, attention, maintenance, rcm, has, failedParts,
       return (
         <HomeList id={id} title="Critical spares short" all={partsShown() ? { to: partsPath(), label: "Parts and stock" } : null}
                   rows={first(sparesRows(maintenance))} loading={maintenance === undefined} failed={overviewFailed}
-                  empty={maintenance ? "Every critical spare is stocked." : NO_OVERVIEW} />
+                  empty={maintenance ? sparesNoneShort(maintenance) : NO_OVERVIEW} />
       );
     case "waiting": {
       // The RCM on the asset tree and the maintenance overview: both are

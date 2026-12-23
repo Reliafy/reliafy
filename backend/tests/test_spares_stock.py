@@ -108,7 +108,8 @@ def test_nothing_to_hold_says_so_plainly():
     words = spares.sentence(none, 0.95, "the lead time (60 days)")
     assert none["hold"] == 0 and not none["below_reorder"]
     assert words == ("Hold 0: a 95% chance of no stock-out over the lead time (60 days). With 2 usable now, the "
-                     "chance of running out is under 1%.")
+                     "chance of running out is under 0.1%.")
+    assert [spares.pct(p) for p in (0.31, 0.0125, 0.00147, 0.0004, 0)] == ["31%", "1.2%", "0.15%", "under 0.1%", "under 0.1%"]
 
 
 def test_service_levels_and_durations_are_checked():
@@ -504,3 +505,11 @@ def test_the_years_range_is_90_percent_and_the_high_case_never_below_the_base():
                                        np.full(3, 1 / 12), 6, "months")["year"]
     assert rare["high"] == 0 < rare["mean"]
     assert rare["buy_high_case"] == rare["buy"] >= 1
+
+
+def test_a_repairable_part_is_asked_for_its_turnaround_not_a_lead_time():
+    from backend.services.decisions.fleet.stock import spares_answer
+
+    said = [spares_answer(o, "renewals", None, [0], [1], 12, "months")["summary"] for o in ({"repairable": True}, {})]
+    assert said == ["Set how long a repair takes (the turnaround) to see how many to hold.",
+                    "Set the replacement part's lead time to see how many to hold."]

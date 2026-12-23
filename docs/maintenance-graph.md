@@ -1268,7 +1268,9 @@ how. Each task carries its LSA record: what doing it needs.
   `backend/services/spares_year.py`): one row per part a failure or a task
   uses in a scope (a position and what's inside it, a location, a class, a
   product's items or a planned fleet, the workspace). Demand is the failures
-  (a renewal simulation from each item's age) plus the planned jobs falling
+  (from each item's age; over a lead time counted exactly by
+  `backend/services/renewal_counts.py`, over the year a renewal simulation
+  unless the rate is constant) plus the planned jobs falling
   due (package visits, a shutdown's `older_than` deciding each job on the
   item's age then; other tasks on RePyability's due dates), and a
   fixed-interval task renews the item. Reads only; nothing is stored. The

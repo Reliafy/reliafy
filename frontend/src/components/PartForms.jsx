@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { addPositionPart, createMaintenancePart, listMaintenanceParts, updatePositionPart } from "../api.js";
+import { addPositionPart, createMaintenancePart, listMaintenanceParts, updateMaintenancePart, updatePositionPart } from "../api.js";
 import { Field, PositionPicker } from "./MaintenanceParts.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import { ClassPicker } from "./MaintenanceItemClasses.jsx";
 import { PART_ROLES } from "../maintenanceSpares.js";
+import { SERVICE_LEVELS, levelText } from "../sparesPlan.js";
 import Loading from "./ui/Loading.jsx";
 import { Checkbox, Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
@@ -11,8 +12,9 @@ import { workspaceCurrency } from "../money.js";
 
 // The parts forms, one copy each wherever they're used (Derryn, 9 Nov 2026: "use the same
 // components so a change in one place appears in the other"): New part (the Parts tab; the
-// prediction pane's "Add a part") and a position's parts-list entry (the position page's Parts
-// card; the prediction pane's "Add an existing part…").
+// prediction pane's "Add a part"; and, as its own fields, a form that lists parts), a
+// position's parts-list entry (the position page's Parts card; the prediction pane's "Add an
+// existing part…") and a part's stock levels (its page; the class forecast).
 //
 // `place` {positions: [{id, name, depth}], positionId}: the form also asks which position the
 // part goes "On" (a branch's positions; default positionId) and how many, and puts the new part on
@@ -165,6 +167,52 @@ export function PartEntryModal({ p, entry, onClose, onDone, positions = null }) 
       <Field label="Compatibility notes (optional)"><TextArea rows={2} value={f.notes}
              placeholder="e.g. needs the matching button kit; fits from serial 4000 on" onChange={set("notes")} /></Field>
       <p className="text-muted">What supersedes a part, and the parts interchangeable with it, come from the catalogue.</p>
+    </FormModal>
+  );
+}
+
+// One part's stock-level settings, kept on the part (the part's page; the class forecast's stock
+// levels). `part`: the catalogue part with its settings.
+const num = (v) => (v === null || v === undefined || v === "" ? null : Number(v));
+export function PartStockingModal({ part, onClose, onDone }) {
+  const [f, setF] = useState({
+    lead_time_days: part.lead_time_days ?? "", service_level: part.service_level ?? "",
+    repairable: !!part.repairable, turnaround_days: part.turnaround_days ?? "", unit_cost: part.unit_cost ?? "",
+  });
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  return (
+    <FormModal title={`Stock levels: ${part.part_number}`} submitLabel="Save" onClose={onClose}
+               onSubmit={async () => onDone(await updateMaintenancePart(part.id, {
+                 lead_time_days: num(f.lead_time_days), service_level: num(f.service_level),
+                 repairable: f.repairable, turnaround_days: f.repairable ? num(f.turnaround_days) : null,
+                 unit_cost: num(f.unit_cost),
+               }))}>
+      <Field label="Lead time to replenish">
+        <QuantityInput label="Lead time to replenish" autoFocus min="0" value={f.lead_time_days} placeholder="30 assumed" chars={12}
+                       suffix="days" onChange={(v) => setF({ ...f, lead_time_days: v })} />
+      </Field>
+      <Field label="Service level (chance of no stock-out)">
+        <Select value={f.service_level} onChange={set("service_level")}>
+          <option value="">Default (95%)</option>
+          {SERVICE_LEVELS.map((l) => <option key={l} value={l}>{levelText(l)}</option>)}
+        </Select>
+      </Field>
+      <Checkbox checked={f.repairable} onChange={(e) => setF({ ...f, repairable: e.target.checked })}
+                label="Repairable: failed ones are repaired and come back" />
+      {f.repairable && (
+        <Field label="Repair turnaround">
+          <QuantityInput label="Repair turnaround" min="0" value={f.turnaround_days} suffix="days"
+                         onChange={(v) => setF({ ...f, turnaround_days: v })} />
+        </Field>
+      )}
+      <Field label="Cost each" optional>
+        <QuantityInput label="Cost each" min="0" value={f.unit_cost} suffix={workspaceCurrency()} chars={8}
+                       onChange={(v) => setF({ ...f, unit_cost: v })} />
+      </Field>
+      <p className="text-muted">
+        Hold covers the lead time (plus the review period). A repairable part’s pool covers its repair turnaround
+        instead: one site, every unit sent comes back.
+      </p>
     </FormModal>
   );
 }

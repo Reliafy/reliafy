@@ -27,8 +27,14 @@ See [Quick forecasts: spares, labour hours and costs](/guides/forecast-tools).
 ## Critical spares that are short
 
 A spare you never want to run out of is marked on the parts list of the position
-that uses it: open the entry, tick **Critical spare: keep some in stock**, and
-set **Keep at least** (blank keeps one job's worth).
+that uses it (**Open the full page** in the position's **⋯** menu, then
+**Parts**). **Add part** picks it from the catalogue, or makes it with **New
+part**. Tick **Critical spare: keep some in stock**, and set **Keep at least**
+(blank keeps one job's worth).
+
+**Stock and lead time** in the entry's **⋯** menu opens the part's page, where
+**Stock…** records what's on the shelf (**New location** in it makes a store on
+the way) and **Lead time…** how long the part takes to arrive.
 
 Home's **Needs attention** then lists each critical spare with fewer usable in
 stock than it keeps: **None left** when there are none, **Low** when there are

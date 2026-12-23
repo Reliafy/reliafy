@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { getClassForecast } from "../api.js";
 import { expectedTitle, formatExpected, formatNumber, formatPercent } from "../format.js";
 import { classForecastGroups, horizonText, scopedForecast } from "../maintenanceForecast.js";
+import { sparesForecastLink } from "../explorerTabs.js";
 import ResultSummary from "./ui/ResultSummary.jsx";
 import Loading from "./ui/Loading.jsx";
 import Callout from "./ui/Callout.jsx";
@@ -35,11 +36,19 @@ function byReason(missing) {
   return [...out];
 }
 
+// A class with no model of its own still has its positions' models counted, on the Spares forecast of
+// the asset opened (`within`; none while that's a place rather than a position).
+function AssetSpares({ display, within }) {
+  const asset = display?.rows?.get(within);
+  if (asset?.type !== "pos") return null;
+  return <p>From the positions&apos; own models: <Link to={sparesForecastLink({ position: within, root: within })}>Spares forecast of {asset.ref?.name || "this asset"}</Link></p>;
+}
+
 function useGroups(display, row) {
   return useMemo(() => classForecastGroups(display, row), [display, row]);
 }
 
-export function ClassForecastTab({ row, display, onSelect }) {
+export function ClassForecastTab({ row, display, onSelect, within = null }) {
   const { groups, none, count } = useGroups(display, row);
   const [reads, setReads] = useState({});
   const keys = groups.map((g) => g.key).join("\n");
@@ -112,6 +121,7 @@ export function ClassForecastTab({ row, display, onSelect }) {
           ))}
         </div>
       )}
+      {groups.some((g) => reads[g.key]?.error) && <AssetSpares display={display} within={within} />}
       {/* Forecasts lists the position classes with a fitted model: link those alone. */}
       {groups.some((g) => reads[g.key]?.n_forecast) && <p className="text-muted">
         On Forecasts:{" "}
@@ -123,7 +133,7 @@ export function ClassForecastTab({ row, display, onSelect }) {
   );
 }
 
-export function ClassSparesTab({ row, display }) {
+export function ClassSparesTab({ row, display, within = null }) {
   const { groups, none, count } = useGroups(display, row);
   const name = row.ref?.name || "this class";
   if (!count) return <p className="text-muted">No position here has an item of this class fitted.</p>;
@@ -136,7 +146,7 @@ export function ClassSparesTab({ row, display }) {
         what the forecast says will be needed and whether stock covers it.</p>
       <Suspense fallback={loading}>
         {groups.map((g) => (
-          <ForecastCard key={g.key} name={g.key} label={g.label} show="spares"
+          <ForecastCard key={g.key} name={g.key} label={g.label} show="spares" refused={<AssetSpares display={display} within={within} />}
                         note={`Stock is shared across the register, so the demand counts every “${g.label}” position, not only the ${formatNumber(g.positions.length)} here.`} />
         ))}
       </Suspense>

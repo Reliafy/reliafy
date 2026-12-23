@@ -85,6 +85,7 @@ that replace that name stay as they are.
 | `backend/services/access.py` | Who may read and write what: `AccessCtx`, `owner_in`, `list_query`, the write denials. |
 | `backend/services/billing.py` | Plans and caps: `would_exceed_cap`, `cap_message`, what Pro unlocks. |
 | `backend/services/save_requests.py` | What a route that saves something new does first: `creation_denied`, `resolve_dataset`. |
+| `backend/services/renewal_counts.py` | How many times a part fails in a window from now, replaced each time (`count_pmf`), and a fleet's total (`together`): the exact count a stock level reads off. |
 | `backend/services/time_zones.py` | A workspace's time zone and its "today". |
 | `backend/services/excel.py` | Reading uploaded workbooks and CSV files as plain tables. |
 | `backend/services/text_tables.py` | A text table's first steps: `as_text` (bytes to text), `delimiter_of`. |

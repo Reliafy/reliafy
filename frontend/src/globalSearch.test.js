@@ -83,6 +83,7 @@ test("a feature is found by the words people use for it", () => {
   const features = featureList({ live: liveEntries(ALL), has: ALL, billing: true });
   const top = (q) => searchFeatures(features, q).results[0];
   assert.equal(top("test planning").path, "/strategy/test-planning");
+  for (const q of ["critical spares", "stock on hand", "spares availability"]) assert.equal(top(q)?.id, "/forecasts/spares", q);
   assert.equal(top("spares").tier, 0);
   assert.ok(["/forecasts", "tab:spares"].includes(top("spares").id));
   // An airline's words for repeat failures, and a check's findings.
@@ -100,7 +101,8 @@ test("a feature is found by the words people use for it", () => {
   // One machine's failure log: the repairable fit, by the words its owner uses.
   for (const q of ["MTBF", "failure rate", "keeps failing"]) assert.equal(top(q).path, "/models/recurrent", q);
   // A supportability engineer's words: none of these found anything.
-  for (const q of ["provisioning", "initial spares", "depot", "rotable pool", "how many to hold"]) assert.equal(top(q).path, "/forecasts", q);
+  for (const q of ["provisioning", "initial spares", "depot", "rotable pool"]) assert.equal(top(q).path, "/forecasts", q);
+  assert.equal(top("how many to hold").path, "/forecasts/spares");
   for (const q of ["support equipment", "task analysis", "trade rates"]) assert.equal(top(q).tab, "maintenance", q);
   assert.equal(top("parts and stock").path, "/products");
   // The reliability prediction keeps its own way in.

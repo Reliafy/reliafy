@@ -5,7 +5,7 @@ import { applyRbdDesign, designRbd } from "../api.js";
 import { formatDecimals, formatNumber, formatPercent, roundSig } from "../format.js";
 import RbdCheapestDesign from "./RbdCheapestDesign.jsx";
 import RbdIntervals from "./RbdIntervals.jsx";
-import { maintainedBlocks, unplannedBlocks } from "../rbdIntervals.js";
+import { designNeeds, maintainedBlocks, unplannedBlocks } from "../rbdIntervals.js";
 import RbdEmptyState from "./RbdEmptyState.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import { diagramGap } from "../rbdReadiness.js";
@@ -199,7 +199,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
     if (!priced && !maintained.replacement.length && !maintained.proof_test.length && !unplannedBlocks(graph).length) {
       return (
         <EmptyState status className="rbd-gap" title="Design: the cheapest copies of each block, and the best maintenance intervals"
-          body="It needs a block with a life and a repair, or a purchase price (double-click a block)."
+          body={designNeeds(graph)}
           actions={readOnly
             ? (onSaveCopy ? [{ id: "save-copy", label: "Save a copy to edit", onSelect: onSaveCopy }] : [])
             : (onBuild ? [{ id: "rbd-builder", label: "Go to the Builder", onSelect: onBuild }] : [])} />

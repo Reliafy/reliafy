@@ -97,13 +97,20 @@ export function problems(f, model, unit) {
     if (!model) add("life", "Pick a saved model, or type the distribution's parameters.");
     else if (!unit) add("unit", "Pick the unit of its age and its life.");
     const a = parseAges(f.ages);
-    if (a.error) add("age", "Enter how old it is now: one age, or one per unit under More options.");
+    if (a.error && !(ageless(model) && blankAges(f))) add("age", "Enter how old it is now: one age, or one per unit under More options.");
     if (unit && !isHours(unit) && !isCalendar(unit) && !(num(f.usePerDay) > 0)) {
       add("usePerDay", `Enter the ${unit} a unit adds a day.`);
     }
   }
   return out;
 }
+
+// A constant failure rate from new: its age makes no difference, so it isn't asked for (a failure-free
+// time, or a share that never fails, brings it back).
+export function ageless(model) {
+  return model?.distribution_id === "exponential" && !Object.values(model.extras || {}).some((v) => Number(v) > 0);
+}
+const blankAges = (f) => String(f.ages ?? "").trim() === "";
 
 // The first thing that blocks a calculation, in words (null: ready).
 export function missing(f, model, unit) {
@@ -143,7 +150,7 @@ export function requestOf(f, model, unit, start = null) {
     }
   }
   if (f.part && model) {
-    const { ages } = parseAges(f.ages);
+    const ages = ageless(model) && blankAges(f) ? [0] : parseAges(f.ages).ages;
     body.part = {
       distribution_id: model.distribution_id, params: model.params, extras: model.extras || null,
       unit, name: model.name || "The part",

@@ -379,3 +379,23 @@ test("a position's Condition monitoring on a phone: the words and the charts fit
   await expect(row(page, `Feed pump C ${tag}`)).toBeVisible();
   await expectHealthy(page, problems, { label: "a position's Condition monitoring on a phone" });
 });
+
+test("a class whose positions carry their own models: its Spares tab and its address lead to the asset's Spares forecast", async ({ page, request }) => {
+  const tag = `o${Date.now()}`;
+  const cls = await postOk(request, `${M}/item-classes`, { name: `Drive bearing ${tag}` });
+  const top = await postOk(request, `${M}/positions`, { name: `Conveyor ${tag}` });
+  for (const k of [1, 2]) {
+    const p = await postOk(request, `${M}/positions`, { name: `Bearing ${k} ${tag}`, parent_id: top.id, position_class: `Bearing duty ${tag}` });
+    const fit = await postOk(request, `${M}/positions/${p.id}/fit`, { new_item: { name: `Unit ${k} ${tag}` }, on: "2026-06-02" });
+    await postOk(request, `${M}/item-classes/assign`, { target_id: fit.fitted.item.id, item_class_id: cls.id });
+    await postOk(request, `${M}/positions/${p.id}/models`, { model_id: "sample-model-bearings-weibull" });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // By its address: the class isn't in the list (no fitted model), so its card says why.
+  await page.goto(`/forecasts?class=${encodeURIComponent(`Bearing duty ${tag}`)}`);
+  await expect(page.getByText(/2 of its 2 positions carry a saved model of their own/)).toBeVisible({ timeout: 20_000 });
+  await page.goto(`/asset-register/explorer?arrange=classes&root=${top.id}&sel=cls%3A${cls.id}&tab=spares`);
+  await page.getByRole("link", { name: `Spares forecast of Conveyor ${tag}` }).click();
+  await expect(page.locator(".ft-hold")).toContainText("2 positions: ", { timeout: 30_000 });
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+});

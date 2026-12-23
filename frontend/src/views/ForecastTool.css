@@ -64,5 +64,6 @@
 .ft-plan-compare { margin-top: var(--space-3); }
 .ft-plan-dates { white-space: normal; min-width: 12em; }
 /* Spares: how many to hold (a forecast opened from the Explorer): the service level, then the stock per part. */
-.ft-hold { margin-top: var(--space-4); }
+.ft-hold { margin: var(--space-4) 0; }
+.ft-hold .table th[scope="row"] { white-space: normal; min-width: 7em; }
 .ft-hold-level { max-width: 240px; margin-bottom: var(--space-3); }

@@ -16,11 +16,11 @@ export function levelText(level) {
   return formatPercentDecimals(level, { decimals: 1, trim: true });
 }
 
-// A chance of running out: "31%", or "under 1%" (a simulation's 0 is a small
-// chance, not none).
+// A chance of running out: "31%", "1.2%", "0.15%", or "under 0.1%" (a simulation's 0 is a small
+// chance, not none). Small ones are shown: they are what tells one more spare from the next.
 export function riskText(p) {
   if (p == null) return "—";
-  return p < 0.005 ? "under 1%" : formatPercent(p);
+  return p < 0.001 ? "under 0.1%" : formatPercent(p);
 }
 
 // The what-if's answer after its field: the number held said again in the words (SPC-J02: read

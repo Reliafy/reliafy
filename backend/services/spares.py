@@ -152,6 +152,14 @@ class Demand:
             return cls([0.0], [1.0])
         return cls(np.arange(pmf.size) * float(per), pmf / total)
 
+    def plus(self, other: "Demand") -> "Demand":
+        """The total of this and another demand independent of it."""
+        if self.values.size == 1 and self.values[0] == 0:
+            return Demand(other.values, other.probs)
+        values = np.round(np.add.outer(self.values, other.values).ravel(), 9)
+        found, at = np.unique(values, return_inverse=True)
+        return Demand(found, np.bincount(at.ravel(), weights=np.multiply.outer(self.probs, other.probs).ravel()))
+
     @property
     def mean(self) -> float:
         return float((self.values * self.probs).sum())
@@ -403,9 +411,11 @@ def constant_hazard(dist) -> float | None:
 
 
 def pct(p: float) -> str:
-    """A chance in words: '31%', or 'under 1%' (a simulation's 0 is a small chance,
-    not none)."""
-    return "under 1%" if p < 0.005 else f"{p:.0%}"
+    """A chance in words: '31%', '1.2%', or 'under 0.1%' (a simulation's 0 is a small chance,
+    not none), as the app shows it (sparesPlan.js riskText)."""
+    if p < 0.001:
+        return "under 0.1%"
+    return f"{p:.0%}" if p >= 0.1 else f"{p * 100:.2g}%"
 
 
 def _n(v: float) -> str:

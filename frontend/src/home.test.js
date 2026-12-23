@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   ATTENTION_ROWS, LITTLE_WORK, NEAR_EMPTY, RECENT_ROWS, attentionFailed, attentionReady, attentionRest, attentionRows, dayText,
   recentRows, maintenanceRecent, dueRows, fleetRows, lateFigures, lateSummary, maintenanceRows, otherRecent, recentFor, sparesRows, startersPlace,
-  waitingFigures, workTodayRows, planFigures, shortSparesPath,
+  waitingFigures, workTodayRows, planFigures, shortSparesPath, sparesFigure, sparesNoneShort,
 } from "./home.js";
 import { lateWorkText, ordersSummary } from "./maintenanceOrders.js";
 import { dueText } from "./maintenanceAssets.js";
@@ -270,6 +270,18 @@ test("work management off: the plan card's figures, and no late or open work wai
   assert.deepEqual(labels, ["changes to decide"]);
   assert.equal(waitingFigures(null, m)[0].to, "/maintenance/packages");
   for (const f of planFigures(m)) assert.doesNotMatch(f.label, /work order|overdue|late|due/);
+});
+
+test("no critical spare marked is said apart from none short", () => {
+  assert.equal(sparesNoneShort({ critical_spares: [], critical_marked: 0 }),
+    "No critical spares marked yet, so there's no stock to check. Mark one on a position's Parts list.");
+  assert.equal(sparesNoneShort({ critical_spares: [], critical_marked: 1 }), "0 of 1 critical spare short.");
+  assert.equal(sparesNoneShort({ critical_spares: [], critical_marked: 5 }), "0 of 5 critical spares short.");
+  assert.equal(sparesNoneShort({ critical_spares: [] }), "No critical spare is short."); // how many isn't said
+  assert.deepEqual(sparesFigure({ critical_spares: [], critical_marked: 0 }, "/x"),
+    { label: "critical spares marked", n: 0, to: null });
+  assert.deepEqual(sparesFigure({ critical_spares: [{ id: "a" }], critical_marked: 5 }, "/x"),
+    { label: "critical spares short", n: 1, to: "/x", alert: true });
 });
 
 test("critical spares short links where they can be seen, never the Assets list", () => {

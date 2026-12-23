@@ -99,8 +99,9 @@ Pick a position in the Explorer: its **Summary** shows what's fitted, with
 **Item name** says what it is (its make and model, or part name); its **Serial
 number**, the one on that unit, goes in the box below. Give the
 date it went in (the month or the year will do), or tick **Date unknown** if
-nobody knows: its age is then counted from today, the least it can be, and
-is shown as unknown until you correct it.
+nobody knows: its age in days is then counted from today, the least it can be,
+and is shown as unknown until you correct it. Where the position has a counter,
+its latest reading is the age in that unit.
 
 Setting up a whole asset or a built item at once? On its **Summary**, under
 **Directly inside**, **Fit every empty position…** puts a new item, named after

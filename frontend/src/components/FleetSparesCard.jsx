@@ -41,7 +41,6 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
   const leadHint = leadTimeHint(sp.lead_time, label);
   const ok = answer?.status === "ok";
   const over = overText(answer?.repairable, answer?.review);
-  const fromToday = !!forecast && laterStart(forecast.start_date, workspaceToday());
   return (
     <Card className="mt-4" data-testid="fleet-spares">
       <CardHeader title="Spares: how many to hold"
@@ -53,7 +52,7 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
         Over a window: it gives the stock to hold for that window.
       </p>
       <div className="row" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap", marginTop: 0 }}>
-        {field("lead_time", `Lead time (${label})`, { placeholder: sp.repairable ? "" : "required", chars: 9 }, label)}
+        {field("lead_time", `Lead time (${label})`, { placeholder: sp.repairable ? "not used" : "required", chars: 9 }, label)}
         <Field label="Service level" className="fleet-fld-spares">
           <Select value={sp.service_level ?? ""} disabled={readOnly}
                   onChange={(e) => set("service_level", e.target.value === "" ? "" : Number(e.target.value))}>
@@ -75,7 +74,7 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
       </div>
       {dirty && runWord && <p className="text-muted">{runWord} to update the answer.</p>}
       {!dirty && !answer && (
-        <p className="text-muted">Set the {sp.repairable ? "repair turnaround" : "replacement part’s lead time"}{runWord ? <>, then {runWord}</> : ": the answer follows"}.</p>
+        <p className="text-muted">Set {sp.repairable ? "how long a repair takes" : "the replacement part’s lead time"}{runWord ? <>, then {runWord}</> : ": the answer follows"}.</p>
       )}
       {answer && !ok && <p className="text-muted">{answer.summary || answer.reason}</p>}
       {ok && (

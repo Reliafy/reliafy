@@ -76,6 +76,7 @@ import { paramLabel } from "../paramLabels.js";
 import { modelDistId } from "../explorerModelSide.js";
 import { LEVEL_TEXT } from "../levels.js";
 import Callout from "../components/ui/Callout.jsx";
+import Button from "../components/ui/Button.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import Section from "../components/ui/Section.jsx";
 
@@ -663,7 +664,8 @@ function EconomicsCard({ name, label = name, modelUnit = "days" }) {
 // the periods, the positions most at risk, the spares and the budget. `show`
 // "spares": the spares and their stock levels alone (an item class's Spares tab
 // in the Explorer), with `note` (what the demand counts) under the heading.
-export function ForecastCard({ name, label = name, show = "all", note = null }) {
+// `refused`: shown under a refusal (where else its positions are counted).
+export function ForecastCard({ name, label = name, show = "all", note = null, refused = null }) {
   const sparesOnly = show === "spares";
   const [period, setPeriod] = useState("month");
   const [periods, setPeriods] = useState(12);
@@ -696,6 +698,7 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
         <button className="secondary" onClick={load}>Forecast</button>
       </div>
       {error && <Callout tone="danger">{error}</Callout>}
+      {error && refused}
       {data === null && !error && <Loading inline as="p" label="Calculating…" />}
       {/* Fitted on other records than today's: said beside every number it feeds (never refitted for them). */}
       {data?.model?.out_of_date && (
@@ -1005,7 +1008,10 @@ function SparesCoverCard({ parts }) {
 
 // A part's stock at a location: receive or issue, or record a count (what was on the shelf on the
 // day it was counted: anything booked after that day still stands), and its reorder point.
-export function StockModal({ part, locations, onClose, onDone }) {
+export function StockModal({ part, locations: given, onClose, onDone }) {
+  const [made, setMade] = useState([]); // a store added from here, before the list is read again
+  const [adding, setAdding] = useState(false); // the New location form, in this one's place
+  const locations = [...given, ...made];
   const [loc, setLoc] = useState(part.stock[0]?.location.id || "");
   const [mode, setMode] = useState("move");
   const [qty, setQty] = useState("");
@@ -1014,8 +1020,13 @@ export function StockModal({ part, locations, onClose, onDone }) {
   const [reorder, setReorder] = useState("");
   const counting = mode === "count";
   const here = part.stock.find((st) => st.location.id === loc);
+  if (adding) {
+    return <NewLocationModal locations={locations} onClose={() => setAdding(false)}
+                             onDone={(l) => { setMade((cur) => [...cur, l]); setLoc(l.id); setAdding(false); }} />;
+  }
+  const missing = !loc ? "Choose where it's kept to save." : qty === "" && reorder === "" ? "Give a quantity or a reorder point to save." : null;
   return (
-    <FormModal title={`Stock: ${part.part_number}`} submitLabel="Save" canSubmit={!!loc && (qty !== "" || reorder !== "")}
+    <FormModal title={`Stock: ${part.part_number}`} submitLabel="Save" canSubmit={!missing} missing={missing}
                onClose={onClose}
                onSubmit={async () => {
                  if (qty !== "" && counting) {
@@ -1027,12 +1038,17 @@ export function StockModal({ part, locations, onClose, onDone }) {
                  if (reorder !== "") await setMaintenanceReorder(part.id, { location_id: loc, reorder_point: Number(reorder) });
                  onDone();
                }}>
-      <Field label="Location">
-        <Select value={loc} onChange={(e) => setLoc(e.target.value)}>
-          <option value="">{locations.length ? "Choose…" : "Add a location first"}</option>
-          {locations.map((l) => <option key={l.id} value={l.id}>{l.parent ? `${l.parent.name} › ` : ""}{l.name}</option>)}
-        </Select>
-      </Field>
+      <div className="stack gap-2">
+        {locations.length === 0 ? <EmptyState inline>No location yet: add the store it's kept in.</EmptyState> : (
+          <Field label="Location">
+            <Select value={loc} onChange={(e) => setLoc(e.target.value)}>
+              <option value="">Choose…</option>
+              {locations.map((l) => <option key={l.id} value={l.id}>{l.parent ? `${l.parent.name} › ` : ""}{l.name}</option>)}
+            </Select>
+          </Field>
+        )}
+        <div><Button variant="secondary" size="sm" onClick={() => setAdding(true)}><PlusIcon /> New location</Button></div>
+      </div>
       <SegmentedControl label="What happened" value={mode} onChange={(v) => { setMode(v); setQty(""); }}
                         options={[{ value: "move", label: "Received or issued" }, { value: "count", label: "Counted" }]} />
       {counting ? (

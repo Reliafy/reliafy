@@ -29,6 +29,12 @@ test("operations: a duty at the site is inherited below, overridden and cleared"
   // The line's outage shows on the pump below it, saying where it's set.
   await expect(row(`Ops pump ${tag}`).getByText(new RegExp(`Relining · \\d{1,2} [A-Z][a-z]{2} \\d{4} to .* · from Ops line ${tag}`))).toBeVisible();
 
+  // The heading offers the duty by name: the pump's is the site's, so it can be given its own; the site's is changed.
+  await page.getByRole("button", { name: `Set duty for Ops pump ${tag}` }).click();
+  await expect(page.getByRole("region", { name: "Operations" }).getByText(`From Ops site ${tag}: it has no plan of its own`)).toBeVisible();
+  await open(page, `/asset-register/explorer?arrange=positions&root=${site.id}&sel=${site.id}&tab=operations`);
+  await expect(page.getByRole("button", { name: `Change duty for Ops site ${tag}` })).toBeVisible();
+
   // A click opens its operations beside the table: the plan, then the shutdowns.
   await row(`Ops line ${tag}`).getByText(`Ops line ${tag}`, { exact: true }).click();
   const pane = page.getByRole("region", { name: "Operations" });
