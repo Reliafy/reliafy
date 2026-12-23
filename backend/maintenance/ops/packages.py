@@ -333,13 +333,13 @@ class PackageOps:
         open_wo = next((w for w in wos if w["status"] in OPEN_STATUSES), None) if work_management_on() else None
         last = max((w for w in wos if w["status"] == "closed"), key=lambda w: (w.get("closed") or "", w["number"]),
                    default=None)
-        state = {"open": open_wo, "last": last, "raised": len(wos), "tolerance_days": tol, "next_visit": None,
+        state = {"open": open_wo, "last": last, "raised": len(wos) + self.visits_skipped(root), "tolerance_days": tol, "next_visit": None,
                  "on_open": set()}
         if open_wo:
             state["on_open"] = {t["id"] for t in self.s.out(self.org, open_wo["id"], "FOR")}
-            state |= self._lateness(root, open_wo["visit_on"], tol, today)
+            state |= self.visit_lateness(root, open_wo, tol, today)
         else:
-            state["next_visit"] = self._first_visit(root, last, tol, today)
+            state |= self.next_package_visit(root, last, tol, today)  # visits put off or skipped: visit_moves.py
         memo[(root["id"], today)] = state
         return state
 
@@ -467,7 +467,7 @@ class PackageOps:
             day = self._next_root_visit(root, day)
         if root["unit"] == "hours" and coming == 0 and not wo and self._pause_now(root) is None:
             out += self._hours_due_at(root, count)
-        return [{**v, "tasks": len(v["task_ids"])} for v in out]
+        return [self.package_visit_row(root, {**v, "tasks": len(v["task_ids"])}) for v in out]
 
     def _later_visit(self, root: dict, pkg: dict, member: dict, after: str) -> str | None:
         """A member's next visit past the look-ahead: its own package's next date by its
@@ -507,7 +507,7 @@ class PackageOps:
                     "due_by": "package", "held": True}
         state = self._package_state(root)
         if task["id"] in state["on_open"]:
-            nxt = state["open"]["visit_on"]
+            nxt = self.visit_due(state["open"])
             return {"package": brief, "next_due": nxt, "overdue": bool(state.get("late")), "due_by": "package"}
         else:
             upcoming = self._package_upcoming(root)
@@ -524,7 +524,7 @@ class PackageOps:
                 out |= {"due_at_reading": due["hours"], "due_at": due["due_at"]}
         elif root.get("unit") == "hours" and nxt:
             out["due_at_reading"] = self._cadence(root).hours_on(nxt)
-        return out
+        return self.package_task_due(root, out)
 
     # -- making and changing packages --
 

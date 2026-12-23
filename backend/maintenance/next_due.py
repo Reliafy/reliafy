@@ -146,7 +146,7 @@ def package_next(pkg_out: dict, basis_kind: str | None = None) -> dict:
         return _blank("Retired")
     wo = pkg_out.get("open_work_order")
     if wo and wo.get("visit_on"):
-        return {"on": wo["visit_on"], "at_reading": None, "unit": None,
+        return {"on": wo.get("moved_to") or wo["visit_on"], "at_reading": None, "unit": None,
                 "basis": f"The visit on work order #{wo['number']}", "why": None, "overdue": bool(wo.get("late"))}
     if status == "paused":
         pause = pkg_out.get("pause") or {}

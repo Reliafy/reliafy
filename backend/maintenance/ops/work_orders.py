@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-from datetime import date, timedelta
 
 from backend.maintenance.store import new_id
 from backend.maintenance.core.dates_costs import _end_reason, _flag_value
@@ -102,6 +101,7 @@ class WorkOrderOps:
             "on": opened or self.today(),
         } | ({"trade": trade} if trade else {})
           | ({"round": self._round(node["id"])} if include_positions else {}))
+        self.note_visit(wid, task=task)
         return self.work_order(wid)
 
     def generate(self, horizon_days: int = 30, location_id: str | None = None) -> dict:
@@ -137,13 +137,12 @@ class WorkOrderOps:
         packaged = bool(self.s.nodes(self.org, "WorkPackage"))
         members: set = set()
         if packaged:
-            until = (date.fromisoformat(self.today()) + timedelta(days=horizon_days)).isoformat()
             raised = self._generate_packages(
-                until, None if inside is None else (lambda p: there(self._package_subject(p))))
+                horizon_days, None if inside is None else (lambda p: there(self._package_subject(p))))
             made += raised["work_orders"]
             # Every task in an active package goes on its work orders; a paused one's are held.
             members = {tid for tid, entry in self._package_index().items() if entry["active"] or entry["held"]}
-        for task in self.due_tasks(horizon_days):
+        for task in self.tasks_to_raise(horizon_days):
             if task["id"] in members or task["open_work_order"] or not task.get("subject"):
                 continue
             if inside is not None and not (task.get("location") and task["location"]["id"] in inside):
@@ -372,6 +371,7 @@ class WorkOrderOps:
             task_readings.pop(task_id, None)
         self._emit("work_order.closed", {"id": work_order_id, "on": day, "notes": _text(notes, "notes"),
                                          "task_readings": task_readings})
+        self.count_from_own_date(wo, day)
         return self.work_order(work_order_id)
 
     def _replacement_name(self, position_id: str | None) -> str:

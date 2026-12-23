@@ -346,7 +346,9 @@ class TaskOps:
         if not on_event and task.get("also_interval") and task.get("also_unit"):
             limits.append(self._due_by(task, task["also_interval"], task["also_unit"]))
         dues = [lim["next_due"] for lim in limits if lim["next_due"]]
-        nxt = min(dues) if dues else None
+        # On the day it's held: put off, or moved off a non-working day (visit_moves.py).
+        visit = self.task_visit(task, limits)
+        nxt = visit["due"] if visit else min(dues) if dues else None
         open_wo = self._open_wo_for(self.s.inn(self.org, task["id"], "FOR"))
         mode = sorted(self.s.out(self.org, task["id"], "MITIGATES"), key=lambda m: (m.get("text") or "", m["id"]))
         subject = _subject(self.s, self.org, task)
@@ -448,6 +450,7 @@ class TaskOps:
             out["package"] = {**out["package"], "dated": basis.get("kind") in _next_due.DATED_BASES}
         # When it's next due, only when that's known (blank otherwise, never from "now").
         out["next"] = _next_due.task_next(task, out, self.today(), work_management_on())
+        self.show_visit(out, visit, open_wo)
         return out
 
     @staticmethod
@@ -479,12 +482,12 @@ class TaskOps:
         if w.get("status") not in OPEN_STATUSES or not w.get("due"):
             return False
         today = self.today()
-        if w.get("visit_on") and w["due"] == w["visit_on"]:
+        if w.get("visit_on") and w["due"] == self.visit_due(w):
             memo = self._memo.setdefault("wo_late", {})
             key = (w["id"], today)
             if key not in memo:
                 raised = self.s.out(self.org, w["id"], "RAISED_FROM")
-                memo[key] = (self._lateness(raised[0], w["visit_on"], self._tolerance_days(raised[0]), today)["late"]
+                memo[key] = (self.visit_lateness(raised[0], w, self._tolerance_days(raised[0]), today)["late"]
                              if raised else w["due"] < today)
             return memo[key]
-        return w["due"] < today
+        return self.job_late(w)

@@ -222,6 +222,8 @@ class ReadingOps:
             """Whether a fitting can move this task's schedule (restart.py's ``restarted``, from the
             bulk read): an item fitted above it since it was made (restart), or its last done a
             fitting at its own position (keep counts from its last real doing)."""
+            if t.get("visit_changes") or t.get("counts_from"):
+                return True  # a visit skipped, put off or moved (visit_moves.py)
             subject = on.get(t["id"])
             done = t.get("last_done")
             if done and ((t.get("done_before_fit") or {}).get("fit_on") == done or done in fit_days.get(subject, ())):
@@ -418,8 +420,8 @@ class ReadingOps:
             else:
                 due = self._due_by(task, interval, unit)["next_due"]
             if due:
-                dues.append(due)
-        return min(dues) if dues else None
+                dues.append((due, unit))
+        return self.tree_due(task, dues)
 
     def _latest_value(self, mp: dict) -> float | None:
         """A measurement point's latest reading (None: no readings yet)."""
@@ -821,7 +823,9 @@ class ReadingOps:
             out["lines_answered"] = sum(1 for c in task_lines if self._line_state(c) != "todo")
             out["lines_total"] = len(w.get("lines") or [])
             if w["status"] in OPEN_STATUSES:
-                out |= self._lateness(raised[0], w["visit_on"], self._tolerance_days(raised[0]), self.today())
+                out |= self.visit_lateness(raised[0], w, self._tolerance_days(raised[0]), self.today())
+        if w.get("visit"):
+            out["visit"] = self.wo_visit(w)  # put off, skipped or moved, with its original date
         # Open with its due date passed (the same rule as its task's row, and every count).
         out["overdue"] = self._wo_overdue(w)
         return out
