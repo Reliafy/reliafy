@@ -1069,7 +1069,7 @@ Nodes and edges:
 
 - `WorkPackage` {name, timing (`fixed` or `from_last_visit`), every, unit,
   pattern ({weekday}, {weekday, nth} or {day}; or none), anchor, tolerance
-  ({amount, unit}: days, or hours kept but not yet enforced), trade, notes,
+  ({amount, unit}: days, or hours on a package by operating hours), trade, notes,
   created, members ([{task_id, visit_rule, every_nth?, suppresses?}]),
   paused, retired}.
 - `WorkPackage PLANNED_FOR Position` or `WorkPackage PLANNED_AT Location`: what
@@ -1082,8 +1082,9 @@ Nodes and edges:
   the position it was made on. A package on a location holds the tasks at it
   (positions located there, or the location itself).
 - `WorkPackage BUNDLES Task`, one per member. A task has at most one home
-  package that isn't retired. Items' tasks (they follow the serial number),
-  tasks by use and rounds (`include_positions`) stay on their own.
+  package that isn't retired. Items' tasks (they follow the serial number) and
+  rounds (`include_positions`) stay on their own; tasks by operating hours go
+  in a package by operating hours, calendar tasks in one by the calendar.
 - `WorkPackage LAYERED_ON WorkPackage`: a layer. It has no position or
   location of its own and visits on some of its parent's visits (the first
   Saturday of the month on a package every Saturday); its tasks go on the top
@@ -1152,6 +1153,8 @@ Events (all new; no existing event changed meaning or shape, and
 | `package.created` | id, name, timing, every, unit, pattern, anchor, tolerance?, season?, trade, notes, tasks, on; position_id, subject {kind: location, id} or parent_id | the node, its `PLANNED_FOR` / `PLANNED_AT` or `LAYERED_ON` edge, a `BUNDLES` per task |
 | `package.updated` | id, changes, on | a plain patch (members' visit rules as the whole `members` list) |
 | `package.task_added` / `package.task_removed` | id, task_id, visit_rule?, every_nth?, suppresses?, on | `BUNDLES` and `members` |
+| `package.task_limit_accepted` | id, task_id, reason, basis, on, by? | the task's `limit_accepted` {package_id, reason, basis, on, by?} |
+| `package.task_limit_reopened` | id, task_id, on, by? | the task's `limit_accepted` cleared |
 | `package.paused` | id, on, reason, until?, full_visit, by? | `paused`, `paused_until`, a `pauses` entry |
 | `package.resumed` | id, on, full_visit?, by? | `paused` false, the last pause's `ended` |
 | `package.retired` / `package.restored` | id, on, reason? | `retired` (retiring a top package retires its layers) |
@@ -1192,6 +1195,28 @@ clock: each is worked out on read from its dates and the workspace's today):
   off its visits and raises the rest. An item's mark covers the item's own
   tasks and positions inside the item, not the position it's fitted to.
 
+Lateness by the meter and of lines left off (`visit_lateness.py`; worked out on read,
+no event of their own):
+
+- **A tolerance in hours** on a package by operating hours is counted from its
+  counter's readings: the visit due at 500 h with 50 h is late once a reading is
+  past 550 h, whatever the date (hours run while it was paused aside). While no
+  reading or operating plan says where the meter is, it isn't called late:
+  `by_meter.known` is false and its `text` says to record the hours.
+- **A line not done** when its visit's work order closed keeps that visit as
+  its due date (`left_off`: the visit, the work order, the reason) and is
+  overdue once that visit's tolerance has passed. It still goes on the next
+  visit, and once that's raised it's counted as that work order, not again as a
+  task.
+
+A task's own limits against its package (`package_limits.py`): the package's
+dates are never moved. A read compares the task's interval and second limit with
+its visits, both how far apart they are and the next one, and gives `own_limit`
+when one comes later than the limit allows (10% past the limit is let go, and a
+few days for a weekday pattern). Accepting one is an event; `basis` is the
+task's and the package's intervals at the time, so the acceptance stops standing
+when either changes. `visited_often` is the other way round.
+
 Generating: `generate` first gives every active top package its turn (one work
 order for the next visit inside the horizon, with a line per task due that day,
 or lines added to the open one), then raises the other tasks one by one as
@@ -1204,7 +1229,11 @@ locations in no package, grouped by cadence bucket (within 10%: weekly,
 fortnightly, monthly, quarterly, 6-monthly, yearly, multi-year), area (the
 location, else the top of the position tree) and trade, each with a ready
 `create` and warnings (intervals mixed in one bucket, a task with its own open
-work order).
+work order, a first visit later than a task's own limit). A task on a calendar
+rule or with a season is grouped only with tasks that share it and keeps its
+dates; tasks by operating hours are grouped by their hours counter, the shortest
+interval setting the visits (`package_drafts.py`). What a package can't keep is
+in `left_out` with the reason.
 With `weekday`, the drafts visit on that day: in each area and trade the
 shortest cadence is a top package, and each longer one whose dates fall on its
 visits is a layer on it (checked with the same rule as a layer being made); one

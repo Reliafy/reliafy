@@ -706,7 +706,7 @@ REST: `POST /api/v1/maintenance/workspace.import_history` with `sheet` and
 
 Work packages (the `packages` area: `propose`, `create`, `update`,
 `add_task`, `remove_task`, `pause`, `resume`, `retire`, `restore`,
-`set_overlap`; reads `get package`, `get package_strategy` and `list packages`) bundle the tasks done on one visit, so each
+`set_overlap`, `accept_limit`; reads `get package`, `get package_strategy` and `list packages`) bundle the tasks done on one visit, so each
 visit raises one work order. `packages.propose` drafts them from the tasks in
 no package (`position_id` or `location_id` for one branch or area); with
 `weekday` (`monday` … `sunday`) the drafts visit on that day and the longer
@@ -731,6 +731,39 @@ modes, kind, interval, trade, next due and package. `within=` (a position or pla
 opened) lists only what's inside that asset; given alone, it lists the whole asset (the
 Explorer's Maintenance tab draws them as a tree).
 
+A draft keeps its tasks' own schedules. Tasks on a calendar rule (the first
+Monday of September, every year) or with a season are drafted only with tasks
+that share it, on the same dates, whatever `weekday` is picked (`rule_text`
+says the rule). Tasks by operating hours on one hours counter make a package by
+operating hours: the shortest interval sets the visits, and a whole multiple of
+it goes on every Nth. What no package can keep is in `left_out` with `why`:
+excluded dates, an interval at shutdowns, use in another unit, or visits too far
+apart for a limit of the task's own. A first visit later than a task's own
+limit is in the draft's `warnings`.
+
+A task's own interval and second limit check its package's visits; they never
+move them. Each task on a package read, and a task read, has `own_limit` when a
+visit comes later than its own limits allow: `text` ("Due 23 Jun 2027, before
+its next visit on 7 May 2028"), `why`, `limit`, `due`, `next_visit`,
+`next_visit_hours`, `late` (false: nothing says when its next visit is) and
+`accepted`. A visit may come up to 10% of the limit past it before it's said.
+Take the task out (`packages.remove_task`), or accept it with a reason:
+`packages.accept_limit` (`package_id`, `task_id`, `reason`; `accept: false`
+takes it back; `POST /api/maintenance/packages/{package_id}/tasks/{task_id}/accept-limit`).
+An acceptance stands until the task's interval or the package's changes.
+`overview` lists those not accepted (`package_limits`). The other way round,
+`visited_often` is on a task visited at least twice as often as it asks: `text`,
+`offer` ("every 2nd visit") and `setting`, ready for `packages.update`'s `tasks`.
+
+A tolerance in hours on a package by operating hours counts from its counter's
+readings: the visit due at 500 h with 50 h is late once a reading is past 550 h.
+Its open work order has `by_meter` (`due_at`, `late_after`, `reading`, `over`,
+`known`, `text`); with `known` false no reading says yet, and it isn't called
+late. A task not done on its visit (`not_done` when the work order closed) keeps
+that visit as its due date, is overdue once that visit's tolerance has passed,
+and still goes on the next visit: `left_off` on the task has the visit, the
+work order and the reason.
+
 How a top package's visits relate to other top packages on the same asset is
 recorded with `packages.set_overlap` (`PUT /api/maintenance/packages/{package_id}/overlap`,
 `reliafy maintenance packages.set_overlap`): `covers` (its visit covers theirs when
@@ -748,8 +781,9 @@ asset's live top packages, longest interval first, with `flags` about the
 links (`same_day_only`, `needs_not_a_shutdown`, `linked_package_paused`,
 `linked_package_retired`, `linked_package_other_asset`). These settings are
 recorded only: due dates, visits, work orders and forecasts don't use them.
-Both actions answer over MCP, REST and the CLI but aren't in the maintenance
-tool's action list (its size cap); `guide(action=…)` gives their arguments.
+These two and `packages.accept_limit` answer over MCP, REST and the CLI but aren't
+in the maintenance tool's action list (its size cap); `guide(action=…)` gives
+their arguments.
 
 ### Things only the API can do
 
