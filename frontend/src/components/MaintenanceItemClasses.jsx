@@ -10,6 +10,7 @@ import {
   updateItemClass, updateManufacturer,
 } from "../api.js";
 import { Field } from "./MaintenanceParts.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import {
   ATTRIBUTE_KINDS, attributeRows, attributeText, attributeValueText, attributesBody, importSummary,
@@ -98,13 +99,14 @@ export function useKinds() {
 // ---- the item page: what kind of thing it is -------------------------------------------------
 
 export function ItemKindCard({ item, kinds, onChanged }) {
+  const viewOnly = useViewOnly();
   const [modal, setModal] = useState(null);
   // Always shown (#1011): an item's class can be made here, with no Classes page visit first.
   const other = Object.entries(item.other_attributes || {});
   return (
     <Panel.Section title="What it is" headingLevel={2} page aside={<><div className="maint-row mt-0">
-          <button className="secondary" onClick={() => setModal("kind")}>Class, model and maker</button>
-          {item.item_class && item.attributes.length > 0 && <button onClick={() => setModal("values")}>Fill in attributes</button>}
+          <button disabled={!!viewOnly} className="secondary" onClick={() => setModal("kind")}>Class, model and maker</button>
+          {item.item_class && item.attributes.length > 0 && <button disabled={!!viewOnly} onClick={() => setModal("values")}>Fill in attributes</button>}
         </div></>}>
       <dl className="maint-plate">
         <dt>Item class</dt>
@@ -269,11 +271,12 @@ const classRow = (onSelect, onRetire) => (node, { primary }) => (
       {node.all_items} item{node.all_items === 1 ? "" : "s"} · {node.all_parts} part{node.all_parts === 1 ? "" : "s"}
     </span>
     <RowMore name={node.name} actions={[{ id: "open", label: "Open", onSelect: () => onSelect(node.id) }]}
-             onDelete={() => onRetire(node)} deleteLabel="Retire…" deleteReason={retireBlocked(node)} />
+             onDelete={onRetire ? () => onRetire(node) : null} deleteLabel="Retire…" deleteReason={retireBlocked(node)} />
   </>
 );
 
 export function ItemClassesSection() {
+  const viewOnly = useViewOnly();
   const [data, setData] = useState(null);
   const [selected, setSelected] = useState(null);
   const [modal, setModal] = useState(null);
@@ -294,11 +297,11 @@ export function ItemClassesSection() {
   return (
     <>
       <Panel.Section title="Item classes" headingLevel={2} page aside={<><div className="maint-row mt-0">
-            <button className="secondary" onClick={() => setModal("starter")}>Starter taxonomy</button>
-            <button className="secondary" onClick={() => setModal("import")}>Import</button>
+            <button disabled={!!viewOnly} className="secondary" onClick={() => setModal("starter")}>Starter taxonomy</button>
+            <button disabled={!!viewOnly} className="secondary" onClick={() => setModal("import")}>Import</button>
             {!empty && <button className="secondary" onClick={() => download("csv")}>Export CSV</button>}
             {!empty && <button className="secondary" onClick={() => download("json")}>Export JSON</button>}
-            <button onClick={() => setModal({ create: null })}>New class</button>
+            <button disabled={!!viewOnly} onClick={() => setModal({ create: null })}>New class</button>
           </div></>}>
         {error && <Callout tone="danger">{error}</Callout>}
         {data === null ? <Loading /> : empty ? (
@@ -314,7 +317,7 @@ export function ItemClassesSection() {
               {data.counts.parts} parts have a class. Counts include the classes inside each.
             </p>
             <NestedList nodes={data.tree} label="Item classes" selected={selected} onSelect={(n) => setSelected(n.id)}
-                        renderRow={classRow(setSelected, retire)} />
+                        renderRow={classRow(setSelected, viewOnly ? null : retire)} />
           </>
         )}
       </Panel.Section>
@@ -335,6 +338,7 @@ export function ItemClassesSection() {
 }
 
 function ItemClassPanel({ id, data, onChanged, onRetired, onAddChild }) {
+  const viewOnly = useViewOnly();
   const [c, setC] = useState(null);
   const [modal, setModal] = useState(null);
   const [error, setError] = useState(null);
@@ -351,11 +355,11 @@ function ItemClassPanel({ id, data, onChanged, onRetired, onAddChild }) {
   if (!c) return error ? <LoadFailed what="Couldn't load the item class." error={error} onRetry={load} /> : <Card as="section"><Loading /></Card>;
   return (
     <Panel.Section title={c.display} headingLevel={2} page aside={<><div className="maint-row mt-0">
-          <button className="secondary" onClick={() => setModal("edit")}>Edit</button>
-          <button className="secondary" onClick={() => setModal("attributes")}>Attributes</button>
-          <button className="secondary" onClick={() => setModal("move")}>Move</button>
-          <button className="secondary" onClick={onAddChild}>Add a class inside</button>
-          <button className="secondary" onClick={retire}>Retire…</button>
+          <button disabled={!!viewOnly} className="secondary" onClick={() => setModal("edit")}>Edit</button>
+          <button disabled={!!viewOnly} className="secondary" onClick={() => setModal("attributes")}>Attributes</button>
+          <button disabled={!!viewOnly} className="secondary" onClick={() => setModal("move")}>Move</button>
+          <button disabled={!!viewOnly} className="secondary" onClick={onAddChild}>Add a class inside</button>
+          <button disabled={!!viewOnly} className="secondary" onClick={retire}>Retire…</button>
         </div></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       <dl className="maint-plate">
@@ -533,6 +537,7 @@ function ImportClassesModal({ onClose, onDone }) {
 // ---- the Classes page: the manufacturer register ---------------------------------------------------
 
 export function ManufacturersCard() {
+  const viewOnly = useViewOnly();
   const [makers, setMakers] = useState(null);
   const [modal, setModal] = useState(null);
   const [error, setError] = useState(null);
@@ -543,8 +548,8 @@ export function ManufacturersCard() {
   const done = () => { setModal(null); load(); };
   return (
     <Panel.Section title="Manufacturers" headingLevel={2} page aside={<><div className="maint-row mt-0">
-          {makers?.length > 0 && <button className="secondary" onClick={() => setModal("link")}>Link by name</button>}
-          <button onClick={() => setModal("new")}>Add a manufacturer</button>
+          {makers?.length > 0 && <button disabled={!!viewOnly} className="secondary" onClick={() => setModal("link")}>Link by name</button>}
+          <button disabled={!!viewOnly} onClick={() => setModal("new")}>Add a manufacturer</button>
         </div></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       {makers === null ? <Loading /> : makers.length === 0 ? (
@@ -555,7 +560,7 @@ export function ManufacturersCard() {
           <thead><tr><th>Manufacturer</th><th>Also known as</th><th>Items</th><th>Parts</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {makers.map((mk) => (
-              <tr key={mk.id} {...rowOpenProps(() => setModal({ edit: mk }))}>
+              <tr key={mk.id} {...(viewOnly ? {} : rowOpenProps(() => setModal({ edit: mk })))}>
                 <td>{mk.name}</td>
                 <td className="text-muted sm">{mk.aliases.join(", ") || "—"}</td>
                 <td>{mk.items}</td><td>{mk.parts}</td>

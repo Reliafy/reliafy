@@ -30,6 +30,7 @@ import { RowMore } from "./LibRows.jsx";
 
 import Card from "./ui/Card.jsx";
 import { saveUrl } from "../download.js";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 // Shared pieces for the Reliafy Maintenance pages.
 
 export function fmtDate(iso) {
@@ -159,6 +160,7 @@ export function DocumentViewer({ doc, onClose }) {
 // links to web addresses, and PDFs kept here (opened in the viewer). Only
 // http(s) links open; they open in a new tab with no referrer.
 export function DocumentsCard({ title = "Documents", documents, target, onChanged }) {
+  const viewOnly = useViewOnly();
   const blank = { url: "", title: "", kind: "manual", file: null };
   const [adding, setAdding] = useState(null); // "pdf" | "link" | null
   const [f, setF] = useState(blank);
@@ -197,8 +199,8 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
   return (
     <Panel.Section title={title} headingLevel={2} page aside={<>{!adding && (
           <div className="maint-row mt-0">
-            <button className="secondary" onClick={() => setAdding("link")}>Add a link</button>
-            <button onClick={() => setAdding("pdf")}>Add a PDF</button>
+            <button disabled={!!viewOnly} className="secondary" onClick={() => setAdding("link")}>Add a link</button>
+            <button disabled={!!viewOnly} onClick={() => setAdding("pdf")}>Add a PDF</button>
           </div>
         )}</>}>
       {error && <Callout tone="danger">{error}</Callout>}
@@ -247,7 +249,7 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
                 <RowMore name={d.title} actions={[
                   d.stored ? { id: "open", label: "Open", onSelect: () => setViewing(d) }
                     : href && { id: "open", label: "Open", onSelect: () => window.open(href, "_blank", "noopener") },
-                ]} deleteLabel="Remove…" onDelete={() => remove(d)} />
+                ]} deleteLabel="Remove…" onDelete={viewOnly ? null : () => remove(d)} />
               </li>
             );
           })}
@@ -354,6 +356,7 @@ export function proposalWhere(position) {
 
 // Proposed changes to the plan, each with its reason, to accept or reject.
 export function Proposals({ proposals, onDecided, showPosition = true }) {
+  const viewOnly = useViewOnly();
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
   if (!proposals?.length) return null;
@@ -384,8 +387,8 @@ export function Proposals({ proposals, onDecided, showPosition = true }) {
           </p>
           <p className="text-muted">{p.reason}</p>
           <div className="maint-row mt-0">
-            <button disabled={busy === p.id} onClick={() => decide(p, true)}>Accept</button>
-            <button className="secondary" disabled={busy === p.id} onClick={() => decide(p, false)}>Reject</button>
+            <button disabled={!!viewOnly || busy === p.id} onClick={() => decide(p, true)}>Accept</button>
+            <button className="secondary" disabled={!!viewOnly || busy === p.id} onClick={() => decide(p, false)}>Reject</button>
           </div>
         </div>
       ))}

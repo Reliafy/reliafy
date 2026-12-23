@@ -45,12 +45,13 @@ import EmptyState from "./ui/EmptyState.jsx";
 // `found(query, shown)`: what else the query finds, drawn under the list while
 // there's a query (Assets: the positions and items inside the assets); it then
 // says "nothing matches" itself, with `shown` the rows the list kept.
+// `note`: said under the header (why it can only be read, what Pro adds).
 // `filter`: a type filter beside the search (a ListFilter, the section pages'
 // "All types" drop-down), with `keep(row)` the rows it keeps.
 export default function RegisterList({
   title, purpose, help, primary, actions = null, menu, error, rows, noun, count, search, placeholder, columns, name, after = null, empty,
   className = "", onDelete = null, pane = null, rowMenu = null, loadError = null, onRetry = null, found = null,
-  filter = null, keep = null,
+  filter = null, keep = null, note = null,
 }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
@@ -61,6 +62,7 @@ export default function RegisterList({
   return (
     <div className={"app reg-page" + (className ? ` ${className}` : "")}>
       <SectionHeader title={title} purpose={purpose} help={help} primary={primary} actions={actions} menu={menu} />
+      {note}
       {pane}
       {error && <Callout tone="danger">{error}</Callout>}
       {loadError ? (

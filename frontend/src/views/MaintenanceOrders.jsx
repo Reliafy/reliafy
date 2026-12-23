@@ -36,6 +36,7 @@ import { plainLoadError } from "../components/loadFailed.js";
 import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import { useViewOnly, ViewOnlyNote } from "../components/MaintenanceDoor.jsx";
 
 const HELP = { guide: "maintenance-work-orders" };
 
@@ -52,6 +53,7 @@ const CLOSED_LIMIT = 200;
 // Maintenance › Orders: the open work orders (overdue first), what's due soon
 // (grouped by package, with "Create N work orders"), and the closed ones.
 export default function MaintenanceOrders() {
+  const viewOnly = useViewOnly();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = orderTab(params.get("tab"));
@@ -81,7 +83,7 @@ export default function MaintenanceOrders() {
   }, [days, data]);
   useEffect(() => {
     listMaintenanceLocations().then((d) => setLocations(d.locations || [])).catch(() => setLocations([]));
-    getMaintenanceSettings().then((s) => setDigest(s.digest)).catch(() => {});
+    getMaintenanceSettings().then((s) => setDigest(s.digest_available ? !!s.digest : null)).catch(() => {});
   }, []);
   useEffect(() => {
     setInArea(null);
@@ -122,9 +124,10 @@ export default function MaintenanceOrders() {
         title={ORDERS_LABEL}
         purpose="Work orders raised by your tasks and packages, and the ones added by hand."
         help={HELP}
-        primary={data?.tree?.length > 0 ? <button onClick={() => setModal("wo")}><PlusIcon /> New work order</button> : null}
-        actions={<button className="secondary" onClick={() => setModal("import")}>Import from a spreadsheet</button>}
+        primary={data?.tree?.length > 0 ? <button disabled={!!viewOnly} onClick={() => setModal("wo")}><PlusIcon /> New work order</button> : null}
+        actions={<button disabled={!!viewOnly} className="secondary" onClick={() => setModal("import")}>Import from a spreadsheet</button>}
       />
+      <ViewOnlyNote />
       {error && !loadError && <Callout tone="danger">{plainLoadError(error)}</Callout>}
       {data && <TimeZoneNudge zone={data.time_zone} onSet={refresh} />}
       {data === null ? (
@@ -134,7 +137,7 @@ export default function MaintenanceOrders() {
         <EmptyState level={2} title="Nothing here yet"
                     body={<>Add a position by hand, or build the tree on an asset in <Link to="/asset-register">Assets</Link>, where
                       each position&apos;s RCM gives it its tasks.</>}
-                    action={<button onClick={() => setModal("position")}><PlusIcon /> New position</button>} />
+                    action={viewOnly ? null : <button onClick={() => setModal("position")}><PlusIcon /> New position</button>} />
       ) : (
         <>
           <Proposals proposals={data.proposals} onDecided={refresh} />
@@ -180,6 +183,7 @@ export default function MaintenanceOrders() {
 
 // Open: the overdue ones first (only when something is late), then the rest by due date.
 function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onChanged }) {
+  const viewOnly = useViewOnly();
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("");
   const shown = useMemo(() => (rows || []).filter((w) =>
@@ -193,7 +197,7 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onC
   const List = phone ? OpenCards : OpenTable;
   // A row's ⋯: Open, its package, then Cancel work order… last (the work order page's own form).
   const [cancelling, setCancelling] = useState(null);
-  const actionsOf = (w) => orderRowActions(w, navigate, { onCancel: () => setCancelling(w) });
+  const actionsOf = (w) => orderRowActions(w, navigate, { onCancel: viewOnly ? null : () => setCancelling(w) });
   return (
     <>
       <SectionToolbar
@@ -345,6 +349,7 @@ function dueRowActions(t, pkg, navigate) {
 
 // Due soon: the tasks coming due in the window, grouped by package, then those in none.
 function DueTab({ rows, horizon, days, onHorizon, locations, locationId, onLocation, onCreated, onError, navigate }) {
+  const viewOnly = useViewOnly();
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
   const [made, setMade] = useState(null);
@@ -387,7 +392,7 @@ function DueTab({ rows, horizon, days, onHorizon, locations, locationId, onLocat
     <>
       {plan.total > 0 && (
         <div className="cluster">
-          <button onClick={create} disabled={creating}>{creating ? "Creating…" : createLabel(plan)}</button>
+          <button onClick={create} disabled={!!viewOnly || creating}>{creating ? "Creating…" : createLabel(plan)}</button>
           <span className="text-muted">{createDetail(plan)}</span>
         </div>
       )}
@@ -436,7 +441,7 @@ function DueTab({ rows, horizon, days, onHorizon, locations, locationId, onLocat
                     : "Not in a package"}
                   <span> · {g.tasks.length} {g.tasks.length === 1 ? "task" : "tasks"}</span>
                   {g.package && g.package.active !== false && !g.tasks.every((t) => t.open_work_order) && (
-                    <button type="button" className="secondary sm maint-group-btn" disabled={raising === g.package.id}
+                    <button type="button" className="secondary sm maint-group-btn" disabled={!!viewOnly || raising === g.package.id}
                             onClick={() => raise(g.package)}>
                       {raising === g.package.id ? "Raising…" : "Raise this visit"}
                     </button>

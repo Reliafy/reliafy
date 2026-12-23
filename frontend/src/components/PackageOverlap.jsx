@@ -18,6 +18,7 @@ import {
   CLOCK_OPTIONS, EDIT_ROWS, READ_ROWS, choicesFor, clockHelp, coveredByBody, earlyProblem, foldedSummary, hasSetting,
   lateNote, lateText, othersOnAsset, ownListBody, refName, refStatus,
 } from "../packageOverlap.js";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 
 // "When visits meet" (packageOverlap.js): the window a visit may move in (days early here; the late
 // side is its on-time window, changed in Edit), the packages that cover it, that it joins and that
@@ -59,7 +60,9 @@ function PackageLink({ id, onOpen, quiet = false, children }) {
 
 function Settings({ pkg, onChanged, onEditWindow, onOpen, pane }) {
   const ov = pkg.overlap;
-  const live = pkg.status !== "retired";
+  const viewOnly = useViewOnly();
+  const retired = pkg.status === "retired";
+  const live = !retired && !viewOnly;
   const asset = pkg.asset?.id || null;
   const [choices, setChoices] = useState({ data: null, error: null });
   const [attempt, setAttempt] = useState(0);
@@ -113,7 +116,7 @@ function Settings({ pkg, onChanged, onEditWindow, onOpen, pane }) {
 
   return (
     <div className="stack gap-3">
-      {!live && <p className="text-muted m-0">It&apos;s retired: restore it to change these.</p>}
+      {retired && <p className="text-muted m-0">It&apos;s retired: restore it to change these.</p>}
       <Field label="On time from" size={size} error={errors.early || (early !== String(ov.early_days) ? earlyBad : null)} saved={saved.early}
              help={note || "How many days before its date a visit may be brought forward. The late side is its on-time window."}>
         <div className="cluster gap-2">

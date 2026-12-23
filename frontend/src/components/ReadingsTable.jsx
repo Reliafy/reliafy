@@ -14,6 +14,7 @@ import { TextInput } from "./ui/Controls.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 
 import Card from "./ui/Card.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 // A measuring point's readings, newest first (the point's page and the
 // Explorer's Readings dialog share it): the date on one line, the value (its
 // unit in the column heading), the note in a column of its own that takes the
@@ -37,7 +38,8 @@ export default function ReadingsTable({ point, onChanged, idPrefix = "rd" }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const rows = readingRows(point);
-  const editable = canEditReadings(point) && !point.retired;
+  const viewOnly = useViewOnly();
+  const editable = !viewOnly && canEditReadings(point) && !point.retired;
   const unit = point.unit || "";
   const rowId = (r) => `${idPrefix}-${r.id}`;
 

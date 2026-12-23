@@ -17,6 +17,7 @@ import Loading from "../components/ui/Loading.jsx";
 import Panel from "../components/Panel.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import { useViewOnly, ViewOnlyNote } from "../components/MaintenanceDoor.jsx";
 
 const STATUSES = [
   { value: "", label: "All" },
@@ -51,6 +52,7 @@ export default function MaintenanceFieldReports() {
         title="Field reports"
         purpose="What people saw in the field: notes, photos and sound, as they recorded them."
       />
+      <ViewOnlyNote />
       {error && <Callout tone="danger">{error}</Callout>}
       {data && (
         <p className="maint-answer">
@@ -118,6 +120,7 @@ function ReportRows({ report, day, open, onToggle }) {
 // facts: when, by whom, about what, what it holds; its notes and attachments; its footer: the
 // status changes and Keep, how long it's kept, and Delete content last.
 function ReportDetail({ id, row, day, onChanged }) {
+  const viewOnly = useViewOnly();
   const confirm = useConfirm();
   const workOrders = useWorkManagementOn();
   const [report, setReport] = useState(null);
@@ -170,12 +173,12 @@ function ReportDetail({ id, row, day, onChanged }) {
            ]}
            footer={(
              <Panel.Footer status={keepText(report, day)}
-                           danger={!report.expired ? { label: "Delete content", onClick: remove, disabled: busy } : null}>
-               {report.status !== "done" && <button disabled={busy} onClick={() => act(() => setFieldReportStatus(id, "done"))}>Mark done</button>}
-               {report.status === "new" && <button className="secondary" disabled={busy} onClick={() => act(() => setFieldReportStatus(id, "parsed"))}>Mark read</button>}
-               {report.status !== "new" && <button className="secondary" disabled={busy} onClick={() => act(() => setFieldReportStatus(id, "new"))}>Mark new</button>}
+                           danger={!report.expired ? { label: "Delete content", onClick: remove, disabled: !!viewOnly || busy } : null}>
+               {report.status !== "done" && <button disabled={!!viewOnly || busy} onClick={() => act(() => setFieldReportStatus(id, "done"))}>Mark done</button>}
+               {report.status === "new" && <button className="secondary" disabled={!!viewOnly || busy} onClick={() => act(() => setFieldReportStatus(id, "parsed"))}>Mark read</button>}
+               {report.status !== "new" && <button className="secondary" disabled={!!viewOnly || busy} onClick={() => act(() => setFieldReportStatus(id, "new"))}>Mark new</button>}
                {!report.expired && (
-                 <button className="secondary" disabled={busy} onClick={() => act(() => keepFieldReport(id, !report.keep))}>
+                 <button className="secondary" disabled={!!viewOnly || busy} onClick={() => act(() => keepFieldReport(id, !report.keep))}>
                    {report.keep ? "Stop keeping" : "Keep"}
                  </button>
                )}

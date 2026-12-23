@@ -36,6 +36,7 @@ import { RowActions } from "../components/LibRows.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 
 import Card from "../components/ui/Card.jsx";
+import { useViewOnly, ViewOnlyNote } from "../components/MaintenanceDoor.jsx";
 const STATUS_LABELS = {
   open: "open", planned: "planned", in_progress: "in progress", waiting: "waiting", closed: "closed", cancelled: "cancelled",
 };
@@ -45,6 +46,7 @@ const STATUS_LABELS = {
 // replacement ends the fitted item's time here and starts the new one's. It's on a
 // position, an item (wherever the item is now) or a location (a round).
 export default function MaintenanceWorkOrder() {
+  const viewOnly = useViewOnly();
   const { id } = useParams();
   const [wo, setWo] = useState(null);
   const [error, setError] = useState(null);
@@ -74,13 +76,14 @@ export default function MaintenanceWorkOrder() {
           wo.closed && `closed ${fmtDate(wo.closed)}`, wo.trade && `needs: ${wo.trade}`,
           wo.location && `at ${wo.location.display}`].filter(Boolean).join(" · ")}
         id={wo.id}
-        menu={wo.status === "open" ? (
+        menu={wo.status === "open" && !viewOnly ? (
           <>
             <button className="ovm-item" onClick={() => setModal("edit")}>Edit work order</button>
             <button className="ovm-item" onClick={() => setModal("cancel")}>Cancel work order</button>
           </>
         ) : null}
       />
+      <ViewOnlyNote />
       {error && <Callout tone="danger">{error}</Callout>}
       {/* The record as one Panel at page width: its parts as Panel sections (Panel.jsx). */}
       <Panel mode="inline" bare className="maint-record" ariaLabel={`Work order ${wo.number}`}>
@@ -113,14 +116,14 @@ export default function MaintenanceWorkOrder() {
         <Panel.Section label="Status">
           <div className="maint-row mt-0">
             <label className="maint-row mt-0 gap-1-5">Status
-              <Select value={wo.status} onChange={async (e) => setWo(await setWorkStatus(wo.id, e.target.value))}>
+              <Select value={wo.status} disabled={!!viewOnly} onChange={async (e) => setWo(await setWorkStatus(wo.id, e.target.value))}>
                 <option value="open">Open</option><option value="planned">Planned</option>
                 <option value="in_progress">In progress</option><option value="waiting">Waiting (parts or access)</option>
               </Select>
             </label>
             <span className="text-muted">{wo.assignee ? `Assigned to ${wo.assignee}` : "Not assigned"}
               {wo.planned_for ? ` · planned for ${fmtDate(wo.planned_for)}` : ""}</span>
-            <Button variant="link" size="sm" className="quiet" onClick={() => setModal("edit")}>Change</Button>
+            <Button disabled={!!viewOnly} variant="link" size="sm" className="quiet" onClick={() => setModal("edit")}>Change</Button>
           </div>
         </Panel.Section>
       )}
@@ -128,7 +131,7 @@ export default function MaintenanceWorkOrder() {
         <Panel.Section title="Instructions" headingLevel={2} page>
           {wo.instructions && <p style={{ whiteSpace: "pre-wrap" }}>{wo.instructions}</p>}
           {wo.checklist.map((c, i) => (
-            <Checkbox key={i} className="maint-row" checked={c.done} disabled={["closed", "cancelled"].includes(wo.status)}
+            <Checkbox key={i} className="maint-row" checked={c.done} disabled={!!viewOnly || ["closed", "cancelled"].includes(wo.status)}
                       onChange={async (e) => setWo(await checkWorkItem(wo.id, i, e.target.checked))}
                       label={<>
                         <span style={c.done ? { textDecoration: "line-through", color: "var(--text-secondary)" } : null}>
@@ -140,7 +143,7 @@ export default function MaintenanceWorkOrder() {
           ))}
         </Panel.Section>
       )}
-      <NotesCard notes={wo.notes} history={wo.note_history}
+      <NotesCard notes={wo.notes} history={wo.note_history} canAppend={!viewOnly}
                  onAppend={async (text) => setWo(await updateWorkOrder(wo.id, { append_note: text }))} />
       {wo.status !== "cancelled" && <CostsCard wo={wo} onChanged={setWo} />}
 
@@ -171,9 +174,9 @@ export default function MaintenanceWorkOrder() {
             </ul>
           )}
           {wo.close_notes && <p className="maint-notes">{wo.close_notes}</p>}
-          <FollowUps wo={wo} />
+          {!viewOnly && <FollowUps wo={wo} />}
         </Panel.Section>
-      ) : (
+      ) : !viewOnly && (
         <WorkDoneForm wo={wo} onDone={setWo} readings={readingsToSend(readingRows(wo), values)}
                       onSubmit={(payload) => closeWorkOrder(wo.id, payload)} />
       )}
@@ -259,6 +262,7 @@ function money(v) {
 
 // Labour, parts and other costs, with totals. Entries can be added after closing.
 function CostsCard({ wo, onChanged }) {
+  const viewOnly = useViewOnly();
   const [form, setForm] = useState(null); // "labour" | "part" | "cost"
   const [f, setF] = useState({});
   const [error, setError] = useState(null);
@@ -303,9 +307,9 @@ function CostsCard({ wo, onChanged }) {
   ];
   return (
     <Panel.Section title="Labour, parts and costs" headingLevel={2} page aside={<><div className="maint-row mt-0">
-          <button className="secondary" onClick={() => { setForm("labour"); setF({}); }}>Log labour</button>
-          <button className="secondary" onClick={openPart}>Part used</button>
-          <button className="secondary" onClick={() => { setForm("cost"); setF({}); }}>Other cost</button>
+          <button disabled={!!viewOnly} className="secondary" onClick={() => { setForm("labour"); setF({}); }}>Log labour</button>
+          <button disabled={!!viewOnly} className="secondary" onClick={openPart}>Part used</button>
+          <button disabled={!!viewOnly} className="secondary" onClick={() => { setForm("cost"); setF({}); }}>Other cost</button>
         </div></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       {form && (
@@ -361,7 +365,7 @@ function CostsCard({ wo, onChanged }) {
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}><td>{r.what}</td><td className="text-muted sm">{r.detail}</td><td>{money(r.cost)}</td>
-                <RowActions name={r.what} deleteLabel="Remove…" onDelete={() => remove(r)} /></tr>
+                <RowActions name={r.what} deleteLabel="Remove…" onDelete={viewOnly ? null : () => remove(r)} /></tr>
             ))}
             <tr><td><strong>Total</strong></td><td className="text-muted sm">{t.hours} h</td><td><strong>{money(t.total)}</strong></td><td /></tr>
           </tbody>

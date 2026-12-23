@@ -52,7 +52,7 @@ export function useExplorerTable(scope) {
     phone, narrow, wide, tab, fmeaOn, rcmOn, measOn, modelsOn, missionTabOn, tasksOn, opsOn, tableOn, data, frame, colsOpen, setColsOpen, rcm,
     setSheetFor, setRcmFocus, editing, setEditing, setDeciding, rprefs, setRprefs, message, setMessage, setFprefs, fsort, setFsort, excel, picked,
     whole, shownWidth, selPos, reveal, pickMany, beginDrag, drag, exportRcm, exportExcel, commit, openItem, openPrint, nothing, what, row, posRow,
-    shownCols, wideDetails, cols, widths, measTable, modelTable, missionTable, taskTable, opsTable,
+    shownCols, wideDetails, cols, widths, measTable, modelTable, missionTable, taskTable, opsTable, viewOnly,
   } = scope;
   const table = opsOn ? opsTable : measOn ? measTable : modelsOn ? modelTable : missionTabOn ? missionTable : tasksOn ? taskTable : rcmOn ? {
     cols, widths, treeW: shownWidth, total: shownWidth + cols.reduce((t, c) => t + widths[c.id], 0), expanded: wideDetails,
@@ -66,8 +66,8 @@ export function useExplorerTable(scope) {
     // text columns (a wide screen), not under Cause.
     rollup: fmeaOn ? { ids: FMEA_ROLLUP_COLS, text: (cr) => scoredWords(cr.sum) } : null,
     sort: fmeaOn ? fsort : null, onSort: fmeaOn ? (col) => setFsort((s) => nextSort(s, col)) : null,
-    editing, readOnly: false,
-    canEditName: (r) => EDITABLE.has(r.type),
+    editing, readOnly: !!viewOnly,
+    canEditName: (r) => !viewOnly && EDITABLE.has(r.type),
     onEdit: (key, col) => { setRcmFocus(key); setEditing({ key, col }); },
     onCommit: commit, onCancel: () => setEditing(null), onDecision: (r) => setDeciding(r),
     // A double-click on a function, standard, failure or mode (on its name, not on a cell edited in place): its details, expanded.
@@ -80,7 +80,7 @@ export function useExplorerTable(scope) {
     hint: !wideDetails && rcm?.positions && posRow?.type === "pos" && !posRow.rcmKids ? posRow.key : null,
     // Drag and drop (a wide screen): which rows move, the mark on the row
     // under the pointer, the failure modes picked to move together.
-    drag: rcm && !phone && !fmeaOn ? {
+    drag: rcm && !phone && !fmeaOn && !viewOnly ? {
       begin: beginDrag,
       canDrag: (r) => !!dragSource(whole, r.key),
       block: (r) => dragBlock(r),

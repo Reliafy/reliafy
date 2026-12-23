@@ -34,6 +34,7 @@ import { RowActions } from "./LibRows.jsx";
 import { rowOpenProps } from "../rowLinks.js";
 import Legend from "./ui/Legend.jsx";
 import Swatch from "./ui/Swatch.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 
 const flag = (key, fallback = false) => {
   try {
@@ -65,10 +66,11 @@ const SPECTRA_PER_REQUEST = 40;
 // "Add a channel…" is in the list's own bar and in the panel heading's "…"
 // (given through `onMenu`): a channel on the row picked.
 export default function SignalsPanel({ row, onMenu = null }) {
+  const viewOnly = useViewOnly();
   const [storageTick, setStorageTick] = useState(0);
   const [addAsk, setAddAsk] = useState(0);
   const changed = () => setStorageTick((t) => t + 1);
-  usePanelMenu(onMenu, [{ id: "channel-new", label: "Add a channel…", onSelect: () => setAddAsk((n) => n + 1) }]);
+  usePanelMenu(onMenu, viewOnly ? [] : [{ id: "channel-new", label: "Add a channel…", onSelect: () => setAddAsk((n) => n + 1) }]);
   const fitted = row.type === "pos" && row.ref?.item?.id ? row.ref.item : null;
   const own = row.type === "item" ? { itemId: row.key } : { positionId: row.key };
   return (
@@ -92,6 +94,7 @@ export default function SignalsPanel({ row, onMenu = null }) {
 // `addAsk`: a count that goes up each time the heading's "…" asks for a new
 // channel (the form opens).
 function ChannelList({ target, what, onStored, quiet = false, addAsk = 0 }) {
+  const viewOnly = useViewOnly();
   const [list, setList] = useState(null);
   const [error, setError] = useState(null);
   const [picked, setPicked] = useState(null); // channel id
@@ -129,13 +132,13 @@ function ChannelList({ target, what, onStored, quiet = false, addAsk = 0 }) {
       {list.length === 0 && !adding && (quiet ? (
         <div className="sg-bar cluster items-end gap-3">
           <span className="sg-meta text-muted sm">No sensor channels on this {what} yet.</span>
-          <button type="button" className="secondary sm" onClick={() => setAdding(true)}>Add a channel</button>
+          <button disabled={!!viewOnly} type="button" className="secondary sm" onClick={() => setAdding(true)}>Add a channel</button>
           <Link className="sg-help" to={GUIDE}>Guide</Link>
         </div>
       ) : (
         <EmptyState title="No sensor channels here yet"
           action={<>
-            <button type="button" onClick={() => setAdding(true)}>Add a channel</button>
+            <button disabled={!!viewOnly} type="button" onClick={() => setAdding(true)}>Add a channel</button>
             <Link to={GUIDE}>How signal channels work</Link>
           </>}
           body={<>
@@ -157,7 +160,7 @@ function ChannelList({ target, what, onStored, quiet = false, addAsk = 0 }) {
               </Select>
             </Field>
           ) : <strong className="sg-name">{channel.name}</strong>}
-          <button type="button" className="secondary sm" onClick={() => setAdding(true)}>Add a channel</button>
+          <button disabled={!!viewOnly} type="button" className="secondary sm" onClick={() => setAdding(true)}>Add a channel</button>
           <Link className="sg-help" to={GUIDE}>Guide</Link>
         </div>
       )}
@@ -170,6 +173,7 @@ function ChannelList({ target, what, onStored, quiet = false, addAsk = 0 }) {
 }
 
 export function ChannelView({ summary, all, onChanged, focusBands = false }) {
+  const viewOnly = useViewOnly();
   const confirm = useConfirm();
   const [ch, setCh] = useState(null);
   const [error, setError] = useState(null);
@@ -520,7 +524,7 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
   return (
     <>
       <div className="sg-bar cluster items-end gap-3">
-        <button type="button" className="secondary sm" onClick={() => setAddingSnap(true)} disabled={addingSnap}>Add a snapshot from a file</button>
+        <button type="button" className="secondary sm" onClick={() => setAddingSnap(true)} disabled={!!viewOnly || addingSnap}>Add a snapshot from a file</button>
         {hasFlags && (
           <Switch className="sg-check" checked={runOnly} onChange={toggleRunOnly} label="Running only" />
         )}
@@ -644,13 +648,13 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
               <thead><tr><th>Name</th><th>What it reads</th><th className="num">Latest</th><th>Levels</th><th><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {bands.map((b) => (
-                  <tr key={b.point_id} {...rowOpenProps(() => setEditing(b.point_id))}>
+                  <tr key={b.point_id} {...(viewOnly ? {} : rowOpenProps(() => setEditing(b.point_id)))}>
                     <td>{b.name}</td>
                     <td>{bandLabel(b.rule)}{b.versions ? <span className="sg-hint text-muted xs"> (range changed {b.versions.length - 1} time{b.versions.length === 2 ? "" : "s"}; the trend marks when)</span> : null}</td>
                     <td className="num">{b.latest ? <>{fmt(b.latest.value)} {b.unit}{b.status !== "ok" ? <strong className="sg-bad"> ({b.status})</strong> : null}</> : "–"}</td>
                     <td>{limitLines(b).length ? limitLines(b).map((l) => l.label).join("; ") : "none"}</td>
-                    <RowActions name={b.name} deleteLabel="Stop watching…" onDelete={() => removeBand(b)}
-                                actions={[{ id: "edit", label: "Edit…", onSelect: () => setEditing(b.point_id) }]} />
+                    <RowActions name={b.name} deleteLabel="Stop watching…" onDelete={viewOnly ? null : () => removeBand(b)}
+                                actions={[!viewOnly && { id: "edit", label: "Edit…", onSelect: () => setEditing(b.point_id) }]} />
                   </tr>
                 ))}
               </tbody>
@@ -679,6 +683,7 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
 }
 
 function BandForm({ range, setRange, rpm, onSave, axis, xUnit }) {
+  const viewOnly = useViewOnly();
   const orders = xUnit === "orders";
   const [name, setName] = useState("");
   const [unit, setUnit] = useState("Hz");
@@ -721,7 +726,7 @@ function BandForm({ range, setRange, rpm, onSave, axis, xUnit }) {
           </Select>
         </Field>
       ) : null}
-      <button type="submit" disabled={!valid || busy}>{busy ? "Saving…" : "Watch this range"}</button>
+      <button type="submit" disabled={!!viewOnly || !valid || busy}>{busy ? "Saving…" : "Watch this range"}</button>
       {range && <button type="button" className="ghost" onClick={() => setRange(null)}>Clear</button>}
       {err && <InlineError className="sg-note">{err}</InlineError>}
       {valid && <p className="sg-hint sg-full text-muted xs">Watches the RMS level of axis {axis} in this range at every snapshot{orders || unit === "orders" ? ", moving with the speed each snapshot was taken at" : ""}.</p>}
@@ -784,6 +789,7 @@ function ScalarSeries({ ch, axis, axes, setAxis }) {
 
 // A channel's running speed and where it comes from: fixed (rpm) or the nearest reading of another channel.
 function ChannelSettings({ ch, all, onSaved }) {
+  const viewOnly = useViewOnly();
   const [rpm, setRpm] = useState(ch.rpm ? String(ch.rpm) : "");
   const [src, setSrc] = useState(ch.speed_channel_id || "");
   const [busy, setBusy] = useState(false);
@@ -815,7 +821,7 @@ function ChannelSettings({ ch, all, onSaved }) {
             {speedChannels.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </Select>
         </Field>
-        <button type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
+        <button type="submit" disabled={!!viewOnly || busy}>{busy ? "Saving…" : "Save"}</button>
         {err && <InlineError className="sg-note">{err}</InlineError>}
         <p className="sg-hint sg-full text-muted xs">
           With a speed channel (a channel in rpm that sends single values), each new snapshot uses that channel's reading nearest

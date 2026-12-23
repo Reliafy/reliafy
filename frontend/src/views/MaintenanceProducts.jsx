@@ -23,10 +23,12 @@ import { PRODUCTS_GUIDE, PRODUCTS_PATH, productPath, productTab } from "../produ
 import "./Maintenance.css";
 import "./MaintenanceProducts.css";
 import Loading from "../components/ui/Loading.jsx";
+import { useViewOnly, ViewOnlyNote } from "../components/MaintenanceDoor.jsx";
 
 const HELP = { guide: PRODUCTS_GUIDE };
 
 export default function MaintenanceProducts() {
+  const viewOnly = useViewOnly();
   const navigate = useNavigate();
   const [rows, setRows] = useState(null);
   const [error, setError] = useState(null);
@@ -50,7 +52,7 @@ export default function MaintenanceProducts() {
     // Shown once: a reload of the page doesn't bring the toast back.
     if (location.state?.deleted) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const newProduct = <button onClick={() => setModal(true)}><PlusIcon /> New product</button>;
+  const newProduct = <button disabled={!!viewOnly} onClick={() => setModal(true)}><PlusIcon /> New product</button>;
   const n = (rows || []).length;
   const columns = [
     { key: "rev", label: "Revision", cell: (p) => p.rev || <span className="text-muted sm">—</span> },
@@ -77,7 +79,7 @@ export default function MaintenanceProducts() {
           sub: [p.description, p.part?.part_number && `Part ${p.part.part_number}`,
             `${p.positions} ${p.positions === 1 ? "position" : "positions"}`].filter(Boolean).join(" · "),
         })}
-        columns={columns} onDelete={onDelete}
+        columns={columns} onDelete={viewOnly ? null : onDelete} note={<ViewOnlyNote />}
         empty={{
           title: "No products yet",
           text: "A product is a design: what each part of it does (its functional structure, with its FME(C)A and RCM) and the part it is, with its bill of materials. Build items from it by serial number; their failures roll up to the design.",

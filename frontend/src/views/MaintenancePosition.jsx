@@ -73,10 +73,13 @@ import { firstReading } from "../addCounter.js";
 import Panel from "../components/Panel.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import { useViewOnly, ViewOnlyNote } from "../components/MaintenanceDoor.jsx";
 
 // One position: what's fitted, its failure modes and tasks (from RCM or added
 // here), its work orders, and the life data its fitments give.
 export default function MaintenancePosition() {
+  const viewOnly = useViewOnly();
+  const treeOnly = useViewOnly({ tree: true });
   // Work management off (workManagement.js): no work orders here; history comes from fitments.
   const workOrders = useWorkManagementOn();
   const { id } = useParams();
@@ -110,7 +113,7 @@ export default function MaintenancePosition() {
         title={p.name}
         meta={[p.tag, classLabel(p)].filter(Boolean).join(" · ") || "Position"}
         id={p.id}
-        menu={
+        menu={treeOnly ? null : (
           <>
             <button className="ovm-item" onClick={() => setModal("edit")}>Edit position</button>
             <button className="ovm-item danger" onClick={async () => {
@@ -119,30 +122,31 @@ export default function MaintenancePosition() {
               if (done) navigate(ASSETS_LIST_PATH, { state: { deleted: done.toast } });
             }}>Delete…</button>
           </>
-        }
+        )}
         actions={
           <>
             {/* Back to the tree, this position picked (its tabs: RCM, Modelling, Failure reports…). */}
             <button className="secondary" onClick={() => navigate(explorerPath("positions", { root: p.asset || null, sel: p.id }))}>Open in the Explorer</button>
-            <button className="secondary" onClick={openChild}><PlusIcon /> Position inside</button>
+            <button disabled={!!treeOnly} className="secondary" onClick={openChild}><PlusIcon /> Position inside</button>
           </>
         }
-        primary={workOrders ? <button onClick={() => setModal("wo")}>New work order</button> : null}
+        primary={workOrders ? <button disabled={!!viewOnly} onClick={() => setModal("wo")}>New work order</button> : null}
       >
         {/* A long description folds to three lines, with Show all: the actions stay near the top. */}
         {p.description && <ClampLines text={p.description} lines={3} what="the description" className="ph-desc" />}
       </PageHeader>
+      <ViewOnlyNote />
       {error && <Callout tone="danger">{error}</Callout>}
       {/* The record as one Panel at page width: its parts as Panel sections (Panel.jsx). */}
       <Panel mode="inline" bare className="maint-record" ariaLabel={`${p.name}: the position`}>
 
       <Panel.Section title="Fitted" headingLevel={2} page aside={<>{p.fitted ? (
-            <button className="secondary" onClick={() => setModal("remove")}>Remove</button>
+            <button disabled={!!treeOnly} className="secondary" onClick={() => setModal("remove")}>Remove</button>
           ) : p.in_design ? (
             // A product's design: nothing is fitted here; its items are built from it.
             <Link to={productPath(p.in_design.id, "items")}>The items built from {p.in_design.name}</Link>
           ) : (
-            <button onClick={() => setModal("fit")}>Fit an item</button>
+            <button disabled={!!treeOnly} onClick={() => setModal("fit")}>Fit an item</button>
           )}</>}>
         {p.fitted ? (
           <p>
@@ -155,7 +159,7 @@ export default function MaintenancePosition() {
         )}
       </Panel.Section>
 
-      <Panel.Section title="Location" headingLevel={2} page aside={<><button className="secondary" onClick={() => setModal("location")}>
+      <Panel.Section title="Location" headingLevel={2} page aside={<><button disabled={!!treeOnly} className="secondary" onClick={() => setModal("location")}>
             {p.location && !p.location.inherited ? "Change" : "Set location"}
           </button></>}>
         {p.location ? (
@@ -228,7 +232,7 @@ export default function MaintenancePosition() {
         )}
       </Panel.Section>}
 
-      <Panel.Section title="Failure modes" headingLevel={2} page aside={<><button className="secondary" onClick={() => setModal({ mode: {} })}><PlusIcon /> Add failure mode</button></>}>
+      <Panel.Section title="Failure modes" headingLevel={2} page aside={<><button disabled={!!treeOnly} className="secondary" onClick={() => setModal({ mode: {} })}><PlusIcon /> Add failure mode</button></>}>
         {p.failure_modes.length === 0 ? (
           <EmptyState inline>None yet. They are added here or on the Explorer's RCM tab, or are recorded when
             something fails.</EmptyState>
@@ -237,12 +241,12 @@ export default function MaintenancePosition() {
             <thead><tr><th>Failure mode</th><th>Functional failure</th><th>Consequence</th><th>Decision</th><th><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>
               {p.failure_modes.map((m) => (
-                <tr key={m.id} {...rowOpenProps(() => setModal({ mode: m }))}>
+                <tr key={m.id} {...(treeOnly ? {} : rowOpenProps(() => setModal({ mode: m })))}>
                   <td>{m.text}{m.ad_hoc && <> <span className="maint-badge" title="Recorded at a failure: confirm it or merge it into another">ad hoc</span></>}</td>
                   <td className="text-muted sm">{m.failure || "—"}</td>
                   <td className="text-muted sm">{m.consequence || "—"}</td>
                   <td className="text-muted sm">{(m.outcomes?.length > 1 ? m.outcomes : [m.outcome]).map((o) => OUTCOME_LABELS[o]).filter(Boolean).join(" + ") || "—"}</td>
-                  <RowActions name={m.text} actions={[{ id: "edit", label: "Edit…", onSelect: () => setModal({ mode: m }) }]} />
+                  <RowActions name={m.text} actions={[!treeOnly && { id: "edit", label: "Edit…", onSelect: () => setModal({ mode: m }) }]} />
                 </tr>
               ))}
             </tbody>
@@ -252,12 +256,12 @@ export default function MaintenancePosition() {
 
       <Panel.Section title="Life data" headingLevel={2} page aside={<><div className="maint-row mt-0">
             <span className="text-muted">one row per item fitted here</span>
-            <button className="secondary" onClick={() => setModal("past")}>Add past fitment</button>
+            <button disabled={!!treeOnly} className="secondary" onClick={() => setModal("past")}>Add past fitment</button>
           </div></>}>
         {p.life_data.length === 0 ? (
           <EmptyState inline>No fitments yet.</EmptyState>
         ) : (
-          <LifeTable rows={p.life_data} onFix={(r) => setModal({ fix: r })} />
+          <LifeTable rows={p.life_data} onFix={treeOnly ? null : (r) => setModal({ fix: r })} />
         )}
       </Panel.Section>
 
@@ -533,6 +537,7 @@ function FixModal({ row, onClose, onDone }) {
 // what's fitted, and the components and consumables its maintenance uses, each
 // with the stock on hand, what to use if it's been superseded, and alternatives.
 function PartsListCard({ p, onChanged }) {
+  const viewOnly = useViewOnly();
   const [modal, setModal] = useState(null); // {} to add, or the entry to change
   const [error, setError] = useState(null);
   const list = p.parts_list || [];
@@ -544,7 +549,7 @@ function PartsListCard({ p, onChanged }) {
   };
   return (
     <Panel.Section title="Parts" headingLevel={2} page aside={<><ShowMe help={{ guide: "superseded-and-obsolete-parts" }} asHelp />
-        <button className="secondary" onClick={() => setModal({})}><PlusIcon /> Add part</button></>}>
+        <button disabled={!!viewOnly} className="secondary" onClick={() => setModal({})}><PlusIcon /> Add part</button></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       {list.length === 0 ? (
         <EmptyState inline>{NO_PARTS_TEXT}{partsCatalogueLinked()
@@ -554,7 +559,7 @@ function PartsListCard({ p, onChanged }) {
           <thead><tr><th>Part</th><th>Role</th><th>Per job</th><th>Stock</th><th>Compatibility notes</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {list.map((e) => (
-              <tr key={e.id} {...rowOpenProps(() => setModal(e))}>
+              <tr key={e.id} {...(viewOnly ? {} : rowOpenProps(() => setModal(e)))}>
                 <td>{e.part.part_number}: {e.part.name}
                   {e.use_instead && <div className="text-muted sm"><strong>Superseded: use {e.use_instead.part_number}</strong>
                     {` · ${stockText(e.use_instead)}`}</div>}
@@ -568,8 +573,8 @@ function PartsListCard({ p, onChanged }) {
                   {e.critical && <div className={e.short ? "maint-overdue" : "text-muted sm"}>
                     {e.critical_text || `Critical spare · keep ${e.min_on_hand} · usable ${e.usable_on_hand}`}</div>}</td>
                 <td className="text-muted sm" style={{ whiteSpace: "pre-wrap" }}>{e.notes || "—"}</td>
-                <RowActions name={`${e.part.part_number}: ${e.part.name}`} deleteLabel="Remove from parts list…" onDelete={() => remove(e)}
-                            actions={[{ id: "edit", label: "Edit…", onSelect: () => setModal(e) }]} />
+                <RowActions name={`${e.part.part_number}: ${e.part.name}`} deleteLabel="Remove from parts list…" onDelete={viewOnly ? null : () => remove(e)}
+                            actions={[!viewOnly && { id: "edit", label: "Edit…", onSelect: () => setModal(e) }]} />
               </tr>
             ))}
           </tbody>
@@ -582,6 +587,7 @@ function PartsListCard({ p, onChanged }) {
 }
 
 function ConnectionsCard({ p, onChanged }) {
+  const viewOnly = useViewOnly();
   const [modal, setModal] = useState(null);
   const [impact, setImpact] = useState(null);
   const [positions, setPositions] = useState([]);
@@ -605,8 +611,8 @@ function ConnectionsCard({ p, onChanged }) {
           <button className="secondary" onClick={() => getPositionImpact(p.id).then(setImpact).catch((e) => setError(e.message))}>
             What depends on it?
           </button>
-          <button className="secondary" onClick={() => open("group")}>Redundancy group</button>
-          <button onClick={() => open("connect")}>Connect</button>
+          <button disabled={!!viewOnly} className="secondary" onClick={() => open("group")}>Redundancy group</button>
+          <button disabled={!!viewOnly} onClick={() => open("connect")}>Connect</button>
         </div></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       {upstream.length + downstream.length === 0 ? (
@@ -617,18 +623,18 @@ function ConnectionsCard({ p, onChanged }) {
             <li key={c.id}>From <Link to={`/asset-register/positions/${c.from.id}`}>{c.from.name}</Link>
               <span className="text-muted"> · {c.kind}{c.medium ? `, ${c.medium}` : ""}</span>{" "}
               <ConnectionConditions connection={c} name={`${c.from.name} → ${p.name}`} onChanged={onChanged} />{" "}
-              <RowMore name={`${c.from.name} → ${p.name}`} deleteLabel="Disconnect…" onDelete={() => disconnect(c, c.from.name, p.name)} /></li>
+              <RowMore name={`${c.from.name} → ${p.name}`} deleteLabel="Disconnect…" onDelete={viewOnly ? null : () => disconnect(c, c.from.name, p.name)} /></li>
           ))}
           {downstream.map((c) => (
             <li key={c.id}>To <Link to={`/asset-register/positions/${c.to.id}`}>{c.to.name}</Link>
               <span className="text-muted"> · {c.kind}{c.medium ? `, ${c.medium}` : ""}</span>{" "}
               <ConnectionConditions connection={c} name={`${p.name} → ${c.to.name}`} onChanged={onChanged} />{" "}
-              <RowMore name={`${p.name} → ${c.to.name}`} deleteLabel="Disconnect…" onDelete={() => disconnect(c, p.name, c.to.name)} /></li>
+              <RowMore name={`${p.name} → ${c.to.name}`} deleteLabel="Disconnect…" onDelete={viewOnly ? null : () => disconnect(c, p.name, c.to.name)} /></li>
           ))}
         </ul>
       )}
       {p.groups.map((g) => (
-        <Callout key={g.id} tone="info" role={null} actions={<>
+        <Callout key={g.id} tone="info" role={null} actions={viewOnly ? null : <>
           {g.mode === "standby" && g.duty !== p.id && (
             <button className="secondary" onClick={() => act(() => setGroupDuty(g.id, p.id))}>Put {p.name} on duty</button>
           )}
@@ -707,6 +713,7 @@ function GroupModal({ p, positions, onClose, onDone }) {
 }
 
 function RbdCard({ p, onChanged }) {
+  const viewOnly = useViewOnly();
   const confirm = useConfirm();
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -746,7 +753,7 @@ function RbdCard({ p, onChanged }) {
   return (
     <Panel.Section title="Reliability block diagram" headingLevel={2} page aside={<><div className="maint-row mt-0">
           {rbdId && <Link to={`/systems/b/${rbdId}`}>Open the RBD</Link>}
-          <button onClick={make} disabled={busy}>{busy ? "Generating…" : rbdId ? "Regenerate from the plant" : "Generate from the plant"}</button>
+          <button onClick={make} disabled={!!viewOnly || busy}>{busy ? "Generating…" : rbdId ? "Regenerate from the plant" : "Generate from the plant"}</button>
         </div></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       {sets && <RedundancyAsk sets={sets} answers={answers} onChange={setAnswers} disabled={busy} tried={tried} />}
@@ -783,14 +790,15 @@ function Sparkline({ point }) {
 // What's measured on a position or an item (target: {kind, id}), with its latest
 // readings: counters for tasks by use, condition with alarm limits.
 export function MeasurementsCard({ measurements, target, onChanged }) {
+  const viewOnly = useViewOnly();
   const workOrders = useWorkManagementOn();
   const [modal, setModal] = useState(null);
   return (
     <Panel.Section title="Measurements" headingLevel={2} page aside={<>{/* An hour meter or landings counter is its own button (persona runs, Dec 2026: "Add a counter"
             was only words in the empty state, and the measuring-point form opened on condition). */}
         <div className="maint-row mt-0">
-          <button onClick={() => setModal("counter")}>Add a counter</button>
-          <button className="secondary" onClick={() => setModal("add")}>Add a measurement</button>
+          <button disabled={!!viewOnly} onClick={() => setModal("counter")}>Add a counter</button>
+          <button disabled={!!viewOnly} className="secondary" onClick={() => setModal("add")}>Add a measurement</button>
         </div></>}>
       {measurements.length === 0 ? (
         <p className="text-muted">
@@ -824,7 +832,7 @@ export function MeasurementsCard({ measurements, target, onChanged }) {
                 </td>
                 <td>{c.source === "manual" && (
                   <div className="maint-row mt-0">
-                    <button className="secondary" onClick={() => setModal({ read: c })}>Record</button>
+                    <button disabled={!!viewOnly} className="secondary" onClick={() => setModal({ read: c })}>Record</button>
                     {c.readings.length > 0 && <button className="secondary" onClick={() => setModal({ list: c })}>Readings</button>}
                   </div>
                 )}</td>

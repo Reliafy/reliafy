@@ -42,6 +42,7 @@ import { canSupport, COMBINE_HELP, SOURCE_WORD, SUPPORT_HELP, SUPPORT_SOURCES, i
 import Chip from "./ui/Chip.jsx";
 import { formatBound, formatNumber } from "../format.js";
 import EmptyState from "./ui/EmptyState.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 
 // A task on the Explorer's Maintenance tab, in the panel beside the tree (never a dialog):
 // "Add task" (?addtask=<the row>), a task opened from the table (?mtask=<id>), and a failure mode's
@@ -231,11 +232,12 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   const failProblem = Object.values(f.fail).every(validMoney) ? null : "Enter the failure's figures as numbers, 0 or more.";
   const respProblem = resp && adding ? (!f.respMode ? "Pick the failure mode it answers." : !validMoney(f.hours) ? "Enter the hours, 0 or more." : null)
     : adding && !validMoney(f.hours) ? "Enter the labour hours, 0 or more." : null;
-  const can = ready && !!f.name.trim() && !tooLong(f.name) && !howProblem && validMoney(f.cost) && validMoney(f.visitCost)
+  const viewOnly = useViewOnly();
+  const can = !viewOnly && ready && !!f.name.trim() && !tooLong(f.name) && !howProblem && validMoney(f.cost) && validMoney(f.visitCost)
     && Object.values(rates).every(validMoney) && !restoreProblem && !supportIssue && !failProblem && !respProblem && !trigProblem;
   const subject = { kind: row.type === "loc" ? "location" : "position", id: row.key, name: row.ref?.name };
   // Why the greyed button is greyed, beside it: the first thing to do, in the field's own words.
-  const why = !ready || can ? null : [!f.name.trim() ? "Type what's done first." : null, howProblem, trigProblem, restoreProblem,
+  const why = viewOnly || !ready || can ? viewOnly : [!f.name.trim() ? "Type what's done first." : null, howProblem, trigProblem, restoreProblem,
     supportIssue, failProblem, respProblem].find(Boolean) || (tooLong(f.name) ? "Shorten what's done first." : "Enter the costs as numbers, 0 or more.");
   const howShown = adding && !tried && !howEdited ? null : howProblem;
 
@@ -581,7 +583,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
       </div></div>
       {/* The shared footer: Save and Cancel; Retire… last, in outline (it asks first). */}
       <PanelFooter className="mt-acts" status={send.busy ? null : why}
-                   danger={!adding && !rcm ? { label: "Retire…", onClick: retire, disabled: send.busy } : null}>
+                   danger={!adding && !rcm ? { label: "Retire…", onClick: retire, disabled: !!viewOnly || send.busy } : null}>
         <button type="submit" disabled={!can || send.busy}>{send.busy ? "Saving…" : adding ? (resp ? "Add" : "Add task") : "Save"}</button>
         <button type="button" className="secondary" onClick={onBack} disabled={send.busy}>Cancel</button>
       </PanelFooter>

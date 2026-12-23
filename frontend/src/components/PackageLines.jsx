@@ -7,11 +7,13 @@ import { progressText } from "../workOrderReadings.js";
 import { LINE_CHOICES, choiceAsks, groupLines, lineChoice, lineText, markBody } from "../packageLines.js";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 
 // A work package's work order: its lines grouped by position, each answered
 // Done, Done with a problem (a note) or Not done (a reason), saved at once.
 export default function PackageLines({ wo, onChanged }) {
-  const open = !["closed", "cancelled"].includes(wo.status);
+  const viewOnly = useViewOnly();
+  const open = !viewOnly && !["closed", "cancelled"].includes(wo.status);
   const lines = wo.lines || [];
   return (
     <Panel.Section title="Lines" headingLevel={2} page aside={<><span className="text-muted sm">{lines.filter(lineChoice).length} of {lines.length} answered</span></>}>

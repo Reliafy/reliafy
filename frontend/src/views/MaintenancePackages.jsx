@@ -20,6 +20,7 @@ import { tabPlace } from "../explorerTabs.js";
 import "./Maintenance.css";
 import LoadFailed from "../components/LoadFailed.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import { useViewOnly, ViewOnlyNote } from "../components/MaintenanceDoor.jsx";
 
 const HELP = { guide: "maintenance-work-orders" };
 // Packages are made where the tasks are: the Explorer's LSA tab (tick tasks, then package them),
@@ -38,6 +39,7 @@ const STATUSES = [
 // Maintenance › Packages: every work package (tasks done together on one visit,
 // one work order per visit), with what it's on, its timing, next visit and status.
 export default function MaintenancePackages() {
+  const viewOnly = useViewOnly();
   const navigate = useNavigate();
   const [status, setStatus] = useState("");
   const [query, setQuery] = useState("");
@@ -79,13 +81,13 @@ export default function MaintenancePackages() {
     return {
       to: packagePath(p.id),
       actions: [
-        workOrders && p.status === "active" && (wo
+        workOrders && p.status === "active" && (wo || !viewOnly) && (wo
           ? { id: "visit", label: `Open work order #${wo.number}`, onSelect: () => navigate(workOrderPath(wo.id)) }
           : { id: "raise", label: "Raise this visit", onSelect: () => run(() => raisePackageVisit(p.id), `Raised a visit for ${p.name}.`) }),
-        p.status === "paused" && { id: "resume", label: "Resume", onSelect: () => run(() => changePackage(p.id, "resume"), `Resumed ${p.name}.`) },
-        p.status === "retired" && { id: "restore", label: "Restore", onSelect: () => run(() => changePackage(p.id, "restore"), `Restored ${p.name}.`) },
+        !viewOnly && p.status === "paused" && { id: "resume", label: "Resume", onSelect: () => run(() => changePackage(p.id, "resume"), `Resumed ${p.name}.`) },
+        !viewOnly && p.status === "retired" && { id: "restore", label: "Restore", onSelect: () => run(() => changePackage(p.id, "restore"), `Restored ${p.name}.`) },
       ],
-      onDelete: p.status === "retired" ? null : async () => {
+      onDelete: viewOnly || p.status === "retired" ? null : async () => {
         const ok = await confirm({
           title: `Retire ${p.name}?`, body: "Its tasks go back to being raised on their own. It stays in the history and can be restored.",
           confirmLabel: "Retire the package", pendingLabel: "Retiring…", failedWhat: "retire it",
@@ -106,12 +108,13 @@ export default function MaintenancePackages() {
           : "Tasks planned together on one visit: groupings and dates the forecasts and simulations use."}
         help={HELP}
         primary={roots && roots.length > 1 ? (
-          <Select ariaLabel="Package tasks on" value="" onChange={(id) => id && navigate(lsaOn(id))}
+          <Select ariaLabel="Package tasks on" value="" disabled={!!viewOnly} onChange={(id) => id && navigate(lsaOn(id))}
                   options={[{ value: "", label: "Package tasks on…" }, ...roots.map((r) => ({ value: r.id, label: r.name }))]} />
         ) : (
-          <button onClick={() => navigate(roots?.length === 1 ? lsaOn(roots[0].id) : LSA_PATH)}>Package tasks</button>
+          <button disabled={!!viewOnly} onClick={() => navigate(roots?.length === 1 ? lsaOn(roots[0].id) : LSA_PATH)}>Package tasks</button>
         )}
       />
+      <ViewOnlyNote />
       {error && <LoadFailed what="Couldn't load the packages." error={error} />}
       {!workOrders && <Proposals proposals={proposals} onDecided={() => setRead((n) => n + 1)} />}
       {data && (

@@ -124,7 +124,7 @@ export function useRcmSide(scope) {
   const {
     phone, fmeaOn, rcmOn, version, detailsHeading, ops, rcm, notesAt, setNotesAt, panel, setPanel, setDeciding, addStart, options, fopts, say,
     setMoving, whole, display, focus, focusRow, reveal, openNew, setNewTick, pick, runAdd, addInside, removeRow, openLink, unlinkPair, commit,
-    expandDetails, collapseDetails, wideDetails, detailsRow,
+    expandDetails, collapseDetails, wideDetails, detailsRow, viewOnly,
   } = scope;
   // The FME(C)A tab with a position picked: its criticality matrix beside the table.
   const fmeaPosRow = fmeaOn && panel && !detailsRow && focusRow?.type === "pos" ? focusRow : null;
@@ -159,7 +159,7 @@ export function useRcmSide(scope) {
   const rcmSide = detailsRow ? (
     <div className="rw tt-side">
       {phone && <div className="rw-scrim" onClick={() => setPanel(false)} aria-hidden="true" />}
-      <Details r={detailsRow} display={display} whole={whole} readOnly={false} phone={phone} headingRef={detailsHeading} ops={panelOps}
+      <Details r={detailsRow} display={display} whole={whole} readOnly={!!viewOnly} phone={phone} headingRef={detailsHeading} ops={panelOps}
                links={{ onLink: openLink, onUnlink: unlinkPair }}
                onCommit={commit} onAdd={addInside} onDelete={removeRow} onDecision={(r) => setDeciding(r)}
                expanded={wideDetails} onExpand={expandDetails} onCollapse={collapseDetails}
@@ -182,7 +182,7 @@ export function useRcmSide(scope) {
     <div className="rw tt-side">
       {phone && <div className="rw-scrim" onClick={() => setPanel(false)} aria-hidden="true" />}
       <RcmPositionPanel row={rcmPosRow} kind={rowKind(rcmPosRow) || "Position"} functions={rcmPosFns} position={rcmPosition}
-                        phone={phone} headingRef={detailsHeading} onClose={closeDetails}
+                        phone={phone} headingRef={detailsHeading} onClose={closeDetails} canAdd={!viewOnly}
                         expanded={wideDetails} onExpand={expandDetails} onCollapse={collapseDetails}
                         onSelect={(k) => { reveal(k); setPanel(true); }}
                         onAdd={() => runAdd({ ref: { add: "fn", position_id: rcmPosRow.key } })}

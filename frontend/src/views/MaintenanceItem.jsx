@@ -37,6 +37,7 @@ import { Checkbox, TextArea, TextInput } from "../components/ui/Controls.jsx";
 import Panel from "../components/Panel.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import { useViewOnly, ViewOnlyNote } from "../components/MaintenanceDoor.jsx";
 
 const ITEM_DATES = [
   { key: "purchase_date", label: "Bought" },
@@ -48,6 +49,7 @@ const ITEM_DATES = [
 // own positions, its photos, and its own tasks (they follow it wherever it goes),
 // work orders and measurements.
 export default function MaintenanceItem() {
+  const treeOnly = useViewOnly({ tree: true });
   const { id } = useParams();
   const navigate = useNavigate();
   const deleteItem = useDeleteItem();
@@ -94,20 +96,21 @@ export default function MaintenanceItem() {
           <>
             {/* A fitted item is where its position is: only an item that isn't fitted is placed. */}
             {item.product?.top_position_id && <Link className="pp-tree-link" to={itemTreePath(item.product.top_position_id)}>Its tree</Link>}
-            {!item.fitted_to && <button className="secondary" onClick={() => setModal("place")}>Place at a location</button>}
-            <button className="secondary" onClick={() => setModal("move")}>Move to a position</button>
-            <button className="secondary" onClick={() => setModal("more")}>Dates, cost and warranty</button>
+            {!item.fitted_to && <button disabled={!!treeOnly} className="secondary" onClick={() => setModal("place")}>Place at a location</button>}
+            <button disabled={!!treeOnly} className="secondary" onClick={() => setModal("move")}>Move to a position</button>
+            <button disabled={!!treeOnly} className="secondary" onClick={() => setModal("more")}>Dates, cost and warranty</button>
           </>
         )}
-        primary={item.retired ? <button onClick={restore} disabled={restoring}>{restoring ? "Restoring…" : "Restore"}</button>
-          : <button onClick={() => setModal("edit")}>Edit details</button>}
+        primary={item.retired ? <button onClick={restore} disabled={!!treeOnly || restoring}>{restoring ? "Restoring…" : "Restore"}</button>
+          : <button disabled={!!treeOnly} onClick={() => setModal("edit")}>Edit details</button>}
         // Delete… (last in the menu): the item is retired, its history kept; a built item takes its tree.
-        menu={item.retired ? null : (
+        menu={item.retired || treeOnly ? null : (
           <button type="button" className="ovm-item danger" onClick={async () => {
             if (await deleteItem(item)) { refresh(); window.scrollTo?.(0, 0); }
           }}>Delete…</button>
         )}
       />
+      <ViewOnlyNote />
       {error && <Callout tone="danger">{error}</Callout>}
       {/* The record as one Panel at page width: its parts as Panel sections (Panel.jsx). */}
       <Panel mode="inline" bare className="maint-record" ariaLabel={`${item.name}: the item`}>
@@ -203,7 +206,7 @@ export default function MaintenanceItem() {
         )}
       </Panel.Section>
 
-      <Panel.Section title="Positions inside it" headingLevel={2} page aside={<><button className="secondary" onClick={() => setModal("child")}>Add a position inside it</button></>}>
+      <Panel.Section title="Positions inside it" headingLevel={2} page aside={<><button disabled={!!treeOnly} className="secondary" onClick={() => setModal("child")}>Add a position inside it</button></>}>
         {item.positions.length === 0 ? (
           <EmptyState inline>None. For parts that travel with this item (an engine's turbos), add positions here.</EmptyState>
         ) : (

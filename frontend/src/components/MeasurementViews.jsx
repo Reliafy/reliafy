@@ -29,6 +29,7 @@ import LoadFailed from "./LoadFailed.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 import Button from "./ui/Button.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 
 // A measuring point, or a sensor channel, open in full inside the Explorer's
 // Measurements tab (?tab=measurements&point=<id> or &channel=<id>): the tree
@@ -216,7 +217,8 @@ export function PointView({ id, onMenu = null, onChanged }) {
     return getMeasurementPoint(id).then(setPoint).catch((e) => setError(e.message));
   }, [id]);
   useEffect(() => { setPoint(null); load(); }, [load]);
-  usePanelMenu(onMenu, pointViewMenu(point, {
+  const viewOnly = useViewOnly();
+  usePanelMenu(onMenu, viewOnly ? [] : pointViewMenu(point, {
     onRead: () => setModal("read"), onLimits: () => setModal("limits"), onMove: () => setModal("move"),
     onLinkTask: () => setModal("task"),
   }));
@@ -234,7 +236,7 @@ export function PointView({ id, onMenu = null, onChanged }) {
   const state = pageState(point, today);
   const trend = trendText(point);
   const dates = pointDates(point);
-  const readable = canEditReadings(point) && !point.retired;
+  const readable = !viewOnly && canEditReadings(point) && !point.retired;
   const unit = point.unit ? ` ${point.unit}` : "";
   const latestWhen = point.read_at
     ? readingDate({ when: point.read_when, precision: point.read_precision, at: String(point.read_at) })
@@ -264,7 +266,7 @@ export function PointView({ id, onMenu = null, onChanged }) {
         trend && { key: "trend", label: trend.label, value: trend.text, bound: trend.detail || null },
         dates.reachesLimit && { key: "limit", label: "Reaches its limit", value: `about ${dayText(dates.reachesLimit)}`, bound: dates.reachesLimitRange || "at its current trend" },
         dates.nextReading && { key: "next", label: dates.nextReading.label, value: dayText(dates.nextReading.on),
-          bound: canLinkReadingTask(point)
+          bound: !viewOnly && canLinkReadingTask(point)
             ? <>{dates.nextReading.bound} · <Button variant="link" size="sm" onClick={() => setModal("task")}>Link a reading task…</Button></>
             : dates.nextReading.bound },
         workOrders && point.alarm_work_order && {
