@@ -7,11 +7,13 @@ import { isModelRow } from "../../explorerModels.js";
 import { isRcmRow, positionOf } from "../../explorerRcm.js";
 import { ancestorsOf, filterOpen } from "../../assetTree.js";
 
+const DOUBLE_CLICK = 300; // ms between a double-click's two clicks
+
 // Bringing a row into view (`reveal`) and picking one (`pick`).
 export function useReveal(scope) {
   const {
     navigate, location, params, phone, fmeaOn, rcmOn, tasksOn, opsOn, tableOn, data, mode, setQuery_, byHand, setOpenBy, selected, setSelected, setFopen,
-    setScrollTo, pending, setRcmFocus, setPanel, ptasks, whole, pinKey, display, setPinNote, filter, showToo, defaultOpen,
+    setScrollTo, pending, setRcmFocus, panel, setPanel, ptasks, whole, pinKey, display, setPinNote, filter, showToo, defaultOpen,
   } = scope;
 
   const setOpenSet = (next) => {
@@ -97,6 +99,16 @@ export function useReveal(scope) {
   }, [data, display, whole, pinKey, reveal, mode, selected, setQuery_, pending, setPinNote]);
 
   const detailKey = phone ? location.state?.treeDetail : null;
+  // A click on a cell that a double-click edits: the details wait for the second click, or their opening
+  // would move the columns under the pointer (the RCM's give way to them). A double-click only edits.
+  const waiting = useRef(null);
+  const holdPanel = () => clearTimeout(waiting.current);
+  useEffect(() => () => clearTimeout(waiting.current), []);
+  const showPanel = (cell) => {
+    holdPanel();
+    if (cell && rcmOn && !panel && !phone) waiting.current = setTimeout(() => setPanel(true), DOUBLE_CLICK);
+    else setPanel(true);
+  };
   const pick = (key, opts = {}) => {
     const r = display.rows.get(key);
     // A reference row (a failure below that causes one above) goes to the real row.
@@ -106,7 +118,7 @@ export function useReveal(scope) {
     if (isRcmRow(r) || isMeasRow(r) || isModelRow(r) || isMissionRow(r) || isMaintRow(r)) {
       setRcmFocus(key);
       setSelected((s) => ({ ...s, [mode]: positionOf(r) }));
-      if (opts.go) setPanel(true);
+      if (opts.go) showPanel(opts.cell);
       return;
     }
     setRcmFocus(null);
@@ -120,5 +132,5 @@ export function useReveal(scope) {
     }
     if (phone && opts.go && !tableOn) navigate(location.pathname + location.search, { state: { treeDetail: key, fromTree: true } });
   };
-  Object.assign(scope, { setOpenSet, openNew, setNewTick, detailKey, pick });
+  Object.assign(scope, { setOpenSet, openNew, setNewTick, detailKey, pick, holdPanel });
 }

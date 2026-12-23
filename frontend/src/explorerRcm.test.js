@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { buildDisplay, computeFilter, flatten, levelSet, markersOf } from "./assetTree.js";
 import {
   NARROW_TABLE, TASK_WITH_INTERVAL, functionSummary, causeKey, cellRow, failureRows, failureStatusWords, itemWrites, legacyKey, newStandardRows, noStdKey, opensItem, opensPanel, filterChoices, fitWidths, graftRcm, linkChoices, linkSectionTitle, unlinkEmptiesFailure, hasLinkedEvidence, isRcmRow, openFor, positionOf, rowActions, secondTaskHint, newFailureAt, standardKeys, tableCols,
-  taskWithInterval, usualCols, withTableCols, modeTaskRows, taskKey, taskServes,
+  taskWithInterval, treeBeside, usualCols, withTableCols, modeTaskRows, taskKey, taskServes,
 } from "./explorerRcm.js";
 import { isolateOpen, levelsBelow } from "./treeIsolate.js";
 import { isolateItems } from "./treeRowMenu.js";
@@ -159,6 +159,14 @@ test("the Evidence check column: hidden until evidence is linked somewhere, unle
   assert.equal("explorerCheck" in loadPrefs({ getItem: () => JSON.stringify({ cols: DEFAULT_COLUMNS }) }), false);
 });
 
+test("with a row's details open the tree gives the columns their room, never under its least nor over its own width", () => {
+  assert.equal(treeBeside({ width: 512, frame: 1235, win: 1440, least: 320 }), 365);
+  assert.equal(treeBeside({ width: 340, frame: 1235, win: 1440, least: 320 }), 340);
+  assert.equal(treeBeside({ width: 320, frame: 1075, win: 1280, least: 320 }), 320);
+  assert.equal(treeBeside({ width: 660, frame: 1700, win: 1920, least: 320 }), 660);
+  assert.equal(treeBeside({ width: 512, frame: undefined, win: 1440, least: 320 }), 512);
+});
+
 test("the usual columns by the window's width: under 1400 px, no Interval (it's in the Task cell) and no Evidence check", () => {
   assert.equal(NARROW_TABLE, 1400);
   const fresh = loadPrefs({ getItem: () => null });
@@ -168,6 +176,11 @@ test("the usual columns by the window's width: under 1400 px, no Interval (it's 
   assert.deepEqual(tableCols(fresh, false, { narrow: false }), ["effects", "consequence", "decision", "task", "interval"]);
   assert.deepEqual(tableCols(fresh, true, { narrow: false }), ["effects", "consequence", "decision", "task", "interval", "check"]);
   assert.deepEqual(usualCols({ narrow: true }), ["effects", "consequence", "decision", "task"]);
+  // A row's details open beside it: what they don't say. A chosen set stays.
+  assert.deepEqual(tableCols(fresh, true, { beside: true }), ["decision", "task", "interval", "check"]);
+  assert.deepEqual(tableCols(fresh, true, { narrow: true, beside: true }), ["decision", "task", "interval", "check"]);
+  assert.deepEqual(tableCols(fresh, false, { beside: true }), ["decision", "task", "interval"]);
+  assert.deepEqual(tableCols({ ...fresh, colsChosen: true, cols: ["effects", "decision"] }, false, { beside: true }), ["effects", "decision"]);
   // Saved before as the usual set (the page saves its prefs as it opens): still the usual ones, by width.
   const saved = loadPrefs({ getItem: () => JSON.stringify({ cols: DEFAULT_COLUMNS }) });
   assert.equal(saved.colsChosen, undefined);

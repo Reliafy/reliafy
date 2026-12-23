@@ -502,10 +502,25 @@ export function usualCols({ narrow = false } = {}) {
 // remembered set), else the usual ones for the window's width; with the
 // Evidence check as chosen in the Columns menu, else only when evidence is
 // linked somewhere (and the window isn't narrow).
-export function tableCols(prefs, linked, { narrow = false } = {}) {
-  const want = typeof prefs.explorerCheck === "boolean" ? prefs.explorerCheck : linked && !narrow;
-  const rest = prefs.colsChosen ? (prefs.cols || DEFAULT_COLUMNS).filter((id) => id !== "check") : usualCols({ narrow });
+//
+// `beside`: a row's details are open beside the table. Its effects and consequence are in them, so
+// those two columns give way until they close, and the decision, its task, how often and the evidence
+// check read whole. A set somebody chose is theirs: it stays.
+export function tableCols(prefs, linked, { narrow = false, beside = false } = {}) {
+  const want = typeof prefs.explorerCheck === "boolean" ? prefs.explorerCheck : linked && (!narrow || beside);
+  const rest = prefs.colsChosen ? (prefs.cols || DEFAULT_COLUMNS).filter((id) => id !== "check") : beside ? BESIDE_COLUMNS : usualCols({ narrow });
   return inOrder(want ? [...rest, "check"] : rest);
+}
+export const BESIDE_COLUMNS = ["decision", "task", "interval"];
+
+// The tree column's width with a row's details open beside the table: what the columns above leave of the
+// frame, never wider than it was (`width`), nor narrower than `least`. `frame` and `win`: the Explorer's
+// width and the window's; the details' own is AssetExplorer.css's (.tt-main > .tt-side).
+const BESIDE_ROOM = 470; // the four columns at their least (426), and a little for the task's name
+export function treeBeside({ width, frame, win, least }) {
+  if (!(frame > 0)) return width;
+  const details = Math.min(440, Math.max(300, win * 0.5 - 320));
+  return Math.max(Math.min(width, least), Math.min(width, Math.round(frame - details - BESIDE_ROOM)));
 }
 
 // The prefs after the Columns menu changed what's shown (`next`, from `shown`).

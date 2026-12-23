@@ -6,15 +6,15 @@ import { isMissionRow } from "../../explorerMissions.js";
 import { isMaintRow } from "../../explorerTasks.js";
 import { keepPaneFor } from "../../tablePane.js";
 import { isModelRow } from "../../explorerModels.js";
-import { graftRcm, isRcmRow, positionOf } from "../../explorerRcm.js";
+import { graftRcm, isRcmRow, positionOf, treeBeside } from "../../explorerRcm.js";
 import { tabCarried } from "../../explorerTabs.js";
-import { scopedArrangeQuery, fitTreeWidth, treeColumnWidth, flatten, levelSet } from "../../assetTree.js";
+import { PANE, scopedArrangeQuery, fitTreeWidth, treeColumnWidth, flatten, levelSet } from "../../assetTree.js";
 import { pinDisplay } from "../../treePin.js";
 
 // The tree column's width, the row in focus, and the address following the row picked.
 export function useSelection(scope) {
   const {
-    rootProp, tabKey, navigate, location, params, root, phone, tab, tableOn, arrangeLock, data, mode, setQuery_, openBy, selected, width, widthSet,
+    rootProp, tabKey, rcmOn, fmeaOn, panel, expanded, frame, navigate, location, params, root, phone, tab, tableOn, arrangeLock, data, mode, setQuery_, openBy, selected, width, widthSet,
     pending, rcm, rcmFocus, base, pinKey, display, list,
   } = scope;
   // The tree column (a wide screen): fitted to the names on show until the user drags it (the
@@ -35,7 +35,11 @@ export function useSelection(scope) {
       return { depth: v.depth, text: ((isRcmRow(r) ? r?.ref?.text : r?.ref?.name) || "") + on };
     }), window.innerWidth);
   }, [fitTree, pinKey, openBy, mode]);
-  const shownWidth = treeColumnWidth({ width, widthSet, fit: fitWidth, product: !!rootProp });
+  const usualWidth = treeColumnWidth({ width, widthSet, fit: fitWidth, product: !!rootProp });
+  // A row's details open beside the RCM's table: the tree gives the columns the room they need (a width
+  // somebody dragged is kept).
+  const shownWidth = rcmOn && !fmeaOn && panel && !expanded && !phone && !widthSet
+    ? treeBeside({ width: usualWidth, frame: frame.current?.clientWidth, win: window.innerWidth, least: PANE.initial }) : usualWidth;
   // A row asked for (?sel=, a link, a new row) that's in the tree is the one
   // shown, even before the effect below reveals it: else the first row is shown
   // for a render and its panels ask for the wrong row's data.

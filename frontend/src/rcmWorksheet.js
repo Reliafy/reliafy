@@ -986,7 +986,8 @@ export const COLUMNS = [
     edit: "text", can: (r) => isMode(r) && TASK_OUTCOMES.has(d(r)?.outcome), field: "task", onDecision: true,
   },
   {
-    id: "interval", label: "Interval", width: 92, min: 72, on: true, align: "num",
+    id: "interval", label: "Interval", width: 92, min: 90, // "2,860 hours" whole
+    on: true, align: "num",
     title: "How often the task is done, in its unit",
     text: (r) => (isTask(r) ? whenText(r.ref.task) : isMode(r) ? whenText(d(r)) : ""),
     sort: (r) => (isMode(r) && d(r)?.interval && !onEventOnly(d(r)) ? Number(d(r).interval) : null),

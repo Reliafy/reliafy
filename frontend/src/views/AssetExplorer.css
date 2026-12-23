@@ -860,8 +860,9 @@ button.rw-cklink {
    won, and a wide table (the FME(C)A's) squeezed the panel to under 200 px. */
 .tt-main > .tt-side {
   flex: none;
-  /* Wide enough to read (400px at 1440), and 320px on a 1280px laptop, so the table
-     beside it still shows its main columns (failure effects, consequence, decision, task). */
+  /* Wide enough to read (400px at 1440), and 320px on a 1280px laptop, so the table beside it still
+     shows what the details don't: the decision, its task, how often, and the evidence check
+     (explorerRcm.js treeBeside works the tree's width out from the same numbers). */
   width: clamp(300px, 50vw - 320px, 440px);
   display: flex;
   padding: var(--space-2);

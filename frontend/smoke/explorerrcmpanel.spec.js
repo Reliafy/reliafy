@@ -45,6 +45,7 @@ const table = (page) => page.getByRole("treegrid", { name: /and their RCM/ });
 const trow = (page, name) => table(page).getByRole("row", { name: new RegExp(name) });
 const panel = (page) => page.getByRole("complementary", { name: "Details" });
 const heads = (page) => table(page).getByRole("columnheader");
+const besideHeads = (page) => table(page).locator('[role="columnheader"]:not(.tt-h-tree)'); // the columns right of the tree
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const isExpanded = (page) => panel(page).evaluate((el) => el.classList.contains("is-expanded"));
 const settled = async (page) => {
@@ -63,15 +64,21 @@ test("a click shows the details beside the table; a double-click on the name spr
   const ffRow = trow(page, `^Functional failure: No flow ${tag}`);
   const modeRow = trow(page, `^Failure mode: Bearing seizes ${tag}`);
   await expect(modeRow).toBeVisible();
-  const columns = await heads(page).count();
-  expect(columns).toBeGreaterThan(2);
+  const usual = await besideHeads(page).allInnerTexts();
+  expect(usual.join()).toContain("Failure effects");
 
   // A click: beside the table, at its usual width; the arrow keys move and the panel follows.
   await ffRow.locator(".tp-nm").click();
   await expect(panel(page).getByRole("heading", { name: `No flow ${tag}` })).toBeVisible();
   expect(await isExpanded(page)).toBe(false);
   expect((await panel(page).boundingBox()).width).toBeLessThan(400);
-  await expect(heads(page)).toHaveCount(columns);
+  // The columns the details already say give way: the decision, its task and how often read whole beside them.
+  await expect(besideHeads(page)).toHaveText([/Decision/, /Task/, /Interval/]);
+  const left = (await panel(page).boundingBox()).x;
+  for (const h of await besideHeads(page).all()) {
+    const b = await h.boundingBox();
+    expect(b.x + b.width, await h.innerText()).toBeLessThanOrEqual(left);
+  }
   await page.keyboard.press("ArrowDown");
   await expect(panel(page).getByRole("heading", { name: `Bearing seizes ${tag}` })).toBeVisible();
 
@@ -183,18 +190,24 @@ test("a click shows the details beside the table; a double-click on the name spr
   await page.keyboard.press("Escape");
   await expect(saved).toBeFocused();
   expect(await isExpanded(page)).toBe(false);
-  await expect(heads(page)).toHaveCount(columns);
+  await expect(besideHeads(page)).toHaveCount(3);
   await panel(page).getByRole("button", { name: "Expand the details" }).click();
   await expect(panel(page).getByRole("heading", { name: `Bearing seizes early ${tag}` })).toBeFocused();
   await expect(heads(page)).toHaveCount(1);
   await panel(page).getByRole("button", { name: "Back to table" }).click();
   await expect(saved).toBeFocused();
-  await expect(heads(page)).toHaveCount(columns);
+  await expect(besideHeads(page)).toHaveCount(3);
 
-  // A data cell still edits in place on a double-click, and doesn't expand.
+  // Closed, every usual column is back. A data cell still edits in place on a double-click: the details stay
+  // closed, so nothing moves under the pointer. One click opens them.
+  await panel(page).getByRole("button", { name: "Close the details" }).click();
+  await expect(besideHeads(page)).toHaveText(usual);
   await saved.getByRole("gridcell").first().dblclick();
   await expect(table(page).getByRole("textbox", { name: /^Failure effects of/ })).toBeFocused();
   await page.keyboard.press("Escape");
+  await expect(panel(page)).toHaveCount(0);
+  await saved.getByRole("gridcell").first().click();
+  await expect(panel(page)).toBeVisible();
   expect(await isExpanded(page)).toBe(false);
 
   // The chevron: a double-click opens or closes the row once, and doesn't expand.
@@ -504,6 +517,7 @@ test("fields, chips, ⋯ and refusals: kept where you typed, the reason beside i
   expect(await effects.getAttribute("aria-describedby")).toBe(await why.getAttribute("id"));
 
   // A refused cell: its text kept, the whole reason under it, no error toast.
+  await panel(page).getByRole("button", { name: "Close the details" }).click();
   const cell = trow(page, `^Failure mode: Seal leaks ${tag}`).locator(".rw-c").first();
   await cell.dblclick();
   const box = table(page).getByRole("textbox", { name: /^Failure effects of/ });
@@ -515,6 +529,7 @@ test("fields, chips, ⋯ and refusals: kept where you typed, the reason beside i
   await box.press("Escape");
   await expect(page.locator(".rw-pop-under")).toHaveCount(0);
   await page.unroute(/\/api\/maintenance\/failure-modes\/[^/]+$/);
+  await trow(page, `^Failure mode: Seal leaks ${tag}`).locator(".tp-nm").click();
 
   // Consequence chips by keyboard: Tab lands on the chosen one, → chooses the next.
   const chips = panel(page).getByRole("radiogroup", { name: "Consequence category" });
@@ -545,7 +560,8 @@ test("fields, chips, ⋯ and refusals: kept where you typed, the reason beside i
   await panel(page).getByRole("button", { name: "Edit the checkable limit" }).click();
   await expectChosen(panel(page).getByRole("group", { name: "Limit" }).getByRole("combobox", { name: "Comparator" }), ">=");
   await expect(panel(page).locator(".reads-as")).toHaveText("Reads as: Pressure at least 3 bar");
-  // A consequence cell: one tap on a chip under it; Escape drops it.
+  // A consequence cell: one tap on a chip under it; Escape drops it (the details closed: open, they say it).
+  await panel(page).getByRole("button", { name: "Close the details" }).click();
   const conseq = trow(page, `^Failure mode: Seal leaks ${tag}`).locator(".rw-c").filter({ hasText: "Non-operational" }).first();
   await conseq.dblclick();
   const pop = page.locator(".rw-pop-under").getByRole("radiogroup");

@@ -447,7 +447,7 @@ function Row({ v, r, top, height, open, focused, dim, pinned, pinGap = false, un
       // once (its second click isn't another toggle).
       if (e.target.closest(".tp-chev")) {
         if (!(table && e.detail > 1)) onToggle(r.key);
-      } else onPick(r.key, { go: true });
+      } else onPick(r.key, { go: true, cell: !!e.target.closest(".rw-c.can") });
     },
     // The RCM table (a wide screen): a double-click on the name of a function,
     // performance standard, functional failure or failure mode opens its
