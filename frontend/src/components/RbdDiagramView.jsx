@@ -33,6 +33,11 @@ export function canvasGraph(graph) {
     const pos = new Map(raw.map((n) => [n.id, n.position]));
     norm.nodes = norm.nodes.map((n) => ({ ...n, position: pos.get(n.id) }));
   }
+  // A network whose points are all its own never uses Input and Output: nothing to show a reader.
+  if (isNetwork(graph)) {
+    const wired = new Set(norm.edges.flatMap((e) => [e.source, e.target]));
+    norm.nodes = norm.nodes.filter((n) => (n.type !== "input" && n.type !== "output") || wired.has(n.id));
+  }
   return norm;
 }
 

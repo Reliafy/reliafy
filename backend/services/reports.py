@@ -237,7 +237,8 @@ def pickable_items(db, owner: str, hidden: set | None = None) -> list[dict]:
         cursor = db[coll].find(
             {"owner_id": {"$in": [owner, SAMPLE_OWNER]}},
             {"name": 1, "owner_id": 1, "updated_at": 1, "created_at": 1,
-             **({"graph.unit": 1, "graph.repairable": 1, "calc": 1} if coll == "rbds" else {})},
+             **({"graph.unit": 1, "graph.repairable": 1, "graph.network": 1, "graph.tab_settings.network": 1,
+                 "calc": 1} if coll == "rbds" else {})},
         )
         for doc in cursor:
             sample = samples_service.is_sample(doc.get("owner_id"))
@@ -254,7 +255,9 @@ def pickable_items(db, owner: str, hidden: set | None = None) -> list[dict]:
             }
             if coll == "rbds" and not (doc.get("graph") or {}).get("repairable"):
                 # What the composer asks a time for: the diagram's unit, and the time it's read at if none is set.
-                row["reads_at"] = {"unit": (doc.get("graph") or {}).get("unit") or "", "t": saved_calc(doc)["evaluate_at"]}
+                graph = doc.get("graph") or {}
+                row["reads_at"] = {"unit": graph.get("unit") or "", "t": saved_calc(doc)["evaluate_at"],
+                                   **({"network": True} if graph.get("network") else {})}
             (samples if sample else own).append(row)
     own.sort(key=lambda r: str(r["updated_at"] or ""), reverse=True)
     return own + samples

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { missionRbdLine, phasesCcfNote,
-  cleanPhases, missionFields, networkGap, networkRows, phaseBlocks, reliabilityPercent, terminals, topBlocks,
+  cleanPhases, missionFields, networkGap, networkRows, phaseBlocks, reliabilityPercent, terminals, tiedTop,
   undirectedEdges, voteNodes,
 } from "./rbdMission.js";
 
@@ -111,9 +111,9 @@ test("a reliability near 1 never rounds to 100%", () => {
 });
 
 test("ties for the most important block are all named", () => {
-  assert.deepEqual(topBlocks([{ label: "C", birnbaum: 0.3 }, { label: "D", birnbaum: 0.3 }, { label: "A", birnbaum: 0.1 }])
+  assert.deepEqual(tiedTop([{ label: "C", birnbaum: 0.3 }, { label: "D", birnbaum: 0.3 }, { label: "A", birnbaum: 0.1 }], "birnbaum")
     .map((r) => r.label), ["C", "D"]);
-  assert.deepEqual(topBlocks([{ label: "C", birnbaum: 0 }]), []);
+  assert.deepEqual(tiedTop([{ label: "C", birnbaum: 0 }], "birnbaum"), []);
 });
 
 test("a mission's own RBD says which mission and position it belongs to in the list", () => {
@@ -265,9 +265,10 @@ test("a network asks about two points, every point or a chosen few", async () =>
   const edges = [["Z1", "a"], ["a", "Z2"], ["Z2", "b"], ["b", "Z3"]].map(([source, target]) => ({ source, target }));
   const of = (network, more = {}) => ({ nodes, edges, network, ...more });
   assert.deepEqual([{}, { terminals: "all" }, { terminals: ["Z1", "Z2"] }, { terminals: [] }].map((n) => askedPoints(of(n))), ["two", "all", "some", "some"]);
-  // Every junction, never a line, and Input and Output only once they're wired in.
+  // Every junction, never a line, and Input and Output only once they're wired in to something else.
   assert.deepEqual(networkPoints(of({ terminals: "all" })), ["Z1", "Z2", "Z3"]);
-  assert.deepEqual(networkPoints(of({ terminals: "all" }, { edges: [...edges, { source: "input", target: "Z1" }] })), ["input", "Z1", "Z2", "Z3"]);
+  assert.deepEqual(networkPoints(of({ terminals: "all" }, { edges: [...edges, { source: "input", target: "a" }] })), ["input", "Z1", "Z2", "Z3"]);
+  assert.deepEqual(networkPoints(of({ terminals: "all" }, { edges: [...edges, { source: "input", target: "Z1" }] })), ["Z1", "Z2", "Z3"]);
   assert.deepEqual(networkPoints(of({ terminals: ["Z1", "gone", "Z3"] })), ["Z1", "Z3"]);
   assert.equal(networkGap(of({ terminals: "all" })), null);
   assert.equal(networkGap(of({ terminals: "all" }, { edges: edges.slice(0, 3) })), "not_connected");

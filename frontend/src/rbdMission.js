@@ -13,7 +13,7 @@
 // assistant), exactly like the diagram's costs and policies.
 
 import { formatNumber, formatPercentDecimals } from "./format.js";
-import { blockName, isJunction, junctionLabels } from "./rbdBuilderOps.js";
+import { blockName, endName, isJunction, junctionLabels } from "./rbdBuilderOps.js";
 
 //   missions: [{ id, name, phases }]  more named missions over the same blocks, and
 //   mission_name: the name of the diagram's own (phases), both set on the Explorer's Missions tab
@@ -78,14 +78,18 @@ export function askedPoints(graph) {
 }
 
 // Their ids: the two terminals; the chosen ones still on the diagram; or every junction, with Input and
-// Output where they're wired in (both start on every diagram). The server's rule: rbd_network.points.
+// Output where they're wired in (both start on every diagram) but not straight to a junction, which makes
+// them that same place. The server's rule: rbd_network.points.
 export function networkPoints(graph) {
   const nodes = (graph?.nodes || []).filter((n) => n && typeof n === "object");
   const asked = askedPoints(graph);
   if (asked === "some") return graph.network.terminals.filter((id) => nodes.some((n) => n.id === id));
   if (asked === "two") return Object.values(terminals(graph));
-  const wired = new Set((graph.edges || []).flatMap((e) => [e?.source, e?.target]));
-  return nodes.filter((n) => isJunction(n) || (isIo(n) && wired.has(n.id))).map((n) => n.id);
+  const junctions = new Set(nodes.filter(isJunction).map((n) => n.id));
+  const joined = (id) => (graph.edges || []).flatMap((e) => (e?.source === id ? [e.target] : e?.target === id ? [e.source] : []));
+  const all = nodes.filter((n) => junctions.has(n.id) || (isIo(n) && joined(n.id).length)).map((n) => n.id);
+  const places = all.filter((id) => junctions.has(id) || !joined(id).some((other) => junctions.has(other)));
+  return places.length >= 2 ? places : all;
 }
 
 // The network setting with another question asked: "some" starts from the points it was asked about.
@@ -121,8 +125,7 @@ export function undirectedEdges(edges) {
 }
 
 const isIo = (n) => n?.type === "input" || n?.type === "output";
-export const nodeLabel = (n) =>
-  n?.data?.label || (n?.type === "input" ? "Input" : n?.type === "output" ? "Output" : n?.id);
+export const nodeLabel = (n) => (isIo(n) ? endName(n) || (n.type === "input" ? "Input" : "Output") : n?.data?.label || n?.id);
 
 // What a network still needs before it can be analysed (null when ready):
 // "no_blocks" with nothing but Input and Output, "few_points" with fewer than two points to keep
@@ -357,18 +360,16 @@ export function reliabilityPercent(v) {
   return formatPercentDecimals(r, { decimals });
 }
 
-// The blocks tied for the top importance (within a part in a million), for
-// "most important block": a symmetric network often has several.
 // A network's importance rows, the most to gain first (a server that gave no gains: as it sent them).
 export function networkRows(importance) {
   return [...(importance || [])].sort((a, b) => (b.improvement ?? 0) - (a.improvement ?? 0));
 }
 
-export function topBlocks(importance) {
-  const rows = (importance || []).filter((r) => r.birnbaum > 0);
-  if (!rows.length) return [];
-  const best = rows[0].birnbaum;
-  return rows.filter((r) => r.birnbaum >= best * (1 - 1e-6));
+// The blocks tied for the most on one measure ("birnbaum", "improvement"), within a part in a million: a
+// symmetric network often has several. None when nothing scores above zero.
+export function tiedTop(importance, key) {
+  const best = Math.max(0, ...(importance || []).map((r) => r[key] ?? 0));
+  return best > 0 ? importance.filter((r) => (r[key] ?? 0) >= best * (1 - 1e-6)) : [];
 }
 
 // The whole-mission curve a mission result carries (A18), ready to draw: {t, r, lower, upper,

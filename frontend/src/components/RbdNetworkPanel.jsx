@@ -1,24 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import Plot from "./Plot.jsx";
 import Select from "./Select.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import { rbdNetwork } from "../api.js";
-import { askNetwork, askedPoints, connectedWords, networkGap, networkPoints, networkRows, reliabilityPercent, pointChoices, terminalOptions, terminals, topBlocks } from "../rbdMission.js";
+import { askNetwork, askedPoints, networkGap, networkPoints, pointChoices, terminalOptions, terminals } from "../rbdMission.js";
+import NetworkAnswer from "./NetworkAnswer.jsx";
 import { graphSignature } from "./RbdValidation.jsx";
-import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
-import { fitLine, pointMarker } from "../plotTheme.js";
-import { formatChanceSig, formatCount, formatNumber } from "../format.js";
-import { unitInText } from "./unitText.js";
-import { unitOne } from "../explorerModels.js";
+import { formatNumber } from "../format.js";
 import { keepTab, tabSettings } from "../tabSettings.js";
 import "./RbdMission.css";
-import ScrollCue from "./ui/ScrollCue.jsx";
 import { usePageGuide } from "./HelpButton.jsx";
 import Callout, { InlineError } from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { Checkbox } from "./ui/Controls.jsx";
-import ColumnTip from "./ui/ColumnTip.jsx";
 
 // The Calculator tab of a network diagram (#160): the chance an undirected
 // network's points stay connected: two (Input and Output by default), every
@@ -28,8 +22,6 @@ import ColumnTip from "./ui/ColumnTip.jsx";
 // simulated for a very large network (said so). Worked out when the tab is
 // open and the network, its terminals or the time change.
 
-const pct = reliabilityPercent;
-const pointsOf = (v) => (v == null ? "—" : formatNumber(v * 100));
 const ASK = [
   { value: "two", label: "Two points" },
   { value: "all", label: "Every point" },
@@ -90,8 +82,9 @@ export default function RbdNetworkPanel({ graph, active, name, kept = null, onKe
           </Field>
         </>
       )}
-      <Field label="At t" title="When to read the connection's reliability (blank: where it's about 90%)">
-        <QuantityInput unit={unit || null} min="0" chars={8} placeholder="auto" value={tText}
+      <Field label="At t" help={tText.trim() ? null : "Blank: where it's about 90%."}>
+        <QuantityInput unit={unit || null} min="0" chars={8} value={tText}
+                       placeholder={state.result && !state.result.t_given ? formatNumber(state.result.t) : ""}
                        onChange={setTText} invalid={!tOk} />
       </Field>
       {asked === "some" && (
@@ -141,107 +134,6 @@ export default function RbdNetworkPanel({ graph, active, name, kept = null, onKe
       {!result && !error && <p className="text-muted">Working out the network…</p>}
       {result && <NetworkAnswer result={result} unit={unit} name={name} dim={stale || loading}
                                 labels={new Map(options.map((o) => [o.value, o.label]))} />}
-    </div>
-  );
-}
-
-function NetworkAnswer({ result, unit, name, dim, labels }) {
-  // The terminals as the From and To lists name them (an unnamed junction: "Junction 1, joining …").
-  const term = (end) => labels?.get(end.id) || end.label;
-  const u = unit ? ` ${unitInText(unit)}` : "";
-  const simulated = result.method === "simulated";
-  const top = topBlocks(result.importance);
-  const rows = networkRows(result.importance); // the most to gain first, as a block diagram's table
-  const gain = rows[0];
-  const how = simulated
-    ? `Simulated from ${result.simulation?.n_samples ? formatCount(result.simulation.n_samples) : "many"} networks.`
-    : "Worked out exactly.";
-  const stats = [
-    { label: `Reliability at ${formatNumber(result.t)}${unit ? ` ${result.t === 1 ? unitOne(unit) : unitInText(unit)}` : ""}`, value: pct(result.reliability),
-      hint: connectedWords((result.terminals || [result.source, result.target]).map(term)) },
-    { label: "Mean time until they part", value: result.mttf == null ? "—" : `${formatNumber(result.mttf)}${u}` },
-    top.length
-      ? {
-          label: top.length > 1 ? "Most important blocks" : "Most important block",
-          value: top.length > 2 ? `${top.length} blocks tie` : top.map((r) => r.label).join(", "),
-          hint: top.length > 2
-            ? top.map((r) => r.label).join(", ")
-            : "highest Birnbaum importance",
-        }
-      : null,
-    gain && gain.improvement > 0
-      ? { label: "Most to gain", value: gain.label, hint: `${pointsOf(gain.improvement)} points if it never failed` }
-      : null,
-  ];
-  const c = result.curve || {};
-  return (
-    <div className={"rbd-mission-body" + (dim ? " is-stale" : "")}>
-      <ResultSummary stats={stats}>{how}</ResultSummary>
-      {c.t?.length > 1 && (
-        <Plot
-          data={[
-            fitLine({
-              x: c.t, y: c.sf, name: "Connected",
-              hovertemplate: `t = %{x:,.4~g}${u}<br>P(connected) = %{y:.4~%}<extra></extra>`,
-            }),
-            { ...pointMarker(), x: [result.t], y: [result.reliability], hoverinfo: "skip" },
-          ]}
-          layout={{
-            height: 280,
-            showlegend: false,
-            xaxis: { title: { text: unit ? `Time (${unit})` : "Time" } },
-            yaxis: { title: { text: "Chance they're connected" }, range: [0, 1.02], tickformat: ".0%" },
-          }}
-          download={`${name || "Network"} — connection reliability`}
-        />
-      )}
-      <ResultDetails summary="Importance and details">
-        {(result.importance || []).length > 0 && (
-          <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="table table-numbers">
-              <thead>
-                <tr>
-                  <th>Block</th>
-                  <th>Points gained <ColumnTip about="Points gained">Improvement potential: how many percentage points the connection's reliability would rise by if this block never failed</ColumnTip></th>
-                  <th>Birnbaum <ColumnTip about="Birnbaum">Birnbaum importance: the connection&rsquo;s reliability with this block working less its reliability with the block failed</ColumnTip></th>
-                  <th>Criticality <ColumnTip about="Criticality">Of the times the points are parted, the share where mending this block alone would join them again</ColumnTip></th>
-                  <th>Its own reliability</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.id}>
-                    <td>{r.label}</td>
-                    <td>{pointsOf(r.improvement)}</td>
-                    <td>{formatNumber(r.birnbaum)}</td>
-                    <td>{r.criticality == null ? "—" : formatChanceSig(r.criticality)}</td>
-                    <td>{pct(r.reliability)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </ScrollCue>
-        )}
-        {result.cut_sets?.n > 0 && (
-          <div className="rbd-set">
-            <div className="rbd-section-head">
-              What parts them
-              {result.cut_sets.n > result.cut_sets.sets.length &&
-                ` — smallest ${formatCount(result.cut_sets.sets.length)} of ${formatCount(result.cut_sets.n)}`}
-              <ColumnTip about="What parts them">Minimal cut sets: the blocks on a line all failing is enough to part the points, and none of them can be left out</ColumnTip>
-            </div>
-            <ul>
-              {result.cut_sets.sets.map((s, i) => <li key={i}>{s.join(" · ")}</li>)}
-            </ul>
-          </div>
-        )}
-        <p className="text-muted">
-          Nothing is repaired: a failed block stays failed. Each block is a line or a point that can fail, and each
-          connection is a link that works both ways and never fails ({result.n_blocks} block{result.n_blocks === 1 ? "" : "s"},{" "}
-          {result.n_links} link{result.n_links === 1 ? "" : "s"}). Importance is at {formatNumber(result.t)}{u}.
-          {" "}{[result.method_reason, ...(result.notes || [])].filter(Boolean).join(" ")}
-        </p>
-      </ResultDetails>
     </div>
   );
 }

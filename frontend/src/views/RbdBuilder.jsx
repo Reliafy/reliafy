@@ -97,7 +97,7 @@ export default function RbdBuilder() {
   // route catching up with the Builder's own save (a new diagram's first
   // save, or Save as new) keeps it, so the canvas, its view and full screen
   // carry on as they were.
-  const routeKey = id || (starter ? `starter-${location.key}` : "new");
+  const routeKey = id || (starter ? `starter-${location.key}` : `new${location.search}`);
   const keyRef = useRef({ route: routeKey, gen: 0, savedId: null });
   const keys = keyRef.current;
   if (keys.route !== routeKey) {

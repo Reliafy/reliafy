@@ -136,7 +136,7 @@ export default function RbdHome() {
       />
       <SectionHeader
         title={RBDS_TITLE}
-        purpose="Your systems as block diagrams: reliability, availability and what matters most."
+        purpose="Your systems as block diagrams, or as networks of lines that work both ways: reliability, availability and what matters most."
         help={HELP}
         actions={
           <button
@@ -149,7 +149,11 @@ export default function RbdHome() {
           </button>
         }
         primary={newDiagram}
-        menu={
+        menu={<>
+          <button className="ovm-item" title="Pipes, feeders or links that work both ways: whether points stay connected"
+                  onClick={() => navigate("/systems/b?kind=network")}>
+            New network
+          </button>
           <button
             className="ovm-item"
             title="An Excel template for building a diagram from a list of blocks and connections"
@@ -157,7 +161,7 @@ export default function RbdHome() {
           >
             Download Excel template
           </button>
-        }
+        </>}
       />
 
       {/* A workbook to map by hand: the import in the list's place, at its full width (× or Esc back to it). */}
@@ -220,7 +224,7 @@ export default function RbdHome() {
         help={HELP}
         empty={{
           title: "No diagrams yet",
-          body: "Lay out blocks in series and parallel, or import one from BlockSim, Open-PSA, Galileo or Excel.",
+          body: "Lay out blocks in series and parallel, or a network of lines that work both ways, or import one from BlockSim, Open-PSA, Galileo or Excel.",
           action: newDiagram,
         }}
         head={[

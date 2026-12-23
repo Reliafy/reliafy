@@ -323,3 +323,9 @@ test("a diagram of one-shot blocks alone: one chance, no time and no life", () =
   const shared = publicRbdAnswer({ analysis: { any_time: true, time: [0, 1], system: { sf: [0.9, 0.9] }, mttf: null, blife: {} } });
   assert.deepEqual(shared, [`Reliability ${reliabilityPct(0.9)}`]);
 });
+
+test("a shared network's answer line: the chance at its time, then the mean time until they part", () => {
+  const analysis = { kind: "network", unit: "Years", t: 1, reliability: 0.98979, mttf: 10.42 };
+  assert.deepEqual(publicRbdAnswer({ analysis }), ["Reliability at 1 year 98.98%", "Mean time until its points part 10.4 years"]);
+  assert.deepEqual(publicRbdAnswer({ analysis: { ...analysis, t: 4.68, mttf: null } }), ["Reliability at 4.68 years 98.98%"]);
+});

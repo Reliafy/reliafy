@@ -49,7 +49,7 @@ def test_template_has_readme_blocks_and_connections():
     wb = load_workbook(io.BytesIO(rx.build_template()), read_only=True)
     assert wb.sheetnames == ["README", "Blocks", "Connections"]
     readme = " ".join(str(c) for row in wb["README"].iter_rows(values_only=True) for c in row if c)
-    for word in ("Weibull", "Exponential", "k-of-n", "standby", "MTTR", "Feeds"):
+    for word in ("Weibull", "Exponential", "k-of-n", "standby", "MTTR", "Feeds", "network", "point"):
         assert word in readme
 
 
@@ -256,6 +256,87 @@ def test_explicit_mapping():
 def test_legacy_workbooks_are_refused_with_advice():
     with pytest.raises(RbdImportError, match="save it as .xlsx"):
         rbd_import.import_file(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 64, "plant.xls")
+
+
+# ---------------------------------------------------------------------------
+# Networks: lines that work both ways
+# ---------------------------------------------------------------------------
+
+RING = [("Z1-Z2", "Z1", "Z2"), ("Z2-Z3", "Z2", "Z3"), ("Z3-Z4", "Z3", "Z4"), ("Z4-Z1", "Z4", "Z1")]
+
+
+def _network(d, t=100.0):
+    from backend.services import rbd_network
+
+    return rbd_network.analyze_network(normalize_graph(d.graph), t=t)
+
+
+def _ring_all(r):
+    return r ** 4 + 4 * r ** 3 * (1 - r)  # every point stays joined while at most one line is down
+
+
+def test_a_list_of_lines_is_a_network_and_a_ring_is_fine():
+    import math
+
+    d = _one(_book({"Lines": [["Line", "From", "To", "MTTF", "Unit"], *[[n, a, b, 1000, "Hours"] for n, a, b in RING]]}))
+    assert d.graph["network"]["terminals"] == "all"
+    points = {n["label"]: n for n in d.graph["nodes"] if n["type"] == "knode"}
+    assert set(points) == {"Z1", "Z2", "Z3", "Z4"} and all(n["n"] == 1 and n["k"] == 2 for n in points.values())
+    assert len(d.graph["edges"]) == 8 and not any("input" in e or "output" in e for e in _edges(d.graph))
+    assert d.warnings == ["It's worked out for every point staying connected. The Calculator tab has the other choices."]
+    assert _network(d)["reliability"] == pytest.approx(_ring_all(math.exp(-0.1)), abs=1e-9)
+
+
+def test_a_line_list_on_a_links_sheet_with_two_named_ends():
+    import math
+
+    rows = [["Name", "From", "To", "MTTF"], ["A", "Input", "J", 1000], ["B", "Output", "J", 1000], ["C", "Output", "Input", 1000]]
+    d = _one(_book({"Links": rows}))
+    assert d.graph["network"] == {"source": "input", "target": "output"}
+    r = math.exp(-0.1)
+    assert _network(d)["reliability"] == pytest.approx(1 - (1 - r) * (1 - r * r), abs=1e-9)
+
+
+def test_a_station_with_a_life_of_its_own_is_a_block_the_lines_join():
+    rows = [["Name", "From", "To", "MTTF"], ["Station", None, None, 500], ["L1", "Z1", "Station", 1000],
+            ["L2", "Station", "Z2", 1000]]
+    d = _one(_book({"Sheet1": rows}))
+    assert [n["label"] for n in d.graph["nodes"] if n["type"] == "knode"] == ["Z1", "Z2"]
+    assert _network(d)["reliability"] == pytest.approx(2.718281828 ** -0.4, abs=1e-6)
+
+
+def test_points_as_rows_with_a_connections_sheet_either_way_round():
+    import math
+
+    blocks = [["ID", "Type", "MTTF", "MTTR"], *[[z, "point", None, None] for z in ("Z1", "Z2", "Z3", "Z4")],
+              *[[n, None, 1000, 8] for n, _a, _b in RING]]
+    wires = [["From", "To"], *[[a, n] for n, a, _b in RING], *[[b, n] for n, _a, b in RING]]
+    d = _one(_book({"Blocks": blocks, "Connections": wires}))
+    assert d.graph["network"]["terminals"] == "all" and "repairable" not in d.graph
+    assert any("nothing repaired" in w for w in d.warnings)
+    assert _network(d)["reliability"] == pytest.approx(_ring_all(math.exp(-0.1)), abs=1e-9)
+
+
+def test_a_loop_through_junctions_is_read_as_a_network_and_says_so():
+    blocks = [["ID", "Type", "Required", "MTTF"], *[[z, "k-of-n", 1, None] for z in ("Z1", "Z2", "Z3", "Z4")],
+              *[[n, None, None, 1000] for n, _a, _b in RING]]
+    wires = [["From", "To"], *[[a, n] for n, a, _b in RING], *[[n, b] for n, _a, b in RING]]
+    d = _one(_book({"Blocks": blocks, "Connections": wires}))
+    assert d.graph["network"]["terminals"] == "all"
+    assert any("read as a network" in w for w in d.warnings) and not any("vote" in w.lower() for w in d.warnings)
+
+
+def test_a_vote_has_no_place_in_a_network():
+    blocks = [["ID", "Type", "Required", "MTTF"], ["Z1", "point", None, None], ["V", "k-of-n", 2, None], ["L", None, None, 10],
+              ["M", None, None, 10]]
+    with pytest.raises(RbdImportError, match="no meaning in a network"):
+        _one(_book({"Blocks": blocks, "Connections": [["From", "To"], ["Z1", "L"], ["Z1", "M"], ["L", "V"], ["M", "V"]]}))
+
+
+def test_feeds_and_fed_by_between_blocks_stay_a_block_diagram():
+    rows = [["Name", "Fed by", "Feeds", "MTTF"], ["A", "Input", "B", 100], ["B", "A", "Output", 100]]
+    d = _one(_book({"Blocks": rows}))
+    assert "network" not in d.graph and _edges(d.graph) == {("input", "A"), ("A", "B"), ("B", "output")}
 
 
 # ---------------------------------------------------------------------------

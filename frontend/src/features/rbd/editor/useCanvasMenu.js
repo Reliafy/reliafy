@@ -81,6 +81,8 @@ export default function useCanvasMenu({
     };
     if (menu.protectedNode) {
       return buildMenu({
+        // A network's two ends are places: they can be named.
+        general: { rename: network ? { id: "node-rename", onSelect: () => rename.start(menu.id) } : null },
         actions: [connectItem(menu.id)],
         destroy: { id: "node-delete", kind: "delete", disabled: true, reason: "Input and output can't be removed." },
       });

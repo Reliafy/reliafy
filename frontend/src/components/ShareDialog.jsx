@@ -127,7 +127,7 @@ function DiagramTime({ rbdId }) {
     Promise.all([getRbd(rbdId), getRbdCalc(rbdId)]).then(([rbd, kept]) => {
       const graph = rbd.graph || {};
       if (!live) return;
-      if (!graph.repairable) setText(`${reportTimeText(kept, graph.unit, formatDate)} To change it, calculate at another time on the Calculator tab.`);
+      if (!graph.repairable) setText(`${reportTimeText(kept, graph.unit, formatDate, !!graph.network)} To change it, calculate at another time on the Calculator tab.`);
       else if (NO_FIGURES[kept.availability]) setText(`${NO_FIGURES[kept.availability]} Press Calculate on the Calculator tab and the page shows them.`);
     }).catch(() => {});
     return () => { live = false; };

@@ -3,6 +3,7 @@ computed server-side in the grantor's scope, and the same ownership rules as
 every other public link apply."""
 
 import matplotlib
+import pytest
 
 matplotlib.use("Agg")
 
@@ -369,3 +370,52 @@ def test_rbd_repairable_link_reads_a_simulation_run_over_a_chosen_window(client,
     an = a["analysis"]
     assert an["has_simulation"] is True and an["t_simulation"] == 5000
     assert 0 < an["steady_state_availability"] <= 1
+
+
+def _ring_graph(t=None):
+    """Five points on a ring of lines failing 0.05 a year, with a tie Z1-Z3 failing 0.08."""
+    lines = [("Z1", "Z2", 0.05), ("Z2", "Z3", 0.05), ("Z3", "Z4", 0.05), ("Z4", "Z5", 0.05), ("Z5", "Z1", 0.05), ("Z1", "Z3", 0.08)]
+    points = [{"id": z, "type": "knode", "position": {"x": i * 100, "y": 0}, "data": {"label": z, "n": 1}}
+              for i, z in enumerate(("Z1", "Z2", "Z3", "Z4", "Z5"))]
+    blocks = [{"id": a + b, "type": "component", "position": {"x": 0, "y": 100}, "data": {"label": f"{a}-{b}", "model": {
+        "source": "params", "distribution_id": "exponential", "unit": "Years",
+        "params": [{"name": "failure_rate", "value": rate}]}}} for a, b, rate in lines]
+    return {
+        "unit": "Years", "repairable": False, "ccf_groups": [], "network": {"source": "input", "target": "output", "terminals": "all"},
+        "nodes": [{"id": "input", "type": "input", "data": {"label": "Input"}, "position": {"x": 0, "y": 0}},
+                  {"id": "output", "type": "output", "data": {"label": "Output"}, "position": {"x": 600, "y": 0}}, *points, *blocks],
+        "edges": [{"id": f"{a}{b}{i}", "source": s, "target": d} for a, b, _r in lines
+                  for i, (s, d) in enumerate(((a, a + b), (a + b, b)))],
+        **({"tab_settings": {"network": {"t": t}}} if t else {}),
+    }
+
+
+def test_a_networks_shared_page_and_report_show_whether_its_points_stay_connected(client):
+    client.act_as(A)
+    rbd_id = _save_rbd(client, "Ring", _ring_graph("1"))
+    token = _link_rbd(client, rbd_id)
+    assert client.get(f"/api/rbds/{rbd_id}/calc").json()["evaluate_at"] == 1.0
+    pick = next(r for r in client.get("/api/reports/items").json()["items"] if r["artifact_id"] == rbd_id)
+    assert pick["reads_at"] == {"unit": "Years", "t": 1.0, "network": True}
+    reports = [client.post("/api/reports", json={"title": "Grid", "sections": [
+        {"collection": "rbds", "artifact_id": rbd_id, **at}]}).json() for at in ({}, {"at": 2})]
+    client.act_as(None)
+    a = client.get(f"/api/public/{token}").json()["artifact"]
+    assert a["analysis_error"] is None and a["evaluated_at"] == 1.0
+    out = a["analysis"]
+    assert out["kind"] == "network" and out["t"] == 1.0
+    assert out["reliability"] == pytest.approx(0.98979, abs=5e-6)
+    assert [p["label"] for p in out["terminals"]] == ["Z1", "Z2", "Z3", "Z4", "Z5"]
+    assert len(out["pairs"]) == 10 and out["pairs"][0]["reliability"] <= out["pairs"][-1]["reliability"]
+    client.act_as(A)
+    first, second = (client.get(f"/api/reports/{r['id']}/view").json()["sections"][0]["artifact"]["analysis"] for r in reports)
+    assert first["t"] == 1.0 and second["t"] == 2.0 and second["reliability"] < first["reliability"]
+
+
+def test_a_network_with_no_time_kept_is_read_where_its_about_90_percent(client):
+    client.act_as(A)
+    token = _link_rbd(client, _save_rbd(client, "Ring", _ring_graph()))
+    client.act_as(None)
+    a = client.get(f"/api/public/{token}").json()["artifact"]
+    assert a["evaluated_at"] is None and a["analysis"]["t_given"] is False
+    assert a["analysis"]["reliability"] == pytest.approx(0.9, abs=0.02)

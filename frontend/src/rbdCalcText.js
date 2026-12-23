@@ -1,10 +1,11 @@
 // Plain words for the RBD calculator's figures: a reliability that keeps the
 // digits that matter near 1, a failure probability with its "1 in N", and the
 // time it's over. Display only: every number comes from the calculation.
-import { formatBound, formatChanceSig, formatCount, formatDecimals, formatNumber, formatPercent, formatPlain, formatTarget, roundSig } from "./format.js";
+import { formatBound, formatChanceSig, formatCount, formatDecimals, formatNumber, formatPercent, formatPlain, formatTarget, formatWithUnit, roundSig } from "./format.js";
 import { unitInText } from "./components/unitText.js";
 import { windowWords } from "./lifeResults.js";
 import { LEVEL_TEXT } from "./levels.js";
+import { reliabilityPercent } from "./rbdMission.js";
 
 const MISSING = "—";
 // Below this a failure probability is rounding, not a result.
@@ -444,6 +445,11 @@ export function publicEvalTime(evaluatedAt, time) {
 // diagram (its availability leads its own card) and where nothing could be calculated.
 export function publicRbdAnswer(a) {
   const r = a?.analysis;
+  if (r?.kind === "network") {
+    const time = (v) => formatWithUnit(v, unitInText(r.unit || ""));
+    return [`Reliability at ${time(r.t)} ${reliabilityPercent(r.reliability)}`,
+      ...(r.mttf == null ? [] : [`Mean time until its points part ${time(r.mttf)}`])];
+  }
   if (!r || r.kind === "repairable" || !r.system?.sf) return [];
   const t = publicEvalTime(a.evaluated_at, r.time);
   const i = (r.time || []).findIndex((x) => Math.abs(x - t) <= 1e-9 * Math.max(1, Math.abs(t)));

@@ -82,4 +82,5 @@ test("the time shared pages and reports show a diagram at, and who kept it (MGR-
     "Shared pages and reports show this diagram at 2,000 hours (kept by Dana on on-2026-12-12).");
   assert.equal(reportTimeText({ evaluate_at: 4000 }, "Hours"), "Shared pages and reports show this diagram at 4,000 hours.");
   assert.match(reportTimeText({ evaluate_at: null }, "Hours"), /half its time axis: no time is kept/);
+  assert.match(reportTimeText({ evaluate_at: null }, "Years", undefined, true), /about 90% likely to be connected/);
 });

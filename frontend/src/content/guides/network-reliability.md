@@ -31,8 +31,8 @@ supports none of those, and it isn't repairable.
 
 ## Build it
 
-Open **Modelling → System models → RBDs → New diagram** and choose **It's a network** over the canvas. On any
-diagram you can also press the settings button in the toolbar (it reads something like "Hours · Non-repairable")
+Open **Modelling → System models → RBDs** and choose **New network** from the **⋯** menu
+([start one now](/systems/b?kind=network)). On any diagram you can also press the settings button in the toolbar (it reads something like "Hours · Non-repairable")
 and set **Kind** to **Network**. The RBD list marks each one **Network**. The canvas works as usual, with three
 differences in meaning:
 
@@ -49,6 +49,10 @@ A network's connections are drawn as straight lines between what they join. To h
 for you, right-click the canvas and choose **Auto-arrange**: points sit about as far apart as the lines between
 them are long, and each block sits on its own line.
 
+If the lines are already in a spreadsheet, import it instead of drawing it: one row per line, with its **Name**,
+**From** and **To** (the points it joins, by any name), its distribution and its parameters. Press **Import** on
+the RBDs page. The points are made from the names in From and To, and a ring is fine.
+
 Add blocks with **+ Add block** or a right-click on the canvas, and set each
 block's non-repairable model by double-clicking it, as in any diagram.
 
@@ -61,7 +65,7 @@ the name shows under its dot. An unnamed junction is listed in **Connect to**,
 **From** and **To** by its number and the blocks wired to it ("Junction 1,
 joining S-A, A-B, A-C"), so you can tell them apart. **Voting node** isn't
 offered in a network: any working path joins the terminals, so a vote has no
-meaning there.
+meaning there. The two ends, **In** and **Out**, can be renamed the same way ("Plant", "Town").
 
 ![A water main as a network: a plant and a town joined by four lines, with a tie line across the middle](/guides/img/network-01-builder.png)
 
@@ -120,12 +124,19 @@ even though it's the least reliable element in the network.
 In the example: Line 1 with Line 2, Line 3 with Line 4, and two groups of three that include the tie. Groups of
 up to three blocks are looked for (up to two on a network of more than 30 blocks).
 
+With three or more points, **Each two points** lists the chance each two of them are connected, the lowest first,
+so you can see which places are worst off (up to 12 points).
+
+A link you share, or a report with the network in it, shows the diagram and this same result, at the time you
+chose. In a report you can set another time for that page.
+
 ### Two points, or all of them
 
 The two questions have different answers, and the chance for every point is always the lower one. Five
 substations on a ring, Z1-Z2-Z3-Z4-Z5-Z1, each line failing 0.05 times a year, with a tie Z1-Z3 failing
 0.08 times a year: after a year Z1 and Z4 are still connected with a chance of **99.47%**, and all five with
-a chance of **98.98%**. The mean time falls from 14.7 years to 10.4.
+a chance of **98.98%**. The mean time falls from 14.7 years to 10.4. The worst-placed two are Z2 and Z4, and Z2
+and Z5, at **99.25%**.
 
 ## How it's worked out
 

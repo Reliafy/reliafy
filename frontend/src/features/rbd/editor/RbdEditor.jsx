@@ -100,7 +100,8 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     conditions, setConditions, tabKept, setTabKept, network, countedMeasures, costsField, setMode, setSafety,
     idRef, newId, rebaseRef, changedOnOpenRef, liveRef, saveGraph, snapNow, saveGraphRef,
     loadGraph, applyGraph, restoreGraph, applyDesign,
-  } = useDiagramState({ startsNew, fitWhenMeasured, setAutosaveHeld });
+  } = useDiagramState({ startsNew, startsNetwork: startsNew && !embedded && choiceAsk("kind", ["network"]) === "network",
+    fitWhenMeasured, setAutosaveHeld });
   const {
     onEdgesChangeVotes, makeRepeatOf, keepSeparate, keepAllNeeded, fixVote, autoLayout, changeKind, setNodeState, addComponent,
     makeKNode, makeBlock, dropBlock, addKNode, addBlock, cloneNode, repeatNode, handleNodesChange, deleteNode,
@@ -166,7 +167,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     setModal, setModalNodeId, setKnodeCtx, setCountCtx, setStandbyCtx, setLoadshareCtx, setSubsystemNodeId,
   });
   useEditorKeys({
-    embedded, tab, modal, menu, renaming, rename, ownsKey, liveRef, clickOrder, shellRef, stepHistory, toggleFull,
+    embedded, network, tab, modal, menu, renaming, rename, ownsKey, liveRef, clickOrder, shellRef, stepHistory, toggleFull,
     getNodes, getEdges, deleteElements,
   });
   const {

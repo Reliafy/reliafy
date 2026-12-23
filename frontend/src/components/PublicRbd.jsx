@@ -8,6 +8,8 @@ import {
 } from "./RbdNodes.jsx";
 import { AvailabilityView, Results, savedOn } from "./RbdCalculator.jsx";
 import { RbdDiagramCanvas } from "./RbdDiagramView.jsx";
+import NetworkAnswer from "./NetworkAnswer.jsx";
+import { isNetwork, terminalOptions } from "../rbdMission.js";
 import useFullScreen from "./useFullScreen.js";
 import FullScreenButton from "./FullScreenButton.jsx";
 import { bandDefault, publicEvalTime, timeWasChosen } from "../rbdCalcText.js";
@@ -28,6 +30,7 @@ export default function PublicRbd({ a }) {
   const unit = graph.unit || "";
   const repairable = !!graph.repairable;
   const analysis = a.analysis;
+  const network = isNetwork(graph);
 
   // Component id -> common-cause beta, so grouped blocks show their CC badge.
   const ccfById = useMemo(() => {
@@ -59,7 +62,8 @@ export default function PublicRbd({ a }) {
             </div>
             <div className="public-rbd-meta text-muted">
               <span>Time unit: <b>{unit || "unspecified"}</b></span>
-              <span><b>{repairable ? "Repairable" : "Non-repairable"}</b> — {repairable ? "analysed for availability" : "analysed for reliability"}</span>
+              {network ? <span><b>Network</b>: its connections work both ways</span>
+                : <span><b>{repairable ? "Repairable" : "Non-repairable"}</b> — {repairable ? "analysed for availability" : "analysed for reliability"}</span>}
               <span><b>{nComponents}</b> block{nComponents === 1 ? "" : "s"}</span>
               {(graph.ccf_groups || []).length > 0 && (
                 <span><b>{graph.ccf_groups.length}</b> common-cause group{graph.ccf_groups.length === 1 ? "" : "s"}</span>
@@ -89,7 +93,15 @@ export default function PublicRbd({ a }) {
             </Card>
           )}
 
-          {analysis && analysis.kind !== "repairable" && (
+          {analysis && analysis.kind === "network" && (
+            <Card className="rbd-calc rbd-network mt-4">
+              <h2>Do its points stay connected?</h2>
+              <NetworkAnswer result={analysis} unit={unit} name={a.name}
+                             labels={new Map(terminalOptions(graph.nodes, graph.edges).map((o) => [o.value, o.label]))} />
+            </Card>
+          )}
+
+          {analysis && analysis.kind !== "repairable" && analysis.kind !== "network" && (
             <Card className="rbd-calc mt-4">
               <h2>System reliability</h2>
               <Results result={analysis} t={evalT} tMax={null} conditionalAge={analysis.conditional_age || 0}

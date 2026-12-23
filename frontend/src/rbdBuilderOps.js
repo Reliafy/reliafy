@@ -490,11 +490,17 @@ export function connectTargets(nodes, edges, id) {
     .map((n) => ({ id: n.id, label: junctions.get(n.id) || blockName(n) }));
 }
 
+// Input's or Output's own name, once it's given one (a network's two ends: "Plant", "Town"); null for
+// the names every diagram starts with.
+export function endName(n) {
+  const own = String(n?.data?.label ?? "").trim();
+  return own && !/^(in|out)(put)?$/i.test(own) ? own : null;
+}
+
 // A block's name as the builder shows it. A gate has one only when it was given (rbdVotes.voteLabel: never
 // the id stamped on it, "k7").
 export function blockName(n) {
-  if (n.type === "output") return "Output";
-  if (n.type === "input") return "Input";
+  if (n.type === "output" || n.type === "input") return endName(n) || (n.type === "input" ? "Input" : "Output");
   const own = isGate(n) ? voteLabel(n.id, n.data) : n.data?.label;
   if (own) return own;
   if (isGate(n)) return isJunction(n) ? "Junction" : `Voting node (${n.data?.n ?? 1} of N)`;

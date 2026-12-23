@@ -199,6 +199,15 @@ def _rbd(payload: dict) -> list[str]:
         _add(lines, "Mean up time", _with_unit(a.get("mean_up_time"), unit))
         _add(lines, "Mean down time", _with_unit(a.get("mean_down_time"), unit))
         return lines
+    if a.get("kind") == "network":
+        ends = [str(p.get("label")) for p in a.get("terminals") or []]
+        _add(lines, "Points kept connected", ", ".join(ends) if len(ends) <= 12 else num(len(ends)))
+        _add(lines, f"Chance they're connected at {_with_unit(a.get('t'), unit)}", pct(a.get("reliability"), 4))
+        _add(lines, "Mean time until they part", _with_unit(a.get("mttf"), unit))
+        gains = sorted(a.get("importance") or [], key=lambda r: -(r.get("improvement") or 0))
+        if gains and gains[0].get("improvement"):
+            _add(lines, "Most to gain", gains[0].get("label"))
+        return lines
     _add(lines, "System MTTF", _with_unit(a.get("mttf"), unit))
     blife = a.get("blife") or {}
     _add(lines, "System B10 life (10% failed)", _with_unit(blife.get("b10"), unit))

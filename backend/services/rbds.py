@@ -1023,8 +1023,15 @@ def saved_calc(doc: dict | None) -> dict:
     """The settings shared pages and reports show the saved diagram with (non-repairable):
     ``{"evaluate_at", "band", "set_by", "set_at"}``, each None when not set. A shared page or a
     report shows the diagram at that time, with its band when it was on (:func:`remember_calc`);
-    ``set_by`` / ``set_at`` say who kept it and when."""
+    ``set_by`` / ``set_at`` say who kept it and when. A network's is the time typed on its Calculator
+    tab, saved with the diagram."""
     calc = (doc or {}).get("calc") or {}
+    graph = (doc or {}).get("graph") or {}
+    if graph.get("network"):
+        try:  # kept as typed
+            calc = {"evaluate_at": float(((graph.get("tab_settings") or {}).get("network") or {}).get("t") or 0)}
+        except (TypeError, ValueError, AttributeError):
+            calc = {}
     t = calc.get("evaluate_at")
     t = float(t) if isinstance(t, (int, float)) and not isinstance(t, bool) and math.isfinite(t) and t > 0 else None
     band = calc.get("band") if isinstance(calc.get("band"), dict) else None

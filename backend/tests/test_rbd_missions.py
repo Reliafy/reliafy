@@ -349,6 +349,16 @@ def test_a_network_asks_whether_every_point_or_several_stay_connected():
     three = rbd_network.analyze_network(_ring(terminals=["Z1", "Z4", "Z2"]), t=1.0)
     assert three["reliability"] == pytest.approx(_all_joined(["Z1", "Z2", "Z4"]), abs=1e-12)
     pair = rbd_network.analyze_network(_ring(source="Z1", target="Z4"), t=1.0)
+    # Each two of them on their own, the least likely first; two points have no such list.
+    got = {(r["a"], r["b"]): r["reliability"] for r in every["pairs"]}
+    assert len(got) == 10 and list(got.values()) == sorted(got.values()) and "pairs" not in pair
+    for (a, b), value in got.items():
+        assert value == pytest.approx(_all_joined([a, b]), abs=1e-12)
+    # An Input wired straight to a point is that same point, counted once.
+    marked = _ring(terminals="all")
+    marked["edges"].append(_e("input", "Z1"))
+    again = rbd_network.analyze_network(marked, t=1.0)
+    assert len(again["terminals"]) == 5 and again["reliability"] == pytest.approx(every["reliability"], abs=1e-12)
     assert pair["reliability"] == pytest.approx(0.9947, abs=5e-5)
     assert pair["reliability"] == rbd_network.analyze_network(_ring(terminals=["Z1", "Z4"]), t=1.0)["reliability"]
     assert every["reliability"] < three["reliability"] < pair["reliability"]

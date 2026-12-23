@@ -2,7 +2,7 @@
 // can be tested: sections are [{ collection, artifact_id, name, kind, note, at }]
 // (`at`: the time a diagram's section is read at, "" for the diagram's own).
 
-import { formatCount } from "./format.js";
+import { formatWithUnit } from "./format.js";
 
 export const MAX_SECTIONS = 12;
 
@@ -49,7 +49,8 @@ export function setAt(sections, index, at) {
 // What the time box beside a diagram's section says when it's empty: the time it's read at then, or
 // that nobody has chosen one, so the page leads with the lives.
 export function readAtHint(readsAt, unitWords) {
-  return readsAt?.t ? `Blank: ${formatCount(readsAt.t)} ${unitWords}, as last calculated.`
+  if (readsAt?.network && !readsAt.t) return "Blank: the time where its points are about 90% likely to be connected.";
+  return readsAt?.t ? `Blank: ${formatWithUnit(readsAt.t, unitWords, { sig: 6 })}, as last calculated.`
     : "This diagram hasn't been calculated at a time yet, so type the one your reader needs. Blank, the page leads with its lives.";
 }
 

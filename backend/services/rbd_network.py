@@ -48,6 +48,8 @@ GRID_POINTS = 120
 # The groups of blocks whose failing parts the points: looked for up to three together (two on a network of more
 # than PAIRS_FROM blocks, none past CUT_BLOCKS), and so many listed.
 CUT_BLOCKS, PAIRS_FROM, CUTS_LISTED = 80, 30, 20
+#: Every two of the points asked about, up to this many points on a network of up to this many blocks.
+PAIR_POINTS, PAIR_BLOCKS = 12, 40
 #: The prefix of the links' names (each connection is a link of its own).
 _LINK = "link~"
 
@@ -103,15 +105,23 @@ def parse_network(raw) -> dict:
 
 def points(graph: dict, spec: dict) -> list[str]:
     """The ids that must stay connected: the two terminals, the ones listed, or for ``"all"`` every junction
-    with Input and Output where they're wired in (both start on every diagram, so an unused one is left out)."""
+    with Input and Output where they're wired in (both start on every diagram, so an unused one is left out).
+    An Input or Output wired straight to a junction is that same place (a connection never fails), so it isn't
+    counted again."""
     many = spec.get("terminals")
     if many is None:
         return [spec["source"], spec["target"]]
     if many != ALL:
         return many
-    linked = {x for pair in _links(graph) for x in pair}
-    return [str(n.get("id")) for n in graph.get("nodes") or [] if isinstance(n, dict)
-            and (is_junction(n) or n.get("type") in ("input", "output") and str(n.get("id")) in linked)]
+    links = _links(graph)
+    linked = {x for pair in links for x in pair}
+    nodes = [n for n in graph.get("nodes") or [] if isinstance(n, dict)]
+    junctions = {str(n.get("id")) for n in nodes if is_junction(n)}
+    ids = [str(n.get("id")) for n in nodes
+           if is_junction(n) or n.get("type") in ("input", "output") and str(n.get("id")) in linked]
+    at_a_junction = {a for pair in links for a, b in (pair, pair[::-1]) if a not in junctions and b in junctions}
+    places = [i for i in ids if i not in at_a_junction]
+    return places if len(places) >= 2 else ids
 
 
 def carry(graph: dict, out: dict) -> None:
@@ -426,6 +436,7 @@ def analyze_network(
             notes.append("The importance of each block needs the exact calculation, which is too large for this "
                          "network.")
         cuts = _cut_sets(network, ids, models, labels) if method == "exact" else None
+        pairs = _pairs(network, ids, models, t_at) if method == "exact" else None
         at = None
         if at_times is not None and len(at_times):
             at_t = np.asarray([float(v) for v in at_times], dtype=float)
@@ -446,6 +457,7 @@ def analyze_network(
         "curve": {"t": _clean(grid), "sf": _clean(curve)},
         "importance": importance,
         **({"cut_sets": cuts} if cuts else {}),
+        **({"pairs": pairs} if pairs else {}),
         "n_blocks": len(models),
         "n_links": len(network.links),
         "notes": notes,
@@ -498,6 +510,24 @@ def validate(graph: dict, resolve_subsystem: Optional[Callable[[str], dict]] = N
             "errors": errors, "warnings": warnings_, "non_analytic_nodes": {}}
 
 
+def _pairs(network, ids: list, models: dict, t: float) -> Optional[list[dict]]:
+    """Each two of three or more points: the chance they're connected at ``t`` whatever the rest do, the least
+    likely first. None on a network too large to ask it of every pair."""
+    from repyability import Network, PerfectReliability
+
+    if not 3 <= len(ids) <= PAIR_POINTS or len(models) > PAIR_BLOCKS:
+        return None
+    links = {name: (a, b, PerfectReliability) for name, (a, b) in network.links.items()}
+    out = []
+    try:
+        for a, b in combinations(ids, 2):
+            two = Network(links, terminals=[a, b], nodes=models)
+            out.append({"a": a, "b": b, "reliability": float(np.atleast_1d(two.sf(np.array([t])))[0])})
+    except NotImplementedError:
+        return None
+    return sorted(out, key=lambda r: r["reliability"])
+
+
 def _cut_sets(network, ids: list, models: dict, labels: dict) -> Optional[dict]:
     """The groups of blocks whose failing together parts the points, none of which can be left out, smallest
     first: ``sets`` (up to ``CUTS_LISTED``), ``n`` how many there are and ``up_to`` the largest group looked
@@ -541,6 +571,10 @@ def agent_summary(result: dict) -> dict:
     }
     if result.get("cut_sets"):
         out["cut_sets"] = result["cut_sets"]
+    if result.get("pairs"):
+        names = {p["id"]: p["label"] for p in result["terminals"]}
+        out["pairs"] = [{"points": [names[r["a"]], names[r["b"]]], "reliability": r["reliability"]}
+                        for r in result["pairs"]]
     if result.get("at"):
         out["reliability_at"] = [{"t": t, "reliability": r} for t, r in zip(result["at"]["t"], result["at"]["sf"])]
     if result.get("method_reason"):

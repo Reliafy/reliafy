@@ -6,7 +6,7 @@ import { hasOpenLayer, isFullScreenKey, isTyping } from "../../../fullScreen.js"
 import { historyKey } from "../../../rbdHistory.js";
 
 export default function useEditorKeys({
-  embedded, tab, modal, menu, renaming, rename, ownsKey, liveRef, clickOrder, shellRef, stepHistory, toggleFull,
+  embedded, network, tab, modal, menu, renaming, rename, ownsKey, liveRef, clickOrder, shellRef, stepHistory, toggleFull,
   getNodes, getEdges, deleteElements,
 }) {
   useEffect(() => {
@@ -15,7 +15,7 @@ export default function useEditorKeys({
       if (e.key !== "F2" || !ownsKey(e)) return;
       const el = e.target;
       if (el?.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el?.tagName) || el?.closest?.(".sel-trigger, .sel-menu")) return;
-      const chosen = liveRef.current.nodes.filter((n) => n.selected && n.type !== "input" && n.type !== "output");
+      const chosen = liveRef.current.nodes.filter((n) => n.selected && (network || (n.type !== "input" && n.type !== "output")));
       // One block selected, or of several the one clicked last.
       const last = clickOrder.current.ids[clickOrder.current.ids.length - 1];
       const target = chosen.length === 1 ? chosen[0].id : chosen.some((n) => n.id === last) ? last : null;
@@ -25,7 +25,7 @@ export default function useEditorKeys({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [tab, modal, renaming, rename, ownsKey, liveRef, clickOrder]);
+  }, [network, tab, modal, renaming, rename, ownsKey, liveRef, clickOrder]);
 
   // Ctrl/⌘-Z undoes, Ctrl/⌘-Shift-Z (or Ctrl-Y) redoes. In a text box the box's own undo
   // works instead; with a dialog or menu open, nothing.

@@ -154,6 +154,12 @@ Give every block an **MTTR** (or a repair distribution) and the diagram imports
 as **Repairable**, ready for availability. Leave it out and it imports as
 non-repairable.
 
+**A network**, whose lines work both ways (pipes, feeders, links), takes one sheet and no Connections: one row
+per line, with its **Name**, **From**, **To** (the points it joins, by any name) and its distribution. The points
+are made from those names, and a ring is fine. It opens asking whether every point stays connected; call one end
+*Input* and another *Output* to ask about those two instead. See
+[model a network](/guides/network-reliability).
+
 Your own workbook doesn't have to follow the template. If Reliafy doesn't
 recognise the layout, it asks you to map it, in place of the list of diagrams:
 choose the **Blocks sheet** and its header row, then **Next: map columns** to

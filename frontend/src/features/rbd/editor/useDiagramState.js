@@ -10,10 +10,13 @@ import { MISSION_KEYS, countedUnits, missionFields } from "../../../rbdMission.j
 import { rbdSaveSnapshot, rbdStepSnapshot } from "../../../rbdSaveState.js";
 import { INITIAL_NODES, POLICY_KEYS, TYPE_PREFIX, policyFields } from "./constants.js";
 
-// ``startsNew``: a new diagram (no id, nothing imported, no model to add). ``fitWhenMeasured``
+const NEW_NETWORK = { network: { source: "input", target: "output" } };
+
+// ``startsNew``: a new diagram (no id, nothing imported, no model to add); ``startsNetwork``: it's a
+// network from the start (the RBDs page's New network). ``fitWhenMeasured``
 // fits the view once the blocks just set have sizes (useCanvasView). ``setAutosaveHeld`` holds
 // autosave after a design is applied.
-export default function useDiagramState({ startsNew, fitWhenMeasured, setAutosaveHeld }) {
+export default function useDiagramState({ startsNew, startsNetwork = false, fitWhenMeasured, setAutosaveHeld }) {
   const [nodes, setNodes, onNodesChange] = useNodesState(INITIAL_NODES);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [savedRbdId, setSavedRbdId] = useState(null);
@@ -44,7 +47,7 @@ export default function useDiagramState({ startsNew, fitWhenMeasured, setAutosav
   // The demand the blocks' capacities serve (#122): {demand, unit, period}.
   const [production, setProduction] = useState(null);
   // A phased mission's phases and a network's terminals (#160): {phases, network}.
-  const [mission, setMission] = useState({});
+  const [mission, setMission] = useState(startsNetwork ? NEW_NETWORK : {});
   // The diagram's Use and Environment values, which blocks with covariates left open at their
   // positions take (covariate_binding.py): [{name, role, unit, value}].
   const [conditions, setConditions] = useState([]);
@@ -72,7 +75,7 @@ export default function useDiagramState({ startsNew, fitWhenMeasured, setAutosav
     setRepairable(v === "repairable");
     setMission((m) => {
       const { network: _n, ...rest } = m;
-      return v === "network" ? { ...rest, network: { source: "input", target: "output" } } : rest;
+      return v === "network" ? { ...rest, ...NEW_NETWORK } : rest;
     });
   }, []);
   const idRef = useRef(1);

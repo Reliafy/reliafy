@@ -6,6 +6,7 @@
 //   RBD builder        ?tab=calc|tree|design|targets|outages   the tab it opens on
 //                      ?calc=1                                  Calculate pressed on opening
 //                      ?compare=<rbd id>                        Compare with… that diagram, worked out
+//                      ?kind=network                            a new diagram starts as a network
 //   Repairable model   ?next=<hours>                            Calculator › From now on, worked out
 //                      ?repair=<$>&overhaul=<$>                 Plan ahead › Overhaul interval, worked out
 //                      ?testing=<$>&fixing=<$>&in_use=<$>       Plan ahead › Release time, worked out

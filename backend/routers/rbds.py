@@ -319,7 +319,7 @@ def get_rbd(
     # The saved models its blocks link to, by their names now (a block keeps the name it was linked with).
     names = rbds_service.linked_model_names(session, rbd.graph or {}, [*ctx.read_owners, rbd.owner_id])
     # The time it was last calculated at (what its shared page is read at): the Calculator opens there.
-    calc = rbds_service.saved_calc(session.rbds.find_one({"_id": rbd.id}, {"calc": 1}))
+    calc = rbds_service.saved_calc(session.rbds.find_one({"_id": rbd.id}))
     return JSONResponse(content={**_summary(rbd, ctx), "graph": rbds_service.display_graph(rbd.graph),
                                  "model_names": names, "calc_time": calc["evaluate_at"]})
 

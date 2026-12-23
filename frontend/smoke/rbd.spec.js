@@ -387,6 +387,33 @@ test("a network asks whether two points, every point or some of them stay connec
   await page.setViewportSize({ width: 1280, height: 860 });
   await open(page, "/systems");
   await expect(page.getByRole("row", { name: new RegExp(saved.name) }).getByText("Network", { exact: true })).toBeVisible();
+  // Its shared page shows the same answer, at the same time.
+  const link = await (await request.post("/api/public-links", { data: { collection: "rbds", artifact_id: saved.id } })).json();
+  await open(page, `/p/${link.token}`);
+  await expect(page.getByText("Reliability at 1 year 99.22%")).toBeVisible();
+  await expect(panel).toContainText("Z1, Z2 and Z4 all connected");
+  await expect(page.locator(".react-flow__node-input")).toHaveCount(0); // never wired in: nothing to show
+  await page.getByText("Importance and details").click();
+  await expect(panel.getByRole("row", { name: /Z2 to Z4/ })).toContainText("99.25%");
+  await expectHealthy(page, problems, { label: "a network's shared page", chart: true });
+});
+
+test("New network on the RBDs page starts one, and its two ends can be named", async ({ page }) => {
+  await open(page, "/systems/rbds");
+  await page.getByRole("button", { name: "More actions" }).first().click();
+  await page.locator(".ovm-item", { hasText: "New network" }).click();
+  await expect(page.getByRole("button", { name: /Diagram settings/ })).toContainText("Network");
+  const end = page.locator(".react-flow__node-input");
+  await end.click();
+  await page.keyboard.press("F2");
+  await page.getByLabel("Block name").fill("Plant");
+  await page.keyboard.press("Enter");
+  await expect(end).toContainText("Plant");
+  await end.click({ button: "right" });
+  await page.getByText("Rename…").click();
+  await page.getByLabel("Block name").fill("Works");
+  await page.keyboard.press("Enter");
+  await expect(end).toContainText("Works");
 });
 
 // Lines that work both ways are drawn straight between what they join; a diagram still in the columns an

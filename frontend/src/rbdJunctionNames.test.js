@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { STEP_X, blockName, connectTargets, junctionLabels } from "./rbdBuilderOps.js";
-import { terminalOptions } from "./rbdMission.js";
+import { networkPoints, terminalOptions } from "./rbdMission.js";
 
 const node = (id, x, y = 0, extra = {}) => ({ id, type: "component", data: { label: id.toUpperCase() }, position: { x, y }, ...extra });
 const junction = (id, x, y = 0, label) => ({ id, type: "knode", data: { n: 1, ...(label !== undefined ? { label } : {}) }, position: { x, y } });
@@ -73,4 +73,24 @@ test("a junction draws its name and takes the rename field (Rename… used to do
   const branch = src.slice(src.indexOf("if (state === \"ok\" && need === 1)"), src.indexOf("const moon = moonText"));
   assert.match(branch, /rbd-junction-name/);
   assert.match(branch, /<NodeTitle nodeId=\{id\}/);
+});
+
+test("a network's ends keep the names they're given", () => {
+  const named = (type, label) => ({ id: type, type, data: { label } });
+  assert.equal(blockName(named("input", "Plant")), "Plant");
+  assert.equal(blockName(named("output", "Output")), "Output");
+  assert.equal(blockName(named("input", "IN")), "Input");
+  const options = terminalOptions([named("input", "Plant"), named("output", "")], []);
+  assert.deepEqual(options.map((o) => o.label), ["Plant", "Output"]);
+});
+
+test("every point: an end wired straight to a junction is that junction, counted once", () => {
+  const nodes = [{ id: "input", type: "input" }, { id: "output", type: "output" }, junction("z1", 0), junction("z2", 1), node("l", 2)];
+  const edges = [e("z1", "l"), e("l", "z2"), e("input", "z1")];
+  const every = (more = []) => networkPoints({ nodes, edges: [...edges, ...more], network: { terminals: "all" } });
+  assert.deepEqual(every(), ["z1", "z2"]);
+  assert.deepEqual(every([e("l", "output")]), ["output", "z1", "z2"]); // on a line of its own: a point too
+  // Nothing but one junction left: the ends count, so there's something to ask about.
+  assert.deepEqual(networkPoints({ nodes, edges: [e("input", "z1"), e("z1", "output")], network: { terminals: "all" } })
+    .filter((id) => id !== "z2"), ["z1"]);
 });

@@ -48,6 +48,8 @@ test("a section's own time goes with it, and an empty one is left to the diagram
   assert.equal(reportBody({ sections: s }).sections[1].at, 2000);
   assert.equal("at" in reportBody({ sections: setAt(s, 1, "") }).sections[1], false);
   assert.match(readAtHint({ unit: "Hours", t: 28430 }, "hours"), /28,430 hours/);
+  assert.match(readAtHint({ unit: "Years", t: null, network: true }, "years"), /about 90% likely to be connected/);
+  assert.match(readAtHint({ unit: "Years", t: 1, network: true }, "years"), /Blank: 1 year, /);
   assert.match(readAtHint({ unit: "Hours", t: null }, "hours"), /hasn't been calculated at a time yet, so type the one your reader needs/);
 });
 

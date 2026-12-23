@@ -7,6 +7,7 @@ import { formatChanceSig, formatNumber, formatPercent } from "../format.js";
 import { blockUnit, lifeLine, linkedModelName, repairLine } from "./rbdModelText.js";
 import { jointBlockLine } from "../joint.js";
 import { describeStandby, hasOwnUnits } from "../standbyWords.js";
+import { endName } from "../rbdBuilderOps.js";
 import { junctionTip, voteLabel, voteNeed, voteNote, voteState, voteWords } from "../rbdVotes.js";
 import { TextInput } from "./ui/Controls.jsx";
 
@@ -371,6 +372,26 @@ export function KNode({ id, data }) {
   );
 }
 
+// Input and Output: the quiet "In" and "Out" markers (rbd-canvas.css draws the circle and its word).
+// One given a name of its own (a network's ends: "Plant", "Town") shows it under the marker, as a
+// junction does; renaming shows the field there.
+export function EndNode({ id, type, data, isConnectable }) {
+  const rename = useContext(RbdRenameContext);
+  const renaming = rename?.renaming === id;
+  const own = endName({ data });
+  return (
+    <>
+      {type === "output" && <Handle type="target" position={Position.Left} isConnectable={isConnectable} />}
+      {own || renaming ? (
+        <div className={"rbd-end-name" + (renaming ? " is-renaming" : "")}>
+          <NodeTitle nodeId={id} label={own || ""}>{own}</NodeTitle>
+        </div>
+      ) : data.label || (type === "input" ? "Input" : "Output")}
+      {type === "input" && <Handle type="source" position={Position.Right} isConnectable={isConnectable} />}
+    </>
+  );
+}
+
 // Structural block types (standby / series / parallel / sub-system). Each is a
 // distinct labelled block; the sub-system represents a nested RBD. Series and
 // parallel blocks hold a non-repairable model and a count n of identical units.
@@ -499,6 +520,8 @@ export function StructureNode({ id, data: nodeData, type }) {
 
 // Node type -> component map for a React Flow canvas showing an RBD.
 export const RBD_NODE_TYPES = {
+  input: EndNode,
+  output: EndNode,
   component: ComponentNode,
   knode: KNode,
   standby: StructureNode,

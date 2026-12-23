@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import ReactFlow, { Background, Controls, MiniMap, Panel } from "reactflow";
 import "reactflow/dist/style.css";
 import RowMenu from "../../../components/RowMenu.jsx";
-import { ComponentNode, KNode, StructureNode } from "../../../components/RbdNodes.jsx";
+import { RBD_NODE_TYPES } from "../../../components/RbdNodes.jsx";
 import { RBD_EDGE_TYPES } from "../../../components/NetworkLink.jsx";
 import { TipButton, TipText } from "../../../components/ui/Tip.jsx";
 import Button from "../../../components/ui/Button.jsx";
@@ -17,18 +17,6 @@ export default function EditorCanvas({
   closeMenu, movedRef, fitWhenMeasured, menu, canvasMenuFor, ccfOffered, openCcfForSelection, selectedComponentIds,
   ccfTip, onSafety = null, children,
 }) {
-  const nodeTypes = useMemo(
-    () => ({
-      component: ComponentNode,
-      knode: KNode,
-      standby: StructureNode,
-      loadshare: StructureNode,
-      series: StructureNode,
-      parallel: StructureNode,
-      subsystem: StructureNode,
-    }),
-    []
-  );
   const bare = nodes.every((n) => n.type === "input" || n.type === "output"); // nothing to connect yet
   // A network's connections are drawn without arrows (#160).
   const flowEdges = useMemo(() => (network ? undirectedEdges(edges) : edges), [network, edges]);
@@ -43,7 +31,7 @@ export default function EditorCanvas({
         nodes={nodes}
         defaultMarkerColor="var(--border-control)"
         edges={flowEdges}
-        nodeTypes={nodeTypes}
+        nodeTypes={RBD_NODE_TYPES}
         edgeTypes={RBD_EDGE_TYPES}
         onNodesChange={handleNodesChange}
         onEdgesChange={onEdgesChangeVotes}

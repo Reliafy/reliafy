@@ -18,6 +18,7 @@ from backend.auth import get_current_user
 from backend.db import get_session
 from backend.request_ip import client_ip as _client_ip
 from backend.services import public_links as links_service
+from backend.services import rbd_live_models, rbd_network
 from backend.services import rbds as rbds_service
 from backend.services.access import AccessCtx, get_access
 from backend.method_labels import generic_engine_fields
@@ -182,9 +183,14 @@ def _with_rbd_analysis(session, payload: dict, rbd_id: str, owner_id: str, ctx, 
             # At the time the owner calculated it with, with its band when that was on; none
             # kept, the analysis' own default and the page reads it mid-axis. ``at``: a report
             # section's own time, whatever the diagram's.
-            calc = rbds_service.saved_calc(session.rbds.find_one({"_id": rbd_id}, {"calc": 1}))
-            analysis = rbds_service.analyze_graph(session, graph, [*ctx.read_owners, owner_id],
-                                                  band=calc["band"], evaluate_at=at or calc["evaluate_at"])
+            calc = rbds_service.saved_calc(session.rbds.find_one({"_id": rbd_id}))
+            owners = [*ctx.read_owners, owner_id]
+            if graph.get("network"):  # do its points stay connected: the Calculator tab's own answer
+                analysis = {"kind": "network", **rbd_network.analyze_for_owner(
+                    session, rbd_live_models.refresh(session, graph, owners), owners, t=at or calc["evaluate_at"])}
+            else:
+                analysis = rbds_service.analyze_graph(session, graph, owners,
+                                                      band=calc["band"], evaluate_at=at or calc["evaluate_at"])
             evaluated_at = at or calc["evaluate_at"]
         error = None
     except AnalysisError as exc:
