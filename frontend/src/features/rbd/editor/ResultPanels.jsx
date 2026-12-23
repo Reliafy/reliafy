@@ -105,6 +105,7 @@ export default function ResultPanels({
         graph={{ nodes: calcNodes, edges, unit: rbdUnit, repairable, ccf_groups: ccfGroups, ...costsField }}
         onApply={applyDesign}
         onBuild={toBuilder}
+        onCalc={() => setTab("calc")}
         onCosts={onCosts}
         readOnly={savedRbdReadOnly}
         onSaveCopy={savedRbdId ? () => saveFromTab("saveasnew") : null}

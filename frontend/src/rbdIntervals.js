@@ -25,18 +25,31 @@ export function unplannedBlocks(graph) {
     && !n.data.preventive && !n.data.inspection);
 }
 
-// What the Design tab needs, on a repairable diagram with nothing for it to work on. A group it leaves out
-// is named first: its life, repair and price are all there, so asking for them again helps nobody.
+// The groups the Design tab doesn't work on (a repairable diagram), named: "Pumps, Motors stay as drawn:
+// Design doesn't work on standby groups." Null with none.
 const LEFT_OUT = { standby: "standby groups", loadshare: "load-sharing groups", subsystem: "sub-systems" };
-export function designNeeds(graph) {
-  const need = "It needs a single, series or parallel block with a life and a repair, or a purchase price (double-click a block).";
+export function designLeavesOut(graph) {
   const out = (graph.nodes || []).filter((n) => LEFT_OUT[n.type]);
-  if (!out.length) return need;
+  if (!out.length) return null;
   const kinds = [...new Set(out.map((n) => LEFT_OUT[n.type]))].join(" or ");
   const names = out.slice(0, 3).map((n) => n.data?.label || n.id).join(", ") + (out.length > 3 ? ` and ${out.length - 3} more` : "");
-  const spare = out.some((n) => n.type === "standby")
-    ? " The Calculator's Which change gains most? shows what one more standby unit gains." : "";
-  return `It doesn't work on ${kinds}, so it leaves out ${names}.${spare} ${need}`;
+  return { kinds, standby: out.some((n) => n.type === "standby"),
+    line: `${names} stay${out.length > 1 ? "" : "s"} as drawn: Design doesn't work on ${kinds}.` };
+}
+
+// The Design tab's heading and line with nothing for it to work on: {title, body, calc}. With only groups it
+// leaves out, the heading says so instead of offering them the cheapest copies; `calc`: the Calculator says
+// what one more standby unit gains.
+export function designNeeds(graph) {
+  const left = designLeavesOut(graph);
+  const calc = !!left?.standby;
+  const gains = calc ? " The Calculator's Which change gains most? shows what one more standby unit gains." : "";
+  if (left && !(graph.nodes || []).some((n) => KINDS.has(n.type))) {
+    return { calc, title: `Design doesn't work on ${left.kinds}`,
+      body: `${left.line.split(":")[0]}.${gains} Design finds the cheapest copies, and the best maintenance intervals, of single, series and parallel blocks.` };
+  }
+  return { calc, title: "Design: the cheapest copies of each block, and the best maintenance intervals",
+    body: `It needs a single, series or parallel block with a life and a repair, or a purchase price (double-click a block).${left ? ` ${left.line}${gains}` : ""}` };
 }
 
 const amount = (v) => (String(v ?? "").trim() !== "" && Number(v) > 0 ? Number(v) : null);
