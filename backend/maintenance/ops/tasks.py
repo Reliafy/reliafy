@@ -391,6 +391,10 @@ class TaskOps:
             # What raises it besides (or instead of) the interval: null when only the interval does.
             "trigger": self._trigger_view(task.get("trigger")), "on_event": on_event,
             "on_replace": {**self.task_on_replace(task), "restarted_on": self.restarted(task).get("restarted_on")},
+            # What finishing it restarts, and what restarted it, while its dates count from that
+            # (restart_links.py); null for most tasks.
+            "restarts_on_done": self._links_view(task),
+            "restart": self._restart_view(task, self._package_index().get(task["id"])),
             # What doing it needs (its LSA record: labour, tools, spares, consumables, access, method).
             "resources": self._resources_view(task),
         }

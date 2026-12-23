@@ -44,7 +44,15 @@ def maintenance_measurements(action: _choice(MEASUREMENTS), ctx: Context, point_
                              precision: Annotated[
                                  Literal["year", "month", "day", "hour", "minute", "second", "us", "ns"] | None,
                                  Field(description="How precisely the time is known (default: as given)."),
-                             ] = None) -> dict[str, Any]:
+                             ] = None,
+                             first_reading: Annotated[float | None, Field(description=(
+                                 "meter_replaced: what the new meter reads."))] = None,
+                             last_reading: Annotated[float | None, Field(description=(
+                                 "meter_replaced: what the old meter read when it came off (default the last "
+                                 "recorded)."))] = None,
+                             started_at: Annotated[float | None, Field(description=(
+                                 "meter_replaced: what the new meter read when it was fitted (default 0)."))] = None,
+                             replacement_id: str | None = None, undo: bool | None = None) -> dict[str, Any]:
     """Measurement points (counters such as run hours, and condition measures with alarm limits) on a
     position or an item, and their manual readings. Counters drive tasks by use; condition alarms
     open inspections. Reading ids are in maintenance get.measurement_point."""
@@ -89,6 +97,13 @@ def maintenance_measurements(action: _choice(MEASUREMENTS), ctx: Context, point_
         return run(m.record_reading, point_id, value, on, note or "", at, precision, work_order_id, task_id)
     if action == "void":
         return run(m.void_reading, reading_id, reason)
+    if action == "meter_replaced":
+        if undo:
+            return run(m.undo_meter_replacement, point_id, reason or "")
+        if replacement_id:
+            return run(m.correct_meter_replacement, point_id, replacement_id, last_reading, first_reading, started_at,
+                       reason or "")
+        return run(m.replace_meter, point_id, first_reading, last_reading, on, started_at, note or "")
     return run(m.correct_reading, reading_id, value, on, reason, at, precision, note)
 
 

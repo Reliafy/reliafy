@@ -40,7 +40,7 @@ def get_work_order(work_order_id: str, m: Maintenance = Depends(maintenance)) ->
 def close_work_order(work_order_id: str, body: dict = Body(...),
                      m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     return _run(m.close_work_order, work_order_id, body.get("actions") or [], body.get("on"), body.get("notes", ""),
-                body.get("readings") or [], body.get("not_done") or [])
+                body.get("readings") or [], body.get("not_done") or [], body.get("restarts"))
 
 
 @router.put("/work-orders/{work_order_id}/lines/{task_id}", dependencies=WORK_ORDERS)

@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from backend.maintenance.rcm_decisions import norm_unit as _norm_unit
+from backend.maintenance.restart_visits import restarted_cadence
 from backend.maintenance.schedule import Cadence, Season
 from backend.maintenance.store import new_id
 from backend.maintenance.core.cadence import HourCadence
@@ -203,7 +204,7 @@ class PackageOps:
         by operating hours), the same per read."""
         if pkg.get("unit") == "hours":
             memo = self._memo.setdefault("hour_cadence", {})
-            key = (pkg["id"], pkg["every"], pkg["anchor"], repr(pkg.get("hours")), self.today())
+            key = (pkg["id"], pkg["every"], pkg["anchor"], repr(pkg.get("hours")), repr(pkg.get("restart")), self.today())
             if key not in memo:
                 memo[key] = HourCadence(self, pkg)
             return memo[key]
@@ -212,8 +213,9 @@ class PackageOps:
     @staticmethod
     def _calendar_cadence(pkg: dict) -> Cadence:
         pattern = pkg.get("pattern") or {}
-        return Cadence(pkg["every"], pkg["unit"], pkg["anchor"], weekday=pattern.get("weekday"),
-                       nth=pattern.get("nth"), day=pattern.get("day"), month=pattern.get("month"))
+        cad = Cadence(pkg["every"], pkg["unit"], pkg["anchor"], weekday=pattern.get("weekday"),
+                      nth=pattern.get("nth"), day=pattern.get("day"), month=pattern.get("month"))
+        return restarted_cadence(pkg, cad)  # counted from its restart, if it has one (restart_visits.py)
 
     @staticmethod
     def _tolerance_days(pkg: dict) -> int:
@@ -310,8 +312,7 @@ class PackageOps:
                 subject = _subject(self.s, self.org, task)
                 if not subject or subject.get("retired") or self._out_of_service_on(subject["id"], visit_on):
                     continue
-                by_rule = on_visit and (member.get("visit_rule", "every") != "nth"
-                                        or (n - 1) % int(member.get("every_nth") or 1) == 0)
+                by_rule = on_visit and self._own_turn(task, self._package_index().get(task["id"]), member, n, visit_on)
                 if by_rule or (owed and self._owed(task)):
                     due.append((task, pkg, member))
         covering = {sid for member in [*(m for _, _, m in due), *covered_by] for sid in member.get("suppresses") or []}
@@ -333,7 +334,7 @@ class PackageOps:
         open_wo = next((w for w in wos if w["status"] in OPEN_STATUSES), None) if work_management_on() else None
         last = max((w for w in wos if w["status"] == "closed"), key=lambda w: (w.get("closed") or "", w["number"]),
                    default=None)
-        state = {"open": open_wo, "last": last, "raised": len(wos), "tolerance_days": tol, "next_visit": None,
+        state = {"open": open_wo, "last": last, "raised": self._raised_since(root, wos), "tolerance_days": tol, "next_visit": None,
                  "on_open": set()}
         if open_wo:
             state["on_open"] = {t["id"] for t in self.s.out(self.org, open_wo["id"], "FOR")}
@@ -349,6 +350,9 @@ class PackageOps:
         the anchor. A fixed visit already past its tolerance before anything was raised
         for it isn't made up."""
         start = max(root["anchor"], root.get("created") or root["anchor"])
+        again = self._restarted_first(root, last)
+        if again:
+            return again
         if root["timing"] == "from_last_visit":
             if last is None and root.get("unit") == "hours":
                 found = self._cadence(root).on_or_after(start)
@@ -432,10 +436,10 @@ class PackageOps:
         the reading each is due at ("due at 150 h"), never a made-up date."""
         out = []
         for k, hours in self._cadence(root).coming_marks(count):
-            number = k + 1
+            number = k + 1 + self._cadence(root).shift
             ids = sorted(m["task_id"] for m in root.get("members") or []
-                         if (self.s.node(self.org, m["task_id"]) or {"retired": True}).get("retired") is not True
-                         and (m.get("visit_rule", "every") != "nth" or (number - 1) % int(m.get("every_nth") or 1) == 0))
+                         if (task := self.s.node(self.org, m["task_id"])) and task.get("retired") is not True
+                         and self._own_turn(task, self._package_index().get(task["id"]), m, number, None))
             out.append({"on": None, "hours": hours, "due_at": f"due at {hours:,.6g} h", "task_ids": ids})
         return out
 
@@ -472,7 +476,8 @@ class PackageOps:
     def _later_visit(self, root: dict, pkg: dict, member: dict, after: str) -> str | None:
         """A member's next visit past the look-ahead: its own package's next date by its
         visit rule (covering by other tasks aside)."""
-        nth = int(member.get("every_nth") or 1) if member.get("visit_rule") == "nth" else 1
+        task = self.s.node(self.org, member["task_id"], "Task") or {"id": member["task_id"]}
+        entry = self._package_index().get(task["id"])
         cad = self._cadence(pkg) if pkg["id"] != root["id"] or root["timing"] == "fixed" else None
         day: str | None = after
         for _ in range(200):
@@ -483,7 +488,7 @@ class PackageOps:
                 day = self._step(root, day)
             if day is None:
                 return None
-            if cad is None or (cad.number(day) - 1) % nth == 0:
+            if self._own_turn(task, entry, member, cad and cad.number(day), day):
                 return day
         return None
 
@@ -509,6 +514,8 @@ class PackageOps:
         if task["id"] in state["on_open"]:
             nxt = state["open"]["visit_on"]
             return {"package": brief, "next_due": nxt, "overdue": bool(state.get("late")), "due_by": "package"}
+        elif own := self._own_job_due(task, entry):
+            return own  # counted from its own day, and no visit fits: a job of its own (restart_visits.py)
         else:
             upcoming = self._package_upcoming(root)
             nxt = next((d for d, ids in upcoming if task["id"] in ids), None)

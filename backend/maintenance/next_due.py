@@ -56,6 +56,7 @@ def _limit_next(task: dict, lim: dict, unit) -> dict:
         basis = ("Set to fall due on this date" if first and not done
                  else f"On its pattern: {lim['limit']}" if pattern and not done
                  else f"{lim['limit']} after the item there was fitted" if task.get("fitted_on")
+                 else f"{lim['limit']} after it was restarted" if task.get("restarted_from") == done
                  else f"{lim['limit']} after it was last done")
         return {"on": lim["next_due"], "at_reading": None, "unit": None, "basis": basis, "why": None, "overdue": False}
     # By use: from the reading it was last done at.
@@ -111,6 +112,13 @@ def task_next(task: dict, view: dict, today: str, overdue_shown: bool = True) ->
         carried = view["overdue_before_package"]
         return {"on": carried["due"], "at_reading": None, "unit": None,
                 "basis": "Overdue from before it joined its package", "why": None, "overdue": overdue_shown}
+    if view.get("due_by") == "own_job":
+        # In a package, but no visit fits its limit since it was restarted (restart_visits.py).
+        on, reading = view.get("next_due"), view.get("due_at_reading")
+        return {"on": on, "at_reading": reading, "unit": "hours" if reading is not None else None,
+                "basis": f"A job of its own: no visit of {view['package']['name']} fits its limit" if on else None,
+                "why": None if on else "No duty or measured readings on the position to put a date on it",
+                "overdue": bool(on and view.get("overdue")) and overdue_shown}
     if view.get("due_by") == "package" and view.get("package"):
         pkg = view["package"]
         name = pkg.get("name") or "its package"
@@ -124,6 +132,9 @@ def task_next(task: dict, view: dict, today: str, overdue_shown: bool = True) ->
                "why": None if on else f"On a visit of {name}: no duty or measured readings to put a date on it"}
         return {**out, "overdue": bool(on and view.get("overdue")) and overdue_shown}
     restarted_on = (view.get("on_replace") or {}).get("restarted_on")
+    if view.get("restart"):
+        # Restarted by a job or by hand since it was last done (restart_links.py): that's its record.
+        task = {**task, "last_done": restarted_on, "restarted_from": restarted_on}
     if restarted_on and not task.get("last_done") and task.get("last_done_reading") is None:
         # Never done, counted from when the item there was fitted (restart.py): that's its record.
         task = {**task, "last_done": restarted_on, "fitted_on": restarted_on}

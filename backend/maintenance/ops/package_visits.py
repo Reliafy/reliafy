@@ -526,7 +526,7 @@ class PackageVisitOps:
                          "last_done": task.get("last_done"), "next_due": view["next_due"],
                          "overdue": view["overdue"], "owed": self._owed(task),
                          "overdue_before_package": view.get("overdue_before_package"),
-                         "open_work_order": view["open_work_order"]})
+                         "open_work_order": view["open_work_order"], "restart": view["restart"]})
         for row in rows:
             row["suppresses"] = [{"id": sid, "name": names.get(sid) or (self.s.node(self.org, sid) or {}).get("name")}
                                  for sid in row["suppresses"]]
@@ -544,4 +544,4 @@ class PackageVisitOps:
         out["next_visits"] = []
         if out["status"] == "active" and root["id"] == pkg["id"]:
             out["next_visits"] = self._package_next_visits(root, 6)
-        return out
+        return out | self._package_restarts(root)  # restart, restarts, steps (restart_visits.py)

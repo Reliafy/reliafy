@@ -85,6 +85,9 @@ from backend.maintenance import supporting as _supporting
 from backend.maintenance import failure_costs as _failure_costs
 from backend.maintenance import responses as _responses
 from backend.maintenance import restart as _restart
+from backend.maintenance import meter_swap as _meter_swap
+from backend.maintenance import restart_links as _restart_links
+from backend.maintenance import restart_visits as _restart_visits
 from backend.maintenance import task_season as _task_season
 from backend.maintenance import support_fit as _support_fit
 from backend.maintenance import visit_costs as _visit_costs
@@ -244,7 +247,8 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   SignalOps, ProgressionOps, ProductOps, DesignApplyOps, TreeDeleteOps, RcmDeleteOps, PositionModelOps, CaptureOps,
                   AssetSearchOps, _restoration.RestorationOps, _supporting.SupportOps, _shutdowns.ShutdownOps,
                   _operations.OperationsOps, _failure_costs.FailureCostOps, _visit_costs.VisitCostOps, _package_overlap.PackageOverlapOps,
-                  _responses.ResponseOps, _restart.RestartOps, _support_fit.SupportFitOps, BulkSetupOps,
+                  _responses.ResponseOps, _restart.RestartOps, _restart_links.RestartLinkOps, _restart_visits.RestartVisitOps, _meter_swap.MeterSwapOps,
+                  _support_fit.SupportFitOps, BulkSetupOps,
                   _task_season.TaskSeasonOps):
     """One organisation's maintenance graph, acted on by one person."""
 

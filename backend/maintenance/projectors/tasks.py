@@ -6,6 +6,7 @@ from datetime import date, timedelta
 
 from backend.maintenance import how_often, task_season as _task_season
 from backend.maintenance.store import GraphStore
+from backend.maintenance.core import meter_life as _meter_life
 from backend.maintenance.core.dates_costs import add_interval
 from backend.maintenance.core.measurements import _renew_task, _reread_tasks, _subject
 from backend.maintenance.projectors.notes import _flag, _note_entry
@@ -228,7 +229,7 @@ def _reading_added(s: GraphStore, org: str, p: dict) -> None:
     """reading.added, and the older meter.read / condition.read: a manual reading."""
     point_id = p.get("point_id") or p.get("meter_id")
     s.put_node(org, p["id"], "Reading", {"on": p["on"], "value": p["value"], "note": p.get("note", ""),
-                                         **_timed(p), **_taken_at(p)})
+                                         **_timed(p), **_taken_at(p), **_meter_marks(s, org, point_id, p["on"])})
     s.put_edge(org, "OF", p["id"], point_id)
     if p.get("work_order_id"):
         s.put_edge(org, "READ_DURING", p["id"], p["work_order_id"])
@@ -239,6 +240,16 @@ def _reading_added(s: GraphStore, org: str, p: dict) -> None:
         _reread_tasks(s, org, point_id, p["on"])
     else:
         s.patch_node(org, point_id, {"latest_on": p["on"]})
+
+
+def _meter_marks(s: GraphStore, org: str, point_id: str, day: str, old: dict | None = None) -> dict:
+    """The meter a reading is from, on a point whose meter has been replaced (core/meter_life.py). A
+    corrected reading still on its day (``old``) keeps its meter."""
+    point = s.node(org, point_id)
+    if not point.get("swaps"):
+        return {}
+    kept = old is not None and old["on"] == day
+    return _meter_life.reading_marks(point, (old.get("meter") or 0) if kept else _meter_life.meter_on(point, day))
 
 
 def _timed(p: dict) -> dict:
@@ -270,7 +281,8 @@ def _reading_corrected(s: GraphStore, org: str, p: dict) -> None:
     s.put_node(org, p["new_id"], "Reading", {"on": p["on"], "value": p["value"],
                                              "note": p["note"] if "note" in p else old.get("note", ""),
                                              "replaces": p["id"], "reason": p["reason"],
-                                             "corrected_on": p["corrected_on"], **_timed(p), **_taken_at(old)})
+                                             "corrected_on": p["corrected_on"], **_timed(p), **_taken_at(old),
+                                             **_meter_marks(s, org, point_id, p["on"], old)})
     s.put_edge(org, "OF", p["new_id"], point_id)
     if old.get("work_order_id"):
         s.put_edge(org, "READ_DURING", p["new_id"], old["work_order_id"])

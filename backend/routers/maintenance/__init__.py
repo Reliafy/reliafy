@@ -151,6 +151,10 @@ from backend.routers.maintenance.spares import (
 from backend.routers.maintenance.work_order_lines import (
     add_cost, check_item, remove_entry, cancel_work_order, get_work_order, close_work_order, mark_line,
 )
+from backend.routers.maintenance.restarts import (
+    task_restarts, set_task_restarts, package_steps, restart_schedule, close_preview, replace_meter,
+    correct_meter_replacement, undo_meter_replacement,
+)
 from backend.routers.maintenance.packages import (
     list_packages, task_table, propose_packages, create_packages, get_package, _PACKAGE_FIELDS,
     create_package, update_package, out_of_service, operations, shutdown_windows, get_operating_plan,

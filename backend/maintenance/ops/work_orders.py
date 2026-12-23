@@ -144,7 +144,9 @@ class WorkOrderOps:
             # Every task in an active package goes on its work orders; a paused one's are held.
             members = {tid for tid, entry in self._package_index().items() if entry["active"] or entry["held"]}
         for task in self.due_tasks(horizon_days):
-            if task["id"] in members or task["open_work_order"] or not task.get("subject"):
+            if task["id"] in members and task.get("due_by") != "own_job":
+                continue  # on its package's visits (own_job: none fits, restart_visits.py)
+            if task["open_work_order"] or not task.get("subject"):
                 continue
             if inside is not None and not (task.get("location") and task["location"]["id"] in inside):
                 continue
@@ -180,7 +182,7 @@ class WorkOrderOps:
         return None
 
     def close_work_order(self, work_order_id: str, actions=(), on=None, notes="", readings=(),
-                         not_done=()) -> dict:
+                         not_done=(), restarts=None, rehearse=None) -> dict:
         """Close a work order with what was done. Replacements end the fitted
         item's fitment and start the new one's. An action may name a catalogue
         part used doing it (part_id, quantity, from_location_id: issued from stock
@@ -205,7 +207,10 @@ class WorkOrderOps:
 
         A replacement's new item given only by its serial (no name, no part) is named
         after what it replaces: the outgoing item's part, its name, else the position's
-        class or name."""
+        class or name.
+
+        ``restarts`` {also_did, choices, cancel}: planned tasks this job did as well, and how what
+        it restarts is settled (restart_links.py; ``rehearse``: its preview's)."""
         self._need_work_management()
         wo = self._get(work_order_id, "WorkOrder")
         if wo["status"] not in OPEN_STATUSES:
@@ -315,6 +320,9 @@ class WorkOrderOps:
             if current and day < current["from"]:
                 raise Invalid("The work can't be done before the fitted item went in.")
         reading_plans = self._work_order_reading_plans(wo, readings, day)
+        restart_plan = self._close_restarts(wo, day, released, [
+            (kind, at, finding, kind == "replace" and bool(a.get("item_id") or (a.get("new_item") or {}).get("name")))
+            for kind, _, finding, a, _, at in plans], restarts)
         # Meter readings and settings taken during the work go in first, so a task by
         # use records the reading it was done at.
         self._record_planned_readings(reading_plans)
@@ -372,7 +380,8 @@ class WorkOrderOps:
             task_readings.pop(task_id, None)
         self._emit("work_order.closed", {"id": work_order_id, "on": day, "notes": _text(notes, "notes"),
                                          "task_readings": task_readings})
-        return self.work_order(work_order_id)
+        done = self._apply_restarts(restart_plan, rehearse)
+        return self.work_order(work_order_id) | done
 
     def _replacement_name(self, position_id: str | None) -> str:
         """A name for a new item given only by its serial: the outgoing item's part, else

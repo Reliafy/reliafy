@@ -222,6 +222,8 @@ class ReadingOps:
             """Whether a fitting can move this task's schedule (restart.py's ``restarted``, from the
             bulk read): an item fitted above it since it was made (restart), or its last done a
             fitting at its own position (keep counts from its last real doing)."""
+            if t.get("restart"):
+                return True  # restarted by a job or by hand (restart_links.py)
             subject = on.get(t["id"])
             done = t.get("last_done")
             if done and ((t.get("done_before_fit") or {}).get("fit_on") == done or done in fit_days.get(subject, ())):
@@ -425,7 +427,7 @@ class ReadingOps:
         """A measurement point's latest reading (None: no readings yet)."""
         if mp.get("source") == "automated":
             latest = self.s.series.latest(self.org, mp["id"])
-            return latest and latest["value"]
+            return latest and self._fed_life(mp, latest)
         readings = _manual_readings(self.s, self.org, mp["id"])
         return readings[-1]["value"] if readings else None
 
@@ -1024,4 +1026,4 @@ class ReadingOps:
             out["task"] = None
             out["tasks"] = [{"id": t["id"], "name": t["name"], "outcome": t.get("outcome")} for t in task]
             out["can_replace"] = bool(position_id or out["line_positions"])
-        return out
+        return out | self._wo_restarts(w)  # what it restarted, did as well, had taken off (restart_links.py)

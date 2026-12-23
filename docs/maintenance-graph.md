@@ -1218,6 +1218,54 @@ Not built yet: tolerance in hours, packages by use, shutdown packages, review
 flags when a member changes after packaging, planned hours, and turning rounds
 into packages.
 
+## Restarts: one job makes other tasks count again
+
+Four things restart a schedule: a task is done and lists others
+(`restarts_on_done`), a component is replaced (tasks set to restart, on it and
+inside it), an unplanned job did a planned task ("This also did"), and by hand.
+One step only: a restart never sets off another. The code is
+`restart_links.py` (what restarts, and the preview), `restart_visits.py` (which
+visits it leaves) and `restart.py` (a task on its own, which restarts at its
+new item's fitting when it's read, with no event).
+
+- **A restarted task isn't done.** `schedule.restarted` sets `restart` on the
+  task (what it counts from now) and adds to `restarts` (its history).
+  `last_done` stays. It counts from the restart until it's done after it.
+- **A packaged task** counts from the restart on its package's visits: its limit
+  is the shorter of its own interval and its turn on the visits. It's left off
+  the visits that come too soon and goes on the visit nearest its limit that
+  isn't later than the package's tolerance allows. With none, `choice` says:
+  `wait` (the next visit after), `visit` (the last one before) or `own_job`, a
+  job raised on its limit, which is also what happens when nobody chose.
+- **A package** restarts from a day (or an hours reading) at a step of its
+  rhythm, and its layers with it.
+- **Only a replacement from then on.** A packaged task set to restart follows
+  replacements recorded with their own event, so a log written before replays to
+  the same dates.
+- **The preview** runs the same close on a throwaway copy of the workspace.
+
+| Event | Payload | Projects |
+|---|---|---|
+| `restart.links_set` | id, links [{kind: task or package, id}], everything, on_problem, on_not_done, on | the task's `restarts_on_done` (none: null) |
+| `schedule.restarted` | kind (task, package), id, from, reading?, step?, reason, cause, on, by, choice?, package_id?, packages?, after_number? | `restart` and `restarts` on the task or top package; a package's and its layers' anchors; the job's `restarted` |
+| `task.credited` | id, work_order_id, on, reading?, by, cause, package_id?, choice? | the task done that day, a `credits` entry, `CREDITED` from the job; the job's `credited` |
+| `work_order.line_taken_off` | id, task_id, name, reason, on | `FOR` removed and the line gone, `taken_off` on the job; the task isn't owed |
+
+## A counter's meter replaced
+
+A `Reading` keeps what the meter showed. Once a counter's meter has been replaced
+(`meter_swap.py`), the point carries `swaps` and a later meter's readings their
+`meter` (1 for the second) and `offset`, what to add for the life of what it
+measures; `_readings` gives life, so everything by use goes on. An old meter at
+9,000 h and a new one reading 3 is 9,003 h (`offset` 9,000 less what the new meter
+read when it was fitted). A feed's readings stay in the time series as sent.
+
+| Event | Payload | Projects |
+|---|---|---|
+| `point.meter_replaced` | id, point_id, on, last_reading, first_reading, started_at, last_id?, first_id?, note, by | a `swaps` entry and the two readings |
+| `point.meter_replacement_corrected` | id, point_id, last_reading, first_reading, started_at, corrected_on, reason, by | the entry, its readings and the offsets after it |
+| `point.meter_replacement_undone` | id, point_id, on, reason, by | the entry gone, its readings struck out |
+
 ## LSA: task resources
 
 The RCM says what is done and why; the logistic support analysis (LSA) says

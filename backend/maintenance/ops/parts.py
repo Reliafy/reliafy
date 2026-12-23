@@ -527,7 +527,7 @@ class PartOps:
                 continue
             if mp.get("source") == "automated":
                 latest = self.s.series.latest(self.org, mp["id"])
-                current = latest and {"value": latest["value"], "on": time_zones.day_of(
+                current = latest and {"value": self._fed_life(mp, latest), "on": time_zones.day_of(
                     datetime.fromisoformat(latest["t"]), self.tz)}
             else:
                 readings = _manual_readings(self.s, self.org, mp["id"])

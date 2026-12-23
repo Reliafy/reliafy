@@ -537,6 +537,14 @@ TASKS: Table = {
         consumables, access, method, duration_hours. Each section given replaces that one (null clears it);
         guide topic plan has an example. trade_rates: hourly rates by trade for the whole workspace
         ({'Fitter': 95}; null clears one), which price every task's labour (its cost)."""),
+    "set_restarts": ("task_id", "restarts everything on_problem on_not_done", """What finishing this task restarts: each
+        listed task or package counts again from that day (restarts: [{kind: 'task' | 'package', id}]; [] clears), or
+        everything on its asset. One step only. on_problem / on_not_done: also when it found a problem, or was
+        marked not done."""),
+    "restart": ("reason", "task_id package_id position_id on reading step choices cancel dry_run", """Restart one task, one
+        top package or everything on a position and inside it, from a day (default today) or a reading; nothing is
+        recorded as done. step: which of a package's steps comes next (get.package steps). dry_run true first: what
+        moves, what needs a choice (choices), and the open jobs it could cancel (cancel). Guide topic plan."""),
 }
 
 PROPOSALS: Table = {
@@ -556,15 +564,19 @@ WORK_ORDERS: Table = {
         ('' clears). append_note adds a dated line, also on closed and cancelled ones. readings records readings
         and settings taken at it now, linked to it (get.work_order reading_points lists what it asks for)."""),
     "status": ("work_order_id status", "note", "Move an open one along: planned, in_progress, waiting, or open."),
-    "close": ("work_order_id", "actions on notes readings not_done", """Close it with what was done (actions, in order).
+    "close": ("work_order_id", "actions on notes readings not_done restarts", """Close it with what was done (actions, in order).
         A replace ends the fitted item's time at the position (reason failure, planned or other; not given: a
         failure if a failure mode is named, else planned) and fits the new one: that builds the life data. Get the failure-mode ids from maintenance get.work_order
          first; if none fits, use failure_mode_text, never a failure as planned. An item's work
         order acts at the position it's fitted to now; a location's (a round) takes repair, inspect and other
         only. A work package's: not_done for lines not ticked. An action's position_id: a line's position, or a
         position inside the work order's (get.work_order inside_positions: the seal in the pump's check).
-        readings: values read or set during the work (a new chlorinator setting), linked to it. Nothing is saved
+        readings: values read or set during the work (a new chlorinator setting), linked to it. restarts: planned tasks
+        this job did as well, and how what it restarts is settled (work_orders.close_preview). Nothing is saved
         if any action or reading is invalid."""),
+    "close_preview": ("work_order_id", "actions on not_done restarts", """What closing it with these would restart, saving
+        nothing: each with its date before and after, what needs a choice, open jobs that could be cancelled, and the
+        planned tasks here it may have done as well (also_did). Guide topic run."""),
     "cancel": ("work_order_id", "reason", """Cancel one that won't be done (a duplicate, raised by mistake);
         reason kept as cancel_reason. Work that was done: close."""),
     "generate": ("", "horizon_days package_id location_id", """Open a preventive work order for every task due within horizon_days
@@ -627,7 +639,7 @@ MEASUREMENTS: Table = {
     "restore_point": ("point_id", "", "Bring a retired point back."),
     "record": ("value", "point_id at on note precision work_order_id task_id position_id part_id name unit cost",
                """A manual reading (point_id: the hour meter says 12,340), or a setting's new value. Counters only
-        go up. at is when it was read, to the minute or finer (or on, a day); a time of day orders readings taken
+        go up (its meter replaced: measurements.meter_replaced first). at is when it was read, to the minute or finer (or on, a day); a time of day orders readings taken
         the same day. work_order_id (task_id): the work order it was taken or set at. Returns the point: latest,
         rate or trend (a setting: its changes), status, any alarm work order. A consumable used (salt added to
         the pool) instead: position_id, value = the quantity, part_id (a catalogue part, out of stock where
@@ -637,6 +649,11 @@ MEASUREMENTS: Table = {
     "correct": ("reading_id reason", "value at on precision note", """Correct a reading's value (a typo),
         time (at, or on for a day) or note: the original is struck out and the correction recorded in its place.
         Returns the point."""),
+    "meter_replaced": ("point_id", "first_reading last_reading on started_at note replacement_id undo reason", """A
+        counter's meter was replaced: the old one's last_reading (default the last recorded) and the new one's
+        first_reading; the use goes on (9,000 h, then a new one reading 3: 9,003 h of life). started_at: what a
+        second-hand meter read when fitted. replacement_id with reason corrects one; undo true with reason takes
+        back the latest."""),
 }
 
 SIGNALS: Table = {

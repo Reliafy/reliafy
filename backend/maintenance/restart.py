@@ -28,6 +28,10 @@ New events (older logs replay unchanged; no projection changes shape):
   so a keep task can count from its last real doing. A fitting logged before this event existed falls
   back to the task's latest closed work order.
 
+A task in a work package set to restart is restarted by its own event as the item is fitted, and
+its package then leaves it off the visits that come too soon (restart_links.py, restart_visits.py,
+Dec 2026).
+
 The projectors read only the payload and write through the store.
 """
 
@@ -162,7 +166,12 @@ class RestartOps:
         return (max(closed) if closed else None), None
 
     def restarted(self, task: dict) -> dict:
-        """The task as its schedule counts it: a restart task with an item fitted since it was last done
+        """The task as its schedule counts it: as :meth:`_counted`, or from a later restart by a job or
+        by hand (restart_links.py)."""
+        return self._from_restart(task, self._counted(task))
+
+    def _counted(self, task: dict) -> dict:
+        """The task as its doings and fittings count it: a restart task with an item fitted since it was last done
         (here or above) counts from the fitting (its last done reading then read from the counter at that
         day); a keep task renewed by a fitting counts from its last real doing."""
         if self.task_on_replace(task)["value"] == "keep":

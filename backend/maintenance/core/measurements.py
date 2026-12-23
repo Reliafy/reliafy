@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta, timezone
 from backend.maintenance.rcm_decisions import norm_unit as _norm_unit
 from backend.maintenance.store import GraphStore
 from backend.services import time_zones
+from backend.maintenance.core import meter_life as _meter_life
 from backend.maintenance.core.dates_costs import date_text
 from backend.maintenance.core.errors import Invalid
 from backend.maintenance.core.terms import CALENDAR_UNITS
@@ -120,8 +121,9 @@ def _reading_time(at, precision, tz, now: datetime, what: str = "reading") -> tu
 
 
 def _rkey(r: dict) -> tuple:
-    """Readings in time order: by day, then by the time of day where it's known."""
-    return (r["on"], r.get("at") or "", r["value"])
+    """Readings in time order: by day, then the meter (one replaced that day), then by the time of day
+    where it's known."""
+    return (r["on"], r.get("meter") or 0, _meter_life.time_of_day(r), r["value"])
 
 
 def _moment(r: dict) -> datetime:
@@ -156,7 +158,9 @@ def _is_calendar(unit: str) -> bool:
 
 
 def _manual_readings(s: GraphStore, org: str, point_id: str) -> list[dict]:
-    rows = [r for r in s.inn(org, point_id, "OF") if r["label"] == "Reading" and not r.get("voided")]
+    """A manual point's readings that count, oldest first: a counter's as life when its meter has been
+    replaced (core/meter_life.py)."""
+    rows = [_meter_life.life(r) for r in s.inn(org, point_id, "OF") if r["label"] == "Reading" and not r.get("voided")]
     return sorted(rows, key=_rkey)
 
 
@@ -164,7 +168,7 @@ def _readings(s: GraphStore, org: str, point: dict, tz=None) -> list[dict]:
     """A point's readings, oldest first, one per day for a feed (its last that day,
     the days as they fall in ``tz``, the workspace's zone)."""
     if point.get("source") == "automated":
-        return s.series.daily(org, point["id"], tz=tz)
+        return _meter_life.fed(point, s.series.daily(org, point["id"], tz=tz))
     return _manual_readings(s, org, point["id"])
 
 

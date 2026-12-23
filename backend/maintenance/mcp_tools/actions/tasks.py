@@ -4,6 +4,7 @@ or rejected).
 from typing import Annotated, Any, Literal
 
 from mcp.server.mcpserver import Context
+from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
 from backend.maintenance.mcp_helpers import _d
@@ -60,7 +61,25 @@ def maintenance_tasks(action: _choice(TASKS), ctx: Context, task_id: str | None 
                           "{start: 'MM-DD', end: 'MM-DD'}; {} clears."))] = None,
                       excluding: Annotated[list[Any] | None, Field(description=(
                           "update: dates it isn't done on, '2026-12-25' or ['2026-12-24', '2027-01-02'] "
-                          "ranges; [] clears."))] = None) -> dict[str, Any]:
+                          "ranges; [] clears."))] = None,
+                      restarts: Annotated[list[dict[str, Any]] | None, Field(description=(
+                          "set_restarts: what finishing it restarts, [{kind: 'task' | 'package', id}]; [] "
+                          "clears."))] = None,
+                      everything: Annotated[bool | None, Field(description=(
+                          "set_restarts: every planned task and package on its asset."))] = None,
+                      on_problem: bool | None = None, on_not_done: bool | None = None,
+                      package_id: str | None = None,
+                      reading: Annotated[float | None, Field(description=(
+                          "restart: from this reading (a task or package by use)."))] = None,
+                      step: Annotated[int | None, Field(description=(
+                          "restart, a package: which step its next visit is, from 1 (default 1)."))] = None,
+                      choices: Annotated[dict[str, Any] | None, Field(description=(
+                          "restart: {task_id: 'wait' | 'visit' | 'own_job'} for a packaged task no visit fits "
+                          "in time: the later visit, the earlier one, or a job of its own (the default)."))] = None,
+                      cancel: Annotated[list[dict[str, Any]] | None, Field(description=(
+                          "restart: open jobs to cancel, from dry_run's open_jobs: [{work_order_id, "
+                          "task_id?}]."))] = None,
+                      dry_run: bool | None = None) -> dict[str, Any]:
     """Scheduled tasks: they fall due and raise work orders (maintenance work_orders.generate). A task
     is on a position (the job; it counts again from each new item fitted), an item (follows the serial
     number, into a store too) or a location (a round). A task from an RCM decision comes with
@@ -120,6 +139,13 @@ def maintenance_tasks(action: _choice(TASKS), ctx: Context, task_id: str | None 
                 m.set_trade_rate(trade_name, rate)
             return m.set_task_resources(task_id, resources)
         return run(set_resources)
+    if action == "set_restarts":
+        return run(m.set_restart_links, task_id, restarts, everything, on_problem, on_not_done)
+    if action == "restart":
+        given = [(k, v) for k, v in (("task", task_id), ("package", package_id), ("position", position_id)) if v]
+        if len(given) != 1:
+            raise ToolError("restart takes one of task_id, package_id or position_id.")
+        return run(m.restart_schedule, *given[0], reason or "", on, reading, step, choices, cancel, bool(dry_run))
     return run(m.set_last_done, task_id, on, last_done_reading)
 
 

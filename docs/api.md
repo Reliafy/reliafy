@@ -561,6 +561,17 @@ so. Things put on the wrong position move with their history intact:
 measurement point with its readings and any open alarm work order; the app's
 route is `POST /api/maintenance/points/{id}/move`).
 
+A counter whose meter was replaced goes on from the old one's:
+`measurements.meter_replaced` (`point_id`, `last_reading`, `first_reading`, `on`;
+`started_at` for a second-hand meter; `POST
+/api/maintenance/points/{id}/meter-replaced`). An old meter at 9,000 h and a new one
+reading 3 is 9,003 h of life. Tasks and packages by use go by life, so none move;
+readings are given as the new meter shows them. The point's read then has `reading`
+(life) and `meter` (`reading`, what the meter shows; `since`; `replaced`, each
+replacement), and its later `readings` a `life` beside their `value`.
+`replacement_id` with a `reason` corrects a replacement's numbers (`PATCH`), and
+`undo: true` with a `reason` takes back the latest (`POST …/meter-replaced/undo`).
+
 A value someone sets rather than measures (a chlorinator's output %, a pump
 timer's hours a day) is a **setting**: `measurements.add_point` with
 `kind: "setting"` (optional `range_min` / `range_max`, a sanity check), or an
@@ -750,6 +761,26 @@ links (`same_day_only`, `needs_not_a_shutdown`, `linked_package_paused`,
 recorded only: due dates, visits, work orders and forecasts don't use them.
 Both actions answer over MCP, REST and the CLI but aren't in the maintenance
 tool's action list (its size cap); `guide(action=…)` gives their arguments.
+
+**Restarts.** One job can make other tasks and packages count again from its day.
+`tasks.set_restarts` (`PUT /api/maintenance/tasks/{task_id}/restarts`; `restarts` there is `links`)
+sets what finishing a task restarts: `[{kind: "task" | "package", id}]`, or `everything` on its
+asset; only when it was really done, unless `on_problem` or `on_not_done`; one step, never a chain.
+A task in a package with `on_replace: "restart"` restarts when its item (or one above it) is
+replaced, and visits that would come too soon leave it off. `work_orders.close_preview` (`POST
+/api/maintenance/work-orders/{id}/close/preview`) takes a close's `actions`, `on`, `not_done` and
+`restarts` and saves nothing: `restarted` (each with its date `before` and `after`; a packaged task's
+`visits` say which it's left off and whether it `needs_choice`), `kept`, `skipped`, `open_jobs` that
+could be cancelled and `also_did`, the planned tasks at that position and inside it that aren't on
+the job. `work_orders.close` then takes `restarts: {also_did: [task ids], choices: {task_id: "wait" |
+"visit" | "own_job"}, cancel: [{work_order_id, task_id?}]}`: a task in `also_did` is recorded as done
+by the job, and one with no choice gets a job of its own on its limit. `tasks.restart` (`POST
+/api/maintenance/restarts` with `kind`, `id`, `reason`) does it by hand for one of `task_id`,
+`package_id` or `position_id` (everything there and inside), from `on` or `reading`, a package at
+`step` of its rhythm (`GET /api/maintenance/packages/{id}/steps`, or `steps` on the package);
+`dry_run: true` shows what moves. A restarted task isn't recorded as done: its view gains `restart`
+(what it counts from, in `words`) and `restarts_on_done`, and `GET
+/api/maintenance/tasks/{id}/restarts` its history.
 
 ### Things only the API can do
 

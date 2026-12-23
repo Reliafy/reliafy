@@ -15,7 +15,7 @@ from backend.maintenance.core.measurements import (
     _rate, _reading_at, _reading_time, _readings, _rkey, _subject, _task_point, _use_unit, _when,
 )
 from backend.maintenance.core.terms import OPEN_STATUSES
-from backend.maintenance.core import limits as _limits
+from backend.maintenance.core import limits as _limits, meter_life as _meter_life
 
 
 #: A condition point's alarm date comes from its straight-line trend over its last 6 readings, and only
@@ -313,7 +313,7 @@ class MeasurementOps:
         # The same value at the same time again (a double save): refused, so a trend isn't skewed by a
         # reading counted twice. A correction goes through correct_reading, not here.
         when = (timed.get("at") or "")[:16]
-        if any(r["on"] == day and (r.get("at") or "")[:16] == when and float(r["value"]) == value
+        if any(r["on"] == day and (r.get("at") or "")[:16] == when and float(_meter_life.face(r)) == value
                for r in _manual_readings(self.s, self.org, point["id"])):
             u = f" {point['unit']}" if point.get("unit") else ""
             at_text = when.replace("T", " ") if when else day
@@ -371,15 +371,20 @@ class MeasurementOps:
         if point.get("kind") == "counter":
             if value < 0:
                 raise Invalid("A counter can't be negative.")
-            readings = [r for r in _manual_readings(self.s, self.org, point["id"]) if r["id"] != instead_of]
+            old = self.s.node(self.org, instead_of) if instead_of else None
+            meter = (old.get("meter") or 0) if old and old["on"] == day else _meter_life.meter_on(point, day)
+            readings = [r for r in _manual_readings(self.s, self.org, point["id"])  # as that meter showed them
+                        if r["id"] != instead_of and (r.get("meter") or 0) == meter]
             key = (day, timed.get("at") or "")
-            before = [r for r in readings if (r["on"], r.get("at") or "") <= key]
-            after = [r for r in readings if (r["on"], r.get("at") or "") > key]
-            if before and value < before[-1]["value"]:
-                raise Invalid(f"It's lower than the reading of {before[-1]['value']:g} on {before[-1]['on']}. "
-                              "If the counter was replaced, add a new one.")
-            if after and value > after[0]["value"]:
-                raise Invalid(f"It's higher than the later reading of {after[0]['value']:g} on {after[0]['on']}.")
+            before = [r for r in readings if (r["on"], _meter_life.time_of_day(r)) <= key]
+            after = [r for r in readings if (r["on"], _meter_life.time_of_day(r)) > key]
+            if before and value < _meter_life.face(before[-1]):
+                raise Invalid(f"It's lower than the reading of {_meter_life.face(before[-1]):g} on {before[-1]['on']}. "
+                              "If the meter was replaced, record that (Meter replaced): the use goes on from the old "
+                              "one's.")
+            if after and value > _meter_life.face(after[0]):
+                raise Invalid(f"It's higher than the later reading of {_meter_life.face(after[0]):g} on "
+                              f"{after[0]['on']}.")
         return value, day, timed
 
     def ingest(self, rows) -> dict:
@@ -460,8 +465,10 @@ class MeasurementOps:
     def void_reading(self, reading_id: str, reason) -> dict:
         """Strike out a manual reading entered by mistake, saying why. It stays in the
         point's readings, marked voided; rates, due dates and alarms leave it out."""
-        if self._get(reading_id, "Reading").get("voided"):
+        old = self._get(reading_id, "Reading")
+        if old.get("voided"):
             raise Invalid("That reading was already struck out.")
+        self._not_a_swap(old)
         self._emit("reading.voided", {"id": reading_id, "on": self.today(),
                                       "reason": _text(reason, "reason", required=True)})
         return self.point(self.s.out(self.org, reading_id, "OF")[0]["id"])
@@ -475,6 +482,7 @@ class MeasurementOps:
         old = self._get(reading_id, "Reading")
         if old.get("voided"):
             raise Invalid("That reading was struck out; correct the one that replaced it.")
+        self._not_a_swap(old)
         reason = _text(reason, "reason", required=True)
         point = self._get(self.s.out(self.org, reading_id, "OF")[0]["id"], "MeasurementPoint")
         if at in (None, "") and on in (None, "") and old.get("at"):
@@ -515,7 +523,7 @@ class MeasurementOps:
         for r in reversed(rows):
             entry = {"id": r["id"], "at": r.get("at") or r["on"], "on": r["on"], "when": _when(r, self.tz),
                      "precision": r.get("precision") or "day", "value": r["value"], "note": r.get("note", ""),
-                     **self._taken_at_view(r)}
+                     **self._taken_at_view(r), **self._meter_marks(r)}
             if r.get("voided"):
                 entry |= {"status": "replaced" if r.get("replaced_by") else "voided",
                           "voided_on": r.get("voided_on"), "void_reason": r.get("voided_reason", "")}
@@ -597,10 +605,11 @@ class MeasurementOps:
         last = readings[-1] if readings else None
         if mp.get("source") == "automated":
             latest = self.s.series.latest(self.org, point_id)
-            current = latest and {"value": latest["value"], "at": latest["t"]}
+            current = latest and self._fed_now(mp, latest)
             recent = [{"at": r["t"], "value": r["value"]} for r in self.s.series.recent(self.org, point_id, 50)]
         else:
             current = last and {"value": last["value"], "at": last.get("at") or last["on"],
+                                "face": _meter_life.face(last),
                                 "when": _when(last, self.tz), "precision": last.get("precision") or "day"}
             recent = self._reading_trail(point_id)
         above, below = mp.get("alarm_above"), mp.get("alarm_below")
@@ -614,7 +623,8 @@ class MeasurementOps:
                "alarm_below": below, "reading": current and current["value"], "read_at": current and current["at"],
                "read_when": current and current.get("when"), "read_precision": current and current.get("precision"),
                "status": status, "readings": recent, "retired": bool(mp.get("retired")),
-               "range_min": mp.get("range_min"), "range_max": mp.get("range_max")}
+               "range_min": mp.get("range_min"), "range_max": mp.get("range_max"),
+               **self._meter_view(mp, current)}  # its meter replaced: what it shows, and the life (meter_swap.py)
         if mp.get("derived"):
             out["derived"] = {"from": mp["derived"]["from"], "rule": mp["derived"]["rule"]}
         # How often it's read by hand: the task whose LSA reads it with a tool, on the calendar

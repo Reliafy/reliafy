@@ -273,6 +273,14 @@ POST /api/maintenance/work-orders/{work_order_id}/cancel
 GET /api/maintenance/work-orders/{work_order_id}
 POST /api/maintenance/work-orders/{work_order_id}/close
 PUT /api/maintenance/work-orders/{work_order_id}/lines/{task_id}
+GET /api/maintenance/tasks/{task_id}/restarts
+PUT /api/maintenance/tasks/{task_id}/restarts
+GET /api/maintenance/packages/{package_id}/steps
+POST /api/maintenance/restarts
+POST /api/maintenance/work-orders/{work_order_id}/close/preview
+POST /api/maintenance/points/{point_id}/meter-replaced
+PATCH /api/maintenance/points/{point_id}/meter-replaced
+POST /api/maintenance/points/{point_id}/meter-replaced/undo
 GET /api/maintenance/packages
 GET /api/maintenance/task-table
 GET /api/maintenance/packages/propose

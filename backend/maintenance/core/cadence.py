@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 
 from backend.maintenance.core.limits import LATEST_DAY
 from backend.maintenance.core.measurements import _reading_at, _readings
+from backend.maintenance.restart_visits import step_shift
 
 
 #: What a date by running hours rests on where the position has no duty: the order everywhere is
@@ -80,6 +81,7 @@ class HourCadence:
         self.anchor = date.fromisoformat(pkg["anchor"][:10])
         self.anchor_reading = float(info.get("anchor_reading") or 0.0)
         self.first = int(info.get("first_mark", 1))
+        self.shift = step_shift(pkg)  # restarted at a later step: its visits are numbered from there
         self.counter = m.s.node(m.org, info["counter_id"]) if info.get("counter_id") else None
         self.readings = _readings(m.s, m.org, self.counter, m.tz) if self.counter else []
         # The hours counter's own position (where the package was made): its usage map.
@@ -164,8 +166,8 @@ class HourCadence:
         """A visit's number: the anchor is visit 1, each mark after it one more."""
         last = self._last_on(day)
         if last is None:
-            return 1 if self.first >= 1 else 0
-        return last[0] + 1
+            return (1 if self.first >= 1 else 0) + self.shift
+        return last[0] + 1 + self.shift
 
     def hours_on(self, day) -> float | None:
         """The hours of the visit on ``day`` (its last mark that day), or None."""
