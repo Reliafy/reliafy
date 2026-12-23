@@ -666,6 +666,8 @@ export default function RecurrentNewPage() {
               )}
               </div>
             )}
+            {/* One stream of events is one system: nothing to choose between. */}
+            {!map.one_stream && (
             <Field label="Which systems" as="fieldset"
                    help="Every system fits one model to the whole fleet. Only some fits the chosen systems by themselves, for example one that fails more than the rest.">
               <SegmentedControl label="Which systems" value={someOnly ? "some" : "all"}
@@ -691,6 +693,7 @@ export default function RecurrentNewPage() {
                 </p>
               )}
             </Field>
+            )}
             <Field label="How the failures are recorded" as="fieldset" help={RECORDED_DESC[recorded]}>
               <SegmentedControl label="How the failures are recorded" value={recorded} onChange={pickRecorded}
                                 options={RECORDED} style={{ alignSelf: "flex-start", maxWidth: "100%" }} />

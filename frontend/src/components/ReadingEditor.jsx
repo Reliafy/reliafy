@@ -5,7 +5,7 @@ import {
   ROLES, lateEntryNote, lifeMapping, likelyCounts, oneUnitNote, readingIssues, readingNotes, readingWaiting, setRole, toggleZ, valueKind, withZ, zLine, notUsedReason,
 } from "../datasetReading.js";
 import { countsFailures } from "../datasetGuess.js";
-import { otherLives, setOneStream, READING_MAIN, READING_MORE, READINGS_MAIN, READINGS_MORE } from "../datasetReading.js";
+import { otherLives, setOneStream, spareMode, READING_MAIN, READING_MORE, READINGS_MAIN, READINGS_MORE } from "../datasetReading.js";
 import { defaultSecondUnit } from "../twoClocks.js";
 import Field from "./ui/Field.jsx";
 import InputGroup, { Addon } from "./ui/InputGroup.jsx";
@@ -50,7 +50,9 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
   const showCount = !!reading.n || maybeCounts.length > 0;
   // The item read from the file is in the open too, so it alone doesn't open every row folded with it;
   // a repairable reading keeps it beside where the record ends.
-  const showItem = !!reading.i && kind !== "events";
+  // With modes and no item or status, the rows may be one system's failures: the tick that says so is under the item.
+  const maybeLog = !reading.i && !reading.c && !reading.m && !reading.e && !!spareMode(reading, facts);
+  const showItem = (!!reading.i && kind !== "events") || maybeLog;
   const [kept, setKept] = useState({ file, count: showCount, item: showItem });
   if (kept.file !== file || (maybeCounts.length > 0 && !kept.count)) setKept({ file, count: showCount, item: showItem });
   const promoted = need.filter((r) => moreRows.includes(r));
