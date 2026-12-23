@@ -10,6 +10,7 @@ import numpy as np
 
 from backend.maintenance import service as svc
 from backend.maintenance.service import Maintenance
+from backend.maintenance.forecasting.hours import _start_of, _use_map, _use_now
 from backend.maintenance.forecasting.windows import SAMPLES, _LIB_UNITS, _money, _num, _short
 from backend.maintenance.forecasting.lives import _cost_per_failure, _in_life_unit, _task_effects
 
@@ -35,14 +36,17 @@ class _Credited:
 
 def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, end_excl: date, period: str,
                     link: dict | None = ..., mode_ids=None, windows=None, supporting=None, whatif=None,
-                    carry: dict | None = None):
+                    carry: dict | None = None, root=None, each_range: bool = True):
     """A life on the position (``link``; by default the model in use), forecast by period with
     the tasks of the failure modes it's for (``mode_ids``; None: all the position's) counted:
     (found, None) or (None, reason). ``windows(life_unit, usage)``: forecast in these windows
     instead of calendar periods (the forecast details by operating hours): their ends in the
     life's unit from now, or a reason they can't be had. ``carry`` (a window that starts after
     today: {hours, days, start}): the item in place today is aged by the hours its plan gives (or the
-    days) until the window starts, and taken to be working then."""
+    days) until the window starts, and taken to be working then. A life in a unit of use that isn't
+    hours (km, landings) is laid on dates by what its duty (``root``: inside the asset opened) or its
+    counter's readings give of it a day. ``each_range`` False: only the whole horizon's range is wanted,
+    not each period's (several lives added up), which is most of the work (``_whole_range``)."""
     from repyability import NonRepairable
 
     from backend.maintenance import forecast as class_fc
@@ -110,6 +114,7 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
             except StrategyError as exc:
                 return None, {**brief, "reason": f"the model can't take the supporting task's impact: {exc}"}
     placeholder = not getattr(doc, "dataset_id", "")
+    use_basis = None  # how a unit of use that isn't hours is laid on dates, in words
     assumes_24h = False
     lib_unit = _LIB_UNITS.get(unit)
     if unit in svc.CALENDAR_UNITS and lib_unit:
@@ -157,25 +162,35 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
     else:
         from backend.services import running_clock
 
-        # Its counter in that unit (its own, one above it, or the asset's): said, never "set a duty" when
-        # a counter is there already.
-        counter = m._use_counter(pos["id"], unit) if unit else None
-        if counter is not None:
+        if not (unit and running_clock.is_use(unit)):
+            what = unit or "a unit not given"
+            return None, {**brief, "reason": (f"this life is in {what}: no {what} counter here, and only lives in "
+                                              "operating hours, use (km, landings) or calendar time are laid on dates")}
+        # Use that isn't hours: laid on dates by the use a day its duty gives, else its counter's readings.
+        mapped = _use_map(m, pos, unit, root, start, end_excl)
+        if mapped is None:
+            # Its counter in that unit (its own, one above it, or the asset's): said, as it gives the age.
+            counter = m._use_counter(pos["id"], unit)
+            if counter is None:
+                return None, {**brief, "reason": running_clock.refusal(
+                    unit, "days", running_clock.for_position(m, pos["id"])) or f"nothing gives its {unit} a day"}
             held = m.s.out(m.org, counter["id"], "ON")
             where = f" on {held[0]['name']}" if held and held[0]["id"] != pos["id"] else ""
             return None, {**brief, "reason": (f"this life is in {unit}: {counter['name']}{where} gives its age, but "
-                                              "lives are laid on dates in operating hours or calendar time only "
-                                              "for now")}
-        if unit and running_clock.is_use(unit):
-            why = running_clock.refusal(unit, "days", running_clock.for_position(m, pos["id"]))
-            if why:
-                return None, {**brief, "reason": why}
-            # The duty gives a rate in it, but RePyability lays lives on dates in operating time only.
-            return None, {**brief, "reason": (f"this life is in {unit}: its duty gives {unit} a day, but lives are "
-                                              "laid on dates in operating hours or calendar time only for now")}
-        what = unit or "a unit not given"
-        return None, {**brief, "reason": (f"this life is in {what}: no {what} counter here, and only lives in "
-                                          "operating hours or calendar time are laid on dates for now")}
+                                              f"not how fast it adds up. Set a duty in {unit} per day for this "
+                                              "position, or record a second reading on another day")}
+        now = _use_now(m, pos, fitment, unit, root)
+        if now.get("age") is None:
+            return None, {**brief, "reason": f"this life is in {unit}: {now['reason']}"}
+        usage, hours_text, age, lib_unit = mapped["usage"], mapped["basis"]["text"], now["age"], unit
+        use_basis = {"unit": unit, "text": hours_text}
+        age_text = f"{age:,.6g} {unit}{now['note']} {svc.fitted_words(fitment)}"
+        added = 0.0
+        if carry:
+            # From today to the window's start, on the same map.
+            today = date.fromisoformat(m.today())
+            ahead = _use_map(m, pos, unit, root, today, start)
+            added = float(np.atleast_1d(ahead["usage"].model_time([_start_of(start)], unit=unit))[0])
     cost, cost_basis, consequence = _cost_per_failure(m, pos, mode_ids)
     end = end_excl - timedelta(days=1)
     effects = _task_effects(m, fetch, pos, mode_ids, unit, usage, hours_map, start, end)
@@ -210,7 +225,9 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
                 return None, {**brief, "reason": ends}
             fc = by_windows(part, ends, float(age), policy)
         else:
-            fc = schedule.failures_by_period(part, usage, period, age=float(age), unit=lib_unit, **policy)
+            fc = None if each_range or policy else _whole_range(part, dist, usage, period, float(age), lib_unit)
+            if fc is None:
+                fc = schedule.failures_by_period(part, usage, period, age=float(age), unit=lib_unit, **policy)
     except (ValueError, TypeError, NotImplementedError) as exc:
         return None, {**brief, "reason": f"couldn't be forecast: {exc}"}
     if cost is None:
@@ -260,6 +277,7 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
         "expected_cost": _money(total.get("expected_cost")),
         "cost_range": [_money(total.get("cost_low")), _money(total.get("cost_high"))],
         "model_edited": edited,
+        **({"use_basis": use_basis} if use_basis else {}),
         "rests_on": f"{label} life ({quality}{'; ' + edited['text'].lower() if edited else ''}), {age_text}; "
                     f"{hours_text[0].lower() + hours_text[1:]}"
                     + (f"; each failure costs {cost_basis}" if cost is not None else f"; {cost_basis}")
@@ -303,6 +321,37 @@ class _Windows:
 
     def __init__(self, **kw):
         self.__dict__.update(kw)
+
+
+def _whole_range(part, dist, usage, period: str, age: float, unit: str) -> _Windows | None:
+    """``schedule.failures_by_period`` run to failure without each period's own range: the expected failures
+    by period from RePyability's exact count, and the whole horizon's distribution of failures and cost from
+    ``NonRepairable.cost_distribution``. The same figures (the count's to 9 decimals) for a third of the work:
+    a fleet's hundreds of lives are added up, and only the total has a range. None when it can't be had so."""
+    from repyability import NonRepairable
+
+    from backend.maintenance import schedule
+
+    found = schedule.failures_by_period(NonRepairable(dist), usage, period, age=age, unit=unit)
+    span = float(found.model_ends[-1]) if len(found.model_ends) else 0.0
+    if span <= 0.0:
+        return None
+    try:
+        whole = part.cost_distribution(span, age=age, levels=(5.0, 95.0))
+    except (ValueError, NotImplementedError):
+        return None
+    chances = [float(p) for p in whole.failure_probabilities]
+    counts = np.arange(len(chances))
+    return _Windows(
+        method="numerical", notes=[*(n for n in found.notes if not str(n).startswith("No cost or ranges")),
+                                   f"Ranges are {found.range}."],
+        expected_failures=np.asarray(found.expected_failures, dtype=float),
+        expected_cost=np.asarray(found.expected_failures, dtype=float) * float(part.cu),
+        failures_low=None, failures_high=None, cost_low=None, cost_high=None,
+        total={"expected_failures": float(whole.expected_failures), "expected_cost": float(whole.mean),
+               "cost_low": float(whole.percentiles[0]), "cost_high": float(whole.percentiles[1]),
+               "failures_low": _count_at(counts, chances, 5.0), "failures_high": _count_at(counts, chances, 95.0),
+               "failure_probabilities": chances, "probability": found.total["probability"]})
 
 
 def by_windows(part, ends, age: float, policy: dict) -> _Windows:

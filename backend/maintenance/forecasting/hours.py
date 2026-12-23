@@ -1,5 +1,6 @@
 """The map between dates and operating hours, for one position: its operating plan (its own or
-the nearest above), else its hours counter's rate, and the hours that gives per period."""
+the nearest above), else its hours counter's rate, and the hours that gives per period. And the same
+for a unit of use that isn't hours (km, landings): what the plan drives of it, else its counter's rate."""
 
 from __future__ import annotations
 
@@ -88,6 +89,69 @@ def _hours_map(m: Maintenance, pos: dict, root, start: date, end_excl: date, str
         return {"usage": usage, "counter": counter, "readings": readings, "above": above,
                 "basis": said(basis) if last else basis}
     return None
+
+
+# ---- the map between dates and a unit of use that isn't hours (km, cycles, landings) -----------
+
+def _amount_a_day(per_day: float, unit: str) -> str:
+    return f"{per_day:,.4g} {unit} a day"
+
+
+def _use_map(m: Maintenance, pos: dict, unit: str, root, start: date, end_excl: date) -> dict | None:
+    """The position's map from dates to ``unit`` over the window: what its operating plan drives of it (its
+    own or the nearest above: "about 3,220 km a week"), else its counter's recent rate; {usage, basis
+    {kind, text}}. None with neither: nothing says how fast it adds up, and it is never assumed."""
+    from backend.maintenance import forecast as class_fc
+    from backend.maintenance import schedule
+
+    duty = m.duty_of(pos["id"], root)
+    if duty is not None:
+        usage = duty["plan"].forecast(start, end_excl)
+        try:
+            usage.reading(unit)
+        except (ValueError, TypeError):
+            usage = None  # the plan has no meter of it (hours alone)
+        if usage is not None:
+            where = f", from {duty['inherited_from']['name']}" if duty["inherited_from"] else ""
+            text = f"{unit} from the operating plan ({duty['text']}{where})"
+            if duty["ended"]:
+                text += f"; the plan ended on {_short(duty['ended'])}: nothing runs after it"
+            return {"usage": usage, "basis": {"kind": "plan", "text": text}}
+    counter = m._use_counter(pos["id"], unit)
+    readings = svc._readings(m.s, m.org, counter, m.tz) if counter else []
+    rate, _n = class_fc._counter_rate(readings)
+    if not rate:
+        return None
+    usage = schedule.DutyPlan(schedule.Rate(rate, per="day", meter=unit)).forecast(start, end_excl)
+    return {"usage": usage, "basis": {"kind": "rate", "text": f"{unit} from {counter['name']}'s readings, about "
+                                                              f"{_amount_a_day(rate, unit)} (no duty in {unit} set)"}}
+
+
+def _use_now(m: Maintenance, pos: dict, fitment: dict, unit: str, root) -> dict:
+    """What the item fitted has run in ``unit`` by today: {age, note} or {reason}. Read some days ago with
+    only the plan to say how fast it adds up, it's carried to today through the plan."""
+    from backend.maintenance import forecast as class_fc
+
+    use = class_fc._use_age(m, pos["id"], fitment, unit)
+    if use.get("age") is None:
+        alone = class_fc._use_age(m, pos["id"], fitment, unit, age_only=True)
+        use = alone if alone.get("age") is not None else use
+    if use.get("age") is None:
+        return {"reason": use.get("reason") or f"its age in {unit} isn't known"}
+    age, note = float(use["age"]), ""
+    since = max(str(use.get("as_of") or "")[:10], str(fitment.get("from") or "")[:10]) if use.get("as_of") else None
+    if since and since < m.today():
+        today = date.fromisoformat(m.today())
+        mapped = _use_map(m, pos, unit, root, date.fromisoformat(since), today)
+        if mapped is not None:
+            added = float(np.atleast_1d(mapped["usage"].model_time([_start_of(today)], unit=unit))[0])
+            note = f" ({age:,.6g} read on {_short(use['as_of'])}, {added:,.4g} since by its duty)"
+            age += added
+    return {"age": age, "note": note}
+
+
+def _start_of(day: date) -> datetime:
+    return datetime.combine(day, datetime.min.time())
 
 
 def _counters_below(m: Maintenance, pos: dict, limit: int = 3) -> list[tuple[dict, dict, dict]]:

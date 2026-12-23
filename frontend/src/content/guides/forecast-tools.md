@@ -103,7 +103,9 @@ card's header. Then:
   possible. **Failures expected** counts the ones a check doesn't catch first.
   With no duty and no hours counter, a life in hours is taken to run 24 h a
   day (since it was fitted and through the forecast), and the figure says so:
-  set a duty in Operations, or record an hours reading, for a truer number.
+  set a duty in Operations, or record an hours reading, for a truer number. A life
+  in km or cycles goes by the km a day in the duty (**Other use**), else its
+  counter's readings; with neither it's under **Not counted**, never assumed.
   When the labour hours or costs aren't recorded, **Failures expected** leads
   and the line under the tiles says what isn't counted. A certain line has none; in a total it's added to both ends of the
   range. "90% chance of no failure before month 2" is **90% one-sided**, the

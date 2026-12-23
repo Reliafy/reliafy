@@ -30,7 +30,7 @@ import {
 import { formatCount, formatDecimals, formatNumber, formatRange, roundSig } from "../format.js";
 import { formatDate } from "../dates.js";
 import { periodLabel } from "../positionForecast.js";
-import { byPeriodCsv, cells, countText, headline, holdRows, hourColumns, hoursText, metaLine, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay, windowNote, RANGE_NOTE, windowProblem } from "../forecastLines.js";
+import { byPeriodCsv, cells, countText, headline, holdRows, hourColumns, hoursText, metaLine, notCountedLines, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay, windowNote, RANGE_NOTE, windowProblem } from "../forecastLines.js";
 import { SERVICE_LEVELS, levelText } from "../sparesPlan.js";
 import { formFromPlan, planFromForm } from "../operatingPlan.js";
 import { PlanKind, SetRunsFirst } from "../components/OperatingPlanPane.jsx";
@@ -295,6 +295,13 @@ function FromRecords({ view, from, root }) {
     return () => { live = false; clearTimeout(t); };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const out = got.out;
+  // A fleet's read is long: after a few seconds the wait says so.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (out) return undefined;
+    const t = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(t);
+  }, [out]);
   // A window typed wrong is refused where it's typed; the last answer isn't left standing in for it.
   const busy = !ask.invalid && got.key !== key;
   const refused = ask.invalid || (!busy && got.error && out ? got.error : null);
@@ -314,10 +321,10 @@ function FromRecords({ view, from, root }) {
   return (
     <ToolFrame view={view}>
       {/* A refusal or failure shows once, in the error box: the note is only for where it came from. */}
-      {(!got.error || refused) && <p className="ft-from text-muted sm" role="note">
-        {!out ? "Reading the records…"
-            : <>From: <Link to={out.from.link} title="Back to the Explorer">{out.from.path || out.from.name}</Link>
-              {out.from.kind === "task" ? ` · ${out.from.name}` : out.from.kind === "package" ? ` · ${out.from.name} (package)` : " and everything below it"}</>}
+      {!out && !got.error && <Loading inline as="p" label={slow ? "Reading the records… Several hundred lives can take up to a minute." : "Reading the records…"} />}
+      {out && (!got.error || refused) && <p className="ft-from text-muted sm" role="note">
+        From: <Link to={out.from.link} title="Back to the Explorer">{out.from.path || out.from.name}</Link>
+        {out.from.kind === "task" ? ` · ${out.from.name}` : out.from.kind === "package" ? ` · ${out.from.name} (package)` : " and everything below it"}
       </p>}
       {got.error && !out && <LoadFailed what="Couldn't forecast it from the Explorer." error={got.error} />}
       {out && (
@@ -383,7 +390,7 @@ function FromRecords({ view, from, root }) {
           {(out.lines.not_counted || []).length > 0 && (
             <section className="ft-gaps" aria-label="Not counted">
               <CardHeader level={3} spaced title="Not counted" />
-              <ul>{out.lines.not_counted.map((x, i) => (
+              <ul>{notCountedLines(out.lines.not_counted).map((x, i) => (
                 <li key={i}>{x.text}{x.link && x.fix ? <> · <Link to={x.link}>{x.fix}</Link></> : null}</li>
               ))}</ul>
               <p className="text-muted sm mt-1 mb-0">A total with a gap is the known total: it leaves these out rather than guess them.</p>

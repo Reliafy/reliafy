@@ -4,6 +4,7 @@ life models, has RePyability work out each number, and labels the answer."""
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
+from functools import partial
 
 import numpy as np
 
@@ -11,7 +12,7 @@ from backend.maintenance import service as svc
 from backend.maintenance.service import Invalid, Maintenance
 from backend.maintenance.forecasting.windows import (
     ASSUMES_24H, MAX_POSITIONS, MAX_ROWS, MAX_TASKS, RANGE_LEVEL, RANGE_WORDS, _check, _money, _num, _short,
-    _subtree, _until, horizon, window_start,
+    _subtree, _until, cut_short, horizon, window_start,
 )
 from backend.maintenance.forecasting.hours import _carry, _hours_map, _own_hours, _period_hours
 from backend.maintenance.forecasting.tasks import _task_rows
@@ -158,11 +159,13 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
                 # A life in hours with no duty runs all the time (running_clock), strict or not.
                 if later and carry is None:
                     carry = _carry(m, node, root, date.fromisoformat(today), start, strict)
-                found, why = _model_forecast(m, fetch, node, hours_map, start, end_excl, period, link, mode_ids,
-                                             supporting=supporting, whatif=whatif, carry=carry)
+                asked = partial(_model_forecast, m, fetch, node, hours_map, start, end_excl, period, link, mode_ids,
+                                supporting=supporting, whatif=whatif, carry=carry, root=root)
+                found, why = asked(each_range=len(tree) == 1)
                 if why:
                     not_forecast.append({**why, "position": here})
                 if found:
+                    last_asked = asked
                     fc = found["fc"]
                     expected = np.asarray(fc.expected_failures, dtype=float)[:n]
                     fail_exp += expected
@@ -185,6 +188,8 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
                             "hours_basis": hours_map["basis"]["text"] if hours_map else None})
 
     # The range: one model, its own (exact) per period; several, the total assuming independence.
+    if len(model_rows) == 1 and len(tree) > 1:
+        model_rows[0]["fc"] = last_asked(each_range=True)[0]["fc"]
     single = model_rows[0]["fc"] if len(model_rows) == 1 else None
     # A life with checks counted has no range yet (the library gives none for checks): the total has none either.
     ranged = all(r["fc"].total.get("failure_probabilities") for r in model_rows)
@@ -253,6 +258,8 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
     cost_basis = _cost_basis_words(totals, unpriced)
 
     # States (plan 4.3): what's missing, said plainly with what to do.
+    if len(tree) >= MAX_POSITIONS:
+        states.append({"kind": "truncated", "text": f"{cut_short()}."})
     if not_on_dates and any("no operating plan and no hours readings" in x["reason"] for x in not_on_dates):
         states.append({"kind": "no_plan_no_readings",
                        "text": "Say how this runs (an operating plan), or record an hours reading, to put the tasks "
@@ -263,7 +270,7 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
                                "it, so no hours are added. Give it a new plan if it still runs."})
     for x in not_forecast:
         if x["reason"].startswith(("this life is in", "This model is in")):
-            states.append({"kind": "unit_not_measured",
+            states.append({"kind": "unit_not_measured", "position": x["position"],
                            "text": f"{x['position']['name']}: {x['reason'].rstrip('.')}."})
     assumed_at = [r["position"]["name"] for r in models if r.get("assumes_24h")]
     if assumed_at:
@@ -285,10 +292,10 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
             behind = None
         if behind:
             r["out_of_date"] = behind
-            states.append({"kind": "model_out_of_date",
+            states.append({"kind": "model_out_of_date", "position": r["position"],
                            "text": f"{r['position']['name']}: its life model, {r['name']}. {behind}."})
         if r["placeholder"]:
-            states.append({"kind": "placeholder",
+            states.append({"kind": "placeholder", "position": r["position"],
                            "text": f"{r['position']['name']}: its life model, {r['name']}, was typed in, not fitted "
                                    "from data. Treat its failures as a placeholder until it's fitted."})
 
@@ -335,6 +342,10 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
         "hours_basis": own_map["basis"]["text"] if own_map else None,
         "hours_source": own_map["basis"]["kind"] if own_map else None,
         "hours_rate_per_day": own_map["basis"].get("rate_per_day") if own_map else None,
+        # Lives in a unit of use that isn't hours (km): each way they're laid on dates, in words, and
+        # whether every life here is one (then the hours say nothing about the failures).
+        "use_basis": sorted({r["use_basis"]["text"] for r in models if r.get("use_basis")}),
+        "use_only": bool(models) and all(r.get("use_basis") for r in models),
         "rows": rows, "totals": totals, "hours_by_position": hours_by_position,
         "tasks": tasks_out, "not_on_dates": not_on_dates,
         "models": models, "not_forecast": not_forecast, "by_position": by_position,
