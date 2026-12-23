@@ -66,3 +66,11 @@ test("ProLink: a text link by default, or drawn as a button; its own words when 
   assert.equal(link({ look: "primary" }), '<a class="pro-link-btn primary" data-new-tab="" href="/billing">See what Pro adds</a>');
   assert.equal(link({}, "Pro runs the full simulation"), '<a class="pro-link" data-new-tab="" href="/billing">Pro runs the full simulation</a>');
 });
+
+test("mark={false}: a note about something that still works has no Pro mark, and keeps the link", async () => {
+  const { prompt } = await load();
+  const html = prompt({ mark: false, role: null }, "You can save this one.");
+  assert.match(html, /<p>You can save this one\.<\/p>/);
+  assert.doesNotMatch(html, /pro-tag/);
+  assert.match(html, /See what Pro adds/);
+});

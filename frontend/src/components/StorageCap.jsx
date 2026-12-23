@@ -133,9 +133,9 @@ function NewCapText({ kind, can, hit, last = null }) {
 }
 
 // The Free plan's last place, said before it's taken (``last``: usePlaces): first in the dialog that
-// saves, where the limit's own notice goes, or above a page's Save.
+// saves, where the limit's own notice goes, or above a page's Save. No Pro mark: it's about a save that works.
 export function LastPlaceNote({ last, className = "" }) {
-  return last ? <ProPrompt role={null} className={className}>{last}</ProPrompt> : null;
+  return last ? <ProPrompt role={null} mark={false} className={className}>{last}</ProPrompt> : null;
 }
 
 // A dialog for something new when there's no place for it: the limit and the ways on, in place of a
@@ -145,7 +145,7 @@ export function LastPlaceNote({ last, className = "" }) {
 export function CapDialog({ title, onClose, children, list = null, actions = null, closeLabel = "Close" }) {
   return (
     <Modal title={title} className="modal-sm" onClose={onClose}
-           footer={<div className="row">{actions}<Button onClick={onClose}>{closeLabel}</Button></div>}>
+           footer={<div className="row">{actions}<Button variant="secondary" onClick={onClose}>{closeLabel}</Button></div>}>
       {children}
       {list && <p className="m-0"><Link to={list.to} data-new-tab="">{list.label}</Link></p>}
     </Modal>

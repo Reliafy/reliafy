@@ -111,7 +111,7 @@ export default function RbdRunsDetail() {
         <PageHeader crumbs={[{ label: SYSTEM_MODELS_LABEL, to: RBDS_PATH }, { label: "Simulation runs", to: runsPath() }]} title="Simulation run" />
         {error ? (
           <LoadFailed onRetry={() => setAttempt((n) => n + 1)} error={error} to={runsPath()} label="See all simulation runs"
-                      notFound="This run isn't there any more, or isn't yours." />
+                      notFound="This run isn't there any more, or isn't yours. Runs are deleted once they've been kept their time." />
         ) : <Loading card />}
         <RunsKept data={gone} />
       </div>
@@ -138,7 +138,7 @@ export default function RbdRunsDetail() {
     { label: "Seed", value: inputs.seed ?? "—" },
     inputs.time_budget_s ? { label: "Time limit", value: `${formatNumber(inputs.time_budget_s)} s` } : null,
     { label: "Started from", value: inputs.current_state ? "The blocks' states then (as of now)" : "Every block new" },
-    { label: "Diagram", value: `${inputs.blocks} blocks${inputs.diagram_changed_since ? ", changed since this run" : ""}` },
+    { label: "Diagram", value: `${inputs.blocks} ${inputs.blocks === 1 ? "block" : "blocks"}${inputs.diagram_changed_since ? ", changed since this run" : ""}` },
     run.kept_until ? { label: "Kept until", value: formatDate(run.kept_until) } : null,
     { label: "Engines", value: engines || "Not recorded" },
   ];

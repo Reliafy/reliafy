@@ -30,11 +30,10 @@ import { readPercents } from "../../../percentForms.js";
 import Field from "../../../components/ui/Field.jsx";
 import QuantityInput from "../../../components/ui/QuantityInput.jsx";
 import Callout from "../../../components/ui/Callout.jsx";
-import { ProLink } from "../../../components/ui/ProPrompt.jsx";
 import { savedOn } from "./availabilityText.js";
 import ReportTime, { useReportTime } from "./ReportTime.jsx";
 import { sameAtAnyTime } from "../../../oneShot.js";
-import { AvailabilityUpgrade } from "./SimulationActions.jsx";
+import { AvailabilityUpgrade, SimulationActions } from "./SimulationActions.jsx";
 import { AvailabilityView } from "./AvailabilityView.jsx";
 import { CovariatesUsed, Results } from "./Results.jsx";
 import { AsOfToggle, AsOfPanel, CalculateAction, ReliabilityInputs, WindowControl } from "./Inputs.jsx";
@@ -739,9 +738,11 @@ export default function RbdCalculator({
         <div className="rbd-saved-note text-muted sm rbd-quick-note" role="status">
           <span>
             A quick estimate
-            {quickOffer ? ` · ${quickOffer.remaining_today} of ${quickOffer.per_day} free runs left today` : ""}.
+            {quickOffer ? ` · ${quickOffer.remaining_today} of ${quickOffer.per_day} free runs left today` : ""}. The full simulation gives a tighter one.
           </span>
-          <ProLink>Pro runs the full simulation for a tighter estimate</ProLink>
+          <SimulationActions canSimulate={!!result.can_simulate} onSimulate={() => runCalculation(false, { simulate: true })}
+                             simulating={phase === "calculating" && busy === "simulate"} graph={graph} tMax={tSent}
+                             currentState={statePayload()} rbdId={rbdId} />
         </div>
       )}
 

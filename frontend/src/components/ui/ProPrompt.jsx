@@ -39,6 +39,7 @@ export function ProLink({ look = "text", onClick, className = "", children = PRO
 //   children  the sentence (inline content: it's wrapped in one <p>)
 //   actions   other buttons that belong to it (a free quick run), before the
 //             Pro button
+//   mark      false leaves the Pro mark out: a note that something still works on the Free plan
 //   link      false hides the Pro button (no billing to send them to)
 //   onNavigate runs when the Pro button is followed (close a dialog)
 //   role      default "status"; "alert" for a refused save; null for a note
@@ -46,7 +47,7 @@ export function ProLink({ look = "text", onClick, className = "", children = PRO
 //   className layout only (margins, grid placement), never colour
 // Any other attribute (a ref, id, data-*) goes to the Callout.
 const ProPrompt = forwardRef(function ProPrompt(
-  { title = null, actions = null, link = true, onNavigate, role = "status", className = "", children = null, ...rest },
+  { title = null, actions = null, mark = true, link = true, onNavigate, role = "status", className = "", children = null, ...rest },
   ref,
 ) {
   const buttons = (actions || link) ? (
@@ -60,11 +61,11 @@ const ProPrompt = forwardRef(function ProPrompt(
              actions={buttons} {...rest}>
       {title ? (
         <>
-          <p className="callout-title"><ProMark />{title}</p>
+          <p className="callout-title">{mark && <ProMark />}{title}</p>
           {children != null && children !== false && <p>{children}</p>}
         </>
       ) : (
-        <p><ProMark />{children}</p>
+        <p>{mark && <ProMark />}{children}</p>
       )}
     </Callout>
   );
