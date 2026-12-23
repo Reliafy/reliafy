@@ -582,3 +582,15 @@ test("install and replaced years become ages, and a blank one is still running",
   await expect(page.getByText("Years from install_year to replaced_year (years)").first()).toBeVisible({ timeout: 20_000 });
   await expectHealthy(page, problems, { label: "ages from years" });
 });
+
+test("a run that isn't there says how long runs are kept, and Try again isn't offered", async ({ page }) => {
+  const retention = { days: 7, plan: "free", free_days: 7, pro_days: 90,
+    text: "Runs are kept for 7 days on the free plan. Pro keeps them for 90 days." };
+  await page.route("**/api/rbd-runs?*", (route) => route.fulfill({ json: { runs: [], more: false, kept_days: 7, retention } }));
+  await open(page, "/systems/runs/gone-123");
+  await expect(page.getByText("This run isn't there any more, or isn't yours.")).toBeVisible();
+  await expect(page.locator(".pro-prompt")).toContainText(retention.text);
+  await expect(page.locator(".pro-prompt").getByRole("link", { name: "See what Pro adds" })).toHaveAttribute("href", "/billing");
+  await expect(page.getByRole("link", { name: "See all simulation runs" })).toHaveAttribute("href", "/systems/runs");
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+});
