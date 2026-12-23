@@ -188,7 +188,8 @@ free a few times a day; the full one is Pro). Once it has run, the answer gives 
 share of simulated windows with **no downtime at all**, which counts planned work
 too, and the simulated availability on a line of its own beside the exact one.
 
-Every repair starts at once unless you limit the **repair crews**, which every block shares: open the
+The answer names what it took the **Repair crews** to be: **No limit**, or the
+number set. Every repair starts at once unless you limit the **repair crews**, which every block shares: open the
 diagram's settings in the toolbar and press **Repair crews**. The button then names the limit ("Days ·
 Repairable · 1 repair crew").
 
@@ -257,7 +258,8 @@ band on the curve is two-sided 90%.
 ![Availability results: 99.384% in the long run, the weakest link and the largest single gain](/guides/img/availability-07-results.png)
 
 The headline is the **long-run availability** — the fraction of time the system
-is up — with the downtime it means in a year, in the diagram's unit or in hours. For the example, a
+is up — with the downtime it means in a year, in the diagram's unit or in hours. Where the
+whole diagram is one vote, what it needs is under it (*At least 17 of 20 up*). For the example, a
 controller in series with two redundant pumps, that's **99.384%**, about
 **54 hours down a year**. The chart under it is availability over time, A(t),
 settling from 100% when everything is new to its long-run value.
@@ -267,7 +269,8 @@ with what changed (*MTTR 2 d, not 3 d, on 20 blocks*). It's one earlier answer, 
 
 **Weakest link** names the block behind most of the downtime: here the
 **controller, with 97%**, because it sits alone in series while the pumps cover
-for each other. Where every block is alike it names them together, with the share each has. **Largest single gain** names the change from **What to improve**
+for each other. It's left out
+where every block is alike, as none is weaker than the rest. **Largest single gain** names the change from **What to improve**
 with the largest effect (**Largest gain** where that's alike blocks moved together): a 10% shorter mean repair
 time on the controller lifts availability to 99.444% and saves about 5 hours of
 downtime a year.

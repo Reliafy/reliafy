@@ -33,6 +33,7 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
       await run.click();
       await expect(answer).toContainText(over, { timeout: 90_000 });
       await expect(answer).not.toContainText("Weakest link"); // all 32 are alike: none of them is
+      await expect(answer).toContainText(/Repair crews\s*1, shared by the 32 blocks/);
     }
     await expect(answer).toContainText(/1\.\d+%.*days down in that time/);
     await expect(answer).not.toContainText("down per year");
@@ -47,7 +48,11 @@ test("identical units at one vote are moved together, and any one of them, in Wh
   const { id } = await (await request.post("/api/rbds", { data: { name: "Smoke free crews", graph: fleet(0) } })).json();
   await open(page, `/systems/b/${id}?tab=calc`);
   await page.getByRole("button", { name: /^Calculate/ }).first().click();
-  await expect(page.locator(".rbd-answer").first()).toContainText("89.15%", { timeout: 30_000 });
+  const answer = page.locator(".rbd-answer").first();
+  await expect(answer).toContainText("89.15%", { timeout: 30_000 });
+  // What the figure is, in the vote's own words, and what it takes the repairs to do.
+  await expect(answer).toContainText(/Availability\s*At least 28 of 32 up/);
+  await expect(answer).toContainText(/Repair crews\s*No limit/);
   const rows = page.locator(".rbd-improve tbody tr");
   await expect(rows).toHaveCount(4, { timeout: 60_000 });
   // At least 28 of 32 up, each up 23 / (23 + 1.8) of the time: 92.12%, from 89.15%.
@@ -59,7 +64,8 @@ test("identical units at one vote are moved together, and any one of them, in Wh
 });
 
 test("the repair crews are set from the block's repair time, and the diagram's settings name the limit", async ({ page, request, problems }) => {
-  const one = { ...fleet(0), nodes: fleet(0).nodes.filter((n) => ["input", "u1", "output"].includes(n.id)),
+  const one = { ...fleet(0), nodes: fleet(0).nodes.filter((n) => ["input", "u1", "output"].includes(n.id))
+                  .map((n) => (n.id === "u1" ? { ...n, data: { ...n.data, maintenance_group: "Yearly stop" } } : n)),
                 edges: [{ id: "a", source: "input", target: "u1" }, { id: "b", source: "u1", target: "output" }] };
   const { id } = await (await request.post("/api/rbds", { data: { name: "Smoke block crews", graph: one } })).json();
   await open(page, `/systems/b/${id}?tab=builder`);
@@ -68,6 +74,11 @@ test("the repair crews are set from the block's repair time, and the diagram's s
   await expect(block).toContainText("Every repair starts at once: no limit on repair crews.");
   await block.getByRole("button", { name: "Repair crews…" }).click();
   const crews = page.getByRole("dialog", { name: "Repair crews and groups" });
+  // Escape closes the help open in the dialog, not the dialog.
+  await crews.getByRole("button", { name: "About stops with the system" }).click();
+  await expect(crews.locator(".tip-text")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(crews.locator(".tip-text")).toHaveCount(0);
   await crews.getByLabel("Repair crews", { exact: true }).fill("1");
   await crews.getByRole("button", { name: "Set", exact: true }).click();
   await page.locator(".react-flow__node", { hasText: "Unit 1" }).dblclick();

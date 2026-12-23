@@ -11,14 +11,15 @@ const Rows = ({ rows }) => (
   <dl className="rbd-answer-rows">
     {rows.map((r) => (
       <div key={r.label}>
-        <dt>{r.label}</dt>
+        <dt>{r.asked ? <><span>{r.label}</span><span className="rbd-answer-asked">{r.asked}</span></> : r.label}</dt>
         <dd>{r.value}</dd>
       </div>
     ))}
   </dl>
 );
 
-// The answer card (#311): rows of label and value (no interpreting sentence),
+// The answer card (#311): rows of label and value (no interpreting sentence; ``asked``, under a label, is what the
+// figure is in the diagram's own terms: "At least 28 of 32 up"),
 // toned only by a method caveat or a target test, with an optional note and action. Built on ResultSummary's classes.
 // A row marked ``aside`` is kept under "More figures", with ``asideText`` (their main values) beside it while folded.
 export function AnswerCard({ tone = "neutral", rows = [], asideText = "", note, action, className = "" }) {

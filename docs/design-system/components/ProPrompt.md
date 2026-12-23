@@ -7,12 +7,13 @@ The one way to tell someone without Pro what Pro adds in the place they are, and
 ## Which one
 
 - **A feature, a figure or a save needs Pro** (a simulation, bootstrap bounds, the API, a storage limit reached, a refused save past the limit): `ProPrompt`.
+- **Something free gives the figure now** (a quick simulation, with runs left today): not a Pro offer. An info `Callout` titled with the next step, the free run as its primary button, and Pro as a muted line with a `ProLink`. It turns into a `ProPrompt` when none is left (`AvailabilityUpgrade`).
 - **A muted note under a result** that mentions Pro in passing ("A quick estimate · 3 of 5 free runs left today. Pro runs the full simulation for a tighter estimate"), a quiet help line, a dialog's footer, the plan card in Settings: `ProLink`.
 - **A Pro-only button or menu item**, before it's clicked: `ProTag` after its label. The server's refusal then shows a `ProPrompt`.
 
 ## ProPrompt
 
-`children` (the sentence, inline content: it's wrapped in one `<p>`), `title` (optional, one bold line said first), `actions` (other buttons that belong to it, such as a free quick run or "Download and run it yourself"; they sit before the Pro button), `link` (false hides the Pro button, e.g. when the deployment has no billing), `onNavigate` (runs when the Pro button is followed, e.g. to close a dialog), `role` (default `"status"`; `"alert"` for a refused save; `null` for a note that's on the page when it opens), `className` (layout only), and any other attribute (a `ref`, `id`, `data-*`).
+`children` (the sentence, inline content: it's wrapped in one `<p>`), `title` (optional, one bold line said first), `actions` (other buttons that belong to it, such as "Download and run it yourself"; they sit before the Pro button), `link` (false hides the Pro button, e.g. when the deployment has no billing), `onNavigate` (runs when the Pro button is followed, e.g. to close a dialog), `role` (default `"status"`; `"alert"` for a refused save; `null` for a note that's on the page when it opens), `className` (layout only), and any other attribute (a `ref`, `id`, `data-*`).
 
 - **Look:** an info `Callout` (`bg-subtle` box, `border`, the round "i"), then the Pro mark (`ProTag`'s violet pill, `cat-violet` on `cat-violet-bg`) at the start of the first line, the words at 13/20, and one **secondary** button, "See what Pro adds", under them. On a phone the button is `control-lg` (40px) tall.
 - **Words:** one sentence on what Pro adds here, in the site's own words ("Bootstrap bounds are part of Pro. They refit the model 200 times… Wald and likelihood-ratio bounds are free."). Say what stays free when something does. Never "Upgrade to Pro" as a link in the sentence: the button is the link. A server's refusal (`code: "cap"`) is shown as it is.

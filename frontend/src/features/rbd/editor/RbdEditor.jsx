@@ -329,7 +329,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         groupNames={groupNames} treePlan={treePlan} pane={pane} modalNodeId={modalNodeId}
         setModalNodeId={setModalNodeId} setNodeModel={setNodeModel} openPlanFor={openPlanFor} ccfCtx={ccfCtx}
         setCcfCtx={setCcfCtx} labelFor={labelFor} submitCcf={submitCcf} knodeCtx={knodeCtx} setKnodeCtx={setKnodeCtx}
-        submitKnode={submitKnode} drawnList={units.drawnList} voteUnits={knodeCtx?.mode === "edit" ? unitsAt(knodeCtx.nodeId) : null} unitIds={unitIds} setUnitIds={setUnitIds} togetherIds={togetherIds} setTogetherIds={setTogetherIds} countCtx={countCtx} setCountCtx={setCountCtx} submitCount={submitCount}
+        submitKnode={submitKnode} drawnList={units.drawnList} voteUnits={knodeCtx?.mode === "edit" ? unitsAt(knodeCtx.nodeId) : null} unitsAt={unitsAt} unitIds={unitIds} setUnitIds={setUnitIds} togetherIds={togetherIds} setTogetherIds={setTogetherIds} countCtx={countCtx} setCountCtx={setCountCtx} submitCount={submitCount}
         loadshareCtx={loadshareCtx} setLoadshareCtx={setLoadshareCtx} submitLoadshare={submitLoadshare}
         standbyCtx={standbyCtx} setStandbyCtx={setStandbyCtx} submitStandby={submitStandby} connectFrom={connectFrom}
         setConnectFrom={setConnectFrom} connectTo={connectTo} setSubsystemNodeId={setSubsystemNodeId}

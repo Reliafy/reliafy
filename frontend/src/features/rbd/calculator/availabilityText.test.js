@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chanceText, chanceTitle, costBasis, downPerYear, runningCost, firstFailureStartsText, headlineMethod, noDowntimeText, routeLine, simulatedWindow, startChanceText, weakestLink, crewWork, windowDownUp, windowWords, downInWindow, simulatedAnswer, downText, plainWhy } from "./availabilityText.js";
+import { chanceText, chanceTitle, costBasis, downPerYear, runningCost, firstFailureStartsText, headlineMethod, noDowntimeText, routeLine, simulatedWindow, startChanceText, weakestLink, crewsTaken, crewWork, windowDownUp, windowWords, downInWindow, simulatedAnswer, downText, plainWhy } from "./availabilityText.js";
 
 test("down per year comes from the long-run availability, not a short window (#1139)", () => {
   // ANA-CVR-08: a from-now week at 99.8676% read "≈ 11.6 h down per year"; the long run is
@@ -194,11 +194,16 @@ test("too many combinations of blocks for an exact chance is said without the na
 test("the repair work that comes in, against the crews there are", () => {
   // 47 units failing 1.39 a day, each repaired in 2 days: 2.78 crews' work.
   assert.deepEqual(crewWork({ crews: 1, limited: true, failures: 1.39, work: 2.78 }, "Days"),
-    { value: "2.78 crews kept busy", note: "with every block running (1.39 failures a day) · 1 crew set" });
+    { value: "2.78 crews kept busy", note: "with every block running (1.39 failures a day)" });
   assert.equal(crewWork({ crews: 1, limited: true, failures: 0.5, work: 1 }, "Hours").value, "1 crew kept busy");
   assert.equal(crewWork({ crews: 1, limited: true }, "Days"), null); // not known
   assert.equal(crewWork({ crews: 60, limited: false, work: 2.78 }, "Days"), null); // no repair waits
   assert.equal(crewWork(null), null);
+  // What the figure takes the crews to be, said for any diagram of several blocks.
+  assert.deepEqual(crewsTaken(null, 20), { value: "No limit", note: "no block waits for another's repair" });
+  assert.deepEqual(crewsTaken({ crews: 2, limited: true, blocks: 20 }, 20), { value: "2", note: "shared by the 20 blocks" });
+  assert.deepEqual(crewsTaken({ crews: 30, limited: false, blocks: 20 }, 20), { value: "30", note: "enough that no repair waits" });
+  assert.equal(crewsTaken(null, 1), null);
 });
 
 test("a chance of no stoppage too small to write in figures says so, with its value in the title", () => {

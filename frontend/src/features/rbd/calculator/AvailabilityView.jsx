@@ -24,13 +24,14 @@ import ColumnTip from "../../../components/ui/ColumnTip.jsx";
 import Card from "../../../components/ui/Card.jsx";
 import Button from "../../../components/ui/Button.jsx";
 import MethodTag from "../../../components/MethodTag.jsx";
-import { chanceText, chanceTitle, pctOf, headline, downText, weakestLink, methodLine, noDowntimeText, simulatedWindow, windowDownUp, windowWords, startChanceText, downPerYear, plainWhy, crewWork, routeLine, runningCost, downInWindow } from "./availabilityText.js";
+import { chanceText, chanceTitle, pctOf, headline, downText, weakestLink, methodLine, noDowntimeText, simulatedWindow, windowDownUp, windowWords, startChanceText, downPerYear, plainWhy, crewWork, crewsTaken, routeLine, runningCost, downInWindow } from "./availabilityText.js";
 import { DowntimeBars, AvailabilityChart, SimulatedChart } from "./AvailabilityCharts.jsx";
 import { AnswerCard, SifAnswer, AtTimeAnswer } from "./AvailabilityAnswers.jsx";
 import { SimulationActions, QuickTag } from "./SimulationActions.jsx";
 import { beforeRow } from "./BeforeAnswer.jsx";
 import { alikeGroups } from "../../../rbdAlike.js";
 import { hasCapacity, outputAnswer } from "../../../rbdCapacity.js";
+import { voteUp } from "../../../rbdVotes.js";
 import { contractAnswers, contractRoutes } from "../../../rbdDowntimeRisk.js";
 import { meanMovesText } from "../../../rbdImportance.js";
 
@@ -209,6 +210,9 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
       && !(result.warnings || []).includes(result.common_cause.note) ? result.common_cause.note : null,
   ].filter(Boolean);
 
+  // What the figure takes the repairs to do, said beside it: nobody chose it, and it moves the answer most.
+  const taken = crewsTaken(result.repair_crews, Object.keys(result.importance || result.per_node || {}).length);
+  const crewsRow = taken && { label: "Repair crews", value: <><b>{taken.value}</b><span className="text-muted sm">{result.repair_crews ? ", " : ": "}{taken.note}</span></> };
   const work = crewWork(result.repair_crews, unit);
   const crewRow = work && { label: "Repair work coming in", value: <><b>{work.value}</b> <span className="text-muted sm">{work.note}</span></> };
   // Alike blocks moved all at once are more than one lever's gain.
@@ -227,6 +231,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
       rows={[
         { label: "Exact route", value: <>None for <b>{(result.long_run_method?.blocks || []).join(", ") || "its availability"}</b>: simulation only</> },
         beforeRow(before),
+        crewsRow,
         crewRow,
       ]}
       note={plainWhy(result.long_run_method?.reason)}
@@ -248,6 +253,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
         },
         {
           label: made ? "Availability, any output" : "Availability",
+          asked: made ? "" : voteUp(graph),
           value: (
             <span className={`${made ? "" : "rbd-answer-big "}cluster inline-flex items-baseline`}>
               <b>{pctOf(a)}</b>
@@ -265,6 +271,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           value: <>{askExact}<span className="text-muted sm"> Not worked out yet: {formatCount(exact.n_blocks)} blocks take from several seconds to a minute or so.</span></>,
         },
         beforeRow(before),
+        crewsRow,
         played?.missing && {
           label: "In the long run",
           value: <span className="text-muted">{played.missing}</span>,

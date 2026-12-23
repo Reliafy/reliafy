@@ -9,6 +9,7 @@ import { formatBound, formatCount, formatNumber } from "../format.js";
 import { intervalWords } from "../levels.js";
 import { hasCapacity } from "../rbdCapacity.js";
 import { meanMovesText } from "../rbdImportance.js";
+import { plainWhy } from "../features/rbd/calculator/availabilityText.js";
 import { alikeGroups, leversOnce, withTogether } from "../rbdAlike.js";
 import Callout from "./ui/Callout.jsx";
 import { TextInput } from "./ui/Controls.jsx";
@@ -309,7 +310,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
 
       {data?.status === "pro_required" && (
         <ProPrompt title="This diagram's effects need the simulation.">
-          {data.basis_reason}{data.basis_reason ? " " : ""}Each lever's step is simulated against the diagram as it
+          {plainWhy(data.basis_reason)}{data.basis_reason ? " " : ""}Each lever's step is simulated against the diagram as it
           is — that's part of Pro.
         </ProPrompt>
       )}

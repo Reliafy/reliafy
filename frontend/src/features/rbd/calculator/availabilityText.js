@@ -305,8 +305,16 @@ export function plainWhy(reason) {
   return said(plain).replace(/\bcomponent(s?)\b/g, "block$1").replace(/\bComponent(s?)\b/g, "Block$1");
 }
 
+// How many repair crews the figure takes there to be, for a diagram of several blocks: { value, note }. A result
+// says nothing of crews where there's no limit.
+export function crewsTaken(crews, nBlocks) {
+  if (!(Math.max(nBlocks, crews?.blocks ?? 0) > 1)) return null;
+  if (!crews) return { value: "No limit", note: "no block waits for another's repair" };
+  return { value: formatCount(crews.crews), note: crews.limited ? `shared by the ${formatCount(crews.blocks ?? nBlocks)} blocks` : "enough that no repair waits" };
+}
+
 // The answer card's crews row, where a failed block can wait for one: the repair work that comes in with
-// every block running, in crews kept busy, beside the crews there are. Null when no repair waits, or the
+// every block running, in crews kept busy. Null when no repair waits, or the
 // work isn't known.
 export function crewWork(crews, unit) {
   if (!crews?.limited || !(crews.work > 0)) return null;
@@ -314,7 +322,7 @@ export function crewWork(crews, unit) {
   const work = formatNumber(crews.work, { sig: 3 });
   return {
     value: `${work} crew${Number(work) === 1 ? "" : "s"} kept busy`,
-    note: `with every block running (${formatNumber(crews.failures, { sig: 3 })} failures${per}) · ${formatCount(crews.crews)} ${crews.crews === 1 ? "crew" : "crews"} set`,
+    note: `with every block running (${formatNumber(crews.failures, { sig: 3 })} failures${per})`,
   };
 }
 

@@ -687,7 +687,7 @@ export default function RbdCalculator({
           capMessage={capMessage}
           running={phase === "calculating"}
           onQuick={() => runCalculation(false, { quick: true })}
-          what={firstFailure ? "estimate of the time to the first failure" : "availability estimate"}
+          what={firstFailure ? "time to the first failure" : "availability"}
         />
       )}
 

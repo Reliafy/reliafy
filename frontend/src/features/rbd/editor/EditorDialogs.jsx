@@ -13,7 +13,7 @@ import RbdSaveModal from "../../../components/RbdSaveModal.jsx";
 import RbdCostsModal from "../../../components/RbdCostsModal.jsx";
 import RbdCrewsModal from "../../../components/RbdCrewsModal.jsx";
 import { BLOCK_TYPES } from "../../../components/RbdNodes.jsx";
-import { blockName, connectTargets } from "../../../rbdBuilderOps.js";
+import { blockName, connectTargets, voteFedBy } from "../../../rbdBuilderOps.js";
 import { hasCapacity } from "../../../rbdCapacity.js";
 import { treeRow } from "../../../rbdTreePlan.js";
 import ConnectToModal from "./ConnectToModal.jsx";
@@ -22,10 +22,13 @@ import { SAMPLE_SUFFIX, crewLimit, policyFields } from "./constants.js";
 export default function EditorDialogs({
   modal, setModal, nodes, edges, rbdUnit, repairable, policies, setPolicies, setRepairable, conditions, groupNames,
   treePlan, pane, modalNodeId, setModalNodeId, setNodeModel, openPlanFor, ccfCtx, setCcfCtx, labelFor, submitCcf,
-  unitIds = null, setUnitIds, togetherIds = null, setTogetherIds, knodeCtx, setKnodeCtx, submitKnode, voteUnits = null, drawnList, countCtx, setCountCtx, submitCount, loadshareCtx, setLoadshareCtx,
+  unitIds = null, setUnitIds, togetherIds = null, setTogetherIds, knodeCtx, setKnodeCtx, submitKnode, voteUnits = null, unitsAt, drawnList, countCtx, setCountCtx, submitCount, loadshareCtx, setLoadshareCtx,
   submitLoadshare, standbyCtx, setStandbyCtx, submitStandby, connectFrom, setConnectFrom, connectTo,
   setSubsystemNodeId, pickSubsystem, diagramCosts, setDiagramCosts, savedRbdId, savedRbdName, saveError, onSaveRbd,
 }) {
+  // The blocks edited together are all of a vote's units: how many there are is a number on the vote.
+  const vote = togetherIds?.length ? voteFedBy(nodes, edges, togetherIds[0]) : null;
+  const allOfVote = !!vote && unitsAt(vote.id)?.ids.length === togetherIds.length;
   return (
     <>
       {modal === "lifemodel" && (
@@ -33,6 +36,7 @@ export default function EditorDialogs({
           initial={togetherIds ? { ...nodes.find((n) => n.id === modalNodeId)?.data, label: null } : unitIds ? { ...nodes.find((n) => n.id === modalNodeId)?.data, label: "Unit" } : nodes.find((n) => n.id === modalNodeId)?.data}
           units={unitIds?.length ?? null}
           together={togetherIds?.length ?? null}
+          countAt={allOfVote ? "How many there are is set on the vote they go into: double-click it on the diagram." : ""}
           repairable={repairable}
           crews={crewLimit(policies)}
           groups={groupNames}
