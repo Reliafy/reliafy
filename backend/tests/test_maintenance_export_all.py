@@ -144,6 +144,21 @@ def test_timing_words(task, trigger, words):
     assert export_all.timing_words(task, "", trigger) == words
 
 
+def test_a_report_says_who_has_it_and_what_is_attached(m):
+    ids = build(m)
+    m.give_failure_report(ids["report"], "Alex", "Is the seal the right grade?", "2099-02-01")
+    m.note_failure_report(ids["report"], "Third this year")
+    m.attach_to_failure_report(ids["report"], "https://example.com/lab.pdf", "Lab report")
+    t = as_json(m)
+    [report] = t["failure_reports"]
+    assert (report["with_name"], report["with_note"], report["with_due"]) == (
+        "Alex", "Is the seal the right grade?", "2099-02-01")
+    assert [n["text"] for n in report["notes"]] == ["Third this year"] and report["to_look_at"] is False
+    link = next(f for f in t["files"] if f["name"] == "Lab report")
+    assert (link["on_id"], link["url"], link["on"]) == (
+        ids["report"], "https://example.com/lab.pdf", f"Failure report {report['number']}")
+
+
 def test_next_due_is_the_services_own_date(m):
     build(m)
     for row in as_json(m)["tasks"]:
@@ -191,8 +206,9 @@ def test_the_workbook_and_the_csv_hold_the_same_and_no_formulas(m):
         assert all(cell.data_type != "f" for row in wb[t.name].iter_rows() for cell in row)
         for row in file[1:]:
             assert row[0], t.name  # every row has its id
-    orders = [r[2] for r in wb["Work orders"].iter_rows(values_only=True, min_row=2)]
-    assert "'=Seal weeping" in orders
+    # A workbook's cell says it's text; a CSV's can't, so it has a ' in front.
+    assert "=Seal weeping" in [r[2] for r in wb["Work orders"].iter_rows(values_only=True, min_row=2)]
+    assert "'=Seal weeping" in z.read("csv/work_orders.csv").decode("utf-8-sig")
     raw = json.loads(z.read("json/work_orders.json"))
     assert "=Seal weeping" in [w["title"] for w in raw]
     assert "Read me.txt" in z.namelist() and "Demo" in z.read("Read me.txt").decode("utf-8-sig")
@@ -302,7 +318,7 @@ def test_the_lists_file(m, orders):
     rows = list(ws.iter_rows(values_only=True))
     assert rows[0][0] == "Id" and rows[0][-1] == "What was done" and name.startswith("Work orders closed ")
     by = {r[0]: r for r in rows[1:]}
-    assert by[orders["order"]][-1] == "repair" and by[orders["order"]][2] == "'=Seal weeping"
+    assert by[orders["order"]][-1] == "repair" and by[orders["order"]][2] == "=Seal weeping"
     out, name = order_list.write(m, "csv", kind="hand")
     assert name.endswith(".csv") and len(list(csv.reader(io.StringIO(out.read().decode("utf-8-sig"))))) > 1
 

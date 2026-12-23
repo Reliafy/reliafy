@@ -1174,8 +1174,8 @@ curl -L -H "Authorization: Bearer $TOKEN" -o maintenance.xlsx \
 - **A large workspace takes a few minutes.** The call waits up to 20 seconds; if the file isn't ready it answers
   `202` with `Retry-After`: ask again after that many seconds until it answers `200` with the file.
 - The file can be up to 15 minutes old: asking again within that time gives the same one.
-- In the workbook and the CSV, text that a spreadsheet could take for a formula has an apostrophe in front.
-  The JSON has the text exactly as it was typed.
+- In the CSV, text that a spreadsheet could take for a formula has an apostrophe in front. The workbook and
+  the JSON have the text exactly as it was typed; in the workbook it's marked as text, so it's never run.
 - A reading or fitment that was struck out is there, marked **Struck out**; a cost line or document that was
   removed isn't. Attached files are listed with their names, sizes and links, not included.
 - Needs a token with the read scope, and gives the token's owner's own workspace. In the app it's under

@@ -5,8 +5,9 @@ times as long on a table of 20,000 rows by 25 columns, so the workbook's XML is 
 here directly: text, numbers and yes/no cells, a bold heading row that stays in view,
 and nothing else. The tests open the result with openpyxl.
 
-Every text cell goes through :func:`backend.services.excel.download_cell`, so a
-spreadsheet shows it as text whatever it starts with.
+Text stays text whatever it starts with: a workbook's cell says that it is text, so "=1+1"
+is written as it is and never run. A CSV can't say so, so there it goes through
+:func:`backend.services.excel.download_cell`, which puts a ' in front.
 """
 
 from __future__ import annotations
@@ -33,7 +34,7 @@ MAX_SHEET_BYTES = 1_500_000_000
 _BATCH = 500
 #: Not allowed in XML, whatever wrote them into a note.
 _CONTROL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
-_SHEET_NAME = re.compile(r"[\[\]:*?/\\]")
+_SHEET_NAME = re.compile(r"[\[\]:*?/\\\x00-\x1f]+")
 
 _HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
 _MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -66,7 +67,7 @@ def plain(value: Any) -> Any:
 
 
 def _xml_text(text: str) -> str:
-    return escape(_CONTROL.sub("", str(download_cell(text)))[:MAX_CELL_TEXT])
+    return escape(_CONTROL.sub("", text)[:MAX_CELL_TEXT])
 
 
 def _xml_cell(value: Any, style: str = "") -> str:
@@ -102,18 +103,20 @@ class XlsxWriter:
             self._zip.close()
 
     def _sheet_name(self, name: str) -> str:
-        clean = _SHEET_NAME.sub(" ", name).strip("' ")[:31] or "Sheet"
+        """The name as Excel takes it: 31 characters at most, and each its own whatever the
+        capitals ("Readings", "Readings 2")."""
+        stem = " ".join(_SHEET_NAME.sub(" ", name).split()).strip("'")[:31] or f"Sheet {len(self._names) + 1}"
         taken = {n.lower() for n in self._names}
-        out, n = clean, 1
+        out, n = stem, 2
         while out.lower() in taken:
+            out = f"{stem[:31 - len(f' {n}')]} {n}"
             n += 1
-            out = f"{clean[:31 - len(str(n)) - 3]} ({n})"
         return out
 
     def sheet(self, name: str, headings: Sequence[str], rows: Iterable[Sequence[Any]],
               widths: Sequence[int] | None = None, wrap: bool = False) -> int:
         """One table, a heading row and then ``rows``. More rows than a sheet holds go on to
-        "<name> (2)" and so on. Returns how many rows were written."""
+        "<name> 2" and so on. Returns how many rows were written."""
         source, total = iter(rows), 0
         while True:
             written, more = self._one_sheet(name, headings, source, widths, wrap)

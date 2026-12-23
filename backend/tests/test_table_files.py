@@ -46,18 +46,19 @@ def test_a_workbook_reads_back():
     assert cells(wb["Second"]) == [["A"]]
 
 
-@pytest.mark.parametrize("text", ["=1+1", "+1+1", "-2+3", "@SUM(A1)", "\t=1", "=HYPERLINK(\"https://a.example\")"])
+@pytest.mark.parametrize("text", ["=1+1", "+1+1", "-2+3", "@SUM(A1)", "\t=1", "\r=1", "=HYPERLINK(\"https://a.example\")"])
 def test_text_is_never_a_formula(text):
     ws = book(("S", ["H"], [[text], ["-2.5"], [-2.5]]))["S"]
-    assert ws["A2"].data_type == "s" and ws["A2"].value == "'" + text
+    assert ws["A2"].data_type == "s" and ws["A2"].value == text.replace("\r", "\n")
     assert ws["A3"].value == "-2.5" and ws["A4"].value == -2.5
     out = io.BytesIO()
     write_csv(out, ["H"], [[text]])
     assert list(csv.reader(io.StringIO(out.getvalue().decode("utf-8-sig"))))[1] == ["'" + text]
 
 
-def test_a_heading_is_guarded_too():
-    assert book(("S", ["=1+1"], []))["S"]["A1"].value == "'=1+1"
+def test_a_heading_is_text_too():
+    cell = book(("S", ["=1+1"], []))["S"]["A1"]
+    assert (cell.data_type, cell.value) == ("s", "=1+1")
 
 
 def test_control_characters_and_long_text_dont_break_a_workbook():
@@ -73,7 +74,7 @@ def test_records_become_json_and_a_number_that_isnt_one_is_blank():
 def test_more_rows_than_a_sheet_holds_go_on_to_the_next(monkeypatch):
     monkeypatch.setattr(table_files, "MAX_SHEET_ROWS", 4)
     wb = book(("Readings", ["N"], ([n] for n in range(7))))
-    assert wb.sheetnames == ["Readings", "Readings (2)", "Readings (3)"]
+    assert wb.sheetnames == ["Readings", "Readings 2", "Readings 3"]
     assert [r[0] for name in wb.sheetnames for r in cells(wb[name])[1:]] == list(range(7))
     assert all(cells(wb[name])[0] == ["N"] for name in wb.sheetnames)
     monkeypatch.setattr(table_files, "MAX_SHEET_ROWS", 1000)

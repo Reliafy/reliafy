@@ -30,11 +30,10 @@ from backend.maintenance import fmea, how_often, task_season
 from backend.maintenance.core.measurements import _is_calendar, _on_event_only
 from backend.maintenance.core.errors import work_management_on
 from backend.maintenance.core.terms import OPEN_STATUSES
+from backend.maintenance.hierarchy import SEP  # a path reads as it does in the asset tree's own export
 from backend.services import time_zones
 from backend.services.table_files import MAX_CELL_TEXT, XlsxWriter, plain, write_csv
 
-#: Between the levels of a path, as the asset tree's own export writes them.
-SEP = " > "
 #: How far back a feed's daily readings go.
 FEED_DAYS = 3660
 #: Rows made between two chances for the rest of the process to run.
@@ -278,8 +277,7 @@ def _tasks(r: Reader) -> Iterator[Row]:
                    "by_use": not _is_calendar(t["unit"]), "season_text": task_season.describe(t),
                    "trigger": t.get("trigger"), "trigger_text": (trigger or {}).get("text"),
                    "next_due": view.get("next_due"), "overdue": bool(view.get("overdue")),
-                   "cost_each": (view.get("cost") or {}).get("value") if isinstance(view.get("cost"), dict)
-                   else view.get("cost"),
+                   "cost_each": (view.get("cost") or {}).get("amount"),
                    "package_id": package, "package": r.name(package),
                    "failure_mode_ids": modes, "failure_modes": [r.name(x) for x in modes],
                    "retired": bool(t.get("retired"))}
@@ -515,7 +513,9 @@ def _reports(r: Reader) -> Iterator[Row]:
     for x in r.nodes("FailureReport"):
         closed = x.get("closed") or {}
         yield {**x, "position": r.path(x.get("position_id")), "failure_mode": r.name(x.get("failure_mode_id")),
-               "closed_on": closed.get("on") if isinstance(closed, dict) else closed}
+               "closed_on": closed.get("on") if isinstance(closed, dict) else closed,
+               "with_name": (x.get("with") or {}).get("name"), "with_note": (x.get("with") or {}).get("note"),
+               "with_due": (x.get("with") or {}).get("due"), "to_look_at": bool(x.get("to_look_at"))}
 
 
 def _report_actions(r: Reader) -> Iterator[Row]:
@@ -542,10 +542,18 @@ def _files(r: Reader) -> Iterator[Row]:
         if not p.get("removed"):
             yield {"id": p["id"], "what": "photo", "name": p.get("caption"), "added_on": p.get("uploaded_on"),
                    "taken_on": p.get("taken_on"), **on(r.out(p["id"], "OF"))}
+    for x in r.nodes("FailureReport"):
+        for link in x.get("links") or []:
+            yield {**link, "what": "link", "name": link["title"], "added_on": link.get("on"),
+                   "on": f"Failure report {x['number']}", "on_kind": "failure report", "on_id": x["id"],
+                   "target_ids": [x["id"]]}
 
 
 # ---- the list ---------------------------------------------------------------------------
 
+# Names are the app's own exports' where the content is the same: the tasks table's (lsaTab.js) and
+# the RCM and FME(C)A worksheet's (fmea_sheet.py), so a sheet from either reads the same.
+_FMEA_NAMES = {"cause": "Cause", "detection_method": "Detection method"}
 _ID = ("Id", "id")
 _ORDER = (("Work order", "number"), ("Work order id", "work_order_id"))
 _POSITION = (("Position", "position"), ("Position id", "position_id"))
@@ -577,18 +585,19 @@ TABLES: tuple[Table, ...] = (
     Table("Stored items", "stored_items", "Which item was kept at which place, from when to when.", (
         _ID, ("Item", "item"), ("Serial", "serial"), ("Item id", "item_id"), ("Location", "location"),
         ("Location id", "location_id"), ("From", "from"), ("To", "to")), _placements),
-    Table("Tasks", "tasks", "Maintenance tasks: when each is done, in words (Timing) and as its parts.", (
-        _ID, ("Task", "name"), *SUBJECT, ("Timing", "timing"), ("Every", "interval"), ("Unit", "unit"),
+    Table("Tasks", "tasks", "Maintenance tasks: when each is done, in words (Interval) and as its parts.", (
+        _ID, ("Task", "name"), *SUBJECT, ("Interval", "timing"), ("Every", "interval"), ("Unit", "unit"),
         ("Rule", "rule"), ("Or every", "also_interval"), ("Or unit", "also_unit"), ("Season", "season_text"),
         ("Season data", "season"), ("Except", "excluding"), ("Trigger", "trigger_text"), ("Trigger data", "trigger"),
         ("By use", "by_use"), ("Point id", "point_id"), ("Start", "start"), ("Last done", "last_done"),
         ("Last done at reading", "last_done_reading"), ("Next due", "next_due"), ("Overdue", "overdue"),
         ("Package", "package"), ("Package id", "package_id"), ("Kind", "outcome"), ("Source", "source"),
         ("Reference", "reference"), ("Trade", "trade"), ("Instructions", "instructions"), ("Checklist", "checklist"),
-        ("Needs", "resources"), ("Failure modes", "failure_modes"), ("Failure mode ids", "failure_mode_ids"),
+        ("Cost each time", "cost_each"), ("Needs", "resources"), ("Failure mode", "failure_modes"),
+        ("Failure mode ids", "failure_mode_ids"),
         *_RETIRED), _tasks),
     Table("Packages", "packages", "Work packages: tasks done together on one visit.", (
-        _ID, ("Package", "name"), *SUBJECT, ("Timing", "timing_text"), ("Counted from", "timing"), ("Every", "every"),
+        _ID, ("Package", "name"), *SUBJECT, ("Interval", "timing_text"), ("Counted from", "timing"), ("Every", "every"),
         ("Unit", "unit"), ("Pattern", "pattern"), ("First visit", "anchor"), ("Season", "season_text"),
         ("Tolerance", "tolerance"), ("Next visit", "next_visit"), ("On top of", "parent"),
         ("On top of id", "parent_id"), ("Trade", "trade"), ("Notes", "notes"), ("Paused", "paused"),
@@ -620,7 +629,7 @@ TABLES: tuple[Table, ...] = (
         ("Note", "note")), _labour, True),
     Table("Parts used", "parts_used", "Parts used on work orders.", (
         _ID, *_ORDER, ("Part", "part"), ("Part number", "part_number"), ("Part id", "part_id"),
-        ("Quantity", "quantity"), ("Unit cost", "unit_cost"), ("Cost", "cost"), ("Note", "note")), _part_uses, True),
+        ("Quantity", "quantity"), ("Cost each", "unit_cost"), ("Cost", "cost"), ("Note", "note")), _part_uses, True),
     Table("Other costs", "other_costs", "Anything else a work order cost.", (
         _ID, *_ORDER, ("Description", "description"), ("Amount", "amount")), _costs, True),
     Table("Consumables used", "consumables_used", "Consumables added at a position.", (
@@ -638,7 +647,7 @@ TABLES: tuple[Table, ...] = (
         _readings),
     Table("Parts", "parts", "The parts catalogue.", (
         _ID, ("Part number", "part_number"), ("Name", "name"), ("Manufacturer", "manufacturer"), ("Unit", "unit"),
-        ("Unit cost", "unit_cost"), ("Item class", "item_class"), ("Item class id", "item_class_id"),
+        ("Cost each", "unit_cost"), ("Item class", "item_class"), ("Item class id", "item_class_id"),
         ("Lead time (days)", "lead_time_days"), ("Repairable", "repairable"),
         ("Superseded by", "superseded_by_name"), ("Superseded by id", "superseded_by"), ("Notes", "notes"),
         ("Created", "created"), *_RETIRED), _parts),
@@ -649,34 +658,39 @@ TABLES: tuple[Table, ...] = (
     Table("Stock moves", "stock_moves", "The last 200 changes to each part's stock at each place.", (
         ("Stock id", "stock_id"), ("Part", "part"), ("Location", "location"), ("On", "on"), ("Change", "delta"),
         ("Reason", "reason"), *_ORDER), _stock_moves),
-    Table("Parts lists", "parts_lists", "The parts listed for each position.", (
+    Table("Position parts", "position_parts", "The parts listed for each position.", (
         _ID, *_POSITION, ("Part", "part"), ("Part id", "part_id"), ("Role", "role"), ("Quantity", "quantity"),
         ("Critical", "critical"), ("Keep at least", "min_on_hand"), ("Notes", "notes")), _parts_lists),
     Table("Functions", "functions", "What each position is there to do.", (
-        _ID, *_POSITION, ("Function", "text"), ("Standard", "standard"), ("Notes", "notes")), _functions),
+        _ID, *_POSITION, ("Function", "text"), ("Performance standard", "standard"), ("Function notes", "notes")),
+        _functions),
     Table("Functional failures", "functional_failures", "The ways each function can be lost.", (
         _ID, ("Functional failure", "text"), ("Function", "function"), ("Function id", "function_id"),
-        ("Standard breached", "standard"), ("Standard id", "standard_id"), ("Results from ids", "caused_by_ids"),
-        ("Notes", "notes")), _functional_failures),
+        ("Performance standard", "standard"), ("Standard id", "standard_id"), ("Caused by ids", "caused_by_ids"),
+        ("Functional failure notes", "notes")), _functional_failures),
     Table("Failure modes", "failure_modes", "Failure modes, with what was decided for each and why.", (
         _ID, *_POSITION, ("Failure mode", "text"), ("Function", "function_text"), ("Function id", "function_id"),
         ("Functional failure", "functional_failure"), ("Functional failure id", "functional_failure_id"),
         ("Hidden", "hidden"), ("Consequence", "consequence"), ("Effects", "effects"), ("Decision", "decision"),
-        ("Action when it fails", "task_note"), ("Decision data", "decision_data"), ("Tasks", "tasks"),
-        ("Task ids", "task_ids"), *((fmea.LABELS[k], k) for k in fmea.FIELDS), ("Notes", "notes"),
+        ("Run-to-failure basis", "rtf_basis"), ("On found", "on_found"), ("Action when it fails", "task_note"),
+        ("Decision data", "decision_data"), ("Task", "tasks"), ("Task ids", "task_ids"),
+        *((_FMEA_NAMES.get(k, fmea.LABELS[k]), k) for k in fmea.FIELDS), ("Failure mode notes", "notes"),
         ("Merged into", "merged_into"), *_RETIRED), _failure_modes),
     Table("Failure reports", "failure_reports", "Reports of failures and what came of them.", (
         _ID, ("Number", "number"), ("Title", "title"), ("Status", "status"), ("Occurred", "occurred_on"),
         ("Reported", "filed_on"), ("Found by", "found_by"), *_POSITION, ("Item", "item_name"),
         ("Serial", "item_serial"), ("Item id", "item_id"), ("Failure mode", "failure_mode"),
         ("Failure mode id", "failure_mode_id"), ("Consequence", "consequence"), ("Description", "description"),
-        ("Investigation", "investigation"), ("Check", "verification"), ("No fault found", "no_fault_found"),
+        ("Something to look at", "to_look_at"), ("With", "with_name"), ("Asked", "with_note"),
+        ("Answer due", "with_due"), ("Notes", "notes"), ("Attached", "links"), ("Investigation", "investigation"),
+        ("Planned check", "check"), ("Check", "verification"), ("Earlier checks", "earlier_checks"),
+        ("No fault found", "no_fault_found"),
         ("Closed on", "closed_on"), ("Closing", "closed"), ("Rejected", "rejected"), ("Reference", "reference")),
         _reports),
     Table("Report actions", "report_actions", "The corrective actions on failure reports.", (
         _ID, ("Report", "report_number"), ("Report id", "report_id"), ("Action", "what"), ("Owner", "owner"),
-        ("Due", "due"), ("Status", "status"), ("Done on", "done_on"), ("Work order id", "work_order_id"),
-        ("Work order elsewhere", "work_order_ref")), _report_actions),
+        ("Due", "due"), ("Status", "status"), ("Done on", "done_on"), ("What was done", "done_note"),
+        ("Work order id", "work_order_id"), ("Work order elsewhere", "work_order_ref")), _report_actions),
     Table("Files", "files", "The documents, photos and links attached (the files aren't in here).", (
         _ID, ("What", "what"), ("Name", "name"), ("File", "file_name"), ("Kind", "kind"), ("Address", "url"),
         ("Size (bytes)", "size"), ("SHA-256", "sha256"), ("Added", "added_on"), ("Taken", "taken_on"), *SUBJECT,
@@ -720,8 +734,8 @@ def _readme(m, workspace: str, counts: list[tuple[Table, int]]) -> list[tuple[st
                 "Columns ending in id point at a row of another table."),
         ("Dates", f"Year-month-day, in the workspace's time zone ({zone})."),
         ("Retired, struck out", "Kept and marked. What was removed (a document, a line of cost) is left out."),
-        ("Leading '", "Text that starts with = + - or @ has a ' put before it, so a spreadsheet shows it as text. "
-                      "The JSON files have it as it was written."),
+        ("Leading '", "In the CSV files, text that starts with = + - or @ has a ' put before it, so a spreadsheet "
+                      "shows it as text. The workbook and the JSON files have it as it was written."),
         ("Long text", f"An Excel cell holds {MAX_CELL_TEXT:,} characters; anything longer is cut there. "
                       "The CSV and JSON files have all of it."),
         ("While it was made", "People can keep working while this is made, so a change from that minute may be on "
