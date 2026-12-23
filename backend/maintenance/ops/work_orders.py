@@ -105,6 +105,7 @@ class WorkOrderOps:
             "on": opened or self.today(),
         } | ({"trade": trade} if trade else {})
           | ({"round": self._round(node["id"])} if include_positions else {}))
+        self._copy_needs(wid, [task] if task else [])
         return self.work_order(wid)
 
     def generate(self, horizon_days: int = 30, location_id: str | None = None) -> dict:

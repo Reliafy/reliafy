@@ -1160,6 +1160,7 @@ Events (all new; no existing event changed meaning or shape, and
 | `work_order.task_released` | id, task_id, reason, on, visit_on | `FOR` removed, `released`, the task's `owed_from` |
 | `service.stopped` | id (a position or an item), from, until?, reason, on, by? | `out_of_service`, a `service_history` entry |
 | `service.resumed` | id, on, by? | `out_of_service` cleared, the entry's `ended` |
+| `work_order.needs_copied` | id, on, tasks (see "What a job needs") | `needs` on the work order |
 | `work_order.line_marked` | id, task_id, state (todo, done, not_done, problem), reason?, finding?, on | the task line's `done` and `mark` {state, reason?, finding?, on} (replaced each time; todo and done clear it) |
 
 Projectors write only through `put_node`, `patch_node`, `put_edge` and
@@ -1252,6 +1253,31 @@ how. Each task carries its LSA record: what doing it needs.
   out and counted).
 - **Copies.** Copying a position copies its tasks' records, less the tools'
   `point_id` (the copy has no points yet).
+
+### What a job needs: copied when it's raised
+
+The person doing the work reads the work order, not the task. So a work order
+keeps a copy of what its tasks need as they were when it was raised
+(`backend/maintenance/job_needs.py`, Dec 2026).
+
+- **One new event**, right after `work_order.opened` (from a task),
+  `work_order.package_opened` or `work_order.package_lines_added` (only the
+  lines added): `work_order.needs_copied {id, on, tasks}`. The events before it
+  keep their shape. Each of `tasks` is `{task_id, name, why, permits?,
+  isolation?, access_equipment?, downtime_hours?, labour?, tools?, spares?,
+  consumables?, trade?, method?, duration_hours?}`; a key left out is none.
+  `why` is `{source, reference, outcome, failure_modes: [{id, text, hidden,
+  consequence, consequence_text}]}`. The projector keeps them on the work order
+  as `needs`, a later entry for the same task replacing the one before.
+- **Changing the task later doesn't change the copy.** While the job is open,
+  a read adds `task_now {permits, isolation}` to an entry when the task's own
+  have changed since, so nobody works to an old permit without knowing.
+- **Read** as `work_order().needs`: `tasks` (one per task, in line order, with
+  `copied` and `copied_on`), `together` (the lot added up, as
+  `lsa_rollup`) and `copied` (true when every entry is a copy). `null` for a
+  job raised from no task.
+- **Older jobs** have no such event: the read gives the task as it is now,
+  with `copied: false`, open and finished ones alike.
 
 ## Parts taken from stock on a job, and put back
 
