@@ -1590,6 +1590,9 @@ never its address or secret); nothing over the API can change them.
 | `proposal.decided` | Someone accepted or rejected it. |
 | `test` | You pressed **Send a test**. |
 
+Issuing a draft of changes to a plan sends one for each work order it opens or cancels. Bringing in a sheet of
+past work sends none.
+
 Every body has the same outside, and the record in `data`:
 
 ```json

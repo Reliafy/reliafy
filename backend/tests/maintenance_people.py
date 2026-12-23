@@ -79,10 +79,18 @@ def params(path: str) -> list[str]:
     return re.findall(r"\{(\w+)[^}]*\}", path)
 
 
-def ask(client, method: str, path: str, ids: dict, headers: dict, **kw):
-    """One route asked with the ids of what was seeded in its path, and an empty body for a change."""
+def filled(path: str, ids: dict) -> str:
+    """A route's address with the ids of what was seeded in it. A visit's target is the package's."""
+    if path.startswith(f"{M}/visits/"):
+        ids = ids | {"target_id": ids.get("package_id")}
     for name in params(path):
         path = path.replace("{" + name + "}", str(ids.get(name, "nope")))
+    return path
+
+
+def ask(client, method: str, path: str, ids: dict, headers: dict, **kw):
+    """One route asked with the ids of what was seeded in its path, and an empty body for a change."""
+    path = filled(path, ids)
     return client.request(method, path, headers=headers, **({} if method in ("GET", "HEAD") else {"json": {}}), **kw)
 
 
@@ -136,6 +144,10 @@ def seed(m) -> dict:
     hours = m.add_point(motor, f"{MARK} hours", "counter", "hours")["id"]
     m.record_reading(hours, 900, "2026-01-01")
     m.replace_meter(hours, 0, 950, "2026-01-15")
+    plan = m.create_plan(plant, name=f"{MARK} plan", owner=f"{MARK} planner")["id"]
+    m.mark_plan_version(plan, f"{MARK} as it was")
+    draft = m.open_draft(f"{MARK} changes", [{"do": "tasks.update", "args": {"task_id": inspect, "interval": 3,
+                                                                              "unit": "months"}}], plan, f"{MARK} why")["id"]
     profile = m.save_import_profile(f"{MARK} mapping", "work_orders", {"title": f"{MARK} text"})["id"]
     return {"location_id": site, "position_id": pump, "item_id": item, "manufacturer_id": maker, "class_id": klass,
             "item_class_id": klass, "part_id": part, "child_id": child, "listing_id": listing,
@@ -144,6 +156,6 @@ def seed(m) -> dict:
             "work_order_id": order, "package_id": package, "point_id": point, "reading_id": reading,
             "report_id": report, "action_id": action, "group_id": group, "interface_id": interface,
             "condition_id": condition, "document_id": document, "product_id": product, "channel_id": channel,
-            "profile_id": profile, "fitment_id": m.current_fitment(pump)["id"], "node_id": pump, "target_id": pump, "root_id": plant,
+            "profile_id": profile, "plan_id": plan, "draft_id": draft, "subject_id": pump, "fitment_id": m.current_fitment(pump)["id"], "node_id": pump, "target_id": pump, "root_id": plant,
             "within": plant, "of": plant, "cause_id": mode, "kind": "position", "id": pump, "about_id": pump,
             "other_part_id": child, "parent_id": plant, "position_ids": pump}

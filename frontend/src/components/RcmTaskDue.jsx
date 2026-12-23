@@ -4,7 +4,7 @@ import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { dueText, startWhy } from "../taskStart.js";
 import LastWork from "./LastWork.jsx";
 import { workspaceToday } from "../workspaceDate.js";
-import { countsExample, planOf } from "../countsFrom.js";
+import { COUNTS_WORDS, countsExample, planOf } from "../countsFrom.js";
 import CountsFrom, { LaterNote } from "./CountsFrom.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import { InlineError } from "./ui/Callout.jsx";
@@ -37,13 +37,15 @@ export default function RcmTaskDue({ task: light, can, busy, onSave, onCounts = 
 
 function CountsRow({ task, can, busy, onCounts }) {
   const now = task.counts_from;
-  if (!now || (task.rule && !now.package) || (!can && now.choice)) return null;
+  if (!now || (task.rule && !now.package)) return null;
+  // Someone who may only read it is told which it is.
+  const why = !now.choice ? now.why : can ? "" : `${COUNTS_WORDS[now.value]}.`;
   return (
     <>
-      <CountsFrom value={now.value} follows={now.package} why={now.choice ? "" : now.why} disabled={busy} onChange={(v) => v !== now.value && onCounts(v)}
+      <CountsFrom value={now.value} follows={now.package} why={why} disabled={busy} onChange={(v) => v !== now.value && onCounts(v)}
                   example={countsExample({ value: now.value, every: task.interval, unit: task.unit, plan: planOf(task), today: workspaceToday(),
                     law: task.source === "statutory" })} />
-      <LaterNote later={now.later} disabled={busy} onChoose={() => onCounts("done")} />
+      {can && <LaterNote later={now.later} disabled={busy} onChoose={() => onCounts("done")} />}
     </>
   );
 }

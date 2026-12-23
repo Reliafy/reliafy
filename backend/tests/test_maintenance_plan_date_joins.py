@@ -175,13 +175,6 @@ def test_old_history_leaves_the_plan_as_it_is(m, clock):  # noqa: F811
     _same_after_rebuild(m)
 
 
-# ---- in a draft of changes -----------------------------------------------------------------------------
-
-def _counted_from_done(x):
-    return [{"do": "tasks.update", "args": {"task_id": x["inspect"], "counts_from": "done"}},
-            {"do": "packages.update", "args": {"package_id": x["service"], "timing": "from_last_visit"}}]
-
-
 # ---- out of a package ------------------------------------------------------------------------------
 
 def _visit_done(m, clock, x, day):  # noqa: F811
@@ -228,6 +221,13 @@ def test_a_task_out_of_a_restarted_package_keeps_the_restart(m, x, clock, timing
     assert m._get(wo, "WorkOrder")["restarted"] == restarted == [{"kind": "task", "id": x["inspect"]},
                                                                  {"kind": "package", "id": x["service"]}]
     _same_after_rebuild(m)
+
+
+# ---- in a draft of changes -----------------------------------------------------------------------------
+
+def _counted_from_done(x):
+    return [{"do": "tasks.update", "args": {"task_id": x["inspect"], "counts_from": "done"}},
+            {"do": "packages.update", "args": {"package_id": x["service"], "timing": "from_last_visit"}}]
 
 
 def test_a_draft_changes_what_the_next_one_counts_from(m, x, clock):  # noqa: F811

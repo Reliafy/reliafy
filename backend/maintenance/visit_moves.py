@@ -50,7 +50,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from backend.maintenance.core.dates_costs import _flag_value, date_text
-from backend.maintenance.core.errors import Invalid, NotFound, work_management_on
+from backend.maintenance.core.errors import Invalid, NotFound, work_management_on, work_orders_off
 from backend.maintenance.core.helpers import _day, _number, _text
 from backend.maintenance.core.limits import MAX_AMOUNT
 from backend.maintenance.core.measurements import (
@@ -1051,7 +1051,7 @@ class VisitMoveOps:
         skipped too: {count, first, last, after: the next one then}), law: [{id, name, reference}],
         work_order, started, settings (visit_settings)}."""
         if not work_management_on(self):
-            return {"can": False, "why": "Work orders are off in this workspace, so there are no visits to move."}
+            return {"can": False, "why": str(work_orders_off(self))}
         try:
             visit = self._visit_at(target_id)
         except Invalid as err:

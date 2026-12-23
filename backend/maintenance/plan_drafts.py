@@ -537,7 +537,7 @@ class PlanDraftOps:
                 out.pop(wid, None)
             elif choice in ("update", "leave"):
                 # With whether it was started then: work begun since isn't changed under anybody.
-                out[wid] = {"choice": choice, "started": bool(_plan_jobs.why_started(self, wo))}
+                out[wid] = {"choice": choice, "started": bool(self._job_started(wo))}
             else:
                 raise Invalid('A job is "update" (take this draft\'s changes) or "leave" (as it is).')
         return out

@@ -109,6 +109,37 @@ def test_off_reaches_the_repair_jobs_lines_restarts_owed_visits_and_old_work(sto
     assert shown() == (1, True, 1)
 
 
+def test_off_refuses_a_moved_visit_and_keeps_the_setting_the_plan_and_its_drafts(store):
+    """Defer and Skip are the visits': refused, in a draft too. What the next one counts from, a plan and a
+    draft of changes are the plan's: they work, and leave the hidden work orders alone."""
+    m = _m(store)
+    ids = _plant(m)
+    job = m.open_work_order(None, None, "preventive", ids["seal"])["id"]
+    draft = m.open_draft("Seal less often", [
+        {"do": "tasks.retire", "args": {"task_id": ids["seal"], "reason": "Monitored"}},
+        {"do": "tasks.update", "args": {"task_id": ids["oil"], "instructions": "Use grade 46"}}])["id"]
+    assert [j["id"] for j in m.preview_draft(draft)["jobs"]] == [job]
+    m.set_work_orders(False)
+    off = "turned off in this workspace.*back on in Settings"
+    for target in (ids["seal"], ids["package"], job):
+        assert m.visit(target)["can"] is False
+        for move in (lambda t: m.defer_visit(t, "2027-01-15", "Shut"), lambda t: m.skip_visit(t, "Shut"), m.put_visit_back):
+            with pytest.raises(WorkManagementOff, match=off):
+                move(target)
+    for do, args in (("visits.defer", {"target_id": ids["seal"], "to": "2027-01-15", "reason": "Shut"}),
+                     ("visits.skip", {"target_id": ids["package"], "reason": "Shut"}),
+                     ("work_orders.open", {"position_id": ids["pump"], "title": "Leak"})):
+        with pytest.raises(Invalid, match=off):
+            m.open_draft("Moves a visit", [{"do": do, "args": args}])
+    assert m.set_task_counts_from(ids["seal"], "plan")["counts_from"]["value"] == "plan"
+    page = m.plan_page(ids["pump"])
+    assert page["year"]["jobs"] and all(p["open_work_order"] is None for p in page["packages"])
+    seen = m.preview_draft(draft)
+    assert seen["jobs"] == [] and m.issue_draft(draft)["status"] == "issued"
+    assert store.node(m.org, ids["seal"]).get("retired")
+    assert [store.node(m.org, x)["status"] for x in (job, ids["order"])] == ["open", "open"]
+
+
 def test_on_again_loses_nothing(store):
     m = _m(store)
     ids = _plant(m)

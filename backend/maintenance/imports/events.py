@@ -59,9 +59,9 @@ PROJECTORS = {"import.applied": _import_applied, "external_id.set": _external_id
 
 
 def brief(events: list[dict]) -> list[dict]:
-    """A log's events for reading: a sheet's says how many it holds, not all of them."""
+    """A log's events for reading: a sheet's, or an issued draft's, says how many it holds, not all of them."""
     return [{**e, "payload": {**e["payload"], "events": len(e["payload"]["events"])}}
-            if e["type"] == "import.applied" else e for e in events]
+            if e["type"] in ("import.applied", "plan_draft.issued") else e for e in events]
 
 
 def external_of(p: dict) -> dict:

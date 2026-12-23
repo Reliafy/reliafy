@@ -17,7 +17,7 @@ from backend.maintenance.access import (
 from backend.maintenance.service import Maintenance
 from backend.services.access import FROZEN_MSG, MEMBER_PRO_MSG, get_access
 from backend.tests.maintenance_people import (
-    ENDED, FREE, LAPSED, LISTED, M, MARK, MEMBER_FREE, MEMBER_PRO, OPERATOR, OWNER, PRO, ask, deployment, params, routes,
+    ENDED, FREE, LAPSED, LISTED, M, MARK, MEMBER_FREE, MEMBER_PRO, OPERATOR, OWNER, PRO, ask, deployment, filled, routes,
     seed, user_of,
 )
 
@@ -425,6 +425,21 @@ def test_every_route_with_the_setting_off(off, uid, team, expected):
     _walk(off, uid, team, expected)
 
 
+@pytest.mark.parametrize("uid,team,may", [(PRO, None, True), (ENDED, None, False), (OWNER, "t-live", True),
+                                          (MEMBER_FREE, "t-live", False), (LAPSED, "t-frozen", False)])
+def test_the_plan_pages_offer_changes_to_those_who_may_make_them(on, uid, team, may):
+    """The plan's pages, its drafts and what a task counts from: read by whoever may read, changed by whoever may."""
+    ids = _had_pro(on, f"team:{team}" if team else uid, uid)
+    headers, c = on["as_"](uid, team), on["client"]
+    for path in ("plans", f"plans/on/{ids['position_id']}", f"plan-drafts/{ids['draft_id']}"):
+        assert c.get(f"{M}/{path}", headers=headers).json()["can_edit"] is may, path
+    changes = [("PATCH", f"tasks/{ids['task_id']}", {"counts_from": "plan"}),
+               ("POST", f"visits/{ids['package_id']}/defer", {"to": "2099-01-01", "reason": "Shut"}),
+               ("POST", f"plan-drafts/{ids['draft_id']}/issue", {})]
+    got = [c.request(method, f"{M}/{path}", json=body, headers=headers) for method, path, body in changes]
+    assert all((r.status_code == 402) is not may for r in got), [r.text for r in got]
+
+
 # ---- another workspace's records -------------------------------------------------------------------
 
 @pytest.mark.parametrize("uid,team", [(PRO, None), (MEMBER_PRO, None), (OPERATOR, None), (PRO, "t-live"),
@@ -444,9 +459,7 @@ def test_no_route_answers_with_another_workspaces_records(on, uid, team, monkeyp
     headers = on["as_"](uid, team)
     wrong = []
     for route in routes(on["app"]):
-        path = route.path
-        for name in params(path):
-            path = path.replace("{" + name + "}", str(ids.get(name, "nope")))
+        path = filled(route.path, ids)
         query = {q.alias: str(ids[q.alias]) for q in route.dependant.query_params if q.alias in ids}
         for method in sorted(route.methods - {"HEAD"}):
             body = {} if method == "GET" else {"json": {k: v for k, v in ids.items() if k.endswith("_id")}}

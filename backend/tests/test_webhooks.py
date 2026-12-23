@@ -14,7 +14,7 @@ import mongomock
 import pytest
 
 from backend.maintenance import runtime as maintenance_runtime
-from backend.maintenance import webhook_events, webhook_runner
+from backend.maintenance import importer, webhook_events, webhook_runner
 from backend.maintenance.service import PROJECTORS, Maintenance
 from backend.maintenance.store import GraphStore, MongoEventLog
 from backend.services import outbound, webhooks
@@ -251,6 +251,39 @@ def test_a_device_change_is_the_events_inside_it_once(db, m, receiver):
     events = webhook_events.of_logged({"seq": 5, "id": "logged-1", "type": "op.applied", "at": "t", "payload": op})
     again = webhook_events.of_logged({"seq": 6, "id": "logged-2", "type": "op.applied", "at": "t", "payload": op})
     assert [e["type"] for e in events] == ["work_order.opened"] and events[0]["id"] == again[0]["id"]
+
+
+def test_an_issued_draft_sends_what_it_did_each_once(db, m, receiver):
+    """A draft that opens one job and leaves nothing on another: two messages, the same ids when read again."""
+    pump = m.create_position("Pump")["id"]
+    old, kept = (m.create_task(pump, name, 6, "months")["id"] for name in ("Check vibration", "Grease"))
+    wo = m.open_work_order(None, None, "preventive", old)
+    draft = m.open_draft("No more vibration checks", changes=[
+        {"do": "tasks.retire", "args": {"task_id": old, "reason": "Monitored"}},
+        {"do": "tasks.update", "args": {"task_id": kept, "interval": 3, "unit": "months"}},
+        {"do": "work_orders.open", "args": {"position_id": pump, "title": "Fit the monitor"}}])
+    hook(db, m)
+    m.preview_draft(draft["id"])
+    webhook_runner.run(db, m.s, ORG)
+    assert receiver.sent == []  # nothing has happened yet
+    m.issue_draft(draft["id"])
+    webhook_runner.run(db, m.s, ORG)
+    webhook_runner.run(db, m.s, ORG)
+    said = {s["json"]["type"]: s["json"] for s in receiver.sent}
+    assert sorted(receiver.types()) == ["work_order.cancelled", "work_order.opened"]
+    assert said["work_order.cancelled"]["data"]["work_order"]["number"] == wo["number"]
+    assert said["work_order.opened"]["data"]["work_order"]["title"] == "Fit the monitor"
+    logged = next(e for e in m.s.events(ORG, 50) if e["type"] == "plan_draft.issued")
+    assert [e["id"] for e in webhook_events.of_logged(logged)] == receiver.ids()
+
+
+def test_history_brought_in_sends_nothing(db, m, receiver):
+    pump = m.create_position("Pump")["id"]
+    hook(db, m)
+    importer.run(m, [{"position": "Pump", "title": f"Job {year}", "closed": f"{year}-06-05"} for year in (2023, 2024, 2025)],
+                 kind="work_orders")
+    webhook_runner.run(db, m.s, ORG)
+    assert receiver.sent == [] and len(m.s.inn(ORG, pump, "ON")) == 3
 
 
 def test_only_the_events_asked_for(db, m, receiver):

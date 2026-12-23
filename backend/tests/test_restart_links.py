@@ -272,6 +272,30 @@ def test_a_replaced_seal_is_left_off_the_visit_a_month_later(m, today):
     _same_after_rebuild(m)
 
 
+def test_its_own_job_is_put_off_or_skipped_and_the_law_is_asked_about(m, today):
+    x = _seal(m)
+    m.update_task(x["change"], source="statutory", reference="AS 1851")
+    _visit_done(m, today, x, "2026-12-23")
+    wo, action, _ = _breakdown(m, today, x)
+    m.close_work_order(wo["id"], [action])
+    _visit_done(m, today, x, "2027-12-23")
+    today.set("2028-11-10")
+    seen = m.visit(x["change"])
+    assert (seen["due"], [t["name"] for t in seen["law"]]) == ("2028-11-23", ["Replace seal"])
+    for move in (lambda **k: m.defer_visit(x["change"], "2028-12-01", "No crane", **k),
+                 lambda **k: m.skip_visit(x["change"], "Seal looks good", **k)):
+        with pytest.raises(Invalid, match=r"law, regulation or standard requires this: Replace seal \(AS 1851\)"):
+            move()
+    m.defer_visit(x["change"], "2028-12-01", "No crane", legal_ok=True)
+    assert _due(m, x["change"]) == "2028-12-01"
+    assert _visits(m, x, 1) == [("2028-12-23", False)]
+    m.put_visit_back(x["change"])
+    m.skip_visit(x["change"], "Seal looks good", legal_ok=True)
+    # Not on a job of its own any more: the visits have it again, from the next one.
+    assert _due(m, x["change"]) == "2028-12-23" and _visits(m, x, 1) == [("2028-12-23", True)]
+    _same_after_rebuild(m)
+
+
 def test_a_window_of_30_days_lets_the_seal_wait(m, today):
     x = _seal(m, tolerance=30)
     _visit_done(m, today, x, "2026-12-23")

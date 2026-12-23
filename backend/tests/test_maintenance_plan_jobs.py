@@ -91,7 +91,7 @@ def test_a_started_job_is_left_as_it_is_and_says_so(m):
     before = _wo(m, p["job"])
     d = m.open_draft("Second issue", _changes(p))
     [job] = m.preview_draft(d["id"])["jobs"]
-    assert (job["started"], job["default"], job["choice"]) == ("in progress", "leave", "leave")
+    assert (job["started"], job["default"], job["choice"]) == ("it's in progress", "leave", "leave")
     assert m.issue_draft(d["id"])["result"]["jobs"][0]["did"] == "left"
     after = _wo(m, p["job"])
     [note] = after.pop("plan_changes")
@@ -104,10 +104,10 @@ def test_a_ticked_line_or_booked_time_means_started(m):
     p = _visit(m)
     m.check_item(p["job"], 0, True)
     d = m.open_draft("Second issue", _changes(p))
-    assert m.preview_draft(d["id"])["jobs"][0]["started"] == "a line on it is answered"
+    assert m.preview_draft(d["id"])["jobs"][0]["started"] == "1 line is ticked"
     m.log_labour(p["own"], 1, "Sam")
     d2 = m.open_draft("Words", [{"do": "tasks.update", "args": {"task_id": p["alone"], "instructions": "Both ends"}}])
-    assert m.preview_draft(d2["id"])["jobs"][0]["started"] == "work is booked to it"
+    assert m.preview_draft(d2["id"])["jobs"][0]["started"] == "labour is recorded on it"
 
 
 def test_the_author_may_choose_the_other_for_a_job(m):

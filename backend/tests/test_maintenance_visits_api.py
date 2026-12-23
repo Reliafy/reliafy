@@ -141,8 +141,9 @@ def test_work_orders_off_has_no_visits_to_move(api, monkeypatch):  # noqa: F811
     _, tid = _pump(c)
     monkeypatch.setattr(config, "WORK_MANAGEMENT", False)
     seen = c.get(f"{M}/visits/{tid}").json()
-    assert seen["can"] is False and "Work orders are off" in seen["why"]
-    assert c.post(f"{M}/visits/{tid}/skip", json={"reason": "x"}).status_code in (403, 404, 409)
+    refused = c.post(f"{M}/visits/{tid}/skip", json={"reason": "x"})
+    assert refused.status_code == 409 and seen == {"can": False, "why": refused.json()["detail"]}
+    assert seen["why"].startswith("Work management is turned off")
 
 
 @pytest.mark.usefixtures("mcp_on")

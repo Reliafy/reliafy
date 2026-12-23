@@ -7,9 +7,11 @@ enough in it to raise a ticket without a second call. Everything here only
 reads.
 
 One logged event can be several webhook events: an alarm is the work order it
-opened and the alarm itself, and a change made on a phone (``op.applied``) holds
-the events it made. Each has an id of its own that never changes, however many
-times it's worked out, so a receiver can drop a repeat by it.
+opened and the alarm itself; a change made on a phone (``op.applied``) and an
+issued draft of a plan (``plan_draft.issued``) hold the events they made. Each has
+an id of its own that never changes, however many times it's worked out, so a
+receiver can drop a repeat by it. A sheet brought in (``import.applied``) is
+history from another system, not something that has just happened: it sends none.
 """
 
 from __future__ import annotations
@@ -30,6 +32,9 @@ EVENT_TYPES = {
 TEST_TYPE = "test"
 #: The log's own types for work orders opened by hand or from a task, and by a work package.
 _OPENED = ("work_order.opened", "work_order.package_opened")
+#: The log's events that hold others, and what names each once, however often it's logged: a phone
+#: may send its change again, and two people may issue one draft at the same moment (the first counts).
+_HOLDS = {"op.applied": "op_id", "plan_draft.issued": "draft_id"}
 MAX_LINES = 100   # of a work package's tasks, in a body
 MAX_TEXT = 4000   # characters of notes and instructions, in a body
 
@@ -37,12 +42,12 @@ MAX_TEXT = 4000   # characters of notes and instructions, in a body
 def of_logged(e: dict) -> list[dict]:
     """The webhook events a logged event is: ``[{id, type, at, payload}]``, in the
     order they're sent. Empty when it's nothing an endpoint can ask for."""
-    if e["type"] != "op.applied":
+    if e["type"] not in _HOLDS:
         return _of_one(str(e["id"]), e["type"], e["at"], e["payload"])
     out = []
-    op_id = str(e["payload"].get("op_id") or e["id"])
+    whole = str(e["payload"].get(_HOLDS[e["type"]]) or e["id"])
     for n, inner in enumerate(e["payload"].get("events") or []):
-        out += _of_one(f"{op_id}.{n}", inner["type"], e["at"], inner["payload"])
+        out += _of_one(f"{whole}.{n}", inner["type"], e["at"], inner["payload"])
     return out
 
 

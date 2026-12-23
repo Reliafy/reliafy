@@ -9,7 +9,7 @@ A `Field` ("The next one counts from") holding two `ChoiceChips`, **The day it w
 - `value`, `onChange`: `done` or `plan`. A package keeps it as its timing (`countsOfTiming`, `timingOfCounts`).
 - `example`: the help line, always with the task's or the package's own dates or readings, never made-up ones: "Done 31 Dec: next 2 Jan 2028." It changes with the choice, so the two can be compared by choosing. `countsExample` works it out, a little early, or today for one that's already due. For a task a law, a regulation or a standard requires, it adds how long after it was done that is.
 - `follows`: a task in a package has no choice of its own. The field says which its package has and links to it, in a sentence: "The plan's dates, as set on its package: Weekly inspection."
-- `why`: any other task with no choice, in a sentence.
+- `why`: any other task with no choice, in a sentence. In the RCM's panel, someone who may only read it gets the choice as a sentence too; on a page, it's greyed with the rest ([`ViewOnly.md`](ViewOnly.md)).
 
 Leave it out where there's nothing to choose: a calendar pattern has its own dates, and a task done at shutdowns or raised by an event counts from the day it was done.
 

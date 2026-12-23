@@ -77,19 +77,6 @@ def _answered(wo: dict) -> set[str]:
     return {c["task_id"] for c in wo.get("checklist") or [] if c.get("task_id") and (c.get("done") or c.get("mark"))}
 
 
-def why_started(m, wo: dict) -> str | None:
-    """What says a job has been started, in a few words; None: it hasn't."""
-    if wo["status"] == "in_progress":
-        return "in progress"
-    if wo["status"] == "waiting":
-        return "started, and waiting"
-    if any(c.get("done") or c.get("mark") for c in wo.get("checklist") or []):
-        return "a line on it is answered"
-    if any(not x.get("removed") for x in m.s.inn(m.org, wo["id"], "OF") if x["label"] in ("Labour", "PartUse", "Cost")):
-        return "work is booked to it"
-    return "work is recorded on it" if m.s.out(m.org, wo["id"], "INCLUDES") else None
-
-
 def _why_gone(copy, task_id: str, package: dict | None) -> str:
     task = copy.s.node(copy.org, task_id)
     if task is None or task.get("retired"):
@@ -197,7 +184,7 @@ def jobs_touched(live, copy, touched, choices: dict | None = None) -> list[dict]
             continue
         if not any(change.values()):
             continue
-        started = why_started(live, wo)
+        started = live._job_started(wo)  # job_lines.py: why, in words, or None
         default = LEAVE if started else UPDATE
         chosen = (choices or {}).get(wo["id"]) or {}
         stands = chosen.get("choice") in (UPDATE, LEAVE) and bool(chosen.get("started")) == bool(started)
