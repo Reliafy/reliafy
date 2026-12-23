@@ -72,6 +72,22 @@ export function headlineMethod(result, { simulatedOnly = false, horizonOn = fals
   return route === "numerical" ? "numerical" : "exact";
 }
 
+// The headline availability of a repairable diagram's result and what it's over: { a, over } with how it was
+// found (``method``), its simulated range and the simulation's own reading (``played``, simulatedAnswer).
+// ``horizonOn``: a horizon was asked for and its figures are exact, so they are the headline.
+export function headline(result, unit, windowLabel = null) {
+  const exact = result.exact?.status === "ok" ? result.exact : null;
+  const fromNow = result.exact?.from === "now" || !!result.current_state;
+  const simulatedOnly = result.availability_basis === "simulation";
+  const horizonOn = !simulatedOnly && !!windowLabel && exact?.mission_availability != null;
+  const played = simulatedOnly ? simulatedAnswer(result, unit, windowLabel) : null;
+  const method = headlineMethod(result, { simulatedOnly, horizonOn });
+  const base = { played, simulatedOnly, horizonOn, fromNow, method, range: played?.range || null };
+  if (played) return { ...base, a: played.a, over: fromNow && !played.longRun ? played.over.replace("the first", "the next") : played.over };
+  if (horizonOn) return { ...base, a: exact.mission_availability, over: `${fromNow ? "over the next" : "over the first"} ${windowWords(exact.window, unit, windowLabel)}` };
+  return { ...base, a: result.steady_state_availability, over: "in the long run" };
+}
+
 // The word beside a cost or a downtime split: "simulated", or what the headline says of the same route
 // ("numerical" or "exact"), long-run or over the window from new.
 export function costBasis(basis, result, over = "long_run") {

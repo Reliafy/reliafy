@@ -336,10 +336,11 @@ const KEY_FIGURES = 4;
 //               one, every life is labelled "with common cause" and the one without goes to Details
 //   timeChosen  false: ``t`` is a default nobody chose (a shared page), so the lives lead
 //   mttf, blife, band, designLife, counts, shot ({ low, blocks, level }) as on the result
+//   before      the answer the diagram had before its last change ({ label, value, hint? }), beside the answer
 // Returns { tiles: [{ key, label, value, hint? }], rows: [{ label, value }] }.
 export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 0, t = null, r = null, bound = null,
                                 ccf = null, mttf = null, blife = null, band = null, designLife = null,
-                                counts = null, shot = null, anyTime = false, timeChosen = true } = {}) {
+                                counts = null, shot = null, anyTime = false, timeChosen = true, before = null } = {}) {
   const u = unitInText(unit || "");
   const time = (v) => `${formatNumber(v, { sig: 4 })}${u ? ` ${u}` : ""}`;
   const level = band?.level;
@@ -361,11 +362,13 @@ export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 
     const both = relBound(bound) || (shot?.low != null ? relBound({ value: shot.low, level: shot.level }) : null);
     const tiles = [{ key: "answer", label: "Reliability", value: reliabilityPct(r), hint: both }];
     if (hasCcf) tiles[0].label += ", with common cause";
+    if (before) tiles.push({ key: "before", ...before });
     if (hasCcf) tiles.push({ key: "ccf-without", label: "Reliability, without common cause", value: reliabilityPct(ccf.reliability_without) });
     return { tiles, rows: [{ label: "Failure probability", value: formatChanceSig(1 - r) }] };
   }
   if (a) {
     cands.push({ key: "answer", label: `${chance} over ${a.over}${ccfAtT ? ", with common cause" : ""}`, value: reliabilityPct(r), hint: relBound(bound) });
+    if (before) cands.push({ key: "before", ...before });
   }
   if (hasCcf) {
     if (!ccfAtT) cands.push({ key: "ccf-with", label: `${chance} over ${ccfOver}, with common cause`, value: reliabilityPct(ccf.reliability_with) });

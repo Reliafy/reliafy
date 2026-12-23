@@ -37,9 +37,10 @@ export function AnswerCard({ tone = "neutral", rows = [], note, action, classNam
 const silLimit = (n) => 10 ** -n;
 
 // A safety function's answer (#298, #311): PFDavg with its SIL, the target,
-// the margin to the band limit and the risk reduction factor. Amber when the
+// the margin to the band limit and the risk reduction factor (``before``: the row of the answer it had before its
+// last change). Amber when the
 // PFDavg leaves something out (#305); red when the target isn't met.
-export function SifAnswer({ safety, peak = null }) {
+export function SifAnswer({ safety, peak = null, before = null }) {
   const met = safety.meets_target;
   const noTests = safety.proof_tests === "none";
   const ccfLeftOut = safety.common_cause_included === false || (safety.common_cause && !safety.common_cause.included);
@@ -71,6 +72,7 @@ export function SifAnswer({ safety, peak = null }) {
         </span>
       ),
     },
+    before,
     hasTarget && {
       label: "Target",
       value: <>SIL {safety.target_sil}: <b>{!met ? "not met" : optimistic ? "met, but optimistic" : "met"}</b></>,

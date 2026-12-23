@@ -5,6 +5,10 @@ import { formatCount } from "./format.js";
 
 const OWN = new Set(["label", "name", "position_id", "item_id", "serial", "note"]);
 
+// A block's settings without the ones that only say which block it is: the same text for blocks that are alike.
+export const blockSettings = (data) =>
+  JSON.stringify(Object.entries(data || {}).filter(([k]) => !OWN.has(k)).sort(([a], [b]) => (a < b ? -1 : 1)));
+
 // Map of node id → { ids, labels }: only for blocks with at least one other like them.
 export function alikeGroups(graph) {
   const { nodes = [], edges = [], ...rest } = graph || {};
@@ -13,8 +17,7 @@ export function alikeGroups(graph) {
   const groups = new Map();
   for (const n of nodes) {
     if (n.type !== "component" || settings.includes(`"${n.id}"`)) continue; // named in a setting of its own (common cause, say)
-    const data = JSON.stringify(Object.entries(n.data || {}).filter(([k]) => !OWN.has(k)).sort(([a], [b]) => (a < b ? -1 : 1)));
-    const key = [data, ends(n.id, "target", "source"), ends(n.id, "source", "target")].join("\n");
+    const key = [blockSettings(n.data), ends(n.id, "target", "source"), ends(n.id, "source", "target")].join("\n");
     if (!groups.has(key)) groups.set(key, { ids: [], labels: [] });
     groups.get(key).ids.push(String(n.id));
     groups.get(key).labels.push(n.data?.label || String(n.id));

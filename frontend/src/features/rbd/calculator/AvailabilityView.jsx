@@ -24,10 +24,11 @@ import ColumnTip from "../../../components/ui/ColumnTip.jsx";
 import Card from "../../../components/ui/Card.jsx";
 import Button from "../../../components/ui/Button.jsx";
 import MethodTag from "../../../components/MethodTag.jsx";
-import { chanceText, chanceTitle, pctOf, headlineMethod, hoursText, weakestLink, methodLine, noDowntimeText, simulatedWindow, windowDownUp, windowWords, startChanceText, downPerYear, plainWhy, crewWork, routeLine, runningCost, downInWindow, simulatedAnswer } from "./availabilityText.js";
+import { chanceText, chanceTitle, pctOf, headline, hoursText, weakestLink, methodLine, noDowntimeText, simulatedWindow, windowDownUp, windowWords, startChanceText, downPerYear, plainWhy, crewWork, routeLine, runningCost, downInWindow } from "./availabilityText.js";
 import { DowntimeBars, AvailabilityChart, SimulatedChart } from "./AvailabilityCharts.jsx";
 import { AnswerCard, SifAnswer, AtTimeAnswer } from "./AvailabilityAnswers.jsx";
 import { SimulationActions, QuickTag } from "./SimulationActions.jsx";
+import { beforeRow } from "./BeforeAnswer.jsx";
 import { alikeGroups } from "../../../rbdAlike.js";
 import { hasCapacity, outputAnswer } from "../../../rbdCapacity.js";
 import { contractAnswers, contractRoutes } from "../../../rbdDowntimeRisk.js";
@@ -72,6 +73,7 @@ const SIM_COLS = new Set(["failure_criticality", "restoration_criticality"]);
 // ``windowLabel``: the window the user chose ("1 year"), null for the long
 // run; ``top``: What to improve's top lever ({lever, of}, {pending} while it
 // works, null for none);
+// ``before``: the answer the diagram had before its last change (rbdBefore.js), beside its own.
 // ``improve`` and ``more`` are rendered after the chart and inside Details.
 // Also used by the public read-only view.
 
@@ -79,7 +81,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
                                   onQuick = null, capMessage = null, job = null, windowLabel = null, top = null,
                                   improve = null, more = null, production = null, tMax = null, currentState = null,
                                   rbdId = null, onCancel = null, voteNodes = null, onFixVote = null, onCosts = null,
-                                  output = null }) {
+                                  output = null, before = null }) {
   const u = unit ? ` ${unitInText(unit)}` : "";
   const hpu = hoursPerUnit(unit);
   const alike = useMemo(() => alikeGroups(graph), [graph]);
@@ -125,27 +127,13 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
   };
 
   // The headline availability and what it's over.
-  let a = null;
-  let over = "";
-  const played = simulatedOnly ? simulatedAnswer(result, unit, windowLabel) : null;
-  if (played) {
-    ({ a, over } = played);
-    if (fromNow && !played.longRun) over = over.replace("the first", "the next");
-  } else if (windowLabel && exactOk && exact.mission_availability != null) {
-    a = exact.mission_availability;
-    over = `${fromNow ? "over the next" : "over the first"} ${windowWords(exact.window, unit, windowLabel)}`;
-  } else {
-    a = steady;
-    over = "in the long run";
-  }
+  const { a, over, played, horizonOn, method: headMethod } = headline(result, unit, windowLabel);
   // Down per year from the long-run availability, never a short window's (#1139).
   const downHours = downPerYear({ steady: played?.longRun ? a : steady, hpu });
   const downYear = downHours != null ? hoursText(downHours) : null;
   const downYearWords = steady != null && over !== "in the long run" ? " in the long run" : "";
   // A simulated window says its own hours down, never a year's.
   const inWindow = played?.window ? downInWindow({ availability: a, window: played.window, hpu }) : null;
-  // A horizon was asked for and its figures are exact: failures, downtime and uptime go in the answer.
-  const horizonOn = !simulatedOnly && !!windowLabel && exactOk && exact.mission_availability != null;
   const noStop = exact?.no_stoppage || null;
   // Blocks that may not start when the window starts (a generator 98% to start): counted once, at its start.
   const starts = startChanceText(exact?.start_chance || result.start_chance);
@@ -218,6 +206,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
   const answer = safety ? (
     <SifAnswer
       safety={safety}
+      before={beforeRow(before)}
       // The peak comes from the same figures as the PFD(t) chart: shown where the chart is.
       peak={exactOk && (exact.common_cause_included !== false || safety.common_cause_included === false)
         ? peakPfdText(exact.peak_pfd, unit ? unitInText(unit) : "") : null}
@@ -227,6 +216,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
       tone="caveat"
       rows={[
         { label: "Exact route", value: <>None for <b>{(result.long_run_method?.blocks || []).join(", ") || "its availability"}</b>: simulation only</> },
+        beforeRow(before),
         crewRow,
       ]}
       note={plainWhy(result.long_run_method?.reason)}
@@ -251,7 +241,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           value: (
             <span className={`${made ? "" : "rbd-answer-big "}cluster inline-flex items-baseline`}>
               <b>{pctOf(a)}</b>
-              {!(result.quick && simulatedOnly) && <MethodTag method={headlineMethod(result, { simulatedOnly, horizonOn })} />}
+              {!(result.quick && simulatedOnly) && <MethodTag method={headMethod} />}
               <span className="text-muted sm">
                 {over}{simRange && <> · {simRange}</>}{downYear && <> · ≈ {downYear} down per year{downYearWords}</>}
                 {inWindow != null && <> · ≈ {hoursText(inWindow)} down in that time</>}
@@ -260,6 +250,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
             </span>
           ),
         },
+        beforeRow(before),
         played?.missing && {
           label: "In the long run",
           value: <span className="text-muted">{played.missing}</span>,

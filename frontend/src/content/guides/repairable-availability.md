@@ -258,6 +258,9 @@ controller in series with two redundant pumps, that's **99.384%**, about
 **54 hours down a year**. The chart under it is availability over time, A(t),
 settling from 100% when everything is new to its long-run value.
 
+Change the diagram and calculate again, and **Before** shows the answer it had just before, beside the new one,
+with what changed (*MTTR 1.2 d, not 2 d, on 32 blocks*). It's one earlier answer, kept in this browser tab only.
+
 **Weakest link** names the block behind most of the downtime: here the
 **controller, with 97%**, because it sits alone in series while the pumps cover
 for each other. **Largest single gain** names the change from **What to improve**
