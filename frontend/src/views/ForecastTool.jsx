@@ -626,7 +626,8 @@ function PeriodBars({ out, values, title, axis, fmt, unit = "" }) {
             customdata: rows.map((r, k) => `${periodLabel(r, word, k === 0, k === rows.length - 1)}: ${said(y[k])}`), hovertemplate: "%{customdata}<extra></extra>" }]}
           layout={{ height: 240, bargap: 0.35, showlegend: false, uniformtext: { mode: "hide", minsize: 10 },
             xaxis: { ...barTicks(x), title: { text: word === "week" ? "Week starting" : years > 1 ? "Month" : `Month of ${rows[0].start.slice(0, 4)}` } },
-            yaxis: { title: { text: `${axis} ${word}` }, rangemode: "tozero" } }} />
+            // Room over the tallest bar for its number, so none sits on the top gridline.
+            yaxis: { title: { text: `${axis} ${word}` }, range: [0, 1.12 * Math.max(...y)] } }} />
   );
 }
 // At most a dozen or so labels under the bars, evenly spaced.

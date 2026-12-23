@@ -18,6 +18,7 @@ export default function MonthHours({ months }) {
           layout={{ height: 190, bargap: 0.3, showlegend: false, uniformtext: { mode: "hide", minsize: 9 },
             xaxis: { tickmode: "array", tickvals: x, ticktext: named.map((n) => n.split(" ")[0]),
               title: { text: `${named[0]} to ${named[named.length - 1]}` } },
-            yaxis: { title: { text: "Hours" }, rangemode: "tozero", nticks: 4 } }} />
+            // Room over the tallest bar for its number, so none sits on the top gridline.
+            yaxis: { title: { text: "Hours" }, range: [0, 1.15 * Math.max(...months.map((m) => m.hours))], nticks: 4 } }} />
   );
 }
