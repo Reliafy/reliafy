@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agedBy, agesLine, counterName, notAged, notAgedLine, startUnit, unitKey } from "./addCounter.js";
+import { aCounter, agedBy, agesLine, counterName, counterOfferWords, needsCounter, notAged, notAgedLine, startUnit, unitKey } from "./addCounter.js";
 
 const rows = new Map([
   ["set", { type: "pos", kids: ["eng", "st", "pump"], ref: { name: "Gen set" } }],
@@ -94,4 +94,19 @@ test("a new counter starts on the unit the lives there are in", () => {
   assert.equal(startUnit({ rootKey: "set", models, counters: [{ position_id: "set", unit: "km" }], units }), "hours");
   assert.equal(startUnit({ rootKey: "set", models: [{ position_id: "seal", unit: "days" }], units }), "");
   assert.equal(startUnit({ rootKey: "wing", models: [{ position_id: "wing", unit: "Flight Hours" }], units }), "flight hours");
+});
+
+test("a task by use with nothing to count it: the words, and the button that adds one", () => {
+  assert.equal(aCounter("hours"), "an hours counter");
+  assert.equal(aCounter("Landings"), "a landings counter");
+  assert.equal(aCounter("engine starts"), "an engine starts counter");
+  assert.deepEqual(counterOfferWords("hours", "Pump 1"), {
+    why: "No hours counter on Pump 1, so it has no due date and won't come up by itself.", add: "Add an hours counter…" });
+  assert.match(counterOfferWords("km", "").why, /^No km counter on this position,/);
+  // Asked only where a limit says its unit isn't counted, and nothing else dates the task.
+  const limits = [{ next_due: null, note: "needs an hours counter on the position", needs_counter: "hours" }];
+  assert.equal(needsCounter({ next_due: null, limits }), "hours");
+  assert.equal(needsCounter({ next_due: "2027-01-13", limits: [...limits, { next_due: "2027-01-13" }] }), null);
+  assert.equal(needsCounter({ next_due: null, limits: [{ next_due: null, note: "needs counter readings" }] }), null);
+  assert.equal(needsCounter(null), null);
 });

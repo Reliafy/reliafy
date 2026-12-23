@@ -70,7 +70,7 @@ def test_the_tree_counts_tasks_that_cant_be_scheduled(m):
     assert status["unscheduled"] == 5
     view = m.position(pump["id"])
     notes = [lim.get("note") for t in view["tasks"] for lim in t["limits"] if not t["next_due"]]
-    assert notes == ["needs a hours counter on the position"] * 5
+    assert notes == ["needs an hours counter on the position"] * 5
 
 
 @pytest.fixture()

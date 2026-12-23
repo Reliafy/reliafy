@@ -1034,13 +1034,14 @@ function TaskList({ r, lines, label, onPick, ops = null, can = false, onSaid = n
 // Based on, Serves and Logistics are the rows Details adds after them.
 //   r     the task's row; mode: its failure mode's row (the decision and the saves go through it)
 //   ops   the Explorer's ops (editTask, decide, set)
-export function RcmTaskSections({ r, mode, ops, readOnly = false, onSaid, basis = null }) {
+export function RcmTaskSections({ r, mode, ops, readOnly = false, onSaid, basis = null, rows = null }) {
   const t = r.ref.task || {};
   const outcome = r.ref.outcome || null;
   const d = mode?.ref.decision || null;
   const can = !readOnly && !!ops?.editTask;
   const location = useLocation();
   const [twinCheck, setTwinCheck] = useState(null); // an interval just changed: the same task elsewhere
+  const [counted, setCounted] = useState(0); // counters added here: the due date is read again
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(null);
   const [saved, setSaved] = useState({});
@@ -1087,8 +1088,9 @@ export function RcmTaskSections({ r, mode, ops, readOnly = false, onSaid, basis 
                                 .then((ok) => { if (ok) setTwinCheck({ taskId: t.id, name: t.name, interval, unit }); })} />
             ) : <span className="rim-tevery">{every(t) || "No interval yet"}</span>}
           </div>
-          {!eventOnly && takesStart(t) && (
-            <RcmTaskDue key={t.id} task={t} can={can} busy={busy}
+          {/* By use too, once something counts it: its date is read, not set. */}
+          {!eventOnly && (
+            <RcmTaskDue key={`${t.id}:${counted}`} task={t} can={can && takesStart(t)} busy={busy}
                      onSave={(value) => save(startBody(value), value ? "Saved when it's first due." : "Back to one interval from when it was last done.", "interval")} />
           )}
           {/* What raises it besides its interval (a reading past a limit, an event someone logs) is
@@ -1101,7 +1103,8 @@ export function RcmTaskSections({ r, mode, ops, readOnly = false, onSaid, basis 
               </Link>
             </p>
           )}
-          {can && !eventOnly && <CountsField task={t} busy={busy} onSave={(body) => save(body, "Saved what it counts.", "interval")} />}
+          {can && !eventOnly && <CountsField task={t} busy={busy} rows={rows} onSave={(body) => save(body, "Saved what it counts.", "interval")}
+                                             onCounter={(text) => { onSaid?.(text); setCounted((n) => n + 1); ops.reread?.(); }} />}
           {failed && <p className="field-error" role="alert">{failed}</p>}
           {twinCheck && twinCheck.taskId === t.id && (
             <TaskTwins key={`${twinCheck.interval}:${twinCheck.unit}`} {...twinCheck}
@@ -1392,11 +1395,12 @@ function IntervalInline({ task, d, busy, onSave }) {
 
 // A task by use (hours, cycles, km): what it counts, and changing it (TaskMeasurement.jsx);
 // nothing for a calendar task. "Save what it counts" keeps a change.
-function CountsField({ task, busy, onSave }) {
+// With nothing to count it, it offers a counter there (`onCounter`; CounterOffer.jsx).
+function CountsField({ task, busy, onSave, onCounter, rows }) {
   const [meas, setMeas] = useState({ body: null, error: null });
   return (
     <div className="rim-counts">
-      <TaskMeasurementField compact taskId={task.id} unit={task.unit} disabled={busy} onChange={(body, error) => setMeas({ body, error })} />
+      <TaskMeasurementField compact taskId={task.id} unit={task.unit} disabled={busy} onCounter={onCounter} rows={rows} onChange={(body, error) => setMeas({ body, error })} />
       {meas.error && <p className="field-error" role="alert">{meas.error}</p>}
       {meas.body && !meas.error && (
         <div className="cluster items-stretch justify-end">

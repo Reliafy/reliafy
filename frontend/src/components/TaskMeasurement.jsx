@@ -6,6 +6,7 @@ import {
   RELATION_WORDS, atLastDoneText, checkChoice, choiceBody, choiceLabel, fieldBody, measurementLines, pointLabel,
   readingText, startChoice,
 } from "../taskMeasurement.js";
+import CounterOffer from "./CounterOffer.jsx";
 import "./TaskMeasurement.css";
 import { Radio, Select } from "./ui/Controls.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
@@ -47,13 +48,15 @@ function LastDoneReading({ name, lastDone, unit, estimate, mode, value, disabled
 // {point_id, last_done_reading?} (null: no change), and what's missing.
 // `compact` (the RCM task panel, Derryn, 23 Nov 2026: "no large empty bordered box"): one quiet line,
 // "Counts: <what> · Change…", the picker only once Change… is pressed; no box round it.
-export function TaskMeasurementField({ taskId, unit, disabled = false, onChange, compact = false }) {
+// `onCounter(text)` (with `rows`, the tree's): a counter can be added here, where the task has none to count.
+export function TaskMeasurementField({ taskId, unit, disabled = false, onChange, compact = false, onCounter = null, rows = null }) {
   const [view, setView] = useState(null);
   const [failed, setFailed] = useState(null);
   const [editing, setEditing] = useState(false);
   const [pick, setPick] = useState("");
   const [readingMode, setReadingMode] = useState("estimate");
   const [reading, setReading] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const report = useRef(onChange);
   report.current = onChange;
 
@@ -65,7 +68,7 @@ export function TaskMeasurementField({ taskId, unit, disabled = false, onChange,
       setPick(v.chosen ? v.measurement?.id || "" : "");
     }, (e) => live && setFailed(e.message || "Couldn't read what it counts."));
     return () => { live = false; };
-  }, [taskId]);
+  }, [taskId, attempt]);
 
   useEffect(() => {
     if (!view || !editing) return report.current?.(null, null);
@@ -88,6 +91,13 @@ export function TaskMeasurementField({ taskId, unit, disabled = false, onChange,
   const norm = (u) => String(u || "").trim().toLowerCase().replace(/s$/, "");
   const unitChanged = !!unit && norm(unit) !== norm(view.unit);
   const Box = compact ? "div" : "fieldset";
+  // Nothing here, above or below counts its unit: the way on is a counter, not a list with nothing in it.
+  if (onCounter && !unitChanged && view.needs_counter) {
+    return (
+      <CounterOffer unit={view.needs_counter} position={view.subject} rows={rows} inForm={!compact}
+                    onAdded={(text) => { setAttempt((n) => n + 1); onCounter(text); }} />
+    );
+  }
   return (
     <Box className={compact ? "tm-field tm-compact text-muted sm" : "tm-field"} {...(compact ? { role: "group", "aria-label": "Measurement" } : {})}>
       {!compact && <legend>Measurement</legend>}

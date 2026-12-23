@@ -304,6 +304,10 @@ export default function useTreeRcm({ on, prefetch = false, onTreeChanged, askTex
     addTask(r, body) {
       return after(addFailureModeTask(r.ref.id, body));
     },
+    // Something the RCM reads changed elsewhere (a counter added): read again.
+    reread() {
+      return after(Promise.resolve());
+    },
     editTask(taskId, body) {
       return after(updateMaintenanceTask(taskId, body));
     },

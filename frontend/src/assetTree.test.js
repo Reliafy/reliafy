@@ -775,7 +775,7 @@ test("the badge goes amber on risk now, at the Condition monitoring tab's own hi
 
 test("the badge counts tasks that can't be scheduled, with what would fix them", () => {
   const tasks = [
-    ...Array.from({ length: 5 }, (_, i) => ({ id: `t${i}`, next_due: null, limits: [{ next_due: null, note: "needs a hours counter on the position" }] })),
+    ...Array.from({ length: 5 }, (_, i) => ({ id: `t${i}`, next_due: null, limits: [{ next_due: null, note: "needs an hours counter on the position" }] })),
     { id: "t9", next_due: "2026-12-01", limits: [{ next_due: "2026-12-01" }] },
   ];
   assert.equal(scheduleFix(tasks), "add an hours counter");

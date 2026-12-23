@@ -42,6 +42,12 @@ def _day(value, what: str = "date", today: str | None = None) -> str:
     return day
 
 
+def _a(word: str) -> str:
+    """The word with its article, by its sound: "an hours", "a landings", "an engine starts"."""
+    w = str(word or "").strip().lower()
+    return f"{'an' if w.startswith(('a', 'e', 'i', 'o', 'hour', 'hrs')) else 'a'} {word}"
+
+
 # What to do with text that's too long, by the field it's for: a name or a title
 # is a short label, and the detail has a home of its own.
 _SHORTEN = {

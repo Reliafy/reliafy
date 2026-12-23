@@ -348,7 +348,7 @@ export function buildTaskSide(scope) {
       <TaskSide holder={sideHolder} taskId={taskRow ? taskRow.ref.task.id : null} taskName={taskRow ? taskRow.ref.task.name : ""} rates={ratesOn} phone={phone}
                 expanded={wideDetails} onExpand={expandDetails} onCollapse={collapseDetails}
                 needs={needsOn} section={taskRow ? params.get("msec") : null} respond={taskRow ? null : respondAdd}
-                headingRef={detailsHeading} onClose={closeTaskSide} dirtyRef={taskDirty}
+                headingRef={detailsHeading} onClose={closeTaskSide} dirtyRef={taskDirty} rows={whole.rows}
                 onOptimise={taskRow && !viewOnly ? () => openOptimise(taskRow.ref.task.id, taskRow.ref.position_id) : null}
                 onChanged={() => ptasks.load()}
                 onDone={(text) => {

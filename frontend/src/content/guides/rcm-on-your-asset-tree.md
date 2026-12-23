@@ -185,7 +185,8 @@ fields, then the quieter things at the foot:
   mode's, one line each: **Kind** (a chip, offering only the kinds the
   decision diagram allows); **Interval** (*every N unit*, typed where it's
   shown and kept on Enter; a task by use also says what it counts, in one line
-  with **Change…**); **Interval based on**, what the interval rests on in one
+  with **Change…**, and with nothing to count it, no due date until you **Add an
+  hours counter…** there); **Interval based on**, what the interval rests on in one
   line (*Check every 60 hours · from a P-F interval of 120 hours*) with its
   evidence's status and **Calculate…** or **Change…**, which opens the
   calculation in place (see Working out the interval); **Then, if found**

@@ -28,6 +28,21 @@ export function counterName(unit) {
   return u === "hours" ? "Hour meter" : `${u[0].toUpperCase()}${u.slice(1)} counter`;
 }
 
+// "an hours counter", "a landings counter": the article goes by the sound.
+export function aCounter(unit) {
+  const u = String(unit || "").trim().toLowerCase();
+  return `${/^([aeio]|hour|hrs)/.test(u) ? "an" : "a"} ${u} counter`;
+}
+
+// What a task by use says where nothing counts its unit, and the button that puts it right.
+export function counterOfferWords(unit, where) {
+  const u = String(unit || "").trim().toLowerCase();
+  return { why: `No ${u} counter on ${where || "this position"}, so it has no due date and won't come up by itself.`, add: `Add ${aCounter(unit)}…` };
+}
+
+// The unit a saved task is counted in that nothing here counts yet (its limits say so), or null.
+export const needsCounter = (task) => (task?.next_due ? null : (task?.limits || []).find((l) => l.needs_counter)?.needs_counter || null);
+
 // The positions a new counter in `unit` on `rootKey` would age:
 //   rows      the tree's rows (Map key -> {type, kids, ref: {name}})
 //   models    [{position_id, unit}]: each position's life model (its unit)

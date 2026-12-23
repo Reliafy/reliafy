@@ -214,7 +214,7 @@ test("a paused package's next visit in the list is its first visit back, as its 
 
 test("what Due soon can't list: each task, where it is and what it needs", () => {
   const rows = [
-    { id: "t1", name: "Replace the diaphragm", why: "needs a hours counter on the position",
+    { id: "t1", name: "Replace the diaphragm", why: "needs an hours counter on the position",
       subject: { kind: "position", id: "p1", name: "CD-201", within: "Works › Chemical dosing" }, location: { id: "l1", path: [] } },
     { id: "t2", name: "Grease it", why: "needs counter readings", subject: { kind: "item", id: "i1", name: "Motor" } },
   ];

@@ -133,7 +133,9 @@ class TaskUseOps:
                "last_done_reading": task.get("last_done_reading"),
                "last_done_reading_estimated": bool(task.get("last_done_reading_estimated")),
                "chosen": bool(task.get("point_id") or task.get("meter_id")),
-               "measurement": None, "fits": True, "choices": [], "suggested_point_id": None}
+               "measurement": None, "fits": True, "choices": [], "suggested_point_id": None,
+               # The unit nothing here, above or below counts: the task has no date until something does.
+               "needs_counter": None}
         if at is not None:
             out["position"] = self._subject_brief(at)
         if not unit or place is None or place["label"] == "Location":
@@ -150,6 +152,8 @@ class TaskUseOps:
         out["choices"] = self._measurement_choices(place, unit, task.get("last_done"))
         own = _counter_on(self.s, self.org, place["id"], unit)
         out["suggested_point_id"] = own["id"] if own else (out["choices"][0]["id"] if out["choices"] else None)
+        if not out["measurement"] and not out["choices"] and place["label"] == "Position" and place["id"] not in self._design_ids():
+            out["needs_counter"] = unit
         return out
 
     def task_measurement(self, task_id: str, position_id=None) -> dict:

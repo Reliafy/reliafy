@@ -730,7 +730,7 @@ export function statusWords(r) {
 }
 
 // What would put a position's own unschedulable tasks on dates, from why each
-// has no date (its limits' notes, e.g. "needs a hours counter on the
+// has no date (its limits' notes, e.g. "needs an hours counter on the
 // position"): "add an hours counter", "record its counter readings", or null
 // when there's no one fix for them all. `tasks`: the position's tasks (and its
 // item's) as the position read gives them.
