@@ -97,6 +97,7 @@ test("export every asset from Assets; an asset opened on its own exports its bra
   // One asset (a position): the tree's ⋯ menu exports that asset, never the whole register's tree.
   await open(page, `/asset-register/explorer?arrange=positions&sel=${plant.id}`);
   await expect(page).toHaveURL(new RegExp(`root=${plant.id}`));
+  await expect(page.getByRole("treeitem", { name: /^Feed pump A/ })).toContainText("P-101"); // its tag, beside its name
   await treeMenu(page, "Export to Excel…");
   await expect(pane(page)).toBeVisible();
   await expect(pane(page).getByRole("radio", { name: `This branch: Plant ${tag}` })).toBeChecked();

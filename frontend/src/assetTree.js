@@ -619,6 +619,11 @@ export function chipsFor({ tab = null, design = false } = {}) {
 
 // A tag, serial or part number found however its dashes and spaces are typed: dp1a is DP-1A
 // (backend/codes.py, the same rule as the search).
+// The tag said quietly after a position's name in the tree: "" when it has none, or its name says it.
+export function rowTag(r) {
+  const tag = r.type === "pos" && !r.ref?.via ? String(r.ref?.tag || "").trim() : "";
+  return tag && !codeKey(r.ref.name).includes(codeKey(tag)) ? tag : "";
+}
 const codeKey = (text) => String(text || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 function hasCode(r, q) {
   const code = codeKey(q);

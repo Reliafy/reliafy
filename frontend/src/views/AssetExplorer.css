@@ -1173,8 +1173,8 @@ button.rw-cklink {
 .tp-mini.up.go:hover { color: var(--accent-text); border-color: var(--accent-border); }
 .rw-below.rw-todo { color: inherit; }
 @media (max-width: 720px) {
-  /* Its position is on the row's second line. */
-  .tt-l1 .tp-on { display: none; }
+  /* Its position is on the row's second line; a tag isn't. */
+  .tt-l1 .tp-on:not(.tp-tag) { display: none; }
 }
 
 /* A performance standard as a level of the RCM tree: its rows, the muted
