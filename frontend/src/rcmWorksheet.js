@@ -583,14 +583,21 @@ export function tasksDropped(d, tasks, outcome) {
   return live.filter((t) => t.id !== kept);
 }
 
+// A new task as typed: its name and all of its timing (rcmHowOften.js's decisionTiming: the interval, a calendar
+// rule, a second limit, a season, its first date), without what its decision says for it.
+function newTaskOf(member) {
+  const { outcome: _kind, task_id: _task, on_found: _found, ...task } = member;
+  return task;
+}
+
 // A scheduled decision with no task yet, given its task: a new one ({task,
-// interval, interval_unit}) or an existing one ({task_id}).
+// interval, interval_unit…}) or an existing one ({task_id}).
 export function decisionWithFirstTask(d, member) {
   const ev = evidenceRef(d?.evidence);
   const found = member.on_found ? { on_found: member.on_found } : {};
   const out = member.task_id
     ? { outcomes: [{ outcome: d.outcome, task_id: member.task_id, ...found }] }
-    : { outcome: d.outcome, task: member.task, interval: member.interval, interval_unit: member.interval_unit, ...found };
+    : { outcome: d.outcome, ...newTaskOf(member), ...found };
   if (ev) out.evidence = ev;
   return out;
 }
@@ -601,7 +608,7 @@ export function decisionWithFirstTask(d, member) {
 // outcomes are its tasks' kinds.
 
 // A decision's first task, of the kind it was made as (`member.outcome`): a new one
-// ({outcome, task, interval, interval_unit, on_found?}) or an existing one ({outcome,
+// ({outcome, task, interval, interval_unit…, on_found?}) or an existing one ({outcome,
 // task_id, on_found?}). It replaces a decision with no task (run to failure, accept,
 // redesign, or a scheduled one whose task has gone); a report or function notes linked as
 // evidence stay, and a model stays when the kind is the decision's.
@@ -610,7 +617,7 @@ export function decisionWithNewFirst(d, member) {
   const found = member.on_found ? { on_found: member.on_found } : {};
   const out = member.task_id
     ? { outcomes: [{ outcome: member.outcome, task_id: member.task_id, ...found }] }
-    : { outcome: member.outcome, task: member.task, interval: member.interval, interval_unit: member.interval_unit, ...found };
+    : { outcome: member.outcome, ...newTaskOf(member), ...found };
   if (ev && (LINKED_EVIDENCE.has(ev.type) || d?.outcome === member.outcome)) out.evidence = ev;
   return out;
 }

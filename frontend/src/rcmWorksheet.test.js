@@ -477,7 +477,7 @@ test("a combination's member gets its own evidence; the others and the decision'
 });
 
 test("step 3 as a yes/no: a first task of its own kind, and each task's kind changed on it", async () => {
-  const { decisionWithNewFirst, decisionWithKind, isMemberTask } = await import("./rcmWorksheet.js");
+  const { decisionWithFirstTask, decisionWithNewFirst, decisionWithKind, isMemberTask } = await import("./rcmWorksheet.js");
   // A first task replaces a decision with none, of the kind it was made as.
   assert.deepEqual(decisionWithNewFirst({ outcome: "rtf", rtf_basis: "random", evidence: { type: "model", id: "m1" } },
     { outcome: "fixed_interval", task: "Replace", interval: 24, interval_unit: "months" }),
@@ -487,6 +487,11 @@ test("step 3 as a yes/no: a first task of its own kind, and each task's kind cha
   { outcomes: [{ outcome: "on_condition", task_id: "t1", on_found: "Fix it" }], evidence: { type: "report", id: "r1" } });
   assert.deepEqual(decisionWithNewFirst(null, { outcome: "on_condition", task: "Look", interval: 1, interval_unit: "weeks" }),
     { outcome: "on_condition", task: "Look", interval: 1, interval_unit: "weeks" });
+  // All of its timing goes with it: a second limit, a calendar rule, a season, the date it's first due.
+  const timed = { task: "Look", interval: 500, interval_unit: "hours", also_interval: 6, also_unit: "months",
+    season: { from: "04-01", to: "10-31" }, start: "2027-06-07" };
+  assert.deepEqual(decisionWithNewFirst(null, { outcome: "on_condition", ...timed }), { outcome: "on_condition", ...timed });
+  assert.deepEqual(decisionWithFirstTask({ outcome: "on_condition" }, { outcome: "on_condition", ...timed }), { outcome: "on_condition", ...timed });
   // A plain decision's own task: its kind is the decision's outcome, the task kept by id.
   const plain = { outcome: "on_condition", task_id: "t1", evidence: { type: "degradation_model", id: "d1" } };
   assert.ok(isMemberTask(plain, "t1") && !isMemberTask(plain, "t9") && !isMemberTask(null, "t1"));

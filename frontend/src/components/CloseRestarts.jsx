@@ -17,10 +17,11 @@ import {
 //   wo      the work order
 //   body    what the form would send ({actions, on, not_done})
 //   value   the ticks (NO_RESTARTS to start); onChange(value)
+//   busy    the close is on its way: nothing more is asked about a job that's closing
 const FEW = 6;
 
-export default function CloseRestarts({ wo, body, value, onChange }) {
-  const { shown, error, retry } = usePreview((b) => previewClose(wo.id, b), previewBody(body, value));
+export default function CloseRestarts({ wo, body, value, onChange, busy = false }) {
+  const { shown, error, retry } = usePreview((b) => previewClose(wo.id, b), busy ? null : previewBody(body, value));
   const [all, setAll] = useState(false);
   useEffect(() => {
     if (!shown) return;

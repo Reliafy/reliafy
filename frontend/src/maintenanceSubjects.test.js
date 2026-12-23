@@ -114,6 +114,14 @@ test("a serial typed with no name still goes as the new item", () => {
   assert.equal(newItemBody({ kind: "repair", new_serial: "X" }), null);
 });
 
+test("a replacement's new item left blank is named after what it replaces, or the part", () => {
+  const fitted = { item: { name: "Pump set", serial: "FP-1" } };
+  assert.deepEqual(newItemBody({ kind: "replace", failed: false }, fitted), { name: "Pump set", serial: "" }); // never the old one's serial
+  assert.equal(newItemBody({ kind: "replace", part_id: "p1" }, fitted), null); // the server names it after the part
+  assert.equal(newItemBody({ kind: "replace" }, null), null); // nothing fitted: the server asks what went in
+  assert.equal(newItemBody({ kind: "repair" }, fitted), null);
+});
+
 test("an action inside the work order's position uses that position's fitted item and modes", () => {
   const wo = {
     position: { id: "pump", name: "P-202" }, fitted: { item: { name: "Pump" } }, failure_modes: [{ id: "a", text: "Bearing" }],

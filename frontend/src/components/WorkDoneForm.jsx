@@ -85,7 +85,7 @@ export default function WorkDoneForm({
     finding: a.kind === "inspect" ? a.finding || null : null,
     ...closeActionKind(a.kind),
     notes: a.notes || "",
-    new_item: newItemBody(a),
+    new_item: newItemBody(a, closeTarget(wo, a.where).fitted),
     ...(a.where ? { position_id: a.where } : {}),
     ...(a.kind === "replace" && a.part_id ? { part_id: a.part_id, from_location_id: a.from || null } : {}),
   }));
@@ -212,7 +212,7 @@ export default function WorkDoneForm({
         )}
         <Field label={notesLabel}><TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
       </div>
-      <CloseRestarts wo={wo} value={restarts} onChange={setRestarts}
+      <CloseRestarts wo={wo} value={restarts} onChange={setRestarts} busy={busy}
                      body={closePayload({ actions: actionBodies(actions.filter((a) => a.kind)), on, lines })} />
       <div className="maint-row">
         <button onClick={submit} disabled={busy || !!blocker}>

@@ -143,12 +143,15 @@ export function closeTarget(wo, where) {
 }
 
 // A replacement's new item as the API takes it: sent whenever a name or a serial is typed,
-// so a serial typed with no name is kept (the server names the item after what it replaces).
-export function newItemBody(action) {
+// so a serial typed with no name is kept (the server names the item after what it replaces). Left blank, the
+// new item is what the form says it is: the part fitted, else named after what it replaces (`fitted`: what's
+// there now). Sent as nothing, the old item came out and the position was left empty.
+export function newItemBody(action, fitted = null) {
   if (action?.kind !== "replace") return null;
   const name = (action.new_name || "").trim();
   const serial = (action.new_serial || "").trim();
-  return name || serial ? { name, serial } : null;
+  if (name || serial) return { name, serial };
+  return !action.part_id && fitted?.item?.name ? { name: fitted.item.name, serial: "" } : null;
 }
 
 // What an inspection that found it failed records, in words, before closing.
