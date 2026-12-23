@@ -72,7 +72,7 @@ export default function MaintenanceExport() {
   };
 
   return (
-    <Card>
+    <Card className="mt-4">
       <CardHeader
         title="Export maintenance data"
         subtitle="Everything in this workspace's maintenance: assets, places, items, tasks, packages, work orders and their costs, readings, parts and stock, failure modes, failure reports, and a list of attached files."

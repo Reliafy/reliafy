@@ -1,4 +1,6 @@
 /* Settings > Webhooks: only the layout of its two tables and its lists. */
+/* The box is what the hidden "Actions" heading is placed in, so on a phone it scrolls with the table. */
+.wh-scroll { position: relative; }
 .wh-scroll .table { min-width: 600px; }
 .wh-acts { width: 56px; }
 .wh-host { text-align: left; }
