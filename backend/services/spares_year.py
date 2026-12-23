@@ -28,6 +28,11 @@ stream, one draw a round), so a unit with no planned jobs fails at the same time
 the class forecast's spares and this answer agree where both apply. Time is in days from now; a
 unit ages ``per_day`` of its model's unit a day (calendar, an operating plan's average or a
 counter's recent rate: the caller's).
+
+The stock to hold is a step (one more once the chance of needing it passes the service level), so the
+lead time's count isn't read off the runs where it can be worked out (:func:`count`): every unit with no
+planned job in the window. A constant rate's demand over the year is worked out too (a Poisson count);
+an ageing part's is the runs'.
 """
 
 from __future__ import annotations
@@ -37,11 +42,12 @@ from datetime import date, timedelta
 
 import numpy as np
 
-from backend.services import spares
+from backend.services import renewal_counts, spares
 
 SIMS = 4000
 MAX_DRAWS = 4_000_000  # units x runs
 MAX_EVENTS = 20_000_000
+MAX_VALUES = 20_000  # different totals a demand can take (odd quantities per job), at most
 YEAR_DAYS = 12 * 30.4375  # the class forecast's 12 months
 from backend import levels as _levels
 
@@ -49,8 +55,8 @@ from backend import levels as _levels
 Q_LOW, Q_HIGH = _levels.Q_LOW, _levels.Q_HIGH
 _TINY = 1e-9
 
-RULE = ("Demand = planned replacements falling due + failures (a renewal simulation from each part's age: "
-        "a failed part is replaced and can fail again; a planned replacement renews it). Hold = the smallest "
+RULE = ("Demand = planned replacements falling due + failures (from each part's age: a failed part is "
+        "replaced and can fail again; a planned replacement renews it). Hold = the smallest "
         "stock with at least the service level's chance of covering the demand over the lead time. Order now = "
         "hold - usable now. Buy for the year = expected demand + the hold's buffer (the hold less the planned "
         "replacements it already covers, which are in the demand) - usable now, rounded up.")
@@ -177,6 +183,50 @@ def window(events: dict, weights: np.ndarray, start: float, end: float, kind: in
     return np.bincount(events["sim"][lo:hi], weights=w, minlength=events["sims"]).astype(float)
 
 
+def count(events: dict, weights: np.ndarray, units: list[dict], key, end: float, start: float = 0.0,
+          steady_only: bool = False) -> spares.Demand:
+    """The demand for part ``key`` over [start, end) days: worked out for the units whose only use of it there
+    is failures, and read off the runs (``weights``: :func:`part_weights`) for the rest, those with a
+    planned job in the window that uses the part or renews an ageing unit. Units are independent, so the
+    two add. A later window (``start`` above 0) is worked out for constant rates only: an ageing unit's
+    age then depends on what failed before. ``steady_only`` leaves every ageing unit to the runs (the year's
+    demand, which the class forecast reads off the same runs)."""
+    cache = events.setdefault("counts", {})
+    exact: dict[float, list] = {}  # parts per job -> each unit's count of failures
+    steady: dict[float, float] = {}  # the constant rates' expected failures: one Poisson count
+    drawn = np.zeros(len(units), dtype=bool)
+    for i, u in enumerate(units):
+        qty = float((u.get("fail_parts") or {}).get(key, 0.0))
+        rate, dist = float(u.get("per_day") or 0.0), u.get("dist")
+        plans = [p for p in (u.get("planned") or []) if start <= float(p["day"]) < end]
+        uses = any((p.get("parts") or {}).get(key) for p in plans)
+        fails = qty > 0 and dist is not None and rate > 0
+        if not fails and not uses:
+            continue
+        if fails and not uses:
+            if ("rate", i) not in cache:
+                cache["rate", i] = spares.constant_hazard(dist)
+            if cache["rate", i] is not None:
+                steady[qty] = steady.get(qty, 0.0) + cache["rate", i] * rate * (end - start)
+                continue
+            if start <= 0 and not steady_only and not any(p.get("renews", True) for p in plans):
+                if (i, end) not in cache:
+                    cache[i, end] = renewal_counts.count_pmf(dist, float(u.get("age") or 0.0), rate * end)
+                if cache[i, end] is not None:
+                    exact.setdefault(qty, []).append(cache[i, end])
+                    continue
+        drawn[i] = True
+    out = spares.Demand([0.0], [1.0])
+    if drawn.any() and events["t"].size:
+        out = spares.Demand.from_samples(window(events, np.where(drawn[events["unit"]], weights, 0.0), start, end))
+    for qty in sorted({*exact, *steady}):
+        pmf = renewal_counts.together([spares.poisson_pmf(steady.get(qty, 0.0)), *exact.get(qty, [])])
+        out = out.plus(spares.Demand.from_pmf(pmf, qty))
+        if out.values.size > MAX_VALUES:
+            return spares.Demand.from_samples(window(events, weights, start, end))
+    return out
+
+
 def waiting(events: dict, weights: np.ndarray, units: list[dict], key, start: float, end: float,
             pool: bool = False) -> spares.Waiting:
     """How the units using part ``key`` wait for it over [start, end) days: a shortfall counted run
@@ -200,10 +250,6 @@ def waiting(events: dict, weights: np.ndarray, units: list[dict], key, start: fl
     fails = events["kind"][lo:hi] == 0
     return spares.Waiting(len(users), per, exact=not planned,
                           short=lambda st: spares.runs_short(sim, unit, w, events["sims"], st, fails))
-
-
-def _q(values: np.ndarray, q: float) -> float:
-    return float(np.quantile(values, q, method="inverted_cdf")) if values.size else 0.0
 
 
 def _day(today: date, days: float) -> str:
@@ -262,28 +308,26 @@ def answer_part(events: dict, units: list[dict], key, *, horizon_days: float, le
     its lead time (plus review), the risk at the stock usable now, what to order now and by when,
     and what to buy over the horizon."""
     weights = part_weights(events, units, key)
-    total = window(events, weights, 0.0, horizon_days)
-    fails = window(events, weights, 0.0, horizon_days, kind=0)
-    planned = window(events, weights, 0.0, horizon_days, kind=1)
+    total = count(events, weights, units, key, horizon_days, steady_only=True)
+    planned = float(window(events, weights, 0.0, horizon_days, kind=1).mean())
     protect_days = lead_days + review_days
-    protect = spares.Demand.from_samples(window(events, weights, 0.0, protect_days)).with_waiting(
+    protect = count(events, weights, units, key, protect_days).with_waiting(
         waiting(events, weights, units, key, 0.0, protect_days))
-    lead = spares.Demand.from_samples(window(events, weights, 0.0, lead_days))
+    lead = count(events, weights, units, key, lead_days)
     ans = spares.answer(protect, lead, usable, level)
     hold = ans["hold"]
     order_now = max(0.0, hold - usable)
     jobs = _jobs(events, weights, units, key, horizon_days)
     by = order_plan(jobs, usable, hold, order_now, protect_days, lead_days, today)
-    mean = float(total.mean()) if total.size else 0.0
-    high = _q(total, Q_HIGH)
+    mean = total.mean
+    high = total.quantile(Q_HIGH)
     in_window = spares.Demand.from_samples(window(events, weights, 0.0, protect_days, kind=1)).mean
     out = {
-        "demand": {"mean": mean, "low": _q(total, Q_LOW), "p50": _q(total, 0.5), "high": high,
+        "demand": {"mean": mean, "low": total.quantile(Q_LOW), "p50": total.quantile(0.5), "high": high,
                    "level": _levels.LEVEL,
-                   "failures": float(fails.mean()) if fails.size else 0.0,
-                   "planned": float(planned.mean()) if planned.size else 0.0},
+                   "failures": max(0.0, mean - planned), "planned": planned},
         "lead_window": {"days": protect_days, "mean": protect.mean, "planned": in_window,
-                        "failures": protect.mean - in_window},
+                        "failures": max(0.0, protect.mean - in_window)},
         "hold": hold, "reorder_at": ans["reorder_at"], "usable_now": usable,
         "risk_at_stock": ans.get("risk_at_stock"), "expected_short": ans.get("expected_short"),
         **({"waiting": ans["waiting"]} if "waiting" in ans else {}),
@@ -307,7 +351,7 @@ def answer_part(events: dict, units: list[dict], key, *, horizon_days: float, le
 def chance_short_before(events: dict, units: list[dict], key, stock: float, days: float) -> float:
     """The chance more of the part is wanted (planned and failures) before ``days`` than ``stock``."""
     weights = part_weights(events, units, key)
-    return spares.Demand.from_samples(window(events, weights, 0.0, days)).prob_short(stock)
+    return count(events, weights, units, key, days).prob_short(stock)
 
 
 def words(row: dict, part_label: str, level: float, lead_days: float, horizon_words: str, unit: str = "") -> str:

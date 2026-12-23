@@ -151,6 +151,14 @@ class Demand:
             return cls([0.0], [1.0])
         return cls(np.arange(pmf.size) * float(per), pmf / total)
 
+    def plus(self, other: "Demand") -> "Demand":
+        """The total of this and another demand independent of it."""
+        if self.values.size == 1 and self.values[0] == 0:
+            return Demand(other.values, other.probs)
+        values = np.round(np.add.outer(self.values, other.values).ravel(), 9)
+        found, at = np.unique(values, return_inverse=True)
+        return Demand(found, np.bincount(at.ravel(), weights=np.multiply.outer(self.probs, other.probs).ravel()))
+
     @property
     def mean(self) -> float:
         return float((self.values * self.probs).sum())
