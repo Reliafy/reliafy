@@ -42,10 +42,13 @@ test("a package's job says which lines each permit is for, once each", () => {
 test("permits changed on the task since the job was raised are said beside the copy", () => {
   const { rows, changed } = safetyOf({ needs: { copied: true, tasks: [{ ...SEAL, task_now: { permits: ["Hot work"], isolation: "" } }] } });
   assert.equal(rows[0].text, "Confined space");
-  assert.deepEqual(changed, [{ name: "Check the seal", text: "Permits: Hot work. Isolation: none." }]);
+  assert.deepEqual(changed, [{ name: "", text: "permits are now Hot work; isolation is now none" }]);
   // A permit added to a task that had none.
   assert.deepEqual(safetyOf({ needs: { copied: true, tasks: [{ ...WIPE, task_now: { permits: [], isolation: "Lock out" } }] } }),
-    { rows: [], changed: [{ name: "Wipe it down", text: "Permits: none. Isolation: Lock out." }] });
+    { rows: [], changed: [{ name: "", text: "isolation is now Lock out" }] });
+  // On a package's job, which line it is.
+  assert.deepEqual(safetyOf(visit([SEAL, { ...WELD, task_now: { permits: [], isolation: "" } }])).changed,
+    [{ name: "Weld the bracket, Valve 2", text: "permits are now none" }]);
 });
 
 test("the rest of what a task needs, as rows; only what's set", () => {

@@ -65,11 +65,12 @@ function Line({ wo, line, open, onChanged }) {
         <strong>{line.name}</strong>
         {progress && <span className="text-muted sm maint-line-readings">{progress}</span>}
       </div>
-      {(safety?.permits?.length > 0 || safety?.isolation) && (
-        <div className="cluster gap-1-5">
-          {(safety.permits || []).map((p) => <Chip key={p} tone="warning">Permit: {p}</Chip>)}
-          {safety.isolation && <Chip tone="warning">Isolation: {safety.isolation}</Chip>}
-        </div>
+      {/* Words beside the chip, not in it: an isolation can be a sentence, and must never be cut short. */}
+      {safety?.permits?.length > 0 && (
+        <p className="m-0 wrap-anywhere"><Chip tone={open ? "warning" : "neutral"}>Permits</Chip> {safety.permits.join(", ")}</p>
+      )}
+      {safety?.isolation && (
+        <p className="m-0 wrap-anywhere"><Chip tone={open ? "warning" : "neutral"}>Isolation</Chip> {safety.isolation}</p>
       )}
       <ClampLines text={line.instructions} lines={4} what="the instructions" />
       {(line.steps || []).map((i) => {
@@ -86,8 +87,10 @@ function Line({ wo, line, open, onChanged }) {
         <form className="stack" onSubmit={(e) => { e.preventDefault(); save(draft.choice, draft.text, draft); }}>
           {draft.choice === "problem" && (
             <>
-              <ChoiceChips label={`${line.name}: what did you find?`} options={PROBLEM_FINDINGS} value={draft.found} autoFocus
-                           onChange={(found) => setDraft({ ...draft, found })} disabled={busy} />
+              <Field label="What did you find?">
+                <ChoiceChips label={`${line.name}: what did you find?`} options={PROBLEM_FINDINGS} value={draft.found} autoFocus
+                             onChange={(found) => setDraft({ ...draft, found })} disabled={busy} />
+              </Field>
               {asksMode(line, draft.found) && (
                 <Field label="Failure mode (optional)">
                   <FailureModePicker modes={line.failure_modes} value={draft.mode} onChange={(mode) => setDraft({ ...draft, mode })} />

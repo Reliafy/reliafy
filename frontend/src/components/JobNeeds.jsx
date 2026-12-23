@@ -13,15 +13,15 @@ export function JobSafety({ wo }) {
   const safety = isOpen(wo) ? safetyOf(wo) : null;
   if (!safety) return null;
   return (
-    <Callout tone="warning" role={null} title="Before you start">
+    <Callout tone="warning" role={null} title="Before you start" className="mt-3">
       {safety.rows.map((r) => (
         <p key={`${r.label}${r.text}`} className="m-0 wrap-anywhere">
           <strong>{r.label}: {r.text}</strong>{r.on ? ` (${r.on})` : ""}
         </p>
       ))}
       {safety.changed.map((c) => (
-        <p key={c.name} className="mb-0 mt-1 wrap-anywhere">
-          “{c.name}” has changed since this job was raised. The task now says: {c.text} Check which applies.
+        <p key={`now ${c.name}`} className="mb-0 mt-1 wrap-anywhere">
+          {c.name ? `“${c.name}”` : "Its task"} has changed since this job was raised: {c.text}. Check which applies.
         </p>
       ))}
     </Callout>
@@ -48,10 +48,11 @@ export function JobNeeds({ wo }) {
   );
 }
 
-// One line's needs and why, folded under it on a package's job.
+// One line's needs and why, folded under it on a package's job (its permits and isolation are on the
+// line itself).
 export function LineNeeds({ wo, taskId }) {
   const entry = needsOf(wo, taskId);
-  const rows = needsRows(entry, { safety: true });
+  const rows = needsRows(entry);
   const why = whyRows(entry?.why);
   if (!rows.length && !why.length) return null;
   return (

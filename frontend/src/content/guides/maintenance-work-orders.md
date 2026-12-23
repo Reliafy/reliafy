@@ -61,6 +61,41 @@ A spreadsheet of past work (one row per item per position, with when it was
 fitted, removed or failed) goes in with **Import from a spreadsheet**. Every
 row is checked first; if any row is wrong, nothing is imported.
 
+## Before you start: what the job needs
+
+Permits and isolation come first on an open work order, in a box headed
+**Before you start**. On a package's work order each one says which lines it's
+for, and each line shows its own.
+
+**What it needs** lists the rest: people and hours, access equipment, tools,
+parts, consumables and the method. It also says why the task exists: where it
+came from, with its reference, and the failure modes it prevents. On a
+package's work order this is added up for the visit; open **What it needs and
+why** under a line for that line alone. A line's instructions show under its
+name.
+
+These are copied when the work order is raised, so changing the task later
+doesn't change a job already out. If the task's permits or isolation have
+changed since, the box says what the task says now: check which applies before
+starting. An older work order, raised before these copies were kept, shows its
+task as it is now, and says so.
+
+## Change it or cancel it
+
+Until it's closed, a work order can be changed or cancelled, whether it's open,
+planned, in progress or waiting: from its page's **⋯** menu, or from its row's
+**⋯** on **Orders**. Cancel work that won't be done; close work that was.
+Cancelling records no work, so it says when some lines are already answered or
+parts have been taken from stock.
+
+## Parts taken from stock
+
+Under **Labour, parts and costs**, a part taken from a store brings that
+store's stock down. Take the line off again and the parts go back into the same
+store; the question before it goes says how many and where. A line added before
+the store was kept with it goes back only when the stock's own history leaves no
+doubt which store it was. Otherwise the stock stays as it is, and it says so.
+
 ## Close it: say what was done
 
 On a work order, **Close it** asks what was done. It starts from the task the
@@ -97,6 +132,21 @@ after the part or what it replaces. Values filled in under **Readings and
 settings** are recorded when you close it. A point the task names (the
 "Vibration" point for a vibration check) is listed first, and a counter value
 lower than its last reading is flagged as you type it.
+
+### A package's visit
+
+Answer each line as you go: **Done**, **Done with a problem** or **Not done**
+(with why). Each answer is saved at once. For a problem, say what you found:
+
+- **Found failed**: what's fitted there counts as failed, some time since its
+  last good check, in the life data. Name the failure mode if you know it.
+- **Degraded**: worn or drifting, but still working. It isn't counted as a
+  failure.
+- **Something else**: anything that isn't about the item itself, such as a
+  missing label. It's kept as a note.
+
+Once the visit is closed, each problem that wasn't fixed on it offers **Raise a
+corrective work order**, on the position it was found at.
 
 ## Look back: closed work orders
 

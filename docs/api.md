@@ -590,6 +590,21 @@ trade, tools, spares, consumables: what a visit brings). The app's routes are
 `GET /api/maintenance/tasks/{id}/lsa` (the task, the failure modes it serves,
 and the points, channels and parts its lines can pick from).
 
+A work order keeps a copy of what its tasks need as they were when it was
+raised: `get.work_order` (`GET /api/maintenance/work-orders/{id}`) gives
+`needs` `{copied, tasks, together}`. Each of `tasks` has the task's `permits`,
+`isolation`, `access_equipment`, `tools`, `spares`, `consumables`, `labour`,
+`method` and `why` (`source`, `reference`, and the failure modes it prevents
+with their consequence); a key left out is none. An older work order has no
+copy: `copied` is false and it shows the task as it is now. `task_now` on an
+open one says the task's permits or isolation have changed since. `together`
+adds up a package's lines. `null`: raised from no task.
+
+`work_orders.remove_entry` takes a labour, part or cost line off a work order.
+Parts that came from stock go back to their store: `parts[].stock` on the work
+order says beforehand what will happen, and `removed.stock` in the answer what
+did.
+
 When a calendar task first falls due is its `start`: `tasks.create`,
 `tasks.update` and `failure_modes.add_task` take `start` (a date like
 `2027-10-01`), and the task falls due then and every interval after (a

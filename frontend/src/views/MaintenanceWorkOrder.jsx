@@ -234,7 +234,7 @@ function FollowUps({ wo }) {
 export function CancelWorkOrder({ wo, onClose, onDone }) {
   const [reason, setReason] = useState("");
   return (
-    <FormModal title={`Cancel #${wo.number}`} submitLabel="Cancel it" onClose={onClose}
+    <FormModal title={`Cancel #${wo.number}`} submitLabel="Cancel work order" onClose={onClose}
                onSubmit={async () => onDone(await cancelWorkOrder(wo.id, reason))}>
       <p>For work that won't be done (a duplicate, raised by mistake). Work that was done is closed instead.
         The notes stay as they are.</p>

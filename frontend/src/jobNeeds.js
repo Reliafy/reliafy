@@ -28,7 +28,7 @@ function forWhom(some, all, called) {
 // What must be in place before the work starts: {rows: [{label: "Permit" | "Isolation", text, on}],
 // changed: [{name, text}]}, or null when nothing is recorded. The same permit (any case) is one row,
 // `on` saying which lines it's for. `changed`: tasks whose permits or isolation aren't what they were
-// when the job was raised, with what the task says now.
+// when the job was raised (named on a package's job), with what the task says now.
 export function safetyOf(wo) {
   const tasks = wo?.needs?.tasks || [];
   const called = calledOn(wo);
@@ -40,14 +40,19 @@ export function safetyOf(wo) {
   };
   for (const t of tasks) for (const p of t.permits || []) add("Permit", p, t);
   for (const t of tasks) if (t.isolation) add("Isolation", t.isolation, t);
-  const changed = tasks.filter((t) => t.task_now).map((t) => ({ name: called(t), text: nowText(t.task_now) }));
+  const changed = tasks.filter((t) => t.task_now).map((t) => ({ name: tasks.length > 1 ? called(t) : "", text: nowText(t) }));
   if (!rows.size && !changed.length) return null;
   return { rows: [...rows.values()].map((r) => ({ label: r.label, text: r.text, on: forWhom(r.tasks, tasks, called) })), changed };
 }
 
-// "Permits: Hot work. Isolation: none."
-function nowText(now) {
-  return `Permits: ${now.permits?.length ? now.permits.join(", ") : "none"}. Isolation: ${now.isolation || "none"}.`;
+// What the task says now, only what differs from the copy: "permits are now Hot work; isolation is now none".
+function nowText(t) {
+  const now = t.task_now;
+  const permits = (now.permits || []).join(", ");
+  return [
+    permits !== (t.permits || []).join(", ") && `permits are now ${permits || "none"}`,
+    (now.isolation || "") !== (t.isolation || "") && `isolation is now ${now.isolation || "none"}`,
+  ].filter(Boolean).join("; ");
 }
 
 // Where these came from, when they weren't kept with the job as it was raised ("" when they all were).
@@ -61,7 +66,7 @@ export function copiedNote(needs) {
 }
 
 // A task's needs as rows: [{label, text}], only those with something in them. `safety`: its permits
-// and isolation too (a line of a package's job, a finished job).
+// and isolation too (a finished job, where nothing says them first).
 export function needsRows(t, { safety = false } = {}) {
   if (!t) return [];
   const list = (kind) => (t[kind] || []).map((x) => lineText(kind, x) + (x.note ? ` (${x.note})` : "")).join(", ");
