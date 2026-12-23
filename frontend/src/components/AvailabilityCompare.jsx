@@ -66,20 +66,45 @@ const QUANTITIES = [
 const THIS = "This diagram";
 
 // Safety functions side by side: the figures the diagram's own page leads with.
-function SafetyTable({ designs, nameA, nameB }) {
+function SafetyTable({ designs, nameA, nameB, unit }) {
+  const a = designs.a.safety;
+  const b = designs.b.safety;
+  const peak = a?.peak_pfd || b?.peak_pfd;
+  const less = (x, y) => (x == null || y == null ? "—" : signed(y - x, (v) => formatNumber(v)));
+  const u = unit ? ` ${unitInText(unit)}` : "";
   return (
     <ScrollCue className="rbd-avail-imp-scroll">
       <table className="table table-numbers">
-        <thead><tr><th>Design</th><th>PFDavg</th><th>SIL</th><th>Risk reduction (RRF)</th></tr></thead>
+        <thead>
+          <tr>
+            <th>Design</th><th>PFDavg</th><th>SIL</th><th>Risk reduction (RRF)</th>
+            {peak && <th>Peak PFD <ColumnTip about="Peak PFD">The highest it gets between tests, just before one</ColumnTip></th>}
+          </tr>
+        </thead>
         <tbody>
-          {[["A", nameA, designs.a.safety], ["B", nameB, designs.b.safety]].map(([tag, name, s]) => (
+          {[["A", nameA, a], ["B", nameB, b]].map(([tag, name, s]) => (
             <tr key={tag}>
               <td className="rbd-compare-name"><span className="rbd-compare-tag">{tag}</span>{name}</td>
               <td>{s?.pfd_avg == null ? "—" : formatNumber(s.pfd_avg)}</td>
               <td>{!s ? "—" : s.sil ? `SIL ${s.sil}` : "No SIL"}</td>
               <td>{s?.pfd_avg > 0 ? formatNumber(1 / s.pfd_avg) : "—"}</td>
+              {peak && (
+                <td>
+                  {s?.peak_pfd ? formatNumber(s.peak_pfd.value) : "—"}
+                  {s?.peak_pfd && <span className="text-muted sm"> at {formatNumber(s.peak_pfd.t, { sig: 5 })}{u}</span>}
+                </td>
+              )}
             </tr>
           ))}
+          {a && b && (
+            <tr className="rbd-compare-diff">
+              <td className="rbd-compare-name">Difference (B − A)</td>
+              <td>{less(a.pfd_avg, b.pfd_avg)}</td>
+              <td />
+              <td>{a.pfd_avg > 0 && b.pfd_avg > 0 ? less(1 / a.pfd_avg, 1 / b.pfd_avg) : "—"}</td>
+              {peak && <td>{less(a.peak_pfd?.value, b.peak_pfd?.value)}</td>}
+            </tr>
+          )}
         </tbody>
       </table>
     </ScrollCue>
@@ -212,8 +237,8 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
       {error && <Callout tone="danger">{error}</Callout>}
       {c?.cost_note && <p className="text-muted m-0">{c.cost_note}</p>}
 
+      {c && (c.designs.a.safety || c.designs.b.safety) && <SafetyTable designs={c.designs} nameA={nameA} nameB={nameB} unit={graph.unit} />}
       {c && <DowntimeSplitTable comparison={c} nameA={nameA} nameB={nameB} unit={graph.unit} />}
-      {c && (c.designs.a.safety || c.designs.b.safety) && <SafetyTable designs={c.designs} nameA={nameA} nameB={nameB} />}
       {c && QUANTITIES.filter((q) => c.differences?.[q.key]).map((q) => {
         const diff = c.differences[q.key];
         const d = q.digits(diff.half_width || diff.tolerance);

@@ -119,7 +119,12 @@ def _safety(graph: dict, rbd, resolve_model, overrides: dict, steady) -> Optiona
     from backend.services.rbd_policies import safety_summary
 
     said = safety_summary(graph, rbd, resolve_model, overrides, steady, None, 0.0)
-    return None if said is None else {k: said.get(k) for k in ("pfd_avg", "sil", "target_sil", "meets_target")}
+    if said is None:
+        return None
+    # The highest PFD over a test cycle, just before a test: the figure beside the average on its page.
+    peak = ra._safety_pfd_at(rbd, graph, [], [], overrides, {}).get("peak_pfd")
+    return {**{k: said.get(k) for k in ("pfd_avg", "sil", "target_sil", "meets_target")},
+            **({"peak_pfd": peak} if peak else {})}
 
 
 def _long_run_split(graph: dict, rbd, overrides: dict, steady) -> Optional[dict]:

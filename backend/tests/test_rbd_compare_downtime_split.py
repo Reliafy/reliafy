@@ -1,6 +1,7 @@
 """Compare with… shows each design's long-run planned/unplanned downtime split (MNE-AVL-01):
 the slurry pump's 60 h change against a 12 h pre-kitted one, hours a year beside each share."""
 
+import math
 import copy
 
 import matplotlib
@@ -85,6 +86,9 @@ def test_two_safety_functions_compare_by_pfdavg_and_sil():
         own = ra.analyze_availability(sif(months), t_simulation=8760, n_simulations=100)["safety"]
         assert said["pfd_avg"] == pytest.approx(own["pfd_avg"], rel=1e-9) and said["sil"] == own["sil"] == sil
         assert said["pfd_avg"] == pytest.approx(4e-6 * 730 * months / 2, rel=0.05)
+        # The highest it gets, just before a test: about twice the average.
+        assert said["peak_pfd"]["t"] == 730 * months
+        assert said["peak_pfd"]["value"] == pytest.approx(1 - math.exp(-4e-6 * 730 * months), rel=1e-3)
     plain = _series(_node("p", model=_exp(1 / 1000), repair=_exp(1 / 10)))
     assert "safety" not in rbd_compare.compare_availability(
         plain, copy.deepcopy(plain), t_simulation=2000, n_simulations=100)["designs"]["a"]
