@@ -58,7 +58,8 @@ export function weakestLink(result, groups = null) {
     const alike = [...shares.values()].filter((x) => Math.abs(x.share - best.share) <= 1e-6 * best.share);
     if (alike.length < 2) return best;
     // Every block in one group: each one's share says nothing of which to look at (32 of them, 10% each).
-    if (groups?.get(String(best.id))?.ids.length === shares.size) return null;
+    // A shared page has no diagram to tell a pair of alike blocks from two that happen to share alike: those are named.
+    if (alike.length === shares.size && (alike.length > 3 || groups?.get(String(best.id))?.ids.length === shares.size)) return null;
     return { id: null, share: best.share, alike: alike.length,
              label: alike.length <= 3 ? alike.map((x) => x.label).join(", ") : `${formatCount(alike.length)} blocks alike` };
   }
@@ -279,6 +280,8 @@ const firstFew = (names) => {
 const PHRASES = [
   [/A structure that is not a series follows .* as phases, and the chain of components \[(.*?)\] would have more than the ([\d,]+) states it is followed over(?: \(about [\d,]+\))?/,
     (_, names, most) => `${firstFew(names)} back each other up, and following their lives and repairs exactly takes more than ${most} combinations, too many to work out. The simulation gives it`],
+  [/and the exact long-run values come from a Markov chain of the components' states and the repair queue: here it has more than the ([\d,]+) states it can be solved for\.?(?: Simulate the system\.?)?/,
+    "and the exact long-run figures need every combination of blocks up, down and waiting: here there are more than $1, too many to work out. The simulation gives them."],
   [/Its Markov chain has more than the ([\d,]+) states it is (?:solved for|followed over)/,
     "There are more than $1 combinations of blocks up and down, too many for the exact chance. The simulation gives it"],
   [/The structure function over the components' long-run availabilities, exactly/,

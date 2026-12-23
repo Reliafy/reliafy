@@ -65,7 +65,7 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     await request.post("/api/rbds", { data: { id, name, graph: graph(0.2) } });
     await calculate();
     await expect(answer).toContainText("99.77%", { timeout: 30_000 });
-    await expect(answer).toContainText(/Before\s*99\.17%.*in the long run.*Changed since: MTTR 5 h, not 10 h, on 2 blocks/);
+    await expect(answer).toContainText(/Before\s*99\.17%.*in the long run.*Changed since: MTTR 5 h, not 10 h, on Pump A and Pump B/);
     await shot(page, `rbd-calc-before-${width}`);
     // Over a window the figures beside the answer are folded, their values on the line.
     await page.getByRole("radio", { name: /^1 y/ }).click();
