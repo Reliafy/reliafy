@@ -2,7 +2,7 @@
 // collapse, quantities, refs, indenture levels), the quantities rolled up, where a
 // part is used, and the modals that change a structure, the indenture level list,
 // import a BOM and make positions from a structure.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   addPartComponent, getMaintenanceOverview, getPartLevels, getPartStructure, importBom, isSpreadsheetFile,
@@ -10,6 +10,7 @@ import {
   updatePartComponent, SPREADSHEET_ACCEPT,
 } from "../api.js";
 import { Field, PositionPicker, flatten } from "./MaintenanceParts.jsx";
+import { BLANK_PART, NEW_PART, NewPartFields, createNewPart, newPartReady } from "./PartForms.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import { useSpreadsheet } from "./ExcelSheetPicker.jsx";
 import {
@@ -25,6 +26,7 @@ import { RowMore } from "./LibRows.jsx";
 import Section from "./ui/Section.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 import { explorerPath } from "../assetTree.js";
+import { partsPath, partsShown } from "../redirects.js";
 import { partsCsv } from "../lsaExports.js";
 import { exportFilename } from "../rcmImport.js";
 import { saveText } from "../sparesPlan.js";
@@ -86,14 +88,14 @@ export function StructureTree({ tree, onEdit, onRemove, showTop = true }) {
 // into one, with no stock (on hand) and nothing installed (a design isn't operated).
 // design: a product's (its page has no stock), with `designId` its top position: the file then says
 // what its planned tasks use of each part in a year.
-export function RollupCard({ structure, design = false, designId = null }) {
+export function RollupCard({ structure, design = false, designId = null, rev = "" }) {
   const [every, setEvery] = useState(false);
   const [failed, setFailed] = useState(null);
   const save = async () => {
     setFailed(null);
     try {
       const tasks = designId ? (await getTaskTable({ position_id: designId })).tasks : null;
-      saveText(partsCsv(structure, tasks), exportFilename(structure.part.part_number, { what: "Parts list" }));
+      saveText(partsCsv(structure, tasks), exportFilename(structure.part.part_number, { what: "Parts list", rev }));
     } catch (e) {
       setFailed(e.message);
     }
@@ -202,35 +204,42 @@ export function WhereUsedCard({ used }) {
 
 // ---- changing a structure ---------------------------------------------------------------
 
-// Add a line to a part's structure (line: null), or change one ({parentId, node}).
+// Add a line to a part's structure (line: null), or change one ({parentId, node}). A part the catalogue
+// hasn't got is made here, as on a position's parts list (PartForms.jsx).
 export function ComponentModal({ part, line, onClose, onDone }) {
   const [catalogue, setCatalogue] = useState(null);
   const [childId, setChildId] = useState("");
   const [qty, setQty] = useState(line ? qtyNumber(line.node.qty) : "1");
   const [ref, setRef] = useState(line?.node.ref || "");
+  const [fresh, setFresh] = useState(BLANK_PART);
+  const made = useRef(null); // the new part once it's in the catalogue, so a second try doesn't make it again
   useEffect(() => {
     if (!line) listMaintenanceParts().then((d) => setCatalogue(d.parts)).catch(() => setCatalogue([]));
   }, [line]);
   const options = (catalogue || []).filter((p) => p.id !== part.id && !(part.components || []).some((c) => c.id === p.id));
+  const making = !line && childId === NEW_PART;
   const submit = async () => {
     if (line) return onDone(await updatePartComponent(line.parentId, line.node.id, { quantity: qty, ref }));
-    return onDone(await addPartComponent(part.id, { childId, quantity: qty, ref }));
+    if (making) made.current = made.current || await createNewPart(fresh);
+    return onDone(await addPartComponent(part.id, { childId: making ? made.current.id : childId, quantity: qty, ref }));
   };
   return (
     <FormModal title={line ? `${line.node.part_number} in ${line.parentId === part.id ? part.part_number : "its assembly"}`
                              : `Add a part to ${part.part_number}`}
-               submitLabel={line ? "Save" : "Add"} canSubmit={(line || childId) && Number(qty) > 0} onClose={onClose}
+               submitLabel={line ? "Save" : "Add"} canSubmit={(line || (making ? newPartReady(fresh) : childId)) && Number(qty) > 0} onClose={onClose}
                onSubmit={submit}>
       {!line && (
         <Field label="Part">
           {catalogue === null ? <Loading inline /> : (
             <Select autoFocus value={childId} onChange={(e) => setChildId(e.target.value)}>
               <option value="">Choose…</option>
+              <option value={NEW_PART}>New part…</option>
               {options.map((p) => <option key={p.id} value={p.id}>{p.part_number} {p.name}{p.level ? ` (${p.level})` : ""}</option>)}
             </Select>
           )}
         </Field>
       )}
+      {making && <NewPartFields part={fresh} onChange={setFresh} />}
       <Field label={`How many in one ${part.part_number}`}>
         <TextInput type="number" inputMode="decimal" min="0" step="any" value={qty} onChange={(e) => setQty(e.target.value)} />
       </Field>
@@ -263,7 +272,7 @@ export function LevelModal({ part, onClose, onDone }) {
         </Select>
       </Field>
       <p className="text-muted">Where it sits in a structure: a system, an assembly, a line-replaceable unit… The list is the
-        workspace's own: change it from the Parts page.</p>
+        workspace's own{partsShown() ? <>: change it from the <Link to={partsPath()}>Parts page</Link></> : ""}.</p>
     </FormModal>
   );
 }

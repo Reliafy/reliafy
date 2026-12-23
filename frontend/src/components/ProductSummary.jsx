@@ -166,7 +166,7 @@ function BillOfMaterials({ product }) {
           <>
             <p className="text-muted sm m-0">As designed: what {part.part_number} ({part.name}) is made of.</p>
             <div className="maint-scroll"><StructureTree tree={structure.tree} /></div>
-            <RollupCard structure={structure} design designId={product.id} />
+            <RollupCard structure={structure} design designId={product.id} rev={product.rev} />
           </>
         )}
     </Section>
@@ -377,7 +377,7 @@ export function ProductPartsList({ productId }) {
         {empty ? <p>Nothing inside {part.part_number} yet: add what goes in it on the part's page, or import a BOM below.</p>
           : <div className="maint-scroll"><StructureTree tree={structure.tree} /></div>}
       </Panel.Section>
-      {!empty && <RollupCard structure={structure} design designId={productId} />}
+      {!empty && <RollupCard structure={structure} design designId={productId} rev={product.rev} />}
     </>
   );
 }

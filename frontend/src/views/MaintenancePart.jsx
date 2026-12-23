@@ -96,7 +96,7 @@ export default function MaintenancePart() {
           </div></>}>
         {lines.length === 0 ? (
           <EmptyState inline>Nothing inside it yet. Add the parts it's made of (assemblies, replaceable units, components),
-            each with how many go into one, or import a BOM on the Parts page.</EmptyState>
+            each with how many go into one{partsShown() ? <>, or import a BOM on the <Link to={partsPath()}>Parts page</Link></> : ""}.</EmptyState>
         ) : (
           <>
             <p className="text-muted">{structure.counts.parts} part{structure.counts.parts === 1 ? "" : "s"} in {structure.counts.depth} level{structure.counts.depth === 1 ? "" : "s"} below it.

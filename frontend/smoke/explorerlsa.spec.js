@@ -119,6 +119,17 @@ test("a part says which tasks use it and for what, an item's part opens the part
   await dialog.getByLabel("Name", { exact: true }).fill("Seal kit");
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText(`NP-${tag}`).first()).toBeVisible();
+  // The same on a part's own structure.
+  await open(page, `/asset-register/parts/${part.id}`);
+  await page.getByRole("button", { name: "Add a part", exact: true }).click();
+  const inside = page.getByRole("dialog", { name: `Add a part to CE-${tag}` });
+  await inside.getByRole("combobox", { name: "Part", exact: true }).click();
+  await page.getByRole("option", { name: "New part…" }).click();
+  await inside.getByLabel("Part number").fill(`SP-${tag}`);
+  await inside.getByLabel("Name", { exact: true }).fill("Spider");
+  await inside.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(inside).toHaveCount(0);
+  await expect(page.getByText(`SP-${tag}`).first()).toBeVisible();
   await expectHealthy(page, problems, { label: "a part's uses" });
 });
 
