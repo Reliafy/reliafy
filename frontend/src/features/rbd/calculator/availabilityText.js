@@ -243,6 +243,10 @@ const FIGURES = {
 };
 const HOW = { exact: "exact", numerical: "calculated, not simulated", simulated: "simulated", refused: "not available" };
 // The library's usual phrases, each in the reader's words; a reason may join several.
+const AT_EACH_MOMENT = { // what the long run is averaged over (averagedOver), in place of the first phrase
+  tests: "The diagram worked out from each block's chance of being up at each moment of the proof-test cycle, then averaged over the cycle",
+  calendar: "The diagram worked out from each block's chance of being up at each moment of the replacement calendar, then averaged over it",
+};
 const PHRASES = [
   [/The structure function over the components' long-run availabilities, exactly/,
     "The diagram worked out from each block's long-run availability"],
@@ -260,8 +264,12 @@ const PHRASES = [
 // A sentence that names a Python call ("Estimate it with method='simulate'.") says nothing here.
 const CALLS = /\w\([^)\s]*\)|\w='/;
 const said = (text) => text.split(/(?<=\.)\s+/).filter((s) => !CALLS.test(s)).join(" ");
-export function plainWhy(reason) {
-  const plain = PHRASES.reduce((text, [re, words]) => text.replace(re, words), reason || "");
+// What a result's exact long-run values are averaged over: "tests", "calendar" or null. A result saved before it
+// was kept says it by its proof-tested blocks.
+export const averagedOver = (result) => result?.long_run_method?.averaged_over
+  || (result?.safety?.proof_tested_blocks > 0 ? "tests" : null);
+export function plainWhy(reason, over = null) {
+  const plain = PHRASES.reduce((text, [re, words], i) => text.replace(re, (i === 0 && AT_EACH_MOMENT[over]) || words), reason || "");
   return said(plain).replace(/\bcomponent(s?)\b/g, "block$1").replace(/\bComponent(s?)\b/g, "Block$1");
 }
 
@@ -278,6 +286,7 @@ export function crewWork(crews, unit) {
   };
 }
 
-export function routeLine(key, r = {}) {
-  return { figure: FIGURES[key] || key.replace(/_/g, " "), how: HOW[r.route] || r.route, why: plainWhy(r.reason) };
+// ``over``: what the long run is averaged over (averagedOver); the other figures' reasons don't change with it.
+export function routeLine(key, r = {}, over = null) {
+  return { figure: FIGURES[key] || key.replace(/_/g, " "), how: HOW[r.route] || r.route, why: plainWhy(r.reason, over) };
 }

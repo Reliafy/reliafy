@@ -12,7 +12,7 @@ import ValidationPanel, { graphSignature } from "./RbdValidation.jsx";
 import RbdEmptyState from "./RbdEmptyState.jsx";
 import { diagramGap } from "../rbdReadiness.js";
 import { formatCount, formatPercent, formatPlain, formatProbability, roundSig } from "../format.js";
-import { shareText } from "../faultTree.js";
+import { cutSetSumText, shareText } from "../faultTree.js";
 import {
   AND_PATH, NODE_H, NODE_W, OR_PATH, allGateKeys, buildTree, gateText, initialCollapsed, layout, treeShape,
 } from "../faultTreeLayout.js";
@@ -398,7 +398,7 @@ export function CutSetTable({ result, name = null }) {
       {/* One line; the reasoning is on the "?". */}
       <p className="text-muted sm ft-note">
         {sum != null
-          ? `Added up, the cut sets come to ${fmtP(sum)}; the top event is ${fmtP(result.top_event_probability)}. Two can happen together, and adding counts that twice.`
+          ? cutSetSumText(sum, result.top_event_probability, { averaged: result.averaged, fmt: fmtP })
           : "Cut sets overlap, so their shares can add to more than 100%."}
         <span
           className="ref-link"
@@ -409,7 +409,7 @@ export function CutSetTable({ result, name = null }) {
             "A cut set's probability is the product of its events', and its share is that probability alone over " +
             "the top event's. Cut sets overlap (they share events and can happen together), so the shares don't add " +
             "up to 100%." +
-            (cuts.basis === "all"
+            (cuts.basis === "all" && !result.averaged
               ? " Their probabilities' sum is the rare-event approximation: an upper bound that can exceed the exact top event probability."
               : "")
           }

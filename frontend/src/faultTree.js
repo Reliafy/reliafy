@@ -21,6 +21,15 @@ export function shareText(v) {
   return `${formatNumber(p, { sig: 3 })}%`;
 }
 
+// Under a table that lists every cut set: their probabilities added up (people check the top event by hand), and why
+// that isn't the top event's, where it's known. ``averaged``: the top event is an average over the proof-test cycle.
+export function cutSetSumText(sum, top, { averaged = false, fmt = formatProbability } = {}) {
+  const figures = `Added up, the cut sets come to ${fmt(sum)}; the top event is ${fmt(top)}.`;
+  if (fmt(sum) === fmt(top)) return figures;
+  if (sum > top) return `${figures} Two can happen together, and adding counts that twice.`;
+  return averaged ? `${figures} Each cut set multiplies its blocks' averages over the test cycle; blocks tested together are down together more often than that.` : figures;
+}
+
 export const GATE_LABELS = { or: "OR", and: "AND", vote: "Vote", not: "NOT", pand: "PAND", spare: "SPARE", seq: "SEQ" };
 export const GATE_WORDS = {
   or: "Occurs when any input occurs",

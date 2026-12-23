@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  gatesOver, mergeEvents, reusableEvents, sharedNames,
+  cutSetSumText, gatesOver, mergeEvents, reusableEvents, sharedNames,
   addChild, addRepeat, emptyTree, eventSummary, gateSummary, perMillionRates, indentRow, moveRow, newId, outdentRow, outlineRows,
   plainUnit, rbdBlocker, removeRow, rename, setEventData, setGate, shareText, timeText, treeIssues,
 } from "./faultTree.js";
@@ -231,6 +231,19 @@ test("a failed evaluation says it in plain words and can be run again (FSE-J06)"
   const src = readFileSync(new URL("./views/FaultTreeEditor.jsx", import.meta.url), "utf8");
   assert.match(src, /plainLoadError\(analysis\.error\)/);
   assert.match(src, /onClick=\{\(\) => runAnalysis\(tInput\)\}>Try again</);
+});
+
+test("the cut sets added up: over the top event because two can happen together, under it because averages are multiplied", () => {
+  const fmt = (v) => String(v);
+  assert.equal(cutSetSumText(0.00632, 0.0063, { fmt }),
+    "Added up, the cut sets come to 0.00632; the top event is 0.0063. Two can happen together, and adding counts that twice.");
+  // Two pairs proof-tested together: adding can't count anything twice and come to less.
+  const less = cutSetSumText(0.0051, 0.0055, { fmt, averaged: true });
+  assert.match(less, /Each cut set multiplies its blocks' averages over the test cycle; blocks tested together/);
+  assert.ok(!/twice/.test(less));
+  // Under it for a reason not known here (a shared cause the tree doesn't draw), or the same: the figures alone.
+  assert.equal(cutSetSumText(0.0051, 0.0055, { fmt }), "Added up, the cut sets come to 0.0051; the top event is 0.0055.");
+  assert.equal(cutSetSumText(0.0055, 0.0055, { fmt, averaged: true }), "Added up, the cut sets come to 0.0055; the top event is 0.0055.");
 });
 
 test("a report names the 10% time only when the tree was evaluated at it", () => {

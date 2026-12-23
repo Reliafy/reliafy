@@ -488,6 +488,19 @@ def common_cause_note(graph: dict, result: dict) -> Optional[dict]:
 # ---------------------------------------------------------------------------
 # How the long-run values are found, and the crews' share of the work
 # ---------------------------------------------------------------------------
+def averaged_over(rbd) -> Optional[str]:
+    """What the exact long-run values are averaged over, where a block's chance of being up follows a calendar:
+    ``"tests"`` with proof-tested blocks (RePyability works the diagram out at each moment of the test cycle and
+    averages that: blocks tested together are down together more often than their own averages say),
+    ``"calendar"`` with replacements at set times or on condition. None where each block's long-run availability
+    is one number, and the diagram is worked out from those."""
+    if rbd._inspection:
+        return "tests"
+    if any(schedule.policy in ("block", "condition") for schedule in rbd._preventive.values()):
+        return "calendar"
+    return None
+
+
 def long_run_method(rbd, labels: dict) -> Optional[dict]:
     """How RePyability finds the long-run values (``analysis_routes``):
     exactly, numerically, by simulation or not at all, why, and the blocks
@@ -552,6 +565,8 @@ def result_extras(rbd, graph: dict, resolve_model, labels: dict, gate_ids: set, 
     method = long_run_method(rbd, labels)
     if method is not None:
         out["long_run_method"] = method
+        if method["route"] != "refused" and (over := averaged_over(rbd)):
+            method["averaged_over"] = over
     crews = crews_summary(rbd, graph, labels, gate_ids)
     if crews is not None:
         out["repair_crews"] = crews
