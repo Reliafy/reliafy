@@ -18,23 +18,24 @@ import Card from "./ui/Card.jsx";
 // Build a model from known parameters — no data. For handbook values, a figure
 // from a report, or a fit done elsewhere. Produces reliability functions and
 // life metrics (no probability plot). Rendered as a page panel; calls
-// ``onCreated`` with the saved model and ``onCancel`` to back out. ``asRate``: opens on a constant failure rate.
-export default function ParamsPanel({ onCreated, onCancel, onPerDemand, initialName = "", asRate = false }) {
+// ``onCreated`` with the saved model and ``onCancel`` to back out. ``asRate``: opens on a constant failure rate;
+// ``asCounts``: on one from the failures seen in a total running time, in hours.
+export default function ParamsPanel({ onCreated, onCancel, onPerDemand, onFit, initialName = "", asRate = false, asCounts = false }) {
   const [dists, setDists] = useState([]);
   // Failures in a running time from a prediction's field comparison (?failures=11&hours=9100000): filled in, as a
   // constant rate.
   const [seen] = useState(() => (positiveAsk("failures") && positiveAsk("hours")
     ? { failures: positiveAsk("failures"), time: positiveAsk("hours"), stopped: false } : null));
-  const [distribution, setDistribution] = useState(seen || asRate ? "exponential" : "weibull");
+  const [distribution, setDistribution] = useState(seen || asRate || asCounts ? "exponential" : "weibull");
   const [values, setValues] = useState({}); // { paramName: string }
   // An exponential's figure (#1010): an MTBF first (what a data sheet gives), or a failure rate.
-  const [expAs, setExpAs] = useState(seen ? "counts" : asRate ? "rate" : "mtbf");
+  const [expAs, setExpAs] = useState(seen || asCounts ? "counts" : asRate ? "rate" : "mtbf");
   // ...or the failures seen in a total running time, which bound the rate exactly.
   const [counts, setCounts] = useState(seen || NO_COUNTS);
   const [extras, setExtras] = useState({}); // { gamma|p|f0: string }
   const [advanced, setAdvanced] = useState(false);
   const [name, setName] = useState(initialName);
-  const [unit, setUnit] = useState(seen ? "Hours" : "");
+  const [unit, setUnit] = useState(seen || asCounts ? "Hours" : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -90,13 +91,19 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand, initialN
   return (
     <Card>
       <p className="text-muted mt-0">
-        For known parameters: a handbook value, a figure from a report, a fit
-        done elsewhere, or failures counted over a total running time. You get the reliability functions and life metrics;
-        fit to data instead if you want a probability plot.
+        {asCounts ? <>
+          The failure rate is the failures over the total time, taken as constant: 3 failures in 2,000,000 hours is
+          1,500 FIT. For equipment found failed at a proof test, count the whole time between its tests. With a row for each unit,{" "}
+          <button type="button" className="link" onClick={onFit}>fit to data</button> instead: it can check whether the rate is constant, and weigh the data with a rate you already have (a prior).
+        </> : <>
+          For known parameters: a handbook value, a figure from a report, a fit
+          done elsewhere, or failures counted over a total running time. You get the reliability functions and life metrics;
+          fit to data instead if you want a probability plot.
+        </>}
       </p>
 
       <Field label="Model name">
-        <TextInput autoFocus value={name} placeholder="e.g. Bearing — MIL-HDBK value"
+        <TextInput autoFocus value={name} placeholder={asCounts ? "e.g. Door sensors, inspections this year" : "e.g. Bearing — MIL-HDBK value"}
                    onChange={(e) => setName(e.target.value)} />
       </Field>
 
@@ -155,7 +162,7 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand, initialN
                 </div>
               )}
               <div style={{ width: 220 }}>
-                <Field label="Share that can ever fail (p)" help="0.03 when only 3% of units have the defect; the rest never fail from it.">
+                <Field label="Share that can ever fail (p)" help="0.2 when one unit in five has the fault; the rest never fail from it.">
                   <TextInput type="number" step="any" min="0" max="1" placeholder="1" value={extras.p ?? ""}
                              onChange={(e) => setExtras((x) => ({ ...x, p: e.target.value }))} />
                 </Field>

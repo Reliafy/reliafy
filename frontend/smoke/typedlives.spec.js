@@ -151,3 +151,25 @@ test("New model › Enter parameters: an exponential takes its MTBF first and wa
     }
   }
 });
+
+test("New model › Count failures in a running time gives a constant rate with its bounds", async ({ page, problems }) => {
+  for (const [width, height] of [[400, 860], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await open(page, "/models/new");
+    await page.getByRole("radio", { name: /Count failures in a running time/ }).click();
+    await expect(page.getByRole("heading", { name: "Failures in a running time" })).toBeVisible();
+    await page.getByRole("button", { name: "fit to data" }).click(); // with a row for each unit: the other way in
+    await expect(page.getByRole("heading", { name: "Fit to data" })).toBeVisible();
+    await open(page, "/models/new?mode=params&life=counts");
+    await page.getByLabel("Model name").fill(`Relief valves ${width} ${Date.now()}`);
+    await page.getByLabel("Failures", { exact: true }).fill("3");
+    await page.getByLabel("Total running time").fill("2 million");
+    expect(await sidewaysPx(page)).toBeLessThanOrEqual(width);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/new-model-counts-${width}.png` });
+    await page.getByRole("button", { name: "Create model" }).click();
+    await expect(page).toHaveURL(/\/models\/m\//, { timeout: 30_000 });
+    await expect(page.locator("body")).toContainText("3 failures in 2,000,000 hours");
+    await expect(page.locator("body")).toContainText("1,500"); // FIT: 3 over 2 million hours
+    await expectHealthy(page, problems, { label: "a rate from a count", chart: true });
+  }
+});

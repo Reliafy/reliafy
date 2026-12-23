@@ -25,6 +25,9 @@ them into a failure probability per demand with exact confidence bounds.
 Go to **Modelling → Models → Non-repairable**, press **New model** and choose
 **Count checks or demands**. Give the model a name.
 
+Tests a set time apart, such as yearly proof tests, can give a failure rate per hour
+instead: choose **Count failures in a running time**.
+
 Life data with one failure or none gets here too: the Model step offers
 **Chance per check** with its counts filled in, for data where each row is one check.
 
