@@ -704,6 +704,31 @@ rf.call("analyse", "rbd", rbd_id="RBD_ID", simulate=True, wait=True)  # waits fo
     python: `rf.call("analyse", "plan_demonstration_test",
         reliability=0.9, confidence=0.9, mission_time=1000, unit="hours")`,
   },
+  {
+    id: "needs",
+    label: "Every task on a product, and what each needs",
+    note: "Reliafy Maintenance users: one row for each trade, tool, spare and consumable a task needs (its LSA record), for the whole of a product or an asset. get position gives the tasks there with their resources, and the positions inside it. The Maintenance tab’s Export needs, one per row is the same table as a file.",
+    curl: (base) => `curl -X POST ${base}/api/v1/maintenance/list.products \\
+  -H "Authorization: Bearer $RELIAFY_TOKEN" -H "Content-Type: application/json" -d '{}'
+
+# tasks[].resources, and children[].id to go on with
+curl -X POST ${base}/api/v1/maintenance/get.position \\
+  -H "Authorization: Bearer $RELIAFY_TOKEN" -H "Content-Type: application/json" \\
+  -d '{"id": "PRODUCT_ID"}'`,
+    python: `def tasks_below(position_id):
+    here = rf.call("maintenance", "get.position", id=position_id)
+    yield from ((here["name"], task) for task in here["tasks"])
+    for child in here["children"]:
+        yield from tasks_below(child["id"])
+
+for where, task in tasks_below("PRODUCT_ID"):     # rf.call("maintenance", "list.products") gives the ids
+    needs = task["resources"]
+    for x in needs["labour"]:
+        print(where, task["name"], "labour", x["trade"], x["people"] * x["hours"], "h", sep=",")
+    for kind in ("tools", "spares", "consumables"):
+        for x in needs[kind]:
+            print(where, task["name"], kind, x["name"], x.get("qty", 1), x.get("unit", "each"), sep=",")`,
+  },
 ];
 
 // ---- The live tool list -------------------------------------------------------
@@ -965,7 +990,7 @@ function Examples({ base }) {
   return (
     <div className="api-section">
       <p className="text-muted">
-        Four jobs from start to finish. Pick a language; every example switches with it.
+        Jobs from start to finish. Pick a language; every example switches with it.
       </p>
       <Tabs tabs={EXAMPLE_LANGS} value={lang} onChange={setLang} label="Example language" />
       {EXAMPLES.map((ex) => (

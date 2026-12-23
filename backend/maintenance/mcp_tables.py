@@ -104,7 +104,8 @@ GET_KINDS: Table = {
         operating plan, beside (guide topic forecast)."""),
     "position": ("id", "missions", """Its path, positions inside it, the item fitted now, every past fitment (with
         from_precision / to_precision for rough dates), failure modes (from RCM, by hand or ad hoc),
-        class_failure_modes (seen at other positions of its class), tasks with last-done / next-due and trade,
+        class_failure_modes (seen at other positions of its class), tasks with last-done / next-due, trade and
+        resources (its LSA record: labour, tools, spares, consumables, with labour_hours and materials_cost),
         work orders, item_tasks (the fitted item's own), documents, parts_list (replacement part first, with
         stock, supersession, alternatives, critical minimums, notes), connections, life_data (one row per item
         fitted: days in service, c = 0 failed / 1 censored / 2 within xl..xr), ages (each life's item age now in
