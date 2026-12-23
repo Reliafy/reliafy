@@ -35,7 +35,7 @@ const write = (item, blocked) => (blocked ? { ...item, disabled: true, reason: b
 // same words as the "View only" chip in the top bar.
 export function viewOnlyReason(team) {
   if (!team) return null;
-  if (team.frozen) return "View only: this team is read-only until its owner has Pro.";
+  if (team.frozen) return `View only: this team is read-only until ${team.role === "owner" ? "you have" : "its owner has"} Pro.`;
   if (team.can_edit === false) return "View only: editing this team needs a Pro plan.";
   return null;
 }

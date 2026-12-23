@@ -142,7 +142,7 @@ export default function NavBar({ menuOpen = false, onMenu, menuButtonRef }) {
               className="nav-view-only"
               onClick={() => navigate("/team")}
               title={activeTeam.frozen
-                ? "This team is read-only until its owner has Pro."
+                ? `This team is read-only until ${activeTeam.role === "owner" ? "you have" : "its owner has"} Pro.`
                 : "You can view everything in this team. Editing needs a Pro plan."}
             >
               View only

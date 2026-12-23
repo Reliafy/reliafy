@@ -6,7 +6,8 @@ import { Caret } from "./icons.jsx";
 // A toolbar dropdown (#314): the trigger, and a menu of .ovm-item buttons that
 // closes like every menu (useMenuDismiss) or on choosing an item. Items stay mounted.
 // ``look``: the trigger's button classes ("secondary sm", or "sm" for the primary, "ghost sm").
-export default function ToolbarMenu({ label, title, aria, caret = true, className = "", wt, look = "secondary sm", triggerRef, children }) {
+// ``blockedBy``: greyed; the id of the line on the page that says why.
+export default function ToolbarMenu({ label, title, aria, caret = true, className = "", wt, look = "secondary sm", triggerRef, blockedBy = null, children }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const close = useCallback(() => setOpen(false), []);
@@ -20,6 +21,8 @@ export default function ToolbarMenu({ label, title, aria, caret = true, classNam
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={aria}
+        aria-describedby={blockedBy || undefined}
+        disabled={!!blockedBy}
         title={title}
         onClick={() => setOpen((o) => !o)}
       >

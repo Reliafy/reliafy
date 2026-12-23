@@ -311,6 +311,46 @@ def test_use_an_entry_copies_it_with_where_it_came_from(web):
     assert alone["dataset"] is None and web.get(f"/api/models/{alone['model']['id']}").json()["dataset_id"] == ""
 
 
+PAGES = {"datasets": "/api/datasets/", "models": "/api/models/", "recurrent_models": "/api/recurrent/models/",
+         "alt_models": "/api/alt/models/"}
+
+
+def test_a_copys_page_says_whether_its_reader_can_open_the_library_it_came_from(web):
+    """In a team, a copy from one member's private library is opened by people who can't see that library: the
+    page links to it only for those who can."""
+    web.db.teams.update_one({"_id": "team1"}, {"$push": {"members": {"uid": PRO, "role": "member"}}})
+    lid = _library(web, "Mine alone")["id"]
+    for coll in PAGES:
+        doc = web.db[coll].find_one({"owner_id": "__samples__"})
+        web.db[coll].insert_one({**doc, "_id": "copy", "owner_id": "team:team1",
+                                 "from_library": {"library_id": lid, "library_name": "Mine alone", "version": 1}})
+
+    def opens(uid):
+        web.who["uid"] = uid
+        rows = {c: web.get(url + "copy", headers={"X-Workspace-Id": "team1"}).json() for c, url in PAGES.items()}
+        assert all(r["from_library"]["library_id"] == lid for r in rows.values()), rows
+        return {r["library_open"] for r in rows.values()}
+
+    assert opens(PRO) == {True} and opens(OTHER) == {False}
+    web.who["uid"] = PRO
+    r = web.put(f"/api/libraries/{lid}/visibility", json={"visibility": "workspaces", "workspaces": [OTHER]})
+    assert r.status_code == 200, r.text
+    assert opens(OTHER) == {True}
+    # Somebody with a public link to a copy isn't its owner.
+    web.db.datasets.update_one({"_id": "copy"}, {"$set": {"owner_id": PRO}})
+    web.who["uid"] = PRO
+    link = web.post("/api/public-links", json={"collection": "datasets", "artifact_id": "copy"})
+    assert link.status_code == 200, link.text
+    assert web.get(f"/api/public/{link.json()['token']}").json()["artifact"]["library_open"] is False
+    web.db.datasets.update_one({"_id": "copy"}, {"$set": {"owner_id": "team:team1"}})
+    # Deleted: nobody can, its owner included.
+    web.who["uid"] = PRO
+    assert web.delete(f"/api/libraries/{lid}").status_code in (200, 204)
+    assert opens(PRO) == {False}
+    # Nothing is said on one that isn't a copy.
+    assert "library_open" not in web.get(f"/api/datasets/{_dataset(web)['id']}").json()
+
+
 def test_making_and_changing_a_library_is_pro_using_a_public_one_is_free(web):
     from backend.services import billing
 

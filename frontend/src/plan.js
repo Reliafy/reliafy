@@ -70,7 +70,9 @@ export function capPhrase(kind, caps = FREE_CAPS) {
 }
 
 // Why a save is greyed at the limit (``hit``: storageCapReached), for the note beside it; "" with room.
+// In a team's workspace this person can only view (``hit.viewOnly``, usePlaces), why that is.
 export function capReason(kind, hit) {
+  if (hit?.viewOnly) return hit.viewOnly;
   return hit ? `The Free plan keeps ${capPhrase(kind, { [kind]: hit.cap })}, and you have ${hit.used}` : "";
 }
 

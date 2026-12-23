@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import DeleteMenuItem from "../components/DeleteMenuItem.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import Chip from "../components/ui/Chip.jsx";
@@ -101,9 +102,7 @@ export default function ReliabilityPredictionPage() {
                     onClick={() => navigate(reportHref({ add: { collection: "reliability_predictions", artifact_id: doc.id } }))}>
               Add to a report…
             </button>
-            <button type="button" className="ovm-item danger" onClick={onDelete}>
-              {doc.read_only ? "Remove from my view" : "Delete"}
-            </button>
+            <DeleteMenuItem item={doc} onDelete={onDelete} />
           </>
         }
       >

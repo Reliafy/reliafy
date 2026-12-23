@@ -1200,7 +1200,9 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
             <div className="fit-save-cta-text">
               <b>This fit isn't saved yet.</b>
               <span className="text-muted sm">
-                {room.hit
+                {room.hit?.viewOnly
+                  ? `It can't be saved here.${priorResult ? "" : " This browser keeps your latest fit, on the Models page."}`
+                  : room.hit
                   ? priorResult ? "There's no place left to save it." : "There's no place left to save it. This browser keeps your latest fit, on the Models page, until there is."
                   : file
                     ? "Save the model and the data it was fitted to, to come back to them."

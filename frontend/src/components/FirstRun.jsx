@@ -8,15 +8,19 @@ import { PasteIcon, RbdIcon, UploadIcon, WaveIcon } from "./icons.jsx";
 import { SAMPLE_MODEL } from "../firstRun.js";
 import { ShowMeHow } from "./Walkthrough.jsx";
 import Card from "./ui/Card.jsx";
+import Reason from "./ui/Reason.jsx";
+import { useViewOnly } from "./ViewOnlyNote.jsx";
 
 // First-run starts (#194). Each start reports one client event (allowlisted in
 // backend/routers/telemetry.py), so first actions can be counted against
-// signups. ``upload`` (#312) is only on Home's "Start here".
+// signups. ``upload`` (#312) is only on Home's "Start here". ``saves``: it starts by saving a dataset,
+// which a team you can only view doesn't take, so it's greyed there with the reason.
 function starts({ sampleModelId }, { upload = false } = {}) {
   const list = [];
   if (upload) {
     list.push({
       key: "upload",
+      saves: true,
       to: "/models/new?mode=data",
       icon: <UploadIcon />,
       title: "Upload a CSV or Excel file",
@@ -27,6 +31,7 @@ function starts({ sampleModelId }, { upload = false } = {}) {
   }
   list.push({
     key: "paste",
+    saves: true,
     to: "/models/new?mode=paste",
     onClick: () => trackEvent("first_run_paste"),
     icon: <PasteIcon />,
@@ -103,6 +108,7 @@ function AgentLine() {
 // starts stay, without the first-run line and the agent line.
 export function StartHere({ info, sampleModelId = null }) {
   const { has } = useRoles();
+  const viewOnly = useViewOnly();
   if (info === null) return null;
   const first = !!info;
   const ids = first ? info : { sampleModelId };
@@ -111,7 +117,15 @@ export function StartHere({ info, sampleModelId = null }) {
       <h2 id="first-run-title">Start here</h2>
       {first && <p className="first-run-sub text-muted">Nothing saved yet. Pick one to get going.</p>}
       <div className="first-run-starts">
-        {starts(ids, { upload: true }).map((s) => (
+        {starts(ids, { upload: true }).map((s) => (viewOnly && s.saves ? (
+          <Card size="inner" key={s.key} className="first-run-start is-off">
+            <span className="first-run-ic">{s.icon}</span>
+            <span className="first-run-start-body">
+              <b>{s.title}</b>
+              <Reason>{viewOnly}</Reason>
+            </span>
+          </Card>
+        ) : (
           <Card as={Link} size="inner" key={s.key} className="first-run-start" to={s.to} onClick={s.onClick}>
             <span className="first-run-ic">{s.icon}</span>
             <span className="first-run-start-body">
@@ -120,7 +134,7 @@ export function StartHere({ info, sampleModelId = null }) {
             </span>
             <span className="first-run-cta">{s.cta} →</span>
           </Card>
-        ))}
+        )))}
       </div>
       <ul className="first-run-others">
         {others({ assets: has.tree || has.maintenance }).map((o) => (
@@ -144,17 +158,24 @@ export function StartHere({ info, sampleModelId = null }) {
 // Home's compact version, once the workspace has work of its own: the same
 // starts as one row of links.
 export function StartHereCompact({ sampleModelId = null }) {
+  const viewOnly = useViewOnly();
   return (
     <Card as="section" size="inner" pad="sm" className="first-run first-run-lite start-compact" aria-label="Start something new">
       <div className="cluster">
         <span className="first-run-lite-label">Start something new</span>
-        {starts({ sampleModelId }, { upload: true }).map((s) => (
+        {starts({ sampleModelId }, { upload: true }).map((s) => (viewOnly && s.saves ? (
+          <span key={s.key} role="link" aria-disabled="true" aria-describedby="start-view-only" className="first-run-chip is-off">
+            {s.icon}
+            {s.short || s.title}
+          </span>
+        ) : (
           <Link key={s.key} className="first-run-chip" to={s.to} onClick={s.onClick}>
             {s.icon}
             {s.short || s.title}
           </Link>
-        ))}
+        )))}
       </div>
+      {viewOnly && <Reason id="start-view-only" under>{viewOnly} A file or pasted times can&rsquo;t be added here.</Reason>}
     </Card>
   );
 }

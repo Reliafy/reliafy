@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getBilling, getWorkspace } from "../api.js";
 import { useAppConfig } from "../ConfigProvider.jsx";
@@ -13,11 +13,14 @@ import { CAPPED_KINDS, capPhrase, capReason, deleteCount, errorText, isCapRefusa
 // The Free plan's places for ``kind``: ``hit`` ({used, cap}) when they're all taken, and ``last``, the
 // words to say beside the save that takes the last one (plan.js lastPlaceNote). Both null on Pro,
 // self-hosted, not read yet, or in a team's workspace, which has no limits. ``known`` is false while
-// it isn't read yet, for a page that takes a place without being asked to.
+// it isn't read yet, for a page that takes a place without being asked to. In a team this person can
+// only view there's no place either: ``hit`` is {viewOnly: why}, so whatever greys a save at the limit
+// greys it here too, with that reason (capReason).
 const NO_LIMIT = { hit: null, last: null, known: false };
 export function usePlaces(kind, refreshKey = 0) {
   const config = useAppConfig();
   const [places, setPlaces] = useState(NO_LIMIT);
+  const viewOnly = viewOnlyReason(useWorkspace()?.activeTeam);
   useEffect(() => {
     if (!config.loaded) return undefined;
     if (!config.billing || getWorkspace() !== "personal") {
@@ -38,7 +41,7 @@ export function usePlaces(kind, refreshKey = 0) {
     window.addEventListener("focus", again);
     return () => { alive = false; window.removeEventListener("focus", again); };
   }, [config.loaded, config.billing, kind, refreshKey]);
-  return places;
+  return useMemo(() => (viewOnly ? { hit: { viewOnly }, last: null, known: true } : places), [viewOnly, places]);
 }
 
 // {used, cap} when the plan's storage limit for ``kind`` is used up, else null.
@@ -55,6 +58,7 @@ export function useTreeFull() {
 // before the form is filled in, not after. ``hit``: useCapReached("tree_lines"), when the caller has
 // it (to grey its button); else it's read here.
 export function TreeCapNotice({ hit = undefined, refreshKey = 0 }) {
+  if (hit?.viewOnly) return <Callout tone="info" role="status">{hit.viewOnly} Nothing can be added to the asset tree here.</Callout>;
   return hit === undefined ? <ReadTreeCap refreshKey={refreshKey} /> : hit ? (
     <ProPrompt>
       The Free plan keeps {hit.cap} lines in the asset tree (positions, items and locations together), and you have{" "}
@@ -83,7 +87,7 @@ function ReadTreeCap({ refreshKey }) {
 // "Pro has unlimited…, or delete one". Shows nothing on Pro or self-hosted.
 export function StorageCapNotice({ kind, one, many, refreshKey = 0, children = null }) {
   const hit = useCapReached(kind, refreshKey);
-  if (!hit) return null;
+  if (!hit || hit.viewOnly) return null;
   return (
     <ProPrompt>
       You've reached the free-plan limit of {hit.cap} {hit.cap === 1 ? one : many}.{" "}

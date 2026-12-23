@@ -116,6 +116,21 @@ def get_visible(db, library_id: str, principals) -> Optional[dict]:
     return db[COLLECTION].find_one({"$and": [{"_id": str(library_id or "")}, q]})
 
 
+def library_open(db, came_from: Optional[dict], ctx) -> dict:
+    """``{"library_open": bool}`` for the page of a copy made from a library (``came_from``: its
+    ``from_library``): whether this reader can open that library, so the page only links to it then. A copy in
+    a team often comes from one member's private library. A public link's reader sees only public ones.
+    ``{}`` for a record that isn't a copy."""
+    from backend.services import access
+
+    library_id = (came_from or {}).get("library_id")
+    if not library_id:
+        return {}
+    principals = [] if access.is_public_link(ctx) else ctx.read_owners
+    return {"library_open": library_id in builtin_ids()
+            or (library_id not in ctx.hidden and get_visible(db, library_id, principals) is not None)}
+
+
 def visibility_of(lib: dict) -> str:
     v = lib.get("visibility")
     return v if v in VISIBILITIES else "private"

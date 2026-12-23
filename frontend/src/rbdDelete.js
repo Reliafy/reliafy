@@ -1,14 +1,14 @@
 import { deleteOrRemoveConfirm } from "./confirm.js";
 
 // The RBD page's ⋯ Delete… (FLT-J02): a diagram of your own is deleted; a shared one or a sample is only
-// taken out of your view (the server hides it), so the entry says so.
-export function rbdDeleteLabel(meta) {
-  return meta?.readOnly ? "Remove from my view…" : "Delete…";
+// taken out of your view (the server hides it). The page's diagram as the list has it, for the menu's
+// words (DeleteMenuItem.jsx) and the confirm's (`suffix`: the sample marker in a name).
+export function rbdItem(meta, suffix = null) {
+  const raw = String(meta?.name || "Untitled RBD");
+  return { name: suffix ? raw.replace(suffix, "") : raw, read_only: !!meta?.readOnly, is_sample: !!suffix && suffix.test(raw) };
 }
 
-// The confirm for it: the same words as the RBDs list row's (`suffix`: the sample marker in a name).
+// The confirm for it: the same words as the RBDs list row's.
 export function rbdDeleteConfirm(meta, suffix = null) {
-  const raw = String(meta?.name || "Untitled RBD");
-  const name = suffix ? raw.replace(suffix, "") : raw;
-  return deleteOrRemoveConfirm({ name, read_only: !!meta?.readOnly, is_sample: !!suffix && suffix.test(raw) }, "diagram", { name });
+  return deleteOrRemoveConfirm(rbdItem(meta, suffix), "diagram");
 }

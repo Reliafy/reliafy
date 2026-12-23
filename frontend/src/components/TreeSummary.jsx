@@ -885,7 +885,7 @@ export default function TreeSummary({
   // The Free plan's lines all used: said beside Fit or Replace before it's pressed (taking an item out
   // still works), and in place of the add rows.
   const cap = useCapReached("tree_lines", version);
-  const full = design ? null : cap;
+  const full = design || cap?.viewOnly ? null : cap; // in a team only to view, each add says why itself
   const fitKinds = (fitData && canFit && !canFit.disabled ? fittedActions(fitData) : [])
     .map((a) => (full && a.kind !== "remove" ? { ...a, why: `A new item takes a line of its own, and all ${full.cap} are in use` } : a));
   const fitKind = fitting?.key === row.key && fitKinds.some((a) => a.kind === fitting.kind) ? fitting.kind : null;

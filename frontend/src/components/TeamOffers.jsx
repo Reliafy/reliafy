@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { acceptTeamOffer, declineTeamOffer } from "../api.js";
-import { readOnlyUntil } from "../teamOffers.js";
+import { useAppConfig } from "../ConfigProvider.jsx";
+import { offerPro } from "../teamOffers.js";
 import Button from "./ui/Button.jsx";
 import Card, { CardHeader } from "./ui/Card.jsx";
 import { InlineError } from "./ui/Callout.jsx";
@@ -15,6 +16,7 @@ import ProPrompt from "./ui/ProPrompt.jsx";
 //   onAnswered  runs after an answer (the team's page reads itself again)
 export default function TeamOffers({ offers: given, onAnswered, style, className }) {
   const navigate = useNavigate();
+  const { billing } = useAppConfig();
   const { offers: waiting, refreshInvites, refreshTeams, setWorkspaceId } = useWorkspace();
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
@@ -56,7 +58,9 @@ export default function TeamOffers({ offers: given, onAnswered, style, className
               can delete it. An owner can&rsquo;t leave until another member is the owner.
             </p>
             <p className="text-muted m-0">Everything in the team stays where it is, and {by} stays as a member until they leave.</p>
-            {offer.read_only && <ProPrompt role={null} className="m-0">{readOnlyUntil("you")} You can accept before or after you have it.</ProPrompt>}
+            {offer.read_only
+              ? <ProPrompt role={null} className="m-0">{offerPro({ readOnly: true })}</ProPrompt>
+              : billing && <p className="text-muted m-0">{offerPro({ readOnly: false })}</p>}
             <Actions>
               <Button variant="secondary" onClick={() => answer(offer, false)} disabled={busy === offer.team_id}>Decline</Button>
               <Button onClick={() => answer(offer, true)} disabled={busy === offer.team_id}>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import DeleteMenuItem from "../components/DeleteMenuItem.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import { sentence } from "../plotTheme.js";
 import Select from "../components/Select.jsx";
@@ -476,9 +477,7 @@ function FleetForecast({ id }) {
                 {(dirty || full) && <span className="ovm-why">{full ? capReason("fleets", full) : "Save first: the copy is of the saved forecast"}</span>}
               </button>
             )}
-            <button className="ovm-item danger" onClick={onDelete}>
-              {fleet.is_sample ? "Remove sample" : readOnly ? "Remove from view" : "Delete"}
-            </button>
+            <DeleteMenuItem item={fleet} onDelete={onDelete} />
           </>
         }
       >

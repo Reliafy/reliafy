@@ -17,6 +17,7 @@ from backend.services import samples as samples_service
 from backend.services import access as access_service
 from backend.services.access import AccessCtx
 from backend.schema import Dataset
+from backend.library.entries import library_open
 
 # The name the one file had, so log lines read as before. A module that logs gets the same
 # object with the same getLogger call.
@@ -155,6 +156,7 @@ def _dataset_detail(dataset, session, ctx: AccessCtx) -> dict:
         reading, reading_source = None, "guessed"
     return {
         **summary,
+        **library_open(session, dataset.from_library, ctx),
         # How the columns are read for modelling (dataset_reading): kept from
         # upload ("saved"), or derived for an older dataset from its newest
         # model ("last_model") or a guess ("guessed"), never written back.

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthProvider.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
+import { useAppConfig } from "../ConfigProvider.jsx";
 import {
   getTeam,
   renameTeam,
@@ -25,6 +26,7 @@ import Card, { CardHeader } from "../components/ui/Card.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, renamePrompt } from "../confirm.js";
+import { leaveTeamConfirm, removeMemberConfirm, whoEdits } from "../teamOffers.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
@@ -96,6 +98,7 @@ export default function TeamSettingsPage() {
   const confirm = useConfirm();
   const askText = useAskText();
   const makeOwner = useMakeOwner(team, setTeam);
+  const config = useAppConfig();
 
   if (workspace === "personal") return <NoTeam />;
   if (error && !team) return <div className="app"><LoadFailed what="Couldn't load the team." error={error} header /></div>;
@@ -146,7 +149,7 @@ export default function TeamSettingsPage() {
     }
   };
   const onRemoveMember = async (m) => {
-    if (!(await confirm({ title: "Remove from the team?", body: `${m.email || m.name} loses access to this team's workspace straight away. You can invite them again later.`, confirmLabel: "Remove member" }))) return;
+    if (!(await confirm(removeMemberConfirm(team, m)))) return;
     try {
       await removeTeamMember(team.id, m.uid);
       refresh();
@@ -156,7 +159,7 @@ export default function TeamSettingsPage() {
   };
 
   const onLeave = async () => {
-    if (!(await confirm({ title: "Leave this team?", body: "You lose access to its workspace. Someone in the team has to invite you again to get back in.", confirmLabel: "Leave team" }))) return;
+    if (!(await confirm(leaveTeamConfirm(team)))) return;
     try {
       await leaveTeam(team.id);
       setWorkspaceId("personal");
@@ -248,8 +251,7 @@ export default function TeamSettingsPage() {
         {inviteNote && <p className="text-muted">{inviteNote}</p>}
         <p className="text-muted sm">
           {isOwner && "Invite sends an email, and they join when they accept it. "}
-          Free accounts can view. With their own Pro plan, members can also edit and delete anything in this workspace, and
-          there's no bin to restore from. Items in your personal workspace stay there.{" "}
+          {whoEdits(config)} Items in your personal workspace stay there.{" "}
           <Link className="link" to="/guides/work-as-a-team">Work as a team</Link>
         </p>
 

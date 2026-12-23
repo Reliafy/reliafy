@@ -1,6 +1,6 @@
 ---
-title: "Work as a team: create a team and invite people"
-task: "How do I set up a shared workspace where colleagues can see and work on the same models?"
+title: "Work as a team: create one, invite people, change the owner"
+task: "How do I set up a shared workspace where colleagues work on the same models, or hand over a team to someone else?"
 category: "Getting started"
 prerequisites: "A Pro plan to create a team. The people you invite can join on a free account."
 related_href: "/team"
@@ -160,8 +160,9 @@ work. The old owner's personal workspace and libraries stay with them.
 
 **What Pro means here.** A team is read-only while its owner has no Pro. You can
 still hand it to someone without it. You're both told first that the team will
-be read-only until they have Pro, and it opens as soon as they do. Whoever owns
-the team, each member edits with their own Pro plan.
+be read-only for everyone until they have Pro, and it opens as soon as they do.
+The owner's Pro covers the owner alone: each other member who edits needs their
+own, and viewing is free.
 
 Or start in a team of theirs: they create it on their own Pro plan and invite
 you, and you leave it when you're done.
@@ -169,11 +170,12 @@ you, and you leave it when you're done.
 ## Leave, remove or delete
 
 - **Leave a team:** in its settings, open the **⋯** menu and choose **Leave
-  team**. You lose access to its workspace; nothing in it is deleted. The
-  owner can leave once
+  team**. You lose access to its workspace. Everything in it stays with the
+  team, what you made included. The owner can leave once
   [another member is the owner](#hand-a-team-to-someone-else).
 - **Remove a member:** the owner opens the **⋯** menu on their row and chooses
-  **Remove from team…**.
+  **Remove from team…**. They lose access straight away, and what they made in
+  the team stays there. You can invite them again later.
 - **Delete the team:** the owner opens the **⋯** menu, chooses **Delete team**,
   and types the team's name to confirm. This permanently deletes the team and
   **every item in its workspace**, for all members. It can't be undone.

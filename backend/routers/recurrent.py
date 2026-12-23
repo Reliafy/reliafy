@@ -23,6 +23,7 @@ from backend.services import shares as shares_service
 from backend.services.access import AccessCtx, get_access
 from backend.schema import RecurrentModelDoc
 from backend.errors import client_message
+from backend.library.entries import library_open
 from backend.services.save_requests import creation_denied as _creation_denied
 from backend.services.save_requests import resolve_dataset as _resolve_dataset
 from backend.services.save_requests import status_meanings
@@ -296,7 +297,8 @@ def get_model(model_id: str, session=Depends(get_session), ctx: AccessCtx = Depe
         return JSONResponse(status_code=404, content={"detail": "Model not found."})
     doc = recurrent_service.ensure_diagnostics(session, doc)  # #81: bounds and tests for older saves
     doc = recurrent_service.current_results(session, doc)  # 90% intervals and today's verdicts, on read
-    return JSONResponse(content={**_model_summary(doc, ctx), "spec": doc.spec, "results": doc.results})
+    return JSONResponse(content={**_model_summary(doc, ctx), "spec": doc.spec, "results": doc.results,
+                                 **library_open(session, doc.from_library, ctx)})
 
 
 @router.get("/recurrent/models/{model_id}/export.py")

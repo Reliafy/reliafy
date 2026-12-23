@@ -1,8 +1,36 @@
 // Handing a team to another member: what the owner and the member are told, and the top bar's chip
-// for what waits for an answer. The parts that draw it are components/TeamOffers.jsx, TeamOfferStanding.jsx and useMakeOwner.js.
+// for what waits for an answer; and what removing a member and leaving do. The parts that draw it are
+// components/TeamOffers.jsx, TeamOfferStanding.jsx and useMakeOwner.js.
+import { PRO_PRICE } from "./pricing.js";
 
 // A team is read-only while its owner has no Pro. Said to both people before anything changes.
-export const readOnlyUntil = (who) => `This team will be read-only until ${who} ${who === "you" ? "have" : "has"} Pro.`;
+export const readOnlyUntil = (who) => `This team will be read-only for everyone until ${who} ${who === "you" ? "have" : "has"} Pro.`;
+
+const PRICE = `${PRO_PRICE.amount} ${PRO_PRICE.per}`;
+
+// What Pro means to the member asked to be the owner. The owner's Pro opens the team, and covers nobody
+// else: each person who edits needs their own (the server's access.py member_can_edit).
+// ``readOnly``: they have none yet, so it says what happens until they do, and what it costs.
+export const offerPro = ({ readOnly }) => (readOnly
+  ? `${readOnlyUntil("you")} Pro is ${PRICE}, and you can accept before or after you have it. It covers you alone: each other member who edits needs their own, and viewing is free.`
+  : "Your Pro plan covers you alone: each other member who edits needs their own, and viewing is free.");
+
+// Beside Members: who can change things here. ``billing`` false (no plans here): everyone can.
+export const whoEdits = ({ billing = true } = {}) => (billing
+  ? `Free accounts can view. Each person who edits needs their own Pro plan (${PRICE}): the owner's doesn't cover the others. With it, members can edit and delete anything in this workspace, and there's no bin to restore from.`
+  : "Members can edit and delete anything in this workspace, and there's no bin to restore from.");
+
+// Taking someone out of the team, and leaving it: who loses what. What they made is the team's, so it stays.
+export const removeMemberConfirm = (team, member) => ({
+  title: `Remove ${memberName(member)} from ${team.name}?`,
+  body: `${memberName(member)} loses access to everything in this team straight away. What they made here stays in the team. You can invite them again later.`,
+  confirmLabel: "Remove member",
+});
+export const leaveTeamConfirm = (team) => ({
+  title: `Leave ${team.name}?`,
+  body: `Everything in ${team.name} stays with the team, what you made included. You lose access to it, and someone in the team has to invite you again to get back in.`,
+  confirmLabel: "Leave team",
+});
 
 export const memberName = (m) => m?.name || m?.email || "this member";
 

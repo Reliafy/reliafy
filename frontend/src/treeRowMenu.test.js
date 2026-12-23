@@ -57,6 +57,7 @@ test("a team that's view only: every change greyed with the reason; Pin still wo
   assert.equal(viewOnlyReason(null), null);
   assert.equal(viewOnlyReason({ can_edit: true }), null);
   assert.match(viewOnlyReason({ frozen: true }), /until its owner has Pro/);
+  assert.match(viewOnlyReason({ frozen: true, role: "owner" }), /until you have Pro/);
   assert.match(viewOnlyReason({ can_edit: false }), /needs a Pro plan/);
   const d = buildDisplay(DATA, "positions");
   const items = summaryActions(d.rows.get("skim"), opts("positions", { viewOnly: "View only: editing this team needs a Pro plan." }));

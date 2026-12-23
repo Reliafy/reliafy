@@ -14,7 +14,7 @@ export default function useCanvasMenu({
   fitWhenMeasured, setConnectHint, network, repairable, treePlan, pane, navigate, addComponent, addKNode, addBlock,
   askCount, autoLayout, deleteNode, deleteEdge, connectTo, setConnectFrom, setNodeState, repeatNode, cloneNode, addInPlaceRef,
   setModal, setModalNodeId, setKnodeCtx, setCountCtx, setStandbyCtx, setLoadshareCtx, setSubsystemNodeId,
-  editTogether, units, setCount, deleteBlocks,
+  editTogether, units, setCount, deleteBlocks, addBlocked = null,
 }) {
   // The canvas's menus, to the standard (menuStandard.js), drawn by the shared RowMenu: a block's
   // Open in the tree and Rename… on top, its edits in the middle, Delete… last after a line; the
@@ -42,6 +42,8 @@ export default function useCanvasMenu({
              ...(reason ? { disabled: true, reason } : {}) };
   };
 
+  // In a team this person can only view, a saved diagram takes no new block: greyed as + Add block is.
+  const adding = (item) => (addBlocked ? { ...item, title: undefined, disabled: true, reason: addBlocked } : item);
   const canvasMenuFor = () => {
     if (!menu) return [];
     if (menu.kind === "pane") {
@@ -63,7 +65,7 @@ export default function useCanvasMenu({
           { id: "add-series", label: "Add series node…", onSelect: () => askCount("series", flow) },
           { id: "add-parallel", label: "Add parallel node…", onSelect: () => askCount("parallel", flow) },
           { id: "add-subsystem", label: "Add sub-system", onSelect: () => addBlock("subsystem", flow) },
-        ],
+        ].map(adding),
         actions: [{ id: "auto-arrange", label: "Auto-arrange", onSelect: () => autoLayout() }, ...units.items],
       });
     }
@@ -132,12 +134,12 @@ export default function useCanvasMenu({
         ] },
         // Worded as "+ Add block" does: a second unit like it, or the same one drawn again. "Repeat
         // block" alone was taken for the first, and dropped an unwired block.
-        ...(t !== "knode" && !menu.repeat ? [{ id: "node-alongside", label: copyBesideLabel(network ? null : voteFedBy(nodes, edges, id)),
+        ...(t !== "knode" && !menu.repeat ? [adding({ id: "node-alongside", label: copyBesideLabel(network ? null : voteFedBy(nodes, edges, id)),
           title: "Another unit like it, with its own failures: a second lamp, say, where one lights the room",
-          onSelect: () => addInPlaceRef.current?.("alongside", id) }] : []),
-        ...(t === "component" && !repairable && !network ? [{ id: "node-repeat", label: "Repeat it elsewhere (the same unit)", onSelect: () => repeatNode(id),
-          title: "Draw the same component again elsewhere (e.g. one power supply feeding two trains): it works or fails in every place at once" }] : []),
-        { id: "node-copy", label: "Copy (not wired in)", onSelect: () => cloneNode(id) },
+          onSelect: () => addInPlaceRef.current?.("alongside", id) })] : []),
+        ...(t === "component" && !repairable && !network ? [adding({ id: "node-repeat", label: "Repeat it elsewhere (the same unit)", onSelect: () => repeatNode(id),
+          title: "Draw the same component again elsewhere (e.g. one power supply feeding two trains): it works or fails in every place at once" })] : []),
+        adding({ id: "node-copy", label: "Copy (not wired in)", onSelect: () => cloneNode(id) }),
       ],
       destroy: { id: "node-delete", kind: "delete", onSelect: () => deleteNode(id) },
     });

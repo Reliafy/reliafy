@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import DeleteMenuItem from "../components/DeleteMenuItem.jsx";
 import ErrorBoundary from "../components/ErrorBoundary.jsx";
 import ModelNotFound, { ModelDrawFailed } from "../components/ModelNotFound.jsx";
 import JointResultView from "../components/JointResultView.jsx";
@@ -84,9 +85,7 @@ export default function JointModelPage() {
         <>
           <DownloadPythonItem download={() => downloadJointPython(id)} onError={setError} />
           {!model.read_only && <button className="ovm-item" onClick={onRename}>Rename…</button>}
-          <button className="ovm-item danger" onClick={onDelete}>
-            {model.read_only ? "Remove from my view" : "Delete"}
-          </button>
+          <DeleteMenuItem item={model} onDelete={onDelete} />
         </>
       )}
       notice={error && <Callout tone="danger">{error}</Callout>}

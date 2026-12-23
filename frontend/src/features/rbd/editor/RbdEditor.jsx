@@ -11,6 +11,7 @@ import {
   RbdCalcDataContext, RbdSafetyContext,
 } from "../../../components/RbdNodes.jsx";
 import Button from "../../../components/ui/Button.jsx";
+import Reason from "../../../components/ui/Reason.jsx";
 import SegmentedControl from "../../../components/ui/SegmentedControl.jsx";
 import { cardClass } from "../../../components/ui/Card.jsx";
 import Tabs from "../../../components/ui/Tabs.jsx";
@@ -167,7 +168,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     about: pictureWords({ network, repairable, safety: repairable && !!policies.safety_function, unit: rbdUnit }),
   });
   const {
-    loadedRef, lastCalcRef, onSaveRbd, saveError, quickSave, autosavePref, autosave, saveStatus, saverRef,
+    loadedRef, lastCalcRef, onSaveRbd, saveError, quickSave, autosavePref, autosave, saveStatus, viewOnly, saverRef,
     toggleAutosave, navigate,
   } = useSaving({
     embedded, saveGraphRef, snapNow, dirty, savedRbdId, savedRbdName, savedRbdUpdatedAt, savedRbdReadOnly,
@@ -180,12 +181,15 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     loadedRef, lastCalcRef, setModal,
   });
   const addInPlaceRef = useRef(null);
+  // A team's diagram this person can only view: a change to a block can be tried, but nothing is added.
+  // A new diagram is all a try, and its page says so.
+  const addBlocked = savedRbdId ? viewOnly : null;
   const { canvasMenuFor, onPaneContextMenu, onNodeContextMenu, onEdgeContextMenu, renaming, rename } = useCanvasMenu({
     menu, setMenu, closeMenu, nodes, edges, setNodes, setEdges, getEdges: edgesNow, screenToFlowPosition, liveRef, newId,
     fitWhenMeasured, setConnectHint, network, repairable, treePlan, pane, navigate, addComponent, addKNode, addBlock,
     askCount, autoLayout, deleteNode, deleteEdge, connectTo, setConnectFrom, setNodeState, repeatNode, cloneNode, addInPlaceRef,
     setModal, setModalNodeId, setKnodeCtx, setCountCtx, setStandbyCtx, setLoadshareCtx, setSubsystemNodeId,
-    editTogether, units, setCount, deleteBlocks,
+    editTogether, units, setCount, deleteBlocks, addBlocked,
   });
   useEditorKeys({
     embedded, network, tab, modal, menu, renaming, rename, ownsKey, liveRef, clickOrder, shellRef, stepHistory, toggleFull,
@@ -260,7 +264,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           inPlace={inPlace} gathering={gathering} standbyWraps={standbyWraps} network={network} repairable={repairable}
           addInPlace={addInPlace} addComponentFromMenu={addComponentFromMenu} addStandbyFromMenu={addStandbyFromMenu}
           addPairFromMenu={addPairFromMenu} placeNew={placeNew} makeKNode={makeKNode} makeBlock={makeBlock}
-          askCount={askCount} setKnodeCtx={setKnodeCtx} setModal={setModal}
+          askCount={askCount} setKnodeCtx={setKnodeCtx} setModal={setModal} blockedBy={addBlocked ? "rbd-view-only" : null}
         />
       }
       moreMenu={
@@ -285,6 +289,11 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
       keepAllNeeded={keepAllNeeded} autosave={autosave} quickSave={quickSave} fullBtnRef={fullBtnRef}
       toggleFull={toggleFull} pane={pane}
     />
+    {addBlocked && (
+      <Reason id="rbd-view-only" under className="rbd-view-only">
+        {addBlocked} You can try a change to a block and calculate with it, but it isn&rsquo;t saved.
+      </Reason>
+    )}
     {askUnit && !savedRbdId && (
       <div className="rbd-unit-ask" role="group" aria-label="Time unit and repairs for this diagram">
         <span>Times are in</span>

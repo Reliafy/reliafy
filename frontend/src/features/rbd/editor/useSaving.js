@@ -225,7 +225,7 @@ export default function useSaving({
   }, [autosavePref, setConnectHint]);
 
   return {
-    loadedRef, lastCalcRef, onSaveRbd, saveError, quickSave, autosavePref, autosave, saveStatus, saverRef,
+    loadedRef, lastCalcRef, onSaveRbd, saveError, quickSave, autosavePref, autosave, saveStatus, viewOnly, saverRef,
     toggleAutosave, navigate,
   };
 }
