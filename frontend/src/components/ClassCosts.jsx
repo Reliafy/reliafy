@@ -3,9 +3,10 @@ import { getMaintenancePosition, getPositionClass, setClassCosts, updateMaintena
 import PositionClassInput, { classesChanged } from "./PositionClassInput.jsx";
 import Fold from "./ui/Fold.jsx";
 import Field from "./ui/Field.jsx";
-import { TextInput } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import { costsBody, costsClassKey, costsProblem, costsSummary } from "../classCosts.js";
 import { saveErrorText } from "../confirm.js";
+import { workspaceCurrency } from "../money.js";
 import Loading from "./ui/Loading.jsx";
 
 // What a failure and a planned replacement cost at a position, kept on its class (so every
@@ -82,10 +83,10 @@ export default function ClassCosts({ position = null, positionId = null, designR
       setBusy(false);
     }
   };
-  const field = (k, labelText, help = null, optional = false) => (
+  const field = (k, labelText, help = null, optional = false, unit = workspaceCurrency()) => (
     <Field label={labelText} help={help} optional={optional}>
-      <TextInput type="number" inputMode="decimal" min="0" step="any" value={form[k]} disabled={busy}
-                 onChange={(e) => { setForm({ ...form, [k]: e.target.value }); setSaid(null); }} />
+      <QuantityInput label={labelText} min="0" value={form[k]} suffix={unit} chars={8} disabled={busy}
+                     onChange={(v) => { setForm({ ...form, [k]: v }); setSaid(null); }} />
     </Field>
   );
   return (
@@ -119,7 +120,7 @@ export default function ClassCosts({ position = null, positionId = null, designR
           <p className="text-muted sm m-0">Kept on the class {label}: every position of it shares them. A failure mode's own costs (RCM tab) win.</p>
           {field("failure_cost", "A failure costs to put right", "Repair, parts and any damage.")}
           {field("planned_cost", "A planned replacement costs", "Changed before it fails, as planned.")}
-          {field("downtime_hours", "A failure keeps it out of use (hours)", null, true)}
+          {field("downtime_hours", "A failure keeps it out of use", null, true, "hours")}
           {field("downtime_rate", "An hour out of use costs", "Lost work, a hired stand-in. Leave it empty if a failure's cost already covers it.", true)}
           {(problem || said) && (
             <p className={problem || said?.error ? "field-error" : "text-muted sm m-0"} role={problem || said?.error ? "alert" : "status"}>
