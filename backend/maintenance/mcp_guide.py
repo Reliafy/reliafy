@@ -567,10 +567,16 @@ get.visit_history lists the visits done, late and skipped by their original wind
 its package.
 - A paused package's open work order shows paused and isn't late (list.packages counts it out); out of season \
 the same. A task on equipment out of service shows out_of_service and isn't overdue.
+- Before the work: maintenance get.work_order's needs. Each of needs.tasks has the task's permits, isolation, \
+access_equipment, tools, spares, consumables, labour, method and why (source, reference, the failure modes it \
+prevents and their consequence), copied when the work order was raised (copied true) or, on an older one, read \
+from the task now (copied false); a key left out is none. Give permits and isolation first. task_now: the task's \
+permits or isolation have changed since it was raised, so tell the user both. needs.together adds a visit up.
 - During a visit, save each line as it's done: work_orders.mark (work_order_id, task_id, state done, not_done \
 with a reason, problem with a finding, or todo to clear it) is kept at once, so a lost signal or a refresh loses \
 nothing; marking again replaces it. A problem's finding is a close action without position_id (replace with \
-failure_mode_id or failure_mode_text and new_item; repair; inspect with finding degraded for wear): it's recorded \
+failure_mode_id or failure_mode_text and new_item; repair; inspect with finding found_failed when it had failed, or \
+degraded for wear): it's recorded \
 at the line's position when the work order closes, and its task renews. At close, lines marked not_done needn't \
 be listed again; every other line not ticked still must be.
 - Along the way: status (planned, in_progress, waiting), update (assignee, planned_for, due, trade), \
@@ -592,7 +598,13 @@ the point's changes then say "60 from 45, WO #123". update with readings records
 maintenance get.work_order first for the failure-mode ids. Never record a failure as planned: it corrupts the life data. Nothing is saved if any action is \
 invalid. A location's work order (a round) takes only repair, inspect and other: open a work order on the \
 position for anything to replace.
-- Mistakes: cancel (it won't be done), remove_entry (a labour, part or cost line), maintenance fitments.void or \
+- After the close: maintenance get.work_order's follow_ups lists each finding (found failed, degraded, or a \
+visit's problem) nobody fixed on it, with work_order, the repair job already raised for it (null: none, or it was \
+cancelled). Raise one with maintenance action work_orders.raise_follow_up (work_order_id: the closed one, key: the \
+finding's), not work_orders.open: it links the two (raised_from on the repair job) and is made once. already_raised \
+true: that's the job someone raised before; tell the user its number, as message says.
+- Mistakes: cancel (it won't be done), remove_entry (a labour, part or cost line; parts issued from stock go back \
+to their store, and removed.stock says when they couldn't), maintenance fitments.void or \
 correct (a wrong fitment, or its dates), maintenance measurements.void or correct (a wrong reading).
 - Outside a work order: maintenance fitments.remove (a correction) or move (a rotable going round).
 - What changed, and by whom: maintenance list.events (newest first, with each event's seq, type, actor \

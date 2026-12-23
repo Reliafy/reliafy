@@ -594,6 +594,32 @@ trade, tools, spares, consumables: what a visit brings). The app's routes are
 `GET /api/maintenance/tasks/{id}/lsa` (the task, the failure modes it serves,
 and the points, channels and parts its lines can pick from).
 
+A work order keeps a copy of what its tasks need as they were when it was
+raised: `get.work_order` (`GET /api/maintenance/work-orders/{id}`) gives
+`needs` `{copied, tasks, together}`. Each of `tasks` has the task's `permits`,
+`isolation`, `access_equipment`, `tools`, `spares`, `consumables`, `labour`,
+`method` and `why` (`source`, `reference`, and the failure modes it prevents
+with their consequence); a key left out is none. An older work order has no
+copy: `copied` is false and it shows the task as it is now. `task_now` on an
+open one says the task's permits or isolation have changed since. `together`
+adds up a package's lines. `null`: raised from no task.
+
+A closed work order's findings that nobody fixed on it (found failed, degraded,
+or a visit's problem) are its `follow_ups`: `[{key, finding, subject, line,
+notes, job: {title, notes}, work_order}]`. `work_order` is the repair job raised
+for it, or `null` when there is none or it was cancelled.
+`work_orders.raise_follow_up` (`work_order_id`, `key`; `POST
+/api/maintenance/work-orders/{id}/follow-ups` with `{key}`) raises that job and
+returns it. Each finding gets one: asked again, or by two people at once, you
+get the first job back with `already_raised: true` and a `message` saying so. The
+repair job's own `raised_from` `{id, number, title}` is the work order it came
+from.
+
+`work_orders.remove_entry` takes a labour, part or cost line off a work order.
+Parts that came from stock go back to their store: `parts[].stock` on the work
+order says beforehand what will happen, and `removed.stock` in the answer what
+did.
+
 With a token, `get.position` gives each task on a position with its `resources`. One row for each thing
 a task needs, for a whole product or asset (the Maintenance tab's **Export needs, one per row** is the
 same table as a file):

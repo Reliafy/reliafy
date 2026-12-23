@@ -1187,6 +1187,7 @@ Events (all new; no existing event changed meaning or shape, and
 | `workspace.working_days_set` / `workspace.working_days_cleared` | location_id (null: the workspace's), days, holidays, moves, on, by? | a `WorkingDays` node, or its `cleared` |
 | `task.non_working_set` / `package.non_working_set` | id, moves (null: as its place says) | `non_working` |
 | `task.notice_set` / `package.notice_set` | id, days (null: the usual 14) | `notice_days` |
+| `work_order.needs_copied` | id, on, tasks (see "What a job needs") | `needs` on the work order |
 | `work_order.line_marked` | id, task_id, state (todo, done, not_done, problem), reason?, finding?, on | the task line's `done` and `mark` {state, reason?, finding?, on} (replaced each time; todo and done clear it) |
 
 Projectors write only through `put_node`, `patch_node`, `put_edge` and
@@ -1292,6 +1293,85 @@ how. Each task carries its LSA record: what doing it needs.
   out and counted).
 - **Copies.** Copying a position copies its tasks' records, less the tools'
   `point_id` (the copy has no points yet).
+
+### What a job needs: copied when it's raised
+
+The person doing the work reads the work order, not the task. So a work order
+keeps a copy of what its tasks need as they were when it was raised
+(`backend/maintenance/job_needs.py`, Dec 2026).
+
+- **One new event**, right after `work_order.opened` (from a task),
+  `work_order.package_opened` or `work_order.package_lines_added` (only the
+  lines added): `work_order.needs_copied {id, on, tasks}`. The events before it
+  keep their shape. Each of `tasks` is `{task_id, name, why, permits?,
+  isolation?, access_equipment?, downtime_hours?, labour?, tools?, spares?,
+  consumables?, trade?, method?, duration_hours?}`; a key left out is none.
+  `why` is `{source, reference, outcome, failure_modes: [{id, text, hidden,
+  consequence, consequence_text}]}`. The projector keeps them on the work order
+  as `needs`, a later entry for the same task replacing the one before.
+- **Changing the task later doesn't change the copy.** While the job is open,
+  a read adds `task_now {permits, isolation}` to an entry when the task's own
+  have changed since, so nobody works to an old permit without knowing.
+- **Read** as `work_order().needs`: `tasks` (one per task, in line order, with
+  `copied` and `copied_on`), `together` (the lot added up, as
+  `lsa_rollup`) and `copied` (true when every entry is a copy). `null` for a
+  job raised from no task.
+- **Older jobs** have no such event: the read gives the task as it is now,
+  with `copied: false`, open and finished ones alike.
+
+## Parts taken from stock on a job, and put back
+
+`work_order.part_used` doesn't say which store its parts came from (the stock
+goes down in a `stock.adjusted` of its own), so removing the line used to leave
+the stock down. Two events since Dec 2026 (`backend/maintenance/part_returns.py`):
+
+- `work_order.part_issued {id, work_order_id, part_id, location_id, quantity,
+  on}`, right after the `part_used` whose id it carries: the store the parts
+  came from (`issued_from` on the `PartUse`).
+- `work_order.part_returned {id, work_order_id, part_id, location_id, delta,
+  reason, on}`, in place of `work_order.entry_removed` for a line whose parts
+  came from stock: the line comes off and the parts go back, in one event. Its
+  projector does nothing for a line already removed, so two servers removing
+  the same line put the parts back once.
+
+A line from before `part_issued` still finds its store when the stock's own
+moves, which name the work order, leave no doubt. Otherwise nothing is guessed:
+the line comes off, stock stays as it is, and `parts[].stock.text` on the work
+order says so. The same for a store or a part that has been retired.
+
+## The repair job a finding still needs, raised once
+
+A closed work order can hold a finding nobody fixed on it: an inspection that
+found something failed or degraded, or a problem on a package visit's line. Its
+read lists them as `follow_ups`, each with the repair job raised for it
+(`backend/maintenance/follow_ups.py`, Dec 2026).
+
+- **One new event**: `work_order.follow_up_raised {id, key, work_order_id,
+  replaces, on}`. `id` is the closed work order, `key` the finding (a line's
+  task, `line:<task id>`, or the position inspected), `work_order_id` the repair
+  job and `replaces` the job the finding had before (cancelled since, or never
+  opened), or null. It projects `follow_ups {key: {work_order_id, on}}` on the
+  closed work order and `WorkOrder FOLLOWS_UP WorkOrder`, from the repair job.
+- **It comes before the job's own `work_order.opened`, and claims the finding.**
+  The projector takes it only while the finding still has the job `replaces`
+  names. Every server applies the log in the same order, so when two people
+  raise one finding at once the first event wins everywhere, and only its job is
+  opened: the other gets that job back, and no number is used up.
+- **A claim whose job never opened** (the server stopped between the two events)
+  is passed over after a few seconds, by the next person to raise the finding.
+- **A cancelled repair job** doesn't count: the finding is offered again.
+- **Older repair jobs** have no such event, so nothing says which finding they
+  were for: the finding is still offered.
+
+## Work order numbers
+
+A work order's number comes from the event log's counter
+(`log.next_number(org, "WorkOrder", highest)`), as a failure report's does, so
+two server processes sharing one log never give out the same one. The counter
+starts from the highest number already there; no number given before changes.
+Numbers may skip: one given to a change that is then refused isn't used again. A
+device's change runs on a throwaway copy of the workspace, which takes its
+numbers from the workspace's counter too.
 
 ## Stock counts and spares for the year
 

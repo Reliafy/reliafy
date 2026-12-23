@@ -17,13 +17,13 @@ import { matches } from "../components/ListSearch.jsx";
 import NewWorkOrderModal from "../components/NewWorkOrderModal.jsx";
 import Tabs, { panelId, tabId } from "../components/ui/Tabs.jsx";
 import { PlusIcon, RowActions, RowLink, RowMore, rowOpen } from "../components/LibRows.jsx";
-import { CancelWorkOrder } from "./MaintenanceWorkOrder.jsx";
+import { CancelWorkOrder, EditWorkOrder } from "./MaintenanceWorkOrder.jsx";
 import { DueChip, LocationPicker, Proposals, flatten, fmtDate } from "../components/MaintenanceParts.jsx";
 import { ImportModal, NewPositionModal, SubjectCell, TimeZoneNudge } from "./MaintenanceHome.jsx";
 import {
   DUE_HORIZON_KEY, ORDER_TABS, createDetail, createLabel, createPlan, daysLate, doneText, dueDays, dueHorizon, dueHorizonParams,
   dueSearchText, groupDue,
-  inArea, lateText, linesText, orderCardMeta, orderKind, orderTab, ordersSummary, packagePath, splitOpen, undatedRows, workOrderPath,
+  inArea, isOpenOrder, lateText, linesText, orderCardMeta, orderKind, orderTab, ordersSummary, packagePath, splitOpen, undatedRows, workOrderPath,
 } from "../maintenanceOrders.js";
 import { horizonText, rememberHorizon, rememberedHorizon } from "../horizon.js";
 import DueHorizon from "../components/DueHorizon.jsx";
@@ -192,9 +192,10 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onC
   // table's Due column fell off the side of a narrow card.
   const phone = usePhone();
   const List = phone ? OpenCards : OpenTable;
-  // A row's ⋯: Open, its package, then Cancel work order… last (the work order page's own form).
+  // A row's ⋯: Open, Edit, its package, then Cancel work order… last (the work order page's own forms).
   const [cancelling, setCancelling] = useState(null);
-  const actionsOf = (w) => orderRowActions(w, navigate, { onCancel: () => setCancelling(w) });
+  const [editing, setEditing] = useState(null);
+  const actionsOf = (w) => orderRowActions(w, navigate, { onEdit: () => setEditing(w), onCancel: () => setCancelling(w) });
   return (
     <>
       <SectionToolbar
@@ -229,6 +230,10 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onC
           ) : <List rows={open} today={today} navigate={navigate} actionsOf={actionsOf} />)}
         </>
       )}
+      {editing && (
+        <EditWorkOrder wo={editing} onClose={() => setEditing(null)}
+                       onDone={() => { setEditing(null); onChanged?.(); }} />
+      )}
       {cancelling && (
         <CancelWorkOrder wo={cancelling} onClose={() => setCancelling(null)}
                          onDone={() => { setCancelling(null); onChanged?.(); }} />
@@ -237,15 +242,17 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onC
   );
 }
 
-// A work order row's ⋯ (RowActions, RowMore): Open, then its package, then Cancel work order… for an
-// open one (the work order page's own form, with its reason). `onCancel` is left out for a closed one.
-function orderRowActions(w, navigate, { onCancel = null } = {}) {
+// A work order row's ⋯ (RowActions, RowMore): Open, Edit…, its package, then Cancel work
+// order…, the two for one still to be done (planned, in progress or waiting too). `onEdit` and
+// `onCancel` are left out for the closed ones' list.
+function orderRowActions(w, navigate, { onEdit = null, onCancel = null } = {}) {
   return {
     to: workOrderPath(w.id),
     open: () => navigate(workOrderPath(w.id)),
     name: `#${w.number} ${w.title}`,
-    actions: [w.package && { id: "package", label: `Open ${w.package.name}`, onSelect: () => navigate(packagePath(w.package.id)) }],
-    onDelete: onCancel && w.status === "open" ? onCancel : null,
+    actions: [onEdit && isOpenOrder(w) && { id: "edit", label: "Edit…", onSelect: onEdit },
+      w.package && { id: "package", label: `Open ${w.package.name}`, onSelect: () => navigate(packagePath(w.package.id)) }],
+    onDelete: onCancel && isOpenOrder(w) ? onCancel : null,
     deleteLabel: "Cancel work order…",
   };
 }

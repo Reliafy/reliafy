@@ -23,7 +23,10 @@ class WorkOrderOps:
     # ---- work orders ------------------------------------------------------------------
 
     def _next_number(self) -> int:
-        return 1 + max((w.get("number", 0) for w in self.s.nodes(self.org, "WorkOrder")), default=0)
+        """The next work order's number, from the event log's counter (so two server processes sharing
+        one log never give out the same number), seeded from the highest in the graph."""
+        highest = max((w.get("number", 0) for w in self.s.nodes(self.org, "WorkOrder")), default=0)
+        return self.s.next_number(self.org, "WorkOrder", highest)
 
     SUBJECT_KINDS = ("position", "item", "location")
 
@@ -60,7 +63,7 @@ class WorkOrderOps:
 
     def open_work_order(self, position_id: str | None, title, type="corrective", task_id=None, due=None,
                         notes="", trade=None, item_id=None, location_id=None, include_positions=None,
-                        opened=None) -> dict:
+                        opened=None, claim=None) -> dict:
         """Open a work order on a position, an item (it follows the item: a calibration, a
         certificate, an overhaul) or a location (a round, an area inspection): exactly one.
         From a task with no subject given, the task's. trade: who may do the work ("licensed
@@ -71,7 +74,9 @@ class WorkOrderOps:
         From a task with no title given (or the task's own name), the title is the task's
         name, shortened to fit when it's long, with the full name at the top of the notes.
         ``opened`` (not a tool argument): the day it opened, when not today (a task raised by a
-        reading opens on the reading's day)."""
+        reading opens on the reading's day). ``claim`` (not a tool argument): called with the new
+        work order's id once the request is checked, just before it opens; it raises to stop it
+        (follow_ups.py)."""
         self._need_work_management()
         task = self._get(task_id, "Task") if task_id else None
         if task and str(title or "").strip() in ("", str(task.get("name") or "").strip()):
@@ -94,6 +99,8 @@ class WorkOrderOps:
             raise Invalid("Only a location's work order (a round) can list the positions there.")
         trade = _text(trade, "trade")
         wid = new_id()
+        if claim is not None:
+            claim(wid)
         self._emit("work_order.opened", {
             "id": wid, "number": self._next_number(), "title": _text(title, "title", required=True),
             "type": type, **ref, "task_id": task_id or None,
@@ -102,6 +109,7 @@ class WorkOrderOps:
         } | ({"trade": trade} if trade else {})
           | ({"round": self._round(node["id"])} if include_positions else {}))
         self.note_visit(wid, task=task)
+        self._copy_needs(wid, [task] if task else [])
         return self.work_order(wid)
 
     def generate(self, horizon_days: int = 30, location_id: str | None = None) -> dict:

@@ -93,6 +93,21 @@ export function daysLate(wo, today) {
   return d && d > 0 ? d : null;
 }
 
+// Whether a work order is still to be done (open, planned, in progress or waiting): while it is, it can
+// be edited or cancelled.
+export const isOpenOrder = (wo) => ["open", "planned", "in_progress", "waiting"].includes(wo?.status);
+
+// What cancelling leaves out, for its dialog: the lines answered on a package's visit, and the parts
+// already taken from stock. "" when there's nothing to say.
+export function cancelNote(wo) {
+  const answered = wo?.lines_answered ?? (wo?.lines || []).filter((l) => l.state && l.state !== "todo").length;
+  const issued = (wo?.parts || []).filter((p) => p.stock?.returns).length;
+  return [
+    answered > 0 && `${answered === 1 ? "1 line is" : `${answered} lines are`} already answered: cancelling records no work done on ${answered === 1 ? "it" : "them"}.`,
+    issued > 0 && `Parts taken from stock stay out. To put them back, remove their ${issued === 1 ? "line" : "lines"} under Labour, parts and costs.`,
+  ].filter(Boolean).join(" ");
+}
+
 export const lateText = (days) => (days == null ? "" : days === 1 ? "1 day late" : `${days} days late`);
 
 // A work order as a phone shows it, under its "#12 Title": when, then where

@@ -80,6 +80,7 @@ class PackageVisitOps:
             if lines:
                 self._emit("work_order.package_lines_added", {"id": wo["id"], "lines": lines, "through": through,
                                                               "on": today})
+                self._copy_needs(wo["id"], [self._get(x["task_id"], "Task") for x in lines])
                 out["lines_added"].append({"package": brief, "work_order": {"id": wo["id"], "number": wo["number"]},
                                            "lines": len(lines), "through": through})
             return
@@ -102,6 +103,7 @@ class PackageVisitOps:
                     # By operating hours: the counter reading the visit is for (the 100 h service).
                     | ({"visit_hours": self._cadence(root).hours_on(day)} if root["unit"] == "hours" else {}))
                 self.note_visit(wid, root=root, day=day)
+                self._copy_needs(wid, [t for t, _, _ in found])
                 out["work_orders"].append(self.work_order(wid))
                 out["visits"].append({"package": brief, "work_order_id": wid, "visit_on": day, "lines": len(found)})
                 return

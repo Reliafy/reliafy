@@ -71,6 +71,13 @@ test("Cancel first, the submit last (primary), the form inside, no error yet", a
   assert.match(html, /data-locked="no"/);
 });
 
+test("Cancel can say what it keeps, where the submit itself cancels something", async () => {
+  const { render } = await load();
+  const html = render({ ...base, submitLabel: "Cancel work order", cancelLabel: "Keep it" });
+  assert.match(html, /<button type="button" class="secondary">Keep it<\/button>/);
+  assert.doesNotMatch(html, />Cancel</);
+});
+
 test("a greyed submit says why beside the buttons, not only in a tooltip", async () => {
   const { render } = await load();
   const html = render({ ...base, canSubmit: false, missing: "Give the product a name to create it." });

@@ -284,6 +284,7 @@ closed POST /api/maintenance/work-entries/{entry_id}/remove
 closed POST /api/maintenance/work-orders/{work_order_id}/cancel
 closed GET /api/maintenance/work-orders/{work_order_id}
 closed POST /api/maintenance/work-orders/{work_order_id}/close
+closed POST /api/maintenance/work-orders/{work_order_id}/follow-ups
 closed PUT /api/maintenance/work-orders/{work_order_id}/lines/{task_id}
 closed GET /api/maintenance/packages
 closed GET /api/maintenance/task-table

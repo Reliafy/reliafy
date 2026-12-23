@@ -428,5 +428,7 @@ def test_a_work_order_names_its_tasks_kind_so_closing_a_check_starts_at_checked(
     assert check["task"] == {"id": own, "name": "Weekly pH check", "outcome": "on_condition"}
     other = m.work_order(m.open_work_order(pool["id"], "Backwash", type="preventive", task_id=plain["id"])["id"])
     assert other["task"]["outcome"] is None
-    assert len(m.s.events(ORG, 5000)) == events_before + 2  # the two work orders opened, nothing else
+    # The two work orders opened, each with the copy of what its task needs, and nothing else.
+    since = m.s.events(ORG, 5000)[:-events_before]
+    assert [e["type"] for e in reversed(since)] == ["work_order.opened", "work_order.needs_copied"] * 2
     _rebuilds_the_same(m)

@@ -122,7 +122,8 @@ GET_KINDS: Table = {
         with note_history, close actions / close_notes or cancel_reason; for an open one the item fitted now
         and the position's failure modes (close actions name them), suggested_parts (the parts list,
         replacement first, with stock by location: pick parts from it), warranty (check coverage before paying),
-        checklist (a round's: a line per position there), can_replace, and its labour / part / cost entries."""),
+        checklist (a round's: a line per position there), can_replace, and its labour / part / cost entries.
+        needs: each task's permits, isolation, tools, spares, labour and why, as copied when it was raised."""),
     "location": ("id", "", """A place in the physical tree: path, locations inside it (with counts), the
         positions there (set or inherited, here or deeper) grouped by system, each with its fitted item, direct
         or inherited_from and open work orders; items placed there (spares, repairs); counts; its own tasks and
@@ -600,7 +601,11 @@ WORK_ORDERS: Table = {
         suggested_parts first; its cost fills in), taken from stock at from_location_id if given. quantity
         default 1."""),
     "cost": ("work_order_id description amount", "", "Any other cost (a contractor, hire, call-out)."),
-    "remove_entry": ("entry_id", "", "Remove a labour, part or cost entry made by mistake (ids on the work order)."),
+    "remove_entry": ("entry_id", "", """Remove a labour, part or cost entry made by mistake (ids on the work order).
+        Parts taken from stock go back to the store they came from (removed.stock says)."""),
+    "raise_follow_up": ("work_order_id key", "", """The corrective work order a closed one's finding still needs (key: from
+        get.work_order's follow_ups), linked both ways. Raised once: asked again, it gives the job already raised
+        (already_raised, message)."""),
     "check": ("work_order_id index", "done", "Tick (done true, default) or untick a checklist line, numbered from 0."),
     "mark": ("work_order_id task_id state", "reason finding", """A work package's line, saved at once: done,
         not_done (reason), problem (finding, recorded at close) or todo."""),

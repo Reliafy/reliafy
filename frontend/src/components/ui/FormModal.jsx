@@ -22,6 +22,8 @@ import ProPrompt from "./ProPrompt.jsx";
 //                greyed submit's accessible description
 //   danger       the submit is destructive (red)
 //   onClose      Cancel, ×, Escape and the overlay
+//   cancelLabel  what Cancel says (default "Cancel"): "Keep it" where the submit
+//                itself cancels something ("Cancel work order")
 //   onBack       a step dialog (a wizard): a Back button between Cancel and the
 //                submit, waiting while busy; `backLabel` names it ("Back")
 //   note         what the submit will do, in the footer's note place when
@@ -41,7 +43,8 @@ import ProPrompt from "./ProPrompt.jsx";
 // in the same place, with the upgrade link.
 export default function FormModal({
   title, submitLabel, pendingLabel = "Saving…", onClose, onSubmit, canSubmit = true, danger = false, missing = null,
-  onBack = null, backLabel = "Back", note = null, submitOnEnter = false, className, start = null, children,
+  onBack = null, backLabel = "Back", note = null, submitOnEnter = false, className, start = null, cancelLabel = "Cancel",
+  children,
 }) {
   const { busy, error, failure, submit } = useSendOnce(onSubmit, canSubmit);
   const f = formModalFooter({ busy, canSubmit, missing });
@@ -65,7 +68,7 @@ export default function FormModal({
   // Together at the end of the footer, with or without a note before them, so they don't move as it comes and goes.
   const buttons = (
     <div className="row">
-      <Button variant="secondary" onClick={onClose} disabled={f.cancelDisabled}>Cancel</Button>
+      <Button variant="secondary" onClick={onClose} disabled={f.cancelDisabled}>{cancelLabel}</Button>
       {onBack && <Button variant="secondary" onClick={onBack} disabled={busy}>{backLabel}</Button>}
       <Button variant={danger ? "danger" : "primary"} onClick={submit} disabled={f.submitDisabled} aria-busy={busy || undefined}
               aria-describedby={f.why && showNote ? noteId : undefined}>{busy ? pendingLabel : submitLabel}</Button>
