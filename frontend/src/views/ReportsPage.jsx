@@ -278,7 +278,8 @@ function OneReport({ reports, openId, editing, add, inTeam, onBack, onChanged })
             key={openId || "new"}
             openId={openId}
             initial={add}
-            onClose={onBack}
+            // Done on a saved report shows it as its readers see it; Cancel on a new one goes back to the list.
+            onClose={openId ? () => go(reportHref({ open: openId })) : onBack}
             onSaved={(id) => { onChanged(); if (id !== openId) go(reportHref({ open: id, edit: true })); }}
             onDeleted={() => { onChanged(); onBack(); }}
             onDirty={setUnsaved}
