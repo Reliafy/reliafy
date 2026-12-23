@@ -60,6 +60,7 @@ export default function ReportPlanChanges({ report, editable, busy = false, onSa
     const w = planWas(a.plan);
     const ask = {
       title: "Make this change to the plan?", body: `${w.about}. Now: ${w.now}. After: ${w.after}.`,
+      withFigures: a.plan.kind === "interval" ? w.about : undefined, // the figures say how often, now and after
       confirmLabel: "Make the change", pendingLabel: "Making the change…", destructive: false,
     };
     act(a.id, () => change({ change: a.plan.change, ask, run: () => makeReportPlanChange(report.id, a.id) }), "Changed the plan.");

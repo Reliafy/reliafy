@@ -21,9 +21,9 @@ const daysAgo = (n) => new Date(Date.now() - n * 86_400_000).toISOString().slice
 
 // A compressor at 1,950 hours: its oil (an RCM decision) and its filter are changed at every 500 hour service,
 // whose next visit has its work order.
-async function compressor(request, tag) {
+async function compressor(request, tag, parent_id = null) {
   const post = (path, data) => postOk(request, path, data);
-  const pos = await post(`${M}/positions`, { name: `Air compressor ${tag}` });
+  const pos = await post(`${M}/positions`, { name: `Air compressor ${tag}`, parent_id });
   const meter = await post(`${M}/positions/${pos.id}/points`, { name: "Run hours", kind: "counter", unit: "hours" });
   await post(`${M}/points/${meter.id}/readings`, { value: 0, on: daysAgo(200) });
   await post(`${M}/points/${meter.id}/readings`, { value: 1950, on: daysAgo(5) });
@@ -111,7 +111,8 @@ test("RCM: run to failure stops the task, and a work order that has started keep
 
 test("A failure report proposes a change to the plan, makes it, and says what came of it; 400 px too", async ({ page, request, problems }) => {
   const tag = `p${Date.now()}`;
-  const p = await compressor(request, tag);
+  const house = await postOk(request, `${M}/positions`, { name: `Compressor house ${tag}` }); // a phone opens an asset's own row on its tree
+  const p = await compressor(request, tag, house.id);
   const report = await postOk(request, `${M}/failure-reports`, { position_id: p.pos.id, title: `Bearing noise at start ${tag}`, failure_mode_id: p.mode.id });
   await page.setViewportSize({ width: 1280, height: 900 });
   const address = `/asset-register/explorer?arrange=positions&tab=reports&sel=${p.pos.id}&report=${report.id}`;
@@ -157,5 +158,5 @@ test("A failure report proposes a change to the plan, makes it, and says what ca
   await plan.scrollIntoViewIfNeeded();
   await shot(page, "report-made-400");
   expect((await read(request, `/positions/${p.pos.id}`)).tasks.find((t) => t.id === p.oil).interval).toBe(250);
-  await expectHealthy(page, problems, { label: "a report's change to the plan" });
+  await expectHealthy(page, problems, { label: "a report's change to the plan, at 400 px", root: ".tx-detail" });
 });

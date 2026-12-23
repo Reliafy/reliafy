@@ -1,6 +1,8 @@
 /* What a change to a task's timing touches (TaskChange.jsx): each task's rows, choices and work orders. */
 .task-change .tc-task { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .task-change .tc-job + .tc-job { margin-top: var(--space-2); }
+/* Nothing to say about the figures: no gap where it would be, and still there to be read out when there is. */
+.task-change p:empty { position: absolute; }
 /* The three columns share the width, so a long package name wraps in its own cell on a phone. */
 .task-change th { vertical-align: top; }
 .task-change td { width: 38%; overflow-wrap: anywhere; vertical-align: top; }

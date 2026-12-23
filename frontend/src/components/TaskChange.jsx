@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { planImpact, settleTask } from "../api.js";
 import { saveErrorText } from "../confirm.js";
 import { money } from "../lsaTab.js";
-import { Cancelled, askWords, canComeOff, fixChoices, modesNote, settleBodies, startFix, takesOff, taskFacts, toAsk, totalFacts, totalsNote, withFixes } from "../taskImpact.js";
+import { Cancelled, askWords, canComeOff, modesNote, openingAnswer, rowsNow, settleBodies, startPicks, takesOff, taskFacts, toAsk, totalFacts, totalsNote, withFixes } from "../taskImpact.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import Callout from "./ui/Callout.jsx";
 import { Checkbox, Radio } from "./ui/Controls.jsx";
@@ -42,7 +42,10 @@ export function TaskChangeProvider({ children }) {
       // change is made and says so itself.
       try { out = await planImpact([].concat(what)); } catch { out = null; }
     }
-    if (toAsk(out).length) return new Promise((resolve, reject) => setAsked({ what, run, ask, out, resolve, reject }));
+    if (toAsk(out).length) {
+      const start = await openingAnswer(what, out, planImpact);
+      return new Promise((resolve, reject) => setAsked({ what, run, ask, out, start, resolve, reject }));
+    }
     if (!ask) return run();
     const done = await confirm({ ...ask, run: () => Promise.resolve(run()).then((value) => ({ value })) });
     if (!done) throw new Cancelled();
@@ -58,30 +61,28 @@ export function TaskChangeProvider({ children }) {
   );
 }
 
-function TaskChangeDialog({ what, run, ask, out: first, onClose, onDone }) {
+function TaskChangeDialog({ what, run, ask, out: first, start, onClose, onDone }) {
   // The tasks to ask about are the first answer's: a fix picked puts a task right, and it stays listed.
   const rows = useMemo(() => toAsk(first), [first]);
-  const [out, setOut] = useState(first);
-  const [picked, setPicked] = useState(() => Object.fromEntries(rows.map((r) => [r.task.id, startFix(r)])));
+  const [{ out, key: answered }, setAnswer] = useState(start); // the latest answer, and what it answers
+  const [picked, setPicked] = useState(() => startPicks(rows));
   const [said, setSaid] = useState({}); // a work order's line, where the person chose for themselves
-  const [reading, setReading] = useState(false);
+  const [unread, setUnread] = useState(null); // what couldn't be read: the figures stay the last ones
   const words = { ...askWords(rows), ...(ask || {}) };
 
-  const now = rows.map((r) => {
-    const x = (out.tasks || []).find((t) => t.task.id === r.task.id) || r;
-    return { ...x, choices: fixChoices(r), fit: r.fit, fixes: r.fixes }; // its choices stay the ones the change alone gives
-  });
+  const now = rowsNow(rows, out);
   const named = [].concat(what).some((x) => x?.failure_mode_id);
 
   // What's picked, worked out with the change: the next date, the times, the cost and what's still wanted on
   // each work order. A fix can change which lines come off, so it's read once more when it does.
   const changes = JSON.stringify(withFixes(what, now, picked, said));
+  const reading = changes !== answered && changes !== unread;
   useEffect(() => {
+    if (!reading) return undefined;
     let live = true;
-    setReading(true);
-    planImpact(JSON.parse(changes)).then((x) => live && setOut(x), () => {}).finally(() => live && setReading(false));
+    planImpact(JSON.parse(changes)).then((x) => live && setAnswer({ out: x, key: changes }), () => live && setUnread(changes));
     return () => { live = false; };
-  }, [changes]);
+  }, [changes, reading]);
 
   // The change once, then its follow-up: trying again after a refusal doesn't make the change twice.
   const made = useRef(null);
@@ -104,7 +105,7 @@ function TaskChangeDialog({ what, run, ask, out: first, onClose, onDone }) {
                danger={!!ask && ask.destructive !== false} onClose={() => (made.current ? onDone(made.current.value) : onClose())} onSubmit={save}>
       {({ busy }) => (
         <>
-          {ask?.body && <p className="m-0">{ask.body}</p>}
+          {ask?.body && <p className="m-0">{ask.withFigures || ask.body}</p>}
           {now.map((row) => (
             <ChangedTask key={row.task.id} row={row} months={out.months} named={now.length > 1} modes={modesNote(row, named)} busy={busy} totals={now.length === 1 ? totals : []}
                          fix={picked[row.task.id]} onFix={(v) => setPicked((p) => ({ ...p, [row.task.id]: v }))}

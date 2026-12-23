@@ -118,6 +118,29 @@ export function settleBodies(rows, picked, said) {
   }).filter((x) => x.package || x.take_off);
 }
 
+// The tasks asked about, as the latest answer has them; their choices stay the ones the change alone gives.
+export const rowsNow = (rows, out) => rows.map((r) => {
+  const x = (out?.tasks || []).find((t) => t.task.id === r.task.id) || r;
+  return { ...x, choices: fixChoices(r), fit: r.fit, fixes: r.fixes };
+});
+
+export const startPicks = (rows) => Object.fromEntries(rows.map((r) => [r.task.id, startFix(r)]));
+
+// The answer the question opens on: read again with the fix that's picked to start with, so no figure or
+// tick changes under the reader. A fix can change which lines come off, so it's read until the two agree.
+// {out, key}: `key` is what was asked, as JSON; null when it couldn't be read (the dialog tries again).
+export async function openingAnswer(change, first, read) {
+  const rows = toAsk(first);
+  const picked = startPicks(rows);
+  let at = { out: first, key: null };
+  for (let i = 0; i < 3; i += 1) {
+    const key = JSON.stringify(withFixes(change, rowsNow(rows, at.out), picked));
+    if (key === at.key) break;
+    try { at = { out: await read(JSON.parse(key)), key }; } catch { break; }
+  }
+  return at;
+}
+
 const count = (n) => (n == null ? "–" : `${formatCount(n)} ${n === 1 ? "time" : "times"}`);
 const due = (x) => (!x ? "–" : x.next_due ? dayText(x.next_due) : x.next_at_reading != null ? `at ${formatCount(x.next_at_reading)} ${x.unit}` : "–");
 

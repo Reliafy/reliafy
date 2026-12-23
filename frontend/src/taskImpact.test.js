@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  Cancelled, askWords, decisionTouches, fixBody, fixChoices, modesNote, settleBodies, startFix, takesOff, taskFacts, timingChange, toAsk, totalFacts, totalsNote, withFixes,
+  Cancelled, askWords, decisionTouches, fixBody, fixChoices, modesNote, openingAnswer, settleBodies, startFix, takesOff, taskFacts, timingChange, toAsk, totalFacts, totalsNote, withFixes,
 } from "./taskImpact.js";
 import { saveErrorText } from "./confirm.js";
 import { sendErrorText } from "./components/ui/useSendOnce.js";
@@ -74,6 +74,24 @@ test("the fixes offered: every 2nd visit is picked, moving it or taking it out n
   assert.deepEqual(withFixes({ task_id: "oil", interval: 1000 }, [OIL], { oil: "0" }),
     [{ task_id: "oil", interval: 1000 }, { task_id: "oil", package: { do: "every_nth", every_nth: 2 }, take_off: ["w1"] }]);
   assert.equal(withFixes([{ task_id: "a" }, { task_id: "b" }], [OIL], { oil: "" }, { w1: false }).length, 2);
+});
+
+test("the question opens on the answer with its fix picked, read until the lines that come off agree", async () => {
+  const job = (needed) => ({ id: "w1", number: 1, needed, can_take_off: true, taken_off: false });
+  const answer = (needed) => ({ tasks: [{ ...OIL, jobs: [job(needed)] }] });
+  const asked = [];
+  // The change alone doesn't want it on the work order; on every 2nd visit it's still due on this one.
+  const at = await openingAnswer({ task_id: "oil", interval: 1000 }, answer(false), async (x) => { asked.push(x); return answer(true); });
+  assert.deepEqual(asked.map((x) => x[1]), [
+    { task_id: "oil", package: { do: "every_nth", every_nth: 2 }, take_off: ["w1"] },
+    { task_id: "oil", package: { do: "every_nth", every_nth: 2 } },
+  ]);
+  assert.equal(at.key, JSON.stringify(asked[1]));
+  assert.equal(at.out.tasks[0].jobs[0].needed, true);
+  // It can't be read: it opens on the change's own figures and tries again.
+  const off = await openingAnswer({ task_id: "oil" }, answer(false), async () => { throw new Error("offline"); });
+  assert.equal(off.key, null);
+  assert.equal(off.out.tasks[0].jobs[0].needed, false);
 });
 
 test("a line comes off a work order that doesn't want it, unless the person says otherwise", () => {

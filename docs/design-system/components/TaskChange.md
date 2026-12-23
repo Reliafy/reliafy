@@ -11,14 +11,14 @@ await change({ change: { task_id, interval, unit }, run: () => updateMaintenance
 
 - `change` — what changes, as `planImpact` takes it (`timingChange` makes one from an edit's body), or a list. `null` when the timing stays: it's saved without asking.
 - `run` — makes the real change. What it returns is what `change()` resolves to.
-- `ask` — a confirm's options (title, body, button), for a change that asks first anyway, such as retiring a task. There's one question, never two in a row.
+- `ask` — a confirm's options (title, body, button), for a change that asks first anyway, such as retiring a task. There's one question, never two in a row. `withFigures` is a shorter body for beside the figures, when the body's own words say the same as they do.
 
 Every place that changes a task's timing uses it: the task's own page, the RCM tab, Optimise, a proposed interval, a failure report's change to the plan.
 
 ## Rules
 
 - Nothing to put right, nothing asked: it shows only when the task's package no longer suits it, or an open work order is left with a line for it.
-- Now and After side by side in one `table table-compact`; the package's fixes are `Radio`s, each work order's line a `Checkbox`. The fix that keeps the task in its package is picked to start with; taking it out, or moving it, never is.
+- Now and After side by side in one `table table-compact`; the package's fixes are `Radio`s, each work order's line a `Checkbox`. The fix that keeps the task in its package is picked to start with; taking it out, or moving it, never is. It opens on the figures with that fix, so nothing on show changes until the person picks something.
 - The figures are those of what will be saved: they're worked out again with each fix and each work order picked.
 - A work order that has started keeps the line and says why. There's no box to tick.
 - Closing it saves nothing and rejects with `Cancelled`, which `saveErrorText` and `useSendOnce` leave unsaid.
