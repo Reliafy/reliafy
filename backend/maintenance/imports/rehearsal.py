@@ -39,6 +39,7 @@ class Rehearsal(Maintenance):
         self.events: list[dict] = []
         # What the next event of a type also carries ({type: {field: value}}): an external id.
         self._also: dict[str, dict] = {}
+        self._reading_tasks = False
 
     def _emit(self, type: str, payload: dict) -> None:
         also = self._also.pop(type, None)
@@ -69,6 +70,32 @@ class Rehearsal(Maintenance):
 
     def item(self, id: str) -> dict:
         return self._get(id, "Item")
+
+    def part(self, part_id: str) -> dict:
+        return self._get(part_id, "Part")
+
+    def _check_part_number(self, number: str) -> None:
+        """A parts sheet has looked for it already (parts.py), without reading every part for each."""
+
+    def _task_view(self, task: dict) -> dict:
+        return super()._task_view(task) if self._reading_tasks else task
+
+    def _overdue_before_packaging(self, task_ids) -> dict[str, dict]:
+        self._reading_tasks = True
+        try:
+            return super()._overdue_before_packaging(task_ids)
+        finally:
+            self._reading_tasks = False
+
+    def scheduled_due(self, task_id: str) -> str | None:
+        """When a task falls due on its own schedule."""
+        return super()._task_view(self._get(task_id, "Task"))["scheduled_due"]
+
+    def package(self, package_id: str) -> dict:
+        return self._get(package_id, "WorkPackage")
+
+    def position_parts(self, position_id: str) -> dict:
+        return {}
 
 
 def record(m: Maintenance, kind: str, rows: int, rehearse: Callable[[Rehearsal], dict], dry_run: bool,

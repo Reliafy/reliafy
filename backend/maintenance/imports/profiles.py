@@ -24,6 +24,7 @@ from backend.maintenance.core.errors import Invalid, NotFound
 from backend.maintenance.core.helpers import _text
 from backend.maintenance.imports import fields as _fields
 from backend.maintenance.imports.cells import date_order, fold
+from backend.maintenance.imports.kinds import kind_of
 from backend.maintenance.store import GraphStore, new_id
 
 MAX_PROFILES = 200
@@ -100,6 +101,10 @@ class Mapping:
         if not any(f in self.columns for f in kind.needs):
             raise Invalid(kind.needs_text + (f" The sheet has: {_some(self.header)}." if self.header else "")
                           + " Say which of its columns it is in the mapping.")
+        lacking = [kind.field(f).label for f in kind.also_needs if f not in self.columns]
+        if lacking:
+            raise Invalid(f"No column is mapped to {_and(lacking)}, and a {kind.label.lower()} sheet needs "
+                          f"{'it' if len(lacking) == 1 else 'them'}. The sheet has: {_some(self.header)}.")
 
     def _fit(self, asked: dict[str, str]) -> dict[str, str]:
         exact = {h: h for h in self.header}
@@ -146,9 +151,13 @@ class Mapping:
                 return answer
         raise ValueError(f"'{raw[:60]}' isn't {_either(f.words)}. Say what it means in the mapping.")
 
+    def of_type(self, type: str) -> list[str]:
+        """The sheet's columns that feed fields of a type (date, number)."""
+        return [self.columns[f.name] for f in self.kind.fields if f.type == type and f.name in self.columns]
+
     def dates(self) -> list[str]:
         """The sheet's date columns."""
-        return [self.columns[f.name] for f in self.kind.fields if f.type == "date" and f.name in self.columns]
+        return self.of_type("date")
 
     def read_as(self) -> dict:
         """How the headings were taken, for the preview."""
@@ -160,6 +169,10 @@ class Mapping:
 def _either(words) -> str:
     words = list(words)
     return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} or {words[-1]}"
+
+
+def _and(words: list[str]) -> str:
+    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"
 
 
 def _some(header: list[str], limit: int = 30) -> str:
@@ -179,7 +192,7 @@ class ImportProfileOps:
     def import_profiles(self, kind: str | None = None) -> list[dict]:
         """The saved mappings, by name; ``kind``: only those for that kind of sheet."""
         if kind:
-            _fields.kind_of(kind)
+            kind_of(kind)
         return sorted((_view(p) for p in self.s.nodes(self.org, "ImportProfile")
                        if not p.get("removed") and (not kind or p["kind"] == kind)),
                       key=lambda p: (p["name"].casefold(), p["kind"]))
@@ -199,7 +212,7 @@ class ImportProfileOps:
                             profile_id=None) -> dict:
         """Keep a mapping by name. The same name (for the same kind of sheet) replaces the one
         there; ``profile_id``: change that one, its name too."""
-        sheet = _fields.kind_of(kind)
+        sheet = kind_of(kind)
         name = _text(name, "mapping's name", required=True, max_len=100)
         mapping = check_mapping(sheet, {"columns": columns, "values": values, "date_format": date_format})
         if not any(mapping["columns"].get(f) for f in sheet.needs) and any(
@@ -234,7 +247,7 @@ class ImportProfileOps:
     def import_mapping(self, kind: str, header: list[str], profile=None) -> Mapping:
         """The mapping a sheet is read with: a saved one (its name or id), one given in full,
         or none (each field by its usual names)."""
-        sheet = _fields.kind_of(kind)
+        sheet = kind_of(kind)
         if profile in (None, "", {}):
             return Mapping(sheet, header)
         if isinstance(profile, str):

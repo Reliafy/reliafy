@@ -28,13 +28,24 @@ class Said:
     def __init__(self):
         self._groups: dict[tuple[str, str], list[int]] = {}
         self.count = 0
+        self.rows: set[int] = set()  # every row something was said about
 
-    def add(self, row: int | None, column: str, text: str) -> None:
+    def add(self, row: int | None, column: str, text: str, about: tuple[int, ...] = ()) -> None:
+        """``about``: the rows, for a line with no ``row`` of its own because it names them."""
         self.count += 1
+        self.rows.update(about if row is None else (row,))
         key = (column, text)
         if key not in self._groups and len(self._groups) >= MAX_LISTED:
             return
         self._groups.setdefault(key, []).extend([] if row is None else [row])
+
+    def add_all(self, other: "Said") -> None:
+        """Another's lines too, all in the order of the rows they're about."""
+        for (column, text), rows in other._groups.items():
+            self._groups.setdefault((column, text), []).extend(rows)
+        self.count += other.count
+        self.rows |= other.rows
+        self._groups = dict(sorted(self._groups.items(), key=lambda g: min(g[1], default=0)))
 
     def __bool__(self) -> bool:
         return bool(self.count)
@@ -53,7 +64,8 @@ class Said:
 
 class ImportProblems(Invalid):
     """A sheet that can't go in as it is (HTTP 422). The message says the first few;
-    ``problems`` lists them ({rows, column, text}) and ``count`` is how many there are."""
+    ``problems`` lists them ({rows, column, text}), ``count`` is how many there are and
+    ``refused`` how many rows they're about."""
 
     def __init__(self, said: Said):
         shown: list[str] = []
@@ -64,9 +76,11 @@ class ImportProblems(Invalid):
             shown.append(line[:MESSAGE_CHARS])
             listed += max(1, len(group["rows"]))
         more = said.count - listed
+        self.said = said
         super().__init__(" ".join(shown) + (f" And {more:,} more like these or others." if more > 0 else ""))
         self.problems = said.listed()
         self.count = said.count
+        self.refused = len(said.rows)
 
 
 def refuse(said: Said) -> None:

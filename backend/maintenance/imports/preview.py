@@ -9,6 +9,7 @@ from collections import Counter
 
 from backend.maintenance.imports import fields as _fields
 from backend.maintenance.imports.cells import Dates, squash
+from backend.maintenance.imports.kinds import kind_of
 
 SAMPLES = 3
 FIRST_ROWS = 5
@@ -17,7 +18,7 @@ MAX_CODES_SHOWN = 60  # a column with more different values isn't codes
 
 def columns(m, rows, kind: str = "history") -> dict:
     """The sheet's columns, to choose from. ``columns`` is only a suggestion."""
-    sheet = _fields.kind_of(kind)
+    sheet = kind_of(kind)
     header = [h for h in rows.header if h.strip()]
     normed = {_fields.norm(h) for h in header}
     profiles = []
@@ -30,8 +31,15 @@ def columns(m, rows, kind: str = "history") -> dict:
         if words:
             f["words"] = {answer: list(w) for answer, w in words.items()}
     return {**view, "rows": len(rows), "headings": [_heading(rows, h) for h in header],
-            "columns": _fields.suggest_columns(sheet, header), "first_rows": [dict(r) for r in rows[:FIRST_ROWS]],
+            "columns": _fields.suggest_columns(sheet, header, lambda h: _coded(rows, h)),
+            "first_rows": [dict(r) for r in rows[:FIRST_ROWS]],
             "profiles": profiles}
+
+
+def _coded(rows, h: str) -> bool:
+    """Whether a column holds codes: each a single word with a digit in it."""
+    seen = [v for v in (squash(r.get(h)) for r in rows) if v]
+    return bool(seen) and all(" " not in v and any(c.isdigit() for c in v) for v in seen)
 
 
 def _heading(rows, h: str) -> dict:

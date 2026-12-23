@@ -53,9 +53,10 @@ def test_a_sheets_columns_come_with_examples_codes_and_a_suggestion(app):
     by_name = {h["name"]: h for h in seen["headings"]}
     assert by_name["Damage code"]["codes"] == [{"code": "B01", "count": 1}, {"code": "PM02", "count": 1}]
     assert by_name["Start-up date"]["samples"][0] == "04.03.2018" and by_name["Start-up date"]["two_ways"] is None
-    # Suggested, for the user to confirm: "Equipment" is taken for the item's name until they say it's the id.
+    # Suggested, for the user to confirm: "Equipment" holds numbers here, so it's the ID and the words beside it the name.
     assert seen["columns"]["position"] == "Functional Loc." and seen["columns"]["fitted"] == "Start-up date"
-    assert seen["columns"]["failed"] == "Damage code" and seen["columns"]["item"] == "Equipment"
+    assert seen["columns"]["failed"] == "Damage code" and seen["columns"]["external_id"] == "Equipment"
+    assert seen["columns"]["item"] == "Description of technical object"
     failed = next(f for f in seen["fields"] if f["name"] == "failed")
     assert failed["answers"] == {"yes": "It failed", "no": "It didn't fail"} and "failure" in failed["words"]["yes"]
     assert seen["profiles"] == [] and len(seen["first_rows"]) == 3
@@ -179,6 +180,61 @@ def test_the_import_replays_to_the_same_graph(app):
     before = s.snapshot()
     s.rebuild()
     assert s.snapshot() == before
+
+
+SHEETS = {
+    "parts": ("Part number;Description;Maker;Store;On hand;Reorder point\n"
+              "6205-2RS;Bearing;SKF;Main store;4;2\nT-21;Seal kit;John Crane;Main store;0;1\n"),
+    "plan": ("PMNUM;Position;Task;Frequency;Last done\n"
+             "PM-1;PLT1 > U2 > P-201A;Grease bearings;1 month;2026-12-01\n"
+             "PM-2;PLT1 > U2 > P-201A;Overhaul;5 years;2023-02-01\n"),
+    "work_orders": ("WONUM;Position;Title;Date opened;Date closed;Failed;Failure mode;Replaced\n"
+                    "W-1;PLT1 > U2 > P-201A;Pump noisy;2020-11-08;2020-11-09;yes;Bearing;yes\n"
+                    "W-2;PLT1 > U2 > P-201A;Still going;2026-12-01;;;;\n"),
+}
+READS = {"plan": {"columns": {"external_id": "PMNUM"}}, "work_orders": {"columns": {"external_id": "WONUM"}}}
+
+
+def test_every_kind_of_sheet_goes_through_the_route(app):
+    _, client, _ = app
+    assert _up(client, "", profile=json.dumps(MAPPING)).json()["new"] == 3
+    made = {"parts": "parts_created", "plan": "tasks_created", "work_orders": "work_orders"}
+    for kind, text in SHEETS.items():
+        seen = _up(client, "/columns", text.encode(), kind=kind).json()
+        assert seen["kind"] == kind and seen["first_rows"] and seen["columns"]
+        how = json.dumps(READS.get(kind) or {"columns": {}})
+        tried = _up(client, "", text.encode(), kind=kind, profile=how, dry_run="true").json()
+        done = _up(client, "", text.encode(), kind=kind, profile=how).json()
+        assert tried["new"] == done["new"] == done[made[kind]] > 0, done
+        assert _up(client, "", text.encode(), kind=kind, profile=how).json()["new"] == 0
+    (order,) = client.get("/api/maintenance/work-orders?status=done").json()["work_orders"]
+    assert order["external_id"] == "W-1" and order["number"] == 1
+    found = client.get("/api/maintenance/work-orders?status=done&q=w-1").json()["work_orders"]
+    assert [w["id"] for w in found] == [order["id"]]
+    assert _up(client, "", kind="invoices").status_code == 422
+    s = runtime.get_store()
+    before = s.snapshot()
+    s.rebuild()
+    assert s.snapshot() == before
+
+
+def test_an_agent_brings_every_kind_of_sheet(app):
+    import csv
+
+    env, client, _ = app  # noqa: F811 - the fixture's value
+    call = "/api/v1/maintenance/workspace."
+    assert _up(client, "", profile=json.dumps(MAPPING)).json()["new"] == 3
+    for kind, text in SHEETS.items():
+        rows = list(csv.DictReader(io.StringIO(text), delimiter=";"))
+        assert env.post(call + "save_import_profile", {"name": f"Ours, {kind}", "sheet": kind, "date_format": "auto",
+                                                       "columns": (READS.get(kind) or {}).get("columns") or {}}).status_code == 200
+        args = {"rows": rows, "sheet": kind, "profile": f"Ours, {kind}"}
+        tried = env.post(call + "import_history", args).json()
+        assert tried["dry_run"] and tried["new"] == len([r for r in rows if r.get("Date closed") != ""]), tried
+        assert env.post(call + "import_history", {**args, "dry_run": False}).json()["new"] == tried["new"]
+        assert env.post(call + "import_history", args).json()["new"] == 0
+    wrong = env.post(call + "import_history", {**args, "sheet": "parts"})
+    assert wrong.status_code == 422 and "Ours, parts" in wrong.json()["detail"]
 
 
 def test_a_workbook_through_the_route(app):

@@ -26,8 +26,7 @@ class PartOps:
         of equipment), by part number. item_class_id: what kind of thing it is (the
         items made from it take it); manufacturer_id: its maker in the register."""
         number = _text(part_number, "part number", required=True)[:120]
-        if any(pt["part_number"].lower() == number.lower() for pt in self.s.nodes(self.org, "Part")):
-            raise Invalid(f"Part number {number} is already in the catalogue.")
+        self._check_part_number(number)
         cid = self._live_class(item_class_id)["id"] if item_class_id else None
         maker = self._maker(manufacturer_id) if manufacturer_id else None
         pid = new_id()
@@ -41,6 +40,10 @@ class PartOps:
         if maker:
             self._emit("manufacturer.linked", {"target_id": pid, "manufacturer_id": maker["id"]})
         return self.part(pid)
+
+    def _check_part_number(self, number: str) -> None:
+        if any(pt["part_number"].lower() == number.lower() for pt in self.s.nodes(self.org, "Part")):
+            raise Invalid(f"Part number {number} is already in the catalogue.")
 
     def update_part(self, part_id: str, **changes) -> dict:
         self._get(part_id, "Part")
@@ -279,6 +282,9 @@ class PartOps:
         return {
             "id": part_id, **{k: pt.get(k) for k in ("part_number", "name", "manufacturer", "unit", "unit_cost", "notes")},
             **{k: pt.get(k) for k in PART_STOCKING}, "retired": bool(pt.get("retired")),
+            # Kept from the system it was imported from: its id there, the cost's currency, marked critical there.
+            "external_id": pt.get("external_id", ""), "currency": pt.get("currency", ""),
+            "critical": bool(pt.get("critical")),
             "superseded_by": by and {"id": by["id"], "part_number": by["part_number"], "name": by["name"]},
             "interchangeable": [{"id": a["id"], "part_number": a["part_number"], "name": a["name"]} for a in alike],
             "stock": locs, "on_hand": on_hand, **self._count_age(locs),

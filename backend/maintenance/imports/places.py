@@ -101,10 +101,28 @@ class Places:
 
 
 class Items:
-    """The workspace's items by the id another system knows them by."""
+    """The workspace's items by the id another system knows them by, and by serial number."""
 
     def __init__(self, m):
-        self.by_external = {fold(i["external_id"]): i["id"] for i in m.s.nodes(m.org, "Item") if i.get("external_id")}
+        self.by_external: dict[str, str] = {}
+        self.by_serial: dict[str, list[str]] = {}
+        for i in m.s.nodes(m.org, "Item"):
+            if i.get("retired"):
+                continue
+            if i.get("external_id"):
+                self.by_external[fold(i["external_id"])] = i["id"]
+            if i.get("serial"):
+                self.by_serial.setdefault(fold(i["serial"]), []).append(i["id"])
+
+    def find(self, text: str) -> str | None:
+        """The item with that ID, or the one with that serial number (None: none, or several)."""
+        found = self.by_external.get(fold(text))
+        alike = self.by_serial.get(fold(text)) or []
+        return found or (alike[0] if len(alike) == 1 else None)
+
+    def add(self, item_id: str, serial: str = "") -> None:
+        if serial:
+            self.by_serial.setdefault(fold(serial), []).append(item_id)
 
 
 def adopt(r, node: dict, external_id: str, known: dict[str, str], what: str) -> bool:

@@ -18,6 +18,10 @@ failed                 yes / no: did it come out because it failed?
 failure mode           how it failed (added to the position's failure modes)
 =====================  =========================================================
 
+The other kinds have their own modules in ``imports/``, and their fields in ``imports/kinds.py``:
+closed **work orders** (orders.py), the **parts** catalogue with its stock (parts.py) and the
+maintenance **plan** (plan.py).
+
 A sheet with other headings, codes or dates is read through a mapping: which column feeds
 which field, what the codes mean, how the dates are written (``imports/profiles.py``).
 
@@ -33,11 +37,13 @@ import codecs
 import csv
 import io
 
-from backend.maintenance.imports import fields as _fields, history
+from backend.maintenance.imports import history, orders, parts, plan
 from backend.maintenance.imports.cells import Dates
-from backend.maintenance.imports.problems import Said
+from backend.maintenance.imports.kinds import HISTORY
+from backend.maintenance.imports.problems import ImportProblems, Said
 from backend.maintenance.imports.profiles import Mapping
-from backend.maintenance.imports.rehearsal import record
+from backend.maintenance.imports.rehearsal import Rehearsal, record
+from backend.maintenance.imports.rows import Sheet
 from backend.maintenance.service import Invalid, Maintenance
 
 MAX_ROWS = 5000
@@ -137,11 +143,11 @@ def check_csv(data: bytes) -> None:
     _csv_rows(data)
 
 
-def check_rows(rows: list[dict]) -> None:
-    """The same limits for rows given directly (an MCP tool's rows)."""
+def check_rows(rows: list[dict], first: int = 2) -> None:
+    """The same limits for rows given directly (an MCP tool's rows), the first numbered ``first``."""
     if len(rows) > MAX_ROWS:
         raise Invalid(f"At most {MAX_ROWS} rows at a time.")
-    for i, r in enumerate(rows, start=2):
+    for i, r in enumerate(rows, start=first):
         if not isinstance(r, dict):
             raise Invalid(f"Row {i}: each row is an object of column: value.")
         if len(r) > MAX_COLS:
@@ -172,42 +178,62 @@ def rows_from_file(data: bytes, filename: str) -> SheetRows:
     return rows
 
 
-def _rows_given(rows) -> SheetRows:
-    """Rows as the readers give them, or {column: value} rows given directly (numbered from 2,
-    as in a sheet whose first row is the headings)."""
+def rows_given(rows, first: int = 2) -> SheetRows:
+    """Rows as the readers give them, or {column: value} rows given directly, numbered from
+    ``first`` (2: as in a sheet whose first row is the headings)."""
     if isinstance(rows, SheetRows):
         given = rows
     else:
-        check_rows(rows)
+        check_rows(rows, first)
         header = list(dict.fromkeys(str(k) for r in rows for k in r))
         given = SheetRows([{str(k): str("" if v is None else v).strip() for k, v in r.items()} for r in rows], header,
-                          list(range(2, len(rows) + 2)))
-    if not given:
-        raise Invalid("The sheet has no rows.")
+                          list(range(first, len(rows) + first)))
     return given
 
 
 # ---- importing it ----------------------------------------------------------------------------
+
+#: What reads each kind of sheet (imports/kinds.py) and puts it through.
+_READS = {"history": history, "work_orders": orders, "parts": parts, "plan": plan}
+
 
 def run(m: Maintenance, rows, dry_run: bool = False, profile=None, kind: str = "history",
         ids_needed: bool = False) -> dict:
     """Import a sheet's rows, or (``dry_run``) say what it would do. ``profile``: how to read it, a saved
     mapping's name or a mapping in full (imports/profiles.py). ``ids_needed``: refuse a row
     without an ID of its own (a feed, which may send it again)."""
-    given = _rows_given(rows)
+    given = rows_given(rows)
+    if not given:
+        raise Invalid("The sheet has no rows.")
     mapping = m.import_mapping(kind, given.header, profile)
+    reads = _READS[mapping.kind.name]
     notes = Said()
-    dates = Dates(mapping.date_format, m.tz, m.today())
-    read = history.read(given, given.numbers, mapping, dates, notes, m.latest_day(), ids_needed)
+    sheet = Sheet(given, given.numbers, mapping, Dates(mapping.date_format, m.tz, m.today()), notes, m.latest_day())
+    read = reads.read(sheet, ids_needed)
+    if sheet.said:
+        raise _with_the_rest(m, sheet, lambda copy: reads.rehearse(copy, read, sheet, Said()))
 
     def rehearse(copy):
         said = Said()  # said by this rehearsal: another may follow it
-        report = history.rehearse(copy, read, mapping, said)
+        report = reads.rehearse(copy, read, sheet, said)
         return {"kind": mapping.kind.name, "summary": mapping.kind.summary(report, not dry_run), **report,
-                "notes": [*_opening(mapping, dates), *notes.lines(), *said.lines()],
-                "read_as": {**mapping.read_as(), "date_format": dates.order}}
+                "notes": [*_opening(mapping, sheet.dates), *notes.lines(), *said.lines()],
+                "read_as": {**mapping.read_as(), "date_format": sheet.dates.order}}
 
-    return record(m, mapping.kind.name, len(given), rehearse, dry_run, mapping.name or None)
+    return record(m, mapping.kind.name, len(given), rehearse, dry_run, mapping.name or None,
+                  getattr(reads, "number", None))
+
+
+def _with_the_rest(m: Maintenance, sheet: Sheet, rehearse) -> ImportProblems:
+    """A sheet with mistakes in its cells, and whatever the workspace would refuse of its other rows
+    (a position that isn't here): so they can all be put right at once."""
+    try:
+        rehearse(Rehearsal(m))
+    except ImportProblems as more:
+        sheet.said.add_all(more.said)
+    except Invalid:
+        pass  # a limit, or the like: said when the cells are right
+    return ImportProblems(sheet.said)
 
 
 def _opening(mapping: Mapping, dates: Dates) -> list[str]:
@@ -216,4 +242,4 @@ def _opening(mapping: Mapping, dates: Dates) -> list[str]:
 
 
 #: What a sheet's columns are called without a mapping, for one that lists them.
-ALIASES = {f.name: f.aliases for f in _fields.HISTORY.fields}
+ALIASES = {f.name: f.aliases for f in HISTORY.fields}

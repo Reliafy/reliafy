@@ -72,6 +72,7 @@ export default function MaintenanceWorkOrder() {
         title={`#${wo.number} ${wo.title}`}
         meta={[wo.type, STATUS_LABELS[wo.status] || wo.status, `opened ${fmtDate(wo.opened)}`, wo.due && `due ${fmtDate(wo.due)}`,
           wo.closed && `closed ${fmtDate(wo.closed)}`, wo.trade && `needs: ${wo.trade}`,
+          wo.external_id && `${wo.external_id} in the other system`,
           wo.location && `at ${wo.location.display}`].filter(Boolean).join(" · ")}
         id={wo.id}
         menu={wo.status === "open" ? (

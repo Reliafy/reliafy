@@ -955,11 +955,27 @@ import.applied {id, kind, profile, rows, on, counts, events: [{type, payload}, â
   id another system knows the thing by; events without one mean what they always
   did. `external_id.set {id, external_id, on}` puts one on something already
   here that a row found another way (by path or serial number).
+- **Work orders** come in closed, as one new event each inside the import:
+  `work_order.imported {id, number, external_id?, title, type, position_id |
+  subject, opened, closed, notes, action, labour?, cost?, fitted?, failed?}`.
+  It links to no task, so nothing falls due because of it. `action` has the
+  edges a work order closed in the app has (what it ended and started, the
+  failure mode found), so life data and the item's history count it the same
+  way. An item still fitted comes out by the app's own `item.removed`; `fitted`
+  is what went in, and `failed` marks a removal already here as the failure it
+  was. Numbers are taken from the app's own count in one block
+  (`next_number(org, kind, count=â€¦)`), so none clash.
+- **Parts, stock and tasks** are the app's own events; `part.created` may also
+  carry `external_id`, `currency` and `critical`, and `task.added` an
+  `external_id`.
 - **Mappings** are `import_profile.saved {id, name, kind, columns, values,
   date_format, on}` (the same id again: changed) and `import_profile.removed`,
   an `ImportProfile` node each.
 - **Found again.** By id; else by the same position, item (serial number, else
-  name) and fitted date. What's found is never changed.
+  name) and fitted date (a part: number and manufacturer; a task: position and
+  name; a work order: position, closing day and title). What's found is never
+  changed, but an item still fitted here whose row now has a removal date is
+  taken out (`item.removed`).
 
 ## Products: design trees and the items built from them
 

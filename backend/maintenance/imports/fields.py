@@ -1,5 +1,6 @@
-"""What each kind of sheet can hold: its fields, the headings they go by in a sheet made
-elsewhere, and for a field that takes a choice (did it fail?), the words that mean each one.
+"""What a kind of sheet is made of (kinds.py lists them): its fields, the headings they go by in
+a sheet made elsewhere, and for a field that takes a choice (did it fail?), the words that mean
+each one.
 
 ``aliases`` are taken without asking: a sheet with those headings needs no mapping.
 ``hints`` are only suggested, for someone to confirm: the names other systems use, which
@@ -9,6 +10,7 @@ don't always mean the same thing ("ID", "Reason").
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from backend.maintenance.core.errors import Invalid
@@ -39,8 +41,12 @@ class Kind:
     #: Of these fields, at least one must have a column.
     needs: tuple[str, ...]
     needs_text: str
+    #: And every one of these.
+    also_needs: tuple[str, ...] = ()
     #: What the report counts, in the order it's said: (its key, one, many).
     counts: tuple[tuple[str, str, str], ...] = ()
+    #: What the rows its report counts as left_out are.
+    left_out: str = ""
 
     def field(self, name: str) -> Field:
         found = next((f for f in self.fields if f.name == name), None)
@@ -51,12 +57,14 @@ class Kind:
 
     def view(self) -> dict:
         return {"kind": self.name, "label": self.label, "row": self.row, "needs": list(self.needs),
+                "also_needs": list(self.also_needs),
                 "fields": [{"name": f.name, "label": f.label, "help": f.help, "type": f.type,
                             **({"answers": dict(f.answers)} if f.words else {})} for f in self.fields]}
 
     def summary(self, report: dict, done: bool) -> str:
         """What a sheet came to: "3 new rows, 409 already here. Adds 1 position and 3 items."""
-        said = f"{_n(report['new'], 'new row', 'new rows')}, {report['already_there']:,} already here."
+        said = f"{_n(report['new'], 'new row', 'new rows')}, {report['already_there']:,} already here"
+        said += f", {report['left_out']:,} {self.left_out} and left out." if report.get("left_out") else "."
         made = [_n(report[key], one, many) for key, one, many in self.counts if report.get(key)]
         if made:
             said += f" {'Added' if done else 'Adds'} {_and(made)}."
@@ -69,82 +77,6 @@ def _n(n: int, one: str, many: str) -> str:
 
 def _and(parts: list[str]) -> str:
     return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
-
-
-POSITION_ID = Field(
-    "position_id", "Position ID", "The position's own id in the other system (its functional location code). Kept "
-    "on the position, and how a later import finds it again.",
-    aliases=("position external id", "external position id"),
-    hints=("functional location id", "floc id", "position id", "location id", "functional location code", "floc code",
-           "location code"))
-
-HISTORY = Kind(
-    "history", "History", "one item fitted at one position, from the day it went in to the day it came out", (
-        Field("position", "Position", "Where it was fitted, as a path from the top: Plant 1 > Unit 2 > Feed pump. "
-              "Levels that don't exist are made.",
-              aliases=("position", "position path", "path", "functional location", "floc", "asset",
-                       "equipment position"),
-              hints=("functional loc", "functional location description", "location description", "location path",
-                     "technical object", "installed at", "location", "hierarchy")),
-        POSITION_ID,
-        Field("class", "Position class", "What kind of position it is, to compare like with like (Centrifugal pump).",
-              aliases=("class", "position class", "type", "equipment class"),
-              hints=("object type", "equipment type", "equipment category", "asset type", "classification")),
-        Field("item", "Item", "What was fitted: its name or description.",
-              aliases=("item", "equipment", "component", "unit", "item name"),
-              hints=("equipment description", "asset description", "description of technical object",
-                     "item description", "description", "asset name")),
-        Field("external_id", "Item ID", "The item's own id in the other system (its equipment or asset number). Kept "
-              "on the item, and how a later import finds it again.",
-              aliases=("external id", "item external id", "external item id"),
-              hints=("equipment number", "equipment no", "equipment id", "asset number", "assetnum", "asset no",
-                     "asset id", "item id", "id")),
-        Field("serial", "Serial number", "The item's serial number.",
-              aliases=("serial", "serial number", "serial no", "sn"),
-              hints=("serialnum", "manufacturer serial number", "manufacturers serial number", "manufserialno",
-                     "serial nr")),
-        Field("manufacturer", "Manufacturer", "Who made it.", aliases=("manufacturer", "make", "brand", "oem"),
-              hints=("manufacturer of asset", "vendor", "mfr")),
-        Field("model", "Model", "Its model.", aliases=("model", "model number"),
-              hints=("model no", "model type", "manufacturer model number")),
-        Field("part_number", "Part number", "The item's part number.",
-              aliases=("part number", "part no", "part", "pn"),
-              hints=("material", "material number", "itemnum", "stock code", "manufacturer part number")),
-        Field("fitted", "Fitted", "The day it went in (a month or a year if that's all that's known).", "date",
-              aliases=("fitted", "installed", "install date", "fitted on", "in service", "start"),
-              hints=("installation date", "installdate", "date installed", "start up date", "start date", "valid from",
-                     "commissioned", "commissioning date", "in service date")),
-        Field("removed", "Removed", "The day it came out. Blank: it's still fitted.", "date",
-              aliases=("removed", "removal date", "removed on", "out of service", "end"),
-              hints=("date removed", "dismantled", "dismantling date", "valid to", "end date", "date out",
-                     "out of service date", "removed date")),
-        Field("failed", "Failed", "Whether it came out because it failed. A column of codes works too: say which "
-              "codes mean it failed.", "choice",
-              aliases=("failed", "failure", "failed?", "removed because it failed", "reason"),
-              hints=("reason for removal", "removal reason", "reason code", "failure code", "failurecode", "damage code",
-                     "problem code", "problemcode", "activity code", "activity type", "breakdown", "movement type",
-                     "status"),
-              words={"yes": ("yes", "y", "true", "1", "failed", "failure", "fail"),
-                     "no": ("no", "n", "false", "0", "planned", "preventive", "pm", "upgrade")}, blank="no",
-              answers={"yes": "It failed", "no": "It didn't fail"}),
-        Field("failure_mode", "Failure mode", "How it failed. Added to the position's failure modes.",
-              aliases=("failure mode", "mode", "cause", "failure cause"),
-              hints=("damage", "damage text", "damage description", "failure description", "problem", "cause text",
-                     "cause code", "failure code description")),
-    ), needs=("position", "position_id"),
-    needs_text="There's no position column (a path like 'House > Pool > Pump').",
-    counts=(("positions_created", "position", "positions"), ("items_created", "item", "items"),
-            ("fitments", "fitment", "fitments"), ("failures", "failure", "failures"),
-            ("ids_added", "ID to what was here", "IDs to what was here")))
-
-KINDS: dict[str, Kind] = {k.name: k for k in (HISTORY,)}
-
-
-def kind_of(name) -> Kind:
-    found = KINDS.get(str(name or "history"))
-    if found is None:
-        raise Invalid(f"The sheet is one of {', '.join(KINDS)}; got '{name}'.")
-    return found
 
 
 def norm(text) -> str:
@@ -170,14 +102,23 @@ def _claim(kind: Kind, header: list[str], taken: dict[str, str], names) -> None:
 
 
 def named_columns(kind: Kind, header: list[str]) -> dict[str, str]:
-    """The fields whose column goes by a name taken without asking."""
-    out: dict[str, str] = {}
+    """The fields whose column goes by a name taken without asking: the field's own
+    (``position_id``, as a script sends it), or one of its usual ones."""
+    out = {f.name: f.name for f in kind.fields if f.name in header}
     _claim(kind, header, out, lambda f: f.aliases)
     return out
 
 
-def suggest_columns(kind: Kind, header: list[str]) -> dict[str, str]:
-    """:func:`named_columns`, and then the likely ones among the rest: for someone to confirm."""
+def suggest_columns(kind: Kind, header: list[str], coded: Callable[[str], bool] = lambda heading: False) -> dict[str, str]:
+    """:func:`named_columns`, and then the likely ones among the rest: for someone to confirm.
+    ``coded(heading)``: whether a column holds codes, not words. One that does (``Equipment``, with
+    10004711 in it) is an ID and not a name, when another column has the name."""
     out = named_columns(kind, header)
+    there = {norm(h) for h in header}
+    for f in kind.fields:
+        code = next((g for g in kind.fields if g.name not in out and f.name in out
+                     and norm(out[f.name]) in map(norm, g.hints)), None)
+        if code and there & set(map(norm, f.hints)) and coded(out[f.name]):
+            out[code.name] = out.pop(f.name)
     _claim(kind, header, out, lambda f: f.hints)
     return out

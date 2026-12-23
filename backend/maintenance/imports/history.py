@@ -3,8 +3,9 @@ failures follow (importer.py says what the columns are).
 
 What a row that comes in again does: nothing. A row is the same record when the item at that
 position from that day is the same one: by its item ID when both have one, else by its serial
-number, else by its name. The sheet may say more than is here (a removal since): that's left
-alone and said, never written over.
+number, else by its name. An item that was still fitted here and has come out since, by its row,
+is taken out: that's news, not a change. Anything else the sheet says differently is left as it
+is here and said, never written over.
 """
 
 from __future__ import annotations
@@ -14,11 +15,11 @@ from dataclasses import dataclass, field
 from backend.maintenance.core.dates_costs import date_range
 from backend.maintenance.core.errors import Invalid, LimitReached
 from backend.maintenance.core.helpers import _text
-from backend.maintenance.imports.cells import Dates, fold, split_path
+from backend.maintenance.imports.cells import fold, split_path
 from backend.maintenance.imports.places import Items, Places, adopt
 from backend.maintenance.imports.problems import Said, refuse
-from backend.maintenance.imports.profiles import Mapping
 from backend.maintenance.imports.rehearsal import Rehearsal
+from backend.maintenance.imports.rows import Sheet
 from backend.maintenance.store import new_id
 
 SEP = " > "
@@ -58,71 +59,47 @@ _LIMITS = (("position_id", "position's ID"), ("class", "class"), ("item", "item'
            ("part_number", "part number"), ("failure_mode", "failure mode"))
 
 
-def read(rows: list[dict], numbers: list[int], mapping: Mapping, dates: Dates, notes: Said, latest: str,
-         ids_needed: bool = False) -> list[Row]:
-    """Every row checked and read, or ImportProblems with all that's wrong. ``latest``: the
-    latest day something can have happened."""
-    dates.settle(row.get(h) or "" for h in mapping.dates() for row in rows)
-    said, out = Said(), []
-    unsaid = "failed" not in mapping.columns
-    for n, raw in zip(numbers, rows):
-        before = said.count
-        got = {f.name: mapping.raw(raw, f.name) for f in mapping.kind.fields}
-        path = split_path(got["position"])
+def read(sheet: Sheet, ids_needed: bool = False) -> list[Row]:
+    """Every row checked and read, or ImportProblems with all that's wrong."""
+    out = []
+    unsaid = not sheet.has("failed")
+    for row in sheet:
+        path = split_path(row.raw("position"))
+        got = {name: row.text(name, what) for name, what in _LIMITS}
         if not path and not got["position_id"]:
-            said.add(n, mapping.heading("position"), "The position is blank.")
+            row.bad("position", "The position is blank.")
         for name in path:
-            _check(said, n, mapping.heading("position"), name, "position's name")
-        for name, what in _LIMITS:
-            _check(said, n, mapping.heading(name), got[name], what)
-        when: dict = {}
-        for name in ("fitted", "removed"):
             try:
-                when[name] = dates.read(got[name])
-                if when[name] and when[name][0] > latest:
-                    raise ValueError(f"{when[name][0]} is in the future.")
-            except ValueError as err:
-                said.add(n, mapping.heading(name), str(err))
-        try:
-            failed = mapping.choice("failed", got["failed"]) == "yes"
-        except ValueError as err:
-            said.add(n, mapping.heading("failed"), str(err))
-            failed = False
-        fitted, removed = when.get("fitted"), when.get("removed")
+                _text(name, "position's name")
+            except Invalid as err:
+                row.bad("position", str(err))
+        fitted, removed = row.when("fitted"), row.when("removed")
+        failed = row.choice("failed") == "yes"
         dated = fitted or removed
         item = got["item"] or got["external_id"] or (f"Serial {got['serial']}" if got["serial"] and dated else "")
-        if said.count == before:
+        if row.ok:
             if dated and not item:
-                said.add(n, mapping.heading("item"), "There are dates but no item: say what was fitted.")
+                row.bad("item", "There are dates but no item: say what was fitted.")
             elif item and not fitted:
-                said.add(n, mapping.heading("fitted"), f"{item} needs the date it was fitted.")
+                row.bad("fitted", f"{item} needs the date it was fitted.")
             elif removed and fitted and date_range(*removed)[1] < date_range(*fitted)[0]:
-                said.add(n, mapping.heading("removed"),
-                         f"It can't come out ({removed[0]}) before it went in ({fitted[0]}).")
+                row.bad("removed", f"It can't come out ({removed[0]}) before it went in ({fitted[0]}).")
             if ids_needed and not got["external_id"] and (item or not got["position_id"]):
-                said.add(n, "external_id", "There's no ID. Each row sent here needs one (the item's external_id, or "
-                                           "position_id for a position with nothing fitted), so sending it twice "
-                                           "adds it once.")
-        if said.count > before:
+                row.bad("external_id", "There's no ID. Each row sent here needs one (the item's external_id, or "
+                                       "position_id for a position with nothing fitted), so sending it twice adds it once.")
+        if not row.ok:
             continue
         if failed and not removed and item:
-            notes.add(n, "", "It says it failed, but not when it came out: read as still fitted, so not counted as a "
-                             "failure.")
+            sheet.notes.add(row.n, "", "It says it failed, but not when it came out: read as still fitted, so not counted "
+                                       "as a failure.")
         if unsaid and got["failure_mode"] and removed:
-            notes.add(n, "", "It names a failure mode, but no column says it failed: read as a planned removal.")
-        out.append(Row(n, path, got["position_id"], got["class"], item, got["external_id"],
+            sheet.notes.add(row.n, "", "It names a failure mode, but no column says it failed: read as a planned removal.")
+        out.append(Row(row.n, path, got["position_id"], got["class"], item, got["external_id"],
                        {k: got[k] for k in ("serial", "manufacturer", "model", "part_number")},
                        fitted, removed, failed and bool(removed), got["failure_mode"]))
-    refuse(said)
+    refuse(sheet.said)
     _check_overlaps(out)
     return out
-
-
-def _check(said: Said, n: int, heading: str, value: str, what: str) -> None:
-    try:
-        _text(value, what)
-    except Invalid as err:
-        said.add(n, heading, str(err))
 
 
 def _same_item(a: Row, b: Row) -> bool:
@@ -147,27 +124,27 @@ def _check_overlaps(rows: list[Row]) -> None:
                 if prev.removed != nxt.removed:
                     said.add(None, "", f"Rows {prev.n} and {nxt.n}: {nxt.item} at {nxt.where()} from "
                                        f"{nxt.day} is there twice, with different removal dates. Keep the "
-                                       "right one.")
+                                       "right one.", (prev.n, nxt.n))
             elif prev.removed and nxt.fitted and date_range(*prev.removed)[0] > date_range(*nxt.fitted)[1]:
                 said.add(None, "", f"Rows {prev.n} and {nxt.n}: {nxt.where()} has two items fitted at once "
-                                   f"({nxt.day} is before {prev.out}).")
+                                   f"({nxt.day} is before {prev.out}).", (prev.n, nxt.n))
     refuse(said)
 
 
-def rehearse(r: Rehearsal, rows: list[Row], mapping: Mapping, notes: Said) -> dict:
+def rehearse(r: Rehearsal, rows: list[Row], sheet: Sheet, notes: Said) -> dict:
     """Put the rows through the app's own methods on the copy; the report."""
-    return _Run(r, mapping, notes).go(rows)
+    return _Run(r, notes).go(rows)
 
 
 class _Run:
-    def __init__(self, r: Rehearsal, mapping: Mapping, notes: Said):
-        self.r, self.mapping, self.notes = r, mapping, notes
+    def __init__(self, r: Rehearsal, notes: Said):
+        self.r, self.notes = r, notes
         self.said = Said()
         self.places, self.items = Places(r), Items(r)
         self.made: set[str] = set()
         self.before = {f["id"] for f in r.s.nodes(r.org, "Fitment")}  # what was here before the sheet
         self.report = {"rows": 0, "new": 0, "already_there": 0, "positions_created": 0, "items_created": 0,
-                       "fitments": 0, "failures": 0, "ids_added": 0}
+                       "fitments": 0, "removals": 0, "failures": 0, "ids_added": 0}
 
     def go(self, rows: list[Row]) -> dict:
         self.report["rows"] = len(rows)
@@ -245,13 +222,12 @@ class _Run:
         there = r._fitments_at(pid)
         for f in there:
             if f["from"] == day and self._is_it(row, f):
-                self._already(row, f)
-                return False
+                return self._already(row, f)
         if row.position_class and not places_class(r, pid):
             r.update_position(pid, position_class=row.position_class)
         item_id = self.items.by_external.get(fold(row.external_id)) if row.external_id else None
         later = [f for f in there if f["from"] > day]
-        mode_id = self._mode(row) if row.failed and row.failure_mode else None
+        mode_id = mode_of(r, pid, row.failure_mode) if row.failed and row.failure_mode else None
         reason = "failure" if row.failed else "planned"
         if later:
             self._fit_before(row, there, later, item_id, reason, mode_id)
@@ -262,6 +238,9 @@ class _Run:
                     raise Invalid(f"{row.item} is already here, fitted at {row.where()} since {current['from']}; the "
                                   f"sheet has it going in on {day}. Correct the date here or in the sheet.")
                 r.remove(pid, on=day, reason="planned")
+                self.notes.add(row.n, "", "Another item was still fitted there, so that one is read as coming out the same "
+                                          "day, and not as a failure. If it failed, give the day it came out and that it "
+                                          "failed.")
             else:
                 self._clear_of(there, row)
             elsewhere = r._current_fitment_of_item(item_id) if item_id else None
@@ -289,16 +268,28 @@ class _Run:
             return fold(item["serial"]) == fold(row.details["serial"])
         return not sure and fold(item["name"]) == fold(row.item)
 
-    def _already(self, row: Row, f: dict) -> None:
+    def _already(self, row: Row, f: dict) -> bool:
+        """A row whose item is here from that day. True: it has come out since, and now has here."""
         item = self.r.s.inn(self.r.org, f["id"], "IN")[0]
         if row.external_id and adopt(self.r, item, row.external_id, self.items.by_external, "item"):
             self.items.by_external[fold(row.external_id)] = item["id"]
             self.report["ids_added"] += 1
-        said = row.out or None
-        if said != f.get("to") and said:
-            here = f"out on {f['to']}" if f.get("to") else "still fitted"
-            self.notes.add(row.n, "", f"{row.item} at {row.where()} is already here, {here}; the sheet has it out on "
-                                      f"{said}. Left as it is: correct it on the position's page.")
+        if not row.removed:
+            return False
+        if not f.get("to"):
+            mode_id = mode_of(self.r, row.at, row.failure_mode) if row.failed and row.failure_mode else None
+            self.r.remove(row.at, on=row.out, reason="failure" if row.failed else "planned", failure_mode_id=mode_id,
+                          to_precision=None if row.removed[1] == "exact" else row.removed[1])
+            self.report["removals"] += 1
+            self.report["failures"] += row.failed
+            return True
+        if row.out != f["to"]:
+            self.notes.add(row.n, "", f"{row.item} at {row.where()} is already here, out on {f['to']}; the sheet has it "
+                                      f"out on {row.out}. Left as it is: correct it on the position's page.")
+        elif row.failed and f.get("end_reason") != "failure":
+            self.notes.add(row.n, "", f"{row.item} at {row.where()} is already here, and not as a failure; the sheet says "
+                                      "it failed. Left as it is: correct it on the position's page.")
+        return False
 
     def _fit_before(self, row: Row, there: list[dict], later: list[dict], item_id, reason: str, mode_id) -> None:
         """An item that was there before one already recorded: a past fitment."""
@@ -337,14 +328,15 @@ class _Run:
         self.report["items_created"] += 1
         return iid
 
-    def _mode(self, row: Row) -> str:
-        """The position's failure mode of that name, added if it has none."""
-        found = next((fm["id"] for fm in self.r._modes_on(row.at) if fold(fm["text"]) == fold(row.failure_mode)), None)
-        if found is None:
-            found = new_id()
-            self.r._emit("failure_mode.added", {"id": found, "position_id": row.at, "text": row.failure_mode,
-                                                "function": "", "failure": "", "consequence": None, "outcome": None})
-        return found
+
+def mode_of(r: Rehearsal, position_id: str, text: str) -> str:
+    """The position's failure mode of that name, added if it has none."""
+    found = next((fm["id"] for fm in r._modes_on(position_id) if fold(fm["text"]) == fold(text)), None)
+    if found is None:
+        found = new_id()
+        r._emit("failure_mode.added", {"id": found, "position_id": position_id, "text": text, "function": "",
+                                       "failure": "", "consequence": None, "outcome": None})
+    return found
 
 
 def places_class(r: Rehearsal, pid: str) -> str:

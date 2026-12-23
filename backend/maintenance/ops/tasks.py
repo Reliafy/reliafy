@@ -375,7 +375,7 @@ class TaskOps:
             "season_text": _task_season.describe(task),
             "also_interval": task.get("also_interval"), "also_unit": task.get("also_unit"),
             "instructions": task.get("instructions", ""), "checklist": task.get("checklist") or [],
-            "trade": task.get("trade", ""), "last_done": task.get("last_done"), "last_done_reading": task.get("last_done_reading"),
+            "trade": task.get("trade", ""), "external_id": task.get("external_id", ""), "last_done": task.get("last_done"), "last_done_reading": task.get("last_done_reading"),
             # True when the last-done reading was worked out from the date (a measurement changed).
             "last_done_reading_estimated": bool(task.get("last_done_reading_estimated")),
             "limits": limits, "next_due": nxt, "by_use": not _is_calendar(task["unit"]),

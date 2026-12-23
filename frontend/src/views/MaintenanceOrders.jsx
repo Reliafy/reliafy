@@ -134,7 +134,7 @@ export default function MaintenanceOrders() {
       {error && !loadError && <Callout tone="danger">{plainLoadError(error)}</Callout>}
       {data && <TimeZoneNudge zone={data.time_zone} onSet={refresh} />}
       {importing ? (
-        <SheetImportPane subject={ORDERS_LABEL} phone={phone} onClose={() => setImporting(false)}
+        <SheetImportPane start="work_orders" subject={ORDERS_LABEL} phone={phone} onClose={() => setImporting(false)}
                          onDone={(text) => { setImporting(false); setSaid(text); refresh(); }} />
       ) : data === null ? (
         loadError ? <LoadFailed what="Couldn't load your work orders." error={loadError} onRetry={refresh} />

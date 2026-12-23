@@ -92,6 +92,7 @@ export default function MaintenancePart() {
             {part.repairable && <span className="text-muted"> · repairable{part.turnaround_days != null ? `, back in ${qtyNumber(part.turnaround_days)} days` : ""}</span>}</dd>
           <dt>Items of it</dt><dd>{part.items}</dd>
           {part.superseded_by && <><dt>Superseded by</dt><dd><Link to={`/asset-register/parts/${part.superseded_by.id}`}>{part.superseded_by.part_number}</Link></dd></>}
+          {part.external_id && part.external_id !== part.part_number && <><dt>ID in the other system</dt><dd>{part.external_id}</dd></>}
           {part.notes && <><dt>Notes</dt><dd>{part.notes}</dd></>}
         </dl>
       </Panel.Section>

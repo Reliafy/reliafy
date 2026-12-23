@@ -1,0 +1,276 @@
+"""The kinds of sheet that can come in: what one row is, and its fields (fields.py says what a
+field is). Each has a module that checks its rows and puts them through the app's methods:
+history.py, orders.py, parts.py, plan.py.
+"""
+
+from __future__ import annotations
+
+from backend.maintenance.core.errors import Invalid
+from backend.maintenance.imports.fields import Field, Kind
+
+_YES = ("yes", "y", "true", "1", "x")
+_NO = ("no", "n", "false", "0")
+
+POSITION_ID = Field(
+    "position_id", "Position ID", "The position's own id in the other system (its functional location code). Kept "
+    "on the position, and how a later import finds it again.",
+    aliases=("position external id", "external position id"),
+    hints=("functional location id", "floc id", "position id", "location id", "functional location code", "floc code",
+           "location code"))
+
+HISTORY = Kind(
+    "history", "History", "one item fitted at one position, from the day it went in to the day it came out", (
+        Field("position", "Position", "Where it was fitted, as a path from the top: Plant 1 > Unit 2 > Feed pump. "
+              "Levels that don't exist are made.",
+              aliases=("position", "position path", "path", "functional location", "floc", "asset",
+                       "equipment position"),
+              hints=("functional loc", "functional location description", "location description", "location path",
+                     "technical object", "installed at", "location", "hierarchy")),
+        POSITION_ID,
+        Field("class", "Position class", "What kind of position it is, to compare like with like (Centrifugal pump).",
+              aliases=("class", "position class", "type", "equipment class"),
+              hints=("object type", "objecttype", "equipment type", "equipment category", "asset type", "classification")),
+        Field("item", "Item", "What was fitted: its name or description.",
+              aliases=("item", "equipment", "component", "unit", "item name"),
+              hints=("equipment description", "asset description", "description of technical object",
+                     "item description", "description", "asset name")),
+        Field("external_id", "Item ID", "The item's own id in the other system (its equipment or asset number). Kept "
+              "on the item, and how a later import finds it again.",
+              aliases=("external id", "item external id", "external item id"),
+              hints=("equipment number", "equipment no", "equipment id", "equipment", "asset number", "assetnum", "asset no",
+                     "asset id", "item id", "id")),
+        Field("serial", "Serial number", "The item's serial number.",
+              aliases=("serial", "serial number", "serial no", "sn"),
+              hints=("serialnum", "manufacturer serial number", "manufacturers serial number", "manufserialno",
+                     "serial nr")),
+        Field("manufacturer", "Manufacturer", "Who made it.", aliases=("manufacturer", "make", "brand", "oem"),
+              hints=("manufacturer of asset", "vendor", "mfr")),
+        Field("model", "Model", "Its model.", aliases=("model", "model number"),
+              hints=("model no", "model type", "manufacturer model number")),
+        Field("part_number", "Part number", "The item's part number.",
+              aliases=("part number", "part no", "part", "pn"),
+              hints=("material", "material number", "itemnum", "stock code", "manufacturer part number")),
+        Field("fitted", "Fitted", "The day it went in (a month or a year if that's all that's known).", "date",
+              aliases=("fitted", "installed", "install date", "fitted on", "in service", "start"),
+              hints=("installation date", "installdate", "date installed", "start up date", "start date", "valid from",
+                     "commissioned", "commissioning date", "in service date")),
+        Field("removed", "Removed", "The day it came out. Blank: it's still fitted.", "date",
+              aliases=("removed", "removal date", "removed on", "out of service", "end"),
+              hints=("date removed", "dismantled", "dismantling date", "valid to", "end date", "date out",
+                     "out of service date", "removed date")),
+        Field("failed", "Failed", "Whether it came out because it failed. A column of codes works too: say which "
+              "codes mean it failed.", "choice",
+              aliases=("failed", "failure", "failed?", "removed because it failed", "reason"),
+              hints=("reason for removal", "removal reason", "reason code", "failure code", "failurecode", "damage code",
+                     "problem code", "problemcode", "activity code", "activity type", "breakdown", "movement type",
+                     "status"),
+              words={"yes": ("yes", "y", "true", "1", "failed", "failure", "fail"),
+                     "no": ("no", "n", "false", "0", "planned", "preventive", "pm", "upgrade")}, blank="no",
+              answers={"yes": "It failed", "no": "It didn't fail"}),
+        Field("failure_mode", "Failure mode", "How it failed. Added to the position's failure modes.",
+              aliases=("failure mode", "mode", "cause", "failure cause"),
+              hints=("damage", "damage text", "damage description", "failure description", "problem", "cause text",
+                     "cause code", "failure code description")),
+    ), needs=("position", "position_id"),
+    needs_text="There's no position column (a path like 'House > Pool > Pump').",
+    counts=(("positions_created", "position", "positions"), ("items_created", "item", "items"),
+            ("fitments", "fitment", "fitments"), ("removals", "removal since", "removals since"),
+            ("failures", "failure", "failures"), ("ids_added", "ID to what was here", "IDs to what was here")))
+
+_WHERE = "Its path (Plant 1 > Unit 2 > Feed pump), its own ID in the other system, or its tag. It must be here already."
+
+WORK_ORDERS = Kind(
+    "work_orders", "Closed work orders", "one closed work order", (
+        Field("external_id", "Work order number", "Its number in the other system. Kept on it, and how a later import "
+              "finds it again. It gets one of the app's own numbers too.",
+              aliases=("work order", "work order number", "work order no", "wo", "wo number", "wo no", "external id",
+                       "order number"),
+              hints=("wonum", "order", "order no", "job number", "job no", "id", "number")),
+        Field("position", "Position", f"Where the work was done. {_WHERE}",
+              aliases=("position", "position path", "path", "functional location", "floc", "position id"),
+              hints=("functional loc", "location", "asset", "assetnum", "asset number", "technical object",
+                     "location code", "functional location code")),
+        Field("item", "Item", "The item worked on: its ID or its serial number. Needed only without a position.",
+              aliases=("item", "item id", "serial", "serial number", "equipment"),
+              hints=("equipment number", "equipment no", "asset number", "assetnum", "serial no")),
+        Field("type", "Type", "What kind of work it was. A column of codes works: say what each means.", "choice",
+              aliases=("type", "work order type", "work type", "order type"),
+              hints=("worktype", "activity type", "maintactivtype", "maintenance activity type", "activity code",
+                     "category", "wo type"),
+              words={"preventive": ("preventive", "preventative", "planned", "scheduled", "pm", "routine",
+                                    "preventive maintenance", "planned maintenance"),
+                     "corrective": ("corrective", "reactive", "breakdown", "unplanned", "repair", "emergency", "cm",
+                                    "corrective maintenance", "breakdown maintenance"),
+                     "inspection": ("inspection", "inspect", "check", "condition monitoring"),
+                     "other": ("other", "modification", "improvement", "project")},
+              answers={"preventive": "Preventive", "corrective": "Corrective", "inspection": "Inspection",
+                       "other": "Other work"}),
+        Field("title", "Title", "The work order's title or short description.",
+              aliases=("title", "description", "short text", "summary", "work order description", "work order title"),
+              hints=("order description", "wo description", "job description", "order short text")),
+        Field("done", "What was done", "The closing notes.",
+              aliases=("what was done", "work done", "closing notes", "completion notes", "done", "notes"),
+              hints=("long text", "confirmation text", "comments", "remarks", "action taken", "resolution", "remedy",
+                     "long description", "failure remarks")),
+        Field("opened", "Opened", "The day it was raised.", "date",
+              aliases=("opened", "opened on", "raised", "raised on", "date opened", "date raised"),
+              hints=("created on", "created", "reported date", "reportdate", "report date", "basic start date",
+                     "start date", "actual start", "actstart", "bas start date", "notification date")),
+        Field("closed", "Closed", "The day the work was finished. A row without one is still open, and is left out.",
+              "date",
+              aliases=("closed", "closed on", "completed", "completed on", "date closed", "date completed", "finished"),
+              hints=("completion date", "actual finish", "actfinish", "actual finish date", "actual release date",
+                     "finish date", "basic finish date", "technical completion", "close date", "end date")),
+        Field("failed", "Failed", "Whether the thing had failed. Without this column, corrective work that names a "
+              "failure mode is read as a failure.", "choice",
+              aliases=("failed", "failure", "failed?", "breakdown"),
+              hints=("breakdown indicator", "functional failure", "failure indicator", "equipment failure"),
+              words={"yes": (*_YES, "failed", "failure", "breakdown"), "no": (*_NO, "ok")},
+              answers={"yes": "It had failed", "no": "It hadn't failed"}),
+        Field("failure_mode", "Failure mode", "How it failed. Added to the position's failure modes.",
+              aliases=("failure mode", "failure cause"),
+              hints=("damage text", "damage", "problem", "cause", "damage code text", "failure description",
+                     "problem code", "damage code", "cause text", "failure code", "failurecode", "cause code")),
+        Field("replaced", "Replaced", "Whether the item was replaced. When it had failed too, its life ends there, as a "
+              "failure; without this, a failure is read as repaired where it was.", "choice",
+              aliases=("replaced", "replaced?", "item replaced"),
+              hints=("action code", "remedy code", "activity", "activity code", "action", "repair or replace"),
+              words={"yes": (*_YES, "replaced", "replace", "replacement", "changed out", "exchanged", "renewed"),
+                     "no": (*_NO, "repaired", "repair", "adjusted", "cleaned", "inspected", "none")},
+              answers={"yes": "The item was replaced", "no": "It wasn't replaced"}),
+        Field("new_serial", "New serial number", "The serial number of the item that went in, when one was replaced.",
+              aliases=("new serial", "new serial number", "serial fitted", "serial number fitted"),
+              hints=("replacement serial number", "installed serial number", "serial in")),
+        Field("hours", "Labour hours", "Hours worked, all people together.", "number",
+              aliases=("labour hours", "labor hours", "hours", "hours worked", "man hours"),
+              hints=("actual work", "actual hours", "actual labour hours", "actual labor hours", "actlabhrs",
+                     "total hours", "work")),
+        Field("cost", "Cost", "What it cost in all, in the currency the workspace's costs are in.", "number",
+              aliases=("cost", "total cost"),
+              hints=("actual cost", "actual costs", "total actual costs", "total act costs", "acttotalcost",
+                     "actual total cost")),
+    ), needs=("position", "item"),
+    needs_text="There's no column that says where the work was done (a position, or an item).",
+    also_needs=("closed",),
+    counts=(("work_orders", "work order", "work orders"), ("failures", "failure", "failures"),
+            ("replacements", "replacement", "replacements"), ("items_created", "item", "items")),
+    left_out="still open")
+
+PARTS = Kind(
+    "parts", "Parts and stock", "one part, or one part in one store", (
+        Field("external_id", "Part ID", "The part's own ID in the other system, when that isn't its part number. Kept on "
+              "the part, and how a later import finds it again.",
+              aliases=("external id", "part id", "external part id"),
+              hints=("material", "material number", "itemnum", "item number", "stock code", "item code", "item id",
+                     "id", "inventory number")),
+        Field("part_number", "Part number", "The maker's or your own number for it.",
+              aliases=("part number", "part no", "part", "pn"),
+              hints=("manufacturer part number", "manufacturer part no", "mfr part number", "modelnum", "model number",
+                     "material", "material number", "itemnum", "item number", "stock code")),
+        Field("name", "Description", "What it is.",
+              aliases=("description", "name", "part name", "part description"),
+              hints=("material description", "item description", "short text", "text")),
+        Field("manufacturer", "Manufacturer", "Who makes it. The part number and the maker together find a part again.",
+              aliases=("manufacturer", "maker", "make", "brand", "oem"), hints=("vendor", "mfr", "supplier")),
+        Field("unit", "Unit", "What it's counted in: each, m, litres.", aliases=("unit", "uom", "unit of measure"),
+              hints=("base unit of measure", "base unit", "issue unit", "issueunit", "bun")),
+        Field("cost", "Unit cost", "What one costs.", "number", aliases=("unit cost", "cost", "price", "unit price"),
+              hints=("standard price", "moving average price", "moving price", "average cost", "avgcost", "stdcost", "standard cost",
+                     "map", "last cost")),
+        Field("currency", "Currency", "The cost's currency, as three letters (AUD). One for the whole sheet.",
+              aliases=("currency", "currency code"), hints=("crcy", "curr")),
+        Field("store", "Store", "Where it's kept: a location's name, or its path. One that isn't here is made.",
+              aliases=("store", "storeroom", "stock location", "store location"),
+              hints=("storage location", "warehouse", "stores", "location", "plant", "storage loc", "sloc")),
+        Field("on_hand", "On hand", "How many are in that store now.", "number",
+              aliases=("on hand", "quantity on hand", "qty on hand", "stock", "stock on hand", "quantity"),
+              hints=("unrestricted", "unrestricted stock", "current balance", "curbal", "balance", "qty", "soh",
+                     "available")),
+        Field("reorder_point", "Reorder point", "Order more at this many.", "number",
+              aliases=("reorder point", "reorder level", "minimum stock", "min stock"),
+              hints=("minlevel", "minimum", "min", "min level", "minimum quantity", "rop")),
+        Field("critical", "Critical", "Whether it's a critical spare. With the position it's for, it goes on that "
+              "position's parts list as one.", "choice", aliases=("critical", "critical spare", "critical?"),
+              hints=("criticality", "abc indicator", "abc", "insurance spare", "critical part"),
+              words={"yes": (*_YES, "critical", "insurance"), "no": (*_NO, "not critical", "non critical")},
+              answers={"yes": "Critical", "no": "Not critical"}, blank="no"),
+        Field("position", "Used at", f"The position it's a spare for. {_WHERE}",
+              aliases=("used at", "position", "used on", "functional location"),
+              hints=("where used", "functional loc", "asset", "equipment", "installed at")),
+    ), needs=("part_number", "external_id"), needs_text="There's no column with the part's number.",
+    counts=(("parts_created", "part", "parts"), ("stores_created", "store", "stores"),
+            ("stocked", "stock quantity", "stock quantities"), ("reorder_points", "reorder point", "reorder points"),
+            ("listed", "parts list entry", "parts list entries"), ("ids_added", "ID to what was here",
+                                                                   "IDs to what was here")))
+
+PLAN = Kind(
+    "plan", "Maintenance plan", "one task: what's done, where and how often", (
+        Field("external_id", "Task ID", "The task's own ID in the other system. Kept on it, and how a later import finds "
+              "it again.", aliases=("external id", "task id", "external task id"),
+              hints=("pmnum", "pm number", "maintenance item", "maintenance plan", "maintitem", "maintplan", "plan",
+                     "pm id", "id", "item")),
+        Field("position", "Position", f"Where it's done. {_WHERE}",
+              aliases=("position", "position path", "path", "functional location", "floc", "position id"),
+              hints=("functional loc", "location", "asset", "assetnum", "asset number", "technical object",
+                     "location code")),
+        Field("item", "Item", "For a task that goes with one item wherever it's fitted (a calibration): the item's ID or "
+              "serial number, with no position.", aliases=("item", "item id", "serial", "serial number"),
+              hints=("equipment", "equipment number", "equipment no")),
+        Field("name", "Task", "What's done.",
+              aliases=("task", "task name", "description", "task description", "name"),
+              hints=("maintenance item text", "maintenance item description", "item text", "short text",
+                     "job plan description",
+                     "pm description", "task list description", "operation short text")),
+        Field("interval", "How often", "The number (3), or the number and its unit (3 months, 500 h), or a rule: monthly, "
+              "first Monday of every month, 1 March every year.",
+              aliases=("interval", "frequency", "how often", "every"),
+              hints=("cycle", "maintenance cycle", "cycle length", "period", "freq", "cycle text")),
+        Field("unit", "Unit", "The interval's unit, when it has a column of its own: days, weeks, months, years, hours.",
+              aliases=("unit", "interval unit", "frequency unit"),
+              hints=("frequnit", "cycle unit", "unit of cycle", "uom", "period unit")),
+        Field("also_interval", "Or every", "A second limit, whichever comes first: 500 h or 6 months.",
+              aliases=("or every", "second interval", "also every", "also interval"),
+              hints=("meter interval", "meter frequency", "second cycle", "counter interval")),
+        Field("also_unit", "Or every: unit", "The second limit's unit, when it has a column of its own.",
+              aliases=("or every unit", "second interval unit", "second unit", "also unit"),
+              hints=("meter unit", "meter interval unit", "counter unit")),
+        Field("source", "Source", "Where the task comes from. A column of codes works: say what each means.", "choice",
+              aliases=("source", "task source"), hints=("reason", "basis", "origin", "regulatory", "category"),
+              words={"manual": ("manual", "own", "own practice", "in house", "site", "experience"),
+                     "oem": ("oem", "manufacturer", "maker", "vendor", "manufacturers manual", "maker s manual"),
+                     "statutory": ("statutory", "legal", "law", "regulatory", "regulation", "compliance", "standard"),
+                     "other": ("other",)},
+              answers={"manual": "Your own practice", "oem": "The maker's manual", "statutory": "A law or standard",
+                       "other": "Somewhere else"}, blank="manual"),
+        Field("last_done", "Last done", "The day it was last done. The next is counted from it.", "date",
+              aliases=("last done", "last completed", "last done on", "last completion"),
+              hints=("last completion date", "laststartdate", "lastcompdate", "last date", "last performed",
+                     "completion date")),
+        Field("next_due", "Next due", "The day it's next due, when the sheet has that and not when it was last done.", "date",
+              aliases=("next due", "next due date", "due date", "due"),
+              hints=("next date", "nextdate", "next planned date", "planned date", "next call date", "start date")),
+        Field("package", "Package", "Tasks with the same package are done together on one visit.",
+              aliases=("package", "work package", "service package"),
+              hints=("route", "group", "maintenance package", "bundle")),
+        Field("trade", "Trade", "Who does it.", aliases=("trade", "craft", "labour type"),
+              hints=("work centre", "work center", "main work center", "main work centre", "main workctr", "crew", "assigned to")),
+        Field("instructions", "Instructions", "What its work orders say to do.",
+              aliases=("instructions", "work instructions"), hints=("long text", "long description", "details",
+                                                                    "task list text", "procedure")),
+        Field("reference", "Reference", "The manual, law or standard it comes from.",
+              aliases=("reference", "document", "clause"), hints=("procedure number", "standard", "job plan", "jpnum",
+                                                                  "task list")),
+    ), needs=("position", "item"), needs_text="There's no column that says what each task is on (a position, or an item).",
+    also_needs=("name", "interval"),
+    counts=(("tasks_created", "task", "tasks"), ("packages_created", "package", "packages"),
+            ("packaged", "task to a package", "tasks to packages"),
+            ("ids_added", "ID to what was here", "IDs to what was here")))
+
+KINDS: dict[str, Kind] = {k.name: k for k in (HISTORY, WORK_ORDERS, PARTS, PLAN)}
+
+
+def kind_of(name) -> Kind:
+    found = KINDS.get(str(name or "history"))
+    if found is None:
+        raise Invalid(f"The sheet is one of {', '.join(KINDS)}; got '{name}'.")
+    return found

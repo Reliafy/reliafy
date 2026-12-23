@@ -946,7 +946,9 @@ WORKSPACE: Table = {
         rather than guessing."""),
     "import_history": ("", "rows upload_id profile dry_run sheet", """Bring another system's records in, from rows or
         a CSV / Excel file (upload_id: guide topic import). sheet history (default): positions (made from their
-        paths), items, when they were fitted and removed and whether they failed. profile: a saved mapping's name
+        paths), items, when they were fitted and removed and whether they failed. Sheet 'work_orders': closed work
+        orders, past work that moves no task. 'parts': the catalogue, stock and reorder points. 'plan': tasks, how
+        often and when last done, and their packages. profile: a saved mapping's name
         (list.import_profiles) or one in full, for headings, codes and dates of its own. Every row is checked
         first; with any error nothing is written, and the problems come by row and column. What's already here is
         left alone, so a sheet can be sent again. dry_run (default true) reports what would be made: show it, then

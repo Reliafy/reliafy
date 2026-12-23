@@ -130,6 +130,10 @@ closed DELETE /api/maintenance/position-models/{link_id}
 closed GET /api/maintenance/classes/economics
 closed GET /api/maintenance/classes/forecast
 closed GET /api/maintenance/classes/forecasts
+closed POST /api/maintenance/import/columns
+closed GET /api/maintenance/import/profiles
+closed POST /api/maintenance/import/profiles
+closed DELETE /api/maintenance/import/profiles/{profile_id}
 closed GET /api/maintenance/proposals
 closed POST /api/maintenance/proposals/{proposal_id}/{decision}
 closed GET /api/maintenance/tasks/{task_id}/explain

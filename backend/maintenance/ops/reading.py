@@ -803,7 +803,7 @@ class ReadingOps:
             warranty = kind == "Item" and self._item_warranty(subject, w["opened"])
         out = {k: w.get(k) for k in ("id", "number", "title", "type", "status", "opened", "due", "closed",
                                      "assignee", "planned_for")} | {
-            "trade": w.get("trade", ""),
+            "trade": w.get("trade", ""), "external_id": w.get("external_id", ""),
             "subject": self._subject_brief(subject),
             "under_warranty": bool(warranty),
             "position": position and {"id": position["id"], "name": position["name"]} or None,
@@ -915,6 +915,7 @@ class ReadingOps:
                 subject = self.s.out(self.org, w["id"], "ON")
                 text = " ".join(str(x) for x in (
                     w["number"], w.get("title"), w.get("notes"), w.get("close_notes"), w.get("cancel_reason"),
+                    w.get("external_id"),
                     subject and subject[0].get("name"), subject and subject[0].get("tag")) if x)
                 return needle in text.lower() or needle.lstrip("#") == str(w["number"])
             wos = [w for w in wos if found(w)]
@@ -930,7 +931,9 @@ class ReadingOps:
         if status == "open":
             wos = sorted(wos, key=lambda w: (w.get("due") or "9999-12-31", w["number"]))
         else:
-            wos = sorted(wos, key=lambda w: w["number"], reverse=True)
+            # Those brought in from another system (imports/orders.py) after the app's own, by when they closed.
+            wos = sorted(wos, key=lambda w: (not w.get("imported"), w["closed"] if w.get("imported") else "", w["number"]),
+                         reverse=True)
         out = [self._wo_brief(w) for w in wos]
         if status == "done":
             for row in out:

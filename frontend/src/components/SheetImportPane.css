@@ -1,9 +1,8 @@
 /* SheetImportPane.jsx: another system's sheet, in ImportPane. The column cards, the codes and the
    drop zone are the shared import styles (styles/excel-import.css); these place what's its own. */
-.sheet-import-saved { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2) var(--space-3); }
 .sheet-import-saved > .field { flex: 1 1 18rem; max-width: 26rem; min-width: 0; }
 /* Level with the field's control, under its label. */
-.sheet-import-saved > button { margin-top: calc(var(--lh-13) + var(--space-1)); }
+.sheet-import-saved > button { margin-top: calc(var(--lh-13) + var(--space-1-5) + var(--space-1)); }
 .sheet-import-date { max-width: 26rem; }
 .sheet-import-sum { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); overflow-wrap: anywhere; }
 .sheet-import-notes { margin: 0; padding-left: var(--space-5); max-width: 90ch; overflow-wrap: anywhere; font-size: var(--fs-13); line-height: var(--lh-13); }
@@ -13,4 +12,5 @@
   .sheet-import-saved > .field { flex-basis: 100%; max-width: none; }
   .sheet-import-saved > button { margin-top: 0; flex: 1 1 auto; }
   .sheet-import-date { max-width: none; }
+  .sheet-import-problems td:last-child { min-width: 11rem; }
 }

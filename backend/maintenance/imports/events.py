@@ -1,4 +1,4 @@
-"""The import events' projectors (rehearsal.py says what the events are)."""
+"""The import events' projectors (rehearsal.py and orders.py say what the events are)."""
 
 from __future__ import annotations
 
@@ -19,7 +19,42 @@ def _external_id_set(s: GraphStore, org: str, p: dict) -> None:
     s.patch_node(org, p["id"], {"external_id": p["external_id"]})
 
 
-PROJECTORS = {"import.applied": _import_applied, "external_id.set": _external_id_set}
+def _work_order_imported(s: GraphStore, org: str, p: dict) -> None:
+    """Work done and closed before it was here. Its tasks (none), and the position's, stay as they are."""
+    s.put_node(org, p["id"], "WorkOrder", {
+        "number": p["number"], "title": p["title"], "type": p["type"], "status": "closed", "opened": p["opened"],
+        "due": None, "closed": p["closed"], "notes": "", "note_history": [], "close_notes": p.get("notes", ""),
+        "instructions": "", "checklist": [], "status_history": [{"status": "open", "on": p["opened"]}],
+        "imported": True, **external_of(p)})
+    s.put_edge(org, "ON", p["id"], p.get("position_id") or p["subject"]["id"])
+    fitted = p.get("fitted")
+    if fitted:
+        s.put_node(org, fitted["fitment_id"], "Fitment", {"from": p["closed"], "to": None, "end_reason": None,
+                                                         "failure_mode_id": None})
+        s.put_edge(org, "IN", fitted["item_id"], fitted["fitment_id"])
+        s.put_edge(org, "AT", fitted["fitment_id"], p["position_id"])
+    failed = p.get("failed")
+    if failed:
+        s.patch_node(org, failed["fitment_id"], {"end_reason": "failure", "failure_mode_id": failed["failure_mode_id"]})
+    action = p.get("action")
+    if action:
+        s.put_node(org, action["id"], "Action", {"kind": action["kind"], "finding": None, "notes": "",
+                                                 "on": p["closed"]})
+        s.put_edge(org, "INCLUDES", p["id"], action["id"])
+        for key, edge in (("failure_mode_id", "FOUND"), ("ends", "ENDS"), ("starts", "STARTS"), ("on_fitment", "ON")):
+            if action.get(key):
+                s.put_edge(org, edge, action["id"], action[key])
+    for key, label, props in (("labour", "Labour", {"who": "", "rate": None, "on": p["closed"], "note": ""}),
+                              ("cost", "Cost", {"description": "Total cost in the other system"})):
+        entry = p.get(key)
+        if entry:
+            s.put_node(org, entry["id"], label, {**props, **{k: v for k, v in entry.items() if k != "id"},
+                                                 "removed": False})
+            s.put_edge(org, "OF", entry["id"], p["id"])
+
+
+PROJECTORS = {"import.applied": _import_applied, "external_id.set": _external_id_set,
+              "work_order.imported": _work_order_imported}
 
 
 def brief(events: list[dict]) -> list[dict]:

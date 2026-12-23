@@ -7,17 +7,28 @@ import { formatCount } from "./format.js";
 export const ACCEPT = ".xlsx,.xlsm,.csv,.txt";
 export const MAX_ROWS = 5000;
 
-// What a sheet can hold: which records, and what one row is.
+// What a sheet can hold: which records, what one row is, and what it does and doesn't touch.
 export const KINDS = [
   { id: "history", label: "Items and failures",
     row: "One row for each item fitted at a position: when it went in, when it came out, and whether it failed.",
-    subject: "items and their history" },
+    note: "Positions that aren't here are made. An item that was still fitted and has come out since is taken out." },
+  { id: "work_orders", label: "Closed work orders", work: true,
+    row: "One row for each finished work order: where, when, what was done, and whether something had failed or was replaced.",
+    note: "They come in closed, with new numbers here and their old ones kept. No task's dates change, and nothing is raised." },
+  { id: "parts", label: "Parts and stock",
+    row: "One row for each part, or for each part in each store: its number, maker, cost, how many are there and when to reorder.",
+    note: "Stores that aren't here are made. The stock of a part that's already counted here is left as it is." },
+  { id: "plan", label: "Maintenance plan",
+    row: "One row for each task: where, what, how often (3 months, 500 h or 6 months, first Monday of every month) and when it was last done.",
+    note: "Tasks with the same package are done together on one visit." },
 ];
+// The ones to choose from: with work management off there are no work orders to bring in.
+export const kindsShown = (workOrders = true) => KINDS.filter((k) => workOrders || !k.work);
 export const kindOf = (id) => KINDS.find((k) => k.id === id) || KINDS[0];
 
 // How the sheet writes its dates (the server's names).
 export const DATE_ORDERS = [
-  { value: "auto", label: "Work it out from the sheet" },
+  { value: "auto", label: "As the sheet's other dates show" },
   { value: "day_first", label: "Day first (31/12/2026)" },
   { value: "month_first", label: "Month first (12/31/2026)" },
   { value: "year_first", label: "Year first (2026-12-31)" },
@@ -115,6 +126,8 @@ export function notReady(sheet, form) {
     const names = needs.map((id) => sheet.fields.find((f) => f.name === id)?.label || id);
     return `Say which column is ${names.map((x) => `“${x}”`).join(" or ")}.`;
   }
+  const lacking = (sheet.also_needs || []).filter((f) => !form.columns[f]).map((id) => sheet.fields.find((f) => f.name === id)?.label || id);
+  if (lacking.length) return `Say which column is ${lacking.map((x) => `“${x}”`).join(" and which is ")}.`;
   const used = Object.values(form.columns).filter(Boolean);
   const twice = used.find((h, i) => used.indexOf(h) !== i);
   if (twice) return `“${twice}” is used for two fields. Keep one.`;
@@ -127,7 +140,7 @@ export function notReady(sheet, form) {
 // "Rows 3, 9 and 14", "Rows 3, 9, 14, 15, 21 and 20 more", or "The sheet".
 export function rowsText(rows) {
   if (!rows?.length) return "The sheet";
-  if (rows.length === 1) return `Row ${formatCount(rows[0])}`;
+  if (rows.length === 1) return `Row\u00a0${formatCount(rows[0])}`; // kept on one line
   const shown = rows.slice(0, 5).map((r) => formatCount(r));
   if (rows.length <= 5) return `Rows ${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
   return `Rows ${shown.join(", ")} and ${formatCount(rows.length - 5)} more`;

@@ -125,7 +125,7 @@ export function explorerLayout(scope) {
           menuActions: [...(data && (!root || assetTree) && mode !== "locations" ? [
             { id: "tree-import", label: fmeaOn ? "Import assets from Excel…" : "Import from Excel…", onSelect: () => openSheet("import") },
             ...(!root || unitBranch ? [{ id: "tree-export", label: "Export to Excel…", onSelect: () => openSheet("export", unitBranch) }] : []),
-            ...(explorerCmms() ? [{ id: "import", label: "Import a fitment history…", onSelect: () => openSheet("history") }] : []),
+            ...(explorerCmms() ? [{ id: "import", label: "Import from another system…", onSelect: () => openSheet("history") }] : []),
           ] : []), ],
         }}
         arrange={{

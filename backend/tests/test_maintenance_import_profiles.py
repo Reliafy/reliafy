@@ -212,14 +212,52 @@ def test_a_code_on_its_own_finds_the_position_with_that_tag(m):
     assert done["positions_created"] == 0 and len(m._fitments_at(pump["id"])) == 1
 
 
-def test_what_the_sheet_says_differently_is_left_alone_and_said(m):
+def test_an_item_that_has_come_out_since_is_taken_out(m):
+    """The same sheet exported later: its row now says the item came out, and that it failed."""
     importer.run(m, PLAIN[4:])
-    done = importer.run(m, [{**PLAIN[4], "removed": "2025-01-02"}])
-    assert (done["new"], done["already_there"]) == (0, 1)
-    assert done["notes"] == ["Row 2: Howden 21 at Mill > Line 1 > Fan is already here, still fitted; the sheet has "
-                             "it out on 2025-01-02. Left as it is: correct it on the position's page."]
     fan = next(p for p in m.s.nodes(ORG, "Position") if p["name"] == "Fan")
-    assert m.current_fitment(fan["id"]) is not None
+    since = [{**PLAIN[4], "removed": "2025-01-02", "failed": "yes", "failure mode": "Bearing seized"},
+             {**PLAIN[4], "item": "Howden 22", "serial": "H-22", "fitted": "2025-01-03"}]
+    tried = importer.run(m, since, dry_run=True)
+    assert m.current_fitment(fan["id"])["end_reason"] is None  # a dry run takes nothing out
+    done = importer.run(m, since)
+    assert (done["new"], done["already_there"], done["removals"], done["failures"]) == (2, 0, 1, 1)
+    assert tried["summary"] == "2 new rows, 0 already here. Adds 1 item, 1 fitment, 1 removal since and 1 failure."
+    first, second = sorted(m._fitments_at(fan["id"]), key=lambda f: f["from"])
+    assert (first["to"], first["end_reason"]) == ("2025-01-02", "failure") and second["to"] is None
+    assert m._get(first["failure_mode_id"], "FailureMode")["text"] == "Bearing seized"
+    again = importer.run(m, since)
+    assert (again["new"], again["already_there"]) == (0, 2) and "import_id" not in again
+    rebuilt(m)
+
+
+def test_what_the_sheet_says_differently_is_left_alone_and_said(m):
+    row = {**PLAIN[4], "removed": "2025-01-02"}
+    importer.run(m, [row])
+    done = importer.run(m, [{**row, "removed": "2025-02-03"}])
+    assert (done["new"], done["already_there"]) == (0, 1)
+    assert done["notes"] == ["Row 2: Howden 21 at Mill > Line 1 > Fan is already here, out on 2025-01-02; the sheet has "
+                             "it out on 2025-02-03. Left as it is: correct it on the position's page."]
+    done = importer.run(m, [{**row, "failed": "yes"}])
+    assert done["new"] == 0 and done["notes"] == [
+        "Row 2: Howden 21 at Mill > Line 1 > Fan is already here, and not as a failure; the sheet says it failed. "
+        "Left as it is: correct it on the position's page."]
+
+
+def test_an_item_that_goes_in_over_another_says_how_that_one_was_read(m):
+    importer.run(m, PLAIN[4:])
+    done = importer.run(m, [{**PLAIN[4], "item": "Howden 22", "serial": "H-22", "fitted": "2025-01-03"}])
+    assert done["notes"] == ["Row 2: Another item was still fitted there, so that one is read as coming out the same day, "
+                             "and not as a failure. If it failed, give the day it came out and that it failed."]
+
+
+def test_every_field_goes_by_its_own_name():
+    from backend.maintenance.imports.fields import named_columns
+    from backend.maintenance.imports.kinds import KINDS
+
+    for kind in KINDS.values():
+        names = [f.name for f in kind.fields]
+        assert named_columns(kind, names) == {n: n for n in names}
 
 
 # ---- what's wrong, by row and column --------------------------------------------------------------
@@ -425,3 +463,20 @@ def test_a_workbook_keeps_its_row_numbers_and_leading_zeros():
 def test_headings_there_twice_are_told_apart():
     rows = importer.rows_from_file(b"Position,Description,Description,\nA,b,c,d\n", "x.csv")
     assert rows.header == ["Position", "Description", "Description (2)", "Column 4"]
+
+
+def test_a_column_of_equipment_numbers_is_suggested_as_the_id(m):
+    """Another system's Equipment is a number, and the words are beside it; somebody's own sheet has a name there."""
+    from backend.maintenance.imports import preview
+
+    theirs = importer.rows_given([{"Functional Loc.": "P-201", "Equipment": "10004711", "ObjectType": "PUMP",
+                                   "Description of technical object": "KSB 80", "Start-up date": "03.04.2018"}])
+    columns = preview.columns(m, theirs)["columns"]
+    assert (columns["external_id"], columns["item"]) == ("Equipment", "Description of technical object")
+    assert columns["class"] == "ObjectType"
+    ours = importer.rows_given([{"Position": "Pump", "Equipment": "KSB 80", "Description": "Runs dry in summer"}])
+    columns = preview.columns(m, ours)["columns"]
+    assert columns["item"] == "Equipment" and "external_id" not in columns
+    # Without a mapping nothing is guessed: Equipment is the item, as it always was.
+    assert importer.run(m, [{"Position": "Pump", "Equipment": "A1", "Fitted": "2020-01-01"}],
+                        dry_run=True)["read_as"]["columns"]["item"] == "Equipment"

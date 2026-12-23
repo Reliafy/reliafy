@@ -60,8 +60,22 @@ position's own page.
 ### Bring in what another system knows
 
 **Import from a spreadsheet** takes the export as it is, with its own headings
-and codes. One row is one item at one position: when it was fitted, when it
-came out, and whether it had failed.
+and codes. First say what the sheet holds. It's best to bring them in this
+order, because the last three look for positions that are already here:
+
+- **Items and failures**: one row for each item at a position, when it was
+  fitted, when it came out, and whether it had failed. Positions that aren't
+  here are made.
+- **Parts and stock**: one row for each part, or for each part in each store.
+- **Maintenance plan**: one row for each task, how often it's done and when it
+  was last done. "500 h or 6 months" and "first Monday of every month" are read
+  as they're written. Tasks with the same package are done together.
+- **Closed work orders**: one row for each finished work order. They come in
+  closed, with new numbers here and their old ones kept. A failure counts in
+  the life data as one closed here would. No task's dates change and nothing
+  is raised. Rows with no closing date are still open and are left out.
+
+Then, for each:
 
 1. **Choose the file** (CSV or Excel, at most 5,000 rows).
 2. **Say what the columns are.** Headings the app knows are matched for you;
@@ -73,7 +87,7 @@ came out, and whether it had failed.
    With any row wrong, nothing is imported.
 
 Map the other system's own ids too, if the export has them. They're kept on
-the positions and items, you can search by them, and a row is found again even
+what they belong to, you can search by them, and a row is found again even
 after a rename. The same file twice adds nothing the second time.
 
 ## Close it: say what was done

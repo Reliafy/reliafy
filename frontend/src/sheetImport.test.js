@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  codesToExplain, changesSomething, doneText, fittingProfile, mappingOf, notReady, plainMeaning, rowsText, startFrom, unexplained,
+  KINDS, codesToExplain, changesSomething, doneText, fittingProfile, kindOf, kindsShown, mappingOf, notReady, plainMeaning, rowsText, startFrom, unexplained,
   unlisted, unsettledDate,
 } from "./sheetImport.js";
 
@@ -21,6 +21,22 @@ const sheet = (more = {}) => ({
     heading("Damage code", [{ code: "B01", count: 2 }, { code: "PM02", count: 1 }])],
   columns: { position: "Functional Loc.", item: "Equipment", fitted: "Start-up date", failed: "Damage code" },
   profiles: [], ...more,
+});
+
+test("four kinds of sheet, and no work orders with work management off", () => {
+  assert.deepEqual(kindsShown().map((k) => k.id), ["history", "work_orders", "parts", "plan"]);
+  assert.deepEqual(kindsShown(false).map((k) => k.id), ["history", "parts", "plan"]);
+  assert.equal(kindOf("plan").label, "Maintenance plan");
+  assert.equal(kindOf("nonsense").id, "history");
+  for (const k of KINDS) assert.match(k.row, /^One row for each /);
+});
+
+test("a kind's other columns are asked for by name too", () => {
+  const plan = sheet({ needs: ["position"], also_needs: ["fitted", "removed"] });
+  const form = { columns: { position: "Functional Loc." }, values: {}, dateFormat: "auto" };
+  assert.equal(notReady(plan, form), "Say which column is “Fitted” and which is “Removed”.");
+  form.columns = { ...form.columns, fitted: "Start-up date", removed: "Date removed" };
+  assert.equal(notReady(plan, form), "");
 });
 
 test("the form starts from the suggestion, or from a saved mapping laid over the sheet", () => {
@@ -106,7 +122,7 @@ test("what's missing is said in words", () => {
 
 test("rows, counts and what it came to", () => {
   assert.equal(rowsText([]), "The sheet");
-  assert.equal(rowsText([4]), "Row 4");
+  assert.equal(rowsText([4]), "Row\u00a04");
   assert.equal(rowsText([3, 9, 14]), "Rows 3, 9 and 14");
   assert.equal(rowsText([1, 2, 3, 4, 5, 6, 1207]), "Rows 1, 2, 3, 4, 5 and 2 more");
   assert.equal(unlisted([{ rows: [1, 2] }, { rows: [] }], 10), 7);

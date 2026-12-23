@@ -4,10 +4,11 @@ import Select from "./Select.jsx";
 import SheetColumnMapper from "./SheetColumnMapper.jsx";
 import { importMaintenanceSheet, removeImportMapping, saveImportMapping, sheetColumns } from "../api.js";
 import {
-  ACCEPT, ANY, DATE_ORDERS, KINDS, MAX_ROWS, changesSomething, codesToExplain, doneText, fittingProfile, kindOf, mappingOf, notReady,
+  ACCEPT, ANY, DATE_ORDERS, MAX_ROWS, changesSomething, codesToExplain, doneText, fittingProfile, kindOf, kindsShown, mappingOf, notReady,
   problemsTitle, rowsText, startFrom, unlisted, unsettledDate,
 } from "../sheetImport.js";
 import { formatCount } from "../format.js";
+import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import Button from "./ui/Button.jsx";
 import Callout from "./ui/Callout.jsx";
@@ -16,6 +17,7 @@ import { TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import Fold from "./ui/Fold.jsx";
 import Loading from "./ui/Loading.jsx";
+import Section from "./ui/Section.jsx";
 import "../views/Maintenance.css";
 import "./SheetImportPane.css";
 
@@ -134,19 +136,16 @@ export default function SheetImportPane({ start = "history", subject, phone = fa
 
 function FileStep({ kind, setKind, what, reading, error, onFile }) {
   const input = useRef(null);
+  const kinds = kindsShown(useWorkManagementOn());
   return (
     <div className="fit-step">
-      {KINDS.length > 1 && (
-        <Field label="What the sheet holds" as="fieldset">
-          <ChoiceChips label="What the sheet holds" options={KINDS.map((k) => ({ value: k.id, label: k.label }))} value={kind} onChange={setKind} />
-        </Field>
-      )}
+      <Field label="What the sheet holds" as="fieldset">
+        <ChoiceChips label="What the sheet holds" options={kinds.map((k) => ({ value: k.id, label: k.label }))} value={kind} onChange={setKind} />
+      </Field>
+      <p className="text-muted import-pane-intro">{what.row} {what.note}</p>
       <p className="text-muted import-pane-intro">
-        {what.row} An export from another system works as it is: you say what its columns and codes mean, and can keep that for next time.
-      </p>
-      <p className="text-muted import-pane-intro">
-        Every row is checked before anything is written. What&apos;s already here is left alone, so the same sheet can be imported again.
-        At most {formatCount(MAX_ROWS)} rows at a time.
+        An export from another system works as it is: you say what its columns and codes mean. Every row is checked before
+        anything is written, and the same sheet can be imported again: it adds only what&apos;s new. At most {formatCount(MAX_ROWS)} rows at a time.
       </p>
       {reading && <Loading inline as="p" label="Reading the file…" />}
       {error && <Callout tone="danger">{error}</Callout>}
@@ -163,7 +162,7 @@ function FileStep({ kind, setKind, what, reading, error, onFile }) {
 
 function ColumnsStep({ file, kind, sheet, form, setForm, profileId, onProfile, onRemove, mapping, onSaved }) {
   const set = (more) => setForm((f) => ({ ...f, ...more }));
-  const fields = sheet.fields.map((f) => ({ id: f.name, label: f.label, help: f.help }));
+  const fields = sheet.fields.map((f) => ({ id: f.name, label: f.label, help: f.help, required: (sheet.also_needs || []).includes(f.name) }));
   const headings = sheet.headings.map((h) => h.name);
   const rows = sheet.first_rows.map((r) => headings.map((h) => r[h] ?? ""));
   const groups = codesToExplain(sheet, form);
@@ -176,7 +175,7 @@ function ColumnsStep({ file, kind, sheet, form, setForm, profileId, onProfile, o
         <b>{file?.name}</b> · {formatCount(sheet.rows)} row{sheet.rows === 1 ? "" : "s"}. Say which column holds what. A column no field uses is left out.
       </p>
       {profiles.length > 0 && (
-        <div className="sheet-import-saved">
+        <div className="sheet-import-saved cluster items-start">
           <Field label="How to read it">
             <Select value={profileId} onChange={onProfile} options={[
               { value: NEW, label: "Suggested from the headings" },
@@ -215,8 +214,7 @@ function Codes({ group, onMeaning }) {
   const { field, heading, codes, more, any } = group;
   const answers = Object.entries(field.answers).map(([value, label]) => ({ value, label }));
   return (
-    <section className="xl-valuemap" aria-label={`What the codes in ${heading} mean`}>
-      <h3 className="ds-section-h">{field.label}: what the codes in “{heading}” mean</h3>
+    <Section title={`${field.label}: what the codes in “${heading}” mean`} className="xl-valuemap">
       <div className="xl-valuemap-grid">
         {codes.map((c) => (
           <div key={c.code} className={"xl-value" + (c.meaning ? "" : " unset")}>
@@ -232,7 +230,7 @@ function Codes({ group, onMeaning }) {
                   options={[{ value: "", label: "Refuse it, and say so" }, ...answers]} />
         </div>
       </div>
-    </section>
+    </Section>
   );
 }
 
@@ -257,7 +255,7 @@ function KeepMapping({ kind, saved, mapping, onSaved }) {
     }
   };
   return (
-    <div className="sheet-import-saved">
+    <div className="sheet-import-saved cluster items-start">
       <Field label="Keep this mapping as" optional saved={mark} error={error}
              help={saved ? "The same name changes the one saved; another name keeps both." : "Then the next export from the same system needs none of this."}>
         <TextInput value={name} maxLength={100} placeholder="Plant system, monthly export" onChange={(e) => setName(e.target.value)} />

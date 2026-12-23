@@ -58,7 +58,7 @@ async def import_columns(file: UploadFile = File(...), kind: str = Form("history
 @router.get("/import/profiles")
 def list_import_profiles(kind: str | None = None, m: Maintenance = Depends(maintenance)) -> JSONResponse:
     """The saved mappings, and what each kind of sheet can hold."""
-    from backend.maintenance.imports.fields import KINDS
+    from backend.maintenance.imports.kinds import KINDS
 
     return _run(lambda: {"profiles": m.import_profiles(kind or None), "kinds": [k.view() for k in KINDS.values()]})
 

@@ -1,4 +1,4 @@
-"""Reading a cell: dates in the ways other systems write them, choices behind codes, paths.
+"""Reading a cell: dates and numbers in the ways other systems write them, and paths.
 
 Dates are local: the day written is the day in the workspace, and a time that carries its
 own offset (``2021-04-03T23:30:00Z``) is the day it was in the workspace's time zone. A
@@ -198,6 +198,54 @@ class Dates:
             moment = datetime(year, month, day, hour, int(m["mi"]), tzinfo=offset)
             return time_zones.day_of(moment, self.tz), "exact"
         return found.isoformat(), "exact"
+
+
+_NUMBER = re.compile(r"[-+]?\d[\d.,' ]*$")
+_AROUND = re.compile(r"^(?:[A-Za-z]{3}\s*|[$\u20ac\u00a3\u00a5]\s*)|(?:\s*[A-Za-z]{1,6}\.?|\s*[$\u20ac\u00a3\u00a5])$")
+
+
+class Numbers:
+    """Reads one sheet's numbers. ``12,5`` and ``1.234,50`` are written where the comma is the
+    decimal mark, ``1,234.50`` where the point is: :meth:`settle` looks through the sheet for one
+    that says which, for those that don't (``1.234``)."""
+
+    def __init__(self) -> None:
+        self.comma = False  # the comma is the decimal mark
+
+    def settle(self, cells: Iterable[str]) -> None:
+        comma = point = False
+        for text in cells:
+            text = str(text or "").strip()
+            c, d = text.rfind(","), text.rfind(".")
+            if c >= 0 and d >= 0:
+                comma, point = comma or c > d, point or d > c
+            elif c >= 0 and text.count(",") == 1 and len(text) - c - 1 != 3:
+                comma = True
+            elif d >= 0 and text.count(".") == 1 and len(text) - d - 1 != 3:
+                point = True
+        self.comma = comma and not point
+
+    def read(self, value) -> float | None:
+        """The number, or None for a blank. A currency or a unit beside it is left out (AUD
+        1,200.00; 3.5 h). ValueError, in words that follow the row and column, otherwise."""
+        text = " ".join(str(value or "").replace("\u00a0", " ").split())
+        if text.lower() in _NONE:
+            return None
+        bare = _AROUND.sub("", text, count=2).strip()
+        trailing_minus = bare.endswith("-")  # as some systems write a credit: 12.50-
+        bare = bare.rstrip("-").strip()
+        if not _NUMBER.match(bare):
+            raise ValueError(f"'{_shown(text)}' isn't a number.")
+        bare = bare.replace("'", "").replace(" ", "")
+        c, d = bare.rfind(","), bare.rfind(".")
+        comma = c > d if c >= 0 and d >= 0 else self.comma or (
+            c >= 0 and bare.count(",") == 1 and len(bare) - c - 1 != 3)
+        bare = bare.replace(".", "").replace(",", ".") if comma else bare.replace(",", "")
+        try:
+            found = float(bare)
+        except ValueError:
+            raise ValueError(f"'{_shown(text)}' isn't a number.") from None
+        return -found if trailing_minus else found
 
 
 def _shown(text: str) -> str:

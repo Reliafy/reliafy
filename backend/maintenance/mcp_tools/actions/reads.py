@@ -326,9 +326,9 @@ def maintenance_list(kind: _choice(LIST_KINDS), ctx: Context,
     if kind == "products":
         return run(m.products)
     if kind == "import_profiles":
-        from backend.maintenance.imports import fields as import_fields
+        from backend.maintenance.imports import kinds as import_kinds
 
-        return {"profiles": run(m.import_profiles), "kinds": [k.view() for k in import_fields.KINDS.values()]}
+        return {"profiles": run(m.import_profiles), "kinds": [k.view() for k in import_kinds.KINDS.values()]}
     if kind == "product_items":
         return run(m.product_items, product_id)
     if kind == "items_overview":
