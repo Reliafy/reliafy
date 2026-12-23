@@ -56,6 +56,8 @@ test("the pages come from the live menu, so a page this workspace lacks isn't of
   // Comparing suppliers is a job of one dataset's groups, not of two saved models.
   assert.equal(searchFeatures(plain, "compare suppliers").results[0].path, "/data?compare=1");
   assert.equal(searchFeatures(plain, "which supplier").results[0].path, "/data?compare=1");
+  assert.equal(searchFeatures(plain, "PFDavg formula").results[0].path, "/systems/rbds");
+  assert.equal(searchFeatures(plain, "proof test results").results[0].path, "/models/life");
   // One entry per page: RBDs and System models share one.
   assert.equal(features.filter((f) => f.path === "/systems/rbds").length, 1);
 });
