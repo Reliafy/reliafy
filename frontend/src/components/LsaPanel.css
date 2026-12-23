@@ -7,6 +7,7 @@
 .pk-sub { display: block; overflow-wrap: anywhere; }
 .pk-chips { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; }
 .pk-when { white-space: nowrap; font-size: var(--fs-13); line-height: var(--lh-13); }
+.pk-chips .pk-when { white-space: normal; }
 .pk-back { margin: 0 0 var(--space-2); display: inline-block; align-self: flex-start; }
 .pk-view-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); margin: 0 0 var(--space-2); }
 .pk-view-head > div { min-width: 0; }

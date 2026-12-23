@@ -279,7 +279,8 @@ function NextVisits({ pkg, today, onRaise, canRaiseAny = true }) {
                   {v.owed && (
                     <div>
                       {v.late && <><Chip tone="danger">late</Chip>{" "}</>}
-                      <span className="text-muted sm">{["No work order yet", missedText(v)].filter(Boolean).join(" · ")}</span>
+                      <span className="text-muted sm">No work order yet</span>
+                      {missedText(v) && <div className="text-muted sm">{missedText(v)}</div>}
                     </div>
                   )}
                 </td>
