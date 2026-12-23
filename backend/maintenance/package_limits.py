@@ -18,6 +18,10 @@ Wednesday, on Fridays; the first Saturday comes 28 to 35 days apart), and counts
 was last done on, so one done a few days early isn't called late for the next. A due date in the
 package's pause or out of its season is the pause's or the season's doing, and isn't reported.
 
+None of that room is given to a limit set by law, or to a task that prevents a failure with a safety or
+environmental consequence: a visit even a day, or any hours, past it is said, with why
+(``firm_limits``).
+
 New events (older logs replay unchanged; no projection changes shape):
 
 * ``package.task_limit_accepted {id, task_id, reason, basis, on, by?}``: ``basis`` is the task's
@@ -38,6 +42,7 @@ from backend.maintenance.core.errors import Invalid
 from backend.maintenance.core.helpers import _text
 from backend.maintenance.core.limits import _DAYS_PER
 from backend.maintenance.core.measurements import _is_calendar, _subject
+from backend.maintenance.firm_limits import Firm
 from backend.maintenance.next_due import DATED_BASES
 from backend.maintenance.projectors.tasks import _first_due
 from backend.maintenance.rcm_decisions import norm_unit
@@ -103,13 +108,14 @@ def nth_of(member: dict) -> int:
     return int(member.get("every_nth") or 1) if member.get("visit_rule") == "nth" else 1
 
 
-def limit_basis(task: dict, pkg: dict, member: dict) -> dict:
-    """What an acceptance rests on: change any of it and the question is asked again."""
+def limit_basis(task: dict, pkg: dict, member: dict, firm: bool = False) -> dict:
+    """What an acceptance rests on: change any of it and the question is asked again. ``firm``: its limit
+    has no room to spare, so one accepted before it was set by law is asked again."""
     rule = task.get("rule")
     return {"interval": task["interval"], "unit": task["unit"], "also_interval": task.get("also_interval"),
             "also_unit": task.get("also_unit"), "rule": how_often.describe(rule) if rule else None,
             "every": pkg["every"], "every_unit": pkg["unit"],
-            "every_nth": nth_of(member)}
+            "every_nth": nth_of(member), **({"no_room": True} if firm else {})}
 
 
 def plus_days(day: str, days: int) -> str:
@@ -128,14 +134,16 @@ def _use_room(lim: dict, due: dict) -> int:
 
 
 def compare(limits: list[dict], dues: list[dict], visits: dict, today: str, bases: dict | None = None,
-            skip_next: bool = False, skip_day=None) -> dict | None:
+            skip_next: bool = False, skip_day=None, firm: Firm | None = None) -> dict | None:
     """The first of a task's own ``limits`` its visits come too late for, or None.
 
     ``dues``: the task view's limits, where each falls due (next_due, due_at_reading). ``visits``: {n,
     unit (the step between the task's visits), weekday (they're on a weekday), gap_days (days
     between them, or None when nothing says), counter_id, on, hours (its next visit), dated}. ``bases``:
     {day, hours}: what else it counts from (the visit it was last done on). ``skip_next``: only how far
-    apart the visits are. ``skip_day(day)``: a due date that isn't the visits' doing."""
+    apart the visits are. ``skip_day(day)``: a due date that isn't the visits' doing. ``firm``: its limits
+    have no room to spare (firm_limits.py)."""
+    close = 0.0 if firm else CLOSE
     bases = bases or {}
     found: list[dict] = []
     for lim in limits:
@@ -145,24 +153,26 @@ def compare(limits: list[dict], dues: list[dict], visits: dict, today: str, base
                       and (due.get("counter") or {}).get("id") == visits["counter_id"])
         size = lim["n"] * _DAYS_PER[lim["unit"]] if by_day else lim["n"]
         gap = visits.get("gap_days") if by_day else visits["n"] if same_meter else None
-        apart = gap is not None and gap > size * (1 + CLOSE) + 1e-9
-        row = {"limit": amount_words(lim["n"], lim["unit"]), "apart": apart, "ratio": gap and size / gap,
+        apart, most = firm.apart(lim, gap) if firm else (gap is not None and gap > size * (1 + CLOSE) + 1e-9, None)
+        row = {"limit": amount_words(lim["n"], lim["unit"]), "apart": apart, "ratio": gap and size / gap, "most": most,
                "due": None, "due_at_reading": None, "late": False, "known": True}
         if not skip_next:
             if same_meter and due.get("due_at_reading") is not None and visits.get("hours") is not None:
                 own = float(due["due_at_reading"])
                 at = max([own, *(h + lim["n"] for h in bases.get("hours") or [])])
                 row |= {"due_at_reading": at, "due": due.get("next_due") if visits.get("dated") and at == own else None,
-                        "late": visits["hours"] > at + CLOSE * lim["n"] + 1e-9}
+                        "late": visits["hours"] > at + close * lim["n"] + 1e-9}
             elif due.get("next_due") and (by_day or (due.get("basis") or {}).get("kind") in DATED_BASES):
                 day = due["next_due"]
-                if by_day:
+                if by_day and firm:
+                    day = max([day, *(firm.last_day(b, lim) for b in [bases.get("done"), *(bases.get("days") or [])] if b)])
+                elif by_day:
                     if lim["pattern"] and bases.get("done"):
                         day = add_interval(bases["done"], lim["n"], lim["unit"]) or day
                     day = max([day, *(x for x in (add_interval(b, lim["n"], lim["unit"])
                                                   for b in bases.get("days") or []) if x)])
-                room = int(size * CLOSE) if by_day else _use_room(lim, due)
-                if by_day and not apart and visits.get("weekday"):
+                room = 0 if firm else int(size * CLOSE) if by_day else _use_room(lim, due)
+                if by_day and not apart and visits.get("weekday") and not firm:
                     room += PATTERN_DAYS
                 if not (skip_day and skip_day(day)):
                     row["due"] = day
@@ -203,12 +213,14 @@ def often(limits: list[dict], dues: list[dict], visits: dict) -> int | None:
     return n if n >= 2 else None
 
 
-def late_words(row: dict, visits: dict) -> tuple[str, str]:
-    """(what it says, why): "Due 23 Jun 2027, before its next visit on 7 May 2028"."""
+def late_words(row: dict, visits: dict, firm: Firm | None = None) -> tuple[str, str]:
+    """(what it says, why): "Due 23 Jun 2027, before its next visit on 7 May 2028". A limit with no room to
+    spare says so: "Its own limit is 6 months, set by law, regulation or a standard; its visits come ..."."""
     step = every_words(visits["n"], visits["unit"])
     pace = (f", about {round(visits['gap_days'])} days apart"
-            if visits["unit"] == "hours" and visits.get("gap_days") and "hour" not in row["limit"] else "")
-    why = f"Its own limit is {row['limit']}; its visits come {step}{pace}."
+            if visits["unit"] == "hours" and visits.get("gap_days") and "hour" not in row["limit"]
+            else f", up to {row['most']} days apart" if row.get("most") else "")
+    why = f"Its own limit is {row['limit']}{firm.words if firm else ''}; its visits come {step}{pace}."
     on, hours = (visits.get("on") if visits.get("dated") else None), visits.get("hours")
     if row["due"] and (on or hours is None):
         due = f"Due {day_words(row['due'])}"
@@ -222,7 +234,7 @@ def late_words(row: dict, visits: dict) -> tuple[str, str]:
     if not row["known"]:
         return (f"Due {day_words(row['due'])}; its next visit is at {hours_words(hours)}, and no operating plan or "
                 "readings say when that is"), why
-    return f"Its own limit is {row['limit']}, and its visits come {step}", why
+    return f"Its own limit is {row['limit']}, and its visits come {step}{pace if firm else ''}", why
 
 
 class PackageLimitOps:
@@ -282,13 +294,14 @@ class PackageLimitOps:
             memo[root["id"]] = sorted(out, key=lambda v: v["on"], reverse=True)
         return memo[root["id"]]
 
-    def _limit_bases(self, task: dict, root: dict, covering: list[dict]) -> dict:
+    def _limit_bases(self, task: dict, root: dict, covering: list[dict], firm: bool = False) -> dict:
         """What a task's limits count from besides its own last done: the visit it was last done on (done
-        early, the next one still counts from that visit) and when what covers it was last done."""
+        early, the next one still counts from that visit; not for a limit with no room to spare) and when
+        what covers it was last done."""
         done = task.get("last_done")
         days = [x["last_done"] for x in covering if x.get("last_done")]
         hours = [float(x["last_done_reading"]) for x in covering if x.get("last_done_reading") is not None]
-        for visit in self._finished_visits(root) if done else ():
+        for visit in self._finished_visits(root) if done and not firm else ():
             if visit["on"] < done:
                 break
             if visit["closed"] >= done and task["id"] in visit["done"]:
@@ -339,6 +352,9 @@ class PackageLimitOps:
         if root["unit"] == "hours" and hours is not None:
             _, visits["dated"] = self._meter_day(self._cadence(root), float(hours))
         season, spans = self._season(root), self._pause_spans(root)
+        nth = nth_of(member)
+        firm = self._firm(task, self._calendar_cadence(pkg) if pkg["unit"] != "hours" else None, nth)
+        bases = self._limit_bases(task, root, covering, firm is not None)
 
         def skip_day(day: str) -> bool:
             return (season is not None and not season.includes(day)) or any(
@@ -346,24 +362,25 @@ class PackageLimitOps:
 
         carried = task.get("carried_overdue")
         late_already = self._owed(task) or bool(carried and carried.get("last_done") == task.get("last_done"))
-        row = compare(limits, dues, visits, self.today(), self._limit_bases(task, root, covering),
-                      skip_next=late_already or (on is None and hours is None), skip_day=skip_day)
+        row = compare(limits, dues, visits, self.today(), bases, skip_day=skip_day, firm=firm,
+                      skip_next=late_already or (on is None and hours is None))
         out = dict(nothing)
         if row:
-            out["own_limit"] = self._own_limit_view(row, visits, task, pkg, member)
+            out["own_limit"] = self._own_limit_view(row, visits, task, pkg, member, firm)
         else:
-            nth = nth_of(member)
             more = often(limits, dues, visits)
             to = min(MAX_NTH, nth * more) if more else nth
+            if to > nth and firm:
+                to = self._firm_offer(task, entry, firm, dues, limits, bases, to)
             if to > nth:
                 out["visited_often"] = self._often_view(limits, visits, member, to)
         memo[key] = out
         return out
 
-    def _own_limit_view(self, row: dict, visits: dict, task: dict, pkg: dict, member: dict) -> dict:
-        text, why = late_words(row, visits)
+    def _own_limit_view(self, row: dict, visits: dict, task: dict, pkg: dict, member: dict, firm: Firm | None) -> dict:
+        text, why = late_words(row, visits, firm)
         kept = task.get("limit_accepted")
-        stands = kept and kept["package_id"] == pkg["id"] and kept["basis"] == limit_basis(task, pkg, member)
+        stands = kept and kept["package_id"] == pkg["id"] and kept["basis"] == limit_basis(task, pkg, member, bool(firm))
         return {"text": text, "why": why, "limit": row["limit"], "due": row["due"],
                 "due_at_reading": row["due_at_reading"], "next_visit": visits["on"] if visits["dated"] else None,
                 "next_visit_hours": visits["hours"], "visits": every_words(visits["n"], visits["unit"]),
@@ -414,5 +431,6 @@ class PackageLimitOps:
             raise Invalid(f"There's nothing to accept: no visit of {pkg['name']} comes later than {task['name']}'s own "
                           "limits allow.")
         self._emit("package.task_limit_accepted", {**stamp, "reason": _text(reason, "reason", required=True),
-                                                   "basis": limit_basis(task, pkg, entry["member"])})
+                                                   "basis": limit_basis(task, pkg, entry["member"],
+                                                                        self._firm_words(task) is not None)})
         return self.package(pkg["id"])

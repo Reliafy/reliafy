@@ -127,9 +127,7 @@ class PackageProposalOps:
             except ValueError as err:
                 left_out.append({**brief, "why": str(err)})
                 continue
-            if kept.get("fields"):
-                every, unit = kept["fields"]["every"], kept["fields"]["unit"]
-            why = self._calendar_apart(task, view["limits"], every, unit, kept.get("fields"))
+            (bucket, every, unit), why = self._draft_step(task, view["limits"], (bucket, every, unit), kept, weekday)
             if why:
                 left_out.append({**brief, "why": why})
                 continue

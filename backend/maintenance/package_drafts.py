@@ -9,7 +9,9 @@
   Nth visit. They count from the reading that puts their first visits where the tasks are due.
 * **No task is drafted into visits that come too far apart for a limit of its own** ("500 hours or
   6 months" at an hour a day): it's left out, with the reason. One whose first visit alone would be
-  late is drafted with a warning.
+  late is drafted with a warning. A limit set by law, or on a task that prevents a failure with a safety
+  or environmental consequence, has no room to spare (firm_limits.py): it's drafted at its own interval
+  where the closest one (every 30 days as monthly) would run past it.
 
 Nothing here is saved: no events.
 """
@@ -27,6 +29,7 @@ from backend.maintenance.core.errors import Invalid
 from backend.maintenance.core.helpers import shortened
 from backend.maintenance.core.limits import LATEST_DAY, _DAYS_PER
 from backend.maintenance.core.measurements import _counter_on, _is_calendar, _on_event_only, _subject, _task_point
+from backend.maintenance.firm_limits import Firm, shortest_days
 from backend.maintenance.package_limits import MAX_NTH, compare, every_words, late_words, nth_word, own_limits, plus_days
 from backend.maintenance.rcm_decisions import norm_unit
 from backend.maintenance.schedule import Cadence
@@ -145,7 +148,8 @@ class PackageDraftOps:
             fields = self._hours_draft_fields(group, every, on)
             kept = []
             for x, nth in on:
-                row, words = self._draft_check(x["task"], x["limits"], self._hours_visits(fields, group, nth))
+                row, words = self._draft_check(x["task"], x["limits"], self._hours_visits(fields, group, nth),
+                                               self._firm(x["task"]))
                 if row and row["apart"]:
                     left_out.append({**_brief(x["row"]), "why": _apart_words(row, words)})
                 else:
@@ -227,21 +231,50 @@ class PackageDraftOps:
         return [f"{t['name']} has its own open work order #{t['open_work_order']['number']}: it joins the package's "
                 "visits once that closes or is cancelled." for t in rows if t["open_work_order"]]
 
-    def _draft_check(self, task: dict, dues: list[dict], visits: dict) -> tuple[dict | None, tuple[str, str]]:
+    def _draft_check(self, task: dict, dues: list[dict], visits: dict,
+                     firm: Firm | None) -> tuple[dict | None, tuple[str, str]]:
         """``package_limits.compare`` for a drafted task (one overdue already stays overdue once it joins:
         only how far apart its visits come), with its words."""
         today = self.today()
         overdue = any(d.get("next_due") and d["next_due"] < today for d in dues)
-        row = compare(own_limits(task), dues, visits, today, {"done": task.get("last_done")}, skip_next=overdue)
-        return row, late_words(row, visits) if row else ("", "")
+        row = compare(own_limits(task), dues, visits, today, {"done": task.get("last_done")}, skip_next=overdue,
+                      firm=firm)
+        return row, late_words(row, visits, firm) if row else ("", "")
 
-    def _calendar_apart(self, task: dict, dues: list[dict], every: int, unit: str, fields: dict | None) -> str | None:
-        """Why a calendar task can't be on visits every ``every`` ``unit``: they're too far apart for a
-        limit of its own. None: it can."""
+    def _draft_step(self, task: dict, dues: list[dict], bucket: tuple[str, int, str], kept: dict,
+                    weekday: str | None) -> tuple[tuple[str, int, str], str | None]:
+        """How often a calendar task's draft visits, (its name, every, unit), and why it can't be on those
+        visits (they're too far apart for a limit of its own; None: it can). ``bucket``: the closest usual
+        interval, within 10%; a limit with no room to spare keeps its own where that runs past it."""
+        if kept.get("fields"):
+            bucket = (bucket[0], kept["fields"]["every"], kept["fields"]["unit"])
+            return bucket, self._calendar_apart(task, dues, bucket, kept["fields"])
+        why = self._calendar_apart(task, dues, bucket, None, weekday)
+        if why and self._firm_words(task):
+            n, unit = task["interval"], norm_unit(task["unit"])
+            own = ((f"every {n:g} {unit}", int(n), unit) if float(n).is_integer()
+                   else (f"every {n:g} {unit}", max(1, shortest_days(n, unit)), "days"))
+            if not self._calendar_apart(task, dues, own, None, weekday):
+                return own, None
+        return bucket, why
+
+    def _calendar_apart(self, task: dict, dues: list[dict], bucket: tuple[str, int, str], fields: dict | None,
+                        weekday: str | None = None) -> str | None:
+        """Why a calendar task can't be on visits that often: they're too far apart for a limit of its own.
+        None: it can. ``weekday``: the day the drafts' visits are put on."""
+        _, every, unit = bucket
         visits = {"n": float(every), "unit": unit, "gap_days": every * _DAYS_PER[unit], "on": None, "hours": None,
                   "dated": True, "weekday": bool((fields or {}).get("weekday"))}
-        row, words = self._draft_check(task, dues, visits)
+        firm = None
+        if self._firm_words(task):
+            on = fields or (weekday and self._on_weekday(every, unit, weekday)) or {"every": every, "unit": unit}
+            firm = self._firm(task, self._drafted_cadence({**on, "anchor": self.today()}))
+        row, words = self._draft_check(task, dues, visits, firm)
         return _apart_words(row, words) if row and row["apart"] else None
+
+    def _drafted_cadence(self, c: dict) -> Cadence:
+        return self._calendar_cadence(self._cadence_fields(
+            "fixed", c["every"], c["unit"], c.get("weekday"), c.get("nth"), c.get("day"), c["anchor"], c.get("month")))
 
     def _late_first_visits(self, drafts: list[dict]) -> None:
         """A warning on each calendar draft for each task its first visit is too late for."""
@@ -250,9 +283,7 @@ class PackageDraftOps:
             if c["unit"] == "hours":
                 continue
             try:
-                cad = self._calendar_cadence(self._cadence_fields(
-                    "fixed", c["every"], c["unit"], c.get("weekday"), c.get("nth"), c.get("day"), c["anchor"],
-                    c.get("month")))
+                cad = self._drafted_cadence(c)
             except Invalid:
                 continue
             first = cad.on_or_after(max(date.fromisoformat(c["anchor"]), date.fromisoformat(self.today())))
@@ -262,7 +293,7 @@ class PackageDraftOps:
                       "weekday": bool(c.get("weekday")), "on": first.isoformat(), "hours": None, "dated": True}
             for t in d["tasks"]:
                 task = self._get(t["id"], "Task")
-                row, words = self._draft_check(task, self._task_view(task)["limits"], visits)
+                row, words = self._draft_check(task, self._task_view(task)["limits"], visits, self._firm(task, cad))
                 if row and row["late"]:
                     text = words[0].replace("its next visit", "its first visit")
                     d["warnings"] = [*d["warnings"], f"{t['name']}: {text[0].lower()}{text[1:]}."]
