@@ -566,7 +566,8 @@ class CorrectionOps:
         return {
             "labour": [strip(e) for e in sorted(labour, key=lambda e: e["on"])],
             # Each part line with what removing it does to stock (None: its parts didn't come from stock).
-            "parts": [strip(e) | {"stock": self._stock_back(e, work_order_id)} for e in parts], "other_costs": [strip(e) for e in other],
+            "parts": [strip(e) | {"stock": self._stock_back(e, work_order_id)} for e in parts],
+            "other_costs": [strip(e) for e in other],
             "totals": {"hours": round(sum(e["hours"] for e in labour), 2), "labour": round(labour_cost, 2),
                        "parts": round(parts_cost, 2), "other": round(other_cost, 2),
                        "total": round(labour_cost + parts_cost + other_cost, 2)},
