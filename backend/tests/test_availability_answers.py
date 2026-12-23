@@ -183,6 +183,8 @@ def test_simulated_answer_is_compact_and_in_reliafys_words(env):
      "fixed length.", "Estimate the values by simulation, which takes any; or give them a fixed length."),
     ("With 2 repair crew(s) for 5 components, a component can wait.",
      "With 2 repair crews for 5 repair jobs (each unit of a standby group is one), a component can wait."),
+    ("the repair queue: here it has 703,010,857,816,983,491 states, more than the 15,000 it is solved for. Simulate the system.",
+     "the repair queue: here it has more than the 15,000 states it can be solved for. Simulate the system."),
 ])
 def test_plain_reason(raw, plain):
     assert ra.plain_reason(raw) == plain

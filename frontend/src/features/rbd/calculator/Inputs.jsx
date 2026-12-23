@@ -12,7 +12,7 @@ import Reason from "../../../components/ui/Reason.jsx";
 import SegmentedControl from "../../../components/ui/SegmentedControl.jsx";
 import { roundSig } from "../../../format.js";
 import { jobStatusText } from "./availabilityText.js";
-import { WINDOW_PRESETS } from "./calcInputs.js";
+import { WINDOW_PRESETS, presetChip } from "./calcInputs.js";
 
 // "As of now", said in words beside the box: tick it to give each block its
 // state today (its age, or that it has failed) and run the results from now
@@ -225,7 +225,10 @@ export function WindowControl({ asOf, relView, windowPreset, hpu, unitLabel, uni
           if (p) answerAtHorizon(value);
         }}
         options={[
-          ...(hpu ? WINDOW_PRESETS.map((w) => ({ value: w.id, label: phone ? w.short : w.chip, title: phone ? w.chip : undefined })) : []),
+          ...(hpu ? WINDOW_PRESETS.map((w) => {
+            const chip = presetChip(w, hpu, unitWords);
+            return { value: w.id, label: phone ? w.short : chip, title: phone ? chip : undefined };
+          }) : []),
           relView
             ? { value: "long", label: "Auto", title: "An automatic horizon, sized to the system" }
             : { value: "long", label: "Long run", title: "The long-run (steady-state) availability; figures over time use an automatic horizon" },

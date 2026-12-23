@@ -82,9 +82,12 @@ def test_fewer_crews_lower_availability_with_the_exact_markov_value():
     # The method is surfaced: RePyability's Markov chain of the repair queue.
     assert one["long_run_method"]["route"] == "exact"
     assert "Markov chain" in one["long_run_method"]["reason"]
+    # Two pumps failing every 100 h and repaired in 10 h: 0.02 failures an hour, 0.2 of a crew's time.
     assert one["repair_crews"] == {"crews": 1, "jobs": 2, "blocks": 2, "limited": True,
-                                   "priorities": {}, "own_repairer": []}
+                                   "priorities": {}, "own_repairer": [],
+                                   "failures": pytest.approx(0.02), "work": pytest.approx(0.2)}
     assert out[2]["repair_crews"]["limited"] is False
+    assert "work" not in out[2]["repair_crews"]  # no repair waits
     assert "repair_crews" not in out[None]
 
 

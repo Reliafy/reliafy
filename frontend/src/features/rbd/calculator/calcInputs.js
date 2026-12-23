@@ -3,15 +3,22 @@
 // presets and words.
 import { needsUsageRate } from "../../../unitConvert.js";
 import { unitInText } from "../../../components/unitText.js";
-import { formatNumber, formatWithUnit } from "../../../format.js";
+import { formatNumber, formatWithUnit, roundSig } from "../../../format.js";
 
 // Window presets for a repairable diagram (#311), in hours.
-// ``chip`` says the length it uses (FLT-J07: a contract month of 720 h isn't the app's 730 h).
 export const WINDOW_PRESETS = [
-  { id: "month", label: "1 month", short: "1 mo", chip: "1 month (730 h)", hours: 730 },
-  { id: "year", label: "1 year", short: "1 y", chip: "1 year (8,760 h)", hours: 8760 },
-  { id: "5y", label: "5 years", short: "5 y", chip: "5 years (43,800 h)", hours: 43800 },
+  { id: "month", label: "1 month", short: "1 mo", hours: 730 },
+  { id: "year", label: "1 year", short: "1 y", hours: 8760 },
+  { id: "5y", label: "5 years", short: "5 y", hours: 43800 },
 ];
+
+// A preset with the length it uses, in the diagram's own unit ("1 month (730 h)", "1 month (30.4 days)"):
+// a contract month of 720 h isn't the app's 730 h. Just its name where the unit says the same ("1 year").
+export function presetChip(w, hpu, unit) {
+  const n = roundSig(w.hours / hpu, 6);
+  const length = hpu === 1 ? `${formatNumber(n)} h` : Number.isInteger(n) ? formatWithUnit(n, unit, { sig: 6 }) : formatWithUnit(n, unit, { sig: 3 });
+  return length === w.label ? w.label : `${w.label} (${length})`;
+}
 
 // Nodes backed by a proportional-hazards model need covariate values before
 // they can be evaluated.

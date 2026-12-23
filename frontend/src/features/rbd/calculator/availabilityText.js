@@ -25,16 +25,25 @@ export const hoursText = downtimeText;
 // view kept (#313).
 export function weakestLink(result) {
   let best = null;
+  const shares = new Map(); // a block's units counted once
   for (const [id, i] of Object.entries(result.importance || {})) {
     // A unit of an n-identical block counts as the block, with the block's share (#1137).
     const block = i?.block?.units > 1 ? i.block : null;
     const share = block ? block.unavailability_criticality : i?.unavailability_criticality;
     if (share == null || !Number.isFinite(share) || share <= 0) continue;
+    shares.set(block ? block.id : id, { share, label: block ? block.label : i.label || id });
     if (!best || share > best.share) {
       best = block ? { id: block.id, label: `${block.label} (${block.units} units)`, share } : { id, label: i.label || id, share };
     }
   }
-  if (best || result.has_simulation === false) return best;
+  // Units drawn one by one, all alike: none is weaker than the rest, so no one of them is named alone.
+  if (best) {
+    const alike = [...shares.values()].filter((x) => Math.abs(x.share - best.share) <= 1e-6 * best.share);
+    if (alike.length < 2) return best;
+    return { id: null, share: best.share, alike: alike.length,
+             label: alike.length <= 3 ? alike.map((x) => x.label).join(", ") : `${formatCount(alike.length)} blocks alike` };
+  }
+  if (result.has_simulation === false) return best;
   // No exact importance (a simulation-only diagram): the block with the
   // largest simulated share of the system's downtime.
   for (const n of result.per_node || []) {
@@ -217,6 +226,20 @@ export function plainWhy(reason) {
   const plain = PHRASES.reduce((text, [re, words]) => text.replace(re, words), reason || "");
   return said(plain).replace(/\bcomponent(s?)\b/g, "block$1").replace(/\bComponent(s?)\b/g, "Block$1");
 }
+
+// The answer card's crews row, where a failed block can wait for one: the repair work that comes in with
+// every block running, in crews kept busy, beside the crews there are. Null when no repair waits, or the
+// work isn't known.
+export function crewWork(crews, unit) {
+  if (!crews?.limited || !(crews.work > 0)) return null;
+  const per = unit ? ` a ${unitInText(unit).replace(/s$/, "")}` : "";
+  const work = formatNumber(crews.work, { sig: 3 });
+  return {
+    value: `${work} crew${Number(work) === 1 ? "" : "s"} kept busy`,
+    note: `with every block running (${formatNumber(crews.failures, { sig: 3 })} failures${per}) · ${formatCount(crews.crews)} ${crews.crews === 1 ? "crew" : "crews"} set`,
+  };
+}
+
 export function routeLine(key, r = {}) {
   return { figure: FIGURES[key] || key.replace(/_/g, " "), how: HOW[r.route] || r.route, why: plainWhy(r.reason) };
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { costBasis, downPerYear, runningCost, firstFailureStartsText, headlineMethod, noDowntimeText, routeLine, simulatedWindow, startChanceText, weakestLink, windowDownUp, windowWords } from "./availabilityText.js";
+import { costBasis, downPerYear, runningCost, firstFailureStartsText, headlineMethod, noDowntimeText, routeLine, simulatedWindow, startChanceText, weakestLink, crewWork, windowDownUp, windowWords } from "./availabilityText.js";
 
 test("down per year comes from the long-run availability, not a short window (#1139)", () => {
   // ANA-CVR-08: a from-now week at 99.8676% read "≈ 11.6 h down per year"; the long run is
@@ -120,4 +120,22 @@ test("how each figure is computed names the figure and the method in the reader'
   assert.ok(!/renewal|Markov|1e-7/.test(both.why));
   // A reason not seen before keeps its own words, with blocks for components.
   assert.equal(routeLine("first_failure_sf", { route: "refused", reason: "A component wears out. Estimate it with method='simulate', or first_failure_bounds(t)." }).why, "A block wears out.");
+});
+
+test("units drawn one by one, all alike, aren't told apart by name", () => {
+  const units = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`u${i}`, { label: `Unit ${i + 1}`, unavailability_criticality: 0.1 + (i % 2) * 1e-12 }]));
+  assert.deepEqual(weakestLink({ importance: { ...units(32), ctrl: { label: "Controller", unavailability_criticality: 0.02 } } }),
+    { id: null, share: 0.1 + 1e-12, alike: 32, label: "32 blocks alike" });
+  assert.equal(weakestLink({ importance: units(2) }).label, "Unit 1, Unit 2");
+  assert.equal(weakestLink({ importance: { ...units(32), ctrl: { label: "Controller", unavailability_criticality: 0.2 } } }).label, "Controller");
+});
+
+test("the repair work that comes in, against the crews there are", () => {
+  // 47 units failing 1.39 a day, each repaired in 2 days: 2.78 crews' work.
+  assert.deepEqual(crewWork({ crews: 1, limited: true, failures: 1.39, work: 2.78 }, "Days"),
+    { value: "2.78 crews kept busy", note: "with every block running (1.39 failures a day) · 1 crew set" });
+  assert.equal(crewWork({ crews: 1, limited: true, failures: 0.5, work: 1 }, "Hours").value, "1 crew kept busy");
+  assert.equal(crewWork({ crews: 1, limited: true }, "Days"), null); // not known
+  assert.equal(crewWork({ crews: 60, limited: false, work: 2.78 }, "Days"), null); // no repair waits
+  assert.equal(crewWork(null), null);
 });

@@ -23,7 +23,7 @@ import ColumnTip from "../../../components/ui/ColumnTip.jsx";
 import Card from "../../../components/ui/Card.jsx";
 import Button from "../../../components/ui/Button.jsx";
 import MethodTag from "../../../components/MethodTag.jsx";
-import { pctOf, headlineMethod, hoursText, weakestLink, methodLine, noDowntimeText, simulatedWindow, windowDownUp, windowWords, startChanceText, downPerYear, routeLine, runningCost } from "./availabilityText.js";
+import { pctOf, headlineMethod, hoursText, weakestLink, methodLine, noDowntimeText, simulatedWindow, windowDownUp, windowWords, startChanceText, downPerYear, plainWhy, crewWork, routeLine, runningCost } from "./availabilityText.js";
 import { DowntimeBars, AvailabilityChart, SimulatedChart } from "./AvailabilityCharts.jsx";
 import { AnswerCard, SifAnswer, AtTimeAnswer } from "./AvailabilityAnswers.jsx";
 import { SimulationActions, QuickTag } from "./SimulationActions.jsx";
@@ -204,6 +204,8 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
       && !(result.warnings || []).includes(result.common_cause.note) ? result.common_cause.note : null,
   ].filter(Boolean);
 
+  const work = crewWork(result.repair_crews, unit);
+  const crewRow = work && { label: "Repair work coming in", value: <><b>{work.value}</b> <span className="text-muted sm">{work.note}</span></> };
   const gainLabel = made ? "Largest single gain, by downtime" : "Largest single gain";
   const answer = safety ? (
     <SifAnswer
@@ -215,8 +217,11 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
   ) : needsSim ? (
     <AnswerCard
       tone="caveat"
-      rows={[{ label: "Exact route", value: <>None for <b>{(result.long_run_method?.blocks || []).join(", ") || "its availability"}</b>: simulation only</> }]}
-      note={result.long_run_method?.reason}
+      rows={[
+        { label: "Exact route", value: <>None for <b>{(result.long_run_method?.blocks || []).join(", ") || "its availability"}</b>: simulation only</> },
+        crewRow,
+      ]}
+      note={plainWhy(result.long_run_method?.reason)}
       action={<SimulationActions {...simulateProps} primary />}
     />
   ) : (
@@ -256,6 +261,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
             </>
           ),
         },
+        crewRow,
         // Out to the horizon: what the window holds besides its average (exact, so no range).
         horizonOn && exact.expected_failures != null && {
           label: `Failures ${over}`,
@@ -322,7 +328,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           value: (
             <>
               <b>{weakest.label}</b> — {formatChanceSig(weakest.share, { sig: 2 })} of the system&rsquo;s
-              {weakest.simulated ? " simulated" : ""} downtime
+              {weakest.simulated ? " simulated" : ""} downtime{weakest.alike ? " each" : ""}
             </>
           ),
         },
@@ -397,8 +403,9 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
         </Card>
       )}
       {/* No exact figures over time: said once, by the answer card or the
-          simulated chart, unless the exact ones are there to be asked for. */}
-      {exact && (exact.status === "on_request" || (exact.status !== "ok" && exact.status !== "simulation_only" && !needsSim && exact.message)) && (
+          simulated chart, unless the exact ones are there to be asked for (with the crews' queue too
+          large to solve, asking gives none). */}
+      {exact && !(needsSim && result.repair_crews?.limited && result.long_run_method?.route === "refused") && (exact.status === "on_request" || (exact.status !== "ok" && exact.status !== "simulation_only" && !needsSim && exact.message)) && (
         <Card className="note rbd-exact-note" role="status">
           <p className="m-0">{exact.message}</p>
           {exact.status === "on_request" && onCompute && (

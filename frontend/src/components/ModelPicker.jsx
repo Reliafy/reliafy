@@ -339,10 +339,8 @@ export default function ModelPicker({ label, value: stored, onChange, rbdBlock =
   const looksRate = meanEntry && !repairEntry ? meanLooksLikeRate(meanVal, otherLives, unit) : null;
   const grid = layout === "grid";
   // A repair time's exponential rate is a repair rate, not a failure rate (NET-J07).
-  const paramFieldLabel = (p) => {
-    const l = paramLabel(distId, p, unit);
-    return repairEntry ? l.replace(/^Failure rate/, "Repair rate") : l;
-  };
+  const rateWord = (l) => (repairEntry ? l.replace(/^Failure rate/, "Repair rate") : l);
+  const paramFieldLabel = (p) => rateWord(paramLabel(distId, p, unit));
   // A lognormal's log-mean from the median people have ("half are back within 24 h"): typed here, it
   // fills the log-mean in, and a log-mean typed shows its median.
   const medianBox = (
@@ -459,7 +457,7 @@ export default function ModelPicker({ label, value: stored, onChange, rbdBlock =
           {meanOut?.params && (
             <p className="rbd-dlg-echo text-muted sm">
               {meanOut.params
-                .map((p) => smallRateText(p, unit) || `${paramLabel(meanDistId, p.name, unit)} ${formatNumber(p.value, { sig: 4 })}`)
+                .map((p) => rateWord(smallRateText(p, unit) || `${paramLabel(meanDistId, p.name, unit)} ${formatNumber(p.value, { sig: 4 })}`))
                 .join(" · ")}
             </p>
           )}

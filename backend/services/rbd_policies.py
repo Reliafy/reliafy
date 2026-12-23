@@ -36,6 +36,7 @@ costs still stay out of the diagram's, so it takes none.
 
 from __future__ import annotations
 
+import math
 from typing import Any, Optional
 
 import numpy as np
@@ -518,7 +519,29 @@ def crews_summary(rbd, graph: dict, labels: dict, gate_ids: set) -> Optional[dic
     own = [labels.get(n["id"], n["id"]) for n in graph.get("nodes") or []
            if n.get("type") == "standby" and (n.get("data") or {}).get("repair_one_at_a_time")]
     return {"crews": crews, "jobs": len(jobs), "blocks": len(owners),
-            "limited": crews < len(jobs), "priorities": priority, "own_repairer": own}
+            "limited": crews < len(jobs), "priorities": priority, "own_repairer": own,
+            **(_repair_work(rbd, jobs) if crews < len(jobs) else {})}
+
+
+def _repair_work(rbd, jobs: list) -> dict:
+    """The repair work that comes in with every block running: ``failures`` a time unit, and ``work``,
+    the crews it would keep busy (each block's mean repair over its mean life, added up). More work than
+    crews and the queue only empties because failed blocks can't fail again. {} when a mean isn't known,
+    or for a standby group, whose spares don't all run."""
+    failures = work = 0.0
+    try:
+        for key in jobs:
+            if key not in rbd.components or key in rbd._standby:
+                return {}
+            part = rbd.components[key]
+            life, repair = float(part.reliability.mean()), float(part.time_to_replace.mean())
+            if not (life > 0 and repair >= 0 and math.isfinite(life + repair)):
+                return {}
+            failures += 1 / life
+            work += repair / life
+    except (AttributeError, NotImplementedError, TypeError, ValueError):
+        return {}
+    return {"failures": failures, "work": work}
 
 
 def result_extras(rbd, graph: dict, resolve_model, labels: dict, gate_ids: set, overrides: dict,

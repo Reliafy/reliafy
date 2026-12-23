@@ -96,8 +96,8 @@ export default function RbdCrewsModal({ initial = {}, groupNames = [], onClose, 
           <div className="rbd-costs-h">Repair crews</div>
           <p className="text-muted mt-0">
             How many repairs can run at once. With fewer crews than repair jobs, a failed block waits — down —
-            until a crew is free (highest priority first, then first come). Exponential lives and repairs give
-            exact long-run values (a Markov chain of the repair queue); anything else is simulated.
+            until a crew is free (highest priority first, then first come). A few blocks with exponential lives and
+            repairs give exact long-run values (a Markov chain of the repair queue); anything else is simulated.
           </p>
           <div className="param-fields">
             <Field label="Crews" title="Every block's repairs (and each failed unit of a standby group) share these crews. Blank: as many as are needed, so no repair ever waits."
