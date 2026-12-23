@@ -279,7 +279,7 @@ export function explorerLayout(scope) {
                    onDone={(to) => rowChanged(rowModal.row, { text: to ? `Moved it inside “${to}”.` : "Moved it to the top level." })} />
       )}
       {reportFor && (
-        <NewFailureReportModal positionId={reportFor.id} positionName={reportFor.name} today={data?.today || ""} on={reportFor.on}
+        <NewFailureReportModal positionId={reportFor.id} positionName={reportFor.name} today={data?.today || ""} known={reportFor.known}
                                inside={positionsInScope(display, display?.rows.get(reportFor.id))}
                                onClose={() => setReportFor(null)} onDone={reportFiled} />
       )}

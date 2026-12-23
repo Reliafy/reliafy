@@ -78,9 +78,10 @@ export function saveModel(
   distribution,
   file,
   mapping,
-  { covariates, covariateUnits, formula, unit, datasetId, fitOptions, itemLives, readingOnce } = {}
+  { covariates, covariateUnits, formula, unit, datasetId, fitOptions, itemLives, readingOnce, onePeriod } = {}
 ) {
   const form = new FormData();
+  if (onePeriod) form.append("one_period", onePeriod);
   if (datasetId) form.append("dataset_id", datasetId);
   if (readingOnce) form.append("reading_once", "true");
   else if (file) form.append("file", file);

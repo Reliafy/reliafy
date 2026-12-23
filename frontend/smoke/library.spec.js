@@ -174,7 +174,7 @@ test("attach a library record to a position, then fit with a library prior", asy
   await expect(fit.getByRole("button", { name: "Change the library record" })).toBeFocused();
   await expect(fit.getByRole("listbox")).toHaveCount(0); // no list inside the dialog any more
   await choose(fit.getByRole("combobox", { name: "Distribution" }), "exponential");
-  await expect(fit.locator("p.ml-lead[role=status]")).toContainText("conjugate", { timeout: 30_000 });
+  await expect(fit.locator(".fit2-how")).toContainText("conjugate", { timeout: 30_000 });
   // Change… opens the picker again on the record picked; Escape leaves the pick as it was.
   await fit.getByRole("button", { name: "Change the library record" }).click();
   await expect(picker.getByRole("listbox").getByRole("option", { selected: true })).toContainText("(chosen)");
@@ -185,16 +185,16 @@ test("attach a library record to a position, then fit with a library prior", asy
   await expect(picked).toContainText(SOP);
   // The prior shows beside the fit: its mean life and B10 as numbers, not "—".
   const numbers = fit.locator(".fit2-numbers");
-  await expect(numbers.locator("tr", { hasText: "Mean life" }).locator("td").nth(1)).toContainText(/\d/);
-  await expect(numbers.locator("tr", { hasText: "B10 life" }).locator("td").nth(1)).toContainText(/\d/);
+  await expect(numbers.locator("tr", { hasText: "Mean life" }).locator("td").nth(2)).toContainText(/\d/);
+  await expect(numbers.locator("tr", { hasText: "B10 life" }).locator("td").nth(2)).toContainText(/\d/);
   // On a Weibull the record is a prior on the mean life with the shape between bounds: the prior still shows.
   await choose(fit.getByRole("combobox", { name: "Distribution" }), "weibull");
-  await expect(fit.locator("p.ml-lead[role=status]")).toContainText("prior on the mean life", { timeout: 60_000 });
-  await expect(numbers.locator("tr", { hasText: "Mean life" }).locator("td").nth(1)).toContainText(/\d/);
-  await expect(numbers.locator("tr", { hasText: "Shape" }).locator("td").nth(1)).toContainText(/\d/);
-  await expect(fit.locator("p.ml-lead[role=status]")).not.toContainText("gave the belief its numbers.");
+  await expect(fit.locator(".fit2-how")).toContainText("prior on the mean life", { timeout: 60_000 });
+  await expect(numbers.locator("tr", { hasText: "Mean life" }).locator("td").nth(2)).toContainText(/\d/);
+  await expect(numbers.locator("tr", { hasText: "Shape" }).locator("td").nth(2)).toContainText(/\d/);
+  await expect(fit.locator(".fit2-how")).not.toContainText("gave the belief its numbers.");
   await choose(fit.getByRole("combobox", { name: "Distribution" }), "exponential");
-  await expect(fit.locator("p.ml-lead[role=status]")).toContainText("conjugate", { timeout: 30_000 });
+  await expect(fit.locator(".fit2-how")).toContainText("conjugate", { timeout: 30_000 });
   const fitted = page.waitForResponse((r) => r.url().includes(`${M}/positions/${valve.id}/models`) && r.request().method() === "POST",
     { timeout: 60_000 });
   await fit.getByRole("button", { name: "Save as this position's model" }).click();

@@ -1,7 +1,7 @@
 // Run with: node --test src/
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyAnswer, autoRangeEnd, curveIsCurrent, markPending, nextCombinationValues, requestKey, startNote, startValues } from "./calcSeries.js";
+import { applyAnswer, autoRangeEnd, curveIsCurrent, markPending, nearRangeEnd, nextCombinationValues, requestKey, startNote, startValues } from "./calcSeries.js";
 
 const DEFAULT = { temp_C: 79.375, load: 0.7 };
 const start = [{ id: 0, values: DEFAULT, curves: { at: "default" }, error: null }];
@@ -67,6 +67,17 @@ test("a time past the end of the curves widens them to a round number beyond it"
   assert.equal(autoRangeEnd(fns, null), null);
   // No way to work the curves out again: nothing to widen.
   assert.equal(autoRangeEnd({ curves: fns.curves }, 3000), null);
+});
+
+test("an age at the very start of the curves stops the chart soon after it", () => {
+  const f = { evaluate_path: "/api/models/x/evaluate", curves: { x: [0, 60000, 120000] } };
+  assert.equal(nearRangeEnd(f, 6000), 24000);
+  assert.equal(nearRangeEnd(f, 7510), 30000);
+  // Far enough along to read, nothing asked, or no way to work the curves out again: the whole curve.
+  assert.equal(nearRangeEnd(f, 12000), null);
+  assert.equal(nearRangeEnd(f, null), null);
+  assert.equal(nearRangeEnd(f, 0), null);
+  assert.equal(nearRangeEnd({ curves: f.curves }, 6000), null);
 });
 
 test("Compare another moves a category to a level not yet shown", () => {

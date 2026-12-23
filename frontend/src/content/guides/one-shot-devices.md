@@ -13,8 +13,8 @@ called on. A relief valve must lift, a standby generator must start, a fire
 pump must run, an airbag must fire. For these the useful figure is the
 **reliability per demand**: the chance it works on any one demand.
 
-A **check** that finds something or doesn't is the same sum: 46 checks and one
-crack found give the chance of a finding per check. Read "demand" as "check" and
+A **check** that finds something or doesn't is the same sum: 150 inspections and
+three leaks found give the chance of a leak per inspection. Read "demand" as "check" and
 "failure" as "finding" below.
 
 The data are counts: how many demands, and how many failures. Reliafy turns
@@ -49,22 +49,23 @@ Press **Create model**.
 
 ## Read the result
 
-For a relief valve with three batches, 2 failures in 246 demands in all:
+For a relief valve with three batches, 2 failures in 260 demands in all:
 
 | | Value | 90% interval (two-sided) |
 |---|---|---|
-| Failure probability / demand | 0.81% | 0.14% to 2.54% |
-| Reliability / demand | 99.2% | 97.5% to 99.9% |
-| Reliability, lower bound (90% one-sided) | ≥ 97.9% | |
+| Chance of a failure or finding, per check or demand | 0.77% | 0.14% to 2.40% |
+| Reliability, per check or demand | 99.2% | 97.6% to 99.9% |
+| Reliability, lower bound (90% one-sided) | ≥ 97.97% | |
 
 ![A per-demand model: the failure probability, the reliability and each batch](/guides/img/demand-02-result.png)
 
 The **one-sided** figure ("Reliability, lower bound", 90% one-sided) is the
-one to quote against a requirement: here the device works on at least 97.9%
+one to quote against a requirement: here the device works on at least 97.97%
 of demands, at 90% confidence. The same bound on the chance of failing ("at most
-2.15%, 90% one-sided") is under the failure probability. The table lists each
+2.03%, 90% one-sided") is under the chance of a failure, and the chart draws it with
+its interval. The table lists each
 batch's own rate, so a batch far from the pooled figure stands out. Here the
-2025 proof tests (1 in 46) run worse than site B (0 in 80), but with so few
+2025 proof tests (1 in 60) run worse than site B (0 in 80), but with so few
 failures that isn't yet evidence of a real difference.
 
 ## Zero failures

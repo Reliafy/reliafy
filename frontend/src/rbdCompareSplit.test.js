@@ -14,8 +14,8 @@ test("each design's planned and unplanned downtime with hours a year (MNE-AVL-01
   const r = downtimeSplitRows(cmp, "hours");
   assert.equal(r.b.planned, "5.56% · 487 hours a year");
   assert.equal(r.a.unplanned, "0.548% · 48 hours a year");
-  assert.equal(r.diff.planned, "+4.392 points · +385 hours a year");
-  assert.equal(r.diff.unplanned, "−0.025 points · −2.2 hours a year");
+  assert.equal(r.diff.planned, "−4.392 points · −385 hours a year");
+  assert.equal(r.diff.unplanned, "+0.025 points · +2.2 hours a year");
 });
 
 test("no table unless both designs have an exact long-run split", () => {

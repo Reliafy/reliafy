@@ -7,12 +7,13 @@ table with no system column, and the end of record a user types.
 
 from __future__ import annotations
 
+import json
 import re
 
 import numpy as np
 import pandas as pd
 
-from backend.codes import typed_two_ways
+from backend.codes import typed_two_ways, unit_key
 from backend.fitting import CENSOR_INVERT_KEY, CENSOR_MAP_KEY, FitError
 from backend.fitting.files import _status_key
 
@@ -238,9 +239,16 @@ def data_notes(df: pd.DataFrame, mapping: dict) -> list[dict]:
         named = "; ".join(" and ".join(f"“{i}”" for i in g) for g in twice[:_LISTED_ROWS])
         if len(twice) > _LISTED_ROWS:
             named += f" and {len(twice) - _LISTED_ROWS} more"
-        out.append({"id": "systems_typed_two_ways",
+        out.append({"id": "systems_typed_two_ways", "systems": twice,
                     "text": (f"Counted as different systems: {named}. If they are one unit typed two ways, "
-                             "make them the same in the data, because the number of systems sets the rate.")})
+                             "read them as one: the number of systems sets the rate.")})
+    one = mapping.get("same_ids")
+    if isinstance(one, list) and one:  # what same_ids read as one
+        named = "; ".join(" and ".join(f"“{i}”" for i in g) for g in one[:_LISTED_ROWS])
+        if len(one) > _LISTED_ROWS:
+            named += f" and {len(one) - _LISTED_ROWS} more"
+        out.append({"id": "systems_read_as_one", "systems": one,
+                    "text": f"Read as one system: {named}. The data keeps both spellings."})
     c = None
     if mapping.get("c") and mapping["c"] in df.columns:
         c = censor_flags(df, mapping["c"], mapping).fillna(0)
@@ -303,21 +311,45 @@ ONE_STREAM_COLUMN = "__one_stream__"
 ONE_STREAM_NAME = "All rows"
 
 
+def same_ids(df: pd.DataFrame, mapping: dict) -> tuple[pd.DataFrame, dict]:
+    """Where the fit was told to (``same_ids``), the ids that are one system typed more than one way
+    (:func:`backend.codes.typed_two_ways`: "412" and "SN 00412") read as the first of them met, and the mapping's
+    ``same_ids`` as the groups read so. The dataset itself is never changed; this frame is the fit's own copy."""
+    col = mapping.get("i")
+    if not mapping.get("same_ids") or isinstance(mapping["same_ids"], list) or not col or col not in df.columns:
+        return df, mapping
+    ids = df[col].astype(str).str.strip()
+    groups = typed_two_ways(ids[~_blank_ids(df[col])])
+    if groups:
+        names = {one: g[0] for g in groups for one in g}
+        df = df.assign(**{col: df[col].where(~ids.isin(names), ids.map(names))})
+    return df, {**mapping, "same_ids": groups}
+
+
 def one_stream(df: pd.DataFrame, mapping: dict) -> tuple[pd.DataFrame, dict]:
-    """A mapping with no item column that says every row is one stream of
+    """The rows and mapping with the systems the fit was told to read: ids typed two ways as one
+    (:func:`same_ids`), and a mapping with no item column that says every row is one stream of
     events (``one_stream``: one fleet's replacements against fleet hours, one
     system's failures) as a fit takes it: one system, named "All rows". The
     dataset itself is never changed; this frame is the fit's own copy."""
     if not mapping.get("one_stream") or mapping.get("i"):
-        return df, mapping
+        return same_ids(df, mapping)
     return df.assign(**{ONE_STREAM_COLUMN: ONE_STREAM_NAME}), {**mapping, "i": ONE_STREAM_COLUMN}
 
 
-def parse_record_end(value) -> float | None:
-    """A typed end of test as a number (``None`` when blank), or a
-    :class:`FitError` saying what to enter."""
+def parse_record_end(value) -> float | dict | None:
+    """A typed end of test as a number (``None`` when blank), or each system's own (``{system: end}``, or that
+    as JSON), or a :class:`FitError` saying what to enter."""
     if value is None or (isinstance(value, str) and not value.strip()):
         return None
+    if isinstance(value, str) and value.strip().startswith("{"):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            raise FitError("Each system's end of record must be JSON: {\"P-01\": 1200, \"P-02\": 950}.") from None
+    if isinstance(value, dict):
+        ends = {str(k).strip(): parse_record_end(v) for k, v in value.items()}
+        return {k: v for k, v in ends.items() if k and v is not None} or None
     try:
         v = float(value)
     except (TypeError, ValueError):
@@ -346,7 +378,8 @@ def with_record_end(df: pd.DataFrame, mapping: dict, record_end) -> tuple[pd.Dat
     that is blank, or becomes that column when none is mapped. A system whose
     own ``c = 1`` row or end-of-record value says where it ends keeps it.
     A test can't end before a failure it saw, so an end before a system's
-    last failure is refused."""
+    last failure is refused. ``record_end`` may instead be each system's own
+    (``{system: end}``): one left out of it is refused, by name."""
     end = parse_record_end(record_end)
     if end is None:
         return df, mapping
@@ -364,6 +397,8 @@ def with_record_end(df: pd.DataFrame, mapping: dict, record_end) -> tuple[pd.Dat
         flags = censor_flags(df, mapping["c"], mapping)
         closed = i.isin(set(i[flags == 1]))
     open_rows = closed.eq(False) & own.isna() & x.notna()
+    if isinstance(end, dict):
+        return _with_own_ends(df, mapping, end, x, i, own, open_rows)
     if open_rows.any():
         last = x[open_rows].groupby(i[open_rows]).max()
         late = last[last > end]
@@ -377,3 +412,82 @@ def with_record_end(df: pd.DataFrame, mapping: dict, record_end) -> tuple[pd.Dat
     m = {k: v for k, v in mapping.items() if k != "t"}
     m["tr"] = RECORD_END_COLUMN
     return out, m
+
+
+def _with_own_ends(df, mapping: dict, ends: dict, x, i, own, open_rows) -> tuple[pd.DataFrame, dict]:
+    """:func:`with_record_end` with each system's own end typed in."""
+    by_key = {unit_key(k): v for k, v in ends.items()} if mapping.get("same_ids") else {}
+    typed = i.str.strip().map(lambda s: ends.get(s, by_key.get(unit_key(s)) if by_key else None)).astype(float)
+    for sid in i[open_rows].unique():
+        mine = open_rows & (i == sid)
+        end, last = typed[mine].iloc[0], float(x[mine].max())
+        if not np.isfinite(end):
+            raise FitError(f"{sid} has no end of record: give every system the time its record ran to, or one end "
+                           "for them all.")
+        if last > end:
+            raise FitError(f"{sid}'s record is said to end at {end:g}, but it has a failure later, at {last:g}. "
+                           "Enter the time its record ran to, at or after its last failure.")
+    out = df.assign(**{RECORD_END_COLUMN: own.where(own.notna(), typed)})
+    return out, {**{k: v for k, v in mapping.items() if k != "t"}, "tr": RECORD_END_COLUMN}
+
+
+#: Systems with no failures, added by number (:func:`with_event_free`): their ids, and the status column for them.
+EVENT_FREE_PREFIX = "(no failures) "
+EVENT_FREE_STATUS = "status (with the systems that had no failures)"
+MAX_EVENT_FREE = 2_000
+
+
+def event_free_count(value) -> int:
+    """How many systems had no failures and so aren't in the data (0 when blank), or a :class:`FitError`."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return 0
+    try:
+        n = float(value)
+    except (TypeError, ValueError):
+        n = -1.0
+    if n != int(n) or not 0 <= n <= MAX_EVENT_FREE:
+        raise FitError("The number of systems with no failures must be a whole number from 0 to "
+                       f"{MAX_EVENT_FREE:,}.")
+    return int(n)
+
+
+def with_event_free(df: pd.DataFrame, mapping: dict, windows=None) -> tuple[pd.DataFrame, dict, int]:
+    """``(df, mapping, n)`` with the ``event_free`` systems the mapping says were watched and never failed, so
+    have no row in the data: each an end-of-record row (c = 1) where the record ended. A failure log lists only
+    the systems that failed; without the rest, each one's expected failures and the rate a system come out too high.
+    They need one end of record for every system, as they have no time of their own."""
+    n = event_free_count(mapping.get("event_free"))
+    xcol, icol = mapping.get("x"), mapping.get("i")
+    if not n or not xcol or not icol or xcol not in df.columns or icol not in df.columns:
+        return df, mapping, 0
+    if windows or mapping.get("ws") or mapping.get("we") or mapping.get("tl"):
+        raise FitError("Systems with no failures can only be added by number where every system was watched from the "
+                       "start with no gaps: give each its own end-of-record row in the data instead.")
+    if mapping.get("z"):
+        raise FitError("A covariate model needs each system's own covariates: give the systems with no failures "
+                       "their own end-of-record rows in the data instead of a number of them.")
+    ends = {round(float(v), 9) for v in _own_ends(df, mapping).values()}
+    if len(ends) != 1:
+        raise FitError("Say when the record ended to add systems with no failures: they ran to it. The systems in "
+                       "the data end at different times." if ends else "Say when the record ended to add systems "
+                       "with no failures: they ran to it.")
+    end = ends.pop()
+    flags = censor_flags(df, mapping["c"], mapping).fillna(0) if mapping.get("c") in df.columns else 0
+    out = df.assign(**{EVENT_FREE_STATUS: flags})
+    rows = {icol: [f"{EVENT_FREE_PREFIX}{k + 1}" for k in range(n)], xcol: end, EVENT_FREE_STATUS: 1}
+    tr = mapping.get("tr") or mapping.get("t")
+    if tr:
+        rows[tr] = end
+    out = pd.concat([out.astype({icol: object}), pd.DataFrame(rows)], ignore_index=True)
+    m = {k: v for k, v in mapping.items() if k not in (CENSOR_MAP_KEY, CENSOR_INVERT_KEY)}
+    return out, {**m, "c": EVENT_FREE_STATUS}, n
+
+
+def _own_ends(df: pd.DataFrame, mapping: dict) -> dict:
+    """Where each system's record ends, where the data or a typed end says: ``{system: end}``, empty when any
+    system's doesn't."""
+    ins = build_inputs(df, mapping)
+    x, i = ins["x"], ins["i"]
+    end = ins.get("tr") if ins.get("tr") is not None else np.where(ins.get("c", np.zeros(x.size)) == 1, x, np.nan)
+    per = pd.Series(end).groupby(pd.Series(i).to_numpy()).max()
+    return {} if per.isna().any() else per.to_dict()

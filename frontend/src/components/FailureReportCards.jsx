@@ -8,7 +8,7 @@ import {
   ACTION_STATUSES, MAX_WHYS, RESULTS, ROOT_CAUSES, actionWhoText, closeBlock, consequenceLabel, fmtWhen, investigationBody, itemText, repeatSentence,
   reportLink, resultLabel, rootCauseLabel,
 } from "../failureReports.js";
-import { LINK_LABELS, checkPlanText, leavesApp, ownPart, positionPath, sinceDays, whoDidWhat } from "../reportHandover.js";
+import { LINK_LABELS, checkPlanText, leavesApp, otherDay, ownPart, positionPath, sinceDays, whoDidWhat } from "../reportHandover.js";
 import { formatCount } from "../format.js";
 import { SHORT_TEXT, tooLong } from "../maintenanceText.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
@@ -47,7 +47,10 @@ export function Standing({ steps, onGo = null }) {
           <>
             <span className="fr-stand-k">{x.done && <span aria-hidden="true">✓ </span>}{x.label}</span>
             <span className="fr-stand-v">{x.value}</span>
-            {x.bound && <span className={x.late ? "fr-stand-b maint-overdue" : "fr-stand-b"}>{x.bound}</span>}
+            {/* A line each; only the date that has passed is in the warning colour, and it's the last. */}
+            {x.bound && x.bound.split(" · ").map((b, i, all) => (
+              <span key={b} className={x.late && i === all.length - 1 ? "fr-stand-b maint-overdue" : "fr-stand-b"}>{b}</span>
+            ))}
           </>
         );
         return (
@@ -77,9 +80,9 @@ export function ReportFacts({ report, position = false }) {
       { key: "consequence", label: "Consequence", value: consequenceLabel(report.consequence) },
       // The same position's failures before this one: only the old reports said there had been a repeat.
       earlier?.count > 0 && { key: "earlier", label: "Earlier failures here", value: formatCount(earlier.count), bound: earlier.latest.map((d, i) => (
-        <span key={d.id}>{i > 0 && " · "}<span className="fr-nowrap"><Link to={reportLink(d)} title={d.title}>{d.label}</Link> {fmtDate(d.occurred_on)}</span></span>)) },
+        <span key={d.id}>{i > 0 && " · "}<span className="fr-nowrap"><Link to={reportLink(d)} state={{ treeDetail: d.position_id }} title={d.title}>{d.label}</Link> {fmtDate(d.occurred_on)}</span></span>)) },
       report.duplicates?.length > 0 && { key: "also", label: "Also reported as", value: report.duplicates.map((d, i) => (
-        <span key={d.id}>{i > 0 && ", "}<Link to={reportLink(d)}>{d.label} {d.title}</Link>{d.found_by ? ` (${d.found_by})` : ""}</span>)) },
+        <span key={d.id}>{i > 0 && ", "}<Link to={reportLink(d)} state={{ treeDetail: d.position_id }}>{d.label} {d.title}</Link>{d.found_by ? ` (${d.found_by})` : ""}</span>)) },
     ].filter(Boolean)} />
   );
 }
@@ -146,8 +149,8 @@ export function Attached({ report, editable, busy, said, onAttach, onDetach }) {
           {links.map((x) => (
             <li key={x.id} className="cluster flex-nowrap items-baseline justify-between gap-3">
               <div className="fr-ref">
-                {leavesApp(x.url) ? <a href={x.url} target="_blank" rel="noopener noreferrer">{x.title}</a> : <Link to={x.url}>{x.title}</Link>}
-                <div className="text-muted sm">{LINK_LABELS[x.kind] || LINK_LABELS.link} · attached by {x.by || "somebody"}, {fmtDate(x.on)}</div>
+                {LINK_LABELS[x.kind] || LINK_LABELS.link}: {leavesApp(x.url) ? <a href={x.url} target="_blank" rel="noopener noreferrer">{x.title}</a> : <Link to={x.url}>{x.title}</Link>}
+                <div className="text-muted sm">Attached by {x.by || "somebody"}, {fmtDate(x.on)}</div>
               </div>
               {editable && <button type="button" className="link sm" disabled={busy} aria-label={`Take off ${x.title}`} onClick={() => off(x)}>Take off</button>}
             </li>
@@ -274,7 +277,7 @@ function Reference({ text }) {
   return leavesApp(text) ? <a className="fr-ref" href={text} target="_blank" rel="noopener noreferrer">{text}</a> : <span className="fr-ref">{text}</span>;
 }
 
-export function Actions({ report, editable, today, members, onAdd, onUpdate, onRaise, onDone, onEdit, busy, said, next }) {
+export function Actions({ report, editable, today, members, onAdd, onUpdate, onRaise, onDone, onDrop, onEdit, busy, said, next }) {
   const [adding, setAdding] = useState(false);
   const [what, setWhat] = useState("");
   const [owner, setOwner] = useState({ name: "", uid: null });
@@ -297,7 +300,7 @@ export function Actions({ report, editable, today, members, onAdd, onUpdate, onR
   };
   const menu = (a) => [
     { id: "edit", label: "Edit…", onSelect: () => onEdit(a) },
-    { id: "drop", label: "Drop it", onSelect: () => onUpdate(a.id, { status: "dropped" }, "Dropped.") },
+    { id: "drop", label: "Drop it: not needed any more…", onSelect: () => onDrop(a) },
   ];
   return (
     <>
@@ -428,7 +431,7 @@ export function Verification({ report, editable, today, onSave, onPlan, busy, sa
       {editable && !plan && (
         <p className="text-muted sm m-0"><Link to="/strategy/test-planning">Test planning</Link> works out how long it must run without another failure.</p>
       )}
-      {repeat && <p className="fr-repeat">{repeat}{days && !check.repeats ? ` ${days} so far.` : ""}</p>}
+      {repeat && <p className="fr-repeat">{repeat}{days && !check.repeats ? ` ${days} so far.` : ""}{otherDay(report) ? ` The last action was done on ${fmtDate(otherDay(report))}.` : ""}</p>}
       {(report.earlier_checks || []).map((c, i) => <CheckFacts key={i} v={c} label={`Check ${i + 1}`} />)}
       {v && <CheckFacts v={v} />}
       {!v && !editable && <EmptyState inline>Not verified.</EmptyState>}
@@ -473,7 +476,8 @@ export function WhoDidWhat({ report, today, brief = false }) {
   const rows = whoDidWhat(report, today).map((r) => (brief && !/^(Signed off|No fault found|Rejected) by/.test(r.step) ? { ...r, what: shortened(r.what.replace(/\n+/g, " · "), 120) } : r));
   const when = (r) => (
     <td className="fr-nowrap">
-      {r.on ? fmtDate(r.on) : r.due ? <span className={r.late ? "maint-overdue" : undefined}>due {fmtDate(r.due)}{r.late ? (phone ? <div>overdue</div> : " (overdue)") : ""}</span> : "—"}
+      {r.on ? (r.at && !phone ? fmtWhen(r.at) : fmtDate(r.on)) : r.due ? <span className={r.late ? "maint-overdue" : undefined}>due {fmtDate(r.due)}{r.late ? (phone ? <div>overdue</div> : " (overdue)") : ""}</span> : "—"}
+      {r.at && phone && <div className="text-muted sm">{fmtWhen(r.at).split(", ").at(-1)}</div>}
       {r.recorded && <div className="text-muted sm">recorded {fmtDate(r.recorded)}</div>}
     </td>
   );

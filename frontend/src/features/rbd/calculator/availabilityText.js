@@ -278,7 +278,8 @@ export function plainWhy(reason, over = null) {
 // work isn't known.
 export function crewWork(crews, unit) {
   if (!crews?.limited || !(crews.work > 0)) return null;
-  const per = unit ? ` a ${unitInText(unit).replace(/s$/, "")}` : "";
+  const one = unit ? unitInText(unit).replace(/s$/, "") : "";
+  const per = one ? ` ${/^hour/i.test(one) ? "an" : "a"} ${one}` : "";
   const work = formatNumber(crews.work, { sig: 3 });
   return {
     value: `${work} crew${Number(work) === 1 ? "" : "s"} kept busy`,

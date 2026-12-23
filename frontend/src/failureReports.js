@@ -179,6 +179,19 @@ export function repeatSentence(check, fmt = (d) => d, today = null) {
   return `${head}, ${same} of the same failure mode.${open}`;
 }
 
+// What was in a position on a day, from its fitments ([{from, to, end_reason, item}]): the item a report of a failure that day is
+// about, by the server's own rule (ops/failure_reports.py _item_fitted_on). On a day it was swapped
+// for a failure, the one that came out. No day: what's there now.
+export function itemOn(fitments, day) {
+  const there = (fitments || []).filter((f) => (day ? f.from <= day && (!f.to || f.to >= day) : !f.to))
+    .sort((a, b) => a.from.localeCompare(b.from));
+  return (there.find((f) => f.to && f.to === day && f.end_reason === "failure") || there.at(-1))?.item || null;
+}
+
+// The actions still open, out of how many there are: "2 of 3 actions still open", "1 action still open".
+export const stillOpen = (open, all = open) => (all > open ? `${formatCount(open)} of ${formatCount(all)} actions still open`
+  : `${formatCount(open)} ${open === 1 ? "action" : "actions"} still open`);
+
 // Why the report can't be closed now, in words (null: it can). The server's
 // own reasons come back in `can.reasons`; without a verification there's
 // nothing to sign off.
@@ -418,8 +431,8 @@ export function reportsCsv(list, unreported, today) {
   const head = ["Report", "What happened", "Position", "Item", "Serial", "Happened", "Reported", "Status", "Counts as a failure", "Failure mode",
     "Consequence", "With", "Open actions", "Signed off", "Days from report to sign-off", "Days open so far"];
   const rows = (list || []).map((r) => [r.label, r.title, (r.level?.length ? levelText(r.level) : r.position?.name) || "", r.item?.name || "", r.item?.serial || "",
-    r.occurred_on || "", r.filed_on || "", statusLabel(r.status), r.failure ? "Yes" : r.to_look_at ? "Not confirmed" : "No", r.failure_mode?.text || "",
-    r.consequence ? consequenceLabel(r.consequence) : "", r.with?.name || "", r.open_actions || 0, r.status === "closed" ? r.closed_on || "" : "",
+    r.occurred_on || "", r.filed_on || "", statusLabel(r.status), r.failure ? "Yes" : r.to_look_at && isOpen(r.status) ? "Not confirmed" : "No", r.failure_mode?.text || "",
+    r.consequence ? consequenceLabel(r.consequence) : "", (isOpen(r.status) && r.with?.name) || "", r.open_actions || 0, r.status === "closed" ? r.closed_on || "" : "",
     r.status === "closed" ? days(r.filed_on, r.closed_on) : "", isOpen(r.status) ? days(r.filed_on, today) : ""]);
   const others = (unreported || []).map((x) => ["No report", x.how ? x.how[0].toUpperCase() + x.how.slice(1) : "", [...(x.position?.path || []).map((p) => p.name), x.position?.name].filter(Boolean).join(" › "),
     x.item || "", x.serial || "", x.on || "", "", "", "Yes", x.failure_mode || "", "", "", "", "", "", ""]);

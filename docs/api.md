@@ -904,7 +904,8 @@ per record). Its **Use as a model…** is `POST /api/models/from-library`
 (`record_id`, a record or component id; `covariates`; `name?`: an exponential model under them, counted against the Free
 plan's saved models; `length_ft` is the old name of the pipe's length) and **Use as a prior…** on a dataset is `POST
 /api/models/fit-with-prior` (`dataset_id`, `time_column`, `censor_column`,
-`c_invert`, `unit`, `distribution`, `prior: {kind: library, record_id,
+`c_invert`, `c_map` (`-1` for a failure found at a check), `xl_column` and `xr_column` (last seen working
+and found failed), `unit`, `distribution`, `prior: {kind: library, record_id,
 covariates?, shape?}`, `save` with `name` to keep it).
 
 **A record's covariates.** Every input a record needs before it gives a rate is

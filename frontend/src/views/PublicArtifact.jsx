@@ -222,8 +222,9 @@ export function Body({ collection, a, framed = false, inApp = false }) {
         // link reads that first, and the probability plot (is it a good fit?) is a tab away.
         : <ResultView result={a.results} name={a.name} split={a.results?.split || null}
                       tab={framed && (a.results?.kind || "distribution") === "distribution" ? "calc" : undefined} />;
-      if (framed) return view;
-      // A model in a report: the same tabs, in a card of their own height.
+      // A model in a report: the same tabs, in a card of their own height. A chance per check has no
+      // tabs and is only as tall as its figures.
+      if (framed || a.results?.kind === "per_demand") return view;
       return <div className="mf-standalone">{view}</div>;
     }
     case "alt_models":
