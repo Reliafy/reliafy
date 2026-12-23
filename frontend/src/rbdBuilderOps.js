@@ -1,5 +1,6 @@
 // Pure helpers behind the RBD builder's toolbar and shortcuts (#299), kept
 // out of the component so they can be tested on their own.
+import { voteLabel } from "./rbdVotes.js";
 
 // The order blocks were clicked in, from React Flow's selection changes:
 // ``prev`` = {ids, ordered}, ``selected`` = the ids selected now. A block
@@ -489,12 +490,13 @@ export function connectTargets(nodes, edges, id) {
     .map((n) => ({ id: n.id, label: junctions.get(n.id) || blockName(n) }));
 }
 
-// A block's name as the builder shows it. A gate whose label is only the id the server stamped on
-// it ("k7") is unnamed.
+// A block's name as the builder shows it. A gate has one only when it was given (rbdVotes.voteLabel: never
+// the id stamped on it, "k7").
 export function blockName(n) {
   if (n.type === "output") return "Output";
   if (n.type === "input") return "Input";
-  if (n.data?.label && !(isGate(n) && n.data.label === n.id)) return n.data.label;
+  const own = isGate(n) ? voteLabel(n.id, n.data) : n.data?.label;
+  if (own) return own;
   if (isGate(n)) return isJunction(n) ? "Junction" : `Voting node (${n.data?.n ?? 1} of N)`;
   return n.id;
 }

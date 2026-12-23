@@ -324,10 +324,12 @@ async function seedNetworkRbd() {
     { id: "input", type: "input", position: { x: 0, y: 160 }, data: { label: "Plant" } },
     line("l1", "Line 1", 220, 40, 40), line("l2", "Line 2", 220, 280, 40), line("tie", "Tie line", 420, 160, 30),
     line("l3", "Line 3", 620, 40, 40), line("l4", "Line 4", 620, 280, 40),
+    { id: "north", type: "knode", position: { x: 492, y: 40 }, data: { label: "North", n: 1 } },
+    { id: "south", type: "knode", position: { x: 492, y: 280 }, data: { label: "South", n: 1 } },
     { id: "output", type: "output", position: { x: 840, y: 160 }, data: { label: "Town" } },
   ];
-  const links = [["input", "l1"], ["input", "l2"], ["l1", "tie"], ["l3", "tie"], ["tie", "l2"], ["tie", "l4"],
-                 ["l1", "l3"], ["l2", "l4"], ["l3", "output"], ["l4", "output"]];
+  const links = [["input", "l1"], ["l1", "north"], ["north", "l3"], ["l3", "output"], ["input", "l2"],
+                 ["l2", "south"], ["south", "l4"], ["l4", "output"], ["north", "tie"], ["tie", "south"]];
   const graph = {
     unit: "Years", network: { source: "input", target: "output" }, nodes,
     edges: links.map(([source, target], i) => ({ id: `n${i}`, source, target })),

@@ -14,12 +14,12 @@ import { useKeepOnScreen } from "./ToolbarMenu.jsx";
 const KIND_OPTIONS = [
   { value: "non", label: "Non-repairable", title: "Reliability over time: blocks fail and stay failed" },
   { value: "repairable", label: "Repairable", title: "Availability (uptime): every block also needs a repair time" },
-  { value: "network", label: "Network", title: "Connections work both ways: whether two points stay connected" },
+  { value: "network", label: "Network", title: "Connections work both ways: whether two points, or all of them, stay connected" },
 ];
 const KIND_HELP = {
   non: "Analyses reliability over time: a block that fails stays failed.",
   repairable: "Analyses availability (uptime): every block also needs a repair time.",
-  network: "Connections work both ways: analyses whether Input and Output stay connected.",
+  network: "Connections work both ways: analyses whether two points, or all of them, stay connected.",
 };
 
 // The diagram's own settings (its properties, not actions), in one popover off the toolbar:

@@ -6,13 +6,14 @@ import { STEP_Y, allInstant, bridgeEdges, clearSpot, setInstantRepair } from "..
 import { makeRepeat, markSeparate, originalId, promoteRepeats, turnIntoRepeat } from "../../../rbdRepeats.js";
 import { clampNote, clampVotes, inputCounts } from "../../../rbdVotes.js";
 import { markAllNeeded } from "../../../rbdWarnings.js";
-import { autoLayoutNodes } from "./autoLayout.js";
+import { arrangeNetwork } from "../../../api.js";
+import { autoLayoutNodes, isAutoLaid } from "./autoLayout.js";
 import { HORIZONTAL } from "./constants.js";
 
 // ``idRef`` and ``newId``: the id counter new blocks take theirs from (useDiagramState).
 export default function useBlockOps({
   nodes, edges, setNodes, setEdges, onNodesChange, onEdgesChange, getNodes, getEdges, repairable, idRef, newId,
-  fitWhenMeasured, setConnectHint,
+  fitWhenMeasured, setConnectHint, network = false, setMode,
 }) {
   // Wires removed below what a vote node needs: it's clamped to the inputs left, and the
   // flash says so (never silently). Wiring in never changes it.
@@ -53,11 +54,31 @@ export default function useBlockOps({
     setNodes((nds) => nds.map((nd) => (nd.id === id ? { ...nd, data: { ...nd.data, n } } : nd)));
   }, [setNodes]);
 
+  // A network is placed by what joins what (the server's rbd_network_layout), a block diagram in columns.
+  const arrangeAsNetwork = useCallback(async () => {
+    try {
+      const { positions } = await arrangeNetwork(getNodes(), getEdges());
+      setNodes((nds) => nds.map((n) => (positions[n.id] ? { ...n, position: positions[n.id] } : n)));
+      fitWhenMeasured();
+    } catch (e) {
+      setConnectHint(`The network wasn't rearranged: ${e.message}`);
+    }
+  }, [getNodes, getEdges, setNodes, fitWhenMeasured, setConnectHint]);
   const autoLayout = useCallback(() => {
+    if (network) {
+      arrangeAsNetwork();
+      return;
+    }
     setNodes((nds) => autoLayoutNodes(nds, edges));
     // Recenter/zoom once the new positions have been applied.
     fitWhenMeasured();
-  }, [setNodes, edges, fitWhenMeasured]);
+  }, [setNodes, edges, fitWhenMeasured, network, arrangeAsNetwork]);
+  // Made a network: one still in the columns it was placed in (an import, a new diagram) is placed as one.
+  // Blocks somebody moved stay where they are.
+  const changeKind = useCallback((kind) => {
+    setMode(kind);
+    if (kind === "network" && getNodes().length > 3 && isAutoLaid(getNodes(), getEdges())) arrangeAsNetwork();
+  }, [setMode, getNodes, getEdges, arrangeAsNetwork]);
 
   // Manually mark a node working/failed, or clear it (state = null).
   const setNodeState = useCallback(
@@ -227,7 +248,7 @@ export default function useBlockOps({
   );
 
   return {
-    onEdgesChangeVotes, makeRepeatOf, keepSeparate, keepAllNeeded, fixVote, autoLayout, setNodeState, addComponent,
+    onEdgesChangeVotes, makeRepeatOf, keepSeparate, keepAllNeeded, fixVote, autoLayout, changeKind, setNodeState, addComponent,
     makeKNode, makeBlock, dropBlock, addKNode, addBlock, cloneNode, repeatNode, handleNodesChange, deleteNode,
     deleteEdge, everyInstant, toggleAllInstant, groupNames,
   };

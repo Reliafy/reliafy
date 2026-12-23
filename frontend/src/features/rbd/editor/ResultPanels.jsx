@@ -33,6 +33,8 @@ export default function ResultPanels({
           graph={{ nodes: calcNodes, edges, unit: rbdUnit, repairable, ccf_groups: ccfGroups, ...costsField }}
           active={tab === "calc"}
           name={savedRbdName}
+          kept={tabKept}
+          onKeep={setTabKept}
           onNetworkChange={(n) => setMission((m) => ({ ...m, network: n }))}
           onBuild={toBuilder}
         />

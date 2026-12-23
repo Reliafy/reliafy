@@ -53,6 +53,7 @@
 /* --- The network panel ---------------------------------------------------- */
 .calc-controls.rbd-network-controls { justify-content: flex-start; gap: var(--space-3) var(--space-6); }
 .rbd-network-controls .sel-trigger { min-width: 150px; }
+.rbd-network-points { flex-basis: 100%; }
 .rbd-network .result-summary { margin-bottom: var(--space-3); }
 
 @media (max-width: 720px) {

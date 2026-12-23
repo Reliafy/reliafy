@@ -15,6 +15,13 @@ Needs a server on the same release.
   `failures` and `total_time` (and `stopped_at_failure`) in place of `params` for an exponential, and answers with
   the rate's exact 90% interval (chi-square). The model has bounds wherever it's used. `params` is now optional.
 
+- **Networks: every point, or several, staying connected** (server change): a diagram's `network` takes
+  `terminals`, `"all"` or a list of node ids, beside `source` and `target`: the chance that every one of them stays
+  connected to the others. The answer names them in `terminals`. Each block in its `importance` also has
+  `improvement` (how much the reliability would rise if it never failed) and `criticality`, and `cut_sets` lists the
+  smallest groups of blocks whose failing together parts the points. A network built or edited without positions is
+  laid out by what joins what.
+
 - **Comparing groups of units that entered late** (server change): `analyse compare_groups` takes `trunc_left`
   (inline) or `trunc_left_column`, the age each unit was first watched at, and counts it only from then on. From a
   dataset, the count and entry-age columns its reading names are now used unless others are given (`""` for none), so

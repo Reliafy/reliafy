@@ -239,6 +239,7 @@ export default function RbdHome() {
               <div className="lib-name">
                 <RowLink to={pathOf(r.id)}>{itemName(r)}</RowLink>
                 {r.shared_by && <Chip title={`Shared by ${r.shared_by}`}>Shared</Chip>}
+                {r.network && <Chip title="Its connections work both ways: whether points stay connected">Network</Chip>}
                 {r.mission && <Chip tone="accent" title="A mission's own RBD, built on its position (Assets › Explorer › Models, under the model it is flown on)">Mission</Chip>}
               </div>
               {r.mission && <div className="text-muted sm lib-mission wrap-anywhere">{missionRbdLine(r)}</div>}

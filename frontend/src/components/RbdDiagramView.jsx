@@ -3,6 +3,7 @@ import ReactFlow, { Background, Controls, ReactFlowProvider, getNodesBounds, use
 import "reactflow/dist/style.css";
 import { chipValue } from "../ccfModels.js";
 import { RBD_NODE_TYPES, RbdCcfContext, RbdCountedContext, RbdRepairableContext, RbdSafetyContext, RbdUnitContext } from "./RbdNodes.jsx";
+import { RBD_EDGE_TYPES } from "./NetworkLink.jsx";
 import { normalizeRbdGraph } from "../rbdGraph.js";
 import { countedUnits, isNetwork, undirectedEdges } from "../rbdMission.js";
 import { normalizeUnit } from "../unitConvert.js";
@@ -57,7 +58,7 @@ function Canvas({ graph, full, dim }) {
   // A network's links work both ways: no arrows (#160).
   const shown = useMemo(() => (isNetwork(graph) ? undirectedEdges(edges) : edges), [graph, edges]);
   return (
-    <ReactFlow ref={box} nodes={shownNodes} edges={shown} nodeTypes={RBD_NODE_TYPES} nodesDraggable={false} nodesConnectable={false}
+    <ReactFlow ref={box} nodes={shownNodes} edges={shown} nodeTypes={RBD_NODE_TYPES} edgeTypes={RBD_EDGE_TYPES} nodesDraggable={false} nodesConnectable={false}
                elementsSelectable={false} zoomOnDoubleClick={false} fitView fitViewOptions={FIT} minZoom={0.1}
                defaultMarkerColor="var(--border-control)" proOptions={{ hideAttribution: true }}>
       <Background gap={22} />

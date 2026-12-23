@@ -1,4 +1,4 @@
-"""Undirected networks: two-terminal reliability (#160).
+"""Undirected networks: whether two points, several or all of them stay connected (#160).
 
 Pipelines, power grids and communication links are undirected: what matters
 is whether two points (the terminals) stay connected by some path of working
@@ -14,7 +14,8 @@ canvas: a diagram with a ``"network"`` setting is read as a network::
 * each **connection** is a link that works both ways and never fails itself
   (its direction on the canvas is ignored);
 * the **terminals** are two of the diagram's nodes: Input and Output by
-  default (they never fail), or any two blocks;
+  default (they never fail), or any two blocks. ``"terminals"`` asks about more: a list of nodes, or
+  ``"all"`` for every point that never fails (Input, Output and each junction; the blocks are the lines);
 * a **junction** (a 1-of-n gate) is a point where lines meet: it never fails,
   so every line joined to it is connected to every other, one link each
   instead of a link between every pair of lines.
@@ -29,6 +30,7 @@ network and are refused in plain words, as is a repairable diagram.
 
 from __future__ import annotations
 
+from itertools import combinations
 from typing import Any, Callable, Optional
 
 import numpy as np
@@ -43,12 +45,19 @@ SIM_NETWORKS = 20_000
 SIM_SEED = 1
 #: Points on the reliability curve.
 GRID_POINTS = 120
+# The groups of blocks whose failing parts the points: looked for up to three together (two on a network of more
+# than PAIRS_FROM blocks, none past CUT_BLOCKS), and so many listed.
+CUT_BLOCKS, PAIRS_FROM, CUTS_LISTED = 80, 30, 20
 #: The prefix of the links' names (each connection is a link of its own).
 _LINK = "link~"
 
+#: ``terminals``: every point of the network that never fails.
+ALL = "all"
+FEW = "Choose at least two points that must stay connected."
+
 #: What every block-diagram analysis says of a network (they don't apply).
-NETWORK_ONLY = ("This diagram is a network (undirected links between two terminals): its result is the chance "
-                "its two terminals stay connected, which the builder's Calculator tab and analyse rbd give. "
+NETWORK_ONLY = ("This diagram is a network (undirected links): its result is the chance "
+                "its terminals stay connected, which the builder's Calculator tab and analyse rbd give. "
                 "Block-diagram analyses don't apply to it.")
 
 
@@ -64,8 +73,8 @@ def is_network(graph) -> bool:
 
 
 def parse_network(raw) -> dict:
-    """``{"source", "target"}`` (Input and Output by default). Raises
-    :class:`NetworkError`."""
+    """``{"source", "target"}`` (Input and Output by default), with ``"terminals"`` (``"all"`` or a list of
+    node ids) where more than two points must stay connected. Raises :class:`NetworkError`."""
     if raw is True:
         raw = {}
     if not isinstance(raw, dict):
@@ -80,7 +89,29 @@ def parse_network(raw) -> dict:
         out[key] = str(value).strip() or default
     if out["source"] == out["target"]:
         raise NetworkError("the network's two terminals must be two different nodes.")
+    many = raw.get("terminals")
+    if many is None or many == "":
+        return out
+    if many != ALL:
+        if not isinstance(many, (list, tuple)) or any(not isinstance(v, (str, int)) or isinstance(v, bool)
+                                                      for v in many):
+            raise NetworkError('network terminals must be "all" or a list of node ids.')
+        many = list(dict.fromkeys(str(v).strip() for v in many))
+    out["terminals"] = many
     return out
+
+
+def points(graph: dict, spec: dict) -> list[str]:
+    """The ids that must stay connected: the two terminals, the ones listed, or for ``"all"`` every junction
+    with Input and Output where they're wired in (both start on every diagram, so an unused one is left out)."""
+    many = spec.get("terminals")
+    if many is None:
+        return [spec["source"], spec["target"]]
+    if many != ALL:
+        return many
+    linked = {x for pair in _links(graph) for x in pair}
+    return [str(n.get("id")) for n in graph.get("nodes") or [] if isinstance(n, dict)
+            and (is_junction(n) or n.get("type") in ("input", "output") and str(n.get("id")) in linked)]
 
 
 def carry(graph: dict, out: dict) -> None:
@@ -119,12 +150,17 @@ def apply_set(graph: dict, op: dict) -> list[str]:
     except NetworkError as exc:
         raise GraphError(str(exc)) from None
     ids = {str(n.get("id")) for n in graph.get("nodes") or [] if isinstance(n, dict)}
-    for key in ("source", "target"):
-        if spec[key] not in ids:
-            raise GraphError(f"the network's terminal '{spec[key]}' isn't a node of the diagram.")
+    asked = spec.get("terminals")
+    if asked is not None and asked != ALL and len(asked) < 2:
+        raise GraphError(FEW)
+    for nid in ([spec["source"], spec["target"]] if asked is None else [] if asked == ALL else asked):
+        if nid not in ids:
+            raise GraphError(f"the network's terminal '{nid}' isn't a node of the diagram.")
     graph["network"] = spec
     kept = " (its phases are kept but don't apply to a network)" if graph.get("phases") else ""
-    return [f"read as an undirected network between {spec['source']} and {spec['target']}{kept}"]
+    who = (f"between {spec['source']} and {spec['target']}" if asked is None else
+           "whose points must all stay connected" if asked == ALL else f"joining {', '.join(asked)}")
+    return [f"read as an undirected network {who}{kept}"]
 
 
 def summary(graph: dict) -> str:
@@ -135,8 +171,13 @@ def summary(graph: dict) -> str:
     blocks = sum(1 for n in graph.get("nodes") or [] if isinstance(n, dict)
                  and n.get("type") not in ("input", "output"))
     links = len(_links(graph))
-    return (f"Network (undirected) between {labels.get(spec['source'], spec['source'])} and "
-            f"{labels.get(spec['target'], spec['target'])}: {blocks} block{'s' if blocks != 1 else ''}, "
+    ids = points(graph, spec)
+    if spec.get("terminals") is None:
+        who = " and ".join(str(labels.get(i, i)) for i in ids)
+    else:
+        names = ", ".join(str(labels.get(i, i)) for i in ids)
+        who = f"{'all ' if spec['terminals'] == ALL else ''}{len(ids)} points ({names})"
+    return (f"Network (undirected) between {who}: {blocks} block{'s' if blocks != 1 else ''}, "
             f"{links} link{'s' if links != 1 else ''}.")
 
 
@@ -188,8 +229,9 @@ def build_network(
     resolve_model=None,
     covariates: Optional[dict] = None,
 ):
-    """``(Network, terminals, labels, models, notes)``: RePyability's network
-    for the diagram, its terminals, each node's label and each block's model
+    """``(Network, setting, labels, models, notes)``: RePyability's network
+    for the diagram, its setting with ``"points"`` (the ids that must stay
+    connected), each node's label and each block's model
     by id, and notes on what was left out. Raises :class:`AnalysisError` in plain words."""
     from repyability import Network
     from repyability.rbd.helper_classes import PerfectReliability, PerfectUnreliability
@@ -245,39 +287,56 @@ def build_network(
         with ra.in_unit(graph.get("unit")):
             model, _ = ra._node_reliability(node, resolve_subsystem, set(), resolve_model, covariates)
         models[nid] = model
-    for key in ("source", "target"):
-        nid = spec[key]
+    two = spec.get("terminals") is None
+    ids = points(graph, spec)
+    for i, nid in enumerate(ids):
         if nid not in by_id:
-            raise AnalysisError(f"The network's {'first' if key == 'source' else 'second'} terminal ('{nid}') isn't "
-                                "in the diagram. Choose two of its nodes as the terminals.")
+            raise AnalysisError(f"The network's {'second' if i else 'first'} terminal ('{nid}') isn't in the "
+                                "diagram. Choose two of its nodes as the terminals." if two else
+                                "A point chosen to stay connected isn't in the diagram any more. Choose the points "
+                                "again.")
         if nid not in linked:
-            raise AnalysisError(f"The terminal “{labels.get(nid, nid)}” isn't connected to anything yet. Connect "
-                                "it into the network.")
+            raise AnalysisError(f"The {'terminal' if two else 'point'} “{labels.get(nid, nid)}” isn't connected to "
+                                "anything yet. Connect it into the network.")
     if not models and not links:
         raise AnalysisError("The network has no blocks yet. Add blocks and connect them between the terminals.")
+    if len(ids) < 2 and spec["terminals"] != ALL:
+        raise AnalysisError(FEW)
+    if len(ids) < 2:
+        raise AnalysisError("The network has no two points to keep connected yet. Add a junction where lines meet, "
+                            "and connect the lines to it.")
+    spec = {**spec, "points": ids}
     if unlinked:
         notes.append(f"Not connected to anything, so left out: {', '.join(unlinked)}.")
     link_models = {f"{_LINK}{i + 1}": (a, b, PerfectReliability) for i, (a, b) in enumerate(links)}
     try:
-        network = Network(link_models, spec["source"], spec["target"], nodes=models)
+        network = Network(link_models, terminals=ids, nodes=models)
     except ValueError as exc:
         raise AnalysisError(f"The network can't be built: {exc}") from None
     return network, spec, labels, models, notes
 
 
-def _reachable(network, spec) -> bool:
-    """Whether some path of links joins the terminals at all."""
+def _apart(network, ids, down=()) -> Optional[str]:
+    """The first terminal no path of links joins to the first of them (None when all are joined), with the
+    blocks in ``down`` failed."""
     adjacent: dict = {}
     for a, b in network.links.values():
         adjacent.setdefault(a, set()).add(b)
         adjacent.setdefault(b, set()).add(a)
-    seen, stack = {spec["source"]}, [spec["source"]]
+    if ids[0] in down:
+        return ids[0]
+    seen, stack = {ids[0], *down}, [ids[0]]
     while stack:
         for nxt in adjacent.get(stack.pop(), ()):
             if nxt not in seen:
                 seen.add(nxt)
                 stack.append(nxt)
-    return spec["target"] in seen
+    return next((i for i in ids if i not in seen or i in down), None)
+
+
+def _apart_words(labels: dict, ids: list, other: str) -> str:
+    return (f"No path of connections joins “{labels.get(ids[0])}” to “{labels.get(other)}” yet. Connect them "
+            "through the blocks.")
 
 
 def _clean(values) -> list:
@@ -302,9 +361,9 @@ def analyze_network(
     from backend.services import rbd_analysis as ra
 
     network, spec, labels, models, notes = build_network(graph, resolve_subsystem, resolve_model, covariates)
-    if not _reachable(network, spec):
-        raise AnalysisError(f"No path of connections joins “{labels.get(spec['source'])}” to "
-                            f"“{labels.get(spec['target'])}” yet. Connect them through the blocks.")
+    ids = spec["points"]
+    if (other := _apart(network, ids)) is not None:
+        raise AnalysisError(_apart_words(labels, ids, other))
     method = "exact"
     sim = {}
 
@@ -357,12 +416,16 @@ def analyze_network(
             for nid in models:
                 value = float(np.atleast_1d(measure.get(nid, 0.0))[0])
                 rel = float(np.atleast_1d(np.asarray(models[nid].sf(np.array([t_at])), dtype=float))[0])
+                gain = (abs(value) + 0.0) * float(np.atleast_1d(np.asarray(
+                    models[nid].ff(np.array([t_at])), dtype=float))[0])  # B × its chance of failing
                 importance.append({"id": nid, "label": labels.get(nid, nid), "birnbaum": abs(value) + 0.0,
-                                   "reliability": rel})
+                                   "reliability": rel, "improvement": gain,
+                                   "criticality": min(1.0, gain / (1.0 - r_at)) if r_at < 1.0 else None})
             importance.sort(key=lambda r: -r["birnbaum"])
         else:
             notes.append("The importance of each block needs the exact calculation, which is too large for this "
                          "network.")
+        cuts = _cut_sets(network, ids, models, labels) if method == "exact" else None
         at = None
         if at_times is not None and len(at_times):
             at_t = np.asarray([float(v) for v in at_times], dtype=float)
@@ -372,8 +435,9 @@ def analyze_network(
     out = {
         "unit": (graph.get("unit") or "").strip(),
         "method": method,
-        "source": {"id": spec["source"], "label": labels.get(spec["source"], spec["source"])},
-        "target": {"id": spec["target"], "label": labels.get(spec["target"], spec["target"])},
+        "source": {"id": ids[0], "label": labels.get(ids[0], ids[0])},
+        "target": {"id": ids[-1], "label": labels.get(ids[-1], ids[-1])},
+        "terminals": [{"id": i, "label": labels.get(i, i)} for i in ids],
         "t": t_at,
         "t_given": t_given,
         "reliability": r_at,
@@ -381,6 +445,7 @@ def analyze_network(
         "mttf": mttf,
         "curve": {"t": _clean(grid), "sf": _clean(curve)},
         "importance": importance,
+        **({"cut_sets": cuts} if cuts else {}),
         "n_blocks": len(models),
         "n_links": len(network.links),
         "notes": notes,
@@ -424,14 +489,36 @@ def validate(graph: dict, resolve_subsystem: Optional[Callable[[str], dict]] = N
     try:
         network, spec, labels, _, notes = build_network(graph, resolve_subsystem)
         warnings_.extend(notes)
-        if not _reachable(network, spec):
-            errors.append(f"No path of connections joins “{labels.get(spec['source'])}” to "
-                          f"“{labels.get(spec['target'])}” yet. Connect them through the blocks.")
+        if (other := _apart(network, spec["points"])) is not None:
+            errors.append(_apart_words(labels, spec["points"], other))
     except AnalysisError as exc:
         errors.append(client_message(exc))
     valid = not errors
     return {"valid": valid, "analytic": valid, "can_calculate": valid, "network": True,
             "errors": errors, "warnings": warnings_, "non_analytic_nodes": {}}
+
+
+def _cut_sets(network, ids: list, models: dict, labels: dict) -> Optional[dict]:
+    """The groups of blocks whose failing together parts the points, none of which can be left out, smallest
+    first: ``sets`` (up to ``CUTS_LISTED``), ``n`` how many there are and ``up_to`` the largest group looked
+    for. RePyability's own list also counts the connections drawn between blocks, which never fail. None on a
+    network with too many blocks, or one already parted by a block set to Failed."""
+    from repyability import PerfectReliability, PerfectUnreliability
+
+    down = {i for i, m in models.items() if m is PerfectUnreliability}
+    able = [i for i, m in models.items() if m is not PerfectUnreliability and m is not PerfectReliability]
+    if not able or len(able) > CUT_BLOCKS or _apart(network, ids, down) is not None:
+        return None
+    up_to = 3 if len(able) <= PAIRS_FROM else 2
+    found: list[frozenset] = []
+    for size in range(1, min(up_to, len(able)) + 1):
+        smaller = list(found)
+        for group in combinations(able, size):
+            chosen = frozenset(group)
+            if not any(s <= chosen for s in smaller) and _apart(network, ids, down | chosen) is not None:
+                found.append(chosen)
+    return {"sets": [[labels.get(i, i) for i in able if i in s] for s in found[:CUTS_LISTED]], "n": len(found),
+            "up_to": up_to}
 
 
 def agent_summary(result: dict) -> dict:
@@ -443,15 +530,17 @@ def agent_summary(result: dict) -> dict:
     out: dict[str, Any] = {
         "kind": "network",
         "method": result["method"],
-        "terminals": [result["source"]["label"], result["target"]["label"]],
+        "terminals": [p["label"] for p in result["terminals"]],
         "time": result["t"],
         "reliability": result["reliability"],
         "mean_time_to_disconnect": result.get("mttf"),
-        "importance": [{"id": r["id"], "label": r["label"], "birnbaum": r["birnbaum"]}
+        "importance": [{k: r[k] for k in ("id", "label", "birnbaum", "improvement", "criticality")}
                        for r in result.get("importance") or []],
         "curve": [{"t": ts[i], "reliability": sfs[i]} for i in range(0, len(ts), step)],
         "notes": list(result.get("notes") or []),
     }
+    if result.get("cut_sets"):
+        out["cut_sets"] = result["cut_sets"]
     if result.get("at"):
         out["reliability_at"] = [{"t": t, "reliability": r} for t, r in zip(result["at"]["t"], result["at"]["sf"])]
     if result.get("method_reason"):
@@ -462,7 +551,7 @@ def agent_summary(result: dict) -> dict:
 # ---------------------------------------------------------------------------
 # Download as Python
 # ---------------------------------------------------------------------------
-PYTHON_WHAT = ("the same network calculation as Reliafy: the chance that its two terminals stay connected, "
+PYTHON_WHAT = ("the same network calculation as Reliafy: the chance that its terminals stay connected, "
                "R(t), the mean time until they part, and each block's Birnbaum importance.")
 
 _NETWORK_MAIN = '''
@@ -515,7 +604,7 @@ def main():
         reliability = float(network.sf(t_rep, method="simulate",
                                        mc_samples=SIM_NETWORKS,
                                        seed=SIM_SEED)[0])
-    print(f"{LABELS[SOURCE]} to {LABELS[TARGET]}: "
+    print(f"{' to '.join(LABELS[i] for i in TERMINALS)}: "
           f"{'exact' if exact else 'simulated'}")
     print(f"  R({t_rep:,.6g}{unit}) = {reliability:.6f}")
 
@@ -645,14 +734,14 @@ def python_body(script, graph: dict, resolve_model, resolve_subsystem) -> str:
     out += [f"    {_lit(_LINK + str(i + 1))}: ({_lit(a)}, {_lit(b)}, PerfectReliability),"
             for i, (a, b) in enumerate(links)]
     out.append("}")
-    out.append(f"SOURCE = {_lit(spec['source'])}")
-    out.append(f"TARGET = {_lit(spec['target'])}")
+    out.append("# The points that must stay connected to each other.")
+    out.append(f"TERMINALS = [{', '.join(_lit(i) for i in points(graph, spec))}]")
     out.append("")
     if problems:
         out.append("# This diagram can't be analysed as a network (Reliafy refuses it too):")
         out.append(f"raise SystemExit({_lit(' '.join(problems))})")
         out.append("")
-    out.append("network = Network(LINKS, SOURCE, TARGET, nodes=NODES)")
+    out.append("network = Network(LINKS, terminals=TERMINALS, nodes=NODES)")
     out += ["", "", "# " + "-" * 75, "# The calculation", "# " + "-" * 75]
     out.append(f"UNIT = {_lit(script.unit)}")
     out.append(f"UNIT_TEXT = {_lit(unit_in_text(script.unit))}  # the unit in sentences")
@@ -721,6 +810,7 @@ def json_core(exporter, graph: dict) -> dict:
                   for i, (a, b) in enumerate(links)],
         "source": spec["source"],
         "target": spec["target"],
+        **({"terminals": points(graph, spec)} if spec.get("terminals") is not None else {}),
         "nodes": nodes,
     }
 

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { missionRbdLine, phasesCcfNote,
-  cleanPhases, missionFields, networkGap, phaseBlocks, reliabilityPercent, terminals, topBlocks,
+  cleanPhases, missionFields, networkGap, networkRows, phaseBlocks, reliabilityPercent, terminals, topBlocks,
   undirectedEdges, voteNodes,
 } from "./rbdMission.js";
 
@@ -64,7 +64,7 @@ test("a network link with no marker of its own doesn't pick up the default arrow
   for (const e of shown) {
     assert.equal(e.markerEnd, undefined, e.id);
     assert.equal(e.markerStart, undefined, e.id);
-    assert.equal(e.type, "smoothstep");
+    assert.equal(e.type, "link"); // drawn straight, by components/NetworkLink.jsx
   }
   assert.equal(shown[1].className, "rbd-link hot");
   assert.equal(shown[0].className, "rbd-link");
@@ -255,4 +255,38 @@ test("the phases pane says a common-cause group stops the mission before any pha
   assert.equal(phasesCcfNote([{ members: ["a"] }]), "");
   assert.match(phasesCcfNote([{ members: ["a", "b"] }]), /^This diagram has 1 common-cause group, .* while it's there; the phases are kept\.$/);
   assert.match(phasesCcfNote([{ members: ["a", "b"] }, { members: ["c", "d"] }]), /^This diagram has 2 common-cause groups, .* while they're there/);
+});
+
+test("a network asks about two points, every point or a chosen few", async () => {
+  const { askNetwork, askedPoints, connectedWords, networkPoints } = await import("./rbdMission.js");
+  const z = ["Z1", "Z2", "Z3"].map((id) => ({ id, type: "knode", data: { n: 1, label: id } }));
+  const lines = ["a", "b"].map((id) => ({ id, type: "component", data: { label: id } }));
+  const nodes = [{ id: "input", type: "input" }, { id: "output", type: "output" }, ...z, ...lines];
+  const edges = [["Z1", "a"], ["a", "Z2"], ["Z2", "b"], ["b", "Z3"]].map(([source, target]) => ({ source, target }));
+  const of = (network, more = {}) => ({ nodes, edges, network, ...more });
+  assert.deepEqual([{}, { terminals: "all" }, { terminals: ["Z1", "Z2"] }, { terminals: [] }].map((n) => askedPoints(of(n))), ["two", "all", "some", "some"]);
+  // Every junction, never a line, and Input and Output only once they're wired in.
+  assert.deepEqual(networkPoints(of({ terminals: "all" })), ["Z1", "Z2", "Z3"]);
+  assert.deepEqual(networkPoints(of({ terminals: "all" }, { edges: [...edges, { source: "input", target: "Z1" }] })), ["input", "Z1", "Z2", "Z3"]);
+  assert.deepEqual(networkPoints(of({ terminals: ["Z1", "gone", "Z3"] })), ["Z1", "Z3"]);
+  assert.equal(networkGap(of({ terminals: "all" })), null);
+  assert.equal(networkGap(of({ terminals: "all" }, { edges: edges.slice(0, 3) })), "not_connected");
+  assert.equal(networkGap(of({ terminals: ["Z1"] })), "few_points");
+  // Changing the question keeps From and To, and "some" starts from what was asked.
+  const two = { source: "Z1", target: "Z3" };
+  assert.deepEqual(askNetwork(of(two), "all"), { ...two, terminals: "all" });
+  assert.deepEqual(askNetwork(of({ ...two, terminals: "all" }), "some"), { ...two, terminals: ["Z1", "Z2", "Z3"] });
+  assert.deepEqual(askNetwork(of({ ...two, terminals: "all" }), "two"), two);
+  const { pointChoices, terminalOptions } = await import("./rbdMission.js");
+  assert.deepEqual(pointChoices(terminalOptions(nodes, edges), of({})).map((o) => o.value), ["Z1", "Z2", "Z3", "a", "b"]);
+  assert.equal(connectedWords(["A", "B"]), "A to B connected");
+  assert.equal(connectedWords(["Z1", "Z2", "Z3"]), "Z1, Z2 and Z3 all connected");
+  assert.equal(connectedWords("abcdefg".split("")), "all 7 points connected");
+});
+
+test("a network's blocks are listed by what each would add, and a server without gains keeps its order", () => {
+  const rows = [{ id: "ch", birnbaum: 0.067, improvement: 0.00329 }, { id: "ah", birnbaum: 0.05, improvement: 0.0034 }];
+  assert.deepEqual(networkRows(rows).map((r) => r.id), ["ah", "ch"]);
+  assert.deepEqual(networkRows(rows.map(({ id, birnbaum }) => ({ id, birnbaum }))).map((r) => r.id), ["ch", "ah"]);
+  assert.deepEqual(networkRows(null), []);
 });

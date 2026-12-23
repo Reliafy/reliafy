@@ -1,5 +1,6 @@
 // RBDs: every tab of every sample diagram, a calculation, and the importers
 // (BlockSim, Open-PSA, Galileo, Excel) through the RBDs page's Import button.
+import { autoLayoutNodes } from "../src/features/rbd/editor/autoLayout.js";
 import { existsSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test, expect, open, expectHealthy } from "./health.js";
@@ -333,6 +334,94 @@ test("a sample diagram fits a phone's canvas", async ({ page }) => {
     expect(l).toBeGreaterThanOrEqual(box.x - 2);
     expect(r).toBeLessThanOrEqual(box.x + box.width + 2);
   }
+});
+
+// Five substations on a ring with a tie line: two of them connected, all of them, and three of them.
+test("a network asks whether two points, every point or some of them stay connected", async ({ page, request, problems }) => {
+  const at = [[200, 40], [520, 0], [760, 140], [620, 320], [300, 320]];
+  const nodes = [
+    { id: "input", type: "input", position: { x: 0, y: 150 }, data: { label: "Input" } },
+    { id: "output", type: "output", position: { x: 900, y: 150 }, data: { label: "Output" } },
+    ...at.map(([x, y], i) => ({ id: `j${i + 1}`, type: "knode", position: { x, y }, data: { n: 1, k: 2, label: `Z${i + 1}` } })),
+  ];
+  const edges = [];
+  for (const [a, b, rate] of [[1, 2, 0.05], [2, 3, 0.05], [3, 4, 0.05], [4, 5, 0.05], [5, 1, 0.05], [1, 3, 0.08]]) {
+    const id = `line${a}${b}`;
+    nodes.push({ id, type: "component", position: { x: 100 * a, y: 60 * b }, data: { label: `Z${a}-Z${b}`,
+      model: { source: "params", distribution: "Exponential", distribution_id: "exponential", params: [{ name: "failure_rate", value: rate }] } } });
+    edges.push({ id: `${id}a`, source: `j${a}`, target: id }, { id: `${id}b`, source: id, target: `j${b}` });
+  }
+  const graph = { nodes, edges, unit: "Years", repairable: false, network: { source: "j1", target: "j4" } };
+  const saved = await (await request.post("/api/rbds", { data: { name: `Ring ${Date.now()}`, graph } })).json();
+  // Autosave on for this page, whatever the test beside it has just set for the shared user.
+  await page.route("**/api/me/editor-preferences", (route) => (route.request().method() === "GET"
+    ? route.fulfill({ json: { autosave: true } }) : route.continue()));
+  await open(page, `/systems/b/${saved.id}?tab=calc`);
+  const panel = page.locator(".rbd-network");
+  await panel.getByLabel("At t").fill("1");
+  await expect(panel).toContainText("99.47%");
+  await expect(panel).toContainText("Z1 to Z4 connected");
+  await choose(panel.getByRole("combobox", { name: "Stay connected" }), "all");
+  await expect(panel).toContainText("98.98%");
+  await expect(panel).toContainText("Z1, Z2, Z3, Z4 and Z5 all connected");
+  await choose(panel.getByRole("combobox", { name: "Stay connected" }), "some");
+  // Input and Output aren't wired in, so they aren't offered.
+  await expect(page.getByRole("checkbox", { name: "Input" })).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "Z3", exact: true }).uncheck();
+  await page.getByRole("checkbox", { name: "Z5", exact: true }).uncheck();
+  await expect(panel).toContainText("99.22%");
+  // What each line would add, and the groups that part them: the most to gain first.
+  await page.getByText("Importance and details").click();
+  await expect(panel.locator("tbody tr").first()).toContainText("Z");
+  await expect(panel.getByRole("columnheader", { name: /Points gained/ })).toBeVisible();
+  await expect(panel).toContainText("What parts them");
+  await expect(panel).toContainText("Nothing is repaired");
+  // The question and its time come back with the diagram, and the list says it's a network.
+  await expect.poll(async () => (await (await request.get(`/api/rbds/${saved.id}`)).json()).graph.tab_settings?.network?.t).toBe("1");
+  await open(page, `/systems/b/${saved.id}?tab=calc`);
+  await expect(panel.getByLabel("At t")).toHaveValue("1");
+  await expect(panel).toContainText("99.22%");
+  await page.setViewportSize({ width: 400, height: 860 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
+  await expectHealthy(page, problems, { label: "a network's points", chart: true });
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await open(page, "/systems");
+  await expect(page.getByRole("row", { name: new RegExp(saved.name) }).getByText("Network", { exact: true })).toBeVisible();
+});
+
+// Lines that work both ways are drawn straight between what they join; a diagram still in the columns an
+// import gave it is placed as a network when it's made one, and its points keep the sheet's names.
+test("an imported diagram made a network is drawn by what joins what", async ({ page, request }) => {
+  const line = (id, a, b) => [{ id, type: "component", data: { label: id, model: { source: "params", distribution: "Exponential", distribution_id: "exponential", params: [{ name: "failure_rate", value: 0.05 }] } } },
+    [{ source: a, target: id }, { source: id, target: b }]];
+  const lines = [["Z1-Z2", "Z1", "Z2"], ["Z2-Z3", "Z2", "Z3"], ["Z3-Z4", "Z3", "Z4"], ["Z4-Z1", "Z4", "Z1"]].map((l) => line(...l));
+  const graph = {
+    unit: "Years",
+    nodes: [{ id: "input", type: "input", data: { label: "Input" } }, { id: "output", type: "output", data: { label: "Output" } },
+      ...["Z1", "Z2", "Z3", "Z4"].map((id) => ({ id, type: "knode", data: { label: id, n: 1 } })), ...lines.map((l) => l[0])],
+    edges: [...lines.flatMap((l) => l[1]), { source: "input", target: "Z1" }, { source: "Z3", target: "output" }]
+      .map((e) => ({ ...e, id: `${e.source}>${e.target}` })),
+  };
+  graph.nodes = autoLayoutNodes(graph.nodes, graph.edges);
+  const saved = await (await request.post("/api/rbds", { data: { name: `Loop ${Date.now()}`, graph } })).json();
+  await open(page, `/systems/b/${saved.id}`);
+  await expect(page.locator(".rbd-junction-name", { hasText: "Z2" })).toBeVisible();
+  const at = (id) => page.locator(`.react-flow__node[data-id="${id}"]`).evaluate((n) => {
+    const [x, y] = n.style.transform.match(/-?[\d.]+/g).map(Number);
+    return [x + n.offsetWidth / 2, y + n.offsetHeight / 2];
+  });
+  const middle = async (id, a, b) => {
+    const [m, p, q] = [await at(id), await at(a), await at(b)];
+    return Math.hypot(m[0] - (p[0] + q[0]) / 2, m[1] - (p[1] + q[1]) / 2);
+  };
+  await page.getByRole("button", { name: /Diagram settings/ }).click();
+  await page.getByRole("radio", { name: "Network", exact: true }).click();
+  for (const [id, a, b] of [["Z1-Z2", "Z1", "Z2"], ["Z2-Z3", "Z2", "Z3"], ["Z3-Z4", "Z3", "Z4"], ["Z4-Z1", "Z4", "Z1"]]) {
+    await expect.poll(() => middle(id, a, b)).toBeLessThan(8);
+  }
+  const [ends, z1, m] = [await page.locator(".react-flow__edge.rbd-link path").first().getAttribute("d"), await at("Z1"), await at("Z1-Z2")];
+  expect(ends).toMatch(/^M [-\d.]+,[-\d.]+ L [-\d.]+,[-\d.]+$/);
+  expect(z1).not.toEqual(m);
 });
 
 // A new diagram built from the Add block menu alone is connected: the first

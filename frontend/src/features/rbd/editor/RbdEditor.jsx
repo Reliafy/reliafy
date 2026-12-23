@@ -10,6 +10,7 @@ import {
   RbdCcfContext, RbdCountedContext, RbdRenameContext, RbdRepairableContext, RbdUnitContext, RbdVoteFixContext, RbdModelNamesContext,
   RbdCalcDataContext, RbdSafetyContext,
 } from "../../../components/RbdNodes.jsx";
+import Button from "../../../components/ui/Button.jsx";
 import SegmentedControl from "../../../components/ui/SegmentedControl.jsx";
 import { cardClass } from "../../../components/ui/Card.jsx";
 import Tabs from "../../../components/ui/Tabs.jsx";
@@ -101,12 +102,12 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     loadGraph, applyGraph, restoreGraph, applyDesign,
   } = useDiagramState({ startsNew, fitWhenMeasured, setAutosaveHeld });
   const {
-    onEdgesChangeVotes, makeRepeatOf, keepSeparate, keepAllNeeded, fixVote, autoLayout, setNodeState, addComponent,
+    onEdgesChangeVotes, makeRepeatOf, keepSeparate, keepAllNeeded, fixVote, autoLayout, changeKind, setNodeState, addComponent,
     makeKNode, makeBlock, dropBlock, addKNode, addBlock, cloneNode, repeatNode, handleNodesChange, deleteNode,
     deleteEdge, everyInstant, toggleAllInstant, groupNames,
   } = useBlockOps({
     nodes, edges, setNodes, setEdges, onNodesChange, onEdgesChange, getNodes, getEdges, repairable, idRef, newId,
-    fitWhenMeasured, setConnectHint,
+    fitWhenMeasured, setConnectHint, network, setMode,
   });
   const {
     menu, setMenu, closeMenu, modal, setModal, modalNodeId, setModalNodeId, connectFrom, setConnectFrom,
@@ -249,7 +250,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         />
       }
       history={history} undo={undo} redo={redo} dirtySinceStep={dirtySinceStep} rbdUnit={rbdUnit} setRbdUnit={setRbdUnit}
-      repairable={repairable} network={network} setMode={setMode} policies={policies} setSafety={setSafety}
+      repairable={repairable} network={network} setMode={changeKind} policies={policies} setSafety={setSafety}
       setModal={setModal} diagramCosts={diagramCosts} planOpen={planOpen} togglePlan={togglePlan} ccfGroups={ccfGroups} ccfListOpen={ccfListOpen}
       setCcfListOpen={setCcfListOpen} labelFor={labelFor} editCcf={editCcf} removeCcf={removeCcf}
       connectHint={connectHint} setConnectHint={setConnectHint} full={full} savedRbdName={savedRbdName}
@@ -267,12 +268,19 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
                 options={TIME_UNITS} searchable={false}
                 onChange={setRbdUnit} />
         {/* Repairs decide what the diagram answers, and only Diagram settings said so (SYS-SIM-01). */}
-        {!network && (
+        {network ? (
+          <>
+            <span>A network: its connections work both ways.</span>
+            <Button variant="ghost" size="sm" onClick={() => setMode("non")}>Make it a block diagram</Button>
+          </>
+        ) : (
           <>
             <span>A block that fails</span>
             <SegmentedControl size="sm" label="A block that fails" value={repairable ? "repairable" : "non"} onChange={setMode}
                               options={[{ value: "non", label: "Stays failed", title: "Non-repairable: reliability over time" },
                                 { value: "repairable", label: "Is repaired", title: "Repairable: availability, with a repair time on each block" }]} />
+            <Button variant="ghost" size="sm" title="Lines or pipes that work both ways: whether points stay connected"
+                    onClick={() => changeKind("network")}>It&rsquo;s a network</Button>
           </>
         )}
         <span className="text-muted sm">Change either any time in Diagram settings.</span>

@@ -59,6 +59,7 @@ def _summary(rbd, ctx: AccessCtx) -> dict:
         "n_blocks": block_count(graph),
         "n_edges": len(graph.get("edges", [])),
         "repairable": bool(graph.get("repairable")),
+        "network": bool(graph.get("network")),
         "created_at": rbd.created_at.isoformat(),
         "updated_at": rbd.updated_at.isoformat(),
         "is_sample": samples_service.is_sample(rbd.owner_id),

@@ -15,6 +15,8 @@ export const TAB_DEFAULTS = Object.freeze({
     mixing: true,
     blocks: {}, // {nodeId: its row}
   }),
+  // A network's Calculator: the time its answer is read at ("": where it's about 90%).
+  network: freeze({ t: "" }),
   targets: freeze({
     t: "",
     method: null, // null: the first of the diagram's kind

@@ -6,7 +6,8 @@
 //              dormancy?: {blockId: 0–1}, start_probability?: {blockId: 0–1}, models?: {blockId: model},
 //              votes?: {knodeId: n}, values?: {covariate: value},
 //              block_values?: {blockId: {key: value}} }]
-//   network: { source, target }   (read as an undirected network between them)
+//   network: { source, target, terminals? }   (read as an undirected network between the two; terminals,
+//              "all" or a list of node ids, asks whether every point or those stay connected instead)
 //
 // Both ride with the graph wherever it goes (save, validate, analyse, the
 // assistant), exactly like the diagram's costs and policies.
@@ -70,7 +71,37 @@ export function terminals(graph) {
   return { source: n.source || "input", target: n.target || "output" };
 }
 
-// A network's connections drawn without arrows: a link works both ways.
+// Which points must stay connected: "two" (From and To), "all" (every point) or "some" (a chosen list).
+export function askedPoints(graph) {
+  const many = graph?.network?.terminals;
+  return many === "all" ? "all" : Array.isArray(many) ? "some" : "two";
+}
+
+// Their ids: the two terminals; the chosen ones still on the diagram; or every junction, with Input and
+// Output where they're wired in (both start on every diagram). The server's rule: rbd_network.points.
+export function networkPoints(graph) {
+  const nodes = (graph?.nodes || []).filter((n) => n && typeof n === "object");
+  const asked = askedPoints(graph);
+  if (asked === "some") return graph.network.terminals.filter((id) => nodes.some((n) => n.id === id));
+  if (asked === "two") return Object.values(terminals(graph));
+  const wired = new Set((graph.edges || []).flatMap((e) => [e?.source, e?.target]));
+  return nodes.filter((n) => isJunction(n) || (isIo(n) && wired.has(n.id))).map((n) => n.id);
+}
+
+// The network setting with another question asked: "some" starts from the points it was asked about.
+export function askNetwork(graph, asked) {
+  const two = terminals(graph);
+  return asked === "all" ? { ...two, terminals: "all" } : asked === "some" ? { ...two, terminals: networkPoints(graph) } : two;
+}
+
+// "Z1, Z2 and Z3 all connected": the points by name, or only how many when there are more than six.
+export function connectedWords(names) {
+  if (names.length === 2) return `${names[0]} to ${names[1]} connected`;
+  return names.length > 6 ? `all ${names.length} points connected` : `${names.slice(0, -1).join(", ")} and ${names.at(-1)} all connected`;
+}
+
+// A network's connections drawn straight from point to point, and without arrows: a link works both ways
+// (components/NetworkLink.jsx draws type "link").
 // Every edge gets markerEnd / markerStart set to undefined as its own keys,
 // not only the edges that carry an arrow: React Flow lays its
 // defaultEdgeOptions (which add the arrow) under each edge as
@@ -81,6 +112,7 @@ export function undirectedEdges(edges) {
     const cls = (e.className || "").split(/\s+/).filter(Boolean);
     return {
       ...e,
+      type: "link",
       markerEnd: undefined,
       markerStart: undefined,
       className: (cls.includes("rbd-link") ? cls : [...cls, "rbd-link"]).join(" "),
@@ -93,12 +125,13 @@ export const nodeLabel = (n) =>
   n?.data?.label || (n?.type === "input" ? "Input" : n?.type === "output" ? "Output" : n?.id);
 
 // What a network still needs before it can be analysed (null when ready):
-// "no_blocks" with nothing but Input and Output, "not_connected" when no path
-// of connections (either way) joins the two terminals.
+// "no_blocks" with nothing but Input and Output, "few_points" with fewer than two points to keep
+// connected, "not_connected" when no path of connections (either way) joins them.
 export function networkGap(graph) {
   const nodes = (graph?.nodes || []).filter((n) => n && typeof n === "object");
   if (!nodes.some((n) => !isIo(n))) return "no_blocks";
-  const { source, target } = terminals(graph);
+  const points = networkPoints(graph);
+  if (points.length < 2) return "few_points";
   const adj = new Map();
   for (const e of graph?.edges || []) {
     if (e?.source == null || e?.target == null) continue;
@@ -107,8 +140,8 @@ export function networkGap(graph) {
     adj.get(e.source).push(e.target);
     adj.get(e.target).push(e.source);
   }
-  const seen = new Set([source]);
-  const stack = [source];
+  const seen = new Set([points[0]]);
+  const stack = [points[0]];
   while (stack.length) {
     for (const next of adj.get(stack.pop()) || []) {
       if (!seen.has(next)) {
@@ -117,7 +150,7 @@ export function networkGap(graph) {
       }
     }
   }
-  return seen.has(target) ? null : "not_connected";
+  return points.every((id) => seen.has(id)) ? null : "not_connected";
 }
 
 // The nodes a terminal can be: Input, Output, every block and every junction (a point where lines
@@ -128,6 +161,15 @@ export function terminalOptions(nodes, edges = []) {
   return (nodes || [])
     .filter((n) => n && (n.type !== "knode" || isJunction(n)) && !n.data?.repeat_of)
     .map((n) => ({ value: n.id, label: junctions.get(n.id) || (n.type === "knode" ? blockName(n) : nodeLabel(n)) }));
+}
+
+// The boxes to tick for "Some points": the points first (junctions, Input and Output once they're wired in),
+// then the blocks, which are points of the network too where they stand for a station rather than a line.
+export function pointChoices(options, graph, chosen = []) {
+  const points = new Set(networkPoints({ ...graph, network: { terminals: "all" } }));
+  const io = new Set((graph.nodes || []).filter(isIo).map((n) => n.id));
+  return [...options.filter((o) => points.has(o.value)),
+    ...options.filter((o) => !points.has(o.value) && (!io.has(o.value) || chosen.includes(o.value)))];
 }
 
 // The blocks a phase can do without: every block but vote nodes and
@@ -317,6 +359,11 @@ export function reliabilityPercent(v) {
 
 // The blocks tied for the top importance (within a part in a million), for
 // "most important block": a symmetric network often has several.
+// A network's importance rows, the most to gain first (a server that gave no gains: as it sent them).
+export function networkRows(importance) {
+  return [...(importance || [])].sort((a, b) => (b.improvement ?? 0) - (a.improvement ?? 0));
+}
+
 export function topBlocks(importance) {
   const rows = (importance || []).filter((r) => r.birnbaum > 0);
   if (!rows.length) return [];

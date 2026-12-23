@@ -779,6 +779,7 @@ def _readme() -> list[list[str]]:
         ["From", "The upstream block (ID or name)."],
         ["To", "The downstream block (ID or name)."],
         ["", "Blocks with nothing feeding them connect from the diagram's input; blocks feeding nothing connect to its output."],
+        ["", "A network (lines that work both ways, joined at points)? Add each line as a block and each point as k-of-n with Required 1, connect each line to the two points it joins, import it, then choose Network under Diagram settings."],
         ["", "Single sheet instead? Add a Feeds column to Blocks listing the blocks each one feeds into (comma-separated)."],
         [""],
         ["Distributions and their parameter columns"],

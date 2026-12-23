@@ -5,6 +5,7 @@ import ReactFlow, { Background, Controls, MiniMap, Panel } from "reactflow";
 import "reactflow/dist/style.css";
 import RowMenu from "../../../components/RowMenu.jsx";
 import { ComponentNode, KNode, StructureNode } from "../../../components/RbdNodes.jsx";
+import { RBD_EDGE_TYPES } from "../../../components/NetworkLink.jsx";
 import { TipButton, TipText } from "../../../components/ui/Tip.jsx";
 import Button from "../../../components/ui/Button.jsx";
 import { undirectedEdges } from "../../../rbdMission.js";
@@ -43,6 +44,7 @@ export default function EditorCanvas({
         defaultMarkerColor="var(--border-control)"
         edges={flowEdges}
         nodeTypes={nodeTypes}
+        edgeTypes={RBD_EDGE_TYPES}
         onNodesChange={handleNodesChange}
         onEdgesChange={onEdgesChangeVotes}
         onSelectionChange={onSelectionChange}

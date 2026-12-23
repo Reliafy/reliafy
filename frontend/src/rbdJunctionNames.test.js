@@ -36,6 +36,9 @@ test("unnamed junctions get distinct labels naming the blocks wired to them, nev
   assert.equal(labels.get("k5"), "Junction 3, joining A-C, B-C, C-H");
   assert.equal(new Set(labels.values()).size, 3);
   for (const l of labels.values()) assert.doesNotMatch(l, /\bk\d+\b/);
+  // A sheet's own id ("Z5") is its name, though it equals the id.
+  assert.equal(blockName(junction("Z5", 0, 0, "Z5")), "Z5");
+  assert.equal(blockName(junction("A", 0, 0, "A")), "A");
   // A named junction keeps its own name and isn't renumbered.
   nodes[4].data.label = "A";
   const named = junctionLabels(nodes, edges);

@@ -54,6 +54,7 @@ import math
 from typing import Callable, Optional
 
 from backend.services import rbd_repeats
+from backend.services.rbd_network_layout import layout_network
 
 COL_GAP = 280
 ROW_GAP = 150
@@ -261,6 +262,12 @@ def gap_message(graph) -> Optional[str]:
     """The plain message for :func:`diagram_gap`, or None."""
     gap = diagram_gap(graph)
     return GAP_MESSAGES[gap] if gap else None
+
+
+def arrange(nodes: list[dict], edges: list[dict], network: bool = False) -> list[dict]:
+    """The nodes placed for reading: a block diagram left to right in columns, a network by what joins
+    what (:mod:`rbd_network_layout`)."""
+    return (layout_network(nodes, edges) if network else None) or layout_graph(nodes, edges)
 
 
 def layout_graph(nodes: list[dict], edges: list[dict]) -> list[dict]:
@@ -906,7 +913,7 @@ def normalize_graph(
     if positions is not None:
         placed = [{**n, "position": positions[n["id"]]} for n in nodes]
     else:
-        placed = layout_graph(nodes, edges)
+        placed = arrange(nodes, edges, network=bool(graph.get("network")))
     out = {"nodes": placed, "edges": edges, "unit": str(graph.get("unit") or "")}
     if graph.get("repairable"):
         out["repairable"] = True

@@ -309,6 +309,106 @@ def test_a_junction_can_be_a_terminal_of_a_network():
     assert out["source"]["id"] == "B" and out["target"]["id"] == "C"
 
 
+def _ring(**network):
+    """Five substations (junctions) on a ring of lines failing 0.05 times a year, with a chord Z1-Z3 at 0.08;
+    Input and Output are on the diagram but unused."""
+    lines = [(1, 2, 0.05), (2, 3, 0.05), (3, 4, 0.05), (4, 5, 0.05), (5, 1, 0.05), (1, 3, 0.08)]
+    nodes, edges = _io() + [_node(f"Z{i}", "knode", n=1, k=2) for i in range(1, 6)], []
+    for a, b, rate in lines:
+        nodes.append(_node(f"l{a}{b}", model=_exp(rate)))
+        edges += [_e(f"Z{a}", f"l{a}{b}"), _e(f"l{a}{b}", f"Z{b}")]
+    return {"nodes": nodes, "edges": edges, "unit": "Years", "network": network}
+
+
+def _all_joined(want) -> float:
+    """The chance ``want`` are all joined after a year: every one of the ring's 2**6 line states."""
+    import itertools
+    import math
+
+    lines = [(e["source"], f"Z{e['source'][2]}", 0.08 if e["source"] == "l13" else 0.05)
+             for e in _ring()["edges"] if e["source"].startswith("l")]
+    lines = [(f"Z{k[1]}", b, rate) for k, b, rate in lines]
+    total = 0.0
+    for up in itertools.product((True, False), repeat=len(lines)):
+        p, group = 1.0, {f"Z{i}": f"Z{i}" for i in range(1, 6)}
+        for (a, b, rate), ok in zip(lines, up):
+            p *= math.exp(-rate) if ok else 1 - math.exp(-rate)
+            if ok:
+                old, new = group[a], group[b]
+                group = {k: new if v == old else v for k, v in group.items()}
+        total += p if len({group[z] for z in want}) == 1 else 0.0
+    return total
+
+
+def test_a_network_asks_whether_every_point_or_several_stay_connected():
+    every = rbd_network.analyze_network(_ring(terminals="all"), t=1.0)
+    assert every["reliability"] == pytest.approx(_all_joined([f"Z{i}" for i in range(1, 6)]), abs=1e-12)
+    assert every["reliability"] == pytest.approx(0.98979, abs=5e-6)
+    # Every junction, and not the Input and Output nobody wired in.
+    assert [p["id"] for p in every["terminals"]] == ["Z1", "Z2", "Z3", "Z4", "Z5"]
+    three = rbd_network.analyze_network(_ring(terminals=["Z1", "Z4", "Z2"]), t=1.0)
+    assert three["reliability"] == pytest.approx(_all_joined(["Z1", "Z2", "Z4"]), abs=1e-12)
+    pair = rbd_network.analyze_network(_ring(source="Z1", target="Z4"), t=1.0)
+    assert pair["reliability"] == pytest.approx(0.9947, abs=5e-5)
+    assert pair["reliability"] == rbd_network.analyze_network(_ring(terminals=["Z1", "Z4"]), t=1.0)["reliability"]
+    assert every["reliability"] < three["reliability"] < pair["reliability"]
+    # What each line would add if it never failed, and its share of the times the points are parted.
+    direct = {r["id"]: r for r in every["importance"]}["l13"]
+    never = _ring(terminals="all")
+    for n in never["nodes"]:
+        if n["id"] == "l13":
+            n["data"]["state"] = "working"
+    sure = rbd_network.analyze_network(never, t=1.0)["reliability"]
+    assert direct["improvement"] == pytest.approx(sure - every["reliability"], abs=1e-12)
+    assert direct["criticality"] == pytest.approx(direct["improvement"] / (1 - every["reliability"]), rel=1e-9)
+    # The lines that part them by failing together, never the connections drawn between them: Z4 and Z5 hang
+    # on three lines in a row (3 pairs) and Z2 on two (1); one of each and Z1-Z3 are the threes.
+    by_size = [len(s) for s in every["cut_sets"]["sets"]]
+    assert by_size == [2] * 4 + [3] * 6 and every["cut_sets"]["n"] == 10
+    from repyability import Network
+
+    ends = {"L12": "Z1 Z2", "L23": "Z2 Z3", "L34": "Z3 Z4", "L45": "Z4 Z5", "L51": "Z5 Z1", "L13": "Z1 Z3"}
+    lines = Network({k: (*v.split(), PerfectReliability) for k, v in ends.items()}, terminals="all")
+    assert {frozenset(s) for s in every["cut_sets"]["sets"]} == lines.cut_sets()
+    assert every["mttf"] and len(every["importance"]) == 6
+
+
+def test_a_networks_points_are_checked_in_plain_words():
+    cut = _ring(terminals="all")
+    cut["edges"] = [e for e in cut["edges"] if "Z5" not in (e["source"], e["target"])]
+    with pytest.raises(AnalysisError, match="“Z5” isn't connected to anything yet"):
+        rbd_network.analyze_network(cut)
+    apart = _ring(terminals="all")
+    apart["edges"] = [e for e in apart["edges"] if e["target"] != "l45" and e["source"] != "l51"]
+    with pytest.raises(AnalysisError, match="No path of connections joins “Z1” to “Z5”"):
+        rbd_network.analyze_network(apart)
+    with pytest.raises(AnalysisError, match="isn't in the diagram any more. Choose the points again"):
+        rbd_network.analyze_network(_ring(terminals=["Z1", "Z2", "gone"]))
+    # One ticked so far still saves; it's the calculation that asks for a second.
+    one = rbd_graph.normalize_graph(_ring(terminals=["Z1"]))
+    with pytest.raises(AnalysisError, match="at least two points"):
+        rbd_network.analyze_network(one)
+    assert not rbd_network.validate(one)["valid"]
+    kept = rbd_graph.normalize_graph(_ring(terminals="all"))
+    assert kept["network"]["terminals"] == "all"
+    assert "all 5 points" in rbd_network.summary(kept)
+
+
+def test_every_point_connected_leaves_as_python_and_json_and_comes_back(tmp_path):
+    from backend.services import rbd_export, rbd_json
+    from backend.services.rbd_import import import_file
+
+    for asked in ("all", ["Z1", "Z4", "Z2"]):
+        graph = rbd_graph.normalize_graph(_ring(terminals=asked))
+        results, _ = _run(rbd_export.to_python(graph, "Ring"), tmp_path)
+        app = rbd_network.analyze_network(graph)
+        assert results["reliability"] == pytest.approx(app["reliability"], abs=1e-10)
+        assert results["mean"] == pytest.approx(app["mttf"], rel=1e-9)
+        text = rbd_json.to_json(rbd_json.to_document(graph, "Ring"))
+        assert json.loads(text)["terminals"] == ([f"Z{i}" for i in range(1, 6)] if asked == "all" else asked)
+        assert rbd_graph.normalize_graph(import_file(text.encode(), "x.json")[0].graph)["network"] == graph["network"]
+
+
 def test_a_vote_node_in_a_network_is_named_as_the_user_sees_it():
     graph = _bridge(nodes=_bridge()["nodes"] + [_node("k3", "knode", n=2, k=2)],
                     edges=_bridge()["edges"] + [_e("a", "k3"), _e("k3", "output")])
@@ -453,6 +553,15 @@ def test_mcp_create_and_analyze_a_network(env):
     edited = _ok(_call(env.token[MCP_A], "change", {"action": "rbd_edit", "rbd_id": out["id"], "ops": [
         {"op": "set", "network": {"source": "a", "target": "e"}}]}))
     assert "between a and e" in " ".join(edited["applied"])
+    ring = _compact(_ring())
+    made = _ok(_call(env.token[MCP_A], "change", {"action": "rbd_create", "name": "Ring", "unit": "Years",
+        "nodes": ring["nodes"], "edges": ring["edges"], "network": {"terminals": "all"}}))
+    every = _ok(_call(env.token[MCP_A], "analyse", {"action": "rbd", "rbd_id": made["id"], "times": [1]}))
+    assert every["reliability_at"][0]["reliability"] == pytest.approx(0.98979, abs=5e-6)
+    assert every["terminals"] == ["Z1", "Z2", "Z3", "Z4", "Z5"]
+    some = _ok(_call(env.token[MCP_A], "change", {"action": "rbd_edit", "rbd_id": made["id"], "ops": [
+        {"op": "set", "network": {"terminals": ["Z1", "Z2", "Z4"]}}]}))
+    assert "joining Z1, Z2, Z4" in " ".join(some["applied"])
     assert "network" in _err(_call(env.token[MCP_A], "change", {"action": "rbd_create",
         "name": "x", "nodes": compact["nodes"], "edges": compact["edges"], "repairable": True,
         "network": {}}))

@@ -109,7 +109,7 @@ export default function useCanvasMenu({
         ...(t === "series" || t === "parallel" ? [{ id: "node-count", label: "Set count (n)…",
           onSelect: () => { setCountCtx({ nodeId: id, kind: node?.type, label: node?.data.label, n: node?.data.n ?? 2 }); setModal("count"); } },
           splitItem(id, node)] : []),
-        ...(t === "knode" ? [{ id: "node-vote", label: "Edit vote (MooN)",
+        ...(t === "knode" && !network ? [{ id: "node-vote", label: "Edit vote (MooN)",
           onSelect: () => { setKnodeCtx({ mode: "edit", nodeId: id, n: node?.data.n ?? 1, inputs: inputCounts(getEdges())[id] || 0, label: node?.data.label || "" }); setModal("knode"); } }] : []),
         ...(t === "standby" ? [{ id: "node-standby", label: "Edit standby", onSelect: () => { setStandbyCtx({ nodeId: id, ...node?.data }); setModal("standby"); } }] : []),
         ...(t === "loadshare" ? [{ id: "node-loadshare", label: "Edit load-sharing", onSelect: () => { setLoadshareCtx({ nodeId: id, ...node?.data }); setModal("loadshare"); } }] : []),
