@@ -777,7 +777,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
           </>
         ) : (
           <span className="text-muted m-0">
-            {dataFull ? "Choose Saved data to continue" : source === "paste" ? "Paste your values to continue" : "Upload a CSV or Excel file to continue"}
+            {dataFull ? "Choose Saved data to continue" : source === "paste" ? (pasted.trim() ? "Use these values, above, to continue" : "Paste your values to continue") : "Upload a CSV or Excel file to continue"}
           </span>
         )}
       </>
