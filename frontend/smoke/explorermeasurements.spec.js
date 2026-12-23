@@ -321,7 +321,9 @@ test.describe("a device in another time zone", () => {
     expect([utc(-60000), utc(0)]).toContain(await at.inputValue());
     // Day first whatever the browser's language (the shared date field): "22 Nov 2026".
     await expect(form.getByLabel("Read on")).toHaveValue(/^\d{1,2} [A-Z][a-z]{2} \d{4}$/);
-    await expect(form).toContainText("on this workspace's clock (UTC), not this device's");
+    // No time zone set: said here, with this device's one click away.
+    await expect(form).toContainText("Dates here follow UTC");
+    await expect(form.getByRole("button", { name: "Use Pacific/Kiritimati" })).toBeVisible();
     await form.getByLabel(/^Reading/).fill("7.4");
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/reading-form-400.png` });
     await form.getByRole("button", { name: "Save", exact: true }).click();
@@ -331,5 +333,21 @@ test.describe("a device in another time zone", () => {
     expect(point.readings[0].precision).toBe("minute");
     expect(await sideways(page)).toBeLessThanOrEqual(400);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/reading-saved-400.png` });
+  });
+
+  test("the reading form sets the workspace's time zone in one click, and its time follows", async ({ page }) => {
+    // The setting is the whole workspace's and other tests read it: answered here, never saved.
+    await page.route("**/api/me/time-zone", async (route) => (route.request().method() === "GET" ? route.fallback()
+      : route.fulfill({ json: { time_zone: "Pacific/Kiritimati" } })));
+    const tag = `y${Date.now()}`;
+    const p = await plant(page.request, tag);
+    await open(page, `/asset-register/explorer?arrange=positions&sel=${p.pump.id}&tab=measurements&point=${p.point.id}`);
+    await page.getByRole("button", { name: "Record a reading…" }).click();
+    const form = page.getByRole("dialog");
+    await form.getByRole("button", { name: "Use Pacific/Kiritimati" }).click();
+    const at = form.getByLabel("At, Pacific/Kiritimati time (clear it if not known)");
+    const there = (ms) => new Date(Date.now() + 14 * 3600e3 + ms).toISOString().slice(11, 16);
+    await expect.poll(async () => [there(-60000), there(0)].includes(await at.inputValue())).toBe(true);
+    await expect(form.getByRole("button", { name: "Use Pacific/Kiritimati" })).toHaveCount(0);
   });
 });
