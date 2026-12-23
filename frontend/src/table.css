@@ -187,3 +187,7 @@ button.link.lib-name:is(:hover, :focus-visible):not(:disabled) { color: var(--ac
 
 /* A wide table scrolls inside its card on a phone, not the page. */
 .table-scroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+/* The same under its older name, and positioned, so screen-reader-only labels (absolutely
+   positioned) stay inside it instead of widening the page. Here, not in Maintenance.css: the
+   model pages use it too, and don't load that sheet. */
+.maint-scroll { max-width: 100%; overflow-x: auto; position: relative; }
