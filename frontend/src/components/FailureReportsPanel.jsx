@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { getDesignRollup, getMaintenanceTree, listFailureReports, listUnreportedFailures } from "../api.js";
 import {
   ALL_STATUSES, CONSEQUENCES, DEFAULT_FILTERS, DESIGN_FILTERS, SORTS, STATUS_CHIPS, builtItemChoices, builtItemPlace, consequenceShort,
-  countsSentence, filtering, isOpen, levelText, openFor, positionsInScope, positionsWithin, queryParams, reportsCsv, scopeOf, statusLabel, unreportedText,
+  countsSentence, filtering, filtersOn, isOpen, levelText, openFor, positionsInScope, positionsWithin, queryParams, reportsCsv, scopeOf, statusLabel, unreportedText,
 } from "../failureReports.js";
 import { closingText, positionPath, shortPath } from "../reportHandover.js";
 import { isDesignRow } from "../explorerTabs.js";
@@ -23,6 +23,7 @@ import { DateInput } from "./ui/DateTimeInput.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Select } from "./ui/Controls.jsx";
 import { formatCount } from "../format.js";
+import usePhone from "../usePhone.js";
 import ListSearch from "./ListSearch.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import LoadFailed from "./LoadFailed.jsx";
@@ -170,6 +171,9 @@ export default function FailureReportsPanel({ row, display, today, version, repo
   const askedStatus = useRef(choiceAsk("status", STATUS_CHIPS.map((c) => c.id)));
   const [filters, setFilters] = useState(() => (askedStatus.current ? { ...defaults, status: askedStatus.current } : defaults));
   const [q, setQ] = useState("");
+  // On a phone the search, the pick-lists and the dates took the screen above a single report: a button opens them.
+  const phone = usePhone();
+  const [showFilters, setShowFilters] = useState(false);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -417,43 +421,52 @@ export default function FailureReportsPanel({ row, display, today, version, repo
           {designAdd}
         </div>
       </div>
-      <p className="fr-counts text-muted sm">{data ? [countsSentence(counts, data.scope, { kind: row.type, notFailures: data.not_failures }), closingText(data.closing), unreportedText(unreported?.total)].filter(Boolean).join(" · ") : " "}</p>
+      <p className="fr-counts text-muted sm">{data ? [countsSentence(counts, data.scope, { kind: row.type, notFailures: data.not_failures, undecided: data.undecided }), closingText(data.closing), unreportedText(unreported?.total)].filter(Boolean).join(" · ") : " "}</p>
       {!none && (
       <div className="stack">
-        <div className="fr-chips cluster items-stretch gap-1-5" role="group" aria-label="Stage">
-          {/* A stage nothing is at isn't offered: nine chips, most of them 0, hid the ones that matter. */}
-          {STATUS_CHIPS.filter((c) => ["open", "all", filters.status].includes(c.id) || !data || chipCount(c.id) > 0).map((c) => {
-            const on = filters.status === c.id;
-            return (
-              <button key={c.id} type="button" className={`chip ${on ? "chip-accent" : "chip-neutral"}`} aria-pressed={on}
-                      onClick={() => set("status", c.id)}>
-                {c.label}{data ? <span className="fr-chip-n">{chipCount(c.id)}</span> : null}
-              </button>
-            );
-          })}
-        </div>
-        <div className="fr-controls cluster gap-1-5">
-          <ListSearch value={q} onChange={setQ} placeholder="Search reports" label="Search failure reports" className="fr-search" />
-          <Select value={filters.consequence} aria-label="Consequence" onChange={(e) => set("consequence", e.target.value)}>
-            <option value="">Any consequence</option>
-            {CONSEQUENCES.filter((c) => c.id).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-          </Select>
-          <Select value={filters.failure_mode_id} aria-label="Failure mode" onChange={(e) => set("failure_mode_id", e.target.value)}>
-            <option value="">Any failure mode</option>
-            {[...modes.entries()].sort((a, b) => a[1].localeCompare(b[1])).map(([id, text]) => <option key={id} value={id}>{text}</option>)}
-          </Select>
-          <Select value={filters.sort} aria-label="Order" onChange={(e) => set("sort", e.target.value)}>
-            {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-          </Select>
-          <span className="fr-dates cluster gap-1-5">
-            <label className="fr-date"><span>Since</span><DateInput value={filters.since} max={filters.until || undefined} onChange={(e) => set("since", e.target.value)} /></label>
-            <label className="fr-date"><span>Until</span><DateInput value={filters.until} min={filters.since || undefined} onChange={(e) => set("until", e.target.value)} /></label>
-          </span>
-          {filters.part_id && (
-            <button type="button" className="chip chip-accent" aria-label={`Part ${partLabel}: clear`}
-                    onClick={() => { set("part_id", ""); setPartLabel(""); }}>Part: {partLabel || "chosen"} ✕</button>
+        <div className="cluster justify-between">
+          <div className="fr-chips cluster items-stretch gap-1-5" role="group" aria-label="Stage">
+            {/* A stage nothing is at isn't offered: nine chips, most of them 0, hid the ones that matter. */}
+            {STATUS_CHIPS.filter((c) => ["open", "all", filters.status].includes(c.id) || !data || chipCount(c.id) > 0).map((c) => {
+              const on = filters.status === c.id;
+              return (
+                <button key={c.id} type="button" className={`chip ${on ? "chip-accent" : "chip-neutral"}`} aria-pressed={on}
+                        onClick={() => set("status", c.id)}>
+                  {c.label}{data ? <span className="fr-chip-n">{chipCount(c.id)}</span> : null}
+                </button>
+              );
+            })}
+          </div>
+          {phone && (
+            <Button variant="secondary" size="sm" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
+              Search and filter{filtersOn(filters, q, defaults) ? ` (${filtersOn(filters, q, defaults)} on)` : ""}
+            </Button>
           )}
         </div>
+        {(!phone || showFilters) && (
+          <div className="fr-controls cluster gap-1-5">
+            <ListSearch value={q} onChange={setQ} placeholder="Search reports" label="Search failure reports" className="fr-search" />
+            <Select value={filters.consequence} aria-label="Consequence" onChange={(e) => set("consequence", e.target.value)}>
+              <option value="">Any consequence</option>
+              {CONSEQUENCES.filter((c) => c.id).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+            </Select>
+            <Select value={filters.failure_mode_id} aria-label="Failure mode" onChange={(e) => set("failure_mode_id", e.target.value)}>
+              <option value="">Any failure mode</option>
+              {[...modes.entries()].sort((a, b) => a[1].localeCompare(b[1])).map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+            </Select>
+            <Select value={filters.sort} aria-label="Order" onChange={(e) => set("sort", e.target.value)}>
+              {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+            </Select>
+            <span className="fr-dates cluster gap-1-5">
+              <label className="fr-date"><span>Since</span><DateInput value={filters.since} max={filters.until || undefined} onChange={(e) => set("since", e.target.value)} /></label>
+              <label className="fr-date"><span>Until</span><DateInput value={filters.until} min={filters.since || undefined} onChange={(e) => set("until", e.target.value)} /></label>
+            </span>
+            {filters.part_id && (
+              <button type="button" className="chip chip-accent" aria-label={`Part ${partLabel}: clear`}
+                      onClick={() => { set("part_id", ""); setPartLabel(""); }}>Part: {partLabel || "chosen"} ✕</button>
+            )}
+          </div>
+        )}
         {saveError && <InlineError error={saveError} />}
       </div>
       )}

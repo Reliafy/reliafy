@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   CONSEQUENCES, DEFAULT_FILTERS, DESIGN_FILTERS, OPEN_STATUSES, STATUSES, STATUS_CHIPS, canMoveTo, closeBlock, consequenceLabel,
-  consequenceShort, countsSentence, defaultFoundBy, filtering, fmtWhen, historyRows, isOpen, itemOn, itemText, levelText, nextStatus,
+  consequenceShort, countsSentence, defaultFoundBy, filtering, filtersOn, fmtWhen, historyRows, isOpen, itemOn, itemText, levelText, nextStatus,
   builtItemChoices, builtItemPlace, reportsCsv, lifeDataText, positionsInScope, positionsWithin, ALL_STATUSES, queryParams, repeatSentence, reportLink, scopeOf, signOffText, statusLabel, actionWhoText, openFor, unreportedText,
 } from "./failureReports.js";
 import { buildDisplay } from "./assetTree.js";
@@ -274,6 +274,16 @@ test("the list's count says how many aren't failures", () => {
   const counts = { open: 2, investigating: 2, closed: 3 };
   assert.equal(countsSentence(counts, { positions: 1 }, { notFailures: 1 }), "2 open · 5 in all (1 not a failure), at this position");
   assert.equal(countsSentence(counts, { positions: 1 }, { notFailures: 2 }), "2 open · 5 in all (2 not failures), at this position");
+  // Something to look at hasn't been decided yet: it isn't called "not a failure" until it has.
+  assert.equal(countsSentence({ open: 1, reported: 1 }, { positions: 1 }, { notFailures: 1, undecided: 1 }), "1 open · 1 in all (1 to look at), at this position");
+  assert.equal(countsSentence(counts, { positions: 1 }, { notFailures: 3, undecided: 1 }), "2 open · 5 in all (1 to look at, 2 not failures), at this position");
+});
+
+test("how many of the list's controls are in force, for the button they fold behind", () => {
+  assert.equal(filtersOn(DEFAULT_FILTERS), 0);
+  assert.equal(filtersOn({ ...DEFAULT_FILTERS, status: "all" }), 0); // the chips show it
+  assert.equal(filtersOn({ ...DEFAULT_FILTERS, since: "2026-01-01", sort: "oldest" }, " seal "), 3);
+  assert.equal(filtersOn(DESIGN_FILTERS, "", DESIGN_FILTERS), 0);
 });
 
 test("the list as a sheet: how long each took, and the failures nobody reported under it", () => {

@@ -170,7 +170,14 @@ def test_the_list_says_how_many_arent_failures_and_times_only_the_failures(m):  
     m.verify_failure_report(failed, "worked", verified_on="2026-02-01")
     m.set_failure_report_status(failed, "closed", "")
     got = m.failure_reports(status="all")
-    assert got["not_failures"] == 1 and got["closing"]["closed"] == 1
+    assert got["not_failures"] == 1 and got["undecided"] == 0 and got["closing"]["closed"] == 1
+    # Something to look at isn't decided until somebody closes it, one way or the other.
+    look = m.file_failure_report(ids["fan"], "Hums", to_look_at=True)["id"]
+    got = m.failure_reports(status="all")
+    assert (got["not_failures"], got["undecided"]) == (2, 1)
+    m.set_failure_report_status(look, "closed", "The guard was loose")
+    got = m.failure_reports(status="all")
+    assert (got["not_failures"], got["undecided"]) == (2, 0)
     by = {r["title"]: r for r in got["reports"]}
     assert by["Seal leaking"]["failure"] is True and by["Seal leaking"]["closed_on"] == m.today()
     assert by["Rattle"]["failure"] is False and by["Rattle"]["closed_on"] is None
