@@ -52,6 +52,19 @@ test("operations: a duty at the site is inherited below, overridden and cleared"
   await expectHealthy(page, problems);
 });
 
+test("another tab opens with the operating plan still open beside the table", async ({ page, request, problems }) => {
+  const pump = await (await request.post(`${M}/positions`, { data: { name: `Tab pump ${Date.now()}` } })).json();
+  const tab = (name) => page.getByRole("tab", { name, exact: true });
+  for (const to of ["Monitoring", "Summary"]) {
+    await open(page, `/asset-register/explorer?arrange=positions&root=${pump.id}&sel=${pump.id}&tab=operations&plan=${pump.id}`);
+    await expect(page.getByRole("region", { name: "Operations" })).toBeVisible();
+    await tab(to).click(); // it used to come straight back to Operations
+    await expect(tab(to)).toHaveAttribute("aria-selected", "true");
+    await expect(page).not.toHaveURL(/plan=|tab=operations/);
+  }
+  await expectHealthy(page, problems);
+});
+
 test("operations at phone width: each row says where its duty comes from", async ({ page, request, problems }) => {
   await page.setViewportSize({ width: 400, height: 800 });
   const tag = `opsp${Date.now()}`;
