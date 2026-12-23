@@ -598,6 +598,9 @@ PACKAGES: Table = {
     "add_task": ("package_id task_id", "visit_rule every_nth suppresses", "A task into it (one package each; any on "
                  "its asset: it lives where its tasks meet)."),
     "remove_task": ("package_id task_id", "", "Take a task out: it's raised on its own again."),
+    "accept_limit": ("package_id task_id", "reason accept", """Accept, with a reason, that the package visits a
+        task later than its own interval or second limit allows (own_limit on get.package); accept false takes it
+        back. No date moves. Guide topic plan."""),
     "pause": ("package_id reason", "until full_visit", """Pause it until a date (back by itself then; none:
         open-ended, flagged). Its tasks are held and its open work order frozen."""),
     "resume": ("package_id", "full_visit", "Resume it now, or acknowledge one back by itself."),

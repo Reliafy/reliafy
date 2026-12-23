@@ -25,7 +25,8 @@ def maintenance_overview(ctx: Context) -> dict[str, Any]:
     hierarchy, each with what's fitted, its task count, next due date and open work orders, and
     status and inside: overdue, open work and alarms on it and everything below it),
     tasks due in the next 30 days, open work orders, critical_spares (critical spares below the
-    minimum their position keeps on hand), time_zone (IANA name; null = UTC, unset) and today (the
+    minimum their position keeps on hand), package_limits (tasks a package visits later than their own
+    limits allow, not accepted yet), time_zone (IANA name; null = UTC, unset) and today (the
     workspace's: a date left out anywhere defaults to it). Start here; use the ids with
     maintenance get.… and the other maintenance tools.
 
@@ -43,7 +44,7 @@ def maintenance_overview(ctx: Context) -> dict[str, Any]:
         due, wos = (m.due_tasks(30), m.work_orders("open")) if on else ([], [])
         return {"summary": summary(m), "time_zone": m.time_zone, "today": m.today(), "tree": m.tree(),
                 "due": due, "open_work_orders": wos, "late": m.late_counts(wos, due),
-                "critical_spares": m.critical_spares_short()}
+                "critical_spares": m.critical_spares_short(), "package_limits": m.package_limit_alerts()}
     return run(read)
 
 # "graph" is a topic only for the people who may run graph queries: listed

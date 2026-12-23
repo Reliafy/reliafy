@@ -528,6 +528,7 @@ class PackageVisitOps:
                          "overdue": view["overdue"], "owed": self._owed(task),
                          "overdue_before_package": view.get("overdue_before_package"),
                          "left_off": view.get("left_off"),
+                         "own_limit": view.get("own_limit"), "visited_often": view.get("visited_often"),
                          "open_work_order": view["open_work_order"]})
         for row in rows:
             row["suppresses"] = [{"id": sid, "name": names.get(sid) or (self.s.node(self.org, sid) or {}).get("name")}

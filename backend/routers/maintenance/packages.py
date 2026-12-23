@@ -309,6 +309,16 @@ def remove_package_task(package_id: str, task_id: str, m: Maintenance = Depends(
     return _run(m.remove_package_task, package_id, task_id)
 
 
+@router.post("/packages/{package_id}/tasks/{task_id}/accept-limit")
+def accept_task_limit(package_id: str, task_id: str, body: dict = Body(...),
+                      m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Accept, with a reason, that the package visits a task later than the task's own interval or second
+    limit allows (its own_limit): {reason}. {accept: false} takes it back. No date moves; it stands until
+    the task's interval or the package's changes. Also over MCP and the CLI: maintenance
+    packages.accept_limit."""
+    return _run(m.accept_task_limit, package_id, task_id, body.get("reason"), body.get("accept", True) is not False)
+
+
 @router.post("/packages/{package_id}/{change}")
 def change_package(package_id: str, change: str, body: dict = Body(default={}),
                    m: Maintenance = Depends(maintenance_write)) -> JSONResponse:

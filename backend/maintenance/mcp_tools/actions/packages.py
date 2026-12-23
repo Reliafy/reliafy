@@ -49,7 +49,7 @@ def maintenance_packages(
         tolerance: Annotated[float | None, Field(ge=0, description=(
             "How long after a visit's date it's still on time (Saturday, Sunday still fine: 1 day)."))] = None,
         tolerance_unit: Annotated[Literal["days", "hours"] | None, Field(description=(
-            "days (default; enforced) or hours (kept, not yet enforced)."))] = None,
+            "days (default), or hours on a package by operating hours: late by its counter's readings."))] = None,
         trade: str | None = None, notes: str | None = None, tasks: PackageTasks = None,
         task_id: str | None = None, visit_rule: Literal["every", "nth"] | None = None,
         every_nth: Annotated[int | None, Field(ge=2, le=100)] = None,
@@ -74,7 +74,9 @@ def maintenance_packages(
             "set_overlap: days early a visit may be brought forward (the late side is tolerance)."))] = None,
         when_covered: Annotated[Literal["restart", "keep", "by_timing"] | None, Field(description=(
             "set_overlap: its clock after a covered or moved visit; by_timing: fixed dates keep, the rest "
-            "restart."))] = None) -> dict[str, Any]:
+            "restart."))] = None,
+        accept: Annotated[bool | None, Field(description=(
+            "accept_limit: false takes back an acceptance (default true, with a reason)."))] = None) -> dict[str, Any]:
     """Work packages: tasks done together on one visit (the weekly check), raising one work order per
     visit, with layers adding lines on some visits (the first Saturday of the month). How-to: maintenance
     guide topic plan (making them) and run (their work orders)."""
@@ -104,6 +106,8 @@ def maintenance_packages(
         return run(m.add_package_task, package_id, task_id, visit_rule, every_nth, suppresses)
     if action == "remove_task":
         return run(m.remove_package_task, package_id, task_id)
+    if action == "accept_limit":
+        return run(m.accept_task_limit, package_id, task_id, reason or "", accept is not False)
     if action == "pause":
         return run(m.pause_package, package_id, reason or "", until, full_visit)
     if action == "resume":

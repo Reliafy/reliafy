@@ -298,6 +298,7 @@ POST /api/maintenance/positions/{position_id}/operating-plan/end
 POST /api/maintenance/{kind}/{target_id}/back-in-service
 POST /api/maintenance/packages/{package_id}/tasks
 DELETE /api/maintenance/packages/{package_id}/tasks/{task_id}
+POST /api/maintenance/packages/{package_id}/tasks/{task_id}/accept-limit
 POST /api/maintenance/packages/{package_id}/{change}
 POST /api/maintenance/photos
 GET /api/maintenance/photos/{photo_id}

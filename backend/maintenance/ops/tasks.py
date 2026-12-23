@@ -432,6 +432,9 @@ class TaskOps:
         out["next_due"], out["overdue"], left = self._with_left_off(task, entry, out["next_due"], out["overdue"])
         if left:
             out["left_off"] = left
+        if entry:
+            # Its own limits, a check on the package's visits (package_limits.py).
+            out |= self._package_check(task, entry, limits)
         # On something out of service: not due (nor late) until it's back.
         held = subject and not task.get("retired") and self._out_of_service_on(subject["id"], self.today())
         if held:
