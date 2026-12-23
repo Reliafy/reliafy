@@ -17,8 +17,8 @@ system being down. Reliafy then gives you:
 - the service and proof-test intervals that cost least, chosen together;
 - the change that saves the most, under **What to improve**.
 
-This guide uses a cooling-water train: a controller, two pumps in parallel
-and a heat exchanger. The pumps wear out and are replaced every 1,500 hours.
+This guide uses a sawmill: a log loader, two saws in parallel and a drying
+kiln. The saws wear out and are replaced every 1,500 hours.
 Lost production costs 2,000 an hour. Costs are in whatever currency you use.
 
 ## 1. Plan the maintenance and put the costs on the blocks
@@ -73,7 +73,7 @@ system is up) and the **Purchase price**. A per-failure cost can be a
 **range**. The dialog's **Maintenance** section sums up the block's plan, and
 **Edit in the plan** saves the block and opens the plan on it.
 
-![A pump's costs, with its maintenance summed up](/guides/img/costs-01-block.png)
+![A saw's costs, with its maintenance summed up](/guides/img/costs-01-block.png)
 
 ## 2. Price the downtime
 
@@ -106,22 +106,22 @@ under **Details**, in **Cost of ownership**.
 
 ![Cost of ownership: the running cost, the total over 10 years, and each block's share](/guides/img/costs-03-ownership.png)
 
-For the train:
+For the sawmill:
 
-- The **Running cost** is **7.99 an hour**, exact.
+- The **Running cost** is **7.99 an hour**, calculated rather than simulated.
 - Over 87,600 hours (10 years) at 7% a year, the **Total cost** is
-  **620,984** from new, including the **Purchase** of 110,000. The table
+  **620,989** from new, including the **Purchase** of 110,000. The table
   repeats it for 5 and 20 years and for ever.
 - The bars split the running cost: lost production 43%, parts 27%,
   scheduled replacement 23% and repairs 7%.
-- The block table shows the trap. The pumps make up 44% of the cost each but
-  only 2% of the downtime. The heat exchanger is 82% of the downtime but only
+- The block table shows the trap. The saws make up 44% of the cost each but
+  only 2% of the downtime. The kiln is 82% of the downtime but only
   9% of the cost. The block that stops the plant isn't the one that costs
   the money.
 
 **Planned vs unplanned** above it splits the unavailability and the running
 cost. Here 98.9% of the downtime comes from failures. Of the 7.99 an hour,
-1.89 is planned (the pumps' replacements and the lost production while they
+1.89 is planned (the saws' replacements and the lost production while they
 happen) and 6.10 is unplanned (repairs, parts and the lost production from
 failures). The system's downtime counts as unplanned when it would still be
 down with every block in planned work counted as up, and as planned
@@ -135,7 +135,7 @@ stoppage has no exact value with scheduled maintenance, so only a simulation
 gives that one; the split is exact where its tag says so.
 
 **What the plan buys** compares the diagram with the same one run to
-failure. The pumps' replacements avoid about **4.7 failures a year**. System
+failure. The saws' replacements avoid about **4.7 failures a year**. System
 failures drop from 0.73 to 0.69 a year, and the running cost from 8.22 to
 7.99 an hour. These are exact long-run figures. Where a diagram has none
 (limited crews with planned work, imperfect repair), it says so instead.
@@ -195,7 +195,7 @@ gets that right.
 
 ![The chosen replacement ages: 1,823 hours instead of 1,500](/guides/img/costs-04-intervals.png)
 
-For the pumps, the cheapest age is **1,823 hours** rather than 1,500. The
+For the saws, the cheapest age is **1,823 hours** rather than 1,500. The
 running cost falls from 7.99 to 7.92 an hour, and the availability barely
 moves. When the chosen intervals match the ones drawn, the result reads
 "Chosen intervals: as drawn" with the running cost.
@@ -231,8 +231,8 @@ then ranks them by what that step gains.
 - **Set limits…** says how far a lever can go: a repair time that can't fall
   below 4 hours, say.
 
-Ranked by cost, a 10% longer life for the heat exchanger saves most: 0.29
-an hour. Next is its repair time, then the pumps' lives, which save money
+Ranked by cost, a 10% longer life for the kiln saves most: 0.29
+an hour. Next is its repair time, then the saws' lives, which save money
 in parts but gain almost no availability.
 
 The other tabs ask other questions of the same diagram. **Over time** shows

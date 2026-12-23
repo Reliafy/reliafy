@@ -352,20 +352,20 @@ const rbdOut = (x) => ({ id: "output", type: "output", position: { x, y: 160 }, 
 const rbdEdges = (pairs) => pairs.map(([source, target]) => ({ id: `e-${source}-${target}`, source, target }));
 
 async function seedDesignRbds() {
-  // A cooling-water train: a controller, a pair of duty pumps, a heat exchanger.
-  const train = {
+  // A greenhouse's ventilation: a power supply, a pair of extract fans, the louvres' motor.
+  const greenhouse = {
     unit: "Hours",
     nodes: [rbdIn,
-      rbdBlock("ctl", "Controller", 220, 160, { model: rbdW(6000, 1.2) }),
-      { id: "pumps", type: "parallel", position: { x: 440, y: 160 },
-        data: { label: "Cooling pumps", n: 2, model: rbdW(2000, 1.6) } },
-      rbdBlock("hx", "Heat exchanger", 660, 160, { model: rbdW(9000, 2.2) }),
+      rbdBlock("psu", "Power supply", 220, 160, { model: rbdW(26000, 1.1) }),
+      { id: "fans", type: "parallel", position: { x: 440, y: 160 },
+        data: { label: "Extract fans", n: 2, model: rbdW(7000, 1.5) } },
+      rbdBlock("louvre", "Louvre motor", 660, 160, { model: rbdW(12000, 2) }),
       rbdOut(880)],
-    edges: rbdEdges([["input", "ctl"], ["ctl", "pumps"], ["pumps", "hx"], ["hx", "output"]]),
+    edges: rbdEdges([["input", "psu"], ["psu", "fans"], ["fans", "louvre"], ["louvre", "output"]]),
   };
-  // The same train repairable, priced and maintained: the pumps wear out and
+  // A sawmill, repairable, priced and maintained: the saws wear out and
   // are replaced by age; lost production costs 2,000 an hour.
-  const pump = (id, label, y) => rbdBlock(id, label, 440, y, {
+  const saw = (id, label, y) => rbdBlock(id, label, 440, y, {
     model: rbdW(2000, 2.5), repair: rbdLN(2.5, 0.5),
     costs: { repair: 800, replace: 3000, acquisition: 25000 },
     preventive: { policy: "age", interval: 1500, duration: 4, cost: 2000 },
@@ -373,13 +373,13 @@ async function seedDesignRbds() {
   const repairable = {
     unit: "Hours", repairable: true,
     nodes: [rbdIn,
-      rbdBlock("ctl", "Controller", 220, 160, { model: rbdE(20000), repair: rbdLN(1.5, 0.6),
+      rbdBlock("loader", "Log loader", 220, 160, { model: rbdE(20000), repair: rbdLN(1.5, 0.6),
                                                costs: { repair: 500, replace: 2000 } }),
-      pump("pa", "Pump A", 80), pump("pb", "Pump B", 240),
-      rbdBlock("hx", "Heat exchanger", 660, 160, { model: rbdE(40000), repair: rbdLN(3.9, 0.5),
+      saw("sa", "Saw A", 80), saw("sb", "Saw B", 240),
+      rbdBlock("kiln", "Drying kiln", 660, 160, { model: rbdE(40000), repair: rbdLN(3.9, 0.5),
                                                    costs: { repair: 4000, replace: 12000, acquisition: 60000 } }),
       rbdOut(880)],
-    edges: rbdEdges([["input", "ctl"], ["ctl", "pa"], ["ctl", "pb"], ["pa", "hx"], ["pb", "hx"], ["hx", "output"]]),
+    edges: rbdEdges([["input", "loader"], ["loader", "sa"], ["loader", "sb"], ["sa", "kiln"], ["sb", "kiln"], ["kiln", "output"]]),
     costs: { downtime_rate: 2000, horizon: 87600, discount_rate: 7 },
   };
   // A flight in three phases: both hydraulic pumps to take off and land, one
@@ -416,8 +416,8 @@ async function seedDesignRbds() {
   };
   const save = async (name, graph) => (await api("/rbds", { name, graph })).id;
   return {
-    train: await save("Cooling-water train", train),
-    repairable: await save("Cooling-water train (repairable)", repairable),
+    greenhouse: await save("Greenhouse ventilation", greenhouse),
+    repairable: await save("Sawmill", repairable),
     flight: await save("Flight in three phases", flight),
     solar: await save("Solar farm export", solar),
   };
@@ -578,7 +578,7 @@ async function calculate(page) {
   await page.locator(".rbd-tabs .tab", { hasText: /^Calculator$/ }).click();
   await wait(500);
   await page.getByRole("button", { name: /^Calculate$/ }).click();
-  await page.getByRole("button", { name: /^Recalculate$/ }).waitFor({ timeout: 60000 });
+  await page.locator(".rbd-calc :is(.rbd-avail, .stat)").first().waitFor({ timeout: 60000 });
   await wait(2500);
 }
 // The model page's Calculator tab.
@@ -946,7 +946,7 @@ async function main() {
         await choose(first.locator(".sel-trigger"), "age");
         await first.locator("input[type=number]").fill("3000");
         await page.getByRole("button", { name: /^Calculate$/ }).click();
-        await page.getByRole("button", { name: /^Recalculate$/ }).waitFor({ timeout: 60000 });
+        await page.locator(".rbd-calc :is(.rbd-avail, .stat)").first().waitFor({ timeout: 60000 });
         await wait(2500);
         await scrollTo(page.locator(".rbd-asof-panel"), 120);
       } },
@@ -1017,10 +1017,12 @@ async function main() {
         await page.getByText(/stay connected\s+for/).first().waitFor({ timeout: 30000 }); await wait(2000);
       } },
     // --- Targets and design (rbd-targets-and-design) ---
-    { file: "targets-01-allocate.png", url: `/systems/b/${fx.design?.train}`, settle: 1600,
+    { file: "targets-01-allocate.png", url: `/systems/b/${fx.design?.greenhouse}`, settle: 1600,
       async act(page) {
         await rbdTab(page, "Targets");
-        await page.getByLabel("Mission time (hours)").fill("500");
+        const targets = page.locator(".rbd-targets");
+        await targets.getByLabel(/^Target reliability/).fill("97");
+        await targets.getByLabel("Mission time (hours)").fill("2000");
         await page.getByRole("button", { name: /^Allocate$/ }).click();
         await page.locator(".rbd-targets-result").waitFor({ timeout: 30000 }); await wait(800);
       } },
@@ -1031,13 +1033,15 @@ async function main() {
         await page.locator(".rbd-targets-result").waitFor({ timeout: 30000 }); await wait(800);
         await scrollTo(page.locator(".rbd-targets-result"), 260);
       } },
-    { file: "targets-03-design.png", url: `/systems/b/${fx.design?.train}`, settle: 1600,
+    { file: "targets-03-design.png", url: `/systems/b/${fx.design?.greenhouse}`, settle: 1600,
       async act(page) {
         await rbdTab(page, "Design");
-        await page.getByLabel("Mission time (hours)").fill("500");
+        const design = page.locator(".rbd-design");
+        await design.getByLabel("Mission time (hours)").fill("2000");
         await press(page, "Cheapest to reach a target"); await wait(300);
+        await design.getByLabel(/^Target reliability/).fill("97");
         const costs = page.locator(".rbd-design-grid tbody tr input.rbd-design-num:not(.sm)");
-        for (const [i, v] of ["4000", "6000", "15000"].entries()) await costs.nth(i).fill(v);
+        for (const [i, v] of ["250", "900", "400"].entries()) await costs.nth(i).fill(v);
         await page.getByRole("button", { name: /^Find design$/ }).click();
         await page.locator(".rbd-design-result").waitFor({ timeout: 60000 }); await wait(1500);
         await scrollTo(page.locator(".rbd-design-result"), 120);
@@ -1093,8 +1097,8 @@ async function main() {
       } },
     { file: "costs-01-block.png", url: `/systems/b/${fx.design?.repairable}`, settle: 1600,
       async act(page) {
-        await page.locator(".rbd-comp", { hasText: "Pump A" }).dblclick(); await wait(1000);
-        await page.locator(".modal summary", { hasText: /^Costs/ }).first().evaluate((el) => el.scrollIntoView({ block: "center" }));
+        await page.locator(".rbd-comp", { hasText: "Saw A" }).dblclick(); await wait(1000);
+        await page.locator(".modal").getByRole("button", { name: /^Costs/ }).first().evaluate((el) => el.scrollIntoView({ block: "center" }));
         await wait(500);
       } },
     { file: "costs-02-diagram.png", url: `/systems/b/${fx.design?.repairable}`, settle: 1600,
@@ -1102,7 +1106,7 @@ async function main() {
     { file: "costs-03-ownership.png", url: `/systems/b/${fx.design?.repairable}`, settle: 1400,
       async act(page) {
         await calculate(page);
-        await page.locator("summary", { hasText: /^Details$/ }).last().click(); await wait(1500);
+        await page.getByRole("button", { name: /^Details/ }).last().click(); await wait(1500);
         await scrollTo(page.locator(".ds-section-h", { hasText: "Cost of ownership" }), 40);
       } },
     { file: "costs-04-intervals.png", url: `/systems/b/${fx.design?.repairable}`, settle: 1600,
