@@ -365,7 +365,7 @@ test("Recent lists maintenance packages and tasks changed or opened, newest firs
 
 test("Recent puts a record opened since at the top, and What changed leaves out one's own new items it lists", async () => {
   const { forgetPages, forgetRecord, notePage, pagesOpened } = await import("./recentOpened.js");
-  const { changeRows, homeChangeRows } = await import("./changes.js");
+  const { changeRows, homeChangeRows, leftOutText } = await import("./changes.js");
   const { recentGroup } = await import("./globalSearch.js");
   // As localStorage: its keys are its own properties.
   const storage = Object.create({ getItem(k) { return this[k] ?? null; }, setItem(k, v) { this[k] = v; }, removeItem(k) { delete this[k]; } });
@@ -384,6 +384,13 @@ test("Recent puts a record opened since at the top, and What changed leaves out 
     { collection: "rbds", id: "r1", type: "RBD", name: "Skid rev B", url: "/systems/b/r1", by: "Ana" }] });
   assert.deepEqual(homeChangeRows(news, rows.map((r) => r.url)).map((r) => r.name), ["Skid rev B"]);
   assert.equal(homeChangeRows(news).length, 2);
+  // "2 items were added" over a list of one: the line under it says where the other is.
+  const two = { counts: { new: 2 }, new: [{}, {}] };
+  const home = homeChangeRows(news, rows.map((r) => r.url));
+  assert.equal(leftOutText(two, news, home, 1), "Not listed here: 1 new item that Recent shows.");
+  assert.equal(leftOutText(two, news, news, 2), "");
+  assert.equal(leftOutText(two, news, [], 0), "Recent shows them.");
+  assert.equal(leftOutText({ counts: { new: 60 }, new: Array(50) }, Array(50), Array(48), 4), "Not listed here: 54 more changes and 2 new items that Recent shows.");
 
   // The search box, before anything is typed: not the page on screen.
   const [group] = recentGroup(pagesOpened("personal", storage), "/data/d1", () => "RBDs");
