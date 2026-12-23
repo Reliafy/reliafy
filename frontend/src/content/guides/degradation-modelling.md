@@ -97,7 +97,8 @@ life to plan with; the shaded band on the reliability curve is two-sided 90%.
 A reading can move away from the threshold: a wall that reads thicker at a later
 survey. The form lists those readings under **Readings to check**, each with the
 one it goes against. Tick one to leave it out of this fit. The model says how many
-were left out, and which; the dataset keeps them all.
+were left out, and which; the dataset keeps them all. An item needs readings at two
+times for a path, so with only two of them neither can be left out.
 
 B10 is for a new pad, one with no readings yet. The pads you've read have their
 own times on the **Data** tab, and they can all be later than B10.

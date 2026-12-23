@@ -214,10 +214,10 @@ def fit(
         # the one shape two readings can give, rather than a failure of the default choice.
         times = {str(u): len(np.unique(x[i == u])) for u in np.unique(i)}
         fewest = min(times.values())
-        if path == "best" and fewest < 2:
+        if fewest < 2:
             alone = [u for u, n in times.items() if n < 2]
             more = f" and {len(alone) - 6} more" if len(alone) > 6 else ""
-            raise FitError(f"A path needs readings at two times or more. With only one: "
+            raise FitError(f"A path needs an item's readings at two times or more. With only one: "
                            f"{', '.join(alone[:6])}{more}.") from None
         if path != "best" or not 2 <= fewest <= _FEW_READINGS:
             raise
@@ -355,7 +355,8 @@ def readings_check(df: pd.DataFrame, mapping: dict, direction: str | None = None
     can't be told), and the ones that move away from it. ``moving_away`` are the fewest readings to take
     out of each item for the rest to keep heading one way, each with the kept one before it (or after, for
     an item's first): ``[{item, time, value, near_time, near_value}]``, with ``n_moving_away`` their count
-    (the list is empty above ``_LISTED_AWAY``)."""
+    (the list is empty above ``_LISTED_AWAY``). One marked ``needed: True`` can't be left out: the item would
+    have readings at one time left, and no path."""
     x, y, i = build_inputs(df, mapping)
     items = [(u, np.argsort(x[i == u], kind="stable")) for u in np.unique(i)]
     ends = [np.sign(y[i == u][o][-1] - y[i == u][o][0]) for u, o in items]
@@ -371,10 +372,11 @@ def readings_check(df: pd.DataFrame, mapping: dict, direction: str | None = None
             count += int(np.sum(np.diff(level) < 0))
             continue
         kept = _heading_run(level)
+        needed = {"needed": True} if len(np.unique(ux[kept])) < 2 else {}
         for k in sorted(set(range(level.size)) - set(kept)):
             near = max((j for j in kept if j < k), default=min(kept))
             away.append({"item": str(u), "time": float(ux[k]), "value": float(uy[k]),
-                         "near_time": float(ux[near]), "near_value": float(uy[near])})
+                         "near_time": float(ux[near]), "near_value": float(uy[near]), **needed})
             count += 1
     return {"direction": direction, "n_items": len(items), "n_readings": int(x.size), "n_moving_away": count,
             "moving_away": away if count <= _LISTED_AWAY else []}

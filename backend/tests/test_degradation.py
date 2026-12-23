@@ -589,6 +589,9 @@ def test_the_readings_say_which_way_they_go_and_which_move_away():
     noisy = pd.DataFrame({"unit": "A", "t": np.arange(400.0), "y": rng.normal(0, 1, 400) - np.arange(400) / 200})
     noisy = degradation.readings_check(noisy, m)
     assert noisy["n_moving_away"] > 60 and noisy["moving_away"] == []
+    # With two readings each, an item can't be fitted without the one that moves away: it's marked.
+    two = degradation.readings_check(_walls()[lambda d: d["t"] < 12], m, "falls")["moving_away"]
+    assert [(r["item"], r.get("needed")) for r in two] == [("S1", True), ("S3", True)]
 
 
 def test_a_fit_can_leave_readings_out_and_the_dataset_keeps_them(session):
@@ -608,6 +611,8 @@ def test_a_fit_can_leave_readings_out_and_the_dataset_keeps_them(session):
     # Left with one reading, an item has no path: it's named.
     with pytest.raises(degradation.FitError, match="With only one: S1."):
         degradation.fit(df[df["t"] < 12], m, 8.0, leave_out=out[:1])
+    with pytest.raises(degradation.FitError, match="With only one: S1."):
+        degradation.fit(df[df["t"] < 12], m, 8.0, path="linear", leave_out=out[:1])
     with pytest.raises(degradation.FitError, match="isn't in the data: S1 at 9"):
         degradation.fit(df, m, 8.0, path="linear", leave_out=[{"item": "S1", "time": 9, "value": 12.3}])
 
