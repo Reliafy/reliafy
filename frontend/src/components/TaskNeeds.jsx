@@ -51,7 +51,13 @@ export function useNeeds(data) {
       ...(instructions !== base.instructions ? { instructions } : {}),
     };
   };
-  return { draft, instructions, setInstructions, set, body, ready: !!draft };
+  // What was just sent is what's kept now, the draft left as it is (a line being typed stays): for a panel
+  // that saves as you go (RcmTaskNeeds).
+  const markSaved = (sent) => setBase((b) => b && ({
+    ...b, ...Object.fromEntries(Object.entries(sent.resources || {}).map(([k, v]) => [k, JSON.stringify(v)])),
+    ...("instructions" in sent ? { instructions: sent.instructions } : {}),
+  }));
+  return { draft, instructions, setInstructions, set, body, markSaved, ready: !!draft };
 }
 
 // The line under the heading: what is saved for the task now (its labour and parts are said in

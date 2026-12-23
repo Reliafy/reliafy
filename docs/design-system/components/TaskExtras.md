@@ -12,7 +12,7 @@ A task's optional extras, **Cost**, **Labour**, **Parts** and **Tools and method
 
 - The summary says what's set, in the words of `taskExtras.js`; nothing set, the title alone. A cost worked out (nothing typed) says so, and what it leaves out: "$45 each time, from its labour and parts", "$180 each time, without 1.5 h Fitter (no rate)" (`taskCosts.js` `workedCostLine`).
 - Folds sit `space-1` apart; don't add help paragraphs between them.
-- On the RCM tab nothing else in the panel waits for a Save, so theirs comes up under the folds only once something in them has changed, with **Cancel**. Leaving with it unsaved (another row, another tab, the panel's close) asks first. "Open in Maintenance ›" goes to the whole task.
+- On the RCM tab nothing in the panel waits for a Save, nor do they: a box is kept as you leave it (or press Enter), a pick or a line taken out at once, with "✓ Saved" by **Cost and needs**. A line not finished says what it wants ("Give the hours for Fitter to save it."), and leaving with one (another row, another tab, the panel's close) asks first. One the server refuses stays as typed, with why and **Try again**. "Open in Maintenance ›" goes to the whole task.
 - Labour and Parts opened with nothing set start on a blank line. A blank line is never saved and isn't a change.
 - A spare typed by name has no price: "No price · Give it one…" makes it a part (the New part form, its number and name filled in), and the line takes that part. A priced one says "$180 each".
 - To someone who can't edit, the same fields, disabled, and no Save.

@@ -691,6 +691,13 @@ export const lsaCsv = (tasks, _rates = null, where = null) => toCsv(lsaRows(task
 const n = (v) => (v === "" || v == null ? null : Number(v));
 const filled = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== "" && v != null));
 
+// A line of a task's needs begun and not ready to keep, where it's kept as you go: a trade with no hours
+// yet, which would go in as 0 h. What to do about it, in words, else null.
+export function needsUnfinished(draft) {
+  const x = (draft?.labour || []).find((l) => (l.trade || "").trim() && String(l.hours ?? "").trim() === "");
+  return x ? `Give the hours for ${x.trade.trim()} to save it.` : null;
+}
+
 // The labour typed on a new task's Labour boxes (hours and a trade, one person), as its LSA keeps
 // it, or null with no hours: saved with the task, never dropped (PLN-HND-01).
 export function typedLabour(hours, trade = "") {

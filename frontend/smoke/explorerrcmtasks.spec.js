@@ -509,25 +509,45 @@ test("how often is worked out before the task is saved, and kept with it", async
   await expectHealthy(page, problems, { label: "worked out before saving" });
 });
 
-test("a task's labour, spare and tools are filled in from its details on the RCM tab, the spare priced there; leaving asks first", async ({ page, request, problems }) => {
+test("a task's labour, spare and tools are filled in from its details on the RCM tab, the spare priced there, each kept as it's left; a line not finished asks first", async ({ page, request, problems }) => {
   const tag = `n${Date.now()}`;
   const p = await plant(request, tag);
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, `/asset-register/explorer?arrange=positions&sel=${p.pool.id}&tab=rcm&fm=${encodeURIComponent(`T:${p.acid.id}:${p.own}`)}`);
   await expect(titleOf(page)).toHaveText(`Weekly pH check ${tag}`);
   const needs = section(page, "Cost and needs");
-  const save = needs.getByRole("button", { name: "Save", exact: true });
+  const kept = needs.getByRole("status").filter({ hasText: "✓ Saved" });
+  const onTask = async () => (await (await request.get(`${M}/tasks/${p.own}/lsa`)).json()).task;
   // Opened with nothing in it, Labour starts on a line to fill in; a blank one is no change.
   await needs.getByRole("button", { name: /^Labour/ }).click();
   await expect(needs.getByLabel("Trade, line 1")).toHaveValue("");
-  await expect(save).toHaveCount(0);
+  await expect(needs.getByRole("button", { name: "Save", exact: true })).toHaveCount(0); // kept as you go
   await needs.getByLabel("Trade, line 1").fill(`Fitter ${tag}`);
-  await needs.getByLabel("Hours each, line 1").fill("1.5");
-  // Typed and not saved: another row asks first.
+  // No hours yet: it can't be kept, so it says what it wants, and another row asks first.
+  await expect(needs.getByRole("status").filter({ hasText: `Give the hours for Fitter ${tag} to save it.` })).toBeVisible();
   await trow(page, `^Failure mode: Stabiliser low ${tag}`).locator(".tp-nm").click();
   const ask = page.getByRole("alertdialog", { name: "Discard the changes to this task?" });
   await ask.getByRole("button", { name: "Keep editing" }).click();
+  await expect(needs.getByLabel("Trade, line 1")).toHaveValue(`Fitter ${tag}`);
+  // The hours typed, then the box left: kept, "✓ Saved" by the label, the line still there to go on with.
+  await needs.getByLabel("Hours each, line 1").fill("1.5");
+  await needs.getByLabel("Hours each, line 1").press("Tab");
+  await expect(kept).toBeVisible();
+  await expect.poll(async () => (await onTask()).resources.labour.map((l) => [l.trade, l.people, l.hours])).toEqual([[`Fitter ${tag}`, 1, 1.5]]);
   await expect(needs.getByLabel("Hours each, line 1")).toHaveValue("1.5");
+  // One left while the save before it is still going goes next, though the focus is already in another box.
+  const saving = new RegExp(`/api/maintenance/tasks/${p.own}$`);
+  await page.route(saving, async (route) => {
+    if (route.request().method() !== "GET") await new Promise((done) => { setTimeout(done, 700); });
+    await route.continue();
+  });
+  await needs.getByLabel("Hours each, line 1").fill("2");
+  await needs.getByLabel("Hours each, line 1").press("Tab");
+  await needs.getByLabel("People, line 1").fill("2");
+  await needs.getByLabel("People, line 1").press("Tab");
+  await expect(needs.getByLabel("Hours each, line 1")).toBeFocused();
+  await expect.poll(async () => (await onTask()).resources.labour.map((l) => [l.trade, l.people, l.hours])).toEqual([[`Fitter ${tag}`, 2, 2]]);
+  await page.unroute(saving);
   // A spare typed by name has no price until it's a part: made here, from what's typed.
   await needs.getByRole("button", { name: /^Parts/ }).click();
   await needs.getByLabel("Spare, line 1").fill(`Probe kit PK-${tag}`);
@@ -536,16 +556,33 @@ test("a task's labour, spare and tools are filled in from its details on the RCM
   await expect(part.getByLabel("Part number")).toHaveValue(`PK-${tag}`);
   await part.getByLabel("Cost each").fill("180");
   await part.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(needs.getByText("$180 each")).toBeVisible();
+  await expect(needs.getByText("$180 each", { exact: true })).toBeVisible();
   await needs.getByRole("button", { name: /^Tools, permits and method/ }).click();
   await needs.getByRole("button", { name: "+ Add a tool" }).click();
   await needs.getByLabel("Tool, line 1").fill("pH meter");
-  await save.click();
-  await expect(save).toHaveCount(0);
-  await expect(needs.getByRole("button", { name: /^Labour/ })).toBeVisible();
+  // A refused save stays as typed, with why, and isn't sent again until something changes or Try again.
+  let sent = 0;
+  await page.route(saving, (route) => {
+    if (route.request().method() === "GET") return route.continue();
+    sent += 1;
+    return route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ detail: "Refused in this test: nothing was changed." }) });
+  });
+  await needs.getByLabel("Tool, line 1").press("Tab");
+  await expect(needs.getByRole("alert")).toContainText("Refused in this test");
+  await page.waitForTimeout(1200);
+  expect(sent).toBe(1);
+  await expect(needs.getByLabel("Tool, line 1")).toHaveValue("pH meter");
+  await page.unroute(saving);
+  await needs.getByRole("button", { name: "Try again" }).click();
+  await expect(needs.getByRole("alert")).toHaveCount(0);
+  problems.splice(0, problems.length, ...problems.filter((x) => !/status of 422/.test(x)));
+  // Then another row straight away: nothing to ask, it's all kept.
+  await expect.poll(async () => (await onTask()).resources.tools.length).toBe(1);
+  await trow(page, `^Failure mode: Stabiliser low ${tag}`).locator(".tp-nm").click();
+  await expect(titleOf(page)).toHaveText(`Stabiliser low ${tag}`);
   // Kept on the task, as the Maintenance tab has it.
-  const { task } = await (await request.get(`${M}/tasks/${p.own}/lsa`)).json();
-  expect(task.resources.labour.map((l) => [l.trade, l.people, l.hours])).toEqual([[`Fitter ${tag}`, 1, 1.5]]);
+  const task = await onTask();
+  expect(task.resources.labour.map((l) => [l.trade, l.people, l.hours])).toEqual([[`Fitter ${tag}`, 2, 2]]);
   expect(task.resources.spares.map((x) => [x.part_number, x.qty])).toEqual([[`PK-${tag}`, 1]]);
   expect(task.resources.tools.map((x) => x.name)).toEqual(["pH meter"]);
   expect(task.cost.lsa.materials_cost).toBe(180);

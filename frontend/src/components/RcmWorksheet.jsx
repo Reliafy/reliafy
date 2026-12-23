@@ -929,7 +929,7 @@ export function Details({
           </section>
         )}
         {isTask && <RcmTaskNeeds key={r.ref.task_id} taskId={r.ref.task_id} positionId={r.ref.task?.position_id || r.ref.position_id}
-                                 ops={ops} readOnly={readOnly} onSaid={said} dirtyRef={dirtyRef} />}
+                                 ops={ops} readOnly={readOnly} onLost={(why) => onSaid?.(`Cost and needs not saved: ${why}`, "error")} dirtyRef={dirtyRef} />}
         {/* 3. The quieter things, last. */}
         {/* Which standard a failure breaches is where it sits in the tree (moved by drag or Move
             to…); said here only when the way up doesn't show it (a pinned branch, say). */}

@@ -330,7 +330,7 @@ test("a new package's tasks: a whole multiple of its interval on every Nth visit
 });
 
 // PLN-HND-01: labour typed on a new task is saved with it, as its LSA keeps labour.
-import { typedLabour } from "./lsaTab.js";
+import { needsUnfinished, typedLabour } from "./lsaTab.js";
 test("labour typed on a new task becomes its LSA labour", () => {
   assert.deepEqual(typedLabour("3.5", " Fitter "), [{ trade: "Fitter", people: 1, hours: 3.5 }]);
   assert.deepEqual(typedLabour(3.5), [{ trade: "", people: 1, hours: 3.5 }]);
@@ -342,4 +342,11 @@ test("a spare typed on a task starts a new part: its code as the part number, or
   assert.deepEqual(partStart(" Diaphragm kit DK-40 "), { part_number: "DK-40", name: "Diaphragm kit DK-40" });
   assert.deepEqual(partStart("O-ring 40 mm"), { part_number: "O-ring 40 mm", name: "O-ring 40 mm" });
   assert.deepEqual(partStart(""), { part_number: "", name: "" });
+});
+
+test("a trade with no hours yet waits for them, where a task's needs are kept as you go; a blank line, or 0 hours typed, doesn't", () => {
+  assert.equal(needsUnfinished({ labour: [{ trade: "Fitter", people: "1", hours: "2" }, { trade: " Rigger ", people: "1", hours: "" }] }), "Give the hours for Rigger to save it.");
+  assert.equal(needsUnfinished({ labour: [{ trade: "", people: "1", hours: "" }] }), null);
+  assert.equal(needsUnfinished({ labour: [{ trade: "Fitter", people: "1", hours: "0" }] }), null);
+  assert.equal(needsUnfinished(null), null);
 });
