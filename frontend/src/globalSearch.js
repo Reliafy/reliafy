@@ -119,6 +119,8 @@ export const SYNONYMS = {
     "sample size", "reliability test", "test result", "finished test", "test failed", "units failed", "demonstrated reliability",
     "demonstrated mtbf"],
   "/forecasts": ["fleet forecast", "forecast", "spares", "spare parts", "demand", "how many failures", "warranty returns"],
+  "/forecasts/spares": ["critical spares", "spares to hold", "how many to hold", "stock to hold", "stock on hand", "lead time",
+    "repair turnaround", "spares availability", "minimum stock"],
   "/risk": ["condition monitoring", "remaining life", "rul", "alarms", "tracked items"],
   "/reports": ["report", "share", "export", "evidence", "evidence pack", "design review", "gate review", "sign off", "approve", "approval",
     "customer", "print"],
