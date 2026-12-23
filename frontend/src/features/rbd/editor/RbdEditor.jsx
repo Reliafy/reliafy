@@ -16,6 +16,7 @@ import Tabs from "../../../components/ui/Tabs.jsx";
 import { builderWidthClass } from "../../../rbdEditorLayout.js";
 import { rbdDirty } from "../../../rbdSaveState.js";
 import { calcDataById } from "../../../rbdTreePlan.js";
+import { testEvery } from "../../../rbdMaintenancePlan.js";
 import { choiceAsk } from "../../../urlAsks.js";
 import usePhone from "../../../usePhone.js";
 import AddBlockMenu from "./AddBlockMenu.jsx";
@@ -288,6 +289,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
       closeMenu={closeMenu} movedRef={movedRef} fitWhenMeasured={fitWhenMeasured} menu={menu}
       canvasMenuFor={canvasMenuFor} ccfOffered={ccfOffered} openCcfForSelection={openCcfForSelection}
       selectedComponentIds={selectedComponentIds} ccfTip={ccfTip}
+      onSafety={!network && !(repairable && policies.safety_function) ? () => setSafety(true) : null}
     >
       <EditorDialogs
         modal={modal} setModal={setModal} nodes={nodes} edges={edges} rbdUnit={rbdUnit} repairable={repairable}
@@ -334,6 +336,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         groupNames={groupNames}
         selected={selectedComponentIds}
         onChange={setPlanNode}
+        onTestEvery={repairable && policies.safety_function ? (n) => setNodes((ns) => testEvery(ns, n, Object.keys(treePlan?.blocks || {}))) : null}
         onShowAll={clearSelection}
         onCrewsAndGroups={() => setModal("crews")}
         onClose={() => togglePlan(false)}

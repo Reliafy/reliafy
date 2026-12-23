@@ -6,6 +6,7 @@ import "reactflow/dist/style.css";
 import RowMenu from "../../../components/RowMenu.jsx";
 import { ComponentNode, KNode, StructureNode } from "../../../components/RbdNodes.jsx";
 import { TipButton, TipText } from "../../../components/ui/Tip.jsx";
+import Button from "../../../components/ui/Button.jsx";
 import { undirectedEdges } from "../../../rbdMission.js";
 import { CCF_TIP, EDGE_OPTIONS, PARALLEL_HINT, fitOptionsFor, unwiredText } from "./constants.js";
 
@@ -13,7 +14,7 @@ export default function EditorCanvas({
   wrapper, canvasSized, canvasH, embedded, network, nodes, edges, unwired, handleNodesChange, onEdgesChangeVotes,
   onSelectionChange, onConnect, onPaneContextMenu, onNodeContextMenu, onNodeDoubleClick, onEdgeContextMenu,
   closeMenu, movedRef, fitWhenMeasured, menu, canvasMenuFor, ccfOffered, openCcfForSelection, selectedComponentIds,
-  ccfTip, children,
+  ccfTip, onSafety = null, children,
 }) {
   const nodeTypes = useMemo(
     () => ({
@@ -111,6 +112,8 @@ export default function EditorCanvas({
         <div className="rbd-hint text-muted sm" role="note">
           <span className="rbd-hint-mouse">Add blocks with + Add block, or right-click the canvas</span>
           <span className="rbd-hint-touch">Add a block with the + above</span>
+          {/* Its switch is in the diagram settings, which nobody starting one knows to open. */}
+          {onSafety && <>{" · "}<Button variant="link" size="sm" onClick={onSafety}>Make it a safety function (SIL)</Button></>}
         </div>
       ) : (edges.length === 0 || unwired.length > 0) && (
         <div className="rbd-hint text-muted sm" role="note">

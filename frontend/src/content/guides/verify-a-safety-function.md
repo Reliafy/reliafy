@@ -42,7 +42,8 @@ them; the note above the diagram says when they've been brought back.
 Each block's summary shows its λDU, *instant repair* and its proof-test interval
 (⏱ 8,760 h); the transmitters also carry their common-cause chip, ⚭ β 5%.
 
-To turn an existing diagram into a safety function instead, switch on
+To draw your own from nothing, choose **Make it a safety function (SIL)** on the
+empty diagram. To turn an existing one into a safety function, switch on
 **Safety function** in its settings (the toolbar button beside Undo). A safety function is a repairable diagram,
 so the switch makes it one.
 
@@ -63,6 +64,10 @@ or right-click it and choose **Rename**.
   shows its reason under the field, and the check refuses the diagram, so it
   won't calculate until it's fixed. A rate of 0 or below is refused the same
   way, naming the block ("Failure rate must be above 0").
+
+When every element is tested at the same shutdown, type the interval once:
+**Show the maintenance plan** in the diagram's settings, then **Proof-test every
+block, every** and **Set for every block**. A block's coverage is kept.
 
 Redundant channels that belong to one common-cause group must be identical:
 give them the same λDU, as a **Mean** or as **Type parameters** (a mean of

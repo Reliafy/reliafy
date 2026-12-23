@@ -9,7 +9,7 @@ import { costLabel, workspaceCurrency } from "../money.js";
 import {
   PENDING_WORDS, RESTORATIONS, TASKS, costText, dutyText, dutyWords, fmt, hasDuty, intervalBasis, operatingAllowed, parseCost,
   parseDuty, parseNumber, parsePercent, percentText, planColumns, planCounts, planRows, rowProblems, schedule, setCrewPriority, setDuty,
-  setGroup, setInterval, setIntervalBasis, setScheduleField, setTask, taskLabel, taskOf, basisUnit, calendarNote,
+  setGroup, setInterval, setIntervalBasis, setScheduleField, setTask, sharedTest, taskLabel, taskOf, basisUnit, calendarNote,
   withTaskBasis,
 } from "../rbdMaintenancePlan.js";
 import { goneText, mergeTreeData, setTreeSetting, treeRowProblems, treeTaskPath } from "../rbdTreePlan.js";
@@ -21,6 +21,8 @@ import EmptyState from "./ui/EmptyState.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
 import IconButton from "./ui/IconButton.jsx";
+import Button from "./ui/Button.jsx";
+import Field from "./ui/Field.jsx";
 
 // The Maintenance plan of a repairable RBD (D5: the one place its planned work is edited): a table
 // under the canvas, the diagram kept in view, one row per block with its duty, its task, how often,
@@ -39,12 +41,13 @@ import IconButton from "./ui/IconButton.jsx";
 //                      standing for a position shows its position's task, read only, with "Edit in
 //                      the tree"; only the RBD's own settings for it are edited here
 //   onTreeLink(e, path)  a link to the tree was followed (the Explorer's pane asks first when unsaved)
+//   onTestEvery(n)     give every block a proof test at this interval (a safety function's plan; null: not one)
 //   onExpand()         expand the diagram's sub-system blocks into their own blocks (a promise of the
 //                      notes to show): a repairable diagram can't take sub-systems, and the tasks on
 //                      the positions inside them reach the plan only as blocks of their own
 export default function RbdMaintenancePlan({ nodes, unit = "", crews = false, groupNames = [], selected = [],
                                              onChange, onShowAll, onCrewsAndGroups, onClose, tree = null,
-                                             onTreeLink = null, onExpand = null }) {
+                                             onTreeLink = null, onExpand = null, onTestEvery = null }) {
   const all = planRows(nodes);
   // Every block at first (a block picked on the canvas no longer hides the rest); "Show only the
   // selected" narrows it when asked.
@@ -145,6 +148,9 @@ export default function RbdMaintenancePlan({ nodes, unit = "", crews = false, gr
             </>
           )}
         </p>
+      )}
+      {onTestEvery && all.length > 1 && (
+        <TestEvery shared={sharedTest(nodes, Object.keys(tree?.blocks || {}))} unit={unit} onSet={onTestEvery} />
       )}
       {all.length === 0 ? (
         <EmptyState inline className="rbd-plan-note">Add a block to plan its maintenance.</EmptyState>
@@ -564,6 +570,26 @@ function PlanField({ label, hint, children }) {
 // It follows the value from outside unless it has the focus. With `keepInvalid`, a number out of its
 // range (a coverage of 120%) is committed as typed (the parse's `invalid`), so the diagram's check
 // refuses it and stops the calculation, and the reason stays shown (`onError`) while it's there.
+// A safety function's elements are mostly tested at one shutdown: their interval, typed once.
+function TestEvery({ shared, unit, onSet }) {
+  const [text, setText] = useState(shared == null ? "" : String(shared));
+  useEffect(() => { if (shared != null) setText(String(shared)); }, [shared]);
+  const typed = parseNumber(text, { positive: true });
+  const ready = !typed.error && typed.value != null;
+  return (
+    <form className="cluster items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (ready) onSet(typed.value); }}>
+      <Field label="Proof-test every block, every" size="compact" error={text.trim() ? typed.error : null}>
+        <QuantityInput type="text" size="compact" value={text} unit={unitAbbr(unit)} chars={8} inputMode="decimal"
+                       onChange={setText} />
+      </Field>
+      <Button type="submit" size="sm" variant="secondary" disabled={!ready || typed.value === shared}
+              reason={typed.value === shared && ready ? "Every block is tested at this interval" : null}>
+        Set for every block
+      </Button>
+    </form>
+  );
+}
+
 function DraftInput({ value, parse, onCommit, label, placeholder, className = "", type = "text", list, inputMode, unit, chars,
                       keepInvalid = false, onError }) {
   const [text, setText] = useState(value);

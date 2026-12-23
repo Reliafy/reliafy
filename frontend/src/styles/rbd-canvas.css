@@ -678,4 +678,5 @@
   pointer-events: none;
   text-align: center;
 }
+.rbd-hint button { pointer-events: auto; } /* the hint itself lets the canvas have its clicks */
 

@@ -112,6 +112,12 @@ test("how each figure is computed names the figure and the method in the reader'
     reason: "A discrete-event simulation of the components' failures, repairs and maintenance. Its expected values over the window need none: mission_availability." });
   assert.equal(spread.figure, "Spread from run to run");
   assert.ok(!/mission_availability|component/.test(spread.why));
+  // With a common-cause group, two reasons joined: both in plain words.
+  const both = routeLine("point_availability", { route: "numerical",
+    reason: "Each component's renewal equation solved on a grid (to about 1e-7), and the system exactly at its components' availabilities at each time. "
+      + "Each common-cause group's members' joint states come from its Markov chain followed from every member up at 0 (by uniformization)." });
+  assert.match(both.why, /^Each block's failures and repairs followed through time .* at each time\. Each common-cause group's blocks are followed together/);
+  assert.ok(!/renewal|Markov|1e-7/.test(both.why));
   // A reason not seen before keeps its own words, with blocks for components.
-  assert.equal(routeLine("first_failure_sf", { route: "refused", reason: "A component wears out." }).why, "A block wears out.");
+  assert.equal(routeLine("first_failure_sf", { route: "refused", reason: "A component wears out. Estimate it with method='simulate', or first_failure_bounds(t)." }).why, "A block wears out.");
 });
