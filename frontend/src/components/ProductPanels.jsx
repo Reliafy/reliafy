@@ -146,13 +146,14 @@ export function BuildItemModal({ product, onClose, onDone }) {
       <Field label="Revision"><TextInput value={rev} onChange={change(setRev)} /></Field>
       {!unknown && <RoughDateField label="Built on" value={on} onChange={setOn} max={today()} />}
       <Checkbox label="Date unknown" checked={unknown} onChange={(e) => setUnknown(e.target.checked)} />
-      <p className="text-muted">The item is fitted new on this day and its positions start then, so its age and its tasks count from it.</p>
+      <p className="text-muted">{unknown ? "It isn't taken as new today: its parts' ages come from what their meters read, once those are entered."
+        : "The item is fitted new on this day and its positions start then, so its age and its tasks count from it."}</p>
       {preview ? (
         <div className="pp-preview" aria-live="polite">
           {several && <p>{serials.length} items: <strong>{serials.join(", ")}</strong>. Each is like the first:</p>}
           <p><strong>{preview.name}</strong>{preview.rev ? ` · ${revText(preview.rev)}` : ""}: {c.positions} {c.positions === 1 ? "position" : "positions"},
             {" "}{c.failure_modes} failure {c.failure_modes === 1 ? "mode" : "modes"} and {c.tasks} {c.tasks === 1 ? "task" : "tasks"} copied from the design,
-            {preview.meters ? ` ${preview.meters === 1 ? "a counter" : `${preview.meters} counters`} to read,` : ""} and the item (serial {preview.serial}{preview.item?.part ? `, part ${preview.item.part.part_number}` : ""}) fitted new at the top{preview.date_unknown ? " (date unknown)" : preview.built_on ? ` on ${fmtDate(preview.built_on)}` : ""}.</p>
+            {preview.meters ? ` ${preview.meters === 1 ? "a counter" : `${preview.meters} counters`} to read,` : ""} and the item (serial {preview.serial}{preview.item?.part ? `, part ${preview.item.part.part_number}` : ""}) {preview.date_unknown ? "fitted at the top, the date unknown" : "fitted new at the top"}{preview.date_unknown ? "" : preview.built_on ? ` on ${fmtDate(preview.built_on)}` : ""}.</p>
           <ul className="pp-paths">
             {preview.positions.map((p) => <li key={p.design_position_id}>{p.path}</li>)}
           </ul>

@@ -14,7 +14,7 @@ import Section from "./ui/Section.jsx";
 
 // The meters on a product's design, on its Summary: the counters each item built from it gets (an hour meter on
 // the whole truck, one on the engine), so nobody adds them item by item. The items built already keep the
-// counters they have; the Readings table under this gives them the same meters to fill in.
+// counters they have; the Readings table over this gives them the same meters to fill in.
 //   productId   table (GET …/readings: design_meters, parts, items)   onChanged(design_meters)
 export default function DesignMeters({ productId, table, onChanged }) {
   const { design_meters: meters, parts, items } = table;

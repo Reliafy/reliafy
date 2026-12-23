@@ -174,7 +174,7 @@ def test_as_today_reads_an_empty_positions_counter_and_names_the_rest(env):
     ages = {r["label"]: r for r in head["start_ages"]}
     # Named for the motor they're in (#1125).
     assert ages["Mill motor › DE bearing"]["age"] == pytest.approx(6000)
-    assert "nothing is fitted at DE bearing" in ages["Mill motor › DE bearing"]["note"]
+    assert "no item is recorded as fitted at DE bearing" in ages["Mill motor › DE bearing"]["note"]
     assert ages["Cooling fan"]["age"] is None and ages["Cooling fan"]["starts_new"]
     assert "no hours counter" in ages["Cooling fan"]["reason"]
     assert any("Cooling fan" in n and "Starts new" in n for n in head.get("assumed", []) + head.get("notes", []))

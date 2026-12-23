@@ -20,7 +20,7 @@ const ROWS = 100; // items drawn at first; a paste reaches them all
 
 // Every built item's meters in one table, on the design's Summary: the items down, their meters across (the
 // whole item first, then each part with a counter or a life that counts use). Type or paste what each reads, on
-// one day; a box left blank is left as it is. All of them are saved, or, with one to put right, none. Over it,
+// one day; a box left blank is left as it is. All of them are saved, or, with one to put right, none. Under it,
 // the design's own meters (DesignMeters): what each item built from it gets.
 //   productId   version (read again when it changes)   onSaved()
 export default function ItemReadings({ productId, version = 0, onSaved }) {
@@ -87,7 +87,6 @@ export default function ItemReadings({ productId, version = 0, onSaved }) {
   const nameOf = (mt) => (mt.whole ? "Whole item" : mt.name);
   return (
     <>
-    {design}
     <Section title="Readings" id="item-readings"
              tip="What each meter reads: the use since it was new. The whole item's meter ages every part with no counter of its own; a part changed since it was built takes its own.">
       <form className="stack gap-3" onSubmit={submit} aria-label="Readings of the built items">
@@ -146,6 +145,7 @@ export default function ItemReadings({ productId, version = 0, onSaved }) {
         </div>
       </form>
     </Section>
+    {design}
     </>
   );
 }

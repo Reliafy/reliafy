@@ -119,7 +119,7 @@ export function missionActions(scope) {
       const ph = made.placeholders?.length ? ` ${made.placeholders.length} block${made.placeholders.length === 1 ? " is a placeholder" : "s are placeholders"}: give ${made.placeholders.length === 1 ? "it a model" : "them models"} in its RBD.` : "";
       const from = made.built_from === "model" ? `one block, ${link?.model?.name || `${positionName}'s own model in use`}`
         : made.built_from === "copy" ? `a copy of ${link?.model?.name || `${positionName}'s RBD`}, wired as it is there` : `what's inside ${positionName}`;
-      const series = made.series_warning ? " Its blocks are in series: check the wiring in its RBD." : "";
+      const series = made.series_warning ? " Every part is taken as needed: if one backs another up, change that in its RBD." : "";
       say(form ? `Added ${made.mission.name}, built from ${from}, with one phase of its length.${ph}${series}`
         : `Added ${made.mission.name} with an RBD of its own, built from ${from}.${ph}${series} Now give it ${made.mission.simple ? "its length" : "its phases"}.`);
       pmissions.load();

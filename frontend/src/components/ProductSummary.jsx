@@ -73,8 +73,8 @@ function ProductFacts({ product }) {
 
 // The items built from the product: serial, revision, how far behind the design (a count of its
 // changes not on the item, which opens Apply to built items for it), hours, where, open reports;
-// then the design's revisions.
-function BuiltItems({ product, version, onBuild }) {
+// then the readings (`children`), what a new item needs next, and the design's revisions.
+function BuiltItems({ product, version, onBuild, children }) {
   const [data, setData] = useState(null);
   const [changes, setChanges] = useState(null);
   const [error, setError] = useState(null);
@@ -89,6 +89,7 @@ function BuiltItems({ product, version, onBuild }) {
   const behind = new Map((changes?.items || []).map((r) => [r.top_position_id, r.behind]));
   const openApply = (top) => setParams((q) => { q.set("apply", product.id); q.set("applyitem", top); return q; });
   return (
+    <>
     <Section title="Built items" count={rows.length || null} id="built-items"
              action={{ label: "Build an item…", onClick: onBuild }}>
       {error ? <p className="field-error" role="alert">The items didn't load: {error}</p>
@@ -122,8 +123,10 @@ function BuiltItems({ product, version, onBuild }) {
             </table>
           </div>
         )}
+    </Section>
+    {children}
       {changes?.revisions?.length > 0 && (
-        <Section title="Revisions" count={changes.revisions.length} id="design-revisions" className="ruled">
+        <Section title="Revisions" count={changes.revisions.length} id="design-revisions">
           <div className="maint-scroll">
             <table className="table table-compact">
               <thead><tr><th>Revision</th><th>Made</th><th>What changed</th><th className="num">Items on it</th></tr></thead>
@@ -137,7 +140,7 @@ function BuiltItems({ product, version, onBuild }) {
           </div>
         </Section>
       )}
-    </Section>
+    </>
   );
 }
 
@@ -337,8 +340,9 @@ export default function ProductSummary({ row, version: treeVersion = 0, actions 
         {said && <p className="pp-said" role="status">{said}</p>}
         {product && (
           <>
-            <BuiltItems product={product} version={version} onBuild={() => setBuilding(true)} />
-            <ItemReadings productId={product.id} version={`${treeVersion}:${version}`} onSaved={() => setVersion((v) => v + 1)} />
+            <BuiltItems product={product} version={version} onBuild={() => setBuilding(true)}>
+              <ItemReadings productId={product.id} version={`${treeVersion}:${version}`} onSaved={() => setVersion((v) => v + 1)} />
+            </BuiltItems>
             <Section title="Failure reports on the built items" count={product.open_reports || null} id="design-reports"
                      tip="A report is about an item, filed on its tree; here they roll up to the design.">
               <DesignReports positionId={product.id} />

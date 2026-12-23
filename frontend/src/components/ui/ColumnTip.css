@@ -6,3 +6,5 @@ th > .col-tip-text {
   margin: var(--space-1) 0 0; min-width: 12em; max-width: 24em; font-weight: 400;
   white-space: normal; text-align: left; text-transform: none; letter-spacing: normal;
 }
+/* On a phone the words take a narrow column, so opening them doesn't push the last column off the screen. */
+@media (max-width: 720px) { th > .col-tip-text { min-width: 7em; } }
