@@ -181,7 +181,7 @@ def register() -> None:
              "one checked call. Arguments go in args: guide(action='maintenance.<action>') lists them.")
     TOOL_NAMES.append("maintenance")
     args_tool("maintenance", _WRITE, "Reliafy Maintenance", "action", intro, table, run_action,
-              call_key=lambda kwargs: keys.get(kwargs.get("action"), "maintenance"),
+              call_key=lambda kwargs: keys.get(_gate.acted(kwargs.get("action"), kwargs.get("args")), "maintenance"),
               scope_of=scope_of, tables=TOOL_TABLES)
     # With work management turned off, its actions aren't listed either (they'd only refuse).
     wo_actions = frozenset(a for a in table if a in WORK_MANAGEMENT_ACTIONS or a.startswith("work_orders."))

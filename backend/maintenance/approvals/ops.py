@@ -6,7 +6,7 @@ import json
 import logging
 
 from backend.maintenance.approvals import kinds as _kinds
-from backend.maintenance.approvals.gate import GateOps
+from backend.maintenance.approvals.gate_ops import GateOps
 from backend.maintenance.approvals import requests as _requests
 from backend.maintenance.approvals import rules as _rules
 from backend.maintenance.approvals import words as _words

@@ -102,17 +102,21 @@ def _legal_or_safety(facts: dict) -> bool:
 
 _EVERY = frozenset({AT, BY_LAW, SAFETY})
 
-_MADE = {"approved": _make, "asked": _sent, "ended": _ended, "fresh": _fresh}
 
-add_kind(Kind("plan_change", "Changing a plan", "Plan changes", "change a plan", _EVERY | {COST},
-              also=lambda f: ("change_legal_or_safety_task",) if _legal_or_safety(f) else (), all_or_nothing=True, **_MADE))
-add_kind(Kind("defer_visit", "Deferring a visit", "Deferring a visit", "defer a visit", _EVERY | {DEFERRED},
-              also=lambda f: ("past_limit",) if f["past_limit"] else (), **_MADE))
-add_kind(Kind("skip_visit", "Skipping a visit", "Skipping a visit", "skip a visit", _EVERY,
-              also=lambda f: ("past_limit",) if f["past_limit"] else (), **_MADE))
-add_kind(Kind("past_limit", "Going past a limit", "Going past a limit", "go past a limit", _EVERY | {DEFERRED},
-              also=lambda f: ("defer_visit",) if f["deferred_days"] is not None else (), **_MADE))
-add_kind(Kind("change_legal_or_safety_task", "Changing or retiring a legal or safety task",
-              "Legal and safety tasks", "change a legal or safety task", _EVERY | {COST},
-              also=lambda f: ("plan_change",), all_or_nothing=True, **_MADE))
-add_kind(Kind("close_job", "Closing a job", "Closing a job", "close a job", _EVERY | {COST, JOB_TYPES}, **_MADE))
+def _add(id: str, title: str, plural: str, doing: str, facts: frozenset, also: Callable[[dict], tuple] = lambda f: (),
+         all_or_nothing: bool = False) -> None:
+    add_kind(Kind(id, title, plural, doing, facts, also=also, all_or_nothing=all_or_nothing,
+                  approved=_make, asked=_sent, ended=_ended, fresh=_fresh))
+
+
+_add("plan_change", "Changing a plan", "Plan changes", "change a plan", _EVERY | {COST},
+     also=lambda f: ("change_legal_or_safety_task",) if _legal_or_safety(f) else (), all_or_nothing=True)
+_add("defer_visit", "Deferring a visit", "Deferring a visit", "defer a visit", _EVERY | {DEFERRED},
+     also=lambda f: ("past_limit",) if f["past_limit"] else ())
+_add("skip_visit", "Skipping a visit", "Skipping a visit", "skip a visit", _EVERY,
+     also=lambda f: ("past_limit",) if f["past_limit"] else ())
+_add("past_limit", "Going past a limit", "Going past a limit", "go past a limit", _EVERY | {DEFERRED},
+     also=lambda f: ("defer_visit",) if f["deferred_days"] is not None else ())
+_add("change_legal_or_safety_task", "Changing or retiring a legal or safety task", "Legal and safety tasks",
+     "change a legal or safety task", _EVERY | {COST}, also=lambda f: ("plan_change",), all_or_nothing=True)
+_add("close_job", "Closing a job", "Closing a job", "close a job", _EVERY | {COST, JOB_TYPES})

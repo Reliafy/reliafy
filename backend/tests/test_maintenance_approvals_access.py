@@ -9,57 +9,14 @@ from fastapi.testclient import TestClient
 from backend.maintenance import runtime
 from backend.maintenance.service import PROJECTORS, Maintenance
 from backend.maintenance.store import GraphStore
+from backend.tests.approvals_support import on_the_app
 
 BASE = "/api/maintenance/approvals"
-PEOPLE = ("dana", "alex", "eli", "fay")  # dana owns the team
 
 
 @pytest.fixture()
 def web(monkeypatch):
-    """A team on the real app: each person signs in with their own ID token (the check of it is stood
-    in for), and has an API token."""
-    from backend import auth, config, db
-    from backend.main import app
-    from backend.maintenance import mcp_tools
-    from backend.services import email_trust, tokens
-
-    monkeypatch.setattr(config, "AUTH_DISABLED", False)
-    monkeypatch.setattr(config, "BILLING_ENABLED", True)
-    monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
-    monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {f"{p}@example.org" for p in PEOPLE})
-    test_db = mongomock.MongoClient()["reliafy_approvals"]
-    monkeypatch.setattr(db, "_db", test_db)
-    monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(runtime, "_store", GraphStore(":memory:", PROJECTORS))
-    email_trust.clear_cache()
-    for p in (*PEOPLE, "gus"):
-        test_db.users.insert_one({"_id": p, "email": f"{p}@example.org", "name": p.title(), "email_verified": True,
-                                  "plan": "free" if p == "fay" else "pro"})
-    test_db.teams.insert_one({"_id": "t1", "name": "Plant team", "owner_uid": "dana", "members": [
-        {"uid": p, "email": f"{p}@example.org", "name": p.title(), "role": "owner" if p == "dana" else "member"}
-        for p in (*PEOPLE, "gus")]})
-    monkeypatch.setattr(auth, "_verified_claims", lambda token: {
-        "uid": token[3:], "email": f"{token[3:]}@example.org", "name": token[3:].title(), "email_verified": True})
-    mcp_tools.register()
-
-    class Web:
-        client, db, store = TestClient(app), test_db, runtime._store
-
-        @staticmethod
-        def token(uid):
-            return tokens.create_token(test_db, uid, "script")["token"]
-
-        def call(self, method, path, uid, body=None, bearer=None, workspace="t1"):
-            headers = {"Authorization": f"Bearer {bearer or f'id-{uid}'}"}
-            if workspace:
-                headers["X-Workspace-Id"] = workspace
-            return self.client.request(method, path, json=body, headers=headers)
-
-        def m(self, uid="alex"):
-            return Maintenance(self.store, "team:t1", uid, limited=False)
-
-    yield Web()
-    mcp_tools.unregister()
+    yield from on_the_app(monkeypatch)
 
 
 @pytest.fixture()

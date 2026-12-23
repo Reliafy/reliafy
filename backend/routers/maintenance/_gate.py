@@ -24,11 +24,12 @@ import io
 import json
 from urllib.parse import unquote
 
-from fastapi import HTTPException, UploadFile
+from fastapi import HTTPException
 from fastapi.dependencies.utils import get_typed_signature
 from fastapi.params import Depends
 from fastapi.responses import JSONResponse, Response
 from fastapi.routing import APIRoute
+from starlette.datastructures import UploadFile  # what a route is given; FastAPI's is a kind of it
 
 from backend.errors import client_message
 from backend.maintenance import write_classes
@@ -91,9 +92,9 @@ def gated(endpoint):
     def run(**given):
         key = next((k for k, v in given.items() if isinstance(v, Maintenance)), None)
         if key is None:
-            return endpoint(**given)
+            return ENDPOINTS[name](**given)
         m = given[key]
-        change = gate.Change(cls, lambda on: endpoint(**({**given, key: on} if on is m else _afresh(given) | {key: on})),
+        change = gate.Change(cls, lambda on: ENDPOINTS[name](**(given if on is m else _afresh(given) | {key: on})),
                              lambda: [{"do": f"{gate.SCREEN_AREA}.{name}", "args": _to_keep(endpoint, given)}], _refused)
         try:
             return gate.through(m, change)
@@ -107,8 +108,8 @@ def gated(endpoint):
     @functools.wraps(endpoint)
     async def run_async(**given):
         m = next((v for v in given.values() if isinstance(v, Maintenance)), None)
-        if m is not None and gate.kinds(m) and cls not in (write_classes.PLAN, write_classes.EACH):
-            m.let_through = True
+        if m is not None:
+            m.recording = cls not in (write_classes.PLAN, write_classes.EACH)
         return await endpoint(**given)
 
     found = run_async if inspect.iscoroutinefunction(endpoint) else run

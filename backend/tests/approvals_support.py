@@ -5,6 +5,9 @@ from __future__ import annotations
 
 from datetime import date
 
+import mongomock
+from fastapi.testclient import TestClient
+
 from backend.maintenance import service
 from backend.maintenance.approvals import people
 from backend.maintenance.service import PROJECTORS, Maintenance
@@ -90,3 +93,81 @@ class Drafts:
         """What was issued: (the draft, the request it was approved on, who asked for it)."""
         return [(e["payload"]["id"], e["payload"]["approval_id"], e["payload"]["by"])
                 for e in self.crew.store.log.since(0) if e["type"] == "plan_draft.issued"]
+
+
+# ---- the same on the real app ----------------------------------------------------------------------
+
+PEOPLE = ("dana", "alex", "eli", "fay")  # dana owns the team
+
+
+def on_the_app(monkeypatch):
+    """A team on the real app (a fixture's body): each person signs in with their own ID token (the check
+    of it is stood in for), and has an API token. Fay has a Free account, so she can only view."""
+    from backend import auth, config, db
+    from backend.main import app
+    from backend.maintenance import mcp_tools, runtime
+    from backend.services import email_trust, tokens
+
+    monkeypatch.setattr(config, "AUTH_DISABLED", False)
+    monkeypatch.setattr(config, "BILLING_ENABLED", True)
+    monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
+    monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {f"{p}@example.org" for p in PEOPLE})
+    test_db = mongomock.MongoClient()["reliafy_approvals"]
+    monkeypatch.setattr(db, "_db", test_db)
+    monkeypatch.setattr(db, "_simulated", True)
+    monkeypatch.setattr(runtime, "_store", GraphStore(":memory:", PROJECTORS))
+    email_trust.clear_cache()
+    for p in (*PEOPLE, "gus"):
+        test_db.users.insert_one({"_id": p, "email": f"{p}@example.org", "name": p.title(), "email_verified": True,
+                                  "plan": "free" if p == "fay" else "pro"})
+    test_db.teams.insert_one({"_id": "t1", "name": "Plant team", "owner_uid": "dana", "members": [
+        {"uid": p, "email": f"{p}@example.org", "name": p.title(), "role": "owner" if p == "dana" else "member"}
+        for p in (*PEOPLE, "gus")]})
+    monkeypatch.setattr(auth, "_verified_claims", lambda token: {
+        "uid": token[3:], "email": f"{token[3:]}@example.org", "name": token[3:].title(), "email_verified": True})
+    mcp_tools.register()
+
+    class Web:
+        client, db, store = TestClient(app, raise_server_exceptions=False), test_db, runtime._store
+        org = "team:t1"
+
+        @staticmethod
+        def token(uid):
+            return tokens.create_token(test_db, uid, "script")["token"]
+
+        def call(self, method, path, uid, body=None, bearer=None, workspace="t1", **more):
+            headers = {"Authorization": f"Bearer {bearer or f'id-{uid}'}", **more.pop("headers", {})}
+            if workspace:
+                headers["X-Workspace-Id"] = workspace
+            return self.client.request(method, path, headers=headers, **({"json": body} | more))
+
+        def m(self, uid="alex"):
+            return Maintenance(self.store, self.org, uid, limited=False)
+
+        def system(self):
+            m = self.m("scheduler")
+            m.system = True
+            return m
+
+        def rule(self, what, people=("eli", "fay"), **options):
+            """The owner's rule, with one step asking any of these people."""
+            rule = {"what": [what] if isinstance(what, str) else what, "steps": [{"people": list(people)}], **options}
+            r = self.call("POST", "/api/maintenance/approvals/rules", "dana", {"rule": rule})
+            assert r.status_code == 200, r.text
+            return r.json()["rules"][-1]["id"]
+
+        def tools_in_the_team(self):
+            """The maintenance tool acts on the caller's own workspace, which has no rules: have it act on
+            the team's, so what it does with them is tried through the calls people make."""
+            from backend.maintenance.apply import ACTIVE_M
+            from backend.maintenance.mcp_tools import shared
+
+            mine = shared.m_for
+            monkeypatch.setattr(shared, "m_for", lambda ctx: ACTIVE_M.get() or self.m(mine(ctx).actor))
+
+        def events(self):
+            self.store.sync()
+            return [(e["type"], e["payload"]) for e in self.store.log.since(0) if e["org"] == self.org]
+
+    yield Web()
+    mcp_tools.unregister()

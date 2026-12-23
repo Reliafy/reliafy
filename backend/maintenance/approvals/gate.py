@@ -11,7 +11,7 @@ makes it.
   there is what the rules are matched on (:func:`decide`). No rule matches: it is made. One does: nothing
   is written, and :class:`Held` says which rules, who would be asked and how to send it.
 * **Putting a visit off, skipping one, closing a job**: the method that does it knows what it touches, so
-  it asks here itself (:meth:`GateOps.decide_one`), with no copy.
+  it asks here itself (``decide_one``, gate_ops.py), with no copy.
 * **A batch or a draft** carries other changes: it has tried them on a copy already, and asks
   :func:`decide` with that.
 
@@ -40,9 +40,11 @@ logger = logging.getLogger(__name__)
 
 #: The kinds of change (kinds.py) a plan change can be.
 PLAN_KINDS = frozenset({"plan_change", "change_legal_or_safety_task"})
-#: The events one method alone writes, after asking :meth:`GateOps.decide_one`: the kinds each can be.
+#: The events one method alone writes, after asking ``decide_one`` (gate_ops.py): the kinds each can be.
 ALONE = {"visit.deferred": frozenset({"defer_visit", "past_limit"}),
          "visit.skipped": frozenset({"skip_visit", "past_limit"}), "work_order.closed": frozenset({"close_job"})}
+#: What recording work can add to the plan on the way, and still be a record: a failure mode named in words.
+FOUND = frozenset({"failure_mode.added"})
 SEND_ACTION = "approvals.send"
 NOT_NEEDED = "No approval rule covers this, so it doesn't need approval. Nothing has been changed: go ahead and make it."
 MOVED = "It has changed since this was sent for approval"
@@ -128,13 +130,11 @@ def kinds(m) -> frozenset:
 
 def through(m, change: Change):
     """Make a change, or hold it back: its answer, or :class:`Held` or :class:`Sent` raised."""
-    if rehearsing(m) or m.system or not kinds(m):
-        return change.run(m)
-    if change.cls == _classes.PLAN and kinds(m) & PLAN_KINDS:
+    m.recording = m.recording or change.cls not in (_classes.PLAN, _classes.EACH)
+    if change.cls == _classes.PLAN and kinds(m) & PLAN_KINDS and not rehearsing(m) and not m.system:
         return _look_first(m, change)
-    # EACH: a batch or a draft, which asks decide() about what it carries. The rest: nothing a rule can
-    # cover, or one of ALONE, whose method asks.
-    m.let_through = m.let_through or change.cls != _classes.EACH
+    # Another plan change: no rule covers any. EACH: a batch or a draft, which asks decide() about what it
+    # carries. The rest: nothing a rule can cover, or one of ALONE, whose method asks. check() holds each to that.
     return change.run(m)
 
 
@@ -186,7 +186,7 @@ def decide(m, trial, changes: list[dict], write: Callable[[str | None], Any], dr
         return m._ask(kind, context, subject, new["id"], reason, m._person(m.actor),
                       first=lambda: m._emit("plan_draft.opened", new))
 
-    return _settle(m, kind, context, subject, go, send, draft_id=(draft or {}).get("id"), refused=refused)
+    return settle(m, kind, context, subject, go, send, draft_id=(draft or {}).get("id"), refused=refused)
 
 
 def foresee(m, trial, changes: list[dict]) -> dict | None:
@@ -203,7 +203,7 @@ def foresee(m, trial, changes: list[dict]) -> dict | None:
     return None
 
 
-def _settle(m, kind: str, context: dict, subject: dict, write, send, draft_id=None, refused=lambda answer: False):
+def settle(m, kind: str, context: dict, subject: dict, write, send, draft_id=None, refused=lambda answer: False):
     asking, plan = ASKING.get(), m._approval_plan(kind, context)
     if plan["refused"]:
         raise Invalid(plan["refused"])
@@ -274,120 +274,13 @@ def check(m, type: str, payload: dict) -> None:
     covered = kinds(m)
     if not covered:
         return
-    missed = [t for t in _leaves(type, payload) if (
+    missed = [t for t, cls in _classes.leaves({"type": type, "payload": payload}) if (
         ALONE[t] & covered and not (m.all_settled or ALONE[t] & m.settled) if t in ALONE else
-        covered & PLAN_KINDS and _classes.EVENTS[t] == _classes.PLAN and not m.let_through)]
+        covered & PLAN_KINDS and cls == _classes.PLAN and not (m.let_through or m.recording and t in FOUND))]
     if missed:
         logger.error("a maintenance change an approval rule covers wasn't looked at first, so it was refused: %s "
                      "(in %s, by %s)", ", ".join(dict.fromkeys(missed)), type, m.actor)
         raise NotLookedAt(f"{missed[0]} needs to go through approvals/gate.py before it's written.")
-
-
-def _leaves(type: str, payload: dict):
-    """An event's type, or, for one that carries others, each of theirs."""
-    if _classes.EVENTS[type] != _classes.EACH:
-        yield type
-        return
-    for e in payload.get("events") or []:
-        yield from _leaves(e["type"], e["payload"])
-
-
-class GateOps:
-    """Mixed into Maintenance (through ApprovalOps): where one change stands with the rules."""
-
-    #: Reliafy's own work (the daily run raising jobs, a script an operator runs), not somebody's change:
-    #: no rule holds it.
-    system = False
-    #: On a copy whose events go into the log as they are (sync.py), so what happens there is for real.
-    for_real = False
-    #: The rules have been looked at for what this Maintenance is about to write.
-    let_through = False
-    #: The same, for a whole batch or draft: each of ALONE in it too (with the request it was made under).
-    all_settled = False
-    batch_approval: str | None = None
-    #: The request whose approval a change is being made with.
-    approval_in_hand: str | None = None
-
-    def _gate_state(self) -> None:
-        self.settled: set = set()  # the kinds of ALONE looked at
-        self.replacing: set = set()  # jobs a replacement opened, to be closed with it at once
-        self.asks: list[dict] = []  # on a copy: what each of ALONE done there was, for whoever tried it
-        self.later: list = []  # on a copy: what to do outside the log once it's written for real
-
-    def afterwards(self, do: Callable[[Any], Any]) -> None:
-        """Something a change does outside the log (a saved analysis, a mission's diagram): ``do(m)`` now, or,
-        on a copy, once whoever tried it writes it for real."""
-        if rehearsing(self):
-            self.later.append(do)
-        else:
-            do(self)
-
-    def decide_one(self, kind: str, context: dict, change: dict, subject, write: Callable[[str | None], Any],
-                   past: str | None = None):
-        """One of ALONE, just before its first event: ``write(approval id or None)`` it, or hold it.
-
-        ``change``: it as ``{do, args}``, kept on the request and made on the last yes. ``context`` as
-        facts.py takes it, with ``still``: what has to be the same then as it is now, by name. ``past``: why
-        it goes past a limit, when it does: refused unless a rule allows that."""
-        if past:
-            context = {**context, "past_limit": True, "past_why": past}
-
-        def go(approval):
-            self.settled |= {kind, "past_limit"}
-            return write(approval)
-
-        if self.approval_in_hand:
-            self._still_so(context)
-            return go(self.approval_in_hand)
-        if rehearsing(self):
-            self.asks.append({"kind": kind, **context, "change": change})
-            return go(None)
-        if self.all_settled:
-            return go(self.batch_approval)
-        if past and "past_limit" not in kinds(self):
-            raise Invalid(past)
-        if self.system or not kinds(self) & {kind, *(("past_limit",) if past else ())}:
-            return go(None)
-
-        context, subject = {**context, "change": change}, self._about(subject)
-        return _settle(self, kind, context, subject, go, lambda reason: self._ask(
-            kind, context, subject, None, reason, self._person(self.actor)))
-
-    def _still_so(self, context: dict) -> None:
-        """An approved deferral is of the visit it was asked for: refused when that has been done or moved."""
-        request = self.s.node(self.org, self.approval_in_hand, "ApprovalRequest") or {}
-        asked = (request.get("context") or {}).get("still")
-        if asked is not None and asked != context.get("still"):
-            raise Invalid(f"{MOVED}, so it wasn't done. Look at where it is now, and ask again if it's still wanted.")
-
-    def _as_author(self, request: dict):
-        """A Maintenance acting as whoever asked for a change, with its approval in hand: what the last yes
-        makes is theirs. Nobody is signed in on it, so it can answer nothing."""
-        who = request["asked_by"]
-        m = type(self)(self.s, self.org, who["uid"], limited=self.limited, time_zone=self.time_zone, as_of=self.as_of)
-        m.cmms, m.free_caps, m.signed_in_as = self.cmms, self.free_caps, who["name"]
-        m.approval_in_hand = request["id"]
-        return m
-
-    def _make_kept(self, change: dict):
-        """Make the one change a request kept, on this Maintenance."""
-        from backend.maintenance.mcp_tools import write_actions
-
-        passed = write_actions.run(self, write_actions.parse([change], kept=[change]), dry=rehearsing(self))
-        if passed["failed"]:
-            raise Invalid(passed["failed"]["error"].split("): ", 1)[-1])
-        return passed["results"][0]["result"]
-
-    def _context_again(self, request: dict) -> dict:
-        """The context of the change a request kept, as it is now, for one sent again."""
-        change = request["context"].get("change")
-        if not change:
-            return request["context"]
-        copy = self._rehearsal_copy()
-        copy._make_kept(change)
-        if not copy.asks:
-            raise Invalid("There's nothing to send again: make the change afresh.")
-        return {k: v for k, v in copy.asks[0].items() if k != "kind"}
 
 
 def make(m, request: dict):

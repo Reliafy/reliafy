@@ -27,24 +27,36 @@ def held_error(err: gate.Held) -> ToolError:
 def call(m_for: Callable[[Any], Any], ctx, action: str, args: dict, fn: Callable[[], Any]):
     """Run one action: ``fn()``, on the caller's workspace or, to see what it touches, on a copy of it."""
     cls = write_classes.class_of_action(action, args)
-    if cls is None or cls == write_classes.FREE:
+    if cls is None:
         return fn()
     m = m_for(ctx)
 
     def run(on):
         with apply_mod.acting(on, dry=gate.rehearsing(on)):
             return fn()
-    if not gate.kinds(m) and gate.ASKING.get() is None:
-        return run(m)
     try:
-        return gate.through(m, gate.Change(cls, run, lambda: [{"do": action, "args": args}]))
+        return gate.through(m, gate.Change(cls, run, lambda: [kept(action, args)]))
     except gate.Held as err:
         raise held_error(err) from None
     except gate.Sent as sent:
         return sent.answer
 
 
-def send(run_action: Callable, ctx, changes, reason: str, now: bool) -> dict:
+def kept(action: str, args: dict) -> dict:
+    """A call as a draft holds it. A batch names what it deletes: this call did, by its id."""
+    deleted = args.get(apply_mod.DELETES.get(action, ""))
+    return {"do": action, "args": args, **({"confirm": deleted} if isinstance(deleted, str) else {})}
+
+
+def acted(action, args):
+    """The action a call comes to: for ``approvals.send`` with one change, that change's, so whatever goes
+    with calling it (its place in the queue, the plan it needs) goes with sending it."""
+    changes = args.get("changes") if action == "approvals.send" and isinstance(args, dict) else None
+    do = changes[0].get("do") if isinstance(changes, list) and len(changes) == 1 and isinstance(changes[0], dict) else None
+    return do if isinstance(do, str) and do != "apply" else action
+
+
+def send(run_action: Callable, m, ctx, changes, reason: str, now: bool) -> dict:
     """``approvals.send``: the same change made again, to be sent for approval (or, with ``now``, made and
     approved after). Several go together, as ``apply`` takes them."""
     if not isinstance(changes, list) or not changes or not all(isinstance(c, dict) for c in changes):
@@ -53,6 +65,8 @@ def send(run_action: Callable, ctx, changes, reason: str, now: bool) -> dict:
         do = change.get("do")
         if do not in write_classes.ACTIONS and do not in write_classes.WRITES_WHEN or do in ("apply", "approvals.send"):
             raise ToolError(f"{str(do)[:60]!r} isn't a change: do is a write action, e.g. 'tasks.update'.")
+    if not gate.kinds(m):
+        raise ToolError(gate.NOT_NEEDED)
     asking = gate.Asking(reason=reason, now=now)
     token = gate.ASKING.set(asking)
     try:

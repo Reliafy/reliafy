@@ -337,6 +337,7 @@ class Push:
                               as_of=day)
         on_copy._checked = True  # counted once, on the workspace itself (above)
         on_copy.for_real = True  # what it writes there goes into the log as it is, so the rules are asked there
+        on_copy.recording = True  # none of COMMANDS changes a plan
         run, sent = COMMANDS[op["command"]][2], None
         asking = gate.ASKING.set(op["approval"] and gate.Asking(op["approval"].get("reason") or "",
                                                                 op["approval"].get("now") is True))
@@ -380,7 +381,7 @@ class Push:
                    "device_seq": op["device_seq"], "command": op["command"], "device_time": op["device_time"],
                    "device_tz": self.device_tz, "clock_offset_ms": op["clock_offset_ms"], "on": day, "ref": ref,
                    "events": events}
-        self.m.let_through, self.m.settled = True, on_copy.settled
+        self.m.recording, self.m.settled = True, on_copy.settled
         try:
             self.m._emit("op.applied", payload)
         except Exception:  # noqa: BLE001 - the workspace isn't as the copy had it: nothing was written

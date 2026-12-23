@@ -25,9 +25,9 @@ def maintenance_approvals(action: _choice(APPROVALS), ctx: Context, request_id: 
                           ) -> dict[str, Any]:
     """Requests for approval (list.approvals, get.approval). Only a person signed in to the app can
     approve, reject or send one back: from here an answer is always refused. Ask the user to open it."""
-    if action == "send":
-        return gate.send(registry.RUN["action"], ctx, changes, reason or "", bool(now))
     m = m_for(ctx)
+    if action == "send":
+        return gate.send(registry.RUN["action"], m, ctx, changes, reason or "", bool(now))
     if action == "answer":
         return run(m.answer_approval, request_id, answer or "", text or "")
     return run(m.withdraw_approval, request_id, reason or "")

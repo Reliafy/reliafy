@@ -31,7 +31,9 @@ def plan_lines(trial) -> list[str]:
     """What a trial of some plan changes did (plan_drafts.Trial), a line each, the tasks and packages first."""
     from backend.maintenance.plan_drafts import _HAPPENED, _fields, _name_of
 
-    live, copy, first, rest = trial.live, trial.copy, [], []
+    live, copy = trial.live, trial.copy
+    first: list[str] = []
+    rest: list[str] = []
     said = set()
     for nid in trial.touched():
         was, now = live.s.node(live.org, nid), copy.s.node(copy.org, nid)
@@ -49,7 +51,7 @@ def plan_lines(trial) -> list[str]:
 
 
 def _line(m, was: dict | None, now: dict | None, name: str, fields_of) -> str | None:
-    label = (now or was)["label"]
+    label = (now or was or {})["label"]
     thing = _THINGS.get(label, "")
     if was is None:
         often = m._often_words(label, fields_of(now)) if label in OFTEN else None

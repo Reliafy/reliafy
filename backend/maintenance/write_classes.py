@@ -27,6 +27,8 @@ classed too lightly would pass a rule unseen.
 
 from __future__ import annotations
 
+from typing import Iterator
+
 PLAN, RECORD, WORK, SETUP, FREE, EACH = "plan", "record", "work", "setup", "free", "each"
 CLASSES = (PLAN, RECORD, WORK, SETUP, FREE, EACH)
 
@@ -95,12 +97,18 @@ ACTIONS: dict[str, str] = {"apply": EACH} | _by_name({
 #: Actions of an area that only reads, and the argument that makes one write: a task then takes the
 #: interval worked out, which is a plan change.
 WRITES_WHEN: dict[str, str] = {"rcm.pf_interval": "save_evidence", "rcm.ff_interval": "save_evidence", "rcm.optimise": "use"}
+#: Arguments that make a plan change of an action that is otherwise only a record: the hours a position runs
+#: decide when its work by use is due, and a standard can be removed with the failures and tasks under it.
+PLAN_WHEN: dict[str, tuple[str, ...]] = {
+    "positions.update": ("operating_plan", "end_operating_plan"), "failure_modes.remove_standard": ("cascade",)}
 
 
 def class_of_action(do: str, args: dict) -> str | None:
     """What a tool action is; None for one that only reads."""
     if do in WRITES_WHEN:
         return PLAN if args.get(WRITES_WHEN[do]) else None
+    if any(args.get(name) for name in PLAN_WHEN.get(do, ())):
+        return PLAN
     return ACTIONS.get(do)
 
 
@@ -174,6 +182,7 @@ _ROUTES = _by_name({
                         "update_document restore_document update_photo",
                 SETUP: "restore_item_class restore_condition retire_manufacturer restore_manufacturer"},
     "phone_upload": {FREE: "create_photo_link", RECORD: "upload_by_link answer_location"},
+    "field_reports": {FREE: "report_status report_keep report_delete"},
     "approvals": {SETUP: "add_approval_group save_approval_group remove_approval_group add_approval_rule "
                          "save_approval_rule remove_approval_rule set_stand_in remove_stand_in",
                   FREE: "try_approval answer_approval withdraw_approval ask_approval_again retry_approved"},
@@ -256,10 +265,25 @@ EVENTS: dict[str, str] = _by_name({
 })
 
 
+#: What an event of a plan change can set and still be a record: the order things are listed in, and what a
+#: failure does, in words.
+RECORD_FIELDS: dict[str, frozenset] = {
+    "failure_mode.updated": frozenset({"order", "effects"}), "functional_failure.updated": frozenset({"order"})}
+
+
+def leaves(event: dict) -> Iterator[tuple[str, str]]:
+    """``(type, class)`` of a change, from the event that records it; of each it carries, for one that carries
+    others (a device's changes sent together)."""
+    type, payload = event["type"], event["payload"]
+    cls = EVENTS[type]
+    if cls == EACH:
+        for e in payload.get("events") or []:
+            yield from leaves(e)
+    else:
+        aside = type in RECORD_FIELDS and set(payload.get("changes") or ["?"]) <= RECORD_FIELDS[type]
+        yield type, RECORD if aside else cls
+
+
 def class_of(event: dict) -> set[str]:
-    """What a change is, from the event that records it: one class, or, for one that carries others
-    (a device's changes sent together), each of theirs."""
-    cls = EVENTS[event["type"]]
-    if cls != EACH:
-        return {cls}
-    return {c for e in event["payload"].get("events") or [] for c in class_of(e)}
+    """The classes a change is, from the event that records it."""
+    return {cls for _, cls in leaves(event)}
