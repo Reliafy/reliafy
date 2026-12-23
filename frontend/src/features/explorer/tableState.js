@@ -99,6 +99,7 @@ export function useTableState(scope) {
   const [tsort, setTsort] = useState(null);
   const [excel, setExcel] = useState(null); // null: not asked yet
   const [assigning, setAssigning] = useState(null); // a "No functional failure yet" row: Assign to a functional failure…
+  const rowOpen = params.get("sel"), tabOpen = params.get("tab");
   // `action` {label, onSelect}: one next step offered with the message (a link after it).
   const say = (text, tone = "ok", { fade = false, action = null } = {}) => setMessage({ text, tone, at: Date.now(), fade, action });
   scope.say = say;
@@ -108,6 +109,11 @@ export function useTableState(scope) {
     const t = setTimeout(() => setMessage((m) => (m === message ? null : m)), 6000);
     return () => clearTimeout(t);
   }, [message]);
+  // What was done goes once another row or tab is opened: it's about the one left ("Saved … and attached it
+  // to Impeller" over the pump). Not one just said (the change itself picked the row), nor an error.
+  useEffect(() => {
+    setMessage((m) => (m && m.tone === "ok" && Date.now() - m.at > 2000 ? null : m));
+  }, [rowOpen, tabOpen]);
   // Rearranging the RCM by drag and drop (or a row menu's Move to…): the
   // failure modes picked to move together, the toast with Undo after a move,
   // the Move to… dialog, and the words said to screen readers.
