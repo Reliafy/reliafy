@@ -128,6 +128,17 @@ test("the Hours forecast leads with the hours it runs: their total, bars by mont
     await expect(rows.first()).toContainText(/\(from \d+ \w+\)/);
     await expect(rows.last()).toContainText(/\(to \d+ \w+\)/);
   }
+  // On a phone the hours are beside their month, and the month stays put when the rest is swiped across.
+  await page.setViewportSize({ width: 400, height: 850 });
+  const table = page.locator(".ft-periods table");
+  await expect(table.getByRole("columnheader").nth(1)).toHaveText("Operating hours");
+  const month = rows.nth(1).locator("td").first();
+  await month.scrollIntoViewIfNeeded();
+  await expect(rows.nth(1).locator("td").nth(1)).toBeInViewport({ ratio: 1 });
+  const at = (await month.boundingBox()).x;
+  await table.locator("xpath=..").evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+  expect(Math.abs((await month.boundingBox()).x - at)).toBeLessThan(1);
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
   await expectHealthy(page, problems, { label: "hours forecast", root: ".ft" });
 });
 

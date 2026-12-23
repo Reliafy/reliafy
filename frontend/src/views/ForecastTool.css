@@ -58,6 +58,8 @@
 .ft-quiet { margin: var(--space-2) 0 0; }
 .ft-fixed { display: flex; align-items: center; min-height: var(--control-md); color: var(--text); font-size: var(--fs-14); line-height: var(--lh-14); }
 .ft-next-rate { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); }
+/* By month: the month wraps on a phone ("Dec 2026 / (from 23 Dec)"), so its hours fit beside it. */
+.ft-periods .table tbody td:first-child { white-space: normal; min-width: 8.5em; }
 .ft-period-actions { margin-bottom: var(--space-2); }
 .ft-window-note { margin: 0 0 var(--space-3); }
 .ft-plan-form { display: flex; flex-direction: column; gap: var(--space-3); margin: var(--space-3) 0; }

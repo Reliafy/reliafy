@@ -653,6 +653,21 @@ function ByPeriodRecords({ out, money, hoursView = false }) {
   // A month reads "Dec 2026", the first one "Dec 2026 (from 2 Dec)" when the window starts part way
   // through it, the last "Dec 2027 (to 1 Dec)" when it ends there; a week "Week of 7 Dec 2026".
   const label = (r, k) => periodLabel(r, word, k === 0, k === rows.length - 1);
+  const failureCol = failures ? [{ key: "failures", label: "Failures", cell: (r) => (r.failures == null ? "—" : countText(r.failures)), total: countText(sum("failures")) }] : [];
+  const runs = [
+    ...use.map((u) => ({ key: u.key, label: u.label, cell: (r, k) => countedText(u.amounts[k], u.unit), total: countedText(u.total, u.unit) })),
+    ...cols.map((c) => ({ key: c.key, label: c.label, cell: (r, k) => (c.hours[k] == null ? "—" : `${sig3(c.hours[k])} h`),
+      total: c.total == null ? "—" : `${formatNumber(c.total, { sig: 5 })} h` })),
+  ];
+  // Each view's own question comes straight after the month: the hours it runs on the Hours forecast, else the failures.
+  const columns = [
+    ...(hoursView ? [...runs, ...failureCol] : [...failureCol, ...runs]),
+    { key: "tasks", label: "Tasks", cell: (r) => sig3(r.tasks), total: sig3(sum("tasks")) },
+    { key: "labour", label: "Labour hours", cell: (r) => `${sig3(r.labour_hours || 0)} h`, total: `${sig3(sum("labour_hours"))} h` },
+    { key: "planned", label: "Planned", cell: (r) => money(r.planned_cost || 0), total: money(sum("planned_cost")) },
+    { key: "unplanned", label: "Unplanned", cell: (r) => (r.unplanned_cost == null ? "—" : money(r.unplanned_cost)),
+      total: unplanned ? money(sum("unplanned_cost")) : "—" },
+  ];
   const noLabour = rows.every((r) => !(Number(r.labour_hours) > 0));
   const open = hoursView && noLabour && all.length > 0;
   return (
@@ -662,28 +677,14 @@ function ByPeriodRecords({ out, money, hoursView = false }) {
         {all.length > 0 && <span className="text-muted sm">{all.length > cols.length ? `Hours for the first ${cols.length} of ${all.length} positions with hours of their own; all are in the CSV. ` : ""}Operating hours from {all[0].key === "own" ? "this position's" : "each position's"} operating plan or hours counter.</span>}
         <button type="button" className="secondary sm" onClick={() => downloadCsv(byPeriodCsv(out), `forecast-by-${word}.csv`)}>Export CSV</button>
       </div>
-      <ScrollCue className="maint-scroll ft-scroll">
-        <table className="table">
+      <ScrollCue className="maint-scroll ft-scroll ft-periods">
+        <table className="table table-pin">
           <caption className="sr-only">By {word}</caption>
-          <thead><tr><th scope="col">{word === "month" ? "Month" : "Week"}</th>
-            {failures && <th scope="col" className="num">Failures</th>}{use.map((u) => <th key={u.key} scope="col" className="num">{u.label}</th>)}{cols.map((c) => <th key={c.key} scope="col" className="num">{c.label}</th>)}
-            <th scope="col" className="num">Tasks</th><th scope="col" className="num">Labour hours</th>
-            <th scope="col" className="num">Planned</th><th scope="col" className="num">Unplanned</th></tr></thead>
+          <thead><tr><th scope="col">{word === "month" ? "Month" : "Week"}</th>{columns.map((c) => <th key={c.key} scope="col" className="num">{c.label}</th>)}</tr></thead>
           <tbody>{rows.map((r, k) => (
-            <tr key={r.start}><td>{label(r, k)}</td>
-              {failures && <td className="num">{r.failures == null ? "—" : countText(r.failures)}</td>}
-              {use.map((u) => <td key={u.key} className="num">{countedText(u.amounts[k], u.unit)}</td>)}
-              {cols.map((c) => <td key={c.key} className="num">{c.hours[k] == null ? "—" : `${sig3(c.hours[k])} h`}</td>)}
-              <td className="num">{sig3(r.tasks)}</td><td className="num">{sig3(r.labour_hours || 0)} h</td>
-              <td className="num">{money(r.planned_cost || 0)}</td>
-              <td className="num">{r.unplanned_cost == null ? "—" : money(r.unplanned_cost)}</td></tr>
+            <tr key={r.start}><td>{label(r, k)}</td>{columns.map((c) => <td key={c.key} className="num">{c.cell(r, k)}</td>)}</tr>
           ))}</tbody>
-          <tfoot><tr><th scope="row">Total</th>{failures && <td className="num">{countText(sum("failures"))}</td>}
-            {use.map((u) => <td key={u.key} className="num">{countedText(u.total, u.unit)}</td>)}
-            {cols.map((c) => <td key={c.key} className="num">{c.total == null ? "—" : `${formatNumber(c.total, { sig: 5 })} h`}</td>)}
-            <td className="num">{sig3(sum("tasks"))}</td><td className="num">{sig3(sum("labour_hours"))} h</td>
-            <td className="num">{money(sum("planned_cost"))}</td>
-            <td className="num">{unplanned ? money(sum("unplanned_cost")) : "—"}</td></tr></tfoot>
+          <tfoot><tr><th scope="row">Total</th>{columns.map((c) => <td key={c.key} className="num">{c.total}</td>)}</tr></tfoot>
         </table>
       </ScrollCue>
     </ResultDetails>

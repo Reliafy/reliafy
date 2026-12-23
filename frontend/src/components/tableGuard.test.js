@@ -1,7 +1,7 @@
 // ---- The table guard (design system role 3) ------------------------------------
 // Every table is the one table look, taken from the Explorer's tree table:
 // `table` (a record table), with `table-numbers`, `table-compact`,
-// `table-sticky`, a `num` or `lbl` column, `is-clickable` / `is-selected` /
+// `table-sticky`, `table-pin`, a `num` or `lbl` column, `is-clickable` / `is-selected` /
 // `is-highlighted` rows and `th-unit` (src/table.css,
 // docs/design-system/components/Table.md).
 // This fails, naming the file:
@@ -25,7 +25,7 @@ export const RETIRED = ["lib-table", "calc-table", "mini-table", "ml-params", "p
 // The shared classes (table.css), and names that end in -table (or sit on a <table>) but aren't a
 // table style: `fm-matrix` is the FME(C)A criticality matrix, a heat map of toned squares drawn
 // in table markup for its row and column headings, not a list or a table of figures.
-const SHARED = new Set(["table", "table-numbers", "table-compact", "table-sticky", "table-scroll", "num", "lbl"]);
+const SHARED = new Set(["table", "table-numbers", "table-compact", "table-sticky", "table-pin", "table-scroll", "num", "lbl"]);
 const NOT_A_TABLE = new Set(["tp-table", "mf-joint-risk-table", "fm-matrix"]);
 // Layout utilities (utilities.css: mt-3, w-full…) on a <table> aren't a table style.
 const UTILITIES = new Set([...readFileSync(new URL("../utilities.css", import.meta.url), "utf8").matchAll(/^\.([a-z][\w-]*)/gm)].map((m) => m[1]));
