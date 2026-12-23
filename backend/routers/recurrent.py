@@ -34,7 +34,7 @@ router = APIRouter(prefix="/api")
 def _spec_from_form(i, x, model, unit, *, c=None, n=None, tl=None, tr=None, t=None, mode=None,
                     z=None, ws=None, we=None, windows=None, baseline=None, m=None, dist=None, record_end=None,
                     systems=None, downtime=None, cost=None, one_stream=None, panel=None,
-                    c_map=None, c_invert=None) -> dict:
+                    c_map=None, c_invert=None, block=None) -> dict:
     mapping = {"i": i or "", "x": x}
     # No item column: every row is one stream of events (one system).
     if not i:
@@ -48,9 +48,9 @@ def _spec_from_form(i, x, model, unit, *, c=None, n=None, tl=None, tr=None, t=No
     # Optional modifiers (c/n/tl/tr); ``t`` is the legacy alias for ``tr``.
     # ``mode`` is each failure's mode (or cause): a growth projection's modes
     # (#232) and the MCF by cause (#65). ``ws``/``we`` are observation-window
-    # columns and ``z`` the covariate columns (#65).
+    # columns and ``z`` the covariate columns (#65). ``block`` names each block of success or failure trials.
     for key, val in (("c", c), ("n", n), ("tl", tl), ("tr", tr or t), ("mode", mode), ("ws", ws), ("we", we),
-                     ("downtime", downtime), ("cost", cost)):
+                     ("downtime", downtime), ("cost", cost), ("block", block)):
         if val:
             mapping[key] = val
     if c:  # what the status column's values mean, as the dataset's reading keeps them
@@ -153,6 +153,7 @@ def fit_preview(
     unit: str | None = Form(default=None),
     c_map: str | None = Form(default=None),
     c_invert: str | None = Form(default=None),
+    block: str | None = Form(default=None),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
@@ -164,7 +165,7 @@ def fit_preview(
         spec = _spec_from_form(i, x, model, unit, c=c, n=n, tl=tl, tr=tr, t=t, mode=mode, z=z, ws=ws, we=we,
                                windows=windows, baseline=baseline, m=m, dist=dist, record_end=record_end,
                                systems=systems, downtime=downtime, cost=cost, one_stream=one_stream,
-                               panel=panel, c_map=c_map, c_invert=c_invert)
+                               panel=panel, c_map=c_map, c_invert=c_invert, block=block)
         spec = with_dataset_end(session, ctx, dataset_id, spec)
         payload, _ = recurrent_fit.fit_spec(df, spec)
     except FitError as exc:
@@ -207,6 +208,7 @@ def save_model(
     unit: str | None = Form(default=None),
     c_map: str | None = Form(default=None),
     c_invert: str | None = Form(default=None),
+    block: str | None = Form(default=None),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
@@ -222,7 +224,7 @@ def save_model(
         spec = _spec_from_form(i, x, model, unit, c=c, n=n, tl=tl, tr=tr, t=t, mode=mode, z=z, ws=ws, we=we,
                                windows=windows, baseline=baseline, m=m, dist=dist, record_end=record_end,
                                systems=systems, downtime=downtime, cost=cost, one_stream=one_stream,
-                               panel=panel, c_map=c_map, c_invert=c_invert)
+                               panel=panel, c_map=c_map, c_invert=c_invert, block=block)
         spec = with_dataset_end(session, ctx, dataset.id, spec)
         doc = recurrent_service.save_model(session, name, dataset, spec, ctx.write_owner)
         access_service.stamp_editor(session, "recurrent_models", doc.id, ctx)
@@ -498,6 +500,29 @@ def calculate(
         return JSONResponse(content=recurrent_forecast.calculate(
             live, doc.results or {}, body.get("t"), start=body.get("start"), profile=body.get("profile"),
             service_level=body.get("service_level")))
+    except recurrent_service.ModelNotFound:
+        return JSONResponse(status_code=404, content={"detail": "Model not found."})
+    except (FitError, ValueError, TypeError) as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+
+
+@router.post("/recurrent/models/{model_id}/mtbf-target")
+def mtbf_target(
+    model_id: str, body: dict = Body(...),
+    session=Depends(get_session), ctx: AccessCtx = Depends(get_access),
+) -> JSONResponse:
+    """The model's MTBF against time with its 90% range, and when it gets to a target. JSON ``{target?, until?,
+    at?}``: ``target`` the MTBF, ``until`` how far the curve goes, ``at`` a time to give the MTBF at. Read-only,
+    not metered."""
+    from backend import recurrent_reach
+
+    doc, _ = access_service.fetch_readable(session, "recurrent_models", RecurrentModelDoc, model_id, ctx)
+    if doc is None or doc.id in ctx.hidden:
+        return JSONResponse(status_code=404, content={"detail": "Model not found."})
+    try:
+        live = recurrent_service.get_live_model(session, model_id, [*ctx.read_owners, doc.owner_id])
+        return JSONResponse(content=recurrent_reach.mtbf_target(
+            live, doc.results or {}, body.get("target"), until=body.get("until"), at=body.get("at")))
     except recurrent_service.ModelNotFound:
         return JSONResponse(status_code=404, content={"detail": "Model not found."})
     except (FitError, ValueError, TypeError) as exc:

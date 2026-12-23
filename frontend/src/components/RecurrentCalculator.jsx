@@ -35,13 +35,25 @@ const FUNCS = [
   { id: "rocof", label: "Failure rate (ROCOF)", y: "Failure rate" },
   { id: "mtbf", label: "Mean time between failures", y: "MTBF" },
 ];
+// On success or failure trials, first the reliability of a trial: 1 less the failure rate there.
+const TRIAL_FUNCS = [
+  { id: "rel", label: "Reliability, each trial", y: "Reliability, each trial" },
+  { id: "N", label: "Expected failures N(t)", y: "Expected failures" },
+  { id: "rocof", label: "Failure rate (ROCOF)", y: "Failure rate" },
+  { id: "mtbf", label: "Trials between failures", y: "Trials between failures" },
+];
 
 const fmt = (v) => (v == null || !Number.isFinite(v) ? "—" : formatNumber(v, { sig: 4 }));
 const rangeText = (ci) => (ci && Number.isFinite(ci[0]) && Number.isFinite(ci[1])
   ? `${formatNumber(ci[0], { sig: 3 })}–${formatNumber(ci[1], { sig: 3 })}` : null);
 
 // The server's figure for a function: { value, ci, lower }.
-const serverPart = (res, id) => (!res ? null : id === "N" ? res.expected : id === "rocof" ? res.rocof : res.mtbf);
+const serverPart = (res, id) => {
+  if (!res) return null;
+  if (id !== "rel") return id === "N" ? res.expected : id === "rocof" ? res.rocof : res.mtbf;
+  const seen = trialsReliability("trials", res.rocof?.value, 1, res.rocof?.ci);
+  return seen ? { value: seen.value, ci: seen.ci } : null;
+};
 
 function interp(x, y, xq) {
   if (!x || !y || xq < x[0] || xq > x[x.length - 1]) return null;
@@ -56,7 +68,8 @@ function interp(x, y, xq) {
   return null;
 }
 
-export default function RecurrentCalculator({ r, name = null, modelId = null }) {
+// ``onReach``: opens Plan ahead's MTBF and target, for when an MTBF is reached rather than what it is at a time.
+export default function RecurrentCalculator({ r, name = null, modelId = null, onReach = null }) {
   const unit = String(r.unit || "").toLowerCase();
   const tLabel = unit ? `t (${unit})` : "t";
   const fitted = r.mcf?.fitted || {};
@@ -74,10 +87,11 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
   const [from, setFrom] = useState("");
   // The chance of not running out the window's stock is worked out for.
   const [level, setLevel] = useState("0.9");
-  const [active, setActive] = useState("N");
   const renewal = r.family === "renewal";
   const regression = r.family === "regression";
-  const funcs = renewal ? FUNCS.filter((f) => f.id === "N") : FUNCS;
+  const trials = unit === "trials" && !renewal;
+  const funcs = renewal ? FUNCS.filter((f) => f.id === "N") : trials ? TRIAL_FUNCS : FUNCS;
+  const [active, setActive] = useState(funcs[0].id);
   // A covariate model is read at chosen covariate values (each category's
   // level, each number), the rest at the fleet's average.
   const covs = regression ? (r.covariates || []) : [];
@@ -110,8 +124,9 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
   // (``curve_ratio``), at any t, past the curve's last point too (ANA-RCE-10).
   const scale = regression ? covariateScale(server, mcfAt(nt)) : 1;
   const valAt = (id, tv) => {
-    const v = id === "N" ? mcfAt(tv) : id === "rocof" ? rocofAt(tv) : mtbfAt(tv);
-    if (v == null || scale === 1) return v;
+    const v = id === "N" ? mcfAt(tv) : id === "mtbf" ? mtbfAt(tv) : rocofAt(tv);
+    if (v == null) return v;
+    if (id === "rel") return v * scale <= 1 ? 1 - v * scale : null; // more than a failure a trial: no reliability
     return id === "mtbf" ? v / scale : v * scale;
   };
 
@@ -159,7 +174,7 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
   if (yv != null && Number.isFinite(yv)) {
     traces.push({ ...pointMarker(), x: [nt], y: [yv] });
   }
-  const yTitle = FUNCS.find((f) => f.id === active)?.y || active;
+  const yTitle = funcs.find((f) => f.id === active)?.y || active;
   const shapes = [referenceShape({ x: nt, line: { dash: "dot" } })];
   if (win) {
     // The window, shaded.
@@ -175,6 +190,7 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
           : unit && active === "rocof" ? ` (per ${unitInText(unit).replace(/s$/, "")})` : ""),
       },
       rangemode: "tozero",
+      ...(active === "rel" ? { tickformat: ".0%" } : {}),
     },
     shapes,
   };
@@ -207,17 +223,23 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
             />
             <span>{ut}:</span>
             <span className="calc-answer-value">
-              <b>{rocof ? rocof.value : fmt(yv)}{active === "mtbf" && yv != null && ut ? ` ${ut}` : ""}</b>
+              <b>{rocof ? rocof.value : active === "rel" ? trialsShare({ value: yv }) : fmt(yv)}{active === "mtbf" && yv != null && ut ? ` ${ut}` : ""}</b>
               {rocof?.per && (
                 <span className="calc-answer-ci text-muted"> {rocof.per}</span>
               )}
-              {yv != null && rangeText(scaled(yci)) && (
+              {active === "rel" && yv != null && yci && (
+                <span className="calc-answer-ci text-muted"> · {trialsRange({ ci: yci })} · {LEVEL_TEXT} two-sided</span>
+              )}
+              {active !== "rel" && yv != null && rangeText(scaled(yci)) && (
                 <span className="calc-answer-ci text-muted"> · {formatBound(null, { lower: scaled(yci)[0], upper: scaled(yci)[1] }, { fmt })}</span>
               )}
               {yv != null && ylower != null && (
                 <span className="calc-answer-ci text-muted"> · {formatBound(null, { lower: ylower }, { side: "lower", unit: ut, fmt })}</span>
               )}
             </span>
+            {onReach && (active === "mtbf" || active === "rel") && (
+              <button type="button" className="link sm" onClick={onReach}>{trials ? "When it reaches a reliability" : "When it reaches an MTBF"} ›</button>
+            )}
           </Card>
           {covs.length > 0 && (
             <div className="row calc-profile" style={{ gap: 12, flexWrap: "wrap", margin: "0 0 8px" }}>
@@ -244,7 +266,7 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
         <div className="calc-side-rail">
           <Panel mode="inline" compact className="calc-rail-panel" title="Over a window">
             <div className="calc-eval-body">
-              <Field size="compact" label="From" help="To the time chosen above the chart.">
+              <Field size="compact" label="From" help={trials ? "To the number of trials chosen above the chart." : "To the time chosen above the chart."}>
                 <QuantityInput min={0} placeholder="e.g. 0" suffix={ut || null} chars={8} value={from}
                                onChange={setFrom} />
               </Field>
@@ -270,7 +292,7 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
                 <p className="text-muted sm mt-1 mb-0">
                   {nFrom != null && !(nt > nFrom)
                     ? "The window ends at the time chosen above the chart: make that later than the start."
-                    : "Enter a start time to see the failures to expect between then and the time chosen" + (software ? "." : ", with the stock to hold: for a budget or a spares order.")}
+                    : `Enter a start ${trials ? "" : "time "}to see the failures to expect between then and the ${trials ? "trial" : "time"} chosen` + (trials ? ", and the reliability of a trial over it." : software ? "." : ", with the stock to hold: for a budget or a spares order.")}
                 </p>
               )}
               {!analytic && !modelId && (
@@ -283,11 +305,11 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
             </div>
           </Panel>
           {modelId && !regression && (
-            <NextFailure modelId={modelId} unit={unit} start={renewal ? null : r.end_of_observation}
-                         ageLabel={!renewal ? "A system's age now" : r.model?.id === "renewal"
+            <NextFailure modelId={modelId} unit={unit} trials={trials} start={renewal ? null : r.end_of_observation}
+                         ageLabel={trials ? "Trials so far" : !renewal ? "A system's age now" : r.model?.id === "renewal"
                            ? "Time since its last repair" : "Age since new, with no failure yet"} />
           )}
-          {modelId && fitted_ && !regression && <FromNow modelId={modelId} unit={unit} renewal={renewal} software={software} />}
+          {modelId && fitted_ && !regression && <FromNow modelId={modelId} unit={unit} renewal={renewal} software={software || trials} trials={trials} />}
         </div>
       </div>
     </div>
@@ -295,7 +317,7 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
 }
 
 // Where the figures come from, and why one is missing.
-function calcNote({ modelId, server, serverError, active, renewal, regression, fitted }) {
+function calcNote({ r, modelId, server, serverError, active, renewal, regression, fitted }) {
   let text = null;
   if (serverError) text = serverError;
   else if (server?.bounds_note) {
@@ -306,6 +328,8 @@ function calcNote({ modelId, server, serverError, active, renewal, regression, f
   } else if (!fitted) {
     text = "No bounds: this model was built from parameters, so it has no fit uncertainty.";
   }
+  // The blocks' own page gives averages: a figure close to this one, and not the same.
+  if (active === "rel" && r.trials) text = ["At that one trial; Reliability by block has the average over each block’s trials.", text].filter(Boolean).join(" ");
   if (!text || (active !== "N" && renewal && !server?.rate_reason)) return null;
   return <p className="text-muted sm calc-bounds-note mt-1 mb-0">{text}</p>;
 }
@@ -314,7 +338,7 @@ function calcNote({ modelId, server, serverError, active, renewal, regression, f
 // chance of a failure within a time ahead (with its 90% one-sided upper
 // bound) and the time to its next failure: the analyse next_failure tool's
 // numbers, from the server.
-function NextFailure({ modelId, unit, start, ageLabel = "A system's age now" }) {
+function NextFailure({ modelId, unit, start, ageLabel = "A system's age now", trials = false }) {
   const [age, setAge] = useState(() => (Number(start) > 0 ? String(roundSig(Number(start), 6)) : ""));
   const [ahead, setAhead] = useState("");
   const [res, setRes] = useState(null);
@@ -369,7 +393,10 @@ function NextFailure({ modelId, unit, start, ageLabel = "A system's age now" }) 
           </>
         )}
         {!res && !err && (
-          <p className="text-muted sm mt-1 mb-0">The chance one system fails in the next stretch from its age now, and when its next failure is likely.</p>
+          <p className="text-muted sm mt-1 mb-0">
+            {trials ? "The chance of a failure in the next trials, and when the next one is likely."
+              : "The chance one system fails in the next stretch from its age now, and when its next failure is likely."}
+          </p>
         )}
       </div>
     </Panel>
@@ -380,7 +407,7 @@ function NextFailure({ modelId, unit, start, ageLabel = "A system's age now" }) 
 // from where each of the model's systems is now (the end of its record), with
 // the systems that add most.
 // ``software``: faults found in testing, which nobody holds stock for.
-function FromNow({ modelId, unit, renewal, software = false }) {
+function FromNow({ modelId, unit, renewal, software = false, trials = false }) {
   // ?next=<hours> (urlAsks.js): the stretch filled in and worked out as the tab opens.
   const [h, setH] = useState(() => positiveAsk("next") || "");
   const [level, setLevel] = useState("0.9");
@@ -410,7 +437,7 @@ function FromNow({ modelId, unit, renewal, software = false }) {
   return (
     <Panel mode="inline" compact className="calc-rail-panel" title="From now on">
       <div className="calc-eval-body">
-        <Field size="compact" label="The next" help="From where each system is now.">
+        <Field size="compact" label="The next" help={trials ? "From the end of the data." : "From where each system is now."}>
           <span className="row gap-2 m-0">
             <QuantityInput min={0} placeholder="e.g. 8000" suffix={ut || null} chars={8} value={h}
                            onChange={setH} onKeyDown={(e) => { if (e.key === "Enter") run(); }} />
@@ -437,7 +464,10 @@ function FromNow({ modelId, unit, renewal, software = false }) {
           </>
         )}
         {!res && !err && (
-          <p className="text-muted sm mt-1 mb-0">For a budget: every system in the model from the end of its record, counting each repeat failure.</p>
+          <p className="text-muted sm mt-1 mb-0">
+            {trials ? "The failures to expect in the next trials, from the end of the data."
+              : "For a budget: every system in the model from the end of its record, counting each repeat failure."}
+          </p>
         )}
       </div>
     </Panel>

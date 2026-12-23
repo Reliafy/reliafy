@@ -161,3 +161,10 @@ def test_joint_fit_from_a_dataset_takes_the_reading_unit(env, monkeypatch):
                          "age_column": "age", "censor_column": "running", "reading_age_column": "age",
                          "reading_value_column": "value"})
     assert seen["unit"] == "days"
+
+
+def test_flight_hours_in_a_column_name_are_hours():
+    """The browser's guessUnit reads the same names (frontend/src/datasetGuess.js)."""
+    assert dataset_reading.guess_unit("fleet_fh_at_removal") == "Hours"
+    assert dataset_reading.guess_unit("engine EFH") == "Hours"
+    assert dataset_reading.guess_unit("at_removal") == ""

@@ -71,6 +71,7 @@ const others = ({ assets }) => [
   ...(assets ? [{ to: "/asset-register", name: "Assets", what: "An equipment list, or a failure to record" }] : []),
   { to: "/forecasts", name: "Forecasts", what: "A fleet's failures, and the spares to hold" },
   { to: "/strategy/test-planning", name: "Test planning", what: "How many units to test, and for how long" },
+  { to: "/models/recurrent/new?start=trials", name: "Success or failure trials", what: "A design tried version by version" },
   { to: "/models/alt/new", name: "Accelerated life", what: "Units tested harder or hotter than in use" },
   { to: "/models/degradation", name: "Degradation", what: "Readings on their way to a limit" },
   { to: "/models/joint/new", name: "Condition and life", what: "Readings and failures of the same units" },

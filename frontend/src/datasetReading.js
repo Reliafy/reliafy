@@ -440,12 +440,18 @@ export function failedValues({ c_map: map, c_invert: invert } = {}) {
   return invert ? "1 = failed" : "";
 }
 
+// A column of failure modes no role has taken, or "": beside times with no item and no status, the rows may be one
+// system's failures, so the dialog keeps the item (and its one-stream tick) in the open.
+export function spareMode(r, facts = {}) {
+  return [...(r?.not_used || []), ...(r?.z || [])].find((c) => facts[c] && !isNumeric(facts[c].dtype) && MODE_NAMES.test(words(c))) || "";
+}
+
 // "No item column: every row is one stream" ticked or not. One machine's (or one design's) failures by
 // mode are read as an item's would be: a failure-mode column set aside takes its place.
 export function setOneStream(r, on, facts = {}) {
   const next = { ...r, one_stream: on };
   if (!on || r.e || r.i) return next;
-  const mode = [...(r.not_used || []), ...(r.z || [])].find((c) => facts[c] && !isNumeric(facts[c].dtype) && MODE_NAMES.test(words(c)));
+  const mode = spareMode(r, facts);
   if (!mode) return next;
   return { ...next, e: mode, not_used: (r.not_used || []).filter((c) => c !== mode), z: (r.z || []).filter((c) => c !== mode) };
 }

@@ -197,7 +197,7 @@ def test_saved_analysis_round_trip(monkeypatch):
     mtbf = strategy_store.save_analysis(
         session, "Controller MTBF", "demonstration_test",
         {"method": "mtbf", "mtbf": 5000, "confidence": 0.9, "failures": 1, "unit": "hours"}, A)
-    assert strategy_store.headline(mtbf) == "19,449 hours total test time, ≤1 failure"
+    assert strategy_store.headline(mtbf) == "19,450 hours total test time, ≤1 failure"  # up, as the page
 
     with pytest.raises(StrategyError):
         strategy_store.save_analysis(session, "Bad", "demonstration_test", {"reliability": 2}, A)
@@ -281,3 +281,15 @@ def test_v1_endpoint(client):
 def test_fmt_num_used_for_large_plans():
     out = st.demonstration_test(0.9999, 0.9)
     assert out["units"] == 23_025 and "Test 23,025 units" in out["summary"]
+
+
+@pytest.mark.parametrize("hours, words", [
+    (3505.4, "3,506 hours"), (1000, "1,000 hours"), (1000 * 1.1, "1,100 hours"), (14206.1, "14,210 hours"),
+    (125.51, "125.6 hours"), (0.25, "0.25 hours"), (1, "1 hour"),
+])
+def test_a_saved_plan_rounds_its_test_time_up_as_the_page_does(hours, words):
+    r = {"unit": "Hours", "failures": 0}
+    assert strategy_store.demonstration_headline(
+        {**r, "method": "mtbf", "total_test_time": hours}) == f"{words} total test time, 0 failures"
+    assert strategy_store.demonstration_headline(
+        {**r, "units": 22, "test_time_per_unit": hours}) == f"22 units × {words}, 0 failures"

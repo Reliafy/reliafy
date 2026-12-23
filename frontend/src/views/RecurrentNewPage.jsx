@@ -14,9 +14,8 @@ import ReadingSummary, { ReadingChange } from "../components/ReadingSummary.jsx"
 import { useDatasetReading } from "../useDatasetReading.js";
 import RecurrentMore from "../components/RecurrentMore.jsx";
 import RecurrentParamsPanel from "../components/RecurrentParamsPanel.jsx";
-import RecurrentResultView from "../components/RecurrentResultView.jsx";
-import ModelFrame, { AnswerLine } from "../components/model/ModelFrame.jsx";
-import { recurrentAnswer } from "../recurrentResults.js";
+import RecurrentReview from "../components/RecurrentReview.jsx";
+import RecurrentTrialsPanel from "../components/RecurrentTrialsPanel.jsx";
 import {
   fromFirstFailure, looksLikeCounts, looksLikeGaps, madeGaps, readingWithRecurrentMapping, recordEndIssue, recurrentIssues,
   recurrentMappingFromReading, recurrentWithCovariates, savedRecurrentMapping, summedGapsFile,
@@ -107,7 +106,9 @@ const USES = ["x", "c", "n", "tl", "tr", "i", "e"];
 // fit, name it, and save.
 export default function RecurrentNewPage() {
   const navigate = useNavigate();
-  const [mode, setMode] = useState(null); // null | "data" | "params"
+  const [params] = useSearchParams();
+  // ?start=trials or ?start=params (Test planning's links) goes straight to that way of building one.
+  const [mode, setMode] = useState(() => (["trials", "params"].includes(params.get("start")) ? params.get("start") : null)); // null | "data" | "trials" | "params"
   const [step, setStep] = useState(1);
 
   const [modelOpts, setModelOpts] = useState([]);
@@ -270,7 +271,6 @@ export default function RecurrentNewPage() {
 
   // ?dataset=<id> (a dataset page's "Fit a repairable model") starts on that
   // dataset, at the Model step.
-  const [params] = useSearchParams();
   const startDataset = params.get("dataset");
   // ?from=<model id> (a saved model's "Fit another model") starts on that
   // model's data and settings, its end of record included; &system=<id>…
@@ -551,9 +551,11 @@ export default function RecurrentNewPage() {
       <PageHeader
         crumbs={[{ label: "Models", to: "/models" }, { label: "Repairable", to: "/models/recurrent" }]}
         title={mode === "data" ? "Fit to event data"
+          : mode === "trials" ? "Success or failure trials"
           : mode === "params" ? "From parameters"
           : "New repairable model"}
         meta={mode === "data" ? "Pick the failure log of one machine or a fleet, fit how its failures come over time, then save it."
+          : mode === "trials" ? "How a design's reliability grows from one version to the next, and what the next ones would be."
           : mode === "params" ? "A model with no data, for reliability-growth planning and repair-vs-replace decisions."
           : "How do you want to build the model?"}
       />
@@ -561,19 +563,29 @@ export default function RecurrentNewPage() {
 
       {mode === null && (
         <Card>
-          <ChoiceTile label="How do you want to build the model?" columns={2} moveOnly value={null} onChange={setMode}
+          <ChoiceTile label="How do you want to build the model?" columns={3} moveOnly value={null} onChange={setMode}
                       options={[
                         { value: "data", title: "Fit to event data",
                           body: "Get the MTBF of equipment that is repaired and runs again, and whether its failures are coming "
                             + "faster or slower; or, from the defects found in software testing, how many are left and when "
                             + "to release. Upload the log or pick a saved dataset: it fits an MCF and a growth "
-                            + "model, with confidence bounds, trend tests and a goodness-of-fit test. Or a design's growth "
-                            + "over success/fail trials: trials so far, and failures in each block." },
+                            + "model, with confidence bounds, trend tests and a goodness-of-fit test." },
+                        { value: "trials", title: "Success or failure trials",
+                          body: "A design tried and changed, tried and changed: firings, launches or starts that work or don't. "
+                            + "Type or paste each version's trials and failures. It fits a growth model and gives each "
+                            + "version's reliability, now and for the next ones." },
                         { value: "params", title: "From parameters",
                           body: "No data. Enter a growth model's α and β, or a growth plan's starting MTBF and growth rate. "
                             + "For reliability-growth planning and repair-vs-replace decisions." },
                       ]} />
         </Card>
+      )}
+
+      {mode === "trials" && (
+        <RecurrentTrialsPanel
+          onCreated={(m, view) => navigate(`/models/recurrent/${m.id}${view ? `?tab=${encodeURIComponent(view)}` : ""}`)}
+          onBack={() => setMode(null)}
+        />
       )}
 
       {mode === "params" && (
@@ -615,7 +627,7 @@ export default function RecurrentNewPage() {
               ) : (
                 <span className="dz-big">Drop a CSV or Excel file here or <strong>click to browse</strong></span>
               )}
-              <span className="dz-hint">one row per failure (or fault found): system · its age or test time at the failure · optional end of record; or one row per inspection: system · inspection time · failures found</span>
+              <span className="dz-hint">one row per failure (or fault found): system · its age or test time at the failure · optional end of record; or one row per inspection: system · inspection time · failures found; or one row per block of trials: trials so far · failures in the block</span>
               <input ref={inputRef} type="file" accept={`.csv,text/csv,${SPREADSHEET_ACCEPT}`} hidden
                      onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
             </div>
@@ -700,7 +712,8 @@ export default function RecurrentNewPage() {
               )}
               </div>
             )}
-            {(!oneSystem || someOnly) && <Field label="Which systems" as="fieldset"
+            {/* One stream of events, or one system in the data: nothing to choose between. */}
+            {!map.one_stream && (!oneSystem || someOnly) && <Field label="Which systems" as="fieldset"
                    help="Every system fits one model to the whole fleet. Only some fits the chosen systems by themselves, for example one that fails more than the rest.">
               <SegmentedControl label="Which systems" value={someOnly ? "some" : "all"}
                                 onChange={(v) => setSomeOnly(v === "some")}
@@ -825,19 +838,7 @@ export default function RecurrentNewPage() {
         )}
 
         {step === 3 && result && (
-          <div className="fit-step">
-            <Field label="Model name">
-              <TextInput autoFocus value={name} placeholder="e.g. Delivery trucks — engines"
-                         onChange={(e) => setName(e.target.value)} />
-            </Field>
-            <p className="text-muted m-0">
-              Review the fit below. Go <b>Back</b> to change the model or how the columns are read and fit again, or save it.
-            </p>
-            {/* The model page's frame, inside the wizard: the answer line over the tabs. */}
-            <ModelFrame embedded notice={<div className="mf-wizard-head"><AnswerLine parts={recurrentAnswer(result.results, { afterFirst: fromFirstFailure(map.x) })} /></div>}>
-              <RecurrentResultView results={result.results} name={name || null} onSaveToPlan={onSave} />
-            </ModelFrame>
-          </div>
+          <RecurrentReview results={result.results} name={name} onName={setName} onSaveToPlan={onSave} afterFirst={fromFirstFailure(map.x)} />
         )}
 
         <ErrorNotice error={error} onRetry={retry?.error === error ? onFit : null} busy={loading} />

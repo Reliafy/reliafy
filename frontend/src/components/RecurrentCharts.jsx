@@ -23,7 +23,7 @@ const LEGEND_IN = {
 };
 const MARGIN = { t: 8, r: 12, b: 44 };
 
-export const xTitle = (unit) => (unit ? `Time (${String(unit).toLowerCase()})` : "Time");
+export const xTitle = (unit) => (String(unit || "").toLowerCase() === "trials" ? "Trials" : unit ? `Time (${String(unit).toLowerCase()})` : "Time");
 
 function bandTrace(obs, extra = {}) {
   return band({
@@ -87,7 +87,7 @@ export function McfPlot({ r, name, share = 0.95 }) {
     xaxis: { title: { text: xTitle(r.unit) }, rangemode: "tozero", ...(ahead ? { range: [0, ahead.until] } : {}) },
     ...(ahead ? { shapes: [referenceShape({ x: ahead.at })],
       annotations: [{ x: ahead.at, y: 0, yref: "paper", yanchor: "bottom", xanchor: "right", xshift: -4, text: "End of test", showarrow: false }] } : {}),
-    yaxis: { title: { text: "Cumulative failures per system (MCF)" }, rangemode: "tozero" },
+    yaxis: { title: { text: r.trials ? "Failures so far" : "Cumulative failures per system (MCF)" }, rangemode: "tozero" },
   };
   const title = name || r.model?.name || "Repairable model";
   return <Plot fill data={traces} layout={layout} download={`${title} — MCF`}

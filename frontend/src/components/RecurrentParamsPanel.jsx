@@ -98,9 +98,9 @@ export default function RecurrentParamsPanel({ onCreated, onBack }) {
             </>
           ) : (
             <>
-              {number("First phase, test time", hours, setHours, { placeholder: "e.g. 200" })}
-              {number("Average MTBF in it", mtbf, setMtbf, { placeholder: "e.g. 120" })}
-              {number("Growth rate", rate, setRate, { placeholder: "e.g. 0.35" })}
+              {number("First phase, test time", hours, setHours, { placeholder: "e.g. 150" })}
+              {number("Average MTBF in it", mtbf, setMtbf, { placeholder: "e.g. 30" })}
+              {number("Growth rate", rate, setRate, { placeholder: "e.g. 0.4" })}
             </>
           )}
           {number(known === "plan" ? "Planned test time, in all" : "Horizon (max time)", horizon, setHorizon, { placeholder: "e.g. 5000" })}

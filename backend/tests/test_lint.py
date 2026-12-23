@@ -36,6 +36,7 @@ MYPY_MODULES = [
     "backend/codes.py",
     "backend/numbers.py",
     "backend/read_only.py",
+    "backend/recurrent_reach.py",
     "backend/request_ip.py",
     "backend/security_headers.py",
     "backend/maintenance/class_lives.py",
@@ -58,6 +59,7 @@ MYPY_MODULES = [
     "backend/services/save_requests.py",
     "backend/services/text_tables.py",
     "backend/startup_once.py",
+    "backend/stats/recurrent/trials.py",
     "backend/units.py",
 ]
 

@@ -83,6 +83,7 @@ test("a feature is found by the words people use for it", () => {
   const features = featureList({ live: liveEntries(ALL), has: ALL, billing: true });
   const top = (q) => searchFeatures(features, q).results[0];
   assert.equal(top("test planning").path, "/strategy/test-planning");
+  assert.equal(top("target mtbf").path, "/strategy/test-planning/growth");
   for (const q of ["critical spares", "stock on hand", "spares availability"]) assert.equal(top(q)?.id, "/forecasts/spares", q);
   for (const q of ["spares short", "critical spares short"]) assert.equal(top(q)?.path, "/home", q); // its card
   assert.ok(!searchFeatures(featureList({ live: liveEntries({}), has: {} }), "spares short").results.some((r) => r.path === "/home"));

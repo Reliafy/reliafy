@@ -13,6 +13,7 @@ export const TEST_PLAN_TABS = [
   { id: "life", label: "Life test", path: `${TEST_PLANNING_PATH}/life` },
   { id: "accelerated", label: "Accelerated test", path: `${TEST_PLANNING_PATH}/accelerated` },
   { id: "comparison", label: "Comparison", path: `${TEST_PLANNING_PATH}/comparison` },
+  { id: "growth", label: "Reliability growth", path: `${TEST_PLANNING_PATH}/growth` },
 ];
 
 // The tab a path shows (the Demonstration tab for the page itself, or

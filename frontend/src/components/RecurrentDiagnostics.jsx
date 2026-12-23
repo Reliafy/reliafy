@@ -9,28 +9,30 @@ import { Link } from "react-router-dom";
 import Plot from "./Plot.jsx";
 import { CheckCard, ChecksGrid } from "./model/ModelLayouts.jsx";
 import { CompareCheck, FitStatsCard } from "./model/Diagnostics.jsx";
-import { DATA_INK, REFERENCE, dataPoints, fitLine, legendBg, logTicks } from "../plotTheme.js";
+import { DATA_INK, REFERENCE, dataPoints, fitLine, logTicks } from "../plotTheme.js";
 import { formatDecimals, formatNumber } from "../format.js";
 import {
   cvmCheck, dataText, duanePoints, fitSystemsHref, growingCheck, predictionCheckApplies, predictionRows, predictionWords, systemsCheck,
-  observedSteps, trendCheck,
+  observedSteps, trendCheck, trendMissing,
 } from "../recurrentResults.js";
 import { recurrentPredictionCheck } from "../api.js";
 import Callout from "./ui/Callout.jsx";
 import { ResultDetails } from "./ui/ResultSummary.jsx";
+import useShowAnswer from "../useShowAnswer.js";
 import { xTitle } from "./RecurrentCharts.jsx";
 import { csvFileName } from "../csv.js";
 import { pBelowText } from "../modelChecks.js";
 import { duaneCsvRows } from "../recurrentCsv.js";
 
-const SMALL = { margin: { t: 6, r: 10, b: 40, l: 54 } };
+const SMALL = { margin: { t: 28, r: 10, b: 40, l: 54 } };
 const pText = (p) => (p < 0.001 ? "p < 0.001" : `p = ${formatNumber(p, { sig: 2 })}`);
 // Ticks a log axis can read whole ("20", not Plotly's bare "2" between 10 and 100).
 const wholeTicks = (values) => {
   const v = values.filter((x) => Number.isFinite(x) && x > 0);
   return v.length ? logTicks(Math.min(...v), Math.max(...v), 5) || {} : {};
 };
-const LEGEND = { x: 0.015, xanchor: "left", y: 0.985, yanchor: "top", bgcolor: legendBg() };
+// Above the points: a growth test's climb from one corner to the other, so neither is clear of them.
+const LEGEND = { orientation: "h", x: 0, xanchor: "left", y: 1.02, yanchor: "bottom" };
 
 // "Is the failure rate changing?": the data's MCF against a straight line to
 // its end (a constant rate). Bending above the line, failures come faster.
@@ -48,11 +50,11 @@ function TrendCheck({ r, name }) {
   traces.push(dataPoints({ x: steps.x, y: steps.y, mode: "lines+markers", line: { color: DATA_INK, width: 1.25, shape: "hv" },
                            marker: { size: steps.sizes, line: { width: 0 } }, name: "The data" }));
   return (
-    <CheckCard chart question="Is the failure rate changing?" term="Laplace and MIL-HDBK-189C trend tests"
-               finding={c?.words || "No trend test for this model."}>
+    <CheckCard chart question="Is the failure rate changing?" term={c ? "Laplace and MIL-HDBK-189C trend tests" : null}
+               finding={c?.words || trendMissing(r)}>
       <Plot fill data={traces} download={`${name} — trend`}
             layout={{ ...SMALL, legend: LEGEND, showlegend: true, xaxis: { title: { text: xTitle(r.unit) }, rangemode: "tozero" },
-                      yaxis: { title: { text: "Failures per system" }, rangemode: "tozero" } }} />
+                      yaxis: { title: { text: r.trials ? "Failures so far" : "Failures per system" }, rangemode: "tozero" } }} />
     </CheckCard>
   );
 }
@@ -74,7 +76,7 @@ function GrowthCheck({ r, name }) {
               csv={{ rows: () => duaneCsvRows(r), filename: csvFileName(name, "Duane plot") }}
               layout={{ ...SMALL, legend: LEGEND, showlegend: true,
                         xaxis: { type: "log", ...wholeTicks([...d.observed.x, ...d.fitted.x]), title: { text: `${xTitle(r.unit)}, log scale` } },
-                        yaxis: { type: "log", ...wholeTicks([...d.observed.y, ...d.fitted.y]), title: { text: `Cumulative MTBF${unit}` } } }} />
+                        yaxis: { type: "log", ...wholeTicks([...d.observed.y, ...d.fitted.y]), title: { text: r.trials ? "Trials between failures, so far" : `Cumulative MTBF${unit}` } } }} />
       ) : <p className="text-muted">Too few failures to draw.</p>}
     </CheckCard>
   );
@@ -145,12 +147,16 @@ function RepairCheck({ rt }) {
 function PredictionCheck({ r, modelId, p, setP }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [ran, setRan] = useState(null); // run just now: its table is brought into view
+  const tableRef = useShowAnswer(ran);
   if (!predictionCheckApplies(r) || (!p && !modelId)) return null;
   const run = async () => {
     setBusy(true);
     setError(null);
     try {
-      setP((await recurrentPredictionCheck(modelId)).result);
+      const { result } = await recurrentPredictionCheck(modelId);
+      setP(result);
+      setRan(result);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -176,7 +182,7 @@ function PredictionCheck({ r, modelId, p, setP }) {
                  </>
                )}>
       {rows && (
-        <div className="maint-scroll">
+        <div className="maint-scroll" ref={tableRef}>
           <table className="table table-compact table-numbers">
             <thead><tr><th>Model</th><th>Predicted</th><th>Δ log-likelihood</th><th>u-plot</th><th>Failures came</th><th>y-plot</th></tr></thead>
             <tbody>

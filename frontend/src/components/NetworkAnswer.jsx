@@ -48,10 +48,11 @@ export default function NetworkAnswer({ result, unit, name, dim, labels }) {
     { label: `Reliability at ${time(result.t)}`, value: pct(result.reliability),
       hint: connectedWords((result.terminals || [result.source, result.target]).map(term)) },
     { label: "Mean time until they part", value: result.mttf == null ? "—" : time(result.mttf) },
-    leadTile("Most important block", "Most important blocks", lead, lead.length
-      && `${pointsOf(lead[0].birnbaum)} points between it working and failed (Birnbaum)`),
+    // Two questions, two tiles: what never failing would add, and what a failure would take away.
     leadTile("Most to gain", "Most to gain", gain, gain.length
-      && `${pointsOf(gain[0].improvement)} points if ${gain.length > 1 ? "one of them" : "it"} never failed`),
+      && `the reliability rises ${pointsOf(gain[0].improvement)} points if ${gain.length > 1 ? "one of them" : "it"} never fails`),
+    leadTile("Most important block", "Most important blocks", lead, lead.length
+      && `the reliability is ${pointsOf(lead[0].birnbaum)} points lower with ${lead.length > 1 ? "one of them" : "it"} failed than working (Birnbaum)`),
   ];
   const c = result.curve || {};
   return (

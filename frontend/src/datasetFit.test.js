@@ -47,6 +47,8 @@ test("the dataset page's other actions are unchanged", () => {
   const t = (tags, kind, extra = {}) => datasetActions({ id: "x", tags, profile: kind ? { repeated_units: { column: "u", kind } } : {}, ...extra });
   assert.deepEqual(t(["Measurements"], "degradation"), { primary: { label: "Fit a degradation model", to: "/models/degradation/new?dataset=x" }, secondary: null });
   assert.deepEqual(t(["Repairable"], "recurrent").primary, { label: "Fit a repairable model", to: "/models/recurrent/new?dataset=x" });
+  // One system's failures, no item column: the reading says repairable, the rows repeat no id.
+  assert.deepEqual(t(["Repairable"], null).primary, { label: "Fit a repairable model", to: "/models/recurrent/new?dataset=x" });
   assert.deepEqual(t(["Non-repairable"], null).primary, { label: "Fit a model", to: "/models/new?dataset=x" });
   assert.equal(t(["Non-repairable", "Measurements"], null, { measurements: { columns: [] } }).primary.to, "/models/joint/new?dataset=x");
 });

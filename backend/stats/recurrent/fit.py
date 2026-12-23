@@ -32,6 +32,7 @@ from backend.stats.recurrent.models import (
 from backend.stats.recurrent.panel import is_panel, panel_boots, panel_inputs, panel_observed
 from backend.stats.recurrent.projection import failure_modes
 from backend.stats.recurrent.software_growth import growth_faults, no_slowing_note, other_growth
+from backend.stats.recurrent.trials import block_names, by_block
 from backend.units import canonical_unit
 from backend.warn_capture import ignore_warnings
 
@@ -72,6 +73,10 @@ def _fit_panel(df: pd.DataFrame, mapping: dict, model_id: str, unit: str, gof_te
         raise FitError(extra.plain_error(exc)) from exc
     payload = _build_payload(None, para, fit_in, model_id, unit, gof_test=False, obs=panel_observed(inputs, band=gof_test))
     _add_other_growth(payload, para, model_id, fit_in, unit, others)
+    trials = by_block(para, model_id, fit_in, unit, block_names(df, mapping),
+                      (lambda m: note_fit(_fit_nhpp(m, fit_in, unit))) if others else None)
+    if trials:
+        payload["trials"] = trials
     payload["data_layout"] = "panel"
     payload["panel"] = {
         "inspections": int(len(inputs["times"])),
