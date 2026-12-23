@@ -218,7 +218,9 @@ a landings counter too").
 Each part's **Summary** then shows its age under **Life model**, in its life's
 unit and read on the counter that counts it ("Age now: 400 flight hours, from
 Airframe flight hours on Survey aircraft"). A part with no counter of its own
-says which of the asset's counters it's counted on.
+says which of the asset's counters it's counted on. An item's own hour meter
+(added on the truck built from a product, say) ages the parts inside it the same
+way, for as long as that item is the only one its place has held.
 
 For later readings, or earlier ones from a logbook, press **Readings…** beside
 the counter: give the value and the day it was read (today or any day before),
