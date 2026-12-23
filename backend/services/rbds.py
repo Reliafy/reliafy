@@ -120,7 +120,7 @@ def get_rbd(db, rbd_id: str, owner_id: str | list[str]) -> Rbd | None:
     model come back on the model's current fit (:mod:`backend.services.rbd_live_models`)."""
     from backend.services import rbd_live_models
 
-    doc = db.rbds.find_one({"_id": rbd_id, "owner_id": {"$in": access.owner_in(owner_id)}})
+    doc = db.rbds.find_one({"_id": {"$eq": str(rbd_id)}, "owner_id": {"$in": access.owner_in(owner_id)}})
     return from_doc(Rbd, rbd_live_models.refresh_doc(db, doc, access.owner_in(owner_id)))
 
 
