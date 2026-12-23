@@ -135,8 +135,9 @@ test("a report is shared from its own page and from its row", async ({ page, pro
   await page.getByRole("button", { name: "Share", exact: true }).click();
   await expect(dialog.getByText("Your last changes aren't saved, so a link doesn't show them yet.")).toBeVisible();
   await dialog.getByRole("button", { name: "Done" }).click();
-  // Done with the report itself: the report, not the list.
+  // Done with the report itself, once it's saved: the report, not the list.
   await page.getByLabel("Title").fill("Smoke share — November review");
+  await page.locator(".rc-foot-actions").getByRole("button", { name: "Save changes" }).click();
   await page.locator(".rc-foot-actions").getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("radio", { name: "View" })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
