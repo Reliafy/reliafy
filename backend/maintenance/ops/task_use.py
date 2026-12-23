@@ -659,6 +659,9 @@ class TaskUseOps:
                 | ({"restorations": t["restorations"]} if t.get("restorations") else {})
                 # A supporting task (supporting.py): what it supports and its impact, for the RCM.
                 | ({"support": t["support"]} if t.get("support") else {})
+                # How it's done, when that's recorded: its trade and its LSA record (its cost is added
+                # with where it came from: _rcm_mode_view).
+                | {k: t[k] for k in ("trade", "resources") if t.get(k)}
                 | Maintenance._calendar_due(t) for t in tasks]
 
     @staticmethod

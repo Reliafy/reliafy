@@ -771,7 +771,11 @@ failure mode already on the position is left as it is, wherever it is, except
 that one with no decision takes the sheet's, and one under nothing yet (from the
 failure history) goes under the functional failure its row names. So the
 same sheet imported twice adds nothing the second time, and the RCM tab's
-Export CSV (named as the import reads it) imports back adding nothing. Every
+Export CSV (named as the import reads it) imports back adding nothing. Its last
+columns say how each task is done (labour, trade, tools, spares, consumables,
+permits, downtime, the cost typed on it: `services/task_needs.py`), so a like
+position given the file gets the same tasks, done the same way; a task that has
+some of its own keeps them. Every
 row is checked first; a row in error (an interval over the task limits) means
 nothing is written. Limits: 5,000 rows read, 500 new failure modes per import
 (each is a few events); a failure mode over 200 characters gets a shortened

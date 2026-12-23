@@ -101,7 +101,8 @@ test("import a worksheet onto a position from the RCM tab, then again: nothing m
     + "Action status,Failure rate,Time unit,Rate source,Mode ratio,Loss probability,Operating time,Mode criticality,Severity class";
   expect(text.split("\n")[0]).toBe("Position,Function,Function notes,Performance standard,Standard notes,Standard working,Functional failure,"
     + "Functional failure notes,Caused by (below),Failure mode,Effects,"
-    + `Consequence,${fmea},Decision,Run-to-failure basis,Task,Interval,Interval unit,On found,Evidence check,Failure mode notes,Evidence,What the evidence shows`);
+    + `Consequence,${fmea},Decision,Run-to-failure basis,Task,Interval,Interval unit,On found,Evidence check,Failure mode notes,Evidence,What the evidence shows,`
+    + "Labour hours,Trade,Tools,Spares,Consumables,Permits,Downtime hours,Cost each time");
   // The sheet's Severity column is read as the score now (7), not kept as a note.
   expect(text).toContain(`${name},Move grain from the pit to the silo,,At least 40 t/h,,,Moves no grain,,,Belt torn,Line stops,`
     + `Operational,,,,,7${",".repeat(17)}On condition,,Walk the belt and look for damage,1,weeks,,`);

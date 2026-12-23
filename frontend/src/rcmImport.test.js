@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EXPORT_HEADER, FMEA_HEADER, PLAN_FIELDS, causedBy, exportFilename, importSummary, isCsvFile, planFields, planImportedText, planMapping, planSummary, positionRcmCsv, positionRcmRows } from "./rcmImport.js";
+import { NEEDS_HEADER, needsCells } from "./taskNeedsCells.js";
 
 const F = FMEA_HEADER.length;
 // A row's cells by column name.
@@ -263,4 +264,25 @@ test("a plan's preview and result say tasks only", () => {
   assert.equal(planImportedText({ plain_tasks: 1 }, "Pump 1"), "Added 1 task to “Pump 1”.");
   assert.equal(planImportedText({ plain_tasks: 1200 }, "Pump 1"), "Added 1,200 tasks to “Pump 1”.");
   assert.equal(planImportedText({ plain_tasks: 0 }, "Pump 1"), "Nothing new to add to “Pump 1”.");
+});
+
+test("how each task is done goes in the last columns, on its own row", () => {
+  assert.deepEqual(EXPORT_HEADER.slice(-NEEDS_HEADER.length), NEEDS_HEADER);
+  const check = { id: "t1", name: "Seal check", text: "Seal check", interval: 2, unit: "weeks", outcome: "on_condition", trade: "Operator",
+    cost: { amount: 6, source: "lsa" }, resources: { labour: [{ trade: "Operator", people: 1, hours: 0.1 }] } };
+  const change = { id: "t2", name: "Change the seal", text: "Change the seal", interval: 24, unit: "months", outcome: "fixed_interval", cost: { amount: 1800, source: "typed" },
+    resources: { labour: [{ trade: "Fitter", people: 2, hours: 1.5 }, { trade: "Electrician", people: 1, hours: 0.5 }],
+      tools: [{ name: "Torque wrench" }, { name: "Feeler gauge", qty: 2 }], spares: [{ part_id: "p", name: "Seal kit SK-75", qty: 1 }],
+      consumables: [{ name: "Oil; VG 68", qty: 0.5, unit: "L", cost: 4.5 }], access: { permits: ["Isolation", "Hot work"], downtime_hours: 4 } } };
+  const rows = positionRcmRows({ positions: [{ id: "p", name: "Pump", depth: 0, functions: [], unassigned: [
+    { id: "m", text: "Seal worn", decision: { outcome: "on_condition", task: "Seal check", interval: 2, interval_unit: "weeks", task_id: "t1", tasks: [check, change] } },
+    { id: "n", text: "Cracks", decision: { outcome: "accept" } }] }] });
+  assert.deepEqual(cells(rows[1], ...NEEDS_HEADER), [0.1, "Operator", "", "", "", "", "", ""]);
+  // Read back by backend/services/task_needs.py: test_task_needs.py has the same cells.
+  assert.deepEqual(cells(rows[2], ...NEEDS_HEADER), ["2 × 1.5; 0.5", "Fitter; Electrician", "Torque wrench; Feeler gauge × 2",
+    "Seal kit SK-75 × 1", "Oil, VG 68 × 0.5 L @ 4.5", "Isolation; Hot work", 4, 1800]);
+  assert.deepEqual(cells(rows[3], ...NEEDS_HEADER), NEEDS_HEADER.map(() => ""));
+  assert.equal(needsCells({ resources: { tools: [{ name: "Shim × 2" }] } })[2], "Shim × 2 × 1"); // its own quantity after it
+  // An account with the FME(C)A alone has no tasks: none of these columns.
+  assert.ok(!positionRcmCsv({ fmea_only: true, positions: [] }).includes("Labour hours"));
 });

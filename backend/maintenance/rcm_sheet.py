@@ -56,7 +56,7 @@ import re
 
 from backend.maintenance import fmea, rcm_decisions, rcm_sheet_places
 from backend.maintenance.service import (
-    BASIS_TEXT, LONG_TEXT, MAX_CAUSES, MAX_EVENTS, MAX_TASKS, SCHEDULED_OUTCOMES, SHORT_TEXT, Invalid, LimitReached,
+    BASIS_TEXT, LONG_TEXT, MAX_AMOUNT, MAX_CAUSES, MAX_EVENTS, MAX_TASKS, SCHEDULED_OUTCOMES, SHORT_TEXT, Invalid, LimitReached,
     Maintenance, _basis_text, _interval, _norm_unit, _same_text, merged_notes, mode_notes, shortened,
 )
 from backend.services import excel, rcm_import
@@ -237,6 +237,11 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None, coming: 
               "standards": 0, "functions_existing": 0, "failures_existing": 0, "modes_existing": 0, "links": 0,
               "links_existing": 0, "modes_direct": 0, "combinations": 0, "modes_decided": 0, "modes_placed": 0}
     places = _Places(m, position_id)
+    parts = _Parts(m)
+
+    def needs(mode: dict) -> dict | None:
+        return _checked_needs(m, mode.get("task_lsa"), mode["row"], parts, errors)
+
     placing: dict[str, int] = {}  # modes here under nothing yet -> the row that says where they go
 
     def waiting(modes: list[dict]) -> list[str]:
@@ -272,7 +277,7 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None, coming: 
             # row per task), or a repeat to pass over.
             member = _member(decision, seen[key], live_tasks, sheet_tasks, row, errors)
             if member is not None and mode.get("task_lsa") and member.get("task"):
-                member["task_lsa"] = mode["task_lsa"]
+                member["task_lsa"] = needs(mode)
             if member is not None:
                 counts["combinations"] += not seen[key]["members"]
                 seen[key]["members"].append(member)
@@ -284,7 +289,7 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None, coming: 
                 repeated.append(row)
             else:
                 if mode.get("task_lsa"):
-                    extra["task_lsa"] = mode["task_lsa"]
+                    extra["task_lsa"] = needs(mode)
                 seen[key]["extra_tasks"].append(extra)
                 counts["tasks_linked" if extra["shared"] else "tasks"] += 1
             return None
@@ -311,8 +316,8 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None, coming: 
             "consequence": mode.get("consequence"), "hidden": mode.get("hidden"), "decision": decision, "task": task,
             "shared": shared, "extra_tasks": [], "scores": scores,
             "members": [],  # further outcomes of its decision, from repeated rows (a combination)
-            # Its task's Task ID, trade and labour hours (put on the task after it's made).
-            "task_lsa": mode.get("task_lsa") if task else None,
+            # Its task's Task ID and what it takes (put on the task after it's made).
+            "task_lsa": needs(mode) if task else None,
         }
         seen[key] = planned
         if there is not None:
@@ -416,7 +421,8 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None, coming: 
     counts["modes_placed"] = len(placing)  # ... and these go under the functional failure (or function) it names
     if coming is not None:
         coming[position_id] = [ff["text"] for fn in functions for ff in fn["failures"]]
-    plain = _plan_plain_tasks(m, position_id, built.get("tasks") or [], live_tasks, sheet_tasks, errors, no_unit)
+    plain = [t if t["existing"] else _checked_needs(m, t, t["row"], parts, errors)
+             for t in _plan_plain_tasks(m, position_id, built.get("tasks") or [], live_tasks, sheet_tasks, errors, no_unit)]
     counts["plain_tasks"] = sum(1 for t in plain if not t["existing"])
     counts["plain_tasks_existing"] = sum(1 for t in plain if t["existing"])
     name = position["name"]
@@ -482,7 +488,7 @@ def _within_limits(m: Maintenance, counts: dict) -> None:
 def _plan_plain_tasks(m: Maintenance, position_id: str, tasks: list[dict], live_tasks: dict, sheet_tasks: dict,
                       errors: list[str], no_unit: list[int]) -> list[dict]:
     """The sheet's plain tasks (rows with a task and no failure mode) as the import adds them:
-    each ``{row, name, interval, unit, outcome, reference, trade, hours, existing}``. One already
+    each ``{row, name, interval, unit, outcome, reference, trade, hours, …, existing}``. One already
     on the position (the same Task ID, else the same name), or made by an earlier row, is
     ``existing`` and left as it is, so importing the same plan again adds nothing."""
     refs = {_norm(t.get("reference")) for t in m._tasks_on(position_id) if t.get("reference")}
@@ -595,11 +601,51 @@ def _extra_task(decision, planned: dict, live_tasks: dict, sheet_tasks: dict, ro
             "outcome": decision["outcome"], "shared": shared}
 
 
+class _Parts:
+    """The parts register by name and part number, read once, when a sheet's Spares cells first ask."""
+
+    def __init__(self, m: Maintenance):
+        self.m, self.by_key = m, None
+
+    def find(self, text: str) -> str | None:
+        """The id of the one live part with that name or part number; None with none, or several."""
+        if self.by_key is None:
+            self.by_key = {}
+            for part in self.m.s.nodes(self.m.org, "Part"):
+                if not part.get("retired"):
+                    for key in {_norm(part.get("name")), _norm(part.get("part_number"))} - {""}:
+                        self.by_key.setdefault(key, set()).add(part["id"])
+        found = self.by_key.get(_norm(text), ())
+        return next(iter(found)) if len(found) == 1 else None
+
+
+def _checked_needs(m: Maintenance, lsa: dict | None, row: int, parts: _Parts, errors: list[str]) -> dict | None:
+    """What a row says its task takes (backend.services.task_needs.read), checked before anything is
+    written: its sections as the task's record holds them, in ``record``. What the record wouldn't take
+    is a row error."""
+    if not lsa:
+        return lsa
+    spares = [{**x} | ({"part_id": found} if (found := parts.find(x["name"])) else {}) for x in lsa.get("spares") or []]
+    access = {k: lsa[k] for k in ("permits", "downtime_hours") if lsa.get(k) is not None}
+    record = {}
+    for key, value in (("labour", lsa.get("labour")), ("tools", lsa.get("tools")), ("spares", spares),
+                       ("consumables", lsa.get("consumables")), ("access", access)):
+        try:
+            checked = m._checked_resource(key, value) if value else None
+        except Invalid as err:
+            errors.append(f"Row {row}: {err}")
+            continue
+        if checked is not None:
+            record[key] = checked
+    if lsa.get("cost") is not None and lsa["cost"] > MAX_AMOUNT:
+        errors.append(f"Row {row}: what the task costs each time is at most {MAX_AMOUNT:,.0f}.")
+    return {**lsa, "record": record}
+
+
 def _put_task_lsa(m: Maintenance, task_id: str | None, lsa: dict | None) -> None:
-    """A row's Task ID, trade and labour hours on the task it made or names: its
-    reference, its trade and one labour line (one person, those hours, that trade).
-    Only adds, as the import does: a task already carrying a reference, a trade or
-    labour keeps its own."""
+    """A row's Task ID, trade, labour, tools, parts, permits and cost on the task it made or names: its
+    reference, its trade, its LSA record (Labour hours alone are one labour line: one person, that
+    trade) and its cost each time. Only adds, as the import does: what the task has of its own stays."""
     if not task_id or not lsa:
         return
     task = m._get(task_id, "Task")
@@ -612,9 +658,15 @@ def _put_task_lsa(m: Maintenance, task_id: str | None, lsa: dict | None) -> None
         changes["trade"] = shortened(lsa["trade"], SHORT_TEXT)[0]
     if changes:
         m.update_task(task_id, **changes)
-    if lsa.get("hours") is not None and not (task.get("resources") or {}).get("labour"):
+    has = task.get("resources") or {}
+    record = {k: v for k, v in (lsa.get("record") or {}).items() if not has.get(k)}
+    if lsa.get("hours") is not None and not has.get("labour"):
         trade = shortened(lsa.get("trade") or task.get("trade") or "", SHORT_TEXT)[0]
-        m.set_task_resources(task_id, {"labour": [{"trade": trade, "people": 1, "hours": lsa["hours"]}]})
+        record["labour"] = [{"trade": trade, "people": 1, "hours": lsa["hours"]}]
+    if record:
+        m.set_task_resources(task_id, record)
+    if lsa.get("cost") is not None and task.get("cost") is None:
+        m.set_task_cost(task_id, lsa["cost"])
 
 
 def _write(m: Maintenance, position_id: str, functions: list[dict], fills: list[dict]) -> None:
@@ -774,8 +826,7 @@ def run(m: Maintenance, position_id: str, table, options: dict | None, dry_run: 
                 made = m.create_task(p["position"]["id"], t["name"], t["interval"], t["unit"], outcome=t.get("outcome"),
                                      reference=shortened(t.get("reference") or "", SHORT_TEXT)[0],
                                      trade=shortened(t.get("trade") or "", SHORT_TEXT)[0])
-                if t.get("hours") is not None:
-                    _put_task_lsa(m, made["id"], {"hours": t["hours"], "trade": t.get("trade") or ""})
+                _put_task_lsa(m, made["id"], {k: v for k, v in t.items() if k in ("hours", "trade", "record", "cost")})
     counts = {**total["counts"], "rows": len(table.rows), "skipped_rows": total["skipped_rows"],
               "errors": len(total["errors"])}
     several = len(plans) > 1

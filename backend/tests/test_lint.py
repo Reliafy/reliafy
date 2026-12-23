@@ -57,6 +57,7 @@ MYPY_MODULES = [
     "backend/services/page_records.py",
     "backend/services/renewal_counts.py",
     "backend/services/save_requests.py",
+    "backend/services/task_needs.py",
     "backend/services/text_tables.py",
     "backend/startup_once.py",
     "backend/units.py",
