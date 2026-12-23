@@ -126,6 +126,7 @@ export function StartHere({ info, sampleModelId = null }) {
         <Link to="/models/degradation">Degradation</Link> ·{" "}
         <Link to="/models/joint/new">Condition and life</Link>
       </p>
+      <p className="first-run-more text-muted sm">Sizing spares? <Link to="/forecasts">Forecasts</Link> gives the failures of a fleet from a life or a supplier's rate, and how many to hold.</p>
       <p className="first-run-more text-muted sm">Planning a test? <Link to="/strategy/test-planning">Test planning</Link> works out how many units to test, and for how long.</p>
       {first && (
         <p className="first-run-more text-muted sm">

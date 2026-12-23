@@ -411,6 +411,12 @@ def test_add_any_model_kind_and_a_published_source(web):
     r = web.post(f"/api/libraries/{lid}/entries", json={"model_id": plain["id"], "source": "Plant survey, 2020"})
     assert r.status_code == 200
     assert r.json()["entry"]["model"]["basis_text"] == "From a published source: Plant survey, 2020"
+    # One fitted to data says that and whose data it was.
+    ds = _dataset(web)
+    fitted = _fitted(web, ds["id"])
+    entry = web.post(f"/api/libraries/{lid}/entries", json={"model_id": fitted["id"], "source": "Gate records 2025"}).json()["entry"]
+    assert entry["source"] == "Gate records 2025"
+    assert entry["model"]["basis_text"].startswith("Fitted to data (") and entry["model"]["basis_text"].endswith("): Gate records 2025")
     assert web.post(f"/api/libraries/{lid}/entries", json={"model_id": plain["id"], "collection": "rbds"}).status_code == 422
     assert web.post(f"/api/libraries/{lid}/entries", json={}).status_code == 422
     assert web.post(f"/api/libraries/{lid}/entries", json={"model_id": "nope"}).status_code == 404

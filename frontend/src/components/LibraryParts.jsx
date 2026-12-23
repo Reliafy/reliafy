@@ -270,6 +270,7 @@ function AddToLibrary({ modelId = null, modelName = "", collection = "models", d
   const [libraryId, setLibraryId] = useState("");
   const [newName, setNewName] = useState("");
   const [newDescription, setNewDescription] = useState("");
+  const [source, setSource] = useState("");
   const [done, setDone] = useState(null);
   const name = datasetId ? datasetName : modelName;
   useEffect(() => {
@@ -291,12 +292,13 @@ function AddToLibrary({ modelId = null, modelName = "", collection = "models", d
       setLibs((xs) => [lib, ...(xs || [])]);
       setLibraryId(lib.id);
     }
-    const out = await addLibraryEntry(lib.id, datasetId ? { dataset_id: datasetId } : { model_id: modelId, collection });
+    const from = source.trim() ? { source: source.trim() } : {};
+    const out = await addLibraryEntry(lib.id, { ...(datasetId ? { dataset_id: datasetId } : { model_id: modelId, collection }), ...from });
     // The dataset's models the user left ticked go in after it; one already there is said, not fatal.
     const added = [], notAdded = [];
     for (const m of datasetId ? models.filter((x) => withModels.has(x.id)) : []) {
       try {
-        await addLibraryEntry(lib.id, { model_id: m.id, collection: m.collection });
+        await addLibraryEntry(lib.id, { model_id: m.id, collection: m.collection, ...from });
         added.push(m.name);
       } catch (e) {
         notAdded.push(`${m.name}: ${e.message || "not added"}`);
@@ -330,6 +332,10 @@ function AddToLibrary({ modelId = null, modelName = "", collection = "models", d
                          onChange={(e) => setNewDescription(e.target.value)} maxLength={300} />
             </div>
           )}
+          <Field label="Where it came from" optional help="Kept with the entry, for whoever uses it next: whose records, and over what dates.">
+            <TextInput value={source} onChange={(e) => setSource(e.target.value)} maxLength={300}
+                       placeholder="e.g. Tyre removals at another airport, 2024 to 2026" />
+          </Field>
           {datasetId && models.length > 0 && (
             <Field as="fieldset" className="lib-model-pick" label="With its models" help="Each ticked model goes in as its own entry, so the next project gets the fit as well as the data.">
               {models.map((m) => (

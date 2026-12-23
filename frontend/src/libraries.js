@@ -144,6 +144,13 @@ export function modelBasis(model) {
   return model.basis_text ? { text: model.basis_text } : null;
 }
 
+// What its owner said it came from, unless the line above (modelBasis) says it already.
+export function entrySource(entry) {
+  if (!entry?.source) return null;
+  const said = entry.type === "model" ? modelBasis(entry.model)?.text : null;
+  return said?.includes(entry.source) ? null : entry.source;
+}
+
 // A data entry's line: its columns read as, and its size.
 export function dataLine(data) {
   if (!data) return "";
