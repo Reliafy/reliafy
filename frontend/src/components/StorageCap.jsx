@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { getBilling, getWorkspace } from "../api.js";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import Callout, { InlineError } from "./ui/Callout.jsx";
-import ProPrompt from "./ui/ProPrompt.jsx";
+import ProPrompt, { ProLink } from "./ui/ProPrompt.jsx";
 import Button from "./ui/Button.jsx";
 import { isRetryable, plainLoadError } from "./loadFailed.js";
 import { viewOnlyReason } from "../treeRowMenu.js";
@@ -56,6 +56,16 @@ export function TreeCapNotice({ hit = undefined, refreshKey = 0 }) {
       {hit.used}. Pro has no limit on them, or delete {deleteCount(hit)} you no longer need to add another.
     </ProPrompt>
   ) : null;
+}
+// The same limit on every page of the tree, where the box would outweigh the page: one muted line
+// in place of its add rows. The box stays in the forms.
+export function TreeFullLine({ hit }) {
+  return (
+    <p className="text-muted sm m-0">
+      The Free plan&rsquo;s {hit.cap} tree lines are all in use, so nothing can be added. Delete {deleteCount(hit)} you no longer need, or{" "}
+      <ProLink>see what Pro adds</ProLink>.
+    </p>
+  );
 }
 function ReadTreeCap({ refreshKey }) {
   return <TreeCapNotice hit={useCapReached("tree_lines", refreshKey)} />;
