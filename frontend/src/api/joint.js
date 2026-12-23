@@ -62,10 +62,12 @@ const PYTHON_EXPORT_PATHS = {
   degradation: (id) => `/api/degradation/models/${id}/export.py`,
 };
 
-export function downloadModelPython(kind, id) {
+// ``asked`` ({at, age}, calcMemory.js askedTimes): what a life model's Calculator is asking, answered in the script.
+export function downloadModelPython(kind, id, asked = {}) {
   const path = PYTHON_EXPORT_PATHS[kind];
   if (!path) return Promise.reject(new Error(`No Python download for ${kind} models.`));
-  return withEvent(downloadFile(path(encodeURIComponent(id)), "model.py"), "model_export_python");
+  const query = new URLSearchParams(asked).toString();
+  return withEvent(downloadFile(path(encodeURIComponent(id)) + (query ? `?${query}` : ""), "model.py"), "model_export_python");
 }
 
 // An optimal replacement or failure-finding answer as Python (kind: "optimal-replacement" or

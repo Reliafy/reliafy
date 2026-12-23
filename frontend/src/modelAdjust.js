@@ -5,7 +5,7 @@
 // form and words the answer. Pure, so `node --test` covers it.
 
 import { fmt, unitOne } from "./explorerModels.js";
-import { formatBound } from "./format.js";
+import { formatBound, formatWithUnit } from "./format.js";
 import { LEVEL_TEXT } from "./levels.js";
 import { ungroup } from "./typedNumber.js";
 import { unitInText } from "./components/unitText.js";
@@ -126,6 +126,17 @@ export function boundsWords(preview) {
   const out = [`Bounds are ${LEVEL_TEXT} one-sided lower bounds, with ${held}.`];
   if (preview.after?.mean_note) out.push(preview.after.mean_note);
   return out;
+}
+
+// A time on a model that lasts k times as long as its original, as the original has it: "730.5 days here is
+// 91.31 days in “Cassettes at 55 °C”", so a claim at the conditions of use is read as the time to test for.
+// null for any other model, a hazard ratio's included (its times aren't the original's stretched).
+export function sourceTimeWords(results, t, unit) {
+  const a = results?.adjusted;
+  const k = a?.total_life_scale != null ? Number(a.life_scale) : NaN;
+  if (!(k > 0) || k === 1 || !(Number(t) > 0)) return null;
+  const u = unit ? unitInText(unit) : "";
+  return `${formatWithUnit(Number(t), u, { sig: 6 })} here is ${formatWithUnit(Number(t) / k, u, { sig: 4 })} in “${a.from_name || "the original"}”.`;
 }
 
 // The model page's line for a model adjusted from another: its original, and what was done to it

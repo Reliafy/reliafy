@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { adjustRequest, adjustableWhy, adjustedLine, boundsWords, canScaleLife, compareRows, ratioWords, reasonKept, scaleWords } from "./modelAdjust.js";
+import { adjustRequest, adjustableWhy, adjustedLine, boundsWords, canScaleLife, compareRows, ratioWords, reasonKept, scaleWords, sourceTimeWords } from "./modelAdjust.js";
 
 const weibull = { kind: "distribution", results: { kind: "distribution", distribution_id: "weibull",
   params: [{ name: "alpha", value: 1000 }, { name: "beta", value: 2 }] } };
@@ -81,4 +81,12 @@ test("a typed source sits beside how the temperatures gave the factor, never ins
   assert.equal(reasonKept(reason, ""), reason);
   assert.equal(reasonKept(undefined, "data sheet DS-200"), "data sheet DS-200");
   assert.equal(reasonKept(undefined, "  "), null);
+});
+
+test("a time on a model that lasts longer is said at the original's conditions too", () => {
+  const results = { adjusted: { from_name: "Cassettes at 55 °C", life_scale: 8, total_life_scale: 8 } };
+  assert.equal(sourceTimeWords(results, 730.5, "Days"), "730.5 days here is 91.31 days in “Cassettes at 55 °C”.");
+  assert.equal(sourceTimeWords(results, 0, "Days"), null);
+  assert.equal(sourceTimeWords({ adjusted: { from_name: "Pump", hazard_ratio: 1.5 } }, 730.5, "Days"), null);
+  assert.equal(sourceTimeWords({}, 730.5, "Days"), null);
 });

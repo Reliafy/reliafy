@@ -6,6 +6,7 @@ import ProbabilityPlot from "./ProbabilityPlot.jsx";
 import SurvivalPlot from "./SurvivalPlot.jsx";
 import Calculator, { initCalcState } from "./Calculator.jsx";
 import { askedOf, keepAsked } from "../calcMemory.js";
+import { sourceTimeWords } from "../modelAdjust.js";
 import NoMaximumNotice from "./NoMaximumNotice.jsx";
 import CompetingRisksResult from "./CompetingRisksResult.jsx";
 import TwoClockResult from "./TwoClockResult.jsx";
@@ -302,6 +303,7 @@ function LifeResult({ result, modelId = null, name = null, split = null, compare
           dataRange={result.data_range || null}
           stressStrengthId={modelId && SINGLE_DISTRIBUTION(result) ? modelId : null}
           stressStrengthParams={result.params || []}
+          sourceWords={result.adjusted ? (t) => sourceTimeWords(result, t, result.unit) : null}
         />
       );
       break;

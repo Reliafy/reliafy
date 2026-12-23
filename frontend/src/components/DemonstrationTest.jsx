@@ -7,6 +7,7 @@ import { PlanAnswerFor, TestPlanPythonButton } from "./TestPlanShared.jsx";
 import { demoForm, samePlan } from "../savedPlans.js";
 import { finishedName } from "../finishedTest.js";
 import { demonstrationTest, getModel } from "../api.js";
+import { sourceTimeWords } from "../modelAdjust.js";
 import { betaSource, bLabel } from "../requirement.js";
 import { formatNumber, formatPercentDecimals } from "../format.js";
 import { unitInText } from "./unitText.js";
@@ -43,6 +44,8 @@ export default function DemonstrationTest({ initial: link = null, saved = null }
   // end of it to plan with.
   const [betaSrc, setBetaSrc] = useState(initial?.beta || null);
   const [betaBound, setBetaBound] = useState("estimate");
+  // An adjusted model's factor on its original's life, so each unit's time is also given at the original's conditions.
+  const [adjusted, setAdjusted] = useState(null);
   const [failures, setFailures] = useState(initial?.failures ?? "0");
   const [multiple, setMultiple] = useState(initial?.multiple ?? "1");
   const [shape, setShape] = useState(initial?.shape ?? "");
@@ -68,7 +71,11 @@ export default function DemonstrationTest({ initial: link = null, saved = null }
     getModel(initialModel)
       .then((full) => {
         const src = betaSource(full.results, full.name, initialModel);
-        if (live && src) setBetaSrc(src);
+        if (!live) return;
+        if (src) setBetaSrc(src);
+        if (full.results?.adjusted) setAdjusted(full.results);
+        // A link with no unit: the model's own, not the example's hours.
+        if (!initial.unit && full.results?.unit) setUnit(unitInText(full.results.unit));
       })
       .catch(() => {});
     return () => {
@@ -357,6 +364,8 @@ export default function DemonstrationTest({ initial: link = null, saved = null }
         <PlanAnswerFor stale={stale}>
           <DemoTestResult
             result={result}
+            timeNote={betaSrc && adjusted && unitInText(result.unit || "") === unitInText(adjusted.unit || "")
+              ? sourceTimeWords(adjusted, result.test_time_per_unit, result.unit) : null}
             actions={inputs && (
               <>
                 <SaveAnalysisButton kind="demonstration_test" inputs={inputs} defaultName={defaultName} />

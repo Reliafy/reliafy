@@ -16,7 +16,7 @@ updates. Regression and time-varying covariate models are built by
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import NamedTuple, Optional
 
 import numpy as np
 import pandas as pd
@@ -300,7 +300,15 @@ def rate_upper(a):
 _EXACT_LINES += ["", "", *_RATE_BOUNDS]
 
 
-def _life_lines(unit: str, *, bounds: bool, how: str = "parametric", exact: bool = False) -> list[str]:
+class Asked(NamedTuple):
+    """The Calculator's question when the script was downloaded: a time, and the age already survived."""
+
+    at: Optional[float] = None
+    age: Optional[float] = None
+
+
+def _life_lines(unit: str, *, bounds: bool, how: str = "parametric", exact: bool = False,
+                asked: Asked = Asked()) -> list[str]:
     """Print B1, B5, B10, B50 and the mean life with their 90% one-sided
     lower bounds. ``how``: parametric, nonparametric, bayes or mixture."""
     u = repr(unit)
@@ -391,14 +399,35 @@ def _life_lines(unit: str, *, bounds: bool, how: str = "parametric", exact: bool
         lines.append("mean_lower = None")
     lines.append(f"print_bound(\"Mean life\", mean, mean_lower, unit={u})")
     if bounds:
-        lines += _GIVEN_AGE_LINES(u, exact=exact)
+        lines += _GIVEN_AGE_LINES(u, exact=exact, asked=asked)
+    elif asked.at and not asked.age:
+        lines += ["", "# The time asked in the Calculator when this was downloaded.", f"AT = {px.num(asked.at)}",
+                  f"print_bound({_label('Reliability at {fmt(AT)}', u)}, float(np.ravel(model.sf(AT))[0]), None)"]
     return lines
 
 
-def _GIVEN_AGE_LINES(u: str, exact: bool = False) -> list[str]:  # noqa: N802 - a block of script text
+def _label(words: str, u: str) -> str:
+    """The script's text for a printed line's label ending in the unit: ``u`` is the unit as a Python literal, so
+    whatever the user named it stays text."""
+    return f'(f"{words} " + {u}).strip()'
+
+
+def _GIVEN_AGE_LINES(u: str, exact: bool = False, asked: Asked = Asked()) -> list[str]:  # noqa: N802 - a block of script text
     """The Calculator given a survived age (backend/conditional_life.py): the conditional reliability
     with its 90% one-sided lower bound, and the mean remaining life with its 90% lower bound. A constant
-    rate forgets the age: both take the exact chi-square bounds of the life from new."""
+    rate forgets the age: both take the exact chi-square bounds of the life from new. ``asked`` puts the
+    Calculator's own time and age in: a time on its own is also read from new."""
+    from_new = [
+        "# The time asked in the Calculator when this was downloaded, from new.",
+        f"AT = {px.num(asked.at)}",
+        "try:",
+        "    r_at, r_at_lower = conditional_reliability(model, AT, 0.0)",
+        "except Exception:",
+        "    r_at, r_at_lower = float(np.ravel(model.sf(AT))[0]), None",
+        *(["r_at_lower = float(np.exp(-AT * rate_upper(0.10)))  # exact (chi-square)"] if exact else []),
+        f"print_bound({_label('Reliability at {fmt(AT)}', u)}, r_at, r_at_lower)",
+        "",
+    ] if asked.at and not asked.age else []
     # A constant rate forgets the age survived: R(FURTHER | AGE) = R(FURTHER) and the mean remaining
     # life is the mean life, each with the exact chi-square bound, not the delta method's.
     exact_r = ["r_given_lower = float(np.exp(-FURTHER * rate_upper(0.10)))  # exact (chi-square): R(FURTHER)"] \
@@ -413,8 +442,9 @@ def _GIVEN_AGE_LINES(u: str, exact: bool = False) -> list[str]:  # noqa: N802 - 
         "# AGE and FURTHER here.",
         "from scipy.stats import norm",
         "",
-        "AGE = float(model.qf(0.5))",
-        "FURTHER = float(model.qf(0.1))",
+        f"AGE = {px.num(asked.age)}  # the age asked in the Calculator" if asked.age else "AGE = float(model.qf(0.5))",
+        f"FURTHER = {px.num(asked.at)}  # the further time asked there" if asked.age and asked.at
+        else "FURTHER = float(model.qf(0.1))",
         "",
         "",
         "def conditional_reliability(model, further, given, confidence=0.90):",
@@ -446,18 +476,19 @@ def _GIVEN_AGE_LINES(u: str, exact: bool = False) -> list[str]:  # noqa: N802 - 
         "    return float(np.exp(-dh)), float(np.exp(-dh * np.exp(norm.ppf(confidence) * se_log)))",
         "",
         "",
+        *from_new,
         "try:",
         "    r_given, r_given_lower = conditional_reliability(model, FURTHER, AGE)",
         "except Exception:",
         "    r_given, r_given_lower = float(model.cs(FURTHER, AGE)), None",
         *exact_r,
-        "print_bound(\"Conditional reliability\", r_given, r_given_lower)",
+        f"print_bound({_label('Reliability for a further {fmt(FURTHER)} at age {fmt(AGE)}', u)}, r_given, r_given_lower)",
         "try:",
         "    mrl_lower = float(np.ravel(model.mrl_cb(AGE, alpha_ci=0.10, bound=\"lower\"))[0])",
         "except Exception:",
         "    mrl_lower = None",
         *tail,
-        f"print_bound(\"Mean remaining life\", float(np.ravel(model.mrl(AGE))[0]), mrl_lower, unit={u})",
+        f"print_bound({_label('Mean remaining life at age {fmt(AGE)}', u)}, float(np.ravel(model.mrl(AGE))[0]), mrl_lower, unit={u})",
     ]
 
 
@@ -471,7 +502,7 @@ def _imports(*names: str) -> list[str]:
 # ---------------------------------------------------------------------------
 # One script per kind
 # ---------------------------------------------------------------------------
-def _distribution_script(model: Model, df: pd.DataFrame) -> str:
+def _distribution_script(model: Model, df: pd.DataFrame, asked: Asked = Asked()) -> str:
     spec = model.spec or {}
     results = model.results or {}
     dist_id = spec.get("distribution_id") or model.distribution_id
@@ -537,7 +568,7 @@ def _distribution_script(model: Model, df: pd.DataFrame) -> str:
         *_print_params_lines(name, with_intervals=not no_max, exact=exact,
                              no_interval=param_intervals.FITTED_ENDS.get(results.get("distribution_id") or "", ())),
         *([""] + ["# The extra fitted quantities from the fit options."] + extras if extras else []),
-        *_life_lines(unit, bounds=bounds, exact=exact),
+        *_life_lines(unit, bounds=bounds, exact=exact, asked=asked),
         *_fit_measure_lines(results),
         *_gof_test_lines(results),
     ]
@@ -827,7 +858,7 @@ def _nonparametric_script(model: Model, df: pd.DataFrame) -> str:
                        _imports(name), px.PRINT_HELPERS, ["", ""], body)
 
 
-def _params_only_script(model: Model) -> str:
+def _params_only_script(model: Model, asked: Asked = Asked()) -> str:
     results = model.results or {}
     spec = model.spec or {}
     dist_id = spec.get("distribution_id") or model.distribution_id
@@ -855,7 +886,7 @@ def _params_only_script(model: Model) -> str:
             *_RATE_BOUNDS,
             "",
             f'print_interval("{name}: {results["params"][0]["name"]}", r_ / T_, rate_lower(0.05), rate_upper(0.05))',
-            *_life_lines(unit, bounds=True, exact=True),
+            *_life_lines(unit, bounds=True, exact=True, asked=asked),
         ]
         return px.assemble(px.header(model.name, f"a {entry['name']} life model from failures in a total time.",
                                      notes=_adjusted_notes(results), unit=unit),
@@ -868,7 +899,7 @@ def _params_only_script(model: Model) -> str:
         "print()",
         f"for name, value in zip({name}.parameter_names, model.params):",
         "    print_value(name, value)",
-        *_life_lines(unit, bounds=False),
+        *_life_lines(unit, bounds=False, asked=asked),
     ]
     return px.assemble(px.header(model.name, f"a {entry['name']} life model from its parameters.", notes=_adjusted_notes(results), unit=unit),
                        _imports(name), px.PRINT_HELPERS, ["", ""], body)
@@ -1097,7 +1128,7 @@ def _correlated_script(model: Model, df: pd.DataFrame) -> str:
 # ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
-def source_for(db, model: Model) -> str:
+def source_for(db, model: Model, asked: Asked = Asked()) -> str:
     """The script for ``model``. Raises :class:`ExportError` (a FitError)
     when it can't be reproduced."""
     from backend.services import datasets as datasets_service
@@ -1109,7 +1140,7 @@ def source_for(db, model: Model) -> str:
     if model.kind == "per_demand" or spec.get("per_demand"):
         return _per_demand_script(model)
     if spec.get("params_only") or results.get("params_only"):
-        return _params_only_script(model)
+        return _params_only_script(model, asked)
     if model.kind in ("joint",):
         raise ExportError("Use the condition and life page's own download for this model.")
     supported = ("distribution", "discrete", "nonparametric", "regression", "two_clock", "correlated_lives",
@@ -1138,9 +1169,10 @@ def source_for(db, model: Model) -> str:
         return _discrete_script(model, df)
     if model.kind == "nonparametric":
         return _nonparametric_script(model, df)
-    return _distribution_script(model, df)
+    return _distribution_script(model, df, asked)
 
 
-def export_python(db, model: Model) -> tuple[str, str]:
-    """``(filename, source)`` of the model's Download as Python."""
-    return px.filename(model.name, "life_model"), source_for(db, model)
+def export_python(db, model: Model, at: Optional[float] = None, age: Optional[float] = None) -> tuple[str, str]:
+    """``(filename, source)`` of the model's Download as Python. ``at`` and ``age``: what the page's
+    Calculator is asking, printed by a single distribution's script."""
+    return px.filename(model.name, "life_model"), source_for(db, model, Asked(at, age))

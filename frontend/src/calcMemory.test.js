@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { askedOf, keepAsked, keepHeld } from "./calcMemory.js";
+import { askedOf, askedTimes, keepAsked, keepHeld } from "./calcMemory.js";
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 const start = { mode: "value", active: "sf", t: 2200, condAge: "", rTarget: 90 };
@@ -40,4 +40,15 @@ test("the newest 50 models are kept", () => {
   assert.equal(JSON.parse(s.getItem("reliafy.calc.asked")).length, 50);
   assert.deepEqual(askedOf("m0", "", s), {});
   assert.equal(askedOf("m59", "", s).t, 59);
+});
+
+test("the question asked is read as the times a downloaded script answers", () => {
+  const s = store();
+  const asked = (state) => { keepAsked("m1", "days", { ...start, ...state }, start, s); return askedTimes("m1", "days", s); };
+  assert.deepEqual(asked({ t: "2 years" }), { at: 730.5 });
+  assert.deepEqual(asked({ t: "100", condAge: "250" }), { at: 100, age: 250 });
+  assert.deepEqual(asked({ mode: "remaining", condAge: "250" }), { age: 250 });
+  assert.deepEqual(asked({ mode: "time", rTarget: 95 }), {}); // its B-lives are always printed
+  assert.deepEqual(asked({ t: "soon" }), {});
+  assert.deepEqual(askedTimes("never asked", "days", s), {});
 });

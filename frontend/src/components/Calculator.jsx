@@ -260,7 +260,7 @@ function CovariateRow({ series, covariates, onUpdate, onAdd, canAdd, onEdit, lab
 export default function Calculator({ functions, unit, params, state, setState, nextIdRef, name = null,
                                      paramLabel = null, rates = [], exactRate = false, distribution = null, fill = false, ciLabel = "90%", ciNote = null,
                                      credible = false, spread = null, bases = {}, dataRange = null,
-                                     stressStrengthId = null, stressStrengthParams = [] }) {
+                                     stressStrengthId = null, stressStrengthParams = [], sourceWords = null }) {
   const { meta, evaluate_path: evaluatePath } = functions;
   const labelOfParam = (p) => (paramLabel ? paramLabel(p) : sharedParamLabel(distribution, p.name, unit));
   const tLabel = unit ? `t (${unitInText(unit)})` : "t";
@@ -1058,6 +1058,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
                            tCheck.note || null,
                            !tCheck.note && state.tFrom && STARTING_WORDS[state.tFrom] && String(t) === String(state.tStart)
                              ? STARTING_WORDS[state.tFrom] : null,
+                           tCheck.ok && !cond && sourceWords ? sourceWords(tCheck.value) : null,
                            !tCheck.note && calendarUnit(unit) ? "A unit works too, e.g. 6 months or 1 year." : null,
                          ].filter(Boolean);
                          return words.length ? words.join(" ") : null;

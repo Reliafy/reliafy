@@ -45,7 +45,8 @@ export default function StrategyTestPlanning() {
   useEffect(() => { setVisited((v) => (v.has(tab) ? v : new Set([...v, tab]))); }, [tab]);
   const demoSearch = useRef(search);
   if (tab === "demonstration" && search) demoSearch.current = search;
-  const altLink = useRef({ model: query.get("model"), use: query.get("use") });
+  // The demonstration tab's link carries a life model: not one this tab can start from.
+  const altLink = useRef({ model: null, use: null });
   if (tab === "accelerated" && search) altLink.current = { model: query.get("model"), use: query.get("use") };
   const initial = useMemo(() => parseDemoPrefill(demoSearch.current), [demoSearch.current]); // eslint-disable-line react-hooks/exhaustive-deps
   // A saved plan opened again: its form starts from the inputs it was saved with.

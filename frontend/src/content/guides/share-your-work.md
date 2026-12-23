@@ -80,6 +80,16 @@ A public link to a model or a diagram also offers **Download as Python** (in the
 model), so the person you share it with can rerun it without an account.
 
 
+## Reproduce a number later
+
+For an audit, or a file you'll be asked about in two years, keep the script with the figure. On a saved
+model, **Download as Python** (in the **⋯** menu) gives a file that holds the data the model was fitted to,
+makes the same fit and prints the same numbers with their bounds. It also prints the reliability at the time
+you last asked for in the Calculator. The first lines name the SurPyval version to install, so it can be run
+again without Reliafy.
+
+A public link isn't that record: it always shows the latest version.
+
 ## Sharing with a named person — for a specific colleague
 
 In the same dialog, under **By email**, **Share with (email)** shares that one artifact with someone

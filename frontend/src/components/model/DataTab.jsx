@@ -96,6 +96,13 @@ function howWords(result) {
 }
 
 function Counts({ result, split, datasetId }) {
+  const [name, setName] = useState(null);
+  useEffect(() => {
+    if (!datasetId) return undefined;
+    let live = true;
+    getDataset(datasetId).then((d) => live && setName(d.name || null)).catch(() => {}); // the link stays
+    return () => { live = false; };
+  }, [datasetId]);
   const s = split || result.split;
   const rows = [];
   if (result.tvc) {
@@ -112,6 +119,7 @@ function Counts({ result, split, datasetId }) {
     <Panel mode="inline" compact className="mf-flex-none" title="What it was fitted to"
            aside={datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
            facts={[
+             name && { key: "dataset", label: "Dataset", value: name },
              ...rows.filter(([, v]) => v != null).map(([k, v]) => ({ key: k, label: k, value: formatCount(Number(v)) })),
              failedValues(result.options) && { key: "failed-values", label: "Status read as", value: failedValues(result.options) },
              result.unit && { key: "unit", label: "Time unit", value: unitInText(result.unit) },

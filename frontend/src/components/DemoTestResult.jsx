@@ -132,7 +132,7 @@ export const REQUIRED = { sig: 4, round: "up" };
 // The plan as tiles, with what it demonstrates and its risks in one muted line
 // of labelled figures (#313: said once), the trade-off chart, then the
 // trade-off table, operating characteristic and assumptions under Details.
-// ``actions`` (the live tool's Save) sits with the answer.
+// ``actions`` (the live tool's Save) sits with the answer. ``timeNote``: each unit's time at an adjusted model's original conditions.
 export default function DemoTestResult(props) {
   return props.result?.finished ? <FinishedTestResult {...props} /> : <DemoTestPlan {...props} />;
 }
@@ -163,7 +163,7 @@ function OtherShapes({ rows, unit, timeUnit }) {
   );
 }
 
-function DemoTestPlan({ result, actions = null }) {
+function DemoTestPlan({ result, actions = null, timeNote = null }) {
   const unit = result.unit ? unitInText(result.unit) : "";
   const t = result.tradeoff || { failures: [], rows: [] };
   const isMtbf = result.method === "mtbf";
@@ -271,6 +271,7 @@ function DemoTestPlan({ result, actions = null }) {
     <>
       <ResultSummary tone={shapeWarning ? "caveat" : "neutral"} stats={stats}>
         {planNote(result, unit)}
+        {timeNote && <span className="demo-time-note">{timeNote}</span>}
         {shapeWarning && <span className="demo-shape-warn">{shapeWarning}</span>}
       </ResultSummary>
       {actions && <div className="rs-actions">{actions}</div>}

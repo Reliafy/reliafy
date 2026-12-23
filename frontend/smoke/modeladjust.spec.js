@@ -2,6 +2,7 @@
 // saved as a new model, the original unchanged. On the model page it opens in the page's body; in the
 // Explorer, on a model row, in the table pane beside the tree. Never a modal. The hand check: a Weibull
 // with alpha 1,000 h and beta 2 has a B10 of 325 h; at 1.5 times the hazard, 265 h.
+import { readFileSync } from "node:fs";
 import { test, expect, open, expectHealthy, postOk } from "./health.js";
 import { subItem } from "./explorer.js";
 
@@ -89,6 +90,24 @@ for (const width of [1440, 400]) {
     const card = page.locator(".model-chars-card", { hasText: "Life factor" });
     await expect(card).toContainText("800");
     await expect(card).toContainText("×8, assumed");
+    // A time asked here is said at the original's temperature too, and so is a test planned from it.
+    await page.getByRole("tab", { name: "Calculator" }).click();
+    await page.getByLabel("At age").fill("2 years");
+    await expect(page.locator("body")).toContainText("730.5 days here is 91.31 days in “Seal ");
+    const [file] = await Promise.all([page.waitForEvent("download"), (async () => {
+      await page.getByRole("button", { name: "More actions" }).first().click();
+      await page.locator(".ovm-item", { hasText: "Download as Python" }).click();
+    })()]);
+    expect(readFileSync(await file.path(), "utf8")).toContain("AT = 730.5");
+    await page.getByRole("button", { name: "Use this model" }).click();
+    await page.getByRole("dialog", { name: "Use this model" }).getByText("Plan a demonstration test").click();
+    await page.getByLabel("Mission time (optional)").fill("730.5");
+    await page.getByRole("button", { name: "Calculate", exact: true }).click();
+    await expect(page.getByText("730.5 days here is 91.31 days in “Seal ")).toBeVisible();
+    // The accelerated tab starts from its example: the link was the other tab's.
+    await page.getByRole("tab", { name: "Accelerated test" }).click();
+    await expect(page.getByText("Model not found")).toHaveCount(0);
+    await page.goBack();
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await expectHealthy(page, problems, { label: "Model scaled by temperature" });
   });

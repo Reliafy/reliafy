@@ -33,6 +33,7 @@ import ModelSetsInterval from "../components/ModelSetsInterval.jsx";
 import ModelUsedIn from "../components/ModelUsedIn.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import AdjustModelPanel from "../components/AdjustModelPanel.jsx";
+import { askedTimes } from "../calcMemory.js";
 import { adjustableWhy, adjustedLine } from "../modelAdjust.js";
 import Callout from "../components/ui/Callout.jsx";
 import Card from "../components/ui/Card.jsx";
@@ -133,7 +134,7 @@ export default function ModelPage() {
       id={model?.id}
       menu={model && (
         <>
-          <DownloadPythonItem download={() => downloadModelPython("life", model.id)} onError={setError} />
+          <DownloadPythonItem download={() => downloadModelPython("life", model.id, askedTimes(model.id, results?.unit))} onError={setError} />
           {!model.read_only && <button className="ovm-item" onClick={onRename}>Rename…</button>}
           {canEdit && <button className="ovm-item" onClick={() => setEditing(true)}>Edit fit</button>}
           {canEdit && (

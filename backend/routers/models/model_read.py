@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import Body, Depends
+from fastapi import Body, Depends, Query
 from fastapi.responses import JSONResponse
 from backend.db import get_session
 from backend.fitting import FitError
@@ -88,10 +88,13 @@ def model_validation(
 
 @router.get("/models/{model_id}/export.py")
 def export_model_python(
-    model_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)
+    model_id: str, at: float | None = Query(default=None, gt=0, allow_inf_nan=False),
+    age: float | None = Query(default=None, gt=0, allow_inf_nan=False),
+    session=Depends(get_session), ctx: AccessCtx = Depends(get_access)
 ):
     """Download as Python: a script that refits the model with SurPyval from
     the data it was fitted to (embedded) and prints the numbers on its page.
+    ``at`` and ``age``: the time and the age survived asked in its Calculator.
     Free for anyone who can view the model."""
     from backend.routers.rbds import python_download
     from backend.services import model_export
@@ -100,7 +103,7 @@ def export_model_python(
     if model is None or model.id in ctx.hidden:
         return JSONResponse(status_code=404, content={"detail": "Model not found."})
     try:
-        filename, source = model_export.export_python(session, model)
+        filename, source = model_export.export_python(session, model, at, age)
     except FitError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
     except Exception:  # pragma: no cover - defensive
