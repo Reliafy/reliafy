@@ -50,7 +50,7 @@ export default function AltHome() {
       />
 
       {error && <Callout tone="danger">{error}</Callout>}
-      <StorageCapNotice kind="models" one="saved model" many="saved models" refreshKey={models} />
+      <StorageCapNotice kind="models" one="saved model" many="saved models" rows={models} />
 
       <AltLibrary
         loadError={loadError}

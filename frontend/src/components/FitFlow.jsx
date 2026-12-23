@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ZeroFailureBound from "./ZeroFailureBound.jsx";
 import { Link } from "react-router-dom";
-import { ErrorNotice, UploadCapNotice, usePlaces } from "./StorageCap.jsx";
+import { ErrorNotice, LastPlaceNote, UploadCapNotice, usePlaces } from "./StorageCap.jsx";
 import Button from "./ui/Button.jsx";
 import { capReason, isCapRefusal } from "../plan.js";
 import {
@@ -1256,7 +1256,6 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
                   : file
                     ? "Save the model and the data it was fitted to, to come back to them."
                     : "Save the model to come back to it."}
-                {room.last && ` ${room.last}`}
               </span>
             </div>
             {/* The one primary action on the Result step: name it, save it. */}
@@ -1279,6 +1278,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
                 : !name.trim() && <Reason>Name the model beside Save first</Reason>}
             </div>
           </div>
+          <LastPlaceNote last={room.last} />
           {/* A save past the plan's limit is refused here, beside Save: under the plot it was off the screen. */}
           {isCapRefusal(error) && <ErrorNotice error={error} />}
           {detail && !itemLives && <SameItemsNote dataset={detail} after />}

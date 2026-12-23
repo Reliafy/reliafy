@@ -61,7 +61,7 @@ export default function DegradationHome() {
       />
 
       {error && <Callout tone="danger">{error}</Callout>}
-      <StorageCapNotice kind="degradation_models" one="degradation model" many="degradation models" refreshKey={models} />
+      <StorageCapNotice kind="degradation_models" one="degradation model" many="degradation models" rows={models} />
 
       <SectionList
         loadError={loadError}

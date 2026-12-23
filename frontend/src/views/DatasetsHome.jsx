@@ -123,7 +123,7 @@ export default function DatasetsHome() {
           </p>
         </Callout>
       )}
-      <StorageCapNotice kind="datasets" one="saved dataset" many="saved datasets" refreshKey={datasets} />
+      <StorageCapNotice kind="datasets" one="saved dataset" many="saved datasets" rows={datasets} />
 
       <SectionList
         loadError={loadError}

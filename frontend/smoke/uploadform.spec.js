@@ -234,6 +234,7 @@ test("the condition and life page's upload dialog says it too, and under the lim
   await open(page, "/models/joint/new");
   await page.getByRole("button", { name: "Upload or paste a new dataset…" }).click();
   await expect(page.getByRole("dialog").locator(".pro-prompt", { hasText: LIMIT })).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("textbox")).toHaveCount(0); // no form that can't be sent
   await page.unrouteAll({ behavior: "wait" });
   await freePlan(page, 2);
   await uploadStep(page, FITS[0]);
@@ -256,11 +257,56 @@ test("a new model and a new diagram say up front that they can't be saved at the
   await open(page, "/systems/b");
   await expect(page.locator(".pro-prompt")).toContainText("limit of 1 RBD, so a new one can't be saved");
   await page.getByRole("button", { name: /^Save/ }).first().click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("textbox").fill("Skid");
-  await expect(dialog.getByRole("button", { name: "Save RBD" })).toBeDisabled();
-  await expect(dialog).toContainText("The Free plan keeps 1 RBD, and you have 1");
+  // The ways on, not a form that can't be sent.
+  const dialog = page.getByRole("dialog", { name: "Save RBD" });
+  await expect(dialog.locator(".pro-prompt")).toContainText("limit of 1 RBD, so a new one can't be saved");
+  await expect(dialog.getByRole("textbox")).toHaveCount(0);
+  await expect(dialog.getByRole("link", { name: "Open your RBDs to delete one" })).toHaveAttribute("href", "/systems/rbds");
+  await expect(dialog.getByRole("button", { name: "Download picture" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Keep working" }).click();
+  await expect(dialog).toHaveCount(0);
   await expectHealthy(page, problems, { label: "a new diagram at the limit" });
+});
+
+// The same words in the same place, with the way to the plans, whichever dialog takes the last place.
+test("the save that takes the Free plan's last place says so first in its dialog", async ({ page, problems }) => {
+  await page.route("**/api/config", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), billing: true } });
+  });
+  const caps = { datasets: 3, rbds: 1, fault_trees: 1, fleets: 1 };
+  await page.route("**/api/billing", (route) => route.fulfill({ json: {
+    billing_enabled: true, admin: false, plan: "free", plan_caps: caps, caps, usage: { datasets: 2, rbds: 0, fault_trees: 0, fleets: 0 },
+  } }));
+  for (const [path, button, name, words] of [
+    ["/systems/b", /^Save/, "Save RBD", "The Free plan keeps 1 RBD"],
+    ["/systems/fault-trees/new", "Save", "Save fault tree", "The Free plan keeps 1 fault tree"],
+    ["/forecasts", "New forecast", "New fleet forecast", "The Free plan keeps 1 fleet forecast"],
+    ["/data", "New dataset", "New dataset", "The Free plan keeps 3 datasets"],
+  ]) {
+    await open(page, path);
+    await page.getByRole("button", { name: button }).first().click();
+    const dialog = page.getByRole("dialog", { name });
+    const note = dialog.locator(".modal-body .pro-prompt");
+    await expect(note, name).toContainText(words);
+    await expect(note.getByRole("link", { name: "See what Pro adds" }), name).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Close", exact: true }), name).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog, name).toHaveCount(0);
+  }
+  await expectHealthy(page, problems, { label: "the last place" });
+});
+
+test("a run that isn't there says how long runs are kept, and Try again isn't offered", async ({ page }) => {
+  const retention = { days: 7, plan: "free", free_days: 7, pro_days: 90,
+    text: "Runs are kept for 7 days on the free plan. Pro keeps them for 90 days." };
+  await page.route("**/api/rbd-runs?*", (route) => route.fulfill({ json: { runs: [], more: false, kept_days: 7, retention } }));
+  await open(page, "/systems/runs/gone-123");
+  await expect(page.getByText("This run isn't there any more, or isn't yours.")).toBeVisible();
+  await expect(page.locator(".pro-prompt")).toContainText(retention.text);
+  await expect(page.locator(".pro-prompt").getByRole("link", { name: "See what Pro adds" })).toHaveAttribute("href", "/billing");
+  await expect(page.getByRole("link", { name: "See all simulation runs" })).toHaveAttribute("href", "/systems/runs");
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
 
 // Asked for less at once: the time, its unit and how each row ended; a count or an inspection range
@@ -581,16 +627,4 @@ test("install and replaced years become ages, and a blank one is still running",
   await dialog.getByRole("button", { name: "Create dataset" }).click();
   await expect(page.getByText("Years from install_year to replaced_year (years)").first()).toBeVisible({ timeout: 20_000 });
   await expectHealthy(page, problems, { label: "ages from years" });
-});
-
-test("a run that isn't there says how long runs are kept, and Try again isn't offered", async ({ page }) => {
-  const retention = { days: 7, plan: "free", free_days: 7, pro_days: 90,
-    text: "Runs are kept for 7 days on the free plan. Pro keeps them for 90 days." };
-  await page.route("**/api/rbd-runs?*", (route) => route.fulfill({ json: { runs: [], more: false, kept_days: 7, retention } }));
-  await open(page, "/systems/runs/gone-123");
-  await expect(page.getByText("This run isn't there any more, or isn't yours.")).toBeVisible();
-  await expect(page.locator(".pro-prompt")).toContainText(retention.text);
-  await expect(page.locator(".pro-prompt").getByRole("link", { name: "See what Pro adds" })).toHaveAttribute("href", "/billing");
-  await expect(page.getByRole("link", { name: "See all simulation runs" })).toHaveAttribute("href", "/systems/runs");
-  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
