@@ -13,8 +13,9 @@ import { planWords } from "../workManagement.js";
 import { SubjectCell } from "./MaintenanceHome.jsx";
 import { explorerPath } from "../assetTree.js";
 import {
-  lateText, packageMatches, packageNextVisit, packagePath, packageStatusText, packageStatusTone, packageTasksOn, workOrderPath,
+  packageMatches, packageNextVisit, packagePath, packageStatusText, packageStatusTone, packageTasksOn, packagesSummary, workOrderPath,
 } from "../maintenanceOrders.js";
+import { lateBy } from "../visitLate.js";
 import { PACKAGES_LABEL } from "../navigation.js";
 import { tabPlace } from "../explorerTabs.js";
 import "./Maintenance.css";
@@ -116,9 +117,7 @@ export default function MaintenancePackages() {
       {!workOrders && <Proposals proposals={proposals} onDecided={() => setRead((n) => n + 1)} />}
       {data && (
         <p className="maint-answer">
-          {rows.length === 0 ? "No packages here."
-            : `${rows.length} ${rows.length === 1 ? "package" : "packages"}.`
-              + (!workOrders ? "" : data.open_work_orders ? ` ${data.open_work_orders} with a visit open${data.late ? `, ${data.late} late` : ""}.` : " No visit open.")}
+          {packagesSummary({ count: rows.length, open: data.open_work_orders, late: data.late, workOrders })}
         </p>
       )}
       <SectionToolbar
@@ -149,6 +148,7 @@ export default function MaintenancePackages() {
 
 function PackageRow({ p, navigate, actions }) {
   const wo = p.open_work_order;
+  const owed = p.owed_visit;
   const next = packageNextVisit(p);
   return (
     <tr className="is-clickable" onClick={rowOpen(navigate, packagePath(p.id))}>
@@ -162,7 +162,12 @@ function PackageRow({ p, navigate, actions }) {
         {wo ? (
           <>
             <span className="text-muted sm">#{wo.number} · {fmtDate(wo.visit_on)}</span>
-            {wo.late && <> <span className="chip chip-danger">{lateText(wo.days_late) || "late"}</span></>}
+            {wo.late && <> <span className="chip chip-danger">{lateBy(wo) ? `${lateBy(wo)} late` : "late"}</span></>}
+          </>
+        ) : owed ? (
+          <>
+            <span className="text-muted sm" title="Its day has passed and no work order was raised for it">{fmtDate(owed.visit_on)}, still to do</span>
+            {owed.late && <> <span className="chip chip-danger">{lateBy(owed) ? `${lateBy(owed)} late` : "late"}</span></>}
           </>
         ) : next?.afterPause ? (
           <span className="text-muted sm" title="The first visit once it's back from its pause">{fmtDate(next.on)}, after the pause</span>

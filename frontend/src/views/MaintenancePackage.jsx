@@ -18,8 +18,9 @@ import { nthVisitsText, rollupLines, visitRuleText } from "../lsaTab.js";
 import HowOften from "../components/HowOften.jsx";
 import { HOURS_PACKAGE_NOTE, previewFor } from "../howOften.js";
 import { PACKAGES_PATH, linesText, packagePath, pauseRangeText, workOrderPath } from "../maintenanceOrders.js";
+import { missedText } from "../visitLate.js";
 import {
-  editBody, formProblem, initialForm, onTimeText, outcomeText, packageSentence, packageWithoutWorkOrders,
+  editBody, everyText, formProblem, initialForm, onTimeText, outcomeText, packageSentence, packageWithoutWorkOrders,
   taskLabel, unitsFor, visitDay, visitTasksText,
 } from "../packagePage.js";
 import { leftOffText } from "../packageLimits.js";
@@ -42,7 +43,6 @@ import EmptyState from "../components/ui/EmptyState.jsx";
 
 import Card, { cardClass } from "../components/ui/Card.jsx";
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const unitWord = (n, unit) => (Number(n) === 1 ? String(unit).replace(/s$/, "") : unit);
 
 // One work package (Maintenance › Packages › one): how it stands in one sentence,
 // its details and layers, the next six visits, its tasks with their visit rules,
@@ -164,6 +164,7 @@ export default function MaintenancePackage() {
 
 function Details({ pkg }) {
   const wo = pkg.open_work_order;
+  const owed = pkg.owed_visit;
   // What a visit needs (its tasks' LSA added up), in the same rows as the details.
   const needs = rollupLines(pkg.rollup);
   return (
@@ -200,6 +201,12 @@ function Details({ pkg }) {
             <Link to={workOrderPath(wo.id)}>#{wo.number}</Link> for {fmtDate(wo.visit_on)}
             {wo.late && <> <Chip tone="danger">late</Chip></>}
             {wo.by_meter && <div className="text-muted">{wo.by_meter.text}</div>}
+          </dd></>
+        )}
+        {!wo && owed && (
+          <><dt>Visit still to do</dt><dd>
+            {fmtDate(owed.visit_on)}{owed.late && <> <Chip tone="danger">late</Chip></>}
+            <div className="text-muted">{owed.by_meter?.text || (owed.on_time_until ? `On time until ${fmtDate(owed.on_time_until)}` : "")}</div>
           </dd></>
         )}
         {pkg.pause?.text && (pkg.pause.ended ? (
@@ -269,6 +276,12 @@ function NextVisits({ pkg, today, onRaise, canRaiseAny = true }) {
                       {v.open_work_order.late && <> <Chip tone="danger">late</Chip></>}
                     </div>
                   )}
+                  {v.owed && (
+                    <div>
+                      {v.late && <><Chip tone="danger">late</Chip>{" "}</>}
+                      <span className="text-muted sm">{["No work order yet", missedText(v)].filter(Boolean).join(" · ")}</span>
+                    </div>
+                  )}
                 </td>
                 <td>{v.tasks}</td>
                 <td className="text-muted sm">{visitTasksText(v.task_ids, pkg.tasks) || "—"}</td>
@@ -300,7 +313,7 @@ function Tasks({ pkg, workOrders = true }) {
                 </td>
                 <td><SubjectCell subject={t.subject} /></td>
                 <td className="maint-nowrap">{visitRuleText(t)}</td>
-                <td className="text-muted sm maint-nowrap">{t.rule_text || `every ${t.interval} ${unitWord(t.interval, t.unit)}`}</td>
+                <td className="text-muted sm maint-nowrap">{everyText(t)}</td>
                 <td className="maint-nowrap"><DueChip task={t} /></td>
                 <td className="text-muted sm maint-nowrap">{fmtDate(t.last_done)}</td>
               </tr>

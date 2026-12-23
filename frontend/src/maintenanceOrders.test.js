@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   undatedRows, lateWorkText, createDetail, createLabel, createPlan, dueSearchText, inArea, daysLate, doneText, dueDays, dueHorizon, dueHorizonParams, dueWithinText, groupDue, lateText, linesText,
-  orderCardMeta, orderKind, orderTab, ordersPath, ordersSummary, packageMatches, packageNextVisit, packagePath, pauseRangeText, packageStatusText, packageStatusTone, packageTasksOn, splitOpen,
+  orderCardMeta, orderKind, orderLateText, orderTab, ordersPath, ordersSummary, packageMatches, packagesSummary, packageNextVisit, packagePath, pauseRangeText, packageStatusText, packageStatusTone, packageTasksOn, splitOpen,
 } from "./maintenanceOrders.js";
 
 const TODAY = "2026-11-10";
@@ -89,6 +89,31 @@ test("ordersSummary puts the answer first, the late work in the shared wording",
     "No open work orders. 5 tasks overdue with no work order.");
 });
 
+test("a visit late by its hour meter is late by so many hours", () => {
+  const byMeter = { number: 1, overdue: true, late: true, due: "2026-11-09", days_late: 1, by_meter: { over: 10 } };
+  assert.equal(orderLateText(byMeter, TODAY), "10 h late");
+  assert.deepEqual(orderCardMeta(byMeter, TODAY), { when: "10 h late", late: true, where: "" });
+  assert.equal(orderLateText({ overdue: true, due: "2026-11-06" }, TODAY), "4 days late");
+  assert.equal(orderLateText({ overdue: false, due: "2026-11-06" }, TODAY), "");
+  const late = { work_orders_late: 1, tasks_overdue_without_work_order: 0 };
+  assert.equal(ordersSummary({ open: [byMeter], today: TODAY, late }), "1 open work order. 1 work order late (the latest by 10 h).");
+  // Days and hours don't compare: the latest is by the days one is, when any is.
+  assert.equal(ordersSummary({ open: [byMeter, { overdue: true, due: "2026-11-06" }], today: TODAY, late: { ...late, work_orders_late: 2 } }),
+    "2 open work orders. 2 work orders late (the latest by 4 days).");
+});
+
+test("a package whose visit passed with no work order is late too", () => {
+  const p = { status: "active", owed_visit: { late: true, days_late: 13 } };
+  assert.equal(packageStatusText(p), "Visit late");
+  assert.equal(packageStatusTone(p), "danger");
+  assert.equal(packageStatusText({ status: "active", owed_visit: { late: false } }), "Active");
+  assert.equal(packagesSummary({ count: 5, open: 3, late: 2 }), "5 packages. 3 with a visit open, 2 late.");
+  assert.equal(packagesSummary({ count: 1, open: 0, late: 1 }), "1 package. No visit open, 1 late.");
+  assert.equal(packagesSummary({ count: 2, open: 0, late: 0 }), "2 packages. No visit open.");
+  assert.equal(packagesSummary({ count: 2, late: 0, workOrders: false }), "2 packages.");
+  assert.equal(packagesSummary(), "No packages here.");
+});
+
 test("lateWorkText: one wording for the late work on Home, Orders and Assets", () => {
   assert.equal(lateWorkText({ work_orders_late: 27, tasks_overdue_without_work_order: 5 }),
     "27 work orders late · 5 tasks overdue with no work order");
@@ -96,7 +121,7 @@ test("lateWorkText: one wording for the late work on Home, Orders and Assets", (
   assert.equal(lateWorkText({ work_orders_late: 0, tasks_overdue_without_work_order: 1 }), "1 task overdue with no work order");
   assert.equal(lateWorkText({ work_orders_late: 0, tasks_overdue_without_work_order: 0 }), "");
   assert.equal(lateWorkText(null), "");
-  assert.equal(lateWorkText({ work_orders_late: 3 }, { worst: 1 }), "3 work orders late (the latest by 1 day)");
+  assert.equal(lateWorkText({ work_orders_late: 3 }, { worst: "1 day" }), "3 work orders late (the latest by 1 day)");
 });
 
 test("groupDue: packages by name, then the tasks in none", () => {

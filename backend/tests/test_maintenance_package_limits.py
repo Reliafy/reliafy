@@ -71,7 +71,8 @@ def test_oil_due_at_6_months_in_a_500_h_package_says_its_visit_comes_too_late(m,
         "2027-06-23", "2028-05-07", 500, "6 months")
     assert own["why"] == "Its own limit is 6 months; its visits come every 500 hours, about 500 days apart."
     assert own["late"] is True and own["accepted"] is None
-    assert _row(m, pkg["id"], oil)["own_limit"] == own
+    row = _row(m, pkg["id"], oil)
+    assert row["own_limit"] == own and (row["also_interval"], row["also_unit"]) == (6, "months")
     assert m.package_limit_alerts() == [{
         "task": {"id": oil, "name": "Oil"}, "package": {"id": pkg["id"], "name": "500 h service"},
         "text": own["text"], "due": "2027-06-23"}]

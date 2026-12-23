@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  editBody, formProblem, initialForm, outcomeText, packageSentence, taskLabel, visitDay, visitTasksText,
+  editBody, everyText, formProblem, initialForm, outcomeText, packageSentence, taskLabel, visitDay, visitTasksText,
 } from "./packagePage.js";
 
 const TODAY = "2026-11-10";
@@ -30,6 +30,27 @@ test("packageSentence: the answer first", () => {
   assert.equal(packageSentence({ ...PKG, status: "retired", retired_reason: "Sold" }, TODAY), "Retired: Sold. It visited every Saturday.");
   const layer = { ...PKG, parent: { id: "p0", name: "Weekly" }, cadence: { text: "every 4 weeks" } };
   assert.match(packageSentence(layer, TODAY), /^Every 4 weeks, on Weekly's visits, next visit Sat 14 Nov\.$/);
+});
+
+test("packageSentence: a visit that has passed with no work order is still to do", () => {
+  const owed = { visit_on: "2026-09-12", late: true, days_late: 58, visits_missed: 9, on_time_until: "2026-09-13", by_meter: null };
+  assert.equal(packageSentence({ ...PKG, next_visit: "2026-09-12", owed_visit: owed }, TODAY),
+    "Every Saturday, visit of Sat 12 Sep still to do; 9 visits late, by 58 days.");
+  assert.equal(packageSentence({ ...PKG, next_visit: "2026-11-09", owed_visit: { ...owed, visit_on: "2026-11-09", late: false, days_late: 0, on_time_until: "2026-11-12" } }, TODAY),
+    "Every Saturday, visit of Mon 9 Nov still to do, on time until Thu 12 Nov.");
+});
+
+test("packageSentence: late by its hour meter, in hours", () => {
+  const wo = { number: 7, visit_on: "2026-11-07", late: true, days_late: 1, visits_missed: 1, by_meter: { over: 10 } };
+  assert.equal(packageSentence({ ...PKG, cadence: { text: "every 500 hours" }, open_work_order: wo }, TODAY),
+    "Every 500 hours, visit of Sat 7 Nov open (#7); 1 visit late, by 10 h.");
+});
+
+test("everyText: both of a task's limits, with the thousands comma", () => {
+  assert.equal(everyText({ interval: 500, unit: "hours", also_interval: 6, also_unit: "months" }), "every 500 hours or 6 months");
+  assert.equal(everyText({ interval: 1000, unit: "hours", also_interval: null }), "every 1,000 hours");
+  assert.equal(everyText({ interval: 1, unit: "months" }), "every 1 month");
+  assert.equal(everyText({ interval: 1, unit: "months", rule_text: "the first Saturday of every month" }), "the first Saturday of every month");
 });
 
 test("the form starts from the package and sends only what changed", () => {

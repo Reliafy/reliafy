@@ -37,6 +37,7 @@ import { workspaceCurrency } from "../money.js";
 import TaskTwins from "./TaskTwins.jsx";
 import PackageLimits from "./PackageLimits.jsx";
 import { leftOffText } from "../packageLimits.js";
+import { stillToDoText } from "../visitLate.js";
 import NeedsBody, { LabourRows, SparesRows, needsTotals, useNeeds } from "./TaskNeeds.jsx";
 import { every } from "../taskOptimise.js";
 import { restorationBody, restorationForm, restorationProblem, RESTORE_CHOICES } from "../taskRestoration.js";
@@ -152,6 +153,7 @@ function DueBasis({ task, positionId = null, root = null }) {
       {!n.on && n.why ? ` (${n.why.charAt(0).toLowerCase()}${n.why.slice(1)})` : ""}.
       {noDuty ? <> <Link to={dutyHref(positionId, root)}>Set a duty</Link>.</> : null}
       {task.left_off ? ` ${leftOffText(task)}` : null}
+      {stillToDoText(task) ? ` ${stillToDoText(task)}` : null}
     </p>
   );
 }

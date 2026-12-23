@@ -8,8 +8,10 @@
 
 import { toCsv } from "./csv.js";
 import { formatCost, prefixCurrency } from "./money.js";
-import { OUTCOME_LABEL, triggerText, whenText } from "./rcmWorksheet.js";
+import { OUTCOME_LABEL, triggerText } from "./rcmWorksheet.js";
 import { formatDecimals } from "./format.js";
+import { lateBy, lateVisit } from "./visitLate.js";
+import { taskEveryText } from "./taskEvery.js";
 
 const DAY = 86400000;
 const toDay = (s) => Date.parse(`${String(s).slice(0, 10)}T00:00:00Z`);
@@ -49,21 +51,23 @@ export function visitRuleText(member) {
 }
 
 // How late a top package is, in days past its tolerance (0: on time). Its open
-// work order says (frozen while paused); with none raised yet, a next visit
-// already past the tolerance counts too.
+// work order says (frozen while paused), or the visit still to do with none raised
+// for it. With work orders off neither is there: a next visit past its tolerance counts.
 export function daysLate(pkg, today) {
-  const wo = pkg?.open_work_order;
-  if (wo) return wo.late ? Math.max(1, wo.days_late || 0) : 0;
+  const visit = pkg?.open_work_order || pkg?.owed_visit;
+  if (visit) return visit.late ? Math.max(1, visit.days_late || 0) : 0;
   if (!pkg?.next_visit || !today || pkg.pause) return 0;
-  // A window in hours is counted on the meter, not in days: the server drops a visit once a reading is past it.
+  // A window in hours is counted on the meter, not in days.
   if (pkg.tolerance?.unit === "hours") return 0;
   const tol = pkg.tolerance?.enforced ? pkg.tolerance.amount || 0 : 0;
   const over = Math.round((toDay(today) - toDay(pkg.next_visit)) / DAY) - tol;
   return over > 0 ? over : 0;
 }
 
-export function lateText(days) {
-  return days > 0 ? `Late by ${days} day${days === 1 ? "" : "s"}` : "";
+// "Late by 3 days", "Late by 10 h" where its hour meter decides it, "" (on time).
+export function lateText(pkg, today) {
+  const by = lateBy(lateVisit(pkg), daysLate(pkg, today));
+  return by && `Late by ${by}`;
 }
 
 // The Package the tasks… table: each draft a row, ticked, with the name it'll
@@ -209,7 +213,7 @@ export function cellText(t, col) {
     case "mode": return t.modes?.[0]?.text || "";
     case "task": return t.name || "";
     case "kind": return kindText(t);
-    case "interval": return t.on_event ? "" : t.rule_text || whenText({ interval: t.interval, interval_unit: t.unit, trigger: t.trigger });
+    case "interval": return t.on_event ? "" : taskEveryText(t);
     case "trade": return tradeText(t);
     case "due": return t.next_due || "";
     case "package": return t.package?.name || "";

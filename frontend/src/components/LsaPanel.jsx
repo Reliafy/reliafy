@@ -20,13 +20,14 @@ import MoreMenu from "./ui/MoreMenu.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { usePanelMenu } from "../panelMenu.js";
 import {
-  DEFAULT_TASK_COLUMNS, DEFAULT_TOLERANCE_DAYS, DEFAULT_VISIT_DAY, TASK_COLUMNS, WEEKDAYS, cadenceFor, cadenceWords, hoursCadenceFor, cellText, countTitle, dayName, daysLate, freeTasks,
+  DEFAULT_TASK_COLUMNS, DEFAULT_TOLERANCE_DAYS, DEFAULT_VISIT_DAY, TASK_COLUMNS, WEEKDAYS, cadenceFor, cadenceWords, hoursCadenceFor, cellText, countTitle, dayName, freeTasks,
   intervalsText, packageMembers, packageNameFor, visitPlanText,
   kindText, lateText, lsaColumns, taskOnText, lsaCsv, lsaRollup, modeLine, nextSort, packageScope, parseSort, proposalBatch, proposalProblem, proposalRows,
   renameRow, rollupLines, labourYear, labourYearText, searchTasks, sortParam, sortTasks, tickAll, tickState, toggleRow, visitRuleText, nthVisitsText,
   MAINTENANCE_COLUMNS, costFoot, costWhere, maintenanceOrder, money, tasksHere,
 } from "../lsaTab.js";
 import { addedNote, leftOffText } from "../packageLimits.js";
+import { missedText } from "../visitLate.js";
 import { saveText } from "../sparesPlan.js";
 import { exportFilename } from "../rcmImport.js";
 import LsaTask from "./LsaTask.jsx";
@@ -119,10 +120,10 @@ const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one 
 
 // `why`: the pause reason as text beside its chip (the package page says it in its Timing instead).
 export function StatusChips({ pkg, today, why = true }) {
-  const late = daysLate(pkg, today);
+  const late = lateText(pkg, today);
   return (
     <>
-      {late > 0 && <Chip tone="danger" className="pk-late">{lateText(late)}</Chip>}
+      {late && <Chip tone="danger" className="pk-late">{late}</Chip>}
       {pkg.status === "paused" && (
         <Chip tone="warning">
           {pkg.pause?.until ? `Paused until ${fmtDate(pkg.pause.until)}` : "Paused, no return date"}
@@ -148,6 +149,10 @@ function WhenCell({ pkg }) {
               title={`Work order #${wo.number} is open for the visit on ${fmtDate(wo.visit_on)}`}>
           #{wo.number} · {fmtDate(wo.visit_on)}
         </Link>
+      ) : workOrders && pkg.owed_visit ? (
+        <span title="Its day has passed and no work order was raised for it">
+          {[`Visit of ${fmtDate(pkg.owed_visit.visit_on)} still to do`, missedText(pkg.owed_visit)].filter(Boolean).join(" · ")}
+        </span>
       ) : pkg.next_visit ? (
         <span title="The next visit">Next {fmtDate(pkg.next_visit)}</span>
       ) : pkg.after_pause ? (
@@ -597,7 +602,7 @@ export function PackageView({ id, today, onBack = null, onOpen, onChanged, onTas
       <div className="pk-chips"><StatusChips pkg={pkg} today={today} /><WhenCell pkg={pkg} /></div>
       {pkg.parent && <p className="text-muted">A layer: its tasks go on <button type="button" className="link" onClick={() => onOpen(pkg.parent.id)}>{pkg.parent.name}</button>&apos;s work order on the days it visits.</p>}
       {said && <p className="text-muted" role="status">{said}</p>}
-      {pkg.open_work_order?.by_meter && <p className="text-muted">{pkg.open_work_order.by_meter.text}</p>}
+      {(pkg.open_work_order || pkg.owed_visit)?.by_meter && <p className="text-muted">{(pkg.open_work_order || pkg.owed_visit).by_meter.text}</p>}
       <PackageLimits pkg={pkg} tasks={pkg.tasks} live={live} onChanged={done} />
       <Section headingLevel={4} title="Tasks" count={pkg.tasks.length}>
         {pkg.tasks.length === 0 ? (

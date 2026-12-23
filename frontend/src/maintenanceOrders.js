@@ -2,6 +2,7 @@
 // their lists (no React, so the tests can hold it).
 
 import { horizonText, sameHorizon, validHorizon, wholeDays } from "./horizon.js";
+import { lateBy, lateVisit } from "./visitLate.js";
 
 export const ORDERS_PATH = "/maintenance/work-orders";
 export const PACKAGES_PATH = "/maintenance/packages";
@@ -95,13 +96,19 @@ export function daysLate(wo, today) {
 
 export const lateText = (days) => (days == null ? "" : days === 1 ? "1 day late" : `${days} days late`);
 
+// How late a work order is, in words: "3 days late", or "10 h late" for a package's visit its hour meter decides.
+export function orderLateText(wo, today) {
+  if (!wo?.overdue) return "";
+  const by = lateBy(wo, daysLate(wo, today) || 0);
+  return by && `${by} late`;
+}
+
 // A work order as a phone shows it, under its "#12 Title": when, then where
 // ("18 days late · Pool Area", "Due 4 Dec 2026 · Media filter"). `late` marks the
 // first part as late (the words say it too). Where: its location, else what it's on.
 export function orderCardMeta(wo, today = null, fmt = (d) => d) {
-  const days = daysLate(wo, today);
-  const late = days != null || !!wo?.overdue;
-  const when = days != null ? lateText(days) : wo?.overdue ? "Late" : wo?.due ? `Due ${fmt(wo.due)}` : "No due date";
+  const late = !!wo?.overdue;
+  const when = orderLateText(wo, today) || (wo?.overdue ? "Late" : wo?.due ? `Due ${fmt(wo.due)}` : "No due date");
   return { when, late, where: wo?.location?.name || wo?.subject?.name || "" };
 }
 
@@ -131,16 +138,25 @@ export function orderKind(wo) {
 // server's one count of it (Maintenance.late_counts: `late` on the overview and
 // on each asset): "27 work orders late · 5 tasks overdue with no work order".
 // A task with a work order open counts as its work order, so nothing is counted
-// twice. `worst`: the most days any is late, said after the work orders
+// twice. `worst`: how late the latest is ("33 days"), said after the work orders
 // ("27 work orders late (the latest by 33 days)"). "" when nothing is late.
-export function lateWorkText(late, { worst = 0 } = {}) {
+export function lateWorkText(late, { worst = "" } = {}) {
   const wos = late?.work_orders_late || 0;
   const tasks = late?.tasks_overdue_without_work_order || 0;
-  const by = worst > 0 ? ` (the latest by ${worst === 1 ? "1 day" : `${worst} days`})` : "";
+  const by = worst ? ` (the latest by ${worst})` : "";
   return [
     wos ? `${plural(wos, "work order", "work orders")} late${by}` : null,
     tasks ? `${plural(tasks, "task", "tasks")} overdue with no work order` : null,
   ].filter(Boolean).join(" · ");
+}
+
+// How late the latest of the open work orders is: "33 days"; "10 h" when only hour meters say any is.
+function worstLate(open, today) {
+  const overdue = open.filter((w) => w.overdue);
+  const byDate = overdue.filter((w) => !(w.by_meter?.over > 0));
+  const days = Math.max(0, ...byDate.map((w) => daysLate(w, today) || 0));
+  if (days) return lateBy({}, days);
+  return overdue.filter((w) => !byDate.includes(w)).sort((a, b) => b.by_meter.over - a.by_meter.over).map((w) => lateBy(w))[0] || "";
 }
 
 // The answer first, above the tabs: "38 open work orders. 27 work orders late (the
@@ -148,9 +164,8 @@ export function lateWorkText(late, { worst = 0 } = {}) {
 // `late`: the overview's late counts (lateWorkText).
 export function ordersSummary({ open = [], due = null, horizon = DUE_DEFAULT, today = null, late = null } = {}) {
   let text = open.length ? `${plural(open.length, "open work order", "open work orders")}.` : "No open work orders.";
-  const worst = Math.max(0, ...open.filter((w) => w.overdue).map((w) => daysLate(w, today) || 0));
-  const lateText = lateWorkText(late, { worst });
-  text += lateText ? ` ${lateText}.` : open.length ? " None late." : "";
+  const lateWork = lateWorkText(late, { worst: worstLate(open, today) });
+  text += lateWork ? ` ${lateWork}.` : open.length ? " None late." : "";
   if (due) text += ` ${due.length ? due.length : "Nothing"} due in the next ${typeof horizon === "number" ? horizonText({ value: horizon, unit: "days" }) : horizonText(horizon)}.`;
   return text;
 }
@@ -246,7 +261,7 @@ export function doneText(wo) {
 export function packageStatusText(p) {
   if (p?.status === "retired") return "Retired";
   if (p?.status === "paused") return p.pause?.text ? p.pause.text[0].toUpperCase() + p.pause.text.slice(1) : "Paused";
-  if (p?.open_work_order?.late) return "Visit late";
+  if (lateVisit(p)) return "Visit late";
   return "Active";
 }
 
@@ -274,8 +289,17 @@ export function pauseRangeText(pause, fmt) {
 export function packageStatusTone(p) {
   if (p?.status === "retired") return "neutral";
   if (p?.status === "paused") return "warning";
-  if (p?.open_work_order?.late) return "danger";
+  if (lateVisit(p)) return "danger";
   return "success";
+}
+
+// The packages list's first line: "5 packages. 3 with a visit open, 2 late.", "1 package. No visit open, 1 late."
+// (a visit with no work order yet can be late too). With work orders off, only how many.
+export function packagesSummary({ count = 0, open = 0, late = 0, workOrders = true } = {}) {
+  if (!count) return "No packages here.";
+  const text = `${plural(count, "package", "packages")}.`;
+  if (!workOrders) return text;
+  return `${text} ${open ? `${open} with a visit open` : "No visit open"}${late ? `, ${late} late` : ""}.`;
 }
 
 // Packages listed: top packages with their layers after them, as the server

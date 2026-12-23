@@ -170,6 +170,8 @@ def test_missed_three_times_it_is_one_job_and_shows_late_everywhere(m, today):
     assert m.late_counts(m.work_orders("open"), m.due_tasks(30)) == {
         "work_orders_late": 0, "tasks_overdue_without_work_order": 1}
     assert m.packages()["late"] == 1 and m.packages_due(0) == 1
+    [listed] = m.task_table(position_id=x["p"])["tasks"]
+    assert listed["package"]["owed_visit"]["visits_missed"] == 3 and listed["next"]["overdue"] is True
 
     made = m.generate(30)
     assert [w["visit_on"] for w in made["work_orders"]] == ["2026-09-10"]

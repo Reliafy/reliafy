@@ -337,9 +337,10 @@ class PackageVisitOps:
     def packages(self, status=None, position_id=None, location_id=None) -> dict:
         """Every work package (status: active, paused, retired or all; default: all but
         retired), top packages first with their layers after them, and how many work
-        orders from them are open, and how many are late (an owed visit with no work order yet included). position_id / location_id: only the
-        packages there or inside it, or holding a task there (a package on the site
-        that bundles a pump's check shows on the pump), each top with its layers."""
+        orders from them are open, and how many are late (a visit that has passed with no
+        work order yet included). position_id / location_id: only the packages there or
+        inside it, or holding a task there (a package on the site that bundles a pump's
+        check shows on the pump), each top with its layers."""
         if status not in (None, "", "all", "active", "paused", "retired"):
             raise Invalid("status is active, paused, retired or all.")
         scope = self._read_scope(position_id, location_id)
@@ -419,12 +420,15 @@ class PackageVisitOps:
             if entry:
                 on = self._package_subject(entry["package"])
                 pkg = {"id": entry["package"]["id"], "name": entry["package"]["name"],
-                       "subject": self._subject_brief(on)}
+                       "subject": self._subject_brief(on),
+                       # Its visit has passed with no work order raised for it (visits_owed.py).
+                       "owed_visit": (view.get("package") or {}).get("owed_visit")}
             brief = self._subject_brief(subject)
             if subject["label"] == "Position":
                 brief["within"] = self._within(subject["id"])
             rows.append({"id": task["id"], "name": task["name"], "subject": brief,
                          "modes": modes, "kind": kind, "interval": task.get("interval"), "unit": task.get("unit"),
+                         "also_interval": task.get("also_interval"), "also_unit": task.get("also_unit"),
                          "rule_text": task.get("rule") and how_often.describe(task["rule"]),
                          "rule_kind": (task.get("rule") or {}).get("kind"),
                          "trigger": self._trigger_view(task.get("trigger")) if task.get("trigger") else None,
@@ -519,6 +523,7 @@ class PackageVisitOps:
                 view["subject"]["within"] = self._within(view["subject"]["id"])
             rows.append({"task_id": task["id"], "name": task["name"], "subject": view["subject"],
                          "interval": task["interval"], "unit": task["unit"], "trade": task.get("trade", ""),
+                         "also_interval": task.get("also_interval"), "also_unit": task.get("also_unit"),
                          "rule_text": task.get("rule") and how_often.describe(task["rule"]),
                          "visit_rule": member.get("visit_rule", "every"), "every_nth": member.get("every_nth"),
                          "suppresses": list(member.get("suppresses") or []), "retired": bool(task.get("retired")),

@@ -10,7 +10,8 @@ import { limitAttention } from "./packageLimits.js";
 
 import { partsPath, partsShown } from "./redirects.js";
 import { statusLabel } from "./failureReports.js";
-import { ORDERS_PATH, PACKAGES_PATH, daysLate, lateText, lateWorkText, ordersPath, workOrderPath } from "./maintenanceOrders.js";
+import { ORDERS_PATH, PACKAGES_PATH, lateWorkText, orderLateText, ordersPath, workOrderPath } from "./maintenanceOrders.js";
+import { lateBy, missedText } from "./visitLate.js";
 
 // A saved diagram in the Recent list, named as the menu names them ("RBDs").
 const RBD_KIND = "RBD";
@@ -58,7 +59,7 @@ export function maintenanceRows(maintenance) {
       tone: w.overdue ? "danger" : null,
       name: `#${w.number} ${w.title}`,
       url: workOrderPath(w.id),
-      detail: [w.due ? `Due ${dayText(w.due)}` : "No due date", lateText(daysLate(w, today)) || null,
+      detail: [w.due ? `Due ${dayText(w.due)}` : "No due date", orderLateText(w, today) || null,
         subjectPlace(w.subject)].filter(Boolean).join(" · "),
       due: w.due || null,
       at: null,
@@ -66,6 +67,8 @@ export function maintenanceRows(maintenance) {
   }
   for (const t of maintenance?.due || []) {
     if (!t.next_due || t.open_work_order) continue;
+    // Its package's visit has passed with no work order raised: how late, and how many it stands for.
+    const owed = t.package?.owed_visit?.late ? t.package.owed_visit : null;
     rows.push({
       key: `due-${t.id}`,
       kind: t.overdue ? "Overdue" : "Due soon",
@@ -73,7 +76,8 @@ export function maintenanceRows(maintenance) {
       name: t.name,
       url: ordersPath("due"),
       // Which one: four like pumps have the same check.
-      detail: [subjectPlace(t.subject), `Due ${dayText(t.next_due)}`, "no work order yet"].filter(Boolean).join(" · "),
+      detail: [subjectPlace(t.subject), `Due ${dayText(t.next_due)}`, owed && `${lateBy(owed)} late`, missedText(owed),
+        "no work order yet"].filter(Boolean).join(" · "),
       due: t.next_due,
       at: null,
     });

@@ -21,10 +21,12 @@ import { CancelWorkOrder } from "./MaintenanceWorkOrder.jsx";
 import { DueChip, LocationPicker, Proposals, flatten, fmtDate } from "../components/MaintenanceParts.jsx";
 import { ImportModal, NewPositionModal, SubjectCell, TimeZoneNudge } from "./MaintenanceHome.jsx";
 import {
-  DUE_HORIZON_KEY, ORDER_TABS, createDetail, createLabel, createPlan, daysLate, doneText, dueDays, dueHorizon, dueHorizonParams,
+  DUE_HORIZON_KEY, ORDER_TABS, createDetail, createLabel, createPlan, doneText, dueDays, dueHorizon, dueHorizonParams,
   dueSearchText, groupDue,
-  inArea, lateText, linesText, orderCardMeta, orderKind, orderTab, ordersSummary, packagePath, splitOpen, undatedRows, workOrderPath,
+  inArea, linesText, orderCardMeta, orderKind, orderLateText, orderTab, ordersSummary, packagePath, splitOpen, undatedRows, workOrderPath,
 } from "../maintenanceOrders.js";
+import { lateBy, missedText, owedOf } from "../visitLate.js";
+import Chip from "../components/ui/Chip.jsx";
 import { horizonText, rememberHorizon, rememberedHorizon } from "../horizon.js";
 import DueHorizon from "../components/DueHorizon.jsx";
 import usePhone from "../usePhone.js";
@@ -257,7 +259,7 @@ function OpenTable({ rows, today, navigate, actionsOf }) {
         <th><span className="sr-only">Actions</span></th></tr></thead>
       <tbody>
         {rows.map((w) => {
-          const late = daysLate(w, today);
+          const late = orderLateText(w, today);
           return (
             <tr key={w.id} className="is-clickable" onClick={rowOpen(navigate, workOrderPath(w.id))}>
               <td>{w.number}</td>
@@ -273,8 +275,8 @@ function OpenTable({ rows, today, navigate, actionsOf }) {
               <td className="text-muted sm">{w.trade || "—"}</td>
               <td className="maint-nowrap">
                 <span className="text-muted sm">{fmtDate(w.due)}</span>
-                {late != null
-                  ? <> <span className="chip chip-danger">{lateText(late)}</span></>
+                {late
+                  ? <> <span className="chip chip-danger">{late}</span></>
                   : w.overdue && <> <span className="chip chip-danger">late</span></>}
               </td>
               <td className="text-muted sm maint-nowrap">{linesText(w) || "—"}</td>
@@ -449,7 +451,10 @@ function DueTab({ rows, undated, horizon, days, onHorizon, locations, locationId
         <div className="lib list-rows maint-scroll"><table className="table">
           <thead><tr><th>Task</th><th>On</th><th>Due</th><th>Work order</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
-          {groupDue(shown).map((g) => (
+          {groupDue(shown).map((g) => {
+            // Its visit has passed with no work order raised for it.
+            const owed = g.package && g.package.active !== false ? owedOf(g.tasks) : null;
+            return (
             <Fragment key={g.key}>
               <tr className="lib-group">
                 <th colSpan={5} scope="colgroup">
@@ -458,6 +463,8 @@ function DueTab({ rows, undated, horizon, days, onHorizon, locations, locationId
                       {g.package.active === false && <span> · paused</span>}</>
                     : "Not in a package"}
                   <span> · {g.tasks.length} {g.tasks.length === 1 ? "task" : "tasks"}</span>
+                  {owed?.late && <> <Chip tone="danger">{lateBy(owed)} late</Chip></>}
+                  {missedText(owed) && <span> · {missedText(owed)}</span>}
                   {g.package && g.package.active !== false && !g.tasks.every((t) => t.open_work_order) && (
                     <button type="button" className="secondary sm maint-group-btn" disabled={raising === g.package.id}
                             onClick={() => raise(g.package)}>
@@ -481,7 +488,8 @@ function DueTab({ rows, undated, horizon, days, onHorizon, locations, locationId
                 );
               })}
             </Fragment>
-          ))}
+            );
+          })}
           </tbody>
         </table></div>
       )}
