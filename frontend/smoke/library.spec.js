@@ -269,6 +269,40 @@ test("build a library: data and a model added, used, shared and published", asyn
   await expectHealthy(page, problems, { label: "a library of the user's own" });
 });
 
+test("in a client's team, the libraries of your other workspaces stay folded", async ({ page, request, problems }) => {
+  const stamp = `${process.pid}-${Date.now()}`;
+  const team = await postOk(request, "/api/teams", { name: `Long client name, ${stamp.slice(-6)} South` });
+  const model = await postOk(request, "/api/models/from-params", {
+    name: `Pump ${stamp}`, distribution: "weibull", params: [{ name: "alpha", value: 2400 }, { name: "beta", value: 2.1 }], unit: "hours",
+  });
+  const lib = await postOk(request, "/api/libraries", { name: `Other client ${stamp}` });
+  await postOk(request, `/api/libraries/${lib.id}/entries`, { model_id: model.id });
+  try {
+    await page.setViewportSize({ width: 400, height: 850 });
+    await open(page, "/home");
+    await page.locator(".nav-workspace-select").click();
+    await page.getByRole("option", { name: team.name }).click();
+    // A long name is cut in its middle: its last word is on the bar.
+    const end = await page.locator(".nav-cut-end").boundingBox();
+    const bar = await page.locator(".nav-workspace-select").boundingBox();
+    expect(end.x + end.width).toBeLessThanOrEqual(bar.x + bar.width);
+    await expect(page.locator(".nav-workspace-select")).toContainText(team.name);
+    for (const at of ["/libraries", "/libraries/models"]) {
+      await open(page, at);
+      const fold = page.getByRole("button", { name: /From your other workspaces/ });
+      await expect(fold).toHaveAttribute("aria-expanded", "false");
+      await expect(page.getByText(`Other client ${stamp}`)).toHaveCount(0);
+      await fold.click();
+      await expect(page.getByText(`Other client ${stamp}`).first()).toBeVisible();
+      await expectHealthy(page, problems, { label: `${at} in a team` });
+    }
+  } finally {
+    await page.evaluate(() => localStorage.removeItem("reliafy.workspace"));
+    await request.delete(`/api/teams/${team.id}`);
+    await request.delete(`/api/libraries/${lib.id}`);
+  }
+});
+
 // Bulk import into a library (Derryn, 13 Nov 2026): New dataset's "Also add to library", split by a
 // column, puts every dataset it makes into the library; and a library's own Add… › Upload data….
 test("an upload split into datasets goes into a library, from Data and from the library", async ({ page, request, problems }) => {

@@ -189,6 +189,9 @@ test("a team's page keeps the libraries of your other workspaces apart from what
   const cards = [{ id: "x", made_in: "a1" }, { id: "y", made_in: null }];
   assert.deepEqual(splitShared(cards, here), { elsewhere: [cards[0]], shared: [cards[1]] });
   assert.deepEqual(splitShared([], here), { elsewhere: [], shared: [] });
+  // An entry says it on its library (Libraries › Models and Data).
+  const entries = [{ id: "e1", library: { made_in: "a1" } }, { id: "e2", library: { made_in: "b2" } }];
+  assert.deepEqual(splitShared(entries, here, (e) => e.library.made_in), { elsewhere: [entries[0]], shared: [entries[1]] });
 });
 
 test("a copied model says when it brings the failure times it was fitted to", async () => {

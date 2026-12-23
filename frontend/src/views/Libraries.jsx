@@ -41,9 +41,10 @@ import { useWorkspace } from "../WorkspaceProvider.jsx";
 
 const HELP = { guide: "build-and-share-a-library" };
 const CRUMBS = [{ label: "Libraries", to: LIBRARIES_PATH }];
+const ELSEWHERE = "From your other workspaces";
 const SECTIONS = [
   { key: "yours", title: "Yours" },
-  { key: "elsewhere", title: "From your other workspaces" },
+  { key: "elsewhere", title: ELSEWHERE },
   { key: "shared", title: "Shared with you" },
   { key: "public", title: "Public" },
 ];
@@ -166,6 +167,13 @@ export function LibraryEntriesPage({ type }) {
   }, [type, attempt]);
   const isModel = type === "model";
   const title = isModel ? "Models" : "Data";
+  const here = useWorkspace();
+  // On a team's page the entries of your other workspaces' libraries are folded, as All libraries has them:
+  // one client's names and figures don't stand on another's screen.
+  const { elsewhere, shared: entries } = useMemo(() => (here.activeTeam
+    ? splitShared(d?.entries || [], here, (e) => e.library?.made_in) : { elsewhere: [], shared: d?.entries || [] }), [d, here]);
+  const where = elsewhere.length ? "this workspace’s libraries" : "any library you can see";
+  const kind = elsewhere.length === 1 ? (isModel ? "model" : "dataset") : (isModel ? "models" : "datasets");
   return (
     <div className="app">
       <PageTitle name={`${title} in libraries`} />
@@ -185,12 +193,18 @@ export function LibraryEntriesPage({ type }) {
           </p>
         )}
         {d === null && !error ? <Loading /> : d && (
-          <EntryList entries={d.entries || []} showLibrary showKind={false}
+          <EntryList entries={entries} showLibrary showKind={false}
                      emptyText={isModel
-                       ? "No models in any library you can see yet. Add one with Add to library… in a model’s ⋯ menu."
-                       : "No data in any library you can see yet. Add one with Add to library… in a dataset’s ⋯ menu."} />
+                       ? `No models in ${where} yet. Add one with Add to library… in a model’s ⋯ menu.`
+                       : `No data in ${where} yet. Add one with Add to library… on a dataset’s own page.`} />
         )}
       </Card>
+      {elsewhere.length > 0 && (
+        <Fold id="lib-elsewhere" className="libs-section" title={ELSEWHERE}
+              summary={`${elsewhere.length} ${kind}. Others in ${here.activeTeam.name} see one only if its library is shared with them.`}>
+          <Card as="section"><EntryList entries={elsewhere} showLibrary showKind={false} /></Card>
+        </Fold>
+      )}
     </div>
   );
 }
@@ -468,8 +482,8 @@ export function LibraryPage() {
             {canEdit && !(lib.entries || []).length ? (
               <EmptyState inline>
                 Nothing in this library yet. Choose <strong>Add…</strong> › <strong>Upload data…</strong>, or open a{" "}
-                <Link to="/data">dataset</Link> or a <Link to="/models">model</Link> and choose <strong>Add to library…</strong> from
-                its ⋯ menu. The library keeps a copy as it is then.
+                <Link to="/data">dataset</Link> or a <Link to="/models">model</Link> and choose <strong>Add to library…</strong>
+                there. The library keeps a copy as it is then.
               </EmptyState>
             ) : (
               <EntryList libraryId={lib.id} entries={lib.entries || []} canEdit={canEdit}

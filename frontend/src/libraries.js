@@ -77,8 +77,9 @@ export function otherWorkspaceOf(madeIn, { workspace = "personal", teams = [] } 
 
 // The libraries that aren't "yours", split: made in another of your workspaces, and shared with you by
 // somebody else. A client's library, its name and figures, isn't put on another client's page unasked.
-export function splitShared(cards = [], here) {
-  const elsewhere = cards.filter((c) => otherWorkspaceOf(c.made_in, here));
+// ``madeIn``: where a card keeps it (an entry: on its library).
+export function splitShared(cards = [], here, madeIn = (c) => c.made_in) {
+  const elsewhere = cards.filter((c) => otherWorkspaceOf(madeIn(c), here));
   return { elsewhere, shared: cards.filter((c) => !elsewhere.includes(c)) };
 }
 

@@ -7,7 +7,7 @@ import HelpButton, { openGuide } from "./HelpButton.jsx";
 import GlobalSearch from "./GlobalSearch.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { askToLeave } from "../useLeaveGuard.js";
-import { placeAfterSwitch } from "../workspaceSwitch.js";
+import { nameEnds, placeAfterSwitch } from "../workspaceSwitch.js";
 import { createTeam } from "../api.js";
 import Chip from "./ui/Chip.jsx";
 import Field from "./ui/Field.jsx";
@@ -86,6 +86,9 @@ const MenuIcon = () => (
   </svg>
 );
 
+// A workspace's long name, cut in its middle where the bar has no room for it.
+const CutName = ({ start, end }) => <span className="nav-cut"><span className="nav-cut-start">{start}</span><span className="nav-cut-end">{end}</span></span>;
+
 export default function NavBar({ menuOpen = false, onMenu, menuButtonRef }) {
   const { workspace, setWorkspaceId, teams, activeTeam, refreshTeams, invites } = useWorkspace();
   const navigate = useNavigate();
@@ -158,7 +161,7 @@ export default function NavBar({ menuOpen = false, onMenu, menuButtonRef }) {
             title={`Workspace: ${activeTeam?.name || "Personal"}`}
             options={[
               { value: "personal", label: "Personal" },
-              ...teams.map((t) => ({ value: t.id, label: t.name })),
+              ...teams.map((t) => ({ value: t.id, label: t.name, shown: <CutName {...nameEnds(t.name)} /> })),
               { value: "__create__", label: "＋ New team…" },
             ]}
           />
