@@ -116,6 +116,8 @@ const clean = (v) => roundSig(Number(v), 12);
 
 const words = (s) => String(s || "").toLowerCase().replace(/[_/\-()[\].,:#]+/g, " ").replace(/\s+/g, " ").trim();
 
+export const ADD_TO_NAME = "name_also";
+
 // What each column can map to, for the forecast's kind: the item's name, its
 // current use (age), the date it was last replaced (an age from the date), its
 // own usage rate, and per kind its covariates, its time in service or its next
@@ -123,6 +125,9 @@ const words = (s) => String(s || "").toLowerCase().replace(/[_/\-()[\].,:#]+/g, 
 export function targets({ fields = [], repairable = false, warranty = false } = {}) {
   return [
     { key: "name", label: "Name" },
+    // A site or a type, kept after the name ("PS-09 · South"). Not for repairable items: a name there can
+    // be one of the model's systems, whose own history the forecast uses.
+    ...(repairable ? [] : [{ key: ADD_TO_NAME, label: "Add to the name", many: true }]),
     { key: "current_use", label: "Current use (age)" },
     { key: "last_replaced", label: "Last replaced (date)" },
     { key: "rate", label: "Own usage rate" },
@@ -186,6 +191,21 @@ export function guessMapping(headers, rows, opts = {}) {
   return out;
 }
 
+// Column ``j`` set to ``key``: a target takes one column (the one that had it is left out again), except one
+// that takes ``many``.
+export function mapColumn(mapping, j, key, options) {
+  const many = options.find((t) => t.key === key)?.many;
+  return mapping.map((m, k) => (k === j ? key : m === key && key && !many ? "" : m));
+}
+
+// The columns left out of the items, named under the list ("Not kept: Site.") with the way to keep one.
+export function leftOutText(headers, mapping, options) {
+  const names = headers.filter((_, j) => !mapping[j]);
+  if (!names.length) return null;
+  const how = options.some((t) => t.key === ADD_TO_NAME) ? " Choose Add to the name to see it on each item and in the CSV." : "";
+  return `Not kept: ${names.join(", ")}.${how}`;
+}
+
 // The unit the age column is in, from its header ("Age (days)") or the units
 // written in its cells ("1200 h"); "" when neither says.
 export function guessAgeUnit(header, values = []) {
@@ -234,11 +254,13 @@ export function readItems(rows, mapping, {
   const day = 86400000;
   const todayUtc = Math.floor(today / day) * day;
   const perDays = periodDays(periodLabel);
+  const also = mapping.flatMap((m, j) => (m === ADD_TO_NAME ? [j] : []));
   rows.forEach((r, k) => {
     const row = firstRow + k;
     const skip = (why) => skipped.push({ row, why });
-    const name = at(r, "name") || (col("name") < 0 ? `Item ${k + 1}` : "");
-    if (!name) return skip("no name");
+    const own = at(r, "name") || (col("name") < 0 ? `Item ${k + 1}` : "");
+    if (!own) return skip("no name");
+    const name = [own, ...also.map((j) => String(r[j] ?? "").trim()).filter(Boolean)].join(" · ");
     const item = { name: name.slice(0, 200), current_use: null, rate: null };
     const rate = at(r, "rate");
     if (rate) {

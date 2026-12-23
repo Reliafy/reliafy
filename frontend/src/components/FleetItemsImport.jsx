@@ -13,7 +13,7 @@ import {
 import { nextSheet } from "../sheetChoice.js";
 import { CONVERTIBLE_UNITS } from "../datasetGuess.js";
 import {
-  MAX_ITEMS, calendarUnit, capBlock, guessAgeUnit, mergeItems, readBlock, readItems, summary, targets,
+  MAX_ITEMS, calendarUnit, capBlock, guessAgeUnit, leftOutText, mapColumn, mergeItems, readBlock, readItems, summary, targets,
 } from "../fleetItemsImport.js";
 import { formatCount, formatNumber } from "../format.js";
 import Card, { CardHeader } from "./ui/Card.jsx";
@@ -134,6 +134,7 @@ export default function FleetItemsImport({
 
   if (!mode) return null;
   const options = targets(opts);
+  const leftOut = block ? leftOutText(block.headers, map, options) : null;
   const room = MAX_ITEMS - existing.length;
   const n = result?.items?.length || 0;
   const counted = (result?.items || []).some((it) => Number(it.count) > 1);
@@ -212,11 +213,12 @@ export default function FleetItemsImport({
               <div className="alt-map-row" key={`${h}-${j}`}>
                 <span className="alt-map-k" title={h}>{h}</span>
                 <Select value={map[j] || ""} ariaLabel={`Column ${h}`}
-                        onChange={(v) => setMapping(map.map((m, k) => (k === j ? v : m === v && v ? "" : m)))}
+                        onChange={(v) => setMapping(mapColumn(map, j, v, options))}
                         options={[{ value: "", label: "Leave out" }, ...options.map((t) => ({ value: t.key, label: t.label }))]} />
               </div>
             ))}
           </div>
+          {leftOut && <p className="text-muted mb-0" data-testid="fleet-import-left-out">{leftOut}</p>}
           {ageCol >= 0 && modelCal && (
             <Field label="Ages in the file are in" className="fleet-import-pick fleet-import-ageunit">
               <Select value={fromUnit || modelCal} onChange={setAgeUnit}

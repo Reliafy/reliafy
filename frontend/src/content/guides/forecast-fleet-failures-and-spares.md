@@ -167,7 +167,9 @@ date, horizon and period, how failures were counted, and when it was exported.
      can change each one: name, current use, the date it was last replaced
      (turned into an age at the usage rate), its own rate, **Units (count)** for a
      batch (a column headed Units, Qty or Count is matched to it), and for a
-     regression model its covariates. Paste more than 500 rows and only the first
+     regression model its covariates. A column with no place, such as a site, is
+     named under the list as not kept; **Add to the name** puts it after each
+     item's name ("PS-09 · South"), in the table and the CSV. Paste more than 500 rows and only the first
      500 are read, with a note saying so straight away: give each batch one row
      and its units instead of a row per unit. Ages in hours, days, weeks or years are converted
      to the model's unit when that is a time too. A preview says how many items
