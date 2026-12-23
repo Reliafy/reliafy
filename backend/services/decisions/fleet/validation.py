@@ -133,8 +133,8 @@ def _clean_settings(settings) -> dict:
     if start:
         out["start_date"] = start
     # #31: the replacement part's spares question, only when asked.
-    days_each = period_days(label) or _optional_number(settings.get("period_days"), "A period's days")
-    spares_settings = _clean_spares(settings.get("spares"), days_each)
+    # ``period_days``: the quick forecast's, never kept (a saved fleet's lengths are up to 120 periods).
+    spares_settings = _clean_spares(settings.get("spares"), _optional_number(settings.get("period_days"), "A period's days"))
     if spares_settings:
         out["spares"] = spares_settings
     # Run to failure or planned replacement at an age, with prices: only when set.
