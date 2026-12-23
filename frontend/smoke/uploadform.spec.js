@@ -58,6 +58,7 @@ for (const width of [1440, 400]) {
     const name = `Dated ${width} ${Date.now()}`;
     await dialog.getByLabel("Dataset name").fill(name);
     await dialog.getByRole("button", { name: "Create dataset" }).click();
+    await expect(dialog).toHaveCount(0, { timeout: 20_000 }); // saved: the form says the same reading before it is
     // The reading it leaves is a repairable one: one item, its days, the record's end.
     await expect(page.getByText("Record ends at = 365 days")).toBeVisible({ timeout: 20_000 });
     await expectHealthy(page, problems, { label: `days from dates at ${width}` });
