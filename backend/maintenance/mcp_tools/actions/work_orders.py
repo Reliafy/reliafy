@@ -59,7 +59,11 @@ def maintenance_work_orders(
             "replace|repair|inspect|other, failure_mode_id? or failure_mode_text?, finding?: ok|degraded|"
             "found_failed, new_item? or item_id?, part_id?, notes?}."))] = None,
         key: Annotated[str | None, Field(description=(
-            "raise_follow_up: the finding, follow_ups[].key on maintenance get.work_order."))] = None) -> dict[str, Any]:
+            "raise_follow_up: the finding, follow_ups[].key on maintenance get.work_order."))] = None,
+        restarts: Annotated[dict[str, Any] | None, Field(description=(
+            "close / close_preview: {also_did?: [ids of planned tasks this job did as well: recorded as done], "
+            "choices?: {task_id: 'wait' | 'visit' | 'own_job'} for a packaged task no visit fits in time, "
+            "cancel?: [{work_order_id, task_id?}] from close_preview's open_jobs}."))] = None) -> dict[str, Any]:
     """Work orders: the work itself, on a position, an item or a location, from open to closed with
     its labour, parts and costs. Closing one with a replace is what builds the life data. The whole
     flow is in maintenance guide topic run. Example, a pump that failed and was replaced:
@@ -77,7 +81,9 @@ def maintenance_work_orders(
         return run(m.set_work_status, work_order_id, status, note or "")
     if action == "close":
         return run(m.close_work_order, work_order_id, actions or [], on, notes or "", readings or [],
-                   not_done or [])
+                   not_done or [], restarts)
+    if action == "close_preview":
+        return run(m.close_preview, work_order_id, actions or [], on, not_done or [], restarts)
     if action == "cancel":
         return run(m.cancel_work_order, work_order_id, reason or "")
     if action == "generate":

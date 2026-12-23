@@ -118,7 +118,7 @@ def _part_used(m: Maintenance, a: dict, op: dict) -> dict:
 
 def _close(m: Maintenance, a: dict, op: dict) -> dict:
     return m.close_work_order(a["work_order_id"], a.get("actions") or (), a.get("on"), a.get("notes") or "",
-                              a.get("readings") or (), a.get("not_done") or ())
+                              a.get("readings") or (), a.get("not_done") or (), a.get("restarts"))
 
 
 def _reading(m: Maintenance, a: dict, op: dict) -> dict:
@@ -145,7 +145,7 @@ COMMANDS: dict[str, tuple[tuple[str, ...], tuple[str, ...], object]] = {
     "work_orders.labour": (("work_order_id", "hours"), ("who", "on", "note"), _labour),
     "work_orders.part_used": (("work_order_id",), ("part", "part_id", "quantity", "note", "from_location_id"),
                               _part_used),
-    "work_orders.close": (("work_order_id",), ("actions", "on", "notes", "readings", "not_done"), _close),
+    "work_orders.close": (("work_order_id",), ("actions", "on", "notes", "readings", "not_done", "restarts"), _close),
     "measurements.record": (("point_id", "value"), ("work_order_id", "task_id", "on", "at", "precision", "note"),
                             _reading),
     # Only through the photo route: the image is the request's body.

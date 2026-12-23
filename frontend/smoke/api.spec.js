@@ -37,6 +37,11 @@ const SIGNED_IN = [
   ["POST", "/api/maintenance/tasks/none/optimise/use"],
   ["GET", "/api/maintenance/tasks/none/interval-basis"],
   ["GET", "/api/maintenance/model-tasks?model_ids=none"],
+  // Restarts: a task's links, by hand, what closing a job moves, and a counter's meter replaced.
+  ["GET", "/api/maintenance/tasks/none/restarts"],
+  ["POST", "/api/maintenance/restarts"],
+  ["POST", "/api/maintenance/work-orders/none/close/preview"],
+  ["POST", "/api/maintenance/points/none/meter-replaced"],
   // Life models on positions (the Explorer's Modelling tab).
   ["GET", "/api/maintenance/position-models"],
   // Trade rates: they price each task's labour (its cost each time; Nov 2026).

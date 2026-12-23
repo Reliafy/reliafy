@@ -86,6 +86,9 @@ from backend.maintenance import supporting as _supporting
 from backend.maintenance import failure_costs as _failure_costs
 from backend.maintenance import responses as _responses
 from backend.maintenance import restart as _restart
+from backend.maintenance import meter_swap as _meter_swap
+from backend.maintenance import restart_links as _restart_links
+from backend.maintenance import restart_visits as _restart_visits
 from backend.maintenance import task_season as _task_season
 from backend.maintenance import decision_timing as _decision_timing
 from backend.maintenance import job_lines as _job_lines, report_plan as _report_plan, task_impact as _task_impact
@@ -255,7 +258,8 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   PositionModelOps, CaptureOps,
                   AssetSearchOps, _restoration.RestorationOps, _supporting.SupportOps, _shutdowns.ShutdownOps,
                   _operations.OperationsOps, _failure_costs.FailureCostOps, _visit_costs.VisitCostOps, _package_overlap.PackageOverlapOps,
-                  _responses.ResponseOps, _restart.RestartOps, _support_fit.SupportFitOps, BulkSetupOps,
+                  _responses.ResponseOps, _restart.RestartOps, _restart_links.RestartLinkOps, _restart_visits.RestartVisitOps, _meter_swap.MeterSwapOps,
+                  _support_fit.SupportFitOps, BulkSetupOps,
                   _task_season.TaskSeasonOps, _job_needs.JobNeedsOps, _part_returns.PartReturnOps,
                   _follow_ups.FollowUpOps, _workspace_settings.WorkspaceSettingsOps, ImportProfileOps,
                   _decision_timing.DecisionTimingOps, _job_lines.JobLineOps, _task_impact.TaskImpactOps,

@@ -73,6 +73,11 @@ MYPY_MODULES = [
     "backend/services/text_tables.py",
     "backend/startup_once.py",
     "backend/units.py",
+    "backend/maintenance/core/meter_life.py",
+    "backend/maintenance/meter_swap.py",
+    "backend/maintenance/restart_links.py",
+    "backend/maintenance/restart_visits.py",
+    "backend/routers/maintenance/restarts.py",
 ]
 
 

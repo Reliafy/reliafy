@@ -180,6 +180,46 @@ visit shows its number instead (**Raised: #4**), and the new work order links
 back to the visit. Each problem gets one: if someone else has just raised it, you
 get theirs. If that one is cancelled, the button comes back.
 
+## When one job makes other work count again
+
+Some jobs make smaller ones pointless for a while: after an engine overhaul on
+1 April, the six-monthly inspection due on 23 June is better done on 1 October.
+To set that up, open the overhaul on the Explorer's **Maintenance** tab and use
+**Change…** under **Restarts**: list the tasks and packages it restarts, or
+everything on the asset. It works only when the job was really done, not when
+it's marked not done or finds a problem, unless you tick that too.
+
+A task required by law (**Where it comes from** says law, regulation or
+standard) keeps its dates until it's done: restarting everything leaves it out,
+and any package it's in. You can still restart it by picking it by name, but
+that doesn't record it as done.
+
+A task can also restart when its item is replaced (**When the item is
+replaced**, under How often). In a package, the task is then left off the visits
+that come too soon.
+
+Before you close a work order, the form shows what closing it moves:
+
+- **This also did** lists the planned tasks at that position and inside it that
+  aren't on the job. Tick any it did as well: they're recorded as done by it.
+- **Closing this moves** gives each task and package that restarts, with its
+  date before and after. When a task's limit falls between two visits, choose:
+  its own job, wait for the later visit, or do it again on the earlier one. If
+  you don't choose, it gets its own job, so it never passes its limit.
+- An open job for something that restarts can be cancelled at the same time.
+
+You can also use **Restart…** on a task, on a package (at the visit you pick) or
+on everything at a position, from a day or a reading, with a reason. A restarted
+task isn't recorded as done: its history says what restarted it.
+
+## When a meter is replaced
+
+A new hour meter starts low, but the machine's hours don't. On the counter's ⋯
+menu, choose **Meter replaced…** and give the old meter's last reading and the
+new one's first. An old meter at 9,000 h and a new one reading 3 h is 9,003 h of
+use, and work due by hours goes on from there. From then on, enter readings as
+the new meter shows them.
+
 ## Look back: closed work orders
 
 The **Closed** tab holds every closed and cancelled work order, newest first,

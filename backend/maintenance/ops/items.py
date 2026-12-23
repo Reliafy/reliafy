@@ -164,6 +164,8 @@ class ItemOps:
         self._emit("item.fitted", {"fitment_id": new_id(), "item_id": iid, "position_id": position_id, "on": day,
                                    "task_readings": self._renewal_readings(position_id, day)}
                    | ({"from_precision": precision} if precision != "exact" else {}))
+        if precision != UNKNOWN:
+            self._restart_after_fit(position_id, day)  # packaged tasks set to restart (restart_links.py)
         return self.position(position_id)
 
     def replace(self, position_id: str, on=None, reason=None, failure_mode_id=None, failure_mode_text=None,

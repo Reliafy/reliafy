@@ -510,6 +510,16 @@ work orders (started or not), other failure modes, and the year's times, hours a
 change, then maintenance tasks.settle (task_id; package {do: every_nth | move | own}; take_off: work order ids, not \
 ones that have started). A change whose answer has package_fit is made, but the task's package doesn't visit it as \
 it's wanted: tell the user its text and settle with the fix they pick. Both answer but aren't in the tool's action list.
+  - Restarts: maintenance tasks.set_restarts (task_id; restarts: [{kind: 'task' or 'package', id}] or everything \
+true; on_problem, on_not_done) sets what finishing a task restarts: an inspection every 6 months due 23 Jun is due \
+1 Oct after an overhaul done on 1 Apr. One step only, and never a task not done or that found a problem unless \
+those say so. A task required by law (source statutory), and a package with one in it, isn't restarted by \
+everything: it's in kept, with why. Named, it is, and its row's note says a restart doesn't record it as done: tell \
+the user. A packaged task with on_replace restart restarts when its item is replaced: visits that come too \
+soon leave it off; when no visit fits its own limit it waits (choice wait), stays on the earlier visit (visit) or \
+gets a job of its own (own_job, the default). maintenance tasks.restart (reason; one of task_id, package_id, \
+position_id; on or reading; step; dry_run) does it by hand; run it with dry_run true first and show the user what \
+moves. A restarted task isn't recorded as done. None of these three is in the tool's action list.
   - add_task / remove_task (a removed task is raised on its own again), update (cadence, tolerance, members' visit \
 rules with tasks: [{task_id, visit_rule, every_nth, suppresses}]), retire (with its layers; not while its work \
 order is open) / restore.
@@ -584,6 +594,15 @@ the point's changes then say "60 from 45, WO #123". update with readings records
 maintenance get.work_order first for the failure-mode ids. Never record a failure as planned: it corrupts the life data. Nothing is saved if any action is \
 invalid. A location's work order (a round) takes only repair, inspect and other: open a work order on the \
 position for anything to replace.
+- What closing it restarts: maintenance work_orders.close_preview takes close's actions, on and not_done and saves \
+nothing: restarted (each with its date before and after; needs_choice where no visit fits), open_jobs that could be \
+cancelled, and also_did, the planned tasks on that position and inside it this job may have done as well. Show the \
+user, then close with restarts {also_did: [task ids], choices: {task_id: 'wait', 'visit' or 'own_job'}, cancel: \
+[{work_order_id, task_id?}]}. An also_did task is recorded as done by the job. It isn't in the tool's action list.
+- A counter's meter replaced: maintenance measurements.meter_replaced (point_id, last_reading, first_reading, on), \
+never a new counter: an old meter at 9,000 h and a new one reading 3 is 9,003 h of life, and tasks by use go on. \
+get.measurement_point then gives reading (life) and meter.reading (what the meter shows); record what it shows. Not \
+in the tool's action list either.
 - After the close: maintenance get.work_order's follow_ups lists each finding (found failed, degraded, or a \
 visit's problem) nobody fixed on it, with work_order, the repair job already raised for it (null: none, or it was \
 cancelled). Raise one with maintenance action work_orders.raise_follow_up (work_order_id: the closed one, key: the \

@@ -82,6 +82,13 @@ export function readingChip(r) {
 // nor one worked out from a signal channel).
 export const canEditReadings = (point) => point?.source === "manual" && !point?.derived;
 
+// Once a counter's meter has been replaced, a reading is as its own meter showed it: which side of the
+// replacement it is, and what a later one comes to in all.
+const meterText = (r, unit) => [
+  r.meter_replaced === "last" ? "The old meter's last reading" : r.meter_replaced === "first" ? "The new meter's first reading" : "",
+  r.life != null ? `${readingValueText(r.life)}${unit ? ` ${unit}` : ""} in all` : "",
+].filter(Boolean).join(": ");
+
 // The rows of the readings table, newest first: the date on one line, the
 // value, the note and what happened to it (a muted line under the note),
 // whether it's struck out, and its chip.
@@ -92,7 +99,7 @@ export function readingRows(point) {
     date: readingDate(r),
     value: readingValueText(r.value),
     note: (r.note || "").trim(),
-    detail: readingStatusText(r, dayText),
+    detail: readingStatusText(r, dayText) || meterText(r, point.unit),
     struck: isStruck(r),
     chip: readingChip(r),
     sortAt: r.at || r.on || "",
@@ -105,6 +112,13 @@ export function readingRows(point) {
 // A reading's ⋯ menu (RowMenu items). A struck-out reading keeps the menu,
 // greyed with the reason, so the row lines up and the reason can be read.
 export function readingMenu(r) {
+  if (!isStruck(r) && r.meter_replaced) {
+    const reason = "Part of a meter replacement: correct or undo that, under Meters replaced";
+    return [
+      { id: "correct", label: "Correct…", disabled: true, reason },
+      { id: "void", label: "Void", disabled: true, reason },
+    ];
+  }
   if (isStruck(r)) {
     const reason = r.status === "replaced" ? "Corrected already: change the reading that replaced it" : "Voided already";
     return [
@@ -185,7 +199,7 @@ export function chartTime(r) {
 // on to `today`, with its allowed range (`range`) in place of alarm limits.
 export function chartData(point, today = null) {
   const live = liveReadings(point?.readings).filter((r) => r.value != null && (r.at || r.on));
-  const pts = live.map((r) => ({ x: chartTime(r), y: Number(r.value), label: readingDate(r) }))
+  const pts = live.map((r) => ({ x: chartTime(r), y: Number(r.life ?? r.value), label: readingDate(r) }))
     .sort((a, b) => (a.x < b.x ? -1 : a.x > b.x ? 1 : 0));
   const limits = [
     point?.alarm_above != null && { value: Number(point.alarm_above), label: `Alarm above ${numberText(point.alarm_above)}` },

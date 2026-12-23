@@ -56,8 +56,11 @@ _DAYS_IN_A_MONTH = 365.25 / 12
 # ---- trying a change on a copy ------------------------------------------------------------------
 
 def copy_of(m):
-    """The same workspace on a throwaway copy of its graph: changes made on it never reach the log."""
-    return type(m)(scratch_copy(m.s, m.org), m.org, m.actor, limited=False, time_zone=m.time_zone, as_of=m.as_of)
+    """The same workspace on a throwaway copy of its graph (its sensor feeds are read, never written):
+    changes made on it never reach the log."""
+    graph = scratch_copy(m.s, m.org)
+    graph.series = m.s.series
+    return type(m)(graph, m.org, m.actor, limited=False, time_zone=m.time_zone, as_of=m.as_of)
 
 
 def _given(change: dict) -> dict:

@@ -65,7 +65,7 @@ from backend.maintenance.hierarchy_columns import (
 )
 from backend.maintenance.service import (
     MAX_ITEM_CLASSES, MAX_ITEMS, MAX_POSITIONS, USAGE_UNITS, Invalid, Maintenance, NotFound,
-    _norm_unit, _readings, _text, dated,
+    _norm_unit, _text, dated,
 )
 
 HIERARCHY, BUILT, LOCATIONS, CLASSES, README = "Hierarchy", "Built items", "Locations", "Classes", "Read me"
@@ -1348,7 +1348,7 @@ def _counter_export(m: Maintenance, pid: str) -> dict:
     for p in sorted((x for x in m.s.inn(m.org, pid, "ON") if x["label"] == "MeasurementPoint"
                      and not x.get("retired") and x.get("kind") == "counter" and x.get("source") != "automated"),
                     key=lambda x: (x["name"].lower(), x["id"])):
-        readings = _readings(m.s, m.org, p, m.tz)
+        readings = item_readings.shown(m, p)
         if readings:
             return {"counter": p.get("unit", ""), "reading": f"{float(readings[-1]['value']):g}",
                     "read_on": readings[-1]["on"]}

@@ -104,8 +104,8 @@ def _package_visits(m: Maintenance, task: dict, start: date, end: date):
         return None
     try:
         cad = m._cadence(pkg)
-        nth = int(member.get("every_nth") or 1) if member.get("visit_rule") == "nth" else 1
-        days = [d for d in cad.dates(start, end + timedelta(days=366), 4000) if (cad.number(d) - 1) % nth == 0]
+        days = [d for d in cad.dates(start, end + timedelta(days=366), 4000)
+                if m._own_turn(task, entry, member, cad.number(d), d.isoformat())]
     except (ValueError, TypeError, KeyError, AttributeError):
         return None
     return Recurrence.on([d.isoformat() for d in days]) if days else None

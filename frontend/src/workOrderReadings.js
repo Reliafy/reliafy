@@ -135,7 +135,7 @@ export function boxProblem(r, raw) {
   const v = Number(raw);
   if (!Number.isFinite(v)) return "Enter a number.";
   if (r?.kind === "counter" && r.last != null && v < Number(r.last)) {
-    return `A counter only goes up: the last reading was ${r.last}${r.unit ? ` ${r.unit}` : ""}. If the counter was replaced, add a new one.`;
+    return `A counter only goes up: the last reading was ${r.last}${r.unit ? ` ${r.unit}` : ""}. If the meter was replaced, record that on its Measurements page (Meter replaced).`;
   }
   const [lo, hi] = r?.range || [];
   if (lo != null && v < lo) return `Below its range (at least ${lo}).`;

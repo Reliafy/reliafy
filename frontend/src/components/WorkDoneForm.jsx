@@ -12,6 +12,8 @@ import { DateInput } from "./ui/DateTimeInput.jsx";
 import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
 import Callout from "./ui/Callout.jsx";
+import CloseRestarts from "./CloseRestarts.jsx";
+import { NO_RESTARTS, closeRestarts } from "../restarts.js";
 
 import Card from "./ui/Card.jsx";
 // What was done, as a work order's close records it: each action (checked, replaced,
@@ -65,6 +67,7 @@ export default function WorkDoneForm({
   const left = lines ? unanswered(lines) : [];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [restarts, setRestarts] = useState(NO_RESTARTS); // what's ticked under "This also did", and chosen for what it restarts
 
   const update = (i, patch) => setActions((as) => as.map((a, j) => (j === i ? { ...a, ...patch } : a)));
   // The parts the action's position lists, replacement first: what a replacement is picked from.
@@ -75,21 +78,22 @@ export default function WorkDoneForm({
   };
   const removeAt = (i) => setActions((as) => as.filter((_, j) => j !== i));
 
+  // The actions as sent: the same for the close and for the preview of what it moves.
+  const actionBodies = (list) => list.map((a) => ({
+    ...(a.kind === "other" || a.kind === "checked" || (a.kind === "replace" && !a.failed) ? {} : failureModeBody(a.mode)),
+    ...(a.kind === "replace" ? { reason: replaceReason(a) } : {}),
+    finding: a.kind === "inspect" ? a.finding || null : null,
+    ...closeActionKind(a.kind),
+    notes: a.notes || "",
+    new_item: newItemBody(a),
+    ...(a.where ? { position_id: a.where } : {}),
+    ...(a.kind === "replace" && a.part_id ? { part_id: a.part_id, from_location_id: a.from || null } : {}),
+  }));
   const submit = async () => {
     setBusy(true);
     setError(null);
     try {
-      const body = actions.map((a) => ({
-        ...(a.kind === "other" || a.kind === "checked" || (a.kind === "replace" && !a.failed) ? {} : failureModeBody(a.mode)),
-        ...(a.kind === "replace" ? { reason: replaceReason(a) } : {}),
-        finding: a.kind === "inspect" ? a.finding || null : null,
-        ...closeActionKind(a.kind),
-        notes: a.notes || "",
-        new_item: newItemBody(a),
-        ...(a.where ? { position_id: a.where } : {}),
-        ...(a.kind === "replace" && a.part_id ? { part_id: a.part_id, from_location_id: a.from || null } : {}),
-      }));
-      onDone(await onSubmit(closePayload({ actions: body, on, notes, readings, lines })));
+      onDone(await onSubmit(closePayload({ actions: actionBodies(actions), on, notes, readings, lines, restarts: closeRestarts(restarts) })));
     } catch (e) {
       setError(e.message);
       setBusy(false);
@@ -208,6 +212,8 @@ export default function WorkDoneForm({
         )}
         <Field label={notesLabel}><TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
       </div>
+      <CloseRestarts wo={wo} value={restarts} onChange={setRestarts}
+                     body={closePayload({ actions: actionBodies(actions.filter((a) => a.kind)), on, lines })} />
       <div className="maint-row">
         <button onClick={submit} disabled={busy || !!blocker}>
           {busy ? busyLabel : blocker || submitLabel}

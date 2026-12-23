@@ -22,12 +22,13 @@ TOOL_NAMES: list[str] = []
 # The graph query actions: a narrower audience than the rest (graph_query_allowed).
 GRAPH_TOOL_NAMES: list[str] = []
 #: Actions that answer but aren't in the maintenance tool's listing (its action enum is at its cap, Dec 2026):
-#: guide topic products names them, with their arguments (packages.set_overlap, get.package_strategy,
-#: get.task_impact and tasks.settle: topic plan; workspace.work_orders: topic data; the failure reports' ones: topic
-#: failures; work_orders.raise_follow_up: topic run).
+#: guide topic products names them, with their arguments (packages.set_overlap, get.package_strategy, get.task_impact
+#: and tasks.*: topic plan; workspace.work_orders: topic data; the failure reports' ones: topic failures;
+#: work_orders.* and measurements.meter_replaced: topic run).
 GUIDE_ONLY = frozenset({"products.changes", "products.apply", "products.undo", "products.revise",
                         "products.follow_design", "packages.set_overlap", "get.package_strategy",
-                        "get.task_impact", "tasks.settle", "workspace.work_orders",
+                        "get.task_impact", "tasks.settle", "tasks.set_restarts", "tasks.restart",
+                        "work_orders.close_preview", "measurements.meter_replaced", "workspace.work_orders",
                         # Mappings for sheets from other systems (Dec 2026): guide topic import names them.
                         "list.import_profiles", "workspace.save_import_profile", "workspace.remove_import_profile",
                         # topic failures

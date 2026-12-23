@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from backend.maintenance.store import new_id
 from backend.services import time_zones
+from backend.maintenance.core import meter_life as _meter_life
 from backend.maintenance.core.dates_costs import (
     _check_order, _cost_value, _dated_value, _end_reason, _warranty_value, dated,
 )
@@ -155,6 +156,7 @@ class CorrectionOps:
         self._emit("item.fitted", {"fitment_id": new_id(), "item_id": item_id,
                                    "position_id": to_position_id, "on": day,
                                    "task_readings": self._renewal_readings(to_position_id, day)})
+        self._restart_after_fit(to_position_id, day)  # packaged tasks set to restart (restart_links.py)
         return self.item(item_id)
 
     def void_fitment(self, fitment_id: str, reason="") -> None:
@@ -400,7 +402,7 @@ class CorrectionOps:
             last = (_manual_readings(self.s, self.org, pid) or [None])[-1]
             r = taken.get(pid)
             out.append({"id": pid, "name": mp["name"], "kind": mp.get("kind", "counter"), "unit": mp.get("unit", ""),
-                        "reading": last and last["value"], "read_on": last and last["on"],
+                        "reading": last and _meter_life.face(last), "read_on": last and last["on"],
                         "range_min": mp.get("range_min"), "range_max": mp.get("range_max"),
                         "task_id": task and task["id"], "task": task and {"id": task["id"], "name": task["name"]},
                         "why": e["why"], "recorded": r and {"id": r["id"], "value": r["value"], "on": r["on"]}})
