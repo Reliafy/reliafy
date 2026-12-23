@@ -11,7 +11,7 @@ from backend.maintenance.service import Maintenance
 from backend.routers.maintenance._base import _run, router, tree_maintenance_write
 from backend.routers.maintenance.failure_reports import _who
 from backend.services.access import AccessCtx, get_access
-from backend.services.report_handover import attach, person
+from backend.maintenance.report_requests import attach, person
 
 
 @router.put("/failure-reports/{report_id}/with")

@@ -286,7 +286,7 @@ def test_a_team_member_is_found_by_name_or_email(api):  # noqa: F811
     """Picked or typed, a report given to a member is theirs by who they are, not by how the name reads."""
     from backend import db
     from backend.services.access import AccessCtx
-    from backend.services.report_handover import person
+    from backend.maintenance.report_requests import person
 
     db._db.teams.insert_one({"_id": "t1", "name": "Dairy", "owner_uid": UID, "members": [
         {"uid": UID, "name": "Frances", "email": "fr@example.org", "role": "owner"},

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { designNeeds, applyIntervals, drawnApart, maintainedBlocks, savedOn, unitCount, unplannedBlocks, withPlannedJobs } from "./rbdIntervals.js";
+import { applyIntervals, designLeavesOut, designNeeds, drawnApart, maintainedBlocks, savedOn, unitCount, unplannedBlocks, withPlannedJobs } from "./rbdIntervals.js";
 
 const age = (interval) => ({ policy: "age", interval, cost: 2000 });
 const graph = (task) => ({
@@ -63,13 +63,19 @@ test("what a plan saves on running to failure", () => {
   assert.equal(savedOn({ cost_rate: 10 }, { cost_rate: null }), null);
 });
 
-test("Design with nothing to work on names the groups it leaves out, never asking for what they have", () => {
+test("Design with nothing to work on: groups it doesn't work on are said first, never offered copies", () => {
   const need = "It needs a single, series or parallel block with a life and a repair, or a purchase price (double-click a block).";
-  assert.equal(designNeeds({ nodes: [{ id: "in", type: "input" }, { id: "a", type: "component", data: {} }] }), need);
+  const plain = designNeeds({ nodes: [{ id: "in", type: "input" }, { id: "a", type: "component", data: {} }] });
+  assert.deepEqual([plain.body, plain.calc], [need, false]);
+  assert.match(plain.title, /^Design: the cheapest copies/);
   const pumps = { id: "n1", type: "standby", data: { label: "Pumps", model: {}, repair: {}, costs: { acquisition: "22000" } } };
-  assert.equal(designNeeds({ nodes: [pumps] }),
-    `It doesn't work on standby groups, so it leaves out Pumps. The Calculator's Which change gains most? shows what one more standby unit gains. ${need}`);
+  const only = designNeeds({ nodes: [{ id: "in", type: "input" }, pumps] });
+  assert.equal(only.title, "Design doesn't work on standby groups");
+  assert.ok(only.calc && only.body.startsWith("Pumps stays as drawn. The Calculator's Which change gains most? shows what one more standby unit gains."));
   const fans = { id: "n2", type: "loadshare", data: { label: "Fans" } };
-  assert.equal(designNeeds({ nodes: [fans] }), `It doesn't work on load-sharing groups, so it leaves out Fans. ${need}`);
-  assert.match(designNeeds({ nodes: [pumps, fans, pumps, pumps] }), /standby groups or load-sharing groups, so it leaves out Pumps, Fans, Pumps and 1 more\./);
+  assert.equal(designNeeds({ nodes: [fans, { id: "a", type: "component", data: {} }] }).body,
+    `${need} Fans stays as drawn: Design doesn't work on load-sharing groups.`);
+  assert.equal(designLeavesOut({ nodes: [pumps, fans, pumps, pumps] }).line,
+    "Pumps, Fans, Pumps and 1 more stay as drawn: Design doesn't work on standby groups or load-sharing groups.");
+  assert.equal(designLeavesOut({ nodes: [{ id: "a", type: "component" }] }), null);
 });

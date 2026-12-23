@@ -151,8 +151,9 @@ feeding nothing connect to its output. So a plain list with no connections at
 all imports as a series system, with a note saying so.
 
 Give every block an **MTTR** (or a repair distribution) and the diagram imports
-as **Repairable**, ready for availability. Leave it out and it imports as
-non-repairable.
+as **Repairable**, ready for availability: standby, series and parallel blocks
+too. Leave it out and it imports as non-repairable. With an MTTR on only some, the
+times given are kept: switch to **Repairable** in the builder and set the rest.
 
 **A network**, whose lines work both ways (pipes, feeders, links), takes one sheet and no Connections: one row
 per line, with its **Name**, **From**, **To** (the points it joins, by any name) and its distribution. The points

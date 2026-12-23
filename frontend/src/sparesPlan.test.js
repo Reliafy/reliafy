@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { daysText, fleetSparesCsv, holdCostText, holdText, leadTimeHint, levelText, overText, riskAt, riskText, risingText, stockingCsv, demandText, windowText, yearParts } from "./sparesPlan.js";
+import { daysText, fleetSparesCsv, holdCostText, holdText, leadTimeHint, lengthUnit, LENGTH_UNITS, levelText, overText, riskAt, riskText, risingText, stockingCsv, demandText, windowText, yearParts } from "./sparesPlan.js";
 
 test("service levels and chances read plainly", () => {
   assert.equal(levelText(0.95), "95%");
@@ -148,4 +148,11 @@ test("the what-if says the number held in its words", () => {
   assert.equal(whatIfWords("1", 0.095, "the lead time"), ": with 1 held, the chance of running out over the lead time is ");
   assert.equal(whatIfWords("2", 0.01, "the lead time", "kits"), ": with 2 kits held, the chance of running out over the lead time is ");
   assert.equal(whatIfWords("", 0.5, "the lead time"), "");
+});
+
+test("a length of time keeps the unit it was typed in", () => {
+  assert.equal(lengthUnit({}, "lead_time"), "weeks");
+  assert.equal(lengthUnit(null, "turnaround"), "days");
+  assert.equal(lengthUnit({ lead_time: "2", lead_time_unit: "months" }, "lead_time"), "months");
+  assert.ok(LENGTH_UNITS.includes(lengthUnit({}, "review")));
 });

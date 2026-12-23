@@ -11,7 +11,7 @@ from backend.maintenance.mcp_tools.shared import DateText, m_for, run
 from backend.mcp.auth import _caller
 from backend.mcp.context import _db, _reader
 from backend.mcp_actions import choice as _choice
-from backend.services.report_handover import attach, person
+from backend.maintenance.report_requests import attach, person
 
 
 def maintenance_failure_reports(

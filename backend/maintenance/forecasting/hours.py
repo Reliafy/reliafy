@@ -190,14 +190,22 @@ def _anchor_words(m: Maintenance, pos: dict) -> str:
     """Where a position's ages are counted from when it has no hours counter of its own: the
     counters below it ("the age of Impeller is projected by the plan from its hours counter: 2,610 h
     on 1 Dec 2026"), else that there's none here or below."""
-    below = _counters_below(m, pos)
+    below = _counters_below(m, pos, 4)
     if not below:
         return "no hours counter reading here or below to count ages from"
     if len(below) == 1:
         kid, _counter, last = below[0]
         return (f"the age of {kid.get('name') or 'the position below'} is projected by the plan from its hours "
                 f"counter ({float(last['value']):,.6g} h on {_short(last['on'])})")
-    names = ", ".join(kid.get("name") or "a position" for kid, _c, _r in below)
+    shown = [kid for kid, _c, _r in below[:3]]
+    alike = len({kid.get("name") for kid in shown}) < len(shown)  # twelve drives' "Drive bearing": say whose
+
+    def words(kid):
+        name = kid.get("name") or "a position"
+        over = next((p for p in m.s.out(m.org, kid["id"], "PART_OF") if p.get("name")), None) if alike else None
+        return f"{over['name']} › {name}" if over else name
+
+    names = ", ".join(map(words, shown)) + (" and others" if len(below) > 3 else "")
     return f"ages below are projected by the plan from each one's own hours counter ({names})"
 
 

@@ -116,8 +116,8 @@ for (const width of [1440, 400]) {
     const card = page.getByTestId("fleet-spares");
     await expect(card).toContainText("Set the replacement part’s lead time", { timeout: 30_000 });
     await card.getByRole("checkbox", { name: /Repairable/ }).check();
-    await expect(card.getByLabel(/^Lead time/)).toHaveAttribute("placeholder", "not used");
-    await card.getByLabel(/^Repair turnaround/).fill("1");
+    await expect(card.getByLabel("Lead time", { exact: true })).toHaveAttribute("placeholder", "not used");
+    await card.getByLabel("Repair turnaround", { exact: true }).fill("30");
     await page.getByRole("button", { name: "Calculate again", exact: true }).click();
     await expect(card.locator(".stat", { hasText: "Pool" })).toContainText("2", { timeout: 30_000 });
     // Small chances are shown, so one more spare can be told from the next.
@@ -126,3 +126,31 @@ for (const width of [1440, 400]) {
     if (width <= 400) expect(await sideways(page)).toBeLessThanOrEqual(0);
   });
 }
+
+test("a lead time keeps its own unit when the window's changes", async ({ page, problems }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await open(page, "/forecasts/spares");
+  const life = page.locator("#ft-life");
+  await life.getByRole("radio", { name: "Type parameters" }).click();
+  await life.getByRole("combobox", { name: "Distribution" }).click();
+  await page.getByRole("option", { name: /^Exponential/ }).first().click();
+  await life.getByRole("textbox").first().fill("6000");
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  const card = page.getByTestId("fleet-spares");
+  await expect(card).toContainText("Set the replacement part’s lead time", { timeout: 30_000 });
+  await label(card, "Lead time").fill("20");
+  await expect(card.getByRole("combobox", { name: "Lead time unit" })).toHaveAttribute("data-value", "weeks");
+  const again = page.getByRole("button", { name: "Calculate again", exact: true });
+  await again.click();
+  // 20 weeks at 24 h a day is 3,360 h: 0.56 failures expected, so 2 held (98% enough), in either window.
+  const hold = card.locator(".stat", { hasText: "Hold" }).first();
+  await expect(hold).toContainText("2", { timeout: 30_000 });
+  await choose(page.getByRole("combobox", { name: "Unit of the window" }), "days");
+  await again.click();
+  await expect(again).toHaveCount(0, { timeout: 30_000 });
+  await expect(label(card, "Lead time")).toHaveValue("20");
+  await expect(card.getByRole("combobox", { name: "Lead time unit" })).toHaveAttribute("data-value", "weeks");
+  await expect(hold).toContainText("2");
+  await expect(page.getByText(/must be from 0 to/)).toHaveCount(0);
+  await expectHealthy(page, problems, { label: "lead time unit" });
+});

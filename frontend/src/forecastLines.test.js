@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assumes24hText, byPeriodCsv, cells, countText, headline, holdAt, holdRows, hourColumns, metaLine, notCountedLines, percentText, planCompareRows, RANGE_NOTE, spanToDay, tableRows, windowLastDay, windowNote, windowProblem } from "./forecastLines.js";
+import { assumes24hText, byPeriodCsv, cells, countText, headline, holdAt, holdRows, holdSpan, hourColumns, metaLine, notCountedLines, percentText, planCompareRows, RANGE_NOTE, spanToDay, tableRows, windowLastDay, windowNote, windowProblem } from "./forecastLines.js";
 
 // The conveyor gearbox (planning values): one shift as now against two shifts from 1 March.
 test("an unsaved what-if plan beside the plan as it is: hours, failures, the chance of none, costs, services", () => {
@@ -261,6 +261,14 @@ test("how many to hold: per part at a service level, read off its count distribu
   const two = { ...sp, parts: [...sp.parts, { name: "Seal leaks", positions: 1, expected: 0.2, cdf: [0.82, 0.98, 0.99999] }] };
   assert.deepEqual(holdRows(two, 0.95).map((r) => [r.name, r.hold]), [["Hydraulic pump fails", 5], ["Seal leaks", 1], ["All like items", 5]]);
   assert.equal(holdAt([], 0.95), null);
+});
+
+test("the stock to hold says the time it covers", () => {
+  assert.equal(holdSpan({ months: 12, window: null }), "12 months");
+  assert.equal(holdSpan({ months: null, window: { value: 10, unit: "weeks" } }), "10 weeks");
+  assert.equal(holdSpan({ window: { value: 1, unit: "months" } }), "1 month");
+  assert.equal(holdSpan({ window: { value: 2000, unit: "operating hours" } }), "2,000 operating hours");
+  assert.equal(holdSpan({ starts_later: true, span_text: "14 Dec 2026 to 24 Dec 2026", window: { value: 11, unit: "days" } }), "14 Dec 2026 to 24 Dec 2026");
 });
 
 test("how many to hold: which positions, by name or by their class", () => {

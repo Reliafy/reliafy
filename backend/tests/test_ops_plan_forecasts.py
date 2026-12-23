@@ -615,6 +615,23 @@ def test_hours_basis_names_the_counter_below_and_writes_dates_as_the_app_does(se
     assert "the age of Impeller is projected by the plan from its hours counter (2,610 h on 1 Dec 2026)" in basis
 
 
+def test_hours_basis_tells_counters_of_the_same_name_apart(setting):
+    """Four drives, each with a "Drive bearing" and its own counter: the basis names three by their drive
+    and says there are others, rather than "Drive bearing, Drive bearing, Drive bearing"."""
+    from backend.maintenance.forecasting.hours import _anchor_words
+
+    m, _db, _fetch = setting
+    line = m.create_position("Conveyors")["id"]
+    for k in range(1, 5):
+        drive = m.create_position(f"Drive {k}", parent_id=line)["id"]
+        bearing = m.create_position("Drive bearing", parent_id=drive)["id"]
+        m.record_reading(m.add_point(bearing, "Hours", kind="counter", unit="hours")["id"], 1000 * k, on=TODAY)
+        if k == 2:
+            assert _anchor_words(m, {"id": line}).endswith("(Drive 1 › Drive bearing, Drive 2 › Drive bearing)")
+    assert _anchor_words(m, {"id": line}).endswith(
+        "(Drive 1 › Drive bearing, Drive 2 › Drive bearing, Drive 3 › Drive bearing and others)")
+
+
 def test_moment_words():
     from backend.maintenance.operating_plan import moment_words
 

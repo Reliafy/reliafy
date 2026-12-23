@@ -392,6 +392,16 @@ export function holdAt(cdf, level) {
   return { hold: at, enough: cdf[at], oneLess: at > 0 ? cdf[at - 1] : 0 };
 }
 
+// The time the stock to hold covers, for its column: "12 months", "10 weeks", "14 Dec 2026 to 24 Dec 2026".
+export function holdSpan(of) {
+  if (of?.starts_later && of.span_text) return of.span_text;
+  const w = of?.window;
+  if (!w) return countWord(of?.months || 12, "month");
+  const unit = String(w.unit || "").replace(/s$/, "");
+  return countWord(w.value, unit);
+}
+const countWord = (n, word) => `${formatNumber(n, { sig: 6 })} ${word}${Number(n) === 1 ? "" : "s"}`;
+
 export function holdRows(spares, level = 0.95) {
   const rows = [];
   for (const [k, p] of (spares?.parts || []).entries()) {

@@ -7,7 +7,7 @@ import { formatChanceSig, formatNumber, formatPercent } from "../format.js";
 import { blockUnit, lifeLine, linkedModelName, repairLine } from "./rbdModelText.js";
 import { capacitySummary } from "../rbdCapacity.js";
 import { jointBlockLine } from "../joint.js";
-import { describeStandby, hasOwnUnits } from "../standbyWords.js";
+import { describeStandby, hasOwnUnits, kindOf, standbyCounts } from "../standbyWords.js";
 import { endName } from "../rbdBuilderOps.js";
 import { junctionTip, voteLabel, voteNeed, voteNote, voteState, voteWords } from "../rbdVotes.js";
 import { TextInput } from "./ui/Controls.jsx";
@@ -16,15 +16,6 @@ import { TextInput } from "./ui/Controls.jsx";
 // builder (interactive) and the public read-only view (/p/:token). Pure
 // presentation: what a block shows is the node data plus the three contexts
 // below, which the host canvas provides.
-
-// "cold", "warm (0.3)" or "hot" from a standby node's dormancy factor (0 cold,
-// 1 hot, in between warm); older diagrams carry only the `cold` flag.
-export function standbyKind(data) {
-  const d = data.dormancy ?? (data.cold ? 0 : 1);
-  if (d <= 0) return "cold";
-  if (d >= 1) return "hot";
-  return `warm (${d})`;
-}
 
 // A spare's chance of starting on the block: "97%", "100%" (a perfect switch).
 export function startWords(p) {
@@ -445,16 +436,15 @@ export function StructureNode({ id, data: nodeData, type }) {
       <div className="rbd-block-sub">No failure data — double-click</div>
     );
   } else if (data.kind === "standby") {
-    // "cold · 1 spare", then a line each for the unit's life and (repairable,
+    // "cold · 1 spare" ("4 running + 3 cold spares"), then a line each for the unit's life and (repairable,
     // #156) each failed unit's repair.
     body = (
       <>
         <div className="rbd-block-sub one-line" title={describeStandby(data)}>
-          {standbyKind(data) + (data.k > 1 ? ` · ${data.k} running` : "") /* k-of-n standby, #84 */ +
-            ` · ${data.spares ?? 1} spare${(data.spares ?? 1) === 1 ? "" : "s"}`}
+          {standbyCounts(data)}
           {/* A spare's chance of starting is part of the answer: shown on the block (cold always,
               warm or hot once it's set below 100%). */}
-          {standbyKind(data) === "cold" || (!repairable && startWords(data.startProb) !== "100%")
+          {kindOf(data) === "cold" || (!repairable && startWords(data.startProb) !== "100%")
             ? ` · starts ${startWords(data.startProb)}` : ""}
           {repairable && data.repair_one_at_a_time ? " · one repairer" : ""}
         </div>

@@ -65,6 +65,12 @@ export function leadTimeHint(value, periodLabel) {
   return `${formatNumber(n, { sig: 6 })} ${n === 1 ? key.replace(/s$/, "") : plural} ≈ ${shown} ${word}${shown === "1" ? "" : "s"}`;
 }
 
+// The quick tool's lengths of time (lead time, review, repair turnaround) each have a unit of their own, kept
+// beside the number as `<key>_unit` whatever the forecast's window is counted in: 26 weeks stays 26 weeks,
+// and "20" is never read as months. The server converts them (quick_forecast.spares_in_periods).
+export const LENGTH_UNITS = ["days", "weeks", "months"];
+export const lengthUnit = (sp, key) => sp?.[`${key}_unit`] || sp?.time_unit || (key === "turnaround" ? "days" : "weeks");
+
 // The chance a stock runs out, read off a risk curve ([[stock, chance], ...],
 // ascending): the level at or below it. Past the curve's end it's under 0.1%.
 export function riskAt(curve, stock) {

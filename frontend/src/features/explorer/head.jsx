@@ -52,7 +52,7 @@ export function buildHead(scope) {
                 })() : null}
                 actions={posRow.type === "pos" ? <>
                   {!viewOnly && pops.data && (
-                    // The visible way to say how it runs (the persona runs, Dec 2026: the duty's grey text had to be guessed at).
+                    // The visible way to say how it runs (the duty's grey text had to be guessed at).
                     <button type="button" className="secondary sm" onClick={openDuty}
                             aria-label={`${dutyWord} for ${posRow.ref.name || "this position"}`}>{dutyWord}…</button>
                   )}

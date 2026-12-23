@@ -3,6 +3,7 @@ The routes and the MCP actions both call these."""
 
 from __future__ import annotations
 
+from backend.maintenance.core.errors import Invalid
 from backend.services import teams
 from backend.services.access import TEAM_PREFIX, AccessCtx, is_team_owner
 from backend.services.page_records import record_at
@@ -24,8 +25,6 @@ def person(db, ctx: AccessCtx, name, uid=None) -> tuple[str, str | None]:
 def attach(m, db, ctx: AccessCtx, report_id: str, url, title="", by=None) -> dict:
     """Attach an address to a report, named and labelled by what it opens; a record that isn't in this workspace is
     refused, since nobody else here could open it."""
-    from backend.maintenance.core.errors import Invalid
-
     url = str(url or "").strip()
     record = record_at(db, ctx, url)
     if record and not record["found"]:

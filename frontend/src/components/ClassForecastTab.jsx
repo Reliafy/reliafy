@@ -143,7 +143,8 @@ export function ClassSparesTab({ row, display, within = null }) {
   return (
     <div className="cf">
       <p className="cf-answer">The spare parts on the parts lists of the {name} positions, by position class: what's usable in stock,
-        what the forecast says will be needed and whether stock covers it.</p>
+        what will be needed and whether stock covers it. It needs a life model fitted to the position class's own history. With an MTBF
+        or a data-sheet life instead, use the <Link to="/forecasts/spares">Spares forecast</Link>: it takes one, with your lead time.</p>
       <Suspense fallback={loading}>
         {groups.map((g) => (
           <ForecastCard key={g.key} name={g.key} label={g.label} show="spares" refused={<AssetSpares display={display} within={within} />}

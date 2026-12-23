@@ -23,7 +23,7 @@ import { ACCENT, INK } from "../plotTheme.js";
 import { costLabel, formatCost, workspaceCurrency } from "../money.js";
 import { downloadCsv } from "../csv.js";
 import { unitInText } from "../components/unitText.js";
-import { VIEWS, fromParam, parseAges, sparesShown, sparesTyped, viewOf, whenNext, whenText } from "../sparesForecast.js";
+import { VIEWS, fromParam, parseAges, viewOf, whenNext, whenText } from "../sparesForecast.js";
 import {
   ageless, BLANK, BLANK_WORK, CALENDAR_WINDOW, EFFECTS, HOURS_WINDOW, ON_REPLACE, PART_UNITS, RUNNING, WHATIFS, WORK_UNITS, answerOf, noFailureTile,
   changeText, formWindowWords, isCalendar, isHours, kindWords, lineCells, problems, requestOf, seriesOf, viewKey, windowUnits, windowWords,
@@ -31,7 +31,7 @@ import {
 import { formatCount, formatDecimals, formatNumber, formatRange, roundSig } from "../format.js";
 import { formatDate } from "../dates.js";
 import { periodLabel } from "../positionForecast.js";
-import { assumes24hText, byPeriodCsv, cells, countText, headline, holdRows, hourColumns, hoursText, metaLine, notCountedLines, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay, windowNote, RANGE_NOTE, windowProblem } from "../forecastLines.js";
+import { assumes24hText, byPeriodCsv, cells, countText, headline, holdRows, holdSpan, hourColumns, hoursText, metaLine, notCountedLines, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay, windowNote, RANGE_NOTE, windowProblem } from "../forecastLines.js";
 import { SERVICE_LEVELS, levelText } from "../sparesPlan.js";
 import { formFromPlan, planFromForm } from "../operatingPlan.js";
 import { PlanKind, SetRunsFirst } from "../components/OperatingPlanPane.jsx";
@@ -326,6 +326,13 @@ function FromRecords({ view, from, root }) {
     if (x == null) return id.startsWith("task:") && whatif[id.slice(5)]?.drop ? "not done" : "—";
     return v == null ? "—" : altFmt(v);
   };
+  // The window's length: beside its dates, and again by the stock to hold (one window, two places to set it).
+  const windowField = (label, unitLabel) => (
+    <QuantityInput type="text" label={label} value={span.value} chars={5} invalid={!!ask.invalid && firstDay >= today()}
+                   units={[...CALENDAR_WINDOW.filter((u) => u !== "years"), HOURS_WINDOW]} unit={span.unit} unitLabel={unitLabel}
+                   onChange={(x) => setSpan((w) => ({ ...w, value: x }))}
+                   onUnitChange={(u) => setSpan((w) => ({ ...w, unit: u }))} />
+  );
   const altTotal = alt ? (altKey === "times" ? null : alt.lines.totals[altKey]?.expected) : null;
   return (
     <ToolFrame view={view}>
@@ -345,10 +352,7 @@ function FromRecords({ view, from, root }) {
                           <DateInput aria-label="The window's first day" value={firstDay} min={today()} aria-invalid={firstDay < today() ? "true" : undefined}
                                      onChange={(e) => setFirstDay(e.target.value || today())} />
                           <span className="text-muted sm">for</span>
-                          <QuantityInput type="text" label="Next" value={span.value} chars={5} invalid={!!ask.invalid && firstDay >= today()}
-                                         units={[...CALENDAR_WINDOW.filter((u) => u !== "years"), HOURS_WINDOW]} unit={span.unit} unitLabel="Unit of the window"
-                                         onChange={(x) => setSpan((w) => ({ ...w, value: x }))}
-                                         onUnitChange={(u) => setSpan((w) => ({ ...w, unit: u }))} />
+                          {windowField("Next", "Unit of the window")}
                           {/* The last day, shown and editable: a campaign (14 to 24 Dec) is asked by its dates; picking
                               one sets the window in days. Operating hours end where the server puts them. */}
                           <span className="text-muted sm">to</span>
@@ -366,7 +370,7 @@ function FromRecords({ view, from, root }) {
           </ResultSummary>
           {h.more?.length > 0 && <ResultDetails summary="More figures" rows={h.more} />}
           {assumed && <Callout tone="warning" role="note">{assumed} <Link to={out.assumes_24h.link}>Set a duty in Operations</Link></Callout>}
-          {view.value === "spares" && <RecordsHold out={out} level={level} setLevel={setLevel} />}
+          {view.value === "spares" && <RecordsHold out={out} level={level} setLevel={setLevel} window={windowField("Hold for")} />}
           {(out.lines.worth || []).length > 0 && (
             <SupportWhatIf worth={out.lines.worth} changes={changes} setChanges={setChanges} alt={alt} busy={busy} money={money} />
           )}
@@ -421,19 +425,20 @@ function FromRecords({ view, from, root }) {
   );
 }
 
-// Spares: how many to hold, on a forecast opened from the Explorer: a service level (the chance of not
-// running out over the window, the window being the lead time: the year's spares bought now) and, per part,
+// Spares: how many to hold, on a forecast opened from the Explorer: the time to hold for (the forecast's window,
+// `window` its field: a part's lead time goes there), a service level (the chance of not running out in it) and, per part,
 // the stock that reaches it, read off each part's count distribution through each position's own plan.
 // The same service levels as the quick tool's spares card (sparesPlan.js). Changing the level needs no
 // new forecast: the distribution is already here.
-function RecordsHold({ out, level, setLevel }) {
+function RecordsHold({ out, level, setLevel, window }) {
   const sp = out.lines?.totals?.spares;
   const rows = holdRows(sp, level);
-  const span = out.of?.starts_later ? `from ${out.of.span_text}` : `in ${out.of?.window?.text || `the next ${out.of?.months || 12} months`}`;
+  const span = holdSpan(out.of);
   return (
     <Section title="Spares: how many to hold" className="ft-hold">
-      <div className="ft-hold-level">
-        <Field label="Service level" help={`The chance of not running out ${span}, the window as the lead time.`}>
+      <div className="ft-hold-level ft-fields">
+        <Field label="Hold for" help="Put a part's lead time here, such as 10 weeks. It's this page's window, so every figure follows.">{window}</Field>
+        <Field label="Service level" help="The chance of not running out in that time.">
           <Select value={String(level)} ariaLabel="Service level" onChange={(v) => setLevel(Number(v))}
                   options={SERVICE_LEVELS.map((l) => ({ value: String(l), label: levelText(l) }))} />
         </Field>
@@ -442,8 +447,8 @@ function RecordsHold({ out, level, setLevel }) {
         <>
           <ScrollCue className="maint-scroll ft-scroll">
             <table className="table">
-              <caption className="sr-only">How many to hold at {levelText(level)}</caption>
-              <thead><tr><th scope="col">Part</th><th scope="col" className="num">Hold</th><th scope="col" className="num">Chance of enough</th>
+              <caption className="sr-only">How many to hold for {span} at {levelText(level)}</caption>
+              <thead><tr><th scope="col">Part</th><th scope="col" className="num">Hold for {span}</th><th scope="col" className="num">Chance of enough</th>
                 <th scope="col" className="num">With one fewer</th><th scope="col" className="num">Failures expected</th></tr></thead>
               <tbody>{rows.map((r) => (
                 <tr key={r.key} className={r.total ? "ft-group" : undefined}>
@@ -926,8 +931,8 @@ function SentenceTool({ view }) {
       )}
       {out?.part && view.value === "spares" && (
         <FleetSparesCard fleet={{ name: "Spares forecast" }} forecast={out.part}
-                         settings={{ ...out.part.settings, spares: sparesShown(form.spares, out.part.period_label) }}
-                         dirty={stale} runWord="Calculate" onChange={(v) => set({ spares: sparesTyped(v, out.part.period_label) })} />
+                         settings={{ ...out.part.settings, spares: form.spares }} ownUnits
+                         dirty={stale} runWord="Calculate" onChange={(v) => set({ spares: v })} />
       )}
     </ToolFrame>
   );

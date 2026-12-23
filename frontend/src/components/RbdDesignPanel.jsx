@@ -5,7 +5,7 @@ import { applyRbdDesign, designRbd } from "../api.js";
 import { formatDecimals, formatNumber, formatPercent, roundSig } from "../format.js";
 import RbdCheapestDesign from "./RbdCheapestDesign.jsx";
 import RbdIntervals from "./RbdIntervals.jsx";
-import { designNeeds, maintainedBlocks, unplannedBlocks } from "../rbdIntervals.js";
+import { designLeavesOut, designNeeds, maintainedBlocks, unplannedBlocks } from "../rbdIntervals.js";
 import RbdEmptyState from "./RbdEmptyState.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import { diagramGap } from "../rbdReadiness.js";
@@ -110,7 +110,7 @@ export function spendWords(current, budget) {
 
 // ``kept`` and ``onKeep``: the tab's settings as the diagram keeps them (tabSettings.js), and what
 // changes them; without ``onKeep`` they last as long as the tab. ``askedTime``: the time typed in the Calculator.
-export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOnly = false, onSaveCopy = null,
+export default function RbdDesignPanel({ graph, onApply, onView, onBuild, onCalc = null, readOnly = false, onSaveCopy = null,
                                          kept = null, onKeep = null, askedTime = null, onCosts = null }) {
   const nodes = graph.nodes || [];
   // A component drawn in several places (a repeated block, #102) — the copy
@@ -197,12 +197,15 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
     const maintained = maintainedBlocks(graph);
     const priced = (graph.nodes || []).some((n) => ["component", "series", "parallel"].includes(n.type) && Number(n.data?.costs?.acquisition) > 0);
     if (!priced && !maintained.replacement.length && !maintained.proof_test.length && !unplannedBlocks(graph).length) {
+      const need = designNeeds(graph);
       return (
-        <EmptyState status className="rbd-gap" title="Design: the cheapest copies of each block, and the best maintenance intervals"
-          body={designNeeds(graph)}
-          actions={readOnly
-            ? (onSaveCopy ? [{ id: "save-copy", label: "Save a copy to edit", onSelect: onSaveCopy }] : [])
-            : (onBuild ? [{ id: "rbd-builder", label: "Go to the Builder", onSelect: onBuild }] : [])} />
+        <EmptyState status className="rbd-gap" title={need.title} body={need.body}
+          actions={[
+            ...(need.calc && onCalc ? [{ id: "rbd-calc", label: "Go to the Calculator", onSelect: onCalc }] : []),
+            ...(readOnly
+              ? (onSaveCopy ? [{ id: "save-copy", label: "Save a copy to edit", onSelect: onSaveCopy }] : [])
+              : (onBuild ? [{ id: "rbd-builder", label: "Go to the Builder", onSelect: onBuild }] : [])),
+          ]} />
       );
     }
     // Repairable diagrams: the copies with the lowest total cost of ownership
@@ -212,7 +215,8 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
       <RbdCheapestDesign key="copies" graph={graph} onApply={onApply} onView={onView} onCosts={onCosts} />,
       <RbdIntervals key="intervals" graph={graph} onApply={onApply} onView={onView} />,
     ];
-    return <>{priced ? parts : parts.reverse()}</>;
+    const left = designLeavesOut(graph);
+    return <>{left && <p className="text-muted">{left.line}</p>}{priced ? parts : parts.reverse()}</>;
   }
 
   const payloadBlocks = () =>

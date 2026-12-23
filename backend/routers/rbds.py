@@ -297,6 +297,7 @@ def import_rbd_file(
             "name": d.name,
             "source_format": d.source_format,
             "warnings": d.warnings,
+            "non_repairable_notes": d.non_repairable_notes,
             "graph": graph,
             "n_nodes": len(graph["nodes"]),
             "n_edges": len(graph["edges"]),
