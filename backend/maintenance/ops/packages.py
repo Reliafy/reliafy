@@ -22,9 +22,9 @@ class PackageOps:
     # ---- work packages ----------------------------------------------------------------
     # A work package bundles tasks done together on one visit, on a position or a
     # location, and raises one work order per visit. Its visits are on fixed dates
-    # (its cadence from its anchor: every Saturday, the first Saturday of the month; a
-    # missed visit isn't made up) or counted from the last visit (the close date plus
-    # the interval). A member task is due on the package's visits by its visit rule
+    # (its cadence from its anchor: every Saturday, the first Saturday of the month) or
+    # counted from the last visit (the close date plus the interval). A visit that passes
+    # stays owed until it's dealt with (visits_owed.py). A member task is due on the package's visits by its visit rule
     # (every visit, or the first and every Nth after), not on its own interval: that
     # stays for tasks outside a package. A layer (a package on another) visits on some
     # of its parent's visits and its tasks join the same work order. A task on a visit
@@ -961,7 +961,7 @@ class PackageOps:
         until is open-ended (allowed, and flagged). An open work order from it is frozen:
         it stays open and isn't late while paused. full_visit (default true): its first
         visit back carries every task that fell due while it was paused; false: it carries
-        on from its next visit. Missed visits aren't made up either way."""
+        on from its next visit. A visit during it is never owed."""
         pkg = self._live_package(package_id)
         if self._pause_now(pkg):
             raise Invalid(f"{pkg['name']} is paused already" + (f" until {pkg['paused_until']}" if

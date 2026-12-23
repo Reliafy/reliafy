@@ -17,7 +17,8 @@ from backend.routers.maintenance._base import maintenance, maintenance_write, ro
 def list_packages(status: str | None = None, position_id: str | None = None, location_id: str | None = None,
                   m: Maintenance = Depends(maintenance)) -> JSONResponse:
     """Every work package (status active, paused, retired or all; default: not retired), with
-    its next visit and open work order (late, days_late, visits_missed). position_id or
+    its next visit and open work order, or owed_visit when its day passed with none raised
+    (late, days_late, visits_missed). position_id or
     location_id: those there or inside it, or holding a task there (the Explorer's Packages tab)."""
     return _run(m.packages, status, position_id, location_id)
 

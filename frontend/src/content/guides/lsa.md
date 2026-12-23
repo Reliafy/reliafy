@@ -291,14 +291,39 @@ before its next visit on 7 May 2028.* No date moves by itself. Choose one:
 - **Accept with a reason…**: it's kept as it is, with your reason and the date.
   You're asked again if the task's interval or the package's changes.
 
-Until you choose, it's listed under **Needs attention** on Home. A visit up to
-10% past the limit isn't counted as late.
+Until you choose, it's listed under **Needs attention** on Home.
+
+A visit up to 10% past the limit isn't counted as late: 18 days on 6 months, 50
+hours on 500. A package that visits on a weekday has up to 6 days as well, since
+the first Saturday of the month comes 28 to 35 days after the last. Two kinds of
+task get no such room, and a visit even one day past their limit is said:
+
+- one whose source is **Law, regulation or standard**
+- one that prevents a failure with safety or environmental consequences, hidden
+  or not.
+
+The message says which: *Its own limit is 6 months, set by law, regulation or a
+standard.* **Package tasks** keeps to it too: it puts such a task only on visits
+that come inside its limit, and says so when it leaves one out.
 
 The other way round, a task visited at least twice as often as it asks (due every
 1,000 hours, visited every 500) offers **Do it every 2nd visit**.
 
 On a package by operating hours, **On time within** can be in hours: the visit
 due at 500 h with 50 h after it is late once a meter reading is past 550 h.
+
+## When a visit passes with nothing raised
+
+A visit whose day has passed stays the package's next visit until it's dealt
+with, however late you find out: a meter reading typed in days after the 500 h
+service was reached, say. The package's page says *visit of Thu 10 Sep still to
+do*, how late it is and how many visits it has missed, and so do its tasks, Home
+and **Due soon**. Raising it makes one work order, for the first visit missed,
+with the tasks of any that have passed since.
+
+A visit is never owed from before the package was made or its timing last
+changed, from a pause, from out of season, or from when its equipment was out of
+service.
 
 ## Where else packages show
 

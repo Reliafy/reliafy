@@ -494,7 +494,9 @@ used again if it leaves the package or the package is paused): visit_rule every 
 monthly clean): on a visit with both, the covered one is left off, not done, and not overdue for it.
   - A task's own limits check the package's visits; no date moves for them. get.package's tasks and get.task have \
 own_limit when a visit comes later than the task's own interval or second limit allows ("Due 23 Jun 2027, before \
-its next visit on 7 May 2028"): tell the user, who takes it out (packages.remove_task: it's raised on its own again) \
+its next visit on 7 May 2028"; up to 10% past an ordinary limit isn't said, nor up to 6 days on a weekday; a \
+task with source statutory, or preventing a failure mode with a safety or environmental consequence, gets no such \
+room: a day or any hours past is said, and why says so): tell the user, who takes it out (packages.remove_task: it's raised on its own again) \
 or accepts it with a reason (maintenance packages.accept_limit package_id, task_id, reason; accept false takes it \
 back; it stands until either interval changes; it answers but isn't in the tool's action list). overview lists \
 those not accepted (package_limits). visited_often is the other way round, a task due every 1,000 h visited every \
@@ -521,8 +523,8 @@ late. A layer can have its own season.
   - pause (reason; until: the return date) stops it and its layers: nothing is raised, its tasks are held (not \
 raised on their own, not overdue) and an open work order from it is frozen (still open, not late; the late clock \
 carries on from the return). It's back by itself on until; with none it's open-ended and flagged \
-(no_return_date; past_return_date once back by itself, until resume acknowledges it). Missed visits aren't made \
-up; full_visit (default true) makes the first visit back carry every task that fell due while paused, an \
+(no_return_date; past_return_date once back by itself, until resume acknowledges it). Visits during it are never \
+owed; full_visit (default true) makes the first visit back carry every task that fell due while paused, an \
 every-Nth task's turn and a layer's included; false carries on from the next visit. resume ends it early.
   - Equipment out of service isn't a pause either: maintenance positions.out_of_service or items.out_of_service \
 (reason, until, start) holds the tasks on it and on positions inside it (not due, raised or late; a package leaves \
@@ -545,7 +547,9 @@ line per task due that day (its layers' too), and leaves every task in an active
 per package: while it's open, the tasks due on visits since (the first Saturday's monthly lines) are added to it \
 as lines (lines_added), never a second work order. It's late once today is past its visit's date plus the \
 tolerance (late, days_late, visits_missed on the work order and list.packages). After it closes, the next visit \
-is the next fixed date after the close (missed visits aren't made up), or the close date plus the interval. \
+is the next fixed date after the close, or the close date plus the interval. A visit that passes with no work order \
+raised for it (a reading typed in late) stays next_visit until it's done: owed_visit on the package and its tasks \
+has the same late, days_late, visits_missed, and generate raises one work order for all of those passed. \
 Its checklist is one flat list: each task's line (lines[].index) then its steps (check by index). Closing: each \
 task line ticked is done; each line not ticked must be listed in not_done [{task_id, reason}] (it isn't renewed, \
 stays due from that visit, late once its tolerance has passed (left_off on the task), and goes on the next work \

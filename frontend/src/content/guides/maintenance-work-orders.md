@@ -107,10 +107,11 @@ on.
 ## Packages
 
 **Packages** lists each work package with what it's on, its timing in words
-("every Saturday"), its next visit (or its open visit, marked when late), how
-many tasks it holds and whether it's active or paused. A paused package shows
-its reason beside **Paused until …** and, with a return date, its first visit
-once it's back ("21 Dec 2026, after the pause"). On the package's page the pause
+("every Saturday"), its next visit (or its open visit, or one that passed with
+nothing raised and is still to do, each marked when late), how many tasks it
+holds and whether it's active or paused. A paused package shows its reason
+beside **Paused until …** and, with a return date, its first visit once it's
+back ("21 Dec 2026, after the pause"). On the package's page the pause
 shows from–until: visits inside it are skipped, and a package on set dates keeps
 the dates after it. The top search finds a
 package by its name. Open one to see its

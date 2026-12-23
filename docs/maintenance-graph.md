@@ -1130,10 +1130,18 @@ When things are due, worked out on read (nothing about visits is projected):
 
 - A fixed package visits on its cadence (`schedule.Cadence`: every N days,
   weeks, months or years from the anchor; a weekday every N weeks; the nth
-  weekday or a day of every N months). After its work order closes, the next
-  visit is the next date after the close; missed visits aren't made up, and a
-  visit already past its tolerance before anything was raised for it is
-  skipped. A `from_last_visit` package's next visit is the close date plus the
+  weekday or a day of every N months). The next visit is the first one after
+  the last dealt with, not the first from today on (`visits_owed.py`). Dealt
+  with: raised on a work order that's closed (with the visits that passed while
+  it was open), or every task due on it done since. So a visit nobody raised
+  (the daily run was down, a reading typed in days late) stays owed, late by
+  the package's window, and is raised as one work order that also covers any
+  passed since. Never owed: a visit before the package was made or restored or
+  its timing last changed, in a pause, out of season, or while its equipment
+  was out of service. By operating hours a visit is known by its reading: a job
+  done within a tenth of the interval before it has dealt with it. With work
+  orders switched off a visit past its tolerance is skipped, as nobody can deal
+  with it. A `from_last_visit` package's next visit is the close date plus the
   interval.
 - A member task is due on its package's visits by its visit rule (`every`, or
   `nth`: the first visit and every Nth after), not on its own interval, which
@@ -1163,14 +1171,15 @@ When things are due, worked out on read (nothing about visits is projected):
   close's checks still run before anything is written, and a replacement is
   dated the day the work order closes.
 
-Events (all new; no existing event changed meaning or shape, and
-`PROJECTION_VERSION` stays):
+Events (all new; no existing event changed meaning or shape;
+`PROJECTION_VERSION` 7 is the package's `timing_changed` and `joined`, kept from
+events that always carried them):
 
 | Event | Payload | Projects |
 |---|---|---|
 | `package.created` | id, name, timing, every, unit, pattern, anchor, tolerance?, season?, trade, notes, tasks, on; position_id, subject {kind: location, id} or parent_id | the node, its `PLANNED_FOR` / `PLANNED_AT` or `LAYERED_ON` edge, a `BUNDLES` per task |
-| `package.updated` | id, changes, on | a plain patch (members' visit rules as the whole `members` list) |
-| `package.task_added` / `package.task_removed` | id, task_id, visit_rule?, every_nth?, suppresses?, on | `BUNDLES` and `members` |
+| `package.updated` | id, changes, on | a plain patch (members' visit rules as the whole `members` list); `timing_changed` when its cadence, anchor, hours or season changed |
+| `package.task_added` / `package.task_removed` | id, task_id, visit_rule?, every_nth?, suppresses?, on | `BUNDLES` and `members`; `joined` {task_id: on} |
 | `package.task_limit_accepted` | id, task_id, reason, basis, on, by? | the task's `limit_accepted` {package_id, reason, basis, on, by?} |
 | `package.task_limit_reopened` | id, task_id, on, by? | the task's `limit_accepted` cleared |
 | `package.paused` | id, on, reason, until?, full_visit, by? | `paused`, `paused_until`, a `pauses` entry |
@@ -1196,7 +1205,7 @@ clock: each is worked out on read from its dates and the workspace's today):
   held: not raised on their own and not overdue. An open work order from it is
   frozen: still open, shown `paused`, and not late. Its late clock counts only
   days outside pauses (and seasons), so it carries on from the return.
-  Missed visits aren't made up. With `full_visit` (the default), the first work
+  Visits during it are never owed. With `full_visit` (the default), the first work
   order raised after the pause also carries every task due on a visit during
   it (a layer's day and an every-Nth task's turn included); without it the
   package carries on from its next visit.

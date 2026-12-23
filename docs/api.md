@@ -776,7 +776,12 @@ move them. Each task on a package read, and a task read, has `own_limit` when a
 visit comes later than its own limits allow: `text` ("Due 23 Jun 2027, before
 its next visit on 7 May 2028"), `why`, `limit`, `due`, `next_visit`,
 `next_visit_hours`, `late` (false: nothing says when its next visit is) and
-`accepted`. A visit may come up to 10% of the limit past it before it's said.
+`accepted`. A visit may come up to 10% of the limit past it before it's said
+(and, on a weekday, up to 6 days). Not for a task whose `source` is `statutory`,
+or one that prevents a failure mode with a safety or environmental consequence,
+hidden or not: a visit a day, or any hours, past its limit is said, `why` gives
+the reason, `visited_often` offers only visits inside the limit, and
+`packages.propose` drafts it only on visits that keep it.
 Take the task out (`packages.remove_task`), or accept it with a reason:
 `packages.accept_limit` (`package_id`, `task_id`, `reason`; `accept: false`
 takes it back; `POST /api/maintenance/packages/{package_id}/tasks/{task_id}/accept-limit`).
@@ -793,6 +798,14 @@ late. A task not done on its visit (`not_done` when the work order closed) keeps
 that visit as its due date, is overdue once that visit's tolerance has passed,
 and still goes on the next visit: `left_off` on the task has the visit, the
 work order and the reason.
+
+A visit that has passed with no work order raised for it stays the package's
+`next_visit` until it's dealt with, and `owed_visit` says how it stands:
+`visit_on`, `hours` (by operating hours), `late`, `days_late`, `visits_missed`,
+`on_time_until` and `by_meter`. It's on a package read, on each of its tasks
+(`package.owed_visit`) and on the first of `next_visits` (`owed`, `late`,
+`visits_missed`). `work_orders.generate` raises one work order for it, which
+covers any visits passed since. `list packages` counts it in `late`.
 
 How a top package's visits relate to other top packages on the same asset is
 recorded with `packages.set_overlap` (`PUT /api/maintenance/packages/{package_id}/overlap`,
