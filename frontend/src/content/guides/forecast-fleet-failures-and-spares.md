@@ -186,7 +186,7 @@ date, horizon and period, how failures were counted, and when it was exported.
    To change many items at once, tick them (or tick the header to select all)
    and set their current use or own rate, or remove them.
 3. Set the **Usage per month** for the fleet, the **Horizon** (12, a whole
-   number of periods: for 10 weeks, set the Period to weeks) and the
+   number of periods: for 18 weeks, set the Period to weeks) and the
    **Period** (months, weeks, years…, or a unit of use such as shifts; a date or a
    number isn't taken). A model in days, weeks, months or years starts with the
    usage filled in: a month of life passes each month. Changing the period converts what you

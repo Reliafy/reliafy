@@ -35,7 +35,7 @@ Bq = η · (−ln(1 − q))^(1/β)
 
 ## Worked example
 
-A fitted Weibull for a population of conveyor bearings: **η = 6,000 hours,
+A fitted Weibull for a population of door rollers: **η = 6,000 hours,
 β = 2.5** (wear-out).
 
 ```

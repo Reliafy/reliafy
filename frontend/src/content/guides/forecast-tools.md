@@ -95,11 +95,11 @@ stock with at least the service level's chance of lasting the lead time.
 **Runs out with 2** is the chance of running out with the 2 in stock now, and
 how many to order. The chart draws that chance for every stock level: grey bars
 are the levels that run out more often than the service level allows. For
-example, 10 fan belts with an MTBF of 20,000 hours, running all the time, and a
-6 week lead time: 0.5 failures expected, so hold 2. With 1 in stock the chance
-of running out is 9.1%.
+example, 50 fan belts with an MTBF of 14,000 hours, running all the time, and a
+3 week lead time: 1.8 failures expected, so hold 4. With 3 in stock the chance
+of running out is 11%.
 
-The lead time keeps the time you typed: 26 weeks stays 26 weeks when a longer
+The lead time keeps the time you typed: 16 weeks stays 16 weeks when a longer
 window counts in quarters. At a constant failure rate (an exponential life) the
 age makes no difference, so it's optional.
 
@@ -286,12 +286,12 @@ every week, a roster, a rate, runs only, all the time, with set runs
 first if you like), the distance or count it does under **Other use** (4,000 km
 a week in place of 3,220), and **What-if from** when it would take over, then
 **Compare**.
-A position with no plan of its own (a gearbox that runs as its conveyor) runs
+A position with no plan of its own (a part that runs when its machine does) runs
 as the position above it until that day, then to the what-if.
 The forecast with that plan sits beside the plan as recorded, with the
 change: operating hours, failures expected, the chance of no failure at all,
 the costs, and each task's dates (a service by operating hours moves with the
-hours). For example, a conveyor gearbox on one day shift: 2,088 h, 0.205
+hours). For example, an extruder screw on one day shift: 2,088 h, 0.205
 failures and $4,516 a year, services on 7 May and 29 Oct; with two shifts
 from 1 March, 3,664 h, 0.386 failures and $8,500, and three services from
 2 Apr. **By month: as planned and what if** shows both month by month.

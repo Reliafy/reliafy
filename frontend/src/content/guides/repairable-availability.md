@@ -201,10 +201,10 @@ needs no simulation wherever it can be worked out exactly:
   can fail and be repaired while its partner keeps the system up.
 
 It works from new, or from **As of now** (the blocks' ages and any block in repair).
-A worn conveyor shows why the ages matter: a gearbox at 15,000 h (Weibull, scale
-20,000 h, shape 2.5) in series with a belt at 6,500 h (Weibull, scale 8,000 h, shape
-1.8) has a **54.55%** chance of no stoppage over the next 2,000 h. From new it would
-be 91.79%. A block that's down now in a series diagram makes it 0.
+A worn lathe shows why the ages matter: a spindle at 9,000 h (Weibull, scale
+14,000 h, shape 2.2) in series with a chuck at 5,000 h (Weibull, scale 7,000 h, shape
+1.7) has a **62.50%** chance of no stoppage over the next 1,500 h. From new it would
+be 92.29%. A block that's down now in a series diagram makes it 0.
 
 Wear-out lives or other repair-time models in a redundant arrangement, standby
 groups, planned work and common-cause groups have no exact answer. The answer then

@@ -468,7 +468,7 @@ function RecordsHold({ out, level, setLevel, window }) {
   return (
     <Section title="Spares: how many to hold" className="ft-hold">
       <div className="ft-hold-level ft-fields">
-        <Field label="Hold for" help="Put a part's lead time here, such as 10 weeks. It's this page's window, so every figure follows.">{window}</Field>
+        <Field label="Hold for" help="Put a part's lead time here, such as 12 weeks. It's this page's window, so every figure follows.">{window}</Field>
         <Field label="Service level" help="The chance of not running out in that time.">
           <Select value={String(level)} ariaLabel="Service level" onChange={(v) => setLevel(Number(v))}
                   options={SERVICE_LEVELS.map((l) => ({ value: String(l), label: levelText(l) }))} />
