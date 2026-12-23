@@ -24,7 +24,7 @@ IDS = "_ids"
 def add(m, name: str, args: dict, draft_id: str | None = None) -> tuple[Any, str]:
     """Put a screen's change (``name``: its route function) in the draft being gathered, or a new one:
     (its answer, the draft's id)."""
-    change = {"do": f"{_classes.SCREEN_AREA}.{name}", "args": {**args, IDS: new_id()}}
+    change = _classes.as_said({"do": f"{_classes.SCREEN_AREA}.{name}", "args": {**args, IDS: new_id()}}, m.today())
     did = draft_id or new_id()
 
     def tried() -> dict:

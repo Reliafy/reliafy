@@ -26,6 +26,26 @@ def test_every_write_action_is_classed():
     assert not gone, f"No such action any more, take out of write_classes.ACTIONS: {gone}"
 
 
+def test_what_is_kept_until_somebody_agrees_says_the_day_it_happened():
+    """Every record or work action with a day that's today when it's left out, but those where left out means
+    something else: a correction leaves the day as it was, and a new item has one only with a place."""
+    from backend.maintenance.mcp_tools import write_actions
+
+    dated = {f"{area}.{verb}" for area, (_, table, *_) in write_actions._areas().items()
+             for verb, (_, optional, _) in table.items() if "on" in optional.split()}
+    dated = {do for do in dated if wc.ACTIONS.get(do) in (wc.RECORD, wc.WORK)} - {"measurements.correct", "items.create"}
+    assert dated == {do for do, name in wc.DAY_OF.items() if name == "on"}
+
+    def said(do, **args):
+        return wc.as_said({"do": do, "args": args}, "2027-01-03")["args"]
+
+    assert said("work_orders.close", work_order_id="w") == {"work_order_id": "w", "on": "2027-01-03"}
+    assert said("work_orders.close", work_order_id="w", on="2027-01-01")["on"] == "2027-01-01"
+    assert "on" not in said("measurements.record", point_id="p", value=1, at="2027-01-02T09:00")
+    assert said("app.close_work_order", work_order_id="w", body={"on": None})["body"] == {"on": "2027-01-03"}
+    assert said("tasks.update", task_id="t", interval=2) == {"task_id": "t", "interval": 2}
+
+
 def test_every_event_type_is_classed():
     missing, gone = sorted(set(PROJECTORS) - set(wc.EVENTS)), sorted(set(wc.EVENTS) - set(PROJECTORS))
     assert not missing, f"Say what each is in write_classes.EVENTS: {missing}"

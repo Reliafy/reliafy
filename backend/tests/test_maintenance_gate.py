@@ -187,7 +187,7 @@ def test_closing_a_job_and_changing_what_the_next_counts_from_waits_for_either_r
         assert len(crew.store.log.since(0)) == before
         asked = crew.on("alex")
         shut = gate.Change(PLAN, lambda m: m.close_work_order(job, count_from_done=[plant["grease"]]), lambda: [
-            {"do": "work_orders.close", "args": {"work_order_id": job, "count_from_done": [plant["grease"]], "on": crew.day}}])
+            {"do": "work_orders.close", "args": {"work_order_id": job, "count_from_done": [plant["grease"]]}}])
         with pytest.raises(Held) as held:
             gate.through(asked, shut)
         assert set(held.value.answer["says"]) == {"“Grease the bearings”: the next one counts from the day it was done",

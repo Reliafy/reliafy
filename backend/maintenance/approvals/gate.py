@@ -188,7 +188,8 @@ def decide(m, trial, changes: list[dict], write: Callable[[str | None], Any], dr
     def send(reason: str) -> dict:
         if draft:
             return m.request_approval(kind, context, subject, draft["id"], reason)
-        new = m._new_draft(new_id(), changes, trial.basis(), title, reason)
+        kept = [_classes.as_said(c, m.today()) for c in changes]
+        new = m._new_draft(new_id(), kept, trial.basis(), title, reason)
         if subject["id"] is None:
             subject.update(id=new["id"], label="PlanDraft")
         return m._ask(kind, context, subject, new["id"], reason, m._person(m.actor),

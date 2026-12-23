@@ -282,6 +282,24 @@ def class_of_route(name: str, given: dict) -> str:
     return ROUTES.get(name, PLAN)
 
 
+#: What records something that happened, and the argument that says on which day: left out, it's today.
+DAY_OF: dict[str, str] = {
+    **dict.fromkeys(("work_orders.close", "work_orders.labour", "fitments.fit", "fitments.remove", "fitments.move",
+                     "items.place", "measurements.record", "parts.stock", "parts.count", "positions.log_event"), "on"),
+    "positions.out_of_service": "start", "items.out_of_service": "start"}
+
+
+def as_said(change: dict, today: str) -> dict:
+    """A change as it's kept until somebody agrees to it, ``{do, args}``: what happened today still did then."""
+    do, args = change["do"], change["args"]
+    if do == f"{SCREEN_AREA}.close_work_order":
+        return {**change, "args": {**args, "body": {**args["body"], "on": args["body"].get("on") or today}}}
+    day = DAY_OF.get(do)
+    if day is None or args.get(day) or args.get("at"):
+        return change
+    return {**change, "args": {**args, day: today}}
+
+
 #: What an event of a plan change can set and still be a record: the order things are listed in, and what a
 #: failure does, in words.
 RECORD_FIELDS: dict[str, frozenset] = {
