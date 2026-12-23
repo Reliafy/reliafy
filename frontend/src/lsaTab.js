@@ -7,7 +7,7 @@
 // the page is components/LsaPanel.jsx, a task's LSA components/LsaTask.jsx (the Products LSA tab) and components/TaskNeeds.jsx (the Explorer task panel's What it needs section).
 
 import { toCsv } from "./csv.js";
-import { formatCost } from "./money.js";
+import { formatCost, prefixCurrency } from "./money.js";
 import { OUTCOME_LABEL, triggerText, whenText } from "./rcmWorksheet.js";
 import { formatDecimals } from "./format.js";
 
@@ -234,9 +234,12 @@ export function fromText(t) {
   return listed ? `${head} · prevents ${listed}` : head;
 }
 
-// Money as people read it, in the workspace's currency: "$1,250", "$124.5" (4 significant figures).
+// Money as people read it, in the workspace's currency, to the cent: "$1,250", "$142.50", "$12,345".
 export function money(v) {
-  return Number.isFinite(v) ? formatCost(v, undefined, { sig: 4 }) : "";
+  if (!Number.isFinite(v)) return "";
+  const cents = Math.round(Math.abs(v) * 100) / 100;
+  const body = formatDecimals(cents, Number.isInteger(cents) ? { max: 0 } : { min: 2, max: 2 });
+  return prefixCurrency(v < 0 ? `-${body}` : body);
 }
 
 // Where a task's cost came from, in words, and what's missing from it.
@@ -632,7 +635,7 @@ export function labourYearText(y) {
     ? `${tenth(y.hours)} h${y.rows.length ? ` (${y.rows.map((x) => `${x.trade || "no trade set"} ${tenth(x.hours)} h`).join(", ")})` : ""}`
     : "none with a fixed interval";
   const cost = y.cost != null
-    ? `, about ${money(y.cost)} at trade rates${y.unpriced.length ? ` (no rate yet: ${y.unpriced.join(", ")})` : ""}`
+    ? `, about ${formatCost(y.cost, undefined, { sig: 4 })} at trade rates${y.unpriced.length ? ` (no rate yet: ${y.unpriced.join(", ")})` : ""}`
     : "";
   const left = y.leftOut.length ? `. Left out, no fixed interval: ${shortList(y.leftOut, 3)}` : "";
   return `${head}${cost}${left}.`;
