@@ -88,7 +88,7 @@ export default function DatesToDays({ text, noHeader = false, dates, picked = ""
             {dates.map((d) => <option key={d.name} value={d.name}>{d.name}</option>)}
           </Select>
         </Field>
-        <Field label="Counted from">
+        <Field label="Counted from" help={fromCol?.atFirst?.n > 1 ? `Rows with ${fromCol.name} ${fromCol.first}, its first year: ${formatCount(fromCol.atFirst.n)} of ${formatCount(fromCol.atFirst.of)}.` : undefined}>
           <Select value={source} disabled={disabled} onChange={(e) => set(setFrom)(e.target.value)}>
             {others.map((d) => <option key={d.name} value={FROM_COLUMN + d.name}>{d.name}, on the same row</option>)}
             <option value="start">{years ? "One start year" : "One start date"}</option>

@@ -72,6 +72,11 @@ export function degradationReliability(id, confidence) {
   return request(`/api/degradation/models/${id}/reliability?confidence=${confidence}`);
 }
 
+// The chance each fitted item has reached the threshold by ``by`` (the model's unit), and that any has.
+export function degradationReachedBy(id, by) {
+  return request(`/api/degradation/models/${id}/reached?by=${encodeURIComponent(by)}`);
+}
+
 // The failure-time distribution the path model induces (Lu-Meeker, #63):
 // its curve, mean and median; ``body`` may ask { times: [t] } for the
 // reliability at each and { reliability: [R] } for the time each is reached.
@@ -88,6 +93,15 @@ export function renameDegradationModel(id, name) {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name }),
+  });
+}
+
+// The day the model's times count from ("" for none): its times are then dates too.
+export function setDegradationTimeZero(id, day) {
+  return request(`/api/degradation/models/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ time_zero: day }),
   });
 }
 

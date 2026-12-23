@@ -56,6 +56,8 @@ export default function StrategyReplacement() {
   // A tool once opened stays, out of sight: a look at the calendar wiped the costs typed for the age and the answer.
   const [opened, setOpened] = useState([mode]);
   useEffect(() => { setOpened((o) => (o.includes(mode) ? o : [...o, mode])); }, [mode]);
+  // What stands in Age replacement, for One planned replacement to start from when it's first opened.
+  const [typed, setTyped] = useState(null);
   const pick = (m) => {
     const next = new URLSearchParams(params);
     if (m === "age") next.delete("mode");
@@ -94,8 +96,8 @@ export default function StrategyReplacement() {
         {["age", "calendar", "next"].filter((m) => m === mode || opened.includes(m)).map((m) => (
           <div key={m} hidden={m !== mode}>
             {m === "calendar" ? <CalendarReplacement />
-              : m === "next" ? <NextReplacement key={["model", "planned", "unplanned", "age", "every", "due"].map((k) => params.get(k) || "").join("|")} />
-                : <OptimalReplacement key={["model", "planned", "unplanned"].map((k) => params.get(k) || "").join("|")} />}
+              : m === "next" ? <NextReplacement start={typed} key={["model", "planned", "unplanned", "age", "every", "due"].map((k) => params.get(k) || "").join("|")} />
+                : <OptimalReplacement onInputs={setTyped} key={["model", "planned", "unplanned"].map((k) => params.get(k) || "").join("|")} />}
           </div>
         ))}
       </Card>

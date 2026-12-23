@@ -111,6 +111,7 @@ export default function JointNewPage() {
   // fetch") or failed on the server (SWR-J08): offered only while that error is the one on screen.
   const [retry, setRetry] = useState(null);
   const [busy, setBusy] = useState(null); // null | "check" | "fit"
+  const [leaveLate, setLeaveLate] = useState(false); // fit without the readings after their unit's own age
   const [job, setJob] = useState(null);
   const [needsPro, setNeedsPro] = useState(null);
   const [addReadings, setAddReadings] = useState(false);
@@ -125,7 +126,7 @@ export default function JointNewPage() {
   }, []);
 
   const pick = async (id, refreshList = false) => {
-    setError(null); setCheck(null);
+    setError(null); setCheck(null); setLeaveLate(false);
     try {
       const full = await getDataset(id);
       if (refreshList) listDatasets().then((d) => setDatasets(d.datasets || [])).catch(() => {});
@@ -180,19 +181,25 @@ export default function JointNewPage() {
     ...(derived?.statusIssue ? [{ table: "life", row: "c", text: derived.statusIssue }] : []),
   ];
   const cMap = derived?.cMap || null;
-  const body = useMemo(() => ({ dataset_id: dataset?.id, ...jointRequest(map, rmap, invert, covs, cMap) }),
+  const body = useMemo(() => ({ dataset_id: dataset?.id, ...jointRequest(map, rmap, invert, covs, cMap),
+                                ...(leaveLate ? { leave_out_late: true } : {}) }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dataset?.id, JSON.stringify(map), JSON.stringify(rmap), invert, JSON.stringify(covs), JSON.stringify(cMap)]);
+    [leaveLate, dataset?.id, JSON.stringify(map), JSON.stringify(rmap), invert, JSON.stringify(covs), JSON.stringify(cMap)]);
 
   const ready = dataset && dataset.life && dataset.reads && !dataset.missing;
   const editing = rd.editing || measEditing;
   const mapped = ready && !editing && issues.length === 0;
 
-  const onCheck = async () => {
+  const onCheck = async (sent = body) => {
     setBusy("check"); setError(null);
-    try { setCheck(await checkJointData(body)); }
-    catch (err) { setCheck(null); setError(err.message); }
+    try { setCheck(await checkJointData(sent)); }
+    catch (err) { setCheck(null); setError(err); }
     finally { setBusy(null); }
+  };
+  // A unit with a reading after its own age stops the fit: it goes on without those readings if asked to.
+  const leaveOutLate = (out) => {
+    setLeaveLate(out);
+    onCheck({ ...body, leave_out_late: out });
   };
 
   // The fit in flight, so Cancel can stop it (jobCancel.js).
@@ -480,7 +487,7 @@ export default function JointNewPage() {
                 Change the reading{issues.length > 1 ? `; ${issues.length - 1} more note${issues.length === 2 ? "" : "s"} above` : ""}).
               </InlineError>
             )}
-            <button type="button" className="secondary" disabled={!mapped || !!busy} onClick={onCheck}>
+            <button type="button" className="secondary" disabled={!mapped || !!busy} onClick={() => onCheck()}>
               {busy === "check" ? "Checking…" : "Check data"}
             </button>
             {/* The fit is saved as it ends, so with no place left for it there's no fit either. */}
@@ -503,6 +510,9 @@ export default function JointNewPage() {
                 {check.n_readings} readings on {check.n_with_readings} units.
               </p>
               {(check.notes || []).map((n) => <p key={n} className="text-muted sm" style={{ margin: "4px 0 0" }}>{n}</p>)}
+              {check.n_late_left_out > 0 && (
+                <Button variant="link" size="sm" disabled={!!busy} onClick={() => leaveOutLate(false)}>Put them back</Button>
+              )}
             </Card>
           )}
           {busy === "fit" && (
@@ -512,6 +522,12 @@ export default function JointNewPage() {
             <ProPrompt>{needsPro}</ProPrompt>
           )}
           <ErrorNotice error={error} onRetry={retry?.error === error ? onFit : null} busy={busy === "fit"} />
+          {error?.code === "late_readings" && !leaveLate && (
+            <div className="cluster gap-3">
+              <Button variant="secondary" size="sm" disabled={!!busy} onClick={() => leaveOutLate(true)}>Leave those readings out</Button>
+              <span className="text-muted sm">The dataset keeps them.</span>
+            </div>
+          )}
         </Card>
       )}
       {!ready && <ErrorNotice error={error} />}

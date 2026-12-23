@@ -7,7 +7,8 @@
 // reliability curve with its two-sided confidence band, the life model's
 // mean, the path comparison (AICc) and each reading's residual about its
 // item's fitted path. Nothing is resampled or refitted.
-import { formatBound, formatCount, formatNumber, formatPercent, formatRange } from "./format.js";
+import { dateText, dayAt } from "./degradationDates.js";
+import { formatBound, formatCount, formatNumber, formatPercent, formatRange, singularUnit } from "./format.js";
 import { LEVEL_TEXT } from "./levels.js";
 import { TAB_LABELS, resolveTab } from "./modelFrame.js";
 import { bestFitSentence, compareRows, timeAtValue } from "./lifeResults.js";
@@ -175,8 +176,21 @@ export const thresholdText = (r) =>
 // as still running at their last reading.
 export const notHeading = (r) => (r?.units || []).filter((u) => u.censored).length;
 
+// How fast an item's own fitted line moves at its last reading (the measurement a unit of time), or null.
+export function rateAtLast(u) {
+  const { x = [], y = [] } = u?.line || {};
+  if (x.length < 2 || !u.scatter?.x?.length) return null;
+  const last = Math.max(...u.scatter.x);
+  const k = Math.max(1, x.findIndex((v) => v >= last));
+  const [dx, dy] = [x[k] - x[k - 1], y[k] - y[k - 1]];
+  return dx > 0 && Number.isFinite(dy) ? dy / dx : null;
+}
+
+// Its unit: "mm per year", "per year" with no measurement unit, "" with no time unit.
+export const rateUnit = (r) => (r?.unit ? [r.measurement_unit, `per ${singularUnit(unitInText(r.unit))}`].filter(Boolean).join(" ") : "");
+
 // When each item gets there, soonest first, those that never do last: [{ id, readings, last, own, time, lower,
-// level }]. ``own`` is where its own fitted line reaches the threshold (what the life model is fitted to);
+// level, rate }]. ``own`` is where its own fitted line reaches the threshold (what the life model is fitted to);
 // ``time`` and ``lower`` start from the spread of all the items' paths (null where the readings leave no scatter
 // to work a range from).
 export function crossingRows(r) {
@@ -184,17 +198,31 @@ export function crossingRows(r) {
     id: u.id, readings: u.scatter?.x?.length ?? null, last: u.scatter?.x?.length ? Math.max(...u.scatter.x) : null,
     own: u.censored ? null : u.pseudo_failure_time ?? null,
     time: u.ahead?.time ?? null, lower: u.ahead?.lower ?? null, level: u.ahead?.level ?? null,
+    rate: rateAtLast(u),
   }));
   const when = (x) => x.time ?? x.own ?? Infinity;
   return rows.sort((a, b) => (when(a) === when(b) ? 0 : when(a) - when(b)));
 }
 
-// The items' times to the threshold as CSV, soonest first, as the Data tab lists them.
-export function crossingCsvRows(r) {
+// A chance worked out by drawing 20,000 paths: "1.3%", "99.8%", and no finer than the draws tell at either end.
+export function chanceText(p) {
+  if (p == null) return "—";
+  if (p < 0.001) return "< 0.1%";
+  if (p >= 0.9995) return "> 99.9%";
+  return p < 0.1 ? formatPercent(p, { sig: 2 }) : formatPercent(p, { sig: 3 });
+}
+
+// The items' times to the threshold as CSV, soonest first, as the Data tab lists them: with a day the times count
+// from (``start``), their dates, and with a time asked about (``when``, its words), each one's chance by then.
+export function crossingCsvRows(r, { start = "", chances = null, when = "" } = {}) {
   const u = r?.unit ? ` (${unitInText(r.unit)})` : "";
+  const day = (t) => dayAt(t, start, r?.unit) || "";
   return [
-    ["Item", `Best estimate${u}`, `At least (${LEVEL_TEXT} one-sided)${u}`, `Its own line${u}`, `Last read at${u}`, "Readings"],
-    ...crossingRows(r).map((x) => [x.id, x.time ?? "", x.lower ?? "", x.own ?? "never reaches it", x.last ?? "", x.readings ?? ""]),
+    ["Item", `Best estimate${u}`, `At least (${LEVEL_TEXT} one-sided)${u}`, `Its own line${u}`, `Last read at${u}`, "Readings",
+      `Rate at the last reading${rateUnit(r) ? ` (${rateUnit(r)})` : ""}`,
+      ...(start ? ["Best estimate (date)", `At least (${LEVEL_TEXT} one-sided) (date)`] : []), ...(chances ? [`Chance by ${when}`] : [])],
+    ...crossingRows(r).map((x) => [x.id, x.time ?? "", x.lower ?? "", x.own ?? "never reaches it", x.last ?? "", x.readings ?? "", x.rate ?? "",
+      ...(start ? [day(x.time), day(x.lower)] : []), ...(chances ? [chances[x.id] ?? ""] : [])]),
   ];
 }
 
@@ -247,12 +275,19 @@ export function processAnswer(r, saved = null) {
   return parts;
 }
 
-export function degradationAnswer(results, { saved = null } = {}) {
+// The answer line. The items it was fitted to come before a new one's life: they are what the readings are of.
+// ``timeZero``: the day their times count from, for the first one's date.
+export function degradationAnswer(results, { saved = null, timeZero = "" } = {}) {
   const r = results || {};
   if (r.model_type === "process") return processAnswer(r, saved);
   const parts = [];
   const add = (p) => p && parts.push(p);
   add(r.path_model?.name && `${r.path_model.name} path to ${thresholdText(r)}`);
+  const [first] = crossingRows(r);
+  const at = first?.time ?? first?.own;
+  if (at != null) {
+    add([`first item, ${first.id}: ${lifeWithBound({ value: at, lower: first.lower }, 0.9, r.unit)}`, dateText(at, timeZero, r.unit)].filter(Boolean).join(", "));
+  }
   add(r.life_model?.distribution && `${r.life_model.distribution} life`);
   const curves = curvesOf(r);
   const b10 = timeAtReliability(curves, 0.9);

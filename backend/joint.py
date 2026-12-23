@@ -248,6 +248,37 @@ def _some(names: list[str], limit: int = 8) -> str:
     return "; ".join(names[:limit]) + (f" and {len(names) - limit} more" if len(names) > limit else "")
 
 
+def _round_step(ages) -> int:
+    """The largest power of ten every one of ``ages`` is a multiple of (0 when they aren't whole numbers)."""
+    ages = np.asarray(ages, dtype=float)
+    step = 1
+    if not (ages == np.round(ages)).all() or not ages.any():
+        return 0
+    while (ages % (step * 10) == 0).all():
+        step *= 10
+    return step
+
+
+def coarse_ages(frame: pd.DataFrame, units: list[str]) -> str:
+    """Of ``units`` (doubled or late readings), the ones whose reading ages are all rounder than the rest of the
+    readings' ages, in words: what a rounded column looks like. "" when there are none."""
+    others = frame.loc[~frame["id"].isin(units), "age"].to_numpy()
+    rest = _round_step(others)
+    found: dict[int, list[str]] = {}
+    for uid in units if len(others) else []:
+        ages = frame.loc[frame["id"] == uid, "age"].to_numpy()
+        step = _round_step(ages) if len(ages) >= 3 else 0  # two could be round by chance
+        if step >= 10 and step > rest:
+            found.setdefault(step, []).append(uid)
+    return " ".join(f"Every reading age of {_some(ids)} is a multiple of {step:,}; the other units' aren't all."
+                    for step, ids in sorted(found.items()))
+
+
+class LateReadings(FitError):
+    """Units with a reading after their own age: ``build_items(leave_out_late=True)`` fits without those."""
+    code = "late_readings"
+
+
 def build_items(
     life: pd.DataFrame,
     readings: pd.DataFrame,
@@ -256,6 +287,7 @@ def build_items(
     covariates: Optional[list] = None,
     c_invert: bool = False,
     c_map: Optional[dict] = None,
+    leave_out_late: bool = False,
 ) -> tuple[list[dict], dict]:
     """Each unit as a plain record, with its readings grouped, and a summary.
 
@@ -267,7 +299,9 @@ def build_items(
     ``age`` and ``value``. Ages are since new. ``covariates`` are numeric
     columns of the lifetimes table. ``c_invert`` flips 0 and 1 (a sheet
     with 1 = failed). ``c_map`` reads a status in words as the dataset's
-    reading does (``{"failed": 0, "running": 1}``), before any flip.
+    reading does (``{"failed": 0, "running": 1}``), before any flip. A reading
+    after its unit's age is refused (:class:`LateReadings`), or left out with
+    ``leave_out_late`` and named in the notes.
 
     A record: ``{"id", "x" | "xl"+"xr", "c", "tl", "z", "markers": [[age,
     value], ...]}``. Raises :class:`FitError` with what to fix."""
@@ -344,6 +378,8 @@ def build_items(
     # Which units those are: an age rounded in the sheet puts three readings on one, and only the reader can tell.
     times = frame.groupby(["id", "age"], sort=False).size()
     twice = _some([f"{uid} ({int(n)} at {age:g})" for (uid, age), n in times[times > 1].items()])
+    odd = list(dict.fromkeys(uid for uid, _ in times[times > 1].index))
+    read = frame
     frame = frame.groupby(["id", "age"], sort=True, as_index=False)["value"].mean()
     grouped = {k: g[["age", "value"]].to_numpy(dtype=float).tolist() for k, g in frame.groupby("id", sort=False)}
     known = set(ids)
@@ -352,6 +388,7 @@ def build_items(
     items: list[dict] = []
     dropped_missing: list[str] = []
     late: list[str] = []
+    n_late = 0
     for k, uid in enumerate(ids):
         if np.isnan(Z[k]).any():
             dropped_missing.append(uid)
@@ -389,15 +426,20 @@ def build_items(
             rec["tl"] = float(tl[k])
         rec["z"] = [float(v) for v in Z[k]]
         markers = grouped.get(uid, [])
-        if markers and markers[-1][0] > end + 1e-9 * max(1.0, abs(end)):
-            late.append(f"{uid} (a reading at {markers[-1][0]:g}, its age is {end:g})")
+        after = [m for m in markers if m[0] > end + 1e-9 * max(1.0, abs(end))]
+        if after:
+            late.append(f"{uid} (a reading at {after[-1][0]:g}, its age is {end:g})")
+            odd.append(uid)
+            n_late += len(after)
+            markers = markers[:-len(after)]
         rec["markers"] = markers
         items.append(rec)
-    if late:
-        raise FitError("A unit's readings are those taken while it was in service: these units have a reading "
+    coarse = coarse_ages(read, list(dict.fromkeys(odd))) if odd else ""
+    if late and not leave_out_late:
+        raise LateReadings("A unit's readings are those taken while it was in service: these units have a reading "
                        f"after their age: {_some(late)}. Check the ages, or extend a running unit's age to its "
                        "last reading." + (f" Also check the units with several readings at one age: {twice}."
-                                          if twice else ""))
+                                          if twice else "") + (f" {coarse}" if coarse else ""))
     if not items:
         raise FitError("No units are left to fit.")
     with_readings = sum(1 for it in items if it["markers"])
@@ -421,6 +463,11 @@ def build_items(
     if doubled:
         notes.append(f"{doubled} reading(s) at an age a unit already had a reading at were averaged with it: "
                      f"{twice}.")
+    if late:
+        summary["n_late_left_out"] = n_late
+        notes.append(f"{n_late} reading(s) after their unit's age left out: {_some(late)}.")
+    if coarse:
+        notes.append(coarse)
     if blank:
         notes.append(f"{blank} reading row(s) with no id, age or value were skipped.")
     if summary["n_failed"] == 0:
@@ -1049,11 +1096,12 @@ def risk_table(model, inputs: dict, h: list[float], limit: int = MAX_RISK_UNITS,
     """The running units' risk, highest first over the middle horizon. Each
     row has the 90% one-sided upper bound on each chance (``risk_upper``) and
     lower bound on its median life left (``median_lower``, ``life_level``),
-    worked out for as many units as ``bounds_seconds`` allows."""
+    worked out from the unit most likely to fail down, for as many as
+    ``bounds_seconds`` allows."""
     import time
 
-    rows, notes = [], []
-    started, cut = time.monotonic(), False
+    rows, notes, preds = [], [], {}
+    started = time.monotonic()
     for k, (uid, inp) in enumerate(inputs.items()):
         if k >= limit:
             notes.append(f"Risk is listed for the first {limit} running units; open any other in the unit view.")
@@ -1068,29 +1116,32 @@ def risk_table(model, inputs: dict, h: list[float], limit: int = MAX_RISK_UNITS,
         except FitError as exc:
             notes.append(f"Unit {uid}: {exc}")
             continue
-        if time.monotonic() - started <= bounds_seconds:
-            row["risk_upper"] = risk_upper(pred, h)
-            row["median_lower"] = median_left_lower(pred)
-            row["life_level"] = 1 - LIFE_ALPHA
-        elif not cut:
-            cut = True
-            notes.append("The 90% bounds are worked out for the units listed first; open any other in the unit "
-                         "view for its own.")
+        preds[uid] = pred
         last = (inp.get("markers") or [None])[-1]
         rows.append({"id": uid, "age": inp.get("age"), "covariates": inp.get("covariates") or {},
                      "n_readings": len(inp.get("markers") or []), "last_reading": last, **row})
     mid = 1 if len(h) > 1 else 0
     rows.sort(key=lambda r: -(r["risk"][mid] if r["risk"][mid] is not None else -1))
+    began = time.monotonic()
+    for row in rows:
+        if time.monotonic() - began > bounds_seconds:
+            notes.append("The 90% bounds are worked out for the units most likely to fail; open any other in the "
+                         "unit view for its own.")
+            break
+        row["risk_upper"] = risk_upper(preds[row["id"]], h)
+        row["median_lower"] = median_left_lower(preds[row["id"]])
+        row["life_level"] = 1 - LIFE_ALPHA
     return rows, notes
 
 
 def risk_over(model, inputs: dict, rows: list[dict], h: list[float],
               bounds_seconds: float = BOUNDS_SECONDS) -> list[dict]:
     """The saved risk ``rows`` over other horizons ``h``, highest first over the first: only the chances and
-    their bounds are worked out again, as the median life left doesn't depend on how far ahead one looks."""
+    their bounds are worked out again, as the median life left doesn't depend on how far ahead one looks. The
+    bounds are worked out from the highest chance down, for as many as ``bounds_seconds`` allows."""
     import time
 
-    started, out = time.monotonic(), []
+    out, preds = [], {}
     for row in rows:
         inp = inputs.get(str(row["id"]))
         if inp is None:
@@ -1101,10 +1152,19 @@ def risk_over(model, inputs: dict, rows: list[dict], h: list[float],
                 sf = np.ravel(np.asarray(pred.sf(pred.age + np.asarray(h, dtype=float)), dtype=float))
         except (FitError, np.linalg.LinAlgError, ArithmeticError):
             continue
-        within = time.monotonic() - started <= bounds_seconds
-        out.append({**row, "survival": [_f(v) for v in sf], "risk": [_f(1 - v) for v in sf],
-                    "risk_upper": risk_upper(pred, h) if within else None})
-    return sorted(out, key=lambda r: -(r["risk"][0] if r["risk"][0] is not None else -1))
+        preds[row["id"]] = pred
+        out.append({**row, "survival": [_f(v) for v in sf], "risk": [_f(1 - v) for v in sf], "risk_upper": None})
+    out.sort(key=lambda r: -(r["risk"][0] if r["risk"][0] is not None else -1))
+    began = time.monotonic()
+    for row in out:
+        if time.monotonic() - began > bounds_seconds:
+            break
+        row["risk_upper"] = risk_upper(preds[row["id"]], h)
+    return out
+
+
+# A new unit's curves run this far past the last age in the data.
+GRID_PAST = 1.25
 
 
 def results_payload(model, items: list[dict], covariates: list[str], *, path_model: str, unit: str,
@@ -1121,12 +1181,12 @@ def results_payload(model, items: list[dict], covariates: list[str], *, path_mod
     h = horizons(unit, alpha)
     inputs = unit_inputs(items, covariates)
     risk, risk_notes = risk_table(model, inputs, h["values"])
-    max_age = max(_end(it) for it in items)
+    max_age = max(_end(it) for it in items)  # kept as last_age: a prediction from an earlier age says so
     # A new unit at the fleet's mean covariates: the population's path and
     # survival curve.
     typical = _mean_covariates(model)
     new = predict(model, typical, None, None)
-    grid = np.linspace(0.0, max_age * 1.25, 101)
+    grid = np.linspace(0.0, max_age * GRID_PAST, 101)
     with np.errstate(all="ignore"):
         new_dict = new.to_dict(x=grid, alpha_ci=ALPHA_CI)
     new_path = _lift_band(new_dict["marker"], level)
@@ -1165,6 +1225,7 @@ def results_payload(model, items: list[dict], covariates: list[str], *, path_mod
         "n_events": int(round(model.n_events)),
         "n_readings": int(round(model.n_readings)),
         "n_running": len(inputs),
+        "last_age": _f(max_age),
         "maximum": model.maximum,
         "fit_ok": model.maximum == "verified",
         "log_likelihood": _f(-model.neg_ll()) if hasattr(model, "neg_ll") else None,
@@ -1182,6 +1243,15 @@ def results_payload(model, items: list[dict], covariates: list[str], *, path_mod
         "risk": risk,
         "notes": all_notes,
     }
+
+
+def last_age(results: Optional[dict]) -> Optional[float]:
+    """The last age in the data a model was fitted to; for one saved before it was kept, from the curves' grid."""
+    r = results or {}
+    if r.get("last_age") is not None:
+        return float(r["last_age"])
+    x = (r.get("survival_new") or {}).get("x") or []
+    return float(f"{x[-1] / GRID_PAST:.6g}") if x else None
 
 
 def _lift_band(marker: dict, level: float) -> dict:

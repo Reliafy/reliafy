@@ -7,10 +7,10 @@ const RATES = [0.31, 0.24, 0.2, 0.17, 0.22, 0.27];
 const walls = (times) => "spool,years,thickness_mm\n" + RATES.flatMap((b, k) => times.map((t, j) =>
   `SP-0${k + 1},${t},${(12.6 - b * t + 0.03 * Math.sin(5 * k + 3 * j)).toFixed(3)}`)).join("\n");
 
-async function model(request, name, times) {
+async function model(request, name, times, x = "years") {
   const res = await request.post("/api/degradation/models", { multipart: {
-    name, i: "spool", x: "years", y: "thickness_mm", threshold: "8", path: "best", unit: "Years", measurement_unit: "mm",
-    file: { name: `${name}.csv`, mimeType: "text/csv", buffer: Buffer.from(walls(times)) },
+    name, i: "spool", x, y: "thickness_mm", threshold: "8", path: "best", unit: "Years", measurement_unit: "mm",
+    file: { name: `${name}.csv`, mimeType: "text/csv", buffer: Buffer.from(walls(times).replace("years", x)) },
   } });
   expect(res.ok(), await res.text()).toBeTruthy();
   return res.json();
@@ -80,4 +80,34 @@ test("two readings an item: a straight line, a point for each and no range, at 4
   await expect(page.getByRole("columnheader", { name: "At least (90%)" })).toHaveCount(0);
   await expect(page.getByText(/the only shape two readings an item can settle/)).toBeVisible();
   await expectHealthy(page, problems, { label: "two readings an item" });
+});
+
+test("ages from one start are dates too: when each item gets there, and its chance by a day of your own", async ({ page, request, problems }) => {
+  const m = await model(request, `Walls since ${Date.now()}`, [4, 8, 12], "Years since 2012");
+  await open(page, `/models/degradation/${m.id}?tab=data`);
+  // The column says which day the ages count from.
+  await expect(page.getByLabel("Time 0 is")).toHaveValue("1 Jan 2012");
+  const first = page.locator(".deg-crossings tbody tr").first();
+  await expect(first).toContainText(/14\.\d+[A-Z][a-z]{2} 2026/);
+  await page.getByLabel("Reached by").fill("31 Dec 2027");
+  await page.getByLabel("Reached by").press("Enter");
+  await expect(page.getByRole("columnheader", { name: "Chance by 31 Dec 2027" })).toBeVisible();
+  await expect(page.getByText(/^By 31 Dec 2027: chance at least one has reached it > 99.9%/)).toBeVisible({ timeout: 20_000 });
+  await expect(first).toHaveClass(/is-highlighted/);
+  await expect(page.locator(".deg-crossings tbody tr").last()).toContainText("< 0.1%");
+  // The Paths chart takes the same dates: the browser keeps the day asked about, the model the day they count from.
+  await page.reload();
+  await expect(page.getByLabel("Reached by")).toHaveValue("31 Dec 2027");
+  await page.getByRole("tab", { name: "Paths" }).click();
+  await expect(page.locator(".js-plotly-plot").first()).toContainText("31 Dec 2027");
+  await expect(page.locator(".js-plotly-plot .xtitle").first()).toHaveText("Date");
+  await expect(page.getByLabel("First of these items to reach the threshold")).toContainText(/years · [A-Z][a-z]{2} 2026/);
+  await page.getByRole("tab", { name: "Data" }).click();
+  const kept = page.waitForResponse((r) => r.request().method() === "PATCH" && r.ok());
+  await page.getByLabel("Time 0 is").fill("1 Jan 2013");
+  await page.getByLabel("Time 0 is").press("Enter");
+  await kept;
+  await expect(first).toContainText(/14\.\d+[A-Z][a-z]{2} 2027/);
+  expect((await (await request.get(`/api/degradation/models/${m.id}`)).json()).time_zero).toBe("2013-01-01");
+  await expectHealthy(page, problems, { label: "dates beside the times" });
 });

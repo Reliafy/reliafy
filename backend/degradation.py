@@ -214,10 +214,10 @@ def fit(
         # the one shape two readings can give, rather than a failure of the default choice.
         times = {str(u): len(np.unique(x[i == u])) for u in np.unique(i)}
         fewest = min(times.values())
-        if path == "best" and fewest < 2:
+        if fewest < 2:
             alone = [u for u, n in times.items() if n < 2]
             more = f" and {len(alone) - 6} more" if len(alone) > 6 else ""
-            raise FitError(f"A path needs readings at two times or more. With only one: "
+            raise FitError(f"A path needs an item's readings at two times or more. With only one: "
                            f"{', '.join(alone[:6])}{more}.") from None
         if path != "best" or not 2 <= fewest <= _FEW_READINGS:
             raise
@@ -355,7 +355,8 @@ def readings_check(df: pd.DataFrame, mapping: dict, direction: str | None = None
     can't be told), and the ones that move away from it. ``moving_away`` are the fewest readings to take
     out of each item for the rest to keep heading one way, each with the kept one before it (or after, for
     an item's first): ``[{item, time, value, near_time, near_value}]``, with ``n_moving_away`` their count
-    (the list is empty above ``_LISTED_AWAY``)."""
+    (the list is empty above ``_LISTED_AWAY``). One marked ``needed: True`` can't be left out: the item would
+    have readings at one time left, and no path."""
     x, y, i = build_inputs(df, mapping)
     items = [(u, np.argsort(x[i == u], kind="stable")) for u in np.unique(i)]
     ends = [np.sign(y[i == u][o][-1] - y[i == u][o][0]) for u, o in items]
@@ -371,10 +372,11 @@ def readings_check(df: pd.DataFrame, mapping: dict, direction: str | None = None
             count += int(np.sum(np.diff(level) < 0))
             continue
         kept = _heading_run(level)
+        needed = {"needed": True} if len(np.unique(ux[kept])) < 2 else {}
         for k in sorted(set(range(level.size)) - set(kept)):
             near = max((j for j in kept if j < k), default=min(kept))
             away.append({"item": str(u), "time": float(ux[k]), "value": float(uy[k]),
-                         "near_time": float(ux[near]), "near_value": float(uy[near])})
+                         "near_time": float(ux[near]), "near_value": float(uy[near]), **needed})
             count += 1
     return {"direction": direction, "n_items": len(items), "n_readings": int(x.size), "n_moving_away": count,
             "moving_away": away if count <= _LISTED_AWAY else []}
@@ -586,6 +588,35 @@ def crossings(model) -> dict:
         out[str(u)] = ({"time": p["failure_time"], "lower": lower, "level": 1.0 - LIFE_ALPHA_CI / 2}
                        if gets_there and p.get("failure_time") is not None and lower is not None else None)
     return out
+
+
+#: Draws behind a chance of having got there: enough for a tenth of a percent to be steady.
+_CHANCE_SAMPLES = 20_000
+
+
+def reached_by(model, by: float) -> dict:
+    """The chance each fitted item has reached the threshold by the time ``by``, from the same spread of
+    possible paths as ``crossings`` gives its time from: ``{by, items: [{id, chance}], any}``. ``chance`` is
+    None where the readings leave no scatter to work one from; ``any`` is the chance at least one of the
+    others has, taking them as independent (None with none)."""
+    by = float(by)
+    if not np.isfinite(by):
+        raise FitError("The time must be a number.")
+    items = []
+    for u in model.units if hasattr(model, "predict_rul") else []:
+        mask = model.i == u
+        try:
+            pred = model.predict_rul(np.asarray(model.x[mask], dtype=float), np.asarray(model.y[mask], dtype=float),
+                                     n_samples=_CHANCE_SAMPLES, random_state=_RUL_SEED)
+            chance = float(np.mean(np.asarray(pred.samples, dtype=float) <= by))
+        except Exception:  # noqa: BLE001 - no scatter, or a path that can't be drawn from: no chance to give
+            left_out("degradation.reached_by")
+            chance = None
+        items.append({"id": str(u), "chance": chance})
+    known = [x["chance"] for x in items if x["chance"] is not None]
+    # Never less than the likeliest one's own, which a product of (1 - p) is by a rounding error when one stands alone.
+    any_of = max(*known, 1.0 - float(np.prod([1.0 - p for p in known]))) if known else None
+    return {"by": by, "items": items, "any": any_of}
 
 
 # A tracked item's stored prediction: a two-sided 80% interval, whose lower end is the 90%

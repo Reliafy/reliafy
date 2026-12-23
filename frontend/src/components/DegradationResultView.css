@@ -14,6 +14,8 @@
    height; the column scrolls inside itself when it runs long. */
 .deg-diag .mf-l3-side > .mf-check { flex: none; overflow: visible; }
 .deg-diag .mf-l3-side > .mf-check .mf-check-body { overflow: visible; }
+/* The items' times are what the Data tab is opened for: their table has eight columns. */
+.detail-panel.mf-l5.deg-data { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 .deg-crossings .table .mf-num { text-align: right; }
 .deg-item { white-space: nowrap; } /* "SP-24" breaks at its hyphen on a phone */
 /* The induced life's figures (DegradationInducedLife.jsx), under its inputs: the Panel's ruled

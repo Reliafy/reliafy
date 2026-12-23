@@ -182,7 +182,7 @@ def test_save_refit_and_track(session):
     assert svc.get_model(session, doc.id, B) is None
     assert svc.get_item(session, doc.id, item.id, B) is None
     with pytest.raises(svc.ModelNotFound):
-        svc.rename_model(session, doc.id, "hijack", B)
+        svc.update_model(session, doc.id, B, name="hijack")
 
     # Delete cascades tracked items.
     svc.delete_model(session, doc.id, A)
@@ -242,6 +242,24 @@ def test_api_flow_and_caps(monkeypatch):
         assert client.get(
             "/api/degradation/models/does-not-exist/reliability"
         ).status_code == 404
+
+        # The day its times count from, so they can be read as dates: kept with the model, no figure touched.
+        page = client.get(f"/api/degradation/models/{model_id}").json()
+        assert page["time_zero"] == ""
+        r = client.patch(f"/api/degradation/models/{model_id}", json={"time_zero": "2012-03-05"})
+        assert r.json()["time_zero"] == "2012-03-05" and r.json()["name"] == "Wear"
+        now = client.get(f"/api/degradation/models/{model_id}").json()
+        assert now["time_zero"] == "2012-03-05" and now["results"] == page["results"]
+        assert now["figures_changed_at"] == page["figures_changed_at"]
+        assert client.patch(f"/api/degradation/models/{model_id}", json={"time_zero": "soon"}).status_code == 422
+        assert client.patch(f"/api/degradation/models/{model_id}", json={}).status_code == 422
+        assert client.patch(f"/api/degradation/models/{model_id}", json={"name": "Wear"}).json()["time_zero"] == "2012-03-05"
+
+        # Each item's chance of having got there by a time.
+        got = client.get(f"/api/degradation/models/{model_id}/reached?by=1e9").json()
+        assert got["any"] == pytest.approx(1.0) and len(got["items"]) == 6
+        assert client.get(f"/api/degradation/models/{model_id}/reached?by=nan").status_code == 422
+        assert client.get("/api/degradation/models/does-not-exist/reached?by=5").status_code == 404
 
         r2 = client.post("/api/degradation/models", data={**form, "name": "Wear 2"},
                          files={"file": ("wear2.csv", _deg_csv(5), "text/csv")})
@@ -532,6 +550,52 @@ def _linear_wear(spread, noise, seed=3):
     return pd.DataFrame(rows, columns=["unit", "t", "y"])
 
 
+def test_the_chance_an_item_has_reached_the_threshold_by_a_time():
+    """From the same spread of paths as its best estimate and bound: a half at the first, a tenth at the second."""
+    m = {"i": "unit", "x": "t", "y": "y"}
+    payload, cid = degradation.fit(_linear_wear(0.05, 0.1), m, 8.0, path="linear")
+    model = degradation.get_live(cid)
+    first = payload["units"][0]
+    at = lambda by: {x["id"]: x["chance"] for x in degradation.reached_by(model, by)["items"]}  # noqa: E731
+    assert at(first["ahead"]["time"])[first["id"]] == pytest.approx(0.5, abs=0.02)
+    assert at(first["ahead"]["lower"])[first["id"]] == pytest.approx(0.1, abs=0.02)
+    out = degradation.reached_by(model, 14.0)
+    none = 1.0
+    for x in out["items"]:
+        none *= 1 - x["chance"]
+    assert out["any"] == pytest.approx(1 - none) and max(x["chance"] for x in out["items"]) <= out["any"] <= 1
+    # With one item alone in having any chance, that at least one has is its own, not a rounding error under it.
+    alone = degradation.reached_by(model, first["ahead"]["lower"] * 0.94)
+    assert alone["any"] >= max(x["chance"] for x in alone["items"])
+    # For a straight path the chance is known exactly: that its line at that time is past the threshold.
+    mask = model.i == first["id"]
+    pred = model.predict_rul(model.x[mask], model.y[mask], random_state=0)
+    by = first["ahead"]["lower"]
+    j = np.array([1.0, by])
+    z = (8.0 - j @ pred.posterior_mean) / np.sqrt(j @ pred.posterior_cov @ j)
+    from scipy.stats import norm
+
+    assert at(by)[first["id"]] == pytest.approx(norm.cdf(z), abs=0.01)
+    # Two readings each leave no scatter to work a chance from.
+    two = _linear_wear(0.05, 0.1)
+    _, cid = degradation.fit(two[two["t"] < 12], m, 8.0, path="linear")
+    none = degradation.reached_by(degradation.get_live(cid), 14.0)
+    assert none["any"] is None and all(x["chance"] is None for x in none["items"])
+
+
+@pytest.mark.parametrize("column, day", [
+    ("Years since 2012", "2012-01-01"), ("Days since 5 Mar 2012", "2012-03-05"), ("Years since 2012 (2)", "2012-01-01"),
+    ("Days since the failure before", ""), ("years_in_service", "")])
+def test_ages_worked_out_from_one_start_say_which_day_they_count_from(column, day):
+    from backend.schema import DegradationModelDoc
+    from backend.services import degradation as svc
+
+    doc = DegradationModelDoc(id="m", name="Walls", owner_id=A, dataset_id="d", spec={"mapping": {"x": column}})
+    assert svc.time_zero(doc) == day
+    doc.spec["time_zero"] = ""  # cleared by hand: it stays cleared
+    assert svc.time_zero(doc) == ""
+
+
 def test_covariance_on_its_boundary_marks_the_life_bounds_unreliable():
     """CMA-J08: when the gauge noise swamps the between-item scatter, SurPyval clips the
     between-unit covariance (moments) or finds it singular (REML) and warns that the bounds drawn
@@ -589,6 +653,9 @@ def test_the_readings_say_which_way_they_go_and_which_move_away():
     noisy = pd.DataFrame({"unit": "A", "t": np.arange(400.0), "y": rng.normal(0, 1, 400) - np.arange(400) / 200})
     noisy = degradation.readings_check(noisy, m)
     assert noisy["n_moving_away"] > 60 and noisy["moving_away"] == []
+    # With two readings each, an item can't be fitted without the one that moves away: it's marked.
+    two = degradation.readings_check(_walls()[lambda d: d["t"] < 12], m, "falls")["moving_away"]
+    assert [(r["item"], r.get("needed")) for r in two] == [("S1", True), ("S3", True)]
 
 
 def test_a_fit_can_leave_readings_out_and_the_dataset_keeps_them(session):
@@ -608,6 +675,8 @@ def test_a_fit_can_leave_readings_out_and_the_dataset_keeps_them(session):
     # Left with one reading, an item has no path: it's named.
     with pytest.raises(degradation.FitError, match="With only one: S1."):
         degradation.fit(df[df["t"] < 12], m, 8.0, leave_out=out[:1])
+    with pytest.raises(degradation.FitError, match="With only one: S1."):
+        degradation.fit(df[df["t"] < 12], m, 8.0, path="linear", leave_out=out[:1])
     with pytest.raises(degradation.FitError, match="isn't in the data: S1 at 9"):
         degradation.fit(df, m, 8.0, path="linear", leave_out=[{"item": "S1", "time": 9, "value": 12.3}])
 

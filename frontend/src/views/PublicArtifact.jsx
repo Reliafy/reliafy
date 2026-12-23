@@ -39,9 +39,10 @@ import "./Predictions.css";
 import "./Maintainability.css";
 import "./PublicPage.css";
 import Loading from "../components/ui/Loading.jsx";
-import { formatCount, formatFailureChance, formatNumber, formatRange } from "../format.js";
+import { formatCount, formatExpected, formatFailureChance, formatNumber, formatRange } from "../format.js";
 import { forecastAssumptions, carriedUseText, warrantyLeftOutText } from "../fleetAssumptions.js";
-import { chartBars } from "../fleetStrategy.js";
+import { formatCost, workspaceCurrency } from "../money.js";
+import { chartBars, firstYear, rangeText } from "../fleetStrategy.js";
 import { workspaceToday } from "../workspaceDate.js";
 import { formatDate } from "../dates.js";
 import Callout from "../components/ui/Callout.jsx";
@@ -99,6 +100,8 @@ function ModelAnswer({ result, split = null }) {
 
 const art = (data) => data.artifact || {};
 
+const LONG_LIST = 12; // the rows a report lists before "Show them all"
+
 // ``inApp``: a report read in the workspace, which has the forecast's cost and planned replacements as its
 // own page does. The share page leaves them out, and the card says so.
 function FleetView({ a, inApp }) {
@@ -109,6 +112,15 @@ function FleetView({ a, inApp }) {
   const returns = f.out_of_warranty != null; // a warranty limit applied: the failures counted are returns
   // How many units each row stands for, when any stands for more than one.
   const counted = (a.items || []).some((it) => Number(it.count) > 1);
+  // Next year's budget first, then the whole horizon. The cost only where the cost table is.
+  const year = f.status === "ok" ? firstYear(f) : null;
+  const money = (v) => formatCost(v, workspaceCurrency(), { sig: 3 });
+  const level = rangeLevelText(f.interval_level ?? "P10–P90");
+  // A long list starts with the items most likely to fail.
+  const [allItems, setAllItems] = useState(false);
+  const chance = Object.fromEntries((f.per_item || []).map((p) => [p.id, p.prob_any ?? 0]));
+  const long = (a.items || []).length > LONG_LIST + 5;
+  const items = long && !allItems ? [...a.items].sort((p, q) => (chance[q.id] ?? 0) - (chance[p.id] ?? 0)).slice(0, LONG_LIST) : a.items || [];
   return (
     <>
       {f.status === "stale" && (
@@ -118,9 +130,16 @@ function FleetView({ a, inApp }) {
         <ResultSummary
           className="mt-4"
           stats={[
-            { label: returns ? "Expected warranty returns" : "Expected failures", value: formatNumber(f.expected) },
-            { label: `Likely range (${rangeLevelText(f.interval_level ?? "P10–P90")} two-sided)`, value: formatRange(f.interval?.[0], f.interval?.[1]) },
-            { label: "Horizon", value: `${f.periods} ${f.period_label}` },
+            year?.planned && { label: `Planned replacements, ${year.when}`, value: formatExpected(year.planned.expected, { approx: true }),
+                               hint: rangeText(year.planned, formatExpected) && `${level}: ${rangeText(year.planned, formatExpected)}` },
+            year?.failures && { label: `Failures, ${year.when}`, value: formatExpected(year.failures.expected, { approx: true }),
+                                hint: rangeText(year.failures, formatExpected) && `${level}: ${rangeText(year.failures, formatExpected)}` },
+            inApp && year?.cost && { label: `Cost, ${year.when}`, value: `≈ ${money(year.cost.expected)}`, hint: `${level}: ${rangeText(year.cost, money)}` },
+            year ? { label: `${returns ? "Expected warranty returns" : "Expected failures"}, ${f.periods} ${f.period_label}`,
+                     value: formatNumber(f.expected), hint: `${level}: ${formatRange(f.interval?.[0], f.interval?.[1])}` }
+              : { label: returns ? "Expected warranty returns" : "Expected failures", value: formatNumber(f.expected) },
+            !year && { label: `Likely range (${level} two-sided)`, value: formatRange(f.interval?.[0], f.interval?.[1]) },
+            !year && { label: "Horizon", value: `${f.periods} ${f.period_label}` },
           ]}
         >
           {warrantyLeftOutText(f)}
@@ -136,7 +155,7 @@ function FleetView({ a, inApp }) {
       {f.status === "ok" && (f.warnings || []).map((w) => <Callout key={w} tone="warning" role={null}>{w}</Callout>)}
       {f.status === "ok" && (f.per_period || []).some((v) => v > 0) && (
         <Card className="mt-4">
-          <h2>Expected {returns ? "returns" : "failures"} per {chartBars(f).word}</h2>
+          <h2>Expected {returns ? "returns" : chartBars(f).planned ? "failures and planned replacements" : "failures"} per {chartBars(f).word}</h2>
           <ForecastChart forecast={f} returns={returns} height={300} />
           <ForecastPeriods forecast={f} returns={returns} />
         </Card>
@@ -155,6 +174,12 @@ function FleetView({ a, inApp }) {
         <Card className="mt-4">
           <h2>Items</h2>
           {carried && <p className="text-muted">{carried}</p>}
+          {long && (
+            <p className="text-muted">
+              {allItems ? `All ${formatCount(a.items.length)} items.` : `The ${LONG_LIST} most likely to fail, of ${formatCount(a.items.length)}.`}{" "}
+              <button type="button" className="link" onClick={() => setAllItems(!allItems)}>{allItems ? "Show fewer" : "Show them all"}</button>
+            </p>
+          )}
           <ScrollCue className="table-scroll"><table className="table">
             <thead>
               <tr>
@@ -166,7 +191,7 @@ function FleetView({ a, inApp }) {
               </tr>
             </thead>
             <tbody>
-              {a.items.map((it) => {
+              {items.map((it) => {
                 const r = (f.per_item || []).find((p) => p.id === it.id) || {};
                 return (
                   <tr key={it.id} className="is-clickable">
@@ -216,7 +241,7 @@ export function Body({ collection, a, framed = false, inApp = false }) {
     case "maintainability_predictions":
       return <Card><MaintainabilityResult result={a.results} /></Card>;
     case "degradation_models": {
-      const view = <DegradationResultView results={a.results} name={a.name} />;
+      const view = <DegradationResultView results={a.results} name={a.name} timeZero={a.time_zero} />;
       // A shared page: the model frame's tabs; a model in a report: the same
       // tabs, in a card of their own height.
       return framed ? view : <div className="mf-standalone">{view}</div>;
@@ -446,7 +471,7 @@ export default function PublicArtifact() {
             className="public-app"
             crumbs={[{ label: `${KIND_LABEL.degradation_models} · shared by ${data.shared_by} · view only` }]}
             title={data.artifact.name}
-            answer={degradationAnswer(data.artifact.results)}
+            answer={degradationAnswer(data.artifact.results, { timeZero: data.artifact.time_zero })}
             menu={<DownloadPythonItem download={() => downloadPublicModelPython(token, unlock)} />}
           >
             <Body collection={data.collection} a={data.artifact} framed />

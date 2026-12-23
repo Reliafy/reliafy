@@ -74,7 +74,7 @@ first readings and checked against the threshold; the fit itself reads each
 item's path. The
 default, **Best (auto-select by AICc)**, tries all nine paths and keeps the one
 with the lowest AICc whose paths keep heading to the threshold: a shape whose
-path for some item turns back before it gets there (a quadratic wall loss that
+path for some item turns back before it gets there (a quadratic tread loss that
 curves up again) is left out, and Diagnostics names it and the items. Shapes
 with no AICc (Power, Logarithmic, Lloyd-Lipow and Michaelis-Menten aren't
 defined at time 0, so readings at 0 leave them out) are listed as not fitted,
@@ -94,10 +94,11 @@ of pads reach the limit), with **≥ 3,670 at 90%** beside it: we're 90% sure at
 least 90% of pads last 3,670 hours. That one-sided lower bound is the design
 life to plan with; the shaded band on the reliability curve is two-sided 90%.
 
-A reading can move away from the threshold: a wall that reads thicker at a later
-survey. The form lists those readings under **Readings to check**, each with the
+A reading can move away from the threshold: a tyre whose tread reads deeper at a
+later check. The form lists those readings under **Readings to check**, each with the
 one it goes against. Tick one to leave it out of this fit. The model says how many
-were left out, and which; the dataset keeps them all.
+were left out, and which; the dataset keeps them all. An item needs readings at two
+times for a path, so with only two of them neither can be left out.
 
 B10 is for a new pad, one with no readings yet. The pads you've read have their
 own times on the **Data** tab, and they can all be later than B10.
@@ -140,7 +141,8 @@ The page has five tabs:
 
 - **Paths**: each item's readings and fitted path against the threshold (paler
   past the item's last reading), with the first items to reach it, the path
-  shape, the life model and the design life beside them.
+  shape, the life model and the design life beside them. With more than eight
+  items, those first three are in colour and named; the rest are grey.
 - **Calculator**: the population's reliability curve with its confidence band.
   Enter a reliability to get the time (the best estimate and the design life),
   or a time to get the reliability. Change the confidence here too. These are for
@@ -157,8 +159,19 @@ The page has five tabs:
   soonest first, and every parameter. **Best estimate** starts from the spread of
   all the items' paths and moves to the item's own readings, with a 90% lower
   bound beside it. **Its own line** is where the item's fitted line alone gets
-  there. With two readings an item there is no scatter to work a range from, so
-  only its own line is given.
+  there, and **Rate** is how fast that line moves at the last reading. With two
+  readings an item there is no scatter to work a range from, so only its own line
+  is given.
+
+**Work to your shutdown dates.** Where every item's time counts from the same day
+(belts all fitted in March 2023), give that day in **Time 0 is** on the **Data** tab,
+and every time has its date beside it, there and on the **Paths** chart. Ages the
+app worked out from one start fill it in for you. Then put the shutdown in
+**Reached by**: each item's chance of having reached the threshold by then, the
+chance that at least one has, and, shaded, the items whose 90% lower bound comes
+first. Those chances come from the same spread as the best estimate and its
+bound, so an item whose bound is that very day has a chance of 10%. The dates are
+kept in your browser and go into the **CSV**.
 
 ## From population to individual
 
