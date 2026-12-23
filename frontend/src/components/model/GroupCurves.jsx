@@ -13,6 +13,7 @@ import { valueAxisTitle } from "../../lifeData.js";
 import { unitInText } from "../unitText.js";
 
 const HOW = "Smooth line: the model. Steps: that group's own data, no distribution assumed.";
+const howOf = (got) => (got?.windows ? `${HOW} They drop at the inspection that found a failure, later than the failure itself, so they tend to sit above the line.` : HOW);
 
 // The server's answer, null while it's asked for; { reason } when there's none to draw.
 function useGroupCurves(wanted, modelId) {
@@ -46,7 +47,7 @@ export function GroupCurvesCard({ result, name, modelId }) {
   const got = useGroupCurves(true, modelId);
   if (got && !got.available) return null; // the ratios beside it stand without it
   return (
-    <PlotCard title={`Reliability by ${result.functions.covariates[0].name}`} controls={<span className="text-muted sm">{HOW}</span>}>
+    <PlotCard title={`Reliability by ${result.functions.covariates[0].name}`} controls={<span className="text-muted sm">{howOf(got)}</span>}>
       <GroupPlot got={got} result={result} name={name} />
     </PlotCard>
   );
@@ -62,7 +63,7 @@ export default function GroupCurvesCheck({ result, name, modelId }) {
     <CheckCard chart question="Does each group's curve follow its data?"
                term={got?.windows ? "the model over Turnbull estimates" : "the model over Kaplan-Meier estimates"}
                finding={worst && `Largest gap: ${formatNumber(worst.gap * 100, { sig: 2 })} percentage points, ${worst.group} at ${formatNumber(worst.at)}${u}.`}
-               footer={got?.available && <p className="text-muted">{HOW}</p>}>
+               footer={got?.available && <p className="text-muted">{howOf(got)}</p>}>
       <GroupPlot got={got} result={result} name={name} />
     </CheckCard>
   );

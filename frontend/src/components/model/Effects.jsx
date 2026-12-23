@@ -235,6 +235,11 @@ export default function Effects({ result, name, split, datasetId = null, modelId
   const rows = bothWaysRows(forestRows(result));
   // One category: its groups' curves first, and the few ratios in the height they need.
   const curves = hasGroupCurves(result, modelId);
+  const inWords = (
+    <ScrollCard title="Each effect" className="mf-effects-card">
+      <EffectWords rows={rows} ratioLabel={result.ratio_label} />
+    </ScrollCard>
+  );
   return (
     <PlotPanel
       plot={
@@ -246,12 +251,8 @@ export default function Effects({ result, name, split, datasetId = null, modelId
           </PlotCard>
         </>
       }
-      below={
-        <ScrollCard title="Each effect" className="mf-effects-card">
-          <EffectWords rows={rows} ratioLabel={result.ratio_label} />
-        </ScrollCard>
-      }
-      side={<EffectsPanel result={result} split={split} datasetId={datasetId} />}
+      below={curves ? null : inWords}
+      side={<><EffectsPanel result={result} split={split} datasetId={datasetId} />{curves && inWords}</>}
     />
   );
 }
