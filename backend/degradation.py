@@ -590,6 +590,35 @@ def crossings(model) -> dict:
     return out
 
 
+#: Draws behind a chance of having got there: enough for a tenth of a percent to be steady.
+_CHANCE_SAMPLES = 20_000
+
+
+def reached_by(model, by: float) -> dict:
+    """The chance each fitted item has reached the threshold by the time ``by``, from the same spread of
+    possible paths as ``crossings`` gives its time from: ``{by, items: [{id, chance}], any}``. ``chance`` is
+    None where the readings leave no scatter to work one from; ``any`` is the chance at least one of the
+    others has, taking them as independent (None with none)."""
+    by = float(by)
+    if not np.isfinite(by):
+        raise FitError("The time must be a number.")
+    items = []
+    for u in model.units if hasattr(model, "predict_rul") else []:
+        mask = model.i == u
+        try:
+            pred = model.predict_rul(np.asarray(model.x[mask], dtype=float), np.asarray(model.y[mask], dtype=float),
+                                     n_samples=_CHANCE_SAMPLES, random_state=_RUL_SEED)
+            chance = float(np.mean(np.asarray(pred.samples, dtype=float) <= by))
+        except Exception:  # noqa: BLE001 - no scatter, or a path that can't be drawn from: no chance to give
+            left_out("degradation.reached_by")
+            chance = None
+        items.append({"id": str(u), "chance": chance})
+    known = [x["chance"] for x in items if x["chance"] is not None]
+    # Never less than the likeliest one's own, which a product of (1 - p) is by a rounding error when one stands alone.
+    any_of = max(*known, 1.0 - float(np.prod([1.0 - p for p in known]))) if known else None
+    return {"by": by, "items": items, "any": any_of}
+
+
 # A tracked item's stored prediction: a two-sided 80% interval, whose lower end is the 90%
 # one-sided lower bound on its crossing time and life left (the rule for life bounds: 90%,
 # one-sided, a lower bound on life).

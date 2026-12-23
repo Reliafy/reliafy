@@ -141,7 +141,8 @@ The page has five tabs:
 
 - **Paths**: each item's readings and fitted path against the threshold (paler
   past the item's last reading), with the first items to reach it, the path
-  shape, the life model and the design life beside them.
+  shape, the life model and the design life beside them. With more than eight
+  items, those first three are in colour and named; the rest are grey.
 - **Calculator**: the population's reliability curve with its confidence band.
   Enter a reliability to get the time (the best estimate and the design life),
   or a time to get the reliability. Change the confidence here too. These are for
@@ -158,8 +159,19 @@ The page has five tabs:
   soonest first, and every parameter. **Best estimate** starts from the spread of
   all the items' paths and moves to the item's own readings, with a 90% lower
   bound beside it. **Its own line** is where the item's fitted line alone gets
-  there. With two readings an item there is no scatter to work a range from, so
-  only its own line is given.
+  there, and **Rate** is how fast that line moves at the last reading. With two
+  readings an item there is no scatter to work a range from, so only its own line
+  is given.
+
+**Work to your shutdown dates.** Where every item's time counts from the same day
+(a line that started in 2012), give that day in **Time 0 is** on the **Data** tab,
+and every time has its date beside it, there and on the **Paths** chart. Ages the
+app worked out from one start fill it in for you. Then put the shutdown in
+**Reached by**: each item's chance of having reached the threshold by then, the
+chance that at least one has, and, shaded, the items whose 90% lower bound comes
+first. Those chances come from the same spread as the best estimate and its
+bound, so an item whose bound is that very day has a chance of 10%. The dates are
+kept in your browser and go into the **CSV**.
 
 ## From population to individual
 

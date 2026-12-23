@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import Plot from "./Plot.jsx";
 import { Link } from "react-router-dom";
-import { COLORWAY, DANGER, DATA_INK, bandPair, dataPoints, fitLine, optimumMarker, referenceShape, lineDash, seriesSymbol } from "../plotTheme.js";
+import { CATEGORY, COLORWAY, DANGER, DATA_INK, bandPair, dataPoints, fitLine, optimumMarker, referenceShape, lineDash, seriesSymbol } from "../plotTheme.js";
 import { degradationReliability } from "../api.js";
 import { unitInText } from "./unitText.js";
 import { paramView } from "./LifeSummary.jsx";
@@ -9,29 +9,19 @@ import { formatBound, formatCount, formatDecimals, formatNumber, formatPercent, 
 import { ModelTabs } from "./model/ModelFrame.jsx";
 import { CheckCard, ChecksGrid, NumbersSheet, PlotCard, PlotPanel, ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
 import ChartPair from "./model/ChartPair.jsx";
-import CsvButton from "./CsvButton.jsx";
-import { csvFileName } from "../csv.js";
 import Panel from "./Panel.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { InducedLifeCard, InducedLifeCheck, useInducedLife } from "./DegradationInducedLife.jsx";
 import {
-  PATH_FORMULAS, POPULATION_METHODS, bLives, pathChosenText, bandLevel, degradationTabs, crossingCsvRows, crossingRows, itemList, leftOutWords, lifeBoundLevel, meanAnswer, notHeading, pathParams, pathRanking,
+  PATH_FORMULAS, POPULATION_METHODS, bLives, pathChosenText, bandLevel, degradationTabs, crossingRows, itemList, leftOutWords, lifeBoundLevel, meanAnswer, notHeading, pathParams, pathRanking,
   reliabilityAt, resolveDegradationTab, scatterCheck, thresholdText, timeAtReliability,
 } from "../degradationFrame.js";
+import { dateText, yearTicks } from "../degradationDates.js";
+import DegradationCrossings, { useCrossingDates, useReachedBy } from "./DegradationCrossings.jsx";
 import WearProcessView from "./WearProcessView.jsx";
 import "./DegradationResultView.css";
 import Callout from "./ui/Callout.jsx";
-
-// What a crossing time is (CMA-J01): a point on the item's own fitted line, from every reading of it in the
-// dataset. A tracked item's remaining life (Condition monitoring) is a different figure: from the readings
-// registered there, starting from the spread of the model's paths, with a range. Said here so the two don't
-// read as two answers to one question.
-export const CROSSING_BASIS = "Soonest first. The best estimate starts from the spread of all the items' paths and "
-  + "moves to the item's own readings, as Condition monitoring does for a tracked item. The own line is where the "
-  + "item's fitted line alone reaches the threshold: the life model is fitted to these.";
-const NO_RANGE = "Two readings an item leave no scatter to work a range from, so each item has only the point where "
-  + "its own line reaches the threshold: the life model is fitted to these.";
 
 // A fitted degradation model in the model frame's five tabs:
 //   Paths                  each item's readings and fitted path against the
@@ -60,33 +50,44 @@ const SMALL = { margin: { t: 6, r: 10, b: 40, l: 56 } };
 const pct = (v) => formatNumber(v, { sig: 3 });
 const pctOf = (v) => formatPercent(v, { sig: 3 });
 
-// Each item's measurements and fitted path against the failure threshold.
-function pathTraces(r, xTitle, yTitle, tUnit, mUnit) {
+// The first items to get there stand out from the rest where there are too many to name each in the legend.
+const LEADERS = [CATEGORY.blue, CATEGORY.pink, CATEGORY.teal];
+
+// Each item's measurements and fitted path against the failure threshold. ``dates`` (useCrossingDates): the axis in
+// calendar years where the times have a day to count from, and a line at the time asked about on the Data tab.
+function pathTraces(r, xTitle, yTitle, tUnit, mUnit, dates) {
   const units = r.units || [];
   const colour = itemColour(units.length);
   const few = fewItems(units.length);
+  const first = few ? [] : crossingRows(r).filter((x) => x.time != null || x.own != null).slice(0, LEADERS.length).map((x) => x.id);
   const data = [];
-  units.forEach((u, idx) => {
-    const color = colour(idx);
+  // Drawn last, over the rest.
+  [...units.keys()].sort((a, b) => first.includes(units[a].id) - first.includes(units[b].id)).forEach((idx) => {
+    const u = units[idx];
+    const lead = first.indexOf(u.id);
+    const color = lead < 0 ? colour(idx) : LEADERS[lead];
     // Paler past the item's last reading: from there on the line is the fit's, not the item's.
     const last = Math.max(...u.scatter.x);
     const cut = u.line.x.findIndex((x) => x > last);
-    const parts = cut < 1 ? [[0, u.line.x.length, few ? 1 : 0.6]] : [[0, cut + 1, few ? 1 : 0.6], [cut, u.line.x.length, few ? 0.45 : 0.25]];
+    const [read, ahead] = few ? [1, 0.45] : lead < 0 ? [0.6, 0.25] : [1, 0.7];
+    const parts = cut < 1 ? [[0, u.line.x.length, read]] : [[0, cut + 1, read], [cut, u.line.x.length, ahead]];
     parts.forEach(([from, to, opacity]) => data.push({
       x: u.line.x.slice(from, to), y: u.line.y.slice(from, to), mode: "lines", type: "scatter",
-      line: { color, width: 1.5, dash: few ? lineDash(idx) : "solid" }, opacity, name: u.id,
+      line: { color, width: lead < 0 ? 1.5 : 2, dash: few ? lineDash(idx) : "solid" }, opacity, name: u.id,
       hoverinfo: "skip", showlegend: false,
     }));
     data.push(dataPoints({
       x: u.scatter.x, y: u.scatter.y, marker: { color, symbol: few ? seriesSymbol(idx) : "circle" }, name: u.id,
-      showlegend: few,
+      showlegend: few || lead >= 0, legendrank: lead < 0 ? undefined : lead + 1,
       hovertemplate: `<b>%{fullData.name}</b><br>%{x:,}${tUnit}<br>%{y}${mUnit}<extra></extra>`,
     }));
   });
+  const times = units.flatMap((u) => [u.scatter.x[0], u.line.x[0], u.line.x.at(-1)]).filter(Number.isFinite);
+  const years = dates?.start && times.length ? yearTicks(Math.min(...times), Math.max(...times), dates.start, r.unit) : null;
   const layout = {
-    showlegend: few,
-    ...(few ? {} : { margin: { t: 24 } }),
-    xaxis: { title: { text: xTitle } },
+    showlegend: few || first.length > 0,
+    ...(few || first.length ? {} : { margin: { t: 24 } }),
+    xaxis: years ? { title: { text: "Date" }, tickmode: "array", ...years } : { title: { text: xTitle } },
     yaxis: { title: { text: yTitle } },
     // The failure threshold: red, it is where an item has failed.
     shapes: [referenceShape({ y: r.threshold, line: { color: DANGER, width: 1.5 } })],
@@ -95,6 +96,13 @@ function pathTraces(r, xTitle, yTitle, tUnit, mUnit) {
       text: `Threshold ${thresholdText(r)}`, showarrow: false, font: { color: DANGER },
     }],
   };
+  if (dates?.time != null) {
+    layout.shapes.push(referenceShape({ x: dates.time }));
+    // At the end of the line away from the threshold's own label.
+    const rises = units.some((u) => u.scatter.y[0] < r.threshold);
+    layout.annotations.push({ yref: "paper", y: rises ? 0 : 1, yanchor: rises ? "bottom" : "top", x: dates.time, xanchor: "left", xshift: 4,
+                              text: dates.when, showarrow: false });
+  }
   return { data, layout };
 }
 
@@ -158,12 +166,12 @@ function BoundsCaveat({ r }) {
 
 // ---- Paths --------------------------------------------------------------------
 
-function PathsTab({ r, name, design, onDiag, onCalc, onData }) {
+function PathsTab({ r, name, design, dates, onDiag, onCalc, onData }) {
   const xTitle = r.unit ? `Time (${r.unit})` : "Time";
   const yTitle = r.measurement_unit ? `Measurement (${r.measurement_unit})` : "Measurement";
   const tUnit = r.unit ? ` ${unitInText(r.unit)}` : "";
   const mUnit = r.measurement_unit ? ` ${r.measurement_unit}` : "";
-  const paths = pathTraces(r, xTitle, yTitle, tUnit, mUnit);
+  const paths = pathTraces(r, xTitle, yTitle, tUnit, mUnit, dates);
   const units = r.units || [];
   const never = notHeading(r);
   const mean = meanAnswer(r);
@@ -178,7 +186,7 @@ function PathsTab({ r, name, design, onDiag, onCalc, onData }) {
       }
       side={
         <>
-          <FirstToCross r={r} onData={onData} />
+          <FirstToCross r={r} dates={dates} onData={onData} />
           <Panel mode="inline" compact title="The model"
                  facts={[
                    { key: "path", label: "Path", value: r.path_model?.name || "—", bound: formula ? `y = ${formula}` : null },
@@ -210,7 +218,7 @@ function PathsTab({ r, name, design, onDiag, onCalc, onData }) {
 }
 
 // Who gets there first: the three soonest items, each with its lower bound, and the way to them all.
-function FirstToCross({ r, onData }) {
+function FirstToCross({ r, dates, onData }) {
   const rows = crossingRows(r).filter((x) => x.time != null || x.own != null);
   if (!rows.length) return null;
   const unit = r.unit ? unitInText(r.unit) : "";
@@ -218,7 +226,8 @@ function FirstToCross({ r, onData }) {
     <>
       <Panel mode="inline" compact title="First of these items to reach the threshold"
              facts={rows.slice(0, 3).map((x) => ({
-               key: x.id, label: x.id, value: formatWithUnit(x.time ?? x.own, unit),
+               key: x.id, label: x.id,
+               value: [formatWithUnit(x.time ?? x.own, unit), dateText(x.time ?? x.own, dates?.start, r.unit)].filter(Boolean).join(" · "),
                bound: x.lower != null ? formatBound(null, { lower: x.lower }, { side: "lower", level: x.level, unit }) : null,
              }))} />
       {onData && rows.length > 3 && (
@@ -270,7 +279,7 @@ function CalculatorTab({ r, name, curves, band, relPct, setRelPct, time, setTime
       }
       side={
         <>
-          <Panel mode="inline" compact title="Ask the model">
+          <Panel mode="inline" compact title="Ask about a new item">
             <div className="calc-eval-body">
               <Field size="compact" label="Reliability">
                 <QuantityInput inputMode="numeric" min="1" max="99" step="1" unit="%" chars={4} value={relPct}
@@ -286,7 +295,7 @@ function CalculatorTab({ r, name, curves, band, relPct, setRelPct, time, setTime
           {band.error && <div className="life-reading caveat" role="alert">{band.error}</div>}
           <BoundsCaveat r={r} />
           <div className="deg-answers" aria-live="polite">
-            <Panel mode="inline" compact title={`Time to ${pct(relPct)}% reliability`}
+            <Panel mode="inline" compact title={`A new item's time to ${pct(relPct)}% reliability`}
                    facts={[
                      // The bound under the estimate is the design life: the cautious figure to plan with.
                      { key: "best", label: "Best estimate", value: life?.value != null ? `${formatNumber(life.value)}${u}` : "—",
@@ -295,7 +304,7 @@ function CalculatorTab({ r, name, curves, band, relPct, setRelPct, time, setTime
                      { key: "band", label: `${pct(level)}% band`, value: spanText(life?.bandLower, life?.upper, u) },
                    ]} />
             {at && (
-              <Panel mode="inline" compact title={`Reliability at ${formatNumber(t)}${u}`}
+              <Panel mode="inline" compact title={`A new item's reliability at ${formatNumber(t)}${u}`}
                      facts={at.beyond ? [] : [{
                        key: "rel", label: "Best estimate", value: formatPercent(at.value, { sig: 3 }),
                        // A chance of surviving: its one-sided lower bound (the app's rule); curves from
@@ -311,7 +320,7 @@ function CalculatorTab({ r, name, curves, band, relPct, setRelPct, time, setTime
           <p className="life-method text-muted xs">
             The design life is a one-sided {pct(os)}% lower bound on the time to that reliability
             {curves?.life_lower ? "" : ` (the lower end of the two-sided ${pct(level)}% band)`}, the cautious figure to plan with.
-            {" "}Both are for an item with no readings yet: one with readings has its own time on the Data tab.
+            {" "}Both are for an item with no readings yet: the ones the model was fitted to have their own times, and chances by a time, on the Data tab.
             {curves?.life_lower ? ` The reliability at a time gets a one-sided ${pct(os)}% lower bound too (at least this likely to survive).` : ""}{" "}
             The shaded band, two-sided {pct(level)}%, is the uncertainty in the population curve from tracking only {r.n_units ?? (r.units || []).length} items.
           </p>
@@ -507,12 +516,9 @@ function DiagTab({ r, name, modelId }) {
 
 // ---- Data ---------------------------------------------------------------------
 
-function DataTab({ r, name, datasetId }) {
+function DataTab({ r, name, datasetId, dates, reached }) {
   const units = r.units || [];
   const never = notHeading(r);
-  const rows = crossingRows(r);
-  const ranged = rows.some((x) => x.time != null);
-  const time = (v, opts) => (v == null ? "—" : formatNumber(v, opts));
   const counts = [
     ["Items", r.n_units ?? units.length],
     never ? ["Not heading to the threshold", never] : null,
@@ -525,7 +531,9 @@ function DataTab({ r, name, datasetId }) {
   const chosen = pathChosenText(r);
   return (
     <TablePanel
-      main={
+      className="deg-data"
+      main={<DegradationCrossings r={r} name={name} dates={dates} reached={reached} />}
+      side={
         <>
           <Panel mode="inline" compact className="mf-flex-none" title="What it was fitted to"
                  aside={datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
@@ -535,35 +543,6 @@ function DataTab({ r, name, datasetId }) {
                    r.unit && { key: "unit", label: "Time unit", value: unitInText(r.unit) },
                    r.measurement_unit && { key: "munit", label: "Measurement unit", value: r.measurement_unit },
                  ]} />
-          <ScrollCard className="deg-crossings" title={r.unit ? `When each item reaches the threshold, in ${unitInText(r.unit)}` : "When each item reaches the threshold"} sub={ranged ? CROSSING_BASIS : NO_RANGE}
-                      actions={rows.length > 0 && <CsvButton rows={() => crossingCsvRows(r)} filename={csvFileName(name || "Degradation model", "items")}
-                                                             what="the items' times" />}>
-            <table className="table table-compact">
-              <thead><tr><th>Item</th>
-                {ranged && <><th className="mf-num">Best estimate</th><th className="mf-num">At least (90%)</th></>}
-                <th className="mf-num">Its own line</th><th className="mf-num">Last read at</th><th className="mf-num">Readings</th></tr></thead>
-              <tbody>
-                {rows.map((x) => (
-                  <tr key={x.id}>
-                    <td className="deg-item">{x.id}</td>
-                    {ranged && (
-                      <>
-                        <td className="mf-num">{time(x.time, { sig: 4 })}</td>
-                        <td className="mf-num">{time(x.lower, { sig: 4, round: "down" })}</td>
-                      </>
-                    )}
-                    <td className="mf-num">{x.own == null ? "never reaches it" : time(x.own, { sig: 4 })}</td>
-                    <td className="mf-num">{time(x.last, { sig: 4 })}</td>
-                    <td className="mf-num">{x.readings ?? "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </ScrollCard>
-        </>
-      }
-      side={
-        <>
           <ScrollCard title="Every parameter" className="deg-params">
             <table className="table table-compact">
               <thead><tr><th>Parameter</th><th className="mf-num">Estimate</th></tr></thead>
@@ -640,7 +619,7 @@ export default function DegradationResultView(props) {
   return <PathModelView {...props} />;
 }
 
-function PathModelView({ results, modelId = null, name = null, datasetId = null,
+function PathModelView({ results, modelId = null, name = null, datasetId = null, timeZero = "", readOnly = false,
                          tab: wanted = undefined, onTab = null }) {
   const r = results || {};
   const tabs = degradationTabs(r, { modelId });
@@ -652,6 +631,9 @@ function PathModelView({ results, modelId = null, name = null, datasetId = null,
   // The Calculator's inputs live here, so they survive switching tabs.
   const [relPct, setRelPct] = useState(90);
   const [time, setTime] = useState("");
+  // The dates the items' times stand for and a time asked about, on the Paths and Data tabs alike.
+  const dates = useCrossingDates({ modelId, unit: r.unit, timeZero, readOnly });
+  const reached = useReachedBy(modelId, tab === "data" ? dates.time : null);
   const rel = Math.min(Math.max(relPct / 100, 1e-6), 1 - 1e-6);
   const design = band.curves
     ? { life: timeAtReliability(band.curves, rel), relPct, lifeLevel: lifeBoundLevel(band.curves), unit: r.unit }
@@ -661,7 +643,7 @@ function PathModelView({ results, modelId = null, name = null, datasetId = null,
   let body = null;
   if (tab === "paths") {
     body = <PathsTab r={r} name={name} design={design} onDiag={has("diag") ? () => setTab("diag") : null} onCalc={toCalc}
-                     onData={() => setTab("data")} />;
+                     dates={dates} onData={() => setTab("data")} />;
   } else if (tab === "calc") {
     body = (
       <CalculatorTab r={r} name={name} curves={band.curves} band={band}
@@ -672,7 +654,7 @@ function PathModelView({ results, modelId = null, name = null, datasetId = null,
   } else if (tab === "diag") {
     body = <DiagTab r={r} name={name} modelId={modelId} />;
   } else if (tab === "data") {
-    body = <DataTab r={r} name={name} datasetId={datasetId} />;
+    body = <DataTab r={r} name={name} datasetId={datasetId} dates={dates} reached={reached} />;
   }
   return <ModelTabs tabs={tabs} value={tab} onChange={setTab}>{body}</ModelTabs>;
 }

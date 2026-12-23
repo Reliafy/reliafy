@@ -206,7 +206,7 @@ export function Body({ collection, a, framed = false, inApp = false }) {
     case "maintainability_predictions":
       return <Card><MaintainabilityResult result={a.results} /></Card>;
     case "degradation_models": {
-      const view = <DegradationResultView results={a.results} name={a.name} />;
+      const view = <DegradationResultView results={a.results} name={a.name} timeZero={a.time_zero} />;
       // A shared page: the model frame's tabs; a model in a report: the same
       // tabs, in a card of their own height.
       return framed ? view : <div className="mf-standalone">{view}</div>;
@@ -436,7 +436,7 @@ export default function PublicArtifact() {
             className="public-app"
             crumbs={[{ label: `${KIND_LABEL.degradation_models} · shared by ${data.shared_by} · view only` }]}
             title={data.artifact.name}
-            answer={degradationAnswer(data.artifact.results)}
+            answer={degradationAnswer(data.artifact.results, { timeZero: data.artifact.time_zero })}
             menu={<DownloadPythonItem download={() => downloadPublicModelPython(token, unlock)} />}
           >
             <Body collection={data.collection} a={data.artifact} framed />
