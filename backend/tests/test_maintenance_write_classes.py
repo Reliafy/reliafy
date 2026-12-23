@@ -9,9 +9,13 @@ def _write_actions() -> set[str]:
     from backend.maintenance import mcp_tools
     from backend.maintenance.mcp_tools import registry
 
+    was_on = bool(mcp_tools.TOOL_NAMES)
     mcp_tools.register()
     reads = {k[len("maintenance_"):] for k in registry.READ_KEYS}
-    return {name for name in registry.TOOL_TABLES["maintenance"][1] if name not in reads}
+    actions = {name for name in registry.TOOL_TABLES["maintenance"][1] if name not in reads}
+    if not was_on:
+        mcp_tools.unregister()  # as it was found, for the tests that follow
+    return actions
 
 
 def test_every_write_action_is_classed():

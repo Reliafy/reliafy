@@ -252,7 +252,10 @@ def parse(operations, tables: dict) -> list[dict]:
         area, action = do.split(".", 1)
         table = tables.get(f"maintenance_{area}")
         if table is None or action not in table[1]:
-            areas = ", ".join(sorted(t[len("maintenance_"):] for t in tables))
+            # The areas a batch can use: not one whose every action is excluded (approvals).
+            names = {t[len("maintenance_"):]: actions for t, (_, actions) in tables.items()}
+            areas = ", ".join(sorted(a for a, actions in names.items()
+                                     if any(f"{a}.{x}" not in EXCLUDED for x in actions)))
             raise BatchRefused(f"{at}: no write action '{do}'. Areas: {areas}; each tool's description lists its "
                                "actions.")
         if do in EXCLUDED:
