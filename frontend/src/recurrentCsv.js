@@ -1,12 +1,12 @@
 // The rows of a repairable model's chart CSVs (the shared chart CSV button:
 // Plot's ``csv`` prop). Each is [[header…], [cell…], …] for downloadCsv
-// (csv.js): the numbers drawn, rounded as every CSV's are, with the unit and the
+// (csv.js): the numbers drawn, at full precision, with the unit and the
 // band's level and side in the column names, so the file reads on its own.
 import { unitInText } from "./components/unitText.js";
-import { csvTime, csvValue as num } from "./csv.js";
 import { ciPct } from "./levels.js";
 import { duanePoints } from "./recurrentResults.js";
 
+const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : "");
 const inUnit = (unit) => {
   const u = unitInText(unit);
   return u ? ` (${u})` : "";
@@ -24,14 +24,14 @@ export function mcfCsvRows(r) {
                 `${level} two-sided, lower`, `${level} two-sided, upper`];
   const rows = [head];
   (obs.x || []).forEach((x, i) => {
-    rows.push(["Failures so far (observed)", csvTime(x), num(obs.mcf?.[i]), num(obs.lower?.[i]), num(obs.upper?.[i])]);
+    rows.push(["Failures so far (observed)", num(x), num(obs.mcf?.[i]), num(obs.lower?.[i]), num(obs.upper?.[i])]);
   });
   const fam = r?.family || "nhpp";
   if (fam === "regression" && groups.length) {
-    groups.forEach((g) => (g.x || []).forEach((x, i) => rows.push([`Fitted: ${g.label}`, csvTime(x), num(g.mcf?.[i]), "", ""])));
+    groups.forEach((g) => (g.x || []).forEach((x, i) => rows.push([`Fitted: ${g.label}`, num(x), num(g.mcf?.[i]), "", ""])));
   } else if (fit.x) {
     const label = `Fitted: ${r?.model?.name || "model"}${fit.simulated ? " (simulated)" : ""}`;
-    fit.x.forEach((x, i) => rows.push([label, csvTime(x), num(fit.mcf?.[i]), "", ""]));
+    fit.x.forEach((x, i) => rows.push([label, num(x), num(fit.mcf?.[i]), "", ""]));
   }
   return rows;
 }
@@ -43,7 +43,7 @@ export function causesCsvRows(r) {
                  `${level} two-sided, lower`, `${level} two-sided, upper`]];
   for (const c of r?.by_cause?.causes || []) {
     (c.mcf?.x || []).forEach((x, i) => {
-      rows.push([c.label, csvTime(x), num(c.mcf.mcf?.[i]), num(c.mcf.lower?.[i]), num(c.mcf.upper?.[i])]);
+      rows.push([c.label, num(x), num(c.mcf.mcf?.[i]), num(c.mcf.lower?.[i]), num(c.mcf.upper?.[i])]);
     });
   }
   return rows;
@@ -58,7 +58,7 @@ export function calcCurveCsvRows({ x, y, fn, unit }) {
     : fn === "mtbf" ? `Mean time between failures${inUnit(unit)}`
       : "Expected failures per system N(t)";
   const rows = [[`Time${inUnit(unit)}`, label]];
-  (x || []).forEach((t, i) => rows.push([csvTime(t), num(y?.[i])]));
+  (x || []).forEach((t, i) => rows.push([num(t), num(y?.[i])]));
   return rows;
 }
 
@@ -67,7 +67,7 @@ export function nextFailureCsvRows(r) {
   const nf = r?.next_failure || {};
   const rows = [["System", `Time from now${inUnit(r?.unit)}`, "Chance of no failure yet (0 to 1)"]];
   for (const c of nf.curves || []) {
-    (nf.x || []).forEach((t, i) => rows.push([c.system, csvTime(t), num(c.sf?.[i])]));
+    (nf.x || []).forEach((t, i) => rows.push([c.system, num(t), num(c.sf?.[i])]));
   }
   return rows;
 }
@@ -77,7 +77,7 @@ export function nextFailureCsvRows(r) {
 export function duaneCsvRows(r) {
   const d = duanePoints(r);
   const rows = [["Series", `Time${inUnit(r?.unit)}`, `Cumulative MTBF${inUnit(r?.unit)}`]];
-  d.observed.x.forEach((t, i) => rows.push(["The data", csvTime(t), num(d.observed.y[i])]));
-  d.fitted.x.forEach((t, i) => rows.push(["The model", csvTime(t), num(d.fitted.y[i])]));
+  d.observed.x.forEach((t, i) => rows.push(["The data", num(t), num(d.observed.y[i])]));
+  d.fitted.x.forEach((t, i) => rows.push(["The model", num(t), num(d.fitted.y[i])]));
   return rows;
 }

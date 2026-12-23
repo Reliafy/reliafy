@@ -1,10 +1,9 @@
 // The rows of a model's "Download CSV" files: the Calculator's curve, the
 // B-lives and the parameters. Each is [[header…], [cell…], …] for
-// downloadCsv (csv.js). Numbers are rounded as every CSV's are (csvValue: 4
-// significant figures; 6 for times); units and the bounds' confidence are in
-// the column names, so the file reads on its own.
+// downloadCsv (csv.js). Numbers stay as the model gave them (full
+// precision); units and the bounds' confidence are in the column names, so
+// the file reads on its own.
 import { unitInText } from "./components/unitText.js";
-import { csvTime, csvValue as num } from "./csv.js";
 import { perUnit } from "./lifeResults.js";
 
 // The curve's functions, in the order a reliability engineer reads them.
@@ -18,6 +17,7 @@ const CURVE_FNS = [
 ];
 const FN_NAME = Object.fromEntries(CURVE_FNS.map(([id, label]) => [id, label]));
 
+const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : "");
 const inUnit = (unit) => {
   const u = unitInText(unit);
   return u ? ` (${u})` : "";
@@ -82,7 +82,7 @@ export function curveCsvRows({ series, unit, band = null, given = 0 }) {
     c.x.forEach((x, i) => {
       const bounds = !first ? [] : !fits ? heads.map(() => "")
         : [b.lower, b.upper].filter(Boolean).map((ys) => (exact ? num(ys[i]) : at(b.x, ys, x)));
-      rows.push([...(multi ? [s.label] : []), csvTime(x), ...fns.map(([id]) => num(c[id]?.[i])), ...bounds]);
+      rows.push([...(multi ? [s.label] : []), num(x), ...fns.map(([id]) => num(c[id]?.[i])), ...bounds]);
     });
   });
   return rows;

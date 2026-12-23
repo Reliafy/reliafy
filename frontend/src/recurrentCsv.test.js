@@ -57,5 +57,5 @@ test("the Duane CSV gives the cumulative MTBF, time over failures per system", (
   // 100 / 0.5 = 200; 250 / 1.25 = 200; the fitted curve from the first failure on.
   assert.deepEqual(rows.slice(1, 3), [["The data", 100, 200], ["The data", 250, 200]]);
   assert.deepEqual(rows.slice(3).map((r) => r[1]), [125, 250]);
-  assert.equal(rows[3][2], 208.3); // 125 / 0.6
+  assert.ok(Math.abs(rows[3][2] - 125 / 0.6) < 1e-12);
 });

@@ -2,7 +2,6 @@
 // say what they mean. The curves are SurPyval's (Aalen-Johansen, with
 // Aalen's 90% bounds); these helpers only look a step function up and word
 // it. Pure, so `node --test` covers them.
-import { csvTime, csvValue } from "./csv.js";
 import { formatNumber, formatPercent } from "./format.js";
 import { LEVEL_TEXT, ciPct, levelPct } from "./levels.js";
 
@@ -211,10 +210,10 @@ export function incidenceCsv(result) {
   let prev = null;
   xs.forEach((x, i) => {
     const cells = [];
-    for (const n of names) cells.push(csvValue(c.cif?.[n]?.[i]), csvValue(c.lower?.[n]?.[i]), csvValue(c.upper?.[n]?.[i]));
-    cells.push(csvValue(c.all?.[i]), csvValue(c.all_lower?.[i]), csvValue(c.all_upper?.[i]));
+    for (const n of names) cells.push(c.cif?.[n]?.[i] ?? "", c.lower?.[n]?.[i] ?? "", c.upper?.[n]?.[i] ?? "");
+    cells.push(c.all?.[i] ?? "", c.all_lower?.[i] ?? "", c.all_upper?.[i] ?? "");
     const key = cells.join("|");
-    if (key !== prev) rows.push([csvTime(x), ...cells]);
+    if (key !== prev) rows.push([x, ...cells]);
     prev = key;
   });
   return rows;
@@ -248,8 +247,8 @@ export function livesCsv(result) {
     `Shape: upper, ${two}`, `B10${u}`, `B10: lower, ${levelPct(bound)} one-sided`, "Note"];
   const line = (label, r) => {
     const p = (name) => (r.params || []).find((x) => x.name === name);
-    const cells = (name) => [csvValue(p(name)?.value ?? r[name]), csvValue(p(name)?.ci?.[0]), csvValue(p(name)?.ci?.[1])];
-    return [label, r.failures ?? "", ...cells("alpha"), ...cells("beta"), csvValue(r.b_life), csvValue(r.lower), r.reason || r.gain_reason || ""];
+    const cells = (name) => [p(name)?.value ?? r[name] ?? "", p(name)?.ci?.[0] ?? "", p(name)?.ci?.[1] ?? ""];
+    return [label, r.failures ?? "", ...cells("alpha"), ...cells("beta"), r.b_life ?? "", r.lower ?? "", r.reason || r.gain_reason || ""];
   };
   return [
     header,

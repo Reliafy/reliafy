@@ -2,7 +2,6 @@
 // helpers behind the new-model page, the results page and the RBD block —
 // first guesses for the two tables' columns, the covariate parts, the risk
 // table's words and a block's one line. `node --test src/` covers them.
-import { csvTime, csvValue } from "./csv.js";
 import { censorInverted, guessLifeColumns, guessUnit, isNumeric } from "./datasetGuess.js";
 import { formatCount, formatDecimals, formatNumber, formatPercent, formatPercentDecimals } from "./format.js";
 import { LEVEL_TEXT } from "./levels.js";
@@ -151,9 +150,9 @@ export function riskCsvRows(rows, labels = [], unit = "") {
     ["Unit", `Age${u}`,
       ...labels.flatMap((l) => [`Chance of failing in the next ${l}`, `At most (${LEVEL_TEXT} one-sided), next ${l}`]),
       `Median life left${u}`, `Median life left, at least (${LEVEL_TEXT} one-sided)${u}`],
-    ...known.map((r) => [r.id, csvTime(r.age), ...labels.flatMap((_, i) => [csvValue(r.risk[i]), csvValue(r.risk_upper?.[i])]),
-      r.median_reached === false ? "not reached" : csvValue(r.median_remaining),
-      r.median_reached === false ? "" : csvValue(r.median_lower)]),
+    ...known.map((r) => [r.id, r.age ?? "", ...labels.flatMap((_, i) => [r.risk[i] ?? "", r.risk_upper?.[i] ?? ""]),
+      r.median_reached === false ? "not reached" : r.median_remaining ?? "",
+      r.median_reached === false ? "" : r.median_lower ?? ""]),
   ];
 }
 

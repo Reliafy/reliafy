@@ -28,9 +28,6 @@ test("the failure-finding CSV lists its figures with the interval's ends", () =>
   assert.deepEqual(rows.slice(0, 5), [["quantity", "value", "unit"], ["target_availability", 0.99, ""],
     ["test_interval", 8.08, "months"], ["test_interval_lower_90_two_sided", 5.6, "months"],
     ["test_interval_upper_90_two_sided", 11.6, "months"]]);
-  // What was worked out is rounded, what was typed isn't.
-  const long = ffiCsvRows({ target_availability: 0.999995, interval: 8.0812345678, mttf: 401.23456789 });
-  assert.deepEqual(long.slice(1, 4).map((r) => r[1]), [0.999995, 8.081, 401.2]);
 });
 
 test("the Python download takes only the fields its route knows", () => {

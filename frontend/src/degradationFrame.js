@@ -7,7 +7,6 @@
 // reliability curve with its two-sided confidence band, the life model's
 // mean, the path comparison (AICc) and each reading's residual about its
 // item's fitted path. Nothing is resampled or refitted.
-import { csvNumber, csvTime, csvValue } from "./csv.js";
 import { formatBound, formatCount, formatNumber, formatPercent, formatRange } from "./format.js";
 import { LEVEL_TEXT } from "./levels.js";
 import { TAB_LABELS, resolveTab } from "./modelFrame.js";
@@ -195,7 +194,7 @@ export function crossingCsvRows(r) {
   const u = r?.unit ? ` (${unitInText(r.unit)})` : "";
   return [
     ["Item", `Best estimate${u}`, `At least (${LEVEL_TEXT} one-sided)${u}`, `Its own line${u}`, `Last read at${u}`, "Readings"],
-    ...crossingRows(r).map((x) => [x.id, csvValue(x.time), csvValue(x.lower), csvNumber(x.own) ?? "never reaches it", csvTime(x.last), x.readings ?? ""]),
+    ...crossingRows(r).map((x) => [x.id, x.time ?? "", x.lower ?? "", x.own ?? "never reaches it", x.last ?? "", x.readings ?? ""]),
   ];
 }
 
