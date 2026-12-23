@@ -98,6 +98,19 @@ test("A first day before today is refused in words, with no figures under its da
   await expectHealthy(page, problems, { label: "forecast from a past day", root: ".ft-result" });
 });
 
+test("A forecast starts on the workspace's day, not the device's", async ({ browser, request }) => {
+  const top = await deck(request, `z${Date.now()}`);
+  // A device whose day isn't the workspace's (UTC here): a day ahead from 10:00 UTC, a day behind before then.
+  const now = new Date();
+  const context = await browser.newContext({ timezoneId: now.getUTCHours() >= 10 ? "Pacific/Kiritimati" : "Etc/GMT+12" });
+  const page = await context.newPage();
+  await open(page, `/forecasts/costs?from=position%3A${top.id}&root=${top.id}`);
+  await expect(page.locator(".ft-result .result-summary")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByLabel("The window's first day")).toHaveValue(
+    `${now.getUTCDate()} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][now.getUTCMonth()]} ${now.getUTCFullYear()}`);
+  await context.close();
+});
+
 test("Not counted · Add opens what's done if it fails on the Maintenance tab; recorded, the failure line counts its hours", async ({ page, request, problems }) => {
   const tag = `r${Date.now()}`;
   const top = await deck(request, tag);

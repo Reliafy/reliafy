@@ -30,6 +30,8 @@ import {
 } from "../quickForecast.js";
 import { formatCount, formatDecimals, formatNumber, formatRange, roundSig } from "../format.js";
 import { formatDate, formatMonth } from "../dates.js";
+import { workspaceToday as today } from "../workspaceDate.js";
+import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { periodLabel } from "../positionForecast.js";
 import { assumes24hText, byPeriodCsv, cells, countText, headline, holdGap, holdRows, holdSpan, hourColumns, hoursText, metaLine, notCountedLines, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay, windowNote, RANGE_NOTE, windowProblem, hoursCount, countedColumns, countedText } from "../forecastLines.js";
 import { SERVICE_LEVELS, levelText } from "../sparesPlan.js";
@@ -56,10 +58,6 @@ import Fold from "../components/ui/Fold.jsx";
 
 const HELP = { guide: "forecast-tools" };
 const sig3 = (v) => formatNumber(v, { sig: 3 });
-const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
 
 function Lines({ out, view, money }) {
   const key = viewKey(view);
@@ -275,12 +273,16 @@ function FromRecords({ view, from, root }) {
   const windowKey = `forecast:${from.kind}:${from.id}`;
   const [kept] = useState(() => lastTyped(windowKey));
   const [span, setSpan] = useState(kept.span || { value: "12", unit: "months" });
-  // The window's first day: today, or later (a campaign on its own: what falls inside it of the forecast
-  // from today). Sent only when it isn't today.
-  const [firstDay, setFirstDay] = useState(kept.firstDay > today() ? kept.firstDay : today());
+  // The window's first day: today (the workspace's day, as the server counts it, not the device's), or later
+  // (a campaign on its own: what falls inside it of the forecast from today). Only a day that was picked is
+  // held, so today stays today once the workspace's time zone is read (useWorkspace draws this again then).
+  useWorkspace();
+  const [picked, setPicked] = useState(kept.firstDay > today() ? kept.firstDay : "");
+  const firstDay = picked || today();
+  const setFirstDay = (day) => setPicked(day === today() ? "" : day);
   // Later: every item in place today taken to be working then instead, if ticked.
   const [workingThen, setWorkingThen] = useState(!!kept.workingThen);
-  useEffect(() => keepTyped(windowKey, { span, firstDay, workingThen }), [windowKey, span, firstDay, workingThen]);
+  useEffect(() => keepTyped(windowKey, { span, firstDay: picked, workingThen }), [windowKey, span, picked, workingThen]);
   const [level, setLevel] = useState(0.95); // the service level of the stock to hold
   const [got, setGot] = useState({ key: "", out: null, error: null });
   // Supporting tasks changed for a what-if (step 7): {task_id: {mode: "" | "stretch" | "drop", every}}.
@@ -363,7 +365,7 @@ function FromRecords({ view, from, root }) {
                         <div className="cluster" role="group" aria-label="The forecast's window">
                           <span className="text-muted sm">From</span>
                           <DateInput aria-label="The window's first day" value={firstDay} min={today()} aria-invalid={firstDay < today() ? "true" : undefined}
-                                     onChange={(e) => setFirstDay(e.target.value || today())} />
+                                     onChange={(e) => setFirstDay(e.target.value)} />
                           <span className="text-muted sm">for</span>
                           {windowField("Next", "Unit of the window")}
                           {/* The last day, shown and editable: a campaign (14 to 24 Dec) is asked by its dates; picking
@@ -497,7 +499,8 @@ function PlanWhatIf({ out, root, money, asked, onAsk, busy }) {
   const positions = (out.by_position || []).map((x) => x.position);
   const [who, setWho] = useState(out.position?.id || positions[0]?.id || "");
   const [form, setForm] = useState(null);
-  const [from, setFrom] = useState(today());
+  const [picked, setFrom] = useState("");
+  const from = picked || today();
   const [problem, setProblem] = useState(null);
   const [loadError, setLoadError] = useState(null);
   useEffect(() => {
@@ -538,7 +541,7 @@ function PlanWhatIf({ out, root, money, asked, onAsk, busy }) {
           <SetRunsFirst form={form} set={set} />
           <div className="cluster items-end justify-between gap-3">
             <Field label="What-if from" help="The what-if takes over that day; before it, the plan as recorded. Not the forecast window's From.">
-              <DateInput value={from} min={today()} onChange={(e) => setFrom(e.target.value || today())} />
+              <DateInput value={from} min={today()} onChange={(e) => setFrom(e.target.value)} />
             </Field>
             <div className="actions flex-nowrap">
               {asked && <button type="button" className="secondary sm" onClick={() => onAsk(null)}>Clear</button>}
@@ -760,7 +763,9 @@ function SentenceTool({ view }) {
   // A saved model brings its unit; typed parameters take the unit picked (hours by default).
   const unit = form.part ? (model?.unit || (source === "params" ? form.partUnit : "")) : "";
   const probs = problems(form, form.part ? model : null, unit);
-  const body = useMemo(() => (probs.length ? null : requestOf(form, model, unit, today())), [probs.length, form, model, unit]); // eslint-disable-line react-hooks/exhaustive-deps
+  useWorkspace(); // today is the workspace's, once its time zone is read
+  const day = today();
+  const body = useMemo(() => (probs.length ? null : requestOf(form, model, unit, day)), [probs.length, form, model, unit, day]); // eslint-disable-line react-hooks/exhaustive-deps
   const errorOf = (field) => (asked.has(field) ? probs.find((p) => p.field === field)?.text || null : null);
   const stale = !!run.out && !!run.sent && JSON.stringify(body) !== run.sent;
 
