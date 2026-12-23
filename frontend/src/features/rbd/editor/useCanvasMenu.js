@@ -2,7 +2,7 @@
 // (menuStandard.js), and renaming a block in place.
 import { useCallback, useMemo, useState } from "react";
 import { buildMenu } from "../../../menuStandard.js";
-import { blockName, connectMenuItems, connectTargets, splitIdentical } from "../../../rbdBuilderOps.js";
+import { blockName, connectMenuItems, connectTargets, copyBesideLabel, splitIdentical, voteFedBy } from "../../../rbdBuilderOps.js";
 import { isRepeat, originalId } from "../../../rbdRepeats.js";
 import { treePositionPath } from "../../../rbdTreePlan.js";
 import { inputCounts } from "../../../rbdVotes.js";
@@ -123,7 +123,7 @@ export default function useCanvasMenu({
         ] },
         // Worded as "+ Add block" does: a second unit like it, or the same one drawn again. "Repeat
         // block" alone was taken for the first, and dropped an unwired block.
-        ...(t !== "knode" && !menu.repeat ? [{ id: "node-alongside", label: "Copy of it beside it (a separate unit, in parallel)",
+        ...(t !== "knode" && !menu.repeat ? [{ id: "node-alongside", label: copyBesideLabel(network ? null : voteFedBy(nodes, edges, id)),
           title: "Another unit like it, with its own failures: two pumps where either is enough",
           onSelect: () => addInPlaceRef.current?.("alongside", id) }] : []),
         ...(t === "component" && !repairable && !network ? [{ id: "node-repeat", label: "Repeat it elsewhere (the same unit)", onSelect: () => repeatNode(id),

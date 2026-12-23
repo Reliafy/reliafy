@@ -83,6 +83,17 @@ const PAD = 16;
 const isEnd = (n) => n?.type === "input" || n?.type === "output";
 const isGate = (n) => n?.type === "knode";
 export const isJunction = (n) => isGate(n) && Number(n.data?.n ?? 1) === 1;
+// The vote a block is one branch of: its only connection goes into a voting node that needs more than one.
+// { id, need, of } (28 of 32), or null. Another unit like it is one more into that vote, not a second one
+// beside it: a spare inverter makes 28 of 33, where the pair would leave 28 of 32.
+export function voteFedBy(nodes, edges, id) {
+  const outs = edges.filter((e) => e.source === id);
+  const vote = outs.length === 1 ? nodes.find((n) => n.id === outs[0].target) : null;
+  if (!isGate(vote) || isJunction(vote)) return null;
+  return { id: vote.id, need: Number(vote.data.n), of: edges.filter((e) => e.target === vote.id).length };
+}
+export const copyBesideLabel = (vote) => (vote ? `Copy of it beside it (one more into the vote: ${vote.need} of ${vote.of + 1})`
+  : "Copy of it beside it (a separate unit, in parallel)");
 
 const sizeOf = (n) => ({
   w: n.width ?? (isJunction(n) ? JUNCTION_W : BLOCK.w),
@@ -231,7 +242,7 @@ export function inPlaceItems(nodes, edges, { repeats = true } = {}) {
       items: [
         { key: "after", label: "New block after it (in series)", reason: end },
         { key: "beside", label: "New block beside it (in parallel)", reason: beside },
-        { key: "alongside", label: "Copy of it beside it (a separate unit, in parallel)", reason: beside,
+        { key: "alongside", label: copyBesideLabel(voteFedBy(nodes, edges, n.id)), reason: beside,
           title: "Another unit like it, with its own failures: two pumps where either is enough" },
         { key: "repeat", label: "Repeat it elsewhere (the same unit)",
           reason: end || (n.type !== "component" ? "Only a component can be repeated."
@@ -551,9 +562,9 @@ export function connectMenuItems(targets, max = 10) {
 // line again after the last, through a junction — the one already there if
 // the last block's only successor is a junction, else a new one
 // (``junctionId``) in front of what the last block fed. ``junctions: false``
-// (a network) shares the line's connections directly instead. The new block
-// goes a row below the line.
-export function insertAlongside({ nodes, edges }, order, block, { junctionId, junctions = true } = {}) {
+// (a network) shares the line's connections directly instead. ``joinVote``: a vote the line feeds
+// takes the new block as one more branch (voteFedBy). The new block goes a row below the line.
+export function insertAlongside({ nodes, edges }, order, block, { junctionId, junctions = true, joinVote = false } = {}) {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const line = order.map((id) => byId.get(id)).filter(Boolean);
   if (!line.length || line.some(isEnd)) return { nodes, edges };
@@ -574,8 +585,8 @@ export function insertAlongside({ nodes, edges }, order, block, { junctionId, ju
   const succ = outs.length === 1 ? byId.get(outs[0].target) : null;
   if (!junctions) {
     nextEdges.push(...outs.map((e) => link(e, block.id, e.target, taken)));
-  } else if (succ && isJunction(succ)) {
-    // Join the junction that's already there: one more branch into it.
+  } else if (succ && (isJunction(succ) || (joinVote && isGate(succ)))) {
+    // Join the junction (or the vote) that's already there: one more branch into it.
     nextEdges.push(link(outs[0], block.id, succ.id, taken));
     const k = nextEdges.filter((e) => e.target === succ.id).length;
     nextNodes = nextNodes.map((n) => (n.id === succ.id ? { ...n, data: { ...n.data, k } } : n));

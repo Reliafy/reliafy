@@ -121,7 +121,9 @@ def test_download_as_python_prints_the_exact_bounds(export_client, tmp_path):  #
     b10 = next(b for b in res["life"]["b_lives"] if b["label"] == "B10")
     close(printed["B10"]["bound"], b10["lower"])
     # Given a survived age: the same exact bounds (a constant rate forgets the age).
-    close(printed["Mean remaining life"]["bound"], 20000 / 7.779440)
+    remaining = [v for k, v in printed.items() if k.startswith("Mean remaining life at age ")]
+    assert len(remaining) == 1
+    close(remaining[0]["bound"], 20000 / 7.779440)
 
 
 def test_field_data_with_short_suspensions_is_time_terminated():

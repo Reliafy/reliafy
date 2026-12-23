@@ -58,7 +58,9 @@ menu starts with four choices, next to that block:
   side by side.
 - **Copy of it beside it (a separate unit, in parallel)** does the same with a
   copy of the selected block (its model and settings, named "Pump 2"), for
-  another of the same. The copy is a separate unit that fails on its own.
+  another of the same. The copy is a separate unit that fails on its own. Beside a
+  block that feeds a vote, the copy joins the vote: a spare inverter turns 28 of 32
+  into 28 of 33.
 - **Repeat it elsewhere (the same unit)** draws the same unit again, marked ↺,
   for you to wire in where it appears again: one power supply feeding two
   pump trains is drawn once in each train. It works or fails in every place at

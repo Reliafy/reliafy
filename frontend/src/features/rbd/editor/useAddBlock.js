@@ -4,7 +4,7 @@
 import { useCallback, useMemo, useRef } from "react";
 import {
   addParallelPair, allInstant, blockName, clearSpot, copyForAlongside, gatherable, inPlaceItems, insertAfter,
-  insertAlongside, insertOnEdge, splitIdentical, unwiredBlocks, wireNewBlock, wrapInStandby,
+  insertAlongside, insertOnEdge, splitIdentical, unwiredBlocks, voteFedBy, wireNewBlock, wrapInStandby,
 } from "../../../rbdBuilderOps.js";
 import { makeRepeat } from "../../../rbdRepeats.js";
 import { BESIDE_HINT, EDGE_OPTIONS, HORIZONTAL, WIRING_HINT } from "./constants.js";
@@ -68,16 +68,18 @@ export default function useAddBlock({
     // "beside" and "bypass" are a new, different block in parallel; "alongside" a copy.
     const out = key === "after" ? insertAfter(graph, choice.ids[0], block)
       : key === "split" ? insertOnEdge(graph, choice.edge, block)
-      : insertAlongside(graph, choice.ids, block, { junctionId: newId("knode"), junctions: !network });
+      : insertAlongside(graph, choice.ids, block, { junctionId: newId("knode"), junctions: !network, joinVote: key === "alongside" });
     setNodes(out.nodes);
     setEdges(out.edges.map((e) => (e.type ? e : { ...EDGE_OPTIONS, ...e })));
     // The canvas is as tall as the diagram: fit it again with the new block in.
     fitWhenMeasured([block]);
     const name = (id) => nodes.find((x) => x.id === id)?.data?.label || "the block";
+    const vote = network ? null : voteFedBy(nodes, edges, choice.ids[0]);
     setConnectHint(
       key === "after" ? `Added ${block.data.label} after ${name(choice.ids[0])}, in series. ${BESIDE_HINT}`
         : key === "split" ? `Added ${block.data.label} on the line, in series. ${BESIDE_HINT}`
-        : key === "beside" ? `Added ${block.data.label} beside ${name(choice.ids[0])}, in parallel: either one is enough. Give it its model.`
+        : key === "beside" ? `Added ${block.data.label} beside ${name(choice.ids[0])}, in parallel: either one is enough${vote ? ` for that input of the vote, still ${vote.need} of ${vote.of}` : ""}. Give it its model.`
+        : key === "alongside" && vote ? `Added ${block.data.label}, a copy of ${name(choice.ids[0])}, as one more into the vote: ${vote.need} of ${vote.of + 1} needed now. A partner for ${name(choice.ids[0])} alone? Use New block beside it.`
         : key === "alongside" ? `Added ${block.data.label}, a copy of ${name(choice.ids[0])}, in parallel: a separate unit. The same unit drawn twice? Use Repeat it elsewhere.`
         : `Added ${block.data.label} beside the ${choice.ids.length} selected blocks, in parallel.`
     );
