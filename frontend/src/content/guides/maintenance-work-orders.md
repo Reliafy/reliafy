@@ -61,6 +61,39 @@ A spreadsheet of past work (one row per item per position, with when it was
 fitted, removed or failed) goes in with **Import from a spreadsheet**. Every
 row is checked first; if any row is wrong, nothing is imported.
 
+## Defer or skip a visit
+
+A visit is the next time a task, or a package, is due. **Defer…** and **Skip…**
+are on the work order, on the package's page beside its next visits, and on the
+task in the Explorer, whether or not its work order is raised yet. Both ask why.
+
+- **Defer** gives this one a later date, before the next one is due. The work
+  order moves with it, and lists, Home and counts go by the new date. The
+  original date is always kept, with every deferral, who made it and when, and
+  the record says whether the work was done inside its original window. A task
+  that goes by use can move to a later reading.
+- **Skip** means this one isn't held. It counts as missed, its work order is
+  cancelled, and the next one is the next in the pattern. One that has been
+  started can't be skipped: close it with what was done.
+
+In a set pattern ("every Saturday") the next one keeps its own date for either.
+If a law, a regulation or a standard requires the task, the dialog says so, and
+you tick that you've checked it may be deferred or skipped. **Undo** takes the
+last one back.
+
+## Notice, working days and holidays
+
+A task's or a package's work order is raised **14 days** before it's due. For
+more or less notice, use **Change…** beside its next visit.
+
+Set the days you work, and your holidays, on **Settings** (or on the team's
+page). A place can have its own, on its page. A visit that falls on another day
+then stays on its day, or moves to the working day before or after: with New
+Year's Day set as a holiday, one due Friday 1 Jan 2027 moves to Monday 4 Jan.
+Moving isn't late, and the next one counts from the original date. **Change…**
+on a task or a package gives it its own rule. Until working days are set,
+nothing moves. A task that goes by use never does.
+
 ## Close it: say what was done
 
 On a work order, **Close it** asks what was done. It starts from the task the

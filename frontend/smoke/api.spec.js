@@ -27,6 +27,10 @@ const SIGNED_IN = [
   ["POST", "/api/maintenance/setup/fit-every-empty"], // Fit every empty position… (#1007)
   ["POST", "/api/maintenance/hierarchy/import"],
   ["POST", "/api/maintenance/schedule/dates"], // How often's next dates, from the server
+  // Defer or skip a visit, working days, and what's due when something comes back into service.
+  ["GET", "/api/maintenance/visits/none"],
+  ["GET", "/api/maintenance/working-days"],
+  ["GET", "/api/maintenance/positions/none/service-return"],
   // RCM studies (the standalone worksheets under Maintenance).
   ["GET", "/api/rcm/studies"],
   // The interval calculators on an RCM task card.
