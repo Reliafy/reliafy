@@ -6,12 +6,12 @@ import { placeAfterSwitch } from "./workspaceSwitch.js";
 
 test("an item's page gives way to its list; a list stays", () => {
   assert.equal(placeAfterSwitch("/systems/b/65f1", "team1"), "/systems/rbds");
-  assert.equal(placeAfterSwitch("/systems/b", "team1"), "/systems/rbds");
   assert.equal(placeAfterSwitch("/models/m/65f1", "team1"), "/models");
   assert.equal(placeAfterSwitch("/models/recurrent/65f1", "personal"), "/models/recurrent");
   assert.equal(placeAfterSwitch("/asset-register/items/i1", "team1"), "/asset-register");
   assert.equal(placeAfterSwitch("/maintenance/work-orders/w1", "team1"), "/maintenance/work-orders");
-  for (const page of ["/home", "/models", "/data", "/reports", "/settings", "/changes", "/strategy/replacement", "/team"]) {
+  for (const page of ["/home", "/models", "/data", "/reports", "/settings", "/changes", "/strategy/replacement", "/team",
+    "/systems/b", "/models/new", "/models/recurrent/new"]) {
     assert.equal(placeAfterSwitch(page, "team1"), page);
   }
   assert.equal(placeAfterSwitch("/team", "personal"), "/home");

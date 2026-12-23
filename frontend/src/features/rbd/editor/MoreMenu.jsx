@@ -26,7 +26,7 @@ export default function MoreMenu({
         <button className="ovm-item rbd-mi-cramped" onClick={() => setModal("saveasnew")}>Save a copy…</button>
       )}
       <div className="rbd-menu-sep rbd-mi-tight" role="separator" />
-      {savedRbdId && (
+      {savedRbdId && saveStatus.action !== "view" && (
         <button className="ovm-item" onClick={() => setModal("saveasnew")}>Save as new…</button>
       )}
       {/* Autosave starts once the diagram has been saved and named: before that the item says so,

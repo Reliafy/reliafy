@@ -76,3 +76,14 @@ test("the Design and Targets tabs' settings are saved, and no step for Undo", ()
   assert.notEqual(rbdSaveSnapshot(priced), rbdSaveSnapshot(g));
   assert.equal(rbdStepSnapshot(priced), rbdStepSnapshot(g));
 });
+
+test("in a workspace this person can only view, the diagram says so before anything is changed", () => {
+  const viewOnly = "View only: editing this team needs a Pro plan.";
+  for (const savedId of [null, "d1"]) {
+    const s = rbdSaveStatus({ savedId, readOnly: !!savedId, dirty: false, viewOnly });
+    assert.equal(s.text, "View only");
+    assert.equal(s.action, "view"); // no Save to press
+    assert.match(s.title, /needs a Pro plan\. You can try changes here; they aren't saved\./);
+    assert.equal(rbdSaveStatus({ savedId, readOnly: !!savedId, dirty: true, viewOnly }).text, "View only: changes aren't saved");
+  }
+});

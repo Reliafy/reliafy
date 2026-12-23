@@ -109,7 +109,7 @@ export default function EditorToolbar({
           onAllNeeded={savedRbdReadOnly || network ? null : keepAllNeeded}
         />
         {/* The explicit Save: a diagram not saved yet, a sample (a copy), or autosave turned off. */}
-        {!autosave && (
+        {!autosave && saveStatus.action !== "view" && (
           <button type="button" className="secondary sm rbd-save-main" onClick={quickSave}>
             {savedRbdId && !savedRbdReadOnly && savedRbdName.trim() ? "Save" : savedRbdReadOnly ? "Save a copy…" : "Save…"}
           </button>

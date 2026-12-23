@@ -119,6 +119,8 @@ test("a reading for one fit stays with that fit, not the dataset", async ({ page
     await page.getByRole("dialog").getByRole("button", { name: "Save model" }).click();
     await page.waitForURL(/\/models\/m\/[\w-]+/);
     model = page.url().match(/\/m\/([\w-]+)/)[1];
+    // The saved model's own page, not the fit's, which has a Data tab too.
+    await expect(page.locator("main").getByRole("button", { name: "Share", exact: true })).toBeVisible();
     // A failure rate in powers of ten isn't cut off beside its name.
     const cut = await page.locator(".life-params .pnl-fact").evaluateAll((rows) => rows.filter((r) => r.scrollWidth > r.clientWidth).length);
     expect(cut).toBe(0);

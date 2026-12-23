@@ -44,7 +44,7 @@ export default function NewModelPage() {
   ); // null | "saved" | "paste" | "upload" | "data" | "params" | "perdemand"
   // Dataset the fit flow should open on (a sample picked here, or the deep link).
   const [datasetId, setDatasetId] = useState(queryDatasetId);
-  const [samples, setSamples] = useState([]);
+  const [samples, setSamples] = useState(null); // null: not read yet; none in a team's workspace, or hidden
   // A later link to this page with another ?dataset= (a walkthrough's start)
   // doesn't remount it: open the fit flow on that dataset.
   useEffect(() => {
@@ -112,14 +112,14 @@ export default function NewModelPage() {
                           body: "Already know the shape and scale — a handbook or report value, or a fit done elsewhere? "
                             + "Enter them for the reliability functions and life metrics." },
                       ]} />
-          <div className="new-model-sample">
+          {samples?.length !== 0 && <div className="new-model-sample">
             <h3 className="new-model-sample-h">Try a sample dataset</h3>
             <p className="new-model-sample-b text-muted sm">
               Just looking? Fit one of the built-in datasets to see what a
               finished model looks like.
             </p>
             <div className="sample-picks">
-              {samples.length === 0 ? (
+              {samples === null ? (
                 <Loading inline label="Loading samples…" />
               ) : (
                 samples.map((d) => (
@@ -143,7 +143,7 @@ export default function NewModelPage() {
                 ))
               )}
             </div>
-          </div>
+          </div>}
         </Card>
       )}
 

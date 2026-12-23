@@ -6,7 +6,9 @@ import Callout, { InlineError } from "./ui/Callout.jsx";
 import ProPrompt from "./ui/ProPrompt.jsx";
 import Button from "./ui/Button.jsx";
 import { isRetryable, plainLoadError } from "./loadFailed.js";
-import { CAPPED_KINDS, capPhrase, capReason, errorText, isCapRefusal, lastPlaceNote, storageCapReached } from "../plan.js";
+import { viewOnlyReason } from "../treeRowMenu.js";
+import { useWorkspace } from "../WorkspaceProvider.jsx";
+import { CAPPED_KINDS, capPhrase, capReason, errorText, isCapRefusal, lastPlaceNote, overCapText, storageCapReached } from "../plan.js";
 
 // The Free plan's places for ``kind``: ``hit`` ({used, cap}) when they're all taken, and ``last``, the
 // words to say beside the save that takes the last one (plan.js lastPlaceNote). Both null on Pro,
@@ -71,8 +73,7 @@ export function StorageCapNotice({ kind, one, many, refreshKey = 0, children = n
     <ProPrompt>
       You've reached the free-plan limit of {hit.cap} {hit.cap === 1 ? one : many}.{" "}
       {children || <>
-        Pro has unlimited {many.replace(/^saved /, "")}, or delete one you no longer need to save another. Shared
-        samples don't count.
+        Pro has unlimited {many.replace(/^saved /, "")}, or {overCapText(hit)}. Shared samples don't count.
       </>}
     </ProPrompt>
   );
@@ -89,12 +90,21 @@ function ReadNewCap({ kind, can }) {
   return <NewCapText kind={kind} can={can} hit={useCapReached(kind)} />;
 }
 function NewCapText({ kind, can, hit }) {
+  // The same moment in a team's workspace this person can only view (no limits there, but no saves).
+  const viewOnly = viewOnlyReason(useWorkspace().activeTeam);
+  if (viewOnly) {
+    return (
+      <Callout tone="info" role="status">
+        {viewOnly} A new one can't be saved here{can ? `, but you can ${can}` : ""}. To keep one, switch to your personal workspace first.
+      </Callout>
+    );
+  }
   if (!hit) return null;
   return (
     <ProPrompt>
       You've reached the free-plan limit of {capPhrase(kind, { [kind]: hit.cap })}, so a new one can't be saved.{" "}
       {can && `You can still ${can}. `}
-      Pro has unlimited {CAPPED_KINDS.find(([k]) => k === kind)[3]}, or delete one you no longer need.
+      Pro has unlimited {CAPPED_KINDS.find(([k]) => k === kind)[3]}, or {overCapText(hit)}.
     </ProPrompt>
   );
 }
@@ -104,6 +114,15 @@ function NewCapText({ kind, can, hit }) {
 // ``fit``: on a fit's page, where a saved dataset still works. ``onNavigate``: closes the dialog it's
 // in, which may be over that very list.
 export function UploadCapNotice({ fit = false, onNavigate = null }) {
+  const viewOnly = viewOnlyReason(useWorkspace().activeTeam);
+  if (viewOnly) {
+    return (
+      <Callout tone="info" role="status">
+        {viewOnly} {fit ? "A file or pasted values are saved as a dataset first, so a new one can't be added here. "
+          + "You can still fit a dataset under Saved data." : "A new dataset can't be added here. Switch to your personal workspace first."}
+      </Callout>
+    );
+  }
   return (
     <StorageCapNotice kind="datasets" one="saved dataset" many="saved datasets">
       {fit ? "A file or pasted values are saved as a dataset first, so a new one can't be added now. You can still fit "

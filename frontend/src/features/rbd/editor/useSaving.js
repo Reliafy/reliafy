@@ -11,6 +11,8 @@ import { autosaveActive, editedOf, rbdSaveSnapshot, rbdSaveStatus } from "../../
 import { leaveConfirm } from "../../../confirm.js";
 import { askOnce, opensBeside, useBackGuard } from "../../../useLeaveGuard.js";
 import { useUnsavedSignal } from "../../../useUnsavedSignal.js";
+import { viewOnlyReason } from "../../../treeRowMenu.js";
+import { useWorkspace } from "../../../WorkspaceProvider.jsx";
 
 const NO_OP = () => {};
 
@@ -138,14 +140,16 @@ export default function useSaving({
     saver.flush();
     saver.dispose();
   }, []);
+  // A team's workspace this person can only view: nothing here can be saved, so that's said at once.
+  const viewOnly = viewOnlyReason(useWorkspace().activeTeam);
   const saveStatus = useMemo(
     () => rbdSaveStatus({ savedId: savedRbdId, readOnly: savedRbdReadOnly, dirty, autosave, saveState: saveState.state,
-      error: saveState.error, held: autosaveHeld }),
-    [savedRbdId, savedRbdReadOnly, dirty, autosave, saveState, autosaveHeld]
+      error: saveState.error, held: autosaveHeld, viewOnly }),
+    [savedRbdId, savedRbdReadOnly, dirty, autosave, saveState, autosaveHeld, viewOnly]
   );
   // Leaving would lose changes (autosave off, or its save failed): the Explorer's pane asks
   // before closing, and the page asks before a link takes it away.
-  const losesChanges = leaveLosesChanges({ dirty, autosave, saveState: saveState.state });
+  const losesChanges = !viewOnly && leaveLosesChanges({ dirty, autosave, saveState: saveState.state });
   useEffect(() => { onDirty?.(losesChanges); }, [onDirty, losesChanges]);
   // Also the update bar's unsaved signal: a new release doesn't reload the tab over changes
   // or a save still going.

@@ -26,6 +26,7 @@ import { changedText, renamePrompt } from "../confirm.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
+import ProPrompt from "../components/ui/ProPrompt.jsx";
 import Field from "../components/ui/Field.jsx";
 import { TextInput } from "../components/ui/Controls.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
@@ -75,7 +76,7 @@ function NoTeam() {
 export default function TeamSettingsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { workspace, setWorkspaceId, refreshTeams } = useWorkspace();
+  const { workspace, setWorkspaceId, refreshTeams, activeTeam } = useWorkspace();
   const [team, setTeam] = useState(null);
   const [error, setError] = useState(null);
   const [email, setEmail] = useState("");
@@ -194,13 +195,20 @@ export default function TeamSettingsPage() {
         ) : (
           <button className="ovm-item danger" onClick={onLeave}>Leave team</button>
         )}
-      >
-        {team.frozen && (
-          <Callout tone="warning" role={null}>
-            The team owner's Pro plan has lapsed — the workspace is read-only until it's renewed.
-          </Callout>
-        )}
-      </PageHeader>
+      />
+
+      {team.frozen && (isOwner ? (
+        <ProPrompt role={null}>
+          Your Pro plan has ended, so this team is read-only for everyone until you have Pro again. Nothing in it is lost.
+        </ProPrompt>
+      ) : (
+        <Callout tone="warning" role={null}>
+          The team owner's Pro plan has lapsed — the workspace is read-only until it's renewed.
+        </Callout>
+      ))}
+      {!team.frozen && activeTeam?.can_edit === false && (
+        <ProPrompt role={null}>You can view everything in this team. Changing or adding to it needs Pro on your own account.</ProPrompt>
+      )}
 
       {error && <Callout tone="danger">{error}</Callout>}
 

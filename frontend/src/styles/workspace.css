@@ -24,9 +24,10 @@
 @media (max-width: 720px) {
   .nav-workspace { min-width: 0; }
   .nav-workspace .nav-workspace-select { max-width: 140px; }
-  /* In a team's workspace its name says whose work this is: it takes the brand word's room. */
-  .navbar.in-team .brand-name { display: none; }
-  .navbar.in-team .nav-workspace-select { max-width: 200px; }
+  /* In a team's workspace its name says whose work this is: it takes the brand word's room. So does an
+     invitation, which left the workspace's name no room at all. */
+  .navbar.needs-room .brand-name { display: none; }
+  .navbar.needs-room .nav-workspace-select { max-width: 200px; }
 }
 
 /* ---- Sharing ------------------------------------------------------------ */

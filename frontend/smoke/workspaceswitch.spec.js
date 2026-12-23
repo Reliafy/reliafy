@@ -34,8 +34,25 @@ test("one client's diagram doesn't stay on the screen under the next client's na
     await picker.click();
     await page.getByRole("option", { name: teams[1].name }).click();
     await ask.getByRole("button", { name: /Leave without/ }).click();
-    await expect(page).toHaveURL(/\/systems\/rbds$/);
     await expect(picker).toContainText(teams[1].name);
+    await expect(page.locator(".react-flow__node").filter({ hasText: "Component 1" })).toHaveCount(0); // a blank one
+
+    // A team has no samples: nothing waits for them.
+    await page.goto("/models/new");
+    await expect(page.getByText("Enter parameters")).toBeVisible();
+    await expect(page.getByText("Try a sample dataset")).toHaveCount(0);
+
+    // A saved one: the list it came from, in the other workspace.
+    const skid = await request.post("/api/rbds", {
+      headers: { "X-Workspace-Id": teams[1].id }, data: { name: "Client B skid", graph: { nodes: [], edges: [] } },
+    });
+    await page.goto(`/systems/b/${(await skid.json()).id}`);
+    await expect(page.getByRole("heading", { name: "Client B skid" })).toBeVisible();
+    await picker.click();
+    await page.getByRole("option", { name: teams[0].name }).click();
+    await expect(page).toHaveURL(/\/systems\/rbds$/);
+    await expect(picker).toContainText(teams[0].name);
+    await expect(page.getByText("Client B skid")).toHaveCount(0);
   } finally {
     for (const t of teams) await request.delete(`/api/teams/${t.id}`);
   }

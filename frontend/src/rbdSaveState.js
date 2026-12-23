@@ -62,9 +62,15 @@ export function autosaveActive({ pref, savedId, readOnly, name, held = false }) 
 // The words for the status: { text, tone, icon, title, action } (icon: "saved" | "saving" | "warn" | "dot", the status on a phone, where the words are for screen readers). Tone is a hint for the styling
 // only; the text says it. `autosave`: the diagram saves itself (on, and it's the user's to
 // write), with `saveState` the autosaver's ("idle" | "pending" | "saving" | "failed") and
-// `error` a failed save's. `action`: what the status offers ("retry", or "copy" when someone
-// else saved the diagram meanwhile and trying again can't work).
-export function rbdSaveStatus({ savedId, readOnly, dirty, autosave = false, saveState = "idle", error = null, held = false }) {
+// `error` a failed save's. `action`: what the status offers ("retry", "view" when nothing can be saved, or "copy" when someone
+// else saved the diagram meanwhile and trying again can't work). `viewOnly`: why nothing can be saved
+// in this workspace (treeRowMenu.js viewOnlyReason), said before anything is changed.
+export function rbdSaveStatus({ savedId, readOnly, dirty, autosave = false, saveState = "idle", error = null, held = false,
+  viewOnly = null }) {
+  if (viewOnly) {
+    return { text: dirty ? "View only: changes aren't saved" : "View only", tone: dirty ? "todo" : "plain", icon: "dot", action: "view",
+      title: `${viewOnly} You can try changes here; they aren't saved.` };
+  }
   if (!savedId) {
     return { text: "Not saved yet", tone: "todo", icon: "dot", title: "This diagram hasn't been saved. Save keeps it." };
   }

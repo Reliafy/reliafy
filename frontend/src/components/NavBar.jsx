@@ -101,7 +101,7 @@ export default function NavBar({ menuOpen = false, onMenu, menuButtonRef }) {
   };
 
   return (
-    <nav className={"navbar" + (activeTeam ? " in-team" : "")}>
+    <nav className={"navbar" + (activeTeam || invites.length > 0 ? " needs-room" : "")}>
       <div className="navbar-inner">
         {/* Phone only (CSS): opens the sidebar as an off-canvas drawer. */}
         {onMenu && (
@@ -137,6 +137,7 @@ export default function NavBar({ menuOpen = false, onMenu, menuButtonRef }) {
           {activeTeam && (activeTeam.frozen || activeTeam.can_edit === false) && (
             <Chip
               tone="warning"
+              onClick={() => navigate("/team")}
               title={activeTeam.frozen
                 ? "The team owner's Pro plan has lapsed — the workspace is read-only until it's renewed."
                 : "You can view everything in this team. Editing needs a Pro plan."}
