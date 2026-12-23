@@ -134,6 +134,7 @@ closed GET /api/maintenance/proposals
 closed POST /api/maintenance/proposals/{proposal_id}/{decision}
 closed GET /api/maintenance/tasks/{task_id}/explain
 closed GET /api/maintenance/tasks/{task_id}/measurement
+closed GET /api/maintenance/positions/{position_id}/counter-need
 closed POST /api/maintenance/import
 open GET /api/maintenance/hierarchy/export
 open POST /api/maintenance/hierarchy/import
