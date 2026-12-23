@@ -138,36 +138,31 @@ function ItemKindModal({ item, kinds, onClose, onDone }) {
   const [f, setF] = useState({ itemClassId: ownClass, partId: item.part?.id || null, makerId: ownMaker });
   const [parts, setParts] = useState(null);
   const [match, setMatch] = useState(null);
-  // New item class… (#1011): named here, made at the top of the tree, then picked.
+  // New item class… (#1011): named here; Save makes it, at the top of the tree, then gives it to the item.
   const [making, setMaking] = useState(null); // the name being typed, or null
-  const [made, setMade] = useState([]); // classes made here, until the page reads them again
-  const [makeError, setMakeError] = useState(null);
-  const makeClass = async () => {
-    const name = (making || "").trim();
-    if (!name) return;
-    setMakeError(null);
-    try {
-      const c = await createItemClass({ name });
-      setMade((m) => [...m, { id: c.id, display: c.display || c.path || c.name || name }]);
-      setF((x) => ({ ...x, itemClassId: c.id }));
-      setMaking(null);
-    } catch (e) {
-      setMakeError(e.message);
-    }
-  };
+  const [made, setMade] = useState(null); // the class made here, until the page reads them again
   useEffect(() => {
     listMaintenanceParts().then((d) => setParts(d.parts)).catch(() => setParts([]));
     if (item.manufacturer && !ownMaker) matchManufacturer(item.manufacturer).then(setMatch).catch(() => {});
   }, [item.manufacturer, ownMaker]);
   const submit = async () => {
     let d = item;
+    let itemClassId = f.itemClassId;
+    if (making !== null) {
+      itemClassId = (await createItemClass({ name: making.trim() })).id;
+      // Made: a later step refused and Save pressed again doesn't make it twice.
+      setMade({ id: itemClassId, display: making.trim() });
+      setF((x) => ({ ...x, itemClassId }));
+      setMaking(null);
+    }
     if ((item.part?.id || null) !== f.partId) d = await setItemPart(item.id, f.partId);
-    if (ownClass !== f.itemClassId) d = await assignItemClass(item.id, f.itemClassId);
+    if (ownClass !== itemClassId) d = await assignItemClass(item.id, itemClassId);
     if (ownMaker !== f.makerId) d = await linkManufacturer(item.id, f.makerId);
     onDone(d);
   };
   return (
-    <FormModal title={`What ${item.name} is`} submitLabel="Save" onClose={onClose} onSubmit={submit}>
+    <FormModal title={`What ${item.name} is`} submitLabel="Save" onClose={onClose} onSubmit={submit} canSubmit={making === null || !!making.trim()}
+               missing={making !== null && !making.trim() ? "Name the new item class, or cancel it." : null}>
       <Field label="Model: the catalogue part it is (its class and maker come with it)">
         <Select value={f.partId || ""} onChange={(e) => setF({ ...f, partId: e.target.value || null })}>
           <option value="">{parts === null ? "Loading…" : "None"}</option>
@@ -175,19 +170,16 @@ function ItemKindModal({ item, kinds, onClose, onDone }) {
         </Select>
       </Field>
       <Field label="Its own item class (leave as None to take its part's)">
-        <ClassPicker classes={[...(kinds.classes || []), ...made]} value={f.itemClassId}
-                     onChange={(v) => setF({ ...f, itemClassId: v })} onNew={() => setMaking("")} />
+        <ClassPicker classes={made ? [...(kinds.classes || []), made] : kinds.classes} value={making === null ? f.itemClassId : NEW_CLASS}
+                     onChange={(v) => { setMaking(null); setF({ ...f, itemClassId: v }); }} onNew={() => setMaking((m) => m ?? "")} />
       </Field>
       {making !== null && (
         <div className="maint-row">
           <Field label="New item class">
             <TextInput autoFocus value={making} maxLength={120} placeholder="e.g. Dredge impeller"
-                   onChange={(e) => setMaking(e.target.value)}
-                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); makeClass(); } }} />
+                   onChange={(e) => setMaking(e.target.value)} />
           </Field>
-          <button type="button" className="secondary" onClick={makeClass} disabled={!making.trim()}>Make it</button>
-          <button type="button" className="secondary" onClick={() => setMaking(null)}>Cancel</button>
-          {makeError && <p className="field-error" role="alert">{makeError}</p>}
+          <button type="button" className="secondary" onClick={() => setMaking(null)}>Cancel the new class</button>
         </div>
       )}
       <p className="text-muted">Failure and replacement costs are kept on its position&apos;s class: set them on the position, in the Explorer&apos;s Summary.</p>

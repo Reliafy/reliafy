@@ -401,3 +401,23 @@ test("a class whose positions carry their own models: its Spares tab and its add
   await expect(page.locator(".ft-hold")).toContainText("2 positions: ", { timeout: 30_000 });
   expect(await sideways(page)).toBeLessThanOrEqual(0);
 });
+
+// A new item class is named where an item's class is picked, and Save makes it: no button between the two to miss.
+test("an item's page: a class named there is made by Save", async ({ page, request, problems }) => {
+  const tag = `k${Date.now()}`;
+  const pos = await postOk(request, `${M}/positions`, { name: `Drive ${tag}` });
+  const fit = await postOk(request, `${M}/positions/${pos.id}/fit`, { new_item: { name: `Controller ${tag}` }, on: "2025-06-02" });
+  await page.setViewportSize({ width: 400, height: 850 });
+  await open(page, `/asset-register/items/${fit.fitted.item.id}`);
+  await page.getByRole("button", { name: "Class, model and maker" }).click();
+  const form = page.getByRole("dialog");
+  await form.getByRole("combobox").nth(1).click();
+  await page.getByRole("option", { name: "New item class…" }).click();
+  await expect(form.getByRole("button", { name: "Save" })).toBeDisabled();
+  await expect(form.getByText("Name the new item class, or cancel it.")).toBeVisible();
+  await form.getByLabel("New item class").fill(`Motor controller ${tag}`);
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form).toHaveCount(0);
+  await expect(page.locator(".maint-plate").getByText(`Motor controller ${tag}`)).toBeVisible();
+  await expectHealthy(page, problems, { label: "an item's new class" });
+});
