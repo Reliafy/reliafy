@@ -183,6 +183,12 @@ test("effects read as labelled ratios with their intervals", () => {
   // A category against its base level.
   assert.match(effectText({ name: "C(site)[T.B]", ratio: 2, lo: 1.2, hi: 3 }), /^site = B vs the base level: hazard ratio 2/);
   assert.match(effectText({ name: "C(site)[T.B]", ratio: 2, lo: 1.2, hi: 3, base: "A" }), /^site = B vs A: /);
+  // Two groups: the ratio from each side, its range turned over with it. Three: the base level's only.
+  const table = (levels) => ({ kind: "regression", ratio_label: "hazard ratio", effect: "hazard", ci_level: 0.9, base_levels: { route: "coastal" },
+    coefficients: levels.map((l) => ({ name: `route[T.${l}]`, value: Math.log(0.5), ci: [Math.log(0.4), Math.log(0.8)] })) });
+  assert.match(effectText(forestRows(table(["inland"]))[0]),
+    /^route = inland vs coastal: hazard ratio 0\.5 \(0\.4 to 0\.8, .*\); coastal vs inland: 2 \(1\.25 to 2\.5, /);
+  assert.doesNotMatch(effectText(forestRows(table(["inland", "mixed"]))[0]), /coastal vs/);
   // An additive model has no ratio.
   const add = forestRows({ kind: "regression", coefficients: [{ name: "x", value: 0.002, ci: [0.001, 0.003] }] });
   assert.equal(add[0].additive, true);

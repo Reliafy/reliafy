@@ -415,6 +415,9 @@ export function forestRows(result) {
   const bases = baseLevels(r);
   const sign = ratioSign(r);
   const fields = Object.fromEntries((r.functions?.covariates || []).map((f) => [f.name, f]));
+  // A category of two groups has one row: which of them it is measured from is only their order.
+  const groups = (r.coefficients || []).map((c) => termName(c.name)).filter((t) => t.categorical).map((t) => t.variable);
+  const twoWay = (variable) => groups.filter((g) => g === variable).length === 1;
   return (r.coefficients || []).map((c) => {
     const ci = c.ci || table[c.name]?.ci || null;
     const p = table[c.name]?.p ?? c.p ?? null;
@@ -438,7 +441,8 @@ export function forestRows(result) {
     const f = fields[c.name];
     const range = f && f.type === "number" && !f.flag && f.min != null && f.max != null && f.max > f.min
       ? [f.min, f.max] : null;
-    return { name: c.name, label, ratio, lo: ends[0], hi: ends[1], unit, p, level, base, range };
+    return { name: c.name, label, ratio, lo: ends[0], hi: ends[1], unit, p, level, base, range,
+             ...(base != null && twoWay(term.variable) ? { twoWay: true } : {}) };
   });
 }
 
@@ -470,7 +474,8 @@ export function chartRow(row) {
 // One effect as a labelled figure: "temp_C, per +1 °C: hazard ratio 1.15 (1.10 to 1.20, 90% two-sided)".
 // For a small effect per unit it also gives the ratio per +10 (a size people think in); where
 // per +1 misleads (the data spans 0.5 to 0.9, or 0 to 5,000), the ratio across the data's range.
-// A category names its base level. Numbers only: what a ratio means is in the guide.
+// A category names its base level; one of two groups is given from each side, so nobody divides 1 by it.
+// Numbers only: what a ratio means is in the guide.
 export function effectText(row, ratioLabel = "hazard ratio") {
   const name = termName(row.name);
   const unit = row.unit ? ` ${row.unit}` : "";
@@ -488,6 +493,9 @@ export function effectText(row, ratioLabel = "hazard ratio") {
     const ok = row.lo != null && row.hi != null && row.lo > 0;
     text += `; across ${formatNumber(row.range[0])} to ${formatNumber(row.range[1])}${unit}: `
       + bound(r ** span, ok ? row.lo ** span : null, ok ? row.hi ** span : null);
+  } else if (row.twoWay && r > 0) {
+    const turned = row.lo > 0 && row.hi > 0 ? [1 / row.hi, 1 / row.lo] : [null, null];
+    text += `; ${row.base} vs ${name.level}: ${bound(1 / r, ...turned)}`;
   } else if (!name.categorical && r > 0.95 && r < 1.05 && r !== 1) {
     text += `; per +10${unit}: ${formatNumber(r ** 10)}`;
   }
