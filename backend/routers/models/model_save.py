@@ -87,6 +87,7 @@ def save_model(
     covariate_units: str | None = Form(default=None),
     cox: str | None = Form(default=None),
     reading_once: str | None = Form(default=None),
+    one_period: str | None = Form(default=None),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
@@ -95,7 +96,10 @@ def save_model(
     ``reading_once``: "true" when the columns were read another way for this
     fit only, so later fits from the dataset don't start from it.
     ``covariate_units`` (optional, regression): a JSON object of each
-    covariate's unit, ``{"temp_C": "°C"}``."""
+    covariate's unit, ``{"temp_C": "°C"}``.
+    ``one_period``: what the fit page asked of rows that may be one period's failures and
+    what was in service at its end: "unanswered", or "yes" with every unit still counted from
+    new. Kept with the results, so the model's page says it too."""
     denied = _creation_denied(session, ctx, "models")
     if denied is not None:
         return denied
@@ -137,6 +141,7 @@ def save_model(
             ), cox),
             covariate_units=covariate_units_from_form(covariate_units),
             reading_once=str(reading_once or "").lower() in ("true", "1"),
+            one_period=one_period,
         )
         access_service.stamp_editor(session, "models", model.id, ctx)
     except FitError as exc:
@@ -189,13 +194,14 @@ def library_used(session=Depends(get_session), ctx: AccessCtx = Depends(get_acce
 def fit_with_prior(body: dict = Body(...), session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
     """Life data fitted with a prior (New model's "With a prior", the Library page's Use as a prior…):
     dataset_id (a saved dataset) or content (the table as CSV text: values pasted or a file),
-    time_column, censor_column (0 failed, 1 still running; c_invert flips it, c_map {value: 0 | 1} maps
-    other values), unit (the times' unit), distribution (exponential, weibull, lognormal), prior {kind:
+    time_column, censor_column (0 failed, 1 still running, -1 found failed some time before; c_invert flips
+    0 and 1, c_map {value: 0 | 1 | -1} maps other values), xl_column and xr_column (last seen working and
+    found failed, for the rows with no time_column value, or for every row without one), unit (the times' unit), distribution (exponential, weibull, lognormal), prior {kind:
     library, record_id, covariates?, shape?} (the record's covariates: a pipe's length, the clock, the
     demands a year...), {kind: model, model_id}, {kind: params, distribution, params, unit}, {kind:
     around, distribution, params, unit} or {kind: b10, b10, shape, unit}: the priors the Explorer's
     "Fit a life model…" takes, but the class's history), trust, age (adds the reliability there), need (a
-    required B10: adds the chance it is met).
+    required B10: adds the chance it is met), one_period (as POST /models takes it).
     Previewed (a refusal comes back as {refused}); with save true, saved as a model (counts against the
     model cap)."""
     from backend.maintenance import library_models
@@ -213,12 +219,14 @@ def fit_with_prior(body: dict = Body(...), session=Depends(get_session), ctx: Ac
             body.get("distribution") or "exponential", body.get("trust") or "guide", bool(body.get("c_invert")),
             hidden=ctx.hidden, content=content,
             c_map=body.get("c_map") if isinstance(body.get("c_map"), dict) else None, age=body.get("age"),
-            need=body.get("need"))
+            need=body.get("need"), xl_column=body.get("xl_column") or None, xr_column=body.get("xr_column") or None)
     except KeyError:
         return JSONResponse(status_code=404, content={"detail": "Dataset not found."})
     except ValueError as exc:
         return JSONResponse(content={"refused": client_message(exc)})
+    result["one_period"] = body.get("one_period")
     if not body.get("save"):
+        result.pop("one_period")
         result.pop("rows", None)
         return JSONResponse(content=result)
     denied = _creation_denied(session, ctx, "models")
@@ -232,11 +240,12 @@ def fit_with_prior(body: dict = Body(...), session=Depends(get_session), ctx: Ac
     elif content is not None:
         label = str(body.get("name") or result.get("label") or "Life data").strip()[:150]
         dataset = datasets_service.create_dataset(session, f"{label}: data", content, ctx.write_owner)
-    mapping = {"x": str(body.get("time_column") or ""), "c": body.get("censor_column") or ""}
+    mapping = {"x": str(body.get("time_column") or ""), "c": body.get("censor_column") or "",
+               **{k: str(body[f"{k}_column"]) for k in ("xl", "xr") if body.get(f"{k}_column")}}
     options = {"c_invert": bool(body.get("c_invert")) or None,
                "c_map": body.get("c_map") if isinstance(body.get("c_map"), dict) else None}
     doc = bayes_life.save(session, ctx.write_owner, model, result, None, body.get("name"),
-                          dataset=dataset, mapping=mapping if mapping["x"] else None, options=options)
+                          dataset=dataset, mapping=mapping if mapping["x"] or mapping.get("xl") else None, options=options)
     access_service.stamp_editor(session, "models", doc.id, ctx)
     return JSONResponse(content=_model_detail(doc, ctx))
 

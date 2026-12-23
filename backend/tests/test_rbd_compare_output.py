@@ -59,6 +59,16 @@ def test_the_chance_of_falling_short_is_compared_over_the_same_years(spare):
     assert 1 - calc["met"]["probability"] == pytest.approx(chance["a"]["probability"], abs=1e-12)
 
 
+def test_the_chance_is_counted_on_as_many_years_as_the_diagrams_own_answer():
+    """Told how many years the answer beside it counted, the comparison plays those same years."""
+    calc = ra.analyze_availability(_plant(66.7), t_simulation=YEAR, n_simulations=300)["contract"]["output"]
+    chance = rbd_compare.compare_availability(_plant(66.7), _plant(24.0), t_simulation=YEAR,
+                                              periods=calc["n_simulations"])["output"]["chance"]
+    assert chance["n_simulations"] == calc["n_simulations"] == 300
+    assert chance["a"]["probability"] == pytest.approx(1 - calc["met"]["probability"], abs=1e-12)
+    assert chance["a"]["upper"] == pytest.approx(1 - calc["met"]["lower"], abs=1e-12)
+
+
 def test_shares_of_different_amounts_are_not_subtracted():
     """A fifth inverter raises the full output to 125: each share is of its own, so only the outputs are compared."""
     a, b = _plant(), _plant(units=5)

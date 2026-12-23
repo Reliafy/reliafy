@@ -115,7 +115,10 @@ export function ProductionFigures({ p, unit = "", fallbackUnit = "", canSet = fa
   const repairable = p.kind === "repairable";
   const cu = p.capacity_unit || fallbackUnit || "";
   const tu = unitAbbr(unit) || (unit || "").toLowerCase();
-  const energy = (v) => `${formatNumber(v)}${cu ? ` ${cu}` : ""}${tu ? `·${tu}` : ""}`;
+  // An output lost over time: a rate per hour over hours is an amount (150 m³/h for 2 h is 300 m³).
+  const per = tu ? `/${tu}` : "";
+  const lostUnit = per && cu.endsWith(per) ? cu.slice(0, -per.length) : `${cu}${tu ? `·${tu}` : ""}`;
+  const energy = (v) => `${formatNumber(v)}${lostUnit ? ` ${lostUnit}` : ""}`;
   const amount = (v) => (v == null ? "—" : `${formatNumber(v)}${cu ? ` ${cu}` : ""}`);
   const span = p.period ? `${formatNumber(p.period.length)}${tu ? ` ${tu}` : ""}` : "";
   const share = p.production_availability ?? p.share_of_full;
@@ -227,7 +230,7 @@ function ProductionDetails({ p, cu }) {
             {[...p.levels].reverse().map((l, i) => (
               <tr key={i}>
                 <td>{l.capacity == null ? "No limit" : formatNumber(l.capacity)}</td>
-                <td>{l.probability < 1e-4 ? l.probability.toExponential(2) : `${formatNumber(l.probability * 100, { sig: 4 })}%`}</td>
+                <td>{formatChanceSig(l.probability, { sig: 4 })}</td>
               </tr>
             ))}
           </tbody>

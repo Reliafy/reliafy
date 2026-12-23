@@ -6,7 +6,8 @@ import { recurrentAnswer } from "../recurrentResults.js";
 
 // A repairable fit before it is saved: its name, then the model page's own frame (the answer line over the tabs).
 // ``afterFirst``: the times count from the first failure, so the line counts those after it, as the saved page does.
-export default function RecurrentReview({ results, name, onName, back = "change the model or how the columns are read", onSaveToPlan, afterFirst = false }) {
+// ``onSameIds``: fits again with ids typed two ways read as one system, or as two again.
+export default function RecurrentReview({ results, name, onName, back = "change the model or how the columns are read", onSaveToPlan, afterFirst = false, onSameIds = null }) {
   return (
     <div className="fit-step">
       <Field label="Model name">
@@ -16,7 +17,7 @@ export default function RecurrentReview({ results, name, onName, back = "change 
         Review the fit below. Go <b>Back</b> to {back} and fit again, or save it.
       </p>
       <ModelFrame embedded notice={<div className="mf-wizard-head"><AnswerLine parts={recurrentAnswer(results, { afterFirst })} /></div>}>
-        <RecurrentResultView results={results} name={name || null} onSaveToPlan={onSaveToPlan} />
+        <RecurrentResultView results={results} name={name || null} onSaveToPlan={onSaveToPlan} onSameIds={onSameIds} />
       </ModelFrame>
     </div>
   );

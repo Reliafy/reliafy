@@ -433,6 +433,9 @@ test("the status says which of its values counted as failed", () => {
   assert.match(read({}), /\(c\) = failure_mode$/);
   assert.equal(failedValues({ c_map: { a: 0, b: 0, c: 0, d: 0, e: 1 } }), "4 values = failed");
   assert.equal(failedValues({ c_map: { a: 1 } }), "");
+  assert.equal(failedValues({ c_map: { clear: 1, crack: -1 } }), "crack = found failed");
+  assert.equal(failedValues({ c_map: { a: 0, b: -1 } }), "a = failed, b = found failed");
+  assert.equal(failedValues({ c_map: { Failed: 0, b: -1 } }), "b = found failed");
   assert.equal(failedValues({ c_map: { Failed: 0, Running: 1 } }), "");
   assert.equal(failedValues(undefined), "");
 });

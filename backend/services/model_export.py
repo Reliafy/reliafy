@@ -976,7 +976,8 @@ def _bayes_script(model: Model) -> str:
     frame = pd.DataFrame({"shortest": x[:, 0], "longest": x[:, 1], "c": np.asarray(b["c"], dtype=int)})
     body = [
         "# The history: each row's time (shortest = longest for an exact time; a span for",
-        "# inspection data) and c (0 = failed, 1 = still running).",
+        "# inspection data) and c (0 = failed, 1 = still running, -1 = found failed, some time",
+        "# before that row's time, 2 = failed between the two).",
         *px.csv_block("DATA", frame),
         "",
         "# The prior: the baseline, weighed by how much it was trusted (SurPyval's prior spec).",

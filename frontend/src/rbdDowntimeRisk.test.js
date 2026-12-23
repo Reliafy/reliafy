@@ -155,7 +155,7 @@ test("a run saved before the output was counted still says its figure is by hour
 
 test("output that can't be counted says why in its own row", () => {
   const rows = contractAnswers({ ...YEAR, output: { note: "Set a demand." } }, "Hours", 1);
-  assert.deepEqual(rows[0], { label: "Chance a year falls below 97%, by output", note: "Set a demand." });
+  assert.deepEqual(rows[0], { by: "output", label: "Chance a year falls below 97%, by output", note: "Set a demand." });
   assert.equal(rows[1].label, "Chance a year falls below 97%, by hours");
 });
 

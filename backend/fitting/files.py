@@ -526,7 +526,16 @@ def preview(file_bytes: bytes, rows: int = 5, distinct: bool = False) -> dict:
         # The rows below 0 and at 0, named (data rows from 1 under the header,
         # as a fit names them), so the Data step can say which before a fit.
         out["low_rows"] = [_low_rows(df[c]) for c in df.columns]
+        # Each numeric column's total (null for text): the time its rows add up to.
+        out["totals"] = [_total(df[c]) for c in df.columns]
     return out
+
+
+def _total(series: pd.Series) -> Optional[float]:
+    if not pd.api.types.is_numeric_dtype(series) or pd.api.types.is_bool_dtype(series):
+        return None
+    v = pd.to_numeric(series, errors="coerce").to_numpy(dtype=float)
+    return float(v[np.isfinite(v)].sum())
 
 
 def _low_rows(series: pd.Series, limit: int = 6) -> Optional[dict]:

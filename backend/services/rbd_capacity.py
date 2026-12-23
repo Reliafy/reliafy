@@ -302,7 +302,7 @@ def production(
     if without:
         out["uncapped"] = without
     if demand is None:
-        out["notes"].append("Set a demand to get the production availability: the share of it delivered.")
+        out["notes"].append("The shares here are of the full output. Set a demand to get them of what's needed instead.")
 
     if repairable:
         rbd, labels, _gates, working, broken = rbd_analysis._build_repairable_rbd(

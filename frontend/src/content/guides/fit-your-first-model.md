@@ -392,10 +392,20 @@ under 4,000 or over 8,000, is centred on the value you gave: the prior's B10 is
 are even in proportion, and these two aren't: 6,000 is 1.5 times 4,000, but
 8,000 is only 1.33 times 6,000. So the prior's 90% range is widened on the
 short side, to 4,000 to 9,000 hours, keeping both surprise values inside it,
-and a note on the result says so. A value **Around a value, between two
-bounds** is centred on the value you typed in the same way.
+and a note on the result says so. **Numbers, each with its own range or
+spread** are centred on the values you typed in the same way.
 
-The result says what moved and how far. The chart shows the prior as a dashed
+A maker often gives a value and one number for how unsure it is: "26,000 hours,
+with a spread of 0.25 on the log scale". Under **Numbers, each with its own range
+or spread**, press **A spread on the log scale** and type both: the spread is the
+standard deviation of the value's natural log, and the 90% range it means shows
+beside it (17,200 to 39,200 hours).
+
+Type an age beside **Reliability at**: the result gives the reliability and the
+chance of failure by then, each with its 90% one-sided bound, and the chance the
+prior alone gives there, so you can see how far your data moved it. Past the
+oldest age in your data it says so, and a dotted line on the chart marks where
+the data stop. The chart shows the prior as a dashed
 line under the fitted curve, with its 90% credible band. The table puts the
 prior's numbers beside the fitted ones. The parameters carry a 90% two-sided
 credible interval; the B10 and the mean life, the prior's and the fitted, are
@@ -404,9 +414,10 @@ chance the value lies in it, given the prior and the data. It isn't a
 confidence bound. Save it like any other model. It keeps its prior: what the
 prior was and how far it was trusted.
 
-A fit with a prior takes one time column and a status column. Counts,
-interval times, truncation, covariates and failure-mode columns are for a plain
-fit.
+A fit with a prior takes the times and a status column, including failures found
+at an inspection: a status of **found failed**, or the pair of columns *last seen
+working* and *found failed*. Counts, truncation, covariates and failure-mode
+columns are for a plain fit.
 
 ## No failures yet: the zero-failure bound
 

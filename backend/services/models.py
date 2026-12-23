@@ -68,6 +68,11 @@ def _spec(model: Model) -> dict:
     return model.spec or {}
 
 
+#: Rows that may be one period's failures and what was in service at its end, every unit counted from new:
+#: the fit page's question wasn't answered, or was answered yes.
+ONE_PERIOD = ("unanswered", "yes")
+
+
 def save_model(
     db,
     name: str,
@@ -81,17 +86,21 @@ def save_model(
     options: dict | None = None,
     covariate_units: dict | None = None,
     reading_once: bool = False,
+    one_period: str | None = None,
 ) -> Model:
     """Fit and persist a model. Raises ``fitting.FitError`` on a bad fit.
     ``reading_once``: the columns were read this way for this fit only
     (``dataset_reading.last_model_mapping``).
     ``covariate_units`` (optional, regression only: ``{column: unit}``) is
-    kept in the spec, so a refit shows the same units (#265)."""
+    kept in the spec, so a refit shows the same units (#265).
+    ``one_period`` (ONE_PERIOD): kept with the results, for the note beside the life."""
     df = datasets_service.load_dataframe(dataset)
     result = fitting.fit(
         distribution_id, df, mapping, covariates, formula, unit, options=options,
         covariate_units=covariate_units,
     )
+    if one_period in ONE_PERIOD:
+        result["one_period"] = one_period
     # "Best fit" resolves to a concrete winner at fit time: persist that, so
     # the saved model (and its refit-on-demand spec) is stable forever.
     resolved_id = result.get("distribution_id", distribution_id)

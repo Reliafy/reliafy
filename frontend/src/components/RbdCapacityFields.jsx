@@ -35,7 +35,7 @@ export default function RbdCapacityFold({ initial, onChange, each = false }) {
   };
 
   return (
-    <Panel.Section title={each ? "Capacity of each unit" : "Capacity"} summary={capacitySummary(parsed.valid ? parsed.value : null)} open={open} onToggle={setOpen}
+    <Panel.Section title={each ? "Capacity of each unit" : "Capacity"} summary={each && parsed.valid && parsed.value == null ? "none: the block counts as up or down, not by how much" : capacitySummary(parsed.valid ? parsed.value : null)} open={open} onToggle={setOpen}
                    bodyClassName="rbd-capacity">
         <p className="text-muted">
           What {each ? "each unit" : "it"} delivers while it works, for the production availability. Blocks in series pass the least of

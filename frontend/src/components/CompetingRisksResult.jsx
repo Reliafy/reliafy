@@ -84,7 +84,7 @@ function ModesAside({ result, onGroups }) {
   return (
     <>
       <Panel mode="inline" compact className="cr-modes" title="Failure modes"
-             sub={<span title="Each mode's chance by then over any mode's: the estimate, allowing for units still running">by {when} · share of failures</span>}
+             sub={<span title="Each mode's chance of failing by then over any mode's: the estimate, allowing for units still running. The share of the failures counted is under each mode.">share of the estimated chance of failing by {when}</span>}
              facts={[
                ...causes.map((k, i) => ({
                  key: `m-${k.name}`, className: "cr-mode-row",
@@ -95,11 +95,11 @@ function ModesAside({ result, onGroups }) {
                    </span>
                    <span className="cr-mode-sub text-muted xs">
                      {formatNumber(k.failures_by ?? k.failures)} failure{(k.failures_by ?? k.failures) === 1 ? "" : "s"} by then
-                     {k.failures_by != null && k.failures_by !== k.failures ? ` (${formatNumber(k.failures)} in all)` : ""}
+                     {result.failed > 0 ? ` · ${formatNumber(k.failures)} of ${formatNumber(result.failed)} counted (${pct(k.failures / result.failed)})` : ""}
                    </span>
                    <span className="cr-mode-sub text-muted xs">{b10Text(lives.find((b) => b.mode === k.name), unit, ciPct(result))}</span>
                  </>,
-                 value: <><span className="sr-only">Share of failures: </span>{pct(k.share)}</>,
+                 value: <><span className="sr-only">Share of the estimated chance: </span>{pct(k.share)}</>,
                })),
                causes.length > 1 && any && {
                  key: "any", className: "cr-mode-row",
@@ -110,7 +110,7 @@ function ModesAside({ result, onGroups }) {
                    </span>
                    <span className="cr-mode-sub text-muted xs">{b10Text(lives[0], unit, ciPct(result))}</span>
                  </>,
-                 value: <><span className="sr-only">Share of failures: </span>100%</>,
+                 value: <><span className="sr-only">Share of the estimated chance: </span>100%</>,
                },
                { key: "data", label: "Data", value: `${formatNumber(result.failed)} failed${running ? `, ${formatNumber(running)} running` : ""}` },
                gray?.available && {

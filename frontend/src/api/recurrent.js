@@ -20,7 +20,8 @@ function recurrentForm(file, { datasetId, mapping, model, unit, name, options, w
   if (options?.dist) form.append("dist", options.dist);
   if (windows && String(windows).trim()) form.append("windows", windows);
   // One end of test for every system with no end of record of its own.
-  if (recordEnd != null && String(recordEnd).trim()) form.append("record_end", String(recordEnd).trim());
+  if (recordEnd && typeof recordEnd === "object") form.append("record_end", JSON.stringify(recordEnd)); // each system's own
+  else if (recordEnd != null && String(recordEnd).trim()) form.append("record_end", String(recordEnd).trim());
   // Only these systems, fitted by themselves (none: every system).
   (systems || []).forEach((sid) => form.append("systems", sid));
   if (model) form.append("model", model);

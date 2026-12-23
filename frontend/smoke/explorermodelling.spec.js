@@ -780,7 +780,7 @@ test("the fit beside the tree at 1280 px stacks its two parts, neither over the 
   // The tallest the inputs get: a prior, typed as ranges.
   await dialog.getByRole("radio", { name: "With a prior" }).click();
   await choose(dialog.getByRole("combobox", { name: "Prior", exact: true }), "around");
-  await expect(dialog.getByRole("group", { name: "Around a value, between two bounds" })).toBeVisible();
+  await expect(dialog.getByRole("group", { name: "Numbers, each with its own range or spread" })).toBeVisible();
   const save = dialog.getByRole("button", { name: "Save as this position's model" });
   const parts = () => dialog.evaluate((el) => {
     const box = (sel) => { const e = el.querySelector(sel); const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, spills: e.scrollHeight - e.clientHeight }; };
@@ -860,14 +860,14 @@ test("Fit a life model… with a prior around a value, between two bounds", asyn
   await dialog.getByRole("radio", { name: "With a prior" }).click();
   await choose(dialog.getByRole("combobox", { name: "Prior", exact: true }), "around");
   await expect(dialog.getByRole("radiogroup", { name: "How much to trust the prior" })).toHaveCount(0);
-  const rows = dialog.getByRole("group", { name: "Around a value, between two bounds" });
+  const rows = dialog.getByRole("group", { name: "Numbers, each with its own range or spread" });
   await rows.getByLabel("Characteristic life (alpha) about").fill("400");
   await rows.getByLabel("Characteristic life (alpha) between").fill("300");
   await rows.getByLabel("Characteristic life (alpha) and").fill("600");
   await rows.getByLabel("Shape (beta) between").fill("1.5");
   await rows.getByLabel("Shape (beta) and").fill("4");
   await choose(rows.getByLabel("Unit"), "days");
-  await expect(dialog.getByRole("status")).toContainText("(as stated)");
+  await expect(dialog.getByRole("status")).toContainText("1 failure at 350 days, 1 unit still running");
   await expect(dialog.locator(".fit2-how")).toContainText("alpha about 400, 90% between 267 and 600 (widened from 300–600 to keep 400 in the middle); beta 90% between 1.5 and 4");
   // A bound the wrong way round is refused in words, before asking.
   await rows.getByLabel("Shape (beta) and").fill("1");

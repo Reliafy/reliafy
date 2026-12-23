@@ -22,6 +22,10 @@ test("blocks alike and joined to the same blocks are one group; a difference of 
   assert.equal(alikeGroups(moved).has("u4"), false);
   assert.equal(alikeGroups(null).size, 0);
   assert.equal(alikeWords({ labels: ["A", "B"] }), "any one of the 2 (A, B)");
+  // One block of n identical: its units, as the ranking names them.
+  const inverters = alikeGroups({ nodes: [{ id: "inv", type: "parallel", data: { label: "Inverter", n: 4 } }, { id: "one", type: "series", data: { n: 1 } }] });
+  assert.equal(alikeWords(inverters.get("inv/3")), "any one of the 4 (Inverter 1 to Inverter 4)");
+  assert.equal(inverters.size, 4);
 });
 
 test("what to improve lists a change to alike blocks once, numbered again", () => {
