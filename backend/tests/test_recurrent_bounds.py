@@ -487,6 +487,33 @@ def test_a_constant_rate_has_one_range_wherever_it_is_read():
     assert window["mean_ci"] == pytest.approx([lo * 2500, hi * 2500], rel=1e-9)
 
 
+def test_from_now_on_gives_the_same_range_as_a_window():
+    """One expected number over one span: from now on read 0.753 to 1.79 beside the window's exact 0.705 to 1.82."""
+    from scipy.stats import chi2
+
+    from backend import recurrent as rec
+    from backend import recurrent_forecast as rf
+
+    # 14 removals in 61,299.9 h over two units, evenly spread, so the units' rates are one.
+    ends = {"a": 30649.95, "b": 30649.95}
+    df = pd.DataFrame([{"sys": s, "t": end * (k + 0.5) / 7, "end": end} for s, end in ends.items() for k in range(7)])
+    r, key = rec.fit(df, {"i": "sys", "x": "t", "tr": "end"}, "hpp", "hours")
+    model = rec.get_live(key)
+    span = 5108.0
+    exact = [chi2.ppf(0.05, 28) / 2 / 61299.9 * span, chi2.ppf(0.95, 30) / 2 / 61299.9 * span]
+    assert exact == pytest.approx([0.705, 1.824], abs=5e-4)
+    window = rf.calculate(model, r, 20000 + span, start=20000)["window"]
+    now = rf.from_now(model, span / 2, results=r)  # both units, so the same hours in all
+    assert now["expected"] == pytest.approx(window["expected"], rel=1e-9)
+    assert window["mean_ci"] == pytest.approx(exact, rel=1e-6)
+    assert now["mean_interval"] == pytest.approx(exact, rel=1e-6)
+    # Units at rates of their own have no one exact range: theirs stays the simulated one.
+    apart = pd.DataFrame([{"sys": s, "t": 30000 * (k + 0.5) / n, "end": 30000.0} for s, n in (("a", 1), ("b", 40)) for k in range(n)])
+    r2, key2 = rec.fit(apart, {"i": "sys", "x": "t", "tr": "end"}, "hpp", "hours")
+    own = rf.from_now(rec.get_live(key2), span, results=r2)
+    assert own["mean_interval"] == rf.from_now(rec.get_live(key2), span)["mean_interval"]
+
+
 def test_the_failures_in_each_half_of_the_record():
     from backend import recurrent as rec
 

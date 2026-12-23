@@ -548,7 +548,7 @@ def from_now(
         return JSONResponse(status_code=404, content={"detail": "Model not found."})
     try:
         live = recurrent_service.get_live_model(session, model_id, [*ctx.read_owners, doc.owner_id])
-        return JSONResponse(content=recurrent_forecast.from_now(live, horizon, service_level))
+        return JSONResponse(content=recurrent_forecast.from_now(live, horizon, service_level, doc.results or {}))
     except recurrent_service.ModelNotFound:
         return JSONResponse(status_code=404, content={"detail": "Model not found."})
     except (FitError, ValueError, TypeError) as exc:
