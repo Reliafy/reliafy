@@ -1,4 +1,5 @@
-"""Adjust a life model for conditions: a known hazard ratio (SurPyval's ``hr``).
+"""Adjust a life model for conditions: a known hazard ratio (SurPyval's ``hr``), or a known
+factor on its life (SurPyval's ``rescale_time``).
 
 A model with hazard ratio ``hr`` has ``hr`` times the hazard of the model it
 came from at every age, so its reliability is the original's raised to ``hr``:
@@ -17,10 +18,16 @@ so its Wald bounds hold ``hr`` fixed as a known constant, the mean life's too
 (SurPyval 0.30 on; it refused that bound before). Should SurPyval refuse it,
 that is said in words (``life_bounds.HR_MEAN_NOTE``), never worked out here.
 
-A life scale ("lasts about 2/3 as long") is a hazard ratio only where it is
-exact: a Weibull (``hr = k ** -beta``) or an exponential (``hr = 1 / k``), with
-no offset, limited failure population or zero inflation. Anywhere else only a
-hazard ratio is taken, and the refusal says why.
+A life scale ("lasts 8 times as long", an assumed acceleration factor) stretches
+time instead: ``R(t) = R0(t / k)``. Every life, its bounds and an offset are ``k``
+times the original's, and the shape stays. It is SurPyval's ``rescale_time(1 / k)``,
+exact for every distribution but the Beta (whose support is 0 to 1). The result is
+an ordinary model with its own parameters (``alpha * k``), so whatever takes a model
+needs nothing more. It isn't the same as the hazard ratio that moves the lives by
+``k`` (``k ** -beta`` for a Weibull): that ratio leans on the fitted beta, so holding it
+fixed gives bounds that are too low for one set of data and too high for another (a B10
+of 388 days bounded at 304, where 8 times the original's bound is 337). Models saved before Dec 2026 as a life scale keep the ratio they were
+saved with (``extras.hr``, and no ``total_life_scale`` on the record).
 """
 
 from __future__ import annotations
@@ -33,7 +40,7 @@ from typing import Optional
 import numpy as np
 import surpyval
 
-from backend import fitting, life_bounds
+from backend import fitting, life_bounds, param_intervals
 from backend.db import to_doc
 from backend.schema import Model
 from backend.services import models as models_service
@@ -43,6 +50,10 @@ HR_MIN, HR_MAX = 0.001, 1000.0
 #: What the adjustment assumes, said wherever it's shown.
 SAME_SHAPE = ("It assumes the conditions multiply the hazard by the same factor at every age, so the shape "
               "stays the same: only how soon failures come changes.")
+#: The life scales taken, and what one assumes.
+SCALE_MIN, SCALE_MAX = 0.001, 1000.0
+SAME_LIFE_FACTOR = ("It assumes the conditions stretch every life by the same factor, so the shape stays the "
+                    "same. The factor is taken as known: nothing here tests it.")
 
 
 class AdjustError(ValueError):
@@ -92,45 +103,54 @@ def _param(results: dict, name: str) -> Optional[float]:
 
 
 def life_scale_note(model: Model) -> Optional[str]:
-    """Why a life scale isn't exact for ``model`` (so only a hazard ratio is taken), or None
-    when it is: a Weibull or an exponential with no offset, LFP or zero inflation."""
-    results = model.results or {}
-    dist_id = _dist_id(model)
-    extras = {k: v for k, v in (results.get("extras") or {}).items() if k in ("gamma", "p", "f0") and v is not None}
-    if dist_id not in ("weibull", "exponential"):
-        name = (fitting.DISTRIBUTIONS.get(dist_id) or {}).get("name") or dist_id
-        return (f"A {name} model's life doesn't scale by a fixed hazard ratio, so give the hazard ratio itself. "
-                "\"Lasts k times as long\" is exact only for a Weibull or an exponential.")
-    if extras:
-        return ("This model has an offset, a limited failure population or zero inflation, so its life doesn't "
-                "scale by a fixed hazard ratio: give the hazard ratio itself.")
+    """Why ``model``'s life can't be scaled (so only a hazard ratio is taken), or None when it can."""
+    if _dist_id(model) == "beta":
+        return ("A Beta model's lives run from 0 to 1, so they can't be made longer or shorter: give the hazard "
+                "ratio itself.")
     return None
 
 
-def hr_for_life_scale(model: Model, scale) -> float:
-    """The hazard ratio that makes ``model`` last ``scale`` times as long (2/3: about two thirds as long),
-    exact for a Weibull (``scale ** -beta``) or an exponential (``1 / scale``). AdjustError elsewhere."""
+def check_scale(model: Model, value) -> float:
+    """``value`` as a life scale for ``model``, or AdjustError in words."""
     note = life_scale_note(model)
     if note:
         raise AdjustError(note)
     try:
-        k = float(scale)
+        k = float(value)
     except (TypeError, ValueError):
         raise AdjustError("The life scale must be a number above 0, e.g. 0.67 for lasting about 2/3 as long.") from None
     if not math.isfinite(k) or k <= 0:
         raise AdjustError("The life scale must be a number above 0, e.g. 0.67 for lasting about 2/3 as long.")
+    if not SCALE_MIN <= k <= SCALE_MAX:
+        raise AdjustError(f"Give a life scale between {SCALE_MIN:g} and {SCALE_MAX:g}.")
+    return k
+
+
+def hr_of_scale(model: Model, k: float) -> Optional[float]:
+    """The hazard ratio with the same lives as a life scale of ``k``, where there is one: a Weibull
+    (``k ** -beta``) or an exponential (``1 / k``), with no offset, LFP or zero inflation. Said beside
+    the answer; the model isn't made from it."""
     results = model.results or {}
+    extras = results.get("extras") or {}
+    if any(extras.get(name) is not None for name in ("gamma", "p", "f0")):
+        return None
     if _dist_id(model) == "exponential":
-        return check_hr(1.0 / k)
-    beta = _param(results, "beta")
-    if beta is None or not beta > 0:
-        raise AdjustError("This Weibull has no shape β to convert a life scale with: give the hazard ratio itself.")
-    return check_hr(k ** (-beta))
+        return 1.0 / k
+    beta = _param(results, "beta") if _dist_id(model) == "weibull" else None
+    return k ** (-beta) if beta else None
 
 
 def _hr_of(model: Model) -> float:
     try:
         return float(((model.results or {}).get("extras") or {}).get("hr") or 1.0)
+    except (TypeError, ValueError):
+        return 1.0
+
+
+def _scale_of(model: Model) -> float:
+    """How many times its original's life an adjusted model already lasts (1 when it isn't scaled)."""
+    try:
+        return float(((model.results or {}).get("adjusted") or {}).get("total_life_scale") or 1.0)
     except (TypeError, ValueError):
         return 1.0
 
@@ -159,6 +179,12 @@ def with_hr(live, hr: float):
     return surpyval.from_dict(saved)
 
 
+def with_scale(live, k: float):
+    """``live`` lasting ``k`` times as long: SurPyval's own rescaling, with its data, covariance and
+    any hazard ratio carried over, so its bounds are ``k`` times the original's."""
+    return live.rescale_time(1.0 / float(k))
+
+
 def _b10_and_mean(life: Optional[dict]) -> dict:
     """{b10, b10_lower, mean, mean_lower, mean_note} from a life summary."""
     life = life or {}
@@ -178,17 +204,49 @@ def words(hr: float) -> str:
     return f"{hr:.4g} times the hazard at every age ({how} conditions)"
 
 
-def default_name(parent_name: str, hr: float) -> str:
-    return f"{parent_name} (×{hr:.4g} hazard)"[:200]
+def scale_words(k: float) -> str:
+    """The life scale in words: "lasts 8 times as long (milder conditions)"."""
+    if abs(k - 1.0) < 1e-12:
+        return "lasts as long (no change)"
+    return f"lasts {k:.4g} times as long ({'milder' if k > 1 else 'harsher'} conditions)"
 
 
-def _resolve_hr(model: Model, hazard_ratio=None, life_scale=None) -> tuple[float, Optional[float]]:
+def default_name(parent_name: str, hr: Optional[float], scale: Optional[float] = None) -> str:
+    return f"{parent_name} ({f'life ×{scale:.4g}' if scale is not None else f'×{hr:.4g} hazard'})"[:200]
+
+
+def clean_reason(reason) -> Optional[str]:
+    """Where the factor comes from, in the user's words, or None."""
+    return " ".join(str(reason or "").split())[:200] or None
+
+
+def _resolve(model: Model, hazard_ratio=None, life_scale=None) -> tuple[Optional[float], Optional[float]]:
+    """(hazard ratio, None) or (None, life scale), whichever was asked for, checked."""
     if (hazard_ratio is None) == (life_scale is None):
         raise AdjustError("Give a hazard ratio (e.g. 1.5 for 1.5 times the hazard), or a life scale (e.g. 0.67 for "
                           "lasting about 2/3 as long), not both.")
     if hazard_ratio is not None:
         return check_hr(hazard_ratio), None
-    return hr_for_life_scale(model, life_scale), float(life_scale)
+    return None, check_scale(model, life_scale)
+
+
+def _adjusted_live(model: Model, live, hr: Optional[float], scale: Optional[float]):
+    if scale is None:
+        return with_hr(live, _hr_of(model) * hr)
+    try:
+        return with_scale(live, scale)
+    except ValueError as exc:
+        raise AdjustError(f"This model's life can't be scaled: {exc}") from None
+
+
+def _adjustment(model: Model, hr: Optional[float], scale: Optional[float]) -> dict:
+    """What's said about an adjustment, the same in a preview and on the saved model."""
+    if scale is None:
+        return {"hazard_ratio": hr, "total_hazard_ratio": _hr_of(model) * hr, "words": words(hr),
+                "assumes": SAME_SHAPE}
+    same = hr_of_scale(model, scale)
+    return {"hazard_ratio": same, "total_hazard_ratio": _hr_of(model), "life_scale": scale,
+            "total_life_scale": _scale_of(model) * scale, "words": scale_words(scale), "assumes": SAME_LIFE_FACTOR}
 
 
 def preview(db, model: Model, owners, hazard_ratio=None, life_scale=None) -> dict:
@@ -197,57 +255,83 @@ def preview(db, model: Model, owners, hazard_ratio=None, life_scale=None) -> dic
     reason = why_not(model)
     if reason:
         raise AdjustError(reason)
-    hr, scale = _resolve_hr(model, hazard_ratio, life_scale)
+    hr, scale = _resolve(model, hazard_ratio, life_scale)
     live = _live_of(db, model, owners)
-    after = with_hr(live, _hr_of(model) * hr)
+    after = _adjusted_live(model, live, hr, scale)
     no_max = bool((model.results or {}).get("no_finite_maximum"))
     unit = (model.results or {}).get("unit") or (model.spec or {}).get("unit") or ""
     return {
-        "model_id": model.id, "name": model.name, "hazard_ratio": hr,
-        **({"life_scale": scale} if scale is not None else {}),
-        "total_hazard_ratio": _hr_of(model) * hr,
+        "model_id": model.id, "name": model.name,
+        **_adjustment(model, hr, scale),
         "unit": unit,
-        "words": words(hr),
-        "assumes": SAME_SHAPE,
         "life_scale_note": life_scale_note(model),
         "before": _b10_and_mean(life_bounds.life_for(live, no_max)),
         "after": _b10_and_mean(life_bounds.life_for(after, no_max)),
-        "default_name": default_name(model.name, hr),
+        "default_name": default_name(model.name, hr, scale),
         "bound": "90% one-sided lower bounds on the B10 and the mean life",
     }
 
 
+def _scale_results(results: dict, dist_id: str, child, k: float) -> None:
+    """The parts of a fit's result that are times, or made of them, for its life scaled by ``k``: the
+    parameters with their errors and intervals (SurPyval's, on the scaled model), the ages the data
+    covers (the note on reading past them) and a parameter held at a value."""
+    dist = fitting.DISTRIBUTIONS[dist_id]["dist"]
+    names = [p.get("name") for p in results.get("params") or []]
+    results["params"] = param_intervals.without_end_intervals(
+        dist_id, fitting._params_with_uncertainty(child, names, param_intervals.bounds_of(dist)))
+    if results.get("data_range"):
+        results["data_range"] = {key: None if v is None else v * k for key, v in results["data_range"].items()}
+    held = (results.get("options") or {}).get("fixed")
+    if held:
+        now = {p["name"]: p["value"] for p in results["params"]}
+        results["options"]["fixed"] = {n: now.get(n, v * k if n == "gamma" else v) for n, v in held.items()}
+
+
 def adjust(db, model: Model, owners, owner_id: str, hazard_ratio=None, life_scale=None,
-           name: Optional[str] = None) -> Model:
-    """Save ``model`` adjusted by a hazard ratio as a new model of ``owner_id``'s; the parent is
-    unchanged. Raises AdjustError in words."""
-    reason = why_not(model)
-    if reason:
-        raise AdjustError(reason)
-    hr, scale = _resolve_hr(model, hazard_ratio, life_scale)
-    total = _hr_of(model) * hr
+           name: Optional[str] = None, reason: Optional[str] = None) -> Model:
+    """Save ``model`` adjusted by a hazard ratio or a life scale as a new model of ``owner_id``'s; the
+    parent is unchanged. ``reason``: where the factor comes from, kept with it. Raises AdjustError in words."""
+    refused = why_not(model)
+    if refused:
+        raise AdjustError(refused)
+    hr, scale = _resolve(model, hazard_ratio, life_scale)
     live = _live_of(db, model, owners)
-    child = with_hr(live, total)
+    child = _adjusted_live(model, live, hr, scale)
+    why = clean_reason(reason)
     parent_results = model.results or {}
     no_max = bool(parent_results.get("no_finite_maximum"))
     grid = np.asarray(((parent_results.get("functions") or {}).get("curves") or {}).get("x") or [], dtype=float)
     if grid.size < 2:
         grid = np.asarray(fitting._function_curves(child)["x"], dtype=float)
-    record = {"from_model_id": model.id, "from_name": model.name, "hazard_ratio": hr, "total_hazard_ratio": total,
-              **({"life_scale": scale} if scale is not None else {}), "words": words(hr), "assumes": SAME_SHAPE}
-    extras = {**(parent_results.get("extras") or {}), "hr": total}
+    elif scale is not None:
+        grid = grid * scale
+    said = _adjustment(model, hr, scale)
+    record = {"from_model_id": model.id, "from_name": model.name, **said, **({"reason": why} if why else {})}
+    if scale is None and _scale_of(model) != 1.0:
+        record["total_life_scale"] = _scale_of(model)
+    extras = dict(parent_results.get("extras") or {})
+    if scale is None:
+        extras["hr"] = said["total_hazard_ratio"]
+    elif extras.get("gamma") is not None:
+        extras["gamma"] = float(extras["gamma"]) * scale
     params_only = models_service.is_params_only(model)
     if params_only:
-        results = fitting.result_from_params(_dist_id(model), parent_results["params"], extras,
+        params = [{**p, "value": float(v)} for p, v in zip(parent_results["params"], child.params)]
+        results = fitting.result_from_params(_dist_id(model), params, extras,
                                              parent_results.get("unit") or (model.spec or {}).get("unit"))
         serialized = None
     else:
         results = copy.deepcopy(parent_results)
+        if scale is not None:
+            _scale_results(results, _dist_id(model), child, scale)
         cache_id = fitting.store_live(child, grid)
         results["functions"] = {"meta": fitting.FUNCTIONS, "curves": fitting._eval_functions(child, grid),
                                 "model_id": cache_id}
         results["extras"] = extras
-        results["extra_params"] = [{"name": fitting._EXTRA_LABELS[k], "value": v}
+        # An offset is a time; the shares, and the intervals they were fitted with, are as they were.
+        kept = {p.get("name"): p for p in parent_results.get("extra_params") or []} if scale is not None else {}
+        results["extra_params"] = [{**kept.get(fitting._EXTRA_LABELS[k], {}), "name": fitting._EXTRA_LABELS[k], "value": v}
                                    for k, v in extras.items() if k in fitting._EXTRA_LABELS]
         # The probability plot and goodness of fit are the original fit's to its data: the
         # adjusted curve isn't fitted to those points, so neither is shown with it.
@@ -264,7 +348,9 @@ def adjust(db, model: Model, owners, owner_id: str, hazard_ratio=None, life_scal
     results["adjusted"] = record
     spec = copy.deepcopy(model.spec or {})
     spec["adjusted"] = record
-    notes = (f"Adjusted for conditions from “{model.name}”: {words(hr)}. {SAME_SHAPE}")
+    notes = f"Adjusted for conditions from “{model.name}”: {said['words']}. {said['assumes']}"
+    if why:
+        notes += f" Where it comes from: {why}{'' if why.endswith('.') else '.'}"
     if (spec.get("notes") or "").strip():
         notes += f" Its notes: {spec['notes'].strip()}"
     spec["notes"] = notes[:4000]
@@ -272,7 +358,7 @@ def adjust(db, model: Model, owners, owner_id: str, hazard_ratio=None, life_scal
         spec.pop(key, None)
     doc = Model(
         id=uuid.uuid4().hex,
-        name=(name or "").strip()[:200] or default_name(model.name, hr),
+        name=(name or "").strip()[:200] or default_name(model.name, hr, scale),
         owner_id=owner_id,
         dataset_id=model.dataset_id or "",
         kind="distribution",

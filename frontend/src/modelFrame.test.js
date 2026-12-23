@@ -362,3 +362,11 @@ test("a share that can ever fail is in the headline, and a B10 past it is never 
   assert.ok(parts.includes("3% can ever fail"), parts.join(" · "));
   assert.ok(parts.includes("B10 never reached"), parts.join(" · "));
 });
+
+test("a model whose life was scaled for its conditions carries the factor, and that it's assumed", async () => {
+  const { lifeFactorFact } = await import("./modelFrame.js");
+  assert.equal(lifeFactorFact({}), null);
+  assert.equal(lifeFactorFact({ adjusted: { hazard_ratio: 1.5 } }), null); // a ratio has its own row
+  assert.deepEqual(lifeFactorFact({ adjusted: { life_scale: 8, total_life_scale: 8, reason: "Rate doubles every 10 °C" } }),
+    { key: "life-factor", label: "Life factor", value: "×8, assumed", bound: "Rate doubles every 10 °C" });
+});

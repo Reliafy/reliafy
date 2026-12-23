@@ -1020,7 +1020,9 @@ def source_text(link: dict, position_name: str = "") -> str:
             start = library_source(src)
         else:
             start = f"From {adj.get('from_name') or 'a saved model'}"
-        return f"{start}, adjusted for conditions (×{float(adj.get('hazard_ratio') or 1):.4g} hazard)"
+        how = (f"life ×{float(adj['life_scale']):.4g}" if adj.get("life_scale")
+               else f"×{float(adj.get('hazard_ratio') or 1):.4g} hazard")
+        return f"{start}, adjusted for conditions ({how})"
     return f"Assigned: {link.get('name') or 'a saved model'}"
 
 

@@ -14,6 +14,7 @@ import uuid
 from collections import OrderedDict
 from datetime import datetime, timezone
 
+import numpy as np
 import surpyval
 
 from backend import fitting, regression_bands
@@ -603,7 +604,6 @@ def _params_live(model: Model) -> str | None:
     isn't one (or its parameters no longer make a model)."""
     if not is_params_only(model):
         return None
-    import numpy as np
 
     results = model.results or {}
     dist_id = results.get("distribution_id") or model.distribution_id
@@ -679,7 +679,7 @@ def _live_cache_id(db, model_id: str, owner_id: str | list[str]) -> str:
             if cache_id is None:
                 cache_id = _params_live(model)  # no data to refit: the model is its parameters
             if cache_id is None:
-                cache_id = _with_hazard_ratio(model, _refit(model))
+                cache_id = _with_adjustment(model, _refit(model))
             if model.kind == "two_clock":
                 # The second clock's unit is the saved model's ("starts" for one saved before it had one),
                 # however the live fit came back (its to_dict, or a refit that guesses from the column).
@@ -783,7 +783,6 @@ def evaluate_at(db, model: Model, times, owner_id, covariates: dict | None = Non
     regression models, ``"covariates": [{name, value, source}]``. Non-finite
     values are None. Raises ``fitting.FitError`` for bad covariates.
     """
-    import numpy as np
     import pandas as pd
 
     t = np.asarray([float(v) for v in times], dtype=float)
@@ -970,7 +969,7 @@ def live_entry_with_data(db, model_id: str, owner_id: str | list[str]) -> dict |
     if model is None or not model.dataset_id or _spec(model).get("method") == "bayesian_update":
         return entry
     try:
-        cache_id = _with_hazard_ratio(model, _refit(model))
+        cache_id = _with_adjustment(model, _refit(model))
     except (ModelNotFound, fitting.FitError):
         return entry
     refit = fitting._MODEL_STORE.get(cache_id)
@@ -1023,17 +1022,26 @@ def _refit(model: Model) -> str:
     return cache_id
 
 
-def _with_hazard_ratio(model: Model, cache_id: str) -> str:
+def _with_adjustment(model: Model, cache_id: str) -> str:
     """A refit of a model adjusted for conditions (model_adjust.py) is its original's fit: the
-    saved hazard ratio is set on it again (SurPyval's ``hr``), so the live model is the saved one."""
-    hr = ((model.results or {}).get("extras") or {}).get("hr")
+    saved hazard ratio is set on it again (SurPyval's ``hr``) and its life scaled again
+    (``rescale_time``), so the live model is the saved one."""
+    results = model.results or {}
+    hr = (results.get("extras") or {}).get("hr")
+    scale = (results.get("adjusted") or {}).get("total_life_scale")
     entry = fitting._MODEL_STORE.get(cache_id) or {}
-    live = entry.get("model")
-    if hr is None or live is None or getattr(live, "hr", 1) == float(hr):
+    live, grid = entry.get("model"), entry.get("grid")
+    if live is None:
         return cache_id
     from backend.services import model_adjust
 
-    return fitting.store_live(model_adjust.with_hr(live, float(hr)), entry.get("grid"))
+    adjusted = live
+    if hr is not None and getattr(live, "hr", 1) != float(hr):
+        adjusted = model_adjust.with_hr(adjusted, float(hr))
+    if scale is not None and float(scale) != 1.0:
+        adjusted = model_adjust.with_scale(adjusted, float(scale))
+        grid = None if grid is None else np.asarray(grid, dtype=float) * float(scale)
+    return cache_id if adjusted is live else fitting.store_live(adjusted, grid)
 
 
 def _refit_result(model: Model, dataset) -> dict:

@@ -660,21 +660,25 @@ A model fitted on one fleet, or taken from a handbook, may be for conditions mil
 than yours: a pump run hotter, a dustier site. **Adjust for conditions…**, in a saved model's
 **⋯** menu, makes a copy for those conditions; the original stays as it is.
 
-Give a **hazard ratio**: 1.5 means 1.5 times the hazard at every age (harsher), 0.8 milder.
-For a Weibull or an exponential you can say how long it lasts instead ("about 2/3 as long"),
-which Reliafy turns into the hazard ratio that does exactly that for the model's shape. For
-other distributions a life scale isn't a fixed hazard ratio, so only the hazard ratio is taken,
-and the form says so.
+Say how in one of three ways:
+
+- **Hazard ratio**: 1.5 means 1.5 times the hazard at every age (harsher), 0.8 milder.
+- **How long it lasts**: 0.67 is about 2/3 as long, 8 is 8 times as long. Every life and its
+  bounds move by that factor.
+- **Temperature**: the test's temperature and the one in use, with the rate doubling every
+  10 °C unless you change it. [Shelf life from an accelerated ageing
+  test](/guides/shelf-life-from-accelerated-ageing) works one through.
 
 Before you save, it shows the B10 life and mean life now and adjusted. A Weibull with η 1,000 h
 and β 2 has a B10 of 325 h; at 1.5 times the hazard its B10 is 265 h
 (1,000 × (−ln 0.9 ÷ 1.5)^½), 18% sooner. It assumes the conditions multiply the hazard by the
 same factor at every age, so the shape stays the same.
 
-The adjusted model is saved as "<name> (×1.5 hazard)", says which model it came from and the
-ratio, and goes anywhere a model goes: an RBD block, a position, a forecast, Optimise, a
-mission. A fitted model keeps its fit, so its B-lives and its mean life keep their 90% one-sided
-lower bounds, with the hazard ratio held fixed as a known number. To refit an adjusted model,
+The adjusted model is saved as "<name> (×1.5 hazard)" or "<name> (life ×8)", says which model it
+came from, the factor and where you said it comes from, and goes anywhere a model goes: an RBD
+block, a position, a forecast, Optimise, a mission. A fitted model keeps its fit, so its B-lives
+and its mean life keep their 90% one-sided lower bounds, with the factor held fixed as a known
+number. To refit an adjusted model,
 refit the original and adjust it again.
 
 ## Build your own library

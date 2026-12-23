@@ -529,6 +529,7 @@ def _distribution_script(model: Model, df: pd.DataFrame) -> str:
         f"model = {name}.fit(**fit_inputs{''.join(', ' + c for c in call)}{unit_arg(model)})",
         "fill_covariance(model)",
         *_hazard_ratio_lines(results),
+        *_life_scale_lines(results),
         "print(model)",
         "print()",
         *(_EXACT_LINES if exact else []),
@@ -551,7 +552,7 @@ def _gof_test_lines(results: dict) -> list[str]:
     only on asking, capped by time; the script always does the full count (or the count a model saved before
     Dec 2026 stored)."""
     gt = results.get("gof_test") or {}
-    if gt.get("statistic") is None or _hazard_ratio(results) is not None:
+    if gt.get("statistic") is None or _hazard_ratio(results) is not None or _life_scale_of(results) is not None:
         # A model adjusted for conditions isn't fitted to the data, so it has no test (as on its page);
         # its rebuilt model carries no data to test either.
         return []
@@ -607,6 +608,32 @@ def _hazard_ratio_lines(results: dict) -> list[str]:
         "fitted = model.to_dict()",
         f"fitted[\"hr\"] = {px.num(hr)}",
         "model = from_dict(fitted)",
+    ]
+
+
+def _life_scale_of(results: dict) -> float | None:
+    """How many times its original's life a scaled model lasts (services/model_adjust.py), or None."""
+    try:
+        k = float((results.get("adjusted") or {}).get("total_life_scale") or 1.0)
+    except (TypeError, ValueError):
+        return None
+    return k if k != 1.0 else None
+
+
+def _life_scale_lines(results: dict) -> list[str]:
+    """Scale the fit's life as the app does, by SurPyval's own ``rescale_time``: every life, its bounds
+    and an offset k times the fit's, the same shape."""
+    k = _life_scale_of(results)
+    if k is None:
+        return []
+    why = (results.get("adjusted") or {}).get("reason")
+    return [
+        "",
+        *px.comment(f"Adjusted for conditions: lasts {px.num(k)} times as long, the same shape. The factor is taken as "
+                    f"known, not estimated from these data{f' ({why})' if why else ''}. Every life and its bounds are "
+                    "the fit's times the factor."),
+        f"LIFE_FACTOR = {px.num(k)}",
+        "model = model.rescale_time(1 / LIFE_FACTOR)",
     ]
 
 

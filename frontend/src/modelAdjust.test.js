@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { adjustRequest, adjustableWhy, adjustedLine, boundsWords, compareRows, lifeScaleExact, ratioWords } from "./modelAdjust.js";
+import { adjustRequest, adjustableWhy, adjustedLine, boundsWords, canScaleLife, compareRows, ratioWords, scaleWords } from "./modelAdjust.js";
 
 const weibull = { kind: "distribution", results: { kind: "distribution", distribution_id: "weibull",
   params: [{ name: "alpha", value: 1000 }, { name: "beta", value: 2 }] } };
@@ -11,20 +11,42 @@ test("a single-distribution model can be adjusted; others say why not", () => {
   assert.match(adjustableWhy({ ...weibull, results: { ...weibull.results, no_finite_maximum: {} } }), /refit/);
 });
 
-test("a life scale is offered only where it's exact", () => {
-  assert.equal(lifeScaleExact(weibull.results), true);
-  assert.equal(lifeScaleExact({ distribution_id: "exponential" }), true);
-  assert.equal(lifeScaleExact({ distribution_id: "lognormal" }), false);
-  assert.equal(lifeScaleExact({ distribution_id: "weibull", extras: { gamma: 10 } }), false);
-  assert.equal(lifeScaleExact({ distribution_id: "weibull", extras: { hr: 1.5 } }), true);
+test("any distribution's life can be scaled but the Beta's, which runs from 0 to 1", () => {
+  for (const id of ["weibull", "exponential", "lognormal", "gamma"]) assert.equal(canScaleLife({ distribution_id: id }), true, id);
+  assert.equal(canScaleLife({ distribution_id: "weibull", extras: { gamma: 10 } }), true);
+  assert.equal(canScaleLife({ distribution_id: "beta" }), false);
 });
 
 test("the form's number becomes the request, or says what to do", () => {
   assert.deepEqual(adjustRequest("hr", "1.5"), { hazardRatio: 1.5 });
   assert.deepEqual(adjustRequest("life", "0.667"), { lifeScale: 0.667 });
+  assert.deepEqual(adjustRequest("life", "8"), { lifeScale: 8 });
   assert.match(adjustRequest("hr", "").error, /Enter a hazard ratio/);
+  assert.equal(adjustRequest("life", "").waiting, true); // nothing typed yet isn't a mistake
   assert.match(adjustRequest("hr", "0").error, /above 0/);
   assert.match(adjustRequest("hr", "5000").error, /between/);
+  assert.match(adjustRequest("life", "twice").error, /number above 0/);
+});
+
+test("the rate doubling every 10 °C, from 55 °C to 25 °C, is a factor of 8, and says so", () => {
+  const got = adjustRequest("temperature", { tested: "55", used: "25", times: "2", step: "10" });
+  assert.ok(Math.abs(got.lifeScale - 8) < 1e-12);
+  assert.equal(got.reason, "Rate doubles every 10 °C, from 55 °C to 25 °C");
+  const other = adjustRequest("temperature", { tested: "60", used: "20", times: "2.5", step: "10" });
+  assert.ok(Math.abs(other.lifeScale - 2.5 ** 4) < 1e-9);
+  assert.equal(other.reason, "Rate multiplies by 2.5 every 10 °C, from 60 °C to 20 °C");
+  // Used hotter than it was tested: it lasts less long.
+  assert.equal(adjustRequest("temperature", { tested: "20", used: "30", times: "2", step: "10" }).lifeScale, 0.5);
+  assert.equal(adjustRequest("temperature", { tested: "55", used: "", times: "2", step: "10" }).waiting, true);
+  assert.match(adjustRequest("temperature", { tested: "55", used: "25", times: "1", step: "10" }).error, /above 1/);
+  assert.match(adjustRequest("temperature", { tested: "55", used: "25", times: "2", step: "0" }).error, /above 0 °C/);
+  assert.match(adjustRequest("temperature", { tested: "155", used: "25", times: "2", step: "10" }).error, /outside/);
+});
+
+test("a life factor in words, and what its bounds hold fixed", () => {
+  assert.equal(scaleWords(8, "Days"), "Every life is 8 times as long here. 1 day in the original is 8 days here.");
+  assert.equal(scaleWords(0.5, ""), "Every life is 0.5 times as long here.");
+  assert.match(boundsWords({ total_life_scale: 8, before: {}, after: {} })[0], /factor taken as known/);
 });
 
 test("the hand check's before and after: B10 324.6 h to 265.0 h", () => {
@@ -45,5 +67,10 @@ test("the hand check's before and after: B10 324.6 h to 265.0 h", () => {
 test("an adjusted model names its original", () => {
   assert.equal(adjustedLine({}), null);
   assert.deepEqual(adjustedLine({ adjusted: { from_model_id: "m1", from_name: "Pump", hazard_ratio: 1.5 } }),
-                   { from: "m1", name: "Pump", ratio: "1.5" });
+                   { from: "m1", name: "Pump", how: "1.5 times its hazard at every age", reason: null });
+  const scaled = { from_model_id: "m1", from_name: "Cassettes", life_scale: 8, total_life_scale: 8, hazard_ratio: 0.0008, reason: "Rate doubles every 10 °C" };
+  assert.deepEqual(adjustedLine({ adjusted: scaled }),
+                   { from: "m1", name: "Cassettes", how: "lasts 8 times as long", reason: "Rate doubles every 10 °C" });
+  // One saved as a life scale before it was one: the ratio it was made with.
+  assert.equal(adjustedLine({ adjusted: { ...scaled, total_life_scale: undefined, hazard_ratio: 2.25 } }).how, "2.25 times its hazard at every age");
 });

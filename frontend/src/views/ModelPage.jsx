@@ -96,7 +96,7 @@ export default function ModelPage() {
   };
 
   // A competing-risks fit (#177) is refitted from the wizard, not edited here.
-  // One adjusted for conditions is another model's fit with a hazard ratio: refit the original instead.
+  // One adjusted for conditions is another model's fit with a factor on it: refit the original instead.
   const canEdit = model && !model.read_only && model.dataset_id && model.kind !== "competing_risks" && !model.spec?.adjusted;
   const canAdjust = !!model && adjustableWhy(model) == null;
   const adjusted = adjustedLine(model?.results);
@@ -151,7 +151,7 @@ export default function ModelPage() {
           {adjusted && (
             <p className="mf-notice adj-from">
               Adjusted for conditions from <Link to={`/models/m/${adjusted.from}`}>{adjusted.name}</Link>:
-              {" "}{adjusted.ratio} times its hazard at every age, the same shape.
+              {" "}{adjusted.how}, the same shape.{adjusted.reason ? ` ${adjusted.reason}.` : ""}
             </p>
           )}
           {error && <Callout tone="danger">{error}</Callout>}

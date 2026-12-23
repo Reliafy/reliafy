@@ -279,15 +279,17 @@ def adjust_model(
     hazard_ratio: float | None = Body(default=None),
     life_scale: float | None = Body(default=None),
     name: str | None = Body(default=None),
+    reason: str | None = Body(default=None),
     save: bool = Body(default=False),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
     """Adjust for conditions: the model with a known hazard ratio (``hazard_ratio`` times the hazard at
-    every age, the same shape), or the ratio that makes it last ``life_scale`` times as long (a Weibull or
-    an exponential only). Without ``save``: what it does, B10 and mean life before and after, nothing
-    saved. With ``save``: a new model (``name``, default "<name> (×1.5 hazard)") that records this one
-    and the ratio; this one is unchanged. Counts against the model cap."""
+    every age, the same shape), or with every life ``life_scale`` times as long (an assumed acceleration
+    factor: 8, and its bounds are 8 times this one's). Without ``save``: what it does, B10 and mean life
+    before and after, nothing saved. With ``save``: a new model (``name``, default "<name> (×1.5 hazard)" or
+    "<name> (life ×8)") that records this one, the factor and its ``reason``; this one is unchanged. Counts
+    against the model cap."""
     from backend.services import model_adjust
 
     model, _ = access_service.fetch_readable(session, "models", Model, model_id, ctx)
@@ -299,7 +301,8 @@ def adjust_model(
         denied = _creation_denied(session, ctx, "models")
         if denied is not None:
             return denied
-        doc = model_adjust.adjust(session, model, ctx.read_owners, ctx.write_owner, hazard_ratio, life_scale, name)
+        doc = model_adjust.adjust(session, model, ctx.read_owners, ctx.write_owner, hazard_ratio, life_scale, name,
+                                  reason)
         access_service.stamp_editor(session, "models", doc.id, ctx)
     except (model_adjust.AdjustError, FitError) as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})

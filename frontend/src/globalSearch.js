@@ -88,7 +88,7 @@ export const SYNONYMS = {
   "/models": ["all models", "fit"],
   "/models/life": ["non-repairable models", "life models", "weibull", "fit a distribution", "b10", "b-life",
     "lognormal", "exponential", "best fit", "kaplan-meier", "survival curve", "regression", "covariates", "cox", "proportional hazards",
-    "competing risks", "stress-strength", "adjust for conditions", "time to failure", "warranty"],
+    "competing risks", "stress-strength", "adjust for conditions", "acceleration factor", "shelf life", "accelerated ageing", "accelerated aging", "q10", "time to failure", "warranty"],
   "/models/recurrent": ["repairable models", "recurrent", "crow-amsaa", "reliability growth", "mcf", "repeat failures",
     "success/fail trials", "go/no-go trials", "trials", "lloyd-lipow", "growth plan", "duane",
     "mtbf", "mean time between failures", "failure rate", "keeps failing", "failure log", "breakdowns"],

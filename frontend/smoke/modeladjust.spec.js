@@ -39,10 +39,20 @@ for (const width of [1440, 400]) {
     await expect(table).toContainText("265 hours");
     await expect(panel).toContainText("No confidence bounds"); // from parameters: nothing to base them on
     await expect(panel).toContainText("the shape stays the same");
-    // By how long it lasts: a Weibull's life scale is exact.
-    await panel.getByRole("radio", { name: "By how long it lasts" }).click();
-    await expect(panel).toContainText(/hazard ratio of 2\.2/);
-    await panel.getByRole("radio", { name: "By hazard ratio" }).click();
+    // How long it lasts: every life is that many times as long.
+    await panel.getByRole("radio", { name: "How long it lasts" }).click();
+    await panel.getByLabel("How many times as long it lasts").fill("2");
+    await expect(panel).toContainText("1 hour in the original is 2 hours here");
+    await expect(table).toContainText("649 hours");
+    // By the temperatures of an ageing test: the rate doubling every 10 °C, 55 °C to 25 °C, is 8 times.
+    await panel.getByRole("radio", { name: "Temperature" }).click();
+    await panel.getByLabel("Tested at").fill("55");
+    await panel.getByLabel("Used at").fill("25");
+    await expect(panel).toContainText("Every life is 8 times as long here");
+    await expect(table).toContainText("2,600 hours");
+    await shot(page, `adjust-model-temperature-${width}`);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await panel.getByRole("radio", { name: "Hazard ratio" }).click();
     await expect(table).toContainText("265 hours");
     await shot(page, `adjust-model-page-${width}`);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
@@ -52,6 +62,29 @@ for (const width of [1440, 400]) {
     await expect(page.getByRole("link", { name })).toBeVisible();
     await expect(page.locator("h1")).toContainText(`${name} (×1.5 hazard)`);
     await expectHealthy(page, problems, { label: "Adjusted model page" });
+  });
+
+  test(`a model carried from an ageing test's temperature to the one in use says its factor (${width} px)`, async ({ page, request, problems }) => {
+    const made = await postOk(request, "/api/models/from-params", {
+      name: `Seal ${Date.now()}`, distribution: "weibull", unit: "days", params: [{ name: "alpha", value: 100 }, { name: "beta", value: 2 }],
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, `/models/m/${made.id}?adjust=1`);
+    const panel = page.locator(".adj");
+    await panel.getByRole("radio", { name: "Temperature" }).click();
+    await panel.getByLabel("Tested at").fill("55");
+    await expect(panel.locator(".field-error")).toHaveCount(0); // half filled in isn't a mistake
+    await panel.getByLabel("Used at").fill("25");
+    await expect(panel).toContainText("Every life is 8 times as long here");
+    await panel.getByRole("button", { name: "Save the adjusted model" }).click();
+    await expect(page.locator("h1")).toContainText("(life ×8)");
+    await expect(page.locator("body")).toContainText("lasts 8 times as long, the same shape. Rate doubles every 10 °C, from 55 °C to 25 °C.");
+    await page.getByRole("tab", { name: "Model characteristics" }).click();
+    const card = page.locator(".model-chars-card", { hasText: "Life factor" });
+    await expect(card).toContainText("800");
+    await expect(card).toContainText("×8, assumed");
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await expectHealthy(page, problems, { label: "Model scaled by temperature" });
   });
 
   test(`a position's model adjusted in the Explorer's table pane (${width} px)`, async ({ page, request, problems }) => {

@@ -13,7 +13,7 @@ import Panel from "../Panel.jsx";
 import { getDataset } from "../../api.js";
 import { formatCount, formatNumber, formatPercent } from "../../format.js";
 import { bestFitSentence, compareRows } from "../../lifeResults.js";
-import { dataWords, intervalLevel, ratioSign } from "../../modelFrame.js";
+import { dataWords, intervalLevel, lifeFactorFact, ratioSign } from "../../modelFrame.js";
 import { ciPct, levelPct } from "../../levels.js";
 import { failedValues } from "../../datasetReading.js";
 import { unitInText } from "../unitText.js";
@@ -276,6 +276,7 @@ function Parameters({ result }) {
     );
   }
   const lv = intervalLevel(result);
+  const factor = lifeFactorFact(result);
   // A regression's standard errors and Wald p-values, where the fit gives them.
   const showSe = !lv.credible && [...params, ...coefs].some((p) => p.se != null);
   const showP = coefs.some((c) => c.p != null);
@@ -301,6 +302,9 @@ function Parameters({ result }) {
             const v = extraParamView(p.name, p.value, result.unit, (x) => formatNumber(x, { sig: 4 }), p.ci);
             return <tr key={p.name}><td>{v.label}</td><td className="mf-num">{v.value}</td>{se(p)}<td className="mf-num">{v.ci || "—"}</td>{pCell(null)}</tr>;
           })}
+          {factor && (
+            <tr><td>{factor.label}</td><td className="mf-num">{factor.value}</td>{se({})}<td className="mf-num">—</td>{pCell(null)}</tr>
+          )}
           {coefs.map((c) => (
             <tr key={`c-${c.name}`}>
               <td>{c.name}{c.covariate_unit ? <span className="text-muted sm"> (per {c.covariate_unit})</span> : null}</td>

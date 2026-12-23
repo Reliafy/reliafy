@@ -576,3 +576,11 @@ export function pmfFromCurves(curves) {
   }
   return out;
 }
+
+// The Parameters card's row for a model whose life was scaled for its conditions (modelAdjust.js): "Life
+// factor ×8, assumed", and where the factor comes from. On a shared page and in a report too.
+export function lifeFactorFact(results) {
+  const a = results?.adjusted;
+  if (a?.total_life_scale == null) return null;
+  return { key: "life-factor", label: "Life factor", value: `×${formatNumber(a.total_life_scale, { sig: 4 })}, assumed`, bound: a.reason || null };
+}
