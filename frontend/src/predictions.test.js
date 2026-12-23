@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   predictionAsModel,
-  csvFileName, factorsText, fmtHours, fmtPerHour, fmtPerMillion, fmtReliability, lineFromServer, linesCsv,
+  factorsText, fmtHours, fmtPerHour, fmtPerMillion, fmtReliability, lineFromServer, linesCsv,
   linesForServer, linesFromSaved, linesProblem, newPredictionPath, paretoBars, parsePartsList, predictionPath,
   partTypeMode, summaryText,
 } from "./predictions.js";
@@ -147,8 +147,6 @@ test("the CSV of the lines", () => {
   assert.equal(rows[0].split(",")[0], "Part");
   assert.equal(rows[1], "D1,D-1,Power,2,Diode,r1,0.0038,6,1,0.0456,4.56e-8,1");
   assert.equal(rows[2], "Motor,,,4,,,,,,,,");
-  assert.equal(csvFileName("Pump skid"), "pump-skid-parts-count.csv");
-  assert.equal(csvFileName(""), "prediction-parts-count.csv");
 });
 
 test("the factors in words name what a parts-count rate holds at the handbook's defaults", () => {

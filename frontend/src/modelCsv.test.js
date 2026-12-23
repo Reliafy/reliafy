@@ -23,8 +23,9 @@ test("the curve has time, every function and the bounds, units and confidence in
     "Hazard rate h(t) (per hour)", "Cumulative hazard H(t)", "Density f(t) (per hour)",
     "Reliability R(t) (0 to 1), 90% lower bound",
   ]);
-  // Full precision: the model's numbers, not the 4 figures on screen.
-  assert.deepEqual(rows[2], [100, 0.951229424500714, 0.048770575499286, 0.001, 0.05, 0.00095, 0.93]);
+  // Rounded as every CSV is: 4 significant figures, and 6 for a time.
+  assert.deepEqual(rows[2], [100, 0.9512, 0.04877, 0.001, 0.05, 0.00095, 0.93]);
+  assert.equal(curveCsvRows({ series: [{ label: "M", curve: { x: [104250.33333], sf: [0.5] } }], unit: "" })[1][0], 104250);
   assert.equal(rows.length, 4);
 });
 
@@ -59,7 +60,7 @@ test("B-lives carry the estimate and the one-sided lower bound at the level", ()
   });
   assert.deepEqual(rows, [
     ["B-life", "Fraction failed (0 to 1)", "Estimate (hours)", "Lower bound (hours), 90% one-sided"],
-    ["B10", 0.1, 1234.5678912, 1000.123],
+    ["B10", 0.1, 1235, 1000],
     ["B50", 0.5, 5000, ""],
   ]);
   const insp = bLivesCsvRows({ rows: [{ label: "B10", p: 0.1, between: [10, 20] }], unit: "days", level: 90 });
@@ -74,7 +75,7 @@ test("parameters say the interval's level and that it is two-sided", () => {
     ciLabel: "90%",
   });
   assert.deepEqual(rows[0], ["Parameter", "Name", "Value", "90% two-sided, lower", "90% two-sided, upper"]);
-  assert.deepEqual(rows[1], ["Scale α (hours)", "alpha", 1500.123456789, 1200.5, 1800.25]);
+  assert.deepEqual(rows[1], ["Scale α (hours)", "alpha", 1500, 1201, 1800]);
   assert.deepEqual(rows[2], ["Shape β", "beta", 1.8, "", ""]);
   assert.equal(paramsCsvRows({ params: [{ name: "a", value: 1, ci: [0, 2] }], ciLabel: "90% credible" })[0][3],
     "90% credible two-sided, lower");
@@ -84,6 +85,9 @@ test("parameters say the interval's level and that it is two-sided", () => {
 test("file names drop characters a file can't hold", () => {
   assert.equal(csvFileName('Pumps / "A"', "B-lives"), "Pumps A B-lives.csv");
   assert.equal(csvFileName("", ""), "download.csv");
+  // What's in it isn't said twice, and another kind of file is named the same way.
+  assert.equal(csvFileName("Pump forecast", "forecast"), "Pump forecast.csv");
+  assert.equal(csvFileName("Pump life", "probability plot", "png"), "Pump life probability plot.png");
 });
 
 test("each combination's own band fills its rows", () => {

@@ -21,7 +21,7 @@ import FleetSparesCard from "../components/FleetSparesCard.jsx";
 import Plot from "../components/Plot.jsx";
 import { ACCENT, INK } from "../plotTheme.js";
 import { costLabel, formatCost, workspaceCurrency } from "../money.js";
-import { downloadCsv } from "../csv.js";
+import { csvFileName, downloadCsv } from "../csv.js";
 import { unitInText } from "../components/unitText.js";
 import { VIEWS, fromParam, parseAges, viewOf, whenNext, whenText } from "../sparesForecast.js";
 import {
@@ -643,7 +643,7 @@ function ByPeriodRecords({ out, money, hoursView = false }) {
       <div className="ft-period-actions actions items-baseline justify-between">
         {!all.length && use.length > 0 && <span className="text-muted sm">{use[0].label.split(/[,:]/)[0]} from {(out.use_basis || []).map((t) => t.replace(/^\S+ from /, "")).slice(0, 2).join("; ")}.</span>}
         {all.length > 0 && <span className="text-muted sm">{all.length > cols.length ? `Hours for the first ${cols.length} of ${all.length} positions with hours of their own; all are in the CSV. ` : ""}Operating hours from {all[0].key === "own" ? "this position's" : "each position's"} operating plan or hours counter.</span>}
-        <button type="button" className="secondary sm" onClick={() => downloadCsv(byPeriodCsv(out), `forecast-by-${word}.csv`)}>Export CSV</button>
+        <button type="button" className="secondary sm" onClick={() => downloadCsv(byPeriodCsv(out), csvFileName("Forecast", `by ${word}`))}>Export CSV</button>
       </div>
       <ScrollCue className="maint-scroll ft-scroll">
         <table className="table">
@@ -979,7 +979,7 @@ function SentenceTool({ view }) {
           <CardHeader title={view.title}
                       subtitle={stale ? "Inputs changed: Calculate again to update this answer."
                         : `${formatCount(out.units)} ${out.units === 1 ? "unit" : "units"} · ${windowWords(out)}`}
-                      actions={<button type="button" className="secondary sm" onClick={() => downloadCsv(csvOf(out, view.value), `${view.title.toLowerCase().replace(/ /g, "-")}.csv`)}>Export CSV</button>} />
+                      actions={<button type="button" className="secondary sm" onClick={() => downloadCsv(csvOf(out, view.value), csvFileName(view.title))}>Export CSV</button>} />
           <Answer out={out} view={view.value} money={money} />
           <WhatIf out={out} view={view.value} money={money} />
           <Lines out={out} view={view.value} money={money} />

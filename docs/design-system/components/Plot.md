@@ -17,6 +17,7 @@ Every chart is one image to a screen reader, named by `Plot.jsx`: `label`, else 
 - A download icon with PNG, SVG (and CSV when given), over the chart's top right corner. With a mouse the icon alone shows until the pointer is on the chart or the keyboard reaches the buttons; on a touch screen they always show, icon first.
 - When legend text reaches that corner, or on a narrow or touch screen, they take a slim row of their own above the chart; the chart gives up that height, so the frame is no taller.
 - The saved image is on white, 1000 px wide, titled with the chart's name, and its `caption` under the title: a probability plot carries its parameters, B10 life, data, fit method and where its points sit, so it can go straight into a report.
+- Every downloaded file, CSV or picture, is named one way (`csvFileName` in `src/csv.js`): what it's of, then what it is, in plain words: "Pump life probability plot.png", "Pump life parameters.csv". A chart's `download` name splits at its last " — ". The generated Python script is the exception: its name must be importable.
 - The drawn fault tree isn't a chart, but it takes the same icon and quiet PNG and SVG buttons, always shown, at the right of its tools. Its picture is built from the tree's own layout (`faultTreePicture.js`).
 - A block diagram's picture (⋯ › Download picture) is read off the canvas as drawn and saved the same way (`diagramPicture.js`): the diagram's name, its kind and unit above it, and its outlines dark enough to print.
 

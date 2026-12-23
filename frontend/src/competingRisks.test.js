@@ -158,6 +158,8 @@ test("the failure-mode curves download as a table that names its band", () => {
   assert.equal(rows[0].at(-3), "Any mode: chance of failing");
   assert.equal(rows.length, 1 + 5);
   assert.deepEqual(rows[3], [1000, 0.1, 0.05, 0.2, 0.1, 0.05, 0.2, 0.2, 0.1, 0.3]);
+  const noisy = incidenceCsv({ causes: [], curves: { x: [104250.5], all: [0.30000000000000004] } });
+  assert.deepEqual(noisy[1], [104251, 0.3, "", ""]);
 });
 
 test("B10 from any mode and from each, as the Calculator reads them", () => {

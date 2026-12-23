@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getForecastDetails } from "../api.js";
 import { promptGroups } from "../failureCosts.js";
+import { csvFileName } from "../csv.js";
 import { formatChance, formatCount } from "../format.js";
 import {
   BASES, CAL_HORIZONS, HOURS_HORIZONS, bars, columns, detailsCsv, detailsQuery, emptyColumns, everyFor, groupsFor, horizonText,
@@ -145,7 +146,7 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
   const leftCount = d ? (d.not_placed || []).length + (d.not_forecast || []).length : 0;
   const shownBasis = basis || d?.basis || "calendar";
   const what = subject.kind === "task" ? "this task" : subject.kind === "package" ? "this package" : `${name || "here"} and everything inside it`;
-  const csvName = `forecast-${(subject.name || name || "here").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`;
+  const csvName = csvFileName(subject.name || name, "forecast");
 
   return (
     <section className="fc-view fcd" aria-label="Forecast" aria-busy={busy || undefined}>

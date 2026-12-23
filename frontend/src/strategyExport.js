@@ -1,6 +1,7 @@
 // Strategy results: the 90% interval on the optimum in words (gap 1.5) and what their CSV downloads hold
 // (gap 3.4). The replacement's CSV is the cost-rate curve the chart draws; the failure-finding answer has no
 // chart, so its CSV is its labelled figures.
+import { csvTime, csvValue } from "./csv.js";
 import { formatBound, formatNumber, formatPercent, formatRange, formatWithUnit } from "./format.js";
 import { LEVEL_TEXT } from "./levels.js";
 import { formatCostRate } from "./money.js";
@@ -43,7 +44,9 @@ export function currentInterval(current, unit = "", currency = undefined) {
   return { stat, row: { label: `Cost rate now, at ${planned}`, value: formatCostRate(current.cost_rate, currency, unit, { sig: 4 }) } };
 }
 
-const n = (v) => (v == null || !Number.isFinite(Number(v)) ? "" : Number(v));
+// What was entered (a target, a duration) goes as it is; what was worked out is rounded (csvValue).
+const typed = (v) => (v == null || !Number.isFinite(Number(v)) ? "" : Number(v));
+const n = (v) => csvValue(typed(v));
 
 // Optimal replacement: the curve drawn, age by age, with run to failure beside it.
 export function replacementCsvRows(result) {
@@ -51,7 +54,7 @@ export function replacementCsvRows(result) {
   const t = result?.curve?.t || [];
   const rate = result?.curve?.cost_rate || [];
   return [[`replacement_age${unit}`, "age_replacement_cost_rate", "run_to_failure_cost_rate"],
-    ...t.map((x, i) => [n(x), n(rate[i]), n(result.run_to_failure_cost_rate)])];
+    ...t.map((x, i) => [csvTime(x), n(rate[i]), n(result.run_to_failure_cost_rate)])];
 }
 
 // Failure finding: its figures as quantity, value, unit (an interval's ends on rows of their own).
@@ -59,14 +62,14 @@ export function ffiCsvRows(result) {
   const unit = result?.unit || "";
   const ci = result?.interval_ci;
   const rows = [["quantity", "value", "unit"],
-    ["target_availability", n(result.target_availability), ""],
+    ["target_availability", typed(result.target_availability), ""],
     ["test_interval", n(result.interval), unit]];
   if (ci) {
     rows.push(["test_interval_lower_90_two_sided", n(ci.lower), unit], ["test_interval_upper_90_two_sided", n(ci.upper), unit]);
   }
   rows.push(["mttf", n(result.mttf), unit], ["renewed_at_test", result.renewed_at_test ? "yes" : "no", ""]);
-  if (result.test_duration) rows.push(["test_duration", n(result.test_duration), unit]);
-  if (result.other_interval != null) rows.push(["other_interval", n(result.other_interval), unit]);
+  if (result.test_duration) rows.push(["test_duration", typed(result.test_duration), unit]);
+  if (result.other_interval != null) rows.push(["other_interval", typed(result.other_interval), unit]);
   rows.push(["constant_rate_shortcut", n(result.shortcut_interval), unit]);
   if (result.tests_cost_per_year != null) rows.push(["tests_cost_per_year", n(result.tests_cost_per_year), ""]);
   return rows;

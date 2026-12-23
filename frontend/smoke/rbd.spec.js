@@ -854,7 +854,7 @@ test("a diagram of one-shot blocks: no time asked, a target typed as 98", async 
   await page.getByRole("tab", { name: "Fault tree" }).click();
   const tree = page.locator(".rbd-fault-tree");
   await expect(tree).toContainText("Added up, the cut sets come to 0.15; the top event is 0.145.");
-  for (const [button, file] of [[/fault tree as PNG$/, /fault-tree\.png$/], [/fault tree as SVG$/, /fault-tree\.svg$/], [/cut sets as CSV$/, /cut sets\.csv$/]]) {
+  for (const [button, file] of [[/fault tree as PNG$/, /fault tree\.png$/], [/fault tree as SVG$/, /fault tree\.svg$/], [/cut sets as CSV$/, /cut sets\.csv$/]]) {
     const [saved] = await Promise.all([page.waitForEvent("download"), tree.getByRole("button", { name: button }).click()]);
     expect(saved.suggestedFilename()).toMatch(file);
   }

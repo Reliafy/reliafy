@@ -2,6 +2,7 @@ import { useState } from "react";
 import Plot from "./Plot.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
+import { csvFileName } from "../csv.js";
 import { formatNumber, formatPercent } from "../format.js";
 import { ACCENT, REFERENCE } from "../plotTheme.js";
 import { unitInText } from "./unitText.js";
@@ -85,8 +86,7 @@ export default function CalendarReplacementResult({ result, wt, actions = null, 
       <div className="rs-actions">
         {actions}
         <button type="button" className="secondary"
-                onClick={() => saveText(calendarCsv(result),
-                  `${String(name || "Shutdown calendar").replace(/[^\w\- ]+/g, "").trim() || "shutdown-calendar"}.csv`)}>
+                onClick={() => saveText(calendarCsv(result), csvFileName(name || "Shutdown calendar", "replacement by calendar"))}>
           Export CSV
         </button>
       </div>
