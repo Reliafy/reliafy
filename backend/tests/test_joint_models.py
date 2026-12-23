@@ -9,6 +9,7 @@ value (and a covariate), so the fit should recover the parameters.
 """
 
 import json
+import time
 
 import matplotlib
 
@@ -139,12 +140,22 @@ def test_each_running_units_chance_carries_its_90_percent_upper_bound(fitted):
             assert u["median_lower"] <= u["median_remaining"] + 1e-9
 
 
-def test_risk_bounds_stop_at_their_time_budget(fitted):
+def test_risk_bounds_stop_at_their_time_budget(fitted, monkeypatch):
     model, units = fitted["model"], fitted["out"]["units"]
     h = fitted["out"]["results"]["horizons"]["values"]
     rows, notes = joint.risk_table(model, units, h, bounds_seconds=-1.0)
     assert rows and not any(u.get("risk_upper") for u in rows)
     assert any("90% bounds" in n for n in notes)
+    # What time there is goes to the units most likely to fail: the bounds run from the top down.
+    monkeypatch.setattr(joint, "risk_upper", lambda pred, h: time.sleep(0.05) or [1.0] * len(h))
+    monkeypatch.setattr(joint, "median_left_lower", lambda pred: None)
+    rows, notes = joint.risk_table(model, units, h, bounds_seconds=0.12)
+    has = [bool(u.get("risk_upper")) for u in rows]
+    assert has[0] and not has[-1] and has == sorted(has, reverse=True)
+    assert any("most likely to fail" in n for n in notes)
+    own = joint.risk_over(model, units, rows[::-1], [90.0], bounds_seconds=0.12)
+    has = [bool(u["risk_upper"]) for u in own]
+    assert has[0] and not has[-1] and has == sorted(has, reverse=True)
     # The whole table has a budget too: past it, the rest are left to the unit view.
     rows, notes = joint.risk_table(model, units, h, risk_seconds=-1.0)
     assert rows == [] and any("would take too long" in n for n in notes)

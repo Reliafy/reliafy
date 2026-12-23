@@ -1064,11 +1064,12 @@ def risk_table(model, inputs: dict, h: list[float], limit: int = MAX_RISK_UNITS,
     """The running units' risk, highest first over the middle horizon. Each
     row has the 90% one-sided upper bound on each chance (``risk_upper``) and
     lower bound on its median life left (``median_lower``, ``life_level``),
-    worked out for as many units as ``bounds_seconds`` allows."""
+    worked out from the unit most likely to fail down, for as many as
+    ``bounds_seconds`` allows."""
     import time
 
-    rows, notes = [], []
-    started, cut = time.monotonic(), False
+    rows, notes, preds = [], [], {}
+    started = time.monotonic()
     for k, (uid, inp) in enumerate(inputs.items()):
         if k >= limit:
             notes.append(f"Risk is listed for the first {limit} running units; open any other in the unit view.")
@@ -1083,29 +1084,32 @@ def risk_table(model, inputs: dict, h: list[float], limit: int = MAX_RISK_UNITS,
         except FitError as exc:
             notes.append(f"Unit {uid}: {exc}")
             continue
-        if time.monotonic() - started <= bounds_seconds:
-            row["risk_upper"] = risk_upper(pred, h)
-            row["median_lower"] = median_left_lower(pred)
-            row["life_level"] = 1 - LIFE_ALPHA
-        elif not cut:
-            cut = True
-            notes.append("The 90% bounds are worked out for the units listed first; open any other in the unit "
-                         "view for its own.")
+        preds[uid] = pred
         last = (inp.get("markers") or [None])[-1]
         rows.append({"id": uid, "age": inp.get("age"), "covariates": inp.get("covariates") or {},
                      "n_readings": len(inp.get("markers") or []), "last_reading": last, **row})
     mid = 1 if len(h) > 1 else 0
     rows.sort(key=lambda r: -(r["risk"][mid] if r["risk"][mid] is not None else -1))
+    began = time.monotonic()
+    for row in rows:
+        if time.monotonic() - began > bounds_seconds:
+            notes.append("The 90% bounds are worked out for the units most likely to fail; open any other in the "
+                         "unit view for its own.")
+            break
+        row["risk_upper"] = risk_upper(preds[row["id"]], h)
+        row["median_lower"] = median_left_lower(preds[row["id"]])
+        row["life_level"] = 1 - LIFE_ALPHA
     return rows, notes
 
 
 def risk_over(model, inputs: dict, rows: list[dict], h: list[float],
               bounds_seconds: float = BOUNDS_SECONDS) -> list[dict]:
     """The saved risk ``rows`` over other horizons ``h``, highest first over the first: only the chances and
-    their bounds are worked out again, as the median life left doesn't depend on how far ahead one looks."""
+    their bounds are worked out again, as the median life left doesn't depend on how far ahead one looks. The
+    bounds are worked out from the highest chance down, for as many as ``bounds_seconds`` allows."""
     import time
 
-    started, out = time.monotonic(), []
+    out, preds = [], {}
     for row in rows:
         inp = inputs.get(str(row["id"]))
         if inp is None:
@@ -1116,10 +1120,15 @@ def risk_over(model, inputs: dict, rows: list[dict], h: list[float],
                 sf = np.ravel(np.asarray(pred.sf(pred.age + np.asarray(h, dtype=float)), dtype=float))
         except (FitError, np.linalg.LinAlgError, ArithmeticError):
             continue
-        within = time.monotonic() - started <= bounds_seconds
-        out.append({**row, "survival": [_f(v) for v in sf], "risk": [_f(1 - v) for v in sf],
-                    "risk_upper": risk_upper(pred, h) if within else None})
-    return sorted(out, key=lambda r: -(r["risk"][0] if r["risk"][0] is not None else -1))
+        preds[row["id"]] = pred
+        out.append({**row, "survival": [_f(v) for v in sf], "risk": [_f(1 - v) for v in sf], "risk_upper": None})
+    out.sort(key=lambda r: -(r["risk"][0] if r["risk"][0] is not None else -1))
+    began = time.monotonic()
+    for row in out:
+        if time.monotonic() - began > bounds_seconds:
+            break
+        row["risk_upper"] = risk_upper(preds[row["id"]], h)
+    return out
 
 
 def results_payload(model, items: list[dict], covariates: list[str], *, path_model: str, unit: str,
