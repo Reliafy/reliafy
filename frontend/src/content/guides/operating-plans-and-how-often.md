@@ -2,7 +2,7 @@
 title: "Say how equipment runs, so tasks by hours land on dates (Explorer › Operations)"
 task: "How do I tell Reliafy when a pump or a vehicle runs, so a task every 2,000 running hours, a pattern like the first Saturday of the month, or a task at the next shutdown falls due on the right date, in my time zone?"
 category: "Maintenance strategy"
-prerequisites: "A position in your asset tree with a task on it. An hours counter helps, but isn't needed."
+prerequisites: "A position in your asset tree with a task on it. Tasks counted in hours also need an hours counter there or above; forecasts and a part's life don't."
 order: 29
 # Reliafy Maintenance is operators-only for now: this guide is linked from the
 # Operations pane itself and stays out of the index until Maintenance opens.
@@ -80,7 +80,10 @@ Under **It runs**, pick the kind that fits how the position really works:
 
 Under the controls, **Reads as** says what you have entered in words, so a
 mistake (a stop time typed as a start) shows before you save. Beside it are
-the hours in a typical week and a strip of the next two weeks, one bar a day.
+the hours in a typical week, the hours each month for the year (this month whole,
+the days gone included) and a strip of two weeks, one bar a day. The strip opens on
+the first of any runs you've listed; **‹** and **›** beside it step two weeks at a
+time.
 
 Two optional parts:
 
@@ -138,7 +141,9 @@ reaches the next multiple. The hours counter it uses is the position's own,
 else the nearest one on a position above it, the same counter the item's age
 comes from: a seal with no meter of its own counts its pump's hours. When the
 counter is on a position above, the line says so (*counted on BP-2 hours (on
-Booster pump BP-2)*).
+Booster pump BP-2)*). With no hours counter on it or above it, the task has no
+due date: **Add an hours counter…** in the task's details, or straight after
+you add the task, puts one there with its first reading.
 
 1. If the position has an hours counter with a reading, it starts from the
    latest reading and goes forward through the plan.

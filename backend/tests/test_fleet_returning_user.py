@@ -203,6 +203,26 @@ def test_the_list_shows_the_last_figure_without_working_it_out(client, monkeypat
     assert fid not in calls
 
 
+def test_a_figure_just_worked_out_stays_in_the_list(client):
+    """Saving the spares, or a new name, leaves the expected failures as they were: the list still has them."""
+    client.act_as(A)
+    model, fid, before = _bearings(client)
+    row = lambda: next(f for f in client.get("/api/fleet/fleets").json()["fleets"] if f["id"] == fid)  # noqa: E731
+    saved = client.get(f"/api/fleet/fleets/{fid}").json()
+    spares = {**saved["settings"], "spares": {"lead_time": 1, "service_level": 0.95}}
+    r = client.put(f"/api/fleet/fleets/{fid}/items", json={"settings": spares, "items": saved["items"]})
+    assert r.status_code == 200 and r.json()["forecast"]["spares"]["status"] == "ok"
+    assert row()["forecast_status"] == "ok" and row()["expected"] == pytest.approx(before)
+    assert client.db.fleet_forecasts.count_documents({"fleet_id": fid}) == 1  # the same figure isn't logged twice
+    assert client.patch(f"/api/fleet/fleets/{fid}", json={"name": "Bearings, renamed"}).status_code == 200
+    assert row()["forecast_status"] == "ok" and row()["name"] == "Bearings, renamed"
+
+    # A name changed while the figure was already out of date doesn't bring it back.
+    client.db.fleets.update_one({"_id": fid}, {"$set": {"updated_at": datetime.now(timezone.utc) + timedelta(seconds=5)}})
+    assert client.patch(f"/api/fleet/fleets/{fid}", json={"name": "Bearings again"}).status_code == 200
+    assert row()["forecast_status"] == "pending"
+
+
 def test_the_list_says_when_the_model_is_gone(client):
     client.act_as(A)
     model, fid, _before = _bearings(client)

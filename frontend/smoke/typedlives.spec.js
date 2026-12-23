@@ -106,7 +106,7 @@ test("an exponential from failures in a total running time has its bounds, and a
   await expect(page.getByTestId("prediction-field").getByRole("table")).toContainText("1,209");
   for (const width of [400, 1440]) {
     await page.setViewportSize({ width, height: 860 });
-    expect(await sidewaysPx(page)).toBeLessThanOrEqual(width);
+    await expect.poll(() => sidewaysPx(page)).toBeLessThanOrEqual(width); // once the charts have drawn at the new width
   }
   await expectHealthy(page, problems, { label: "Prediction beside the field", chart: true });
   // Back through the menu, without the address: still there. Then the counts become a model without typing them again.

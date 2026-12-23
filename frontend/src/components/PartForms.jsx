@@ -19,10 +19,10 @@ import { workspaceCurrency } from "../money.js";
 // `place` {positions: [{id, name, depth}], positionId}: the form also asks which position the
 // part goes "On" (a branch's positions; default positionId) and how many, and puts the new part on
 // that position's parts list as a component. onDone gets the part, with `on` (the position id) when
-// placed.
-export function NewPartModal({ kinds = {}, onClose, onDone, place = null }) {
+// placed. `start` {part_number, name}: what's known of it already (a spare typed on a task).
+export function NewPartModal({ kinds = {}, onClose, onDone, place = null, start = null }) {
   const [f, setF] = useState({ part_number: "", name: "", manufacturer: "", unit_cost: "", item_class_id: null,
-    manufacturer_id: null });
+    manufacturer_id: null, ...start });
   const [on, setOn] = useState(place?.positionId || place?.positions?.[0]?.id || null);
   const [quantity, setQuantity] = useState("1");
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -81,7 +81,7 @@ export function NewPartFields({ part, onChange, first = false }) {
       <Field label="Part number" help={first ? "The catalogue is empty: this is its first part." : null}>
         <TextInput autoFocus value={part.part_number} onChange={(e) => onChange({ ...part, part_number: e.target.value })} />
       </Field>
-      <Field label="Name"><TextInput value={part.name} placeholder="e.g. Drive tyre 18 in" onChange={(e) => onChange({ ...part, name: e.target.value })} /></Field>
+      <Field label="Name"><TextInput value={part.name} placeholder="e.g. Handrail 30 m" onChange={(e) => onChange({ ...part, name: e.target.value })} /></Field>
       <Field label="Cost each" optional>
         <QuantityInput label="Cost each" min="0" value={part.unit_cost} suffix={workspaceCurrency()} chars={8}
                        onChange={(v) => onChange({ ...part, unit_cost: v })} />

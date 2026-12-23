@@ -13,6 +13,7 @@ A fold-out part of a form or panel: one quiet line, "› Title", that opens what
 ## Rules
 
 - Use it for optional extras and advanced settings that most people leave alone: a task's Cost, Labour and Parts, its More scheduling options. Not for required fields, and not for long guidance (that's a `help` line or a `HelpLink`).
+- It may also hold a step already answered, so the step in hand is in view: on the RCM tab, a failure mode's Failure effects and Consequence ("› 2 · Consequence  Evident · Operational") once its third step is begun or decided, beside the table. A step with no answer is never folded, nor one just answered: which fold is settled as the row opens. Its "✓ Saved" is at the line's right end.
 - The summary is the answer, not a description: "1.5 h mechanic", not "Labour is set".
 - The line is `label` type (13/20 at 500) in `text-secondary`; the summary is `text` at 400 beside it, wrapping under the title on a narrow panel. The "›" turns when open. The body is indented `space-4` and its fields sit `space-3` apart.
 - On a phone (720px and under) the head is a `control-lg` (40px) target, its words centred in it.

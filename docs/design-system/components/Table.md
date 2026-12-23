@@ -21,6 +21,7 @@ A `table` in a record table can still have a column of figures: mark it `num`. A
 | `table-numbers` | `<table>` | Tabular digits throughout; every column after the first right-aligned and kept on one line. |
 | `table-compact` | `<table>` | 26px rows. |
 | `table-sticky` | `<table>` | The header stays put while the rows scroll under it (inside a scrolling box). |
+| `table-pin` | `<table>` | The first column stays put while the rest scrolls sideways under it, so a phone reads each figure beside its month. Inside a `ScrollCue`; for a short first column (a month, a name), never one that takes most of a phone. |
 | `num` | `<th>`, `<td>` | A column of figures: right, tabular digits, one line. Put it on the heading too. |
 | `lbl` | `<th>`, `<td>` | A text column in a numbers table that isn't the first: left. |
 | `tfoot` (element) | `<table>` | A totals row ("In all"): bold, a line over it. No class needed. |

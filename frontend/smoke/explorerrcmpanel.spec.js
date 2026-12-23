@@ -45,6 +45,7 @@ const table = (page) => page.getByRole("treegrid", { name: /and their RCM/ });
 const trow = (page, name) => table(page).getByRole("row", { name: new RegExp(name) });
 const panel = (page) => page.getByRole("complementary", { name: "Details" });
 const heads = (page) => table(page).getByRole("columnheader");
+const besideHeads = (page) => table(page).locator('[role="columnheader"]:not(.tt-h-tree)'); // the columns right of the tree
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const isExpanded = (page) => panel(page).evaluate((el) => el.classList.contains("is-expanded"));
 const settled = async (page) => {
@@ -63,15 +64,21 @@ test("a click shows the details beside the table; a double-click on the name spr
   const ffRow = trow(page, `^Functional failure: No flow ${tag}`);
   const modeRow = trow(page, `^Failure mode: Bearing seizes ${tag}`);
   await expect(modeRow).toBeVisible();
-  const columns = await heads(page).count();
-  expect(columns).toBeGreaterThan(2);
+  const usual = await besideHeads(page).allInnerTexts();
+  expect(usual.join()).toContain("Failure effects");
 
   // A click: beside the table, at its usual width; the arrow keys move and the panel follows.
   await ffRow.locator(".tp-nm").click();
   await expect(panel(page).getByRole("heading", { name: `No flow ${tag}` })).toBeVisible();
   expect(await isExpanded(page)).toBe(false);
   expect((await panel(page).boundingBox()).width).toBeLessThan(400);
-  await expect(heads(page)).toHaveCount(columns);
+  // The columns the details already say give way: the decision, its task and how often read whole beside them.
+  await expect(besideHeads(page)).toHaveText([/Decision/, /Task/, /Interval/]);
+  const left = (await panel(page).boundingBox()).x;
+  for (const h of await besideHeads(page).all()) {
+    const b = await h.boundingBox();
+    expect(b.x + b.width, await h.innerText()).toBeLessThanOrEqual(left);
+  }
   await page.keyboard.press("ArrowDown");
   await expect(panel(page).getByRole("heading", { name: `Bearing seizes ${tag}` })).toBeVisible();
 
@@ -165,6 +172,15 @@ test("a click shows the details beside the table; a double-click on the name spr
   const firstTask = todo.getByRole("group", { name: "The decision's task" });
   await expect(firstTask.getByRole("radiogroup", { name: "Kind of task" }).getByRole("radio"))
     .toHaveText([/On condition/, /Replace at age/, /Failure finding/]);
+  // Beside the table the two steps answered fold to a line each, their answers on them, so the form is in
+  // view; across it (here) every step stays open.
+  await expect(panel(page).locator(".rw-stepfold")).toHaveCount(0);
+  await panel(page).getByRole("button", { name: "Back to table" }).click();
+  await expect(panel(page).locator(".rw-stepfold")).toHaveText([/1 · Failure effectsPump stops; no flow to the tank/, /2 · ConsequenceHidden · Operational/]);
+  await expect(firstTask).toBeInViewport({ ratio: 1 });
+  await panel(page).getByRole("button", { name: /^2 · Consequence/ }).click();
+  await expect(consequence.getByRole("radio", { name: "Operational", exact: true })).toHaveAttribute("aria-checked", "true");
+  await panel(page).getByRole("button", { name: "Expand the details" }).click();
   await page.waitForTimeout(300);
   expect(firstPuts).toBe(0);
   page.off("request", countPut);
@@ -183,18 +199,24 @@ test("a click shows the details beside the table; a double-click on the name spr
   await page.keyboard.press("Escape");
   await expect(saved).toBeFocused();
   expect(await isExpanded(page)).toBe(false);
-  await expect(heads(page)).toHaveCount(columns);
+  await expect(besideHeads(page)).toHaveCount(3);
   await panel(page).getByRole("button", { name: "Expand the details" }).click();
   await expect(panel(page).getByRole("heading", { name: `Bearing seizes early ${tag}` })).toBeFocused();
   await expect(heads(page)).toHaveCount(1);
   await panel(page).getByRole("button", { name: "Back to table" }).click();
   await expect(saved).toBeFocused();
-  await expect(heads(page)).toHaveCount(columns);
+  await expect(besideHeads(page)).toHaveCount(3);
 
-  // A data cell still edits in place on a double-click, and doesn't expand.
+  // Closed, every usual column is back. A data cell still edits in place on a double-click: the details stay
+  // closed, so nothing moves under the pointer. One click opens them.
+  await panel(page).getByRole("button", { name: "Close the details" }).click();
+  await expect(besideHeads(page)).toHaveText(usual);
   await saved.getByRole("gridcell").first().dblclick();
   await expect(table(page).getByRole("textbox", { name: /^Failure effects of/ })).toBeFocused();
   await page.keyboard.press("Escape");
+  await expect(panel(page)).toHaveCount(0);
+  await saved.getByRole("gridcell").first().click();
+  await expect(panel(page)).toBeVisible();
   expect(await isExpanded(page)).toBe(false);
 
   // The chevron: a double-click opens or closes the row once, and doesn't expand.
@@ -397,8 +419,11 @@ test("one order at every level: its notes under the title and chips, what's insi
     // The FME(C)A's groups (scores, criticality) are on its own tab, not this one. Its three steps,
     // each a region, then its rationale, together one grid: what happens, how bad, what we do, why.
     // On a failure mode the notes and rationale are the grid's foot (Derryn, 9 Nov 2026), "Based
-    // on:" its evidence first; no separate Evidence row.
-    expect(await blocks(page)).toEqual(["Failure effects", "Failure consequences", "Proactive task or default action", "Rationale"]);
+    // on:" its evidence first; no separate Evidence row. Decided, a step answered is one line (its
+    // effects have none, so they stay open).
+    expect(await blocks(page)).toEqual(["Failure effects", "rw-stepline", "rw-sg", "Proactive task or default action", "Rationale"]); // the line of step 2, and its responses
+    await expect(panel(page).locator(".rw-stepfold")).toHaveText([/2 · ConsequenceEvident · Operational/]);
+    await panel(page).getByRole("button", { name: /^2 · Consequence/ }).click();
     expect(await notesFirst(page)).toBe(false);
     const rationale = panel(page).getByRole("region", { name: "Rationale" });
     const modeNotes = rationale.getByRole("region", { name: "Notes and rationale" });
@@ -504,6 +529,7 @@ test("fields, chips, ⋯ and refusals: kept where you typed, the reason beside i
   expect(await effects.getAttribute("aria-describedby")).toBe(await why.getAttribute("id"));
 
   // A refused cell: its text kept, the whole reason under it, no error toast.
+  await panel(page).getByRole("button", { name: "Close the details" }).click();
   const cell = trow(page, `^Failure mode: Seal leaks ${tag}`).locator(".rw-c").first();
   await cell.dblclick();
   const box = table(page).getByRole("textbox", { name: /^Failure effects of/ });
@@ -515,8 +541,11 @@ test("fields, chips, ⋯ and refusals: kept where you typed, the reason beside i
   await box.press("Escape");
   await expect(page.locator(".rw-pop-under")).toHaveCount(0);
   await page.unroute(/\/api\/maintenance\/failure-modes\/[^/]+$/);
+  await trow(page, `^Failure mode: Seal leaks ${tag}`).locator(".tp-nm").click();
 
-  // Consequence chips by keyboard: Tab lands on the chosen one, → chooses the next.
+  // Consequence chips by keyboard: Tab lands on the chosen one, → chooses the next. (The step answered is
+  // folded: a press opens it, and it stays open as its answer changes.)
+  await panel(page).getByRole("button", { name: /^2 · Consequence/ }).click();
   const chips = panel(page).getByRole("radiogroup", { name: "Consequence category" });
   await chips.getByRole("radio", { name: "Operational", exact: true }).focus();
   await page.keyboard.press("ArrowRight");
@@ -545,7 +574,8 @@ test("fields, chips, ⋯ and refusals: kept where you typed, the reason beside i
   await panel(page).getByRole("button", { name: "Edit the checkable limit" }).click();
   await expectChosen(panel(page).getByRole("group", { name: "Limit" }).getByRole("combobox", { name: "Comparator" }), ">=");
   await expect(panel(page).locator(".reads-as")).toHaveText("Reads as: Pressure at least 3 bar");
-  // A consequence cell: one tap on a chip under it; Escape drops it.
+  // A consequence cell: one tap on a chip under it; Escape drops it (the details closed: open, they say it).
+  await panel(page).getByRole("button", { name: "Close the details" }).click();
   const conseq = trow(page, `^Failure mode: Seal leaks ${tag}`).locator(".rw-c").filter({ hasText: "Non-operational" }).first();
   await conseq.dblclick();
   const pop = page.locator(".rw-pop-under").getByRole("radiogroup");
@@ -561,4 +591,95 @@ test("fields, chips, ⋯ and refusals: kept where you typed, the reason beside i
   // The refusals above were this test's own 422s (the browser logs each one).
   problems.splice(0, problems.length, ...problems.filter((x) => !/status of 422/.test(x)));
   await expectHealthy(page, problems, { label: "rcm shared fields", root: ".tx" });
+});
+
+test("with a filter on, a save leaves the tree as it was: the row worked on open, in view and picked; All opens the failure modes", async ({ page, request, problems }) => {
+  const tag = `k${Date.now()}`;
+  const p = await plant(request, tag);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, url(p));
+  await page.getByRole("searchbox").or(page.getByPlaceholder(/^Filter: name/)).last().fill(`Panel pump ${tag}`);
+  // All: down to the failure modes inside the match, and their tasks.
+  await expect(trow(page, `Bearing seizes ${tag}`)).toHaveCount(0);
+  await page.getByRole("button", { name: /^Tree options/ }).click();
+  await page.getByRole("menu", { name: "Tree options" }).getByText("All", { exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(trow(page, `Task: Replace the seal ${tag}`)).toBeVisible();
+  // A failure mode picked, and its answers saved as they're given: nothing closes.
+  const row = trow(page, `Bearing seizes ${tag}`);
+  await row.locator(".tp-nm").click();
+  const saved = page.waitForResponse((r) => r.url().endsWith(`/failure-modes/${p.mode.id}/decision`) && r.request().method() === "PUT");
+  await panel(page).getByRole("button", { name: "Operational", exact: true }).or(panel(page).getByRole("radio", { name: "Operational", exact: true })).first().click();
+  await saved;
+  await settled(page);
+  await expect(row).toBeVisible();
+  await expect(row).toHaveAttribute("aria-selected", "true");
+  await expect(trow(page, `Task: Replace the seal ${tag}`)).toBeVisible();
+  // "2 to decide" and "Explained below" read whole beside the panel.
+  const cut = await page.locator(".tp-row.tt .rw-todo, .tp-row.tt .rw-done, .tp-row.tt .rw-below").evaluateAll((els) => els
+    .filter((el) => { const c = el.closest(".rw-c") || el.parentElement; return el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > c.getBoundingClientRect().right + 1; })
+    .map((el) => el.textContent));
+  expect(cut).toEqual([]);
+  // Under words only the failure mode has, a functional failure's new failure mode still shows.
+  await page.getByPlaceholder(/^Filter: name/).fill(`No flow ${tag}`);
+  await trow(page, `No flow ${tag}`).locator(".tp-nm").click();
+  await panel(page).getByRole("button", { name: /Add a failure mode/ }).click();
+  await page.keyboard.type(`Shaft breaks ${tag}`);
+  await page.keyboard.press("Enter");
+  await expect(trow(page, `Shaft breaks ${tag}`)).toBeVisible();
+  await expectHealthy(page, problems, { label: "rcm filter kept" });
+});
+
+// "1 to decide" on a row above goes to what's waiting: the way down opened, the first failure mode with no
+// decision picked and its details beside it. A pump explained by what's inside it says so on its card.
+test("a position's '1 to decide' opens the way down to it; a linked failure below counts on the pump's card", async ({ page, request, problems }) => {
+  const tag = `d${Date.now()}`;
+  const p = await plant(request, tag);
+  const motor = await postOk(request, `${M}/positions`, { name: `Panel motor ${tag}`, parent_id: p.pump.id });
+  const turn = await postOk(request, `${M}/positions/${motor.id}/functions`, { text: `Turn the shaft ${tag}` });
+  const stops = await postOk(request, `${M}/functions/${turn.id}/failures`, { text: `Doesn't turn ${tag}` });
+  await postOk(request, `${M}/positions/${motor.id}/failure-modes`, { text: `Winding burns out ${tag}`, functional_failure_id: stops.id });
+  const lift = await postOk(request, `${M}/positions/${p.pump.id}/functions`, { text: `Lift the water ${tag}` });
+  const low = await postOk(request, `${M}/functions/${lift.id}/failures`, { text: `Lifts too little ${tag}` });
+  await postOk(request, `${M}/functional-failures/${low.id}/causes`, { cause_id: stops.id });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${p.top.id}&pin=${p.top.id}&tab=rcm`);
+  // The pump's card: the function explained by its motor isn't "no failure modes yet".
+  await trow(page, `^Panel pump ${tag}`).locator(".tp-nm").click();
+  await expect(panel(page).getByRole("button", { name: `Lift the water ${tag}` })).toContainText("explained by 1 failure mode below, 0 decided");
+  // The pump closed, the plant's chip goes down to the failure mode.
+  await trow(page, `^Panel pump ${tag}`).locator(".tp-chev").click();
+  const mode = trow(page, `^Failure mode: Bearing seizes ${tag}`);
+  await expect(mode).toHaveCount(0);
+  await trow(page, `^Panel plant ${tag}`).getByRole("button", { name: "2 to decide" }).click();
+  await expect(mode).toHaveAttribute("aria-selected", "true");
+  await expect(mode).toBeInViewport();
+  await expect(panel(page).getByRole("heading", { level: 2, name: `Bearing seizes ${tag}` })).toBeFocused();
+  // Decided, it goes to the next one: the motor's.
+  const res = await request.put(`${M}/failure-modes/${p.mode.id}/decision`, { data: { hidden: false, consequence: "operational", decision: { outcome: "rtf", rtf_basis: "random" } } });
+  expect(res.ok()).toBeTruthy();
+  await page.reload();
+  await trow(page, `^Panel plant ${tag}`).getByRole("button", { name: "1 to decide" }).click();
+  await expect(trow(page, `^Failure mode: Winding burns out ${tag}`)).toHaveAttribute("aria-selected", "true");
+  await expect(panel(page).getByRole("heading", { level: 2, name: `Winding burns out ${tag}` })).toBeVisible();
+  // From the pump's failure it explains, through the link.
+  await trow(page, `^Functional failure: Lifts too little ${tag}`).getByRole("button", { name: "1 to decide" }).click();
+  await expect(trow(page, `^Failure mode: Winding burns out ${tag}`)).toHaveAttribute("aria-selected", "true");
+  // A name that fits is whole, whatever comes after it ("on Panel motor …" gives way).
+  const cut = await page.locator(".tp-row.tt .tp-on").evaluateAll((els) => els
+    .filter((el) => { const nm = el.parentElement.querySelector(".tp-nm"); return nm.scrollWidth > nm.clientWidth && el.clientWidth > 2; })
+    .map((el) => el.parentElement.textContent));
+  expect(cut).toEqual([]);
+  expect(await overflow(page)).toBe(0);
+  // Its way up in the heading is whole; with less room the upper steps go behind "…", none cut to a letter or
+  // two; and a row with nothing above it has none.
+  const way = page.locator(".tt-headslot").getByRole("navigation", { name: "Breadcrumb" });
+  await expect(way.getByRole("button")).toHaveText([`Panel plant ${tag}`, `Panel pump ${tag}`]);
+  await page.locator(".tt-headslot .tt-name").evaluate((el) => { el.style.maxWidth = "220px"; });
+  await expect(way.getByRole("button")).toHaveText(["…", `Panel pump ${tag}`]);
+  await expect(way.getByRole("button", { name: `Up to Panel plant ${tag}` })).toHaveAttribute("title", `Panel plant ${tag}`);
+  await trow(page, `^Panel plant ${tag}`).locator(".tp-nm").click();
+  await expect(page.getByRole("heading", { level: 1, name: `Panel plant ${tag}` })).toBeVisible();
+  await expect(way).toHaveCount(0);
+  await expectHealthy(page, problems, { label: "rcm to decide" });
 });

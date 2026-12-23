@@ -25,7 +25,7 @@ import ScrollCue from "../components/ui/ScrollCue.jsx";
 import FleetSparesCard from "../components/FleetSparesCard.jsx";
 import FleetModelModal from "../components/FleetModelModal.jsx";
 import FleetStrategyCard, { FailureCostField, FleetStrategyFields } from "../components/FleetStrategy.jsx";
-import FleetItemsImport, { runningUnitsLabel, useRunningUnits } from "../components/FleetItemsImport.jsx";
+import FleetItemsImport, { runningUnitsLabel, runningUnitsWhose, useRunningUnits } from "../components/FleetItemsImport.jsx";
 import { MAX_ITEMS, mergeItems, patchSelected, removeSelected, unitTotal } from "../fleetItemsImport.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import Loading from "../components/ui/Loading.jsx";
@@ -40,7 +40,7 @@ import { formatDate } from "../dates.js";
 import { modelChangedText } from "../modelChanged.js";
 import { capReason } from "../plan.js";
 import { usePlaces } from "../components/StorageCap.jsx";
-import { forecastAssumptions, itemChanceText, enteredUseText, equalUseText, carriedUseText, warrantyLeftOutText } from "../fleetAssumptions.js";
+import { forecastAssumptions, itemChanceText, enteredUseText, equalUseText, carriedUseText, modelDataText, warrantyLeftOutText } from "../fleetAssumptions.js";
 import ForecastChart from "../components/ForecastChart.jsx";
 import ForecastPeriods from "../components/ForecastPeriods.jsx";
 import { workspaceToday } from "../workspaceDate.js";
@@ -127,7 +127,7 @@ function FleetForecast({ id }) {
   useLeaveGuard(() => dirty, () => confirm(leaveConfirm("forecast")));
   const askText = useAskText();
   const full = usePlaces("fleets").hit; // the Free plan's places: a duplicate needs one
-  // The assumptions line opens into its form (#311); a new forecast starts open.
+  // The assumptions line opens into its form (#311); a new forecast starts open, and folds once it's worked out.
   const [editing, setEditing] = useState(false);
   const [pickingModel, setPickingModel] = useState(false);
   // Adding items in bulk: "paste", "file" or "model" (the model's running units).
@@ -310,6 +310,8 @@ function FleetForecast({ id }) {
         setItems(fresh.items || []);
         setPeriodNote(null);
         setDirty(false);
+        // Worked out: the answer comes up under the line that says its settings, which opens them again.
+        if (fresh.forecast?.status === "ok" && (fresh.items || []).length && !itemsWithoutUsage(fresh.settings, fresh.items)) setEditing(false);
       }
     } catch (err) {
       if (err.code === "conflict") { setError(err.message); setConflict(true); }
@@ -436,6 +438,7 @@ function FleetForecast({ id }) {
             <Link to={modelUrl} className="link">
               {forecast.model_name || "the linked model"}
             </Link>
+            {modelDataText(forecast.model_split)}
             {forecast.model_kind === "alt" ? " (ALT)" : forecast.model_kind === "regression" ? " (regression)" : ""}
             {unit ? ` · time in ${unitInText(unit)}` : ""}
             {fleet.updated_by ? ` · last edited by ${fleet.updated_by}` : ""}
@@ -728,14 +731,16 @@ function FleetForecast({ id }) {
         {items.length === 0 ? (
           !importMode && (
             <EmptyState card={false} title="No items yet"
-                        body={`Paste a list from Excel, upload a file${runningUnits?.running ? ", use the units in the model's data" : ""}, or add each in-service unit with its accumulated use. A forecast holds ${MAX_ITEMS} rows, and one row can be a batch of identical units.`}
+                        body={<>
+                          Add each unit in service with its accumulated use, paste a list from Excel or upload a file. A forecast
+                          holds {MAX_ITEMS} rows, and one row can be a batch of identical units.
+                          {runningUnits?.running > 0 && ` ${runningUnitsWhose(runningUnits)}`}
+                        </>}
                         action={!readOnly && <>
-                          {runningUnits?.running > 0 && <button onClick={takeModelUnits}>{runningUnitsLabel(runningUnits)}</button>}
-                          <button className={runningUnits?.running ? "secondary" : undefined} onClick={() => setImportMode("paste")}>
-                            Paste from Excel
-                          </button>
+                          <button onClick={addItem}><PlusIcon /> Add item</button>
+                          <button className="secondary" onClick={() => setImportMode("paste")}>Paste from Excel</button>
                           <button className="secondary" onClick={() => setImportMode("file")}>Upload file</button>
-                          <button className="secondary" onClick={addItem}><PlusIcon /> Add item</button>
+                          {runningUnits?.running > 0 && <button className="secondary" onClick={takeModelUnits}>{runningUnitsLabel(runningUnits)}</button>}
                         </>} />
           )
         ) : (
@@ -940,6 +945,12 @@ function FleetForecast({ id }) {
           <p className="text-muted sm mt-1 mb-0">Every item is more than 95% likely to fail within the horizon.</p>
         )}
       </Card>
+
+      {/* Not worked out yet: the spares' settings are asked for with the items, so one Save gives both answers.
+          Once there's an answer the card sits under it, above. */}
+      {!readOnly && !computed && items.length > 0 && !importMode && (
+        <FleetSparesCard fleet={fleet} settings={settings} forecast={forecast} dirty first onChange={(v) => setSetting("spares", v)} />
+      )}
 
       {atRisk.length > 0 && (
         <Card className="mt-4">

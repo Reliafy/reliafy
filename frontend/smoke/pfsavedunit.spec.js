@@ -72,12 +72,23 @@ test("a task by its Flight hours counter: P-F in flight hours, warnings found at
   await calc.getByRole("button", { name: "Calculate", exact: true }).click();
   const result = calc.getByRole("status");
   await expect(result).toContainText("Check every 60 flight hours");
+  // Room to read beside the table: fields side by side, the answer over them with Use in it.
+  const y = async (l) => Math.round((await l.boundingBox()).y);
+  const pf = calc.getByRole("spinbutton", { name: "P-F interval" });
+  expect(Math.abs(await y(pf) - await y(calc.getByRole("spinbutton", { name: "Time needed to act" })))).toBeLessThan(8);
+  expect(await y(result)).toBeLessThan(await y(pf));
+  await expect(result.getByRole("button", { name: "Use 60 flight hours" })).toBeVisible();
   await expect(result).toContainText("99% at 60 flight hours; 99.99% at 25 flight hours, the task's now");
 
   // Calendar hours, a cost of a check typed and nothing else: the P-F answer still comes.
   await choose(unit, "hours");
+  await calc.getByRole("button", { name: /^Costs, for the cheapest interval too/ }).click(); // optional, so folded
   await calc.getByRole("spinbutton", { name: /Cost of a check/ }).fill("28.5");
   await calc.getByRole("button", { name: "Calculate", exact: true }).click();
   await expect(calc.getByRole("status")).toContainText("Check every 60 hours");
+  // With a time needed to act: what a check leaves of the P-F interval, beside what's needed.
+  await calc.getByRole("spinbutton", { name: "Time needed to act" }).fill("20");
+  await calc.getByRole("button", { name: "Calculate", exact: true }).click();
+  await expect(calc.getByRole("status")).toContainText("60 hours · Needed: 20 hours");
   await expect(calc.getByRole("alert")).toHaveCount(0);
 });

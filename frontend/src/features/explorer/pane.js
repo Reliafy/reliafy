@@ -194,6 +194,8 @@ export function usePane(scope) {
     const r = display.rows.get(key);
     // A task's form with changes not saved: another row asks first (its own row, or a part of it, doesn't).
     if (tasksOn && opts.go && !((isTaskRow(r) || isExtraRow(r)) && r.ref.task.id === params.get("mtask")) && !(await scope.leaveTask())) return;
+    // The RCM tab's task details, with what it needs typed and not saved: the same question.
+    if (!tasksOn && opts.go && key !== focus && !(await scope.leaveTask())) return;
     // The Maintenance tab: the task opened is in the address (?mtask=), so a reload or a link keeps it.
     if (tasksOn && opts.go) {
       setQuery_((q) => {

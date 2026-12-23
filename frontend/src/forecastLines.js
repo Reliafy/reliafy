@@ -65,6 +65,9 @@ const NUMBER_WORDS = { certain: "From the schedule", "worked out": "From the lif
 // The one line under every forecast on what its ranges mean (#993: "0.0465 (0 to 0)" read as no range).
 export const RANGE_NOTE = `Ranges are ${LEVEL_TEXT} two-sided; on a count of failures they're whole numbers.`;
 
+// "1 weeks", as the schedule keeps it, read as "1 week".
+const onceUnit = (every) => String(every || "").replace(/^1 (\w+)s$/, "1 $1");
+
 // The table's rows in order: tasks (and visits) first, then each failure mode with its two lines
 // under it. [{id, depth, owner, meta, times, hours, cost, spares, number, gaps}]
 export function tableRows(lines) {
@@ -73,7 +76,7 @@ export function tableRows(lines) {
   const groups = all.filter((l) => l.kind === "failures");
   const rows = planned.map((l) => ({
     id: l.id, depth: 0, owner: l.owner, link: l.link || null,
-    meta: [l.how_often, l.position?.name, l.does?.text, l.note].filter(Boolean).join(" · "),
+    meta: [onceUnit(l.how_often), l.position?.name, l.does?.text, l.note].filter(Boolean).join(" · "),
     marker: l.does?.marker || null, line: l,
   }));
   for (const g of groups) {
@@ -146,11 +149,15 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
     }
     return withNoFailure(out, { tiles, known: sp.known !== false, leavesOut: sp.leaves_out || [] });
   }
+  // On the Hours forecast, the hours it runs lead: its own plan's or counter's, over the window.
+  const own = view === "hours" && hoursCount(out) ? hourColumns(out).find((c) => c.key === "own") : null;
+  const runs = own ? [{ label: "Operating hours", value: `${formatNumber(own.total, { sig: 5 })} h`,
+    hint: out.hours_source === "rate" ? "At its readings' rate" : "From its operating plan" }] : [];
   // Nothing here to forecast from (no task, no item fitted with a life): never a bare "0 h" or "$0".
   const anything = ["hours", "cost"].some((k) => Number(tot[k]?.expected) > 0);
   if (!(out.lines?.lines || []).length && !anything) {
     const why = (out.lines?.not_counted || []).length ? " See Not counted for what's missing." : "";
-    return { tiles: [], more: [], known: false, leavesOut: [], empty: true,
+    return { tiles: runs, more: [], known: false, leavesOut: [], empty: true,
       gap: `Nothing here has a task, or an item fitted with a life model: add a task, or fit an item at a position with a life model.${why}` };
   }
   const key = view === "hours" ? "hours" : "cost";
@@ -171,7 +178,7 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
   const none = !known && !(Number(t.expected) > 0);
   const what = key === "hours" ? "labour hours" : "costs";
   const gap = none ? `The ${what} aren't recorded for this work (the tasks' and the repairs'), so none are counted: see Not counted for what to add.` : null;
-  const tiles = [];
+  const tiles = [...runs];
   const label = key === "hours" ? "Labour hours" : "Cost";
   if (!none) {
     const range = ranged ? formatBound(t.expected || 0, { lower: t.interval[0], upper: t.interval[1] }, { fmt }) : "";
@@ -230,7 +237,7 @@ function withNoFailure(out, h) {
   return { ...rest, tiles: all.slice(0, 4), more: all.slice(4).map(({ label, value }) => ({ label, value })) };
 }
 
-// The line under the header: "3 lives (each 900 h) · Hours from the operating plan (…) · 12 months".
+// The line under the header: "3 lives (age now 900 h each) · Hours from the operating plan (…) · 12 months".
 export function metaLine(out) {
   const groups = (out.lines?.lines || []).filter((l) => l.kind === "failures");
   const bits = [];
@@ -241,12 +248,15 @@ export function metaLine(out) {
     const oneUnit = lives.every((x) => x.u === lives[0].u);
     const same = lives.length && oneUnit && lives.every((x) => x.a === lives[0].a);
     const withUnit = (a, u) => `${sig(a, 4)}${u ? ` ${u}` : ""}`;
-    const listed = same ? `${lives.length === 1 ? "" : "each "}${withUnit(lives[0].a, lives[0].u)}`
+    const listed = same ? `${withUnit(lives[0].a, lives[0].u)}${lives.length === 1 ? "" : " each"}`
       // A fleet's (over 6): the youngest and the oldest, not every age.
       : oneUnit && lives.length > 6 ? `${sig(Math.min(...lives.map((x) => x.a)), 4)} to ${withUnit(Math.max(...lives.map((x) => x.a)), lives[0].u)}`
       : oneUnit ? `${lives.map((x) => sig(x.a, 4)).join(", ")}${lives[0].u ? ` ${lives[0].u}` : ""}`
       : lives.map((x) => withUnit(x.a, x.u)).join(", ");
-    bits.push(`${lives.length} ${lives.length === 1 ? "life" : "lives"}${lives.length ? ` (${listed})` : ""}`);
+    // One part: its name and how old it is now ("1 life (2,986 h)" didn't say what the hours were).
+    const name = groups.length === 1 && lives.length === 1 ? groups[0].where || groups[0].on || groups[0].position?.name : null;
+    bits.push(name ? `${name}, age now ${listed}`
+      : `${lives.length} ${lives.length === 1 ? "life" : "lives"}${lives.length ? ` (${same ? "age" : "ages"} now ${listed})` : ""}`);
   }
   // Lives in km (or another use that isn't hours): what lays them on dates. The hours are said when a
   // life or a task goes by them.
@@ -259,7 +269,7 @@ export function metaLine(out) {
 // line (512 door engines with no km a day), with the first of them to open and `items`, each position with
 // its own link. [{text, link, fix, n, items?}]
 export function notCountedLines(rows) {
-  return byReason(rows, (x) => `${x.fix || ""}|${afterName(x)}`).flatMap((all) => {
+  return byReason((rows || []).map(withFix), (x) => `${x.fix || ""}|${afterName(x)}`).flatMap((all) => {
     if (all.length === 1) return [{ text: all[0].text, link: all[0].link || null, fix: all[0].fix || null, n: 1 }];
     const first = all[0];
     return [{ text: `${positionsText(all)}: ${afterName(first)}`,
@@ -268,6 +278,37 @@ export function notCountedLines(rows) {
   });
 }
 
+// A position with a life model and nothing fitted has no age to count failures from: the way on is its
+// Summary, where Fit an item… is.
+const nothingFitted = (x) => x.kind === "not_forecast" && afterName(x) === "nothing fitted here";
+const withFix = (x) => (nothingFitted(x) && x.link
+  ? { ...x, fix: "Fit an item", link: x.link.replace(/([?&])tab=[^&]*/, "$1tab=summary") } : x);
+
+// Why there's no stock to hold on a forecast opened from the Explorer, and where to put that right:
+// {text, link, fix}. Positions with a life model and nothing fitted come first (a built item's parts, until
+// what's in them is recorded), then positions with no life model.
+export function holdGap(out) {
+  const rows = (out?.lines?.not_counted || []).map(withFix);
+  const empty = rows.filter(nothingFitted);
+  const none = rows.filter((x) => x.kind === "no_life_model");
+  const at = (all) => (all.length === 1 ? all[0].position.name : `${formatCount(all.length)} positions`);
+  if (empty.length) {
+    return { text: `Nothing to hold for yet: ${at(empty)} ${empty.length === 1 ? "has" : "have"} a life model and no item fitted, so there's no age to count failures from.`,
+      link: empty[0].link || null, fix: empty.length === 1 ? "Fit an item" : `Fit an item at ${empty[0].position.name}` };
+  }
+  if (none.length) {
+    return { text: `Nothing to hold for yet: ${at(none)} ${none.length === 1 ? "has" : "have"} no life model, so no failures are counted.`,
+      link: none[0].link || null, fix: none.length === 1 ? "Link a model" : `Link a model at ${none[0].position.name}` };
+  }
+  // Nothing fitted and no life anywhere in it: the server lists only positions with something on them. Its own
+  // Models tab is where a life goes on, or on a position inside it.
+  if (!(out?.lines?.lines || []).some((l) => l.kind === "failures") && out?.from?.kind === "position" && out.from.link) {
+    const link = /[?&]tab=/.test(out.from.link) ? out.from.link.replace(/([?&])tab=[^&]*/, "$1tab=models") : `${out.from.link}&tab=models`;
+    return { text: `Nothing to hold for yet: ${out.from.name} has no life model on it or on anything inside it, so no failures are counted.`,
+      link, fix: "Add a life model" };
+  }
+  return { text: "No part here has a count of failures worked out, so there's nothing to hold for yet.", link: null, fix: null };
+}
 // What's said of a position after its name ("Door engine D01: nothing fitted here"); null when the row
 // names none, or its words start another way.
 const afterName = (x) => {
