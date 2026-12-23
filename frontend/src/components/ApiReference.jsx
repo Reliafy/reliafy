@@ -186,7 +186,8 @@ rf.push_lives(dataset_id, file="new_failures.csv")      # appends, then refits i
       <p className="text-muted">
         Files are streamed from disk. The ingest helpers take rows, <code>csv=</code> text or{" "}
         <code>file=</code> a path, and are also on the module (<code>reliafy.push_usage(…)</code>).
-        Reliafy Maintenance users also have <code>push_readings</code> for meter and condition readings.
+        Reliafy Maintenance users also have <code>push_readings</code> for meter and condition readings, and{" "}
+        <code>push_history</code> for items fitted, removed and failed in another system.
       </p>
 
       <h3>The 0.2 functions (still supported)</h3>
@@ -617,6 +618,35 @@ function HttpDocs({ base }) {
         ]}
         returns={`{ "appended": 12, "n_rows": 142, "refit": [ { "id": "…", "name": "…" } ] }`}
       />
+      <Endpoint
+        fold
+        method="POST"
+        path="/api/ingest/maintenance/history"
+        desc="Reliafy Maintenance: what another system did, as it happens. Items fitted, removed and failed."
+        request={[
+          { name: "rows", type: "object[]", req: true, desc: "One per item at a position: position (a path), external_id, item, serial, fitted, removed, failed, failure_mode (JSON), or CSV with those columns. At most 5,000." },
+          { name: "external_id", type: "string", req: true, desc: "In each row: the item’s own ID in the other system. A row without one is refused, as it’s how a row sent twice is known." },
+          { name: "profile", type: "string", req: false, desc: "A mapping saved in the app, by name, for rows with their own headings and codes. In the query for CSV." },
+          { name: "dry_run", type: "bool", req: false, desc: "Check every row and say what would be made. Default false. In the query for CSV." },
+        ]}
+        example={`curl -X POST ${base}/api/ingest/maintenance/history \\
+  -H "Authorization: Bearer rlf_..." -H "Content-Type: application/json" \\
+  -d '{"rows": [{"position": "Plant 1 > Feed pump", "external_id": "10004711",
+       "item": "KSB Etanorm 80", "fitted": "2018-04-03", "removed": "2026-11-09", "failed": true}]}'`}
+        returns={`{ "new": 1, "already_there": 0, "refused": 0, "dry_run": false,
+  "positions_created": 2, "items_created": 1, "fitments": 1, "failures": 1, "notes": [] }`}
+      />
+      <ul className="api-list text-muted sm">
+        <li>
+          <b>Send it again.</b> A row already taken in changes nothing and is counted in <code>already_there</code>, so
+          batches may overlap. When a fitted item comes out, send its row again with <code>removed</code> (and{" "}
+          <code>failed</code>): it’s taken out that day.
+        </li>
+        <li>
+          <b>All or nothing.</b> A row with a mistake is a 422 and nothing is written. <code>problems</code> lists what’s
+          wrong by row and column, and <code>refused</code> counts the rows.
+        </li>
+      </ul>
       <p className="text-muted">
         Reliafy Maintenance users also have an ingest route for automated meter and condition
         readings; it’s described in the app.
@@ -1117,7 +1147,7 @@ reliafy mission create --position POSITION_ID --name "10 flight-hour sortie" --l
 reliafy mission get RBD_ID                     # its chance of completing and the failures to expect`}</Code>
       <ul className="api-list text-muted sm">
         <li><code>reliafy fit</code> never guesses what a flag column means: Reliafy reads 0 = failed, 1 = still running. If yours is 1 = failed, add <code>--c-invert</code>.</li>
-        <li>Reliafy Maintenance users also have <code>reliafy ingest readings</code>, <code>reliafy photo link|move|unlink</code>, and <code>reliafy document add FILE.pdf --to ID</code> / <code>reliafy document get ID -o FILE.pdf</code> for PDFs.</li>
+        <li>Reliafy Maintenance users also have <code>reliafy ingest readings</code>, <code>reliafy ingest history FILE.csv --profile NAME</code>, <code>reliafy photo link|move|unlink</code>, and <code>reliafy document add FILE.pdf --to ID</code> / <code>reliafy document get ID -o FILE.pdf</code> for PDFs.</li>
         <li><code>reliafy mission create</code> changes the mission already on the position with the same <code>--ref</code> (or, with no ref, the same name), so running it again never makes a second one. <code>reliafy mission list --position ID</code> lists them.</li>
         <li><code>reliafy photo add</code> and <code>reliafy document add</code> report each file and exit non-zero if any failed.</li>
       </ul>

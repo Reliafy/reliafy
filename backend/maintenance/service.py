@@ -212,6 +212,7 @@ from backend.maintenance.projectors.registry import (  # noqa: F401
 
 
 # The class body, one mixin per area (ops/).
+from backend.maintenance.imports.profiles import ImportProfileOps
 from backend.maintenance.ops.positions import PositionOps
 from backend.maintenance.ops.items import ItemOps
 from backend.maintenance.ops.failure_modes import FailureModeOps
@@ -254,7 +255,7 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   _operations.OperationsOps, _failure_costs.FailureCostOps, _visit_costs.VisitCostOps, _package_overlap.PackageOverlapOps,
                   _responses.ResponseOps, _restart.RestartOps, _support_fit.SupportFitOps, BulkSetupOps,
                   _task_season.TaskSeasonOps, _job_needs.JobNeedsOps, _part_returns.PartReturnOps,
-                  _follow_ups.FollowUpOps, _workspace_settings.WorkspaceSettingsOps):
+                  _follow_ups.FollowUpOps, _workspace_settings.WorkspaceSettingsOps, ImportProfileOps):
     """One organisation's maintenance graph, acted on by one person."""
 
     def __init__(self, store: GraphStore, org: str, actor: str | None = None, limited: bool = True,

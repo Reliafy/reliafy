@@ -17,9 +17,10 @@ import { failuresOn as fmeaFailuresOn } from "../../explorerFmea.js";
 import { RPN_MAX, rpnCount } from "../../fmeaWorksheet.js";
 import { AssignFailureModal } from "../../components/FmeaPanels.jsx";
 import { NewLocationModal } from "../../views/MaintenanceLists.jsx";
-import { ImportModal, NewPositionModal } from "../../views/MaintenanceHome.jsx";
+import { NewPositionModal } from "../../views/MaintenanceHome.jsx";
 import { scopedArrangements } from "../../assetTree.js";
 import { pinPath } from "../../treePin.js";
+import { explorerCmms } from "../../explorerTabs.js";
 import { MoveModal, RenameModal } from "../../components/TreeRowModals.jsx";
 import NewFailureReportModal from "../../components/NewFailureReportModal.jsx";
 import LogEventModal from "../../components/LogEventModal.jsx";
@@ -32,14 +33,14 @@ export function explorerLayout(scope) {
   const {
     root, phone, tab, fmeaOn, rcmOn, measOn, modelsOn, missionTabOn, tasksOn, opsOn, tableOn, arrangeLock, data, scopedClasses, assetTree, unitBranch,
     mode, title, heading, treeLabel, error, onWidth, collapsed, setCollapsed, query, setQuery, chips, setChips, rpnRaw, setRpnRaw, setLevelBy,
-    scrollTo, modal, setModal, newParent, newAt, rowModal, setRowModal, reportFor, setReportFor, eventFor, setEventFor, buildFor, setBuildFor,
-    headingRef, detailsHeading, frame, measModal, setMeasModal, modelModal, setModelModal, full, load, ops, rcm, setRcmFocus, setPanel, deciding,
+    scrollTo, modal, newParent, newAt, rowModal, setRowModal, reportFor, setReportFor, eventFor, setEventFor, buildFor, setBuildFor,
+    headingRef, detailsHeading, frame, measModal, setMeasModal, modelModal, setModelModal, full, ops, rcm, setRcmFocus, setPanel, deciding,
     setDeciding, linking, setLinking, options, assigning, setAssigning, say, message, setMessage, setToast, toast, moving, setMoving, measuring, spoken, meas, pmodels,
     pops, pmissions, reloadModels, ptasks, whole, pinKey, display, pinNote, fmeaChipCount, rpnMin, filter, open, index, list, shownWidth, focus,
     selPos, setOpenSet, detailKey, pick, paneKind, openSheet, openBind, openRbd, pickRow, unpin, focusOn, dropFocus, clearFocus, checkMove, applyMove,
     undoMove, drag, designScope, openMeas, openModel, openMissionRow, openTaskRow, rowMenu, saveDecision, loadDecisionTasks, toggle, setLevel, onMode,
     level, changed, resetView, created, closeModal, rowChanged, built, eventLogged, reportFiled, targetsFor, nothing, emptyDetail, paneEmpty,
-    statusText, notice, table, head, headTabs, phoneTabs, summary, savedLife, paneSide, mergeSide, sheetSide, side, treeAskLine, freshHere, addRow,
+    statusText, notice, table, head, headTabs, phoneTabs, summary, savedLife, paneSide, mergeSide, sheet, sheetSide, side, treeAskLine, freshHere, addRow,
   } = scope;
 
   return (
@@ -124,7 +125,7 @@ export function explorerLayout(scope) {
           menuActions: [...(data && (!root || assetTree) && mode !== "locations" ? [
             { id: "tree-import", label: fmeaOn ? "Import assets from Excel…" : "Import from Excel…", onSelect: () => openSheet("import") },
             ...(!root || unitBranch ? [{ id: "tree-export", label: "Export to Excel…", onSelect: () => openSheet("export", unitBranch) }] : []),
-            { id: "import", label: "Import a fitment history…", onSelect: () => setModal("import") },
+            ...(explorerCmms() ? [{ id: "import", label: "Import from another system…", onSelect: () => openSheet("history") }] : []),
           ] : []), ],
         }}
         arrange={{
@@ -144,7 +145,7 @@ export function explorerLayout(scope) {
           focused: focusOn ? { name: focusOn.name, onClear: clearFocus } : null,
         }}
         slots={{
-          sideWide: paneKind === "apply",
+          sideWide: paneKind === "apply" || (!!sheetSide && sheet?.start === "history"),
           head,
           headTabs,
           side,
@@ -266,7 +267,6 @@ export function explorerLayout(scope) {
             : newParent ?? (focus && display.rows.get(focus)?.type === "loc" ? focus : data?.scope?.kind === "place" ? data.scope.id : null)}
           onClose={closeModal} onDone={(l, sent) => created("location", l, sent)} />
       )}
-      {modal === "import" && <ImportModal onClose={() => setModal(null)} onDone={() => { setModal(null); load(); }} />}
       {rowModal?.kind === "rename" && (
         <RenameModal row={rowModal.row} onClose={() => setRowModal(null)}
                      onDone={(name) => rowChanged(rowModal.row, { text: `Renamed it “${name}”.` })} />

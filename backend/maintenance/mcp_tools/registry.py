@@ -27,6 +27,8 @@ GRAPH_TOOL_NAMES: list[str] = []
 GUIDE_ONLY = frozenset({"products.changes", "products.apply", "products.undo", "products.revise",
                         "products.follow_design", "packages.set_overlap", "get.package_strategy",
                         "workspace.work_orders",
+                        # Mappings for sheets from other systems (Dec 2026): guide topic import names them.
+                        "list.import_profiles", "workspace.save_import_profile", "workspace.remove_import_profile",
                         # topic failures
                         "failure_reports.give", "failure_reports.add_note", "failure_reports.attach", "failure_reports.detach",
                         "failure_reports.plan_check",

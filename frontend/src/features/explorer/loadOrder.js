@@ -46,6 +46,7 @@ import "../../components/OperatingPlanPane.jsx";
 import "../../components/OperationsTable.jsx";
 import "../../components/ForecastLinks.jsx";
 import "../../explorerOperations.js";
+import "../../components/SheetImportPane.jsx";
 import "../../components/TreeSheetPane.jsx";
 import "../../covariate.js";
 import "../../tablePane.js";

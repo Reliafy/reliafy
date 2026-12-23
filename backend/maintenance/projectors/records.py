@@ -176,7 +176,9 @@ def _stocking_fields(changes: dict) -> dict:
 
 def _part_created(s: GraphStore, org: str, p: dict) -> None:
     s.put_node(org, p["id"], "Part", {k: p.get(k, "") for k in ("part_number", "name", "manufacturer", "unit", "notes")}
-               | {"unit_cost": p.get("unit_cost"), "created": p["on"], "superseded_by": None})
+               | {"unit_cost": p.get("unit_cost"), "created": p["on"], "superseded_by": None}
+               # What an import also knows of it (imports/parts.py).
+               | {k: p[k] for k in ("external_id", "currency", "critical") if p.get(k)})
 
 
 def _part_superseded(s: GraphStore, org: str, p: dict) -> None:

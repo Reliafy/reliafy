@@ -120,7 +120,7 @@ async def _handle(request: Request, user: dict, op, *args) -> JSONResponse:
         result = await run_in_threadpool(op, request.headers.get("content-type", ""), body, *args)
     except ingest_service.IngestError as exc:
         return JSONResponse(status_code=exc.status, content={"detail": client_message(exc)})
-    return JSONResponse(content=result)
+    return result if isinstance(result, JSONResponse) else JSONResponse(content=result)
 
 
 def _evaluate_alerts(session, fleet_id: str, forecast: dict) -> int:
@@ -201,6 +201,37 @@ async def ingest_maintenance_readings(
             raise HTTPException(status_code=err.status, detail=client_message(err)) from None
         except Invalid as err:
             raise HTTPException(status_code=422, detail=client_message(err)) from None
+
+    return await _handle(request, user, op)
+
+
+@router.post("/ingest/maintenance/history")
+async def ingest_maintenance_history(
+    request: Request,
+    profile: str | None = None,
+    dry_run: bool | None = None,
+    session=Depends(get_session),
+    user: dict = Depends(ingest_scope),
+) -> JSONResponse:
+    """History for Reliafy Maintenance from another system: items fitted and removed, and
+    whether they had failed. The history import's fields (JSON rows, or CSV), read through a
+    saved mapping when ``profile`` names one. All of it goes in or none, and a row sent before
+    adds nothing, so a request can be sent again. See docs/maintenance-feeds.md."""
+    from backend.maintenance.imports import feed
+    from backend.maintenance.service import Invalid, LimitReached
+    from backend.routers.api_tools import own_workspace
+
+    m = await own_workspace(user, "ingest")
+
+    def op(content_type, body):
+        try:
+            return feed.take_in(m, content_type, body, profile, dry_run)
+        except LimitReached as err:
+            raise HTTPException(status_code=err.status, detail=client_message(err)) from None
+        except Invalid as err:
+            # What's wrong also comes as a list, by row and field (imports/problems.py).
+            listed = {k: getattr(err, k) for k in ("problems", "count", "refused") if hasattr(err, k)}
+            return JSONResponse(status_code=422, content={"detail": client_message(err), **listed})
 
     return await _handle(request, user, op)
 

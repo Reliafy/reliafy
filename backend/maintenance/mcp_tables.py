@@ -276,6 +276,8 @@ LIST_KINDS: Table = {
     "items_overview": ("", "product_id item_class_id q limit offset", """Every item with its product, item class,
         position path, status (fitted, spare, not placed) and open reports. product_id ('none': no product),
         item_class_id and q filter; limit up to 500 and offset page it."""),
+    "import_profiles": ("", "", """The mappings saved for workspace.import_history: name, kind of sheet, columns
+        ({field: heading}), values (what its codes mean) and date_format; kinds: each kind's fields."""),
 }
 
 POSITIONS: Table = {
@@ -950,14 +952,25 @@ WORKSPACE: Table = {
     "work_orders": ("work_orders", "", """Whether this workspace uses work orders: false hides work orders,
         visits and the to-do list and raises none; plans, schedules, forecasts and the record of work done stay, and
         nothing is deleted (true shows them again as they were). Ask the user first."""),
-    "import_history": ("rows", "dry_run sheet", """Bring an existing history in: positions (made from their paths),
-        items, when they were fitted and removed and whether they failed. Every row is checked first; with any
-        error nothing is written. dry_run (default true) reports what would be made: show it, then run with
-        dry_run false. At most 5000 rows; for a file, the user can import it on the Maintenance page.
+    "import_history": ("", "rows upload_id profile dry_run sheet", """Bring another system's records in, from rows or
+        a CSV / Excel file (upload_id: guide topic import). sheet history (default): positions (made from their
+        paths), items, when they were fitted and removed and whether they failed. Sheet 'work_orders': closed work
+        orders, past work that moves no task. 'parts': the catalogue, stock and reorder points. 'plan': tasks, how
+        often and when last done, and their packages. profile: a saved mapping's name
+        (list.import_profiles) or one in full, for headings, codes and dates of its own. Every row is checked
+        first; with any error nothing is written, and the problems come by row and column. What's already here is
+        left alone, so a sheet can be sent again. dry_run (default true) reports what would be made: show it, then
+        run with dry_run false. At most 5000 rows.
         sheet 'tree': rows are the asset tree instead, list.tree's columns: matched by ID, else Path; new ones
         made, matches updated or moved, nothing deleted; problems listed by row (guide topic register).
         sheet 'failure_reports': past failure reports, one a row (columns: guide topic failures); a row whose
         reference is already here is skipped. list.failure_reports format sheet writes the same rows."""),
+    "save_import_profile": ("name", "sheet columns values date_format", """Keep a mapping by name for import_history: how
+        another system's sheet is read. columns {field: the sheet's heading; '' to leave the field unread; a field
+        left out goes by its usual names}; values {field: {code: meaning}}, e.g. {failed: {B01: yes, '*': no}}
+        ('*': every other code); date_format day_first, month_first, year_first or auto. The same name replaces it.
+        Suggest it from the headings, show the user, then save. Guide topic import."""),
+    "remove_import_profile": ("name", "", "Take a saved mapping off the list; what came in with it stays."),
 }
 
 

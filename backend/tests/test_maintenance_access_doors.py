@@ -240,6 +240,7 @@ def test_ingest_asks_the_same(on):
     _seeded(on, ENDED, ENDED)
     _seeded(on, PRO, PRO)
     for path, body in (("readings", {"readings": [{"tag": "x", "value": 1}]}),
+                       ("history", {"rows": [{"position": "Plant > Pump", "external_id": "E-1", "item": "Pump"}]}),
                        ("snapshots", {"tag": "x", "time": "2026-02-03T00:00:00Z", "values": {"rms": 1}})):
         for uid, refused in ((PRO, False), (FREE, True), (ENDED, True)):
             token = tokens.create_token(on["db"], uid, "ingest", ["ingest"])["token"]

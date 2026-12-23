@@ -172,19 +172,20 @@ class SqliteEventLog:
             )
             return int(cur.lastrowid)
 
-    def next_number(self, org: str, kind: str, floor: int = 0) -> int:
+    def next_number(self, org: str, kind: str, floor: int = 0, count: int = 1) -> int:
         """The next number of a kind of record in an organisation (FR-1, FR-2...), from
         a counter kept with the log, so two processes sharing it never hand out the
         same one. ``floor``: the highest number already in use (the graph's), which
         seeds the counter on first use and never lowers it. Erasing events
-        (``purge``) leaves the counter alone, so a number never comes back."""
+        (``purge``) leaves the counter alone, so a number never comes back.
+        ``count``: take that many in a row at once (an import's), answering the first."""
         with self._lock:
             row = self._conn.execute(
                 "INSERT INTO events_meta (key, value) VALUES (?, ?) ON CONFLICT(key) "
-                "DO UPDATE SET value = MAX(CAST(value AS INTEGER), ?) + 1 RETURNING value",
-                (f"number:{org}:{kind}", str(int(floor) + 1), int(floor)),
+                "DO UPDATE SET value = MAX(CAST(value AS INTEGER), ?) + ? RETURNING value",
+                (f"number:{org}:{kind}", str(int(floor) + int(count)), int(floor), int(count)),
             ).fetchone()
-        return int(row[0])
+        return int(row[0]) - int(count) + 1
 
     def since(self, seq: int, limit: int | None = None) -> list[dict]:
         with self._lock:
@@ -284,7 +285,7 @@ class MongoEventLog:
                 del self._own[old]
         return seq
 
-    def next_number(self, org: str, kind: str, floor: int = 0) -> int:
+    def next_number(self, org: str, kind: str, floor: int = 0, count: int = 1) -> int:
         """See ``SqliteEventLog.next_number``: a counter document per organisation and
         kind beside the sequence counter, raised to ``floor`` and then counted up,
         each step atomic."""
@@ -292,8 +293,9 @@ class MongoEventLog:
 
         key = {"_id": f"{self._counter_id}:number:{org}:{kind}"}
         self._counters.update_one(key, {"$max": {"n": int(floor)}}, upsert=True)
-        counter = self._counters.find_one_and_update(key, {"$inc": {"n": 1}}, return_document=ReturnDocument.AFTER)
-        return int(counter["n"])
+        counter = self._counters.find_one_and_update(key, {"$inc": {"n": int(count)}},
+                                                     return_document=ReturnDocument.AFTER)
+        return int(counter["n"]) - int(count) + 1
 
     def since(self, seq: int, limit: int | None = None) -> list[dict]:
         # The counter says how far the log goes: nothing past seq, nothing to read;
@@ -634,10 +636,10 @@ class GraphStore:
     def events(self, org: str, limit: int = 100, since: int | None = None, type: str | None = None) -> list[dict]:
         return self.log.recent(org, limit, since, type)
 
-    def next_number(self, org: str, kind: str, floor: int = 0) -> int:
-        """The next number of a kind of record, from the log's counter (see
-        ``SqliteEventLog.next_number``)."""
-        return self.log.next_number(org, kind, floor)
+    def next_number(self, org: str, kind: str, floor: int = 0, count: int = 1) -> int:
+        """The next number of a kind of record (``count`` in a row: the first of them),
+        from the log's counter (see ``SqliteEventLog.next_number``)."""
+        return self.log.next_number(org, kind, floor, count)
 
     def load_snapshot(self, nodes: list, edges: list) -> None:
         """Fill an empty graph with the rows of another store's :meth:`snapshot`
@@ -829,14 +831,39 @@ class GraphStore:
                     "gone": gone}
 
 
-def scratch_copy(store, org: str) -> GraphStore:
+class RehearsalStore(GraphStore):
+    """A scratch copy for one long rehearsal (an import of thousands of rows): ``project``
+    writes an event to the graph and nowhere else (there is no log to replay, so each event
+    is projected once), and ``step`` undoes everything written inside it when it fails."""
+
+    def project(self, org: str, type: str, payload: dict) -> None:
+        projector = self._projectors.get(type)
+        if projector is None:
+            raise UnknownEvent(type)
+        self._generation += 1  # reads kept for the graph as it was (read_cache.py) are stale
+        projector(self, org, payload)
+
+    @contextlib.contextmanager
+    def step(self):
+        with self._lock:
+            self._conn.execute("SAVEPOINT step")
+            try:
+                yield
+            except BaseException:
+                self._conn.execute("ROLLBACK TO step")
+                self._conn.execute("RELEASE step")
+                raise
+            self._conn.execute("RELEASE step")
+
+
+def scratch_copy(store, org: str, kind: type[GraphStore] = GraphStore) -> GraphStore:
     """A throwaway in-memory copy of one organisation's graph, with the same
     projectors and an empty log of its own: changes made on it are checked
     and projected as on the real store, and never reach the real log. For a
     batch's dry run. Works from the SQLite graph and from Neo4j (both give the
-    same :meth:`GraphStore.snapshot` shape)."""
+    same :meth:`GraphStore.snapshot` shape). ``kind``: the store class to make."""
     nodes, edges = store.snapshot(org)
-    copy = GraphStore(":memory:", store._projectors, version=getattr(store, "version", 1))
+    copy = kind(":memory:", store._projectors, version=getattr(store, "version", 1))
     copy.load_snapshot(nodes, edges)
     return copy
 

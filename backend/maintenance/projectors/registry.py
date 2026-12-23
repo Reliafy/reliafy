@@ -10,6 +10,7 @@ from backend.maintenance import (
     part_returns as _part_returns, follow_ups as _follow_ups, workspace_settings as _workspace_settings,
 )
 from backend.maintenance.captures import PROJECTORS as _CAPTURE_PROJECTORS
+from backend.maintenance.imports import events as _import_events, profiles as _import_profiles
 from backend.maintenance.position_models import PROJECTORS as _POSITION_MODEL_PROJECTORS
 from backend.maintenance.products import PROJECTORS as _PRODUCT_PROJECTORS
 from backend.maintenance.rcm_delete import PROJECTORS as _RCM_DELETE_PROJECTORS
@@ -350,6 +351,11 @@ PROJECTORS.update({
     "fitment.found_failed": _fitment_found_failed,
     "task.overdue_carried": _task_overdue_carried,
 })
+
+# Sheets from other systems (Dec 2026, imports/): a whole sheet as one event, the mappings kept
+# by name, and another system's id on something already here.
+PROJECTORS.update(_import_events.PROJECTORS)
+PROJECTORS.update(_import_profiles.PROJECTORS)
 
 # Events erased at a workspace owner's request (Nov 2026, purge.py): the number stays, the
 # content goes, and the projector does nothing.

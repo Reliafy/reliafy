@@ -134,6 +134,106 @@ is raised; tasks, packages, due dates and forecasts stay, and `true` brings back
 open_work_orders, can_set_work_orders}`: `work_orders_available` is false where the whole deployment runs
 without them (`WORK_MANAGEMENT`), and `digest_available` false where the daily email couldn't reach you.
 
+### Maintenance records from another system
+
+`maintenance workspace.import_history` (`POST
+/api/v1/maintenance/workspace.import_history`) brings another system's records
+in: `rows`, or a CSV or .xlsx file sent to an upload link (`upload_id`, purpose
+`dataset`), at most 5,000 rows. `sheet` says what it holds: `history` (the
+default), `parts`, `plan` or `work_orders`. A history sheet has one row per
+item per position:
+
+| Field | What it holds |
+|---|---|
+| `position` | The position's path, `Plant 1 > Unit 2 > Feed pump`. Levels that don't exist are made |
+| `position_id` | The position's own id in the other system, kept on it |
+| `class` | Its position class |
+| `item`, `serial`, `manufacturer`, `model`, `part_number` | What was fitted |
+| `external_id` | The item's own id in the other system, kept on it: rows with the same one are the same item, moved |
+| `fitted`, `removed` | The days it went in and came out (`removed` blank: still fitted) |
+| `failed`, `failure_mode` | Whether it came out because it failed, and how |
+
+The other sheets find their positions by path, id or tag and don't make any, so
+bring the history (or the tree) in first.
+
+`parts`, one row per part, or per part in each store:
+
+| Field | What it holds |
+|---|---|
+| `part_number`, `name`, `manufacturer`, `unit` | The part. It needs a number or a name |
+| `external_id` | Its own id in the other system |
+| `cost`, `currency` | What one costs (`1.420,00` and `1,420.00` are both read) |
+| `store`, `on_hand`, `reorder_point` | Where it's kept, how many are there, and when to order more. Stores that aren't here are made; stock already recorded here is left as it is |
+| `critical` | Whether it must always be in stock |
+| `position` | Where it's a spare: it goes on that position's parts list |
+
+`plan`, one row per task:
+
+| Field | What it holds |
+|---|---|
+| `position` or `item`, `name` | Where, and what is done |
+| `interval`, `unit` | How often: `3 months`, `500 h or 6 months` (whichever comes first), or a rule (`first Monday of every month`, `15th of every month`, `1 March every year`). The unit can have a column of its own |
+| `also_interval`, `also_unit` | The second limit, when it has columns of its own |
+| `last_done`, `next_due` | When it was last done, and the date it's next planned for. Without `next_due` the next date follows from `last_done`, as when a task is made in the app |
+| `source` | Why it's done: `manual`, `oem`, `statutory` or `other` |
+| `package` | Tasks with the same package are done together. One whose dates don't fit the package's visits stays on its own dates, and `notes` says so |
+| `trade`, `instructions`, `reference`, `external_id` | The rest of the task, and its own id in the other system |
+
+`work_orders`, one row per finished work order (a row with no closing date is
+still open: it is left out, and counted):
+
+| Field | What it holds |
+|---|---|
+| `external_id` | Its number in the other system. It gets a new number here, after the last one used |
+| `position` or `item`, `title`, `type` | Where, what, and whether it was preventive, corrective or an inspection |
+| `opened`, `closed` | Its days. `closed` can't be before `opened` or in the future |
+| `failed`, `failure_mode` | Whether the thing had failed, and how |
+| `replaced`, `new_serial` | Whether the item was changed. A failure that was replaced ends that item's life as a failure, as a work order closed in the app does; one that wasn't is a repair |
+| `done`, `hours`, `cost` | What was done, the labour and the cost |
+
+Imported work orders are finished work: they are closed when they arrive, link
+to no task, and move no due date. No email is sent and no work order opened.
+
+A sheet with those headings (or their usual names) needs nothing else. For any
+other, `profile` says how to read it, by the name of a saved mapping or in
+full:
+
+```json
+{"columns": {"position": "Functional Loc.", "external_id": "Equipment",
+             "item": "Description of technical object", "fitted": "Start-up date",
+             "removed": "Date removed", "failed": "Damage code"},
+ "values": {"failed": {"B01": "yes", "PM02": "no", "*": "no"}},
+ "date_format": "day_first"}
+```
+
+`columns` gives each field's heading (`""`: don't read it; left out: go by its
+usual names). `values` says what a column's codes mean, `*` being any code not
+listed. `date_format` is `day_first`, `month_first`, `year_first` or `auto`.
+Save one with `workspace.save_import_profile` (`name`, `columns`, `values`,
+`date_format`); `list.import_profiles` lists them and every field;
+`workspace.remove_import_profile` takes one away.
+
+- **All or nothing.** Every row is checked first. With any problem nothing is
+  written, and the answer lists the problems by row and column. `dry_run` (the
+  default here) stops there and says what would be made.
+- **Sent again, nothing changes.** A row is found again by its id, else by the
+  same position, item and fitted date (parts: number and manufacturer; tasks:
+  position and name; work orders: position, closing day and title):
+  `already_there` counts them. An item that was still fitted and has a
+  `removed` date now is taken out that day (`removals`). Nothing else
+  here is written over; what the sheet says differently is in `notes`.
+- **Dates** are days in the workspace's time zone. `03/04/2021` could be two
+  days, so it is refused unless `date_format`, or another date in the sheet,
+  says which way round it is.
+
+The app's own routes: `POST /api/maintenance/import` (multipart: `file`,
+`kind`, `profile` as a name or JSON, `dry_run`), whose 422 also carries
+`problems` ([{rows, column, text}]) and `count`; `POST
+/api/maintenance/import/columns` (`file`, `kind`: the headings with examples
+and codes, and a suggested mapping); `GET` and `POST
+/api/maintenance/import/profiles`, `DELETE
+/api/maintenance/import/profiles/{id}`.
+
 ### Many maintenance changes in one call
 
 Reliafy Maintenance's write actions can run as one batch, `POST
@@ -1201,6 +1301,7 @@ reliafy document add manual.pdf --to ITEM_ID --kind manual
 reliafy document get DOCUMENT_ID -o manual.pdf
 reliafy ingest usage meters.csv --fleet FLEET_ID
 reliafy ingest readings readings.csv
+reliafy ingest history changes.csv --profile "Plant system" --dry-run   # items fitted, removed and failed (Maintenance)
 reliafy ingest snapshot burst.json     # a signal channel's snapshot (Maintenance): see signal-snapshots.md
 reliafy maintenance progression.time_to_limit --point-id BAND_POINT_ID   # when a watched band reaches its limit, with the uncertainty
 reliafy maintenance progression.series --point-id BAND_POINT_ID --json   # the band as unit, age_days, value rows (and CSV)
@@ -1329,6 +1430,27 @@ Raw request (JSON body): `name`, `distribution` (SurPyval name or Reliafy id),
 optional `unit`, then either `data` (`{"x": [...], "c": [...], "n": [...]}`)
 or `params` (`[{"name": ..., "value": ...}]`) with optional `options`
 (offset/zi/lfp) or `extras` (gamma/p/f0). Returns `{id, name, url, ...}`.
+
+### 5. Maintenance history — what another system did
+
+`POST /api/ingest/maintenance/history`
+
+For Reliafy Maintenance: items fitted, removed and failed, as rows of the
+history import ([the fields](#maintenance-records-from-another-system)), in
+JSON (`{"rows": [...], "profile": "Plant system", "dry_run": true}`) or CSV
+(`?profile=…&dry_run=true`). At most 5,000 rows a request.
+
+```json
+{"rows": [{"position": "Plant 1 > Unit 2 > Feed pump", "external_id": "10004711",
+           "item": "KSB Etanorm 80", "fitted": "2018-04-03", "removed": "2026-11-09",
+           "failed": true, "failure_mode": "Bearing seized"}]}
+```
+
+**Idempotent**: every row needs its `external_id`, and one already taken in
+changes nothing (`already_there`). An item that was still fitted and now has a
+`removed` date is taken out. All of it goes in or none: a 422 lists `problems`
+by row and field, with how many rows were `refused`. More, and the readings
+feed: [maintenance-feeds.md](maintenance-feeds.md).
 
 ### Python example (scheduled job)
 

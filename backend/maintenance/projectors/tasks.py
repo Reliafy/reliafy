@@ -8,6 +8,7 @@ from backend.maintenance import how_often, task_season as _task_season
 from backend.maintenance.store import GraphStore
 from backend.maintenance.core.dates_costs import add_interval
 from backend.maintenance.core.measurements import _renew_task, _reread_tasks, _subject
+from backend.maintenance.imports.events import external_of
 from backend.maintenance.projectors.notes import _flag, _note_entry
 
 
@@ -33,7 +34,7 @@ def _task_added(s: GraphStore, org: str, p: dict) -> None:
     s.put_node(org, p["id"], "Task", {
         "name": p["name"], "outcome": p.get("outcome"), "interval": p["interval"], "unit": p["unit"],
         "start": p["start"], "last_done": None,
-    } | {k: p[k] for k in _TASK_EXTRAS if k in p}
+    } | {k: p[k] for k in _TASK_EXTRAS if k in p} | external_of(p)
       # When it first falls due, when given (Nov 2026): it stands until the task is done.
       | ({"first_due": p["first_due"], "rescheduled_on": p["start"]} if p.get("first_due") else {}))
     s.put_edge(org, "ON", p["id"], _subject_id(p))
