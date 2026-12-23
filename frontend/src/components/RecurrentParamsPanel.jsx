@@ -115,8 +115,8 @@ export default function RecurrentParamsPanel({ onCreated, onBack }) {
       {growth && <p className="text-muted mt-1 mb-0">β = {nb} → <b>{growth}</b>.</p>}
       {plan && (
         <p className="text-muted mt-2 mb-0">
-          Crow-AMSAA · α {formatNumber(plan.alpha)} · β {formatNumber(plan.beta)}
-          {ok(horizon, nh) ? ` · MTBF at ${formatWithUnit(nh, ut)}: ${formatWithUnit(mtbfAt(plan, nh), ut)}` : ""}
+          Crow-AMSAA · α {formatNumber(plan.alpha, { sig: 4 })} · β {formatNumber(plan.beta, { sig: 4 })}
+          {ok(horizon, nh) ? ` · MTBF at ${formatWithUnit(nh, ut)}: ${formatWithUnit(mtbfAt(plan, nh), ut, { sig: 4 })}` : ""}
         </p>
       )}
       <ErrorNotice error={error} />

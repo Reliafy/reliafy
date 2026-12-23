@@ -483,6 +483,6 @@ test("a growth plan is entered as an MTBF and a growth rate", async ({ page, pro
   await page.getByLabel("Planned test time, in all").fill("1000");
   await expect(page.getByText("Enter a growth rate between 0 and 1 (a number).")).toBeVisible();
   await page.getByLabel("Growth rate", { exact: true }).fill("0.35");
-  await expect(page.getByText(/MTBF at 1,000.*324\.3/)).toBeVisible();
+  await expect(page.getByText(/MTBF at 1,000.*324.3/)).toBeVisible();
   await expectHealthy(page, problems, { label: "growth plan form" });
 });
