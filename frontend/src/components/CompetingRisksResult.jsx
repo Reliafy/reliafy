@@ -1,6 +1,7 @@
 // A competing-risks fit (#177): life data by failure mode, in the model
 // frame's tabs (components/model/). Failure modes (the incidence chart and
-// each mode's share), Effects (with covariates: the regression by mode),
+// each mode's share), Effects (with covariates: the regression by mode), Life by mode (each mode's own
+// Weibull, and the life with one eliminated: CompetingRisksLives.jsx),
 // Calculator (the stored curves read at a time, or the time to a chance),
 // Diagnostics (how much data stands behind each curve, Gray's test, the
 // regression's fit) and Data (the counts, the incidence table, every
@@ -14,8 +15,8 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { ModelTabs } from "./model/ModelFrame.jsx";
 import { CheckCard, ChecksGrid, PlotCard, PlotPanel, ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
 import { ForestChart } from "./model/Effects.jsx";
+import { LivesTab, OwnParamsCard } from "./CompetingRisksLives.jsx";
 import Panel from "./Panel.jsx";
-import { boundText } from "./panel.js";
 import { unitInText } from "./unitText.js";
 import { formatNumber } from "../format.js";
 import { DATA_INK, referenceShape } from "../plotTheme.js";
@@ -118,6 +119,7 @@ function ModesAside({ result, onGroups }) {
                  ariaLabel: `By ${gray.group_column}: ${grayMinP(gray)}. Open Diagnostics`,
                },
              ]}>
+        {causes.length > 1 && <p className="text-muted xs cr-note mf-pad">A mode&apos;s B10 here is with the other modes acting. Life by mode gives it as if it were the only mode.</p>}
         {gray && !gray.available && <p className="text-muted xs cr-note mf-pad">{gray.reason}</p>}
       </Panel>
       {lead && (
@@ -126,67 +128,7 @@ function ModesAside({ result, onGroups }) {
           <div>{lead}</div>
         </div>
       )}
-      <EliminatedCard result={result} />
     </>
-  );
-}
-
-// Life if one mode were eliminated (training out installation errors, say):
-// a Weibull fitted to the other modes' failures, with that mode's failures
-// counted as still running. B10 with its 90% one-sided lower bound.
-function EliminatedCard({ result }) {
-  const rows = result.eliminated || [];
-  if (!rows.length) return null;
-  const unit = unitOf(result);
-  const level = levelPct(rows.find((r) => r.confidence)?.confidence ?? 0.9);
-  // As now on the same basis as each "No …" row: a Weibull fitted to every mode's failures. The
-  // gains are read against it, never against the curves' B10 (two methods' difference isn't a gain).
-  const now = result.eliminated_now;
-  const curve = timeToChance(result, ANY_MODE, 0.1);
-  return (
-    <Panel mode="inline" compact className="cr-eliminated cr-modes" title="If a mode were eliminated"
-           sub={`B10, with its ${level} one-sided lower bound`}
-           facts={[
-             now && {
-               key: "now",
-               label: <>
-                 As now, every mode
-                 <span className="cr-mode-sub text-muted xs">
-                   Weibull fitted to every mode&apos;s failures{now.beta != null ? ` · shape ${formatNumber(now.beta, { sig: 3 })}` : ""}
-                 </span>
-                 {curve?.time != null && (
-                   <span className="cr-mode-sub text-muted xs">From the curves: {at(curve.time, unit)}</span>
-                 )}
-                 {now.reason && <span className="cr-mode-sub text-muted xs">{now.reason}</span>}
-               </>,
-               value: now.b_life != null ? at(now.b_life, unit) : "—",
-               bound: now.lower != null ? boundText({ lo: at(now.lower, unit), level: now.confidence ?? 0.9, side: "lower" }) : null,
-             },
-             ...rows.map((r) => ({
-               key: `no-${r.cause}`,
-               label: <>
-                 No {r.cause.toLowerCase()}
-                 <span className="cr-mode-sub text-muted xs">
-                   {r.remaining.length === 1 ? `${cap(r.remaining[0])} alone` : `${r.remaining.map(cap).join(", ")} left`}
-                   {r.beta != null ? ` · Weibull shape ${formatNumber(r.beta, { sig: 3 })}` : ""}
-                 </span>
-                 {r.gain != null && (
-                   <span className="cr-mode-sub text-muted xs">{r.gain >= 0 ? "+" : "−"}{at(Math.abs(r.gain), unit)} on now</span>
-                 )}
-                 {r.gain_reason && <span className="cr-mode-sub text-muted xs">{r.gain_reason}</span>}
-                 {r.reason && <span className="cr-mode-sub text-muted xs">{r.reason}</span>}
-               </>,
-               value: r.b_life != null ? at(r.b_life, unit) : "—",
-               bound: r.lower != null ? boundText({ lo: at(r.lower, unit), level: r.confidence ?? 0.9, side: "lower" }) : null,
-             })),
-           ]}>
-      <p className="text-muted sm mf-pad">
-        Every row is a Weibull: &ldquo;As now&rdquo; fitted to every mode&apos;s failures, each &ldquo;No …&rdquo; to the
-        other modes&apos; failures with the eliminated mode&apos;s failures counted as still running at the time they
-        failed, so the differences compare like with like. They assume the modes act independently: fixing one
-        doesn&apos;t change how the others wear.
-      </p>
-    </Panel>
   );
 }
 
@@ -553,7 +495,7 @@ function CrDiagnostics({ result, name }) {
         </>
       )}
     >
-      <CheckCard question="Is there enough data for each mode?" term="failures per mode"
+      <CheckCard question="How many failures does each mode have?" term="failures per mode"
                  finding={support.words}>
         <table className="table table-compact table-numbers">
           <thead><tr><th>Failure mode</th><th>Failures</th><th>Share of failures by {at(result.horizon, unit)}</th></tr></thead>
@@ -663,7 +605,7 @@ function CrDataTab({ result, datasetId }) {
               </table>
             </div>
           </Panel>
-          {reg ? (
+          {reg && (
             <ScrollCard title="Every coefficient" sub={`per mode, with ${ciPct(result)} intervals`}>
               <table className="table table-compact table-numbers">
                 <thead>
@@ -685,11 +627,8 @@ function CrDataTab({ result, datasetId }) {
                 </tbody>
               </table>
             </ScrollCard>
-          ) : (
-            <Panel mode="inline" compact className="mf-flex-none" title="Parameters">
-              <p className="text-muted sm mf-pad">None: the curves assume no distribution, so there are no fitted parameters.</p>
-            </Panel>
           )}
+          {(result.own_lives || []).some((r) => r.params) && <OwnParamsCard result={result} />}
           <Panel mode="inline" compact className="mf-flex-none" title="How it was fitted">
             {howNotes(result).map((t) => <p className="text-muted sm mf-pad" key={t}>{t}</p>)}
           </Panel>
@@ -728,6 +667,9 @@ export default function CompetingRisksResult({ result, name = null, datasetId = 
       break;
     case "effects":
       body = <EffectsTab result={result} name={name} />;
+      break;
+    case "lives":
+      body = <LivesTab result={result} name={name} />;
       break;
     case "calc":
       body = <CrCalculator result={result} name={name} state={calc} setState={setCalc} />;

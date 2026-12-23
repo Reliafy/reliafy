@@ -5,7 +5,7 @@ import { csvNumber, toCsv } from "./csv.js";
 import { periodBounds } from "./fleetPeriods.js";
 
 export function fleetForecastCsv({ items = [], perItem = {}, fields = [], defaultRate, covariateDefault = () => "",
-                                   forecast = {}, repairable = false, name = "", exportedAt = new Date() }) {
+                                   forecast = {}, repairable = false, name = "", unit = "", currency = "", warranty = null, exportedAt = new Date() }) {
   const n = csvNumber;
   // A Units column only when an item stands for many identical units.
   const counted = items.some((it) => Number(it.count) > 1);
@@ -23,6 +23,10 @@ export function fleetForecastCsv({ items = [], perItem = {}, fields = [], defaul
   rows.push([]);
   rows.push(["fleet_expected", n(forecast.expected) ?? ""]);
   rows.push(["interval_p5", n(forecast.interval?.[0]) ?? "", "interval_p95", n(forecast.interval?.[1]) ?? ""]);
+  // The warranty limit the failures were counted up to: 6.5 within a 12-month warranty isn't 6.5 at any age.
+  const set = (v) => v != null && v !== "";
+  if (set(warranty?.periods)) rows.push(["warranty_limit", warranty.periods, forecast.period_label || "periods"]);
+  if (set(warranty?.use)) rows.push(["warranty_limit_use", warranty.use, warranty.unit || ""]);
   // How each item's expected_failures was worked out: exact, or simulated with its runs.
   if (forecast.per_item_method) {
     rows.push(["expected_failures_method", forecast.per_item_method,
@@ -67,6 +71,9 @@ export function fleetForecastCsv({ items = [], perItem = {}, fields = [], defaul
   rows.push(["forecast", name || ""]);
   rows.push(["model", forecast.model_name || "", "model_id", forecast.model_id || ""]);
   rows.push(["start_date", forecast.start_date || "", "periods", forecast.periods ?? "", "period", label]);
+  // What the figures above are in: use, the rate it builds up at, and money.
+  if (unit) rows.push(["use_unit", unit, "rate_unit", `${unit} per ${label.replace(/s$/i, "")}`]);
+  if (st?.total?.cost && currency) rows.push(["cost_unit", currency]);
   if (dated) rows.push(["horizon", ...dates(1, forecast.periods || 1)]);
   rows.push(["counting", forecast.method || (repairable ? "repairable" : ""), "interval_level", forecast.interval_level ?? ""]);
   rows.push(["exported_at", exportedAt instanceof Date ? exportedAt.toISOString() : String(exportedAt)]);

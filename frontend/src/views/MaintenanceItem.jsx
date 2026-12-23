@@ -4,7 +4,7 @@ import LoadFailed from "../components/LoadFailed.jsx";
 import {
   createMaintenancePosition,
   getMaintenanceItem,
-  getMaintenanceOverview,
+  getMaintenanceTree,
   listMaintenanceLocations,
   moveMaintenanceItem,
   placeMaintenanceItem,
@@ -15,8 +15,10 @@ import { useDeleteItem } from "../components/DeleteItem.jsx";
 import { deletedBanner } from "../itemDelete.js";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import MaintenancePhotos from "../components/MaintenancePhotos.jsx";
-import { DocumentsCard, Field, LocationPicker, NotesCard, PositionPicker, RoughDateField, flatten, fmtDate, fmtDated, roughDate, today } from "../components/MaintenanceParts.jsx";
+import { DocumentsCard, Field, LocationPicker, NotesCard, PositionPicker, RoughDateField, fmtDate, fmtDated, roughDate, today } from "../components/MaintenanceParts.jsx";
 import FormModal from "../components/ui/FormModal.jsx";
+import { positionChoices } from "../positionChoices.js";
+import { useCmms } from "../RolesProvider.jsx";
 import { costText, costValue, roughDateValue } from "../maintenanceFields.js";
 import { itemWhere } from "../maintenanceLocations.js";
 import { explorerPath } from "../assetTree.js";
@@ -35,6 +37,8 @@ import { DateInput } from "../components/ui/DateTimeInput.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, TextArea, TextInput } from "../components/ui/Controls.jsx";
 import Panel from "../components/Panel.jsx";
+import { FailedLine } from "../components/ReportedFailure.jsx";
+import { TreeCapNotice, useTreeFull } from "../components/StorageCap.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 
@@ -48,13 +52,15 @@ const ITEM_DATES = [
 // own positions, its photos, and its own tasks (they follow it wherever it goes),
 // work orders and measurements.
 export default function MaintenanceItem() {
+  // With the tree and failure reports alone (RolesProvider useCmms): its details, notes, where it has
+  // been and the positions inside it; no classes, conditions, documents, photos, tasks or measurements.
+  const cmms = useCmms();
   const { id } = useParams();
   const navigate = useNavigate();
   const deleteItem = useDeleteItem();
   const [item, setItem] = useState(null);
   const [error, setError] = useState(null);
   const [modal, setModal] = useState(null);
-  const [kinds] = useKinds();
 
   const refresh = useCallback(() => {
     getMaintenanceItem(id).then(setItem).catch((e) => setError(e.message));
@@ -77,6 +83,8 @@ export default function MaintenanceItem() {
 
   const plate = Object.entries(item.nameplate || {});
   const where = itemWhere(item, fmtDate);
+  // Where it's fitted now, when a failure report says it has failed there.
+  const now = (item.history || []).find((h) => !h.to && h.failed)?.failed;
   return (
     <div className="app">
       <PageTitle name={item?.name} />
@@ -121,13 +129,14 @@ export default function MaintenanceItem() {
       <Panel.Section title="Details" headingLevel={2} page>
         <dl className="maint-plate">
           <dt>Fitted to</dt>
-          <dd>{item.fitted_to ? <Link to={`/asset-register/positions/${item.fitted_to.id}`}>{item.fitted_to.name}</Link> : "Not fitted"}</dd>
+          <dd>{item.fitted_to ? <Link to={`/asset-register/positions/${item.fitted_to.id}`}>{item.fitted_to.name}</Link> : "Not fitted"}
+            {now && <span className="maint-overdue"> · <FailedLine row={now} positionId={item.fitted_to?.id} /></span>}</dd>
           {/* #1011: a life model is the position's (the job it does), not the item's: said where people look. */}
-          <dt>Life model and costs</dt>
+          {cmms && <><dt>Life model and costs</dt>
           <dd>{item.fitted_to ? <>
             On its position, {item.fitted_to.name}, so whatever is fitted there takes them.{" "}
             <Link to={explorerPath("positions", { sel: item.fitted_to.id, tab: "models" })}>Open its life model</Link>
-          </> : <span className="text-muted">Kept on a position: fitted, it takes that position&apos;s life model and its class&apos;s costs.</span>}</dd>
+          </> : <span className="text-muted">Kept on a position: fitted, it takes that position&apos;s life model and its class&apos;s costs.</span>}</dd></>}
           <dt>Location</dt>
           <dd>
             {where.locationId ? <Link to={`/asset-register/locations/${where.locationId}`}>{where.label}</Link> : where.label || "—"}
@@ -158,43 +167,48 @@ export default function MaintenanceItem() {
           {plate.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}
         </dl>
         {plate.length === 0 && (
-          <EmptyState inline>No nameplate details yet. Add a photo of the nameplate and ask Claude to read it, or edit them here.</EmptyState>
+          <EmptyState inline>{cmms ? "No nameplate details yet. Add a photo of the nameplate and ask Claude to read it, or edit them here."
+            : "No nameplate details yet. Add them under Edit details."}</EmptyState>
         )}
       </Panel.Section>
 
-      <ItemKindCard item={item} kinds={kinds} onChanged={setItem} />
-      <ItemPartStructureCard part={item.part} />
+      {cmms && <>
+        <ItemKind item={item} onChanged={setItem} />
+        <ItemPartStructureCard part={item.part} />
 
-      <ConditionsCard target={{ id: item.id, name: item.name, kind: "Item" }} view={item} onChanged={refresh}
-                      emptyText={`Nothing recorded. Fitted, ${item.name} takes its position's conditions; in a store, the store's. Add what applies to this item itself.`} />
+        <ConditionsCard target={{ id: item.id, name: item.name, kind: "Item" }} view={item} onChanged={refresh}
+                        emptyText={`Nothing recorded. Fitted, ${item.name} takes its position's conditions; in a store, the store's. Add what applies to this item itself.`} />
+      </>}
 
       <NotesCard notes={item.notes} history={item.note_history}
                  onAppend={async (text) => setItem(await updateMaintenanceItem(item.id, { append_note: text }))} />
-      <DocumentsCard documents={item.documents} target={{ target_id: item.id }} onChanged={refresh} />
+      {cmms && <>
+        <DocumentsCard documents={item.documents} target={{ target_id: item.id }} onChanged={refresh} />
 
-      <MaintenancePhotos title="Photos" targetId={item.id} targetKind="Item" targetName={item.name} photos={item.photos} onChanged={refresh}
-                         related={[item.fitted_to && { ...item.fitted_to, kind: "Position" },
-                           item.location && { ...item.location, kind: "Location" }]} />
+        <MaintenancePhotos title="Photos" targetId={item.id} targetKind="Item" targetName={item.name} photos={item.photos} onChanged={refresh}
+                           related={[item.fitted_to && { ...item.fitted_to, kind: "Position" },
+                             item.location && { ...item.location, kind: "Location" }]} />
 
-      <TasksCard subject={{ kind: "item", id: item.id, name: item.name }} tasks={item.tasks || []}
-                 counters={(item.measurements || []).filter((mp) => mp.kind === "counter")} onChanged={refresh}
-                 emptyText={"No tasks on this item. Add one that follows this serial number wherever it goes: a statutory "
-                   + "inspection or certificate, a calibration, warranty servicing, an overhaul every so many hours, or "
-                   + "preserving it while it's a spare. Work on the job it does belongs on its position."} />
-      <WorkOrdersCard workOrders={item.work_orders || []} />
-      <MeasurementsCard measurements={item.measurements || []} target={{ kind: "item", id: item.id }} onChanged={refresh} />
+        <TasksCard subject={{ kind: "item", id: item.id, name: item.name }} tasks={item.tasks || []}
+                   counters={(item.measurements || []).filter((mp) => mp.kind === "counter")} onChanged={refresh}
+                   emptyText={"No tasks on this item. Add one that follows this serial number wherever it goes: a statutory "
+                     + "inspection or certificate, a calibration, warranty servicing, an overhaul every so many hours, or "
+                     + "preserving it while it's a spare. Work on the job it does belongs on its position."} />
+        <WorkOrdersCard workOrders={item.work_orders || []} />
+        <MeasurementsCard measurements={item.measurements || []} target={{ kind: "item", id: item.id }} onChanged={refresh} />
+      </>}
 
       <Panel.Section title="Where it has been" headingLevel={2} page>
         {item.history.length === 0 ? <EmptyState inline>Never fitted.</EmptyState> : (
           <table className="table">
-            <thead><tr><th>Position</th><th>In</th><th>Out</th><th>Why it came out</th></tr></thead>
+            <thead><tr><th>Position</th><th>In</th><th>Out</th><th>Outcome</th></tr></thead>
             <tbody>
               {item.history.map((h) => (
                 <tr key={h.id}>
                   <td>{h.position && <Link to={`/asset-register/positions/${h.position.id}`}>{h.position.name}</Link>}</td>
                   <td className="text-muted sm">{fmtDated(h.from, h.from_precision)}</td>
                   <td className="text-muted sm">{h.to ? fmtDated(h.to, h.to_precision) : "still fitted"}</td>
-                  <td className="text-muted sm">{h.end_reason === "failure"
+                  <td className="text-muted sm">{h.failed ? <FailedLine row={h.failed} positionId={h.position?.id} /> : h.end_reason === "failure"
                     ? `failed${h.failure_mode ? `: ${h.failure_mode.text}` : ""}` : h.end_reason || "—"}</td>
                 </tr>
               ))}
@@ -228,6 +242,12 @@ export default function MaintenanceItem() {
       </Panel>
     </div>
   );
+}
+
+// What kind of thing it is: the classes and makers are read only where the card is shown.
+function ItemKind({ item, onChanged }) {
+  const [kinds] = useKinds();
+  return <ItemKindCard item={item} kinds={kinds} onChanged={onChanged} />;
 }
 
 function EditItemModal({ item, onClose, onDone }) {
@@ -341,7 +361,7 @@ function MoveModal({ item, onClose, onDone }) {
   const [to, setTo] = useState(null);
   const [on, setOn] = useState(today());
   useEffect(() => {
-    getMaintenanceOverview().then((d) => setPositions(flatten(d.tree))).catch(() => {});
+    getMaintenanceTree().then((d) => setPositions(positionChoices(d.positions))).catch(() => {});
   }, []);
   return (
     <FormModal title={`Move ${item.name}`} submitLabel="Move" canSubmit={!!to} onClose={onClose}
@@ -376,9 +396,11 @@ function PlaceModal({ item, onClose, onDone }) {
 
 function ChildModal({ item, onClose, onDone }) {
   const [name, setName] = useState("");
+  const full = useTreeFull();
   return (
-    <FormModal title={`A position inside ${item.name}`} submitLabel="Create" canSubmit={!!name.trim() && !tooLong(name)} onClose={onClose}
+    <FormModal title={`A position inside ${item.name}`} submitLabel="Create" canSubmit={!full.why && !!name.trim() && !tooLong(name)} missing={full.why} onClose={onClose}
                onSubmit={async () => onDone(await createMaintenancePosition({ name, parent_id: item.id }))}>
+      <TreeCapNotice hit={full.hit} />
       <p className="text-muted">It travels with {item.name}: whatever is fitted to it goes where the item goes.</p>
       <Field label="Name" text={name}><TextInput autoFocus value={name} placeholder="e.g. Turbo 1" onChange={(e) => setName(e.target.value)} /></Field>
     </FormModal>

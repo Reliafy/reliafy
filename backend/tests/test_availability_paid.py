@@ -354,7 +354,7 @@ def test_public_link_never_simulates(client, monkeypatch):
     client.act_as(None)
     a = client.get(f"/api/public/{token}").json()["artifact"]
     assert a["analysis"] is None and a["analysis_error"] is None
-    assert a["analysis_note"] == "The owner hasn't run the availability simulation for this diagram yet."
+    assert a["analysis_note"] == "The owner hasn't calculated this diagram's availability yet."
 
     key = rbds_service.availability_cache_key(graph)
     rbds_service.store_availability(

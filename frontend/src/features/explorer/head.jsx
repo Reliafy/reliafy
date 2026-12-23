@@ -9,7 +9,7 @@ import { rollupText as modelRollup, classModelHint } from "../../explorerModels.
 import { HeaderTabs, SlimHeader, fullPagePath } from "../../components/TreeDetail.jsx";
 import { RollupBadges } from "../../components/RcmStatusBadge.jsx";
 import { cellRow, isRcmRow } from "../../explorerRcm.js";
-import { explorerCmms, rowKind, tabsFor } from "../../explorerTabs.js";
+import { rowKind, tabsFor } from "../../explorerTabs.js";
 import { PlusIcon } from "../../components/LibRows.jsx";
 import { explorerRowMenu } from "../../explorerMenu.js";
 import { NEVER_FAILS, rollupOf } from "./pieces.js";
@@ -20,7 +20,7 @@ export function buildHead(scope) {
     root, phone, tab, fmeaOn, rcmOn, measOn, modelsOn, missionTabOn, tasksOn, opsOn, tableOn, heading, headingRef, tabMenu, rcm, panel, message,
     setTfilters, base, meas, pmodels, pops, pmissions, ptasks, whole, display, focusRow, setTab, reveal, openPane, leavePane, crumbGo, above,
     viewOnly, designScope, addMission, missionAction, addTaskAt, treeChangesOf, tabActions, rowAction, posRow, fullButton, msg, summaryRow, rcmMenu,
-    columns, measMenu, measColumns, modelMenu, modelColumns, taskHolder, taskMenu,
+    columns, measMenu, measColumns, measAdd, modelMenu, modelColumns, taskHolder, taskMenu,
   } = scope;
   // The panel heading's ⋯: the same menu as the row's (right-click, its ⋯), with what the tab adds
   // for the heading (Columns…, Export CSV, Trade rates…, Open the full page) among the row's own
@@ -32,14 +32,17 @@ export function buildHead(scope) {
     const ids = new Set(own.flatMap((it) => [it.id, ...(it.items || []).map((s) => s.id)]));
     const more = list.filter((it) => !it.separator && !ids.has(it.id))
       .map((it) => ({ ...it, add: false, ...(it.disabled && !it.reason ? { reason: it.title || "Not available for this row." } : {}) }));
-    // The full pages are the rest of Maintenance's too: the tree and failure reports alone stay here.
-    const page = explorerCmms() ? fullPagePath(row) : null;
+    // Every account has the full pages: each shows what the account can use (RolesProvider useCmms).
+    // A product's page is its design's own full page (an asset's page would offer to fit and order work on it).
+    const page = designScope && row.key === root ? null : fullPagePath(row);
     const items = explorerRowMenu(row, [...own, ...more, ...(page ? [{ id: "open-full", label: "Open the full page", to: page }] : [])], { tree: treeChangesOf(row) });
     const bind = (it) => (it.separator ? it : {
       ...it, onSelect: it.onSelect || (it.to ? undefined : () => rowAction(row, it.id)), ...(it.items ? { items: it.items.map(bind) } : {}),
     });
     return items.map(bind);
   };
+  const openDuty = () => leavePane().then((ok) => ok && openPane("plan", { id: posRow.key, name: posRow.ref.name || "(no name)" }));
+  const dutyWord = pops.byId.get(posRow?.key)?.duty?.source === "own" ? "Change duty" : "Set duty";
   const head = phone ? null : opsOn ? posRow && (posRow.type === "pos" || posRow.type === "item") && (
     <SlimHeader display={whole} row={posRow} onSelect={reveal} onCrumb={(k) => crumbGo(k, reveal)} above={above}
                 headingRef={headingRef} fullScreenButton={fullButton} message={msg} heading={heading}
@@ -47,8 +50,15 @@ export function buildHead(scope) {
                   const line = posRow.type === "item" ? "Runs as the position it's fitted to" : opsHeadline(pops.byId.get(posRow.key));
                   return <span className="tt-rollup mt-rollup" title={typeof line === "string" ? line : undefined}>{line}</span>;
                 })() : null}
-                actions={posRow.type === "pos" && !designScope ? <ForecastLinks row={posRow} root={root || null} /> : null}
-                menu={headMenu(posRow, posRow.type === "pos" && !viewOnly ? [{ id: "ops-plan", label: "Operating plan…", onSelect: () => leavePane().then((ok) => ok && openPane("plan", { id: posRow.key, name: posRow.ref.name || "(no name)" })) }] : [])} />
+                actions={posRow.type === "pos" ? <>
+                  {!viewOnly && pops.data && (
+                    // The visible way to say how it runs (the duty's grey text had to be guessed at).
+                    <button type="button" className="secondary sm" onClick={openDuty}
+                            aria-label={`${dutyWord} for ${posRow.ref.name || "this position"}`}>{dutyWord}…</button>
+                  )}
+                  {!designScope && <ForecastLinks row={posRow} root={root || null} />}
+                </> : null}
+                menu={headMenu(posRow, posRow.type === "pos" && !viewOnly ? [{ id: "ops-plan", label: "Operating plan…", onSelect: openDuty }] : [])} />
   ) : tasksOn ? taskHolder && (
     <SlimHeader display={whole} row={posRow} onSelect={reveal} onCrumb={(k) => crumbGo(k, reveal)} above={above}
                 headingRef={headingRef} fullScreenButton={fullButton} message={msg} heading={heading}
@@ -92,7 +102,19 @@ export function buildHead(scope) {
   ) : measOn ? posRow && posRow.type === "pos" && (
     <SlimHeader display={whole} row={posRow} onSelect={reveal} onCrumb={(k) => crumbGo(k, reveal)} above={above}
                 headingRef={headingRef} fullScreenButton={fullButton} message={msg} heading={heading}
-                meta={meas.data ? <span className="tt-rollup mt-rollup">{measRollup(posRow, false) || "Nothing measured here yet"}</span> : null}
+                meta={meas.data ? (
+                  <span className="tt-rollup mt-rollup">
+                    {measRollup(posRow, false) || (viewOnly || designScope ? "Nothing measured here yet" : (
+                      <span className="mt-rollup-in"><span className="mt-rollup-text">Nothing measured here yet{" · "}</span>
+                        <button type="button" className="link mt-add-mission" onClick={() => measAdd(posRow, "add-counter")}>Add a counter…</button></span>
+                    ))}
+                  </span>
+                ) : null}
+                actions={!viewOnly ? (
+                  // The visible way to add one: only in the ⋯, it went unfound, as Add task… had.
+                  <button type="button" className="secondary sm" onClick={() => measAdd(posRow, "add-point")}
+                          aria-label={`Add a measuring point to ${posRow.ref?.name || "this position"}`}><PlusIcon /> Add a measuring point…</button>
+                ) : null}
                 menu={headMenu(posRow, measMenu)} popover={measColumns} />
   ) : rcmOn ? posRow && posRow.type === "pos" && (
     <SlimHeader display={whole} row={posRow} onSelect={reveal} onCrumb={(k) => crumbGo(k, reveal)} above={above}

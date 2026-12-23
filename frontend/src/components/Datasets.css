@@ -81,7 +81,7 @@
 }
 
 /* ---- Compare groups: the answer and plot left, the inputs on the right ------- */
-.cg-card { margin-top: var(--space-6); }
+.cg-card { margin-top: var(--space-6); scroll-margin-top: 84px; }
 .cg-head {
   margin-bottom: var(--space-3);
 }
@@ -102,7 +102,9 @@
 }
 .cg-aside .sel-trigger { width: 100%; box-sizing: border-box; }
 .cg-read-as { margin: 0; }
-.cg-aside .ds-status { margin-top: calc(-1 * var(--space-1)); }
+/* A value over its switch: beside it, "101 rows" broke to a letter or two a line. */
+.cg-aside .ds-status { margin-top: calc(-1 * var(--space-1)); grid-template-columns: minmax(0, 1fr); row-gap: var(--space-1); }
+.cg-aside .ds-status-row + .ds-status-row .ds-status-value { margin-top: var(--space-2); }
 .cg-aside .cg-invert { margin-top: calc(-1 * var(--space-1)); font-weight: 500; font-size: var(--fs-13); line-height: var(--lh-13); }
 .cg-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
 .cg-run { width: 100%; justify-content: center; margin-top: var(--space-1); }
@@ -115,6 +117,8 @@
   /* Settings, then the answer, on a narrow screen. */
   .cg-panel { flex-direction: column; align-items: stretch; }
   .cg-aside { flex-basis: auto; order: -1; }
+  /* …and once there is an answer, the answer first. */
+  .cg-panel.has-result .cg-aside { order: 0; }
 }
 @media (max-width: 720px) {
   .cg-run { min-height: var(--control-touch); }

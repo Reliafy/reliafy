@@ -226,6 +226,20 @@ export function seriesLabel(series, stresses) {
   }).join(" · ");
 }
 
+// The tested levels' key said once: "Temperature (°C)=60 · Load=0.5" and its like become the title
+// "Temperature (°C) · Load" over "60 · 0.5", so six levels fit above the chart on a phone. The labels
+// as they are when they don't all name the same stresses.
+export function levelKey(labels) {
+  const parts = (labels || []).map((l) => String(l ?? "").split(" · ").map((p) => {
+    const at = p.lastIndexOf("=");
+    return at < 0 ? null : [p.slice(0, at), p.slice(at + 1)];
+  }));
+  const names = (row) => (row.every(Boolean) ? row.map((p) => p[0]).join(" · ") : null);
+  const title = parts.length ? names(parts[0]) : null;
+  if (!title || parts.some((row) => names(row) !== title)) return { title: null, labels: labels || [] };
+  return { title, labels: parts.map((row) => row.map((p) => p[1]).join(" · ")) };
+}
+
 // "40 °C is 313.15 K" for a converted use stress; null when nothing is converted.
 export function kelvinWords(results, values) {
   const ss = results?.stresses || [];

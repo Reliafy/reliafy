@@ -41,6 +41,9 @@ test("the Maintenance tab's columns: where each task came from and its cost", ()
   assert.equal(cellText(rcm, "cost"), "$180");
   assert.equal(cellText(direct, "cost"), "");
   assert.equal(money(1250), "$1,250");
+  assert.equal(money(142.5), "$142.50"); // to the cent, as money is written
+  assert.equal(money(12345), "$12,345"); // as entered, not rounded
+  assert.equal(money(-3.333), "−$3.33");
   // Sorted by cost, the tasks with none go last whichever way.
   assert.deepEqual(sortTasks([direct, both, rcm], [{ col: "cost", dir: 1 }]).map((t) => t.name), ["Check the seal", "Grease", "Inspect the guard"]);
   assert.deepEqual(sortTasks([direct, both, rcm], [{ col: "cost", dir: -1 }]).map((t) => t.name), ["Grease", "Check the seal", "Inspect the guard"]);
@@ -51,9 +54,9 @@ test("a cost says where it came from and what's missing", () => {
   assert.equal(costWhere(typed), "Typed on the task.");
   assert.match(costWhere({ amount: 1900, source: "class", class: "Mechanical seal", lsa: { labour_cost: 570 } }),
     /^A planned replacement in its class, Mechanical seal \(its LSA prices no parts\)/);
-  assert.equal(costWhere(lsa), "From its LSA: labour $325, spares and consumables $124.5. Partial: no price for Gasket.");
+  assert.equal(costWhere(lsa), "From its LSA: labour $325, spares and consumables $124.50. Partial: no price for Gasket.");
   assert.equal(costWhere(none), "Not set yet: type what it costs each time, or price its LSA. Its labour needs a rate for Fitter.");
-  assert.equal(costFoot([{ cost: typed }, { cost: lsa }]), "$629.5 each time for them all.");
+  assert.equal(costFoot([{ cost: typed }, { cost: lsa }]), "$629.50 each time for them all.");
   assert.equal(costFoot([{ cost: typed }, { cost: none }]), "$180 each time for the 1 with a cost; 1 has no cost yet.");
   assert.equal(costFoot([{ cost: none }]), "No costs yet.");
 });

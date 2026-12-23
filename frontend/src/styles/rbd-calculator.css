@@ -42,6 +42,8 @@
   align-items: center;
   gap: var(--space-3);
 }
+/* A row of its own under the settings, so the button stays put when its words or the status change. */
+.rbd-calc-inputs > .rbd-calc-actions { flex: 1 0 100%; }
 /* After the settings row it ends; under an As-of-now table, a row of its own. */
 .rbd-asof > .rbd-calc-actions,
 .rbd-asof-panel + .rbd-calc-actions { margin-top: var(--space-2); }

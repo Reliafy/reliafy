@@ -381,6 +381,8 @@
     height: calc(100dvh - 58px);
     border-right: 0;
   }
+  /* A swipe on a tree that fits scrolls the page. */
+  .tx.phone .tp-scroll { overscroll-behavior: auto; }
   .tx.phone .tx-detail {
     display: none;
     overflow: visible;
@@ -580,7 +582,7 @@ button.rw-cklink {
   .tt-headslot .tt-name-row { flex-wrap: wrap; row-gap: var(--space-0-5); white-space: normal; }
   .tt-headslot .tt-name-row > .tt-h1 { max-width: 100%; }
   .tt-headslot .tt-name-row > .tt-rollup { flex: 0 1 auto; min-width: 0; max-width: 100%; }
-  .tt-headslot .tt-actions { padding-top: 0; }
+  .tt-headslot .tt-actions { flex: 0 1 auto; min-width: 0; padding-top: 0; }
   .tt-headslot .tt-actions .fc-links { flex-wrap: wrap; }
 }
 .tt-bar-head {

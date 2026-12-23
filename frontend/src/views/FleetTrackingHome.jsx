@@ -13,13 +13,10 @@ import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
 import { useRoles } from "../RolesProvider.jsx";
 import WatchedBandsNote from "../components/WatchedBandsNote.jsx";
-import { formatCount } from "../format.js";
+import { formatWithUnit } from "../format.js";
 import Callout from "../components/ui/Callout.jsx";
 import Field from "../components/ui/Field.jsx";
 import { TextInput } from "../components/ui/Controls.jsx";
-
-
-const fmt = (v) => formatCount(v);
 
 // State-chip strip for one tracked fleet (mirrors the item badges): counts by state.
 function HealthChips({ tracking }) {
@@ -162,7 +159,7 @@ export default function FleetTrackingHome() {
           <th key="m" className="lib-opt" style={{ width: "20%" }}>Model</th>,
           <th key="i" className="lib-opt" style={{ width: 70 }}>Items</th>,
           <th key="h">Health</th>,
-          <th key="n" className="lib-opt" style={{ width: 160 }}>Next predicted failure</th>,
+          <th key="n" className="lib-opt" style={{ width: 160 }}>Next predicted crossing</th>,
           <th key="u" className="lib-opt">Updated</th>,
           <th key="a"><span className="sr-only">Actions</span></th>,
         ]}
@@ -182,9 +179,8 @@ export default function FleetTrackingHome() {
             <td className="lib-n lib-opt">{f.n_items}</td>
             <td><HealthChips tracking={f.tracking} /></td>
             <td className="lib-n lib-opt">
-              {f.tracking?.next_crossing != null
-                ? `${fmt(f.tracking.next_crossing)}${f.unit ? ` ${unitInText(f.unit)}` : ""}`
-                : "—"}
+              {/* As the fleet's own page writes it: 17.5 years there isn't "17 years" here. */}
+              {formatWithUnit(f.tracking?.next_crossing, f.unit ? unitInText(f.unit) : "")}
             </td>
             <td className="text-muted sm lib-opt">{relativeTime(f.updated_at || f.created_at)}</td>
             <RowActions item={f} to={pathOf(f.id)} onDelete={() => onDelete(f)} />

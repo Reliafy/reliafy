@@ -106,8 +106,9 @@ def create_rbd(
         "with covariates left open at their positions take these unless they set their own."))] = None,
     network: Annotated[Optional[NetworkTerminals], Field(description=(
         "Graph form, non-repairable: read the diagram as an UNDIRECTED network — blocks are nodes that fail, "
-        "edges are links that work both ways and never fail; analyse rbd gives the two terminals' connection "
-        "reliability (exact) and each block's Birnbaum importance. No knodes, repeats or common-cause groups."
+        "edges are links that work both ways and never fail; analyse rbd gives the chance its terminals stay "
+        "connected (exact) and each block's Birnbaum importance. A knode with n 1 is a junction (lines meet; never "
+        "fails). No votes, repeats or common-cause groups."
     ))] = None,
 ) -> dict[str, Any]:
     """Build, validate and save a diagram: the graph form (nodes + edges, one input and one output
@@ -165,7 +166,7 @@ def _mission_settings(phases, network, repairable: bool, stages: bool) -> dict:
     if network is not None:
         if stages:
             raise ToolError("A network is drawn with nodes + edges (the graph form), not stages.")
-        out["network"] = network.model_dump()
+        out["network"] = network.model_dump(exclude_none=True)
     if phases:
         out["phases"] = [p.model_dump(exclude_none=True) for p in phases]
     return out
@@ -336,8 +337,8 @@ class SetOp(_Op):
     phases: Optional[list[MissionPhase]] = Field(None, max_length=50, description=(
         "Replaces the phased mission's phases ([] clears them); on a repairable diagram, its next mission."))
     network: Optional[Union[bool, NetworkTerminals]] = Field(None, description=(
-        "true or {source, target}: read the diagram as an undirected network between those terminals (default "
-        "input and output); false: back to a block diagram."))
+        "true, {source, target} or {terminals}: read the diagram as an undirected network between those terminals "
+        "(default input and output); false: back to a block diagram."))
 
 
 class AddCcfOp(_Op):

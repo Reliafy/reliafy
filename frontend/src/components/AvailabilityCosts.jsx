@@ -7,7 +7,11 @@ import { levelPct } from "../levels.js";
 import { pointsAt } from "./availabilityPrecision.js";
 import ColumnTip from "./ui/ColumnTip.jsx";
 import ResultSummary from "./ui/ResultSummary.jsx";
-import { contractNote, contractStats, downtimeRiskNote, downtimeRiskStats, shareWithYearly } from "../rbdDowntimeRisk.js";
+import Plot from "./Plot.jsx";
+import { ACCENT, DANGER, SURFACE, referenceShape } from "../plotTheme.js";
+import { hoursPerUnit } from "./rbdModelText.js";
+import { costBasis } from "../features/rbd/calculator/availabilityText.js";
+import { contractBars, contractNote, contractParts, contractStats, downtimeRiskNote, downtimeRiskStats, periodName, shareWithYearly } from "../rbdDowntimeRisk.js";
 
 // Cost of ownership (#99) and the failures/maintenance downtime split (#100)
 // in a repairable diagram's availability results. Shown only when the diagram
@@ -29,9 +33,11 @@ const CATEGORY_LABELS = {
 // A thousand or more in whole units ("$12,345"), smaller amounts at three figures ("$255").
 export const fmtMoney = (v) =>
   v == null || !Number.isFinite(v) ? "—" : prefixCurrency(Math.abs(v) >= 1000 ? formatCount(v) : formatNumber(v));
-const per = (unit) => (unit ? ` /${unitInText(unit).replace(/s$/, "")}` : " per unit time");
-const basisTag = (basis) => (
-  <span className={"rbd-basis " + (basis || "")}>{basis === "simulation" ? "simulated" : "exact"}</span>
+export const per = (unit) => (unit ? ` /${unitInText(unit).replace(/s$/, "")}` : " per unit time");
+// How a figure was found, in the headline's word for the same diagram (costBasis): "numerical" at the top
+// and "exact" beside the costs read as two answers.
+const basisTag = (basis, result, over) => (
+  <span className={"rbd-basis " + (basis || "")}>{costBasis(basis, result, over)}</span>
 );
 
 // The cost of ownership over several horizons (#319): from new (RePyability's
@@ -99,14 +105,14 @@ export function DowntimeSplit({ result, unit }) {
   return (
     <div className="rbd-avail-nodes rbd-downtime-split">
       <div className="ds-section-h">
-        Planned vs unplanned {basisTag(d.basis)}
+        Planned vs unplanned {basisTag(d.basis, result)}
       </div>
       <div className="rbd-split-sub">Downtime</div>
       {bar("Unplanned", d.failures, total, "Failures, including the time a hidden failure lies undetected until a proof test.", false, shareWithYearly(d.failures, d.units_per_year, unit))}
       {bar("Planned", d.maintenance, total, "The time scheduled replacements and proof tests take blocks off-line, where that takes the system down.", true, shareWithYearly(d.maintenance, d.units_per_year, unit))}
       {cost && costTotal > 0 && (
         <>
-          <div className="rbd-split-sub">Running cost{per(unit)} {basisTag(cost.basis)}</div>
+          <div className="rbd-split-sub">Running cost{per(unit)} {basisTag(cost.basis, result)}</div>
           {bar("Unplanned", cost.unplanned, costTotal, "Repairs and parts at failures, and the lost production failures cause.", false, fmtMoney(cost.unplanned))}
           {bar("Planned", cost.planned, costTotal, "Scheduled replacements, proof tests and condition inspections, and the lost production planned outages cause.", true, fmtMoney(cost.planned))}
           {cost.not_split > 0 && bar("Not split", cost.not_split, costTotal, "Maintenance-group set-up costs (charged at failures and planned work alike) and blocks' own downtime costs.", false, fmtMoney(cost.not_split))}
@@ -149,7 +155,7 @@ export function PlanEffect({ result, unit }) {
   const c = e.cost_rate;
   return (
     <div className="rbd-avail-nodes rbd-plan-effect">
-      <div className="ds-section-h">What the plan buys {basisTag(e.basis)}</div>
+      <div className="ds-section-h">What the plan buys {basisTag(e.basis, result)}</div>
       <div className="rbd-avail-metrics">
         <div className="alt-metric" title={`Block failures${perTxt} with the scheduled replacements, against running every block to failure`}>
           <span className="k">Failures avoided{perTxt}</span>
@@ -205,14 +211,58 @@ export function PlanEffect({ result, unit }) {
   );
 }
 
-// Downtime risk and an availability contract (gap 4.6): the spread of the window's downtime with
-// every simulation (its cost and threshold once set under ⋯ › Costs…), and the contract priced per
-// simulated period. Labelled numbers
-// (rbdDowntimeRisk.js); only with a simulation.
+// Each simulated period against the contract's target (a guarantee), in view under the answer: the
+// tiles, and the periods drawn either side of the target. On a diagram with ``capacities`` it comes
+// twice, on output and then on hours, each headed with what it counts. Only with a simulation.
+const AGAINST = {
+  output: { head: "Output", axis: (one) => `Output in a ${one}, as a share` },
+  hours: { head: "Hours with any output", axis: (one) => `Availability in a ${one}, any output` },
+  null: { head: "Availability", axis: (one) => `Availability in a ${one}` },
+};
+export function ContractResult({ result, unit, capacities }) {
+  const parts = contractParts(result.contract, capacities);
+  if (!parts.length) return null;
+  const hpu = hoursPerUnit(unit);
+  const name = periodName(result.contract.period, hpu);
+  const target = `${formatNumber(result.contract.target, { sig: 4 })}%`;
+  return (
+    <section className="rbd-costs stack" aria-label="Availability contract" data-testid="rbd-contract">
+      {parts.map(({ by, c }) => {
+        const bars = contractBars(c);
+        const { head, axis } = AGAINST[by];
+        return (
+          <section className="stack" key={by || "availability"} aria-label={`${head} against ${target}`}>
+            <div className="ds-section-h">{head} against {target} <span className="rbd-basis simulation">simulated</span></div>
+            <ResultSummary stats={contractStats(c, hpu, by)}>{contractNote(c, unit, hpu, by)}</ResultSummary>
+            {bars && (
+              <Plot
+                download={`${head} per ${name.one} against ${target}`}
+                data={bars.map((b) => ({
+                  type: "bar", x: b.x, y: b.y, width: b.width, name: b.name,
+                  marker: { color: b.below ? DANGER : ACCENT, line: { color: SURFACE, width: 1 },
+                            ...(b.below ? { pattern: { shape: "/", size: 6, solidity: 0.35 } } : {}) },
+                  hovertemplate: `%{x:.4~g}%: %{y:.3~g}% of ${name.many}<extra>${b.name}</extra>`,
+                }))}
+                layout={{
+                  height: 260, barmode: "overlay", bargap: 0, showlegend: true,
+                  xaxis: { title: { text: `${axis(name.one)}${c.periods.first_and_below ? " (the first bar holds the worst too)" : ""}` }, ticksuffix: "%" },
+                  yaxis: { title: { text: `Share of ${name.many}` }, ticksuffix: "%", rangemode: "tozero" },
+                  shapes: [referenceShape({ x: c.target })],
+                }}
+              />
+            )}
+          </section>
+        );
+      })}
+    </section>
+  );
+}
+
+// Downtime risk (gap 4.6): the spread of the window's downtime with every simulation (its cost and
+// threshold once set under ⋯ › Costs…). Labelled numbers (rbdDowntimeRisk.js).
 export function DowntimeRisk({ result, unit }) {
   const risk = result.downtime_risk;
-  const c = result.contract;
-  if (!risk && !c && !result.downtime_risk_error) return null;
+  if (!risk && !result.downtime_risk_error) return null;
   return (
     <div className="rbd-costs stack">
       {result.downtime_risk_error && <p className="text-muted m-0" role="note">! {result.downtime_risk_error}</p>}
@@ -220,12 +270,6 @@ export function DowntimeRisk({ result, unit }) {
         <>
           <div className="ds-section-h">Downtime risk <span className="rbd-basis simulation">simulated</span></div>
           <ResultSummary stats={downtimeRiskStats(risk, unit)}>{downtimeRiskNote(risk, unit)}</ResultSummary>
-        </>
-      )}
-      {c && (
-        <>
-          <div className="ds-section-h">Availability contract <span className="rbd-basis simulation">simulated</span></div>
-          <ResultSummary stats={contractStats(c)}>{contractNote(c, unit)}</ResultSummary>
         </>
       )}
     </div>
@@ -261,8 +305,8 @@ export default function AvailabilityCosts({ result, unit }) {
       <div className="ds-section-h">Cost of ownership</div>
       <div className="rbd-avail-metrics">
         {c.priced && (
-          <div className="alt-metric" title={c.cost_rate_basis === "exact" ? "Exact long-run cost per unit time" : "Simulated mean cost per unit time over the window"}>
-            <span className="k">Running cost {basisTag(c.cost_rate_basis)}</span>
+          <div className="alt-metric" title={c.cost_rate_basis === "exact" ? `Long-run cost per unit time (${costBasis("exact", result)})` : "Simulated mean cost per unit time over the window"}>
+            <span className="k">Running cost {basisTag(c.cost_rate_basis, result)}</span>
             <span className="v">{fmtMoney(c.cost_rate)}{per(unit)}</span>
           </div>
         )}
@@ -281,8 +325,8 @@ export default function AvailabilityCosts({ result, unit }) {
           </div>
         )}
         {sim && (
-          <div className="alt-metric" title={`Cost of a ${formatNumber(sim.t_simulation, { sig: 5 })}${u} window from new: the mean (${simMeanExact ? "exact" : "simulated"}), and the simulated budget 9 windows in 10 stay under`}>
-            <span className="k">Window cost {basisTag(simMeanExact ? "exact" : "simulation")}</span>
+          <div className="alt-metric" title={`Cost of a ${formatNumber(sim.t_simulation, { sig: 5 })}${u} window from new: the mean (${costBasis(simMeanExact ? "exact" : "simulation", result, "window")}), and the simulated budget 9 windows in 10 stay under`}>
+            <span className="k">Window cost {basisTag(simMeanExact ? "exact" : "simulation", result, "window")}</span>
             <span className="v">{fmtMoney(sim.mean)} <small className="text-muted xs">P90 {fmtMoney(sim.percentiles?.["90"])}</small></span>
           </div>
         )}
@@ -311,7 +355,7 @@ export default function AvailabilityCosts({ result, unit }) {
               <tr>
                 <th>Block</th>
                 <th>Cost{per(unit)} <ColumnTip about="Cost">The block's own running cost: its repairs, parts, scheduled replacements, proof tests and own downtime (lost production is the system's)</ColumnTip></th>
-                <th>Share of cost <ColumnTip about="Share of cost">Its share of the blocks' running cost</ColumnTip></th>
+                <th>Share of the blocks' cost <ColumnTip about="Share of the blocks' cost">Its share of what the blocks themselves cost to run. Lost production isn't in it: that is the system's, and follows the share of downtime.</ColumnTip></th>
                 <th>Share of downtime <ColumnTip about="Share of downtime">Its share of the system's downtime (exact failure-oriented criticality where available, else simulated)</ColumnTip></th>
                 {hasAcq && <th>Purchase</th>}
               </tr>
@@ -334,7 +378,7 @@ export default function AvailabilityCosts({ result, unit }) {
       <p className="text-muted m-0">
         {c.priced
           ? c.cost_rate_basis === "exact"
-            ? "The running cost is RePyability's exact long-run rate"
+            ? `The running cost is RePyability's long-run rate (${costBasis("exact", result)})`
             : "The running cost is the simulated mean — this diagram has no exact long-run value (limited repair crews for wear-out lives, say)"
           : "Nothing is priced per failure or per hour"}
         {c.downtime_cost_rate > 0 && `; lost production is ${fmtMoney(c.downtime_cost_rate)}${per(unit)} of system downtime`}.{" "}

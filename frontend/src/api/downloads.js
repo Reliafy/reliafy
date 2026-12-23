@@ -15,7 +15,7 @@ export const PYTHON_EXPORT_TIP =
 // "Download as Python": a standalone SurPyval + RePyability script that
 // rebuilds a saved RBD and runs the same calculation locally. Free for every
 // viewer of the diagram.
-// ``t``: the Calculator's "Evaluate at t", for the script to rank importance at.
+// ``t``: the Calculator's "Running time", for the script to rank importance at.
 export function downloadRbdPython(id, t = null) {
   const at = t != null && Number(t) > 0 ? `?t=${encodeURIComponent(Number(t))}` : "";
   return withEvent(

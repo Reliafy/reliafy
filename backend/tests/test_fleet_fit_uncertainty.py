@@ -26,11 +26,11 @@ def _items():
             for i in range(N_ITEMS)]
 
 
-def _forecast(params, cov, method):
+def _forecast(params, cov, method, periods=6):
     results = {"params": params, "distribution_id": "weibull", "extras": None, "unit": "hours"}
     if cov is not None:
         results["covariance"] = cov
-    settings = {"periods": 6, "period_label": "months", "method": method, "rate_source": "manual",
+    settings = {"periods": periods, "period_label": "months", "method": method, "rate_source": "manual",
                 "default_rate": 10.0, "failure_cost": 100.0}
     return _compute_life(_LifeInputs("m", "M", results, settings, _items(), False, None))
 
@@ -74,3 +74,15 @@ def test_renewals_range_allows_for_the_fit_too():
     assert out["fit_uncertainty"] is True
     assert out["interval"][0] < chance["interval"][0] and out["interval"][1] > chance["interval"][1]
     assert out["interval"][0] <= out["expected"] <= out["interval"][1]
+
+
+def test_the_same_months_have_one_range_wherever_they_are_read():
+    """The forecast's total read 34 to 46 and its only year 33 to 46: each was widened for the fit's
+    uncertainty with its own random draws."""
+    params, cov = _fit()
+    out = _forecast(params, cov, "renewals", periods=12)
+    st = out["strategy"]
+    (year,) = st["yearly"]
+    assert (year["from_period"], year["to_period"]) == (1, 12)
+    assert year["failures"]["interval"] == out["interval"] == st["total"]["failures"]["interval"]
+    assert year["cost"]["interval"] == st["total"]["cost"]["interval"]

@@ -416,9 +416,9 @@ const TreeDetail = forwardRef(function TreeDetail({
           // the one asset on show, its top position's id: only the positions inside it).
           // By Classes, a class's Forecast and Spares (through its positions' position classes).
           : shown === "forecast" && row.type === "cls"
-          ? <Suspense fallback={loading}><ClassForecastTab row={row} display={display} onSelect={onSelect} /></Suspense>
+          ? <Suspense fallback={loading}><ClassForecastTab row={row} display={display} onSelect={onSelect} within={within} /></Suspense>
           : shown === "spares" && row.type === "cls"
-          ? <Suspense fallback={loading}><ClassSparesTab row={row} display={display} /></Suspense>
+          ? <Suspense fallback={loading}><ClassSparesTab row={row} display={display} within={within} /></Suspense>
           : shown === "condition"
           ? <Suspense fallback={loading}><ClassFleet row={row} version={version} onSelect={onSelect} within={within} /></Suspense>
           : <Summary row={row} display={display} structure={structure} today={today} onSelect={onSelect} version={version} actions={actions} />}

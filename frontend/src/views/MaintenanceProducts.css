@@ -47,3 +47,22 @@
   align-self: center;
   margin-right: var(--space-1);
 }
+
+/* The built items' readings (ItemReadings.jsx): boxes that look like boxes, wide enough for 1,099,000. */
+.item-readings .cell-input {
+  min-width: 96px;
+  max-width: 140px;
+  height: var(--control-md);
+  border-color: var(--border);
+  background: var(--bg-surface);
+  text-align: right;
+}
+.item-readings td.num {
+  vertical-align: top;
+}
+.item-readings tbody th {
+  white-space: nowrap;
+}
+.item-readings .field-error {
+  white-space: normal;
+}

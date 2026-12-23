@@ -124,7 +124,7 @@ export function BandNote({ band }) {
             : "from each fit's covariance"}). Blocks using the same saved
           model share each draw. The stated reliability and lives take the band's cautious side instead: a one-sided
           lower bound at {pct(band.level)} (at least this likely to survive, at least this long). The values shown are exact; each bound is read off the draws, each draw worked
-          out exactly, so it can move a little from run to run with a different seed. Carrying uncertainty:{" "}
+          out exactly (a constant rate from its model page's own exact bounds), so it can move a little from run to run with a different seed. Carrying uncertainty:{" "}
           {[...byModel].map(([model, labels]) => `${labels.join(", ")} (${model})`).join(" · ")}.
         </p>
       )}

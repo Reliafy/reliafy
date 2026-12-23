@@ -58,7 +58,9 @@ menu starts with four choices, next to that block:
   side by side.
 - **Copy of it beside it (a separate unit, in parallel)** does the same with a
   copy of the selected block (its model and settings, named "Pump 2"), for
-  another of the same. The copy is a separate unit that fails on its own.
+  another of the same. The copy is a separate unit that fails on its own. Beside a
+  block that feeds a vote, the copy joins the vote: a spare inverter turns 28 of 32
+  into 28 of 33.
 - **Repeat it elsewhere (the same unit)** draws the same unit again, marked ↺,
   for you to wire in where it appears again: one power supply feeding two
   pump trains is drawn once in each train. It works or fails in every place at
@@ -116,10 +118,17 @@ diagram a phased mission and type each phase's landings or starts in its box (se
 Calculator, a block can instead have a **usage rate** as a fallback (open the
 block: for example "Cycles per hour: 30", so 3,000 cycles at 30 an hour is 100
 hours). Until one of these is set, the block is flagged ("! count cycles on
-phases") and no number is worked out: Reliafy never reads cycles as hours. **Kind** says what the diagram is: **Non-repairable** (reliability over
+phases") and no number is worked out: Reliafy never reads cycles as hours. A new diagram asks its unit, and whether a block that fails **Stays failed** or **Is
+repaired**, above the canvas. **Kind** says what the diagram is: **Non-repairable** (reliability over
 time, this guide), **Repairable** (availability) or **Network**. The **Safety
-function** switch is there too. The **⋯** menu at the right holds the rest,
-including **Auto-arrange** to tidy the layout.
+function** switch is there too. The **⋯** menu at the right of the
+toolbar holds the rest: costs, crews, phases, downloads, and **Auto-arrange** to tidy the
+layout. (The **⋯** beside the page's title has other actions: rename, download, delete.)
+
+To change several blocks at once, select them (Shift-click, or `Ctrl+A`, `⌘A`
+on a Mac, for all) and press **Edit … together**. Right-click one block and
+choose **Edit all … like it together** for every block with the same model.
+Each block keeps its name.
 
 ## Saving and undoing
 
@@ -217,10 +226,12 @@ a degrading block: its stages only go one way.
 ### One-shot blocks: a chance per demand
 
 Some parts don't wear out with time: they work or fail each time they're called
-on. An igniter, a squib, a parachute, a relay. Choose **One-shot** in the block's
+on. An igniter, a squib, a parachute, a relay. Others come with a reliability for the
+mission and no life behind it ("98%", from a supplier). Choose **Fixed reliability** in the block's
 model and give its **Chance it works per demand** as a percentage (99.95 for 99.95%;
 a value of 1 or less asks "Did you mean 99.95%?" and waits for your answer), or pick a per-demand
-model fitted from test counts (see [one-shot devices](/guides/one-shot-devices)).
+model fitted from test counts (see [one-shot devices](/guides/one-shot-devices)). If your
+figure is a chance of failing (a PFD of 0.05%), choose **Fails** and type it as it is.
 Then say how often it's **Called on**:
 
 - **Once** over the mission (the default);
@@ -232,6 +243,9 @@ Then say how often it's **Called on**:
   once per start takes the 7 starts a week's phase counts: 0.98⁷ = 86.8%. A phase
   can still set its own demands for the block, and with nothing counting starts
   it is called on once.
+
+When every block is one-shot there is no running time to set: the Calculator
+gives one reliability, with no chart and no mean life.
 
 A one-shot block's chance doesn't change with the mission's length, so it is
 never turned into a failure rate. A block in series with a one-shot never fails
@@ -260,7 +274,7 @@ has block types for the common cases:
   (it starts at 1); *n* is the branches you wire into it. A node that needs more than are wired in
   can't be calculated, and one that needs all of them (2 of 2) adds no redundancy, so it says so
   and offers **Make it 1 of 2**: on the node, in its dialog, and beside the warning on the
-  Calculator. An unnamed node reads "2oo3" with "Voting node: 2 of 3 must work" under it. A node
+  Calculator. An unnamed node reads "2oo3" with "2 of 3 must work" under it. A node
   that needs only 1 is drawn as a small dot, a **junction**: point at it to see "any 1 of 3 must
   work", and double-click it to set how many must work.
 - **Standby group** — spares that sit dormant (cold, the default) or lightly
@@ -297,6 +311,10 @@ has block types for the common cases:
   the units in a common-cause group, right-click › **Split into n blocks**: the units become blocks
   of their own, wired the same way, so the answer doesn't change. A parallel block's units then
   meet at a junction dot: for a 2-of-3, double-click that dot and set it to need 2.
+
+  For a 2-of-3 of identical units from the start, add **Parallel (n identical)** and set **How many
+  must work** to 2. The three units go in as blocks of their own, joined at a vote, and you type
+  their name and model once for all three.
 - **Sub-system** — embeds another saved RBD as a single block, so you can build
   a diagram of pumping stations where each station is its own diagram. On a repairable
   diagram the sub-system must be repairable too ([how it's worked out](/guides/repairable-availability)). **Select a saved RBD**
@@ -366,8 +384,8 @@ the equipment you have today](/guides/rbd-as-it-is-today).
 You get the system reliability curve over time, the **MTTF**, and system
 **B-lives** (B10 is the time by which 10% of systems have failed) — the same
 quantities you'd get from a single fitted model, but for the whole assembly.
-Up to four of them lead as tiles (the reliability over the time in **Evaluate
-at t** first); the rest, with the failure probability and the block count, are
+Up to four of them lead as tiles (the reliability over the time in **Running
+time** first); the rest, with the failure probability and the block count, are
 under **Details** below the chart.
 The B-lives are solved exactly, so B10 is also the design life at 90%
 reliability; at that default target it's shown once, as B10.
@@ -384,16 +402,16 @@ mediocre one sitting alone in series. Importance tells you where an improvement
 would actually move the system, which is the question you're usually trying to
 answer. The ranking can change with time — wear-out blocks overtake
 constant-rate ones later on — so it's worked out at the time you type in
-**Evaluate at t** (a one-year mission, say), or, with none typed, where the
+**Running time** (a one-year mission, say), or, with none typed, where the
 system reliability falls to 90%. The table's heading says which. When the
-time in **Evaluate at t** isn't the one the table is at (you changed it, or
+time in **Running time** isn't the one the table is at (you changed it, or
 the box holds the automatic time), a note above the table says so, with a
 **Rank at** button that ranks the components at the time in the box.
 
 A saved diagram's shared pages and report sections show it at one time, kept
 with the diagram. Under the result, a line says which time that is and who
 kept it ("Shared pages and reports show this diagram at 2,000 hours"). The
-first time you calculate at a typed **Evaluate at t** sets it; after that a
+first time you calculate at a typed **Running time** sets it; after that a
 Calculate never moves it on its own, so a colleague's look at another time
 doesn't change a report a customer already has. To move it, press **Use …
 for shared pages and reports** on that line.
@@ -401,7 +419,7 @@ for shared pages and reports** on that line.
 With **Confidence band** on, the MTTF, B-lives and design life each get a
 one-sided lower bound under the value ("≥ 1,880 hours · 90% one-sided": at
 least that long, 90% sure), as on a model's page. So does the reliability
-over the time in **Evaluate at t**, a chance of surviving: the **Reliability over
+over the time in **Running time**, a chance of surviving: the **Reliability over
 the first 2,000 hours** tile shows 93.59% with "≥ 89.21% · 90% one-sided" under
 it, and **Details** gives the failure probability with its upper bound
 ("≤ 11% · 90% one-sided", the cautious side of a chance of failing). The shaded band on the curve is
@@ -426,7 +444,9 @@ one-sided lower bound too (at least this likely to survive).
 
 The values themselves are exact. Each bound is read off 1,000 draws of the
 fitted models' parameters, each draw worked out exactly, so a bound can move a
-little from run to run with another seed. Like the band, it's free. The band starts on
+little from run to run with another seed. A block on a constant rate
+(exponential) fit is drawn from the exact bounds its model page gives, so on its
+own it has the same bounds in the diagram as there. Like the band, it's free. The band starts on
 when every block uses a saved model (a fit, a Bayesian update or a library
 record) and the diagram has 20 blocks or fewer; otherwise it starts off. Either
 way, every result says in one line under the answer which bounds it has, or why
@@ -443,8 +463,14 @@ adds its own range of plausible parameters, so the band is then a *credible*
 band (or "confidence and credible" when the diagram has both kinds of block),
 and the note under the chart says so.
 
+**Parts in series**, under the chart, is the working behind the answer: each
+block every path goes through, or group of blocks side by side, with how many of
+it must work and its reliability at your **Running time**. They multiply to the
+system's: 90.48% × 84.52% × 91.33% = 69.85%. It isn't shown where they wouldn't: a
+block drawn in two of the parts, or a common-cause group across them.
+
 **Compare with other designs**, under the results, puts this diagram beside
-other saved non-repairable designs: the reliability at your **Evaluate at t**,
+other saved non-repairable designs: the reliability at your **Running time**,
 MTTF, B10, B50 and single points of failure for each, side by side.
 
 **Minimal cut sets** are the smallest groups of components whose combined failure
@@ -482,7 +508,8 @@ achieved availability, with repairs alone (the inherent figure) beside it.
 
 The other tabs ask other questions of the same diagram: **Fault tree** draws it
 as a fault tree (a Series or Parallel (n identical) block is drawn as its *n*
-units under an OR or AND gate), **Design** works out how many copies of each block give the most
+units under an OR or AND gate) and saves the picture (PNG or SVG) and the cut sets (CSV), with
+nothing saved first, **Design** works out how many copies of each block give the most
 reliability within a budget (the total cost of the whole design; it shows what
 the diagram as drawn costs and how much more the budget allows) or reach a
 target at the least cost, **Targets** sets a reliability target for the
@@ -490,9 +517,13 @@ whole system and works out what each block needs to meet it, and **Outage
 history** checks the diagram against the outages it really had (see
 [checking a diagram against its outage history](/guides/outage-history)).
 
-## Take it with you: download as Python
+## Take it with you: a picture, or Python
 
-Once a diagram is saved, **⋯ → Download as Python** in the toolbar gives you a
+**⋯ → Download picture** saves the diagram as it's drawn, every block whether in
+view or not, on white under its name: PNG for a report or slides, SVG to print
+or edit (in the toolbar's ⋯). It works before the diagram is saved too.
+
+Once a diagram is saved, **⋯ → Download as Python** gives you a
 standalone script that rebuilds the same diagram with the open-source
 [SurPyval](https://github.com/derrynknife/SurPyval) and
 [RePyability](https://github.com/derrynknife/RePyability) libraries and runs the

@@ -92,6 +92,10 @@ button.fr-step-btn:focus-visible {  }
 .fr-step.current .fr-step-btn { color: var(--accent-text); background: var(--accent-subtle); border-color: var(--accent-border); font-weight: 600; }
 
 .fr-signoff { margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); }
+.fr-notes, .fr-links { list-style: none; margin: 0; padding: 0; }
+.fr-notes li, .fr-links li { padding: var(--space-1-5) 0; border-bottom: 1px solid var(--border-subtle); }
+.fr-notes .fr-pre { margin: var(--space-0-5) 0 0; }
+.fr-links li > button { flex: none; }
 .fr-signoff.td-ok,
 .fr-repeat.td-ok { color: var(--success-text); }
 .fr-form { margin-top: var(--space-2); gap: var(--space-2); }
@@ -99,6 +103,7 @@ button.fr-step-btn:focus-visible {  }
    option pushed the phone page sideways); the controls fill the column instead. */
 .fr-modal-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2); }
 .fr-row-3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
+.fr-row-cause { grid-template-columns: minmax(10rem, 1fr) minmax(0, 2fr); }
 .fr-modal-row > * { min-width: 0; }
 .fr-modal-row :is(input, select, .sel-trigger) { min-width: 0; max-width: 100%; }
 .fr-modal-where { margin: 0; }
@@ -111,11 +116,15 @@ button.fr-step-btn:focus-visible {  }
 .fr-whys legend { font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); margin-bottom: var(--space-1); padding: 0; }
 .fr-whys ol { margin: 0 0 var(--space-1-5); padding-left: 1.4em; display: flex; flex-direction: column; gap: var(--space-1); }
 .fr-whys li { display: flex; gap: var(--space-1-5); align-items: center; }
-.fr-whys li input { flex: 1 1 auto; min-width: 0; }
+.fr-whys li :is(input, textarea) { flex: 1 1 auto; min-width: 0; }
 .fr-whys-read { margin: 0; padding-left: 1.4em; text-align: left; font-weight: 400; }
 .fr-pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 var(--space-2); }
 .fr-repeat { margin: 0 0 var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
 .fr-block { margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); color: var(--danger-text); }
+/* What's to be done gets the room; a long web address wraps under it instead of pushing the owner out. */
+.fr-action-what { width: 45%; min-width: 12rem; overflow-wrap: anywhere; }
+.fr-action-what .fr-pre { margin: 0; }
+.fr-ref { min-width: 0; overflow-wrap: anywhere; }
 .fr-action-done td { color: var(--text-secondary); }
 .fr-action-btns { white-space: nowrap; }
 .fr-action-btns button + button { margin-left: var(--space-1); }
@@ -126,8 +135,16 @@ button.fr-step-btn:focus-visible {  }
   .fr-row { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "label title" "label sub" "label when" "label pills"; }
   .fr-pills { justify-content: flex-start; }
   .fr-modal-row,
+  .fr-row-cause,
   .fr-row-3 { grid-template-columns: minmax(0, 1fr); }
   .fr-step-btn { line-height: 24px; }
+  /* A corrective action is a card, not a table to scroll sideways: Done was off the screen. */
+  .fr-actions thead { display: none; }
+  .fr-actions :is(table, tbody, tr, td) { display: block; }
+  .fr-actions tr { padding: var(--space-2) 0; border-bottom: 1px solid var(--border); }
+  .fr-actions td { padding: var(--space-0-5) 0; border: 0; overflow-wrap: anywhere; }
+  .fr-actions td[data-label]::before { content: attr(data-label) ": "; }
+  .fr-actions .fr-action-btns { padding-top: var(--space-1-5); }
 }
 
 /* ---- Ranking (FailureRanking): the failures below the row, ranked ------- */
@@ -148,3 +165,10 @@ button.fr-step-btn:focus-visible {  }
 .fr-rank-group .fr-rank-means-row td { padding-top: var(--space-1); }
 .fr-rank-group:not(:last-child) .fr-rank-means-row td { border-bottom: 1px solid var(--table-row-line); }
 .fr-rank-notes { margin: 0; padding-left: var(--space-4); }
+
+/* ---- The printed report (FailureReportPrint): the FME(C)A print view's page, upright ---- */
+.fr-print .pnl-facts { margin-inline: 0; }
+@media print {
+  .fm-print.fr-print { page: auto; }
+  .fr-print :is(h2, h3) { break-after: avoid; }
+}

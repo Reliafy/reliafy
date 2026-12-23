@@ -220,7 +220,8 @@ _TIME_WORDS = re.compile(
     re.IGNORECASE)
 _STATUS_WORDS = re.compile(
     r"\b(status|state|fail|failed|failure|failures|censor|censored|censoring|cens|event|events|suspend|suspended"
-    r"|suspension|suspensions|running|outcome|survived|alive|dead)\b", re.IGNORECASE)
+    r"|suspension|suspensions|running|outcome|results?|survived|alive|dead)\b|" + datasets_service.NOW_STATUS_RE.pattern,
+    re.IGNORECASE)
 _NOT_STATUS = re.compile(
     r"\b(mode|modes|cause|causes|type|code|description|desc|reason|date|time|hours?|comment|comments|notes?"
     r"|detection|detected|classification|severity|criticality|quality)\b",
@@ -231,9 +232,14 @@ _NOT_STATUS = re.compile(
 # way ("Operating" on every failure) is a state, not a flag.
 _PLAIN_STATUS = re.compile(
     r"\b(status|fail|failed|failure|failures|censor|censored|censoring|cens|event|events|suspend|suspended"
-    r"|suspension|suspensions|running|outcome|survived|alive|dead)\b", re.IGNORECASE)
+    r"|suspension|suspensions|running|outcome|survived|alive|dead)\b|" + datasets_service.NOW_STATUS_RE.pattern, re.IGNORECASE)
 _ID_WORDS = re.compile(r"\b(id|ids|no|number|serial|sn|s n|tag|asset|unit|item|equipment|code|row|index)\b",
                        re.IGNORECASE)
+# How many failed in a row's block, never its clock; and tries counted up, the clock of success or failure
+# trials (frontend FAILED_COUNT and TRIALS).
+_FAILED_COUNT = re.compile(r"^(failures?|failed|fails|faults?|defects?|crashes|misfires?)(?: (?:found|seen|in block))?$",
+                           re.IGNORECASE)
+_TRIALS = re.compile(r"^(?:cumulative |cum |total )?(trials?|firings?|launches|demands|attempts)$", re.IGNORECASE)
 # A row counter ("trial", "run", "seq"): never the time or the measure (frontend INDEX_WORDS).
 _INDEX_WORDS = re.compile(r"^(trial|trials|trial no|run|run no|seq|sequence|obs|observation|order|rank|idx|test|test no"
                           r"|step)$", re.IGNORECASE)
@@ -247,9 +253,12 @@ _COUNT_NAMES = re.compile(r"^(n|count|counts|qty|quantity|units|how many(?: \w+)
 _CHECKED = re.compile(r"\b(last (?:checked|seen|inspected|tested)|inspected|inspection|checked)\b", re.IGNORECASE)
 _LATE_ENTRY = re.compile(r"\b(entered|entry|enters|observed from|observation start|left truncat\w*|truncat\w*|tl)\b",
                          re.IGNORECASE)
-_EARLIEST = re.compile(r"\b(xl|last(?: (?:checked|seen|inspected|tested|known))? (?:ok|good|working|fine)|passed"
+_EARLIEST = re.compile(r"\b(xl|last(?: (?:checked|seen|inspected|tested|known))? (?:ok|good|working|fine|pass|passed|clean|clear|sound|intact)|passed"
                        r"|earliest|shortest|lower|left)\b", re.IGNORECASE)
-_LATEST = re.compile(r"\b(xr|found failed|found|failed|latest|longest|upper|right)\b", re.IGNORECASE)
+_LATEST = re.compile(r"\b(xr|found failed|found|failed|first (?:fail|failure|bad)|latest|longest|upper|right)\b",
+                     re.IGNORECASE)
+#: What an inspection found, in words ("cracked", "no crack at last inspection"): the outcome, never what drove it.
+_FINDINGS = re.compile(r"\b(finding|findings|as found|found condition|condition found)\b", re.IGNORECASE)
 _MODE = re.compile(r"\b(mode|modes|cause|causes)\b", re.IGNORECASE)
 _UNIT_NAMES = [
     (re.compile(r"\b(hours?|hrs?|hr|h)\b", re.I), "Hours"), (re.compile(r"\b(days?)\b", re.I), "Days"),
@@ -289,7 +298,11 @@ _TVC_ID = re.compile(r"\b(id|ids|item|unit|serial|sn|asset|tag|equipment|pump|mo
                      r"|subject|system|no|number)\b")
 _TVC_START = re.compile(r"\b(start|starts|from|begin|begins|entry|t0|tstart|xl)\b")
 _TVC_STOP = re.compile(r"\b(stop|stops|end|ends|until|exit|t1|tstop|xr)\b|^to$")
-_DATE_VALUE = re.compile(r"^\d{4}-\d{1,2}-\d{1,2}([ T]\d{1,2}:\d{2}.*)?$|^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}$")
+# A cell that is a date: the same shapes as the browser's DATE_VALUES (frontend/src/datasetGuess.js).
+_DATE_VALUE = re.compile(
+    r"^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}([ T]\d{1,2}:\d{2}.*)?$|^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}([ T]\d{1,2}:\d{2}.*)?$"
+    r"|^\d{1,2}[ -](jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[ ,-]+\d{2,4}$"
+    r"|^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,2},? \d{4}$", re.IGNORECASE)
 
 
 def guess_unit(name) -> str:
@@ -321,6 +334,7 @@ def facts_of(preview: dict) -> tuple[list[str], dict, int]:
 
     facts = {c: {"name": c, "dtype": at("dtypes", i, "object"), "blanks": at("blanks", i, 0) or 0,
                  "values": at("values", i), "n_unique": at("n_unique", i), "whole": at("whole", i),
+                 "years": bool(at("years", i)),
                  "sample": next((r[i] for r in preview.get("preview") or [] if i < len(r)
                                  and r[i] not in (None, "")), None)}
              for i, c in enumerate(columns)}
@@ -410,11 +424,21 @@ def _life_columns(cols: list[dict]) -> dict:
              and not _DATE_NAMES.search(_words(col["name"]))]
     if any(_TIME_WORDS.search(_words(col["name"])) for col in timed):
         numeric = timed
+    def named(col: dict) -> str:
+        return " ".join(_words(col["name"]).split())
+
+    # "trials, failures": the failures in a block are never its clock.
+    numeric = [col for col in numeric if not _FAILED_COUNT.match(named(col))] or numeric
     x = (next((col for col in numeric if _TIME_WORDS.search(_words(col["name"])) and guess_unit(col["name"])), None)
          or next((col for col in numeric if _TIME_WORDS.search(_words(col["name"]))), None)
          or next((col for col in numeric if not _ID_WORDS.search(_words(col["name"]))
                   and not _INDEX_WORDS.match(" ".join(_words(col["name"]).split()))), None)
          or (numeric[0] if numeric else None))
+    if x and _TRIALS.match(named(x)):
+        # Success or failure trials: the failures of each block are its count, and the unit is the trials.
+        failed = next((col["name"] for col in cols if col is not x and col["name"] != c and _numeric(col.get("dtype"))
+                       and col.get("whole") is not False and _FAILED_COUNT.match(named(col))), "")
+        return {"x": x["name"], "c": c, "n": n or failed, "unit": "Trials"}
     return {"x": x["name"] if x else "", "c": c, "n": n, "unit": guess_unit(x["name"]) if x else ""}
 
 
@@ -428,6 +452,18 @@ def _interval_pair(cols: list[dict], exclude: list[str]) -> dict | None:
         if b:
             return {"xl": a["name"], "xr": b["name"]}
     return None
+
+
+def _beside_a_range(cols: list[dict], pair: dict, n_rows: int) -> str:
+    """The one-time column read beside a range ("age_months" beside "last_ok_months" and
+    "found_failed_months"): only when some rows have neither end of the range, so their time must be
+    somewhere else, and only one with a value on some of them. "" otherwise. A row is read from x where
+    it is filled and from its range where it's blank."""
+    blanks = {c["name"]: c.get("blanks") or 0 for c in cols}
+    if blanks[pair["xl"]] + blanks[pair["xr"]] <= n_rows:
+        return ""
+    x = _life_columns([c for c in cols if c["name"] not in pair.values()])["x"]
+    return x if x and blanks[x] < min(blanks[pair["xl"]], blanks[pair["xr"]]) else ""
 
 
 def _unit_column(cols: list[dict], exclude: list[str]) -> dict | None:
@@ -496,9 +532,19 @@ def _is_date(f: dict) -> bool:
     """A column of dates: by its type, its name (as text) or its values."""
     dtype = str(f.get("dtype") or "")
     sample = f.get("sample")
+    if f.get("years"):
+        return True
     return bool(re.search(r"date|time", dtype) or (_DATE_NAMES.search(_words(f.get("name") or ""))
                                                    and not _numeric(dtype))
                 or (not _numeric(dtype) and sample is not None and _DATE_VALUE.match(str(sample).strip())))
+
+
+def _row_number(f: dict, n_rows: int) -> bool:
+    """A column that only counts the rows (1, 2, 3…: a defect number, a line number): whole numbers from 0
+    or 1, a different one on every row."""
+    nu, sample = f.get("n_unique"), f.get("sample")
+    return (_numeric(str(f.get("dtype") or "")) and f.get("whole") is True and n_rows >= 5
+            and nu is not None and nu >= n_rows and sample in (0, 1) and not isinstance(sample, bool))
 
 
 def not_used_reason(f: dict, n_rows: int) -> str | None:
@@ -511,11 +557,15 @@ def not_used_reason(f: dict, n_rows: int) -> str | None:
     if nu is not None and nu <= 1:
         return "one value"
     dtype = str(f.get("dtype") or "")
+    if f.get("years"):
+        return "a calendar year"
     if _is_date(f):
         return "a date"
     if ((_ITEM_NAMES.search(words) or _BARE_ID.search(words)) and not _CATEGORY.search(words)) or (
             not _numeric(dtype) and nu is not None and n_rows > 1 and nu >= n_rows):
         return "an id"
+    if _row_number(f, n_rows):
+        return "a row number"
     if not _numeric(dtype) and (_FREE_TEXT_NAMES.search(words) or (
             nu is not None and n_rows >= 6 and nu * 2 > n_rows)):
         return "free text"
@@ -523,8 +573,13 @@ def not_used_reason(f: dict, n_rows: int) -> str | None:
     if _STATUS_NAMES.search(words) and not _MODE.search(words) and vals and all(v in ("0", "1", "-1", "2")
                                                                                 for v in vals):
         return "a status"
+    if not _numeric(dtype) and _STATUS_WORDS.search(words) and not _NOT_STATUS.search(words) and (
+            datasets_service.says_outcome(vals)):
+        return "a status"
     if _MODE.search(words) and not _numeric(dtype):
         return "a failure mode"
+    if _FINDINGS.search(words) and not _numeric(dtype):
+        return "what was found"
     if not _numeric(dtype) and vals and all(_TIME_UNIT_VALUES.match(v.strip()) for v in vals):
         return "units"
     return None
@@ -547,6 +602,11 @@ _LIFE_NAMES = re.compile(r"\b(hours?|hrs?|hr|time|times|life|lives|lifetime|ttf|
                          re.IGNORECASE)
 
 
+def _counts_failures(column) -> bool:
+    """Is this a count of failures by its name ("failures")? Frontend ``countsFailures``."""
+    return bool(_FAILED_COUNT.match(" ".join(_words(column).split())))
+
+
 def second_lives(cols: list[dict], x: str, used) -> list[str]:
     """The numeric columns left over that look like another life of the
     unit whose first life is ``x`` (named like one, and x is too)."""
@@ -561,10 +621,12 @@ def guess(preview: dict) -> dict:
     the life roles as frontend lifeData ``guessMapping`` makes them, an item
     column, a readings column for a table of readings, and Z by default."""
     columns, facts, n_rows = facts_of(preview)
-    cols = [facts[c] for c in columns]
+    # Calendar years say when, not how long: no role takes them, and the upload screen works the ages out.
+    timed = [c for c in columns if not facts[c].get("years")]
+    cols = [facts[c] for c in timed]
     g = _life_columns(cols)
     pair = _interval_pair(cols, [v for v in (g["c"], g["n"]) if v])
-    times = {"x": "", **pair} if pair else {"x": g["x"]}
+    times = {"x": _beside_a_range(cols, pair, n_rows), **pair} if pair else {"x": g["x"]}
     # A column of per-row units belongs to another time column when x names its own unit.
     anothers = bool(g["x"] and guess_unit(g["x"])) and any(
         c["name"] != g["x"] and _numeric(c.get("dtype")) and _TIME_WORDS.search(_words(c["name"]))
@@ -582,7 +644,10 @@ def guess(preview: dict) -> dict:
     out.update({"c": g["c"], "n": g["n"], "e": mode, "u": mixed["column"] if mixed else "", "tl": tl,
                 **guess_status(g["c"], facts)})
     out["unit"] = mixed["common"] if mixed else (guess_unit(pair["xl"]) or guess_unit(pair["xr"])) if pair else g["unit"]
-    tvc = _tvc(columns, facts, n_rows)
+    if len(timed) < len(columns) and out["x"] and not _TIME_WORDS.search(_words(out["x"])):
+        # Years, and no column named like a time: the first number left is a measurement, not an age.
+        out["x"], out["unit"] = "", ""
+    tvc = _tvc(timed, facts, n_rows)
     if tvc:
         out.update({"i": tvc["i"], "x": "", "xl": tvc["xl"], "xr": tvc["xr"], "n": "", "tl": "", "tr": "", "e": "",
                     "u": ""})
@@ -619,20 +684,30 @@ def guess(preview: dict) -> dict:
         if m:
             out["m"] = m
             used.add(m)
+    if out["unit"] == "Trials" and _counts_failures(out["n"]) and not out["c"] and not out["e"]:
+        # Success or failure trials: each row counts its failures, so no status is needed, and with no
+        # item column it's one design's test, one stream (frontend datasetReading.js ``complete``).
+        out["all_failed"], out["one_stream"] = True, not out["i"]
     lives = [] if tvc else second_lives(cols, out["x"], used)
     out["z"], out["not_used"] = default_z(columns, facts, used | set(lives), n_rows)
     out["not_used"] += lives
     return out
 
 
-def last_model_mapping(models: list, columns) -> dict | None:
+def last_model_mapping(models: list, columns, owner_id: str | None = None) -> dict | None:
     """How the newest model fitted from a dataset read its columns:
     ``{mapping, options, unit, model_name}``, or None. Only a mapping whose
     columns are all still in the dataset counts; options are the status
-    reading only."""
+    reading only. A reading used for one fit only never becomes the dataset's:
+    a model saved with one says so (``spec.reading_once``), and on a dataset
+    that is someone else's (``owner_id``, the dataset's: a sample, a view-only
+    share) only its owner's models count (a seal-leak fit turned a
+    sample's "50 failed" into "15 failed")."""
     names = set(_names(columns))
     for m in models:
         spec = m.spec or {}
+        if spec.get("reading_once") or (owner_id and getattr(m, "owner_id", owner_id) != owner_id):
+            continue
         mapping = {k: v for k, v in (spec.get("mapping") or {}).items() if v}
         if not (mapping.get("x") or mapping.get("xl")) or not set(mapping.values()) <= names:
             continue
@@ -647,7 +722,7 @@ def for_dataset_db(db, dataset, owners, hidden=frozenset()) -> tuple[dict, str]:
     """``for_dataset`` with the dataset's newest model looked up."""
     models = datasets_service.models_for_dataset(db, dataset.id, owners, hidden) if not getattr(
         dataset, "reading", None) else []
-    return for_dataset(dataset, last_model_mapping(models, dataset.columns))
+    return for_dataset(dataset, last_model_mapping(models, dataset.columns, dataset.owner_id))
 
 
 def merged(base: dict, given: dict) -> dict:
@@ -705,6 +780,24 @@ def from_last_mapping(last: dict, columns: list[str], facts: dict, n_rows: int) 
     return out
 
 
+def guess_measurements(preview: dict, life: dict, life_columns) -> dict:
+    """How a table of readings beside life data is read: which unit, its age and the value. What the plain guess
+    leaves open is settled by what the table is for: the unit is the column it shares with the life data
+    (that one's item, or its only text column in both), and the value is the one number left."""
+    g = guess(preview)
+    out = {"i": g["i"], "x": g["x"] or g["xl"], "m": g["m"], "unit": g["unit"], "m_unit": "", "source": "guessed"}
+    columns, facts, _ = facts_of(preview)
+    if not out["i"]:
+        shared = [c for c in columns if c in _names(life_columns) and c not in (out["x"], out["m"])
+                  and not _numeric(facts[c]["dtype"])]
+        out["i"] = life["i"] if life.get("i") in columns else shared[0] if len(shared) == 1 else ""
+    if out["i"] and not out["m"]:
+        left = [c for c in columns if c not in (out["i"], out["x"]) and _numeric(facts[c]["dtype"])
+                and not facts[c].get("years")]
+        out["m"] = left[0] if len(left) == 1 else ""
+    return out
+
+
 def for_dataset(dataset, last_mapping: dict | None = None, preview: dict | None = None) -> tuple[dict, str]:
     """``(reading, source)``: the dataset's saved reading ("saved"), else one
     from its newest model ("last_model"), else the guess ("guessed"). The
@@ -721,9 +814,8 @@ def for_dataset(dataset, last_mapping: dict | None = None, preview: dict | None 
                 sub = None
         if sub is None:
             try:
-                g = guess(datasets_service.preview_measurements(dataset, distinct=True) or {})
-                sub = {"i": g["i"], "x": g["x"] or g["xl"], "m": g["m"], "unit": g["unit"], "m_unit": "",
-                       "source": "guessed"}
+                sub = guess_measurements(datasets_service.preview_measurements(dataset, distinct=True) or {},
+                                         reading, dataset.columns)
             except Exception:  # noqa: BLE001 - a part that can't be read has no reading
                 sub = None
         if sub:
@@ -793,7 +885,7 @@ def summary(reading: dict) -> str:
         # A failure-mode column with no status column: its blanks are the units still running.
         parts.append("c: none, a blank failure mode is still running")
     elif reading.get("all_failed"):
-        parts.append("c: every row failed")
+        parts.append("c: each row counts its failures" if _counts_failures(reading.get("n")) else "c: every row failed")
     if reading.get("one_stream") and not reading.get("i"):
         parts.append("i: none, every row is one stream")
     if reading.get("record_end"):

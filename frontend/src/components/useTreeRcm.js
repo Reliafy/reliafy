@@ -274,6 +274,8 @@ export default function useTreeRcm({ on, prefetch = false, onTreeChanged, askTex
               }
               const fnId = it.make.function_id || made[fnKey];
               made[it.id] = (await addFunctionalFailure(fnId, { text: it.make.text })).id;
+              // The position's failure modes under none yet, put under it when asked.
+              for (const mode of it.make.take || []) await assignFailureMode(mode, made[it.id]);
             }
             effect = effect || made[it.id];
             cause = cause || made[it.id];

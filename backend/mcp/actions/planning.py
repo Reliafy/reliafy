@@ -30,6 +30,8 @@ def _lean_demonstration(out: dict) -> dict:
             "test_multiple", "failures", "unit", "shape", "shape_model", "shape_sensitivity", "consumer_risk",
             "pass_probability", "producer_risk", "producer_risk_target", "design_reliability", "design_mtbf",
             "assumptions")
+    if out.get("finished"):  # a test already run: all of what it shows but the chart's points
+        return {k: v for k, v in out.items() if v is not None and k != "levels"}
     lean = {k: out[k] for k in keep if out.get(k) is not None}
     t = out.get("tradeoff") or {}
     lean["tradeoff"] = {
@@ -87,12 +89,19 @@ def plan_demonstration_test(
     shape_bound: Annotated[Literal["estimate", "lower"], Field(description=(
         "With shape_model_id: plan with β's estimate, or its 90% interval's lower end (conservative when each unit "
         "runs longer than the mission)."))] = "estimate",
+    finished: Annotated[bool, Field(description=(
+        "Read a test that is OVER instead of planning one: failures = failures seen, units = units tested (or "
+        "test_time for method='mtbf'). Gives the reliability or MTBF shown at the confidence, the best estimate "
+        "and, with the target, the confidence in it."))] = False,
+    test_time: Annotated[Optional[float], Field(gt=0, description=(
+        "With finished and method='mtbf': the total test time, every unit's added up."))] = None,
 ) -> dict[str, Any]:
     """Plan a reliability demonstration test: units, test time per unit and failures
     allowed to show reliability R over a mission at confidence C (success run / binomial; with a known Weibull
     shape, test longer with fewer units; or an MTBF test). producer_risk with a good design keeps both risks.
     b_life takes a B-life requirement; shape_model_id takes β from a saved Weibull and warns when it's too poorly
-    known: relay that warning. Returns the plan, both risks and a trade-off table."""
+    known: relay that warning. Returns the plan, both risks and a trade-off table. finished=true reads a test
+    already run instead."""
     user = _auth._caller(ctx)
     extra: dict[str, Any] = {}
     if shape_model_id:
@@ -106,7 +115,7 @@ def plan_demonstration_test(
         "method": method, "reliability": reliability, "confidence": confidence, "mission_time": mission_time,
         "failures": failures, "test_multiple": test_multiple, "shape": shape, "units": units, "mtbf": mtbf,
         "design_reliability": design_reliability, "design_mtbf": design_mtbf, "producer_risk": producer_risk,
-        "unit": unit or "", "b_life": b_life, **extra})
+        "unit": unit or "", "b_life": b_life, "finished": finished, "test_time": test_time, **extra})
     return _lean_demonstration(out)
 
 

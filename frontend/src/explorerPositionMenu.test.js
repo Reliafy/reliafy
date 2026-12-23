@@ -131,8 +131,8 @@ test("a position above the place opened: Move to… greyed with why (its other b
   assert.ok(enabled(menuOn("summary", d.rows.get("ac")), "Move to…"));
 });
 
-test("a pure heading row (No class, No home yet) has no menu, not a list of greyed items", () => {
-  const g = { key: "G:noclass", type: "group", ref: { name: "No class" }, kids: ["a"] };
+test("a pure heading row (No item class, No home yet) has no menu, not a list of greyed items", () => {
+  const g = { key: "G:noclass", type: "group", ref: { name: "No item class" }, kids: ["a"] };
   assert.deepEqual(explorerRowMenu(g, [{ id: "pin", label: "Pin this branch" }]), []);
 });
 

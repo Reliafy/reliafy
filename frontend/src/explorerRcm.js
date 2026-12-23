@@ -569,9 +569,10 @@ export function taskWithInterval(r) {
 
 // A second task for a mode whose consequence is only a cost (operational or
 // non-operational) should earn its place: on a cost consequence each task of a
-// combination must pay for itself over time.
+// combination must pay for itself over time. Not while the decision's own task is only named
+// (an import with no interval): the form is setting that one, not a second.
 export function secondTaskHint(r) {
-  const tasks = tasksOf(r?.ref);
+  const tasks = tasksOf(r?.ref).filter((t) => t.id || t.interval != null);
   if (!tasks.length || !["operational", "non_operational"].includes(r.ref.consequence)) return null;
   const first = tasks[0].name || tasks[0].text || "the first task";
   return `What does this catch that “${first}” doesn't? Say why in the notes and rationale.`;
@@ -690,8 +691,19 @@ export function linkChoices(whole, ffKey, direction) {
         });
       }
     }
-    return { id: p.key, name: p.ref.name || "(no name)", depth: Math.max(0, depth), section, functions, items };
+    // Its failure modes under no functional failure (found in history, say): one written here can take them.
+    const loose = p.kids.map((k) => rows.get(k)).filter((x) => x?.type === "unassigned")
+      .flatMap((x) => x.kids).map((k) => rows.get(k)).filter((m) => m?.type === "mode")
+      .map((m) => ({ id: m.ref.id, text: m.ref.text || "" }));
+    return { id: p.key, name: p.ref.name || "(no name)", depth: Math.max(0, depth), section, functions, items, loose };
   });
+}
+
+// Where the picker's "New functional failure…" starts: for a cause, the first position inside with
+// failure modes under no functional failure (they're what's waiting to be linked), else the first listed.
+export function newFailureAt(groups, direction) {
+  const waiting = direction === "cause" ? groups.find((g) => g.section === "inside" && g.loose.length) : null;
+  return (waiting || groups[0])?.id;
 }
 
 // The heading over a group of the picker where its section starts: the

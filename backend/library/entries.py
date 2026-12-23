@@ -105,6 +105,12 @@ def relation(lib: dict, write_owner: Optional[str], principals) -> str:
     return "public"
 
 
+def made_in(lib: dict, principals) -> Optional[str]:
+    """The workspace that has the library, when it's one of the reader's own; None for someone else's.
+    One made in a client's team was listed in the next client's under "Yours" with nothing to say so."""
+    return display_workspace(lib["owner_id"]) if lib.get("owner_id") in list(principals or []) else None
+
+
 def get_visible(db, library_id: str, principals) -> Optional[dict]:
     q = visible_query(principals)
     return db[COLLECTION].find_one({"$and": [{"_id": str(library_id or "")}, q]})
@@ -173,7 +179,8 @@ def list_cards(db, principals, write_owner: Optional[str], can_write=None, hidde
     rows = []
     for d in docs:
         rel = relation(d, write_owner, principals)
-        rows.append(card(d, counts.get(d["_id"]), rel, bool(can_write and can_write(d.get("owner_id")))))
+        rows.append({**card(d, counts.get(d["_id"]), rel, bool(can_write and can_write(d.get("owner_id")))),
+                     "made_in": made_in(d, principals)})
     rows.sort(key=lambda r: order[r["relation"]])
     return rows + builtin_cards()
 
@@ -448,7 +455,10 @@ def _and(words: list[str]) -> str:
 # ---- snapshots ---------------------------------------------------------------------------------
 
 def basis_text(collection: str, mdoc: dict, entry_source: str = "") -> str:
-    """Where a model came from, in plain words (never a gap: a model needn't be fitted to data)."""
+    """Where a model came from, in plain words (never a gap: a model needn't be fitted to data).
+    ``entry_source``: what its owner said when adding it; one fitted to data says both."""
+    if entry_source and mdoc.get("dataset_id"):
+        return f"{basis_text(collection, mdoc)}: {entry_source}"
     if entry_source:
         return f"From a published source: {entry_source}"
     r = mdoc.get("results") or {}
@@ -459,6 +469,8 @@ def basis_text(collection: str, mdoc: dict, entry_source: str = "") -> str:
         return f"From {src}" if src else "From a published library"
     if method == "bayesian_update":
         return "A Bayesian update of a prior with data" if mdoc.get("dataset_id") else "A Bayesian update of a prior"
+    if r.get("rate_evidence"):
+        return f"From {r['rate_evidence']['r']:,.0f} failures in a total time of {r['rate_evidence']['T']:,.6g}"
     if r.get("params_only") or spec.get("params_only") or method == "params":
         return "From parameters"
     if r.get("per_demand") or mdoc.get("kind") == "per_demand":
@@ -747,7 +759,7 @@ def copy_model(db, lib: dict, doc: dict, owner_id: str, name: Optional[str] = No
                            "(Use as a model…).")
     now = _now()
     body = {**snap["doc"], "id": uuid.uuid4().hex, "owner_id": owner_id, "dataset_id": dataset_id or "",
-            "created_at": now, "updated_at": now, "from_library": provenance(lib, doc)}
+            "created_at": now, "updated_at": now, "figures_changed_at": now, "from_library": provenance(lib, doc)}
     if name:
         body["name"] = _text(name, "a name", user_lib.MAX_NAME, required=True)
     model = _model_cls(coll)(**{k: v for k, v in body.items() if k != "_id"})

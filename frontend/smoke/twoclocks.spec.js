@@ -42,7 +42,7 @@ for (const width of [1440, 400]) {
     await page.setViewportSize({ width, height: 900 });
     await open(page, `/models/new?dataset=${ds.id}`);
     const reading = page.locator('[data-wt="reading-summary"]');
-    await expect(reading).toContainText("second clock = landings");
+    await expect(reading).toContainText("Second clock = landings");
     // The second clock lives under "More columns", open because it's in use, its unit from the column's name.
     await reading.getByRole("button", { name: "Change" }).click();
     const change = page.getByRole("region", { name: "Change how the columns are read" });
@@ -106,6 +106,10 @@ for (const width of [1440, 400]) {
     await open(page, `/systems/b/${id}`);
     await page.getByText("Turbine", { exact: true }).first().dblclick();
     await expect(page.getByLabel("Starts per hour")).toHaveValue("0.125");
+    // Its mean and median are the life at that rate.
+    const facts = page.getByLabel(/^Mean( life)? and median$/);
+    await expect(facts).toContainText(/Mean life\s*[\d,]+ h/);
+    await expect(facts).toContainText(/Median\s*[\d,]+ h/);
     await shot(page, `two-clocks-rbd-block-${width}`, true);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await expectHealthy(page, problems, { label: "two-clock RBD block" });

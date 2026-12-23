@@ -90,6 +90,17 @@ export function rbdNetwork(graph, t = null, tMax = null) {
   });
 }
 
+// A network's points and lines placed by what joins what (Auto-arrange): {positions: {id: {x, y}}}.
+export function arrangeNetwork(nodes, edges) {
+  return request("/api/rbds/network/arrange", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ graph: {
+      nodes: nodes.map(({ id, type }) => ({ id, type })), edges: edges.map(({ source, target }) => ({ source, target })),
+    } }),
+  });
+}
+
 // Redundancy design (non-repairable graphs): how many copies of each block.
 // ``blocks`` = [{id, cost, weight?, volume?, max_copies, required, strategy,
 // switching, name, types: [{name, model, cost, ...}]}]; give ``budget``

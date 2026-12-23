@@ -23,6 +23,7 @@ from backend.schema import AltModelDoc
 from backend.errors import client_message
 from backend.services.save_requests import creation_denied as _creation_denied
 from backend.services.save_requests import resolve_dataset as _resolve_dataset
+from backend.services.save_requests import status_meanings
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
@@ -30,7 +31,7 @@ router = APIRouter(prefix="/api")
 
 def _spec_from_form(x, s1, s2, distribution, life_model, unit, *, c=None, n=None,
                     xl=None, xr=None, tl=None, tr=None, s1_label=None, s2_label=None,
-                    s1_unit=None, s2_unit=None) -> dict:
+                    s1_unit=None, s2_unit=None, c_map=None, c_invert=None) -> dict:
     # The failure time ``x``, or inspection data's interval ``xl``/``xr``
     # (#237); build_inputs checks it's one or the other.
     mapping = {"x": x} if x else {}
@@ -41,8 +42,11 @@ def _spec_from_form(x, s1, s2, distribution, life_model, unit, *, c=None, n=None
     stress_labels = [s1_label or s1] + ([s2_label or s2] if s2 else [])
     # Optional stress units (#265): "K", "kV", … — kept only when one is given.
     stress_units = [(s1_unit or "").strip()] + ([(s2_unit or "").strip()] if s2 else [])
+    # What the status column's values mean, as the dataset's reading keeps them: each word's code, or 1 = failed.
+    status = status_meanings(c_map, c_invert) if c else {}
     return {
         "mapping": mapping,
+        **status,
         "stress_cols": stress_cols,
         "stress_labels": stress_labels,
         **({"stress_units": stress_units} if any(stress_units) else {}),
@@ -132,6 +136,8 @@ def fit_preview(
     unit: str | None = Form(default=None),
     s1_unit: str | None = Form(default=None),
     s2_unit: str | None = Form(default=None),
+    c_map: str | None = Form(default=None),
+    c_invert: str | None = Form(default=None),
     criterion: str | None = Form(default=None),
     use_stress: str | None = Form(default=None),
     session=Depends(get_session),
@@ -150,7 +156,8 @@ def fit_preview(
         spec = _spec_from_form(x, s1, s2, distribution, life_model, unit,
                                c=c, n=n, xl=xl, xr=xr, tl=tl, tr=tr,
                                s1_label=s1_label, s2_label=s2_label,
-                               s1_unit=s1_unit, s2_unit=s2_unit)
+                               s1_unit=s1_unit, s2_unit=s2_unit, c_map=c_map, c_invert=c_invert)
+        df = alt_fit.with_status_codes(df, spec)
         if alt_fit.is_best(spec):
             use = alt_service.clean_use_stress(_json_list(use_stress), len(spec["stress_cols"]))
             payload, _, spec = alt_fit.fit_best(df, spec, criterion=_criterion(criterion), use_stress=use)
@@ -195,6 +202,8 @@ def save_model(
     unit: str | None = Form(default=None),
     s1_unit: str | None = Form(default=None),
     s2_unit: str | None = Form(default=None),
+    c_map: str | None = Form(default=None),
+    c_invert: str | None = Form(default=None),
     use_stress: str | None = Form(default=None),
     criterion: str | None = Form(default=None),
     session=Depends(get_session),
@@ -212,7 +221,7 @@ def save_model(
         spec = _spec_from_form(x, s1, s2, distribution, life_model, unit,
                                c=c, n=n, xl=xl, xr=xr, tl=tl, tr=tr,
                                s1_label=s1_label, s2_label=s2_label,
-                               s1_unit=s1_unit, s2_unit=s2_unit)
+                               s1_unit=s1_unit, s2_unit=s2_unit, c_map=c_map, c_invert=c_invert)
         # The use stress typed on the Model step (the user's units), so the saved page opens at it.
         use = alt_service.clean_use_stress(_json_list(use_stress), len(spec["stress_cols"]))
         if use is not None:

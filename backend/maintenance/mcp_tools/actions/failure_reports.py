@@ -9,7 +9,9 @@ from backend.maintenance.mcp_tables import FAILURE_REPORTS
 from backend.maintenance.ops.failure_reports import report_by
 from backend.maintenance.mcp_tools.shared import DateText, m_for, run
 from backend.mcp.auth import _caller
+from backend.mcp.context import _db, _reader
 from backend.mcp_actions import choice as _choice
+from backend.maintenance.report_requests import attach, person
 
 
 def maintenance_failure_reports(
@@ -33,9 +35,15 @@ def maintenance_failure_reports(
         owner: str | None = None, due: DateText = None, work_order_id: str | None = None,
         work_order_ref: str | None = None, action_id: str | None = None, done_on: DateText = None,
         result: Literal["worked", "not_worked", "unclear"] | None = None,
-        verified_on: DateText = None) -> dict[str, Any]:
+        verified_on: DateText = None,
+        to: Annotated[str | None, Field(description="give: a team member's name or email, or anyone's name.")] = None,
+        url: Annotated[str | None, Field(description="attach: a page in Reliafy ('/models/m/…') or a web address.")]
+        = None, link_id: str | None = None,
+        since: Annotated[DateText, Field(description="plan_check: the day the fix was all in.")] = None,
+        to_look_at: bool | None = None) -> dict[str, Any]:
     """Failure reports (the FRACAS loop): file one at a position, investigate it with a root cause,
-    add corrective actions, verify (did it work?) and close; or reject it with a reason. Read one
+    add corrective actions, verify (did it work?) and close; or reject it with a reason. Give it to the
+    person who has it next, add dated notes and attach the analyses behind it. Read one
     with maintenance get.failure_report; list them with list.failure_reports (a position and
     everything inside it, a location, an item or a part). How-to: maintenance guide topic failures."""
     m = m_for(ctx)
@@ -49,11 +57,15 @@ def maintenance_failure_reports(
         "work_order_id": work_order_id, "work_order_ref": work_order_ref}.items() if v is not None}
     if action == "file":
         return run(m.file_failure_report, position_id, title, description or "", occurred_on, found_by or "",
-                   consequence, failure_mode_id, failure_mode_text, item_id, by=who)
+                   consequence, failure_mode_id, failure_mode_text, item_id, by=who, to_look_at=bool(to_look_at))
     if action == "update":
         keep = ("title", "description", "occurred_on", "found_by", "consequence", "failure_mode_id",
                 "failure_mode_text", "item_id")
-        return run(m.update_failure_report, report_id, by=who, **{k: v for k, v in edits.items() if k in keep})
+        out = run(m.move_failure_report, report_id, position_id, by=who) if position_id else None
+        if to_look_at is False:
+            out = run(m.confirm_failure_report, report_id, by=who)
+        fields = {k: v for k, v in edits.items() if k in keep}
+        return run(m.update_failure_report, report_id, by=who, **fields) if fields or out is None else out
     if action == "set_status":
         return run(m.set_failure_report_status, report_id, status, note or "", duplicate_of, tested_with or "",
                    by=who)
@@ -65,5 +77,16 @@ def maintenance_failure_reports(
     if action == "update_action":
         keep = ("what", "owner", "due", "status", "done_on", "work_order_id", "work_order_ref")
         return run(m.update_corrective_action, report_id, action_id, by=who,
-                   **{k: v for k, v in edits.items() if k in keep})
+                   **{k: v for k, v in edits.items() if k in keep}, **({} if note is None else {"done_note": note}))
+    if action == "give":
+        name, uid = person(_db(), _reader(user), to)
+        return run(m.give_failure_report, report_id, name, note or "", due, to_uid=uid, by=who)
+    if action == "add_note":
+        return run(m.note_failure_report, report_id, note, by=who)
+    if action == "attach":
+        return run(attach, m, _db(), _reader(user), report_id, url, title or "", by=who)
+    if action == "detach":
+        return run(m.detach_from_failure_report, report_id, link_id, by=who)
+    if action == "plan_check":
+        return run(m.plan_report_check, report_id, what or "", due, since, by=who)
     return run(m.verify_failure_report, report_id, result, notes or "", verified_on, by=who)

@@ -64,6 +64,10 @@ from backend.routers.maintenance.failure_reports import (
     update_failure_report, set_failure_report_status, investigate_failure_report, add_corrective_action,
     update_corrective_action, raise_action_work_order, verify_failure_report,
 )
+from backend.routers.maintenance.report_handover import (
+    give_failure_report, note_failure_report, attach_to_failure_report, detach_from_failure_report,
+    plan_failure_report_check, confirm_failure_report, move_failure_report,
+)
 from backend.routers.maintenance.rcm import (
     _rcm_read, workspace_rcm, rcm_rollup, position_rcm, position_fmea_xlsx, add_function, get_function,
     update_function, delete_function, restore_rcm, add_functional_failure, update_functional_failure,

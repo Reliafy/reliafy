@@ -7,4 +7,5 @@
 .demo-beta .seg { max-width: 100%; }
 .demo-beta .seg-btn { white-space: normal; }
 /* The plan's warning when β is poorly known (DemoTestResult.jsx). */
+.demo-time-note { display: block; margin-top: var(--space-1-5); }
 .demo-shape-warn { display: block; margin-top: var(--space-1-5); color: var(--warning-text); }

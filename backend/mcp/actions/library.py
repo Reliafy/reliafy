@@ -164,7 +164,7 @@ def search_everything(
     q: Annotated[str, Field(min_length=1, max_length=200, description=(
         "Words to look for: a name, tag, serial or part number; small typos are tolerated."))],
     kinds: Annotated[Optional[list[str]], Field(max_length=20, description=(
-        "Only these kinds (default every one): asset, position, location, item, part, product, work_order, "
+        "Only these kinds (default every one): asset, position, location, item, failure_report, part, product, work_order, "
         "package (Reliafy Maintenance users), dataset, model, rbd, fault_tree, analysis, report, library, "
         "library_record."))] = None,
     limit: Annotated[int, Field(ge=1, le=20, description="The most results of each kind.")] = 5,

@@ -122,6 +122,19 @@ export function withoutValueRows(text, column, values, noHeader = false) {
   return withoutRowsWhere(text, column, (v) => !drop.has(v), noHeader);
 }
 
+// The same without the rows whose number in ``column`` is below 0.
+export function withoutRowsBelowZero(text, column, noHeader = false) {
+  return withoutRowsWhere(text, column, (v) => v === "" || !(Number(v) < 0), noHeader);
+}
+
+// The data rows (from 1 under the header) with nothing in any of ``columns``.
+export function emptyRows(text, columns, noHeader = false) {
+  const sheet = readSheet(text, noHeader);
+  const at = columns.map((c) => sheet.header.indexOf(c)).filter((i) => i >= 0);
+  if (!at.length || at.length < columns.length) return [];
+  return sheet.rows.flatMap((r, i) => (at.every((k) => String(r[k] ?? "").trim() === "") ? [i + 1] : []));
+}
+
 function withoutRowsWhere(text, column, keep, noHeader) {
   const sheet = readSheet(text, noHeader);
   const at = sheet.header.indexOf(column);

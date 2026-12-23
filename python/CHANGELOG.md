@@ -4,6 +4,49 @@
 
 Needs a server on the same release.
 
+- **The replacement interval in use now** (server change): `analyse optimal_replacement`, `change
+  optimal_replacement_save` and `POST /api/v1/strategy/optimal-replacement` take `current_interval` (in the
+  model's unit) and answer `current`: its `cost_rate` and `above_minimum`, the share above the lowest cost rate
+  (`minimum` says whether that is the optimum's or run to failure's), with `cost_per_year` when `use_per_year` is
+  given. `reliafy.strategy.optimal_replacement(…, current_interval=…)` and `--current-interval` on the command
+  line. Without it the answer is as before.
+
+- **A constant rate from failures in a total running time** (server change): `change model_save` takes
+  `failures` and `total_time` (and `stopped_at_failure`) in place of `params` for an exponential, and answers with
+  the rate's exact 90% interval (chi-square). The model has bounds wherever it's used. `params` is now optional.
+
+- **Networks: every point, or several, staying connected** (server change): a diagram's `network` takes
+  `terminals`, `"all"` or a list of node ids, beside `source` and `target`: the chance that every one of them stays
+  connected to the others. The answer names them in `terminals`. Each block in its `importance` also has
+  `improvement` (how much the reliability would rise if it never failed) and `criticality`, and `cut_sets` lists the
+  smallest groups of blocks whose failing together parts the points. A network built or edited without positions is
+  laid out by what joins what.
+
+- **An availability contract counted on output** (server change): when a diagram's blocks have capacities, a
+  simulated `analyse rbd`'s `contract` has `output`: the chance a period delivers at least the target share of the
+  demand (`of: "demand"`) or of the full output (`"full_output"`), with its 90% one-sided bound (`met`), the spread
+  of the periods' shares (`share`) and the amount it's a share of (`against`). It is counted on the same simulated
+  periods. `contract`'s own figures are unchanged and count hours with any output, as its `counts` now says.
+  `analyse rbd_compare` (and `POST /api/rbds/compare`) gives `output` for such diagrams: each design's production
+  availability in the long run and over the window, the average output it comes to, and the chance of falling below
+  the contract's target with the difference's 90% interval.
+
+- **Comparing groups of units that entered late** (server change): `analyse compare_groups` takes `trunc_left`
+  (inline) or `trunc_left_column`, the age each unit was first watched at, and counts it only from then on. From a
+  dataset, the count and entry-age columns its reading names are now used unless others are given (`""` for none), so
+  the answer changes for a dataset that has them. Each group also has `rate`: its failures over the time watched,
+  with exact 90% bounds.
+
+- **A finished demonstration test read back** (server change): `analyse plan_demonstration_test` and
+  `POST /api/v1/strategy/demonstration-test` take `finished: true` with the units tested (or `test_time`, the total
+  test time, for an MTBF test) and the failures seen. The answer has `demonstrated_reliability` or
+  `demonstrated_mtbf` at the confidence, `best_estimate` and, with a target, `confidence_in_target` and `met`.
+  A missed target also has `more_needed`: the extra units (or test time) and the total that would show it with no more
+  failures.
+  `reliafy.strategy.demonstration_test(…, finished=True, test_time=…)` in the client.
+  A plan for a test longer than the mission also has `at_other_shapes`: what it shows, and what it would need, if
+  the shape is a quarter lower or higher than assumed.
+
 - **Past failure reports in the history import** (server change, operators): `maintenance
   workspace.import_history` takes `sheet: "failure_reports"`, one row per report with its dates, investigation,
   up to five corrective actions, verification and closure (a dry run by default; with any error nothing is

@@ -5,8 +5,10 @@ import { unitInText } from "./unitText.js";
 import { blockConversion, needsUsageRate, normalizeUnit, rateWords } from "../unitConvert.js";
 import { formatChanceSig, formatNumber, formatPercent } from "../format.js";
 import { blockUnit, lifeLine, linkedModelName, repairLine } from "./rbdModelText.js";
+import { capacitySummary } from "../rbdCapacity.js";
 import { jointBlockLine } from "../joint.js";
-import { describeStandby, hasOwnUnits } from "../standbyWords.js";
+import { describeStandby, hasOwnUnits, kindOf, standbyCounts } from "../standbyWords.js";
+import { endName } from "../rbdBuilderOps.js";
 import { junctionTip, voteLabel, voteNeed, voteNote, voteState, voteWords } from "../rbdVotes.js";
 import { TextInput } from "./ui/Controls.jsx";
 
@@ -14,15 +16,6 @@ import { TextInput } from "./ui/Controls.jsx";
 // builder (interactive) and the public read-only view (/p/:token). Pure
 // presentation: what a block shows is the node data plus the three contexts
 // below, which the host canvas provides.
-
-// "cold", "warm (0.3)" or "hot" from a standby node's dormancy factor (0 cold,
-// 1 hot, in between warm); older diagrams carry only the `cold` flag.
-export function standbyKind(data) {
-  const d = data.dormancy ?? (data.cold ? 0 : 1);
-  if (d <= 0) return "cold";
-  if (d >= 1) return "hot";
-  return `warm (${d})`;
-}
 
 // A spare's chance of starting on the block: "97%", "100%" (a perfect switch).
 export function startWords(p) {
@@ -36,6 +29,8 @@ export const RbdUnitContext = createContext("");
 // Whether the RBD is repairable — component blocks then also show/prompt for a
 // repair-time distribution.
 export const RbdRepairableContext = createContext(false);
+// Whether the RBD is a safety function: its constant rates then read as λ per hour.
+export const RbdSafetyContext = createContext(false);
 // The measures (normalised: "landing") the diagram's phases or missions count (rbdMission.countedUnits):
 // a block in one of them runs on that count, so it isn't asked for a usage rate (#990).
 export const RbdCountedContext = createContext(null);
@@ -209,6 +204,7 @@ function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false 
   const rbdUnit = useContext(RbdUnitContext);
   const counted = useContext(RbdCountedContext);
   const repairable = useContext(RbdRepairableContext);
+  const rate = useContext(RbdSafetyContext);
   const ccf = useContext(RbdCcfContext);
   const modelNames = useContext(RbdModelNamesContext);
   const calcData = useContext(RbdCalcDataContext)[id];
@@ -222,7 +218,7 @@ function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false 
   // The block shows its name and its life (and, repairable, its repair) in
   // plain words, each on a line of its own that reads at fit-to-view (#314);
   // the full models are on its tooltip.
-  const life = data.model ? lifeLine(data.model, lineUnit(data.model, rbdUnit), { short: repairable, repairable }) : "";
+  const life = data.model ? lifeLine(data.model, lineUnit(data.model, rbdUnit), { short: repairable, repairable, rate }) : "";
   const rep = !repairable ? "" : data.instant_repair ? "instant repair" : repairLine(data.repair, rbdUnit);
   const detail = [
     linkedName ? `Saved model: ${linkedName}` : null,
@@ -240,14 +236,14 @@ function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false 
   else if (repairable && !data.repair && !data.instant_repair) {
     body = (
       <>
-        <div className="rbd-comp-model one-line">{life}</div>
+        <div className="rbd-comp-model">{life}</div>
         <div className="rbd-comp-empty warn">No repair time — double-click</div>
       </>
     );
   } else if (repairable) {
     body = (
       <>
-        <div className="rbd-comp-model one-line">{life}</div>
+        <div className="rbd-comp-model">{life}</div>
         <div className="rbd-comp-model one-line">{rep}</div>
       </>
     );
@@ -276,11 +272,17 @@ function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false 
 // The block's chips (#314): one neutral style, an icon each — a proof test
 // (⏱ 8,760 h), scheduled replacement (↻), condition-based (◎), a maintenance
 // group (⧉) and a common-cause group (⚭ β 5%); and a model converted to the
-// diagram's unit ("Fitted in days, shown in hours").
+// diagram's unit ("Fitted in days, shown in hours"), and a capacity.
 function BlockChips({ data, unit, beta, maintenance, converted = null }) {
   const counted = useContext(RbdCountedContext);
   const chips = maintenance ? maintenanceChips(data, unit) : [];
   if (converted) chips.unshift(conversionChip(converted));
+  // What it delivers while it works, so a plant's capacities can be checked at a glance.
+  if (data.capacity != null) {
+    const each = data.n > 1 ? " each" : "";
+    chips.push({ key: "capacity", text: `Capacity ${capacitySummary(data.capacity)}${each}`,
+      title: `What ${each ? "each unit" : "it"} delivers while it works, for the production availability` });
+  }
   const mismatch = mismatchChip(data.model, unit, counted);
   if (mismatch) chips.unshift(mismatch);
   if (beta === "shocks") {
@@ -345,7 +347,8 @@ export function KNode({ id, data }) {
   return (
     <div className={"rbd-knode" + cls + stateClass(data.state)}
          title={state === "all_must_work"
-           ? `${need} of ${inputs}: all must work, so these add no redundancy. Did you mean 1 of ${inputs}?` : undefined}>
+           ? `${need} of ${inputs}: all must work, so these add no redundancy. Did you mean 1 of ${inputs}?`
+           : editable ? "Double-click to change how many must work" : undefined}>
       <Handle type="target" position={Position.Left} />
       <StatusBadge state={data.state} />
       <NodeTitle nodeId={id} label={label || ""} className="rbd-knode-title">
@@ -353,7 +356,7 @@ export function KNode({ id, data }) {
       </NodeTitle>
       <div className="rbd-knode-sub">
         {note ? <>{state === "too_many" ? "✕ " : "! "}{note}</>
-          : label ? `${moon} voting` : voteWords(need, inputs) + (editable ? " · double-click to edit" : "")}
+          : label ? `${moon} voting` : voteWords(need, inputs).replace(/^Voting node: /, "")}
       </div>
       {state === "all_must_work" && fix && (
         <button type="button" className="secondary sm nodrag rbd-knode-fix"
@@ -364,6 +367,26 @@ export function KNode({ id, data }) {
       )}
       <Handle type="source" position={Position.Right} />
     </div>
+  );
+}
+
+// Input and Output: the quiet "In" and "Out" markers (rbd-canvas.css draws the circle and its word).
+// One given a name of its own (a network's ends: "Plant", "Town") shows it under the marker, as a
+// junction does; renaming shows the field there.
+export function EndNode({ id, type, data, isConnectable }) {
+  const rename = useContext(RbdRenameContext);
+  const renaming = rename?.renaming === id;
+  const own = endName({ data });
+  return (
+    <>
+      {type === "output" && <Handle type="target" position={Position.Left} isConnectable={isConnectable} />}
+      {own || renaming ? (
+        <div className={"rbd-end-name" + (renaming ? " is-renaming" : "")}>
+          <NodeTitle nodeId={id} label={own || ""}>{own}</NodeTitle>
+        </div>
+      ) : data.label || (type === "input" ? "Input" : "Output")}
+      {type === "input" && <Handle type="source" position={Position.Right} isConnectable={isConnectable} />}
+    </>
   );
 }
 
@@ -387,32 +410,41 @@ export function StructureNode({ id, data: nodeData, type }) {
   const meta = BLOCK_TYPES[data.kind] || {};
   const rbdUnit = useContext(RbdUnitContext);
   const counted = useContext(RbdCountedContext);
-  const repairable = useContext(RbdRepairableContext) && data.kind === "standby";
+  const repairs = useContext(RbdRepairableContext);
+  const rate = useContext(RbdSafetyContext);
+  const repairable = repairs && data.kind === "standby";
   // Series/parallel/standby carry a non-repairable model whose unit can be checked.
   const warn = unitWarning(data.model, rbdUnit, counted);
   const converted = BLOCK_HAS_MODEL(data.kind) || data.kind === "standby" ? blockConversion(data.model, rbdUnit) : null;
-  const mismatch = mismatchChip(data.model, rbdUnit, counted);
 
+  const count = BLOCK_HAS_MODEL(data.kind) && data.n ? data.n : null;
   let body;
   if (BLOCK_HAS_MODEL(data.kind)) {
-    body = data.model ? (
-      <div className="rbd-block-model">{lifeLine(data.model, lineUnit(data.model, rbdUnit))}</div>
+    const rep = !repairs ? "" : data.instant_repair ? "instant repair" : data.repair ? repairLine(data.repair, rbdUnit) : "";
+    body = data.model && repairs ? (
+      // On a repairable diagram, as a single block: a unit's life, then its repair.
+      <>
+        <div className="rbd-block-model one-line">{lifeLine(data.model, lineUnit(data.model, rbdUnit), { short: true, repairable: true, rate })}{count > 1 && " each"}</div>
+        {rep ? <div className="rbd-block-model one-line">{rep}</div> : <div className="rbd-comp-empty warn">No repair time — double-click</div>}
+      </>
+    ) : data.model ? (
+      // The life is one unit's, not the group's: "MTTF 2,000 h each".
+      <div className="rbd-block-model">{lifeLine(data.model, lineUnit(data.model, rbdUnit))}{count > 1 && " each"}</div>
     ) : data.state === "working" ? (
       <div className="rbd-block-sub">Never fails</div>
     ) : (
       <div className="rbd-block-sub">No failure data — double-click</div>
     );
   } else if (data.kind === "standby") {
-    // "cold · 1 spare", then a line each for the unit's life and (repairable,
+    // "cold · 1 spare" ("4 running + 3 cold spares"), then a line each for the unit's life and (repairable,
     // #156) each failed unit's repair.
     body = (
       <>
         <div className="rbd-block-sub one-line" title={describeStandby(data)}>
-          {standbyKind(data) + (data.k > 1 ? ` · ${data.k} running` : "") /* k-of-n standby, #84 */ +
-            ` · ${data.spares ?? 1} spare${(data.spares ?? 1) === 1 ? "" : "s"}`}
+          {standbyCounts(data)}
           {/* A spare's chance of starting is part of the answer: shown on the block (cold always,
               warm or hot once it's set below 100%). */}
-          {standbyKind(data) === "cold" || (!repairable && startWords(data.startProb) !== "100%")
+          {kindOf(data) === "cold" || (!repairable && startWords(data.startProb) !== "100%")
             ? ` · starts ${startWords(data.startProb)}` : ""}
           {repairable && data.repair_one_at_a_time ? " · one repairer" : ""}
         </div>
@@ -423,7 +455,7 @@ export function StructureNode({ id, data: nodeData, type }) {
               .filter(Boolean).join(" · ")}
           </div>
         )}
-        {data.model && <div className="rbd-block-model one-line">{lifeLine(data.model, lineUnit(data.model, rbdUnit), { short: true, repairable })}</div>}
+        {data.model && <div className="rbd-block-model one-line">{lifeLine(data.model, lineUnit(data.model, rbdUnit), { short: true, repairable, rate })}</div>}
         {repairable && data.repair && <div className="rbd-block-model one-line">{repairLine(data.repair, rbdUnit)}</div>}
         {repairable && !data.repair && (
           <div className="rbd-comp-empty warn">No repair time — double-click</div>
@@ -451,7 +483,6 @@ export function StructureNode({ id, data: nodeData, type }) {
     body = <div className="rbd-block-sub">{meta.sub}</div>;
   }
 
-  const count = BLOCK_HAS_MODEL(data.kind) && data.n ? data.n : null;
   const placeholder = !!data.model?.placeholder;
   const title = [
     data.label,
@@ -473,16 +504,12 @@ export function StructureNode({ id, data: nodeData, type }) {
       {warn && <UnitWarn title={warn} />}
       {placeholder && <PlaceholderBadge />}
       <NodeTitle nodeId={id} label={data.label} className="rbd-block-title">
+        {/* Before the name: after it, a long name's ellipsis hid how many there are. */}
+        {count ? <span className="rbd-block-count">{count} ×</span> : null}
         {data.label}
-        {count ? <span className="rbd-block-count">×{count}</span> : null}
       </NodeTitle>
       {body}
-      {(converted || mismatch) && (
-        <div className="rbd-chips">
-          {mismatch && <span className="rbd-chip is-warn" title={mismatch.title}>{mismatch.text}</span>}
-          {converted && <span className="rbd-chip" title={conversionChip(converted).title}>{converted.text}</span>}
-        </div>
-      )}
+      <BlockChips data={data} unit={rbdUnit} maintenance={repairs && BLOCK_HAS_MODEL(data.kind)} converted={converted} />
       <Handle type="source" position={Position.Right} />
     </div>
   );
@@ -491,6 +518,8 @@ export function StructureNode({ id, data: nodeData, type }) {
 
 // Node type -> component map for a React Flow canvas showing an RBD.
 export const RBD_NODE_TYPES = {
+  input: EndNode,
+  output: EndNode,
   component: ComponentNode,
   knode: KNode,
   standby: StructureNode,

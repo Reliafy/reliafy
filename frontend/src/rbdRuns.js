@@ -3,6 +3,7 @@
 import { availabilityPct, downPct, HIGH_AVAILABILITY } from "./components/availabilityPrecision.js";
 
 import { formatBound, formatDecimals } from "./format.js";
+import { relativeTime } from "./instrument.js";
 // "0.4 s", "12 s", "3 min 20 s": how long a run took.
 export function runtimeText(s) {
   if (s == null || !Number.isFinite(s)) return "—";
@@ -126,11 +127,24 @@ export function jobStatusLine(job) {
 // "/systems/runs?rbd=…": a diagram's runs.
 export const runsPath = (rbdId = null) => (rbdId ? `/systems/runs?rbd=${encodeURIComponent(rbdId)}` : "/systems/runs");
 
+// "Last simulation: 5 minutes ago, over 1 year." for a diagram's newest run (``window``: its window in
+// words), or that one is on its way; null for a run with nothing to open. No figure: the diagram may
+// have changed since.
+export function lastRunText(run, window = null) {
+  if (run?.status === "queued" || run?.status === "running") return "A simulation of this diagram is running.";
+  if (run?.status !== "done") return null;
+  return `Last simulation: ${relativeTime(run.created_at)}${window ? `, over ${window}` : ""}.`;
+}
+
 // The runs list's one quiet line on how long runs are kept (#282): the
 // server's words, with an upgrade link on the free plan. Null until loaded.
 export function keptLine(data) {
   const r = data?.retention;
-  if (r?.text) return { text: r.text, upgrade: r.plan !== "pro" };
+  // A run made on Pro keeps its own days when Pro ends: "7 days" under a list of those alone read as
+  // though they were about to go.
+  const own = r?.days && r.plan !== "pro" && (data.runs || []).some((x) => x.kept_until
+    && new Date(x.kept_until) - new Date(x.created_at) > (r.days + 1) * 86_400_000);
+  if (r?.text) return { text: own ? `${r.text} Runs made on Pro keep the date shown.` : r.text, upgrade: r.plan !== "pro" };
   if (data?.kept_days) return { text: `Runs are kept for ${data.kept_days} days.`, upgrade: false };
   return null;
 }

@@ -177,8 +177,21 @@ def delete_model(model_id: str, session=Depends(get_session), ctx: AccessCtx = D
     return JSONResponse(content={"ok": True})
 
 
+@router.get("/joint/models/{model_id}/risk")
+def risk_within(model_id: str, within: float, session=Depends(get_session),
+                ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
+    """The running units' chance of failing ``within`` a stretch of the model's time unit, highest first."""
+    model = _readable(session, model_id, ctx)
+    if model is None:
+        return JSONResponse(status_code=404, content=NOT_FOUND)
+    try:
+        return JSONResponse(content=joint_service.risk_within(model, within))
+    except FitError as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+
+
 @router.get("/joint/models/{model_id}/units/{unit_id}")
-def unit_view(model_id: str, unit_id: str, session=Depends(get_session),
+def unit_view(model_id: str, unit_id: str, within: float | None = None, session=Depends(get_session),
               ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
     """A fitted running unit's updating prediction: its survival from its
     age now (with 90% bounds), remaining-life quantiles, and its reading's
@@ -187,7 +200,7 @@ def unit_view(model_id: str, unit_id: str, session=Depends(get_session),
     if model is None:
         return JSONResponse(status_code=404, content=NOT_FOUND)
     try:
-        return JSONResponse(content=joint_service.unit_view(model, unit_id))
+        return JSONResponse(content=joint_service.unit_view(model, unit_id, within))
     except FitError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
 

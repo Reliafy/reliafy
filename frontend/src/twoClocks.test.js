@@ -94,7 +94,7 @@ test("the reading keeps the second clock's unit, defaulted from its column, and 
   assert.equal(m.x2_unit, "deck landings");
   assert.deepEqual(Object.fromEntries(mappingFields(m).filter(([f]) => f.startsWith("x2"))), { x2: "landings", x2_unit: "deck landings" });
   assert.ok(!mappingColumns(m).includes("deck landings"));
-  assert.deepEqual(readingParts(r).find((p) => p.key === "x2"), { key: "x2", label: "second clock", value: "landings (deck landings)" });
+  assert.deepEqual(readingParts(r).find((p) => p.key === "x2"), { key: "x2", label: "Second clock", letter: "", value: "landings (deck landings)" });
   // A unit is never read as a column: a refit's saved mapping still matches the dataset.
   const saved = savedMapping({ mapping: { x: "hours", c: "status", x2: "landings", x2_unit: "cycles" } },
                              ["hours", "status", "landings"]);

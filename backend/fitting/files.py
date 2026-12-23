@@ -461,6 +461,24 @@ def _whole_column(series: pd.Series) -> Optional[bool]:
     return bool(np.all(values == np.round(values)))
 
 
+#: A column named for a calendar year ("install_year", "Replaced (year)", "Commissioned"), and not for a length
+#: of time ("age_years", "hours since installed"). Frontend datasetGuess.js ``namedYear`` says the same.
+_YEAR_NAME = re.compile(r"\b(year|yr|installed|install|commissioned|built|manufactured|made|fitted|replaced|removed|retired"
+                        r"|surveyed|survey)\b", re.IGNORECASE)
+_LENGTH_NAME = re.compile(r"\b(age|ages|years|yrs|hours?|hrs?|days?|weeks?|months?|cycles?|km|kms|miles?|minutes?|starts?"
+                          r"|landings?|life|per)\b", re.IGNORECASE)
+
+
+def calendar_years(name: str, series: pd.Series) -> bool:
+    """Whether a column holds calendar years, by its name and every value (whole, 1900 to 2100): when something
+    happened, never how long it ran. Read as an age, a pump installed in 1998 would have lived 1,998 years."""
+    words = re.sub(r"[_\-./()\[\]#:]+", " ", re.sub(r"([a-z])([A-Z])", r"\1 \2", str(name)))
+    if not _YEAR_NAME.search(words) or _LENGTH_NAME.search(words) or not _whole_column(series):
+        return False
+    v = pd.to_numeric(series, errors="coerce").dropna()
+    return bool(len(v) and (v >= 1900).all() and (v <= 2100).all())
+
+
 def preview(file_bytes: bytes, rows: int = 5, distinct: bool = False) -> dict:
     """Return column names and a small sample of rows for the mapping UI.
 
@@ -493,6 +511,8 @@ def preview(file_bytes: bytes, rows: int = 5, distinct: bool = False) -> dict:
         out["values"] = [_few_values(df[c]) for c in df.columns]
         # Whole numbers only (null for text): what a count column needs (#434).
         out["whole"] = [_whole_column(df[c]) for c in df.columns]
+        # Calendar years ("install_year"): dates, though they are numbers.
+        out["years"] = [calendar_years(c, df[c]) for c in df.columns]
         # For a column of few values (a status), each whole-number column's total per value: the units
         # each status stands for when a count column is mapped, not just its rows.
         out["value_totals"] = _value_totals(df, out["values"], out["whole"])

@@ -1,31 +1,137 @@
-import { forwardRef, useEffect, useState } from "react";
-import { getBilling } from "../api.js";
+import { forwardRef, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { getBilling, getWorkspace } from "../api.js";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import Callout, { InlineError } from "./ui/Callout.jsx";
 import ProPrompt from "./ui/ProPrompt.jsx";
 import Button from "./ui/Button.jsx";
 import { isRetryable, plainLoadError } from "./loadFailed.js";
-import { errorText, isCapRefusal, storageCapReached } from "../plan.js";
+import { viewOnlyReason } from "../treeRowMenu.js";
+import { useWorkspace } from "../WorkspaceProvider.jsx";
+import { CAPPED_KINDS, capPhrase, capReason, deleteCount, errorText, isCapRefusal, lastPlaceNote, overCapText, storageCapReached } from "../plan.js";
+
+// The Free plan's places for ``kind``: ``hit`` ({used, cap}) when they're all taken, and ``last``, the
+// words to say beside the save that takes the last one (plan.js lastPlaceNote). Both null on Pro,
+// self-hosted, not read yet, or in a team's workspace, which has no limits.
+const NO_LIMIT = { hit: null, last: null };
+export function usePlaces(kind, refreshKey = 0) {
+  const config = useAppConfig();
+  const [places, setPlaces] = useState(NO_LIMIT);
+  useEffect(() => {
+    if (!config.billing || getWorkspace() !== "personal") return undefined;
+    let alive = true;
+    let full = false;
+    const read = () => getBilling().then((b) => {
+      if (!alive) return;
+      const hit = storageCapReached(b, kind);
+      full = !!hit;
+      setPlaces({ hit, last: lastPlaceNote(b, kind) });
+    }).catch(() => {});
+    read();
+    // Back from another tab with Pro taken, or one deleted: a greyed Save comes back by itself.
+    const again = () => { if (full) read(); };
+    window.addEventListener("focus", again);
+    return () => { alive = false; window.removeEventListener("focus", again); };
+  }, [config.billing, kind, refreshKey]);
+  return places;
+}
+
+// {used, cap} when the plan's storage limit for ``kind`` is used up, else null.
+export const useCapReached = (kind, refreshKey = 0) => usePlaces(kind, refreshKey).hit;
+
+// The asset tree's limit in a form that adds a line: ``hit`` for its TreeCapNotice, and ``why`` its
+// submit is greyed (null with room).
+export function useTreeFull() {
+  const hit = useCapReached("tree_lines");
+  return { hit, why: capReason("tree_lines", hit) || null };
+}
+
+// The asset tree's limit, where a line would be added (a position, an item to fit, a location): said
+// before the form is filled in, not after. ``hit``: useCapReached("tree_lines"), when the caller has
+// it (to grey its button); else it's read here.
+export function TreeCapNotice({ hit = undefined, refreshKey = 0 }) {
+  return hit === undefined ? <ReadTreeCap refreshKey={refreshKey} /> : hit ? (
+    <ProPrompt>
+      The Free plan keeps {hit.cap} lines in the asset tree (positions, items and locations together), and you have{" "}
+      {hit.used}. Pro has no limit on them, or delete {deleteCount(hit)} you no longer need to add another.
+    </ProPrompt>
+  ) : null;
+}
+function ReadTreeCap({ refreshKey }) {
+  return <TreeCapNotice hit={useCapReached("tree_lines", refreshKey)} />;
+}
 
 // A list page's note when the Free plan's storage limit for ``kind`` is used
 // up: what the limit is, that Pro removes it, and the Pro link (ProPrompt). ``one`` and
 // ``many`` name the item ("saved reliability prediction"). ``refreshKey``
-// re-reads the count (after a delete). Shows nothing on Pro or self-hosted.
-export function StorageCapNotice({ kind, one, many, refreshKey = 0 }) {
-  const config = useAppConfig();
-  const [hit, setHit] = useState(null);
-  useEffect(() => {
-    if (!config.billing) return undefined;
-    let alive = true;
-    getBilling().then((b) => { if (alive) setHit(storageCapReached(b, kind)); }).catch(() => {});
-    return () => { alive = false; };
-  }, [config.billing, kind, refreshKey]);
+// re-reads the count (after a delete). ``children(hit)``: what to do about it here, in place of the usual
+// "Pro has unlimited…, or delete one". Shows nothing on Pro or self-hosted.
+export function StorageCapNotice({ kind, one, many, refreshKey = 0, children = null }) {
+  const hit = useCapReached(kind, refreshKey);
   if (!hit) return null;
   return (
     <ProPrompt>
-      You've reached the free-plan limit of {hit.cap} {hit.cap === 1 ? one : many}. Pro has unlimited{" "}
-      {many.replace(/^saved /, "")}, or delete one you no longer need to save another. Shared samples don't count.
+      You've reached the free-plan limit of {hit.cap} {hit.cap === 1 ? one : many}.{" "}
+      {children ? children(hit) : <>
+        Pro has unlimited {many.replace(/^saved /, "")}, or {overCapText(hit)}. Shared samples don't count.
+      </>}
     </ProPrompt>
+  );
+}
+
+// Where something new is started (New model, New diagram, New forecast): the limit said before the
+// work, not at the save. ``can``: what still works without saving ("fit one and see its results
+// here"); left out where saving is the whole of it. ``hit``: useCapReached, when the caller has it (a
+// dialog that greys its submit with capReason).
+export function NewCapNotice({ kind, can = null, hit = undefined }) {
+  return hit === undefined ? <ReadNewCap kind={kind} can={can} /> : <NewCapText kind={kind} can={can} hit={hit} />;
+}
+function ReadNewCap({ kind, can }) {
+  return <NewCapText kind={kind} can={can} hit={useCapReached(kind)} />;
+}
+function NewCapText({ kind, can, hit }) {
+  // The same moment in a team's workspace this person can only view (no limits there, but no saves).
+  const viewOnly = viewOnlyReason(useWorkspace().activeTeam);
+  if (viewOnly) {
+    return (
+      <Callout tone="info" role="status">
+        {viewOnly} A new one can't be saved here{can ? `, but you can ${can}` : ""}. To keep one, switch to your personal workspace first.
+      </Callout>
+    );
+  }
+  if (!hit) return null;
+  return (
+    <ProPrompt>
+      You've reached the free-plan limit of {capPhrase(kind, { [kind]: hit.cap })}, so a new one can't be saved.{" "}
+      {can && `You can still ${can}. `}
+      Pro has unlimited {CAPPED_KINDS.find(([k]) => k === kind)[3]}, or {overCapText(hit)}.
+    </ProPrompt>
+  );
+}
+
+// The same limit where a file or pasted values are about to be saved as a dataset (a fit's source
+// step, the New dataset dialog): said before a file is picked and its columns are set, not after.
+// ``fit``: on a fit's page, where a saved dataset still works. ``onNavigate``: closes the dialog it's
+// in, which may be over that very list.
+export function UploadCapNotice({ fit = false, onNavigate = null }) {
+  const viewOnly = viewOnlyReason(useWorkspace().activeTeam);
+  if (viewOnly) {
+    return (
+      <Callout tone="info" role="status">
+        {viewOnly} {fit ? "A file or pasted values are saved as a dataset first, so a new one can't be added here. "
+          + "You can still fit a dataset under Saved data." : "A new dataset can't be added here. Switch to your personal workspace first."}
+      </Callout>
+    );
+  }
+  return (
+    <StorageCapNotice kind="datasets" one="saved dataset" many="saved datasets">
+      {(hit) => <>
+        {fit && "A file or pasted values are saved as a dataset first, so a new one can't be added now. You can still fit "
+          + "a dataset under Saved data. "}
+        To add a new one, delete {deleteCount(hit)} you no longer need in{" "}
+        <Link to="/data" data-new-tab="" onClick={onNavigate || undefined}>your datasets</Link>, or see Pro, which has no limit on them.
+      </>}
+    </StorageCapNotice>
   );
 }
 
@@ -46,8 +152,11 @@ export const CapRefusal = forwardRef(function CapRefusal({ error, className = ""
 // plainLoadError gives and a Try again button that runs it again (greyed while ``busy``); a refusal
 // the server wrote for people is shown as it is, with no Try again (SWR-J08).
 export function ErrorNotice({ error, inline = false, className = "", style, onRetry = null, busy = false }) {
+  const refusal = useRef(null);
+  // A long page scrolls: a refused save that showed below the fold looked like a dead button.
+  useEffect(() => { if (isCapRefusal(error)) refusal.current?.scrollIntoView?.({ block: "nearest" }); }, [error]);
   if (!error) return null;
-  if (isCapRefusal(error)) return <CapRefusal error={error} />;
+  if (isCapRefusal(error)) return <CapRefusal ref={refusal} error={error} />;
   if (onRetry && isRetryable(error)) {
     return (
       <Callout tone="danger" className={className} style={style}

@@ -5,6 +5,8 @@ import { costLabel, workspaceCurrency } from "../money.js";
 import { InlineError } from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
+import { hoursPerUnit } from "./rbdModelText.js";
+import { formatNumber } from "../format.js";
 import { contractFieldsMissing, costsFromForm, isBlank, nonNegative } from "../rbdCostsForm.js";
 
 // Diagram-level costs of a repairable RBD (#99): what an hour (unit) of system
@@ -18,7 +20,10 @@ import { contractFieldsMissing, costsFromForm, isBlank, nonNegative } from "../r
 // A discount rate is % a year, so the diagram's unit must be a calendar one.
 const CALENDAR = /^(s|secs?|seconds?|mins?|minutes?|h|hrs?|hours?|d|days?|wks?|weeks?|mo|mths?|months?|y|yrs?|years?)$/i;
 
-export default function RbdCostsModal({ initial, unit, onClose, onSubmit }) {
+// ``only="contract"``: opened from the Calculator to check a guaranteed availability: the contract's
+// fields alone, the other costs kept as they are. ``capacities``: the blocks have them, so the target is
+// counted on output as well as on hours, and the window says so.
+export default function RbdCostsModal({ initial, unit, onClose, onSubmit, only = null, capacities = false }) {
   const [rate, setRate] = useState(initial?.downtime_rate ?? "");
   const [horizon, setHorizon] = useState(initial?.horizon ?? "");
   const [discount, setDiscount] = useState(initial?.discount_rate ?? "");
@@ -35,12 +40,19 @@ export default function RbdCostsModal({ initial, unit, onClose, onSubmit }) {
   const contractMissing = contractFieldsMissing(contract);
   const valid = rateOk && horizonOk && discountOk && calendarOk && thresholdOk && !contractMissing;
 
+  // A 30-day month in the diagram's unit, for the period's help ("e.g. 720 for a 30-day month").
+  const hpu = hoursPerUnit(unit);
+  const month = hpu ? formatNumber(720 / hpu, { sig: 4 }) : null;
+  const target = only === "contract";
+
   const submit = () => onSubmit(costsFromForm({ rate, horizon, discount, threshold, contract }));
 
   return (
-    <FormModal title="Diagram costs" submitLabel="Set costs" canSubmit={valid}
-               missing={valid ? null : "Fix the costs listed above to set them."} note="Block costs: double-click a block."
+    <FormModal title={!target ? "Diagram costs" : capacities ? "Guaranteed output or availability" : "Guaranteed availability"} submitLabel={target ? "Set target" : "Set costs"} canSubmit={valid}
+               missing={valid ? null : `Fix the ${target ? "figures" : "costs"} listed above to set them.`}
+               note={target ? "Then run the simulation, which counts the periods." : "Block costs: double-click a block."}
                onClose={onClose} onSubmit={submit}>
+      {!target && <>
       <p className="text-muted mt-0">
         Price the system's downtime to weigh repairs, maintenance and spare units against the
         production they save. Costs are in {workspaceCurrency()} (set under Settings › Currency); with a discount rate the total
@@ -61,13 +73,19 @@ export default function RbdCostsModal({ initial, unit, onClose, onSubmit }) {
         </Field>
       </div>
       <div className="ds-section-h mt-3">Availability contract</div>
+      </>}
       <p className="text-muted sm mt-0">
-        A target availability over each period (a contract month, say), with an optional penalty for every
+        A target {capacities ? "" : "availability "}over each period (a contract month, say), with an optional penalty for every
         percentage point short. The Calculator's simulation gives the chance a period meets it and the chance it
         falls below, and the expected penalty when there is one. All optional.
       </p>
+      <p className="text-muted sm mt-0">
+        {capacities
+          ? "The blocks have capacities, so the target is counted twice: by output, the share of the demand (or of the full output) a period delivers, and by hours, where any output counts as up. The penalty and bonus go by hours."
+          : "The target is the share of the hours the system is up."}
+      </p>
       <div className="param-fields">
-        <Field label="Target availability" help="% · e.g. 95" size="compact">
+        <Field label={capacities ? "Target output or availability" : "Target availability"} help={capacities ? "% of the output, and of the hours · e.g. 95" : "% of the hours up · e.g. 95"} size="compact">
           <TextInput type="number" inputMode="decimal" step="any" min="0" max="100" value={contract.target ?? ""} placeholder="—" onChange={setTerm("target")} />
         </Field>
         <Field label={costLabel("Penalty per point short", workspaceCurrency())} help="optional: per percentage point, per period" size="compact">
@@ -79,7 +97,7 @@ export default function RbdCostsModal({ initial, unit, onClose, onSubmit }) {
         <Field label={costLabel("Cap per period", workspaceCurrency())} help="optional: the most one period can charge or pay" size="compact">
           <TextInput type="number" inputMode="decimal" step="any" min="0" value={contract.cap ?? ""} placeholder="—" onChange={setTerm("cap")} />
         </Field>
-        <Field label="Contract period" help={`${unit || "time"} · blank: the Calculator's window`} size="compact">
+        <Field label="Contract period" help={`${unit || "time"}${month ? ` · e.g. ${month} for a 30-day month` : ""} · blank: the Calculator's window`} size="compact">
           <TextInput type="number" inputMode="decimal" step="any" min="0" value={contract.period ?? ""} placeholder="—" onChange={setTerm("period")} />
         </Field>
       </div>

@@ -416,7 +416,7 @@ class DiagramCosts(BaseModel):
         "exceeded."))
     contract: Optional[AvailabilityContractTerms] = Field(None, description=(
         "Availability contract terms; analyse rbd's contract gives the chance a period meets the target and the "
-        "expected penalty."))
+        "expected penalty, counting hours up, and with capacities the chance on output (contract.output)."))
 
 
 class RepairQuality(BaseModel):
@@ -562,10 +562,13 @@ class MissionPhase(BaseModel):
 
 
 class NetworkTerminals(BaseModel):
-    """An undirected network's two terminals (#160)."""
+    """An undirected network's terminals (#160): two, several or all."""
     model_config = ConfigDict(extra="forbid")
     source: str = Field("input", description="First terminal: a node id (default the input node).")
     target: str = Field("output", description="Second terminal: a node id (default the output node).")
+    terminals: Optional[Union[Literal["all"], list[str]]] = Field(None, description=(
+        "More than two points that must ALL stay connected, in place of source and target: node ids, or 'all' for "
+        "every junction (a knode with n 1: a point that never fails) and the input and output where wired in."))
 
 
 class StageComponent(BaseModel):

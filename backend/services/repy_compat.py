@@ -208,6 +208,20 @@ def first_failure_by_phases(rbd) -> bool:
         return False
 
 
+def not_exponential(rbd) -> list:
+    """The blocks of a repairable diagram whose life or repair isn't exponential (an instant repair
+    counts as exponential), as node ids: what keeps the first failure off the exact Markov chain. A
+    standby group has a chain of its own, so it isn't listed."""
+    from repyability.rbd import _first_failure as ff
+
+    try:
+        return [node for node, c in rbd.components.items()
+                if node not in rbd._standby
+                and (ff._constant_rate(c.reliability) is None or ff._repair_rate(c.time_to_replace) is None)]
+    except Exception:  # noqa: BLE001 - only names for a sentence
+        return []
+
+
 def maintenance_split(rbd, t: Optional[float] = None, **kwargs) -> dict:
     """A repairable diagram's downtime split into planned and unplanned, as
     RePyability works it out (``RepairableRBD.maintenance_effect``, 0.20).

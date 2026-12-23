@@ -595,6 +595,7 @@ class DesignApplyOps:
                 self._emit("position.implements", {"position_id": pid, "design_position_id": s_id, "design_rev": rev})
             self._stamp_task_copies(task_map)
             self._copy_model_links(mapping)
+            self._copy_design_meters(mapping)
             rec["positions_added"] += list(mapping.values())
         for c in sorted(by_kind.get("position_removed", []), key=lambda c: -len(self._ancestor_ids(c["built_id"]))):
             pid = c["built_id"]

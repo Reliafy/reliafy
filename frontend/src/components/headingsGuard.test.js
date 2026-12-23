@@ -53,6 +53,7 @@ export const H1_EXEMPT = {
   "views/Login.jsx": "sign-in page",
   "views/OAuthConsent.jsx": "sign-in consent page",
   "views/FmeaPrint.jsx": "print layout",
+  "views/FailureReportPrint.jsx": "print layout",
 };
 
 // Heading classes that are the shared components' own, or utilities.

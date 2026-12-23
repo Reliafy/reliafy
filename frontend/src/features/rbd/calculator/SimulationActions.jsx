@@ -107,7 +107,7 @@ export function AvailabilityUpgrade({ graph, offer = null, capMessage = null, on
           replications it ran and how precise the estimate is. {offer.remaining_today} of {offer.per_day} free runs
           left today. Pro runs the full simulation for a tighter estimate.
         </>
-      ) : capMessage || "Subscribe to Pro to run it here."}
+      ) : capMessage || "You can still download it and run it yourself."}
     </ProPrompt>
   );
 }

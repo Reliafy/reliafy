@@ -7,6 +7,7 @@ from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from backend.auth import upsert_user
 from backend.maintenance import apply as apply_mod
 from backend.maintenance import importer
 from backend.maintenance.mcp_helpers import _d, _tree_row
@@ -38,8 +39,13 @@ def maintenance_workspace(action: _choice(WORKSPACE), ctx: Context,
     if action == "time_zone":
         user = _caller(ctx)
         m_for(ctx)  # Maintenance is on for this account
+        db = _db()
+        if db.users.find_one({"_id": user["uid"]}, {"_id": 1}) is None:
+            # The app never opened yet (a self-hosted one set up by an agent first): without the
+            # profile to keep it on, the zone would be answered as set and lost.
+            upsert_user(db, user)
         try:
-            return {"time_zone": time_zones.set_personal(_db(), user["uid"], time_zone)}
+            return {"time_zone": time_zones.set_personal(db, user["uid"], time_zone)}
         except time_zones.BadTimeZone as err:
             raise ToolError(str(err)) from None
     if sheet == "tree":

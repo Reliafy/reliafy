@@ -9,7 +9,7 @@ import { fmtDate } from "./MaintenanceParts.jsx";
 import { saveErrorText } from "../confirm.js";
 import { useBringIntoView } from "../useBringIntoView.js";
 import { COUNTER_UNITS, unitChoices } from "../lifeUnits.js";
-import { agedBy, agesLine, counterName, notAged, notAgedLine } from "../addCounter.js";
+import { agedBy, agesLine, counterName, notAged, notAgedLine, startUnit } from "../addCounter.js";
 import { formatDecimals } from "../format.js";
 
 // Add a counter… on an asset's (a location's) or a position's Summary, in the panel under its
@@ -37,7 +37,8 @@ function below(rows, key) {
 }
 
 export default function AddCounter({ position, rows, today = "", onDone, onCancel }) {
-  const [unit, setUnit] = useState("hours");
+  // Starts on the unit the lives here are in (startUnit), once they're read; hours until then.
+  const [picked, setUnit] = useState(null);
   const [value, setValue] = useState("");
   // Today by default, written as every date on the page is ("2 Dec 2026", as Replace… shows its day),
   // never a blank "dd/mm/yyyy" box beside a filled one.
@@ -62,6 +63,7 @@ export default function AddCounter({ position, rows, today = "", onDone, onCance
       .catch(() => alive && setKnown({ models: [], counters: [] }));
     return () => { alive = false; };
   }, [position.id, rows]);
+  const unit = picked || (known && startUnit({ rootKey: position.id, units: COUNTER_UNITS, ...known })) || "hours";
   const aged = useMemo(() => (known ? agedBy({ rootKey: position.id, unit, rows, ...known }) : null), [known, unit, rows, position.id]);
   // Lives here in another unit that no counter ages yet: said, so a unit picked wrong shows at once.
   const left = useMemo(() => (known ? notAged({ rootKey: position.id, unit, rows, ...known }) : []), [known, unit, rows, position.id]);

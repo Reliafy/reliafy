@@ -115,8 +115,11 @@ export function responseTrigger(kind, mode) {
 
 // A response in one line on the RCM tab (ModeResponseLinks): {text, action, gap}. `used`: the failure
 // cost in force (its all-in figure, said after a corrective response when it's more than the repair).
-export function responseLine(kind, resp, used = null) {
+// `noted`: what the decision's check says to do when it finds it ("Then, if found"), words with no task yet.
+export function responseLine(kind, resp, used = null, noted = "") {
   const lead = kind === "failure" ? "If it fails" : "If an inspection finds it";
+  const said = kind === "found" ? String(noted || "").trim().replace(/\.$/, "") : "";
+  if (!resp && said) return { text: `${lead}: ${said} (no task yet)`, action: "Add in Maintenance", gap: false };
   if (!resp) {
     return { text: kind === "failure" ? "No response if it fails" : "Nothing recorded for when it's found", action: "Add in Maintenance", gap: true };
   }
@@ -128,3 +131,6 @@ export function responseLine(kind, resp, used = null) {
   return { text, action: "Edit in Maintenance", gap: false };
 }
 
+// What a decision's checks say to do when they find it ("Then, if found": the decision's, and each
+// check's of a combination), in one line; "" with none.
+export const foundNote = (d) => [...new Set([d, ...(d?.outcomes || [])].map((o) => String(o?.on_found || "").trim()).filter(Boolean))].join("; ");

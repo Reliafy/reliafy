@@ -17,7 +17,8 @@ from backend.maintenance.core.terms import OPEN_REPORT_STATUSES, REPORT_STATUS_W
 _REPORT_ITEM_FIELDS = ("item_id", "item_name", "item_serial", "part_id", "part_number", "part_name",
                        "item_class_id", "item_class_name")
 _REPORT_FIELDS = ("title", "description", "occurred_on", "found_by", "consequence", "failure_mode_id")
-_ACTION_FIELDS = ("what", "owner", "due", "status", "done_on", "work_order_id", "work_order_ref")
+_ACTION_FIELDS = ("what", "owner", "due", "status", "done_on", "work_order_id", "work_order_ref",
+                  "done_note")  # what was done and how it was checked (Dec 2026)
 
 
 def _report_history(report: dict, p: dict, change: str) -> list:
@@ -122,7 +123,10 @@ def _failure_report_action_updated(s: GraphStore, org: str, p: dict) -> None:
         actions.append(a)
     label = {"done": "Action done", "dropped": "Action dropped", "open": "Action reopened"}.get(
         changes.get("status"), "Action changed")
-    s.patch_node(org, p["id"], {"actions": actions, "history": _report_history(r, p, _report_line(label, what))})
+    line = _report_line(label, what)
+    if changes.get("done_note"):
+        line += f" ({shortened(changes['done_note'], 120)[0]})"
+    s.patch_node(org, p["id"], {"actions": actions, "history": _report_history(r, p, line)})
 
 
 def _failure_report_verified(s: GraphStore, org: str, p: dict) -> None:

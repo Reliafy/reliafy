@@ -52,6 +52,7 @@ const SIGNED_IN = [
   ["POST", "/api/models/fit-with-prior"],
   // How the Data step reads inspection rows before a fit.
   ["POST", "/api/data-reading"],
+  ["GET", "/api/degradation/readings"], // which readings move away from the threshold, before a fit
   // Reliability prediction: the parts count, the saved predictions, a product's parts list.
   ["POST", "/api/predictions/compute"],
   ["POST", "/api/predictions"],

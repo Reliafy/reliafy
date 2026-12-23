@@ -87,6 +87,8 @@
 /* ---- Compare groups (dataset page, #175) --------------------------------- */
 .cg-h { margin-top: var(--space-5); }
 .cg-wide .table { min-width: 560px; }
+/* A group's short name ("HX-8") stays on one line; a long one may still wrap. */
+.cg-name { white-space: nowrap; }
 .demo-table-wrap tr.strategy-best > td { font-weight: 600; }
 .cg-notes { margin: var(--space-2) 0 0; padding-left: var(--space-4); }
 

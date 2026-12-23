@@ -67,13 +67,16 @@ def analyse(inputs: dict = Body(default={}), session=Depends(get_session), ctx: 
 
 
 @router.get("/products/{product_id}/lines")
-def product_lines(product_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
+def product_lines(product_id: str, level: str | None = None, session=Depends(get_session),
+                  ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
     """A product's parts list as lines to fill in (Reliafy Maintenance), and
     the product's saved parts count (a reliability prediction), if any: each
     line's ``parts_count_rate`` is the rate of one part there, matched by part
     number. The lines' own ``failure_rate`` is left blank, so a prediction made
     from them takes the parts count's rates and follows it; ``rates.by_ref``
-    has every part number's rate for lines typed or pasted later."""
+    has every part number's rate for lines typed or pasted later. ``level``:
+    stop at an indenture level (one of the answer's ``levels``) instead of at
+    the lowest parts."""
     if not config.MAINTENANCE_ENABLED:
         return JSONResponse(status_code=404, content={"detail": "Products need Reliafy Maintenance."})
     from backend.maintenance.service import Invalid, NotFound
@@ -81,7 +84,7 @@ def product_lines(product_id: str, session=Depends(get_session), ctx: AccessCtx 
 
     try:
         m = maintenance(ctx)
-        out = service.product_lines(m, product_id)
+        out = service.product_lines(m, product_id, level)
     except NotFound:
         return JSONResponse(status_code=404, content={"detail": "Product not found."})
     except Invalid as exc:

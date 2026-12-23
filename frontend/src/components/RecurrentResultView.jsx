@@ -1,6 +1,6 @@
 import { useState } from "react";
 import RecurrentCalculator from "./RecurrentCalculator.jsx";
-import RecurrentAside, { CausesSide } from "./RecurrentAside.jsx";
+import RecurrentAside, { CausesSide, GrowthModels } from "./RecurrentAside.jsx";
 import RecurrentRelease from "./RecurrentRelease.jsx";
 import RecurrentOverhaul from "./RecurrentOverhaul.jsx";
 import OverhaulReplace from "./OverhaulReplace.jsx";
@@ -13,6 +13,7 @@ import { ModelTabs } from "./model/ModelFrame.jsx";
 import { PlotCard, PlotPanel } from "./model/ModelLayouts.jsx";
 import { PLAN_LABELS, planViews, recurrentTabs, resolveRecurrentTab } from "../recurrentResults.js";
 import EmptyState from "./ui/EmptyState.jsx";
+import { repairableRef } from "./ModelPicker.jsx";
 
 // A fitted recurrent-event (repairable-system) model in the model frame's
 // tabs (components/model/), those that apply:
@@ -53,6 +54,9 @@ export default function RecurrentResultView({
   const onStats = tabs.some((t) => t.id === "diag") ? () => setTab("diag") : null;
   const onData = () => setTab("data");
 
+  // A software growth model: the share of the faults the testing is asked for.
+  const [share, setShare] = useState(0.95);
+
   const planView = plans.some((p) => p.value === plan) ? plan : plans[0]?.value;
   let body = null;
   switch (tab) {
@@ -66,12 +70,13 @@ export default function RecurrentResultView({
         <PlotPanel
           sideClassName="rec-side"
           plot={
-            <PlotCard controls={controls}>
-              {byCause ? <CausesPlot r={r} name={label} chosen={chosen} /> : <McfPlot r={r} name={label} />}
+            <PlotCard controls={controls} className={!byCause && r.faults?.others?.length ? "rec-growth-plot" : undefined}>
+              {byCause ? <CausesPlot r={r} name={label} chosen={chosen} /> : <McfPlot r={r} name={label} share={share} />}
             </PlotCard>
           }
+          below={!byCause && r.faults?.others?.length > 0 && <GrowthModels r={r} share={share} onShare={setShare} />}
           side={byCause ? <CausesSide r={r} chosen={chosen} onChoose={setChosen} />
-            : <RecurrentAside r={r} onStats={onStats} onData={onData} onNext={plans.some((p) => p.value === "next")
+            : <RecurrentAside r={r} share={share} onStats={onStats} onData={onData} onNext={plans.some((p) => p.value === "next")
               ? () => { setPlan("next"); setTab("plan"); } : null} />}
         />
       );
@@ -124,7 +129,8 @@ export default function RecurrentResultView({
       )}
       {plans.some((p) => p.value === "overhaul") && (
         <div className="rec-plan-tool" hidden={!(tab === "plan" && planView === "overhaul")}>
-          <RecurrentOverhaul modelId={modelId} unit={r.unit} name={label} />
+          <RecurrentOverhaul modelId={modelId} unit={r.unit} name={label} systems={r.n_systems}
+                             model={repairableRef({ id: modelId, name: label, results: r })} />
         </div>
       )}
     </>
@@ -138,7 +144,8 @@ export default function RecurrentResultView({
       before={(
         <>
           {r.fit_warning && <div className="mf-before life-reading caveat" role="note">{r.fit_warning}</div>}
-          {(r.warnings || []).map((w) => (
+          {/* Tied times are a note about the data: beside the fit, its checks and its data, not on every tab. */}
+          {(r.warnings || []).filter((w) => w.id !== "same_time_failures" || !["calc", "plan"].includes(tab)).map((w) => (
             <div key={w.id} className="mf-before life-reading caveat" role="note">{w.text}</div>
           ))}
           {tab === "plan" && plans.length > 1 && (

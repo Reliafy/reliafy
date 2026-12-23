@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 
 from fastapi import APIRouter, HTTPException, Body, Depends, File, Form, UploadFile
@@ -12,6 +13,7 @@ from backend.db import get_session
 from backend.http_limits import read_upload
 from backend.fitting import DISTRIBUTIONS, FitError
 from backend.units import canonical_unit
+from backend.services import billing as billing_service
 from backend.services import datasets as datasets_service
 from backend.services import degradation as degradation_service
 from backend.services import samples as samples_service
@@ -45,6 +47,7 @@ def _model_summary(doc, ctx: AccessCtx, n_items: int = 0) -> dict:
         "updated_by": (doc.updated_by or {}).get("name"),
         "created_at": doc.created_at.isoformat(),
         "updated_at": doc.updated_at.isoformat(),
+        "figures_changed_at": doc.figures_changed_at.isoformat() if doc.figures_changed_at else None,
     }
 
 
@@ -104,8 +107,25 @@ def _readings_frame(session, ctx: AccessCtx, dataset_id, contents):
     return datasets_service.preview_frame(session, ctx.write_owner, None, contents)
 
 
+_MAX_LEFT_OUT = 200
+
+
+def _left_out_from_form(text: str | None) -> list[dict]:
+    """The readings to fit without: a JSON list of ``{item, time, value}``."""
+    if not (text or "").strip():
+        return []
+    try:
+        rows = json.loads(text or "")
+        out = [{"item": str(r["item"]), "time": float(r["time"]), "value": float(r["value"])} for r in rows]
+    except (TypeError, ValueError, KeyError):
+        raise FitError("leave_out must be a JSON list of readings, each {item, time, value}.") from None
+    if len(out) > _MAX_LEFT_OUT:
+        raise FitError(f"At most {_MAX_LEFT_OUT} readings can be left out of a fit: correct the dataset instead.")
+    return out
+
+
 def _spec_from_form(i, x, y, threshold, path, distribution, population_method, unit, measurement_unit,
-                    y0=None) -> dict:
+                    y0=None, leave_out=None) -> dict:
     spec = {
         "mapping": {"i": i, "x": x, "y": y},
         "threshold": threshold,
@@ -115,6 +135,9 @@ def _spec_from_form(i, x, y, threshold, path, distribution, population_method, u
         "unit": canonical_unit(unit),
         "measurement_unit": (measurement_unit or "").strip(),
     }
+    left_out = _left_out_from_form(leave_out)
+    if left_out:
+        spec["leave_out"] = left_out
     if degradation_fit.is_process(spec):
         # A wear process: a new part's wear (every item starts there at time 0), when known.
         if y0 not in (None, ""):
@@ -128,6 +151,25 @@ def _spec_from_form(i, x, y, threshold, path, distribution, population_method, u
         raise FitError("A new part's wear (y0) applies to a wear process only (path gamma_process or "
                        "wiener_process).")
     return spec
+
+
+@router.get("/degradation/readings")
+def check_readings(
+    dataset_id: str,
+    i: str,
+    x: str,
+    y: str,
+    direction: str | None = None,
+    session=Depends(get_session),
+    ctx: AccessCtx = Depends(get_access),
+) -> JSONResponse:
+    """A dataset's readings before a fit: the way they go to failure, and the ones that move away from it."""
+    try:
+        df, _ = _readings_frame(session, ctx, dataset_id, None)
+        out = degradation_fit.readings_check(df, {"i": i, "x": x, "y": y}, direction)
+    except FitError as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+    return JSONResponse(content=out)
 
 
 @router.post("/degradation/fit")
@@ -144,22 +186,24 @@ def fit_preview(
     unit: str | None = Form(default=None),
     measurement_unit: str | None = Form(default=None),
     y0: str | None = Form(default=None),
+    leave_out: str | None = Form(default=None),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
     """Fit a degradation model for preview. Nothing is stored: an uploaded
     CSV is parsed in memory (``dataset_id`` is null) and stored on save.
     ``path`` gamma_process / wiener_process fits a wear process (``y0``: a
-    new part's wear, optional)."""
+    new part's wear, optional). ``leave_out``: a JSON list of readings
+    ``{item, time, value}`` to fit without."""
     try:
         contents = read_upload(file) if (file is not None and not dataset_id) else None
         df, preview_dataset_id = _readings_frame(session, ctx, dataset_id, contents)
         spec = _spec_from_form(i, x, y, threshold, path, distribution, population_method, unit, measurement_unit,
-                               y0)
+                               y0, leave_out)
         payload, _ = degradation_fit.fit(
             df, spec["mapping"], spec["threshold"], spec["path"],
             spec.get("distribution_id", "weibull"), spec.get("population_method", "moments"),
-            spec["unit"], spec["measurement_unit"], y0=spec.get("y0"),
+            spec["unit"], spec["measurement_unit"], y0=spec.get("y0"), leave_out=spec.get("leave_out"),
         )
     except FitError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
@@ -186,6 +230,7 @@ def save_model(
     unit: str | None = Form(default=None),
     measurement_unit: str | None = Form(default=None),
     y0: str | None = Form(default=None),
+    leave_out: str | None = Form(default=None),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
@@ -199,7 +244,7 @@ def save_model(
     try:
         dataset = _resolve_dataset(session, ctx, dataset_id, file)
         spec = _spec_from_form(i, x, y, threshold, path, distribution, population_method, unit, measurement_unit,
-                               y0)
+                               y0, leave_out)
         doc = degradation_service.save_model(session, name, dataset, spec, ctx.write_owner)
         access_service.stamp_editor(session, "degradation_models", doc.id, ctx)
     except FitError as exc:
@@ -393,6 +438,37 @@ def create_item(
     except FitError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
     return JSONResponse(content=_item_summary(item, ctx))
+
+
+@router.post("/degradation/models/{model_id}/items/from-readings")
+def track_fitted_items(
+    model_id: str,
+    fleet_id: str = Body(..., embed=True),
+    session=Depends(get_session),
+    ctx: AccessCtx = Depends(get_access),
+) -> JSONResponse:
+    """Track every item the model was fitted to that the fleet doesn't hold yet, each with its readings."""
+    denied = _creation_denied(session, ctx, "tracked_items")
+    if denied is not None:
+        return denied
+    doc = degradation_service.get_model(session, model_id, ctx.write_owner)
+    fleet = degradation_service.get_tracked_fleet(session, fleet_id, ctx.write_owner)
+    if doc is None or fleet is None or fleet.model_id != model_id:
+        return JSONResponse(status_code=404, content={"detail": "Model not found."})
+    try:
+        units = degradation_service.untracked_units(session, doc, fleet_id, ctx.write_owner)
+        room = billing_service.room_left(session, ctx.uid, "tracked_items") if ctx.is_personal else None
+        if room is not None and room < len(units) and not billing_service.is_admin_user(ctx.user):
+            return JSONResponse(status_code=402, content={
+                "detail": billing_service.cap_room_message(session, ctx.uid, "tracked_items", len(units)),
+                "code": "cap", "upgrade": True})
+        for u in units:
+            item = degradation_service.create_item(session, model_id, u["name"], u["measurements"], ctx.write_owner,
+                                                   fleet_id=fleet_id)
+            access_service.stamp_editor(session, "tracked_items", item.id, ctx)
+    except FitError as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+    return JSONResponse(content={"added": len(units)})
 
 
 @router.get("/degradation/models/{model_id}/items")

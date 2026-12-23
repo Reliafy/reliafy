@@ -6,7 +6,7 @@ import Field from "./ui/Field.jsx";
 // The two are mutually exclusive. ``folded``: inside a disclosure that already
 // names them, so no heading or rule of its own. ``units``/``onSetUnit`` (optional, #265)
 // give each ticked covariate a unit ("°C", "kN"), shown with its calculator
-// input and coefficient.
+// input and coefficient; ``isText(column)`` (optional) says which hold names, with no unit to ask for.
 export default function Covariates({
   columns,
   selected,
@@ -19,7 +19,10 @@ export default function Covariates({
   units,
   onSetUnit,
   folded = false,
+  isText = null,
 }) {
+  // A name (a supplier, a site) has no unit to ask for.
+  const measured = selected.filter((col) => !isText?.(col));
   const isMapped = (col) => !!disabledColumns && disabledColumns.has(col);
   return (
     <div className={"cov" + (folded ? " cov-folded" : "")}>
@@ -72,10 +75,10 @@ export default function Covariates({
           ))}
         </div>
       )}
-      {!advanced && onSetUnit && selected.length > 0 && (
+      {!advanced && onSetUnit && measured.length > 0 && (
         <div className="cov-units">
           <span className="map-help text-muted xs">Units (optional) — shown with each covariate's input and coefficient.</span>
-          {selected.map((col) => (
+          {measured.map((col) => (
             <Field key={col} label={col}>
               <TextInput
                 maxLength={24}

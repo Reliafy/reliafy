@@ -13,5 +13,4 @@
 /* A pane is narrow: each x / c / n row's label sits above its pickers, as on a phone. */
 .ef-pane .xcn-row { grid-template-columns: minmax(0, 1fr); }
 .ef-pane .xcn-sub, .ef-pane .xcn-below, .ef-pane .xcn-row > .xcn-x-range, .ef-pane .xcn-note-line { grid-column: 1; }
-.ef-pane .xcn-pick, .ef-pane .xcn-pair .xcn-pick { width: 100%; }
-.ef-pane .xcn-fields > .xcn-end { margin-left: 0; }
+.ef-pane .xcn-pick { width: 100%; }

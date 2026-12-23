@@ -375,6 +375,7 @@ def core(graph: dict, resolve_model: Optional[Callable] = None,
 
 
 def _core(graph: dict, resolve_model, resolve_subsystem) -> tuple[dict, dict, "_Exporter"]:
+    graph = rbd_capacity.with_units(graph)  # identical units with a capacity each: drawn out, as calculated
     ex = _Exporter(resolve_model, resolve_subsystem, (graph or {}).get("unit"))
     from backend.services import rbd_network
 
