@@ -12,6 +12,7 @@ import "../components/FmeaPanels.css";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import ScrollCue from "../components/ui/ScrollCue.jsx";
 import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 
 // The print view of a position's FME(C)A (/asset-register/positions/:id/fmea):
@@ -68,7 +69,7 @@ export default function FmeaPrint() {
         {same.length > 0 && (
           <p className="text-muted sm">On every row: {same.map((x) => `${x.label.toLowerCase()} ${x.label === "Operating time" ? formatNumber(x.value, { sig: 3 }) : ROUNDED.has(x.label) ? fmt3(x.value) : x.value}`).join(" · ")}.</p>
         )}
-        <div className="maint-scroll">
+        <ScrollCue className="maint-scroll">
           <table className="table table-compact table-sticky">
             <thead>
               <tr>{columns.map((h) => <th key={h} scope="col" className={NUMERIC.has(h) ? "num" : undefined}>{printHead(h)}</th>)}</tr>
@@ -89,7 +90,7 @@ export default function FmeaPrint() {
               )))}
             </tbody>
           </table>
-        </div>
+        </ScrollCue>
         <p className="text-muted sm">{LETTERS_NOTE}{left.length > 0 && ` Not filled in, so not shown: ${left.map(printLabel).join(", ")}.`}</p>
         </>
       )}

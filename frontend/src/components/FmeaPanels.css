@@ -96,7 +96,9 @@
 /* The print view (FmeaPrint.jsx): one plain full-width worksheet, the shared table
    (src/table.css). Long text wraps in its cell, read from the top; a function's row is shaded. */
 .fm-print { max-width: none; }
-.fm-print thead th { white-space: nowrap; }
+/* Headings wrap between words, so all the worksheet's columns fit a laptop; narrower, it scrolls in its own frame. */
+.fm-print thead th, .fm-print thead th.num { white-space: normal; vertical-align: bottom; }
+.fm-print th, .fm-print td { padding-inline: var(--space-1-5); }
 .fm-print td { vertical-align: top; }
 /* A function's heading, with its position, over its failure modes. */
 .fm-print tr.fm-place th { background: var(--bg-subtle); color: var(--text); font-size: var(--fs-13); line-height: var(--lh-13); text-align: left; }
@@ -119,5 +121,5 @@
   .fm-print table { width: 100%; }
   .fm-print tr { break-inside: avoid; }
   .fm-print tr.fm-place { break-after: avoid; }
-  .fm-print .maint-scroll { overflow: visible; }
+  .fm-print .maint-scroll { overflow: visible; mask-image: none; }
 }

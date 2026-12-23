@@ -289,8 +289,21 @@ test("the print view: one plain worksheet table with the FME(C)A's columns", asy
   await expect(row).toContainText("0.004");
   await page.getByRole("radio", { name: "Highest first" }).click();
   await expect(sheet.getByRole("row").nth(1)).toContainText(`Bearing seizes ${tag}`);
-  // On paper no heading runs into the next, on A4 or US Letter.
   await page.getByRole("radio", { name: "As in the tree" }).click();
+  // Every column a sheet can have is more than a laptop is wide: the table scrolls in its own frame and shows
+  // there's more, and its headings wrap, so a sheet with fewer filled in fits.
+  const [frame, inside] = [page.locator(".fm-print .scroll-cue"), page.locator(".fm-print .maint-scroll")];
+  for (const width of [1440, 400]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(frame).toHaveClass(/cue-end/);
+    await inside.evaluate((el) => el.scrollTo(el.scrollWidth, 0));
+    await expect(frame).not.toHaveClass(/cue-end/);
+    await expect(sheet.getByRole("columnheader", { name: "Severity class" })).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await inside.evaluate((el) => el.scrollTo(0, 0));
+  }
+  expect(await sheet.getByRole("columnheader", { name: "Next higher effect" }).evaluate((el) => el.offsetHeight)).toBeGreaterThan(40);
+  // On paper no heading runs into the next, on A4 or US Letter.
   await page.emulateMedia({ media: "print" });
   for (const width of [1032, 966]) { // landscape, less the 12 mm margins, at 96 dpi
     await page.setViewportSize({ width, height: 700 });
