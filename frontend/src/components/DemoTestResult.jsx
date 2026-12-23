@@ -170,6 +170,9 @@ function DemoTestPlan({ result, actions = null }) {
   const isUnitsCell = t.solve_for === "units";
   // A required test length is never shown below the exact value: rounded up (TQE-J09).
   const cell = (v) => (v == null ? "—" : formatNumber(v, isUnitsCell ? { sig: 7 } : REQUIRED));
+  // Units × the time each runs (a row's x, in the mission's unit): the oven or rig time.
+  const total = (n, x) => (!isMtbf && isUnitsCell && n != null && x != null && result.mission_time != null
+    ? formatWithUnit(n * x, unit, REQUIRED) : null);
   const planCol = t.failures.indexOf(result.failures);
 
   // Chart: one line per allowed-failures count against test length (or
@@ -293,6 +296,7 @@ function DemoTestPlan({ result, actions = null }) {
                   {r.values.map((v, j) => (
                     <td key={j} className={r.selected && j === planCol ? "strategy-best" : ""}>
                       {cell(v)}
+                      {total(v, r.x) && <span className="text-muted xs"> · {total(v, r.x)}</span>}
                     </td>
                   ))}
                 </tr>
@@ -302,7 +306,8 @@ function DemoTestPlan({ result, actions = null }) {
         </div>
         {t.row_label && (
           <p className="text-muted sm mt-1 mb-0">
-            Cells: {t.value_label.charAt(0).toLowerCase() + t.value_label.slice(1)}. The highlighted
+            Cells: {t.value_label.charAt(0).toLowerCase() + t.value_label.slice(1)}
+            {t.rows.some((r) => total(1, r.x)) ? ", and the test time of them all" : ""}. The highlighted
             cell is this plan.
           </p>
         )}

@@ -93,6 +93,10 @@ test("a saved demonstration test lists its plan, or what a finished one saw, and
     ["Test", "Finished"], ["Test type", "MTBF (failures against test time)"], ["Target MTBF", "500 hours"],
     ["Confidence", "90% one-sided"], ["Total test time", "1,945 hours"], ["Failures seen", "2"], ["Stops", "At a set test time"],
   ]);
+  // At one mission a unit the shape plays no part, so it isn't listed as if it did.
+  const shape = (i) => rows({ method: "attribute", reliability: 0.95, confidence: 0.9, shape: 2, ...i }).some(([l]) => l === "Weibull shape β");
+  assert.equal(shape({ test_multiple: 1 }), false);
+  assert.equal(shape({ units: 20 }), true); // solved for the time each unit runs
   assert.ok(rows({ b_life: 10, mission_time: 1000, unit: "hours", producer_risk: 0.2 }).every(([l]) => l !== "Failures allowed"));
   assert.deepEqual(reopenLink("demonstration_test", { method: "mtbf" }, "a1"),
     { to: "/strategy/test-planning?saved=a1", label: "Open in Test planning" });

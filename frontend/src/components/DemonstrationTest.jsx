@@ -76,6 +76,21 @@ export default function DemonstrationTest({ initial: link = null, saved = null }
     };
   }, [initialModel]);
 
+  // Read on its own, a test isn't judged against a target nobody typed: the form's example ones go.
+  // After a plan it starts from the plan's numbers, and says so.
+  const setReadIt = (on) => {
+    setReading(on);
+    if (initial || inputs) return;
+    if (on) {
+      if (reliability === "95") setReliability("");
+      if (mtbf === "1000") setMtbf("");
+    } else {
+      if (reliability === "") setReliability("95");
+      if (mtbf === "") setMtbf("1000");
+    }
+  };
+  const fromPlan = reading && inputs && !inputs.finished;
+
   const attribute = method === "attribute";
   const byTime = attribute && !reading && solveFor === "test_time";
   const byB = attribute && target === "b_life";
@@ -189,7 +204,7 @@ export default function DemonstrationTest({ initial: link = null, saved = null }
             label="The test"
             showLabel
             value={reading ? "read" : "plan"}
-            onChange={(v) => setReading(v === "read")}
+            onChange={(v) => setReadIt(v === "read")}
             options={[
               { value: "plan", label: "Plan it" },
               { value: "read", label: "Read a finished test" },
@@ -243,6 +258,12 @@ export default function DemonstrationTest({ initial: link = null, saved = null }
           )}
         </div>
 
+        {fromPlan && (
+          <p className="text-muted sm m-0">
+            Filled in from your plan: check {attribute ? "the units tested and the test length" : "the target"} against
+            what was run.
+          </p>
+        )}
         {reading && (
           <div className="strategy-costs">
             {attribute
@@ -256,7 +277,8 @@ export default function DemonstrationTest({ initial: link = null, saved = null }
             ? <PercentField label="B-life (% failed)" value={bLife} onChange={setBLife} check={pcts.checks.bLife} />
             : attribute
             ? <PercentField label={reading ? "Target reliability (optional)" : "Target reliability"} value={reliability}
-                            onChange={setReliability} check={pcts.checks.reliability} optional={reading} />
+                            onChange={setReliability} check={pcts.checks.reliability} optional={reading}
+                            placeholder={reading ? "e.g. 95" : undefined} />
             : field(reading ? "Target MTBF (optional)" : "MTBF to demonstrate", mtbf, setMtbf, { min: "0" })}
           {byB && field("Life required", missionTime, setMissionTime, { min: "0" })}
           <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={pcts.checks.confidence}

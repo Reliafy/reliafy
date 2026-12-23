@@ -57,7 +57,9 @@ function demonstrationRows(i, unit, add) {
   if (!mtbf && !blank(i.test_multiple) && Number(i.test_multiple) !== 1) {
     add("Test length per unit", `${formatNumber(i.test_multiple, { sig: 4 })} × ${blank(i.b_life) ? "the mission" : "the life"}`);
   }
-  add("Weibull shape β", blank(i.shape) ? null : `${formatNumber(i.shape, { sig: 4 })}${i.shape_model ? `, from ${i.shape_model}` : ""}`);
+  // At a unit's test length of one mission the shape plays no part: left out, as in the plan's own words.
+  const usesShape = !mtbf && (blank(i.test_multiple) ? !blank(i.units) : Number(i.test_multiple) !== 1);
+  add("Weibull shape β", blank(i.shape) || !usesShape ? null : `${formatNumber(i.shape, { sig: 4 })}${i.shape_model ? `, from ${i.shape_model}` : ""}`);
   add("Design's true reliability", pct(i.design_reliability));
   add("Design's true MTBF", withUnit(i.design_mtbf, unit));
   add("Producer's risk", pct(i.producer_risk));
