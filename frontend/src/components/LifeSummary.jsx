@@ -135,8 +135,9 @@ function lifeFigureText(result, friendly) {
 export function b10Fact(result) {
   const life = result.life;
   const b = (life?.b_lives || []).find((x) => x.label === "B10");
-  if (!b || (!b.between && !Number.isFinite(Number(b.value)))) return null;
+  if (!b || (!b.between && b.value != null && !Number.isFinite(Number(b.value)))) return null;
   const unit = unitInText(result.unit);
+  if (!b.between && b.value == null) return { key: "b10", label: "B10 life", value: "never reached" };
   const row = { key: "b10", label: `B10 life${unit ? ` (${unit})` : ""}` };
   if (b.between) return { ...row, value: `${formatNumber(b.between[0])}–${formatNumber(b.between[1])}`, bound: "between inspections" };
   const lower = b.lower != null && life.confidence

@@ -2,7 +2,7 @@
 // failure, any warranty limit. The forecast's own page and its shared copy (a public link, a report) say it
 // with these words. Also why some saved models aren't in a new forecast's list. Pure functions.
 import { formatDate } from "./dates.js";
-import { formatNumber } from "./format.js";
+import { formatCount, formatNumber } from "./format.js";
 import { itemsWithoutUsage, laterStart, periodsText } from "./fleetUsage.js";
 import { unitInText } from "./components/unitText.js";
 
@@ -32,6 +32,15 @@ export function warrantyText({ settings = {}, repairable = false, unit = "", tod
     !blank(settings.warranty_use) && inUnit(settings.warranty_use, unit),
   ].filter(Boolean);
   return limits.length ? `warranty ${limits.join(" or ")}` : null;
+}
+
+// What the warranty limit leaves out, as labelled counts: "Already out of warranty: 12 units. Warranty ends
+// during the forecast: 0 units." Null without a limit the forecast applies.
+export function warrantyLeftOutText(forecast = {}) {
+  const { out_of_warranty: out, warranty_ends: ends } = forecast;
+  if (out == null) return null;
+  const units = (n) => `${formatCount(n)} ${n === 1 ? "unit" : "units"}`;
+  return `Already out of warranty: ${units(out)}.${ends == null ? "" : ` Warranty ends during the forecast: ${units(ends)}.`}`;
 }
 
 export function forecastAssumptions({ settings = {}, items = [], repairable = false, unit = "", today }) {

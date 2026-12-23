@@ -176,14 +176,16 @@ export default function FleetForecasts() {
     }
   };
 
-  // Opened as /forecasts?new=1&model=<id>: the new-forecast dialog, with the
-  // model chosen. The query is dropped so a reload doesn't reopen it.
+  // Opened as /forecasts?new=1: the new-forecast dialog, with &model=<id> chosen
+  // and &name= filled in when the link carries them. The query is dropped so a reload doesn't reopen it.
   const { search } = useLocation();
   useEffect(() => {
-    const wanted = modelFromSearch(search);
-    if (!wanted || new URLSearchParams(search).get("new") !== "1") return;
+    const query = new URLSearchParams(search);
+    if (query.get("new") !== "1") return;
+    const named = query.get("name");
     navigate("/forecasts", { replace: true });
-    openCreate(wanted);
+    if (named) setName(named);
+    openCreate(modelFromSearch(search));
     // openCreate is this render's; it runs once per link.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
@@ -336,6 +338,14 @@ export default function FleetForecasts() {
               options={modelKind === "recurrent" ? recurrentModels : models}
             />
           </Field>
+          {modelKind !== "recurrent" && (
+            <p className="text-muted sm m-0">
+              Know the life already?{" "}
+              <Link to={`/models/new?${new URLSearchParams({ mode: "params", then: "forecast", ...(name.trim() ? { fleet: name.trim() } : {}) })}`}>
+                Enter its shape and scale
+              </Link>, then come back here with it chosen.
+            </p>
+          )}
           <p className="text-muted m-0">
             {modelKind === "recurrent"
               ? `The forecast counts each item's repeat failures from its age (time since new) under this model — fit one under Modelling › Models › Repairable first if you don't have one yet.${hiddenCovariate ? ` ${hiddenCovariate} covariate model${hiddenCovariate === 1 ? " isn't" : "s aren't"} listed: a forecast can't use one yet, as items carry no covariate values.` : ""} Name items as the model's systems to use each one's own history.`

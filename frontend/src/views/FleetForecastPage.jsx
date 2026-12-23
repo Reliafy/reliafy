@@ -40,7 +40,9 @@ import { formatDate } from "../dates.js";
 import { modelChangedText } from "../modelChanged.js";
 import { capReason } from "../plan.js";
 import { usePlaces } from "../components/StorageCap.jsx";
-import { forecastAssumptions } from "../fleetAssumptions.js";
+import { forecastAssumptions, warrantyLeftOutText } from "../fleetAssumptions.js";
+import { periodBands } from "../fleetStrategy.js";
+import ForecastPeriods from "../components/ForecastPeriods.jsx";
 import { workspaceToday } from "../workspaceDate.js";
 import { laterStart } from "../fleetUsage.js";
 import { periodAxis, periodLabelError, periodLabels as datedPeriodLabels } from "../fleetPeriods.js";
@@ -355,7 +357,9 @@ export default function FleetForecastPage() {
   // period has no calendar length.
   const dated = datedPeriodLabels(forecast.start_date, forecast.period_label, forecast.periods || 0);
   const periodLabels = dated || Array.from({ length: forecast.periods || 0 }, (_, i) => i + 1);
-  const periodBand = forecast.per_period_interval;
+  const periodBand = periodBands(forecast);
+  // With a warranty limit applied, the failures counted are the returns under warranty.
+  const returns = forecast.out_of_warranty != null;
   const periodWord = String(forecast.period_label || "period").replace(/s$/, "");
   const settingsPeriod = String(settings.period_label || "periods");
   const settingsWord = settingsPeriod.replace(/s$/i, "");
@@ -571,9 +575,6 @@ export default function FleetForecastPage() {
                   {single
                     ? "Failures after an item's warranty ends (whichever limit comes first) aren't counted."
                     : "Failures after an item's warranty ends (whichever limit comes first) aren't counted; a replacement is covered for the rest of the original item's term."}
-                  {forecast.out_of_warranty
-                    ? ` ${forecast.out_of_warranty} item${forecast.out_of_warranty === 1 ? " is" : "s are"} already out of warranty.`
-                    : ""}
                 </p>
               )}
             </>
@@ -651,7 +652,8 @@ export default function FleetForecastPage() {
           <ResultSummary
             wt="fleet-answer"
             stats={[
-              { label: single && !repairable ? `Expected items failing, ${windowText}` : `Expected failures, ${windowText}`,
+              { label: returns ? `Expected warranty returns, ${windowText}`
+                : single && !repairable ? `Expected items failing, ${windowText}` : `Expected failures, ${windowText}`,
                 value: `≈ ${formatNumber(forecast.expected)}`, hint: counted ? sentence(counted.replace(/^, /, "")) : undefined },
               range && { label: `Likely range (${rangeLevelText(forecast.interval_level)} two-sided)`, value: range, hint: rangeHint },
               forecast.periods > 1 && {
@@ -660,7 +662,7 @@ export default function FleetForecastPage() {
               },
             ]}
           >
-            {dirty ? "Unsaved changes — Save & forecast to keep them and update." : repairable ? forecast.units?.text : null}
+            {dirty ? "Unsaved changes — Save & forecast to keep them and update." : repairable ? forecast.units?.text : warrantyLeftOutText(forecast)}
           </ResultSummary>
           {(forecast.per_period || []).some((v) => v > 0) && (
             <>
@@ -691,12 +693,13 @@ export default function FleetForecastPage() {
                   xaxis: dated
                     ? periodAxis(periodLabels, sentence(forecast.period_label || "period"))
                     : { title: { text: sentence(forecast.period_label || "period") }, tick0: 1, dtick: Math.max(1, Math.ceil(periodLabels.length / 12)) },
-                  yaxis: { title: { text: `Expected failures a ${periodWord}` }, rangemode: "tozero" },
+                  yaxis: { title: { text: `Expected ${returns ? "returns" : "failures"} a ${periodWord}` }, rangemode: "tozero" },
                 }}
               />
               {periodBand && (
                 <p className="text-muted sm mt-1 mb-0">Whiskers: each {periodWord}’s likely range ({rangeLevelText(forecast.interval_level)}).</p>
               )}
+              <ForecastPeriods forecast={forecast} returns={returns} />
             </>
           )}
         </Card>
@@ -840,7 +843,7 @@ export default function FleetForecastPage() {
                           title={r.history && r.rate_factor != null && !itemFiguresStale
                             ? `${r.history.system}: ${formatNumber(r.history.failures)} failures where the fleet model expects ${formatNumber(r.history.expected, { sig: 3 })}, so ×${formatNumber(r.rate_factor, { sig: 2 })} the fleet rate`
                             : r.from_new && !itemFiguresStale ? "Not in the model's data: taken as run since new with no failure yet" : undefined}>
-                        {r.expected === undefined || itemFiguresStale ? "—" : formatNumber(r.expected, { sig: 2 })}
+                        {r.expected === undefined || itemFiguresStale ? "—" : formatNumber(r.expected, { sig: 3 })}
                         {!itemFiguresStale && r.rate_factor != null && Math.abs(r.rate_factor - 1) >= 0.1 && (
                           <div className="text-muted">×{formatNumber(r.rate_factor, { sig: 2 })} fleet rate</div>
                         )}

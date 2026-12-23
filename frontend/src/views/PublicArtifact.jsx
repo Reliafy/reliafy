@@ -38,11 +38,13 @@ import "./Predictions.css";
 import "./PublicPage.css";
 import Loading from "../components/ui/Loading.jsx";
 import { formatCount, formatFailureChance, formatNumber, formatRange } from "../format.js";
-import { forecastAssumptions } from "../fleetAssumptions.js";
+import { forecastAssumptions, warrantyLeftOutText } from "../fleetAssumptions.js";
 import { periodAxis, periodLabels } from "../fleetPeriods.js";
 import { workspaceToday } from "../workspaceDate.js";
 import { formatDate } from "../dates.js";
 import Callout from "../components/ui/Callout.jsx";
+import ForecastPeriods from "../components/ForecastPeriods.jsx";
+import ResultSummary from "../components/ui/ResultSummary.jsx";
 import Field from "../components/ui/Field.jsx";
 import { TextInput } from "../components/ui/Controls.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
@@ -87,17 +89,25 @@ function FleetView({ a }) {
   const unit = f.unit || "";
   const today = workspaceToday();
   const dated = periodLabels(f.start_date, f.period_label, f.periods || 0);
+  const returns = f.out_of_warranty != null; // a warranty limit applied: the failures counted are returns
+  // How many units each row stands for, when any stands for more than one.
+  const counted = (a.items || []).some((it) => Number(it.count) > 1);
   return (
     <>
       {f.status === "stale" && (
         <Card className="note">{f.reason || "The linked non-repairable model is unavailable."}</Card>
       )}
       {f.status === "ok" && (
-        <div className="stats">
-          <div className="stat"><div className="k">Expected failures</div><div className="v">{formatNumber(f.expected)}</div></div>
-          <div className="stat"><div className="k">Likely range ({rangeLevelText(f.interval_level ?? "P10–P90")} two-sided)</div><div className="v sm">{formatRange(f.interval?.[0], f.interval?.[1])}</div></div>
-          <div className="stat"><div className="k">Horizon</div><div className="v sm">{f.periods} {f.period_label}</div></div>
-        </div>
+        <ResultSummary
+          className="mt-4"
+          stats={[
+            { label: returns ? "Expected warranty returns" : "Expected failures", value: formatNumber(f.expected) },
+            { label: `Likely range (${rangeLevelText(f.interval_level ?? "P10–P90")} two-sided)`, value: formatRange(f.interval?.[0], f.interval?.[1]) },
+            { label: "Horizon", value: `${f.periods} ${f.period_label}` },
+          ]}
+        >
+          {warrantyLeftOutText(f)}
+        </ResultSummary>
       )}
       {f.status === "ok" && (
         <p className="text-muted">
@@ -109,7 +119,7 @@ function FleetView({ a }) {
       {f.status === "ok" && (f.warnings || []).map((w) => <Callout key={w} tone="warning" role={null}>{w}</Callout>)}
       {f.status === "ok" && (f.per_period || []).some((v) => v > 0) && (
         <Card className="mt-4">
-          <h2>Expected failures per {String(f.period_label || "period").replace(/s$/, "")}</h2>
+          <h2>Expected {returns ? "returns" : "failures"} per {String(f.period_label || "period").replace(/s$/, "")}</h2>
           <Plot
             data={[{
               type: "bar",
@@ -123,9 +133,10 @@ function FleetView({ a }) {
               xaxis: dated
                 ? periodAxis(dated, sentence(f.period_label || "period"))
                 : { title: { text: sentence(f.period_label || "period") }, tick0: 1, dtick: Math.max(1, Math.ceil((f.periods || 0) / 12)) },
-              yaxis: { title: { text: "Expected failures" }, rangemode: "tozero" },
+              yaxis: { title: { text: `Expected ${returns ? "returns" : "failures"}` }, rangemode: "tozero" },
             }}
           />
+          <ForecastPeriods forecast={f} returns={returns} />
         </Card>
       )}
       {(a.items || []).length > 0 && (
@@ -135,9 +146,10 @@ function FleetView({ a }) {
             <thead>
               <tr>
                 <th>Item</th>
+                {counted && <th>Units</th>}
                 <th>Current use{unit ? ` (${unit})` : ""}</th>
                 <th>P(failure)</th>
-                <th>Expected failures</th>
+                <th>Expected {returns ? "returns" : "failures"}</th>
               </tr>
             </thead>
             <tbody>
@@ -146,9 +158,10 @@ function FleetView({ a }) {
                 return (
                   <tr key={it.id} className="is-clickable">
                     <td>{it.name}</td>
+                    {counted && <td className="lib-n">{formatCount(it.count ?? 1)}</td>}
                     <td className="lib-n">{formatCount(it.current_use)}</td>
                     <td className="lib-n">{formatFailureChance(r.prob_any)}</td>
-                    <td className="lib-n">{formatNumber(r.expected)}</td>
+                    <td className="lib-n">{formatNumber(r.expected, { sig: 3 })}</td>
                   </tr>
                 );
               })}

@@ -39,8 +39,32 @@ def test_run_to_failure_items_are_exact_and_never_below_their_chance():
     assert one["expected"] == pytest.approx(0.1120, abs=5e-4)
     for r in out["per_item"]:
         assert r["expected"] >= r["prob_any"]
-    # The fleet's total stays the simulation's, within its noise of the items' sum.
-    assert out["expected"] == pytest.approx(sum(r["expected"] for r in out["per_item"]), rel=0.03)
+    # The total, its months and its year are the items' sum, not a simulation's within noise of it.
+    total = sum(r["expected"] for r in out["per_item"])
+    assert out["expected"] == pytest.approx(total, rel=1e-12)
+    assert sum(out["per_period"]) == pytest.approx(total, rel=1e-9)
+    st = out["strategy"]
+    assert st["total"]["failures"]["expected"] == pytest.approx(total, rel=1e-9)
+    assert sum(p["failures"]["expected"] for p in st["per_period"]) == pytest.approx(total, rel=1e-9)
+    assert sum(y["failures"]["expected"] for y in st["yearly"]) == pytest.approx(total, rel=1e-9)
+
+
+def test_the_cost_of_the_failures_adds_up_with_them():
+    out = _run({**SETTINGS, "failure_cost": 250.0})
+    st = out["strategy"]
+    assert st["total"]["cost"]["expected"] == pytest.approx(250.0 * out["expected"], rel=1e-9)
+    assert sum(p["cost"]["expected"] for p in st["per_period"]) == pytest.approx(250.0 * out["expected"], rel=1e-9)
+
+
+def test_what_the_warranty_limit_leaves_out_is_counted():
+    # Drives 1 to 12 months old, 12 months ahead: a 24-month limit takes nothing off; an 18-month one ends for the
+    # batches 7 to 12 months old, whose term runs out before the year does.
+    out = _run({**SETTINGS, "warranty_periods": 24.0})
+    assert (out["out_of_warranty"], out["warranty_ends"]) == (0, 0)
+    out = _run({**SETTINGS, "warranty_periods": 18.0})
+    assert (out["out_of_warranty"], out["warranty_ends"]) == (0, 6)
+    single = _run({**SETTINGS, "warranty_periods": 6.0, "method": "single"})
+    assert (single["out_of_warranty"], single["warranty_ends"]) == (7, 5)
 
 
 def test_exact_matches_a_long_simulation():

@@ -353,3 +353,12 @@ test("a regression with a shape says the shape is shared, beside its life figure
   assert.equal(sharesShape({ kind: "distribution", params: ph.params }), false);
   assert.match(SHARED_SHAPE_NOTE, /can differ from a fit to one group/);
 });
+
+test("a share that can ever fail is in the headline, and a B10 past it is never reached", () => {
+  const r = { kind: "distribution", distribution: "Weibull", distribution_id: "weibull", unit: "Hours", params_only: true,
+    params: [{ name: "alpha", value: 150 }, { name: "beta", value: 0.7 }], extra_params: [{ name: "p (max fraction failing)", value: 0.03 }],
+    life: { bounds_note: "none", b_lives: [{ label: "B1", value: 40 }, { label: "B10", value: null }] } };
+  const parts = answerParts(r);
+  assert.ok(parts.includes("3% can ever fail"), parts.join(" · "));
+  assert.ok(parts.includes("B10 never reached"), parts.join(" · "));
+});

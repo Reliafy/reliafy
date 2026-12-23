@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { countingText, forecastAssumptions, notListedText, warrantyText } from "./fleetAssumptions.js";
+import { countingText, forecastAssumptions, notListedText, warrantyLeftOutText, warrantyText } from "./fleetAssumptions.js";
 
 const today = "2026-12-22";
 const settings = { periods: 12, period_label: "months", default_rate: 1, method: "single", warranty_periods: 12, warranty_use: 20000 };
@@ -28,4 +28,12 @@ test("a new forecast says which saved models it can't use, and why", () => {
   assert.equal(notListedText([{ kind: "distribution" }, { kind: "regression" }]), "");
   assert.match(notListedText([{ kind: "competing_risks" }, { kind: "nonparametric" }, { kind: "nonparametric" }]),
     /^Not listed: 1 fitted by failure mode, 2 with no distribution/);
+});
+
+test("what a warranty limit leaves out is said, nothing included", () => {
+  assert.equal(warrantyLeftOutText({ out_of_warranty: 0, warranty_ends: 0 }),
+    "Already out of warranty: 0 units. Warranty ends during the forecast: 0 units.");
+  assert.equal(warrantyLeftOutText({ out_of_warranty: 1, warranty_ends: 1200 }),
+    "Already out of warranty: 1 unit. Warranty ends during the forecast: 1,200 units.");
+  assert.equal(warrantyLeftOutText({}), null);
 });

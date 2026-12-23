@@ -17,7 +17,7 @@ import Card from "./ui/Card.jsx";
 // from a report, or a fit done elsewhere. Produces reliability functions and
 // life metrics (no probability plot). Rendered as a page panel; calls
 // ``onCreated`` with the saved model and ``onCancel`` to back out.
-export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
+export default function ParamsPanel({ onCreated, onCancel, onPerDemand, initialName = "" }) {
   const [dists, setDists] = useState([]);
   const [distribution, setDistribution] = useState("weibull");
   const [values, setValues] = useState({}); // { paramName: string }
@@ -25,7 +25,7 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
   const [expAs, setExpAs] = useState("mtbf");
   const [extras, setExtras] = useState({}); // { gamma|p|f0: string }
   const [advanced, setAdvanced] = useState(false);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(initialName);
   const [unit, setUnit] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -128,27 +128,27 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
 
       <div className="fitopts mt-3">
         <button type="button" className="plain fitopts-toggle" onClick={() => setAdvanced((a) => !a)}>
-          {advanced ? "▾" : "▸"} Advanced (offset / LFP / zero-inflation)
+          {advanced ? "▾" : "▸"} Advanced (offset, share that can ever fail, share failed at the start)
         </button>
         {advanced && (
           <Card size="inner" pad="sm" className="fitopts-body stack">
             <div className="row" style={{ gap: "0.6rem", flexWrap: "wrap" }}>
               {selected?.offsetable && (
-                <div style={{ width: 150 }}>
-                  <Field label="γ — offset">
+                <div style={{ width: 220 }}>
+                  <Field label="Offset (γ)" help="No failures before this time.">
                     <TextInput type="number" step="any" placeholder="0" value={extras.gamma ?? ""}
                                onChange={(e) => setExtras((x) => ({ ...x, gamma: e.target.value }))} />
                   </Field>
                 </div>
               )}
-              <div style={{ width: 150 }}>
-                <Field label="p — max failing">
-                  <TextInput type="number" step="any" placeholder="1" value={extras.p ?? ""}
+              <div style={{ width: 220 }}>
+                <Field label="Share that can ever fail (p)" help="0.03 when only 3% of units have the defect; the rest never fail from it.">
+                  <TextInput type="number" step="any" min="0" max="1" placeholder="1" value={extras.p ?? ""}
                              onChange={(e) => setExtras((x) => ({ ...x, p: e.target.value }))} />
                 </Field>
               </div>
-              <div style={{ width: 150 }}>
-                <Field label="f₀ — failed at t=0">
+              <div style={{ width: 220 }}>
+                <Field label="Share failed at the start (f₀)" help="0.01 when 1% are dead on arrival.">
                   <TextInput type="number" step="any" placeholder="0" value={extras.f0 ?? ""}
                              onChange={(e) => setExtras((x) => ({ ...x, f0: e.target.value }))} />
                 </Field>

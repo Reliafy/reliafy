@@ -134,3 +134,34 @@ test("forecast: warranty returns from a two-group life, and what its shared copy
   await expect(page.getByText(/first failures only · warranty 12 months in service/)).toBeVisible();
   await expectHealthy(page, problems, { label: "shared warranty forecast", chart: true });
 });
+
+// A life already known, typed in from the new forecast's own form, then the months as a table that adds up.
+test("forecast: from a typed shape and scale to a month-by-month table", async ({ page, request, problems }) => {
+  const name = `Drives sold ${Date.now()}`;
+  await open(page, "/forecasts?new=1"); // Home's "Forecast one": the form, with no model named in the link
+  await page.getByRole("dialog").getByLabel("Name").fill(name);
+  await page.getByRole("dialog").getByRole("link", { name: "Enter its shape and scale" }).click();
+  await expect(page.getByLabel("Model name")).toHaveValue(`${name}: life`);
+  await page.getByRole("combobox", { name: /unit/i }).first().fill("Months");
+  await page.keyboard.press("Tab");
+  await page.getByLabel(/^Scale/).fill("60");
+  await page.getByLabel(/^Shape/).fill("1.4");
+  await page.getByRole("button", { name: "Create model" }).click();
+  await expect(page.getByRole("dialog").getByLabel("Name")).toHaveValue(name);
+  await page.getByRole("dialog").getByRole("button", { name: "Create forecast" }).click();
+  await page.waitForURL(/\/forecasts\/\w+$/);
+  const id = page.url().split("/").pop();
+  const items = Array.from({ length: 12 }, (_, i) => ({ id: `b${i + 1}`, name: `Batch ${i + 1}`, count: 500, current_use: i + 1 }));
+  const put = await request.put(`/api/fleet/fleets/${id}/items`, { data: {
+    settings: { periods: 12, period_label: "months", default_rate: 1, method: "renewals", warranty_periods: 18 }, items } });
+  expect(put.ok(), await put.text()).toBeTruthy();
+  const { forecast } = await put.json();
+  await open(page, `/forecasts/${id}`);
+  await expect(page.locator('[data-wt="fleet-answer"]')).toContainText("Expected warranty returns");
+  await expect(page.locator('[data-wt="fleet-answer"]')).toContainText("Warranty ends during the forecast: 3,000 units.");
+  await page.getByRole("button", { name: "Month by month" }).click();
+  const rows = page.getByTestId("fleet-periods").locator("tbody tr");
+  await expect(rows).toHaveCount(12);
+  await expect(rows.last().locator("td").last()).toHaveText(Math.round(forecast.expected).toLocaleString("en-US"));
+  await expectHealthy(page, problems, { label: "fleet forecast, month by month" });
+});

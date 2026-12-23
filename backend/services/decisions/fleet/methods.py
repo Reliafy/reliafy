@@ -102,6 +102,16 @@ def _period_limits(settings: dict, items, ages, rates, periods: int, lead: float
     return np.clip(out, 0.0, far)
 
 
+def warranty_counts(limits, periods: int, lead: float = 0.0) -> dict:
+    """What a warranty limit leaves out, in units: those out of warranty when the forecast starts
+    (``out_of_warranty``) and those whose warranty ends during it (``warranty_ends``). Both 0: the limit
+    takes nothing off."""
+    limits = np.asarray(limits, dtype=float)
+    end = float(lead) + float(periods)
+    return {"out_of_warranty": int((limits <= lead).sum()),
+            "warranty_ends": int(((limits > lead) & (limits < end)).sum())}
+
+
 def _rows(Z, keep):
     if Z is None:
         return None
@@ -175,7 +185,7 @@ def _forecast_single(model, ages, rates, periods, items, *, Z=None, limits=None,
     if year_groups is not None:
         out["yearly_interval"] = _window_intervals(prob, year_groups)
     if warranty:
-        out["out_of_warranty"] = int((limits <= 0).sum())
+        out.update(warranty_counts(limits, periods))
     if n_doomed:
         names = ", ".join(list(dict.fromkeys(items[i]["name"] for i in np.flatnonzero(doomed)))[:5])
         many = n_doomed != 1
@@ -238,7 +248,7 @@ def _forecast_single_later(model, ages, rates, periods, items, *, Z, limits, ite
     if year_groups is not None:
         out["yearly_interval"] = _window_intervals(prob, year_groups)
     if warranty:
-        out["out_of_warranty"] = int((limits <= lead).sum())
+        out.update(warranty_counts(limits, periods, lead))
     return out
 
 

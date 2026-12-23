@@ -26,6 +26,7 @@ from backend.services.decisions.fleet.methods import (
     _forecast_single,
     _period_limits,
     _poisson_interval,
+    warranty_counts,
 )
 from backend.services.decisions.fleet.stock import _spares_or_reason
 from backend.services.decisions.fleet.memo import _Memo
@@ -167,7 +168,7 @@ def _compute_life(inputs: _LifeInputs) -> dict:
                 and (out.get("strategy") or {}).get("kind") == "run_to_failure"):
             _exact_constant_rate(out, dist, uses, rates, periods, settings.get("failure_cost"))
         if limits is not None:
-            out["out_of_warranty"] = int((limits <= 0).sum())
+            out.update(warranty_counts(limits, periods))
         if warranty_note:
             out["warnings"] = [*(out.get("warnings") or []), warranty_note]
     if method == "renewals":
@@ -283,10 +284,8 @@ def _item_expected(out: dict, dist, ages, uses, settings: dict) -> None:
     if means is not None:
         for row, a, u in zip(rows, ages, uses):
             row["expected"] = means[(float(a), float(u))] if u > 0 else 0.0
-        # The fleet's total, its months, years and range stay the simulation's (they
-        # come from one set of runs, so they add up); the items' sum can differ from
-        # it by the simulation's noise.
         out["per_item_method"] = "exact"
+        _add_up(out, sum(row["expected"] for row in rows))
         return
     out["per_item_method"] = "simulated"
     if out.get("sims"):
@@ -295,6 +294,24 @@ def _item_expected(out: dict, dist, ages, uses, settings: dict) -> None:
         p = row.get("prob_any")
         if p is not None and row.get("expected") is not None and row["expected"] < p:
             row["expected"] = float(p)
+
+
+def _add_up(out: dict, exact: float) -> None:
+    """The fleet's total, months, years and cost brought to the items' exact sum, so a budget's lines add
+    up: the simulation's total differs from it by its noise (1,154 for an exact 1,149.9), and its months
+    share that noise. The ranges stay the simulation's own."""
+    ran = float(out.get("expected") or 0.0)
+    if not (ran > 0 and exact > 0):
+        return
+    f = exact / ran
+    out["expected"] = float(exact)
+    out["per_period"] = [v * f for v in out.get("per_period") or []]
+    out["expected_method"] = "exact"
+    st = out.get("strategy") or {}
+    for block in [st.get("total") or {}, *(st.get("per_period") or []), *(st.get("yearly") or [])]:
+        for key in ("failures", "parts", "cost"):
+            if isinstance(block.get(key), dict) and block[key].get("expected") is not None:
+                block[key] = {**block[key], "expected": block[key]["expected"] * f}
 
 
 def _add_count_years(out: dict, kind: str, groups, settings: dict) -> None:

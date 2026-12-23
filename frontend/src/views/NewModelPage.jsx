@@ -70,7 +70,10 @@ export default function NewModelPage() {
       .catch(() => setSamples([]));
   }, []);
 
-  const openModel = (model) => navigate(`/models/m/${model.id}`);
+  // ?then=forecast&fleet=<name> (a new forecast's "Enter its parameters"): back to that forecast with the model chosen.
+  const forFleet = query.get("then") === "forecast" ? query.get("fleet") || "" : null;
+  const openModel = (model) => navigate(forFleet === null ? `/models/m/${model.id}`
+    : `/forecasts?${new URLSearchParams({ new: "1", model: model.id, ...(forFleet ? { name: forFleet } : {}) })}`);
 
   const start = (next, dsId = null) => {
     setDatasetId(dsId);
@@ -164,6 +167,7 @@ export default function NewModelPage() {
 
       {mode === "params" && (
         <ParamsPanel
+          initialName={forFleet ? `${forFleet}: life` : ""}
           onCreated={openModel}
           onCancel={() => start(null)}
           onPerDemand={() => start("perdemand")}

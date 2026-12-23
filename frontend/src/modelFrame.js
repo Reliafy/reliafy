@@ -11,6 +11,7 @@ import { formatBound, formatCount, formatNumber, formatPercent } from "./format.
 import { hasMeanLife, meanLifeAnswer } from "./meanLife.js";
 import { unitInText } from "./components/unitText.js";
 import { anyAt } from "./competingRisks.js";
+import { extraParamView } from "./paramLabels.js";
 import { rankColumn, riskText, sortRiskRows } from "./joint.js";
 import { LEVEL_TEXT, ciLevelOf, ciPct, levelPct } from "./levels.js";
 
@@ -177,6 +178,8 @@ function bLifeWords(result, label = "B10") {
   const b = (life?.b_lives || []).find((x) => x.label === label);
   // Inspection data: the interval it falls in, never one end as the value.
   if (b?.between) return `${label} ${formatNumber(b.between[0])}–${withUnit(b.between[1], result.unit)} (between inspections)`;
+  // A curve that never gets there (only a share of the units can ever fail): said, not a dash.
+  if (b && b.value == null) return `${label} never reached`;
   if (!b || !Number.isFinite(Number(b.value))) return null;
   // No bound (a fit method without one): said, so its absence isn't read as certainty.
   if (b.lower == null && life.bounds_note) return `${label} ${withUnit(b.value, result.unit)} (no bound with this fit)`;
@@ -202,6 +205,12 @@ function meanWords(result) {
 // A Weibull shape keeps three figures ("2.50", not "2.5"): which side of 1 it
 // falls matters to the analyst.
 const shape3 = (v) => formatNumber(v, { sig: 3, keepZeros: true });
+
+// "3% can ever fail": without it a limited failure population reads as every unit having its life.
+function shareWords(result) {
+  const p = (result.extra_params || []).find((x) => String(x.name).split(" ")[0] === "p");
+  return p && p.value != null ? `${extraParamView(p.name, p.value, result.unit, formatNumber).value} can ever fail` : null;
+}
 
 function shapeWords(result) {
   const beta = (result.params || []).find((p) => p.name === "beta");
@@ -321,6 +330,7 @@ export function answerParts(result, { split = null, saved = null } = {}) {
       else if (r.kind === "nonparametric") add(r.distribution);
       else if (r.kind === "flexible") add(`flexible spline, ${r.spline?.n_terms ?? 3} terms`);
       else add(r.distribution);
+      add(shareWords(r));
       add(shapeWords(r));
       add(bLifeWords(r) || (r.metrics?.b10 != null && `B10 ${withUnit(r.metrics.b10, r.unit)}`));
       add(meanWords(r));

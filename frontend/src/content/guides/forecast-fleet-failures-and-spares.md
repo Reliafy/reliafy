@@ -28,7 +28,7 @@ use a month per item · 12 months · failed items replaced**.
 
 The answer comes first:
 
-> ≈ **40.3 failures** in the next **12 months**, including replacements failing
+> ≈ **40.4 failures** in the next **12 months**, including replacements failing
 > again.
 
 ![The sample fleet forecast: about 40 failures in 12 months, with the likely range and the monthly profile](/guides/img/fleet-01-forecast.png)
@@ -48,6 +48,9 @@ The chart shows the expected failures in each month. Month 1 is high (about
 6.5) because the oldest bearings, at 5,200 and 4,100 hours, are already past the
 bearings' characteristic life of 1,440 hours and due to fail almost at once;
 after that the fleet settles to about 3 a month as replacements cycle through.
+Open **Month by month** under the chart for the same figures as a table: each
+month's dates, its expected failures, its likely range and the running total. A
+shared link shows the table too.
 
 **Items** lists each truck's expected failures over the horizon with its
 current use. Run to failure from today, each item's figure is exact, given the
@@ -55,9 +58,9 @@ model: the expected failures of the item and its replacements over its use in th
 horizon. With planned replacement, a later start, or more distinct ages than can
 be worked out one by one, they're simulated, and a line under the table says so
 with the number of runs; an item's expected failures are never shown below its
-**P(failure)**. The fleet's total and its range stay the simulation's, so the
-items can add up to a slightly different figure. Truck 01, the oldest, expects 5.28 failures; Truck 08, at 350
-hours, 4.57. With 500 hours a month and a 1,440-hour characteristic life every
+**P(failure)**. Where the items are exact, the fleet's total, its months and
+their cost add up to them; the likely ranges come from the simulation. Truck 01, the oldest, expects 5.24 failures; Truck 08, at 350
+hours, 4.56. With 500 hours a month and a 1,440-hour characteristic life every
 item is nearly certain to fail at least once, and the page says so instead of
 showing a column of 100%s.
 
@@ -67,14 +70,14 @@ The forecast is a spares figure as it stands, because with **failed items
 replaced** every failure uses a spare and each replacement can fail again:
 
 - To cover the **expected** demand, stock about **40** bearings for the year.
-- To cover demand in nine years out of ten, stock to the **top of the likely
-  range**: **44**.
+- To cover demand in nineteen years out of twenty, stock to the **top of the
+  likely range**: **46**.
 - For a monthly reorder, the profile shows the first month needs more than the
   rest — about 7, then about 3 a month.
 
 Whether to stock to the expectation or the top of the range is a cost
 decision: the price of a stock-out (a truck off the road) against the cost of
-holding four more bearings.
+holding six more bearings.
 
 ### How many to hold on the shelf
 
@@ -142,7 +145,9 @@ date, horizon and period, how failures were counted, and when it was exported.
    say **What happens when one fails** — **Replaced** (a life, regression or
    ALT model) or **Repaired** (a repairable model) — and choose the **Life
    model to forecast with**. With a regression
-   or ALT model each item is forecast at its own conditions or stress.
+   or ALT model each item is forecast at its own conditions or stress. If you
+   already know the life (a handbook value, a supplier's figure), press **Enter
+   its shape and scale**, and the form opens again with that model chosen.
 2. Add the units in service, each with its **Current use** (its age in the
    model's time unit). An item can have its **Own rate** if it runs harder or
    lighter than the rest, and **Units**: how many identical units the row stands
@@ -213,6 +218,10 @@ Under **What's counted**:
   failures with replacement, a replacement is covered for the rest of the
   original item's term. The limits are greyed, with the reason beside them, under
   planned replacement or a later **Starts** date.
+
+With a warranty set, the figures say **returns** instead of failures, and a line
+under them says how many units are already out of warranty and how many reach
+the end of it during the forecast.
 
 For a warranty accrual, choose **First failures only**, set the warranty and
 take the units from the model's data: each return is counted once.
