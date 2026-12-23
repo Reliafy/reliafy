@@ -114,8 +114,9 @@ export const deferBody = (v, form) => ({
 });
 export const skipBody = base;
 
-// When it's due, as the dialog opens: "Due 5 Jan 2027 (at 4,000 h)."
+// When it's due, as the dialog opens: "Due 5 Jan 2027 (at 4,000 h)." Off a non-working day, both days and why.
 export function dueText(v) {
+  if (v.moved === "non_working") return movedText(v);
   const at = v.reading != null ? ` (at ${reading(v.reading, v.unit)})` : "";
   const was = v.due !== v.original_due ? ` It was first due ${day(v.original_due)}.` : "";
   return `Due ${day(v.due)}${at}.${was}`;

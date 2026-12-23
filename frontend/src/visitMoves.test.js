@@ -46,6 +46,7 @@ test("off a non-working day, and after a time out of service", () => {
     "Due Fri 1 Jan 2027, which isn't a working day, so it's on Mon 4 Jan 2027.");
   const law = { moved: "non_working", original_due: "2027-01-02", due: "2026-12-31", deferrals: [], by_law: "task" };
   assert.equal(movedText(law), "Due Sat 2 Jan 2027, which isn't a working day. It's required by law, a regulation or a standard, so it's on Thu 31 Dec 2026.");
+  assert.equal(dueText({ ...VISIT, ...law }), movedText(law)); // never "first due" for one brought forward
   assert.equal(movedText({ ...law, by_law: "package" }),
     "Due Sat 2 Jan 2027, which isn't a working day. A task on it is required by law, a regulation or a standard, so it's on Thu 31 Dec 2026.");
   assert.equal(movedText({ moved: "returned", original_due: "2027-01-23", due: "2027-06-19", deferrals: [] }),
