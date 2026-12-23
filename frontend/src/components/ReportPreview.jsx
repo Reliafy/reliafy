@@ -9,12 +9,16 @@ import Loading from "./ui/Loading.jsx";
 import Callout from "./ui/Callout.jsx";
 
 // A saved report read inside the app (Reports › a report › View): the same
-// page its share link shows, section by section, read in this workspace, so a
+// page its share link shows (and a fleet forecast's cost by year, which the link
+// leaves out), section by section, read in this workspace, so a
 // team's report (which has no public link yet) can be read and printed here.
 // Print prints the report alone: the app's menu and bars are left off paper.
 // Where a section's item opens: its own page in this workspace (the model behind a
 // figure), or nothing for an item that's gone or has no page.
 export const sectionPath = (s) => (s?.item_id ? itemPath(s.collection, s.item_id) : null);
+
+// Read here, a section has what its item's own page has that the share page leaves out.
+const InAppBody = (props) => <Body {...props} inApp />;
 
 export default function ReportPreview({ id }) {
   const [report, setReport] = useState(null);
@@ -38,7 +42,7 @@ export default function ReportPreview({ id }) {
   if (!report) return <Loading card label="Loading the report…" />;
   return (
     <div className="rc-view">
-      <ReportView report={report} sharedBy={null} Item={Body} openPath={sectionPath} />
+      <ReportView report={report} sharedBy={null} Item={InAppBody} openPath={sectionPath} />
     </div>
   );
 }

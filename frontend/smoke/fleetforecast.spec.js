@@ -165,3 +165,52 @@ test("forecast: from a typed shape and scale to a month-by-month table", async (
   await expect(rows.last().locator("td").last()).toHaveText(Math.round(forecast.expected).toLocaleString("en-US"));
   await expectHealthy(page, problems, { label: "fleet forecast, month by month" });
 });
+
+test("forecast: a report read in the app has the cost by year, and its shared link doesn't", async ({ page, request, problems }) => {
+  const tag = `c${Date.now()}`;
+  const made = await request.post("/api/models/from-params", { data: {
+    name: `Pump life ${tag}`, distribution: "weibull", unit: "Years",
+    params: [{ name: "alpha", value: 28 }, { name: "beta", value: 2.6 }] } });
+  expect(made.ok(), await made.text()).toBeTruthy();
+  const fid = await fleetOn(request, (await made.json()).id, `Pump plan ${tag}`);
+  const start = `${new Date().getUTCFullYear() + 1}-07-01`;
+  const saved = await request.put(`/api/fleet/fleets/${fid}/items`, { data: {
+    settings: { period_label: "years", periods: 10, default_rate: 1, start_date: start, strategy: "age", replace_at: 31,
+      failure_cost: 102000, planned_cost: 42000, spares: { lead_time: 3 } },
+    items: [{ name: "Fitted 1996", current_use: 30, count: 400 }, { name: "Fitted 2016", current_use: 10, count: 200 }] } });
+  expect(saved.ok(), await saved.text()).toBeTruthy();
+  const { spares } = (await saved.json()).forecast;
+  expect(spares.hold).toBeGreaterThan(60); // past here the curve once had every second stock
+
+  // On a phone the ten years' costs and their ranges fit their card, and each stock has its own chance.
+  await page.setViewportSize({ width: 400, height: 860 });
+  await open(page, `/forecasts/${fid}`);
+  await expect(page.getByTestId("fleet-use-carried")).toContainText("as it is today");
+  const years = page.getByTestId("fleet-strategy-years");
+  await expect(years.locator("tbody tr")).toHaveCount(10);
+  expect(await years.evaluate((t) => t.scrollWidth - t.parentElement.clientWidth)).toBeLessThanOrEqual(1);
+  const held = page.getByTestId("spares-whatif");
+  const chances = [];
+  for (const stock of [spares.hold - 1, spares.hold]) {
+    await page.getByLabel("If we hold").fill(String(stock));
+    await expect(held).toContainText(`with ${stock} held`);
+    chances.push(Number((await held.locator("b").innerText()).match(/[\d.]+/)[0]));
+  }
+  expect(chances[0]).toBeGreaterThan(chances[1]);
+  expect(chances[1]).toBeLessThanOrEqual(5);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const report = await request.post("/api/reports", { data: { title: `Budget ${tag}`, sections: [{ collection: "fleets", artifact_id: fid }] } });
+  expect(report.ok(), await report.text()).toBeTruthy();
+  const rid = (await report.json()).id;
+  await open(page, `/reports?open=${rid}`);
+  await expect(page.getByTestId("fleet-strategy")).toContainText("Cost");
+  await expect(page.getByTestId("fleet-strategy")).toContainText("shared link leaves this table out");
+  const link = await request.post("/api/public-links", { data: { collection: "reports", artifact_id: rid } });
+  expect(link.ok(), await link.text()).toBeTruthy();
+  await open(page, `/p/${(await link.json()).token}`);
+  await expect(page.getByRole("heading", { name: `Pump plan ${tag}` })).toBeVisible();
+  await expect(page.getByTestId("fleet-strategy")).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText("$");
+  await expectHealthy(page, problems, { label: "a shared report's forecast" });
+});

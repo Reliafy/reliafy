@@ -45,6 +45,7 @@ import { periodAxis, periodLabels } from "../fleetPeriods.js";
 import { workspaceToday } from "../workspaceDate.js";
 import { formatDate } from "../dates.js";
 import Callout from "../components/ui/Callout.jsx";
+import FleetStrategyCard from "../components/FleetStrategy.jsx";
 import ForecastPeriods from "../components/ForecastPeriods.jsx";
 import ResultSummary from "../components/ui/ResultSummary.jsx";
 import Field from "../components/ui/Field.jsx";
@@ -86,7 +87,9 @@ function ModelAnswer({ result, split = null }) {
 
 const art = (data) => data.artifact || {};
 
-function FleetView({ a }) {
+// ``inApp``: a report read in the workspace, which has the forecast's cost and planned replacements as its
+// own page does. The share page leaves them out, and the card says so.
+function FleetView({ a, inApp }) {
   const f = a.forecast || {};
   const unit = f.unit || "";
   const today = workspaceToday();
@@ -142,6 +145,9 @@ function FleetView({ a }) {
           <ForecastPeriods forecast={f} returns={returns} />
         </Card>
       )}
+      {inApp && f.status === "ok" && (f.strategy?.kind === "age" || f.strategy?.total?.cost) && (
+        <FleetStrategyCard forecast={f} note="Shown here and when printed; the report’s shared link leaves this table out." />
+      )}
       {(a.items || []).length > 0 && (
         <Card className="mt-4">
           <h2>Items</h2>
@@ -178,7 +184,7 @@ function FleetView({ a }) {
 }
 
 // Exported for Reports' View (a report read inside the app), which renders sections the same way.
-export function Body({ collection, a, framed = false }) {
+export function Body({ collection, a, framed = false, inApp = false }) {
   switch (collection) {
     case "models": {
       // A condition and life model is shared from the models collection too.
@@ -249,7 +255,7 @@ export function Body({ collection, a, framed = false }) {
         </Card>
       );
     case "fleets":
-      return <FleetView a={a} />;
+      return <FleetView a={a} inApp={inApp} />;
     case "rbds":
       return <PublicRbd a={a} />;
     default:

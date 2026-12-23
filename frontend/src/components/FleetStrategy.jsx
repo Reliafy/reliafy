@@ -100,7 +100,7 @@ const Under = ({ text }) => (text ? <span className="text-muted sm cell-range">{
 
 // A forecast that counts failures only (first failures, or every failure of
 // repairable items): its years and, with the cost of a failure, the cost.
-function CountsByYear({ forecast, st }) {
+function CountsByYear({ forecast, st, note }) {
   const phone = usePhone();
   const currency = workspaceCurrency();
   const priced = !!st.total.cost;
@@ -154,18 +154,19 @@ function CountsByYear({ forecast, st }) {
         {repairable
           ? `Each year's count from the same model as the forecast. Ranges are ${level}.`
           : `Exact, given the model: each item's chance of failing in that year. Ranges are ${level}.`}
-        {priced ? " Cost is the failures times the cost of a failure." : ""}
+        {priced ? " Cost is the failures times the cost of a failure." : ""}{note ? ` ${note}` : ""}
       </p>
     </Card>
   );
 }
 
-// The strategy's answer: failures, planned replacements, parts and cost, by year.
-export default function FleetStrategyCard({ forecast }) {
+// The strategy's answer: failures, planned replacements, parts and cost, by year. ``note``: words of the
+// page it's on, after the card's own (a report's View says what the shared link leaves out).
+export default function FleetStrategyCard({ forecast, note = null }) {
   const phone = usePhone();
   const st = forecast?.strategy;
   if (!st || !st.total) return null;
-  if (st.kind === "first_failures" || st.kind === "repairable") return <CountsByYear forecast={forecast} st={st} />;
+  if (st.kind === "first_failures" || st.kind === "repairable") return <CountsByYear forecast={forecast} st={st} note={note} />;
   const currency = workspaceCurrency();
   const age = st.kind === "age";
   const unit = unitInText(forecast.unit || "");
@@ -249,7 +250,7 @@ export default function FleetStrategyCard({ forecast }) {
             {age ? `, each cut short at ${formatWithUnit(st.replace_at, unit)}` : ""}. Ranges are {level}.</>
         )}
         {forecast.fit_uncertainty && " The failure ranges also allow for the fit's own uncertainty: its parameters drawn from their covariance."}
-        {!priced && " Add the cost of a failure (and of a planned replacement) under Change settings for a budget."}
+        {note ? ` ${note}` : !priced && " Add the cost of a failure (and of a planned replacement) under Change settings for a budget."}
       </p>
     </Card>
   );

@@ -69,6 +69,10 @@ and it flags any figure it can't find in the saved results.
 readers will, with **Share** and **Print**, or switch to **Edit** to change it; **New report**
 starts one there), your saved analyses, and every live
 share link with what it shows, so you can see at a glance what's out there.
+Read here and printed, a fleet forecast's section also has its cost and planned
+replacements by year. The report's public link leaves that table out, as the
+forecast's own link does.
+
 Reading a report here, each section has **Open ›** beside its kind: it opens
 the model (or diagram, analysis, dataset) the section came from, to check a
 figure or work from it. The shared page and the printout leave it out.
