@@ -117,7 +117,10 @@ month** gives the same numbers in a table. **Export CSV** saves them. On
 **Spares**, **When next** gives the period by which each of the first spares is
 likely used, and **Spares: how many to hold** takes the part's lead time and
 your service level. The lead time keeps the time you typed: 26 weeks stays 26
-weeks when a longer window counts in quarters (it shows as 1.993 quarters).
+weeks when a longer window counts in quarters (it shows as 1.993 quarters). For
+a part that's repaired and comes back, tick **Repairable** and give the repair
+turnaround in place of the lead time. At a constant failure rate (an
+exponential life) the age makes no difference, so it's optional.
 
 ## Supporting work: what if it isn't done?
 
