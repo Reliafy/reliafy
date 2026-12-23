@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from backend.maintenance import rcm_decisions, restoration as _restoration
+from backend.maintenance import decision_timing, rcm_decisions, restoration as _restoration
 from backend.maintenance.rcm_decisions import norm_unit as _norm_unit
 from backend.maintenance.store import new_id
 from backend.maintenance.core.dates_costs import _norm_text, _same_text, _unit
@@ -97,13 +97,15 @@ class RcmTaskOps:
             self._emit("task.unlinked", {"id": task["id"], "failure_mode_id": fm["id"], "on": self.today()})
         return self._task_view(self._get(task["id"], "Task"))
 
-    def add_mode_task(self, mode_id: str, name, interval, unit="months", outcome=None, instructions="",
-                      strict=True, start=None) -> dict:
+    def add_mode_task(self, mode_id: str, name, interval=None, unit="months", outcome=None, instructions="",
+                      strict=True, start=None, **timing) -> dict:
         """Another task for a failure mode (its decision's task stays the first):
         on the mode's position, part of its RCM (no source of its own). outcome:
         what kind of task it is (left out: the decision's, when that schedules
         work). start: the date it first falls due (left out: one interval from
-        today). On a decided mode the task joins the decision (a combination of
+        today). timing: the rest of what a task can hold (decision_timing.FIELDS): rule,
+        also_interval and also_unit, season, excluding, point_id, trigger; the interval may be left
+        out with a rule. On a decided mode the task joins the decision (a combination of
         tasks, or a redesign beside its task), checked by the same rules as
         decide_failure_mode, with the same words when they refuse: run to failure
         and accept stand alone, failure finding is for hidden failures only, and
@@ -112,14 +114,13 @@ class RcmTaskOps:
         anyway, and the mode's read says it needs review."""
         fm, position = self._live_mode(mode_id)
         name = _text(name, "task's name", required=True)
-        unit = _unit(unit, "months")
-        interval = _interval(interval, unit, f"interval for {name[:80]}")
+        interval, unit, timed = self._new_task_timing(timing, position, interval, _unit(unit, "months"), name)
         if outcome in ("", None):
             outcome = fm.get("outcome") if fm.get("outcome") in SCHEDULED_OUTCOMES else None
         elif outcome not in SCHEDULED_OUTCOMES:
             raise Invalid(f"The outcome is one of {', '.join(SCHEDULED_OUTCOMES)}, or none.")
         text = _text(instructions, "instructions", max_len=LONG_TEXT)
-        first = self._first_due_of(start, unit)
+        first = self._first_due_of(start, unit, timed.get("also_unit"))
         hidden, category = rcm_decisions.mode_consequence(fm)
         if fm.get("outcome") and outcome is None:
             raise Invalid("Say what kind of task it is (outcome: on_condition, fixed_interval or failure_finding): "
@@ -136,6 +137,7 @@ class RcmTaskOps:
                 if first:
                     # The start given: the date the new member first falls due.
                     self._emit("task.rescheduled", {"id": joined, "first_due": first["first_due"], "on": self.today()})
+                self._set_decision_timing(joined, timed)
                 return self._task_view(self._get(joined, "Task"))
         self._quota("Task", MAX_TASKS)
         tid = new_id()
@@ -143,6 +145,7 @@ class RcmTaskOps:
             "id": tid, "position_id": position["id"], "failure_mode_id": mode_id, "name": name,
             "outcome": outcome, "interval": interval, "unit": unit, "start": self.today(),
         } | ({"instructions": text} if text else {}) | first)
+        self._set_decision_timing(tid, timed)
         return self._task_view(self._get(tid, "Task"))
 
     def _join_decision(self, fm: dict, mode_id: str, name, interval, unit, outcome, strict) -> str | None:
@@ -198,7 +201,7 @@ class RcmTaskOps:
             pid = on[0]["id"] if on else None
             return {"id": t["id"], "name": t["name"], "interval": t["interval"], "unit": t["unit"],
                     "outcome": t.get("outcome"), "instructions": t.get("instructions") or "",
-                    "position": {"id": pid, "name": names.get(pid, "")},
+                    **decision_timing.of_task(t), "position": {"id": pid, "name": names.get(pid, "")},
                     "serves": len(self._task_modes(t["id"]))}
         available = []
         for t in self.s.nodes(self.org, "Task"):
@@ -305,7 +308,7 @@ class RcmTaskOps:
         adopt = None
         if decision is not ...:
             try:
-                cleaned = rcm_decisions.clean_decision(decision) if decision else None
+                cleaned = rcm_decisions.clean_decision(decision, timing=True) if decision else None
             except rcm_decisions.RcmValidationError as err:
                 raise Invalid(str(err)) from None
             cleaned = cleaned or {}
@@ -367,6 +370,12 @@ class RcmTaskOps:
                 if not cleaned.get("interval"):
                     cleaned["interval"], cleaned["interval_unit"] = task["interval"], task["unit"]
             scheduled = outcome in SCHEDULED_OUTCOMES and cleaned.get("interval")
+            if scheduled:
+                # The rest of its timing (decision_timing.py), checked against its task before anything is written.
+                interval, unit, timing = self._decision_timing(
+                    cleaned.get("timing"), task, position, cleaned["interval"],
+                    _norm_unit(cleaned.get("interval_unit")) or "days", said, mode_id)
+                interval = _interval(interval, unit, f"interval for {(said or fm['text'])[:80]}")
             changes |= {
                 "outcome": outcome, "rtf_basis": cleaned.get("rtf_basis"), "evidence": cleaned.get("evidence"),
                 # What's done when no task is scheduled for it (run-to-failure's action on failure).
@@ -380,8 +389,6 @@ class RcmTaskOps:
             if scheduled:
                 name, full = shortened(said or f"{SCHEDULED_OUTCOMES[outcome]}: {fm['text']}")
                 full = shortened(said, LONG_TEXT)[0] if full else ""
-                unit = _norm_unit(cleaned.get("interval_unit")) or "days"
-                interval = _interval(cleaned["interval"], unit, f"interval for {str(name)[:80]}")
                 if task is None:
                     tid = new_id()
                     self._emit("task.added", {
@@ -390,6 +397,7 @@ class RcmTaskOps:
                     } | ({"instructions": full} if full else {}))
                     self._emit("failure_mode.analysed", {"id": mode_id, "changes": {"task_id": tid}})
                 else:
+                    tid = task["id"]
                     shared = self._shared_with(task["id"], mode_id)
                     wanted = {"name": name, "interval": interval, "unit": unit, "outcome": outcome}
                     if full:
@@ -410,6 +418,7 @@ class RcmTaskOps:
                         self._emit("task.linked", {"id": task["id"], "failure_mode_id": mode_id, "on": self.today()})
                     if fm.get("task_id") != task["id"]:
                         self._emit("failure_mode.analysed", {"id": mode_id, "changes": {"task_id": task["id"]}})
+                self._set_decision_timing(tid, timing)
             else:
                 self._drop_mode_tasks(mode_id, tasks, "The failure mode's decision schedules no task now.")
             self._write_mode_notes(fm, notes_now)
@@ -489,7 +498,7 @@ class RcmTaskOps:
             if task_id and outcome not in SCHEDULED_OUTCOMES:
                 raise Invalid("A task goes with a decision that schedules one (fixed_interval, failure_finding "
                               "or on_condition).")
-            one = {k: cleaned[k] for k in ("outcome", "task", "interval", "interval_unit") if cleaned.get(k)}
+            one = {k: cleaned[k] for k in ("outcome", "task", "interval", "interval_unit", "timing") if cleaned.get(k)}
             members = [one] if outcome in SCHEDULED_OUTCOMES and (cleaned.get("interval") or task_id) else []
             combined = False
         else:
@@ -501,7 +510,6 @@ class RcmTaskOps:
         live = {t["id"]: t for t in tasks}
         claimed: set = set()
         found: dict[int, dict] = {}
-        adopted: set = set()
         for i, mm in enumerate(sched):
             if mm.get("task_id"):
                 t = self._linkable_task(mm["task_id"], position)
@@ -509,7 +517,6 @@ class RcmTaskOps:
                     raise Invalid(f"Each task of a combination is its own: {t['name']} is named twice.")
                 claimed.add(t["id"])
                 found[i] = t
-                adopted.add(i)
         previous = fm.get("outcomes") or []
         # A member without a task_id: the mode's task it names, else the one the n-th member
         # of its kind had before, else any live task of the mode of that kind.
@@ -547,9 +554,10 @@ class RcmTaskOps:
             interval, unit = mm.get("interval"), _norm_unit(mm.get("interval_unit"))
             if not interval and t is not None:
                 interval, unit = t["interval"], t["unit"]
-            unit = unit or "days"
             name, full = shortened(said or f"{SCHEDULED_OUTCOMES[mm['outcome']]}: {fm['text']}")
             full = shortened(said, LONG_TEXT)[0] if full else ""
+            interval, unit, timing = self._decision_timing(mm.get("timing"), t, position, interval, unit or "days",
+                                                           str(name)[:80], mode_id)
             wanted = {"name": name, "interval": _interval(interval, unit, f"interval for {str(name)[:80]}"),
                       "unit": unit, "outcome": mm["outcome"]} | ({"instructions": full} if full else {})
             task_changes = {}
@@ -562,7 +570,7 @@ class RcmTaskOps:
                         raise Invalid(f"{t['name']} also serves {shared} other failure mode{'s' if shared != 1 else ''}, "
                                       "so its name and interval are changed on the task itself (maintenance "
                                       "tasks.update), for all of them. Or give this failure mode a task of its own.")
-            plans.append((mm, t, wanted, task_changes, i in adopted))
+            plans.append((mm, t, wanted, task_changes, timing))
         self._quota("Task", MAX_TASKS, adding=sum(1 for p in plans if p[1] is None))
         said = str(cleaned.get("task") or "").strip()
         changes |= {
@@ -575,7 +583,7 @@ class RcmTaskOps:
         if changes:
             self._emit("failure_mode.analysed", {"id": mode_id, "changes": changes})
         task_of: dict[int, str] = {}  # each member (by its place in members) -> its task
-        for mm, t, wanted, task_changes, adopt in plans:
+        for mm, t, wanted, task_changes, timing in plans:
             if t is None:
                 tid = new_id()
                 self._emit("task.added", {"id": tid, "position_id": position["id"], "failure_mode_id": mode_id,
@@ -586,6 +594,7 @@ class RcmTaskOps:
                     self._emit("task.updated", {"id": tid, "changes": task_changes})
                 if self.s.edge(self.org, "MITIGATES", tid, mode_id) is None:
                     self._emit("task.linked", {"id": tid, "failure_mode_id": mode_id, "on": self.today()})
+            self._set_decision_timing(tid, timing)
             task_of[id(mm)] = tid
         if sched and fm.get("task_id") != task_of[id(sched[0])]:
             self._emit("failure_mode.analysed", {"id": mode_id, "changes": {"task_id": task_of[id(sched[0])]}})

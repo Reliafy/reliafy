@@ -394,12 +394,15 @@ FAILURE_MODES: Table = {
         A combination of tasks (an inspection plus a fixed-time replacement): decision.outcomes [{outcome, task,
         interval, interval_unit, task_id?, evidence?, on_found?}, ...], each scheduled one with a task of its own and
         checked against its own evidence, else the decision's. on_found: what's done when an on_condition or
-        failure_finding check finds it (left out: kept). notes: deprecated, added to the mode's notes (update
-        notes). A decision the RCM decision diagram forbids for the mode is
+        failure_finding check finds it (left out: kept). The decision (or a member) holds any timing its task can:
+        rule, also_interval + also_unit, season, excluding, start, point_id, trigger, as tasks.update takes them; left
+        out, kept. notes: deprecated, added to the mode's notes (update notes). A decision the RCM decision diagram forbids for the mode is
         refused (guide topic plan). Returns it with the evidence check and any advice to relay."""),
-    "add_task": ("failure_mode_id name interval", "unit outcome instructions start", """Another task for the mode
+    "add_task": ("failure_mode_id name", "interval unit outcome instructions start rule also_interval also_unit "
+                 "season excluding point_id trigger", """Another task for the mode
         (an inspection plus a hard-time replacement): it joins the decision, checked and refused as decide is; its
-        decision's stays first. start: the date it first falls due."""),
+        decision's stays first. interval is required unless rule or trigger gives its timing. start: the date it
+        first falls due."""),
     "assign": ("failure_mode_id", "functional_failure_id function_id", "Put it under one of its position's "
                "functional failures, or (function_id) directly under a function (both left out: under none)."),
     "retire": ("failure_mode_id", "cascade dry_run", "Delete it, with its tasks (a shared one is unlinked; "

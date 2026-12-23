@@ -23,7 +23,7 @@ from __future__ import annotations
 import io
 import re
 
-from backend.maintenance import fmea, rcm_decisions
+from backend.maintenance import decision_timing, fmea, rcm_decisions
 
 HEADER = [
     "Position", "Function", "Function notes", "Performance standard", "Standard notes", "Standard working",
@@ -38,6 +38,10 @@ HEADER = [
 ]
 SHEET = "FMECA"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+# The timing in words: a pattern, a second limit or a season doesn't fit an interval and its unit. The import
+# reads those two and leaves this column alone.
+HEADER.insert(HEADER.index("Interval"), "How often")
 
 _OUTCOME = {o["id"]: o["label"] for o in rcm_decisions.OUTCOME_OPTIONS}
 _STATUS = {"supported": "Supported", "contradicted": "Contradicted", "inconclusive": "Inconclusive",
@@ -88,12 +92,13 @@ def _scores(m: dict) -> list:
 
 
 def _interval_cells(x: dict, unit) -> list:
-    """The Interval and Interval unit cells: a task raised only by an event says
+    """The How often, Interval and Interval unit cells: a task raised only by an event says
     so in words ("on event: 120 mm on POOL-RAIN"), its unit blank."""
     trigger = x.get("trigger") or {}
+    said = decision_timing.words(x, unit)
     if trigger and not trigger.get("with_interval"):
-        return [f"on event: {trigger.get('text', '')}", ""]
-    return [x.get("interval") if x.get("interval") is not None else "", (unit or "") if x.get("interval") else ""]
+        return [said, f"on event: {trigger.get('text', '')}", ""]
+    return [said, x.get("interval") if x.get("interval") is not None else "", (unit or "") if x.get("interval") else ""]
 
 
 def rows(worksheet: dict) -> list[list]:
@@ -154,7 +159,8 @@ def rows(worksheet: dict) -> list[list]:
             for o in members[1:]:
                 out.append(task_row(fn, fail, m, {"outcome": o["outcome"], "text": o.get("task") or "",
                                                   "interval": o.get("interval"), "unit": o.get("interval_unit"),
-                                                  "on_found": o.get("on_found")}))
+                                                  "on_found": o.get("on_found"),
+                                                  **{k: o[k] for k in decision_timing.FIELDS if o.get(k)}}))
             in_members = {o.get("task_id") for o in members}
             for t in (d.get("tasks") or [])[1:]:
                 if t.get("id") not in in_members:
@@ -179,7 +185,7 @@ def rows(worksheet: dict) -> list[list]:
                     out.append(mode_row(fn, fail, None))
                 for m in fail.get("modes") or []:
                     mode_rows(fn, fail, m)
-    return out
+    return [row + [""] * (len(HEADER) - len(row)) for row in out]
 
 
 def workbook(worksheet: dict) -> bytes:

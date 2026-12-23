@@ -151,6 +151,19 @@ with; an entry left out has its task taken off.
 The app's own route takes the same body (`PUT
 /api/maintenance/failure-modes/{id}/decision`).
 
+A decision's task (or a member of `decision.outcomes`) takes any timing a task
+can, beside `interval` and `interval_unit` or in place of them: `rule` (a
+calendar pattern: `{kind: yearly, month: 9, weekday: Monday, nth: 1}`, the
+first Monday of September), `also_interval` with `also_unit` (a second limit,
+whichever comes first), `season` and `excluding`, `start` (when it first falls
+due), `point_id` (the counter it goes by) and `trigger`. A field left out is
+kept when a decision is saved again; `null` clears it; a new interval replaces
+the pattern. A pattern and an interval that disagree are refused, and so is a
+field a decision doesn't take: nothing is dropped without a word. Reads add
+what's set, with `rule_text` and `season_text` in words. `failure_modes.add_task`
+takes the same fields. A study's decision (one on no position) holds a plain
+interval.
+
 An `on_condition` or `failure_finding` task says what's done when the check
 finds something: `decision.on_found` ("Replace the bearing within 2 weeks"), or
 a member's `on_found` in `decision.outcomes`. Left out of a `decide`, it is
