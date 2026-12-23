@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { countIsOld, countedText } from "../sparesYear.js";
+import { formatCount } from "../format.js";
 import { workspaceToday } from "../workspaceDate.js";
 import { Link, useParams } from "react-router-dom";
 import LoadFailed from "../components/LoadFailed.jsx";
@@ -11,7 +12,9 @@ import { ShowMe } from "../components/SectionPage.jsx";
 import {
   ComponentModal, LevelModal, PositionsFromStructureModal, RollupCard, StructureTree, WhereUsedCard, removeLine,
 } from "../components/MaintenanceStructure.jsx";
-import { positionsPlanSummary, qtyNumber, qtyText } from "../maintenanceStructure.js";
+import { formatCost } from "../money.js";
+import { levelText } from "../sparesPlan.js";
+import { holdWay, positionsPlanSummary, qtyNumber, qtyText } from "../maintenanceStructure.js";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import "./Maintenance.css";
 import { PageTitle } from "../components/usePageTitle.js";
@@ -45,6 +48,10 @@ export default function MaintenancePart() {
   if (!part || !structure || !used) return <div className="app"><Loading card /></div>;
 
   const lines = structure.tree.children || [];
+  // As the stock levels do: a repairable part without a turnaround is still stocked over its lead time.
+  const stockedOnTurnaround = part.repairable && part.turnaround_days != null;
+  const hold = holdWay(part, used);
+  const days = (n) => `${qtyNumber(n)} day${Number(n) === 1 ? "" : "s"}`;
   const remove = async (line) => {
     if (!(await confirm({ title: "Remove from the structure?", body: `${line.node.part_number} comes out of this structure${line.node.qty != null ? ` (all ${qtyText(line.node.qty)})` : ""}. The part stays in the catalogue.`, confirmLabel: "Remove line" }))) return;
     setError(null);
@@ -76,7 +83,7 @@ export default function MaintenancePart() {
           <dt>Indenture level</dt><dd>{part.level || <span className="text-muted">none</span>}</dd>
           {(part.manufacturer_entry?.name || part.manufacturer) && <><dt>Manufacturer</dt><dd>{part.manufacturer_entry?.name || part.manufacturer}</dd></>}
           {part.item_class && <><dt>Item class</dt><dd>{part.item_class.name}</dd></>}
-          <dt>Unit</dt><dd>{part.unit}{part.unit_cost != null && <span className="text-muted"> · {part.unit_cost} each</span>}</dd>
+          <dt>Unit</dt><dd>{part.unit}{part.unit_cost != null && <span className="text-muted"> · {formatCost(part.unit_cost, undefined, { sig: 15 })} each</span>}</dd>
           <dt>On hand</dt><dd>{qtyNumber(part.on_hand)}{part.stock.length > 0 && (
             <span className="text-muted"> · {part.stock.map((s) => `${s.location.name}: ${qtyNumber(s.quantity)}`).join(", ")}</span>)}
             {(part.on_hand > 0 || part.counted_on) && (
@@ -86,11 +93,21 @@ export default function MaintenancePart() {
               parts lists and search say it. */}
           {part.critical_text && <><dt>Critical spare</dt>
             <dd className={part.critical_short ? "maint-overdue" : undefined}>{part.critical_text.replace(/^Critical spare · /, "")}</dd></>}
-          {/* What its stock levels rest on; a lead time left out is assumed there, so it's said here. */}
-          <dt>Lead time</dt><dd>{part.lead_time_days != null ? `${qtyNumber(part.lead_time_days)} days`
-            : <span className="text-muted">not set · stock levels assume 30 days</span>}
-            {part.repairable && <span className="text-muted"> · repairable{part.turnaround_days != null ? `, back in ${qtyNumber(part.turnaround_days)} days` : ""}</span>}</dd>
-          <dt>Items of it</dt><dd>{part.items}</dd>
+          {/* What its stock levels rest on: a repairable part's turnaround, else its lead time (assumed when
+              left out, so it's said here, where Parts and stock works the levels out). A repairable part's lead time isn't used: only one that was given shows. */}
+          {part.repairable && <><dt>Repair turnaround</dt><dd>{part.turnaround_days != null
+            ? <>{days(part.turnaround_days)}<span className="text-muted"> · failed ones are repaired and come back</span></>
+            : <span className="text-muted">not set</span>}</dd></>}
+          {(!stockedOnTurnaround || part.lead_time_days != null) && <><dt>Lead time</dt><dd>
+            {part.lead_time_days != null ? days(part.lead_time_days) : <span className="text-muted">not set{partsShown() && " · stock levels assume 30 days"}</span>}
+            {partsShown() && stockedOnTurnaround && <span className="text-muted"> · stock levels use the repair turnaround</span>}</dd></>}
+          {part.service_level != null && <><dt>Service level</dt><dd>{levelText(part.service_level)}</dd></>}
+          {/* The settings are here and the quantity isn't: said, with where it's worked out. */}
+          {hold && <><dt>Stock to hold</dt><dd><span className="text-muted">{hold.text}</span>{" "}
+            {hold.links.map((l, i) => <span key={l.to + l.label}>{i > 0 && " · "}<Link to={l.to}>{l.label}</Link></span>)}</dd></>}
+          {/* The same items as the list under Where used: linked to the part, or with its part number typed in. */}
+          <dt>Items of it</dt><dd>{formatCount(used.counts.items)}{used.counts.items > part.items && (
+            <span className="text-muted"> · {formatCount(used.counts.items - part.items)} with the part number typed in, not linked</span>)}</dd>
           {part.superseded_by && <><dt>Superseded by</dt><dd><Link to={`/asset-register/parts/${part.superseded_by.id}`}>{part.superseded_by.part_number}</Link></dd></>}
           {part.notes && <><dt>Notes</dt><dd>{part.notes}</dd></>}
         </dl>

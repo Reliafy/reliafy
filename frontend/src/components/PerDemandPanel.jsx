@@ -6,6 +6,7 @@ import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { Select, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
+import Button from "./ui/Button.jsx";
 
 import { demandPct, successRunReliability } from "../perDemand.js";
 import Card from "./ui/Card.jsx";
@@ -17,8 +18,8 @@ const pct = demandPct;
 // batches of demands (sites, lots of different sizes, test campaigns) pooled
 // into one failure probability with exact bounds (#233) -- entered here or
 // read from a dataset with one row per batch. Rendered as a page panel; calls
-// onCreated with the saved model. `initial`: { demands, failures } to start from.
-export default function PerDemandPanel({ onCreated, onBack, initial = null }) {
+// onCreated with the saved model. `initial`: { demands, failures } to start from; `onCounts`: opens a rate per hour instead.
+export default function PerDemandPanel({ onCreated, onBack, initial = null, onCounts = null }) {
   const [name, setName] = useState("");
   const [source, setSource] = useState("enter"); // "enter" | "dataset"
   const [rows, setRows] = useState([{ label: "", demands: String(initial?.demands ?? ""), failures: String(initial?.failures ?? "") }]);
@@ -93,6 +94,8 @@ export default function PerDemandPanel({ onCreated, onBack, initial = null }) {
         batch (sites, lots, test campaigns), which are pooled into one chance
         per check or demand. Bounds are <b>exact</b> at your confidence; with{" "}
         <b>zero failures</b> the lower bound is the success-run demonstration.
+        {onCounts && <> For a failure rate per hour from tests a set time apart,{" "}
+          <Button variant="link" size="sm" onClick={onCounts}>count failures in a running time</Button> instead.</>}
       </p>
 
       <Field label="Model name">
@@ -148,7 +151,7 @@ export default function PerDemandPanel({ onCreated, onBack, initial = null }) {
           </Field>
           {columns.length > 0 && (
             <div className="row" style={{ gap: "0.6rem", marginTop: "0.6rem", flexWrap: "wrap" }}>
-              {[["demands", "Demands column"], ["failures", "Failures column"], ["batch", "Batch name", true]].map(
+              {[["demands", "Checks or demands column"], ["failures", "Failures or findings column"], ["batch", "Batch name", true]].map(
                 ([key, label, optional]) => (
                   <div key={key} style={{ flex: "1 1 160px" }}>
                     <Field label={label} optional={!!optional}>
@@ -165,18 +168,19 @@ export default function PerDemandPanel({ onCreated, onBack, initial = null }) {
       )}
 
       <div className="mt-3">
-        <PercentField label="Confidence" value={conf} onChange={setConf} check={confCheck} />
+        <PercentField label="Confidence" value={conf} onChange={setConf} check={confCheck}
+                      hint="For both bounds given: the two-sided range and the one-sided bound." />
       </div>
 
       {entered && (rLower != null ? (
         <p className="text-muted mb-0">
-          Success run — {N} demand{N === 1 ? "" : "s"}, zero failures: reliability{" "}
+          Success run — {N} check{N === 1 ? "" : "s"} or demand{N === 1 ? "" : "s"}, zero failures: reliability{" "}
           <b>{successRunReliability(rLower, nc)}</b>.
         </p>
       ) : (
         <p className="text-muted mb-0">
-          {rows.length > 1 ? <>Pooled: {F} failure{F === 1 ? "" : "s"} in {N} demands — </> : null}
-          failure probability per demand <b>{pct(F / N)}</b>. Exact {confValid ? `${nc}%` : ""} bounds
+          {rows.length > 1 ? <>Pooled: {F} in {N} checks or demands — </> : null}
+          chance of a failure or finding per check or demand <b>{pct(F / N)}</b>. Exact {confValid ? `${nc}%` : ""} bounds
           come with the model.
         </p>
       ))}

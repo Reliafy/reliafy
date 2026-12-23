@@ -42,12 +42,13 @@ import Field from "./ui/Field.jsx";
 //                      the tree"; only the RBD's own settings for it are edited here
 //   onTreeLink(e, path)  a link to the tree was followed (the Explorer's pane asks first when unsaved)
 //   onTestEvery(n)     give every block a proof test at this interval (a safety function's plan; null: not one)
+//   onChooseAges()     open the Design tab, which chooses a replacement age from what the job takes and costs
 //   onExpand()         expand the diagram's sub-system blocks into their own blocks (a promise of the
 //                      notes to show): a repairable diagram can't take sub-systems, and the tasks on
 //                      the positions inside them reach the plan only as blocks of their own
 export default function RbdMaintenancePlan({ nodes, unit = "", crews = false, groupNames = [], selected = [],
                                              onChange, onShowAll, onCrewsAndGroups, onClose, tree = null,
-                                             onTreeLink = null, onExpand = null, onTestEvery = null }) {
+                                             onTreeLink = null, onExpand = null, onTestEvery = null, onChooseAges = null }) {
   const all = planRows(nodes);
   // Every block at first (a block picked on the canvas no longer hides the rest); "Show only the
   // selected" narrows it when asked.
@@ -178,7 +179,7 @@ export default function RbdMaintenancePlan({ nodes, unit = "", crews = false, gr
             ) : (
               <PlanRow key={r.id} row={r} unit={unit} u={u} crews={cols.includes("crew")} listId={listId}
                        open={!!open[r.id]} onToggle={() => setOpen((o) => ({ ...o, [r.id]: !o[r.id] }))}
-                       onChange={(data) => onChange(r.id, data)} />
+                       onChange={(data) => onChange(r.id, data)} onChooseAges={onChooseAges} />
             )))}
           </table>
           <datalist id={listId}>{groupNames.map((g) => <option value={g} key={g} />)}</datalist>
@@ -196,7 +197,7 @@ export default function RbdMaintenancePlan({ nodes, unit = "", crews = false, gr
 }
 
 // One block: its row, then (when open) its task's extra settings, then what's left to set.
-function PlanRow({ row, unit, u, crews, listId, open, onToggle, onChange }) {
+function PlanRow({ row, unit, u, crews, listId, open, onToggle, onChange, onChooseAges }) {
   const { task } = row;
   const data = withTaskBasis(row.data);
   const s = schedule(data) || {};
@@ -308,7 +309,14 @@ function PlanRow({ row, unit, u, crews, listId, open, onToggle, onChange }) {
       )}
       {problems.length > 0 && (
         <tr className="rbd-plan-problem">
-          <td colSpan={span} role="status"><span className="rbd-plan-pin">{problems.join(" ")}</span></td>
+          <td colSpan={span} role="status">
+            <span className="rbd-plan-pin">
+              {problems.join(" ")}
+              {task === "age" && s.interval == null && onChooseAges && (
+                <> No age in mind? <button type="button" className="link" onClick={onChooseAges}>Choose the cheapest age on the Design tab</button></>
+              )}
+            </span>
+          </td>
         </tr>
       )}
     </tbody>

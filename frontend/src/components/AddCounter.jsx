@@ -23,6 +23,9 @@ import { formatDecimals } from "../format.js";
 //
 //   position  {id, name, kind?: "loc"};  rows: the tree's rows (for what's below);  today (YYYY-MM-DD)
 //   onDone(text, point), onCancel()
+//   startOn   the unit to start on, when what asks for the counter says it (a task by hours)
+//   inForm    it's inside another form (a task's): drawn as a group, so its button and Enter add the
+//             counter and never send the form round it
 
 function below(rows, key) {
   const out = [];
@@ -36,9 +39,9 @@ function below(rows, key) {
   return out;
 }
 
-export default function AddCounter({ position, rows, today = "", onDone, onCancel }) {
+export default function AddCounter({ position, rows = null, today = "", onDone, onCancel, startOn = null, inForm = false }) {
   // Starts on the unit the lives here are in (startUnit), once they're read; hours until then.
-  const [picked, setUnit] = useState(null);
+  const [picked, setUnit] = useState(startOn);
   const [value, setValue] = useState("");
   // Today by default, written as every date on the page is ("2 Dec 2026", as Replace… shows its day),
   // never a blank "dd/mm/yyyy" box beside a filled one.
@@ -50,6 +53,7 @@ export default function AddCounter({ position, rows, today = "", onDone, onCance
   // What's at and below: each life model's unit and the counters there, for the "It ages" line.
   const [known, setKnown] = useState(null);
   useEffect(() => {
+    if (!rows) return undefined; // no tree to read it from: the line is left out
     let alive = true;
     const ids = below(rows, position.id);
     Promise.all([listPositionModels(null, { within: position.id }),
@@ -78,7 +82,7 @@ export default function AddCounter({ position, rows, today = "", onDone, onCance
     if (!value.trim()) setTimeout(() => numberBox.current?.focus(), 0);
   };
   const submit = async (e) => {
-    e.preventDefault();
+    e?.preventDefault?.();
     if (!ready || busy) return;
     setBusy(true);
     setError(null);
@@ -93,10 +97,19 @@ export default function AddCounter({ position, rows, today = "", onDone, onCance
     }
   };
   const shown = useBringIntoView();
+  const Form = inForm ? "div" : "form";
+  const sends = inForm ? {
+    role: "group",
+    onKeyDown: (e) => {
+      if (e.key !== "Enter" || e.target.tagName !== "INPUT") return;
+      e.stopPropagation();
+      submit(e);
+    },
+  } : { onSubmit: submit };
   return (
     <div ref={shown}>
     <Section title={`Add a counter to ${position.name}`}>
-      <form className="td-fit-form stack gap-3" onSubmit={submit} aria-label={`Add a counter at ${position.name}`}>
+      <Form className="td-fit-form stack gap-3" {...sends} aria-label={`Add a counter at ${position.name}`}>
         <p className="text-muted sm m-0">
           Something that counts use: an hour meter, landings, starts. Parts here and below with a life in its unit are
           aged on it.
@@ -112,14 +125,14 @@ export default function AddCounter({ position, rows, today = "", onDone, onCance
         <Field label="Name" optional help={`Blank: ${counterName(unit)}.`}>
           <TextInput value={name} maxLength={120} placeholder={counterName(unit)} onChange={(e) => setName(e.target.value)} disabled={busy} />
         </Field>
-        <p className="text-muted sm m-0" aria-live="polite">{aged ? agesLine(aged, unit, position.name) : "Checking what it ages…"}</p>
+        {rows && <p className="text-muted sm m-0" aria-live="polite">{aged ? agesLine(aged, unit, position.name) : "Checking what it ages…"}</p>}
         {left.length > 0 && <p className="text-muted sm m-0">{notAgedLine(left)}</p>}
         {error && <p className="field-error" role="alert">{error}</p>}
         <div className="actions items-stretch">
-          <button type="submit" className="sm" disabled={!ready || busy}>{busy ? "Saving…" : "Add counter"}</button>
+          <button type={inForm ? "button" : "submit"} className="sm" onClick={inForm ? submit : undefined} disabled={!ready || busy}>{busy ? "Saving…" : "Add counter"}</button>
           <button type="button" className="secondary sm" onClick={onCancel} disabled={busy}>Cancel</button>
         </div>
-      </form>
+      </Form>
     </Section>
     </div>
   );

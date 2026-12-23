@@ -66,7 +66,7 @@ for (const width of [1440, 400]) {
     await page.getByRole("button", { name: /^Calculate/ }).first().click();
     const parts = page.getByRole("region", { name: "Parts in series" });
     await expect(parts).toContainText("Parts in series at 1,000 hours");
-    for (const row of [/Inlet valve\s*1 of 1\s*90\.48%/, /Feed pumps\s*1 of 2\s*84\.52%/, /Sensor 1, Sensor 2, Sensor 3\s*2 of 3\s*91\.33%/, /all multiplied\)\s*69\.85%/]) {
+    for (const row of [/Inlet valve\s*1 of 1\s*—\s*90\.48%/, /Feed pumps\s*1 of 2\s*60\.65%\s*84\.52%/, /Sensor 1, Sensor 2, Sensor 3\s*2 of 3\s*81\.87%\s*91\.33%/, /all multiplied\)\s*69\.85%/]) {
       await expect(parts).toContainText(row);
     }
     expect(await sideways(page)).toBeLessThanOrEqual(0);
@@ -75,7 +75,7 @@ for (const width of [1440, 400]) {
     await page.getByRole("button", { name: "More actions" }).first().click();
     await expect(page.locator(".ovm-item:visible", { hasText: "Download as Python" })).toBeVisible();
     const png = await Promise.all([page.waitForEvent("download"), page.locator(".ovm-item:visible", { hasText: "Download picture (PNG)" }).click()]);
-    expect(png[0].suggestedFilename()).toMatch(/^tutorial-.*\.png$/);
+    expect(png[0].suggestedFilename()).toMatch(/^Tutorial .*\.png$/);
     await page.locator('.rbd-toolbar [aria-label="More"]').first().click();
     const svg = await saved(page, () => page.locator(".ovm-item:visible", { hasText: "Download picture (SVG)" }).click());
     for (const words of ["Inlet valve", "Feed pumps", "Sensor 1", "Sensor 2", "Sensor 3", "2oo3", ">In<", ">Out<", "times in hours"]) expect(svg).toContain(words);

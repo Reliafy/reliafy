@@ -15,13 +15,12 @@ import { unitInText } from "./unitText.js";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { formatDate } from "../dates.js";
 import { issueName } from "../reportIssues.js";
+import { sameAtAnyTime } from "../oneShot.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { RowMore } from "./LibRows.jsx";
 import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import Callout from "./ui/Callout.jsx";
-
-
 import Card from "./ui/Card.jsx";
 // Collections with a public read-only renderer at /p/:token.
 const PUBLIC_LINKABLE = new Set([
@@ -81,11 +80,23 @@ function PassphraseNote({ phrase, onDismiss }) {
   );
 }
 
-// What a model's own page shows besides the model: the data in its charts and its Data tab. Said before a link is made.
+// What of the data itself a page shows besides the result, said before a link is made: a result is easy to share
+// without thinking of the records under it. Each is what the page has (views/PublicArtifact.jsx).
 const DATA_SHOWN = {
-  models: "the failure times it was fitted to", recurrent_models: "the failure times it was fitted to",
-  alt_models: "the test results it was fitted to", degradation_models: "the readings it was fitted to",
+  models: "the failure times it was fitted to (for a condition and life model, each unit by name)",
+  recurrent_models: "each system by name with its failures",
+  alt_models: "the test results it was fitted to",
+  degradation_models: "each item by name with its readings",
+  datasets: "the data's own rows (up to the first 1,000)",
+  fleets: "each item by name with its use so far",
+  reports: "the data behind its items (a life model's failure times, a dataset's rows, a forecast's items by name)",
 };
+
+// That, in the words about a link: "the failure times it was fitted to and ". An issue shows what its report does.
+export function SharedData({ collection }) {
+  if (!DATA_SHOWN[collection]) return null;
+  return <><span data-testid="share-page-data">{DATA_SHOWN[collection]}</span> and </>;
+}
 
 // One existing public link: its URL, label, expiry and password state, with
 // copy, password changes and revoke. ``of``: what it opens, where that isn't the item alone ("Live report", "Issue 2").
@@ -140,8 +151,9 @@ function DiagramTime({ rbdId, saveRef }) {
   useEffect(() => {
     let live = true;
     Promise.all([getRbd(rbdId), getRbdCalc(rbdId)]).then(([rbd, kept]) => {
-      if (!live) return;
-      setFound({ graph: rbd.graph || {}, kept });
+      const graph = rbd.graph || {};
+      if (!live || (!graph.repairable && sameAtAnyTime(graph.nodes))) return; // one figure, whatever the time
+      setFound({ graph, kept });
       setTyped(kept.evaluate_at ? String(kept.evaluate_at) : "");
     }).catch(() => {});
     return () => { live = false; };
@@ -271,9 +283,9 @@ export function PublicLinks({ collection, artifactId, onError, onReport = null, 
       <label className="field-label">Public links</label>
       <p className="text-muted" style={{ margin: "0.2rem 0 0.5rem" }}>
         {about || <>
-        Anyone with a link can view it, no account needed, and can't change it. It shows {DATA_SHOWN[collection] ? `${DATA_SHOWN[collection]} and ` : ""}the
-        analyses it relies on too, always as they are now: your later changes appear on it. You can revoke a link at any
-        time.</>}
+        Anyone with a link can view it, no account needed, and can't change it. It shows{" "}
+        <SharedData collection={collection} />the analyses it relies on too, always as they
+        are now: your later changes appear on it. You can revoke a link at any time.</>}
       </p>
       {below}
       {collection === "rbds" && <DiagramTime rbdId={artifactId} saveRef={saveTime} />}
@@ -459,7 +471,8 @@ export function IssueShareDialog({ issue, onClose }) {
       {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
       <PublicLinks collection="report_issues" artifactId={issue.id} onError={setError} openable of={name} about={<>
         These links open issue {issue.number}, as it was on {formatDate(issue.date)}: later changes to the report don't appear on it. Anyone with a
-        link can view it, no account needed, and can't change it. You can revoke a link at any time, and deleting the issue ends them all.</>} />
+        link can view it, no account needed, and can't change it. It shows <SharedData collection="reports" />the analyses it relies
+        on too, as they were then. You can revoke a link at any time, and deleting the issue ends them all.</>} />
     </Modal>
   );
 }

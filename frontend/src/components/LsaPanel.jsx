@@ -25,6 +25,7 @@ import {
   renameRow, rollupLines, labourYear, labourYearText, searchTasks, sortParam, sortTasks, tickAll, tickState, toggleRow, visitRuleText, nthVisitsText,
   MAINTENANCE_COLUMNS, costFoot, costWhere, maintenanceOrder, money, tasksHere,
 } from "../lsaTab.js";
+import { costCellText } from "../taskCosts.js";
 import { saveText } from "../sparesPlan.js";
 import { exportFilename } from "../rcmImport.js";
 import LsaTask from "./LsaTask.jsx";
@@ -340,7 +341,7 @@ export function AddPackageDialog({ scope, where, tasks = [], onClose, onDone, Fr
         {!fixed && !hours && <p className="field-help">Counted from the last visit: each visit is the interval after the one before closes.</p>}
       </fieldset>
       <div className="pk-dialog-row">
-        <Field label="Trade (optional)" text={trade}><TextInput value={trade} maxLength={200} onChange={(e) => setTrade(e.target.value)} placeholder="e.g. Fitter" /></Field>
+        <Field label="Trade (optional)" text={trade}><TextInput value={trade} maxLength={200} onChange={(e) => setTrade(e.target.value)} placeholder="e.g. Welder" /></Field>
         <Field label="On time up to">
           <QuantityInput label="On time up to" min="0" step="1" inputMode="numeric" value={tolerance} onChange={setTolerance} suffix="days after" chars={4} />
         </Field>
@@ -682,10 +683,9 @@ function TaskCell({ t, col, onPackage, onTask, maint = false }) {
   if (col === "cost") {
     const c = t.cost;
     if (c?.amount == null) return <span className="rw-blank" title={costWhere(c)}>Not set</span>;
-    const partial = c.source === "lsa" && !c.lsa?.complete;
     return (
       <span className="rw-txt pk-num" title={`${money(c.amount)} each time. ${costWhere(c)}`}>
-        {money(c.amount)}{partial ? <span className="rw-sum text-muted xs" aria-label="partial"> *</span> : null}
+        {costCellText(c, money)}
       </span>
     );
   }

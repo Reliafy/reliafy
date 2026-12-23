@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import RedundancyAsk from "../components/RedundancyAsk.jsx";
 import { arrangementsFrom, askProblem } from "../redundancyAsk.js";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import LoadFailed from "../components/LoadFailed.jsx";
 import {
   addFailureMode,
@@ -339,8 +339,8 @@ function FitModal({ positionId, position = null, onClose, onDone }) {
       <Field label="Item name" help="What the item is, as you'd call it: its make and model or part name. Its serial goes in the next box.">
         <TextInput autoFocus value={name} placeholder="e.g. Cummins QSK19 engine" onChange={(e) => setName(e.target.value)} />
       </Field>
-      <Field label="Serial number (optional)" help="The number on this one unit, such as ENG-1123: it tells this unit apart from others of the same kind.">
-        <TextInput value={serial} placeholder="e.g. ENG-1123" onChange={(e) => setSerial(e.target.value)} />
+      <Field label="Serial number (optional)" help="The number on this one unit, such as GBX-2087: it tells this unit apart from others of the same kind.">
+        <TextInput value={serial} placeholder="e.g. GBX-2087" onChange={(e) => setSerial(e.target.value)} />
       </Field>
       <Field label="Part or model number (optional)"><TextInput value={partNumber} onChange={(e) => setPartNumber(e.target.value)} /></Field>
       <Field label="Manufacturer (optional)"><TextInput value={manufacturer} onChange={(e) => setManufacturer(e.target.value)} /></Field>
@@ -569,6 +569,9 @@ function PartsListCard({ p, onChanged }) {
   const navigate = useNavigate();
   const [modal, setModal] = useState(null); // {} to add, or the entry to change
   const [error, setError] = useState(null);
+  // A link to the parts (#parts, from a class's Spares tab) opens the page at them.
+  const { hash } = useLocation();
+  useEffect(() => { if (hash === "#parts") document.getElementById("parts")?.scrollIntoView({ block: "center" }); }, [hash]);
   const list = p.parts_list || [];
   const confirm = useConfirm();
   const remove = async (entry) => {
@@ -577,7 +580,7 @@ function PartsListCard({ p, onChanged }) {
     try { await removePositionPart(entry.id); onChanged(); } catch (e) { setError(e.message); }
   };
   return (
-    <Panel.Section title="Parts" headingLevel={2} page aside={<><ShowMe help={{ guide: "superseded-and-obsolete-parts" }} asHelp />
+    <Panel.Section id="parts" title="Parts" headingLevel={2} page aside={<><ShowMe help={{ guide: "superseded-and-obsolete-parts" }} asHelp />
         <button className="secondary" onClick={() => setModal({})}><PlusIcon /> Add part</button></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       {list.length === 0 ? (
@@ -816,8 +819,9 @@ function Sparkline({ point }) {
 // Measurement points: counters (use: hours, cycles) and condition (vibration,
 // temperature), read by hand or fed automatically.
 // What's measured on a position or an item (target: {kind, id}), with its latest
-// readings: counters for tasks by use, condition with alarm limits.
-export function MeasurementsCard({ measurements, target, onChanged }) {
+// readings: counters for tasks by use, condition with alarm limits. `tree`: the address of the tree the item is
+// at the top of, whose parts can have meters of their own.
+export function MeasurementsCard({ measurements, target, tree = null, onChanged }) {
   const workOrders = useWorkManagementOn();
   const [modal, setModal] = useState(null);
   return (
@@ -829,7 +833,8 @@ export function MeasurementsCard({ measurements, target, onChanged }) {
         </div></>}>
       {measurements.length === 0 ? (
         <p className="text-muted">
-          Nothing measured. Add a counter (running hours, landings, cycles): it gives the parts here and
+          {tree ? <>Nothing measured on the item itself; its parts&apos; meters are on <Link to={tree}>its tree</Link>. </> : "Nothing measured. "}
+          Add a counter (running hours, landings, cycles): it gives the parts here and
           below their ages, and times tasks that go by use. Or add a measurement (vibration, temperature)
           with alarm limits. Either can be read by hand or fed automatically (Home Assistant, a PLC)
           through the ingest API.
@@ -923,7 +928,7 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
           <option value="setting">Setting (output %, hours a day, a setpoint)</option>
         </Select>
       </Field>
-      <Field label="Name" text={f.name} optional={counter} help={counter ? `Blank: ${counterName(unit) || "named for what it counts"}.` : null}><TextInput value={f.name} placeholder={counter ? "e.g. Hour meter" : setting ? "e.g. Chlorinator output" : "e.g. Vibration"} onChange={set("name")} /></Field>
+      <Field label="Name" text={f.name} optional={counter} help={counter ? `Blank: ${counterName(unit) || "named for what it counts"}.` : null}><TextInput value={f.name} placeholder={counter ? "e.g. Engine hours" : setting ? "e.g. Heater setting" : "e.g. Vibration"} onChange={set("name")} /></Field>
       {counter ? (
         <>
           <Field label="Counts"><Select value={unit} onChange={set("unit")}>

@@ -205,6 +205,8 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
                 "label": labels.get(nid, nid),
                 "type": node_types.get(nid),
                 "sf": _clean(node_sf),
+                # Set as working or failed on the diagram: its model isn't what's drawn.
+                **({"pinned": "working" if nid in working_nodes else "failed"} if nid in pins[0] | pins[1] else {}),
                 # A condition-based block runs from its unit's age now.
                 **({"joint_age": float(reliabilities[nid].age)} if _is_joint_node(reliabilities.get(nid)) else {}),
             }

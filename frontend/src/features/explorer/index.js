@@ -45,6 +45,7 @@ export { treeChanges } from "./treeChanges.js";
 export { useExplorerStatus } from "./status.jsx";
 export { buildColumns, useExplorerTable } from "./table.jsx";
 export { buildOperationsTable } from "./operations.jsx";
+export { buildExports } from "./exports.js";
 export { buildHead } from "./head.jsx";
 export { buildSummary } from "./summary.jsx";
 export { buildPaneSide } from "./paneSide.jsx";

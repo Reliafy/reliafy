@@ -34,7 +34,15 @@ test("calculate a sample RBD", async ({ page, problems }) => {
   await page.getByRole("tab", { name: "Calculator" }).click();
   await page.locator('[data-wt="rbd-calculate"]').click();
   const panel = page.locator(".rbd-calc-panel").first();
-  await expect(panel.getByText("Minimal cut sets")).toBeVisible({ timeout: 30_000 });
+  // The tables under the answer are folded, each with its own answer on the line, and stay as left.
+  const sets = panel.getByRole("button", { name: /Path sets and cut sets/ });
+  await expect(sets).toContainText("2 path sets, 2 cut sets · Single point of failure: PLC controller", { timeout: 30_000 });
+  await expect(panel.getByRole("button", { name: /Importance at/ })).toContainText("Most to gain: PLC controller");
+  await expect(panel.locator(".rbd-importance table")).toHaveCount(0);
+  await sets.click();
+  await expect(panel.getByText("Minimal cut sets")).toBeVisible();
+  await page.locator('[data-wt="rbd-calculate"]').click();
+  await expect(panel.getByText("Minimal cut sets")).toBeVisible();
   await expect(panel.getByText(/MTTF/).first()).toBeVisible();
   await expectHealthy(page, problems, { label: "calculated RBD", chart: true });
 });
@@ -82,10 +90,13 @@ test("import a line of standby groups: the repair times given are kept, and the 
   await expect(note).toContainText("not every block has a repair time (missing: “Gearboxes”). The times given are kept");
   const pumps = page.locator(".react-flow__node").filter({ hasText: "Pumps" });
   // The counts are what's changed from run to run: they aren't cut off by the block's width.
-  await expect(pumps).toContainText("4 running + 3 cold spares");
+  await expect(pumps).toContainText("4 running + 3 spares");
   await page.getByRole("button", { name: /Non-repairable/ }).click();
   await page.getByRole("radio", { name: "Repairable", exact: true }).click();
   await expect(pumps).toContainText("MTTR 720 h");
+  // With its repair line too, the box grows: no line of any group is squeezed, or cut at the end.
+  await expect.poll(() => page.locator(".rbd-standby").locator(".rbd-block-sub, .rbd-block-model").evaluateAll((lines) => lines
+    .filter((el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth).map((el) => el.textContent))).toEqual([]);
   await expect(page.locator(".react-flow__node").filter({ hasText: "Gearboxes" })).toContainText("No repair time");
   await expect(note).toContainText("Imported from Excel");
   await expect(note).not.toContainText("Imported as non-repairable");
@@ -773,6 +784,7 @@ test("a new diagram: figures as quoted, Save from the leaving question, the weak
   await page.getByRole("tab", { name: "Calculator" }).click();
   await page.getByRole("spinbutton", { name: /^Running time/ }).first().fill("8760");
   await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  await page.locator(".rbd-importance .fold-head").click();
   await expect(page.locator(".rbd-importance tbody tr").first()).toContainText("Weak");
   await page.getByRole("link", { name: "Home" }).first().click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Save…" }).click();
@@ -848,6 +860,56 @@ test("targets for a diagram with no block data", async ({ page, problems }) => {
   await expectHealthy(page, problems, { label: "targets with no block data" });
 });
 
+// A bought-in block held at what it is, the rest with no life yet: the others share the target equally, on
+// the diagram too, and a target the held block puts out of reach says which block and at what.
+test("a target shared among the blocks that aren't held", async ({ page, request, problems }) => {
+  const at = (i) => ({ x: 200 + 220 * i, y: 80 });
+  const ids = ["input", "c", "p", "v", "output"];
+  const saved = await postOk(request, "/api/rbds", {
+    name: `Bought-in controller ${Date.now()}`,
+    graph: {
+      unit: "Hours",
+      nodes: [{ id: "input", type: "input", position: { x: 0, y: 100 }, data: {} }, { id: "output", type: "output", position: at(3), data: {} },
+        { id: "c", type: "component", position: at(0), data: { label: "Controller", model: { kind: "per_demand", source: "params", reliability: 0.98 } } },
+        { id: "p", type: "component", position: at(1), data: { label: "Pump" } }, { id: "v", type: "component", position: at(2), data: { label: "Valve" } }],
+      edges: ids.slice(1).map((id, i) => ({ id: `e${i}`, source: ids[i], target: id })),
+    },
+  });
+  await open(page, `/systems/b/${saved.id}`);
+  // One click outlines a block and says how to open it; the menu that adds one beside it stays on the screen.
+  await page.locator(".react-flow__node-component", { hasText: "Controller" }).click();
+  await expect(page.getByText("Double-click Controller to open it · right-click for more")).toBeVisible();
+  await page.getByRole("button", { name: "Add block" }).click();
+  const last = page.locator(".rbd-add-menu .ovm-item").last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+  await page.getByRole("tab", { name: "Targets" }).click();
+  const targets = page.locator(".rbd-targets");
+  await targets.getByLabel("Target reliability").fill("95");
+  await targets.getByRole("button", { name: /Settings for each block/ }).click();
+  await expect(targets.getByLabel("Fix Pump")).toBeDisabled();
+  await targets.getByLabel("Fix Controller").check();
+  await targets.getByRole("button", { name: "Allocate" }).click();
+  // √(0.95 / 0.98) = 98.46%, shown as 98.5%
+  await expect(targets.locator(".rbd-targets-result tbody tr", { hasText: "Valve" })).toContainText("98.5%");
+  await expect(targets.locator(".rbd-targets-diagram")).toContainText("fixed at 98.0%");
+  await expect(targets.locator(".rbd-targets-diagram")).toContainText("needs 98.5%");
+  await expect(targets).toContainText("the target is met when every block meets its own figure");
+  // Too wide to read whole on a phone: it opens at its start and says there's more.
+  await expect(targets.getByText("Drag the drawing to see the rest")).toHaveCount(0);
+  await page.setViewportSize({ width: 400, height: 800 });
+  await targets.getByLabel("Target reliability").fill("94");
+  await targets.getByRole("button", { name: "Allocate" }).click();
+  await expect(targets.getByText("Drag the drawing to see the rest")).toBeVisible();
+  await targets.getByLabel("Target reliability").fill("99");
+  await targets.getByRole("button", { name: "Allocate" }).click();
+  await expect(targets).toContainText("Controller is fixed at 98.0%, and the system can't be better than that.");
+  // The refusal is the answer (a 422): the browser logs it.
+  problems.splice(0, problems.length, ...problems.filter((x) => !/status of 422 .*\/rbds\/allocate/.test(x)));
+  await expectHealthy(page, problems, { label: "a target with a block held" });
+});
+
 // One-shot blocks alone: no running time is asked for or shown, and a design's target
 // is a percentage. Changing the target takes the old answer, and its Apply, away.
 test("a diagram of one-shot blocks: no time asked, a target typed as 98", async ({ page, problems }) => {
@@ -867,6 +929,8 @@ test("a diagram of one-shot blocks: no time asked, a target typed as 98", async 
   await expect(calculator).toContainText("85.5%");
   await expect(calculator).not.toContainText("No mean life");
   await expect(calculator).toContainText("each one’s reliability, MTTF and B-lives"); // it named 0.15 hours, a time nobody typed
+  await calculator.getByRole("button", { name: "Set one on the Targets tab" }).click();
+  await expect(page.getByRole("tab", { name: "Targets" })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("tab", { name: "Design" }).click();
   const design = page.locator(".rbd-design");
   await expect(design.getByLabel(/^Mission time/)).toHaveCount(0);
@@ -882,7 +946,7 @@ test("a diagram of one-shot blocks: no time asked, a target typed as 98", async 
   await page.getByRole("tab", { name: "Fault tree" }).click();
   const tree = page.locator(".rbd-fault-tree");
   await expect(tree).toContainText("Added up, the cut sets come to 0.15; the top event is 0.145.");
-  for (const [button, file] of [[/fault tree as PNG$/, /fault-tree\.png$/], [/fault tree as SVG$/, /fault-tree\.svg$/], [/cut sets as CSV$/, /cut sets\.csv$/]]) {
+  for (const [button, file] of [[/fault tree as PNG$/, /fault tree\.png$/], [/fault tree as SVG$/, /fault tree\.svg$/], [/cut sets as CSV$/, /cut sets\.csv$/]]) {
     const [saved] = await Promise.all([page.waitForEvent("download"), tree.getByRole("button", { name: button }).click()]);
     expect(saved.suggestedFilename()).toMatch(file);
   }
@@ -1033,4 +1097,27 @@ test("a block says where its figures came from", async ({ page, request, problem
   } finally {
     await request.delete(`/api/rbds/${id}`);
   }
+});
+
+// The outage timeline's numbers: when each outage started and ended and how long it was, in the diagram's
+// unit (they were the drawn bars' milliseconds, with no dates).
+test("the outage timeline's table gives each outage's start, end and hours", async ({ page, request, problems }) => {
+  const graph = { repairable: true, unit: "Hours", nodes: [{ id: "input", type: "input", position: { x: 0, y: 0 }, data: {} },
+    { id: "p", type: "component", position: { x: 200, y: 0 }, data: { label: "Pump" } },
+    { id: "output", type: "output", position: { x: 400, y: 0 }, data: {} }],
+  edges: [{ id: "a", source: "input", target: "p" }, { id: "b", source: "p", target: "output" }] };
+  const { id } = await (await request.post("/api/rbds", { data: { name: "Smoke outage table", graph } })).json();
+  const csv = "asset,start,end\nPump,2026-02-03 08:00,2026-02-05 14:00\nPump,2026-03-10 00:00,2026-03-10 06:30\n";
+  const saved = await request.post(`/api/rbds/${id}/outage-logs`, { data: { csv, name: "Outages", window_start: "2026-01-01", window_end: "2026-04-01" } });
+  expect(saved.ok(), await saved.text()).toBeTruthy();
+  await open(page, `/systems/b/${id}`);
+  await page.getByRole("tab", { name: "Outage history" }).click();
+  await page.getByRole("button", { name: /^Show .* as a table$/ }).first().click();
+  // Under the system's own ups and downs, which are drawn first.
+  const table = page.getByRole("dialog").locator("table", { has: page.getByRole("columnheader", { name: "Block" }) });
+  await expect(table.getByRole("columnheader")).toHaveText(["Block", "Start", "End", "Down (hours)"]);
+  await expect(table.getByRole("row").nth(1)).toContainText(/Pump.*3 Feb 2026, 08:00.*5 Feb 2026, 14:00.*54/);
+  await expect(table.getByRole("row").nth(2)).toContainText(/10 Mar 2026.*10 Mar 2026, 06:30.*6\.5/);
+  await expectHealthy(page, problems, { label: "outage timeline table" });
+  await request.delete(`/api/rbds/${id}`);
 });

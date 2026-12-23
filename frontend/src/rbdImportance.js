@@ -6,7 +6,7 @@ import { formatNumber } from "./format.js";
 import { unitInText } from "./components/unitText.js";
 
 // A block's name from anywhere the result gives one; never its raw id.
-function blockLabel(result, id) {
+export function blockLabel(result, id) {
   const imp = result.importance?.[id];
   if (imp && typeof imp === "object" && imp.label) return imp.label;
   if (result.criticality?.[id]?.label) return result.criticality[id].label;

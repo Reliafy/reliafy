@@ -3,6 +3,7 @@ import Switch from "../components/ui/Switch.jsx";
 import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import { Link } from "react-router-dom";
 import { SectionHeader } from "../components/SectionPage.jsx";
+import { csvFileName } from "../csv.js";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import { getGraphDesign, getGraphSchema, getMaintenanceAccess } from "../api.js";
 import {
@@ -146,7 +147,7 @@ function DataModel({ header, live, design }) {
   };
   const exportPng = () => {
     const png = diagram.current?.png();
-    if (png) saveUrl(png, `data-model-${view}.png`, { append: true });
+    if (png) saveUrl(png, csvFileName("Data model", view, "png"), { append: true });
   };
 
   const fresh = hasLive ? live.schema?.freshness : null;

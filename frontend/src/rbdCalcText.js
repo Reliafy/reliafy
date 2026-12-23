@@ -170,6 +170,29 @@ export function importanceOrder(importance) {
   return ids.map((id, i) => [id, i]).sort((a, b) => (v(b[0]) - v(a[0]) || 0) || a[1] - b[1]).map(([id]) => id);
 }
 
+// The line for the folded importance table: the block with the most to gain, and how much. "" when no
+// block has any.
+export function mostToGain(importance, labels = {}) {
+  const gain = importance?.improvement_potential || {};
+  const [top] = importanceOrder(importance);
+  if (!top || !(gain[top] > 0)) return "";
+  const ties = Object.values(gain).filter((v) => Math.abs(v - gain[top]) <= 1e-9 * gain[top]).length;
+  const by = `+${formatNumber(gain[top], { sig: 3 })}`;
+  return ties > 1 ? `Most to gain: ${ties} blocks alike, ${by} each` : `Most to gain: ${labels[top] || top}, ${by}`;
+}
+
+// The line for the folded path and cut sets: how many of each, and the single points of failure (the
+// server's own list), at most ``most`` of them named.
+export function setsInShort(structure, most = 3) {
+  const many = (n, word) => `${formatCount(n)} ${word}${n === 1 ? "" : "s"}`;
+  const alone = Array.isArray(structure?.single_points) ? structure.single_points : [];
+  const named = alone.slice(0, most).join(", ") + (alone.length > most ? ` and ${formatCount(alone.length - most)} more` : "");
+  return [
+    many(structure?.n_min_path_sets ?? structure?.min_path_sets?.length ?? 0, "path set"),
+    structure?.cut_sets_complete === false ? `cut sets of up to ${structure.cut_sets_max_order} blocks` : many(structure?.min_cut_sets?.length ?? 0, "cut set"),
+  ].join(", ") + (alone.length ? ` · ${alone.length === 1 ? "Single point" : "Single points"} of failure: ${named}` : "");
+}
+
 // The importance table's heading: the time it's at, and why that time —
 // the "Running time" asked for, or (none typed) where the system
 // reliability falls to 90%. ``shared``: on a page with no Evaluate box (a shared link), so it isn't
@@ -340,11 +363,12 @@ export const REPAIRS_WHERE = "For a system that's mended, set A block that fails
 //               one, every life is labelled "with common cause" and the one without goes to Details
 //   timeChosen  false: ``t`` is a default nobody chose (a shared page): a Details row, not a key figure
 //   mttf, blife, band, designLife, counts, shot ({ low, blocks, level }) as on the result
+//   before      the answer the diagram had before its last change ({ label, value, hint? }), beside the answer
 // Returns { tiles: [{ key, label, value, hint? }], rows: [{ label, value }], figures: every key figure in
 // order, the ones past the tiles too }.
 export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 0, t = null, r = null, bound = null,
                                 ccf = null, mttf = null, blife = null, band = null, designLife = null,
-                                counts = null, shot = null, anyTime = false, timeChosen = true } = {}) {
+                                counts = null, shot = null, anyTime = false, timeChosen = true, before = null } = {}) {
   const u = unitInText(unit || "");
   const time = (v) => `${formatNumber(v, { sig: 4 })}${u ? ` ${u}` : ""}`;
   const level = band?.level;
@@ -366,6 +390,7 @@ export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 
     const both = relBound(bound) || (shot?.low != null ? relBound({ value: shot.low, level: shot.level }) : null);
     const tiles = [{ key: "answer", label: "Reliability", value: reliabilityPct(r), hint: both }];
     if (hasCcf) tiles[0].label += ", with common cause";
+    if (before) tiles.push({ key: "before", ...before });
     if (hasCcf) tiles.push({ key: "ccf-without", label: "Reliability, without common cause", value: reliabilityPct(ccf.reliability_without) });
     return { tiles, rows: [{ label: "Failure probability", value: formatChanceSig(1 - r) }] };
   }
@@ -374,6 +399,7 @@ export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 
     // time than this. (A first stoppage has its repairs in it.)
     cands.push({ key: "answer", label: `${chance} over ${a.over}${ccfAtT ? ", with common cause" : ""}`, value: reliabilityPct(r),
       hint: relBound(bound), basis: kind === "first_failure" ? null : NO_REPAIRS });
+    if (before) cands.push({ key: "before", ...before });
   }
   if (hasCcf) {
     if (!ccfAtT) cands.push({ key: "ccf-with", label: `${chance} over ${ccfOver}, with common cause`, value: reliabilityPct(ccf.reliability_with) });

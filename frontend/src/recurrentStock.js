@@ -22,12 +22,14 @@ export function meanRange(ci) {
 }
 
 // Two chances to enough digits that they read differently (0.0996 and 0.1004
-// are "9.96%" and "10.04%", not both "10%"); as riskText when they already differ.
-export function distinctRisks(a, b) {
+// are "9.96%" and "10.04%", not both "10%"); as riskText when they already differ. ``most``: the chance the
+// service level allows, which ``b`` is over and has to read as over (5.04% at 95%, not "5%").
+export function distinctRisks(a, b, most = null) {
   let ra = riskText(a);
   let rb = riskText(b);
   if (a == null || b == null || a === b) return [ra, rb];
-  for (let sig = 3; ra === rb && sig <= 6; sig += 1) {
+  const under = () => most != null && b > most && parseFloat(rb) <= most * 100 + 1e-9;
+  for (let sig = 3; (ra === rb || under()) && sig <= 6; sig += 1) {
     ra = formatPercent(a, { sig });
     rb = formatPercent(b, { sig });
   }
@@ -39,7 +41,7 @@ export function distinctRisks(a, b) {
 export function runoutText(stock) {
   if (!stock || stock.hold == null) return null;
   const withLess = stock.hold >= 1 && stock.runout_one_less != null;
-  const [risk, less] = withLess ? distinctRisks(stock.runout, stock.runout_one_less) : [riskText(stock.runout)];
+  const [risk, less] = withLess ? distinctRisks(stock.runout, stock.runout_one_less, stock.level != null ? 1 - stock.level : null) : [riskText(stock.runout)];
   let text = `${risk} chance of running out`;
   if (withLess) text += ` (${whole(stock.hold - 1)} would be ${less})`;
   return text;

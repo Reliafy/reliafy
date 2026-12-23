@@ -4,7 +4,7 @@
 import { useCallback, useMemo, useRef } from "react";
 import {
   addParallelPair, allInstant, blockName, clearSpot, copyForAlongside, gatherable, inPlaceItems, insertAfter,
-  insertAlongside, insertOnEdge, splitIdentical, unwiredBlocks, voteFedBy, wireNewBlock, wrapInStandby,
+  insertAlongside, insertOnEdge, nextLabel, splitIdentical, unwiredBlocks, voteFedBy, wireNewBlock, wrapInStandby,
 } from "../../../rbdBuilderOps.js";
 import { makeRepeat } from "../../../rbdRepeats.js";
 import { BESIDE_HINT, EDGE_OPTIONS, HORIZONTAL, WIRING_HINT } from "./constants.js";
@@ -15,7 +15,7 @@ import { BESIDE_HINT, EDGE_OPTIONS, HORIZONTAL, WIRING_HINT } from "./constants.
 // leaves it empty, for a sketch). ``clickOrder``: the order the selection was clicked in (useConnectBlocks).
 export default function useAddBlock({
   wrapper, screenToFlowPosition, nodes, edges, setNodes, setEdges, repairable, network, idRef, newId,
-  fitWhenMeasured, setConnectHint, dropBlock, makeBlock, placeNewRef, placeVoteRef, clickOrder, setCcfGroups,
+  fitWhenMeasured, setConnectHint, dropBlock, makeBlock, placeNewRef, placeVoteRef, clickOrder, setCcfGroups, inView = (list) => list,
   openLife,
 }) {
   // "+ Add block" (#299): the block lands in the middle of the canvas in view,
@@ -26,8 +26,8 @@ export default function useAddBlock({
     if (!r) return undefined;
     const step = (addOffset.current++ % 5) * 40;
     const p = screenToFlowPosition({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
-    return clearSpot(nodes, { x: p.x - 80 + step, y: p.y - 30 + step });
-  }, [screenToFlowPosition, nodes, wrapper]);
+    return clearSpot(inView(nodes), { x: p.x - 80 + step, y: p.y - 30 + step });
+  }, [screenToFlowPosition, nodes, wrapper, inView]);
 
   // "+ Add block" in place (#282): with a block, a line of blocks or a
   // connection selected, the new component is wired in — after the block or
@@ -162,7 +162,8 @@ export default function useAddBlock({
     ? wrapInStandby({ nodes, edges }, gathering, { id: "probe", type: "standby", data: {}, position: { x: 0, y: 0 } })
     : null;
   const addStandbyFromMenu = useCallback(() => {
-    const block = makeBlock("standby");
+    const made = makeBlock("standby");
+    const block = { ...made, data: { ...made.data, label: nextLabel(nodes, made.data.label) } };
     // The duty unit is the one clicked first, when they were clicked one at a time.
     const order = clickOrder.current;
     const ids = gathering && order.ordered && order.ids.length === gathering.length

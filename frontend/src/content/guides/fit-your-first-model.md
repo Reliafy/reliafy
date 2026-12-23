@@ -392,10 +392,20 @@ under 4,000 or over 8,000, is centred on the value you gave: the prior's B10 is
 are even in proportion, and these two aren't: 6,000 is 1.5 times 4,000, but
 8,000 is only 1.33 times 6,000. So the prior's 90% range is widened on the
 short side, to 4,000 to 9,000 hours, keeping both surprise values inside it,
-and a note on the result says so. A value **Around a value, between two
-bounds** is centred on the value you typed in the same way.
+and a note on the result says so. **Numbers, each with its own range or
+spread** are centred on the values you typed in the same way.
 
-The result says what moved and how far. The chart shows the prior as a dashed
+A maker often gives a value and one number for how unsure it is: "26,000 hours,
+with a spread of 0.25 on the log scale". Under **Numbers, each with its own range
+or spread**, press **A spread on the log scale** and type both: the spread is the
+standard deviation of the value's natural log, and the 90% range it means shows
+beside it (17,200 to 39,200 hours).
+
+Type an age beside **Reliability at**: the result gives the reliability and the
+chance of failure by then, each with its 90% one-sided bound, and the chance the
+prior alone gives there, so you can see how far your data moved it. Past the
+oldest age in your data it says so, and a dotted line on the chart marks where
+the data stop. The chart shows the prior as a dashed
 line under the fitted curve, with its 90% credible band. The table puts the
 prior's numbers beside the fitted ones. The parameters carry a 90% two-sided
 credible interval; the B10 and the mean life, the prior's and the fitted, are
@@ -404,9 +414,10 @@ chance the value lies in it, given the prior and the data. It isn't a
 confidence bound. Save it like any other model. It keeps its prior: what the
 prior was and how far it was trusted.
 
-A fit with a prior takes one time column and a status column. Counts,
-interval times, truncation, covariates and failure-mode columns are for a plain
-fit.
+A fit with a prior takes the times and a status column, including failures found
+at an inspection: a status of **found failed**, or the pair of columns *last seen
+working* and *found failed*. Counts, truncation, covariates and failure-mode
+columns are for a plain fit.
 
 ## No failures yet: the zero-failure bound
 
@@ -430,12 +441,11 @@ the same numbers from SurPyval.
 
 ## Only a count: failures in a total running time
 
-Fleet records often come down to two numbers: 11 failures in 9.1 million unit-hours. That's all a
-constant failure rate needs. Go to **Models › New model › Enter parameters**, pick **Exponential**, press
-**Give failures in a total time instead**, and type the failures and every unit's running time added up
-(*9.1 million* is fine). The model's failure rate is the failures over the time, 1.209 per million hours,
-with exact 90% bounds of 0.678 to 2.001 from the chi-square distribution, and the same in **FIT** (failures
-per billion hours, how electronics rates are quoted): 1,209 FIT, 678 to 2,001. Tick **The test stopped at its last failure** for a test ended by a
+Fleet records often come down to two numbers: 6 failures in 4.2 million unit-hours. That's all a
+constant failure rate needs. Go to **Models › New model › Count failures in a running time**, and type the
+failures and every unit's running time added up (*4.2 million* is fine, and so is *480 years*). The model's failure rate is the failures over the time, 1.429 per million hours,
+with exact 90% bounds of 0.622 to 2.820 from the chi-square distribution, and the same in **FIT** (failures
+per billion hours, how electronics rates are quoted): 1,429 FIT, 622 to 2,820. Tick **The test stopped at its last failure** for a test ended by a
 failure; leave it unticked for field data or a test run for a set time.
 
 It works wherever a fitted model does, bounds included. It says nothing about wear: if you have each
@@ -449,8 +459,8 @@ mean life and the data. Under it are five tabs, each fitting on the screen:
 **Probability plot**, **Calculator**, **Model characteristics**,
 **Diagnostics** and **Data**. **Use this model**, top right, opens a list of the
 tools that take this model: a replacement interval, a fleet forecast, a
-demonstration test and a block in an RBD, each with a line on what you get
-there. **Used in**, under the figures, links everything that uses the model: the
+demonstration test, a block in an RBD and, with the asset register, the
+positions it goes on, each with a line on what you get there. **Used in**, under the figures, links everything that uses the model: the
 RBDs (and which blocks), the positions it's on, the fleet forecasts and the
 saved analyses. They're found by the model itself, so a renamed model keeps
 them.
@@ -610,7 +620,7 @@ reads them in detail.
 
 ### Stress-strength: a strength against the load it sees
 
-When a model isn't a life but a **strength** (brackets pulled to failure, in
+When a model isn't a life but a **strength** (ropes pulled until they break, in
 kN), the Calculator's **Stress-strength** card sets it against the **stress**
 the part sees: pick the loads as a second saved model (fit logged peak loads
 the same way, as a distribution of values), or type its parameters. If the open
@@ -618,8 +628,8 @@ model is the load, switch **This model is the** to **Stress** and pick the
 strength. **Loads in a row** asks about a part that must survive many loads
 (its strength stays the same; each load is drawn afresh).
 
-The answer is two figures: **Survives one load** 99.9725% (at least 99.89%, 90%
-one-sided) and **Fails within one load** 0.0275%, about 1 in 3,640 loads. That
+The answer is two figures: **Survives one load** 99.99491% (at least 99.9695%, 90%
+one-sided) and **Fails within one load** 0.00509%, about 1 in 19,700 loads. That
 is the whole-distribution answer, not a safety factor of the means. The bound is a 90% one-sided lower bound on the chance of surviving (an
 upper bound on failing), from both fits' parameter uncertainty; a model typed
 in has none, and the card says so. Both models must be in the **same unit**:
@@ -631,16 +641,16 @@ Python** gives a RePyability script that prints the same numbers.
 When coupons pulled over the years show the strength falling (corrosion, wear),
 set **Strength** to **Changes with age**. A table takes the strength's model at
 each age: with the open model as the **Stress**, pick the **Strength
-distribution** and type each age's parameters (Normal 48.0 / 3.5 kN new,
-44.5 / 3.8 at 5 years, 40.0 / 4.2 at 10); with the open model as the
+distribution** and type each age's parameters (Normal 24.0 / 1.7 kN new,
+21.5 / 1.8 at 4 years, 18.0 / 2.1 at 8); with the open model as the
 **Strength**, its own row is the first age and you type the later ones and pick
 the stress. **Add an age** adds a row; set the **Age unit** (years by default).
 Between two ages each parameter runs on a straight line; nothing is assumed
 before the first age or after the last.
 
-The card gives **Fails at age** each age (0.0713% new, 0.430% at 5 years,
-2.98% at 10 against the peak loads above) and **Age at a 1% chance of
-failing**, 7.03 years: set **Find the age at a chance of failing of** to the
+The card gives **Fails at age** each age (0.00770% new, 0.0814% at 4 years,
+1.76% at 8 against the peak loads above) and **Age at a 1% chance of
+failing**, 7.18 years: set **Find the age at a chance of failing of** to the
 chance you want. If the chance isn't reached by the last age, the card says
 **Not reached by** that age. Each figure is the chance that a part of that age
 fails at one load (or the loads in a row), not the chance it lasts from new to
@@ -691,7 +701,7 @@ than yours: a pump run hotter, a dustier site. **Adjust for conditions…**, in 
 Say how in one of three ways:
 
 - **Hazard ratio**: 1.5 means 1.5 times the hazard at every age (harsher), 0.8 milder.
-- **How long it lasts**: 0.67 is about 2/3 as long, 8 is 8 times as long. Every life and its
+- **How long it lasts**: 0.67 is about 2/3 as long, 5 is 5 times as long. Every life and its
   bounds move by that factor.
 - **Temperature**: the test's temperature and the one in use, with the rate doubling every
   10 °C unless you change it. [Shelf life from an accelerated ageing

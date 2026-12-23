@@ -303,6 +303,10 @@
   font-weight: 400;
 }
 .ft-not { font-weight: 600; }
+/* On a phone the top event is as wide as the canvas, and the zoom buttons sat over its name: pinch. */
+@media (max-width: 720px) {
+  .ft-canvas .react-flow__controls { display: none; }
+}
 .ft-share-bar {
   width: 70px;
   height: 6px;

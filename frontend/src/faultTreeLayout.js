@@ -57,6 +57,7 @@ function overhang(n, textOf) {
 
 // What a gate means, in words: its own name for the top event, a sub-system
 // or a common-cause member; otherwise read off its inputs.
+const VOTE_NAMES = 34; // with "2 of … fail" round it, what a gate's box holds
 export function gateText(gate, events, gates, name) {
   const n = gate.inputs.length;
   if (gate.role === "top") {
@@ -88,6 +89,9 @@ export function gateText(gate, events, gates, name) {
   if (gate.kind === "pand") return { title: `All ${n} inputs fail, in order`, sub: null };
   if (gate.kind === "seq") return { title: `${n} inputs fail in order`, sub: null };
   if (gate.kind === "spare") return { title: `Primary and ${n - 1} spare${n === 2 ? "" : "s"} fail`, sub: null };
+  // "2 of Pump A, Pump B and Pump C fail": the vote's own blocks, where their names fit the box.
+  const list = names.every(Boolean) ? `${names.slice(0, -1).join(", ")} and ${names[n - 1]}` : "";
+  if (n > 2 && list && list.length <= VOTE_NAMES) return { title: `${gate.k} of ${list} fail`, sub: null };
   return { title: `${gate.k} of ${n} inputs fail`, sub: null };
 }
 

@@ -186,6 +186,12 @@ export function scopeHasClasses(data, { ownPage = false } = {}) {
 // (design changes reaching built items; greyed with the reason when the
 // workspace is view only).
 export const BUILD_ITEM = { id: "build-item", label: "Build an item…" };
+// On a tab whose menu keeps its own short list (Models, Missions, Maintenance): the product's row offers
+// Build an item… there too, so it's in the same menu whichever tab is open.
+export function buildItems(design, { row = null, viewOnly = null } = {}) {
+  if (!design || row?.type !== "pos" || !row.ref?.design) return [];
+  return [viewOnly ? { ...BUILD_ITEM, disabled: true, reason: viewOnly } : BUILD_ITEM];
+}
 export function designActions(actions, design, { row = null, viewOnly = null } = {}) {
   if (!design) return actions;
   // A design's (and a built unit's) tree isn't in the Excel export: it's the product's.

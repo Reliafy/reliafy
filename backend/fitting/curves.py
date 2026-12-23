@@ -87,22 +87,63 @@ def _empirical_points(model, data: dict, keep, heuristic: str) -> dict | None:
         return None
 
 
+#: Marks for still-running units a plot carries at most; more ages than this are an even pick.
+RUNNING_MARKS = 200
+
+
+def _running_points(model, data: dict, tx) -> dict | None:
+    """The units still running (right-censored), which have no plotting position: each age ``t`` on
+    the time scale, ``x`` on the plot's own axis and ``n`` units, with ``total`` of them. A plot of
+    the failures alone doesn't say how many units it leaves out. None when every unit failed."""
+    held = getattr(model, "data", None)
+    if held is None:
+        return None
+    try:
+        gamma = float(data.get("gamma") or 0.0)
+        c = np.asarray(held["c"])
+        t = np.asarray(held["x"], dtype=float)
+        n = np.asarray(held["n"], dtype=float)
+        if t.ndim > 1:  # windows of time: both ends of a running unit are the age it was last seen
+            t = t[:, 0]
+        with np.errstate(all="ignore"):
+            x = np.asarray(tx(t - gamma), dtype=float)
+        ok = (c == 1) & (n > 0) & np.isfinite(t) & np.isfinite(x)
+        if not ok.any():
+            return None
+        t, x, n = t[ok], x[ok], n[ok]
+        total = int(round(float(n.sum())))
+        if t.size > RUNNING_MARKS:
+            pick = np.unique(np.linspace(0, t.size - 1, RUNNING_MARKS).round().astype(int))
+            t, x, n = t[pick], x[pick], n[pick]
+        return {"t": t.tolist(), "x": x.tolist(), "n": [int(round(v)) for v in n], "total": total}
+    except Exception:  # noqa: BLE001 - a mark on a chart, never a reason to fail the fit
+        left_out("fitting.curves._running_points")
+        return None
+
+
 #: Fractions failed that make round tick labels on a plot with its own axes.
 _TICKS = (0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9, 0.99)
 
 
 def plot_data(model, heuristic: str) -> dict:
-    """SurPyval's plot data, with the band at the 90% rule. Where every failure is at one time (each
-    found at the same proof test) its axis has no width and neither line nor band can be seen, so the
-    curve is drawn from nought to twice that time instead."""
+    """SurPyval's plot data, with the band at the 90% rule. Where every failure is at one time (each found
+    at the same proof test, the others run no further or hardly) its axis has next to no width and the line
+    can't be read, so the curve is drawn from nought (a quarter of that time on a log axis) to twice it."""
     try:  # a mixture's plot data takes no level and has no band
         data = model.get_plot_data(heuristic=heuristic, alpha_ci=levels.ALPHA)
     except TypeError:
         data = model.get_plot_data(heuristic=heuristic)
-    at = float(data["x_scale_max"])
-    if float(data["x_scale_min"]) < at or not at > 0:
+    at, low = float(data["x_scale_max"]), float(data["x_scale_min"])
+    failed = data.get("failed")
+    times = np.unique(np.asarray(data["x_"], dtype=float)[np.asarray(failed, dtype=bool)]) if failed is not None else []
+    one = len(times) == 1 and at - low < 0.05 * at
+    if not at > 0 or (low < at and not one):
         return data
-    grid = np.linspace(0.0, 2 * at, 101)[1:]
+    if one:
+        at = float(times[0])
+    log = str(data.get("x_scale")) == "log"
+    start = at / 4 if log else 0.0
+    grid = np.linspace(start, 2 * at, 101)[0 if log else 1:]
     ff = np.asarray(model.ff(grid), dtype=float)
     top = float(ff[-1])
     band = None
@@ -110,14 +151,18 @@ def plot_data(model, heuristic: str) -> dict:
         band = np.asarray(model.cb(grid, on="ff", alpha_ci=levels.ALPHA), dtype=float)
         top = max(top, float(np.nanmax(band)))
     top = min(max(top, float(np.nanmax(data["F"]))) * 1.1, 0.999)
-    # The four highest that fit: on this paper the low ones crowd together at the foot.
-    ticks = [p for p in _TICKS if p <= top][-4:]
-    marks = [at / 2, at, 1.5 * at, 2 * at]
+    if getattr(getattr(model, "dist", None), "name", "") == "Exponential":
+        # The four highest that fit: on this paper the low ones crowd together at the foot.
+        foot, ticks = 0.0, [p for p in _TICKS if p <= top][-4:]
+    else:  # nought is off the foot of any other paper
+        foot = max(min(float(ff[0]), float(np.nanmin(data["F"]))) / 3, 1e-4)
+        ticks = [p for p in _TICKS if foot <= p <= top]
+    marks = [at / 4, at / 2, at, 2 * at] if log else [at / 2, at, 1.5 * at, 2 * at]
     return {
         **data, "x_model": grid, "cdf": ff, "cbs": band,
-        "x_scale_min": 0.0, "x_scale_max": 2 * at,
-        "x_ticks": marks, "x_ticks_labels": [f"{m:.4g}" for m in marks],
-        "y_scale_min": 0.0, "y_scale_max": top,
+        "x_scale_min": start, "x_scale_max": 2 * at,
+        "x_ticks": marks, "x_ticks_labels": [f"{float(f'{m:.4g}'):.12g}" for m in marks],
+        "y_scale_min": foot, "y_scale_max": top,
         "y_ticks": ticks, "y_ticks_labels": [f"{100 * p:.3g}%" for p in ticks],
     }
 
@@ -176,6 +221,7 @@ def _shape_plot(model, dist, heuristic: str = "Nelson-Aalen", paper_params=None)
     return {
         "scatter": {"x": scatter_x.tolist(), "y": scatter_y.tolist()},
         "empirical": _empirical_points(model, data, keep, heuristic),
+        "running": _running_points(model, data, tx),
         "line": {"x": line_x.tolist(), "y": line_y.tolist()},
         "bounds": None if not has_bounds else {
             "x": line_x.tolist(),

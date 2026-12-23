@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ZeroFailureBound from "./ZeroFailureBound.jsx";
 import { Link } from "react-router-dom";
-import { ErrorNotice, UploadCapNotice, usePlaces } from "./StorageCap.jsx";
+import { ErrorNotice, LastPlaceNote, UploadCapNotice, usePlaces } from "./StorageCap.jsx";
 import Button from "./ui/Button.jsx";
 import { capReason, isCapRefusal } from "../plan.js";
 import {
@@ -15,7 +15,8 @@ import {
 import { useUnsavedFitScope } from "./UnsavedFitReminder.jsx";
 import { useAskText, useConfirm } from "./ConfirmProvider.jsx";
 import { useLeaveGuard } from "../useLeaveGuard.js";
-import { fitLeaveDirty, FIT_LEAVE_CONFIRM } from "../fitLeave.js";
+import { FIT_KEPT, fitLeaveConfirm, fitLeaveDirty } from "../fitLeave.js";
+import { askedText, fitAddress, forgetFitSetup, isSetupKept, keepFitSetup, keptFitSetup, sameSetup, setupReading } from "../fitMemory.js";
 import { PASTED_FILE, dataName, defaultFitName } from "../fitName.js";
 import { keepHeld } from "../calcMemory.js";
 import { forgetUnsavedFit, rememberUnsavedFit, unsavedFitRecord } from "../unsavedFit.js";
@@ -33,7 +34,7 @@ import { tvcProblems } from "../tvcData.js";
 import { isNumeric } from "../datasetGuess.js";
 import Covariates from "./Covariates.jsx";
 import {
-  EMPTY_MAPPING, columnFacts, statusSummary, summaryParts, flagNameContradicts,
+  EMPTY_MAPPING, columnFacts, rowsTotal, statusSummary, summaryParts, flagNameContradicts,
   dataStepIssues, dataSplit, parsePastedValues, pasteLeftOut, addMissingFlags, dropThousands, mappingColumns, unitSettled, UNIT_MISSING,
 } from "../lifeData.js";
 import Units from "./Units.jsx";
@@ -45,6 +46,7 @@ import LibraryRecordPicker from "./LibraryRecordPicker.jsx";
 import { useRecordCovariates } from "./LibraryParts.jsx";
 import { FitOutcome, PriorFields } from "./PriorFit.jsx";
 import { fitAsks } from "../fitMethods.js";
+import { priorNames } from "../bayesUpdate.js";
 import { METHOD_CHOICES, METHOD_LINE, initialFit, refusalWords, showsTrust } from "../fitDialog.js";
 import {
   DATASET_PRIOR_CHOICES, priorAsksDistribution, priorBlocked, priorProblem, priorRequest,
@@ -54,10 +56,12 @@ import { pastedAsCsv } from "../readingChecks.js";
 import { rowFromDetail } from "../libraryPicker.js";
 import NewDatasetModal from "./NewDatasetModal.jsx";
 import ReadingSummary, { ReadingChange } from "./ReadingSummary.jsx";
+import OnePeriod, { PeriodNote } from "./OnePeriod.jsx";
+import { couldBeOnePeriod, periodState } from "../onePeriod.js";
 import { useDatasetReading } from "../useDatasetReading.js";
 import { datasetReading, detailColumns, fitFromReading, knownUnit, otherLives, pastedReading, readingIssues, valueKind } from "../datasetReading.js";
 
-import { formatDecimals } from "../format.js";
+import { formatDecimals, formatNumber } from "../format.js";
 import { InlineError } from "./ui/Callout.jsx";
 import FewFailures from "./FewFailures.jsx";
 import SameItemsNote from "./SameItemsNote.jsx";
@@ -141,8 +145,13 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   const [distributions, setDistributions] = useState([]);
   // The model whose column reading a dataset's fit started from, or null.
   // ?dist= and ?how= (fitMethods.js): the same data fitted another way, from a saved model's panel.
-  const [distribution, setDistribution] = useState(() => fitAsks(window.location.search).distribution || "weibull");
-  const [fitOpts, setFitOpts] = useState(() => fitAsks(window.location.search).options || {});
+  const [asks] = useState(() => fitAsks(window.location.search));
+  const [distribution, setDistribution] = useState(asks.distribution || "weibull");
+  const [fitOpts, setFitOpts] = useState(asks.options || {});
+  // The set-up is kept for this tab, by dataset (fitMemory.js): what the Model step starts on, to know a
+  // choice from a default, and whether this one was brought back.
+  const startsOn = useRef({ distribution, fitOpts });
+  const [broughtBack, setBroughtBack] = useState(false);
   const [coxOpts, setCoxOpts] = useState({}); // Cox PH: ties, strata, cluster (#61)
   // A shared-frailty model's Group by column (#179), sent with the mapping.
   const [group, setGroup] = useState("");
@@ -184,7 +193,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   const [pickingRecord, setPickingRecord] = useState(false);
   const pickArea = useRef(null);
   const [priorResult, setPriorResult] = useState(null);
-  const [chart, setChart] = useState("sf");
+  const [chart, setChart] = useState(null);
   const libCov = useRecordCovariates(method === "bayes" ? prior.recordId : null);
   const libSig = JSON.stringify([libCov.toSave, libCov.missing.map((i) => i.label)]);
   useEffect(() => {
@@ -246,6 +255,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   // Keep the selected model valid for the current filtered list.
   useEffect(() => {
     if (options.length && !options.some((o) => o.id === distribution)) {
+      startsOn.current.distribution = options[0].id;
       setDistribution(options[0].id);
     }
   }, [options, distribution]);
@@ -269,8 +279,8 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
     () => (detail && rd.reading ? fitFromReading(rd.reading, rd.facts, rd.nRows) : null),
     [detail, rd.reading, rd.facts, rd.nRows],
   );
-  useEffect(() => {
-    if (!fromReading || rd.editing) return;
+  const madeOn = { reading: setupReading(fromReading), asked: askedText(asks) };
+  const beginStep = (kept) => {
     setCsv(rd.cols);
     setMapping(fromReading.mapping);
     setUnit(fromReading.unit || knownUnit(detail));
@@ -281,11 +291,43 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
     // Two lives on one unit (MNE-COP-01): Correlated lives is the suggested fit, its second life filled in.
     const lives = otherLives(rd.reading);
     if (lives.length && distributions.some((d) => d.id === CORRELATED_ID)) {
+      startsOn.current = { distribution: CORRELATED_ID, fitOpts: { correlated: { lives: lives.slice(0, 1).map((x) => ({ x })) } } };
       setDistribution(CORRELATED_ID);
-      setFitOpts({ correlated: { lives: lives.slice(0, 1).map((x) => ({ x })) } });
+      setFitOpts(startsOn.current.fitOpts);
     }
+    setBroughtBack(!!kept);
+    if (!kept) return;
+    // As it was left: put on top of the start above.
+    setDistribution(kept.distribution);
+    setFitOpts(kept.fitOpts);
+    setCoxOpts(kept.coxOpts);
+    setGroup(kept.group);
+    if (kept.unit) setUnit(kept.unit);
+    setUseZ(kept.useZ);
+    setCovariates(kept.covariates);
+    setCovUnits(kept.covUnits);
+    setAdvanced(kept.advanced);
+    setFormula(kept.formula);
+    setTvc(kept.tvc);
+    setMethod(kept.method);
+    if (kept.prior) setPrior({ ...initialFit({ method: "bayes", priorKind: "model" }), ...kept.prior });
+  };
+  useEffect(() => {
+    if (!fromReading || rd.editing) return;
+    beginStep(keptFitSetup(datasetId, madeOn));
     setStep((s) => (s < 3 ? 3 : s));
   }, [fromReading]); // eslint-disable-line react-hooks/exhaustive-deps
+  const startAgain = () => {
+    forgetFitSetup(datasetId);
+    startsOn.current = { distribution: "weibull", fitOpts: {} };
+    setDistribution("weibull");
+    setFitOpts({});
+    setCoxOpts({});
+    setFormula("");
+    setMethod("mle");
+    setPrior(initialFit({ method: "bayes", priorKind: "model" }));
+    beginStep(null);
+  };
   // Covariates: a plain life model uses none; a regression starts with all of
   // Z (the user unticks any). Rows that follow items over time fit their
   // covariates over time, or read one life per item without them.
@@ -380,13 +422,14 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
         if (autoFit) {
           const cols = datasetColumns(full);
           const facts = columnFacts(cols);
-          const { mapping: map, unit: guessedUnit } = fitFromReading(
-            datasetReading(full, { ...cols, facts }).reading, facts, cols.n_rows);
+          const read = fitFromReading(datasetReading(full, { ...cols, facts }).reading, facts, cols.n_rows);
+          const { mapping: map, unit: guessedUnit } = read;
           // No failures at all: nothing to fit, so the Model step opens on the zero-failure bound.
           const st = map.x ? statusSummary(map, facts, cols.n_rows) : null;
           const noFailures = !!st && st.failed === 0 && st.running > 0 && st.left === 0 && st.interval === 0;
-          // Only with its unit known: otherwise the Model step asks for it first.
-          if (map.x && unitSettled(guessedUnit) && !noFailures) {
+          // Only with its unit known: otherwise the Model step asks for it first. A set-up kept for it opens there too.
+          const kept = keptFitSetup(initialDatasetId, { reading: setupReading(read), asked: askedText(asks) });
+          if (map.x && unitSettled(guessedUnit) && !noFailures && !kept) {
             try {
               const res = await fitModel("weibull", null, map, { datasetId: initialDatasetId, unit: guessedUnit });
               setDetail(full);
@@ -422,11 +465,11 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   // the paste already says which column is which (a time, and a 0/1 flag if
   // given), so there is nothing to ask before the Model step, which asks the
   // unit. The dataset's reading can still be changed there.
-  const usePasted = async () => {
+  const readPasted = async (text = pasted) => {
     let parsed;
     setPasteFix(null);
     try {
-      parsed = parsePastedValues(pasted);
+      parsed = parsePastedValues(text);
     } catch (err) {
       setError(err.message);
       if (err.fix === "add-flags") {
@@ -444,7 +487,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
       const file = new File([parsed.csv], PASTED, { type: "text/csv" });
       const ds = await uploadDataset(file, dataName({ fileName: PASTED }), null, null, pastedReading(parsed));
       pastedId.current = ds.id;
-      setPasteNote({ id: ds.id, name: ds.name, text: pasteLeftOut(pasted) });
+      setPasteNote({ id: ds.id, name: ds.name, text: pasteLeftOut(text) });
       onDatasetSaved(ds);
     } catch (err) {
       setError(err);
@@ -504,6 +547,14 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   const summary = !csv || tvc || itemLives ? null
     : inspection ? (reading && !reading.error ? reading : null)
     : statusSummary(mapping, facts, csv.n_rows);
+  // What every row's time adds up to, where a row is one unit from new: said beside the counts.
+  const timeTotal = summary && !inspection && !hasCovariates ? rowsTotal(mapping, facts) : null;
+  // Rows that may be one period's failures and what was in service at its end: asked before the fit, and said beside
+  // the life until it's answered. Kept for the dataset it was answered for.
+  const [periodSaid, setPeriodSaid] = useState({ id: null });
+  const period = periodSaid.id === datasetId ? periodSaid : { said: "", run: "" };
+  const periodAsked = !inspection && !hasCovariates && couldBeOnePeriod(mapping, summary);
+  const periodNow = periodAsked || timeTotal != null ? periodState(periodAsked, period, timeTotal) : null;
   // A status column named "failed" read as 0 = failed (a column of zeros then counts every unit as
   // failed): said beside the count, with the flip one click away. The data itself is never changed.
   const flagClash = detail && csv && !tvc && !itemLives && !inspection
@@ -523,12 +574,19 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   // Whether this data can take a prior, and what the prior still needs.
   const priorBlock = !csv ? null
     : itemLives ? "A fit with a prior takes one row per unit; these rows follow items over time."
-    : priorBlocked(mapping, { hasCovariates, tvc, foundBefore: summary?.left > 0 });
+    : priorBlocked(mapping, { hasCovariates, tvc });
   const bayes = method === "bayes" && !priorBlock;
   const priorWanting = bayes ? priorProblem(prior, unit) : null;
   useEffect(() => {
     if (priorBlock && method === "bayes") setMethod("mle");
   }, [priorBlock, method]);
+  // The other method is a new question: a refusal of the last one doesn't stay under it. A prior starts on the
+  // distribution chosen for the plain fit, when one can be typed for it.
+  const pickMethod = (m) => {
+    if (m === "bayes" && method !== "bayes" && priorNames(distribution).length) setP("distribution", distribution);
+    setMethod(m);
+    setError(null);
+  };
   const priorSource = async () => (datasetId ? { datasetId } : { content: await file.text() });
   const askPrior = async (extra = {}) =>
     fitDatasetWithPrior(priorRequest(prior, mapping, unit, await priorSource(), extra));
@@ -635,6 +693,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
     ...(itemLives ? { itemLives: true } : {}),
     // Read another way for this fit only: the dataset doesn't take it from the saved model.
     ...(datasetId && rd.source === "once" ? { readingOnce: true } : {}),
+    ...(periodNow ? { onePeriod: periodNow } : {}),
     ...(hasCovariates
       ? { ...(advanced ? { formula } : { covariates, covariateUnits: covUnits }), ...coxFit }
       : byMode ? {} : { fitOptions: plainFitOpts }),
@@ -648,6 +707,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
       ...saveOpts, datasetId: datasetId || undefined,
     });
     forgetUnsavedFit(fitScope);
+    forgetFitSetup(datasetId);
     leave.current.kept = result;
     // The paste's dataset was named for the day: now it has a model's name to go by. The model is saved
     // whatever comes of it.
@@ -662,9 +722,30 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   // chosen before fitting, asks first (persona runs, Dec 2026: typed input was lost with no warning).
   const confirmLeave = useConfirm();
   const leave = useRef({ kept: null });
-  leave.current = { ...leave.current, step, result: priorResult || result, fitOpts, pasted: source === "paste" ? pasted : "",
-    unit: askUnit && unit !== knownUnit(detail) ? unit : "" };
-  useLeaveGuard(() => fitLeaveDirty(leave.current), () => confirmLeave(FIT_LEAVE_CONFIRM));
+  const typedUnit = askUnit && unit !== knownUnit(detail) ? unit : "";
+  leave.current = { ...leave.current, step, result: priorResult || result,
+    fitOpts: sameSetup(fitOpts, startsOn.current.fitOpts) ? null : fitOpts, pasted: source === "paste" ? pasted : "",
+    unit: typedUnit };
+  // The Model step's choices, kept for this tab until the model is saved (fitMemory.js).
+  const { exclude, modes, libCov: _cov, libMissing, ...priorKept } = prior;
+  const setup = { distribution, fitOpts, coxOpts, group, unit: typedUnit, useZ, covariates, covUnits, advanced, formula, tvc,
+    method, prior: method === "bayes" ? priorKept : null };
+  useEffect(() => {
+    if (step !== 3 || !fromReading || rd.editing || rd.source === "once") return;
+    keepFitSetup(datasetId, setup, { ...startsOn.current, method: "mle" }, madeOn);
+  }, [step, datasetId, JSON.stringify(setup)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [keptFit, setKeptFit] = useState(null); // the result last remembered for the Models page
+  const fitKept = !!result && !priorResult && keptFit === result;
+  useLeaveGuard(() => fitLeaveDirty(leave.current),
+                () => confirmLeave(fitLeaveConfirm({ ...leave.current, fitKept, setupKept: isSetupKept(datasetId, setup, madeOn) })));
+  // The address names the dataset while it's being fitted, so Back and a reload open on it (fitAddress).
+  const cameTo = useRef(null);
+  useEffect(() => {
+    const here = window.location;
+    if (cameTo.current === null) cameTo.current = here.pathname + here.search;
+    const to = step > 1 && datasetId ? fitAddress(here, datasetId) : cameTo.current;
+    if (to !== here.pathname + here.search) window.history.replaceState(window.history.state, "", to);
+  }, [step, datasetId]);
 
   useEffect(() => {
     if (step !== 4 || !result || priorResult || !name.trim()) return;
@@ -675,7 +756,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
     });
     (file && !datasetId ? file.text() : Promise.resolve(null))
       .catch(() => null)
-      .then((csv) => turn === remembered.current && rememberUnsavedFit(fitScope, record(csv)));
+      .then((csv) => turn === remembered.current && setKeptFit(rememberUnsavedFit(fitScope, record(csv)) ? result : null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, result, name]);
 
@@ -704,9 +785,10 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
     try {
       if (priorResult) {
         // Saved as a Bayesian model: its prior (what it was, how far it was trusted) kept with it.
-        const saved = await askPrior({ save: true, name: as });
+        const saved = await askPrior({ save: true, name: as, ...(periodNow ? { one_period: periodNow } : {}) });
         if (saved.refused) throw new Error(refusalWords(saved.refused));
         leave.current.kept = priorResult;
+        forgetFitSetup(datasetId);
         keepHeld(saved.id);
         onSaved?.(saved);
         return;
@@ -872,12 +954,12 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
               </Field>
               <p className="text-muted m-0">
                 Times to failure, one per line, or copied from a spreadsheet.
-                Add a second column for units that haven't failed: <b>failed</b> or{" "}
-                <b>running</b>, or 0 and 1 (<b>0 = failed</b>, <b>1 = still running</b>). Or mark the time:{" "}
+                If some haven't failed, give every line a second value: <b>failed</b> or{" "}
+                <b>running</b>, or 0 and 1 (<b>0 = failed</b>, <b>1 = still running</b>). Or mark only those times:{" "}
                 <b>1000+</b> still running at 1000, <b>&lt;50</b> failed before 50, <b>3*200</b> three units.
               </p>
               <div className="row m-0">
-                <Button onClick={usePasted} disabled={!!dataFull || loading || !pasted.trim()}
+                <Button onClick={() => readPasted()} disabled={!!dataFull || loading || !pasted.trim()}
                         reason={capReason("datasets", dataFull) || null}>
                   {loading ? "Reading values…" : "Use these values"}
                 </Button>
@@ -889,7 +971,13 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
                   <button type="button" className="secondary"
                           onClick={() => {
                             if (pasteFix.open) pickFile(new File([pastedAsCsv(pasted)], PASTED, { type: "text/csv" }));
-                            else setPasted(pasteFix.apply(pasted));
+                            else {
+                              // The fix, then on with the values, as pressing the button again did.
+                              const fixed = pasteFix.apply(pasted);
+                              setPasted(fixed);
+                              readPasted(fixed);
+                              return;
+                            }
                             setPasteFix(null); setError(null);
                           }}>
                     {pasteFix.label}
@@ -943,7 +1031,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
           {onPerDemand && (
             <div className="perdemand-cta">
               <span className="text-muted m-0">
-                Counts, not times (1 finding in 46 checks, 2 failed starts in 120)?
+                Counts, not times (3 leaks in 150 inspections, 2 jams in 400 openings)?
               </span>
               <button type="button" className="secondary" onClick={() => onPerDemand()}>
                 Per check or demand
@@ -963,6 +1051,12 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
       {/* data-wt: the guided walkthrough's anchors (walkthroughs.js). */}
       {step === 3 && detail && rd.reading && (
         <div className="fit-step fit-reading" data-wt="fit-data">
+          {broughtBack && !rd.editing && (
+            <p className="ds-header-note" role="status">
+              <span>What you set for this dataset earlier is back.</span>
+              <button type="button" className="link" onClick={startAgain}>Start again</button>
+            </p>
+          )}
           <ReadingSummary
             name={sourceName}
             reading={rd.reading}
@@ -1002,7 +1096,12 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
                 const [num, ...rest] = part.split(" ");
                 return <span key={part}>{i > 0 && ", "}<b>{num}</b> {rest.join(" ")}</span>;
               })}
+              {timeTotal != null && <>: <b>{formatNumber(timeTotal, { sig: 6 })}</b> {unit ? `${String(unit).trim().toLowerCase()} ` : ""}in all</>}
             </p>
+          )}
+          {!rd.editing && (periodAsked || (timeTotal != null && summary?.running > 0)) && (
+            <OnePeriod key={datasetId} open={periodAsked} total={timeTotal} unit={unit} onChange={rd.startChange}
+                       value={period} onValue={(v) => setPeriodSaid({ ...v, id: datasetId })} />
           )}
           {!rd.editing && flagClash && (
             <div className="fit-flag-warn" role="status">
@@ -1064,7 +1163,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
             <ZeroFailureBound file={file} datasetId={datasetId} mapping={fitMapping} unit={unit} />
           )}
           {!bayes && !hasCovariates && !byMode && (
-            <FewFailures split={summary} onPrior={priorBlock ? null : () => setMethod("bayes")} onPerDemand={onPerDemand || null} />
+            <FewFailures split={summary} onPrior={priorBlock ? null : () => pickMethod("bayes")} onPerDemand={onPerDemand || null} />
           )}
           <div className="fit-method cluster gap-3" role="group" aria-label="Method">
             <span className="fit-method-l">Method</span>
@@ -1072,7 +1171,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
               label="Method"
               className="sm"
               value={bayes ? "bayes" : "mle"}
-              onChange={(v) => v && !(v === "bayes" && priorBlock) && setMethod(v)}
+              onChange={(v) => v && !(v === "bayes" && priorBlock) && pickMethod(v)}
               options={METHOD_CHOICES.map((o) => (o.value === "bayes" && priorBlock
                 ? { ...o, disabled: true, title: priorBlock } : o))}
             />
@@ -1177,11 +1276,10 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
               <b>This fit isn't saved yet.</b>
               <span className="text-muted sm">
                 {room.hit
-                  ? priorResult ? "There's no place left to save it." : "There's no place left to save it. This browser keeps your latest fit, on the Models page, until there is."
+                  ? `There's no place left to save it.${fitKept ? ` ${FIT_KEPT}` : ""}`
                   : file
                     ? "Save the model and the data it was fitted to, to come back to them."
                     : "Save the model to come back to it."}
-                {room.last && ` ${room.last}`}
               </span>
             </div>
             {/* The one primary action on the Result step: name it, save it. */}
@@ -1204,6 +1302,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
                 : !name.trim() && <Reason>Name the model beside Save first</Reason>}
             </div>
           </div>
+          <LastPlaceNote last={room.last} />
           {/* A save past the plan's limit is refused here, beside Save: under the plot it was off the screen. */}
           {isCapRefusal(error) && <ErrorNotice error={error} />}
           {detail && !itemLives && <SameItemsNote dataset={detail} after />}
@@ -1211,6 +1310,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
             // A fit with a prior: the prior's curve dashed under the fitted one with its credible
             // band, as the Explorer shows it (PriorFit.jsx).
             <div className="fit2-out fit-prior-out">
+              <PeriodNote state={periodNow} onAnswer={goBack} />
               <FitOutcome d={priorResult} priorKind={prior.priorKind} unit={(priorResult.unit || "").toLowerCase()}
                           chart={chart} onChart={setChart} download={name || "Life model"}
                           age={prior.age} onAge={(v) => setP("age", v)}
@@ -1237,6 +1337,10 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
               compare={result.kind === "distribution" && !hasCovariates ? compareFit : null}
               onPick={ownOptions ? null : pickFit}
               onUse={saveForUse}
+              onPrior={priorBlock ? null : () => { pickMethod("bayes"); setStep(3); }}
+              onPerDemand={onPerDemand || null}
+              onePeriod={periodNow}
+              onAnswerPeriod={goBack}
             />
           </ModelFrame>
           </>

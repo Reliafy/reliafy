@@ -60,8 +60,8 @@ menu starts with four choices, next to that block:
 - **Copy of it beside it (a separate unit, in parallel)** does the same with a
   copy of the selected block (its model and settings, named "Pump 2"), for
   another of the same. The copy is a separate unit that fails on its own. Beside a
-  block that feeds a vote, the copy joins the vote: a spare inverter turns 28 of 32
-  into 28 of 33.
+  block that feeds a vote, the copy joins the vote: a spare forklift turns 4 of 5
+  into 4 of 6.
 - **Repeat it elsewhere (the same unit)** draws the same unit again, marked ↺,
   for you to wire in where it appears again: one power supply feeding two
   pump trains is drawn once in each train. It works or fails in every place at
@@ -131,6 +131,12 @@ on a Mac, for all) and press **Edit … together**. Right-click one block and
 choose **Edit all … like it together** for every block with the same model.
 Each block keeps its name.
 
+Six or more identical blocks wired the same way are drawn as one box ("Taxi 1 to Taxi 20, × 20"), so 17 of 20
+reads as a small diagram. What you do to the box is done to all of them, and right-click adds one more or takes
+one out. **Show all 20**, on its right-click menu or in **⋯**, draws each block again, to give one its own model
+or settings; **Show the 20 as one** goes back. Only the drawing changes: every block is still in the diagram,
+saved and calculated on its own.
+
 ## Saving and undoing
 
 Press **Save…** once to name a new diagram. From then on it **saves itself** a
@@ -188,7 +194,7 @@ from typical values still tells you where the weak points are.
 
 ### Wear blocks: a measured wear to a limit
 
-A part that fails when its wear reaches a limit (a liner worn to 12 mm, a brake
+A part that fails when its wear reaches a limit (a floor coating worn by 3 mm, a brake
 lining) can be a **Wear** block. Choose how it wears: **Only grows** (a gamma
 process: shape per unit of time α and rate per unit of wear β; its mean wear is
 α ÷ β a unit of time) or **Can dip** (a Wiener process: drift μ and spread σ).
@@ -198,8 +204,8 @@ then the time its wear takes to climb from that reading to the limit, whatever
 its age. Fitted the wear already? **From a saved model** takes a gamma or
 Wiener process saved on the [Degradation page](/guides/degradation-modelling):
 its numbers fill the fields, and the block follows the model when it is
-refitted (change a number to use your own instead). A liner at 9.6 mm of 12 mm, wearing 1 mm per 1,000 hours on average,
-has a 98.6% chance of the next 1,000 hours; by its 9,000 hours alone it would
+refitted (change a number to use your own instead). A workshop floor's coating with 2.1 mm of its 3 mm worn away, wearing 0.25 mm a year on average,
+has a 98.7% chance of the next year; by its 10 years alone it would
 look worse than it is. A wear block in a unit of use (tonnes) runs in a phased
 mission whose phases count that unit, so a busy month wears it faster.
 
@@ -230,19 +236,19 @@ a degrading block: its stages only go one way.
 Some parts don't wear out with time: they work or fail each time they're called
 on. An igniter, a squib, a parachute, a relay. Others come with a reliability for the
 mission and no life behind it ("98%", from a supplier). Choose **Fixed reliability** in the block's
-model and give its **Chance it works per demand** as a percentage (99.95 for 99.95%;
-a value of 1 or less asks "Did you mean 99.95%?" and waits for your answer), or pick a per-demand
+model and give its **Chance it works** as a percentage (99.8 for 99.8%;
+a value of 1 or less asks "Did you mean 99.8%?" and waits for your answer), or pick a per-demand
 model fitted from test counts (see [one-shot devices](/guides/one-shot-devices)). If your
 figure is a chance of failing (a PFD of 0.05%), choose **Fails** and type it as it is.
 Then say how often it's **Called on**:
 
-- **Once** over the mission (the default);
+- **Once, or for the mission** (the default);
 - **A number of times**: it must work every time, so its chance is raised to that
-  power (99.98% at each of 42 landings is 99.16%);
-- **At a rate**: 40 a day, say, so over *t* its chance is 0.9995^(40 t / 24 h);
+  power (99.9% at each of 30 openings is 97.04%);
+- **At a rate**: 12 a day, say, so over *t* its chance is 0.998^(12 t / 24 h);
 - **Once per…** landing, start or cycle: in a phased mission, each phase's count
-  of it is the block's demands there. A generator's start (98% a start) called on
-  once per start takes the 7 starts a week's phase counts: 0.98⁷ = 86.8%. A phase
+  of it is the block's demands there. A boiler's light-up (97% a time) called on
+  once per start takes the 5 starts a week's phase counts: 0.97⁵ = 85.9%. A phase
   can still set its own demands for the block, and with nothing counting starts
   it is called on once.
 
@@ -316,7 +322,9 @@ has block types for the common cases:
 
   For a 2-of-3 of identical units from the start, add **Parallel (n identical)** and set **How many
   must work** to 2. The three units go in as blocks of their own, joined at a vote, and you type
-  their name and model once for all three.
+  their name and model once for all three. Double-click the vote to change either number later:
+  **units needed**, and **units in all**. More units go in as copies wired the same way; with
+  fewer, the last ones come out.
 - **Sub-system** — embeds another saved RBD as a single block, so you can build
   a diagram of pumping stations where each station is its own diagram. On a repairable
   diagram the sub-system must be repairable too ([how it's worked out](/guides/repairable-availability)). **Select a saved RBD**
@@ -402,10 +410,11 @@ matters to system reliability. This is not the same as which component is least
 reliable — a weak component behind good redundancy may matter far less than a
 mediocre one sitting alone in series. Importance tells you where an improvement
 would actually move the system, which is the question you're usually trying to
-answer. The ranking can change with time — wear-out blocks overtake
+answer. The block with the most to gain is named under the chart; open
+**Importance** there for every measure. The ranking can change with time — wear-out blocks overtake
 constant-rate ones later on — so it's worked out at the time you type in
 **Running time** (a one-year mission, say), or, with none typed, where the
-system reliability falls to 90%. The table's heading says which. When the
+system reliability falls to 90%. The line says which. When the
 time in **Running time** isn't the one the table is at (you changed it, or
 the box holds the automatic time), a note above the table says so, with a
 **Rank at** button that ranks the components at the time in the box.
@@ -464,8 +473,8 @@ way, every result says in one line under the answer which bounds it has, or why
 it has none (the band is off, or the blocks' models were entered by hand, so
 there is no fit uncertainty to carry through).
 
-A failure rate typed into the λ box that looks like an MTBF (4,000 per hour,
-a mean life of 0.00025 hours) is pointed out as you type, and **Save block**
+A failure rate typed into the λ box that looks like an MTBF (1,250 per hour,
+a mean life of 0.0008 hours) is pointed out as you type, and **Save block**
 asks once before keeping it. Closing the block's window with Escape, **Cancel**
 or the ✕ after typing in it asks **Discard the changes to this block?** first:
 **Keep editing** goes back to it. It isn't refused: a rate above 1 is right in
@@ -488,7 +497,8 @@ for each, the blocks that differ, and the reliability curves on one chart. With 
 target for that time on the **Targets** tab, each design says whether it's met and
 by how many percentage points.
 
-**Minimal cut sets** are the smallest groups of components whose combined failure
+**Path sets and cut sets**, under the chart, says how many there are and names
+any single point of failure; open it for the lists. **Minimal cut sets** are the smallest groups of components whose combined failure
 takes the system down. A cut set of size one is a single point of failure, and
 seeing them listed explicitly is often the most immediately useful output of the
 whole exercise. A block drawn with copies (×2 in parallel, a standby block, a

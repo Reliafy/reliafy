@@ -421,6 +421,25 @@ def test_a_section_shows_its_diagram_at_the_time_set_for_it(client):
         assert client.post("/api/reports", content=body, headers={"content-type": "application/json"}).status_code == 400, bad
 
 
+def test_a_diagram_of_one_chance_blocks_is_offered_with_no_time_to_ask_for(client):
+    client.act_as(A)
+    here = {"position": {"x": 0, "y": 0}}
+
+    def picked(model):
+        graph = {"unit": "Hours", "nodes": [{"id": "in", "type": "input", "data": {"label": "Input"}, **here},
+                                            {"id": "out", "type": "output", "data": {"label": "Output"}, **here},
+                                            {"id": "a", "type": "component", "data": {"label": "Squib", "model": model}, **here}],
+                 "edges": [{"id": "e1", "source": "in", "target": "a"}, {"id": "e2", "source": "a", "target": "out"}]}
+        saved = client.post("/api/rbds", json={"name": "Skid", "graph": graph})
+        assert saved.status_code == 200, saved.text
+        (pick,) = [i for i in client.get("/api/reports/items").json()["items"] if i["artifact_id"] == saved.json()["id"]]
+        return pick["reads_at"]
+
+    chance = {"kind": "per_demand", "source": "params", "reliability": 0.98}
+    assert picked(chance) == {"unit": "Hours", "t": None, "any_time": True}
+    assert picked({**chance, "demand_rate": 2, "demand_rate_unit": "Hours"}) == {"unit": "Hours", "t": None}
+
+
 def test_a_repairable_diagram_in_a_report_shows_only_the_saved_result(client):
     """As on its own share page: the owner's saved result, or a plain note
     when there is none — never a simulation run for an anonymous viewer."""
@@ -1021,6 +1040,36 @@ def test_an_edit_behind_a_diagram_or_a_forecast_says_the_report_has_changed(clie
         assert [c["name"] for c in _changed(client, rep)] == [names[c] for c in moved], item
         client.db[coll].replace_one({"_id": item}, before)
         assert _changed(client, rep) == []
+
+
+def test_a_chance_per_demand_is_issued_like_a_life(client):
+    """A one-shot model has no curves and no time, and a diagram of one-shot blocks one figure at any time."""
+    client.act_as(A)
+    data = _own_copy(client.db, "datasets", SAMPLES["datasets"])
+    saved = client.post("/api/models/per-demand", json={"name": "Squib", "demands": 400, "failures": 3})
+    assert saved.status_code == 200, saved.text
+    model = saved.json()["id"]
+    client.db.models.update_one({"_id": model}, {"$set": {"spec.source_dataset_id": data}})
+    here = {"position": {"x": 0, "y": 0}}
+    graph = {"unit": "Hours", "nodes": [
+        {"id": "in", "type": "input", "data": {"label": "Input"}, **here}, {"id": "out", "type": "output", "data": {"label": "Output"}, **here},
+        {"id": "a", "type": "component", "data": {"label": "Squib", "model": {
+            "kind": "per_demand", "source": "saved", "modelId": model, "reliability": 0.9925, "demands": 1}}, **here}],
+        "edges": [{"id": "e1", "source": "in", "target": "a"}, {"id": "e2", "source": "a", "target": "out"}]}
+    diagram = client.post("/api/rbds", json={"name": "Skid", "graph": graph}).json()["id"]
+    rep = _report(client, [{"collection": "models", "artifact_id": model}, {"collection": "rbds", "artifact_id": diagram}]).json()["id"]
+    issue = _issue(client, rep)
+    assert _changed(client, rep) == []
+    page = _issue_page(client, issue)
+    assert page["sections"][0]["artifact"]["results"]["per_demand"]["failures"] == 3
+    found = client.get("/api/reports/issues/holding", params={"collection": "datasets", "artifact_id": data}).json()["issues"]
+    assert [i["number"] for i in found] == [1]  # its counts came from the dataset's rows
+    # Counted again with one more failure: the model, and the diagram whose block reads it.
+    again = client.post("/api/models/per-demand", json={"name": "Squib", "demands": 400, "failures": 4}).json()["id"]
+    kept = client.db.models.find_one({"_id": again})
+    client.db.models.update_one({"_id": model}, {"$set": {"spec.per_demand": kept["spec"]["per_demand"], "results": kept["results"]}})
+    assert [c["name"] for c in _changed(client, rep)] == ["Squib", "Skid"]
+    assert _issue_page(client, issue) == page
 
 
 def test_a_part_one_side_doesn_t_know_is_no_change():

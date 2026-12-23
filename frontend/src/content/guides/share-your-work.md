@@ -21,6 +21,11 @@ link**. You get a URL that anyone can open, with no account and no sign-in,
 showing a read-only view of the result, with the analyses it relies on. A link
 that expires says so at the top of the page: *Link expires on 13 Dec 2026*.
 
+The page shows some of the data behind the result, not only the figures. A life
+model's **Data** tab lists the time of each failure; a dataset's page has its
+rows, up to the first 1,000; a forecast lists its items by name. The dialog says
+which before you make the link.
+
 A block diagram's Share also has **Running time on the shared page**: the time
 its reliability is shown at. Type another and press **Show this time**, before or
 after you make the link.

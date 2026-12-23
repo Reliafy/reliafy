@@ -4,10 +4,10 @@ import {
   updateCorrectiveAction,
 } from "../api.js";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
-import { ATTACH_KINDS, attachAsk, giveStart, positionPath } from "../reportHandover.js";
+import { ATTACH_KINDS, attachAsk, giveStart, positionPath, sitsIn } from "../reportHandover.js";
 import { SHORT_TEXT, tooLong } from "../maintenanceText.js";
 import { positionChoices } from "../positionChoices.js";
-import { Field, PositionPicker } from "./MaintenanceParts.jsx";
+import { Field, PositionPicker, fmtDate } from "./MaintenanceParts.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import Loading from "./ui/Loading.jsx";
@@ -75,6 +75,14 @@ export function GiveModal({ report, user, today, members, onClose, onDone }) {
   const [due, setDue] = useState(start.due);
   const name = to.name.trim();
   const theirs = !!name && name === start.to.name;
+  // Somebody else: what the last person was asked isn't what they're asked.
+  const pick = (next) => {
+    if (theirs && next.name.trim() !== start.to.name) {
+      if (note === start.note) setNote("");
+      if (due === start.due) setDue("");
+    }
+    setTo(next);
+  };
   const same = theirs && note.trim() === start.note && due === start.due;
   const submit = async () => onDone(await giveFailureReport(report.id, { to: name, to_uid: to.uid, note: note.trim(), due: due || null }),
     theirs ? "Saved." : name ? `Given to ${name}.` : "Nobody has it now.");
@@ -83,8 +91,8 @@ export function GiveModal({ report, user, today, members, onClose, onDone }) {
                canSubmit={!same && (name ? !tooLong(name) : !!had) && !tooLong(note, LONG_TEXT)} missing={same ? "Change who has it, what you're asking or the date." : name || had ? null : "Say who has it next."}
                onClose={onClose} onSubmit={submit}>
       {had?.name && <p className="text-muted m-0">{had.name} has it now.</p>}
-      <PersonField label="Who has it next" value={to} onChange={setTo} members={members} />
-      <Field label="What you're asking" optional text={note} max={LONG_TEXT} help="Such as: find out why it failed.">
+      <PersonField label="Who has it next" value={to} onChange={pick} members={members} />
+      <Field label="What you're asking" optional text={note} max={LONG_TEXT} help="Such as: is the spare on the shelf the right one?">
         <TextArea rows={3} value={note} disabled={!name} onChange={(e) => setNote(e.target.value)} />
       </Field>
       <Field label="By when" optional>
@@ -145,19 +153,33 @@ export function AttachModal({ report, onClose, onDone }) {
   );
 }
 
+// Dropped: it isn't needed any more, or it wasn't done and won't be. The reason stays on the action.
+export function DropModal({ report, action, onClose, onDone }) {
+  const [note, setNote] = useState("");
+  const submit = async () => onDone(await updateCorrectiveAction(report.id, action.id, { status: "dropped", done_note: note.trim() }), "Dropped.");
+  return (
+    <FormModal title="Drop this action" submitLabel="Drop it" canSubmit={!tooLong(note, LONG_TEXT)} onClose={onClose} onSubmit={submit}>
+      <p className="fr-pre">{action.what}</p>
+      <Field label="Why it isn't needed any more" optional text={note} max={LONG_TEXT} help="It stays on the report as dropped, not as done.">
+        <TextArea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
+      </Field>
+    </FormModal>
+  );
+}
+
 // Done: when it was done (often not today) and what was done. The repeat check counts from the day given.
 export function DoneModal({ report, action, today, onClose, onDone }) {
   const [on, setOn] = useState(today || "");
   const [note, setNote] = useState("");
-  const submit = async () => onDone(await updateCorrectiveAction(report.id, action.id, { status: "done", done_on: on, done_note: note.trim() }), "Marked done.");
+  const submit = async () => onDone(await updateCorrectiveAction(report.id, action.id, { status: "done", done_on: on, done_note: note.trim() }), on === today ? "Marked done." : `Marked done, on ${fmtDate(on)}.`, note.trim());
   return (
     <FormModal title="Mark this action done" submitLabel="Mark done" canSubmit={!!on && !tooLong(note, LONG_TEXT)}
                missing={on ? null : "Say the day it was done."} onClose={onClose} onSubmit={submit}>
       <p className="fr-pre">{action.what}</p>
-      <Field label="Done on" help="The day the work was done, not the day you record it: repeat failures are counted from it.">
+      <Field label="Done on" help={`The day the work was done, not the day you record it${report.check?.since ? `. Repeat failures are counted from ${fmtDate(report.check.since)}, as the check says.` : ": repeat failures are counted from it."}`}>
         <DateInput value={on} max={today || undefined} onChange={(e) => setOn(e.target.value)} />
       </Field>
-      <Field label="What was done, and how it was checked" optional text={note} max={LONG_TEXT}>
+      <Field label="What was done, and how it was checked" text={note} max={LONG_TEXT}>
         <TextArea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
     </FormModal>
@@ -196,7 +218,7 @@ export function CheckModal({ report, onClose, onDone }) {
   const submit = async () => onDone(await planFailureReportCheck(report.id, { text: text.trim(), due: due || null, since: since || null }), "Saved.");
   return (
     <FormModal title="What will show it worked" submitLabel="Save" canSubmit={!wrong && !tooLong(text, LONG_TEXT)} onClose={onClose} onSubmit={submit}>
-      <Field label="How long, and how hard, it must run without failing again" text={text} max={LONG_TEXT} help="Such as: six months in service without another one.">
+      <Field label="How long, and how hard, it must run without failing again" text={text} max={LONG_TEXT} help="Such as: one whole harvest without another one.">
         <TextArea autoFocus rows={2} value={text} onChange={(e) => setText(e.target.value)} />
       </Field>
       <div className="fr-modal-row">
@@ -211,12 +233,14 @@ export function CheckModal({ report, onClose, onDone }) {
 
 // A report filed on the wrong part. Its item becomes the one fitted there the day it occurred.
 export function MoveModal({ report, onClose, onDone }) {
-  const [positions, setPositions] = useState(null);
+  const [rows, setRows] = useState(null);
   const [error, setError] = useState(null);
   const [id, setId] = useState(null);
+  const positions = useMemo(() => rows && positionChoices(rows), [rows]);
+  const where = sitsIn(rows, id);
   useEffect(() => {
     let live = true;
-    getMaintenanceTree().then((d) => live && setPositions(positionChoices(d.positions))).catch((e) => live && setError(e.message));
+    getMaintenanceTree().then((d) => live && setRows(d.positions || [])).catch((e) => live && setError(e.message));
     return () => { live = false; };
   }, []);
   const submit = async () => onDone(await moveFailureReport(report.id, id), "Moved.");
@@ -225,7 +249,7 @@ export function MoveModal({ report, onClose, onDone }) {
                missing={id ? null : "Pick the position it's really about."} onClose={onClose} onSubmit={submit}>
       <p className="text-muted m-0">It's at {positionPath(report.position)} now.</p>
       {error ? <InlineError>Couldn't read the positions: {error}</InlineError> : (
-        <Field label="Position"><PositionPicker positions={positions} value={id} onChange={setId} emptyLabel="Choose a position…" /></Field>
+        <Field label="Position" help={where ? `In ${where}` : null}><PositionPicker positions={positions} value={id} onChange={setId} emptyLabel="Choose a position…" /></Field>
       )}
       <p className="text-muted sm m-0">The item on the report becomes the one fitted there on the day it happened. A failure mode that position doesn't have is cleared.</p>
     </FormModal>

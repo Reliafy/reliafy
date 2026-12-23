@@ -476,7 +476,10 @@ def around_prior(prior: dict, distribution: str) -> dict:
     (90% of the prior between them; about the middle, else just between them), SurPyval's
     prior.around(about, between=(lo, hi)) or prior.between(lo, hi). A parameter left out is the data's
     alone. An exponential's may be given as its mean life (mean) instead of its rate. Returns the base
-    the update reads: {source: around, name (the belief in words), distribution, unit, params, priors}."""
+    the update reads: {source: around, name (the belief in words), spreads (each number's distribution
+    and spread in words), distribution, unit, params, priors}."""
+    import math
+
     import surpyval as sp
 
     from backend.services import bayes_life as bl
@@ -491,7 +494,7 @@ def around_prior(prior: dict, distribution: str) -> dict:
     stray = sorted(set(given) - set(allowed))
     if stray:
         raise _errors.Invalid(f"A {dist_id} prior takes {', '.join(allowed)}; not {', '.join(stray)}.")
-    priors, words, params = {}, [], {}
+    priors, words, params, shape = {}, [], {}, []
     for name in allowed:
         spec = given.get(name)
         if not spec:
@@ -525,9 +528,14 @@ def around_prior(prior: dict, distribution: str) -> dict:
                          + (f" (widened from {bl.num(lo)}–{bl.num(hi)} to keep {bl.num(about)} in the middle)" if wide else ""))
         else:
             priors[key] = sp.prior.between(lo_k, hi_k)
+            built = (lo, hi)
             words.append(f"{label} 90% between {bl.num(lo)} and {bl.num(hi)}")
+        # The spread a reader can put in their own sum: half the 90% range, in standard deviations.
+        spread = (math.log(built[1] / built[0]) if positive else built[1] - built[0]) / (2 * bl.Z90)
+        shape.append(f"{label} log-normal, spread {bl.num(spread, 3)} on the log scale" if positive
+                     else f"{label} normal, standard deviation {bl.num(spread, 3)}")
     if not priors:
         raise _errors.Invalid("Give at least one parameter's bounds (the others are left to the data).")
     names = bl.DISTS[dist_id].parameter_names
-    return {"source": "around", "name": "; ".join(words), "distribution": dist_id, "unit": prior.get("unit") or "days",
+    return {"source": "around", "name": "; ".join(words), "spreads": "; ".join(shape), "distribution": dist_id, "unit": prior.get("unit") or "days",
             "params": params if all(n in params for n in names) else {}, "priors": priors}

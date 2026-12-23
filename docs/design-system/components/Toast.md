@@ -10,7 +10,7 @@ One component for a short message that something just happened, with at most one
 - `duration`: ms before it goes by itself; `null` keeps it until dismissed (while an action is busy, or with more to read). The clock starts again when the message changes and stops while the pointer or keyboard focus is on it. Give the Toast a `key` that changes with each new toast when the same words can come twice in a row.
 - `tone`: `"danger"` for a failed action ("Couldn't undo it: …"): danger border and text.
 - `placement`:
-  - `"screen"` (the default): fixed at the bottom centre over the page, its own width up to 640px, `shadow-lg`, `radius-lg`, `z-toast`.
+  - `"screen"` (the default): fixed at the bottom centre over the page, its own width up to 640px, `shadow-lg`, `radius-lg`, `z-toast`. On a phone it's hidden while a dialog is open, so it never covers the dialog's buttons.
   - `"inline"`: a box in a pane's flow (the prediction pane's note above its result), wrapping on a narrow pane; `border-subtle`, `radius-md`.
   - `"toolbar"`: a bold `accent-text` line filling a toolbar's gap, two lines at most, no box and no ✕ (the RBD builder; see `RbdToolbar.md`). A message longer than the gap holds (60 letters, `toolbarLong`) floats under the row whole, in a small box (`is-long`); on a narrow builder every one does.
 - `live`: `false` when the page already announces the same words through its own live region (the Explorer's `sr-only` status), so a screen reader doesn't hear them twice.
@@ -22,7 +22,7 @@ One component for a short message that something just happened, with at most one
 - ✕ is a labelled button ("Dismiss"), at least `control-md` tall.
 - One toast at a time: the page keeps one in state and replaces it.
 - Ctrl+Z / Cmd+Z for an Undo is the page's (or `DeletedToast`'s) to handle, while the toast shows; the action's `title` says so ("Undo (Ctrl+Z or Cmd+Z)").
-- Usual durations: 5 s for a plain note, 12–15 s while it offers Undo, about 2.6 s for a toolbar line, longer for a longer one (`readingTime`, about 60 ms a letter, 10 s at most).
+- Usual durations: 5 s for a plain note, 12–15 s while it offers Undo (30 s when the change reorders what's on the page, a score: the new order is read first), about 2.6 s for a toolbar line, longer for a longer one (`readingTime`, about 60 ms a letter, 10 s at most).
 
 ## Words
 

@@ -19,7 +19,7 @@ const picture = (collapsed = new Set()) => {
 
 test("the picture holds every box, its probability and the answer, with names made safe", () => {
   const { svg, width, height } = picture();
-  for (const words of ["Loop fault tree", "Top event: probability 0.0298", "Loop fails", "2 of 3 inputs", "P = 0.02", "2/3", "Pump b", "Pump d"]) {
+  for (const words of ["Loop fault tree", "Top event: probability 0.0298", "Loop fails", "2 of Pump b,", "P = 0.02", "2/3", "Pump b", "Pump d"]) {
     assert.ok(svg.includes(words), words);
   }
   assert.ok(svg.includes("Valve &lt;A&gt; &amp;") && !svg.includes("<A>"));
@@ -39,7 +39,8 @@ test("the drawing is framed again when a gate or event is added, not when the fi
 
 test("a folded gate stays folded in the picture and says what's under it", () => {
   const { svg } = picture(new Set(["TOP/gate:G2"]));
-  assert.ok(svg.includes("+3 below") && !svg.includes("Pump b"));
+  assert.ok(svg.includes("+3 below"));
+  assert.equal((svg.match(/<rect x=/g) || []).length, 3); // the two gates and the valve
 });
 
 test("names wrap over up to three lines, and a longer one says there's more", () => {
@@ -72,4 +73,11 @@ test("a long diagram name shows whole in the top event and pushes the rest of th
   const drawn = [...svg.matchAll(/font-weight="600"[^>]*>([^<]*)</g)].map((m) => m[1]).join(" ");
   assert.ok(drawn.includes(`${long} fails`) && !svg.includes("…"), drawn);
   for (const [, y] of svg.matchAll(/<rect x="[\d.]+" y="([\d.]+)"/g)) assert.ok(Number(y) + 62 <= height);
+});
+
+test("a vote gate names the blocks that vote, where the names fit its box", () => {
+  const events = { a: { label: "Pump A" }, b: { label: "Pump B" }, c: { label: "Pump C" }, d: { label: "The third circulating water pump and its motor" } };
+  const vote = (ids) => ({ id: "G2", kind: "vote", k: 2, inputs: ids.map((id) => ({ kind: "event", id })) });
+  assert.equal(gateText(vote(["a", "b", "c"]), events, {}).title, "2 of Pump A, Pump B and Pump C fail");
+  assert.equal(gateText(vote(["a", "b", "d"]), events, {}).title, "2 of 3 inputs fail");
 });

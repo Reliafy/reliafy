@@ -3,13 +3,14 @@ import { useEffect } from "react";
 import { modesUnder } from "../../explorerFmea.js";
 import { dragBlock, dragSource } from "../../rcmDrag.js";
 import { ColumnChooser, EDITABLE } from "../../components/RcmWorksheet.jsx";
-import { tableCols, usualCols, withTableCols } from "../../explorerRcm.js";
+import { firstToDecide, tableCols, usualCols, withTableCols } from "../../explorerRcm.js";
 import { COLUMN, tasksOf } from "../../rcmWorksheet.js";
 import {
-  TREE_HEAD as FMEA_TREE_HEAD, columnOffered as fmeaColumn, columnsOffered as fmeaColumns, nextSort, phoneLine as fmeaPhoneLine, scoredWords,
+  TREE_HEAD as FMEA_TREE_HEAD, anyDue, columnOffered as fmeaColumn, columnsOffered as fmeaColumns, nextSort, phoneLine as fmeaPhoneLine, scoredWords,
   tableCols as fmeaTableCols, usualCols as fmeaUsualCols, withTableCols as withFmeaCols,
 } from "../../fmeaWorksheet.js";
 import { explorerCmms } from "../../explorerTabs.js";
+import { IMPORT_SHEET } from "../../rcmImport.js";
 import { openGuide } from "../../components/HelpButton.jsx";
 import { HELP_FMEA, FMEA_ROLLUP_COLS } from "./pieces.js";
 
@@ -17,7 +18,7 @@ import { HELP_FMEA, FMEA_ROLLUP_COLS } from "./pieces.js";
 export function buildColumns(scope) {
   const {
     phone, narrow, wide, fmeaOn, rcmOn, missionTabOn, tasksOn, opsOn, sheetFor, rprefs, fprefs, pkgPane, pmissions, linkedEvidence, display,
-    panePosition, paneKind, wideOn, posRow,
+    panePosition, paneKind, wideOn, posRow, panel,
   } = scope;
 
   // The RCM tab: the table's columns beside the tree, the heading over them,
@@ -25,9 +26,10 @@ export function buildColumns(scope) {
   // The Evidence check column only once evidence is linked somewhere (or as
   // chosen in the Columns menu). A window under 1400 px: fewer usual columns
   // (no Interval, folded into the Task cell, nor Evidence check), so the table
-  // fits beside the tree; its columns narrow to fit too (TreePane).
+  // fits beside the tree; its columns narrow to fit too (TreePane). A row's details open beside it: the
+  // columns they don't already say (tableCols `beside`).
   // The FME(C)A tab: the worksheet's columns (fmeaWorksheet.js), remembered apart from the RCM's.
-  const shownCols = fmeaOn ? fmeaTableCols(fprefs, { narrow, wide }) : tableCols(rprefs, linkedEvidence, { narrow });
+  const shownCols = fmeaOn ? fmeaTableCols(fprefs, { narrow, wide, due: anyDue(display) }) : tableCols(rprefs, linkedEvidence, { narrow, beside: rcmOn && panel && !phone });
   const colMap = fmeaOn ? fmeaColumn() : COLUMN;
   const prefsW = fmeaOn ? fprefs.widths : rprefs.widths;
   // The details expanded (a wide screen, the details shown): only the tree column beside them.
@@ -45,16 +47,18 @@ export function buildColumns(scope) {
   const cols = wideDetails ? [] : shownCols.map((id) => colMap[id]).filter(Boolean);
   const widths = {};
   for (const c of cols) widths[c.id] = prefsW[c.id] ?? c.width;
-  Object.assign(scope, { shownCols, missionsLanding, importOn, wideDetails, cols, widths });
+  // The Columns menu is about the table on its own, not what gives way to a row's details.
+  const colsChoice = fmeaOn ? shownCols : tableCols(rprefs, linkedEvidence, { narrow });
+  Object.assign(scope, { shownCols, colsChoice, missionsLanding, importOn, wideDetails, cols, widths });
 }
 
 // The table TreePane draws on this tab (the RCM's and FME(C)A's own is built here), the message, and the RCM's heading menu and column chooser.
 export function useExplorerTable(scope) {
   const {
-    phone, narrow, wide, tab, fmeaOn, rcmOn, measOn, modelsOn, missionTabOn, tasksOn, opsOn, tableOn, data, frame, colsOpen, setColsOpen, rcm,
-    setSheetFor, setRcmFocus, editing, setEditing, setDeciding, rprefs, setRprefs, message, setMessage, setFprefs, fsort, setFsort, excel, picked,
-    whole, shownWidth, selPos, reveal, pickMany, beginDrag, drag, exportRcm, exportExcel, commit, openItem, openPrint, nothing, what, row, posRow,
-    shownCols, wideDetails, cols, widths, measTable, modelTable, missionTable, taskTable, opsTable,
+    phone, narrow, wide, tab, fmeaOn, rcmOn, measOn, setPanel, detailsHeading, modelsOn, missionTabOn, tasksOn, opsOn, tableOn, data, frame, colsOpen, setColsOpen, rcm,
+    display, setSheetFor, setRcmFocus, editing, setEditing, setDeciding, rprefs, setRprefs, message, setMessage, setFprefs, fsort, setFsort, excel, picked,
+    whole, shownWidth, selPos, reveal, pickMany, beginDrag, drag, exportRcm, exportExcel, commit, commitMany, openItem, openPrint, nothing, what, row, posRow,
+    shownCols, colsChoice, wideDetails, cols, widths, measTable, modelTable, missionTable, taskTable, opsTable,
   } = scope;
   const table = opsOn ? opsTable : measOn ? measTable : modelsOn ? modelTable : missionTabOn ? missionTable : tasksOn ? taskTable : rcmOn ? {
     cols, widths, treeW: shownWidth, total: shownWidth + cols.reduce((t, c) => t + widths[c.id], 0), expanded: wideDetails,
@@ -70,8 +74,20 @@ export function useExplorerTable(scope) {
     sort: fmeaOn ? fsort : null, onSort: fmeaOn ? (col) => setFsort((s) => nextSort(s, col)) : null,
     editing, readOnly: false,
     canEditName: (r) => EDITABLE.has(r.type),
-    onEdit: (key, col) => { setRcmFocus(key); setEditing({ key, col }); },
+    onEdit: (key, col) => { scope.holdPanel(); setRcmFocus(key); setEditing({ key, col }); },
+    // The FME(C)A tab, a worksheet to fill in: a click on a cell of the row already picked edits it, and
+    // cells copied from a sheet paste across the row.
+    clickEdits: fmeaOn, onPasteRow: fmeaOn ? commitMany : null,
     onCommit: commit, onCancel: () => setEditing(null), onLost: (why) => scope.say(why, "error"), onDecision: (r) => setDeciding(r),
+    // "2 to decide" on a row above: down to the first failure mode with no decision, its details beside it.
+    onToDecide: async (key) => {
+      if (!(await scope.leaveTask())) return;
+      const at = firstToDecide(whole, key);
+      if (!at) return;
+      reveal(at);
+      setPanel(true);
+      setTimeout(() => detailsHeading.current?.focus({ preventScroll: true }), 0);
+    },
     // A double-click on a function, standard, failure or mode (on its name, not on a cell edited in place): its details, expanded.
     onOpen: openItem,
     // A decision's linked notes (evidence "working") in the table: the function is picked and its
@@ -95,8 +111,8 @@ export function useExplorerTable(scope) {
     } : null,
   } : null;
   const msg = message && (
-    <p className={"tt-msg " + message.tone + (message.action ? " has-act" : "")} role="status" title={message.text}>
-      {message.text}
+    <p className={"tt-msg " + message.tone + (message.long ? " is-long" : message.action ? " has-act" : "")} role="status" title={message.text}>
+      {message.long ? <span className="tt-msg-t">{message.text}</span> : message.text}
       {message.action && <>{" "}<button type="button" className="link tt-msg-act" onClick={() => { const a = message.action; setMessage(null); a.onSelect(); }}>{message.action.label}</button></>}
     </p>
   );
@@ -110,7 +126,7 @@ export function useExplorerTable(scope) {
   // position panel's button).
   const rcmMenu = rcmOn && posRow?.type === "pos" ? [
     // The worksheet's import brings in the RCM's decisions too: with the rest of Maintenance only.
-    explorerCmms() && { id: "import-sheet", label: "Import worksheet…", onSelect: () => setSheetFor({ id: posRow.key, name: posRow.ref.name }) },
+    explorerCmms() && { ...IMPORT_SHEET, onSelect: () => setSheetFor({ id: posRow.key, name: posRow.ref.name }) },
     { id: "export-csv", label: "Export CSV", onSelect: () => exportRcm(posRow) },
     fmeaOn && excel && { id: "export-excel", label: "Export Excel", onSelect: () => exportExcel(posRow) },
     !phone && { id: "columns", label: "Columns…", onSelect: () => setColsOpen(true) },
@@ -119,12 +135,12 @@ export function useExplorerTable(scope) {
   ].filter(Boolean) : [];
   const moreButton = () => frame.current?.querySelector(".tt-headslot .ovm-trigger");
   const columns = colsOpen && !phone && (fmeaOn ? (
-    <ColumnChooser open cols={shownCols} usual={fmeaUsualCols({ narrow, wide })} columns={fmeaColumns()}
+    <ColumnChooser open cols={shownCols} usual={fmeaUsualCols({ narrow, wide, due: anyDue(display) })} columns={fmeaColumns()}
                    onCols={(next, o) => setFprefs((p) => withFmeaCols(p, next, o))}
                    onClose={() => setColsOpen(false)} returnFocus={moreButton} />
   ) : (
-    <ColumnChooser open cols={shownCols} usual={usualCols({ narrow })}
-                   onCols={(next, o) => setRprefs((p) => withTableCols(p, next, shownCols, o))}
+    <ColumnChooser open cols={colsChoice} usual={usualCols({ narrow })}
+                   onCols={(next, o) => setRprefs((p) => withTableCols(p, next, colsChoice, o))}
                    onClose={() => setColsOpen(false)} returnFocus={moreButton} />
   ));
   // Another tab or position: the chooser closes (it was for that table).

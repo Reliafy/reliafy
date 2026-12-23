@@ -17,7 +17,7 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 import { unitInText } from "./unitText.js";
 
-// What a crossing time is (CMA-J01): a point on the item's own fitted line, from every reading of it in the
+// What a crossing time is: a point on the item's own fitted line, from every reading of it in the
 // dataset. A tracked item's remaining life (Condition monitoring) is a different figure: from the readings
 // registered there, starting from the spread of the model's paths, with a range. Said here so the two don't
 // read as two answers to one question.

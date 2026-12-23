@@ -16,11 +16,12 @@
 //
 // ``embedded``: a frame inside another page (the fit wizard's result): a
 // height of its own instead of the screen's.
-import { Fragment, useLayoutEffect, useRef } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef } from "react";
 import PageHeader from "../ui/PageHeader.jsx";
 import Tabs, { panelId, tabId } from "../ui/Tabs.jsx";
 import Card from "../ui/Card.jsx";
 import { answerFigure } from "../../modelFrame.js";
+import { installPrintFit } from "../../printFit.js";
 import "./ModelFrame.css";
 
 const PHONE = "(max-width: 720px)";
@@ -85,11 +86,24 @@ export function AnswerLine({ parts, children }) {
   );
 }
 
+// On paper a model's own page is laid out as its shared page is: the charts drawn at the paper's width,
+// over what goes with them. A shared page and a report do it for themselves.
+function usePrintFit(ref, enabled) {
+  useEffect(() => {
+    if (!enabled || ref.current?.closest(".public-page, .rc-view")) return undefined;
+    let off = null;
+    let live = true;
+    import("../../chartRedraw.js").then(({ drawChartAt }) => { if (live) off = installPrintFit(".model-frame", drawChartAt); }).catch(() => {});
+    return () => { live = false; off?.(); };
+  }, [ref, enabled]);
+}
+
 export default function ModelFrame({
   crumbs, title, badges, answer, primary, actions, menu, id, embedded = false, className, children, notice,
 }) {
   const ref = useRef(null);
   useFillHeight(ref, !embedded);
+  usePrintFit(ref, !embedded);
   return (
     <div ref={ref} className={"app model-frame" + (embedded ? " mf-embedded" : "") + (className ? " " + className : "")}>
       {(title || crumbs) && (

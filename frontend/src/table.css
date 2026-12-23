@@ -17,6 +17,7 @@
      .lbl              a label column in a numbers table that isn't the first
      .table-compact    the denser rows for a small table in a panel
      .table-sticky     the header stays put while the rows scroll under it
+     .table-pin        the first column stays put while the rest scrolls sideways
      .is-clickable     a row that opens something (tr): pointer, hover tint
      .is-selected      the row picked (tr; aria-current="true" too)
      .is-highlighted   the row the arrow keys are on in a picker (tr)
@@ -106,6 +107,13 @@
   top: 0;
   z-index: var(--z-sticky-head);
 }
+
+/* The first column stays while the rest scrolls sideways under it (a month beside its figures, on a phone): it
+   keeps its own ground, a line down its edge once something is under it, and no fade over it. */
+.table-pin tr > :first-child { position: sticky; left: 0; z-index: var(--z-sticky); background: var(--bg-surface); }
+.table-pin thead tr > :first-child { background: var(--table-head-bg); }
+.scroll-cue.cue-start > .scroll-cue-body:has(> .table-pin) { --cue-l: 0px; }
+.scroll-cue.cue-start > .scroll-cue-body > .table-pin tr > :first-child { box-shadow: inset -1px 0 0 var(--border); }
 
 /* Rows that open something. The tint is the tree table's hover. */
 .table tr.is-clickable { cursor: pointer; }

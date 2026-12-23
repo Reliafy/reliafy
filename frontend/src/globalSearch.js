@@ -23,9 +23,10 @@ const TEST_PLAN_WORDS = {
   growth: ["growth plan", "growth curve", "growth test", "planned growth", "duane", "crow-amsaa", "mil-hdbk-189", "target mtbf", "hours to reach an mtbf"],
 };
 
-// What people look for when a report has to be kept as it was.
-const ISSUE_WORDS = ["issue", "issues", "approve", "approval", "approved", "sign off", "sign-off", "signed off", "version", "versions",
-  "version history", "freeze", "frozen copy", "dated copy", "as it was", "record copy"];
+// What people look for when a report has to be kept as it was, or signed or accepted.
+const ISSUE_WORDS = ["issue", "issues", "version", "versions", "version history", "freeze", "frozen copy", "dated copy", "as it was",
+  "record copy", "approve", "approval", "approved", "sign off", "sign-off", "signed off", "sign it off", "acceptance", "accept",
+  "customer acceptance", "customer comments"];
 
 // ---- ranking (the server's, word for word) --------------------------------------------------
 
@@ -88,7 +89,8 @@ const byTier = (a, b) => a.tier - b.tier;
 export const SYNONYMS = {
   "/home": ["dashboard", "start"],
   "/products": ["designs", "bom", "bom import", "import a bom", "bill of materials", "parts list", "parts",
-    "parts and stock", "part number", "serial numbers", "build items", "revision"],
+    "part number",
+    "serial numbers", "build items", "revision"],
   "/asset-register": ["asset register", "sites", "equipment", "hierarchy", "register", "explorer"],
   "/maintenance/work-orders": ["work orders", "jobs", "due work", "overdue"],
   "/maintenance/packages": ["work packages", "maintenance plan", "planned maintenance", "pm"],
@@ -98,10 +100,12 @@ export const SYNONYMS = {
   "/models": ["all models", "fit"],
   "/models/life": ["non-repairable models", "life models", "weibull", "fit a distribution", "b10", "b-life",
     "lognormal", "exponential", "best fit", "kaplan-meier", "survival curve", "regression", "covariates", "cox", "proportional hazards",
-    "proof test results", "failure rate from proof tests",
+    "proof test results",
     "chance per check", "check findings", "probability of failure per demand", "per demand", "one-shot",
     "competing risks", "stress-strength", "adjust for conditions", "acceleration factor", "shelf life", "accelerated ageing", "accelerated aging", "q10", "time to failure", "warranty",
     "prior", "bayesian", "few failures", "no failures"],
+  "/models/new?mode=params&life=counts": ["failure rate from proof tests", "constant failure rate", "failures in a running time",
+    "failures per million hours", "field failure rate", "dangerous failure rate", "lambda du", "fit rate", "proof test failures"],
   "/models/recurrent": ["repairable models", "recurrent", "crow-amsaa", "reliability growth", "mcf", "repeat failures",
     "success/fail trials", "success or failure trials", "go/no-go trials", "pass/fail trials", "trials", "firings", "lloyd-lipow",
     "growth plan", "growth curve", "duane",
@@ -115,7 +119,8 @@ export const SYNONYMS = {
   "/predictions": ["parts count", "handbook", "217f", "failure rate prediction", "mtbf"],
   "/maintainability": ["mttr", "repair time", "availability"],
   "/systems/rbds": ["rbd", "reliability block diagram", "availability", "system reliability", "redundancy", "missions", "phases",
-    "standby", "k of n", "k-out-of-n", "2oo3", "common cause", "beta factor", "safety function", "sil", "pfd", "pfdavg", "pfdavg formula",
+    "mission profile", "mission phases", "phased mission", "outage", "outages", "outage history", "outage log", "downtime",
+    "standby", "standby spares", "shelf spares", "spares on the shelf", "system availability with spares", "k of n", "k-out-of-n", "2oo3", "common cause", "beta factor", "safety function", "sil", "pfd", "pfdavg", "pfdavg formula",
     "probability of failure on demand", "sif", "sis", "hipps", "iec 61508", "iec 61511", "risk reduction factor", "rrf", "block diagram",
     "production availability", "energy availability", "availability guarantee", "energy guarantee", "guaranteed energy",
     "guaranteed output", "output guarantee", "output", "capacity", "derated",
@@ -138,8 +143,9 @@ export const SYNONYMS = {
   "/forecasts": ["fleet forecast", "forecast", "spares", "spare parts", "demand", "how many failures", "warranty returns", "financial year", "budget",
     "provisioning", "initial provisioning list", "initial spares", "recommended spares", "stock level",
     "rotable pool", "repair pool", "depot", "deliveries", "fleet entering service"],
-  "/forecasts/spares": ["critical spares", "spares to hold", "how many to hold", "stock to hold", "stock on hand", "lead time",
-    "repair turnaround", "spares availability", "minimum stock"],
+  "/forecasts/spares": ["spares", "stock", "inventory", "spare parts", "critical spares", "spares to hold", "how many to hold", "stock to hold", "stock on hand", "lead time",
+    "critical spares short", "spares short", "short spares", "parts short", "short", "spares below minimum", "repair turnaround", "spares availability", "minimum stock",
+    "stocking", "stock levels", "stocking level", "reorder", "reorder level", "reorder point", "when to reorder", "service level"],
   "/risk": ["condition monitoring", "remaining life", "rul", "alarms", "tracked items"],
   "/reports": ["report", "share", "export", "evidence", "evidence pack", "design review", "gate review",
     "customer", "print"],
@@ -155,9 +161,9 @@ export const SYNONYMS = {
   "tab:fmea": ["fmea", "fmeca", "criticality", "rpn", "failure modes"],
   "tab:maintenance": ["maintenance tasks", "tasks", "pm", "work packages", "packages", "lsa", "logistic support analysis", "consumables", "spares for the year", "maintenance forecast",
     "support equipment", "tools", "task analysis", "lsa record", "trade rates", "labour hours", "what it needs"],
-  "tab:reports": ["failures", "defects", "failure reports"],
+  "tab:reports": ["failures", "defects", "failure reports", "sign off", "sign-off"],
   "tab:models": ["life models", "modelling"],
-  "tab:missions": ["missions", "mission", "phases", "sortie", "what if"],
+  "tab:missions": ["missions", "mission", "mission profile", "phases", "sortie", "what if"],
   "tab:condition": ["condition monitoring", "risk", "alarms", "remaining life"],
   "tab:forecast": ["fleet forecast", "forecast"],
   "tab:spares": ["spares", "spare parts", "stock"],
@@ -170,6 +176,7 @@ export const SYNONYMS = {
 // The account and help pages the router has beyond the menu, with the condition each needs.
 const OTHER_PAGES = [
   { label: "Compare groups", path: "/data?compare=1", context: "Data" },
+  { label: "Failure rate from a count of failures", path: "/models/new?mode=params&life=counts", context: "Models › New model" },
   { label: "Settings", path: "/settings" },
   { label: "API access", path: "/settings?tab=api", context: "Settings" },
   { label: "Connected apps", path: "/settings?tab=apps", context: "Settings" },
@@ -181,6 +188,15 @@ const OTHER_PAGES = [
   { label: "Plan and billing", path: "/billing", needs: "billing" },
   { label: "Team settings", path: "/team", needs: "team" },
   { label: "Data model", path: "/data-model", needs: "dataModel" },
+];
+
+// A section of a guide that answers something people look for as if it were a command. The guide itself is out of
+// the index until Maintenance opens (hidden), so with Maintenance on its section is found here, by its words.
+const GUIDE_SECTIONS = [
+  { label: "Copy an RCM to a like position", guide: "rcm-on-your-asset-tree", anchor: "same-analysis", needs: "maintenance",
+    context: "In the RCM guide", words: ["copy rcm", "copy the rcm", "copy analysis", "copy fmea", "copy failure modes", "copy tasks", "duplicate rcm",
+      "same analysis", "same rcm", "like pump", "like pumps", "like position", "like equipment", "identical pumps", "identical equipment", "reuse an rcm",
+      "rcm template"] },
 ];
 
 // Every page and tab this viewer can open, as search entries {id, label, path, context, words,
@@ -217,14 +233,12 @@ export function featureList({ live = [], has = {}, billing = false, team = false
       add({ label: t.label, path: t.path, context: "Strategy › Test planning", words: ["test planning", "test plan", ...(TEST_PLAN_WORDS[t.id] || [])] });
     }
   }
-  // Issuing is something done on a report's own page: found by name, it opens the list to pick one from.
-  // It records no approval, so the words under it say only what it does.
-  if (seen.has("/reports")) {
-    out.push({ kind: "feature", id: "/reports#issue", label: "Issue a report", path: "/reports",
-      context: "A dated copy that doesn't change, on a report's page", words: ISSUE_WORDS });
+  // Home's "Critical spares short" is there with Maintenance alone: an entry of its own, so it says why it's Home. It
+  // comes after the page that works it out, as it's empty until parts are marked critical.
+  if (has.maintenance && seen.has("/home")) {
+    out.push({ kind: "feature", id: "/home#critical-spares", label: "Critical spares short", path: "/home", after: true,
+      context: "On Home: the parts marked critical with fewer in stock than they keep", words: ["spares short", "short spares", "spares below minimum"] });
   }
-  // Home's "Critical spares short" card is there with Maintenance alone.
-  if (has.maintenance) seen.get("/home")?.words.push("critical spares short", "spares short", "short spares", "spares below minimum");
   const ok = { billing, team, dataModel: !!(has.graph && has.preview) };
   for (const p of OTHER_PAGES) if (!p.needs || ok[p.needs]) add({ ...p, context: p.context ? `Page in ${p.context}` : "Page" });
   // With the asset tree alone: its own tabs (explorerTabs.js TREE_ONLY_TABS).
@@ -236,11 +250,50 @@ export function featureList({ live = [], has = {}, billing = false, team = false
         kind: "feature", id: `tab:${t.id}`, label: t.label, tab: t.id, path: explorerPath(arrange, { tab: t.id }),
         // A tab only an item class has (Forecast, Spares) says so: on an asset's positions there's no such tab
         // (SPC-J07 looked for Spares there).
+        classOnly: !t.kinds.includes("pos"),
         context: t.kinds.includes("pos") ? "Tab in the Explorer, on an asset"
-          : "Tab in the Explorer, on an item class (an asset arranged by Classes)",
+          : "Tab in the Explorer, on an item class (an asset arranged by Classes) whose positions have a position class",
         words: [...(SYNONYMS[`tab:${t.id}`] || [])], about: t.title,
       });
     }
+  }
+  // Issuing is something done on a report's own page: found by name, it opens the list to pick one from. It records
+  // no approval, and only a failure report has a sign-off: someone after one is told so, with what there is.
+  if (seen.has("/reports")) {
+    out.push({
+      kind: "feature", id: "/reports#issue", saysWhy: true, label: "Issue a report", path: "/reports",
+      context: "A dated copy that doesn't change, to share or print. No sign-off or acceptance is recorded, except on a failure report",
+      words: ISSUE_WORDS,
+    });
+  }
+  if (has.maintenance) {
+    out.push({
+      kind: "feature", id: "export:parts", saysWhy: true, label: "A product's parts list as a file", path: "/products",
+      context: "CSV, from Export on its Maintenance tab: quantities and planned use. How many spares to hold is under Forecasts",
+      words: ["parts list", "provisioning", "provisioning list", "initial provisioning list", "bom export", "export a bom", "quantities rolled up"],
+    });
+  }
+  // A part's stock, lead time and cost are on its own page, which the menu has no entry for: the quick way is its
+  // name in this very box. Bare, "Products" opened a list with nothing about stock on it.
+  if (has.maintenance) {
+    out.push({
+      kind: "feature", id: "part:stock", saysWhy: true, label: "A part's stock, lead time and cost", path: "/products",
+      context: "On the part's own page: search its part number or name here. How many to hold is in a spares forecast",
+      words: ["parts and stock", "stock", "stocking settings", "lead time", "stock of a part", "part cost", "inventory"],
+    });
+  }
+  // What a customer's support-data contract asks for: what can be taken out, and that it isn't the exchange
+  // file itself, so a search for the standard's name doesn't end at "Nothing matches" or promise the format.
+  if (has.maintenance) {
+    out.push({
+      kind: "feature", id: "export:support", saysWhy: true, label: "Tasks, their needs and support equipment as files", path: "/products",
+      context: "CSV, or one Excel workbook, from Export on the Maintenance tab of a product or an asset, or the API. No S3000L or GEIA-STD-0007 file",
+      words: ["s3000l", "geia-std-0007", "geia std 0007", "mil-std-1388", "lsar", "lsa data", "lsa export", "exchange format",
+        "data exchange", "structured export", "support equipment list", "task analysis records"],
+    });
+  }
+  for (const { needs, ...s } of GUIDE_SECTIONS) {
+    if (has[needs]) out.push({ kind: "feature", id: `guide:${s.anchor}`, path: `/guides/${s.guide}#${s.anchor}`, ...s });
   }
   return out;
 }
@@ -250,10 +303,18 @@ export function searchFeatures(features, q, limit = 5) {
   const hits = [];
   features.forEach((f, i) => {
     const tier = matchTier(q, [f.label, ...(f.words || [])], [f.context, f.about]);
-    // On a tie, a page named so beats one that only has it among its other words.
-    if (tier != null) hits.push({ ...f, name: f.label, tier, i, named: matchTier(q, [f.label]) === tier ? 0 : 1 });
+    // On a tie: a page that opens as it is, before a tab that needs an item class picked first or a list empty until
+    // it's filled; one named so, before one that only has it among its other words; then the one whose name is nearer
+    // to it (an answer in words, such as where a part's stock is, comes after the page that does it).
+    if (tier == null) return;
+    const label = matchTier(q, [f.label]) ?? 9;
+    // Found by one of its other words: said under it, so "provisioning" isn't answered by a bare "Fleet forecasts".
+    // As typed when it's that very word ("LSA", not "lsa").
+    const word = label !== tier && !f.saysWhy && matchTier(q, [f.label], [f.context]) == null ? (f.words || []).find((w) => matchTier(q, [w]) === tier) : null;
+    const via = word && norm(word) === norm(q) ? String(q).trim() : word;
+    hits.push({ ...f, name: f.label, tier, i, last: f.classOnly || f.after ? 1 : 0, named: label === tier ? 0 : 1, byName: f.saysWhy ? 9 : label, ...(via ? { via } : {}) });
   });
-  hits.sort((a, b) => a.tier - b.tier || a.named - b.named || a.i - b.i);
+  hits.sort((a, b) => a.tier - b.tier || a.last - b.last || a.named - b.named || a.byName - b.byName || a.i - b.i);
   return { kind: "feature", label: "Pages and tabs", total: hits.length, results: hits.slice(0, limit) };
 }
 
@@ -331,6 +392,10 @@ export function noRecordsLine(server = [], groups = [], q = "", workspace = "") 
   return `Nothing saved in ${workspace || "this workspace"} matches “${q}”.`;
 }
 
+// Whether a page or tab is what was typed (its name or one of its words, or the start of one): then the line
+// above goes under the results, not over the answer.
+export const pageAnswers = (groups = []) => groups[0]?.kind === "feature" && (groups[0].results[0]?.tier ?? 9) <= 1;
+
 // Every result in panel order, each with its group's index ({group, result, index}).
 export function flatResults(groups) {
   const out = [];
@@ -381,6 +446,6 @@ export function highlight(text, q) {
 // The line under a result: what it is and where (the server's context), when it last changed,
 // whether it's a shared sample.
 export function contextLine(r) {
-  return [r.context, r.updated_at && `updated ${formatDate(r.updated_at)}`, r.sample && "Sample"]
+  return [r.context, r.via, r.updated_at && `updated ${formatDate(r.updated_at)}`, r.sample && "Sample"]
     .filter(Boolean).join(" · ");
 }

@@ -60,7 +60,7 @@ test("Maintenance: the tasks in the tree with a roll-up at each level; open one,
   // The level's roll-up: its own and everything below it.
   await expect(page.locator(".mt-rollup")).toHaveText("2 here · 3 tasks at and below");
   // With work management off (SMOKE_WORK_MANAGEMENT=off) the column still reads Next due here.
-  await expect(page.getByRole("columnheader")).toHaveText([/Position, and its tasks/, "Next due", "Interval", "Cost each time", "Trade", "Packaged", "From", "Kind"]);
+  await expect(page.getByRole("columnheader")).toHaveText([/Position, and its tasks/, "Next due", "Interval", "Cost each", "Trade", "Packaged", "From", "Kind"]);
   // No record of when it was last done: Next due is a dash saying why, never a date from today.
   const due = nameRow(page, `Inspect the guard ${tag}`).locator(".mt-c-due span");
   await expect(due).toHaveText("—");
@@ -161,9 +161,9 @@ test("Maintenance at 400 px: the tree of tasks, a task opened, an old forecast a
   expect(await sideways(page)).toBeLessThanOrEqual(0);
   await shot(page, "maintenance-tree-phone");
   await nameRow(page, `Check the seal ${tag}`).locator(".tp-nm").click();
-  // Its cost, folded, says what's in force: $45 from its LSA.
+  // Its cost, folded, says what's in force: $45, worked out.
   await expect(side(page).getByRole("form", { name: `Task: Check the seal ${tag}` }).getByRole("button", { name: /^Cost/ }))
-    .toContainText("$45 each time, from its LSA");
+    .toContainText("$45 each time, from its labour and parts");
   // When the item is replaced: under More scheduling options (folded, nothing set: no summary),
   // restart or keep, the default named (a task on its own restarts).
   const more = side(page).getByRole("button", { name: "More scheduling options" });

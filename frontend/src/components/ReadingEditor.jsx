@@ -104,11 +104,11 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
   // Fits use it as their end of test unless they are given their own.
   const recordEndField = !readings && (reading.i || reading.one_stream) && !reading.tr && !reading.m && !range && (
     <Field label="Where the record ends" optional error={recordEndIssue(reading.record_end)} as="fieldset" key="record-end"
-           help="For repairable data: when observation stopped (for example 216,000 fleet hours). Fits use it as the end of test unless they are given their own; leave it empty if it stopped at the last failure.">
+           help="For repairable data: when observation stopped (for example 90,000 fleet hours). Fits use it as the end of test unless they are given their own; leave it empty if it stopped at the last failure.">
       <InputGroup label="Where the record ends, and its unit">
         <TextInput type="number" inputMode="decimal" min="0" step="any" value={reading.record_end ?? ""} disabled={disabled}
                    onChange={(e) => { const v = e.target.value.trim(); update((cur) => ({ ...cur, record_end: v === "" ? null : Number(v) })); }}
-                   aria-label="Where the record ends" placeholder="e.g. 216000" />
+                   aria-label="Where the record ends" placeholder="e.g. 90000" />
         {reading.unit && <Addon>{String(reading.unit).toLowerCase()}</Addon>}
       </InputGroup>
     </Field>

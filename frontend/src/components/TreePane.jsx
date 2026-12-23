@@ -8,10 +8,11 @@ import { Chevron, Highlight, PinIcon } from "./OutlineBits.jsx";
 import { NotesMark, Cell, CellEditor, LevelIcon, PhoneStatus, cellHint, cellTip, phoneLine } from "./RcmWorksheet.jsx";
 import useOutlineNav from "./useOutlineNav.js";
 import { pinsSkip, tailFor } from "../outlineTree.js";
-import { arrangementsOffered, CHIP_MARK, PANE, chipsFor, TREE_ROW_MARKERS, clampWidth, markersOf, nextGutter } from "../assetTree.js";
+import { arrangementsOffered, CHIP_MARK, PANE, chipsFor, TREE_ROW_MARKERS, clampWidth, markersOf, nextGutter, rowTag } from "../assetTree.js";
 import { TASK_WITH_INTERVAL, cellRow, fitWidths, isRcmRow, opensWide, phonePositionLine } from "../explorerRcm.js";
 import { isFullScreenKey } from "../fullScreen.js";
 import { LEVEL_OF, NAME_COLUMN, ROLE } from "../rcmWorksheet.js";
+import { pastedCells } from "../fmeaWorksheet.js";
 import { isDeleteKey } from "../treeDelete.js";
 import { isEditable, panelRowMore } from "../contextMenu.js";
 import { areaMenu } from "../explorerMenu.js";
@@ -83,6 +84,8 @@ import IconButton from "./ui/IconButton.jsx";
 // Presentational: the page (AssetExplorer) holds the state.
 
 const HEAD_H = 30;
+// A title longer than this (a product's name) goes on two smaller lines beside the arrangement switch.
+const LONG_TITLE = 14;
 // The tree column's header on the RCM tab: what its rows are.
 // The table's vertical scrollbar (styled 12 px wide in AssetExplorer.css).
 const SCROLLBAR_W = 12;
@@ -324,6 +327,7 @@ function TreeBit({ r, v, open, phone, query, rcm, pinRoot, onGoto, info = null }
   const has = r.kids.length > 0;
   const inner = r.kids.length;
   const indent = Math.min(v.depth, phone ? 8 : 30) * 14;
+  const tag = rowTag(r);
   return (
     <>
       <span className="tp-indent" style={{ width: indent }} />
@@ -337,8 +341,9 @@ function TreeBit({ r, v, open, phone, query, rcm, pinRoot, onGoto, info = null }
         <Highlight text={label(r)} query={query} />
         {r.ref?.via && <span className="sr-only"> (not at this place)</span>}
       </span>
-      {/* A name another row has too: the row it sits in, so the right one is picked. */}
-      {r.where && !isRcmRow(r) && <span className="tp-on text-muted xs" title={`${label(r)} in ${r.where}`}>in {r.where}</span>}
+      {/* What the plant calls it; or, for a name another row has too, the row it sits in, so the right one is picked. */}
+      {tag && <span className="tp-on tp-tag text-muted xs"><Highlight text={tag} query={query} /></span>}
+      {!tag && r.where && !isRcmRow(r) && <span className="tp-on text-muted xs" title={`${label(r)} in ${r.where}`}>in {r.where}</span>}
       {r.type === "cause" && <span className="tp-on text-muted xs" title={causeTip(r)}>on {r.ref.on}</span>}
       {/* A work package's task, listed under it: where the task is (it shows there too). */}
       {r.type === "mpref" && r.ref.on && <span className="tp-on text-muted xs" title={`${label(r)} is on ${r.ref.on}`}>on {r.ref.on}</span>}
@@ -349,7 +354,7 @@ function TreeBit({ r, v, open, phone, query, rcm, pinRoot, onGoto, info = null }
       })()}
       {/* A check's task: what's done when it finds it, quietly after its name (the rows are one line high). */}
       {r.type === "task" && r.ref.on_found && !phone && (
-        <span className="tp-on text-muted xs tp-found" title={`${ROLE[r.ref.outcome]?.then || "Then, if found:"} ${r.ref.on_found}`}>
+        <span className="tp-on text-muted xs" title={`${ROLE[r.ref.outcome]?.then || "Then, if found:"} ${r.ref.on_found}`}>
           {ROLE[r.ref.outcome]?.then || "Then, if found:"} {r.ref.on_found}
         </span>
       )}
@@ -445,7 +450,7 @@ function Row({ v, r, top, height, open, focused, dim, pinned, pinGap = false, un
       // once (its second click isn't another toggle).
       if (e.target.closest(".tp-chev")) {
         if (!(table && e.detail > 1)) onToggle(r.key);
-      } else onPick(r.key, { go: true });
+      } else onPick(r.key, { go: true, cell: !!e.target.closest(".rw-c.can") });
     },
     // The RCM table (a wide screen): a double-click on the name of a function,
     // performance standard, functional failure or failure mode opens its
@@ -584,6 +589,17 @@ function Row({ v, r, top, height, open, focused, dim, pinned, pinGap = false, un
     const next = cells[cells.indexOf(col) + by];
     return next ? () => table.onEdit(r.key, next) : null;
   };
+  // Cells copied from a sheet, pasted into the one being edited: that one and the ones after it.
+  const pasteFrom = (col) => table.onPasteRow && r.type === "mode" ? (text) => {
+    const got = pastedCells(text);
+    if (!got) return null;
+    if (got.rows > 1) return "Copy one row of the sheet at a time: each failure mode is its own row.";
+    const cells = table.cols.filter((c) => c.edit && c.can(cr)).map((c) => c.id);
+    const from = cells.indexOf(col);
+    const to = cells.slice(from, from + got.cells.length);
+    if (from < 0 || to.length < got.cells.length) return `${got.cells.length} cells were copied, and only ${cells.length - from} can be filled from here.`;
+    return table.onPasteRow(r, to.map((id, i) => [id, got.cells[i]]));
+  } : null;
   const rollW = rollRun ? table.cols.slice(0, rollRun).reduce((t, c) => t + table.widths[c.id], 0) : 0;
   return (
     <div {...common}>
@@ -619,13 +635,14 @@ function Row({ v, r, top, height, open, focused, dim, pinned, pinGap = false, un
           <div key={c.id} role="gridcell" className={"rw-c" + (c.align === "num" ? " num" : "") + (can ? " can" : "") + (task ? " tt-task-drag" : "")}
                style={{ width: table.widths[c.id] }}
                onPointerDown={task ? (e) => drag.begin(e, r.key, task) : undefined}
+               onClick={can && table.clickEdits && focused && editCol !== c.id ? (e) => { e.stopPropagation(); table.onEdit(r.key, c.id); } : undefined}
                onDoubleClick={can ? (e) => { e.stopPropagation(); table.onEdit(r.key, c.id); } : undefined}
                title={editCol !== c.id ? cellTip(c, cr, can) : undefined} aria-description={editCol !== c.id ? cellHint(can) : undefined}>
             {editCol === c.id
               ? <CellEditor col={c} r={cr} onCommit={(raw) => table.onCommit(r, c.id, raw)} onCancel={table.onCancel}
-                            onTab={tabFrom(c.id)} onLost={table.onLost} />
+                            onTab={tabFrom(c.id)} onLost={table.onLost} onPasteCells={pasteFrom(c.id)} />
               : (rcmRow || cr.sum.modes) ? <Cell col={c} r={r.type === "pos" ? { ...cr, type: "fn" } : cr} query={query} readOnly={table.readOnly}
-                                               onDecision={table.onDecision} linkChecks
+                                               onDecision={table.onDecision} onToDecide={table.onToDecide && !pinned ? () => table.onToDecide(r.key) : null} linkChecks
                                                onWorking={table.onNotes ? (id) => table.onNotes({ type: "fn", key: id }) : null} /> : null}
           </div>
         );
@@ -979,11 +996,13 @@ export default function TreePane({ pane, tree, rows, tools, arrange, pin, slots 
   // height on every tab (a phone keeps it only where the switch shows).
   const line2 = wide || canArrange ? ((wide && status) || (lockWhy ? <Reason className="tt-line2" title={lockWhy}>{lockWhy}</Reason>
     : <span className="tt-line2" aria-hidden="true" />)) : null;
+  const titleClass = "tp-title" + (typeof title === "string" && title.length > LONG_TITLE ? " is-long" : "");
   const titleRow = (
     <div className={"tp-title-row" + (line2 ? " has-line2" : "")}>
-      {/* Cut short where the pane is narrow (the switch keeps its words): the whole title in its tooltip. */}
-      {wide ? <div className="tt-title"><TitleTag className="tp-title" title={typeof title === "string" ? title : undefined}>{title}</TitleTag></div>
-        : <TitleTag className="tp-title" title={typeof title === "string" ? title : undefined}>{title}</TitleTag>}
+      {/* A long name (a product's) takes two smaller lines in the same height; longer still, or where the pane is
+          narrow, it is cut short (the switch keeps its words): the whole title in its tooltip. */}
+      {wide ? <div className="tt-title"><TitleTag className={titleClass} title={typeof title === "string" ? title : undefined}>{title}</TitleTag></div>
+        : <TitleTag className={titleClass} title={typeof title === "string" ? title : undefined}>{title}</TitleTag>}
       {canArrange && <ArrangeSwitch value={mode} options={arrangements || arrangementsOffered()} onChange={onMode} locked={lockWhy ? true : arrangeLocked} />}
       {/* Folding is for the Summary tab; on the RCM and FME(C)A tabs the tree
           is the table's first column, so the button stays, greyed, and says
@@ -1131,9 +1150,9 @@ export default function TreePane({ pane, tree, rows, tools, arrange, pin, slots 
                         // A column sorted lowest first, then highest (Next due: soonest, then latest), then none.
                         ? `${c.label}: sort${sorted === 1 ? ` ${c.sortWords[1]}` : sorted === -1 ? ": back to the tree's order" : ` ${c.sortWords[0]}`}`
                         : `${c.label}: sort${sorted === -1 ? " lowest first" : sorted === 1 ? ": back to the worksheet's order" : " highest first"}`}>
-                {c.label}{sorted ? <span className="tt-sortarrow" aria-hidden="true">{sorted === -1 ? "▼" : "▲"}</span> : null}
+                {c.head || c.label}{sorted ? <span className="tt-sortarrow" aria-hidden="true">{sorted === -1 ? "▼" : "▲"}</span> : null}
               </button>
-            ) : <span className="tt-h-lbl">{c.label}</span>}
+            ) : <span className="tt-h-lbl">{c.head || c.label}</span>}
             {tfilter && tfilter.facetsFor(c.id).length > 0 && (
               <ColumnFilter label={c.label} facets={tfilter.facetsFor(c.id)} chosen={tfilter.chosen} onChange={tfilter.onChange}
                             onClear={() => tfilter.onClearCol(c.id)} />

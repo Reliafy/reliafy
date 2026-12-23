@@ -121,6 +121,9 @@ export default function LifetimesView({ datasetId, draft = null, version = 0, on
             <strong>{summaryText(payload)}</strong>
           </p>
           {hint && <Callout tone="warning" className="lt-msg">{hint}</Callout>}
+          {payload.typed_two_ways?.length > 0 && (
+            <Callout tone="warning" className="lt-msg">{payload.typed_two_ways.map((said) => <p key={said} className="m-0">{said}</p>)}</Callout>
+          )}
           {payload.repeated_rows?.length > 0 && (
             <SuspectReadingsNotice suspects={{ duplicates: payload.repeated_rows, scale: [] }} busy={copying}
                                    onFix={onLeaveOutRepeats && !draft ? leaveOut : null}

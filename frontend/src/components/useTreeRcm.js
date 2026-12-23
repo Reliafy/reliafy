@@ -9,6 +9,7 @@ import {
 } from "../api.js";
 import { COLUMN, FUNCTION_MAX, FUNCTION_NUDGE, decisionBody, tasksOf } from "../rcmWorksheet.js";
 import { itemWrites } from "../explorerRcm.js";
+import { evidenceGone, goneLines, notesWith } from "../evidenceGone.js";
 import { FIELDS as FMEA_FIELDS } from "../fmeaWorksheet.js";
 import { formatCount } from "../format.js";
 
@@ -23,10 +24,6 @@ import { formatCount } from "../format.js";
 const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
 const WORDS = {
-  // A function's text is kept short where it's typed (a counter, and a nudge
-  // to put the standard in its own field).
-  fn: { title: "Add a function", label: "What must this position do?", confirmLabel: "Add function",
-    limit: { max: FUNCTION_MAX, nudge: FUNCTION_NUDGE } },
   std: { title: "Add a performance standard", label: "One parameter and one limit, e.g. pH 7.2-7.8", confirmLabel: "Add performance standard" },
   fail: { title: "Add a functional failure", label: "How does it fail to do it?", confirmLabel: "Add functional failure" },
   mode: { title: "Add a failure mode", label: "What causes it?", confirmLabel: "Add failure mode" },
@@ -90,6 +87,8 @@ export default function useTreeRcm({ on, prefetch = false, onTreeChanged, askTex
   }, [after]);
 
   const ops = useMemo(() => ({
+    // Several of a failure mode's FME(C)A fields at once ({field: value}): a row pasted from a sheet.
+    setMany: (r, values) => after(updateFailureMode(r.ref.id, values)),
     // One cell changed (the value checked as the server checks it).
     set(r, col, value) {
       const id = r.ref.id;
@@ -137,7 +136,7 @@ export default function useTreeRcm({ on, prefetch = false, onTreeChanged, askTex
         await after(Promise.resolve());
       }
     },
-    // Something new inside a row: a function on a position, a standard on a
+    // Something new inside a row (a function has its own dialog, addFunction): a standard on a
     // function, a functional failure on a function (breaching one of its
     // standards, `standardId`, or none), a failure mode on a functional failure
     // (or under none). Asks for its words and adds it from the dialog, which
@@ -151,6 +150,22 @@ export default function useTreeRcm({ on, prefetch = false, onTreeChanged, askTex
         run: (text) => make(kind, where, text),
       });
       return id || null;
+    },
+    // A function with what else was typed with it (AddFunctionModal): its standard, a functional failure
+    // that breaches it, and that failure's mode; `take`: the position's failure modes under none yet, put
+    // under it. Resolves the row to go on from: the failure mode to decide on (typed here, or the one
+    // taken), else the functional failure (to link to its causes), else the function.
+    async addFunction(positionId, { text, standard, failure, mode, take = [] }, made = {}) {
+      try {
+        if (!made.fn) made.fn = (await addPositionFunction(positionId, { text })).id;
+        if (standard && !made.std) made.std = (await addFunctionStandard(made.fn, { text: standard })).id;
+        if (failure && !made.fail) made.fail = (await addFunctionalFailure(made.fn, { text: failure, ...(made.std ? { standard_id: made.std } : {}) })).id;
+        if (made.fail) for (const id of take) await assignFailureMode(id, made.fail);
+        if (made.fail && mode && !made.mode) made.mode = (await addFailureMode(positionId, { text: mode, functional_failure_id: made.fail })).id;
+      } finally {
+        if (made.fn) await after(Promise.resolve());
+      }
+      return made.mode || (take.length === 1 ? take[0] : null) || made.fail || made.fn;
     },
     // The same, with its words already typed (the details' lists add in
     // place, with no dialog): written, then the RCM read again. Resolves the
@@ -257,7 +272,8 @@ export default function useTreeRcm({ on, prefetch = false, onTreeChanged, askTex
     // end (even when one is refused, so what was linked shows). Each item is
     // {effect, cause}, or, for a failure not written yet, {id, make, effect}
     // or {id, make, cause}: make is {position_id, function_id | function_text,
-    // text}, and the failure is written (its function too) and fills the end
+    // text, take, mode}, and the failure is written (its function and a first
+    // failure mode, `mode`, too) and fills the end
     // left out. `made` ({id: failure id}) remembers what was written, so trying
     // again after a refusal writes nothing twice. Returns how many were linked.
     async linkMany(items, made = {}) {
@@ -276,6 +292,7 @@ export default function useTreeRcm({ on, prefetch = false, onTreeChanged, askTex
               made[it.id] = (await addFunctionalFailure(fnId, { text: it.make.text })).id;
               // The position's failure modes under none yet, put under it when asked.
               for (const mode of it.make.take || []) await assignFailureMode(mode, made[it.id]);
+              if (it.make.mode) await addFailureMode(it.make.position_id, { text: it.make.mode, functional_failure_id: made[it.id] });
             }
             effect = effect || made[it.id];
             cause = cause || made[it.id];
@@ -288,10 +305,20 @@ export default function useTreeRcm({ on, prefetch = false, onTreeChanged, askTex
       }
       return n;
     },
-    decide(r, { hidden, consequence, decision }) {
-      return after(decideFailureMode(r.ref.id, {
-        ...(hidden !== undefined ? { hidden } : {}), consequence: consequence || null, decision,
-      }));
+    // Evidence the change takes off the decision (it holds one) is named in the notes; `noted`: the
+    // caller writes the notes itself. Resolves the failure mode as saved.
+    decide(r, { hidden, consequence, decision }, { noted = false } = {}) {
+      const save = async () => {
+        const out = await decideFailureMode(r.ref.id, {
+          ...(hidden !== undefined ? { hidden } : {}), consequence: consequence || null, decision,
+        });
+        const gone = noted || decision === undefined ? [] : evidenceGone(r.ref.decision, decision);
+        if (!gone.length) return out;
+        const notes = notesWith(out.notes ?? r.ref.notes, goneLines(gone));
+        await updateFailureMode(r.ref.id, { notes }); // its answer has no notes: what adds to them next needs these
+        return { ...out, notes };
+      };
+      return after(save());
     },
     // A failure mode's tasks (the dialog's Tasks section): the tasks it has and
     // the ones on its position, or above it, that could serve it; another task
@@ -303,6 +330,10 @@ export default function useTreeRcm({ on, prefetch = false, onTreeChanged, askTex
     },
     addTask(r, body) {
       return after(addFailureModeTask(r.ref.id, body));
+    },
+    // Something the RCM reads changed elsewhere (a counter added): read again.
+    reread() {
+      return after(Promise.resolve());
     },
     editTask(taskId, body) {
       return after(updateMaintenanceTask(taskId, body));

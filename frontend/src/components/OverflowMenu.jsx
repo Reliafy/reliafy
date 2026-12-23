@@ -12,11 +12,11 @@ import useMenuDismiss from "./useMenuDismiss.js";
 // main action when that action is one of several tools. ``triggerClass``
 // replaces the "…" button's look (the Explorer's panel heading draws it as
 // the tree pane's 30 × 30 icon buttons); ``disabled`` greys it, with
-// ``title`` saying why.
+// ``title`` saying why. ``look="secondary"``: a labelled menu that isn't the page's main action ("Export CSV ▾").
 //
 // It opens leftwards from the button; where that would run off the screen's left edge (a header's
 // actions wrapped to the left of a phone, as on a shared model's page), it opens rightwards.
-export default function OverflowMenu({ children, label, ariaLabel, triggerClass = "secondary", disabled = false, title = "More actions" }) {
+export default function OverflowMenu({ children, label, look = "", ariaLabel, triggerClass = "secondary", disabled = false, title = "More actions" }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   // The focus goes back to the button as the menu closes on it (Escape, or an item chosen): an item is
@@ -37,8 +37,8 @@ export default function OverflowMenu({ children, label, ariaLabel, triggerClass 
   return (
     <div className={"ovm" + (rightwards ? " is-rightwards" : "")} ref={ref}>
       {label ? (
-        <button ref={trigger} className="ovm-trigger ovm-label" aria-expanded={open}
-                aria-label={ariaLabel} onClick={() => setOpen((o) => !o)}>
+        <button ref={trigger} type="button" className={`${look ? `${look} ` : ""}ovm-trigger ovm-label`} aria-expanded={open}
+                aria-label={ariaLabel} disabled={disabled} onClick={() => setOpen((o) => !o)}>
           {label}
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2"
                strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>

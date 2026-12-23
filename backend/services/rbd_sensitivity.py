@@ -167,7 +167,8 @@ _OPTIONS = {
     "inspection.offset": ("First proof test at", "first proof-test time", "time"),
     "standby.dormancy_factor": ("Standby dormancy factor", "dormancy factor", "factor"),
     "standby.switching_probability": ("Switch-over success", "switch-over success probability", "probability"),
-    "standby.units": ("Standby units", "standby unit", "count"),
+    # Its value counts every unit of the group, so its name does; a step adds a spare.
+    "standby.units": ("Units, running and spare", "spare", "count"),
     "repair.q": ("Repair effectiveness q", "repair effectiveness q", "probability"),
     "repair_crews": ("Repair crews", "repair crew", "count"),
 }
@@ -802,7 +803,7 @@ def analyze_sensitivity(
     ``limits`` ({lever id: {"min", "max"}}, in what a user reads) stops a
     lever's step at the user's limit, as RePyability's bounds stop it at the
     lever's range (#324)."""
-    from backend.services import rbd_repairable_expand
+    from backend.services import rbd_repairable_expand, rbd_sensitivity_alike as alike
     graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks
     started = time.perf_counter()
     ra.require_blocks(graph)
@@ -822,14 +823,15 @@ def analyze_sensitivity(
     pinned = set(working) | set(broken)
     unit = (graph.get("unit") or "").strip()
     found = _levers(rbd, labels, unit, pinned, gate_ids)
-    _mark_running(found, graph)
-    unknown = sorted(set(costs) - {lv.id for lv in found})
+    together = alike.levers(rbd, graph, found, labels, unit)  # alike blocks moved all at once
+    _mark_running(found + together, graph)
+    unknown = sorted(set(costs) - {lv.id for lv in found + together})
     if unknown:
         raise AnalysisError(f"costs names {', '.join(unknown)}, which are not levers of this diagram.")
-    unknown = sorted(set(limits) - {lv.id for lv in found})
+    unknown = sorted(set(limits) - {lv.id for lv in found + together})
     if unknown:
         raise AnalysisError(f"limits names {', '.join(unknown)}, which are not levers of this diagram.")
-    for lv in found:
+    for lv in found + together:
         lv.limit = limits.get(lv.id, {})
 
     value = "mission_availability" if window is not None else "mean_availability"
@@ -872,6 +874,7 @@ def analyze_sensitivity(
             notes.append(ra.common_cause_left_out(n, common["reason"]))
     if deterministic:
         result = _deterministic(rbd, found, overrides, window, step, rank_by, quantities, route)
+        of_all = alike.rows(rbd, together, result["rows"], overrides, window, step, rank_by, quantities, route)
         result["basis_reason"] = ra._with_labels(reason or "", labels)
     else:
         why = ra._with_labels((reason if window is not None else sens_reason) or reason, labels)
@@ -880,6 +883,8 @@ def analyze_sensitivity(
                     "levers": [], "notes": notes, "compute_seconds": time.perf_counter() - started}
         result = _simulated(graph, rbd, found, overrides, window, step, rank_by, quantities,
                             n_simulations, seed)
+        of_all = alike.simulated_rows(graph, rbd, together, len(found), overrides, window, step, rank_by, quantities,
+                                      result["n_simulations"], seed, time.perf_counter() - started)
         result["basis_reason"] = why
         notes += result.pop("notes", [])
     rows = _rank(result.pop("rows"), rank_by, costs, order)
@@ -888,6 +893,7 @@ def analyze_sensitivity(
         "status": "ok",
         **result,
         "levers": rows,
+        **alike.finish(together, of_all, rank_by, costs, order),
         "costs": costs,
         "limits": limits,
         "notes": notes,
@@ -1342,7 +1348,7 @@ def finish_rows(result: dict) -> dict:
     """Plain words with the diagram's unit (the rows are built before the
     unit-specific words are known)."""
     unit = result.get("unit") or ""
-    for row in result.get("levers") or []:
+    for row in (result.get("levers") or []) + (result.get("together") or []):
         row["unit_word"] = (" " + unit_in_text(unit)) if unit and row.get("kind") in ("mean", "time") else ""
         if row.get("running") and row["unit_word"]:
             row["unit_word"] = " running" + row["unit_word"]

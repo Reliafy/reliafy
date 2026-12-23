@@ -78,6 +78,7 @@ test("a report is issued, changes, and its issue stays as it was", async ({ page
   await page.getByRole("button", { name: "Share", exact: true }).click();
   const share = page.getByRole("dialog", { name: new RegExp(`^Share — Fan review ${name}, issue 1$`) });
   await expect(share.getByText(/These links open issue 1, as it was on/)).toBeVisible();
+  await expect(share.getByTestId("share-page-data")).toHaveText(/a life model's failure times, a dataset's rows/); // what a reader sees
   await share.getByRole("button", { name: "Create public link" }).click();
   const url = await share.getByLabel("Link URL").inputValue();
   await expect(share.locator(".pl-link")).toContainText("Issue 1");
@@ -194,7 +195,7 @@ test("looking for approval or a version finds issuing a report, said as a copy",
   const dialog = page.getByRole("dialog", { name: "Search" });
   for (const words of ["approve", "sign off", "version"]) {
     await dialog.getByRole("combobox", { name: "Search everything" }).fill(words);
-    await expect(dialog.getByRole("option", { name: "Issue a report A dated copy that doesn't change, on a report's page" })).toBeVisible();
+    await expect(dialog.getByRole("option", { name: /^Issue a report A dated copy that doesn't change, to share or print\. No sign-off or acceptance is recorded, except on a failure report$/ })).toBeVisible();
   }
   await dialog.getByRole("option", { name: /^Issue a report/ }).click();
   await expect(page).toHaveURL(/\/reports$/);

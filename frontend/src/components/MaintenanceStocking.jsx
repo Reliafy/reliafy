@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Field } from "./MaintenanceParts.jsx";
 import { PartStockingModal } from "./PartForms.jsx";
 import SparesWhatIf from "./SparesWhatIf.jsx";
+import { csvFileName } from "../csv.js";
 import { formatNumber } from "../format.js";
 import { money, periodLabels } from "../maintenanceForecast.js";
 import { SERVICE_LEVELS, levelText, overText, riskText, saveText, stockingCsv, windowText } from "../sparesPlan.js";
@@ -31,7 +32,7 @@ function stockTiles(s) {
                                   hint: `over ${windowText(st)}` },
   ].filter(Boolean);
 }
-const fileName = (name) => `${String(name).replace(/[^\w\- ]+/g, "").trim() || "spares"} — stocking plan.csv`;
+const fileName = (name) => csvFileName(name || "Spares", "stocking plan");
 
 // The class forecast's stock levels: a table of the parts, a what-if, the plan
 // by period for one part, and the CSV of the whole plan.

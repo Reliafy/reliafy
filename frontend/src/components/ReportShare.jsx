@@ -5,7 +5,7 @@ import { sharedChanged } from "../sharedChanged.js";
 import { IssueDialog, useReportIssues } from "./ReportIssues.jsx";
 import Modal from "./Modal.jsx";
 import ProTag from "./ProTag.jsx";
-import { IssueShareDialog, PublicLinks } from "./ShareDialog.jsx";
+import { IssueShareDialog, PublicLinks, SharedData } from "./ShareDialog.jsx";
 import Button from "./ui/Button.jsx";
 import Callout from "./ui/Callout.jsx";
 import ProPrompt from "./ui/ProPrompt.jsx";
@@ -60,8 +60,8 @@ export default function ReportShareDialog({ reportId, title, unsaved = false, on
       )}
       {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
       <PublicLinks collection="reports" artifactId={reportId} onError={setError} openable of="Live report" about={<>
-        These links open the live report. Anyone with a link can view it, no account needed, and can't change it. It shows the analyses
-        it relies on too, always as they are now: your later changes appear on it. You can revoke a link at any time.</>}
+        These links open the live report. Anyone with a link can view it, no account needed, and can't change it. It
+        shows <SharedData collection="reports" />the analyses it relies on too, always as they are now: your later changes appear on it. You can revoke a link at any time.</>}
         below={<OrAnIssue data={issues.data} unsaved={unsaved} onShare={setStep} onIssue={() => setStep("issue")} />} />
     </Modal>
   );

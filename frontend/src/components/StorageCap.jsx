@@ -3,21 +3,26 @@ import { Link } from "react-router-dom";
 import { getBilling, getWorkspace } from "../api.js";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import Callout, { InlineError } from "./ui/Callout.jsx";
-import ProPrompt from "./ui/ProPrompt.jsx";
+import ProPrompt, { ProLink } from "./ui/ProPrompt.jsx";
 import Button from "./ui/Button.jsx";
+import Modal from "./Modal.jsx";
 import { isRetryable, plainLoadError } from "./loadFailed.js";
 import { viewOnlyReason } from "../treeRowMenu.js";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { CAPPED_KINDS, capPhrase, capReason, deleteCount, errorText, isCapRefusal, lastPlaceNote, overCapText, storageCapReached } from "../plan.js";
 
 // The Free plan's places for ``kind``: ``hit`` ({used, cap}) when they're all taken, and ``last``, the
-// words to say beside the save that takes the last one (plan.js lastPlaceNote). Both null on Pro,
-// self-hosted, not read yet, or in a team's workspace, which has no limits. ``known`` is false while
-// it isn't read yet, for a page that takes a place without being asked to.
+// words to say before the save that takes the last one (LastPlaceNote). Both null on Pro,
+// self-hosted, not read yet, or in a team's workspace, which has no limits. What was last read is what
+// a dialog opens on, so one opened at the limit never shows its form first; ``known`` stays false until
+// it's read again, for a page that takes a place without being asked to.
 const NO_LIMIT = { hit: null, last: null, known: false };
+const placesIn = (billing, kind) => (billing
+  ? { hit: storageCapReached(billing, kind), last: lastPlaceNote(billing, kind), known: false } : NO_LIMIT);
+let lastRead = null;
 export function usePlaces(kind, refreshKey = 0) {
   const config = useAppConfig();
-  const [places, setPlaces] = useState(NO_LIMIT);
+  const [places, setPlaces] = useState(() => (config.billing && getWorkspace() === "personal" ? placesIn(lastRead, kind) : NO_LIMIT));
   useEffect(() => {
     if (!config.loaded) return undefined;
     if (!config.billing || getWorkspace() !== "personal") {
@@ -28,9 +33,10 @@ export function usePlaces(kind, refreshKey = 0) {
     let full = false;
     const read = () => getBilling().then((b) => {
       if (!alive) return;
-      const hit = storageCapReached(b, kind);
-      full = !!hit;
-      setPlaces({ hit, last: lastPlaceNote(b, kind), known: true });
+      lastRead = b;
+      const now = placesIn(b, kind);
+      full = !!now.hit;
+      setPlaces({ ...now, known: true });
     }).catch(() => {});
     read();
     // Back from another tab with Pro taken, or one deleted: a greyed Save comes back by itself.
@@ -62,23 +68,34 @@ export function TreeCapNotice({ hit = undefined, refreshKey = 0 }) {
     </ProPrompt>
   ) : null;
 }
+// The same limit on every page of the tree, where the box would outweigh the page: one muted line
+// in place of its add rows. The box stays in the forms.
+export function TreeFullLine({ hit }) {
+  return (
+    <p className="text-muted sm m-0">
+      The Free plan&rsquo;s {hit.cap} tree lines are all in use, so nothing can be added. Delete {deleteCount(hit)} you no longer need, or{" "}
+      <ProLink>see what Pro adds</ProLink>.
+    </p>
+  );
+}
 function ReadTreeCap({ refreshKey }) {
   return <TreeCapNotice hit={useCapReached("tree_lines", refreshKey)} />;
 }
 
 // A list page's note when the Free plan's storage limit for ``kind`` is used
 // up: what the limit is, that Pro removes it, and the Pro link (ProPrompt). ``one`` and
-// ``many`` name the item ("saved reliability prediction"). ``refreshKey``
-// re-reads the count (after a delete). ``children(hit)``: what to do about it here, in place of the usual
+// ``many`` name the item ("saved reliability prediction"). ``rows``: the list,
+// which re-reads the count when it changes (a delete); the samples among them are said not to
+// count only when there are some. ``children(hit)``: what to do about it here, in place of the usual
 // "Pro has unlimited…, or delete one". Shows nothing on Pro or self-hosted.
-export function StorageCapNotice({ kind, one, many, refreshKey = 0, children = null }) {
-  const hit = useCapReached(kind, refreshKey);
+export function StorageCapNotice({ kind, one, many, rows = null, children = null }) {
+  const hit = useCapReached(kind, rows);
   if (!hit) return null;
   return (
     <ProPrompt>
       You've reached the free-plan limit of {hit.cap} {hit.cap === 1 ? one : many}.{" "}
       {children ? children(hit) : <>
-        Pro has unlimited {many.replace(/^saved /, "")}, or {overCapText(hit)}. Shared samples don't count.
+        Pro has unlimited {many.replace(/^saved /, "")}, or {overCapText(hit)}.{rows?.some((r) => r.is_sample) && " Shared samples don't count."}
       </>}
     </ProPrompt>
   );
@@ -112,6 +129,26 @@ function NewCapText({ kind, can, hit, last = null }) {
       {can && `You can still ${can}. `}
       Pro has unlimited {CAPPED_KINDS.find(([k]) => k === kind)[3]}, or {overCapText(hit)}.
     </ProPrompt>
+  );
+}
+
+// The Free plan's last place, said before it's taken (``last``: usePlaces): first in the dialog that
+// saves, where the limit's own notice goes, or above a page's Save. No Pro mark: it's about a save that works.
+export function LastPlaceNote({ last, className = "" }) {
+  return last ? <ProPrompt role={null} mark={false} className={className}>{last}</ProPrompt> : null;
+}
+
+// A dialog for something new when there's no place for it: the limit and the ways on, in place of a
+// form that can't be sent. ``children``: its notice (NewCapNotice, UploadCapNotice). ``list``
+// ({to, label}): where one can be deleted, when that isn't the page behind. ``actions``: what still works
+// (a download). ``closeLabel``: what closing goes back to ("Keep working").
+export function CapDialog({ title, onClose, children, list = null, actions = null, closeLabel = "Close" }) {
+  return (
+    <Modal title={title} className="modal-sm" onClose={onClose}
+           footer={<div className="row">{actions}<Button variant="secondary" onClick={onClose}>{closeLabel}</Button></div>}>
+      {children}
+      {list && <p className="m-0"><Link to={list.to} data-new-tab="">{list.label}</Link></p>}
+    </Modal>
   );
 }
 

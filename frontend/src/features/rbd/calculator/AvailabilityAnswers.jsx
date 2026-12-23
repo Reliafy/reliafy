@@ -2,28 +2,36 @@
 // function's PFDavg and SIL, and the answer at a time.
 import { unitInText } from "../../../components/unitText.js";
 import Chip from "../../../components/ui/Chip.jsx";
+import Fold from "../../../components/ui/Fold.jsx";
 import { expectedTitle, formatExpected, formatNumber, formatPercent } from "../../../format.js";
+import { pfdText } from "../../../rbdOwnership.js";
 import { AT_TIME_NOTE, atTimeLabel, peakPastLimit, peakPfdText, pfdAtLabel } from "../../../rbdAtTime.js";
 import { chanceText, chanceTitle, pctOf } from "./availabilityText.js";
 
-// The answer card (#311): rows of label and value (no interpreting sentence),
+const Rows = ({ rows }) => (
+  <dl className="rbd-answer-rows">
+    {rows.map((r) => (
+      <div key={r.label}>
+        <dt>{r.asked ? <><span>{r.label}</span><span className="rbd-answer-asked">{r.asked}</span></> : r.label}</dt>
+        <dd>{r.value}</dd>
+      </div>
+    ))}
+  </dl>
+);
+
+// The answer card (#311): rows of label and value (no interpreting sentence; ``asked``, under a label, is what the
+// figure is in the diagram's own terms: "At least 28 of 32 up"),
 // toned only by a method caveat or a target test, with an optional note and action. Built on ResultSummary's classes.
-export function AnswerCard({ tone = "neutral", rows = [], note, action, className = "" }) {
-  const shown = rows.filter(Boolean);
+// A row marked ``aside`` is kept under "More figures", with ``asideText`` (their main values) beside it while folded.
+export function AnswerCard({ tone = "neutral", rows = [], asideText = "", note, action, className = "" }) {
+  const shown = rows.filter((r) => r && !r.aside);
+  const more = rows.filter((r) => r && r.aside);
   return (
     <section className={`result-summary rs-${tone} rbd-answer ${className}`} aria-label="Result">
       <div className="rs-answer">
         <div className="rbd-answer-body">
-          {shown.length > 0 && (
-            <dl className="rbd-answer-rows">
-              {shown.map((r) => (
-                <div key={r.label}>
-                  <dt>{r.label}</dt>
-                  <dd>{r.value}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
+          {shown.length > 0 && <Rows rows={shown} />}
+          {more.length > 0 && <Fold title="More figures" summary={asideText}><Rows rows={more} /></Fold>}
           {note && <div className="text-muted sm mt-1">{note}</div>}
           {action}
         </div>
@@ -37,9 +45,10 @@ export function AnswerCard({ tone = "neutral", rows = [], note, action, classNam
 const silLimit = (n) => 10 ** -n;
 
 // A safety function's answer (#298, #311): PFDavg with its SIL, the target,
-// the margin to the band limit and the risk reduction factor. Amber when the
+// the margin to the band limit and the risk reduction factor (``before``: the row of the answer it had before its
+// last change). Amber when the
 // PFDavg leaves something out (#305); red when the target isn't met.
-export function SifAnswer({ safety, peak = null }) {
+export function SifAnswer({ safety, peak = null, before = null }) {
   const met = safety.meets_target;
   const noTests = safety.proof_tests === "none";
   const ccfLeftOut = safety.common_cause_included === false || (safety.common_cause && !safety.common_cause.included);
@@ -64,13 +73,14 @@ export function SifAnswer({ safety, peak = null }) {
       label: "PFDavg",
       value: (
         <span className="rbd-answer-big cluster inline-flex items-baseline">
-          <b>{formatNumber(pfd)}</b>
+          <b>{pfdText(pfd)}</b>
           <Chip tone={chipTone} title={safety.sil_optimistic ? safety.sil_note : undefined}>
             {safety.sil ? `SIL ${safety.sil}` : "No SIL"}{safety.sil && optimistic ? " (optimistic)" : ""}
           </Chip>
         </span>
       ),
     },
+    before,
     hasTarget && {
       label: "Target",
       value: <>SIL {safety.target_sil}: <b>{!met ? "not met" : optimistic ? "met, but optimistic" : "met"}</b></>,
@@ -181,7 +191,7 @@ export function AtTimeAnswer({ at, unit, fromNow, safety = false }) {
               value: <b>{pctOf(r.mission_availability)}</b>,
             },
             r.expected_failures != null && {
-              label: `Failures by ${formatNumber(r.t, { sig: 4 })}${u}`,
+              label: `Times the system fails by ${formatNumber(r.t, { sig: 4 })}${u}`,
               value: <><b title={expectedTitle(r.expected_failures)}>{formatExpected(r.expected_failures)}</b> expected</>,
             },
             r.downtime != null && {

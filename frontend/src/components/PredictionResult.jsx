@@ -3,9 +3,10 @@ import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { ACCENT, REFERENCE } from "../plotTheme.js";
 import { saveBlob } from "../download.js";
 import {
-  csvFileName, factorsText, fmtFit, fmtHours, fmtPerHour, fmtPerMillion, fmtQuantity, fmtReliability, fmtShare, linesCsv,
+  factorsText, fmtFit, fmtHours, fmtPerHour, fmtPerMillion, fmtQuantity, fmtReliability, fmtShare, linesCsv,
   paretoBars,
 } from "../predictions.js";
+import { csvFileName } from "../csv.js";
 import Callout, { InlineError } from "./ui/Callout.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
 
@@ -86,9 +87,10 @@ export default function PredictionResult({ results, name = "Reliability predicti
       {chart && (
         <section className="pred-block">
           <h3>What drives it</h3>
-          <div className="pred-pareto">
+          {/* The parts by category only where there's more than one: one is 100% of the total. */}
+          <div className={byCategory.length > 1 ? "pred-pareto" : undefined}>
             <Plot data={chart.data} layout={chart.layout} download={`${name} — Pareto`} />
-            <table className="table table-compact" aria-label="Failure rate by part category">
+            {byCategory.length > 1 && <table className="table table-compact" aria-label="Failure rate by part category">
               <thead><tr><th>Category</th><th className="num">Lines</th><th className="num">Share</th></tr></thead>
               <tbody>
                 {byCategory.map((c) => (
@@ -99,7 +101,7 @@ export default function PredictionResult({ results, name = "Reliability predicti
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table>}
           </div>
         </section>
       )}
@@ -219,5 +221,5 @@ export default function PredictionResult({ results, name = "Reliability predicti
 
 function downloadCsv(results, name) {
   const blob = new Blob([linesCsv(results)], { type: "text/csv;charset=utf-8" });
-  saveBlob(blob, csvFileName(name), { append: true, revokeAfterMs: null });
+  saveBlob(blob, csvFileName(name || "Prediction", "parts count"), { append: true, revokeAfterMs: null });
 }

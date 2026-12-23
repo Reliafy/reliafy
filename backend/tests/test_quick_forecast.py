@@ -54,6 +54,20 @@ def test_a_calendar_task_counts_on_dates_whatever_the_running():
     assert four["running"]["assumed"] and "all the time" in four["running"]["text"]
 
 
+def test_a_job_due_the_day_after_the_window_is_said_not_counted():
+    """Every quarter of an 8,760 h year from 24 Nov 2026: the fourth falls on 24 Nov 2027, the day after the
+    window's last one, so it's the next window's first. Two windows back to back count each job once."""
+    quarter = {"name": "Change the filter", "every": 2190, "unit": "hours", "hours_each": 2}
+    out = quick_forecast({"start": START, "running": {"all_the_time": True}, "work": quarter})
+    line = _line(out, "task")
+    assert (line["times"]["expected"], line["last"], out["end"]) == (3, "2027-08-24", "2027-11-23")
+    assert line["next_due"] == "2027-11-24" and sum(r["work"] for r in out["rows"]) == 3
+    assert any("2027-11-24, the day after this forecast ends (2027-11-23)" in n for n in out["notes"])
+    # Due well inside or well past the end: nothing to say.
+    other = quick_forecast({"start": START, "running": {"all_the_time": True}, "work": {**quarter, "every": 2000}})
+    assert "next_due" not in _line(other, "task") and not any("the day after" in n for n in other["notes"])
+
+
 def test_the_oil_change_and_the_engine():
     """3.2: one truck at 20 h a day, engine 9,000 h old. 29 oil changes (certain, $16,312.50, 43.5 h); the
     engine's failures 0.688 expected, 64% chance of one or more, range 0 to 1, worked out."""

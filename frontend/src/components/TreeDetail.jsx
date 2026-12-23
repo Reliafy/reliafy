@@ -21,6 +21,7 @@ import { withFullPage } from "../panelMenu.js";
 import Loading from "./ui/Loading.jsx";
 import Panel from "./Panel.jsx";
 import Breadcrumbs from "./ui/Breadcrumbs.jsx";
+import useFoldedCrumbs from "./useFoldedCrumbs.js";
 import "./TreeDetail.css";
 import IconButton from "./ui/IconButton.jsx";
 
@@ -210,6 +211,10 @@ export function SlimHeader({
   heading = 1, actions = null,
 }) {
   const crumbs = ancestorsOf(display, row.key).map((k) => ({ key: k, label: display.rows.get(k).ref.name, above: !!above?.(k) }));
+  // The way up on one line: names whole, the upper steps behind "…" when they don't all fit (a message
+  // beside it takes its room first).
+  const { ref: way, skip } = useFoldedCrumbs(crumbs.map((c) => c.key).join("/") + (message ? "+" : ""), crumbs.length);
+  const behind = crumbs[skip - 1];
   const p = row.ref;
   const H = heading === 2 ? "h2" : "h1";
   return (
@@ -218,10 +223,14 @@ export function SlimHeader({
         {(crumbs.length > 0 || message) && (
           <div className="tt-sub">
             {crumbs.length > 0 && (
-              <Breadcrumbs size="sm" fit="shrink" items={crumbs.map((c) => ({
-                key: c.key, label: c.label, onClick: () => onCrumb(c.key),
-                title: c.above ? `${c.label}: pin this branch instead` : c.label,
-              }))} />
+              <Breadcrumbs ref={way} size="sm" fit="fold" items={[
+                behind && { key: "…", label: "…", onClick: () => onCrumb(behind.key), ariaLabel: `Up to ${behind.label}`,
+                  title: crumbs.slice(0, skip).map((c) => c.label).join(" / ") },
+                ...crumbs.slice(skip).map((c) => ({
+                  key: c.key, label: c.label, onClick: () => onCrumb(c.key),
+                  title: c.above ? `${c.label}: pin this branch instead` : c.label,
+                })),
+              ]} />
             )}
             {message}
           </div>
@@ -277,7 +286,7 @@ function GroupedHeaderMenu({ items }) {
   // No line at either end (a group with nothing after it on a phone).
   const trim = (list) => list.filter((it, i) => !(it.separator && (i === 0 || i === list.length - 1)));
   const strip = (list) => trim(list).map((it) => (it.separator ? it : {
-    id: it.id, label: it.label, disabled: !!it.disabled, reason: it.disabled ? it.reason || it.title : undefined, danger: it.danger || undefined, to: it.to,
+    id: it.id, label: it.label, disabled: !!it.disabled, reason: it.disabled ? it.reason || it.title : undefined, note: it.note, danger: it.danger || undefined, to: it.to,
     ...(it.items ? { items: strip(it.items) } : {}),
   }));
   return (
@@ -332,7 +341,7 @@ export function HeaderTabs({ row, tab, onTab, label = "What to show for this row
     };
     return (
       <div className="ptabs">
-        <Tabs tabs={tabs} value={at?.tab} onChange={(id) => { if (id !== at?.tab) go(id); }} label={label} idPrefix={idPrefix}
+        <Tabs tabs={tabs} value={at?.tab} onChange={(id) => { if (id !== at?.tab || params.get("report")) go(id); }} label={label} idPrefix={idPrefix}
               className={className} overflow />
         {here && here.views.length > 1 && (
           <SegmentedControl size="sm" className="ptabs-views" label={`${here.label}: what to show`} value={at.view}

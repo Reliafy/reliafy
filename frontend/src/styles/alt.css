@@ -116,15 +116,6 @@
   padding: var(--space-2) var(--space-3); margin-top: var(--space-3); border: 1px solid var(--accent-border);
   background: var(--accent-wash); border-radius: var(--radius-lg); font-size: var(--fs-14); line-height: var(--lh-14);
 }
-/* The importance columns in words, folded under the table. */
-.rbd-imp-help { margin-top: var(--space-1-5); }
-.rbd-imp-help dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: var(--space-2) 0 0; }
-.rbd-imp-help dt { font-weight: 600; color: var(--text); }
-.rbd-imp-help dd { margin: 0; }
-@media (max-width: 720px) {
-  .rbd-imp-help dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .rbd-imp-help dd { margin-bottom: var(--space-1-5); }
-}
 
 /* Repeated blocks (#102): a linked copy of a component, drawn again */
 .rbd-comp.repeat:not(.state-working):not(.state-failed) {
@@ -144,6 +135,7 @@
   /* The names wrap, so the first figures are beside them: a phone showed the names alone. */
   .rbd-compare .rbd-avail-imp-scroll .table { min-width: 0; }
   .rbd-compare .rbd-avail-imp-scroll .table :is(th, td):not(:first-child) { min-width: 6.5rem; }
+  .rbd-compare-figures :is(th, td) { white-space: normal; padding-inline: var(--space-1-5); vertical-align: top; }
   .rbd-compare .rbd-compare-name { white-space: normal; min-width: 7.5rem; max-width: 9rem; overflow-wrap: anywhere; }
 }
 .rbd-compare-diff td { font-weight: 600; border-top: 1px solid var(--border); }
@@ -187,7 +179,8 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 }
 .rbd-ccf-list-h { font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); font-weight: 600; margin-bottom: var(--space-1-5); }
 .rbd-ccf-row { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) 0; font-size: var(--fs-13); line-height: var(--lh-13); }
-.rbd-ccf-row-members { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rbd-ccf-row-members { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; border: none; padding: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.rbd-ccf-row-members:hover { color: var(--accent-text); }
 .rbd-ccf-row-beta { background: var(--cat-pink-bg); color: var(--text); border: none; border-radius: var(--radius-md); padding: 1px var(--space-2); font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 600; cursor: pointer; }
 .rbd-ccf-row-x { background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: var(--fs-16); line-height: 1; padding: 0 var(--space-0-5); }
 .rbd-ccf-row-x:hover { color: var(--danger-text); }

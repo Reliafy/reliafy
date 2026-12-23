@@ -216,29 +216,36 @@ test("#1000: a one-shot block called on once per start gives each phase a starts
   assert.deepEqual(usageUnits([shot("relay")]), []);
 });
 
-test("phase labels on the mission curve never collide: staggered, then left off", async () => {
-  const { placePhaseLabels } = await import("./rbdMission.js");
-  // Three phases starting within half an hour of each other on a 132-hour mission, 1,000 px wide.
-  const b = [
-    { t: 6, next: "Ferry out" }, { t: 6.2, next: "Arrival landing" }, { t: 6.4, next: "Survey flying" },
-    { t: 60, next: "Middle" }, { t: 126, next: "Survey landings" }, { t: 126.1, next: "Ferry back" },
-  ];
-  const placed = placePhaseLabels(b, 132, 1000);
-  const names = placed.map((p) => `${p.next}@${p.row}`);
-  // Near the right edge a label runs left of its line.
-  assert.deepEqual(names, ["Ferry out@0", "Arrival landing@1", "Survey flying@2", "Middle@0", "Survey landings@0", "Ferry back@1"]);
-  assert.equal(placed[4].side, "left");
-  // Labels on one row never overlap.
-  for (const r of [0, 1, 2]) {
-    const onRow = placed.filter((p) => p.row === r).map((p) => {
-      const x = p.t / 132 * 1000; const w = p.next.length * 6.2;
-      return p.side === "right" ? [x, x + w] : [x - w, x];
-    }).sort((a, c) => a[0] - c[0]);
-    for (let i = 1; i < onRow.length; i += 1) assert.ok(onRow[i][0] >= onRow[i - 1][1]);
-  }
-  // A single row: the near ones are left off.
-  assert.deepEqual(placePhaseLabels(b, 132, 1000, { rows: 1 }).map((p) => p.next), ["Ferry out", "Middle", "Survey landings"]);
-  assert.deepEqual(placePhaseLabels(b, 0, 1000), []);
+test("the mission curve's phase names never collide, and read top to bottom in the order they happen", async () => {
+  const { PHASE_LABEL_CHAR_PX, phaseKey, phaseLabels } = await import("./rbdMission.js");
+  const phases = [{ t: 0, next: "Start-up" }, { t: 40, next: "Commissioning" }, { t: 140, next: "Full production" },
+    { t: 2140, next: "Turndown" }, { t: 2540, next: "Controlled shutdown" }];
+  const spanOf = (p, span, px) => {
+    const x = (p.t / span) * px; const w = p.text.length * PHASE_LABEL_CHAR_PX;
+    return p.side === "right" ? [x, x + w] : [x - w, x];
+  };
+  const wide = phaseLabels(phases, 2580, 928);
+  assert.equal(wide.numbered, false);
+  // The later phase is on the lower line (line 0 is the lowest); the last runs left of its line at the edge.
+  assert.deepEqual(wide.labels.map((p) => `${p.text}@${p.row}`),
+    ["Start-up@2", "Commissioning@1", "Full production@0", "Turndown@1", "Controlled shutdown@0"]);
+  assert.equal(wide.labels[4].side, "left");
+  // No name on a phase's line, which runs up to its own name, and none over another.
+  const check = (labels, span, px) => labels.forEach((p) => labels.filter((o) => o !== p).forEach((o) => {
+    const [a, z] = spanOf(p, span, px); const [oa, oz] = spanOf(o, span, px); const line = (o.t / span) * px;
+    if (o.row === p.row) assert.ok(z <= oa || a >= oz, `${p.text} over ${o.text}`);
+    if (o.row > p.row) assert.ok(line <= a || line >= z, `${o.text}'s line through ${p.text}`);
+  }));
+  check(wide.labels, 2580, 928);
+  // On a phone the last name would run back over the phase before it: every phase takes its number.
+  const phone = phaseLabels(phases, 2580, 250);
+  assert.equal(phone.numbered, true);
+  assert.deepEqual(phone.labels.map((p) => p.text), ["1", "2", "3", "4", "5"]);
+  check(phone.labels, 2580, 250);
+  assert.equal(phaseKey(phases.slice(0, 2)), "1\u00a0Start-up, 2\u00a0Commissioning");
+  // Two phases a moment apart at the end: the names don't fit side by side, however wide the chart.
+  assert.equal(phaseLabels([{ t: 0, next: "Out" }, { t: 126, next: "Survey landings" }, { t: 126.1, next: "Ferry back" }], 132, 1000).numbered, true);
+  assert.deepEqual(phaseLabels(phases, 0, 1000), { labels: [], numbered: false });
 });
 
 test("a diagram counted only by its missions asks for no answer over time", async () => {

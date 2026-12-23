@@ -5,7 +5,7 @@ import {
   EMPTY_MAPPING, columnFacts, guessMapping, statusMeaning, setStatusMeaning, encodeStatus,
   statusSummary, summaryParts, dataStepProblems, isSimplePaste, dataSplit,
   countProblem, setMappingField, flagsLookSwapped, flagNameContradicts,
-  noTimeIssue, unitIssue, unitSettled, UNITLESS, UNIT_MISSING, codeReading, dataStepIssues, readCounts, parsePastedValues,
+  rowsTotal, noTimeIssue, unitIssue, unitSettled, UNITLESS, UNIT_MISSING, codeReading, dataStepIssues, readCounts, parsePastedValues,
 } from "./lifeData.js";
 
 // A CMMS export: id, hours, a text status, a site.
@@ -439,4 +439,13 @@ test("a comparison takes a status word's meaning from the dataset's own reading"
   assert.equal(statusMeaning("changed at shutdown", statusFromReading("ended", { c: "other", c_map: said }, facts)), null);
   assert.deepEqual(statusFromReading("failed", {}, { failed: {} }, true), { c_invert: true, c_map: null });
   assert.deepEqual(statusFromReading("", { c: "" }, facts), { c_invert: false, c_map: null });
+});
+
+test("what the rows add up to, where each is one unit from new", () => {
+  const facts = columnFacts({ columns: ["hours", "status"], dtypes: ["float64", "object"], totals: [258000, null] });
+  assert.equal(rowsTotal({ x: "hours", c: "status" }, facts), 258000);
+  // A count of units, a range, or an age each was first watched at: the column's total isn't the time watched.
+  for (const more of [{ n: "units" }, { xl: "lo", xr: "hi" }, { tl: "from" }, { x: "status" }]) {
+    assert.equal(rowsTotal({ x: "hours", c: "status", ...more }, facts), null);
+  }
 });

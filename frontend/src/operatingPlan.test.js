@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dailyRuns, dayRuns, formFromPlan, hoursByDay, hoursWords, parseRuns, planFromForm, planWords, typicalWeek, otherUseWords } from "./operatingPlan.js";
+import { dailyRuns, dayAfter, dayRuns, formFromPlan, hoursByDay, hoursByMonth, hoursWords, parseRuns, planFromForm, planWords, runsBefore, stripStart, typicalWeek, otherUseWords, onlyByUse, ratesOfUse, monthsOfUse } from "./operatingPlan.js";
 
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
 
@@ -11,6 +11,7 @@ test("specific runs hand over to the background with no extra hours (the server 
   const { plan, problem } = planFromForm(form);
   assert.equal(problem, undefined);
   assert.deepEqual(plan.specific[0].covers, ["2026-11-14T00:00", "2026-11-17T03:30"]);
+  assert.match(planWords(plan), /; 2 set runs on top$/); // not "first": the usual running may come before them
   const days = Object.fromEntries(hoursByDay(plan, "2026-11-13", 6).map((d) => [d.date, d]));
   close(days["2026-11-13"].hours, 3);
   close(days["2026-11-14"].hours, 11 + 29 / 60);
@@ -20,8 +21,15 @@ test("specific runs hand over to the background with no extra hours (the server 
   for (const d of Object.values(days)) close(d.hours, d.runs.reduce((t, r) => t + r.to - r.from, 0) + d.spread);
 });
 
+// Two shifts a day, Monday to Friday: 80 hours a week.
+const LONG_DAYS = [{ days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], start: "06:00", stop: "22:00" }];
+
+test("a week starts from 06:00 to 22:00, Monday to Friday", () => {
+  assert.equal(planWords(planFromForm({ ...formFromPlan(null, "2026-11-14"), kind: "shifts" }).plan), "Monday to Friday, 06:00 to 22:00");
+});
+
 test("a repeating week: 80 hours, clipped where set runs cover, overnight shifts carry over", () => {
-  const form = { ...formFromPlan(null, "2026-11-14"), kind: "shifts" };
+  const form = { ...formFromPlan(null, "2026-11-14"), kind: "shifts", shifts: LONG_DAYS };
   const { plan } = planFromForm(form);
   assert.equal(typicalWeek(plan), 80);
   assert.equal(hoursWords(typicalWeek(plan)), "about 80 hours a week");
@@ -74,7 +82,7 @@ test("a plan keeps its utilisation through the form and says it", () => {
 });
 
 test("other use at a rate (400 km a day) goes with the plan and back", () => {
-  const form = { ...formFromPlan(null, "2026-11-23"), kind: "shifts", use: { amount: "400", meter: "km", per: "day" } };
+  const form = { ...formFromPlan(null, "2026-11-23"), kind: "shifts", shifts: LONG_DAYS, use: { amount: "400", meter: "km", per: "day" } };
   const { plan, problem } = planFromForm(form);
   assert.equal(problem, undefined);
   assert.deepEqual(plan.meters, [{ meter: "km", amount: 400, per: "day" }]);
@@ -141,4 +149,65 @@ test("a campaign of the same run every day fills the runs box, one line a day", 
   assert.match(dailyRuns({ from: "2026-12-08", to: "2026-12-07", start: "06:00", stop: "02:00" }).problem, /before the first/);
   assert.match(dailyRuns({ from: "2026-12-07", to: "2026-12-20", start: "06:00", stop: "06:00" }).problem, /length/);
   assert.match(dailyRuns({ from: "", to: "2026-12-20", start: "06:00", stop: "02:00" }).problem, /first and last days/);
+});
+
+test("km or cycles alone: entered without saying when it runs, saved in the same shape, and read back the same", () => {
+  const blank = { ...formFromPlan(null, "2026-12-23"), kind: "use" };
+  assert.equal(planFromForm(blank).empty, true);
+  assert.match(planFromForm(blank).problem, /how many km, cycles or landings/);
+  assert.equal(planFromForm({ ...blank, use: { amount: "0", meter: "km", per: "week" } }).empty, false);
+  assert.equal(planFromForm({ ...blank, use: { amount: "3220", meter: "", per: "week" } }).problem, "Say what it counts: km, cycles, landings.");
+  // Runs and a utilisation entered for another way of running aren't carried into it.
+  const { plan } = planFromForm({ ...blank, specific: "2026-12-24 06:00, 2026-12-24 08:00", utilisation: 0.5, use: { amount: "3220", meter: "km", per: "week" } });
+  assert.deepEqual(plan, { version: 1, background: { kind: "continuous" }, specific: [], meters: [{ meter: "km", amount: 3220, per: "week" }] });
+  assert.equal(onlyByUse(plan), true);
+  const back = formFromPlan({ plan }, "2026-12-23");
+  assert.equal(back.kind, "use");
+  assert.deepEqual(planFromForm(back).plan, plan);
+  // With hours of its own (shifts, set runs or a utilisation) it's a duty that also counts km.
+  assert.equal(onlyByUse({ ...plan, background: { kind: "shifts", shifts: [] } }), false);
+  assert.equal(onlyByUse({ ...plan, utilisation: 0.8 }), false);
+  assert.equal(onlyByUse({ ...plan, meters: [] }), false);
+});
+
+test("a rate at other lengths of time, and month by month as the forecast counts it", () => {
+  const km = { meter: "km", amount: 3220, per: "week" };
+  assert.equal(ratesOfUse(km), "460 km a day · 3,220 km a week · 14,000 km a month · 168,000 km a year");
+  const months = monthsOfUse(km, "2026-12-23");
+  assert.deepEqual([months.length, months[0], months[1], months[11].month],
+    [12, { month: "2027-01-01", amount: 14260 }, { month: "2027-02-01", amount: 12880 }, "2027-12-01"]);
+});
+
+test("hours by month: this month whole, a campaign that has passed still in it; a plan that starts later from its own day", () => {
+  const { lines } = dailyRuns({ from: "2026-12-07", to: "2026-12-20", start: "06:00", stop: "02:00" });
+  const form = { ...formFromPlan(null, "2026-12-23"), kind: "shifts", shifts: LONG_DAYS, specific: lines.join("\n") };
+  const { plan } = planFromForm(form);
+  const months = hoursByMonth(plan, { from: "2026-12-01", today: "2026-12-23" });
+  assert.equal(months.length, 12);
+  assert.deepEqual(months[0], { start: "2026-12-01", hours: 488 });
+  assert.deepEqual(months.slice(1).map((m) => Math.round(m.hours)), [336, 320, 368, 352, 336, 352, 352, 352, 352, 336, 352]);
+  // From today: only what's left of the month. From a later month: that month first.
+  assert.deepEqual(hoursByMonth(plan, { from: "2026-12-23", today: "2026-12-23" })[0], { start: "2026-12-23", hours: 112 });
+  assert.equal(hoursByMonth(plan, { from: "2027-02-15", today: "2026-12-23" })[0].start, "2027-02-15");
+  assert.equal(hoursByMonth(plan, { from: "2027-02-15", today: "2026-12-23" })[1].start, "2027-03-01");
+  assert.equal(hoursByMonth(plan, { from: "2025-01-01", today: "2026-12-23" })[0].start, "2026-12-01");
+});
+
+test("the preview's two weeks start at the first set run, a later start, or today", () => {
+  const shifts = planFromForm({ ...formFromPlan(null, "2026-12-23"), kind: "shifts" }).plan;
+  assert.equal(stripStart(shifts, { from: "2026-12-01", today: "2026-12-23" }), "2026-12-23");
+  assert.equal(stripStart(shifts, { from: "2027-01-04", today: "2026-12-23" }), "2027-01-04");
+  const { lines } = dailyRuns({ from: "2026-12-07", to: "2026-12-08", start: "06:00", stop: "02:00" });
+  const campaign = planFromForm({ ...formFromPlan(null, "2026-12-23"), kind: "shifts", specific: lines.join("\n") }).plan;
+  assert.equal(stripStart(campaign, { from: "2026-12-01", today: "2026-12-23" }), "2026-12-07");
+  assert.equal(dayAfter("2026-12-23", 14), "2027-01-06");
+  assert.equal(dayAfter("2027-01-06", -14), "2026-12-23");
+});
+
+test("set runs that start before the plan does are counted, so the page can say they're left out", () => {
+  const runs = [["2026-12-07T06:00", "2026-12-08T02:00"], ["2026-12-22T06:00", "2026-12-23T02:00"], ["2026-12-23T06:00", "2026-12-24T02:00"]];
+  const plan = { background: { kind: "continuous" }, specific: [{ runs }] };
+  assert.deepEqual(runsBefore(plan, "2026-12-23"), { n: 2, of: 3, first: "2026-12-07" });
+  assert.equal(runsBefore(plan, "2026-12-07"), null);
+  assert.equal(runsBefore({ background: { kind: "continuous" } }, "2026-12-23"), null);
 });

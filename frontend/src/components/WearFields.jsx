@@ -87,17 +87,17 @@ export default function WearFields({ value, onChange, unit = "", onPosition = fa
       </Field>
       <div className="param-fields">
         <Field size="compact" label={gamma ? `Shape per ${per} (α)` : `Drift per ${per} (μ)`}>
-          <TextInput inputMode="decimal" value={a} placeholder={gamma ? "e.g. 1.2" : "e.g. 0.3"}
+          <TextInput inputMode="decimal" value={a} placeholder={gamma ? "e.g. 1.5" : "e.g. 0.25"}
                      onChange={(e) => { setA(e.target.value); emit({ a: e.target.value }); }} />
         </Field>
         <Field size="compact" label={gamma ? `Rate per ${lu} (β)` : `Spread (σ)`}>
-          <TextInput inputMode="decimal" value={b} placeholder={gamma ? "e.g. 4" : "e.g. 0.2"}
+          <TextInput inputMode="decimal" value={b} placeholder={gamma ? "e.g. 6" : "e.g. 0.2"}
                      onChange={(e) => { setB(e.target.value); emit({ b: e.target.value }); }} />
         </Field>
       </div>
       <div className="param-fields">
         <Field size="compact" label="Fails at (wear limit)">
-          <TextInput inputMode="decimal" value={threshold} placeholder="e.g. 12"
+          <TextInput inputMode="decimal" value={threshold} placeholder="e.g. 3"
                      onChange={(e) => { setThreshold(e.target.value); emit({ threshold: e.target.value }); }} />
         </Field>
         <Field size="compact" label="Wear unit" optional>

@@ -57,6 +57,7 @@ export default function RbdNextFailure({ result, unit }) {
       </div>
       {curve.t?.length > 1 && (
         <Plot
+          download="Chance of the next system failure"
           data={[fitLine({
             x: curve.t, y: curve.cdf, name: "P(failed by t)", hovertemplate: "%{x:,.4~g}: %{y:.1%}<extra></extra>",
           })]}

@@ -19,6 +19,7 @@ import CsvButton from "./CsvButton.jsx";
 import { csvFileName } from "../csv.js";
 import { paramsCsvRows } from "../modelCsv.js";
 import { intervalLevel } from "../modelFrame.js";
+import { oneFailureFit } from "../fewFailures.js";
 import Callout from "./ui/Callout.jsx";
 import { fitMethodName, fitMethodOf, otherMethodLink } from "../fitMethods.js";
 import ColumnTip from "./ui/ColumnTip.jsx";
@@ -153,9 +154,9 @@ export function b10Fact(result) {
 // otherwise the observation count.
 export function dataText(result, split) {
   if (split && split.failed + split.running + split.other === result.n) {
-    const parts = [`${formatDecimals(split.failed)} failed`];
+    const parts = split.failed || !split.other ? [`${formatDecimals(split.failed)} failed`] : [];
+    if (split.other) parts.push(`${formatDecimals(split.other)} found failed`);
     if (split.running) parts.push(`${formatDecimals(split.running)} running`);
-    if (split.other) parts.push(`${formatDecimals(split.other)} other censored`);
     if (result.late_entry?.units) parts.push(`${formatCount(result.late_entry.units)} entered late: accounted for`);
     return parts.join(", ");
   }
@@ -282,6 +283,8 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
   const id = distId(result);
   // Shape before scale: the reading turns on the shape.
   const order = id === "weibull" || id === "loglogistic" || id === "expo_weibull" ? ["beta", "alpha", "mu"] : null;
+  // From one failure the shape, the scale and the B10 have no range worth reading ("7.5e-71–1.3e70").
+  const one = oneFailureFit(result, split) ? "not set by one failure" : null;
   const params = [...(result.params || [])].sort((a, b) =>
     order ? order.indexOf(a.name) - order.indexOf(b.name) : 0
   );
@@ -294,10 +297,16 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
   const other = otherMethodLink(result, datasetId);
   const method = !how && result.options?.how && result.options.how !== "MLE" && result.method !== "bayesian_update" ? result.options.how : null;
   const caveat = result.fit_warning && !result.no_finite_maximum;
+  const converted = result.unit_conversion?.note;
+  const warnings = (result.warnings || []).filter((w) => w !== converted);
   const nonparametric = result.kind === "nonparametric";
   const meanings = useMeanings();
   return (
     <div className="aside">
+      {/* Warnings about the fit itself (a whole-line distribution's chance of failing before 0, data with no spread)
+          above the numbers they're about: under them they were past the end of the column beside the plot. */}
+      {caveat && <div className="life-reading caveat">{result.fit_warning}</div>}
+      {warnings.map((w) => <div key={w} className="life-reading caveat">{w}</div>)}
       {/* The side column's card: a compact inline Panel, its figures as ruled rows (label left,
           value right over its bound). */}
       <Panel mode="inline" compact className="life-params" title={nonparametric ? "Estimate" : "Parameters"}
@@ -331,7 +340,7 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
                  return {
                    key: p.name, label: v.label, value: shape ? fmtShape(p.value) : v.value,
                    // A fitted end (Beta four-parameter, Uniform) has no interval, and says why.
-                   bound: ci ? `${ci} · ${boundWords(result)}` : p.ci_reason ? "no interval" : null,
+                   bound: one || (ci ? `${ci} · ${boundWords(result)}` : p.ci_reason ? "no interval" : null),
                    title: p.ci_reason || result.ci_note || HOW_CI,
                  };
                }),
@@ -343,7 +352,7 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
                  return { key: p.name, label: v.label, value: v.value,
                    bound: v.ci ? `${v.ci} · ${boundWords(result)}` : null, title: v.ci ? result.ci_note || HOW_CI : undefined };
                }),
-               b10Fact(result),
+               one && b10Fact(result) ? { ...b10Fact(result), bound: one } : b10Fact(result),
                // One labelled figure the parameters don't show; its detail opens on click.
                reading && { key: "reading", label: reading.label, value: reading.short, onClick: () => setReadingOpen(true),
                             ariaHaspopup: "dialog", ariaLabel: `${reading.label}: ${reading.short}. Details` },
@@ -360,13 +369,8 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
                     guide="fit-your-first-model" anchor="reading-the-fit" />
         )}
       </Panel>
-      {caveat && <div className="life-reading caveat">{result.fit_warning}</div>}
-      {/* Warnings about the fit itself (a whole-line distribution's chance of failing before 0, data with
-          no spread): beside the numbers, not only on Diagnostics. */}
-      {(result.warnings || []).map((w) => (
-        // Rows converted to one unit, as their own column says: a note of what was done, not a warning.
-        w === result.unit_conversion?.note ? <p key={w} className="life-method text-muted xs">{w}</p>
-          : <div key={w} className="life-reading caveat">{w}</div>))}
+      {/* Rows converted to one unit, as their own column says: a note of what was done, not a warning. */}
+      {warnings.length < (result.warnings || []).length && <p className="life-method text-muted xs">{converted}</p>}
       {showUse && <ModelNextSteps result={result} modelId={modelId} onUse={onUse} />}
       {method && <p className="life-method text-muted xs">{method} fit{result.mpp?.words ? `: ${result.mpp.words}` : ""}.</p>}
       {other && <p className="m-0 sm"><Link className="link quiet" to={other.to}>{other.label} ›</Link></p>}

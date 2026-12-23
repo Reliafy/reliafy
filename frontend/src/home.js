@@ -2,13 +2,13 @@
 // what the existing endpoints return. Each row is
 // { key, kind, tone, name, url, detail, at } — the shape the "What changed"
 // list draws (components/WhatChanged.jsx), so the three lists look alike.
-import { rcmDetail } from "./changes.js";
+import { rcmDetail, shortened } from "./changes.js";
 import { dayText } from "./dates.js";
 import { formatCount, formatNumber } from "./format.js";
 import { datasetPath } from "./navigation.js";
 
 import { partsPath, partsShown } from "./redirects.js";
-import { statusLabel } from "./failureReports.js";
+import { statusLabel, stillOpen } from "./failureReports.js";
 import { ORDERS_PATH, PACKAGES_PATH, daysLate, lateText, lateWorkText, ordersPath, workOrderPath } from "./maintenanceOrders.js";
 
 // A saved diagram in the Recent list, named as the menu names them ("RBDs").
@@ -124,20 +124,27 @@ export function attentionRows({ changes = null, tracked = [], maintenance = null
 // Open failure reports (GET /api/home/summary open_reports), in warning colours once one is past its
 // date. One that waits on the person reading (`mine`: given to them, or an action of theirs is open)
 // says so first, with what they're asked and by when (Home lists it on its own, first); any
-// other says who has it, how far it has got and its open actions with the next date.
+// other says who has it and by when, how far it has got and its open actions: the hand-over's date and the
+// actions' are each said with their own, in the report's own words ("1 overdue" there too).
 export function reportRows(reports) {
+  const said = (parts) => parts.filter(Boolean).join(" · ");
   return (reports || []).map((r) => {
     const late = r.overdue > 0;
     const due = r.next_due && `${late ? "was due" : "due"} ${dayText(r.next_due)}`;
+    const acts = r.actions > 0 && `${stillOpen(r.actions, r.actions_all)}${r.actions_late ? `, ${formatCount(r.actions_late)} overdue` : ""}`;
     const by = (d) => d && `${d.late ? "was due" : "due"} ${dayText(d.on)}`;
     // Given to them, and actions of theirs in it too: each says its own date.
-    const own = r.given && (r.own_actions || []).map((a) => [`Your action: ${a.what}`, by(a.due)].filter(Boolean).join(", "));
+    const own = r.given && (r.own_actions || []).map((a) => said([`Your action: ${shortened(a.what, 130)}`, by(a.due)]));
+    // Theirs to do first, then what they're asked, a line each: run together, one buried the other. The whole
+    // text of both is on the report.
     const detail = r.mine
-      ? [r.asked ? `For you: ${r.asked}` : "With you", r.given && r.own_actions ? by(r.given_due) : due, ...(own || []), r.position, statusLabel(r.status),
-        r.given && r.actions > 0 && `${plural(r.actions, "open action")}${r.actions_late ? `, ${r.actions_late} past ${r.actions_late === 1 ? "its date" : "their dates"}` : ""}`]
-      : [r.position, r.to_look_at ? "Something to look at" : statusLabel(r.status), r.with ? `with ${r.with}` : r.status === "reported" && "with nobody yet",
-        r.actions > 0 && plural(r.actions, "open action"),
-        late ? `${r.overdue} past ${r.overdue === 1 ? "its date" : "their dates"}` : r.next_due && `next due ${dayText(r.next_due)}`,
+      ? [...(own || []), said([r.asked ? `For you: ${shortened(r.asked, 130)}` : "With you", r.given && r.own_actions ? by(r.given_due) : due]),
+        said([r.position, statusLabel(r.status),
+          r.given && acts])]
+      : [r.position, r.to_look_at ? "Something to look at" : statusLabel(r.status), r.with ? `with ${[r.with, by(r.with_due)].filter(Boolean).join(", ")}` : r.status === "reported" && "with nobody yet",
+        acts && r.actions_due && !r.actions_late ? `${acts}, next due ${dayText(r.actions_due)}` : acts,
+        // Everything's done: what's left is to look whether it worked.
+        !r.actions && r.check?.due && `check ${by({ on: r.check.due, late: late && !r.with_due })}`,
         r.reported_by && `reported by ${r.reported_by}${r.reported_on ? `, ${dayText(r.reported_on)}` : ""}`];
     return {
       key: `report-${r.id}`,
@@ -146,7 +153,7 @@ export function reportRows(reports) {
       mine: !!r.mine,
       name: r.name,
       url: r.path,
-      detail: detail.filter(Boolean).join(" · "),
+      detail: r.mine ? detail.join("\n") : said(detail),
       at: null,
     };
   });

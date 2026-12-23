@@ -10,13 +10,14 @@ import Select from "../Select.jsx";
 import SegmentedControl from "../ui/SegmentedControl.jsx";
 import RegressionChecks from "../RegressionChecks.jsx";
 import { CheckCard, ChecksGrid } from "./ModelLayouts.jsx";
+import GroupCurvesCheck from "./GroupCurves.jsx";
 import Panel from "../Panel.jsx";
 import { getModelValidation, getResiduals, likelihoodContour } from "../../api.js";
 import { contourFigure } from "../../likelihoodContour.js";
 import { FitTest, PValueButton, formatAd, useGofPValue } from "../GoodnessOfFit.jsx";
 import { formatDecimals, formatNumber } from "../../format.js";
 import { compareRows, criterionLabel, fitStatsCounts } from "../../lifeResults.js";
-import { COLORWAY, DATA_INK, INK, REFERENCE, dataPoints, fitLine, referenceShape, legendBg, withAlpha } from "../../plotTheme.js";
+import { COLORWAY, DATA_INK, DOWNLOAD_OVER, INK, REFERENCE, dataPoints, fitLine, referenceShape, withAlpha } from "../../plotTheme.js";
 import { checkFigure, checkRows, pText } from "../../modelChecks.js";
 import { termName } from "../../modelFrame.js";
 import { countsSummary, curveSummary, hazardShape, oddUnits, ppSummary } from "../../modelFrame.js";
@@ -24,10 +25,13 @@ import { unitInText } from "../unitText.js";
 import { levelPct } from "../../levels.js";
 import { valueAxisTitle } from "../../lifeData.js";
 import ColumnTip from "../ui/ColumnTip.jsx";
+import EmptyState from "../ui/EmptyState.jsx";
 
 const fmt5 = (v) => formatNumber(v, { sig: 5 });
 const tAxis = (unit) => ({ title: { text: valueAxisTitle(unit) }, rangemode: "tozero" });
 const SMALL = { margin: { t: 6, r: 10, b: 40, l: 50 } };
+// Without a legend above it, a chart starts below its download icon, which else sits on the line's end.
+const NO_LEGEND = { margin: { ...SMALL.margin, t: DOWNLOAD_OVER }, showlegend: false };
 
 // ---- The column beside the checks --------------------------------------------
 
@@ -214,7 +218,7 @@ function CurveOverData({ result, name }) {
       {e ? (
         <Plot fill data={traces} download={`${name || result.distribution} — curve over the data`}
               layout={{ ...SMALL, xaxis: tAxis(result.unit), yaxis: { title: { text: "Reliability, R(t)" }, range: [0, 1.02] },
-                        showlegend: true, legend: { x: 1, xanchor: "right", y: 1, yanchor: "top", bgcolor: legendBg() } }} />
+                        showlegend: true }} />
       ) : noPoints()}
     </CheckCard>
   );
@@ -234,7 +238,7 @@ function PPCheck({ result, name }) {
                finding={s?.words || null}>
       {e ? (
         <Plot fill data={traces} download={`${name || result.distribution} — P-P plot`}
-              layout={{ ...SMALL, showlegend: false,
+              layout={{ ...NO_LEGEND,
                         xaxis: { title: { text: "Model's fraction failed" }, range: [0, 1] },
                         yaxis: { title: { text: "Data's fraction failed" }, range: [0, 1] } }} />
       ) : noPoints()}
@@ -285,7 +289,7 @@ function ContourCheck({ result, name, modelId }) {
                footer={c.method}>
       <Plot fill data={fig.traces} download={`${name || result.distribution} — likelihood contour`}
             layout={{ ...SMALL, xaxis: { title: { text: fig.xTitle } }, yaxis: { title: { text: fig.yTitle } },
-                      showlegend: true, legend: { x: 1, xanchor: "right", y: 1, yanchor: "top", bgcolor: legendBg() } }} />
+                      showlegend: true }} />
     </CheckCard>
   );
 }
@@ -331,7 +335,7 @@ function FlexibleDiagnostics({ result, name, compare, modelId }) {
         {c.hf ? (
           <Plot fill data={[fitLine({ x: c.x, y: c.hf, name: "Hazard rate", hovertemplate: "%{x:,.4~g}: h=%{y:.3~g}<extra></extra>" })]}
                 download={`${name || result.distribution} — hazard rate`}
-                layout={{ ...SMALL, showlegend: false, xaxis: tAxis(result.unit),
+                layout={{ ...NO_LEGEND, xaxis: tAxis(result.unit),
                           yaxis: { title: { text: "Hazard rate, h(t)" }, rangemode: "tozero" } }} />
         ) : <p className="text-muted">This model gives no hazard rate.</p>}
       </CheckCard>
@@ -406,11 +410,18 @@ function ResidualChecks({ result, name }) {
   const body = (draw) => (loading ? empty("Calculating the residuals…")
     : error ? empty(`Couldn't load the residuals: ${error}`)
     : !res ? empty("No residuals for this model.")
-    : !res.available ? empty(res.reason || "Not available for this model.")
     : draw());
   const sch = res?.schoenfeld || [];
   const s = sch[Math.min(which, sch.length - 1)];
   const odd = res?.available ? oddUnits(res.deviance) : null;
+  // None of the three can be drawn, for one reason: say it once, on one line.
+  if (res && !res.available) {
+    return (
+      <EmptyState inline className="rg-residuals">
+        <b>Residual plots (Schoenfeld, martingale, deviance).</b> {res.reason || "Not available for this model."}
+      </EmptyState>
+    );
+  }
   return (
     <>
       <CheckCard chart question="Does each effect stay constant over time?" term="Schoenfeld residuals, PH test"
@@ -428,7 +439,7 @@ function ResidualChecks({ result, name }) {
                   { type: "scatter", mode: "lines", x: s.trend.x, y: s.trend.y, line: { color: COLORWAY[0], width: 2 },
                     name: "Trend", hoverinfo: "skip" },
                 ]}
-                layout={{ ...SMALL, showlegend: false, shapes: [referenceShape({ y: s.coef, line: { dash: "dot" } })],
+                layout={{ ...NO_LEGEND, shapes: [referenceShape({ y: s.coef, line: { dash: "dot" } })],
                           xaxis: { title: { text: `Failure time${u}` } },
                           yaxis: { title: { text: `Effect of ${termName(s.covariate).label}, β(t)` } } }} />
         ) : empty("No covariates to check.")))}
@@ -437,7 +448,7 @@ function ResidualChecks({ result, name }) {
         {body(() => (
           <Plot fill download={`${name || "Model"} — martingale residuals`}
                 data={[{ ...dots(COLORWAY[0]), x: res.martingale.x, y: res.martingale.y, name: "martingale" }]}
-                layout={{ ...SMALL, showlegend: false, shapes: [referenceShape({ y: 0, line: { dash: "dot" } })],
+                layout={{ ...NO_LEGEND, shapes: [referenceShape({ y: 0, line: { dash: "dot" } })],
                           xaxis: { title: { text: "Linear predictor" } }, yaxis: { title: { text: "Martingale residual" } } }} />
         ))}
       </CheckCard>
@@ -446,7 +457,7 @@ function ResidualChecks({ result, name }) {
         {body(() => (
           <Plot fill download={`${name || "Model"} — deviance residuals`}
                 data={[{ ...dots(COLORWAY[0]), x: res.deviance.x, y: res.deviance.y, name: "deviance" }]}
-                layout={{ ...SMALL, showlegend: false,
+                layout={{ ...NO_LEGEND,
                           shapes: [referenceShape({ y: 2.5, line: { dash: "dot" } }), referenceShape({ y: -2.5, line: { dash: "dot" } })],
                           xaxis: { title: { text: "Linear predictor" } }, yaxis: { title: { text: "Deviance residual" } } }} />
         ))}
@@ -524,7 +535,7 @@ function AccuracyChecks({ result, modelId }) {
         {v.auc?.length > 0 ? (
           <Plot fill data={[{ type: "bar", x: v.auc.map((a) => `by ${time(a.time)}${u}`), y: v.auc.map((a) => a.value),
                               marker: { color: COLORWAY[0] }, hovertemplate: "%{x}: %{y:.2f}<extra></extra>" }]}
-                layout={{ ...SMALL, showlegend: false, yaxis: { range: [0, 1], title: { text: "AUC" } },
+                layout={{ ...NO_LEGEND, yaxis: { range: [0, 1], title: { text: "AUC" } },
                           xaxis: { type: "category" }, shapes: [referenceShape({ y: 0.5, line: { dash: "dot" } })] }} />
         ) : <p className="text-muted">Not available for this model.</p>}
       </CheckCard>
@@ -559,10 +570,11 @@ function RegressionDiagnostics({ result, name, modelId }) {
     return <ChecksGrid toolbar={toolbar} side={stats}><AccuracyChecks result={result} modelId={modelId} /></ChecksGrid>;
   }
   return (
-    <ChecksGrid toolbar={toolbar}
+    <ChecksGrid toolbar={toolbar} className="rg-checks"
                 side={<><WarningCard result={result} />
                   <RegressionChecks diagnostics={result.diagnostics} modelId={modelId}
                                     residualsPath={result.functions?.residuals_path} unit={result.unit} /></>}>
+      <GroupCurvesCheck result={result} name={name} modelId={modelId} />
       {/* The residual plots are a Cox model's (and a proportional-hazards model's). */}
       {result.effect === "hazard" && !result.frailty ? <ResidualChecks result={result} name={name} /> : null}
       <ModelChecksCard checks={result.diagnostics?.model_checks} />

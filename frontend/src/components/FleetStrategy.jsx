@@ -202,7 +202,7 @@ export default function FleetStrategyCard({ forecast, note = null }) {
           age && { label: "Parts", value: formatExpected(st.total.parts?.expected, { approx: true }), title: expectedTitle(st.total.parts?.expected) },
           priced && { label: "Cost", value: `≈ ${cost(st.total.cost)}`, hint: `${level}: ${costRange(st.total.cost)}` },
           !age && q && { label: partsLabel,
-                         value: `≈ ${formatNumber(q.parts, { sig: 3 })}` },
+                         value: formatExpected(q.parts, { approx: true }), title: expectedTitle(q.parts) },
         ]}
       />
       {age && (st.catch_up > 0 || q) && (
@@ -210,7 +210,7 @@ export default function FleetStrategyCard({ forecast, note = null }) {
           st.catch_up > 0 && { label: later ? `Past the age by ${formatDate(later)}, if still running (replaced in ${word} 1)`
                                : `Already past the age (replaced in ${word} 1)`, value: `${st.catch_up}` },
           q && { label: partsLabel,
-                 value: `≈ ${formatNumber(q.parts, { sig: 3 })}` },
+                 value: formatExpected(q.parts, { approx: true }), title: expectedTitle(q.parts) },
         ]} />
       )}
       {years.length > 0 && (

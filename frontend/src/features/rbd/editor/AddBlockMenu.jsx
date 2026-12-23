@@ -48,9 +48,9 @@ export default function AddBlockMenu({
       </button>}
       <button className="ovm-item" onClick={addStandbyFromMenu}
               title={standbyWraps ? `The ${standbyWraps.count} selected become one standby block in their place: the first on duty, the rest its spares`
-                : "A duty unit with spares that start when it fails"}>
+                : "Units that run, with spares that take over when one fails: on standby beside them, or on the shelf"}>
         {standbyWraps ? `Standby group of the ${standbyWraps.count} selected` : "Standby group"}
-        {!standbyWraps && <What>A duty unit, and spares that start when it fails</What>}
+        {!standbyWraps && <What>Units that run, and spares on standby or on the shelf</What>}
       </button>
       {repairable && (
         <button className="ovm-item" onClick={addPairFromMenu}

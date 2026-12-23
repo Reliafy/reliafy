@@ -61,6 +61,7 @@ test("a decision against the rules needs review: the mode says so and its parent
   // Words: undecided first, then to review, then all decided.
   assert.equal(decidedWords({ undecided: 2, review: 1 }), "2 to decide");
   assert.equal(decidedWords({ undecided: 0, review: 1 }), "1 to review");
+  assert.equal(decidedWords({ undecided: 0, review: 0, open: 2 }, { cap: true }), "2 not finished");
   assert.equal(decidedWords({ undecided: 0, review: 0 }, { cap: true }), "All decided");
   assert.equal(failureSummary({ rsum: { modes: 3, undecided: 0, review: 2 }, ref: {} }), "3 failure modes · 2 to review");
 });
@@ -69,7 +70,7 @@ test("the tree column fits the longest name on show, within its bounds", () => {
   const short = fitTreeWidth([{ depth: 0, text: "Pool" }], 1600);
   assert.equal(short, PANE.initial);
   const long = fitTreeWidth([{ depth: 5, text: "Mechanical seal leaks at the pump" }], 1600);
-  assert.equal(long, 5 * 14 + 33 * TREE_FIT.charPx + TREE_FIT.extraPx);
+  assert.equal(long, Math.ceil(5 * 14 + 33 * TREE_FIT.charPx + TREE_FIT.extraPx));
   assert.ok(long > PANE.initial);
   // Capped: never more than a share of the window, nor TREE_FIT.cap.
   const huge = fitTreeWidth([{ depth: 9, text: "x".repeat(200) }], 1600);

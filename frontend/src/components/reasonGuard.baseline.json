@@ -3,7 +3,6 @@
     "components/AvailabilityCompare.jsx": 2,
     "components/ChatPanel.jsx": 1,
     "components/DistributionStep.jsx": 4,
-    "components/FailureReportDetail.jsx": 1,
     "components/FitLifeModel.jsx": 1,
     "components/LifeModelModal.jsx": 1,
     "components/PartTypeCell.jsx": 1,

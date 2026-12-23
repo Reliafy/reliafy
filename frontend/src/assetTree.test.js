@@ -6,6 +6,7 @@ import {
   filterOpen, findByPrefix, flatten, insideWords, levelSet, loadTreeState, markersOf, TREE_ROW_MARKERS, pinnedRows, saveTreeState,
   classKey, positionClassesIn, scopedArrangeQuery, scopedArrangements, statusWords, structuralRow, viaKey, windowOf,
   riskWord, scheduleFix, summaryStatus, withNewRow,
+  rowTag,
 } from "./assetTree.js";
 import { scopeHasClasses, scopeTree } from "./products.js";
 import { addressTab } from "./explorerTabs.js";
@@ -775,7 +776,7 @@ test("the badge goes amber on risk now, at the Condition monitoring tab's own hi
 
 test("the badge counts tasks that can't be scheduled, with what would fix them", () => {
   const tasks = [
-    ...Array.from({ length: 5 }, (_, i) => ({ id: `t${i}`, next_due: null, limits: [{ next_due: null, note: "needs a hours counter on the position" }] })),
+    ...Array.from({ length: 5 }, (_, i) => ({ id: `t${i}`, next_due: null, limits: [{ next_due: null, note: "needs an hours counter on the position" }] })),
     { id: "t9", next_due: "2026-12-01", limits: [{ next_due: "2026-12-01" }] },
   ];
   assert.equal(scheduleFix(tasks), "add an hours counter");
@@ -878,4 +879,13 @@ test("By Classes, positions of one name say the position they're inside, not the
     { id: "a", name: "D01", parent_id: "u1" }, { id: "b", name: "D01", parent_id: "u2" },
     { id: "c", name: "Pump", parent_id: "u1", item: { id: "i1" }, item_class_id: "cf" }, { id: "d", name: "Pump", parent_id: "u2", item: { id: "i2" }, item_class_id: "cf" } ] }, "classes");
   assert.deepEqual(["a", "b", "c", "d"].map((k) => d.rows.get(k).where), ["U01", "U02", "U01", "U02"]);
+});
+
+test("a position's tag is said beside its name in the tree, unless the name says it", () => {
+  const row = (ref, type = "pos") => ({ type, ref });
+  assert.equal(rowTag(row({ name: "Transfer pump 2", tag: "P-302" })), "P-302");
+  assert.equal(rowTag(row({ name: "P302 transfer pump", tag: "P-302" })), "");
+  assert.equal(rowTag(row({ name: "Transfer pump 2" })), "");
+  assert.equal(rowTag(row({ name: "Transfer pump 2", tag: "P-302", via: true })), "");
+  assert.equal(rowTag(row({ name: "Pump", tag: "P-302" }, "item")), "");
 });

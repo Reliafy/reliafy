@@ -176,6 +176,7 @@
 .rbd-answer-rows { margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .rbd-answer-rows > div { display: grid; grid-template-columns: 136px 1fr; gap: var(--space-3); align-items: baseline; }
 .rbd-answer-rows dt { font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
+.rbd-answer-asked { display: block; font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text); }
 .rbd-hft-note { margin-top: var(--space-1); font-size: var(--fs-13); line-height: var(--lh-13); }
 .rbd-answer-rows dd { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); min-width: 0; }
 .rbd-answer-rows dd b { font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -255,7 +256,8 @@ button.rbd-icon-btn { width: var(--control-sm); padding-left: 0; padding-right: 
 .rbd-tb-caret { display: inline-flex; margin-left: var(--space-0-5); color: var(--text-secondary); }
 /* The primary + Add block: its caret is the fill's text colour. */
 .rbd-add-menu .rbd-tb-trigger:not(.secondary) .rbd-tb-caret { color: inherit; }
-.rbd-tb-menu .ovm-menu { min-width: 200px; }
+.rbd-tb-menu .ovm-menu { min-width: 200px; overflow-y: auto; }
+.rbd-tb-menu .ovm-menu > * { flex-shrink: 0; }
 /* Each block with what it is under it: wide enough that most take one line. */
 .rbd-tb-menu.rbd-add-menu .ovm-menu { width: 340px; max-width: calc(100vw - var(--space-8)); }
 .rbd-tb-menu .ovm-item:disabled { color: var(--text-tertiary); cursor: not-allowed; }

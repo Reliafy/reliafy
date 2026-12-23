@@ -558,3 +558,24 @@ def test_a_plot_of_failures_all_at_one_time_has_an_axis_to_draw_on():
     assert at[730.0] == pytest.approx(730 * model.params[0])
     assert plot["y_range"][1] > plot["bounds"]["upper"][-1] > at[730.0] > plot["bounds"]["lower"][-1]
     assert plot["y_ticks"]["labels"] == ["1%", "2%", "5%", "10%"]
+
+
+def test_a_plot_of_one_failure_among_units_run_hardly_further_keeps_its_axis():
+    """One found leaking at 500 hours, one unit run to 501: the axis ran from 500 to 501. It runs from a quarter
+    of the failure's time to twice it on a log axis, and from nought on a plain one."""
+    import surpyval
+
+    from backend.fitting import _shape_plot
+
+    x, c = [500.0] * 30 + [501.0], [-1] + [1] * 30
+    plot = _shape_plot(surpyval.Weibull.fit(x, c), surpyval.Weibull, "Turnbull")
+    assert np.exp(plot["x_range"]) == pytest.approx([125, 1000])
+    assert plot["x_ticks"]["labels"] == ["125", "250", "500", "1000"]
+    assert plot["y_range"][0] < plot["line"]["y"][0] < plot["line"]["y"][-1] < plot["y_range"][1]
+    plain = _shape_plot(surpyval.Exponential.fit(x, c), surpyval.Exponential, "Turnbull")
+    assert plain["x_range"] == [0.0, 1000.0]
+    # Failures at two times, or units run well past the one: the data's own range.
+    for more in ([500.0] * 30 + [900.0], [500.0] * 29 + [502.0, 501.0]):
+        flags = c if more[-1] == 900 else [0] + [1] * 28 + [0, 1]
+        got = _shape_plot(surpyval.Weibull.fit(more, flags), surpyval.Weibull, "Turnbull")
+        assert np.exp(got["x_range"][0]) > 450

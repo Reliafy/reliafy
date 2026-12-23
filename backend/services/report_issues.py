@@ -64,7 +64,8 @@ _HEADER = {"page": 0, "basis": 0, "holds": 0}
 #: A block's saved model by another kind's id ("repairable:<id>"), as its collection.
 _MODEL_KINDS = {"alt": "alt_models", "repairable": "recurrent_models"}
 #: What of an item says what it's built on (:func:`access.refs_of`): never a dataset's rows or a fit's curves.
-_BUILT_ON = {"dataset_id": 1, "model_id": 1, "model_kind": 1, "model_source": 1, "graph": 1}
+_BUILT_ON = {"dataset_id": 1, "model_id": 1, "model_kind": 1, "model_source": 1, "graph": 1,
+             "spec.source_dataset_id": 1}
 
 
 def _packed(value) -> bytes:
@@ -124,6 +125,8 @@ def _rests_on(db, owner: str, made_of: dict) -> list[str]:
             continue  # gone, or a sample, which nobody deletes
         held.add(f"{collection}:{item}")
         todo += access.refs_of("models" if collection == "alt_models" else collection, doc)
+        if counted := (doc.get("spec") or {}).get("source_dataset_id"):  # parameters worked out from a dataset's rows
+            todo.append(("datasets", counted))
     return sorted(held)
 
 

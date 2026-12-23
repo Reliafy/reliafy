@@ -95,8 +95,68 @@ test("A first day before today is refused in words, with no figures under its da
   await expect(figures).toHaveCount(0);
   await first.fill(now);
   await expect(figures).toBeVisible();
-  await expectHealthy(page, problems, { label: "forecast from a past day", root: ".ft-result" });
+  await expectHealthy(page, problems, { label: "forecast from a past day", root: ".ft" });
 });
+
+test("A forecast starts on the workspace's day, not the device's", async ({ browser, request }) => {
+  const top = await deck(request, `z${Date.now()}`);
+  // A device whose day isn't the workspace's (UTC here): a day ahead from 10:00 UTC, a day behind before then.
+  const now = new Date();
+  const context = await browser.newContext({ timezoneId: now.getUTCHours() >= 10 ? "Pacific/Kiritimati" : "Etc/GMT+12" });
+  const page = await context.newPage();
+  await open(page, `/forecasts/costs?from=position%3A${top.id}&root=${top.id}`);
+  await expect(page.locator(".ft-result .result-summary")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByLabel("The window's first day")).toHaveValue(
+    `${now.getUTCDate()} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][now.getUTCMonth()]} ${now.getUTCFullYear()}`);
+  await context.close();
+});
+
+test("the Hours forecast leads with the hours it runs: their total, bars by month and part months marked", async ({ page, request, problems }) => {
+  const top = await deck(request, `o${Date.now()}`);
+  await open(page, `/forecasts/hours?from=position%3A${top.id}&root=${top.id}`);
+  const answer = page.locator(".ft-result .result-summary");
+  await expect(answer.locator(".stat").first()).toContainText("Operating hours", { timeout: 30_000 });
+  await expect(answer.locator(".stat").first()).toContainText(/\d+ h/);
+  await expect(page.locator(".ft")).toContainText("The hours it runs");
+  await expect(page.locator(".ft-result").getByRole("heading", { name: "Hours forecast" })).toHaveCount(0); // the page's title says it
+  await expect(page.getByRole("img", { name: "Operating hours each month" }).or(page.locator('[aria-label="Operating hours each month"]')).first()).toBeVisible();
+  // Twelve months from mid-month: the first and last rows both say what part of theirs the window covers.
+  await expect(page.getByRole("button", { name: "By month" })).toHaveAttribute("aria-expanded", "true"); // open, for a year
+  const rows = page.locator(".ft-result table").last().locator("tbody tr");
+  await expect(rows).toHaveCount(new Date().getUTCDate() === 1 ? 12 : 13);
+  if (new Date().getUTCDate() !== 1) {
+    await expect(rows.first()).toContainText(/\(from \d+ \w+\)/);
+    await expect(rows.last()).toContainText(/\(to \d+ \w+\)/);
+  }
+  // On a phone the hours are beside their month, and the month stays put when the rest is swiped across.
+  await page.setViewportSize({ width: 400, height: 850 });
+  const table = page.locator(".ft-periods table");
+  await expect(table.getByRole("columnheader").nth(1)).toHaveText("Operating hours");
+  const month = rows.nth(1).locator("td").first();
+  await month.scrollIntoViewIfNeeded();
+  await expect(rows.nth(1).locator("td").nth(1)).toBeInViewport({ ratio: 1 });
+  const at = (await month.boundingBox()).x;
+  await table.locator("xpath=..").evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+  expect(Math.abs((await month.boundingBox()).x - at)).toBeLessThan(1);
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await expectHealthy(page, problems, { label: "hours forecast", root: ".ft" });
+});
+
+for (const width of [1440, 400]) {
+  test(`the menu's blank forecast opens on a position picked there (${width} px)`, async ({ page, request, problems }) => {
+    const tag = `k${Date.now()}`;
+    const top = await deck(request, tag);
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, "/forecasts/hours");
+    await page.getByRole("combobox", { name: "From a position in your assets" }).click();
+    await page.getByRole("option", { name: new RegExp(`Spindle 2 ${tag}`) }).click();
+    await expect(page).toHaveURL(new RegExp(`/forecasts/hours\\?from=position%3A[^&]+&root=${top.id}$`));
+    await expect(page.locator(".ft-from")).toContainText(`Spindle 2 ${tag}`, { timeout: 30_000 });
+    await expect(page.locator(".ft-result .result-summary")).toBeVisible();
+    if (width <= 400) expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await expectHealthy(page, problems, { label: `forecast from a picked position ${width}`, root: ".ft" });
+  });
+}
 
 test("Not counted · Add opens what's done if it fails on the Maintenance tab; recorded, the failure line counts its hours", async ({ page, request, problems }) => {
   const tag = `r${Date.now()}`;
@@ -165,19 +225,36 @@ for (const width of [1440, 400]) {
     await page.setViewportSize({ width, height: 900 });
     await open(page, `/forecasts/spares?from=position%3A${top.id}&root=${top.id}`);
     const hold = page.locator(".ft-hold");
-    await expect(hold).toContainText(`4 positions: Pulley bearing ${tag}`, { timeout: 30_000 });
-    await expect(hold.getByRole("columnheader")).toHaveText(["Part", "Hold for 12 months", "Chance of enough", "With one fewer", "Failures expected"]);
-    // The stock to hold comes before the lines it adds up from, its column on the page at any width.
-    expect((await hold.boundingBox()).y).toBeLessThan((await page.locator(".ft-lines").boundingBox()).y);
-    const column = await hold.getByRole("columnheader", { name: "Hold for 12 months", exact: true }).boundingBox();
-    expect(column.x + column.width).toBeLessThanOrEqual(width);
+    // Named as the storeroom would, how many positions have it and its life model beside it.
+    await expect(hold).toContainText(`Pulley bearing ${tag}`, { timeout: 30_000 });
+    await expect(hold).toContainText("4 positions · ");
+    await expect(hold).toContainText("For 12 months");
+    for (const label of ["Hold", "Chance of enough", "With one fewer", "Failures expected"]) await expect(hold.getByText(label, { exact: true })).toBeVisible();
+    // The stock to hold comes before the use it's read from.
+    expect((await hold.boundingBox()).y).toBeLessThan((await page.getByText(/Nothing here is written back/).boundingBox()).y);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
-    // A lead time is put where the stock is read, and it's the page's window.
-    await hold.getByLabel("Hold for", { exact: true }).fill("10");
-    await expect(page.getByLabel("Next", { exact: true })).toHaveValue("10");
-    await expect(hold.getByRole("columnheader", { name: "Hold for 10 months", exact: true })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/counted at 24 h a day: no duty or hours counter is set/)).toBeVisible();
-    await page.getByRole("link", { name: "Set a duty in Operations" }).click();
+    // Nothing here has hours, costs or tasks: no columns of gaps for them.
+    await expect(page.locator(".ft-lines").getByRole("columnheader")).toHaveText(["Task or failure", "Timesin 12 months", "Spares", "How it's counted"]);
+    // A lead time is put where the stock is read: its number and unit first, then Calculate. The page's own window stays.
+    await hold.getByLabel("Hold for", { exact: true }).fill("14");
+    await choose(hold.getByRole("combobox", { name: "Unit of the time to hold for" }), "weeks");
+    await expect(hold).toContainText("For 12 months");
+    // The figure for the time before is dimmed and said to be the old one, so it isn't read as the new time's.
+    await expect(hold.getByRole("status")).toHaveText("Inputs changed: Calculate again to update this answer.");
+    await expect(hold.locator(".is-stale")).toContainText("For 12 months");
+    await hold.getByRole("button", { name: "Calculate" }).click();
+    await expect(hold).toContainText("For 14 weeks", { timeout: 30_000 });
+    await expect(hold.locator(".is-stale")).toHaveCount(0);
+    await expect(hold.getByRole("application", { name: "Chance of running out over 14 weeks, by how many are held" })).toBeVisible();
+    await expect(page.getByLabel("Next", { exact: true })).toHaveValue("12");
+    await hold.getByRole("button", { name: "Use the page's window" }).click();
+    await expect(hold).toContainText("For 12 months");
+    await page.getByLabel("Next", { exact: true }).fill("10");
+    await expect(hold).toContainText("For 10 months", { timeout: 30_000 });
+    await expect(page.getByText(/counted at 24 h a day: no duty is set/)).toBeVisible();
+    // How the lives run is said beside the lead time too, with the same way to change it.
+    await expect(hold).toContainText("All the time, 24 h a day (no duty set)");
+    await hold.getByRole("link", { name: "Set a duty in Operations" }).click();
     await expect(page.getByText("No operating plan here or above it.")).toBeVisible({ timeout: 20_000 });
     await page.goBack();
     await expect(page.getByLabel("Next", { exact: true })).toHaveValue("10", { timeout: 30_000 });

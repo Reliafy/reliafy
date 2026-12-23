@@ -56,22 +56,23 @@ export function bestFitSentence(rows, criterion = "AIC", { glossed = true } = {}
 }
 
 // A confidence bound as a label, in the README's sentence form: "at least 38% (90% one-sided)".
-// ``fmt`` formats the values; ``noun`` names the quantity ("B10: at least 3 (97.5% one-sided)").
-export function boundWords(level, bound, lower, upper, fmt = String, noun = "") {
-  const lv = levelPct(Number(level) / 100);
+// ``fmt`` formats the values; ``noun`` names the quantity ("B10: at least 3 (97.5% one-sided)");
+// ``credible``: a fit with a prior, whose bounds are credible ones ("95% one-sided credible", as formatBound says).
+export function boundWords(level, bound, lower, upper, fmt = String, noun = "", credible = false) {
+  const lv = levelPct(Number(level) / 100), kind = credible ? " credible" : "";
   const head = noun && noun !== "it" ? `${noun}: ` : "";
   if (bound === "two-sided" && lower != null && upper != null)
-    return `${head}${fmt(lower)} to ${fmt(upper)} (${lv} two-sided)`;
+    return `${head}${fmt(lower)} to ${fmt(upper)} (${lv} two-sided${kind})`;
   // A bound below what can be shown ("under 0.0000001%") or exactly 0 never reads "at least under …" or
   // "at least 0%": it's named as the lower bound; an upper bound under the floor is at most the floor.
   if (bound === "lower" && lower != null) {
     const shown = fmt(lower);
-    if (String(shown).startsWith("under ") || Number(lower) === 0) return `${head}lower bound ${shown} (${lv} one-sided)`;
-    return `${head}at least ${shown} (${lv} one-sided)`;
+    if (String(shown).startsWith("under ") || Number(lower) === 0) return `${head}lower bound ${shown} (${lv} one-sided${kind})`;
+    return `${head}at least ${shown} (${lv} one-sided${kind})`;
   }
   if (bound === "upper" && upper != null) {
     const shown = String(fmt(upper)).replace(/^under /, "");
-    return `${head}at most ${shown} (${lv} one-sided)`;
+    return `${head}at most ${shown} (${lv} one-sided${kind})`;
   }
   return "";
 }

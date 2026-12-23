@@ -65,12 +65,13 @@ If you already change it on a schedule, type that interval under **Interval now*
 how far the long-run cost rate at your interval is above the lowest one, with the
 rate itself under it. The curve marks it **Now**, beside the **Optimum**, so you
 can see how flat the cost is between the two. **Details** gives both cost rates,
-and the cost a year now when you give a **Use a year, per unit**.
+and the cost a year now (for a model in hours or cycles, when you give a **Use a
+year, per unit**).
 
-For example, a seal with a Weibull life of β = 1.86 and η = 1,370.5 hours, $300
-for a planned change and $2,400 for a failure: the best age is about **530
-hours**, at $1.26 an hour. Changed at 1,000 hours it costs $1.43 an hour, **14%**
-more. Left to fail it costs $1.97 an hour.
+For example, a treadmill belt with a Weibull life of β = 2.4 and η = 950 hours, $160
+for a planned change and $900 for a failure: the best age is about **440
+hours**, at $0.64 an hour. Changed at 700 hours it costs $0.72 an hour, **13%**
+more. Left to fail it costs $1.07 an hour.
 
 **Optimise** on a task in the asset tree shows the same figure from the task's own
 interval, read in the model's unit.
@@ -93,11 +94,12 @@ interval, read in the model's unit.
   years), the best age and its interval also show in another
   unit ("580 hours, ≈ 3.45 weeks"). Pick it under **Also in**; the app
   remembers your choice in this browser.
-- **The saving a year.** Fill in **Use a year, per unit** (the hours, cycles or
-  days one unit runs in a year, in the model's unit) and, if you like, **Units
-  in the fleet**: the result adds the **Saving a year vs run to failure**, per unit
-  and for the fleet: the run-to-failure cost a year less the cost a year at the
-  optimal age. With an **Interval now** typed, the saving against that is given too.
+- **The saving a year.** A model in calendar time (days, weeks, months or years)
+  has the **Saving a year vs run to failure** at once: a year's use is a year. For
+  one in hours, cycles or km, fill in **Use a year, per unit** (how much one unit
+  runs in a year, in the model's unit). It's the run-to-failure cost a year less
+  the cost a year at the optimal age, per unit. Add **Units in the fleet** for the
+  fleet's too. With an **Interval now** typed, the saving against that is given too.
 
 A saved analysis lists its inputs (the model and the costs) above the answer,
 with **Open in Optimal replacement** to rerun it with a new price. Its answer is
@@ -147,9 +149,9 @@ switch the **Replacement mode** from **Age replacement** to
   costs. Leave it blank if you'd never do that.
 
 Today is time 0, and the dates follow from it. A model in hours is taken to run 24
-hours a day here. For a unit that runs fewer (an aircraft flying 1,393 hours a
+hours a day here. For a unit that runs fewer (a snowplough running 800 hours a
 year), give its life in years instead: **Type parameters**, with the life in hours
-divided by its hours a year (9,790 ÷ 1,393 = 7.03; the shape stays as it is), and
+divided by its hours a year (6,000 ÷ 800 = 7.5; the shape stays as it is), and
 **Years** as the **Model time unit**.
 
 ### A worked example
