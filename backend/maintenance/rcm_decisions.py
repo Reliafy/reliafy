@@ -24,10 +24,10 @@ there is one copy.
 
 from __future__ import annotations
 
-import uuid
 from types import SimpleNamespace
 
 from backend.maintenance import fmea
+from backend.maintenance.store import new_id
 from backend.services import access
 from backend.services import reports as reports_service
 from backend.services import degradation as degradation_service
@@ -662,7 +662,7 @@ def _require_text(node: dict, what: str) -> str:
 
 def _node_id(node: dict) -> str:
     nid = node.get("id")
-    return nid if isinstance(nid, str) and nid.strip() else uuid.uuid4().hex
+    return nid if isinstance(nid, str) and nid.strip() else new_id()
 
 
 def clean_consequence(consequence, hidden=None) -> tuple[bool | None, str | None]:

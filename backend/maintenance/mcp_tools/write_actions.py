@@ -73,7 +73,7 @@ def _call(m):
         from backend.mcp_actions import check
         from backend.mcp_server import _validation_message
 
-        if area == gate.SCREEN_AREA:
+        if area == write_classes.SCREEN_AREA:
             again = gate.SCREENS.get(action)
             if again is None:
                 raise Invalid("This change can't be made any more. Make it again.")

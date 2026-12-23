@@ -31,6 +31,8 @@ from typing import Iterator
 
 PLAN, RECORD, WORK, SETUP, FREE, EACH = "plan", "record", "work", "setup", "free", "each"
 CLASSES = (PLAN, RECORD, WORK, SETUP, FREE, EACH)
+#: What a change made on a screen is kept under, as a tool's action is under its area: "app.update_task".
+SCREEN_AREA = "app"
 
 
 def _by_name(table: dict[str, dict[str, str]]) -> dict[str, str]:

@@ -29,6 +29,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from backend.maintenance import plan_tables
+from backend.maintenance.write_classes import SCREEN_AREA
 
 MAX_OPS = 200
 MAX_DELETES = 50
@@ -286,7 +287,7 @@ def parse(operations, tables: dict, kept=()) -> list[dict]:
                 raise BatchRefused(f"{at}: ref is a short name (letters, digits, _ and -), e.g. 'p1'.")
             if ref in seen:
                 raise BatchRefused(f"{at}: ref '{ref}' is used twice.")
-        for name, _ in _refs_in(args):
+        for name, _ in _refs_in(args) if area != SCREEN_AREA else ():  # an "@" there is what somebody typed
             if name not in seen:
                 raise BatchRefused(f"{at} ({do}): @{name} isn't the ref of an earlier operation (refs can't point "
                                    "forward).")
@@ -508,7 +509,7 @@ def run_pass(ops: list[dict], call, m, on_error: str, dry: bool) -> dict:
                 continue
             at = f"op {op['index']} ({op['do']})"
             try:
-                args = resolve(op["args"], by_ref, at)
+                args = op["args"] if op["area"] == SCREEN_AREA else resolve(op["args"], by_ref, at)
                 result = call(op["area"], op["action"], args)
             except BatchRefused as err:
                 text = str(err)

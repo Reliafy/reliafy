@@ -68,7 +68,6 @@ ASKING: contextvars.ContextVar[Asking | None] = contextvars.ContextVar("maintena
 #: The app's own changes, by route function name: ``run(m, args)`` makes one again on a Maintenance, from
 #: what was kept of it. Filled by the routes as they're declared (routers/maintenance/_gate.py).
 SCREENS: dict[str, Callable[[Any, dict], Any]] = {}
-SCREEN_AREA = "app"
 
 
 class Held(Invalid):
@@ -177,9 +176,10 @@ def decide(m, trial, changes: list[dict], write: Callable[[str | None], Any], dr
     kind = context.pop("kind")
     context["says"] = (plan_lines(trial) if kind == "plan_change" else []) + [
         line for part in (context, *context.get("also", [])) for line in part.get("says") or []]
-    title = (draft or {}).get("title") or _title(context["says"], trial)
+    title = (draft or {}).get("title") or title_of(context["says"], trial)
     subject = {"id": draft["id"], "name": title, "label": "PlanDraft"} if draft else _subject(m, trial, title)
-    context["one_change"] = draft is None
+    # A draft only screens put changes in was opened to hold them (gather.py): it's one save, not a draft anyone keeps.
+    context["one_change"] = draft is None or all(c["do"].startswith(f"{_classes.SCREEN_AREA}.") for c in changes)
     if draft:
         context["author_ids"] = m._draft_authors(draft)
 
@@ -254,7 +254,7 @@ def _what_it_is(trial) -> dict | None:
     return {**first, **({"also": rest} if rest else {})}
 
 
-def _title(says: list[str], trial) -> str:
+def title_of(says: list[str], trial) -> str:
     first = says[0] if says else f"{len(trial.ops)} changes"
     more = len(says) - 1
     return (first if len(first) <= 150 else first[:149] + "…") + (f" and {more} more" if more > 0 else "")

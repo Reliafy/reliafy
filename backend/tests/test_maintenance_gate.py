@@ -523,6 +523,63 @@ def test_a_worksheet_imported_over_mcp_waits_with_the_file_it_came_from(web, wir
     assert "Walk the belt" in {t["name"] for t in web.m().s.nodes(web.org, "Task")}
 
 
+# ---- one save that is several changes -------------------------------------------------------------------
+
+def _gather(web, method, path, body, draft=None, uid="alex"):
+    headers = {"X-Approval": "gather", **({"X-Approval-Draft": draft} if draft else {})}
+    return web.call(method, path, uid, body, headers=headers)
+
+
+def test_a_save_that_makes_several_changes_is_sent_as_one(web, wired):
+    """A new task, then its cost, its failure mode and its last date: each answers as if it were made, so
+    the screen carries on, and those asked see the lot."""
+    m, mode = web.m(), web.system().add_failure_mode(wired["pump"], "Seal worn")["id"]
+    new = {"name": "Check the seal", "interval": 6, "unit": "months"}
+    path, before = f"{M}/positions/{wired['pump']}/tasks", web.events()
+    r = web.call("POST", path, "alex", new)
+    assert r.status_code == 409 and r.json()["together"] is True
+    r = _gather(web, "POST", path, new)
+    draft, made = r.headers["X-Approval-Draft"], r.json()
+    assert r.status_code == 200 and made["name"] == "Check the seal"
+    for method, path, body in (("PATCH", f"{M}/tasks/{made['id']}", {"cost": 40}),
+                               ("POST", f"{M}/tasks/{made['id']}/failure-modes/{mode}", {}),
+                               ("PATCH", f"{M}/tasks/{made['id']}", {"last_done": m.today()})):
+        r = _gather(web, method, path, body, draft)
+        assert r.status_code == 200 and r.headers["X-Approval-Draft"] == draft, r.text
+    assert {t for t, _ in web.events()[len(before):]} == {"plan_draft.opened", "plan_draft.edited"}
+    assert web.call("GET", f"{M}/tasks/{made['id']}/lsa", "alex").status_code == 404  # it isn't there yet
+    # One that can't be made leaves the draft as it was; nobody else adds to it, nor to one made by hand.
+    was = m.draft(draft)["changes"]
+    r = _gather(web, "PATCH", f"{M}/tasks/{made['id']}", {"interval": -1}, draft)
+    assert r.status_code == 422 and m.draft(draft)["changes"] == was
+    by_hand = m.open_draft("By hand", [change(wired["walk"], interval=2)])["id"]
+    for who, into in (("eli", draft), ("alex", by_hand), ("alex", "made-up")):
+        r = _gather(web, "PATCH", f"{M}/tasks/{wired['walk']}", {"interval": 3}, into, uid=who)
+        assert r.status_code in (404, 422), r.text
+    r = web.call("POST", f"{M}/plan-drafts/{draft}/issue", "alex", {}, headers={
+        "X-Approval": "send", "X-Approval-Reason": "From%20the%20review"})
+    request = r.json()["sent_for_approval"]
+    assert r.status_code == 202 and request["reason"] == "From the review"
+    assert "New task “Check the seal”: every 6 months" in web.m().approval_request(request["id"])["says"][0]
+    r = web.call("POST", f"{M}/approvals/{request['id']}/answer", "eli", {"answer": "approve"})
+    assert r.json()["done"] is True, r.text
+    task = web.m().explain_task(made["id"])["task"]
+    assert (task["name"], task["cost"]["typed"], task["last_done"]) == ("Check the seal", 40, m.today())
+    assert web.store.edge(web.org, "MITIGATES", made["id"], mode) is not None
+    was = web.store.snapshot()
+    web.store.rebuild()
+    assert web.store.snapshot() == was
+
+
+def test_taking_a_save_back_leaves_no_draft_behind(web, wired):
+    draft = _gather(web, "PATCH", f"{M}/tasks/{wired['walk']}", {"interval": 3}).headers["X-Approval-Draft"]
+    r = web.call("POST", f"{M}/plan-drafts/{draft}/issue", "alex", {}, headers={"X-Approval": "send"})
+    request = r.json()["sent_for_approval"]
+    assert request["subject"]["name"].startswith("“Walk round”: every 3 months")
+    assert web.call("POST", f"{M}/approvals/{request['id']}/withdraw", "alex", {"reason": "No"}).status_code == 200
+    assert web.m().draft(draft)["status"] == "withdrawn"
+
+
 # ---- on a large workspace --------------------------------------------------------------------------------
 
 def test_with_2000_positions_a_held_change_is_answered_in_about_a_second(crew):

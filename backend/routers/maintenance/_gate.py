@@ -8,6 +8,11 @@ changes) and writes nothing. The same request again with ``X-Approval: send`` (a
 ``X-Approval: now``, where the rules allow that, it's made and answered as usual, and its approval asked
 for after.
 
+One save on a screen can be several requests (a task, then what it needs, then the failure modes it's for). So
+the first one held answers ``together: true``, and is sent again with ``X-Approval: gather``: it's put in a
+draft, named in the answer's ``X-Approval-Draft``, and answers as if it had been made. The rest of the save
+goes the same way with that header, and issuing the draft sends the lot (approvals/gather.py).
+
 A plan change sent for approval waits as what was sent: the route function's name and its arguments
 (``{do: "app.update_task", args: {task_id, body}}``). When it's approved, the function runs again with those,
 as whoever sent it. So a route that changes a plan is a plain ``def`` that takes what it needs as arguments,
@@ -17,6 +22,7 @@ and does anything outside the log through ``m.afterwards``.
 from __future__ import annotations
 
 import base64
+import contextvars
 import copy
 import functools
 import inspect
@@ -33,17 +39,25 @@ from starlette.datastructures import UploadFile  # what a route is given; FastAP
 
 from backend.errors import client_message
 from backend.maintenance import write_classes
-from backend.maintenance.approvals import gate
-from backend.maintenance.core.errors import Invalid
+from backend.maintenance.approvals import gate, gather
+from backend.maintenance.core.errors import Invalid, NotFound
 from backend.maintenance.service import Maintenance
+from backend.maintenance.store import ids_from
 
-HEADER, REASON = "x-approval", "x-approval-reason"
+HEADER, REASON, DRAFT = "x-approval", "x-approval-reason", "x-approval-draft"
+#: While a save is being gathered: the draft it's going in, "" before there is one. None: it isn't.
+_GATHERING: contextvars.ContextVar[str | None] = contextvars.ContextVar("maintenance_gathering", default=None)
 #: The changes the app has, by route function name.
 ENDPOINTS: dict[str, object] = {}
 
 
-def held_response(err: gate.Held) -> JSONResponse:
-    return JSONResponse(status_code=err.status, content={"detail": client_message(err), "needs_approval": err.answer})
+def held_response(err: gate.Held, together: bool = False) -> JSONResponse:
+    return JSONResponse(status_code=err.status, content={"detail": client_message(err), "needs_approval": err.answer,
+                                                         "together": together})
+
+
+def refused_response(err: Invalid) -> JSONResponse:
+    return JSONResponse(status_code=getattr(err, "status", 422), content={"detail": client_message(err)})
 
 
 def sent_response(sent: gate.Sent) -> JSONResponse:
@@ -63,6 +77,12 @@ class WriteRoute(APIRoute):
 
         async def handler(request) -> Response:
             how = (request.headers.get(HEADER) or "").strip().lower()
+            if how == "gather":
+                token = _GATHERING.set((request.headers.get(DRAFT) or "").strip())
+                try:
+                    return await handle(request)
+                finally:
+                    _GATHERING.reset(token)
             if how not in ("send", "now"):
                 return await handle(request)
             reason = unquote(request.headers.get(REASON) or "")
@@ -94,16 +114,25 @@ def gated(endpoint):
         if key is None:
             return ENDPOINTS[name](**given)
         m = given[key]
+        gathering = _GATHERING.get()
+        if gathering is not None and cls == write_classes.PLAN:
+            try:
+                answer, draft = gather.add(m, name, _to_keep(endpoint, given), gathering or None)
+            except Invalid as err:
+                return refused_response(err)
+            except NotFound:
+                return JSONResponse(status_code=404, content={"detail": "Not found."})
+            return JSONResponse(content=answer, headers={DRAFT: draft})
         change = gate.Change(cls, lambda on: ENDPOINTS[name](**(given if on is m else _afresh(given) | {key: on})),
-                             lambda: [{"do": f"{gate.SCREEN_AREA}.{name}", "args": _to_keep(endpoint, given)}], _refused)
+                             lambda: [{"do": f"{write_classes.SCREEN_AREA}.{name}", "args": _to_keep(endpoint, given)}], _refused)
         try:
             return gate.through(m, change)
         except gate.Held as err:
-            return held_response(err)
+            return held_response(err, together=cls == write_classes.PLAN)
         except gate.Sent as sent:
             return sent_response(sent)
         except Invalid as err:
-            return JSONResponse(status_code=getattr(err, "status", 422), content={"detail": client_message(err)})
+            return refused_response(err)
 
     @functools.wraps(endpoint)
     async def run_async(**given):
@@ -155,6 +184,8 @@ def _to_keep(endpoint, given: dict) -> dict:
 def run_again(name: str, m: Maintenance, args: dict) -> dict:
     """Make a kept change on ``m``, as the person ``m`` acts for: its answer, or Invalid with why it can't be."""
     endpoint, given = ENDPOINTS[name], {}
+    args, ids = dict(args), args.get(gather.IDS)
+    args.pop(gather.IDS, None)
     for key, p in _signature(endpoint).parameters.items():
         if isinstance(p.default, Depends):
             given[key] = _supply(p.default.dependency or p.annotation, m)
@@ -166,7 +197,8 @@ def run_again(name: str, m: Maintenance, args: dict) -> dict:
         else:  # left out then: what the route takes for it
             given[key] = getattr(p.default, "default", None) if p.default is not inspect.Parameter.empty else None
             given[key] = None if given[key] is ... else given[key]
-    answer = endpoint(**given)
+    with ids_from(ids):
+        answer = endpoint(**given)
     body = json.loads(bytes(answer.body) or b"null") if isinstance(answer, Response) else answer
     if _refused(answer):
         raise Invalid(str((body or {}).get("detail") or "It was refused."))

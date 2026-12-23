@@ -242,6 +242,19 @@ def test_every_change_from_a_route_can_wait_and_is_then_made_as_it_was_asked_for
         assert {v.actor for v in made.values() if isinstance(v, Maintenance)} == {"alex"}, name
 
 
+def test_every_change_from_a_route_can_be_gathered_with_others(web, grease, stands_in):
+    """One save that's several requests: each answers as if it were made, and only a draft is written."""
+    for name, route in _writing_routes().items():
+        if wc.ROUTES[name] != wc.PLAN:
+            continue
+        before = len(web.events())
+        r = _send(web, route, "alex", **{"X-Approval": "gather"})
+        assert r.status_code == 200 and r.json() == {"id": grease}, (name, r.text)
+        [(written, draft)] = web.events()[before:]
+        assert written == "plan_draft.opened" and draft["id"] == r.headers["X-Approval-Draft"], name
+        assert web.m().explain_task(grease)["task"]["interval"] == 1, name
+
+
 def _plain(given: dict) -> dict:
     out = {}
     for k, v in given.items():

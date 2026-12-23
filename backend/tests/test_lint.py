@@ -40,6 +40,7 @@ MYPY_MODULES = [
     "backend/security_headers.py",
     "backend/maintenance/approvals/facts.py",
     "backend/maintenance/approvals/gate.py",
+    "backend/maintenance/approvals/gather.py",
     "backend/maintenance/approvals/kinds.py",
     "backend/maintenance/approvals/people.py",
     "backend/maintenance/approvals/projectors.py",
