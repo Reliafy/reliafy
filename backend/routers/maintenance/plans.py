@@ -88,8 +88,7 @@ def mark_plan_version(plan_id: str, body: dict = Body(default={}), m: Maintenanc
 def compare_plan_versions(plan_id: str, version: int, with_version: str = "now", wording: bool = False,
                           m: Maintenance = Depends(maintenance)) -> JSONResponse:
     """What changed from one version to another (or to now). wording=1: the changed words of instructions,
-    steps and needs too, which rebuilds each version from the log. MCP and CLI: maintenance
-    plan_data.compare."""
+    steps and needs too. MCP and CLI: maintenance plan_data.compare."""
     return _run(m.compare_plan_versions, plan_id, version, with_version, wording)
 
 

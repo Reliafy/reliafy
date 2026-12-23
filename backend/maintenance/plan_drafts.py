@@ -21,6 +21,9 @@ whole or not at all, so a restart half way can't leave half a draft behind. ``is
 way a draft is written. Whether it needs somebody's approval first is asked in one place,
 ``_draft_approval``: here a draft that hasn't been sent for approval needs none.
 
+Trying the changes on a large workspace takes seconds, so it's done with nothing locked, and written only
+if nothing else was written to the workspace meanwhile (long_work.py).
+
 New events (older logs replay unchanged): ``plan_draft.opened``, ``.edited``, ``.previewed``, ``.sent``,
 ``.returned``, ``.withdrawn`` and ``.issued``.
 """
@@ -36,6 +39,7 @@ from backend.maintenance import plan_jobs as _plan_jobs
 from backend.maintenance import plan_year as _plan_year
 from backend.maintenance import rcm_decisions
 from backend.maintenance import store as _store
+from backend.maintenance.long_work import when_settled
 from backend.maintenance.plans import OFTEN
 from backend.maintenance.store import GraphStore, new_id
 from backend.maintenance.core.errors import Changed, Invalid
@@ -183,9 +187,30 @@ def _shown(value):
 # ---- trying the changes -------------------------------------------------------------------
 
 
+class _Numbers:
+    """The real workspace's next numbers, for records made on a copy that's about to be written. Work done
+    again after somebody else's change is given the same ones again, so none is skipped."""
+
+    def __init__(self, store):
+        self._store = store
+        self._given: dict[tuple, list[int]] = {}
+        self._used: dict[tuple, int] = {}
+
+    def from_the_start(self) -> "_Numbers":
+        self._used = {}
+        return self
+
+    def __call__(self, org: str, kind: str, floor: int = 0) -> int:
+        given, used = self._given.setdefault((org, kind), []), self._used.get((org, kind), 0)
+        if used == len(given):
+            given.append(self._store.next_number(org, kind, floor))
+        self._used[(org, kind)] = used + 1
+        return given[used]
+
+
 class Trial:
     """The changes run on a throwaway copy: ``copy`` (a Maintenance on it), ``failed`` (the first change
-    refused, or None), ``results``, and what they wrote."""
+    refused, or None), ``results``, and what they wrote. ``live``: the workspace as it is, to compare with."""
 
     def __init__(self, live, copy, ops: list[dict], passed: dict):
         self.live, self.copy, self.ops = live, copy, ops
@@ -362,10 +387,9 @@ class PlanDraftOps:
 
     # -- trying them ---------------------------------------------------------------------------
 
-    def _rehearsal_copy(self, numbers: bool = False):
-        """A Maintenance on a throwaway copy of this workspace. numbers: records made on it take their
-        numbers from the real workspace's counters (issuing), so none is given twice."""
-        copy = type(self)(_store.scratch_copy(self.s, self.org), self.org, self.actor, limited=self.limited,
+    def _on_a_copy(self, store):
+        """A Maintenance on a throwaway copy of the workspace in ``store``."""
+        copy = type(self)(_store.scratch_copy(store, self.org), self.org, self.actor, limited=self.limited,
                           time_zone=self.time_zone, as_of=self.as_of)
         copy.free_caps, copy.cmms, copy.signed_in_as = self.free_caps, self.cmms, self.signed_in_as
         copy._checked = True  # the caller's own limits were checked on the way in
@@ -373,24 +397,27 @@ class PlanDraftOps:
         for shared in ("series", "snapshots"):
             if hasattr(self.s, shared):
                 setattr(copy.s, shared, getattr(self.s, shared))
-        if numbers:
-            copy.s.next_number = self.s.next_number
         return copy
 
-    def _try_changes(self, changes, numbers: bool = False) -> Trial:
+    def _try_changes(self, changes, numbers: _Numbers | None = None) -> Trial:
+        """The changes tried on a copy. numbers: what gives the records made there theirs (issuing)."""
         from backend.maintenance.mcp_tools import write_actions
 
-        copy = self._rehearsal_copy(numbers)
+        # Where every read is a round trip, the workspace as it is is read once, into a copy of its own.
+        live = self._on_a_copy(self.s) if getattr(self.s, "bulk_reads", False) else self
+        copy = self._on_a_copy(live.s)
+        if numbers is not None:
+            copy.s.next_number = numbers.from_the_start()
         if not changes:
-            return Trial(self, copy, [], {"results": [], "failed": None})
+            return Trial(live, copy, [], {"results": [], "failed": None})
         try:
             ops = write_actions.parse(changes)
             for op in ops:
                 if op["confirm"] is not None:  # not needed in a draft; checked when it's given
-                    _apply.check_confirm(self, op)
+                    _apply.check_confirm(live, op)
         except _apply.BatchRefused as err:
             raise Invalid(_in_words(str(err))) from None
-        return Trial(self, copy, ops, write_actions.run(copy, ops))
+        return Trial(live, copy, ops, write_actions.run(copy, ops))
 
     @staticmethod
     def _need_clean(trial: Trial) -> None:
@@ -423,15 +450,24 @@ class PlanDraftOps:
         if plan_id:
             self._plan_node(plan_id)
         stored = self._draft_changes(changes)
-        trial = self._try_changes(stored)
-        self._need_clean(trial)
-        self._quota("PlanDraft", MAX_DRAFTS, what="drafts")
         did = new_id()
-        floor = max((d["number"] for d in self.s.nodes(self.org, "PlanDraft")), default=0)
-        self._emit("plan_draft.opened", {
-            "id": did, "number": self.s.next_number(self.org, "PlanDraft", floor), "title": title, "reason": reason,
-            "plan_id": plan_id or None, "changes": stored, "basis": trial.basis(), **self._signed_by(),
-            "on": self.today()})
+
+        def tried() -> dict:
+            if not stored:
+                return {"records": {}, "links": {}}
+            trial = self._try_changes(stored)
+            self._need_clean(trial)
+            return trial.basis()
+
+        def write(basis: dict) -> None:
+            self._quota("PlanDraft", MAX_DRAFTS, what="drafts")
+            floor = max((d["number"] for d in self.s.nodes(self.org, "PlanDraft")), default=0)
+            self._emit("plan_draft.opened", {
+                "id": did, "number": self.s.next_number(self.org, "PlanDraft", floor), "title": title,
+                "reason": reason, "plan_id": plan_id or None, "changes": stored, "basis": basis,
+                **self._signed_by(), "on": self.today()})
+
+        when_settled(self, tried, write)
         return self.draft(did)
 
     def _open_draft(self, draft_id: str) -> dict:
@@ -446,28 +482,34 @@ class PlanDraftOps:
                    jobs: dict | None = None) -> dict:
         """Change an open draft: its title or reason, its whole list of changes, or what it does to a job
         already raised (jobs: {work order id: "update" | "leave"}; None there: back to the usual)."""
-        d = self._open_draft(draft_id)
-        said: dict = {}
-        if title is not None:
-            said["title"] = _text(title, "title", required=True)
-        if reason is not None:
-            said["reason"] = _text(reason, "reason")
-        if changes is not None:
-            said["changes"] = self._draft_changes(changes)
-        if jobs is not None:
-            said["jobs"] = self._job_choices(d, jobs)
-        said = {k: v for k, v in said.items() if v != d.get(k)}
-        if not said:
-            return self.draft(d["id"])
-        if "changes" in said:
-            trial = self._try_changes(said["changes"])
-            self._need_clean(trial)
-            # What it already started from stays: somebody else's change isn't lost by editing the draft.
-            now, before = trial.basis(), d.get("basis") or {}
-            said["basis"] = {part: {k: (before.get(part) or {}).get(k, v) for k, v in now[part].items()}
-                             for part in ("records", "links")}
-        self._emit("plan_draft.edited", {"id": d["id"], **said, **self._signed_by(), "on": self.today()})
-        return self.draft(d["id"])
+        def worked_out() -> tuple[str, dict]:
+            d = self._open_draft(draft_id)
+            said: dict = {}
+            if title is not None:
+                said["title"] = _text(title, "title", required=True)
+            if reason is not None:
+                said["reason"] = _text(reason, "reason")
+            if changes is not None:
+                said["changes"] = self._draft_changes(changes)
+            if jobs is not None:
+                said["jobs"] = self._job_choices(d, jobs)
+            said = {k: v for k, v in said.items() if v != d.get(k)}
+            if "changes" in said:
+                trial = self._try_changes(said["changes"])
+                self._need_clean(trial)
+                # What it already started from stays: somebody else's change isn't lost by editing the draft.
+                now, before = trial.basis(), d.get("basis") or {}
+                said["basis"] = {part: {k: (before.get(part) or {}).get(k, v) for k, v in now[part].items()}
+                                 for part in ("records", "links")}
+            return d["id"], said
+
+        def write(worked: tuple[str, dict]) -> str:
+            did, said = worked
+            if said:
+                self._emit("plan_draft.edited", {"id": did, **said, **self._signed_by(), "on": self.today()})
+            return did
+
+        return self.draft(when_settled(self, worked_out, write))
 
     def _job_choices(self, d: dict, jobs) -> dict:
         if not isinstance(jobs, dict):
@@ -519,29 +561,44 @@ class PlanDraftOps:
         (or the first that can't be made any more, and why), what it touches, and what somebody else has
         changed since. ``record``: take the plan as it is now as the draft's starting point, so it can be
         issued; False for someone who may only look."""
-        d = self._get(str(draft_id or ""), "PlanDraft")
-        if d["status"] not in ("open", "sent"):
-            raise Invalid(f"This draft has been {d['status']}: there's nothing left to preview.")
-        trial = self._try_changes(d.get("changes") or [])
-        conflicts = self._draft_conflicts(d, trial)
-        out = {"draft": self._draft_view(d) | {"conflicts": conflicts}, "ok": trial.failed is None,
-               "conflicts": conflicts, "changes": _outcomes(trial)}
-        if trial.failed:
-            out["failed"] = {"index": trial.failed["index"], "do": trial.failed["do"],
-                             "error": _in_words(trial.failed["error"])}
+        def worked_out() -> tuple[dict, dict | None]:
+            d = self._get(str(draft_id or ""), "PlanDraft")
+            if d["status"] not in ("open", "sent"):
+                raise Invalid(f"This draft has been {d['status']}: there's nothing left to preview.")
+            trial = self._try_changes(d.get("changes") or [])
+            live = trial.live
+            conflicts = live._draft_conflicts(d, trial)
+            out = {"draft": live._draft_view(d) | {"conflicts": conflicts}, "ok": trial.failed is None,
+                   "conflicts": conflicts, "changes": _outcomes(trial)}
+            if trial.failed:
+                out["failed"] = {"index": trial.failed["index"], "do": trial.failed["do"],
+                                 "error": _in_words(trial.failed["error"])}
+                return out, None
+            out["context"] = live._context_of(trial)
+            basis = trial.basis()
+            out |= live._draft_effects(trial, d)
+            return out, basis if basis != (d.get("basis") or {}) else None
+
+        def write(worked: tuple[dict, dict | None]) -> dict:
+            out, basis = worked
+            if basis is not None:
+                self._emit("plan_draft.previewed", {"id": out["draft"]["id"], "basis": basis, **self._signed_by(),
+                                                    "on": self.today()})
             return out
-        out["context"] = self._context_of(trial)
-        out |= self._draft_effects(trial, d)
-        basis = trial.basis()
-        if record and basis != (d.get("basis") or {}):
-            self._emit("plan_draft.previewed", {"id": d["id"], "basis": basis, **self._signed_by(), "on": self.today()})
-        return out
+
+        if not record:
+            return worked_out()[0]
+        # On a workspace that never holds still it's shown, and what it started from stays as it was: a
+        # change nobody has seen yet still stops the draft being issued.
+        return when_settled(self, worked_out, write, busy=lambda worked: worked[0])
 
     def _draft_effects(self, trial: Trial, d: dict) -> dict:
         """What the draft does to the next 12 months (due dates, visits, jobs, labour hours and cost, before
         and after), over the plan it's for or, with none, the whole of each asset it touches; and to every
-        job already raised. year is None, with year_note saying why, when there's too much to add up."""
+        job already raised, as issuing it would leave them. year is None, with year_note saying why, when
+        there's too much to add up."""
         jobs = _plan_jobs.jobs_touched(self, trial.copy, trial.touched(), d.get("jobs"))
+        _plan_jobs.write(trial.copy, jobs, d)  # a task put on an open job is due when that job is
         out: dict = {"jobs": _plan_jobs.shown(jobs), "year": None}
         try:
             before, after = (_plan_year.year_of(m, self._draft_scope(m, trial, d)) for m in (self, trial.copy))
@@ -578,7 +635,7 @@ class PlanDraftOps:
         package, name, was, now}]``, each time it's done or each visit, None where there's no cost."""
         trial = self._try_changes(self._draft_changes(changes))
         self._need_clean(trial)
-        return self._context_of(trial)
+        return trial.live._context_of(trial)
 
     def _context_of(self, trial: Trial) -> dict:
         ids: dict[str, set] = {k: set() for k in ("position_ids", "location_ids", "task_ids", "package_ids")}
@@ -611,7 +668,8 @@ class PlanDraftOps:
 
     def _draft_approval(self, d: dict, approval_id: str | None) -> None:
         """Whether the draft may be written: refuses when somebody still has to approve it. A draft that
-        wasn't sent for approval needs none; one that was is issued with the approval it was sent for."""
+        wasn't sent for approval needs none; one that was is issued with the approval it was sent for. It
+        only reads: it's asked before the changes are worked out, and again as they're written."""
         if d["status"] == "sent" and (not approval_id or approval_id != d.get("approval_id")):
             raise Invalid("This draft is waiting for approval.")
 
@@ -620,32 +678,41 @@ class PlanDraftOps:
         has changed since it was saved or previewed (preview it again first)."""
         self.check_limits()
         note = _text(note, "note", max_len=2000)
-        with self.s.exclusive():
+        numbers = _Numbers(self.s)
+
+        def worked_out() -> dict:
             d = self._get(str(draft_id or ""), "PlanDraft")
             if d["status"] not in ("open", "sent"):
                 raise Invalid(f"This draft has been {d['status']} already.")
             if not d.get("changes"):
                 raise Invalid("There's nothing in this draft yet: add a change first.")
             self._draft_approval(d, approval_id)
-            trial = self._try_changes(d["changes"], numbers=True)
-            conflicts = self._draft_conflicts(d, trial)
+            trial = self._try_changes(d["changes"], numbers)
+            conflicts = trial.live._draft_conflicts(d, trial)
             if conflicts:
                 names = ", ".join(f"“{c['name']}”" for c in conflicts[:3])
                 more = f" and {len(conflicts) - 3} more" if len(conflicts) > 3 else ""
                 raise Changed(f"Somebody has changed {names}{more} since this draft was previewed. "
                               "Preview it again before issuing it.")
             self._need_clean(trial)
-            result = self._before_issue(trial, d, note)
+            result = trial.live._before_issue(trial, d, note)
             events = trial.events(d["id"])
-            payload = {"id": d["id"], "draft_id": d["id"], "issue_id": new_id(), "approval_id": approval_id,
-                       "note": note, **self._signed_by(), "on": self.today(), "result": result, "events": events}
-            if len(json.dumps(payload, default=str)) > MAX_ISSUE_BYTES:
+            # A version is held to its own size (plans.py).
+            if len(json.dumps([e for e in events if e["type"] != "plan.issued"], default=str)) > MAX_ISSUE_BYTES:
                 raise Invalid("This draft comes to too much to write in one go: split it into two drafts.")
+            return {"id": d["id"], "draft_id": d["id"], "issue_id": new_id(), "approval_id": approval_id,
+                    "note": note, **self._signed_by(), "on": self.today(), "result": result, "events": events}
+
+        def write(payload: dict) -> dict:
+            self._draft_approval(self._get(payload["id"], "PlanDraft"), approval_id)
             self._emit("plan_draft.issued", payload)
-        if self._get(d["id"], "PlanDraft").get("issue_id") != payload["issue_id"]:
+            return payload
+
+        payload = when_settled(self, worked_out, write)
+        if self._get(payload["id"], "PlanDraft").get("issue_id") != payload["issue_id"]:
             raise Changed("This draft was issued by somebody else a moment ago.")
-        _tidy_files(events)
-        return self.draft(d["id"])
+        _tidy_files(payload["events"])
+        return self.draft(payload["id"])
 
     def _before_issue(self, trial: Trial, d: dict, note: str) -> dict:
         """The last things done on the copy before a draft is written, and the summary the draft keeps."""

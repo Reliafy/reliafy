@@ -1239,7 +1239,7 @@ into packages.
 ## Plans, drafts and versions
 
 The maintenance plan of an asset or place is its tasks and packages: nothing
-copies them (`plans.py`, `plan_drafts.py`, Dec 2026). Three nodes sit beside them:
+copies them (`plans.py`, `plan_drafts.py`, Dec 2026). Four nodes sit beside them:
 
 - `Plan` {name, owner, reason, review_every, review_unit, next_review,
   last_review, version, issued_on, retired}, `PLAN_FOR` one position or location.
@@ -1247,9 +1247,13 @@ copies them (`plans.py`, `plan_drafts.py`, Dec 2026). Three nodes sit beside the
   with no `Plan` works the same.
 - `PlanVersion` {version, on, by, note, draft, summary}, `VERSION_OF` its plan: a
   mark in the log, from `plan.issued` or a draft's issue. `summary` is the plan
-  in short as it was then, so comparing two versions reads two nodes. The changed
-  words of an instruction, or a version whose summary is missing or in an
-  earlier shape, are read by replaying the log up to the mark on a scratch store.
+  in short as it was then, so comparing two versions reads two nodes.
+- `PlanWords` {plan_id, said}: an instruction, a list of steps or what a task needs,
+  as some version had it. Its id is the plan's and the text's fingerprint, which the
+  summaries hold, so a text is kept once however many versions it stays the same in.
+  A version whose summary or words weren't kept (an earlier shape, or too large) is
+  read by replaying the log up to its mark on a scratch store, for a log of up to
+  25,000 events; past that the comparison says it can't.
 - `PlanDraft` {number, title, reason, plan_id, changes, basis, jobs, status
   (`open`, `sent`, `issued`, `withdrawn`)}, `DRAFT_OF` its plan if it has one.
   `changes` is a list of the maintenance tool's own write actions; `basis` is the
@@ -1261,6 +1265,14 @@ copies them (`plans.py`, `plan_drafts.py`, Dec 2026). Three nodes sit beside the
 device's change. One event is appended whole or not at all, so a restart can't
 leave half a draft written. Anything reading the log by event type must look
 inside both: `core/helpers.py` `_flat_events`.
+
+**Long work, short lock.** `GraphStore.exclusive()` holds one lock for the whole
+process: every workspace's writes, and its reads too, since each request first brings
+the graph up to date under it. Trying a draft's changes can take seconds, so
+`long_work.py` does it with nothing locked: it notes the last event the graph holds,
+works the change out, then takes the lock, and writes only if this workspace has had no
+event since. Otherwise it's worked out again, three times at most, and then refused
+(409). Use it for any change that takes long to work out.
 
 **Open work orders.** A change issued from a draft also emits
 `work_order.plan_changed` for each open job it touches: the lines added, changed
