@@ -24,7 +24,7 @@ export default function useOutlineNav({
   const [scrollTop, setScrollTop] = useState(0);
   const [viewH, setViewH] = useState(600);
   const typed = useRef({ text: "", at: 0 });
-  const wantFocus = useRef(false);
+  const wantFocus = useRef(null);
 
   // The scroller's height, as the window and the pane change.
   useLayoutEffect(() => {
@@ -79,16 +79,17 @@ export default function useOutlineNav({
     setScrollTop(el.scrollTop);
   }, [index, pins.length, maxPins, H, headerHeight]);
 
-  // After a key press moved the focus, the row (now drawn) takes it.
+  // After a key press moved the focus, the row (now drawn) takes it: that row, not the one a render in
+  // between still has (the page may ask before it picks), or two quick presses left the focus behind.
   useEffect(() => {
-    if (!wantFocus.current || focus == null) return;
-    wantFocus.current = false;
+    if (wantFocus.current == null || focus !== wantFocus.current) return;
+    wantFocus.current = null;
     document.getElementById(rowId(focus))?.focus({ preventScroll: true });
   });
 
   const go = (key) => {
     if (key == null) return;
-    wantFocus.current = true;
+    wantFocus.current = key;
     onPick(key, { keyboard: true });
     reveal(key);
   };
