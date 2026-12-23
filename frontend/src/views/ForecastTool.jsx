@@ -12,6 +12,7 @@ import InputGroup, { Addon } from "../components/ui/InputGroup.jsx";
 import QuantityInput from "../components/ui/QuantityInput.jsx";
 import { TextInput, TextArea } from "../components/ui/Controls.jsx";
 import { DateInput } from "../components/ui/DateTimeInput.jsx";
+import ScrollCue from "../components/ui/ScrollCue.jsx";
 import Select from "../components/Select.jsx";
 import ResultSummary, { ResultDetails } from "../components/ui/ResultSummary.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
@@ -62,7 +63,7 @@ function Lines({ out, view, money }) {
   const key = viewKey(view);
   const head = key === "hours" ? "Hours" : key === "cost" ? "Cost" : "Spares";
   return (
-    <div className="maint-scroll ft-scroll ft-lines">
+    <ScrollCue className="maint-scroll ft-scroll ft-lines">
       <table className="table">
         <caption className="sr-only">The forecast by task and failure</caption>
         <thead><tr><th scope="col">Task or failure</th><th scope="col" className="num">Times</th><th scope="col" className="num">{head}</th><th scope="col">How it&apos;s counted</th></tr></thead>
@@ -84,7 +85,7 @@ function Lines({ out, view, money }) {
           );
         })}</tbody>
       </table>
-    </div>
+    </ScrollCue>
   );
 }
 
@@ -120,7 +121,7 @@ function ByPeriod({ out, view, money }) {
   const fmt = key === "hours" ? (v) => `${sig3(v)} h` : key === "cost" ? money : sig3;
   const label = String(out.period_label).replace(/s$/, "");
   return (
-    <div className="maint-scroll ft-scroll">
+    <ScrollCue className="maint-scroll ft-scroll">
       <table className="table">
         <caption className="sr-only">By {label}</caption>
         <thead><tr><th scope="col">{label[0].toUpperCase() + label.slice(1)}</th><th scope="col" className="num">Times done</th>
@@ -133,7 +134,7 @@ function ByPeriod({ out, view, money }) {
             {out.part && <td className="num">{formatRange(r.low, r.high, fmt)}</td>}</tr>
         ))}</tbody>
       </table>
-    </div>
+    </ScrollCue>
   );
 }
 
@@ -352,7 +353,7 @@ function FromRecords({ view, from, root }) {
           {(out.lines.worth || []).length > 0 && (
             <SupportWhatIf worth={out.lines.worth} changes={changes} setChanges={setChanges} alt={alt} busy={busy} money={money} />
           )}
-          <div className="maint-scroll ft-scroll ft-lines">
+          <ScrollCue className="maint-scroll ft-scroll ft-lines">
             <table className="table">
               <caption className="sr-only">The forecast by task and failure</caption>
               <thead><tr><th scope="col">Task or failure</th><th scope="col" className="num">Times</th><th scope="col" className="num">Hours</th>
@@ -379,7 +380,7 @@ function FromRecords({ view, from, root }) {
                 <td className="num">{total.cost.known === false && !(Number(total.cost.expected) > 0) ? "not known" : money(total.cost.expected || 0)}</td>
                 {alt && <td className="num ft-alt">{altTotal == null ? "" : altFmt(altTotal)}</td>}<td /><td /></tr></tfoot>
             </table>
-          </div>
+          </ScrollCue>
           {(out.lines.not_counted || []).length > 0 && (
             <section className="ft-gaps" aria-label="Not counted">
               <CardHeader level={3} spaced title="Not counted" />
@@ -420,7 +421,7 @@ function RecordsHold({ out }) {
       </div>
       {!rows.length ? <EmptyState inline>No part here has a count of failures worked out, so there&apos;s nothing to hold for yet.</EmptyState> : (
         <>
-          <div className="maint-scroll ft-scroll">
+          <ScrollCue className="maint-scroll ft-scroll">
             <table className="table">
               <caption className="sr-only">How many to hold at {levelText(level)}</caption>
               <thead><tr><th scope="col">Part</th><th scope="col" className="num">Failures expected</th><th scope="col" className="num">Hold</th>
@@ -433,7 +434,7 @@ function RecordsHold({ out }) {
                 </tr>
               ))}</tbody>
             </table>
-          </div>
+          </ScrollCue>
           <p className="text-muted sm mt-1 mb-0">{sp.hold_note}</p>
         </>
       )}
@@ -503,7 +504,7 @@ function PlanWhatIf({ out, root, money, asked, onAsk, busy }) {
         <section className="ft-plan-compare" aria-label="As planned against the what-if plan">
           <p className="ft-lead-line"><b>{side.words}.</b> {side.ended.length ? `It takes over from ${side.ended.map((p) => p.text).join("; ")} that day. ` : ""}{side.left_out.length ? `A later plan of its own is left out: ${side.left_out.map((p) => p.text).join("; ")}. ` : ""}{side.note}</p>
           {side.unchanged && <p className="field-warning" role="status">{side.unchanged}</p>}
-          <div className="maint-scroll ft-scroll">
+          <ScrollCue className="maint-scroll ft-scroll">
             <table className="table">
               <caption className="sr-only">As planned against what if</caption>
               <thead><tr><th scope="col" /><th scope="col" className="num">As planned</th><th scope="col" className="num">What if</th><th scope="col" className="num">Change</th></tr></thead>
@@ -515,9 +516,9 @@ function PlanWhatIf({ out, root, money, asked, onAsk, busy }) {
                 </tr>
               ))}</tbody>
             </table>
-          </div>
+          </ScrollCue>
           <ResultDetails summary={`By ${out.of?.period === "week" ? "week" : "month"}: as planned and what if`}>
-            <div className="maint-scroll ft-scroll">
+            <ScrollCue className="maint-scroll ft-scroll">
               <table className="table">
                 <thead><tr><th scope="col">From</th><th scope="col" className="num">Hours</th><th scope="col" className="num">Hours, what if</th>
                   <th scope="col" className="num">Failures</th><th scope="col" className="num">Failures, what if</th>
@@ -532,7 +533,7 @@ function PlanWhatIf({ out, root, money, asked, onAsk, busy }) {
                   );
                 })}</tbody>
               </table>
-            </div>
+            </ScrollCue>
           </ResultDetails>
         </section>
       )}
@@ -564,7 +565,7 @@ function ByPeriodRecords({ out, money, hoursView = false }) {
         {all.length > 0 && <span className="text-muted sm">{all.length > cols.length ? `Hours for the first ${cols.length} of ${all.length} positions with hours of their own; all are in the CSV. ` : ""}Operating hours from {all[0].key === "own" ? "this position's" : "each position's"} operating plan or hours counter.</span>}
         <button type="button" className="secondary sm" onClick={() => downloadCsv(byPeriodCsv(out), `forecast-by-${word}.csv`)}>Export CSV</button>
       </div>
-      <div className="maint-scroll ft-scroll">
+      <ScrollCue className="maint-scroll ft-scroll">
         <table className="table">
           <caption className="sr-only">By {word}</caption>
           <thead><tr><th scope="col">{word === "month" ? "Month" : "Week"}</th>{cols.map((c) => <th key={c.key} scope="col" className="num">{c.label}</th>)}
@@ -581,7 +582,7 @@ function ByPeriodRecords({ out, money, hoursView = false }) {
             <td className="num">{money(sum("planned_cost"))}</td><td className="num">{failures ? countText(sum("failures")) : "—"}</td>
             <td className="num">{unplanned ? money(sum("unplanned_cost")) : "—"}</td></tr></tfoot>
         </table>
-      </div>
+      </ScrollCue>
     </ResultDetails>
   );
 }
