@@ -8,6 +8,9 @@ system's record ends, and each system's downtime and cost.
   fitter reads it (each system's end of record, or its own ``c = 1`` row), so
   a result can say "6 systems to 1,096 days; CV-03 to 995 days" rather than
   only the latest end.
+* :func:`system_rates` gives each system's own failures over the time it was
+  watched, with the exact interval a constant rate has and its Laplace test, so
+  five parts fitted together still read one by one.
 * :func:`system_costs` totals each system's downtime and cost from columns of
   the data (one value per failure row; ``mapping["downtime"]`` and
   ``mapping["cost"]``). Nothing is read from free text: a value that isn't a
@@ -17,13 +20,18 @@ system's record ends, and each system's downtime and cost.
 from __future__ import annotations
 
 import json
+import math
 import re
 
 import numpy as np
 import pandas as pd
 
+from backend import exact_exponential as ee
+from backend.codes import unit_key
 from backend.fitting import FitError
+from backend.levels import ALPHA
 
+MAX_RATES = 200  # systems listed one by one with their own rate; past that the table is too long to read
 _LISTED = 8  # system ids named in a refusal before "and N more"
 
 
@@ -64,6 +72,9 @@ def only_systems(df: pd.DataFrame, mapping: dict, systems) -> tuple[pd.DataFrame
     systems there are."""
     ids = parse_systems(systems)
     col = mapping.get("i")
+    if ids and mapping.get("same_ids") and col in df.columns:  # chosen by any of the ways the id is typed
+        known = {unit_key(s): s for s in reversed(df[col].dropna().astype(str).str.strip().tolist())}
+        ids = list(dict.fromkeys(known.get(unit_key(s), s) for s in ids))
     if not ids or not col or col not in df.columns:
         return df, None  # build_inputs says what's missing
     have = df[col].where(df[col].notna()).dropna().astype(str)
@@ -93,6 +104,43 @@ def record_ends(inputs: dict) -> list[dict] | None:
         groups.setdefault(float(e), []).append(str(sid))
     out = [{"end": e, "systems": sorted(ids, key=_natural)} for e, ids in groups.items()]
     return sorted(out, key=lambda g: (-len(g["systems"]), -g["end"]))
+
+
+def system_rates(inputs: dict) -> list[dict]:
+    """Each system by itself: ``{system, failures, time, rate, ci, p_value, halves}``, by name. ``rate`` is its
+    failures over the time it was watched, ``ci`` the exact 90% two-sided interval of a constant rate, and
+    ``p_value`` its Laplace trend test (``None`` under two failures), with the failures in each half of its record
+    (``halves``), which is what that test compares. A record with nothing past its last failure
+    ends there (failure-terminated), as the fit takes it."""
+    x, i = np.asarray(inputs["x"], dtype=float), np.asarray(inputs["i"]).astype(str)
+    c = np.asarray(inputs["c"], dtype=int) if inputs.get("c") is not None else np.zeros(x.size, dtype=int)
+    n = np.asarray(inputs["n"], dtype=float) if inputs.get("n") is not None else np.ones(x.size)
+    tl = np.asarray(inputs["tl"], dtype=float) if inputs.get("tl") is not None else np.zeros(x.size)
+    end = np.maximum(x, np.asarray(inputs["tr"], dtype=float)) if inputs.get("tr") is not None else x
+    if np.any((c != 0) & (c != 1)):
+        return []
+    out = []
+    for sid in sorted(set(i.tolist()), key=_natural):
+        mine = i == sid
+        failed = mine & (c == 0)
+        start, stop, r = float(tl[mine].min()), float(end[mine].max()), float(n[failed].sum())
+        time = stop - start
+        if time <= 0:
+            continue
+        at_failure = r > 0 and float(x[failed].max()) >= stop
+        info = ee.experience(r, time, ee.FAILURE if at_failure else ee.TIME, none_ok=True)
+        lo, hi = ee.rate_interval(info, ALPHA)
+        row = {"system": sid, "failures": int(r), "time": time, "rate": r / time, "ci": [lo, hi],
+               "p_value": None, "halves": None}
+        times, k = np.repeat(x[failed], n[failed].astype(int)), r
+        if at_failure:  # the last failure is where the record was closed: the test is of the ones before it
+            times, k = np.sort(times)[:-1], r - 1
+        if k >= 2 or (at_failure and k >= 1):
+            u = (float(times.mean()) - (start + stop) / 2) / (time * math.sqrt(1 / (12 * k)))
+            first = int(n[failed & (x <= (start + stop) / 2)].sum())
+            row.update(p_value=math.erfc(abs(u) / math.sqrt(2)), halves=[first, int(r) - first])
+        out.append(row)
+    return out
 
 
 def _amounts(df: pd.DataFrame, col: str, what: str, rows: pd.Series) -> pd.Series:

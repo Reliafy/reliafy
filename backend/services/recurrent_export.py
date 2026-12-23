@@ -1005,7 +1005,8 @@ def export_python(db, model, owners=None) -> tuple[str, str]:
     if dataset is None:
         raise FitError("This model's dataset is gone, so there's no data to put in the script.")
     df = datasets_service.load_dataframe(dataset)
-    if (spec.get("mapping") or {}).get("one_stream"):  # every row one stream: the fit's one system
+    given = spec.get("mapping") or {}
+    if given.get("one_stream") or given.get("same_ids"):  # every row one stream, or ids typed two ways: as the fit read them
         df, mapping = rec.one_stream(df, spec["mapping"])
         spec = {**spec, "mapping": mapping}
         model = model.model_copy(update={"spec": spec})
@@ -1017,7 +1018,8 @@ def export_python(db, model, owners=None) -> tuple[str, str]:
     # Blank failure modes aren't failures (no status column), as the fit reads them.
     spec = model.spec or {}
     df, mapping, n_blank = blank_modes_not_failures(df, spec.get("mapping") or {})
-    if n_blank:
+    df, mapping, added = rec.with_event_free(df, mapping, spec.get("windows"))
+    if n_blank or added:
         model = model.model_copy(update={"spec": {**spec, "mapping": mapping}})
     model_id = spec.get("model_id", "crow_amsaa")
     if spec.get("fit_best"):

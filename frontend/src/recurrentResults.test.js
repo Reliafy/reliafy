@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   rateWords, trialsRange, trialsReliability, trialsShare,
   constantRateCheck, observedSteps, cvmCheck, duanePoints, fittedToData, growingCheck, logSlope, mtbfWords, planViews, recurrentAnswer, recurrentTabs,
-  lastStep, resolveRecurrentTab, systemsCheck, trendCheck, poissonUpperTail, scaledParam,
+  lastStep, resolveRecurrentTab, systemRates, systemsCheck, systemsCovered, trendCheck, poissonUpperTail, scaledParam,
   beyondDataWords, boundsWords, intervalRangeText, restoresRange, clippedPct, signedPct, dataText, fitSystemsHref, ratioCiText, familyOf, growthReading, orderedParams, paramLabel, pct, perUnit, ratioText, terminationText,
   hasSpreadBand,
 } from "./recurrentResults.js";
@@ -221,6 +221,29 @@ test("cvmCheck and systemsCheck", () => {
     assert.doesNotMatch(systemsCheck({ system_residuals: t }).words, /bad actor|stands? out|Worth a look/);
   }
   assert.equal(systemsCheck({ system_residuals: [rows[0]] }), null);
+});
+
+test("which systems a repairable fit counts, and each one's own rate", () => {
+  const rows = [{ system: "412", failures: 5, expected: 1.4 }, { system: "0407", failures: 1, expected: 1.4 }];
+  // A failure log: only the systems that failed are in it.
+  assert.equal(systemsCheck({ system_residuals: rows, n_systems: 2 }).covers.missing, true);
+  assert.match(systemsCovered({ system_residuals: rows }).text, /only the 2 systems that failed/);
+  // One named with none, a chosen few, or a number of them given: nothing is missing.
+  assert.equal(systemsCovered({ system_residuals: [...rows, { system: "0410", failures: 0, expected: 1.4 }] }), null);
+  assert.equal(systemsCovered({ system_residuals: rows, subset: { systems: ["412", "0407"], of: 9 } }), null);
+  assert.deepEqual(systemsCovered({ system_residuals: rows, event_free: { n: 34, expected: 0.32 } }),
+    { missing: false, text: "2 systems with a row in the data and 34 more with no failures." });
+
+  // One scale down the column, so the rates compare.
+  const r = { unit: "Flight hours", system_rates: [
+    { system: "fuel pump", failures: 14, time: 61299.9, rate: 14 / 61299.9, ci: [0.000138, 0.000357], p_value: 0.789, halves: [8, 6] },
+    { system: "radar", failures: 1, time: 30649.9, rate: 1 / 30649.9, ci: [0.0000017, 0.000155], p_value: null, halves: null }] };
+  const s = systemRates(r);
+  assert.deepEqual([s.per, s.unit, s.free], ["per 1,000 flight hours", "flight hours", 0]);
+  assert.deepEqual(s.rows.map((x) => x.rate), ["0.228", "0.0326"]);
+  assert.equal(s.rows[0].range, "0.138–0.357");
+  assert.deepEqual([s.rows[0].halves, s.rows[1].p], [[8, 6], null]);
+  assert.equal(systemRates({}), null);
 });
 
 test("poissonUpperTail", () => {

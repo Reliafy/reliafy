@@ -31,7 +31,7 @@ from backend.stats.recurrent.models import (
 from backend.stats.recurrent.live import get_live, restore_live, serialize_live
 from backend.stats.recurrent.data import (
     ONE_STREAM_COLUMN, ONE_STREAM_NAME, _blank_ids, build_inputs, censor_flags, dataset_record_end, one_stream,
-    parse_record_end, with_record_end,
+    event_free_count, parse_record_end, with_event_free, with_record_end,
 )
 from backend.stats.recurrent.panel import is_panel, panel_inputs
 from backend.stats.recurrent.duane import crow_twin, duane_needs_twin, model_covariance
@@ -53,9 +53,10 @@ __all__ = [
     "MODEL_CHOICES", "ONE_STREAM_COLUMN", "ONE_STREAM_NAME", "SOFTWARE_GROWTH", "_OVERHAUL_GRID_POINTS",
     "_as_cif_model", "_blank_ids", "_cif_at", "_gof", "_growth_exponent", "_is_log_linear", "_mode_label",
     "_positive", "_rates_at", "all_models", "beyond_data", "build_inputs", "censor_flags", "cramer_von_mises",
-    "crow_twin", "dataset_record_end", "duane_needs_twin", "end_of_observation", "failure_count",
+    "crow_twin", "dataset_record_end", "duane_needs_twin", "end_of_observation", "event_free_count",
+    "failure_count",
     "failure_modes", "fit_from_params", "fit_spec", "get_live", "growth_projection", "growth_verdict",
     "is_panel", "model_covariance", "next_failure", "one_stream", "panel_inputs", "param_intervals",
     "parse_record_end", "predict", "projection_basis", "refuse_falling", "restore_live", "serialize_live",
-    "system_residuals", "trend_tests", "with_record_end",
+    "system_residuals", "trend_tests", "with_event_free", "with_record_end",
 ]

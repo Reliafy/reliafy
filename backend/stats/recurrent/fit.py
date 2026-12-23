@@ -21,7 +21,8 @@ from backend.stats.recurrent.bounds import (
     param_intervals, rate_bounds,
 )
 from backend.stats.recurrent.data import (
-    blank_modes_not_failures, blank_modes_note, build_inputs, censor_flags, data_notes, one_stream, with_record_end,
+    blank_modes_not_failures, blank_modes_note, build_inputs, censor_flags, data_notes, event_free_count, one_stream,
+    with_event_free, with_record_end, EVENT_FREE_PREFIX,
 )
 from backend.stats.recurrent.diagnostics import _gof, cramer_von_mises, system_residuals, trend_tests
 from backend.stats.recurrent.duane import _attach_crow_twin, duane_needs_twin
@@ -127,6 +128,7 @@ def fit(df: pd.DataFrame, mapping: dict, model_id: str = "crow_amsaa", unit: str
     # data notes keep the dataset's own rows and their numbers.
     notes_df, notes_map = df, mapping
     df, mapping, n_blank = blank_modes_not_failures(df, mapping)
+    df, mapping, _ = with_event_free(df, mapping, windows)
 
     if model_id in software.FAULT_COUNT:
         if windows or mapping.get("ws"):
@@ -356,7 +358,8 @@ def plain_fit_reason(reason: str, df: pd.DataFrame, mapping: dict, unit: str = "
 def _per_system(payload: dict, df: pd.DataFrame, mapping: dict, windows, chosen: dict | None) -> None:
     """System by system: which systems the fit covers (``subset``, when only
     some), where each system's record ends (``termination.ends``, on a
-    time-terminated fit without windows) and each system's downtime and cost
+    time-terminated fit without windows), each system's own rate and trend
+    test (``system_rates``) and each system's downtime and cost
     (``system_costs``, when those columns are mapped)."""
     from backend import recurrent_systems as per
 
@@ -370,9 +373,36 @@ def _per_system(payload: dict, df: pd.DataFrame, mapping: dict, windows, chosen:
             ends = None
         if ends:
             term["ends"] = _json_safe(ends)
+    added = event_free_count(mapping.get("event_free"))
+    if added:  # counted in the fit, and by number in the result: they have no names of their own
+        _leave_out_added(payload, added)
+    if not (windows or mapping.get("ws")):
+        rows = [r for r in per.system_rates(build_inputs(df, mapping)) if not r["system"].startswith(EVENT_FREE_PREFIX)]
+        if 1 < len(rows) + added and len(rows) <= per.MAX_RATES:
+            payload["system_rates"] = _json_safe(rows)
+            if mapping.get("i"):  # what its column calls a system: "part", "month"
+                payload["system_name"] = str(mapping["i"])[:80]
     costs = per.system_costs(df, mapping, chosen)
     if costs:
         payload["system_costs"] = _json_safe(costs)
+
+
+def _leave_out_added(payload: dict, n: int) -> None:
+    """The systems added by number (:func:`with_event_free`) out of the lists that name each system, and how many
+    there are, with what the model expects of each (``event_free``)."""
+    def ours(row) -> bool:
+        return str(row.get("system", "")).startswith(EVENT_FREE_PREFIX)
+
+    rows = payload.get("system_residuals") or []
+    expected = rows[0]["expected"] if rows else None  # every system ran to the one end, so it is the same for each
+    if rows:
+        payload["system_residuals"] = [r for r in rows if not ours(r)]
+    nxt = payload.get("next_failure")
+    if isinstance(nxt, dict) and nxt.get("units"):
+        nxt["units"] = [r for r in nxt["units"] if not ours(r)]
+    for group in (payload.get("termination") or {}).get("ends") or []:
+        group["systems"] = [s for s in group["systems"] if not str(s).startswith(EVENT_FREE_PREFIX)]
+    payload["event_free"] = _json_safe({"n": n, "expected": expected})
 
 
 RECORD_END_NOTE = ("No end of record is given, so each system's record is taken to end at its last failure "

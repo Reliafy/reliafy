@@ -14,6 +14,7 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { pText } from "../modelChecks.js";
+import { apart, systemNoun } from "../systemNames.js";
 import { trialsRange, trialsReliability, trialsShare,
   endNumber, constantRateCheck,
   ciText, clippedPct, dataText, faultsReading, familyOf, growthReading, hasSpreadBand, lastStep, pct, ratioText, restoresRange,
@@ -62,6 +63,10 @@ export default function RecurrentAside({ r, onStats = null, onData = null, onNex
     reading = growthReading(r);
   }
 
+  // Several systems are lined up at their own starts: the trend is inside each one's record (within a month, where
+  // each system is a month), not from one to the next.
+  const trendOver = r.n_systems > 1 ? `Trend within each ${systemNoun(r)}` : `Trend over the ${unit || "record"}`;
+
   return (
     <>
       {r.faults?.finite && <FaultsCard r={r} unit={unit} share={share} />}
@@ -88,8 +93,8 @@ export default function RecurrentAside({ r, onStats = null, onData = null, onNex
                r.faults && r.gof_test?.p_value != null && {
                  key: "gof", label: "Fit test", value: pText(r.gof_test.p_value), bound: "Cramér-von Mises",
                  title: "The chance of failures at least this far from the model's curve, if the model were right." },
-               onStats && steady && { key: "trend", label: "Trend test (Laplace)", value: steady, onClick: onStats,
-                            ariaLabel: `Trend test (Laplace): ${steady}. Null hypothesis: a constant failure rate. Open Diagnostics` },
+               onStats && steady && { key: "trend", label: trendOver, value: steady, bound: "Laplace test", onClick: onStats,
+                            ariaLabel: `${trendOver}, Laplace test: ${steady}. Null hypothesis: a constant failure rate. Open Diagnostics` },
                onStats && { key: "stats", label: "Fit statistics", value: aic ? `AIC ${formatNumber(aic.value, { sig: 5 })}` : "Checks",
                             onClick: onStats, ariaLabel: `Fit statistics: ${aic ? `AIC ${formatNumber(aic.value, { sig: 5 })}` : "checks"}. Open Diagnostics` },
                onData && { key: "params", label: "Every parameter", value: String((r.params || []).length + (r.coefficients || []).length),
@@ -121,7 +126,7 @@ function NowCard({ r, unit }) {
   const sub = at != null
     ? `at ${endNumber(at)}${unit ? ` ${unit}` : ""}${r.rates_at ? ", at the fleet's average covariates" : ""}` : null;
   return (
-    <Panel mode="inline" compact className="life-card" title={r.from_params ? "At the horizon" : "Now"} sub={sub}
+    <Panel mode="inline" compact className="life-card" title={r.from_params ? "At the horizon" : apart(r) ? "Now, all together" : "Now"} sub={sub}
            facts={[
              ...(trial ? [{ key: "trial", label: "Reliability, each trial", value: trialsShare(trial),
                             bound: trial.ci ? `${trialsRange(trial)} · ${ciPct(r)} two-sided` : null }] : []),

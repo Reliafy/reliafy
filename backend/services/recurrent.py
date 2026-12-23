@@ -349,7 +349,8 @@ def _dataset_frame(db, doc: RecurrentModelDoc):
     # of the whole dataset gave every model on it the fleet's figures.
     spec = doc.spec or {}
     if spec.get("systems"):
-        df, _ = only_systems(df, spec.get("mapping") or {}, spec["systems"])
+        df, mapping = recurrent_fit.one_stream(df, spec.get("mapping") or {})
+        df, _ = only_systems(df, mapping, spec["systems"])
     return df
 
 

@@ -34,7 +34,7 @@ from backend.stats.recurrent.live import (  # noqa: F401
 from backend.stats.recurrent.data import (  # noqa: F401
     GAP_WORDS, ONE_STREAM_COLUMN, ONE_STREAM_NAME, RECORD_END_COLUMN, _END_OF_RECORD_RE, _LISTED_ROWS,
     _blank_ids, _rows_text, _status_words, build_inputs, censor_flags, data_notes, dataset_record_end,
-    gap_column_note, one_stream, parse_record_end, with_record_end,
+    event_free_count, gap_column_note, one_stream, parse_record_end, same_ids, with_event_free, with_record_end,
 )
 from backend.stats.recurrent.panel import (  # noqa: F401
     PANEL_BOOTS, PANEL_SEED, is_panel, panel_boots, panel_inputs, panel_observed,

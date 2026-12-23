@@ -6,7 +6,7 @@ import Panel from "./Panel.jsx";
 import { DatasetRows } from "./model/DataTab.jsx";
 import { formatCount, formatNumber } from "../format.js";
 import {
-  boundsWords, ciText, familyOf, fitSystemsHref, orderedParams, pct, ratioCiText, ratioText, scaledParam, terminationText, endNumber,
+  boundsWords, ciText, familyOf, fitSystemsHref, orderedParams, pct, ratioCiText, ratioText, scaledParam, systemRates, terminationText, endNumber,
 } from "../recurrentResults.js";
 import { LEVEL_TEXT, ciPct } from "../levels.js";
 
@@ -47,6 +47,7 @@ function Counts({ r, datasetId }) {
   const unit = String(r.unit || "").trim().toLowerCase();
   const rows = [
     ["Systems", r.subset?.systems?.length ? `${r.subset.systems.join(", ")} (${r.subset.systems.length} of ${r.subset.of})` : r.n_systems],
+    r.event_free?.n > 0 && ["Of them, with no failures", r.event_free.n],
     ["Failures", r.n_events],
     [r.from_params ? "Horizon" : "Observed to", r.end_of_observation ?? r.horizon, unit, true],
     r.windows && ["Observation windows", r.windows.windows],
@@ -164,17 +165,20 @@ function Systems({ r, modelId }) {
     );
   }
   if (res.length || sc) {
+    const rates = systemRates(r);
+    const rateOf = new Map((rates?.rows || []).map((s) => [s.system, s]));
     const rows = res.length ? res : sc.systems.map((s) => ({ system: s.system, failures: s.failures }));
     return (
       <ScrollCard title="Each system" actions={pick}
-                  sub={`${rows.length}${r.n_systems > rows.length ? ` of ${r.n_systems}` : ""} · failures${res.length ? " and what the model expects" : ""}`}>
+                  sub={`${rows.length}${r.n_systems > rows.length ? ` of ${r.n_systems}` : ""} · failures${res.length ? " and what the model expects" : ""}${rates ? `; rate ${rates.per}` : ""}`}>
         <table className="table table-compact table-numbers">
-          <thead><tr><th>System</th><th>Failures</th>{res.length > 0 && <th>Expected</th>}{costHeads}{fitHead}</tr></thead>
+          <thead><tr><th>System</th><th>Failures</th>{res.length > 0 && <th>Expected</th>}{rates && <><th>Rate</th><th>{ciPct(r)} range</th></>}{costHeads}{fitHead}</tr></thead>
           <tbody>
             {order(rows).map((s) => (
               <tr key={s.system}>
                 <td>{s.system}</td><td>{formatNumber(s.failures)}</td>
                 {res.length > 0 && <td>{formatNumber(s.expected, { sig: 3 })}</td>}
+                {rates && <><td>{rateOf.get(s.system)?.rate ?? "—"}</td><td>{rateOf.get(s.system)?.range ?? "—"}</td></>}
                 {costCells(s.system)}{fitCell(s.system)}
               </tr>
             ))}

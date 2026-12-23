@@ -34,7 +34,7 @@ router = APIRouter(prefix="/api")
 def _spec_from_form(i, x, model, unit, *, c=None, n=None, tl=None, tr=None, t=None, mode=None,
                     z=None, ws=None, we=None, windows=None, baseline=None, m=None, dist=None, record_end=None,
                     systems=None, downtime=None, cost=None, one_stream=None, panel=None,
-                    c_map=None, c_invert=None) -> dict:
+                    c_map=None, c_invert=None, same_ids=None, event_free=None) -> dict:
     mapping = {"i": i or "", "x": x}
     # No item column: every row is one stream of events (one system).
     if not i:
@@ -45,6 +45,12 @@ def _spec_from_form(i, x, model, unit, *, c=None, n=None, tl=None, tr=None, t=No
     # Counts at inspections: each row an inspection, n the failures found since the one before.
     if str(panel or "").strip().lower() in ("1", "true", "yes", "on"):
         mapping["panel"] = True
+    # Ids typed two ways read as one system, and the systems with no failures that have no row in the data.
+    if i and str(same_ids or "").strip().lower() in ("1", "true", "yes", "on"):
+        mapping["same_ids"] = True
+    quiet = recurrent_fit.event_free_count(event_free)
+    if quiet:
+        mapping["event_free"] = quiet
     # Optional modifiers (c/n/tl/tr); ``t`` is the legacy alias for ``tr``.
     # ``mode`` is each failure's mode (or cause): a growth projection's modes
     # (#232) and the MCF by cause (#65). ``ws``/``we`` are observation-window
@@ -153,6 +159,8 @@ def fit_preview(
     unit: str | None = Form(default=None),
     c_map: str | None = Form(default=None),
     c_invert: str | None = Form(default=None),
+    same_ids: str | None = Form(default=None),
+    event_free: str | None = Form(default=None),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
@@ -164,7 +172,8 @@ def fit_preview(
         spec = _spec_from_form(i, x, model, unit, c=c, n=n, tl=tl, tr=tr, t=t, mode=mode, z=z, ws=ws, we=we,
                                windows=windows, baseline=baseline, m=m, dist=dist, record_end=record_end,
                                systems=systems, downtime=downtime, cost=cost, one_stream=one_stream,
-                               panel=panel, c_map=c_map, c_invert=c_invert)
+                               panel=panel, c_map=c_map, c_invert=c_invert,
+                               same_ids=same_ids, event_free=event_free)
         spec = with_dataset_end(session, ctx, dataset_id, spec)
         payload, _ = recurrent_fit.fit_spec(df, spec)
     except FitError as exc:
@@ -207,6 +216,8 @@ def save_model(
     unit: str | None = Form(default=None),
     c_map: str | None = Form(default=None),
     c_invert: str | None = Form(default=None),
+    same_ids: str | None = Form(default=None),
+    event_free: str | None = Form(default=None),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
@@ -222,7 +233,8 @@ def save_model(
         spec = _spec_from_form(i, x, model, unit, c=c, n=n, tl=tl, tr=tr, t=t, mode=mode, z=z, ws=ws, we=we,
                                windows=windows, baseline=baseline, m=m, dist=dist, record_end=record_end,
                                systems=systems, downtime=downtime, cost=cost, one_stream=one_stream,
-                               panel=panel, c_map=c_map, c_invert=c_invert)
+                               panel=panel, c_map=c_map, c_invert=c_invert,
+                               same_ids=same_ids, event_free=event_free)
         spec = with_dataset_end(session, ctx, dataset.id, spec)
         doc = recurrent_service.save_model(session, name, dataset, spec, ctx.write_owner)
         access_service.stamp_editor(session, "recurrent_models", doc.id, ctx)

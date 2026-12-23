@@ -6,19 +6,19 @@ import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import ChoiceTile from "../components/ui/ChoiceTile.jsx";
 import { ResultDetails } from "../components/ui/ResultSummary.jsx";
 import Field from "../components/ui/Field.jsx";
-import InputGroup, { Addon } from "../components/ui/InputGroup.jsx";
-import { TextInput } from "../components/ui/Controls.jsx";
+import { Checkbox, TextInput } from "../components/ui/Controls.jsx";
 import RefLink from "../components/RefLink.jsx";
 import NewDatasetModal from "../components/NewDatasetModal.jsx";
 import ReadingSummary, { ReadingChange } from "../components/ReadingSummary.jsx";
 import { useDatasetReading } from "../useDatasetReading.js";
 import RecurrentMore from "../components/RecurrentMore.jsx";
+import RecurrentRecord from "../components/RecurrentRecord.jsx";
 import RecurrentParamsPanel from "../components/RecurrentParamsPanel.jsx";
 import RecurrentResultView from "../components/RecurrentResultView.jsx";
 import ModelFrame, { AnswerLine } from "../components/model/ModelFrame.jsx";
 import { recurrentAnswer } from "../recurrentResults.js";
 import {
-  looksLikeCounts, looksLikeGaps, readingWithRecurrentMapping, recordEndIssue, recurrentIssues,
+  eventFreeIssue, looksLikeCounts, looksLikeGaps, ownRecordEnds, readingWithRecurrentMapping, recordEndIssue, recurrentIssues,
   recurrentMappingFromReading, recurrentWithCovariates, savedRecurrentMapping, summedGapsFile,
 } from "../recurrentMapping.js";
 import { readingPayload } from "../datasetReading.js";
@@ -40,10 +40,7 @@ import Button from "../components/ui/Button.jsx";
 import { capReason } from "../plan.js";
 import Chip from "../components/ui/Chip.jsx";
 import { guessCostColumns, systemIds, toggleSystem } from "../recurrentSystems.js";
-import { formatDecimals } from "../format.js";
-import { formatDate } from "../dates.js";
-import { countStart, dayOfTime, timeOfDay } from "../recordDates.js";
-import { DateInput } from "../components/ui/DateTimeInput.jsx";
+import { countStart } from "../recordDates.js";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { useLeaveGuard } from "../useLeaveGuard.js";
 import { FIT_LEAVE_CONFIRM, fitLeaveDirty } from "../fitLeave.js";
@@ -128,6 +125,14 @@ export default function RecurrentNewPage() {
   // When the record ended (one number for every system with no end of record
   // of its own); blank: each system ends at its last failure.
   const [recordEnd, setRecordEnd] = useState("");
+  // Or each system's own end ({ system: text }), where they ran to different times.
+  const [ownOn, setOwnOn] = useState(false);
+  const [ownEnds, setOwnEnds] = useState({});
+  // Systems that never failed, so have no row in the log: how many.
+  const [eventFree, setEventFree] = useState("");
+  // Ids typed two ways ("412", "SN 00412") read as one system; the ones the last fit found.
+  const [sameIds, setSameIds] = useState(false);
+  const [twoWays, setTwoWays] = useState([]);
   // Which systems: every one (the fleet), or only some, fitted by themselves.
   const [someOnly, setSomeOnly] = useState(false);
   const [systems, setSystems] = useState([]);
@@ -218,7 +223,7 @@ export default function RecurrentNewPage() {
       ...(costs.downtime ? { downtime: costs.downtime } : {}), ...(costs.cost ? { cost: costs.cost } : {}),
     };
   }, [derived, family, reading, gaps, costs, panel]);
-  const chosen = someOnly ? systems : [];
+  const chosen = useMemo(() => (someOnly ? systems : []), [someOnly, systems]);
   // Proportional intensity needs covariates; gaps only the Poisson processes.
   const hasWindows = !!(map.ws && map.we) || !!windows.trim();
   const modelBlock = family === "regression" && !(map.z || []).length
@@ -254,6 +259,11 @@ export default function RecurrentNewPage() {
       setGaps({ ws: "", we: "" });
       setWindows("");
       setRecordEnd("");
+      setOwnOn(false);
+      setOwnEnds({});
+      setEventFree("");
+      setSameIds(false);
+      setTwoWays([]);
       setSomeOnly(false);
       setSystems([]);
       setAllSystems(null);
@@ -293,11 +303,17 @@ export default function RecurrentNewPage() {
       const spec = src.spec || {};
       if (spec.model_id) setModel(spec.model_id);
       if (spec.options) setOptions(spec.options);
-      if (spec.record_end != null) setRecordEnd(String(spec.record_end));
+      if (spec.record_end && typeof spec.record_end === "object") {
+        setOwnOn(true);
+        setOwnEnds(Object.fromEntries(Object.entries(spec.record_end).map(([sid, v]) => [sid, String(v)])));
+      } else if (spec.record_end != null) setRecordEnd(String(spec.record_end));
       if (spec.windows && typeof spec.windows === "object") {
         setWindows(Object.entries(spec.windows).flatMap(([sid, spans]) => (spans || []).map(([a, b]) => `${sid}, ${a}, ${b}`)).join("\n"));
       }
       const m = spec.mapping || {};
+      if (m.event_free && !wanted.length) setEventFree(String(m.event_free));
+      setSameIds(!!m.same_ids || params.get("same_ids") === "1");
+      setTwoWays((src.results?.warnings || []).find((w) => w.systems && /^systems_/.test(w.id))?.systems || []);
       setAsFitted({ mapping: m, unit: spec.unit });
       setCosts({ downtime: m.downtime || "", cost: m.cost || "" });
       setRecorded(m.panel ? "inspections" : "times");
@@ -312,7 +328,7 @@ export default function RecurrentNewPage() {
   // The dataset's system ids, read when "Only some" is chosen (every row, a
   // page at a time).
   useEffect(() => {
-    if (!someOnly || !datasetId || !map.i || allSystems) return;
+    if (!(someOnly || ownOn) || !datasetId || !map.i || allSystems) return;
     let gone = false;
     (async () => {
       const ids = new Set();
@@ -325,7 +341,13 @@ export default function RecurrentNewPage() {
       if (!gone) setAllSystems([...ids].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })));
     })().catch((err) => { if (!gone) setError(err); });
     return () => { gone = true; };
-  }, [someOnly, datasetId, map.i, allSystems]);
+  }, [someOnly, ownOn, datasetId, map.i, allSystems]);
+  // Another item column: its ids are other systems.
+  const readFrom = useRef(null);
+  useEffect(() => {
+    if (readFrom.current && readFrom.current !== map.i) setAllSystems(null);
+    readFrom.current = map.i;
+  }, [map.i]);
 
   // First guesses for the downtime and cost columns, once per dataset.
   const guessedFor = useRef(null);
@@ -393,29 +415,47 @@ export default function RecurrentNewPage() {
   // A typed end of test stands in for an end-of-record column, so it's
   // offered only when none is mapped.
   const askEnd = !map.tr && !panel;
-  const endTyped = askEnd ? recordEnd : "";
+  const systemCount = map.i ? rd.facts?.[map.i]?.nUnique ?? 0 : 0;
+  const ownSystems = useMemo(
+    () => (allSystems ? allSystems.filter((sid) => !chosen.length || chosen.includes(sid)) : null), [allSystems, chosen]);
+  const own = askEnd && ownOn && map.i ? ownRecordEnds(ownEnds, ownSystems) : null;
+  const endTyped = !askEnd ? "" : own ? own.ends || "" : recordEnd;
+  // A number of systems with no failures: only where each was watched from the start to the one end.
+  const canAddFree = askEnd && !!map.i && !own && !someOnly && !hasWindows && !map.tl && family !== "regression";
+  const freeIssue = canAddFree ? eventFreeIssue(eventFree) : null;
+  const fitMap = useMemo(() => ({
+    ...map, ...(sameIds && map.i ? { same_ids: true } : {}), ...(canAddFree && Number(eventFree) > 0 ? { event_free: Number(eventFree) } : {}),
+  }), [map, sameIds, canAddFree, eventFree]);
   // The day the times count from, where the data's dates run beside them: the end as a date.
   const countsFrom = askEnd && detail ? countStart(detail.preview_columns || detail.columns, detail.preview, map.x, unit) : null;
-  const endIssue = recordEndIssue(endTyped);
+  const endIssue = own ? null : recordEndIssue(endTyped);
   // The dataset's own end of record (its reading) is the fit's end of test when none is typed here.
   const datasetEnd = askEnd && reading?.record_end > 0 ? reading.record_end : null;
-  const mapIssues = missing ? [] : recurrentIssues(map, panel ? "" : windows, endTyped, datasetEnd);
+  const mapIssues = missing ? [] : recurrentIssues(map, panel ? "" : windows, own ? "each its own" : endTyped, datasetEnd);
   const blocking = mapIssues.filter((i) => !i.note);
   const readingValid = !!derived && !missing && blocking.length === 0;
   const fitBlock = !readingValid
     ? "First fix how the columns are read: Change the reading."
     : rd.editing ? "First save or cancel the change to the reading."
     : endIssue ? "First fix when the record ended, or leave it empty."
+    : own && ownSystems == null ? "Reading the systems…"
+    : own?.issue ? own.issue
+    : freeIssue ? "First fix how many systems had no failures, or leave it empty."
+    : Number(fitMap.event_free) > 0 && !String(endTyped).trim() && !datasetEnd && !map.c ? "Say when the record ended: the systems with no failures ran to it."
     : someOnly && !systems.length ? "Pick the systems to fit, or choose Every system."
     : modelBlock;
 
-  const onFit = async () => {
+  // ``same``: the answer to "one system typed two ways?" given beside the result, which fits again with it.
+  const onFit = async (same = null) => {
     if (!datasetId || fitBlock) return;
+    const mapping = typeof same === "boolean" ? { ...fitMap, same_ids: same } : fitMap;
+    if (typeof same === "boolean") setSameIds(same);
     setLoading(true);
     setError(null);
     try {
-      const res = await fitRecurrent(null, { datasetId, mapping: map, model, unit, options, windows: panel ? "" : windows, recordEnd: endTyped, systems: chosen });
+      const res = await fitRecurrent(null, { datasetId, mapping, model, unit, options, windows: panel ? "" : windows, recordEnd: endTyped, systems: chosen });
       setResult(res);
+      setTwoWays((res.results?.warnings || []).find((w) => w.systems && /^systems_/.test(w.id))?.systems || []);
       const src = (sourceName || "dataset").replace(/\.csv$/i, "");
       const only = chosen.length ? ` (${chosen.length === 1 ? chosen[0] : `${chosen.length} systems`})` : "";
       setName(`${res.results?.model?.name || modelName} — ${src}${only}`);
@@ -439,7 +479,7 @@ export default function RecurrentNewPage() {
     setError(null);
     try {
       const saved = await saveRecurrentModel(name.trim(), null, {
-        datasetId: result.dataset_id || datasetId, mapping: map, model, unit, options, windows: panel ? "" : windows,
+        datasetId: result.dataset_id || datasetId, mapping: fitMap, model, unit, options, windows: panel ? "" : windows,
         recordEnd: endTyped,
         systems: chosen,
       });
@@ -493,7 +533,7 @@ export default function RecurrentNewPage() {
     nav = (
       <>
         <button className="secondary" onClick={goBack} disabled={loading}>Back</button>
-        <button onClick={onFit} disabled={loading || !!fitBlock}>{loading ? "Fitting…" : `Fit ${modelEntry?.short || modelName}`}</button>
+        <button onClick={() => onFit()} disabled={loading || !!fitBlock}>{loading ? "Fitting…" : `Fit ${modelEntry?.short || modelName}`}</button>
         {fitBlock && !loading && <InlineError as="span" warning className="ds-next-why">{fitBlock}</InlineError>}
         {loading && model !== "crow_amsaa" && (
           <span className="text-muted m-0" role="status">
@@ -635,24 +675,14 @@ export default function RecurrentNewPage() {
             {!missing && !rd.editing && (
               <>
             {askEnd && (
-              <div style={{ width: 360, maxWidth: "100%" }}>
-              <Field label="When did the record end?" optional error={endIssue} as="fieldset"
-                     help={datasetEnd
-                       ? `The dataset's record ends at ${formatDecimals(datasetEnd, { max: 6 })}${unit ? ` ${String(unit).toLowerCase()}` : ""}; leave this empty to use that, or type another end for this fit.`
-                       : "How far the record or test ran, for every system without an end of its own: for equipment still in service, its age today. Leave it empty if it stopped at the last failure."}>
-                <InputGroup label="When the record ended, and its unit">
-                  <TextInput type="number" inputMode="decimal" min="0" step="any" value={recordEnd}
-                             onChange={(e) => setRecordEnd(e.target.value)} aria-label="When the record ended"
-                             placeholder={datasetEnd ? String(datasetEnd) : "e.g. 1000"} />
-                  {unit && <Addon>{String(unit).toLowerCase()}</Addon>}
-                </InputGroup>
-              </Field>
-              {countsFrom != null && (
-                <Field label="Or the date it ended" optional help={`Counted from ${formatDate(dayOfTime(0, countsFrom))}, as the times in “${map.x}” are.`}>
-                  <DateInput value={dayOfTime(recordEnd, countsFrom)} onChange={(e) => setRecordEnd(timeOfDay(e.target.value, countsFrom))} />
-                </Field>
-              )}
-              </div>
+              <RecurrentRecord unit={unit}
+                               end={{ value: recordEnd, set: setRecordEnd, issue: endIssue, dataset: datasetEnd, countsFrom }}
+                               own={{ on: ownOn, set: setOwnOn, values: ownEnds, setValues: setOwnEnds, systems: ownSystems, count: systemCount }}
+                               free={canAddFree ? { value: eventFree, set: setEventFree } : null} />
+            )}
+            {(sameIds || twoWays.length > 0) && map.i && (
+              <Checkbox checked={sameIds} onChange={(e) => setSameIds(e.target.checked)}
+                        label={<>Read ids typed two ways as one system{twoWays.length > 0 && <span className="text-muted">: {twoWays.map((g) => g.map((id) => `“${id}”`).join(" and ")).join("; ")}</span>}</>} />
             )}
             <Field label="Which systems" as="fieldset"
                    help="Every system fits one model to the whole fleet. Only some fits the chosen systems by themselves, for example one that fails more than the rest.">
@@ -787,12 +817,13 @@ export default function RecurrentNewPage() {
             </p>
             {/* The model page's frame, inside the wizard: the answer line over the tabs. */}
             <ModelFrame embedded notice={<div className="mf-wizard-head"><AnswerLine parts={recurrentAnswer(result.results)} /></div>}>
-              <RecurrentResultView results={result.results} name={name || null} onSaveToPlan={onSave} />
+              <RecurrentResultView results={result.results} name={name || null} onSaveToPlan={onSave}
+                                   onSameIds={loading ? null : onFit} />
             </ModelFrame>
           </div>
         )}
 
-        <ErrorNotice error={error} onRetry={retry?.error === error ? onFit : null} busy={loading} />
+        <ErrorNotice error={error} onRetry={retry?.error === error ? () => onFit() : null} busy={loading} />
 
         <div className="fit-flow-foot">
           <div className="row m-0">{nav}</div>

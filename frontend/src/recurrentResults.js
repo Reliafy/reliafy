@@ -4,6 +4,7 @@
 import { formatBound, formatCount, formatNumber, formatPercentDecimals, formatRange, formatWithUnit, roundSig } from "./format.js";
 import { ciLevelOf, ciPct, levelPct } from "./levels.js";
 import { checkFigure } from "./modelChecks.js";
+import { apart, systemNoun } from "./systemNames.js";
 
 // "Hours" → "hour", for "per hour"; any other unit as written, lower case.
 export function perUnit(unit) {
@@ -493,7 +494,11 @@ export function recurrentAnswer(r, { saved = null } = {}) {
       add(`about ${withCi(`${formatNumber(r.faults.remaining, { sig: 3 })} faults left${r.faults.per_system ? " per system" : ""}`,
         ciText(r.faults.remaining_ci) ? r.faults.remaining_ci : null, ciLevelOf(r))}`);
     }
-    add(mtbfWords(r));
+    // Different things (five parts, twelve months): each one's rate first, then the one rate of them all.
+    const each = apartWords(r);
+    add(each);
+    const now = mtbfWords(r);
+    add(each && now ? `all together: ${now}` : now);
   }
   const ranked = r?.selection?.candidates?.length;
   if (ranked) add(`chosen by Fit best: lowest ${r.selection.criterion_label || "AIC"} of ${ranked} models`);
@@ -636,6 +641,65 @@ export function systemsCheck(r) {
     rows,
     words: `Largest excess: ${top.system}, ${what} (${pw}; Bonferroni 5% level for ${n} systems: `
       + `${formatNumber(0.05 / n, { sig: 2 })}).`,
+    covers: systemsCovered(r),
+  };
+}
+
+// Which systems a repairable fit counts: with every one of them failing, the data is a failure log and any system
+// that never failed is missing from it, so each one's expected failures (and the rate a system) are too high.
+// { text, missing } (missing: some may be left out), or null where the data names systems with no failures.
+export function systemsCovered(r) {
+  const rows = r?.system_rates || r?.system_residuals || [];
+  const free = Number(r?.event_free?.n) || 0;
+  if (free) {
+    return { missing: false,
+      text: `${formatCount(rows.length)} systems with a row in the data and ${formatCount(free)} more with no failures.` };
+  }
+  if (rows.length < 2 || r?.subset || rows.some((s) => !(Number(s.failures) > 0))) return null;
+  return { missing: true,
+    text: `It counts only the ${formatCount(rows.length)} systems that failed. Any that never did aren't in the data, and without them the model expects too many failures of each.` };
+}
+
+// Each system by itself (``system_rates``): its failures, how long it was watched, its own rate with the exact
+// interval of a constant rate, and its Laplace trend test, all in one scale so they compare down the column. The
+// systems added by number are one row. { rows, unit, per }, or null.
+export function systemRates(r) {
+  const list = r?.system_rates || [];
+  if (!list.length) return null;
+  const unit = String(r.unit || "").trim().toLowerCase();
+  const top = Math.max(...list.map((s) => Number(s.rate) || 0));
+  const { k, per } = rateWords(top, unit, 3);
+  const rows = list.map((s) => ({
+    system: s.system, failures: s.failures, time: s.time,
+    rate: formatNumber(s.rate * k, { sig: 3 }),
+    range: ciText([s.ci[0] * k, s.ci[1] * k], 3),
+    p: s.p_value ?? null, halves: s.halves || null,
+  }));
+  return { rows, unit, per, free: Number(r.event_free?.n) || 0 };
+}
+
+// "failure rate by part 0.147 to 0.359 per 1,000 flight hours": the lowest and the highest, for the answer line.
+export function apartWords(r) {
+  if (!apart(r)) return null;
+  const s = systemRates(r);
+  const by = [...r.system_rates].map((x, i) => ({ v: Number(x.rate), shown: s.rows[i].rate })).sort((a, b) => a.v - b.v);
+  return `failure rate by ${systemNoun(r)} ${by[0].shown} to ${by.at(-1).shown} ${s.per}`;
+}
+
+// The chart's points: each system's rate with its range, and the average of all of them together (their failures over
+// their time), on the table's scale. Null with fewer than two systems, or more than a chart can name.
+export function ratePoints(r) {
+  const list = r?.system_rates || [];
+  if (list.length < 2 || list.length > 24) return null;
+  const unit = String(r.unit || "").trim().toLowerCase();
+  const { k, per } = rateWords(Math.max(...list.map((s) => Number(s.rate) || 0)), unit, 3);
+  const free = Number(r.event_free?.n) || 0;
+  const time = list.reduce((sum, s) => sum + Number(s.time), 0) + free * Number(list[0].time);
+  return {
+    per, names: list.map((s) => String(s.system)),
+    rate: list.map((s) => s.rate * k), lo: list.map((s) => s.ci[0] * k), hi: list.map((s) => s.ci[1] * k),
+    words: list.map((s) => `${formatCount(s.failures)} in ${formatNumber(s.time, { sig: 6 })}, ${ciText([s.ci[0] * k, s.ci[1] * k], 3)}`),
+    all: (list.reduce((sum, s) => sum + Number(s.failures), 0) / time) * k,
   };
 }
 

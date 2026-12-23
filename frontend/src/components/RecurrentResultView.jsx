@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import cx from "../cx.js";
 import RecurrentCalculator from "./RecurrentCalculator.jsx";
 import RecurrentAside, { CausesSide, GrowthModels } from "./RecurrentAside.jsx";
 import RecurrentRelease from "./RecurrentRelease.jsx";
@@ -7,13 +9,30 @@ import OverhaulReplace from "./OverhaulReplace.jsx";
 import RecurrentProjection from "./RecurrentProjection.jsx";
 import RecurrentDiagnostics from "./RecurrentDiagnostics.jsx";
 import RecurrentData from "./RecurrentData.jsx";
+import SystemRates, { SystemRatesPlot } from "./SystemRates.jsx";
 import { CausesPlot, McfPlot, NextFailureView, RecurrentEffects } from "./RecurrentCharts.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { ModelTabs } from "./model/ModelFrame.jsx";
 import { PlotCard, PlotPanel } from "./model/ModelLayouts.jsx";
-import { PLAN_LABELS, planViews, recurrentTabs, resolveRecurrentTab } from "../recurrentResults.js";
+import { PLAN_LABELS, planViews, ratePoints, recurrentTabs, resolveRecurrentTab } from "../recurrentResults.js";
+import { apart, systemNoun } from "../systemNames.js";
 import EmptyState from "./ui/EmptyState.jsx";
 import { repairableRef } from "./ModelPicker.jsx";
+
+// A few systems (five parts, three lines) are each read by itself under the plot; a fleet's are on the Data tab.
+const showRates = (r) => (r.system_rates || []).length > 1 && r.system_rates.length <= 12;
+
+// Beside the note that two ids look like one system: the way to read them as one, or as two again.
+function SameIds({ note, onSameIds, modelId }) {
+  const apart = note.id === "systems_typed_two_ways";
+  if (!apart && note.id !== "systems_read_as_one") return null;
+  if (onSameIds) {
+    return (
+      <>{" "}<button type="button" className="link" onClick={() => onSameIds(apart)}>{apart ? "Read them as one system" : "Count them as different systems"}</button></>
+    );
+  }
+  return apart && modelId ? <>{" "}<Link className="link" to={`/models/recurrent/new?from=${encodeURIComponent(modelId)}&same_ids=1`}>Fit again with them as one system ›</Link></> : null;
+}
 
 // A fitted recurrent-event (repairable-system) model in the model frame's
 // tabs (components/model/), those that apply:
@@ -27,11 +46,12 @@ import { repairableRef } from "./ModelPicker.jsx";
 // ``modelId`` (a saved model) adds the tools that ask the server (the growth
 // projection, the overhaul interval); ``paramsOnly``: a model built from
 // parameters. ``datasetId`` links the Data tab to its data. ``tab`` /
+// ``onSameIds(same)`` (the wizard) fits again with ids typed two ways read as one system, or not.
 // ``onTab``: the open tab (a page keeps it in its address); without them the
 // view keeps its own. Handles data fits and models built from parameters.
 export default function RecurrentResultView({
   results, name = null, modelId = null, paramsOnly = false, datasetId = null, tab: wanted = undefined, onTab = null,
-  onSaveToPlan = null,
+  onSaveToPlan = null, onSameIds = null,
 }) {
   const r = results || {};
   // An unsaved fit (the wizard) with a way to save: Plan ahead shows, its saved-model tools asking for the save.
@@ -42,7 +62,8 @@ export default function RecurrentResultView({
   const [own, setOwn] = useState(first.tab);
   const asked = resolveRecurrentTab(tabs, wanted !== undefined && onTab ? wanted : own);
   const tab = asked.tab;
-  const [causeView, setCauseView] = useState(first.view === "cause" ? "cause" : "all");
+  // Different things in one fit (five parts, twelve months) open on each one's own rate, not the count of them all.
+  const [causeView, setCauseView] = useState(first.view === "cause" ? "cause" : apart(r) ? "rates" : "all");
   const [plan, setPlan] = useState(() => (plans.some((p) => p.value === first.view) ? first.view : plans[0]?.value));
   const setTab = (id) => {
     setOwn(id);
@@ -62,19 +83,23 @@ export default function RecurrentResultView({
   switch (tab) {
     case "failures": {
       const byCause = causes && causeView === "cause";
-      const controls = causes && (
-        <SegmentedControl size="sm" label="Which failures" value={causeView} onChange={setCauseView}
-                          options={[{ value: "all", label: "All failures" }, { value: "cause", label: "By cause" }]} />
+      const rates = !r.faults?.others?.length && !!ratePoints(r);
+      const byRate = rates && causeView === "rates";
+      const controls = (causes || rates) && (
+        <SegmentedControl size="sm" label={rates ? "What to draw" : "Which failures"} value={byCause || byRate ? causeView : "all"} onChange={setCauseView}
+                          options={[{ value: "all", label: "All failures" }, rates && { value: "rates", label: `Rate of each ${systemNoun(r)}` },
+                            causes && { value: "cause", label: "By cause" }].filter(Boolean)} />
       );
       body = (
         <PlotPanel
           sideClassName="rec-side"
           plot={
-            <PlotCard controls={controls} className={!byCause && r.faults?.others?.length ? "rec-growth-plot" : undefined}>
-              {byCause ? <CausesPlot r={r} name={label} chosen={chosen} /> : <McfPlot r={r} name={label} share={share} />}
+            <PlotCard controls={controls} className={!byCause && r.faults?.others?.length ? "rec-growth-plot" : byRate ? "rec-rates-plot" : undefined}>
+              {byCause ? <CausesPlot r={r} name={label} chosen={chosen} /> : byRate ? <SystemRatesPlot r={r} name={label} /> : <McfPlot r={r} name={label} share={share} />}
             </PlotCard>
           }
-          below={!byCause && r.faults?.others?.length > 0 && <GrowthModels r={r} share={share} onShare={setShare} />}
+          below={byCause ? null : r.faults?.others?.length > 0 ? <GrowthModels r={r} share={share} onShare={setShare} />
+            : showRates(r) && <div className="mf-scroll rec-rates"><SystemRates r={r} /></div>}
           side={byCause ? <CausesSide r={r} chosen={chosen} onChoose={setChosen} />
             : <RecurrentAside r={r} share={share} onStats={onStats} onData={onData} onNext={plans.some((p) => p.value === "next")
               ? () => { setPlan("next"); setTab("plan"); } : null} />}
@@ -146,7 +171,10 @@ export default function RecurrentResultView({
           {r.fit_warning && <div className="mf-before life-reading caveat" role="note">{r.fit_warning}</div>}
           {/* Tied times are a note about the data: beside the fit, its checks and its data, not on every tab. */}
           {(r.warnings || []).filter((w) => w.id !== "same_time_failures" || !["calc", "plan"].includes(tab)).map((w) => (
-            <div key={w.id} className="mf-before life-reading caveat" role="note">{w.text}</div>
+            <div key={w.id} className={cx("mf-before life-reading", w.id !== "systems_read_as_one" && "caveat")} role="note">
+              {w.text}
+              <SameIds note={w} onSameIds={onSameIds} modelId={datasetId ? modelId : null} />
+            </div>
           ))}
           {tab === "plan" && plans.length > 1 && (
             <div className="mf-before rec-plan-bar">

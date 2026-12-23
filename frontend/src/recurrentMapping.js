@@ -124,12 +124,39 @@ export function recordEndIssue(value) {
   return Number.isFinite(n) && n > 0 ? null : "Enter the time the test stopped, above 0.";
 }
 
+// Each system's own end of record as it's typed ({ system: text }): { ends } ({ system: number }) once every one is
+// there, else { issue } in words.
+export function ownRecordEnds(typed, systems) {
+  const ends = {};
+  const without = [];
+  for (const sid of systems || []) {
+    const v = String(typed?.[sid] ?? "").trim();
+    if (!v) without.push(sid);
+    else if (recordEndIssue(v)) return { issue: `${sid}: enter the time its record ran to, above 0.` };
+    else ends[sid] = Number(v);
+  }
+  if (!without.length) return { ends };
+  const named = without.length > 3 ? `${without.slice(0, 3).join(", ")} and ${without.length - 3} more` : without.join(", ");
+  return { issue: `Give every system the time its record ran to. Still empty: ${named}.` };
+}
+
+// How many systems had no failures, as typed: a whole number, or blank for none. What's wrong with it, or null.
+export function eventFreeIssue(value) {
+  const v = String(value ?? "").trim();
+  if (!v) return null;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 0 && n <= 2000 ? null : "Enter a whole number, up to 2,000.";
+}
+
 // The column fields a repairable fit is sent as (api.js recurrentForm):
 // [[field, value]], in order: i, x, the optional modifiers, the covariates.
 export function recurrentFields(mapping) {
   const out = [["i", mapping.i], ["x", mapping.x]];
   if (!mapping.i && mapping.one_stream) out.push(["one_stream", "true"]);
   if (mapping.panel) out.push(["panel", "true"]);
+  // Ids typed two ways read as one system, and how many systems had no failures (so have no row).
+  if (mapping.i && mapping.same_ids) out.push(["same_ids", "true"]);
+  if (Number(mapping.event_free) > 0) out.push(["event_free", String(mapping.event_free)]);
   ["c", "n", "tl", "tr", "t", "mode", "ws", "we", "downtime", "cost"].forEach((k) => { if (mapping[k]) out.push([k, mapping[k]]); });
   // What the status column's values mean, where they aren't the codes themselves.
   if (mapping.c && mapping.c_map) out.push(["c_map", JSON.stringify(mapping.c_map)]);

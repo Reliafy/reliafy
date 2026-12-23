@@ -89,7 +89,14 @@ function SystemsCheck({ r, modelId }) {
   const top = c.rows[0]?.system;
   return (
     <CheckCard question="Does any system fail more than the model expects?" term="martingale residuals"
-               finding={c.words} className="rec-systems"
+               finding={(
+                 <>
+                   {c.words}
+                   {c.covers && <>{" "}{c.covers.text}</>}
+                   {c.covers?.missing && modelId && <>{" "}<Link className="link" to={`/models/recurrent/new?from=${encodeURIComponent(modelId)}`}>Fit again with how many didn’t ›</Link></>}
+                   {c.covers?.missing && !modelId && " The Model step takes how many there are."}
+                 </>
+               )} className="rec-systems"
                footer={(
                  <>
                    <p className="text-muted">Most excess failures first, each over its own window.</p>

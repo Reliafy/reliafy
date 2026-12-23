@@ -104,7 +104,8 @@ export function useDatasetSplit({ text, noHeader = false, source = "", enabled =
       </div>
       {warn && <p className="ds-header-note" role="status"><span>{warn}</span></p>}
       <p className="text-muted m-0">
-        Each is saved on its own, without the “{column}” column, and every one is read as set below.
+        Each is saved on its own, without the “{column}” column, and every one is read as set below. To see their repair
+        rates and trends side by side, leave this off and make “{column}” the Item: one repairable fit lists them all.
       </p>
       {room && (
         <ProPrompt>

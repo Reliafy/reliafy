@@ -23,3 +23,14 @@ button.rec-cause-row.on .rec-cause-k { color: var(--text); font-weight: 500; }
 @media (max-width: 720px) {
   .rec-growth-plot .plot-fill { height: 440px; }
 }
+/* A Model step's record fields: a number's width, not the page's. */
+.rec-record, .one-period > .field { width: 360px; max-width: 100%; }
+/* Each system's rate drawn over the table of them (SystemRates.jsx): the chart keeps a readable height, and a long
+   table (twelve months) scrolls under it. On a phone the page scrolls, not the table. */
+.mf-main > .rec-rates-plot { flex: 1 0 290px; }
+.mf-main > .rec-rates { flex: 0 1 auto; min-height: 140px; }
+@media (max-width: 720px) {
+  .mf-main > .rec-rates-plot, .mf-main > .rec-rates { flex: none; max-height: none; }
+}
+/* A month or a serial stays on one line; a long name wraps. */
+.rec-rates .rec-short, .rec-rates .cell-range { white-space: nowrap; }
