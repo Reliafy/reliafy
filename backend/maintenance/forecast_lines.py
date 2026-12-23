@@ -534,6 +534,7 @@ def build(m, fc: dict, model_rows: list[dict], tree, root) -> dict:
         cdf = _count_cdf(g["pmfs"]) if g["ranged"] else None
         if cdf:
             hold_parts.append({"name": g["owner"], "positions": len(g["positions"]), "where": g["where"],
+                               **part_words(m, g["positions"]),
                                "expected": _r(sum(sum(n * q for n, q in enumerate(p)) for p in g["pmfs"])),
                                "cdf": cdf, "hold": hold_at(cdf)})
     likes_cdf = _count_cdf([x[0] for x in spare_parts]) if likes else None
@@ -622,6 +623,26 @@ def positions_words(m, positions: list[dict]) -> str:
         if len(shared) == 1 and any(shared):
             words = m._class_label(shared.pop())
     return f"{len(positions)} positions: {words}"
+
+
+def part_words(m, positions: list[dict]) -> dict:
+    """What's held for a line, as the storeroom names it: the name its positions share ("Drive bearing"), else
+    the class they share, else None; and the part number of the items fitted, where they all have the same."""
+    names = {x["name"] for x in positions}
+    part = names.pop() if len(names) == 1 else None
+    if part is None:
+        shared = {(m.s.node(m.org, x["id"]) or {}).get("position_class") or "" for x in positions}
+        if len(shared) == 1 and any(shared):
+            part = m._class_label(shared.pop())
+    numbers = set()
+    for x in positions:
+        fitted = m.current_fitment(x["id"])
+        item = next((n for n in m.s.inn(m.org, fitted["id"], "IN") if n["label"] == "Item"), None) if fitted else None
+        numbers.add(str((item or {}).get("part_number") or ""))
+        if len(numbers) > 1:
+            break
+    number = numbers.pop() if len(numbers) == 1 else ""
+    return {"part": part, "part_number": number or None}
 
 
 def _failure_side(lines: dict) -> tuple[float, float, bool]:

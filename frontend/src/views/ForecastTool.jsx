@@ -19,6 +19,7 @@ import LoadFailed from "../components/LoadFailed.jsx";
 import ModelPicker from "../components/ModelPicker.jsx";
 import { SparesOut } from "../components/FleetSparesCard.jsx";
 import SparesField from "../components/SparesField.jsx";
+import SparesRiskChart from "../components/SparesRiskChart.jsx";
 import Plot from "../components/Plot.jsx";
 import { ACCENT, INK } from "../plotTheme.js";
 import { costLabel, formatCost, workspaceCurrency } from "../money.js";
@@ -386,15 +387,17 @@ function FromRecords({ view, from, root }) {
                       label="Take every item fitted today as working when the window starts" />
           )}
           {refused ? <LoadFailed what="Can't forecast this window." error={refused} /> : <div hidden={away}>
+          {/* The stock to hold leads on Spares; the use it's read from follows. */}
+          {view.value === "spares" && assumed && <Callout tone="warning" role="note">{assumed} <Link to={out.assumes_24h.link}>Set a duty in Operations</Link></Callout>}
+          {view.value === "spares" && <RecordsHold out={out} level={level} setLevel={setLevel} window={windowField("Hold for")} />}
           <ResultSummary stats={h.tiles}>
             {h.gap ? `${h.gap} ` : ""}{RANGE_NOTE} Each task is counted from its schedule; failures from
             each life model, as the plan leaves them. Nothing here is written back.
             {out.of?.starts_text ? ` ${out.of.starts_text}` : ""}
           </ResultSummary>
           {h.more?.length > 0 && <ResultDetails summary="More figures" rows={h.more} />}
-          {assumed && <Callout tone="warning" role="note">{assumed} <Link to={out.assumes_24h.link}>Set a duty in Operations</Link></Callout>}
+          {view.value !== "spares" && assumed && <Callout tone="warning" role="note">{assumed} <Link to={out.assumes_24h.link}>Set a duty in Operations</Link></Callout>}
           {view.value === "spares" && <FailuresByPeriod out={out} />}
-          {view.value === "spares" && <RecordsHold out={out} level={level} setLevel={setLevel} window={windowField("Hold for")} />}
           {(out.lines.worth || []).length > 0 && (
             <SupportWhatIf worth={out.lines.worth} changes={changes} setChanges={setChanges} alt={alt} busy={busy} money={money} />
           )}
@@ -485,7 +488,8 @@ function RecordsHold({ out, level, setLevel, window }) {
               ))}</tbody>
             </table>
           </ScrollCue>
-          <p className="text-muted sm mt-1 mb-0">{sp.hold_note}</p>
+          {rows.length === 1 && <SparesRiskChart answer={{ hold: rows[0].hold, service_level: level, risk_curve: rows[0].cdf.map((c, n) => [n, Math.max(0, 1 - c)]) }} />}
+          <Fold title="How it&apos;s worked out"><p className="text-muted sm mt-1 mb-0">{sp.hold_note}</p></Fold>
         </>
       )}
     </Section>

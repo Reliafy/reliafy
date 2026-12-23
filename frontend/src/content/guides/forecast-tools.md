@@ -209,10 +209,12 @@ found**, on the Maintenance tab). The same
   through with no failure 90.5% of the time. With a check counted, it's the
   chance every failure there would have been is found in time.
 
-On **Spares**, **Spares: how many to hold** takes a **Service level** (the
-chance of not running out over the window, the window being the lead time)
-and gives, for each part, the stock that reaches it, through each position's
-own plan. 
+On **Spares**, **Spares: how many to hold** comes first. Put the part's lead time
+in **Hold for** (it's the forecast's window) and pick a **Service level** (the
+chance of not running out in it). It gives, for each part, the stock that reaches
+it, through each position's own plan. A part goes by its positions' name, with
+the part number of the items fitted, and the life model it's forecast from under
+it. With one part, a chart draws the chance of running out at each stock.
 For example, four drill rigs' hydraulic pumps, each rig on its own
 plan, 2.65 failures expected in the year: hold 5 for 95% (97.9% chance of
 enough; 4 gives 91.7%).

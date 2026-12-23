@@ -495,11 +495,14 @@ def test_the_hold_names_its_positions_and_says_what_rests_on_24_h_a_day(setting)
     pulleys = [m.create_position(f"Pulley bearing {i}", parent_id=line, position_class="Pulley bearing")["id"] for i in range(1, 5)]
     gears = [m.create_position("Gearbox", parent_id=line)["id"] for _ in range(2)]
     for pid, life in [*((p, "pulley") for p in pulleys), *((g, "gear") for g in gears)]:
-        m.fit(pid, new_item={"name": f"Item {pid[:4]}"}, on=TODAY)
+        m.fit(pid, new_item={"name": f"Item {pid[:4]}", "part_number": "GX-90" if life == "gear" else pid[:4]}, on=TODAY)
         pm.link_saved(m, db, [ORG], set(), pid, "model", life, [])
     out = fl.node_forecast(m, fetch, "position", line, line, 12)
     hold = {x["name"]: x for x in out["lines"]["totals"]["spares"]["parts"]}
     assert hold["PB-220 life"]["where"] == "4 positions: Pulley bearing"
+    # The part as the storeroom names it, and its number where every item fitted has the same.
+    assert (hold["PB-220 life"]["part"], hold["PB-220 life"]["part_number"]) == ("Pulley bearing", None)
+    assert (hold["GX-90 life"]["part"], hold["GX-90 life"]["part_number"]) == ("Gearbox", "GX-90")
     assert hold["GX-90 life"]["where"] == "2 positions: Gearbox"
     assert hold["PB-220 life"]["expected"] == pytest.approx(4 * 365 * 24 / 30000, rel=2e-3)
     assert (out["assumes_24h"]["lives"], out["assumes_24h"]["of"]) == (6, 6) and f"plan={line}" in out["assumes_24h"]["link"]

@@ -411,7 +411,9 @@ export function planCompareRows(side, given = (v) => `$${sig(v, 4)}`) {
 // How many to hold, per part, at a service level (the chance of not running out over the window), read off
 // each part's count distribution the server sends (cdf: the chance of 0, 1, 2… or fewer), as the server's
 // hold_at: the smallest stock whose chance reaches the level. [{key, name, where, expected, hold, enough,
-// oneLess}]; the parts first, then all like items together when there's more than one part.
+// oneLess, cdf}]; the parts first, then all like items together when there's more than one part. A row is named as
+// the storeroom would (the name its positions share, or their class, with the items' part number), and the life
+// model or failure mode it's forecast from is said under it.
 export function holdAt(cdf, level) {
   if (!cdf || !cdf.length) return null;
   let at = cdf.findIndex((c) => c >= level - 1e-9);
@@ -431,14 +433,21 @@ const countWord = (n, word) => `${formatNumber(n, { sig: 6 })} ${word}${Number(n
 
 export function holdRows(spares, level = 0.95) {
   const rows = [];
-  for (const [k, p] of (spares?.parts || []).entries()) {
+  const parts = spares?.parts || [];
+  for (const [k, p] of parts.entries()) {
     const h = holdAt(p.cdf, level);
-    if (h) rows.push({ key: `p${k}`, name: p.name, where: p.where || (p.positions > 1 ? `${p.positions} positions` : ""), expected: p.expected, ...h });
+    if (!h) continue;
+    // Two failure modes of one part are two rows: each says its own.
+    const named = p.part && parts.filter((x) => x.part === p.part).length === 1;
+    const at = p.positions > 1 ? `${p.positions} positions` : "";
+    rows.push({ key: `p${k}`, expected: p.expected, cdf: p.cdf, ...h,
+      ...(named ? { name: p.part_number ? `${p.part} (${p.part_number})` : p.part, where: [at, p.name === p.part ? "" : p.name].filter(Boolean).join(" · ") }
+        : { name: p.name, where: p.where || at }) });
   }
   const all = spares?.like_items;
   if (rows.length > 1 && all?.cdf) {
     const h = holdAt(all.cdf, level);
-    if (h) rows.push({ key: "all", name: "All like items", where: "if one stock covers every part", expected: all.expected, ...h, total: true });
+    if (h) rows.push({ key: "all", name: "All like items", where: "if one stock covers every part", expected: all.expected, cdf: all.cdf, ...h, total: true });
   }
   return rows;
 }
@@ -448,7 +457,7 @@ export function holdRows(spares, level = 0.95) {
 export function assumes24hText(a) {
   if (!a?.lives) return null;
   const who = a.lives < a.of ? `${a.lives} of the ${a.of} lives here` : a.of === 1 ? "The life here" : `All ${a.of} lives here`;
-  return `${who} ${a.lives === 1 ? "is" : "are"} counted at 24 h a day: no duty or hours counter is set.`;
+  return `${who} ${a.lives === 1 ? "is" : "are"} counted at 24 h a day: no duty is set, and no hours counter has the two readings a rate needs.`;
 }
 
 // The window's last day ("2026-12-24") from its first day and {value, unit} (days, weeks, months), as the

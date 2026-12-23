@@ -398,6 +398,6 @@ test("a class whose positions carry their own models: its Spares tab and its add
   await expect(own.getByRole("link", { name: "Failures and spares" })).toHaveAttribute("href", `/forecasts/spares?from=position:${top.id}&root=${top.id}`);
   await page.goto(`/asset-register/explorer?arrange=classes&root=${top.id}&sel=cls%3A${cls.id}&tab=spares`);
   await page.getByRole("link", { name: `Spares forecast of Conveyor ${tag}` }).click();
-  await expect(page.locator(".ft-hold")).toContainText("2 positions: ", { timeout: 30_000 });
+  await expect(page.locator(".ft-hold")).toContainText("2 positions · ", { timeout: 30_000 });
   expect(await sideways(page)).toBeLessThanOrEqual(0);
 });
