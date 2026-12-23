@@ -60,4 +60,13 @@ test("a repairable part is stocked on its turnaround, and says its cost in money
   await expect(page.getByText("60 days · failed ones are repaired and come back")).toBeVisible();
   await expect(page.getByText("each · $7,800 each")).toBeVisible();
   await expect(page.getByText(/stock levels assume/)).toHaveCount(0);
+  // The settings are here and the quantity isn't: it says why, and where it's worked out.
+  await expect(page.getByText("Not worked out: it's on no position's parts list, and no item of it is fitted.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Size it for a fleet, from a saved life" })).toHaveAttribute("href", "/forecasts?new=1");
+  const motor = await (await request.post(`${M}/positions`, { data: { name: `Tractor motor ${Date.now()}` } })).json();
+  const listed = await request.post(`${M}/positions/${motor.id}/parts`, { data: { part_id: id, quantity: 1 } });
+  expect(listed.ok(), await listed.text()).toBeTruthy();
+  await page.reload();
+  await page.getByRole("link", { name: motor.name, exact: true }).first().click();
+  await expect(page).toHaveURL(/\/forecasts\/spares\?from=position%3A/);
 });
