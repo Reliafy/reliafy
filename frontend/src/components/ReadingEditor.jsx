@@ -2,7 +2,7 @@ import { useState } from "react";
 import ColumnMapper from "./ColumnMapper.jsx";
 import { dataStepNotes } from "../lifeData.js";
 import {
-  ROLES, lateEntryNote, lifeMapping, likelyCounts, readingIssues, readingNotes, readingWaiting, setRole, toggleZ, valueKind, withZ, zLine, notUsedReason,
+  ROLES, lateEntryNote, lifeMapping, likelyCounts, oneUnitNote, readingIssues, readingNotes, readingWaiting, setRole, toggleZ, valueKind, withZ, zLine, notUsedReason,
 } from "../datasetReading.js";
 import { countsFailures } from "../datasetGuess.js";
 import { otherLives, setOneStream, READING_MAIN, READING_MORE, READINGS_MAIN, READINGS_MORE } from "../datasetReading.js";
@@ -71,7 +71,11 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
       ? { action: { label: "Use it as the count", onClick: () => update((cur) => setRole(cur, "n", maybeCounts[0], facts, nRows)) } } : {}),
   };
   const lateNote = readings ? null : lateEntryNote(reading, columns, facts);
-  const notes = [...(reading.x && !reading.m ? dataStepNotes(lifeMapping(reading), facts) : []), ...readingNotes(reading),
+  // Where the item is asked for (need, a table of readings), the issue beside it says so instead.
+  const unitNote = readings || need.includes("i") ? null : oneUnitNote(reading, facts, nRows);
+  const notes = [...(unitNote ? [{ ...unitNote, ...(unitNote.col && !disabled ? { action: { label: `Use “${unitNote.col}” as the item`,
+    onClick: () => update((cur) => setRole(cur, "i", unitNote.col, facts, nRows)) } } : {}) }] : []),
+    ...(reading.x && !reading.m ? dataStepNotes(lifeMapping(reading), facts) : []), ...readingNotes(reading),
     ...(countNote ? [countNote] : []),
     ...(lateNote ? [{ ...lateNote, ...(disabled ? {} : { action: { label: "Use it as Observed from",
       onClick: () => update((cur) => setRole(cur, "tl", lateNote.col, facts, nRows)) } }) }] : [])];

@@ -23,7 +23,7 @@ import { countsFailures, guessLateEntry, guessUnit, isDateColumn, isNumeric, nam
 import { guessTvc, tvcUnit } from "./tvcData.js";
 import { cleanUnit, defaultSecondUnit } from "./twoClocks.js";
 import { roleLetter, roleName, rolePlainName } from "./roleNames.js";
-import { formatPlain } from "./format.js";
+import { formatCount, formatPlain } from "./format.js";
 
 export const ROLES = ["x", "xl", "xr", "c", "n", "tl", "tr", "i", "m", "e", "s", "u", "x2"];
 // The selectors the upload shows, in order (x carries its range xl to xr, folded until it's
@@ -399,6 +399,17 @@ export function lateEntryNote(r, columns, facts) {
   return col ? { col, row: "tl",
     text: `“${col}” reads as the age each unit was first watched at. Left out, units that entered late count as watched from new, `
       + "and failure rates come out lower than they were." } : null;
+}
+
+// Repeated readings with no column for the unit each is from: every row would be read as one unit's, so said beside
+// the item selector (it can be right: one unit watched). ``col``: the column that reads as the item, if one does.
+export function oneUnitNote(r, facts = {}, nRows = 0) {
+  if (!r?.m || r.i) return null;
+  // An id that repeats: one that never does is a row's own number, not a unit read again and again.
+  const col = (r.not_used || []).find((c) => facts[c]?.nUnique < nRows && notUsedReason(c, facts[c], nRows) === "an id") || "";
+  return { col, row: "i",
+    text: `With no ${roleName("i")} column, all ${nRows ? `${formatCount(nRows)} ` : ""}readings are read as one unit's. `
+      + (col ? `“${col}” reads as the unit each one is from.` : "If they come from more than one unit, pick the column that says which.") };
 }
 
 export function readingNotes(r) {
