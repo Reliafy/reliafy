@@ -5,7 +5,7 @@ import Fold from "./ui/Fold.jsx";
 import Card, { CardHeader } from "./ui/Card.jsx";
 import Chip from "./ui/Chip.jsx";
 import { fmt, lengthText, missionHref, pct } from "../explorerMissions.js";
-import { assumedLines, boundText, calendarText, chanceOf, lengthLine, missionLength, rangeShort, startLine, takenAsNewText } from "../missionSetup.js";
+import { assumedLines, assumedShort, boundText, calendarText, chanceOf, lengthLine, missionLength, rangeShort, startLine, takenAsNewText } from "../missionSetup.js";
 import { noAgeParts, noAgeWords, readingBoxes } from "../startingReadings.js";
 import StartingReadings from "./StartingReadings.jsx";
 import CovariateMethod from "./CovariateMethod.jsx";
@@ -16,8 +16,8 @@ import { ProLink } from "./ui/ProPrompt.jsx";
 
 // A mission's two answers as plain cards (the Missions tab, 23 Nov 2026): the chance of completing
 // the whole phased mission, with its 90% one-sided lower bound, and the part failures to expect
-// during it, with a 90% two-sided range. The plain sentence first, then the numbers; under them,
-// what it assumed (its calendar, starting state, the plan not counted yet). A block whose covariates change
+// during it, with a 90% two-sided range. Under them, the picture given (`children`: which part the chance
+// comes from), then what it assumed (its calendar, starting state, the plan not counted yet), folded. A block whose covariates change
 // by phase says how the change is applied (CovariateMethod, as beside the RBD Calculator's answer). Blocks with no model, or
 // only a placeholder, stop both and are named (nothing is worked out on a guess).
 //
@@ -67,7 +67,7 @@ export function StartingAges({ answers, onEnter = null }) {
   );
 }
 
-export default function MissionAnswers({ answers, busy = false, error = null, onOpenRbd = null, onRefresh = null, refreshing = false, builtCopies = null, waiting = "phases", onReadings = null, position = null, quiet = false }) {
+export default function MissionAnswers({ answers, busy = false, error = null, onOpenRbd = null, onRefresh = null, refreshing = false, builtCopies = null, waiting = "phases", onReadings = null, position = null, quiet = false, children = null }) {
   const [entering, setEntering] = useState(false);
   if (error) return <p className="field-error" role="alert">{error}</p>;
   // Changed and not saved: the answers worked out before the change aren't shown, and it says so
@@ -114,17 +114,18 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
           {chance?.value != null && (
             <p className="mission-figure">
               <b>{pct(chance.value)}</b>
-              <span className="text-muted sm">{chanceOf(answers.clock)}. {boundText(chance)}</span>
+              <span className="text-muted sm">{chanceOf(answers.clock)}{lb ? `. ${boundText(chance)}` : ""}</span>
             </p>
           )}
           {/* As today with no age to read (a product's design has no items): said beside the figure (#990). */}
           {chance?.value != null && answers.setup?.from === "today" && answers.setup?.no_ages && (
-            <p className="text-muted sm wrap-anywhere m-0">No block has an age to read ({design ? "a product's design has no items" : "nothing fitted has a date or counter, and no counter above it has a reading"}), so this is the from-new figure. {takenAsNewText(answers)}{" "}
+            quiet ? <p className="text-muted sm m-0">A design has no ages: this is one just built. Its items&apos; own figures are above.</p>
+            : <p className="text-muted sm wrap-anywhere m-0">No block has an age to read ({design ? "a product's design has no items" : "nothing fitted has a date or counter, and no counter above it has a reading"}), so this is the from-new figure. {takenAsNewText(answers)}{" "}
               {builtCopies?.length
-                ? <>Each built item flies it from its own ages: {builtCopies.map((r, i) => (
+                ? <>Each built item has its own figure, from its own ages: {builtCopies.map((r, i) => (
                     <span key={r.rbd_id}>{i ? ", " : ""}<Link to={missionHref({ top: r.top_position_id, position: r.position_id, rbdId: r.rbd_id })}>{r.serial || r.name}</Link></span>
                   ))}.</>
-                : design ? "Fly the mission on a built item for its own." : null}</p>
+                : design ? "Build an item for one from its ages." : null}</p>
           )}
           {/* Some blocks had no age to read (nothing fitted, no counter): named beside the figure. */}
           {chance?.value != null && !answers.setup?.no_ages && takenAsNewText(answers) && (
@@ -158,19 +159,23 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
           )}
         </Card>
       </div>
+      {chance?.value != null && children}
       {entering && (
         <StartingReadings ages={answers.start_ages} whole={position} onCancel={() => setEntering(false)}
                           onSaved={(text, all) => { if (all) setEntering(false); onReadings?.(text); }} />
       )}
       {!(design && answers.setup?.no_ages) && <StartingAges answers={answers} onEnter={enter} />}
+      <Fold className="mission-plan" title="How it's worked out" summary={assumedShort(answers)}>
       <ul className="mission-assumed text-muted sm" aria-label="What it assumed">
         <li>
           {answers.clock?.kind === "calendar" ? `Calendar time: ${answers.clock.words}` : `Operating time: ${answers.clock ? missionLength(answers.clock) : lengthText(length, unit)}, no calendar needed`}
           {` in ${answers.phases} phase${answers.phases === 1 ? "" : "s"}`}{answers.calendar ? ` · ${calendarText(answers.calendar)}` : ""}.
         </li>
         <li>{startLine(answers)}</li>
+        {!lb && chance?.value != null && chance.bound_note && <li>{chance.bound_note}</li>}
         {assumedLines(answers).filter((a) => !heldSaidBeside(a, answers.covariate_schedules)).map((a) => <li key={a}>{a}</li>)}
       </ul>
+      </Fold>
       {answers.plan?.length > 0 && (
         <Fold className="mission-plan" title={`The current maintenance plan on its positions (${answers.plan.length}, read only)`}>
           <ul>{answers.plan.map((p, i) => <li key={`${p.position}-${p.task}-${i}`}>{p.position}: {p.task}{p.every ? `, ${p.every}` : ""}</li>)}</ul>

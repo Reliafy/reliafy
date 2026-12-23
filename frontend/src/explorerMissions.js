@@ -121,7 +121,7 @@ export const worksOutWhenOpened = (m) => m?.setup?.from === "today" && m?.result
 
 export function completesText(m) {
   const r = m?.result;
-  if (!r) return worksOutWhenOpened(m) ? "As today" : "—";
+  if (!r) return worksOutWhenOpened(m) ? "Open to work out" : "—";
   if (r.reliability != null) return pct(r.reliability);
   return r.through ? `Waiting · ${pct(r.through.reliability)} to ${r.through.phase}` : "Needs values";
 }

@@ -6,6 +6,7 @@ import {
   AS_TODAY_TITLE, canAddMission, noMissionWhy, completesText, worksOutWhenOpened, modelsChangedText, covStatus, feedsList, isCovRow, isPhaseRow, isRuleRow, latestOnly, missionLengthText, pct, phaseLengthText, phaseOfText, phasesText,
   placeholderTitle, placeholderTone, ruleText, newMissionLabel,
 } from "../explorerMissions.js";
+import { keptFigure } from "../missionFigures.js";
 
 // The Explorer's Models tab has each position's missions in its tree, as rows under the model each
 // is flown on (explorerMissions.js nestMissions): the read of every position's RBD missions, each
@@ -109,7 +110,11 @@ export function MissionCell({ r, col, unsaved = null }) {
       return m.phases ? <span className="ml-num" title={missionLengthText(m)}>{missionLengthText(m)}</span> : <span className="rw-blank">—</span>;
     case "reliability": {
       const text = completesText(m);
-      if (!m.result && worksOutWhenOpened(m)) return <span className="ml-src" title={AS_TODAY_TITLE}>{text}</span>;
+      const seen = keptFigure(r.ref.rbd.id, m.id, pct);
+      // A design's mission: its items' own figures, over the design's from-new one.
+      if (seen?.items || (!m.result && worksOutWhenOpened(m))) {
+        return seen ? <span className="ml-num" title={seen.title}>{seen.text}</span> : <span className="ml-src" title={AS_TODAY_TITLE}>{text}</span>;
+      }
       if (!m.result) return <span className="rw-blank" title="Open it and Calculate">—</span>;
       if (m.result.reliability == null) return <Chip tone="warning" title={text}>Needs values</Chip>;
       // A position's model in use changed since it was built: the old figure, said to be out of date.
@@ -185,12 +190,16 @@ export function missionPhoneRow(r, rollup, unsaved = null) {
   if (r.type !== "mission") return { line: rollup || "", status: null };
   const m = r.ref.mission;
   const done = m.result?.reliability != null;
+  const kept = keptFigure(r.ref.rbd.id, m.id, pct);
+  const seen = kept?.items || worksOutWhenOpened(m) ? kept : null;
   return {
     line: [phasesText(m), m.phases ? missionLengthText(m) : null].filter(Boolean).join(" · "),
-    status: done && m.out_of_date ? <Chip tone="warning" title={m.out_of_date.text}>{completesText(m)} · out of date</Chip>
+    status: seen?.items ? <Chip tone="neutral" title={seen.title}>{seen.text}</Chip>
+      : done && m.out_of_date ? <Chip tone="warning" title={m.out_of_date.text}>{completesText(m)} · out of date</Chip>
       : done && m.result.models_changed ? <Chip tone="warning" title={modelsChangedText(m.result)}>{completesText(m)} · model edited</Chip>
       : done && placeholderTone(m.result) ? <Chip tone={placeholderTone(m.result)} title={placeholderTitle(m.result)}>{completesText(m)} · placeholders</Chip>
       : done ? <Chip tone="neutral" title="The chance the mission completes">{completesText(m)}</Chip>
+      : seen ? <Chip tone="neutral" title={seen.title}>{seen.text}</Chip>
       : m.result ? <Chip tone="warning">Needs values</Chip> : null,
   };
 }

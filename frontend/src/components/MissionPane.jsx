@@ -4,13 +4,15 @@ import RedundancyAsk from "./RedundancyAsk.jsx";
 import { arrangementsFrom, askProblem, groupBodiesFrom } from "../redundancyAsk.js";
 import MissionSetup from "./MissionSetup.jsx";
 import MissionAnswers, { OutOfDate } from "./MissionAnswers.jsx";
-import { builtOrder, builtStartLabel, DEFAULT_SETUP, NEW_LENGTH, phaseShown, phaseStored, runsOnBody, sameButStartingState, sameSetup, missionStale, setupBody, setupErrors, setupForm, startBlocks, togetherLabel, whatIfBody, whatIfToSend } from "../missionSetup.js";
+import { builtOrder, builtStartLabel, builtToo, DEFAULT_SETUP, NEW_LENGTH, phaseShown, phaseStored, runsOnBody, sameButStartingState, sameSetup, missionStale, setupBody, setupErrors, setupForm, startBlocks, togetherLabel, whatIfBody, whatIfToSend } from "../missionSetup.js";
 import Field from "./ui/Field.jsx";
 import PhaseCovValue from "./PhaseCovValue.jsx";
 import TablePane from "./TablePane.jsx";
 import CovariateInputs, { TemperatureInput } from "./CovariateInputs.jsx";
 import MissionBlockGrid from "./MissionBlockGrid.jsx";
 import MissionCurve, { MissionProNote, driversText } from "./MissionCurve.jsx";
+import { ItemRisk, PartRisk } from "./MissionRisk.jsx";
+import { keepFigure } from "../missionFigures.js";
 import ResultSummary from "./ui/ResultSummary.jsx";
 import Chip from "./ui/Chip.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
@@ -96,6 +98,7 @@ function BuiltItems({ detail, onAged = null }) {
       if (!live) return;
       setGot({ data, error: null, busy: false });
       onAged?.(anyAged(data));
+      if (anyAged(data)) keepFigure(rbdId, missionId, { items: data.items });
     },
       (e) => live && setGot({ data: null, error: e.message, busy: false }));
     return () => { live = false; };
@@ -116,13 +119,14 @@ function BuiltItems({ detail, onAged = null }) {
       {got.error && <InlineError>{got.error}</InlineError>}
       {data && (
         <>
+          <ItemRisk items={data.items} name={detail.mission?.name} />
           <div className="table-scroll">
             <table className="table table-numbers table-compact">
               <thead>
                 <tr>
                   <th>Item</th>
                   <th>Chance of completing</th>
-                  {weak && <th className="lbl">Weakest part <ColumnTip about="Weakest part">The part behind most of the item&apos;s failures in this mission, and its share of them</ColumnTip></th>}
+                  {weak && <th className="lbl">Weakest part, its share <ColumnTip about="Weakest part, its share">The part whose failure is likeliest to stop the item completing, and its share of the chance of not completing</ColumnTip></th>}
                   <th className="lbl">Starting state</th>
                 </tr>
               </thead>
@@ -147,7 +151,7 @@ function BuiltItems({ detail, onAged = null }) {
                     <td>All {data.items.length} together</td>
                     <td>{pct(data.all_together.chance)}</td>
                     {weak && <td />}
-                    <td className="lbl wrap-anywhere">{togetherLabel(data.all_together)}</td>
+                    <td className={data.all_together.taken_as_new?.length ? "lbl wrap-anywhere" : "lbl nowrap"}>{togetherLabel(data.all_together)}</td>
                   </tr>
                 </tfoot>
               )}
@@ -241,7 +245,11 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
     if (!answersMode) return Promise.resolve();
     setAns((a) => ({ ...a, busy: true, error: null }));
     const body = { ...(from ? { from } : {}), ...(whatIf ? { what_if: whatIf } : {}) };
-    return missionAnswers(rbdId, missionId, Object.keys(body).length ? body : null).then((data) => setAns({ data, busy: false, error: null }),
+    return missionAnswers(rbdId, missionId, Object.keys(body).length ? body : null).then((data) => {
+      setAns({ data, busy: false, error: null });
+      // As saved, from today's ages: the list shows it until the day is out (missionFigures.js).
+      if (!Object.keys(body).length && data.setup?.from === "today" && !data.setup.no_ages) keepFigure(rbdId, missionId, { chance: data.chance?.value ?? null });
+    },
       (e) => setAns({ data: null, busy: false, error: e.message }));
   };
   useEffect(() => { load(); }, [rbdId, missionId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -482,7 +490,9 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
           <MissionAnswers answers={dirty || whatIfWaiting ? null : ans.data} busy={ans.busy} error={dirty ? null : ans.error} onOpenRbd={onOpenRbd}
                           waiting={whatIfWaiting && !dirty ? "starting" : "phases"}
                           onRefresh={readOnly ? null : refresh} refreshing={refreshing} builtCopies={detail.built_copies} quiet={itemsAged}
-                          position={position} onReadings={readOnly ? null : readingsIn} />
+                          position={position} onReadings={readOnly ? null : readingsIn}>
+            {!itemsAged && result && !calc.stale && <PartRisk result={result} name={title} />}
+          </MissionAnswers>
         )}
       </Section>
       <Section className="mission-sec" id="mission-setup-h" title="Set-up">
@@ -870,6 +880,7 @@ export function NewMissionPane({ position, taken = [], on = null, phone = false,
   const chosen = useRef(false); // the setup was changed by hand: the design's own start no longer sets it
   // What its phases would count besides time (landings, starts): a box each beside the length (#999).
   const [measures, setMeasures] = useState([]);
+  const [built, setBuilt] = useState([]); // a design's: the serials of the items that get this mission too
   const [counts, setCounts] = useState({});
   useEffect(() => {
     if (!full) return undefined;
@@ -877,6 +888,7 @@ export function NewMissionPane({ position, taken = [], on = null, phone = false,
     getMissionMeasures(position.id, runsOnBody(pick)).then((d) => {
       if (!live) return;
       setMeasures(d.measures || []);
+      setBuilt(d.built || []);
       if (d.as_today && !chosen.current) setSetup((s) => ({ ...s, from: "today" }));
     }, () => live && setMeasures([]));
     return () => { live = false; };
@@ -937,7 +949,7 @@ export function NewMissionPane({ position, taken = [], on = null, phone = false,
             // what's inside it, so one added with a part picked in the tree covers that part alone.
             <Field label="For" help={scopes && scopes.length > 1 && scopes[0].id !== position.id
               ? `Only ${position.name} and what's inside it. Pick ${scopes[0].name} to cover all of it.`
-              : `${position.name} and everything inside it.`}>
+              : [`${position.name} and everything inside it.`, builtToo(built)].filter(Boolean).join(" ")}>
               {scopes && scopes.length > 1 && onScope ? (
                 <Select value={position.id} disabled={busy} onChange={(e) => onScope(e.target.value)}>
                   {scopes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}

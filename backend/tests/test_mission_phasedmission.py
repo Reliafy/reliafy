@@ -94,6 +94,23 @@ def test_the_whats_new_fixture_before_and_after():
     assert duty["weakest"] == duty["drivers"][0]
 
 
+def test_every_blocks_share_of_the_whole_mission_not_completing():
+    """Three blocks in series over two phases, by hand: a block that never failed would leave the other
+    two, so its share is how much higher the mission's chance would be over its chance of not completing."""
+    rates = {"a": 0.001, "b": 0.002, "c": 0.004}
+    graph = {"nodes": _io() + [_node(k, label=f"Part {k}", model=_exp(r)) for k, r in rates.items()],
+             "edges": [_e(s, t) for s, t in (("input", "a"), ("a", "b"), ("b", "c"), ("c", "output"))],
+             "unit": "Hours", "phases": [{"name": "Out", "duration": 10}, {"name": "Back", "duration": 30}]}
+    got = rbd_phases.analyze_phases(graph, weakest=True)
+    done = e(-40 * sum(rates.values()))
+    assert got["reliability"] == pytest.approx(done)
+    want = {k: (e(-40 * (sum(rates.values()) - r)) - done) / (1 - done) for k, r in rates.items()}
+    assert [r["id"] for r in got["shares"]] == ["c", "b", "a"]
+    assert {r["id"]: r["share"] for r in got["shares"]} == pytest.approx(want)
+    assert got["shares"][0]["label"] == "Part c"
+    assert "shares" not in rbd_phases.analyze_phases(graph)
+
+
 def test_matches_repyability_called_directly():
     from repyability import BlockSetting, MissionPhase, NonRepairableRBD, PhasedMission
     import surpyval as surv

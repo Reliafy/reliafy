@@ -5,6 +5,7 @@ import {
   NEW_MISSION, changedPhases, isMissionRow, missionKey, missionParam, movePhase, phaseKey, withNewPhase, withoutPhase, MISSION_COLUMNS,
   MISSION_TREE_HEAD, rollupText as missionRollupText, newMissionLabel,
 } from "../../explorerMissions.js";
+import { dropFigure } from "../../missionFigures.js";
 import { createPositionMission, deleteMission, getMission, updateMission, calculateMission } from "../../api.js";
 import { saveErrorText } from "../../confirm.js";
 import { classFields } from "../../positionClass.js";
@@ -42,6 +43,7 @@ export function missionActions(scope) {
         return null;
       }
       await updateMission(rbd.id, mission.id, { phases, expected_updated_at: detail.rbd?.updated_at });
+      dropFigure(rbd.id, mission.id);
       // Worked out again, so the tree's figures follow the change (kept on the RBD for the lists).
       await calculateMission(rbd.id, mission.id).catch(() => null);
       say(done(phases));

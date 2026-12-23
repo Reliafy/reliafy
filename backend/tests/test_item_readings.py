@@ -256,6 +256,13 @@ def test_a_designs_meters_go_on_each_item_built_from_it(m):
     rebuilt(m)
 
 
+def test_a_design_says_which_items_a_mission_on_it_reaches(m):
+    design, tops = fleet(m, ("HT-02", "HT-01"))
+    assert item_readings.built_serials(m, design) == ["HT-01", "HT-02"]
+    assert item_readings.built_serials(m, part(m, design, "Engine")) == ["HT-01", "HT-02"]
+    assert item_readings.built_serials(m, tops["HT-01"]) == []  # an item, not a design
+
+
 def test_a_design_whose_items_have_meters_starts_its_missions_as_today(m):
     design, tops = fleet(m, ("HT-01",))
     engine = part(m, design, "Engine")

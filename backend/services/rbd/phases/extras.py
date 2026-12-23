@@ -19,6 +19,8 @@ MAX_WEAKEST_BLOCKS = 60
 
 #: How many blocks are named as driving each phase's failures.
 DRIVERS_SHOWN = 3
+#: How many blocks the whole mission's ``shares`` names.
+SHARES_SHOWN = 12
 
 
 def _route(mission) -> str:
@@ -228,7 +230,10 @@ def _add_weakest(out: dict, mission, graph: dict, built, labels, drivers=None,
     how much the mission's reliability would rise). ``drivers``: already worked out (a simulated
     mission's, from the same missions); else worked out exactly. Each phase gets its ``drivers``
     (the top few, {id, label, part, share}) and its ``weakest`` (the first). ``skip``: blocks not
-    ranked (those with a placeholder model: a guessed life is never named the weakest)."""
+    ranked (those with a placeholder model: a guessed life is never named the weakest).
+
+    The mission gets ``shares``: every block's part of its whole chance of not completing ({id, label,
+    share}, the largest first, up to ``SHARES_SHOWN``), its falls added up over the phases."""
     rows = out["phases"]
     if out["unreliability"] <= 0:
         return
@@ -259,6 +264,10 @@ def _add_weakest(out: dict, mission, graph: dict, built, labels, drivers=None,
         row["weakest"] = top[0] if top else None
         if top:
             row["drivers"] = top
+    whole = sorted(((sum(float(falls.get(r["name"], 0.0)) for r in rows), nid)
+                    for nid, falls in drivers.falls.items() if nid in keep), key=lambda pn: -pn[0])
+    out["shares"] = [{"id": nid, "label": labels.get(nid, nid), "share": part / out["unreliability"]}
+                     for part, nid in whole if part > 1e-15][:SHARES_SHOWN]
     if drivers.method != "exact":
         out["drivers_note"] = ("What drives each phase's failures comes from the same simulated missions, played "
                                "again with each block never failing.")

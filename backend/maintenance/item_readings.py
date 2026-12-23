@@ -138,6 +138,15 @@ def counted(m: Maintenance, position_id: str) -> bool:
                for pid in m._unit_map(t["id"]).values())
 
 
+def built_serials(m: Maintenance, position_id: str) -> list[str]:
+    """The serials (a name where one has none) of the items built from a position's design, in order: a
+    mission made on the design is worked out for each of them too. Empty where it's in no design."""
+    top = m._top_of(position_id)
+    if not top.get("design"):
+        return []
+    return sorted((m._built_serial(t) or t["name"] for t in m._built_tops(top["id"]) if not t.get("retired")), key=str.lower)
+
+
 def _in_order(m: Maintenance, top_id: str) -> list[tuple[dict, list[str]]]:
     """A tree's live positions, each with its path from the top, a position before what's inside it."""
     out: list[tuple[dict, list[str]]] = []
