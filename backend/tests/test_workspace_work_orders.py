@@ -17,7 +17,7 @@ from backend.maintenance import daily
 from backend.maintenance.service import PROJECTORS, Invalid, Maintenance, WorkManagementOff, work_management_on
 from backend.maintenance.store import GraphStore
 from backend.tests.maintenance_people import (
-    ENDED, LAPSED, M, MEMBER_FREE, MEMBER_PRO, OWNER, PRO, deployment, seed,
+    ENDED, LAPSED, M, MARK, MEMBER_FREE, MEMBER_PRO, OWNER, PRO, WORK, call, deployment, routes, seed,
 )
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -232,6 +232,45 @@ def test_search_and_home_leave_them_out(on):
     assert "work_order" not in kinds() and "position" in kinds()
     assert on["client"].get(f"{M}/overview", headers=on["as_"](PRO)).json()["open_work_orders"] == []
     assert on["client"].get("/api/home/summary", headers=on["as_"](PRO)).status_code == 200
+
+
+#: What a route's address does that isn't the work orders' but would change the walk under it.
+SWITCHES = {f"{M}/settings"}
+#: Where work already done stays in the record (closed work orders; the pages hide their panels), and the log.
+RECORD = (f"{M}/positions/{{position_id}}", f"{M}/tasks/{{task_id}}/explain", f"{M}/events")
+
+
+def test_every_route_with_work_orders_off(on):
+    """No page shows one, nothing raises or changes one, and a route that is theirs says why."""
+    from backend.routers.maintenance import _base
+
+    ids = seed(Maintenance(on["store"], PRO, PRO))
+    _set(on, PRO, None, False)
+    headers, c, store = on["as_"](PRO), on["client"], on["store"]
+    is_open, done = f"{MARK} fix the seal".encode(), WORK.encode()
+
+    def orders():
+        return store.nodes(PRO, "WorkOrder"), sum(
+            e["type"].startswith("work_order.") for e in store.events(PRO, 10_000))
+
+    before, theirs, wrong = orders(), 0, []
+    # The reads first: a change under the walk may take away what they'd show.
+    found = sorted(((r, method) for r in routes(on["app"]) for method in r.methods - {"HEAD"}
+                    if r.path not in SWITCHES), key=lambda x: x[1] != "GET")
+    for r, method in found:
+        got = call(c, method, r.path, ids, headers)
+        gated = _base._work_management_on in {d.call for d in r.dependant.dependencies}
+        theirs += gated
+        if got.status_code >= 500 or (gated and (got.status_code != 409 or "turned off" not in got.json()["detail"])):
+            wrong.append((method, r.path, got.status_code, got.text[:120]))
+        elif (is_open in got.content and r.path != f"{M}/events") or (
+                done in got.content and not r.path.startswith(RECORD)):
+            wrong.append((method, r.path, "shows one"))
+        if method != "GET" and orders() != before:
+            wrong.append((method, r.path, "changed one"))
+            before = orders()
+    assert not wrong, "\n".join(map(str, wrong))
+    assert theirs > 15
 
 
 # ---- the daily run ----------------------------------------------------------------------------------

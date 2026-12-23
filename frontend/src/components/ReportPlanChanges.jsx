@@ -17,6 +17,7 @@ import {
 import { workspaceToday } from "../workspaceDate.js";
 import DecisionModal from "./DecisionModal.jsx";
 import { RcmHowOftenFields } from "./RcmHowOften.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 import { useTaskChange } from "./TaskChange.jsx";
 import Panel from "./Panel.jsx";
 import Button from "./ui/Button.jsx";
@@ -43,8 +44,10 @@ export default function ReportPlanChanges({ report, editable, busy = false, onSa
   const [working, setWorking] = useState(null);
   const [failed, setFailed] = useState(null); // {id, text}
   const rows = planActions(report);
-  // The plan is for an account with maintenance; one with the tree and its reports alone reads them.
-  const can = editable && explorerCmms();
+  // The plan is for an account with maintenance; one with the tree and its reports alone, or whose plan
+  // ended, reads them.
+  const viewOnly = useViewOnly();
+  const can = editable && explorerCmms() && !viewOnly;
   if (!rows.length && !can) return null;
   const act = async (id, work, said) => {
     setWorking(id);

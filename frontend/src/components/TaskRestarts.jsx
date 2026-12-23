@@ -9,6 +9,7 @@ import Button from "./ui/Button.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import ListSearch from "./ListSearch.jsx";
 import LoadFailed from "./LoadFailed.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 import { Checkbox, Radio } from "./ui/Controls.jsx";
 import RestartDialog from "./RestartDialog.jsx";
 import { LEFT_OUT, LINK_KINDS, linkChoices, linksBody, linksForm, linksProblem, linksSentence } from "../restarts.js";
@@ -26,10 +27,11 @@ export default function TaskRestarts({ task, disabled = false, onChanged, onRest
   }, [task.id]);
   useEffect(() => { setData(null); load(); }, [load]);
   const live = !task.retired;
+  const off = !!useViewOnly() || disabled;
   return (
     <Section title="Restarts" className="ruled mt-sec"
              tip="A big job can make smaller ones count again: an overhaul restarts the inspection, so it isn't due a month later."
-             action={live && data ? { label: "Change…", quiet: true, disabled, onClick: () => setOpen("links"), ariaLabel: "Change what finishing it restarts" } : null}>
+             action={live && data ? { label: "Change…", quiet: true, disabled: off, onClick: () => setOpen("links"), ariaLabel: "Change what finishing it restarts" } : null}>
       {error ? <LoadFailed what="Couldn't load what it restarts." error={error} onRetry={load} />
         : !data ? <Loading label="Loading what it restarts…" />
           : (
@@ -38,7 +40,7 @@ export default function TaskRestarts({ task, disabled = false, onChanged, onRest
               {data.restart && <p className="m-0">{data.restart.words}.{data.restart.visits ? ` ${data.restart.visits.words}` : ""}</p>}
               {live && !task.on_event && !data.task.in_design && (
                 <div className="actions">
-                  <Button variant="secondary" size="sm" disabled={disabled} onClick={() => setOpen("restart")}>Restart…</Button>
+                  <Button variant="secondary" size="sm" disabled={off} onClick={() => setOpen("restart")}>Restart…</Button>
                 </div>
               )}
               {data.history.length > 0 && (

@@ -45,6 +45,7 @@ export function useMeasurementActions(scope) {
     if (id === "page" || id === "bands") openMeas(r.key);
     else if (id === "record") setMeasModal({ kind: "read", item: row.item });
     else if (id === "use") setMeasModal({ kind: "use", item: row.item });
+    else if (id === "meter") setMeasModal({ kind: "meter", item: row.item });
     else if (id === "limits") setMeasModal({ kind: "limits", item: row.item });
     else if (id === "move") setMeasModal({ kind: "move", item: row.item });
     else if (id === "retire") retireMeasurement(confirm, row, (text) => { say(text); meas.load(); });

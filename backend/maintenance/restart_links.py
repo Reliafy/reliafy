@@ -198,13 +198,14 @@ class RestartLinkOps:
         mark = task.get("restart")
         if not mark or task.get("retired"):
             return None
-        out = {"from": mark["from"], "reading": mark.get("reading"), "cause": mark.get("cause"),
+        cause = self._cause_shown(mark)
+        out = {"from": mark["from"], "reading": mark.get("reading"), "cause": cause,
                "reason": mark.get("reason", ""), "by": mark.get("by"),
                "words": f"Counted from {_day_words(mark['from'])}, restarted "
-                        f"{cause_words(mark.get('cause'), mark.get('reason', ''))}"}
+                        f"{cause_words(cause, mark.get('reason', ''))}"}
         done = task.get("last_done") or ""
-        if (mark.get("cause") or {}).get("kind") == "also_did":
-            out["words"] = f"Counted from {_day_words(mark['from'])}, done with {job_words(mark['cause'])}"
+        if (cause or {}).get("kind") == "also_did":
+            out["words"] = f"Counted from {_day_words(mark['from'])}, done with {job_words(cause) or 'other work'}"
         if not entry:
             return None if done > mark["from"] else out
         clock = self._own_clock(task, entry) if entry["active"] else None
@@ -214,6 +215,16 @@ class RestartLinkOps:
             out |= {"from": clock["from"], "words": f"Counted from {_day_words(clock['from'])}, when it was done "
                                                     "on a job of its own"}
         return {**out, "visits": self._visits_view(clock, entry)}
+
+    def _cause_shown(self, entry: dict) -> dict | None:
+        """What a restart, or a job that did a task as well, came from, as the workspace shows it: with no
+        work order in it while they're turned off."""
+        from backend.maintenance.core.errors import work_management_on
+
+        cause = entry.get("cause")
+        if not cause or work_management_on(self):
+            return cause
+        return {k: v for k, v in cause.items() if k not in ("work_order_id", "number", "title")}
 
     def _visits_view(self, clock: dict, entry: dict) -> dict:
         """How a restarted packaged task goes on its package's visits, with it in words."""
@@ -378,14 +389,15 @@ class RestartLinkOps:
         marks = node.get("restarts") or []
         unit = self._counts_in(node) if any(x.get("reading") is not None for x in marks) else ""
         rows = [{"kind": "restarted", "on": x["from"], "recorded": x.get("on"), "reason": x.get("reason", ""),
-                 "cause": x.get("cause"), "by": x.get("by"),
+                 "cause": self._cause_shown(x), "by": x.get("by"),
                  "words": f"Restarted {_day_words(x['from'])}"
                           + (f" from {x['reading']:,.10g}{unit}" if x.get("reading") is not None else "")
                           + (f" at step {x['step']}" if int(x.get("step") or 1) > 1 else "")
-                          + f" {cause_words(x.get('cause'), x.get('reason', ''))}"}
+                          + f" {cause_words(self._cause_shown(x), x.get('reason', ''))}"}
                 for x in marks]
-        rows += [{"kind": "done", "on": x["on"], "recorded": x["on"], "reason": "", "cause": x.get("cause"),
-                  "by": x.get("by"), "words": f"Done {_day_words(x['on'])} with {job_words(x.get('cause') or {})}"}
+        rows += [{"kind": "done", "on": x["on"], "recorded": x["on"], "reason": "", "cause": self._cause_shown(x),
+                  "by": x.get("by"),
+                  "words": f"Done {_day_words(x['on'])} with {job_words(self._cause_shown(x) or {}) or 'other work'}"}
                  for x in node.get("credits") or []]
         return sorted(rows, key=lambda r: (r["on"], r["recorded"] or ""), reverse=True)
 

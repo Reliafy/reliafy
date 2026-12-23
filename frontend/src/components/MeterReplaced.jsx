@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { correctMeterReplaced, recordMeterReplaced, undoMeterReplaced } from "../api.js";
 import { today } from "./MaintenanceParts.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 import Panel from "./Panel.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import Field from "./ui/Field.jsx";
@@ -69,6 +70,7 @@ function UndoDialog({ point, onClose, onDone }) {
 // side, the newest first. Nothing when it's still on its first.
 export function MeterHistory({ point, onChanged }) {
   const [open, setOpen] = useState(null); // {correct: row} | {undo: true}
+  const viewOnly = useViewOnly();
   const rows = point.meter?.replaced || [];
   if (!rows.length) return null;
   const done = (p) => { setOpen(null); onChanged(p); };
@@ -79,7 +81,7 @@ export function MeterHistory({ point, onChanged }) {
         {rows.map((r, i) => (
           <li key={r.id}>
             {replacedWords(r, point.unit)}{r.note ? ` ${r.note}` : ""}
-            {!point.retired && (
+            {!viewOnly && !point.retired && (
               <span className="cluster inline-flex gap-3">
                 {" "}<Button variant="link" size="sm" onClick={() => setOpen({ correct: r })}>Correct…</Button>
                 {i === 0 && <Button variant="link" size="sm" onClick={() => setOpen({ undo: true })}>Undo…</Button>}

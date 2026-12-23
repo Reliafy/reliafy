@@ -131,7 +131,7 @@ export default function MaintenancePosition() {
         menu={treeOnly ? null : (
           <>
             <button className="ovm-item" onClick={() => setModal("edit")}>Edit position</button>
-            {!p.in_design && <button className="ovm-item" onClick={() => setModal("restart")}>Restart everything here…</button>}
+            {!viewOnly && !p.in_design && <button className="ovm-item" onClick={() => setModal("restart")}>Restart everything here…</button>}
             <button className="ovm-item danger" onClick={async () => {
               // Gone from the tree with everything inside it: the Explorer shows the toast with Undo.
               const done = await deleteTree({ kind: "position", id: p.id, name: p.name });

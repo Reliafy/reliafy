@@ -2,6 +2,7 @@ import { useState } from "react";
 import { acceptTaskLimit, removePackageTask, updatePackage } from "../api.js";
 import { acceptedText, askTitle, limitRows, nothingToSay, oftenBody, oftenTitle } from "../packageLimits.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 import Button from "./ui/Button.jsx";
 import Callout, { InlineError } from "./ui/Callout.jsx";
 import { TextArea } from "./ui/Controls.jsx";
@@ -17,10 +18,12 @@ import "./PackageLimits.css";
 //
 // One component, three places: the package's page, the Explorer's package pane, and a task's own
 // panel (`tasks` is that one task, and `own` leaves its name out). `pkg` is {id, name}; `live`
-// false (a retired package) shows no choices. `onChanged(pkg, said)`: the package as saved, and
+// false (a retired package) shows no choices, nor does it to someone who may only read. `onChanged(pkg, said)`: the package as saved, and
 // the words for what was done.
 export default function PackageLimits({ pkg, tasks, live = true, own = false, onChanged }) {
   const confirm = useConfirm();
+  const viewOnly = useViewOnly();
+  const can = live && !viewOnly;
   const [accepting, setAccepting] = useState(null); // the task being accepted
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(null);
@@ -53,7 +56,7 @@ export default function PackageLimits({ pkg, tasks, live = true, own = false, on
               <li key={t.task_id}>
                 <p className="m-0">{name(t)}{t.own_limit.text}.</p>
                 <p className="m-0">{t.own_limit.why}</p>
-                {live && (
+                {can && (
                   <div className="cluster mt-2">
                     <Button variant="secondary" size="sm" disabled={busy} onClick={() => takeOut(t)}
                             aria-label={`Take ${t.name} out of ${pkg.name}`}>Take it out…</Button>
@@ -72,7 +75,7 @@ export default function PackageLimits({ pkg, tasks, live = true, own = false, on
             {rows.often.map((t) => (
               <li key={t.task_id}>
                 <p className="m-0">{name(t)}{t.visited_often.text}.</p>
-                {live && (
+                {can && (
                   <Button variant="secondary" size="sm" className="mt-2" disabled={busy}
                           aria-label={`Do ${t.name} ${t.visited_often.offer}`}
                           onClick={() => send(() => updatePackage(pkg.id, oftenBody(t)), `${t.name} is done ${t.visited_often.offer} now.`)}>
@@ -90,7 +93,7 @@ export default function PackageLimits({ pkg, tasks, live = true, own = false, on
       {rows.accepted.map((t) => (
         <p key={t.task_id} className="text-muted sm m-0">
           {name(t)}{t.own_limit.text}. {acceptedText(t.own_limit)}.{" "}
-          {live && (
+          {can && (
             <button type="button" className="link" disabled={busy} aria-label={`Take back the acceptance of ${t.name}`}
                     onClick={() => send(() => acceptTaskLimit(pkg.id, t.task_id, { accept: false }), `${t.name}: no longer accepted.`)}>
               Take this back

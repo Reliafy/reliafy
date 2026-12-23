@@ -14,6 +14,7 @@ from backend.maintenance import runtime as maintenance_runtime
 M = "/api/maintenance"
 #: Everything seeded in a workspace carries its mark, so an answer that shows any of it says whose it is.
 MARK = "Zanzibar"
+WORK = f"{MARK} job of work"  # the closed work orders
 
 FREE, PRO, ENDED = "u-free", "u-pro", "u-ended"  # ENDED: had Pro, with work in the workspace
 OWNER, LAPSED = "u-owner", "u-lapsed"  # own team t-live, whose Pro is current, and t-frozen, whose isn't
@@ -78,6 +79,13 @@ def params(path: str) -> list[str]:
     return re.findall(r"\{(\w+)[^}]*\}", path)
 
 
+def call(client, method: str, path: str, ids: dict, headers: dict, **kw):
+    """One route asked with the ids of what was seeded in its path, and an empty body for a change."""
+    for name in params(path):
+        path = path.replace("{" + name + "}", str(ids.get(name, "nope")))
+    return client.request(method, path, headers=headers, **({} if method in ("GET", "HEAD") else {"json": {}}), **kw)
+
+
 def seed(m) -> dict:
     """One of nearly every record, each named with MARK: what the paths and the tools take, by name."""
     from backend.maintenance.captures import Captures  # noqa: F401 - field reports are seeded over the API
@@ -117,6 +125,18 @@ def seed(m) -> dict:
     document = m.add_document("https://example.org/zanzibar.pdf", f"{MARK} manual", "manual", pump)["id"]
     product = m.create_product(f"{MARK} skid")["id"]
     channel = m.add_signal_channel(pump, None, f"{MARK} accelerometer", "g")["id"]
+    # What the work of Dec 2026 added: a finding with no repair job yet, a restart by a job, a counter with a
+    # new meter, a mapping for sheets.
+    inspect = m.create_task(pump, f"{MARK} inspection", 6, "months", last_done="2025-07-01")["id"]
+    m.set_restart_links(inspect, [{"kind": "task", "id": task}])
+    seen = m.open_work_order(pump, WORK, task_id=inspect, type="preventive")["id"]
+    m.close_work_order(seen, [{"kind": "inspect", "finding": "ok", "notes": f"{MARK} looked"}])
+    found = m.open_work_order(pump, WORK)["id"]
+    m.close_work_order(found, [{"kind": "inspect", "finding": "degraded", "notes": f"{MARK} weeping"}])
+    hours = m.add_point(motor, f"{MARK} hours", "counter", "hours")["id"]
+    m.record_reading(hours, 900, "2026-01-01")
+    m.replace_meter(hours, 0, 950, "2026-01-15")
+    profile = m.save_import_profile(f"{MARK} mapping", "work_orders", {"title": f"{MARK} text"})["id"]
     return {"location_id": site, "position_id": pump, "item_id": item, "manufacturer_id": maker, "class_id": klass,
             "item_class_id": klass, "part_id": part, "child_id": child, "listing_id": listing,
             "function_id": function, "standard_id": standard, "ff_id": failure, "functional_failure_id": failure,
@@ -124,6 +144,6 @@ def seed(m) -> dict:
             "work_order_id": order, "package_id": package, "point_id": point, "reading_id": reading,
             "report_id": report, "action_id": action, "group_id": group, "interface_id": interface,
             "condition_id": condition, "document_id": document, "product_id": product, "channel_id": channel,
-            "fitment_id": m.current_fitment(pump)["id"], "node_id": pump, "target_id": pump, "root_id": plant,
+            "profile_id": profile, "fitment_id": m.current_fitment(pump)["id"], "node_id": pump, "target_id": pump, "root_id": plant,
             "within": plant, "of": plant, "cause_id": mode, "kind": "position", "id": pump, "about_id": pump,
             "other_part_id": child, "parent_id": plant, "position_ids": pump}

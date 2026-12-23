@@ -17,8 +17,8 @@ from backend.maintenance.access import (
 from backend.maintenance.service import Maintenance
 from backend.services.access import FROZEN_MSG, MEMBER_PRO_MSG, get_access
 from backend.tests.maintenance_people import (
-    ENDED, FREE, LAPSED, LISTED, M, MARK, MEMBER_FREE, MEMBER_PRO, OPERATOR, OWNER, PRO, deployment, params, routes, seed,
-    user_of,
+    ENDED, FREE, LAPSED, LISTED, M, MARK, MEMBER_FREE, MEMBER_PRO, OPERATOR, OWNER, PRO, call, deployment, params, routes,
+    seed, user_of,
 )
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -357,12 +357,6 @@ def test_only_keeping_and_deleting_a_field_report_ask_about_that(on):
         ("POST", f"{M}/captures/{{capture_id}}/keep"), ("DELETE", f"{M}/captures/{{capture_id}}")}
 
 
-def _call(client, method, path, ids, headers):
-    for name in params(path):
-        path = path.replace("{" + name + "}", str(ids.get(name, "nope")))
-    return client.request(method, path, headers=headers, **({} if method in ("GET", "HEAD") else {"json": {}}))
-
-
 # Who, where, and what each gate answers them: None (let in), or (status, code).
 CLOSED = (402, "pro_required")
 VIEW = (402, "member_pro_required")
@@ -402,7 +396,7 @@ def _walk(d, uid, team, expected):
     count = d["store"].event_count(org) if uid else 0
     wrong = []
     for method, path, gate in _routes_by_gate(d["app"]):
-        got = _call(d["client"], method, path, ids, headers)
+        got = call(d["client"], method, path, ids, headers)
         want = expected.get(gate)
         body = got.json() if got.headers.get("content-type", "").startswith("application/json") else {}
         code = body.get("code") if isinstance(body, dict) else None
