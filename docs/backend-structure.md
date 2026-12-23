@@ -89,6 +89,8 @@ that replace that name stay as they are.
 | `backend/services/renewal_counts.py` | How many times a part fails in a window from now, replaced each time (`count_pmf`), and a fleet's total (`together`): the exact count a stock level reads off. |
 | `backend/services/time_zones.py` | A workspace's time zone and its "today". |
 | `backend/services/excel.py` | Reading uploaded workbooks and CSV files as plain tables. |
+| `backend/services/table_files.py` | Writing large tables a row at a time: `XlsxWriter`, `write_csv`. |
+| `backend/services/outbound.py` | Sending to an address someone typed in: `check`, `post`, and what counts as a public host (`public_ip`). |
 | `backend/services/text_tables.py` | A text table's first steps: `as_text` (bytes to text), `delimiter_of`. |
 | `backend/maintenance/access.py` | Who may use Maintenance: `access_of(ctx)` (or a person and a workspace), and `active(db, org)` for work nobody asked for, as the daily run's. Every way in asks it. |
 | `backend/maintenance/workspace_settings.py` | What a workspace chooses for all of Maintenance (work orders on or off). Ask `work_management_on(m)`, never without the workspace where there is one. |

@@ -27,9 +27,9 @@ GRAPH_TOOL_NAMES: list[str] = []
 #: work_orders.* and measurements.meter_replaced: topic run).
 GUIDE_ONLY = frozenset({"products.changes", "products.apply", "products.undo", "products.revise",
                         "products.follow_design", "packages.set_overlap", "packages.accept_limit",
-                        "get.package_strategy",
-                        "get.task_impact", "tasks.settle", "tasks.set_restarts", "tasks.restart",
+                        "get.package_strategy", "get.task_impact", "tasks.settle", "tasks.set_restarts", "tasks.restart",
                         "work_orders.close_preview", "measurements.meter_replaced", "workspace.work_orders",
+                        "list.webhooks",
                         # Mappings for sheets from other systems (Dec 2026): guide topic import names them.
                         "list.import_profiles", "workspace.save_import_profile", "workspace.remove_import_profile",
                         # topic failures

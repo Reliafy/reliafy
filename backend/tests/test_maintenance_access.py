@@ -304,6 +304,7 @@ OTHER_GATES = {
     f"{M}/graph/query": "graph_query_allowed, 404 for everyone else (test_graph_query.py)",
     f"{M}/graph/schema": "as above",
     f"{M}/graph/design": "as above",
+    "/internal/maintenance/export/run": "the job queue's own signed call (test_maintenance_export_all.py)",
 }
 PUBLIC = ("/photos/up/", f"{M}/document-links/")  # the link's token is the credential
 API = ("/api/v1/maintenance/", "/api/ingest/maintenance/")  # a token or a signed-in phone: see below
@@ -315,14 +316,19 @@ READS = {
     f"{M}/positions/{{position_id}}/bayes", f"{M}/positions/{{position_id}}/prediction",
     f"{M}/positions/{{position_id}}/fit-preview",
     f"{M}/tasks/{{task_id}}/impact", f"{M}/plan/impact",  # what a change would touch, worked out on a copy
+    f"{M}/export",  # has a file made of what they can read
     f"{M}/settings",  # the reader's own daily email; the workspace's own choices are checked inside
 }
 
 
 def _routes_by_gate(app):
+    from backend.routers import maintenance_exports, webhooks
     from backend.routers.maintenance import _base
 
-    gates = {_base.maintenance: "read", _base.maintenance_write: "write", _base.tree_maintenance: "tree",
+    # Webhooks: whoever runs the workspace changes them, on Pro, and may always delete one.
+    gates = {webhooks.reader: "read", webhooks.owner: "webhook_delete", webhooks.manager: "webhooks",
+             maintenance_exports.exporter: "tree",
+             _base.maintenance: "read", _base.maintenance_write: "write", _base.tree_maintenance: "tree",
              _base.tree_maintenance_write: "tree_write", _base.maintenance_keep_reports: "keep_reports"}
     out = []
     for r in routes(app):
@@ -340,9 +346,9 @@ def _routes_by_gate(app):
 def test_every_route_that_changes_something_asks_who_may_change_it(on):
     for method, path, gate in _routes_by_gate(on["app"]):
         if method in ("GET", "HEAD"):
-            assert gate in ("read", "tree"), f"{path} reads"
+            assert gate in ("read", "tree") or path.endswith("/deliveries"), f"{path} reads"
         elif path not in READS:
-            assert gate in ("write", "tree_write", "keep_reports"), f"{method} {path} changes the workspace"
+            assert gate in ("write", "tree_write", "keep_reports", "webhooks", "webhook_delete"), f"{method} {path} changes the workspace"
 
 
 def test_only_keeping_and_deleting_a_field_report_ask_about_that(on):
@@ -362,19 +368,22 @@ CLOSED = (402, "pro_required")
 VIEW = (402, "member_pro_required")
 FROZEN = (402, "team_frozen")
 ENDS = (402, "maintenance_ended")
+GATES = ("read", "write", "keep_reports", "tree", "tree_write", "webhooks", "webhook_delete")
+OWNERS = dict.fromkeys(("webhooks", "webhook_delete"), (403, None))  # a member can't change a team's webhooks
 WALK_ON = [
-    (None, None, {"read": (401, None), "write": (401, None), "keep_reports": (401, None), "tree": (401, None),
-                  "tree_write": (401, None)}),
-    (FREE, None, {"read": CLOSED, "write": CLOSED, "keep_reports": CLOSED}),
-    (ENDED, None, {"write": ENDS}),
+    (None, None, dict.fromkeys(GATES, (401, None))),
+    (FREE, None, dict.fromkeys(("read", "write", "keep_reports", "webhooks", "webhook_delete"), CLOSED)),
+    (ENDED, None, {"write": ENDS, "webhooks": CLOSED}),
     (PRO, None, {}),
     (OPERATOR, None, {}),
-    (MEMBER_PRO, "t-live", {}),
-    (MEMBER_FREE, "t-live", {"write": VIEW, "keep_reports": VIEW, "tree_write": VIEW}),
-    (MEMBER_PRO, "t-frozen", {"write": FROZEN, "keep_reports": FROZEN, "tree_write": FROZEN}),
+    (OWNER, "t-live", {}),
+    (MEMBER_PRO, "t-live", OWNERS),
+    (MEMBER_FREE, "t-live", {"write": VIEW, "keep_reports": VIEW, "tree_write": VIEW, **OWNERS}),
+    (MEMBER_PRO, "t-frozen", {"write": FROZEN, "keep_reports": FROZEN, "tree_write": FROZEN, **OWNERS}),
+    (LAPSED, "t-frozen", {"write": FROZEN, "keep_reports": FROZEN, "tree_write": FROZEN, "webhooks": FROZEN}),
 ]
 NOT_THERE = (404, None)
-SHUT = {"read": NOT_THERE, "write": NOT_THERE, "keep_reports": NOT_THERE}
+SHUT = dict.fromkeys(("read", "write", "keep_reports", "webhooks", "webhook_delete"), NOT_THERE)
 WALK_OFF = [
     (None, None, WALK_ON[0][2]),
     (FREE, None, SHUT),
@@ -382,7 +391,7 @@ WALK_OFF = [
     (MEMBER_PRO, "t-live", SHUT),
     (MEMBER_FREE, "t-live", SHUT | {"tree_write": VIEW}),
     (OPERATOR, None, {}),
-    (LISTED, None, {}),
+    (LISTED, None, {"webhooks": CLOSED}),
 ]
 
 
