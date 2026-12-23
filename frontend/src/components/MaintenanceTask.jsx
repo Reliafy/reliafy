@@ -19,6 +19,7 @@ import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
 import TaskSchedule from "./TaskSchedule.jsx";
 import { useRoles } from "../RolesProvider.jsx";
+import RateBoxes from "./RateBoxes.jsx";
 import TaskExtras from "./TaskExtras.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { formFromTask, howOftenProblem, newTaskHow, previewFor, seasonProblem, taskAnchor, taskBody, taskUnitChoices, takesFirstDue, lastDoneChange } from "../howOften.js";
@@ -115,22 +116,6 @@ function onReplaceOptions(task) {
     { value: "restart", label: "Restart" },
     { value: "keep", label: "Keep" },
   ];
-}
-
-// The trades this task's labour uses with no rate yet: a box each, saved with the task.
-function RateBoxes({ trades, rates, onRates, disabled }) {
-  if (!trades.length) return null;
-  return (
-    <div className="mt-rates stack" role="group" aria-label="Trade rates">
-      <p className="field-help">No rate yet for {trades.join(", ")}: an hourly rate prices that trade on every task.</p>
-      {trades.map((t) => (
-        <Field key={t} label={`${t} (${workspaceCurrency()} an hour)`} className="mt-rate">
-          <TextInput type="number" min="0" step="any" inputMode="decimal" value={rates[t] ?? ""} disabled={disabled}
-                     aria-label={`Hourly rate for ${t}`} onChange={(e) => onRates({ ...rates, [t]: e.target.value })} />
-        </Field>
-      ))}
-    </div>
-  );
 }
 
 // When a saved task is next due, the same as its Next due cell in the table (Derryn, 23 Nov 2026:

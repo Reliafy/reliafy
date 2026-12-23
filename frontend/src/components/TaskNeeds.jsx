@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { listMaintenanceParts } from "../api.js";
-import { cleanSection, modeLine, num, sectionDraft } from "../lsaTab.js";
+import { cleanSection, modeLine, money, num, partStart, sectionDraft } from "../lsaTab.js";
+import { NewPartModal } from "./PartForms.jsx";
 import { workspaceCurrency } from "../money.js";
 import { Link, useLocation } from "react-router-dom";
 import { explorerHere } from "../products.js";
@@ -69,13 +70,14 @@ export function needsTotals(r) {
 // What else a task needs (Derryn, 23 Nov 2026: one more fold-out, "Tools and method", beside its
 // Labour and Parts): the failure modes it serves, its tools and instruments, consumables, access and
 // downtime, method and instructions. No Save of its own (useNeeds; the panel's Save sends it).
-export default function NeedsBody({ data, needs, disabled = false }) {
+// `inRcm`: the RCM tab's panel, which says what it serves and holds its instructions itself.
+export default function NeedsBody({ data, needs, disabled = false, inRcm = false }) {
   const location = useLocation();
   const { draft, instructions, setInstructions, set } = needs;
   const t = data.task;
   return (
     <div className="lsa-task">
-      {data.modes.length > 0 ? (
+      {inRcm ? null : data.modes.length > 0 ? (
         <div className="lsa-modes">
           <span className="text-muted sm">Serves:</span>
           {/* Each a link to the task's row under that failure mode on the RCM tab. */}
@@ -136,13 +138,15 @@ export default function NeedsBody({ data, needs, disabled = false }) {
         </div>
       </Section>
 
-      <Section title="Method and instructions" headingLevel={4} className="mt-needs-sub">
+      <Section title={inRcm ? "Method" : "Method and instructions"} headingLevel={4} className="mt-needs-sub">
         <Field label="Method" optional help="How it's done, in a line: “On site with a test kit”, “Sent to the workshop”.">
           <TextInput value={draft.method} maxLength={500} disabled={disabled} onChange={(e) => set("method", e.target.value)} />
         </Field>
-        <Field label="Instructions" optional help="The steps, as they go on its work orders.">
-          <TextArea rows={4} maxLength={4000} value={instructions} disabled={disabled} onChange={(e) => setInstructions(e.target.value)} />
-        </Field>
+        {!inRcm && (
+          <Field label="Instructions" optional help="The steps, as they go on its work orders.">
+            <TextArea rows={4} maxLength={4000} value={instructions} disabled={disabled} onChange={(e) => setInstructions(e.target.value)} />
+          </Field>
+        )}
       </Section>
     </div>
   );
@@ -180,8 +184,12 @@ export function SparesRows({ data, needs, disabled = false }) {
     setParts([]);
     listMaintenanceParts().then((d) => setParts(d.parts || [])).catch(() => setParts([]));
   };
+  // A spare typed by name has no price: its price is a part's, so it's made one here (the line's index).
+  const [pricing, setPricing] = useState(null);
   const register = [...(data.parts || []), ...((parts || []).filter((p) => !(data.parts || []).some((q) => q.id === p.id)))];
   const partLabel = (p) => `${p.part_number} ${p.name}`;
+  const priceOf = (x) => [...register.map((p) => ({ part_id: p.id, unit_cost: p.unit_cost })), ...(data.task.resources?.spares || [])]
+    .find((p) => p.part_id === x.part_id && p.unit_cost != null)?.unit_cost ?? null;
   return (
     <>
       <Rows label="Spare lines" rows={draft.spares} onRows={(v) => set("spares", v)} blank={{ part_id: "", name: "", qty: "1", part_number: "" }} addLabel="+ Add a spare"
@@ -194,9 +202,20 @@ export function SparesRows({ data, needs, disabled = false }) {
                          patch(hit ? { part_id: hit.id, name: hit.name, part_number: hit.part_number } : { part_id: "", name: e.target.value, part_number: "" });
                        }} /></Cell>
                 <Cell label="Quantity" className="lsa-num"><TextInput type="number" min="0" step="any" inputMode="decimal" aria-label={`Quantity, line ${i + 1}`} value={x.qty} disabled={disabled} onChange={(e) => patch({ qty: e.target.value })} /></Cell>
-                {x.part_id ? <span className="text-muted sm">from the register</span> : null}
+                {x.part_id ? <span className="text-muted sm">{priceOf(x) != null ? `${money(priceOf(x))} each` : "a part with no price yet"}</span>
+                  : x.name.trim() && !disabled ? (
+                    <button type="button" className="link" aria-label={`Give ${x.name.trim()} a price…`} onClick={() => setPricing(i)}>No price · Give it one…</button>
+                  ) : null}
               </>
             )} />
+      {pricing != null && draft.spares[pricing] && (
+        <NewPartModal start={partStart(draft.spares[pricing].name)} onClose={() => setPricing(null)}
+                      onDone={(part) => {
+                        setParts((p) => [...(p || []), part]);
+                        set("spares", draft.spares.map((x, j) => (j === pricing ? { ...x, part_id: part.id, name: part.name, part_number: part.part_number } : x)));
+                        setPricing(null);
+                      }} />
+      )}
       <datalist id="lsa-parts">{register.map((p) => <option key={p.id} value={partLabel(p)} />)}</datalist>
     </>
   );

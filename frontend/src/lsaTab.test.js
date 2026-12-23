@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  TASK_COLUMNS, lsaColumns, cadenceFor, cadenceWords, cantJoin, cellText, daysLate, freeTasks, kindText, lateText, nextSort, nextVisit, ordinal, packageScope, parseSort, searchTasks, sortParam, sortTasks, tickAll, tickState, proposalBatch, proposalProblem, proposalRows, renameRow, toggleRow, visitRuleText, nthVisitsText, annualLsa, annualText, cleanSection, labourYear, labourYearText, countTitle, lsaCsv, lsaRollup, rollupLines, sectionDraft,
+  TASK_COLUMNS, lsaColumns, cadenceFor, cadenceWords, cantJoin, cellText, daysLate, freeTasks, kindText, lateText, nextSort, nextVisit, ordinal, packageScope, parseSort, searchTasks, sortParam, sortTasks, tickAll, tickState, proposalBatch, proposalProblem, proposalRows, renameRow, toggleRow, visitRuleText, nthVisitsText, annualLsa, annualText, cleanSection, labourYear, labourYearText, countTitle, lsaCsv, lsaRollup, rollupLines, sectionDraft, partStart,
 } from "./lsaTab.js";
 
 const pkg = (over) => ({ id: "x", name: "X", status: "active", parent: null, task_count: 0, cadence: { text: "every Saturday" }, ...over });
@@ -336,4 +336,10 @@ test("labour typed on a new task becomes its LSA labour", () => {
   assert.deepEqual(typedLabour(3.5), [{ trade: "", people: 1, hours: 3.5 }]);
   assert.equal(typedLabour(""), null);
   assert.equal(typedLabour("0"), null);
+});
+
+test("a spare typed on a task starts a new part: its code as the part number, or its name", () => {
+  assert.deepEqual(partStart(" Diaphragm kit DK-40 "), { part_number: "DK-40", name: "Diaphragm kit DK-40" });
+  assert.deepEqual(partStart("O-ring 40 mm"), { part_number: "O-ring 40 mm", name: "O-ring 40 mm" });
+  assert.deepEqual(partStart(""), { part_number: "", name: "" });
 });

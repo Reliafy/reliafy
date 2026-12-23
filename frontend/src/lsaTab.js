@@ -743,6 +743,12 @@ export function sectionDraft(kind, resources = {}) {
   return "";
 }
 
+// A spare typed on a task, as a new part's fields: the code in it ("DK-40") as the part number.
+export function partStart(name) {
+  const text = String(name || "").trim();
+  return { part_number: text.split(/\s+/).find((w) => /\d/.test(w) && /[a-z]/i.test(w)) || text, name: text };
+}
+
 // A task with where it is, so six "Check the motor" tasks can be told apart:
 // "Check the motor (Pump 3 › Drive motor)".
 export function taskOnText(t) {

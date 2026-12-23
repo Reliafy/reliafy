@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { portalHost } from "../fullScreen.js";
 import useAutoGrow from "./ui/useAutoGrow.js";
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 import RcmStatusBadge from "./RcmStatusBadge.jsx";
 import { PlusIcon } from "./icons.jsx";
 import Chip from "./ui/Chip.jsx";
@@ -27,12 +27,8 @@ import { COMPARATORS, COMPARATOR_LABEL, addedFailureText, limitReads, limitWords
 import RcmModeTasks, { IntervalBasis, RcmTaskSections, StepLabel, removeTaskFromMode } from "./RcmModeTasks.jsx";
 import ModeResponseLinks from "./ModeResponseLinks.jsx";
 import { foundNote } from "../failureCosts.js";
-import TaskExtras from "./TaskExtras.jsx";
-import { costWords, labourWords, partWords } from "../taskExtras.js";
+import RcmTaskNeeds from "./RcmTaskNeeds.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
-import { getTaskLsa } from "../api.js";
-import { explorerHere } from "../products.js";
-import { costWhere, money } from "../lsaTab.js";
 import FormModal from "./ui/FormModal.jsx";
 import EvidencePicker from "./EvidencePicker.jsx";
 import { evidenceBody } from "../evidenceCandidates.js";
@@ -54,7 +50,6 @@ import Panel, { PanelFooter } from "./Panel.jsx";
 import { panelMode } from "./panel.js";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import { formatCount } from "../format.js";
-import Loading from "./ui/Loading.jsx";
 import Breadcrumbs from "./ui/Breadcrumbs.jsx";
 import { RowMore } from "./LibRows.jsx";
 
@@ -473,7 +468,7 @@ const toneOf = (text) => (/to decide|to review|not analysed|no functional failur
 export function Details({
   r, display, whole = display, readOnly, onCommit, onAdd, onDelete, onClose, onSelect, phone, headingRef, ops, links,
   expanded = false, onExpand = null, onCollapse = null, addStart = null, onSaid = null, onMove = null, fmea = null,
-  options = null, workings = [],
+  options = null, workings = [], dirtyRef = null,
 }) {
   const level = LEVEL_OF[r.type];
   // With the asset tree alone (explorerTabs.js), the FME(C)A tab's rows are the FME(C)A's: no
@@ -872,7 +867,8 @@ export function Details({
             </div>
           </section>
         )}
-        {isTask && <TaskLogistics taskId={r.ref.task_id} positionId={r.ref.task?.position_id || r.ref.position_id} />}
+        {isTask && <RcmTaskNeeds key={r.ref.task_id} taskId={r.ref.task_id} positionId={r.ref.task?.position_id || r.ref.position_id}
+                                 ops={ops} readOnly={readOnly} onSaid={said} dirtyRef={dirtyRef} />}
         {/* 3. The quieter things, last. */}
         {/* Which standard a failure breaches is where it sits in the tree (moved by drag or Move
             to…); said here only when the way up doesn't show it (a pinned branch, say). */}
@@ -1237,61 +1233,5 @@ function EvidenceDialog({ r, at = null, options, workings, ops, onClose, onDone 
       <EvidencePicker expectedType={expected} analysisKind={analysisKind} value={value} onChange={setValue} workings={workings}
                       positionId={r.ref.position_id || null} modeId={r.ref.id || null} />
     </FormModal>
-  );
-}
-
-// A task's cost and what it needs, in its details (Derryn, 23 Nov 2026: "Logistics and Cost must
-// also be in the Maintenance task panel: the same data and the same component"): its Cost, Labour
-// and Parts as the Maintenance tab's task panel has them (TaskExtras), read here, each with the way
-// to change it there (?msec=), then the rest of what it needs in a line.
-function TaskLogistics({ taskId, positionId }) {
-  // On a product's page the link stays there (its design's LSA); elsewhere the Explorer's.
-  const location = useLocation();
-  const [state, setState] = useState({ id: null, data: null, error: null });
-  const [open, setOpen] = useState({});
-  useEffect(() => {
-    let on = true;
-    getTaskLsa(taskId).then((data) => { if (on) setState({ id: taskId, data, error: null }); },
-      (e) => { if (on) setState({ id: taskId, data: null, error: e.message || "It didn't load." }); });
-    return () => { on = false; };
-  }, [taskId]);
-  const here = state.id === taskId;
-  const task = here ? state.data?.task || null : null;
-  const res = task?.resources || {};
-  const go = (section) => explorerHere(location.pathname, location.search, { sel: positionId, tab: "maintenance", mtask: taskId,
-    ...(section === "needs" ? { needs: "1" } : section ? { msec: section } : {}) });
-  const change = (section, words) => <Link className="rim-quietgo" to={go(section)}>{words} in Maintenance ›</Link>;
-  const lsaCost = task?.cost?.lsa?.amount;
-  const costSum = costWords(task?.cost?.typed) || (lsaCost != null ? `${money(lsaCost)} each time, from its LSA` : "");
-  const method = String(res.method || "").split("\n").map((l) => l.trim()).find(Boolean) || "";
-  const tools = (res.tools || []).length;
-  const rest = [tools ? n(tools, "tool") : null, (res.consumables || []).length ? n(res.consumables.length, "consumable") : null,
-    method ? `Method: ${method}` : null].filter(Boolean);
-  return (
-    <section className="rw-sg rw-logistics" aria-label="Cost and needs">
-      <StepLabel>Cost and needs</StepLabel>
-      <div className="rw-sc rim-tcell">
-        {!here ? <Loading inline as="p" label="Reading…" /> : state.error ? <p className="text-muted sm wrap-anywhere m-0">Couldn&apos;t read it: {state.error}</p> : (
-          <>
-            <TaskExtras open={open} onToggle={(k, o) => setOpen((x) => ({ ...x, [k]: o }))} items={[
-              { key: "cost", title: "Cost", summary: costSum, body: (
-                <p className="text-muted sm rim-tline wrap-anywhere">
-                  {task.cost?.amount != null ? `${money(task.cost.amount)} each time. ` : ""}{costWhere(task.cost)} {change("cost", "Change")}
-                </p>
-              ) },
-              { key: "labour", title: "Labour", summary: labourWords(res.labour), body: (
-                <p className="text-muted sm rim-tline wrap-anywhere">{labourWords(res.labour) || "None set yet."} {change("labour", labourWords(res.labour) ? "Change" : "Add")}</p>
-              ) },
-              { key: "parts", title: "Parts", summary: partWords(res.spares), body: (
-                <p className="text-muted sm rim-tline wrap-anywhere">{partWords(res.spares) || "None set yet."} {change("parts", partWords(res.spares) ? "Change" : "Add")}</p>
-              ) },
-              { key: "needs", title: "Tools and method", summary: rest.join(" · "), body: (
-                <p className="text-muted sm rim-tline wrap-anywhere">{rest.length ? rest.join(" · ") : "None set yet."} {change("needs", rest.length ? "Change" : "Add")}</p>
-              ) },
-            ]} />
-          </>
-        )}
-      </div>
-    </section>
   );
 }

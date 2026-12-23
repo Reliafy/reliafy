@@ -270,13 +270,12 @@ test("a task's LSA and its row on the RCM tab link to each other: Serves → the
   const table = page.getByRole("treegrid", { name: /and their RCM/ });
   const taskRow = table.getByRole("row", { name: new RegExp(`^Task: Look in the basket ${tag}`) });
   await expect(taskRow).toHaveAttribute("aria-selected", "true");
-  // Its details: Cost and needs, with What it needs back to the task's LSA.
+  // Its details: Cost and needs, with the way back to the whole task.
   await taskRow.locator(".tp-nm").dblclick();
   const logistics = page.getByRole("complementary", { name: "Details" }).getByRole("region", { name: "Cost and needs" });
   await expect(logistics.getByRole("button", { name: /^Labour/ })).toBeVisible();
-  await logistics.getByRole("button", { name: /^Tools and method/ }).click();
-  await logistics.getByRole("region", { name: "Tools and method" }).getByRole("link", { name: /in Maintenance ›/ }).click();
-  await expect.poll(() => [query(page).get("tab"), query(page).get("mtask"), query(page).get("needs")]).toEqual(["maintenance", taskId, "1"]);
+  await logistics.getByRole("link", { name: "Open in Maintenance ›" }).click();
+  await expect.poll(() => [query(page).get("tab"), query(page).get("mtask")]).toEqual(["maintenance", taskId]);
   await expect(side(page).getByRole("heading", { name: `Look in the basket ${tag}` })).toBeVisible();
   await expectHealthy(page, problems, { label: "lsa and rcm task links", root: ".tx" });
 });

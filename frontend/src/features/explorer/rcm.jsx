@@ -125,7 +125,7 @@ export function useRcmSide(scope) {
   const {
     phone, fmeaOn, rcmOn, version, detailsHeading, ops, rcm, notesAt, setNotesAt, panel, setPanel, setDeciding, addStart, options, fopts, say,
     setMoving, whole, display, focus, focusRow, reveal, openNew, setNewTick, pick, runAdd, addInside, removeRow, openLink, unlinkPair, commit,
-    expandDetails, collapseDetails, wideDetails, detailsRow,
+    expandDetails, collapseDetails, wideDetails, detailsRow, taskDirty, leaveTask,
   } = scope;
   // The FME(C)A tab with a position picked: its criticality matrix beside the table.
   const fmeaPosRow = fmeaOn && panel && !detailsRow && focusRow?.type === "pos" ? focusRow : null;
@@ -153,7 +153,9 @@ export function useRcmSide(scope) {
   // the FME(C)A tab), with the action priority table and the RCM read for the
   // "Under" choice.
   const fmeaPanel = rcm ? { on: fmeaOn, opts: fopts, rcm } : null;
-  const closeDetails = () => {
+  // What a task needs, typed in its details and not saved: leaving them asks first.
+  const closeDetails = async () => {
+    if (!(await leaveTask())) return;
     setPanel(false);
     document.getElementById(`tp-${focus}`)?.focus({ preventScroll: true });
   };
@@ -166,9 +168,9 @@ export function useRcmSide(scope) {
                expanded={wideDetails} onExpand={expandDetails} onCollapse={collapseDetails}
                addStart={addStart} onSaid={say}
                onMove={fmeaOn ? null : (r, { task = false } = {}) => (task ? setMoving({ taskFrom: r.key }) : setMoving({ src: dragSource(whole, r.key) }))}
-               onClose={closeDetails} fmea={fmeaPanel}
+               onClose={closeDetails} fmea={fmeaPanel} dirtyRef={taskDirty}
                options={options} workings={detailsRow.type === "mode" ? workingsFor(rcm, detailsRow.ref.id) : []}
-               onSelect={(k, o) => (o?.notes ? openNotes(k) : reveal(k))} />
+               onSelect={async (k, o) => { if (await leaveTask()) { if (o?.notes) openNotes(k); else reveal(k); } }} />
     </div>
   ) : fmeaPosRow && fmeaPos ? (
     // The FME(C)A tab with a position picked: its criticality matrix, Cr and
