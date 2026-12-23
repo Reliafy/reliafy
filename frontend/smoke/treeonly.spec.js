@@ -93,7 +93,7 @@ async function offered(page) {
     .filter((el) => el.checkVisibility() && !el.closest("[aria-hidden=true]"))
     .map((el) => (el.getAttribute("aria-label") || el.innerText || el.title || "").trim().replace(/\s+/g, " ")));
   const found = await names(main, "button");
-  const menus = main.locator("button[aria-haspopup=menu]");
+  const menus = main.locator("button.ovm-trigger, button[aria-haspopup=menu]");
   for (let k = 0; k < await menus.count(); k += 1) {
     if (!(await menus.nth(k).isVisible())) continue;
     await menus.nth(k).click();
@@ -139,7 +139,8 @@ for (const [name, path] of Object.entries(PAGES)) {
   test(`the ${name} page offers an ordinary account only what it can do`, async ({ page, problems }) => {
     const refused = await asOrdinary(page);
     await open(page, path());
-    await expect(page.locator("main").getByRole("button").first()).toBeVisible();
+    // Drawn once its record is read: until then there's little more than the way back.
+    await expect.poll(() => page.locator("main").getByRole("button").count(), "the page draws").toBeGreaterThan(2);
     const buttons = await offered(page);
     expect(buttons.length, "nothing on offer: the page didn't draw").toBeGreaterThan(2);
     for (const label of buttons) {
