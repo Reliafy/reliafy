@@ -974,16 +974,22 @@ class PackageOps:
         return {"id": node["id"], "name": node["name"], "out_of_service": self._service_view(node["id"]),
                 "previous": previous}
 
-    def return_to_service(self, target_id: str) -> dict:
-        """Back in service now (its tasks are due again from today)."""
+    def return_to_service(self, target_id: str, choice=None, tasks=None) -> dict:
+        """Back in service now: its tasks are due again. ``choice`` says what their dates do for the time it
+        was out (keep, the default; carry_on; restart), and ``tasks`` {task id: choice} any one's own
+        (service_return.py; service_return lists what each would do)."""
         node = self.s.node(self.org, str(target_id or ""))
         if node is None or node["label"] not in ("Position", "Item"):
             raise Invalid("Out of service is for a position or an item: give its id.")
         if not node.get("out_of_service"):
             raise Invalid(f"{node['name']} isn't marked out of service.")
+        dates = self.return_dates(node["id"], choice, tasks)
         previous = node["out_of_service"]
         self._emit("service.resumed", {"id": node["id"], "on": self.today()} | ({"by": self.actor} if self.actor else {}))
-        return {"id": node["id"], "name": node["name"], "out_of_service": None, "previous": previous}
+        if dates:
+            self._emit("service.dates_set", dates)
+        return {"id": node["id"], "name": node["name"], "out_of_service": None, "previous": previous,
+                "dates": dates["tasks"] if dates else []}
 
     def _service_view(self, node_id: str) -> dict | None:
         """A position's or item's out-of-service mark, if any: whether it holds today, until
