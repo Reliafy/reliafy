@@ -22,7 +22,7 @@ Every number a person reads is written by `frontend/src/format.js`, in its one l
 | A percentage at decimals chosen for it (a simulation's precision, a column lined up) | `formatPercentDecimals(f, { decimals, trim, signed })` | (0.95123, { decimals: 2 }) → "95.12%"; (0.999996, { decimals: 2 }) → "99.9996%" (never "100.00%"); (0.0123, { decimals: 1, signed: true }) → "+1.2%" |
 | A chance as a whole percentage | `formatChance(f)` | ">99%", "<1%" |
 | A target as typed | `formatTarget(f)` | 0.995 → "99.5%" |
-| A data cell in a preview table | `formatCell(cell)` | long fractions at four figures; ids untouched |
+| A data cell in a preview table | `formatCell(cell)` | as recorded, up to 8 digits; a computed number's longer fraction at four figures, or one place past the point; ids untouched |
 | **A range** | `formatRange(lo, hi, fmt)` | (980, 1450) → "980–1,450"; (−5, 3) → "-5 to 3"; (0.012341, 0.012349) → "0.01234–0.01235"; (0, 0) → "0"; (1e-12, 8e-6, formatExpected) → "< 0.0001" |
 | **A value with its bound** | `formatBound(value, { lower, upper }, { side, level, unit, form, fmt, credible })` | below |
 

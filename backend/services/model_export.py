@@ -542,7 +542,7 @@ def _distribution_script(model: Model, df: pd.DataFrame) -> str:
     ]
     return px.assemble(
         px.header(model.name, f"a {entry['name']} life model.", notes=[what[0].upper() + what[1:] + ".",
-                                                                     *head_notes], unit=unit),
+                                                                     *_adjusted_notes(results), *head_notes], unit=unit),
         _imports(name, *(["from_dict"] if _hazard_ratio(results) else [])), px.PRINT_HELPERS, [""], _WALD,
         ["", ""], body)
 
@@ -596,6 +596,20 @@ def _hazard_ratio(results: dict) -> float | None:
     return hr if hr != 1.0 else None
 
 
+def _adjusted_notes(results: dict) -> list[str]:
+    """The script's opening words for a model adjusted for conditions: the factor and where it comes from, so
+    the lives it prints aren't read as the test's own."""
+    a = results.get("adjusted") or {}
+    hr, k = _hazard_ratio(results), _life_scale_of(results)
+    did = [*([f"{hr:.6g} times its hazard at every age"] if hr is not None else []),
+           *([f"every life {k:.6g} times as long"] if k is not None else [])]
+    if not did:
+        return []
+    said = f"Adjusted for conditions from '{a.get('from_name') or 'another model'}': {', and '.join(did)}. Assumed, not fitted."
+    why = str(a.get("reason") or "").rstrip(".")
+    return [said + (f" Where the factor comes from: {why}." if why else "")]
+
+
 def _hazard_ratio_lines(results: dict) -> list[str]:
     """Set an adjusted model's hazard ratio on the fit, as the app does: the same fit, hr times the
     hazard at every age, by SurPyval's own save and load, so the bounds hold hr fixed."""
@@ -609,6 +623,7 @@ def _hazard_ratio_lines(results: dict) -> list[str]:
         "fitted = model.to_dict()",
         f"fitted[\"hr\"] = {px.num(hr)}",
         "model = from_dict(fitted)",
+        f'print_value("Hazard ratio, assumed", {px.num(hr)})',
     ]
 
 
@@ -635,6 +650,7 @@ def _life_scale_lines(results: dict) -> list[str]:
                     "the fit's times the factor."),
         f"LIFE_FACTOR = {px.num(k)}",
         "model = model.rescale_time(1 / LIFE_FACTOR)",
+        'print_value("Life factor, assumed", LIFE_FACTOR)',
     ]
 
 
@@ -821,7 +837,8 @@ def _params_only_script(model: Model) -> str:
             f'print_interval("{name}: {results["params"][0]["name"]}", r_ / T_, rate_lower(0.05), rate_upper(0.05))',
             *_life_lines(unit, bounds=True, exact=True),
         ]
-        return px.assemble(px.header(model.name, f"a {entry['name']} life model from failures in a total time.", unit=unit),
+        return px.assemble(px.header(model.name, f"a {entry['name']} life model from failures in a total time.",
+                                     notes=_adjusted_notes(results), unit=unit),
                            _imports(name), px.PRINT_HELPERS, ["", ""], body)
     call = "".join(f", {k}={px.num(v)}" for k, v in extras.items())
     body = [
@@ -833,7 +850,7 @@ def _params_only_script(model: Model) -> str:
         "    print_value(name, value)",
         *_life_lines(unit, bounds=False),
     ]
-    return px.assemble(px.header(model.name, f"a {entry['name']} life model from its parameters.", unit=unit),
+    return px.assemble(px.header(model.name, f"a {entry['name']} life model from its parameters.", notes=_adjusted_notes(results), unit=unit),
                        _imports(name), px.PRINT_HELPERS, ["", ""], body)
 
 

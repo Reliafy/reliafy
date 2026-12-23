@@ -7,6 +7,7 @@
 import { Link } from "react-router-dom";
 import { formatDate } from "../dates.js";
 import { formatNumber } from "../format.js";
+import { figuresDateText } from "../sharedRows.js";
 import { publicEvalTime, timeWasChosen } from "../rbdCalcText.js";
 
 import Card from "../components/ui/Card.jsx";
@@ -56,7 +57,8 @@ export default function ReportView({ report, sharedBy, Item, openPath = null }) 
         <section className="report-section" key={`${s.collection}-${i}`} aria-labelledby={`report-s${i}`}>
           <div className="report-section-head">
             <div className="report-section-kind text-muted sm">
-              {s.kind}
+              {/* The report shows each item as it is now, so its reader sees when that last moved. */}
+              {[s.kind, figuresDateText(s.collection, s.artifact)].filter(Boolean).join(" · ")}
               {openPath && openPath(s) && (
                 <span className="report-open"> · <Link className="link quiet sm" to={openPath(s)}>Open ›</Link></span>
               )}

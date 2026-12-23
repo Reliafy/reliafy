@@ -31,12 +31,15 @@ The cassettes give β 3.42 and η 93.8 days, with a B10 of 48.5 days (at least
 
 ## Carry it to the temperature in use
 
-1. Open the saved model's **⋯** menu and choose **Adjust for conditions…**.
+1. On the saved model, press **Use this model** and choose **Adjust for other
+   conditions** (it's in the **⋯** menu too).
 2. Choose **Temperature**. Type 55 °C for **Tested at** and 25 °C for **Used
    at**. The rate multiplies by 2 for every 10 °C already; change either if your
    standard says otherwise.
 3. It says **Every life is 8 times as long here**: 2 × 2 × 2, for three steps of
-   10 °C. The table shows the B10 and mean life before and after.
+   10 °C. The table shows the B10 and mean life before and after. Under **Where the
+   factor comes from**, add the protocol or standard: it's kept beside the
+   temperatures, not in place of them.
 4. Press **Save the adjusted model**. The one you fitted is unchanged.
 
 If you already have the factor, choose **How long it lasts** and type it.

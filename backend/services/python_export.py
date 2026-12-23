@@ -64,6 +64,12 @@ MODEL_LEAD = ("Exported from Reliafy. It refits the model the same way the app d
               "the data embedded below, and prints the numbers the page shows.")
 
 
+def _in_docstring(text: Any) -> str:
+    """A person's own words (a model's name, where a factor comes from) as they can sit in the script's opening
+    docstring: no closing quotes, and a backslash that stays one."""
+    return str(text).replace("\\", "\\\\").replace('"""', "'''")
+
+
 def header(title: str, what: str, *, notes: Iterable[str] = (), unit: str = "",
            needs_repyability: bool = False, lead: Iterable[str] = MODEL_LEAD) -> list[str]:
     """The script's docstring: what it does (``lead``: the opening sentence,
@@ -73,14 +79,14 @@ def header(title: str, what: str, *, notes: Iterable[str] = (), unit: str = "",
     if needs_repyability:
         pins.append(f"repyability=={v['repyability']}")
     lines = [
-        '"""' + _one_line(title).replace('"""', "'''") + f": {what}",
+        '"""' + _in_docstring(_one_line(title)) + f": {what}",
         "",
         *lead,
     ]
     if unit:
         lines += ["", f"Times are in {unit}."]
     for note in notes:
-        lines += ["", *_wrap(note)]
+        lines += ["", *_wrap(_in_docstring(note))]
     lines += [
         "",
         # Its date, so a filed copy says when its numbers were the page's.

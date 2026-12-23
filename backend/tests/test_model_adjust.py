@@ -244,16 +244,27 @@ def test_download_as_python_scales_the_life_and_gives_the_same_b10(client, tmp_p
     child = _saved(client, _fitted_model(client), life_scale=8, reason="Rate doubles every 10 °C")
     script = client.get(f"/api/models/{child['id']}/export.py").text
     assert "LIFE_FACTOR = 8" in script and "bootstrap(model" not in script
-    assert "Rate doubles every 10 °C" in " ".join(script.replace("\n#", " ").split())
+    # Said at the top too, so the lives it prints aren't taken for the test's own.
+    top = " ".join(script.split('"""')[1].split())
+    assert "every life 8 times as long. Assumed, not fitted. Where the factor comes from: Rate doubles every 10 °C." in top
     path = tmp_path / "model.py"
     path.write_text(script)
     out = subprocess.run([sys.executable, str(path)], capture_output=True, text=True, timeout=120)
     assert out.returncode == 0, out.stderr
+    assert "Life factor, assumed: 8" in out.stdout
     line = next(x for x in out.stdout.splitlines() if x.strip().startswith("B10"))
     b10 = _b10(child["results"]["life"])
     figures = [float(v.replace(",", "")) for v in re.findall(r"\d[\d,]*\.?\d*", line.split("B10", 1)[1])]
     assert figures[0] == pytest.approx(b10["value"], rel=1e-3)
     assert any(v == pytest.approx(b10["lower"], rel=1e-3) for v in figures)
+
+
+def test_any_words_for_where_the_factor_comes_from_leave_a_script_that_runs(client):
+    m = _params_model(client)
+    child = _saved(client, m, life_scale=2, reason='Report """R-1""" on N:\\new\\users, "final"')
+    script = client.get(f"/api/models/{child['id']}/export.py").text
+    compile(script, "model.py", "exec")
+    assert "N:\\\\new\\\\users" in script
 
 
 @pytest.mark.parametrize("body", [{"life_scale": 0}, {"life_scale": 2000}, {"life_scale": -3}])

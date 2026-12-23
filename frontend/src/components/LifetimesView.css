@@ -4,7 +4,7 @@
 .lt-msg { margin: 0 0 var(--space-2); }
 .lt-sort { margin-left: auto; }
 .lt-sort-label { color: var(--text-secondary); font-size: var(--fs-13); line-height: var(--lh-13); }
-/* The chart scrolls inside its card: down past 480px, across on a phone. */
+/* The chart scrolls inside its card: down past 480px, across never: a phone draws it at its own width. */
 .lt-scroll { max-height: 480px; overflow: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); }
-.lt-plot { min-width: 520px; }
+.lt-plot { min-width: 0; }
 .lt-note { margin: var(--space-2) 0 0; }

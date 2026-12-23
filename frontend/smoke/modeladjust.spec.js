@@ -69,16 +69,22 @@ for (const width of [1440, 400]) {
       name: `Seal ${Date.now()}`, distribution: "weibull", unit: "days", params: [{ name: "alpha", value: 100 }, { name: "beta", value: 2 }],
     });
     await page.setViewportSize({ width, height: 900 });
-    await open(page, `/models/m/${made.id}?adjust=1`);
+    // Offered where the model is used, on the same page.
+    await open(page, `/models/m/${made.id}`);
+    await page.getByRole("button", { name: "Use this model" }).click();
+    await page.getByRole("dialog", { name: "Use this model" }).getByRole("button", { name: /Adjust for other conditions/ }).click();
+    await expect(page.getByRole("dialog", { name: "Use this model" })).toHaveCount(0);
     const panel = page.locator(".adj");
     await panel.getByRole("radio", { name: "Temperature" }).click();
     await panel.getByLabel("Tested at").fill("55");
     await expect(panel.locator(".field-error")).toHaveCount(0); // half filled in isn't a mistake
     await panel.getByLabel("Used at").fill("25");
     await expect(panel).toContainText("Every life is 8 times as long here");
+    // A source typed is kept beside the temperatures, not in place of them.
+    await panel.getByLabel("Where the factor comes from").fill("Protocol 118");
     await panel.getByRole("button", { name: "Save the adjusted model" }).click();
     await expect(page.locator("h1")).toContainText("(life ×8)");
-    await expect(page.locator("body")).toContainText("lasts 8 times as long, the same shape. Rate doubles every 10 °C, from 55 °C to 25 °C.");
+    await expect(page.locator("body")).toContainText("lasts 8 times as long, the same shape. Rate doubles every 10 °C, from 55 °C to 25 °C (Protocol 118).");
     await page.getByRole("tab", { name: "Model characteristics" }).click();
     const card = page.locator(".model-chars-card", { hasText: "Life factor" });
     await expect(card).toContainText("800");

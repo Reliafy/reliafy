@@ -6,7 +6,7 @@ import { TextInput } from "./ui/Controls.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { saveErrorText } from "../confirm.js";
-import { adjustRequest, boundsWords, canScaleLife, compareRows, ratioWords, scaleWords } from "../modelAdjust.js";
+import { adjustRequest, boundsWords, canScaleLife, compareRows, ratioWords, reasonKept, scaleWords } from "../modelAdjust.js";
 import "./AdjustModelPanel.css";
 
 // "Adjust for conditions…": a life model for harsher or milder conditions, as a new saved model, the
@@ -62,7 +62,7 @@ export default function AdjustModelPanel({ model, onSaved, onCancel, onDirty, on
     setFailed(null);
     try {
       const doc = await adjustModel(model.id, {
-        ...JSON.parse(asked), name: name.trim() || null, reason: reason.trim() || ask.reason || null, save: true,
+        ...JSON.parse(asked), name: name.trim() || null, reason: reasonKept(ask.reason, reason), save: true,
       });
       const more = extraSave ? await extraSave(doc) : null;
       onSaving?.(false);
@@ -149,8 +149,9 @@ export default function AdjustModelPanel({ model, onSaved, onCancel, onDirty, on
           {boundsWords(preview).map((w) => <p key={w} className="adj-quiet text-muted sm">{w}</p>)}
         </div>
       )}
-      <Field label="Where the factor comes from" optional help="Kept with the new model.">
-        <TextInput value={reason} maxLength={200} placeholder={ask.reason || "e.g. supplier's data sheet DS-200"} onChange={typed(setReason)} />
+      <Field label="Where the factor comes from" optional
+             help={ask.reason ? `Kept with the new model: ${reasonKept(ask.reason, reason)}.` : "Kept with the new model."}>
+        <TextInput value={reason} maxLength={200} placeholder={ask.reason ? "e.g. ageing protocol 118" : "e.g. supplier's data sheet DS-200"} onChange={typed(setReason)} />
       </Field>
       <Field label="Name" optional help="Left blank, it's named after the original and the factor.">
         <TextInput value={name} placeholder={preview?.default_name || ""} onChange={typed(setName)} />

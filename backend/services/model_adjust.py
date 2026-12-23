@@ -218,9 +218,13 @@ def default_name(parent_name: str, hr: Optional[float], scale: Optional[float] =
     return f"{parent_name} ({f'life ×{scale:.4g}' if scale is not None else f'×{hr:.4g} hazard'})"[:200]
 
 
+#: The longest reason kept: the temperatures' own words, then a source of up to 200 characters.
+REASON_MOST = 300
+
+
 def clean_reason(reason) -> Optional[str]:
     """Where the factor comes from, in the user's words, or None."""
-    return " ".join(str(reason or "").split())[:200] or None
+    return " ".join(str(reason or "").split())[:REASON_MOST] or None
 
 
 def _resolve(model: Model, hazard_ratio=None, life_scale=None) -> tuple[Optional[float], Optional[float]]:

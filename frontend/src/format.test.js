@@ -73,7 +73,10 @@ test("singularUnit leaves anything that isn't a plain plural alone", () => {
   assert.equal(singularUnit("miles"), "mile");
 });
 
-test("formatCell: long fractions read at four figures; ids and text untouched", () => {
+test("formatCell: a recorded number as it was typed, a computed one's long fraction rounded; ids and text untouched", () => {
+  assert.equal(formatCell(13447.2), "13447.2");
+  assert.equal(formatCell("98.1234"), "98.1234");
+  assert.equal(formatCell(13447.21234567), "13,447.2");
   assert.equal(formatCell(3.438740588637919), "3.439");
   assert.equal(formatCell("3.438740588637919"), "3.439");
   assert.equal(formatCell(0.000123456789), "1.235e-4");

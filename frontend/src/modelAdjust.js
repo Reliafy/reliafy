@@ -65,6 +65,13 @@ export function temperatureRequest({ tested, used, times = "2", step = "10" }) {
   return { lifeScale: k, reason: `Rate ${how} every ${fmt(d)} °C, from ${fmt(t)} °C to ${fmt(u)} °C` };
 }
 
+// Where the factor comes from, as kept with the new model: how the temperatures gave it, always, and what
+// was typed beside it ("Rate doubles every 10 °C, from 55 °C to 25 °C (protocol CR-118)"). null for neither.
+export function reasonKept(worked, typed) {
+  const own = String(typed ?? "").trim().replace(/\.$/, "");
+  return worked && own ? `${worked} (${own})` : worked || own || null;
+}
+
 // "1.5 times the hazard: harsher conditions, failures come sooner."
 export function ratioWords(hr) {
   const x = Number(hr);

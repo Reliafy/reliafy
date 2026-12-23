@@ -255,9 +255,10 @@ export function formatWithUnit(v, unit, opts) {
   return `${s} ${s === "1" ? singularUnit(unit) : unit}`;
 }
 
-// A data cell for a preview table: a number with a long fraction reads at
-// four significant figures ("3.438740588637919" → "3.439"); whole numbers,
-// short decimals and text stay as they were, so ids and codes aren't touched.
+// A data cell for a preview table: as it was recorded ("13447.2"), so it can be checked against the
+// file; only a computed number's long fraction is rounded, to four figures or one place past the point
+// ("3.438740588637919" → "3.439", "13447.21234567" → "13,447.2"). Ids, codes and text aren't touched.
+const RECORDED_DIGITS = 8;
 export function formatCell(cell) {
   if (cell == null) return "";
   const text = String(cell);
@@ -265,7 +266,8 @@ export function formatCell(cell) {
   const n = Number(cell);
   if (!Number.isFinite(n) || Number.isInteger(n)) return text;
   const digits = text.replace(/e.*$/i, "").replace(/[-.\s]/g, "").replace(/^0+/, "");
-  return digits.length > 4 ? formatNumber(n, { sig: 4 }) : text;
+  if (digits.length <= RECORDED_DIGITS) return text;
+  return formatNumber(n, { sig: Math.max(4, String(Math.trunc(Math.abs(n))).length + 1) });
 }
 
 // ---------------------------------------------------------------------------

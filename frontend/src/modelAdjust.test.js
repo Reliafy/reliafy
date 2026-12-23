@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { adjustRequest, adjustableWhy, adjustedLine, boundsWords, canScaleLife, compareRows, ratioWords, scaleWords } from "./modelAdjust.js";
+import { adjustRequest, adjustableWhy, adjustedLine, boundsWords, canScaleLife, compareRows, ratioWords, reasonKept, scaleWords } from "./modelAdjust.js";
 
 const weibull = { kind: "distribution", results: { kind: "distribution", distribution_id: "weibull",
   params: [{ name: "alpha", value: 1000 }, { name: "beta", value: 2 }] } };
@@ -73,4 +73,12 @@ test("an adjusted model names its original", () => {
                    { from: "m1", name: "Cassettes", how: "lasts 8 times as long", reason: "Rate doubles every 10 °C" });
   // One saved as a life scale before it was one: the ratio it was made with.
   assert.equal(adjustedLine({ adjusted: { ...scaled, total_life_scale: undefined, hazard_ratio: 2.25 } }).how, "2.25 times its hazard at every age");
+});
+
+test("a typed source sits beside how the temperatures gave the factor, never instead of it", () => {
+  const { reason } = adjustRequest("temperature", { tested: "55", used: "25", times: "2", step: "10" });
+  assert.equal(reasonKept(reason, " Protocol 118, approved Sept. "), "Rate doubles every 10 °C, from 55 °C to 25 °C (Protocol 118, approved Sept)");
+  assert.equal(reasonKept(reason, ""), reason);
+  assert.equal(reasonKept(undefined, "data sheet DS-200"), "data sheet DS-200");
+  assert.equal(reasonKept(undefined, "  "), null);
 });

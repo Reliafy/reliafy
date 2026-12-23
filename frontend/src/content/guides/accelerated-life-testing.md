@@ -35,6 +35,11 @@ with only two you're fitting a line through two points and have no way of
 noticing it's the wrong line. Censored units are fine and common — tests get
 stopped before everything fails.
 
+**Only one temperature tested?** Then the data can't say how life changes with
+temperature, and you assume it instead: fit the lives as an ordinary life model and
+adjust it, as in [Shelf life from an accelerated ageing
+test](/guides/shelf-life-from-accelerated-ageing).
+
 You can also model **two stresses at once** (temperature and voltage, temperature
 and humidity), which needs a crossed design so the two aren't confounded.
 
