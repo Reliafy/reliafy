@@ -1135,9 +1135,9 @@ export default function TreePane({ pane, tree, rows, tools, arrange, pin, slots 
                         // A column sorted lowest first, then highest (Next due: soonest, then latest), then none.
                         ? `${c.label}: sort${sorted === 1 ? ` ${c.sortWords[1]}` : sorted === -1 ? ": back to the tree's order" : ` ${c.sortWords[0]}`}`
                         : `${c.label}: sort${sorted === -1 ? " lowest first" : sorted === 1 ? ": back to the worksheet's order" : " highest first"}`}>
-                {c.label}{sorted ? <span className="tt-sortarrow" aria-hidden="true">{sorted === -1 ? "▼" : "▲"}</span> : null}
+                {c.head || c.label}{sorted ? <span className="tt-sortarrow" aria-hidden="true">{sorted === -1 ? "▼" : "▲"}</span> : null}
               </button>
-            ) : <span className="tt-h-lbl">{c.label}</span>}
+            ) : <span className="tt-h-lbl">{c.head || c.label}</span>}
             {tfilter && tfilter.facetsFor(c.id).length > 0 && (
               <ColumnFilter label={c.label} facets={tfilter.facetsFor(c.id)} chosen={tfilter.chosen} onChange={tfilter.onChange}
                             onClear={() => tfilter.onClearCol(c.id)} />

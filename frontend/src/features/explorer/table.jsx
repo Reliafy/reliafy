@@ -6,7 +6,7 @@ import { ColumnChooser, EDITABLE } from "../../components/RcmWorksheet.jsx";
 import { tableCols, usualCols, withTableCols } from "../../explorerRcm.js";
 import { COLUMN, tasksOf } from "../../rcmWorksheet.js";
 import {
-  TREE_HEAD as FMEA_TREE_HEAD, columnOffered as fmeaColumn, columnsOffered as fmeaColumns, nextSort, phoneLine as fmeaPhoneLine, scoredWords,
+  TREE_HEAD as FMEA_TREE_HEAD, anyDue, columnOffered as fmeaColumn, columnsOffered as fmeaColumns, nextSort, phoneLine as fmeaPhoneLine, scoredWords,
   tableCols as fmeaTableCols, usualCols as fmeaUsualCols, withTableCols as withFmeaCols,
 } from "../../fmeaWorksheet.js";
 import { explorerCmms } from "../../explorerTabs.js";
@@ -27,7 +27,7 @@ export function buildColumns(scope) {
   // (no Interval, folded into the Task cell, nor Evidence check), so the table
   // fits beside the tree; its columns narrow to fit too (TreePane).
   // The FME(C)A tab: the worksheet's columns (fmeaWorksheet.js), remembered apart from the RCM's.
-  const shownCols = fmeaOn ? fmeaTableCols(fprefs, { narrow, wide }) : tableCols(rprefs, linkedEvidence, { narrow });
+  const shownCols = fmeaOn ? fmeaTableCols(fprefs, { narrow, wide, due: anyDue(display) }) : tableCols(rprefs, linkedEvidence, { narrow });
   const colMap = fmeaOn ? fmeaColumn() : COLUMN;
   const prefsW = fmeaOn ? fprefs.widths : rprefs.widths;
   // The details expanded (a wide screen, the details shown): only the tree column beside them.
@@ -52,7 +52,7 @@ export function buildColumns(scope) {
 export function useExplorerTable(scope) {
   const {
     phone, narrow, wide, tab, fmeaOn, rcmOn, measOn, modelsOn, missionTabOn, tasksOn, opsOn, tableOn, data, frame, colsOpen, setColsOpen, rcm,
-    setSheetFor, setRcmFocus, editing, setEditing, setDeciding, rprefs, setRprefs, message, setMessage, setFprefs, fsort, setFsort, excel, picked,
+    display, setSheetFor, setRcmFocus, editing, setEditing, setDeciding, rprefs, setRprefs, message, setMessage, setFprefs, fsort, setFsort, excel, picked,
     whole, shownWidth, selPos, reveal, pickMany, beginDrag, drag, exportRcm, exportExcel, commit, openItem, openPrint, nothing, what, row, posRow,
     shownCols, wideDetails, cols, widths, measTable, modelTable, missionTable, taskTable, opsTable,
   } = scope;
@@ -119,7 +119,7 @@ export function useExplorerTable(scope) {
   ].filter(Boolean) : [];
   const moreButton = () => frame.current?.querySelector(".tt-headslot .ovm-trigger");
   const columns = colsOpen && !phone && (fmeaOn ? (
-    <ColumnChooser open cols={shownCols} usual={fmeaUsualCols({ narrow, wide })} columns={fmeaColumns()}
+    <ColumnChooser open cols={shownCols} usual={fmeaUsualCols({ narrow, wide, due: anyDue(display) })} columns={fmeaColumns()}
                    onCols={(next, o) => setFprefs((p) => withFmeaCols(p, next, o))}
                    onClose={() => setColsOpen(false)} returnFocus={moreButton} />
   ) : (

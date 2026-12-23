@@ -98,7 +98,7 @@ const textCol = (id, label, width, min, title, on = true) => ({
 });
 const scoreOf = (field) => (r) => (isMode(r) ? score(r.ref[field]) : null);
 const scoreCol = (id, label, title) => ({
-  id, label, width: 46, min: 40, on: true, align: "num", title,
+  id, label, width: 46, min: 38, on: true, align: "num", title,
   text: (r) => (isMode(r) ? (score(r.ref[id]) != null ? String(score(r.ref[id])) : "") : ""),
   sort: scoreOf(id), edit: "number", can: isMode, field: id, range: { min: 1, max: 10, integer: true },
 });
@@ -119,7 +119,7 @@ const AP_RANK = { H: 3, M: 2, L: 1 };
 
 export const COLUMNS = [
   {
-    id: "failure", label: "Functional failure", width: 130, min: 84, on: true,
+    id: "failure", label: "Functional failure", width: 130, min: 116, on: true,
     title: "From the RCM tab: the functional failure the mode sits under (none for a mode written here)",
     text: (r) => (isMode(r) ? r.ref.failure_text || "" : ""),
     sort: (r) => (isMode(r) ? r.ref.failure_text || null : null),
@@ -143,7 +143,7 @@ export const COLUMNS = [
     sort: rpnOfRow,
   },
   {
-    id: "ap", label: "AP", width: 112, min: 88, on: true,
+    id: "ap", label: "AP", width: 122, min: 116, on: true,
     title: "Action priority from S, O and D: High (act), Medium (act or say why not), Low (a parent row: how many of each)",
     text: (r) => (isMode(r) ? AP_LABEL[r.ref.ap] || "" : apSummary(r.sum)),
     sort: (r) => (isMode(r) ? AP_RANK[r.ref.ap] ?? null : r.sum.high ? 3 : r.sum.medium ? 2 : r.sum.low ? 1 : null),
@@ -151,7 +151,7 @@ export const COLUMNS = [
   {
     // Mode criticality (MIL-STD-1629A): β × α × λ × t, with the operating time it's for; "–" and
     // the reason (its tooltip) when a figure is missing: never a made-up number.
-    id: "cm", label: "Criticality (Cm)", width: 140, min: 100, on: true, align: "num",
+    id: "cm", label: "Criticality (Cm)", width: 130, min: 118, on: true, align: "num",
     title: "Mode criticality, Cm = β × α × λ × t: the expected failures of this mode over the operating time that end in "
       + "the loss its severity class names. λ is the rate typed on the mode, else the position's own. A parent row: Cr, the sum over the modes inside it",
     text: (r) => (isMode(r) ? criticalityText(r.ref) : r.sum.with_cm ? fmt3(r.sum.cr) : ""),
@@ -159,7 +159,8 @@ export const COLUMNS = [
       : r.sum.with_cm ? `Cr: the sum of Cm over the ${r.sum.with_cm === 1 ? "1 failure mode" : `${r.sum.with_cm} failure modes`} inside with one` : undefined),
     sort: (r) => (isMode(r) ? criticalityOf(r.ref).cm ?? null : r.sum.with_cm ? r.sum.cr : null),
   },
-  textCol("action", "Recommended action", 170, 100, "What should be done about it"),
+  // Its heading in the table is the short word: "Recommended action" was cut where the column narrows.
+  { ...textCol("action", "Recommended action", 170, 92, "What should be done about it"), head: "Action" },
   textCol("action_owner", "Owner", 100, 70, "Who the action is with"),
   {
     id: "action_due", label: "Due", width: 104, min: 96, on: true, title: "When the action is due",
@@ -219,19 +220,25 @@ export const FIELDS = new Set(["severity", "occurrence", "detection", "cause", "
 // keeps the cause, the end effect, S, O, D, RPN, AP, the criticality and the
 // action; between the two, the local and next higher effects, the detection
 // method and the owner wait in the Columns menu (so the criticality is in view
-// beside AP). A set chosen there is kept whatever the width.
+// beside AP), and the due date too until an action has one (`due`): its empty
+// column took the room the others' words need. A set chosen there is kept whatever the width.
 export const NARROW_TABLE = 1400;
 export const WIDE_TABLE = 1700;
 const MEDIUM_OFF = ["effect_local", "effect_next", "detection_method", "action_owner"];
-const NARROW_OFF = [...MEDIUM_OFF, "action_due", "action_status"];
-export function usualCols({ narrow = false, wide = false } = {}) {
-  const off = wide ? [] : narrow ? NARROW_OFF : MEDIUM_OFF;
+const NARROW_OFF = [...MEDIUM_OFF, "failure", "action_due", "action_status"];
+export function usualCols({ narrow = false, wide = false, due = true } = {}) {
+  const off = wide ? [] : narrow ? NARROW_OFF : due ? MEDIUM_OFF : [...MEDIUM_OFF, "action_due"];
   return DEFAULT_COLUMNS.filter((id) => !off.includes(id) && columnOffered()[id]);
 }
 const inOrder = (ids) => columnsOffered().map((c) => c.id).filter((id) => ids.includes(id));
 // The columns shown: the ones chosen in the Columns menu, else the usual ones for the width.
-export function tableCols(prefs, { narrow = false, wide = false } = {}) {
-  return inOrder(prefs.colsChosen ? prefs.cols || DEFAULT_COLUMNS : usualCols({ narrow, wide }));
+export function tableCols(prefs, { narrow = false, wide = false, due = true } = {}) {
+  return inOrder(prefs.colsChosen ? prefs.cols || DEFAULT_COLUMNS : usualCols({ narrow, wide, due }));
+}
+// Whether any failure mode in the tree has a due date for its action (what `due` asks above).
+export function anyDue(display) {
+  for (const r of display?.rows?.values() || []) if (isMode(r) && r.ref.action_due) return true;
+  return false;
 }
 export function withTableCols(prefs, next, { reset = false } = {}) {
   if (reset) {

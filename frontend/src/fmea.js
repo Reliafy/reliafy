@@ -10,7 +10,7 @@
 // being typed (the live preview in a failure mode's details) and for the
 // roll-ups and the matrix.
 
-import { roundSig } from "./format.js";
+import { formatNumber, roundSig } from "./format.js";
 
 export const AP_LABEL = { H: "High", M: "Medium", L: "Low" };
 export const AP_TONE = { H: "danger", M: "warning", L: "neutral" };
@@ -194,7 +194,7 @@ export function criticalityOf(m) {
 // The cell's words: "0.0012 in 100 hours", or "–" when there's no Cm.
 export function criticalityText(m) {
   const c = criticalityOf(m);
-  return c.cm == null ? "–" : `${fmt3(c.cm)} in ${fmt3(c.t)} ${c.unit}`;
+  return c.cm == null ? "–" : `${fmt3(c.cm)} in ${formatNumber(c.t, { sig: 3 })} ${c.unit === "hours" ? "h" : c.unit}`;
 }
 
 // The cell's tooltip: the working, in words, or why there's no number.

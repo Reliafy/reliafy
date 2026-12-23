@@ -81,7 +81,7 @@ test("FME(C)A: the worksheet on the tree; a score edited in place changes the RP
   // (no functional failure level).
   const heads = (await table(page).getByRole("columnheader").allInnerTexts()).map((t) => t.trim());
   expect(heads.slice(0, 13)).toEqual(["Function or failure mode", "Functional failure", "Cause", "End effect", "S", "O", "D", "RPN", "AP",
-    "Criticality (Cm)", "Recommended action", "Due", "Status"]);
+    "Criticality (Cm)", "Action", "Due", "Status"]);
   await openColumns(page);
   await expect(page.getByRole("group", { name: "Columns to show" }).getByRole("checkbox", { name: "Local effect" })).not.toBeChecked();
   await expect(page.getByRole("group", { name: "Columns to show" }).getByRole("checkbox", { name: "Criticality (Cm)" })).toBeChecked();
@@ -98,7 +98,7 @@ test("FME(C)A: the worksheet on the tree; a score edited in place changes the RP
   await expect(await cellOf(page, `^Failure mode: Bearing seizes ${tag}`, "AP")).toHaveText("High");
   // Its criticality, by hand: β 1 × α 0.5 × λ 8e-5 /h × t 100 h = 0.004, with the time it's for;
   // a mode without the figures shows a dash and says why.
-  await expect(await cellOf(page, `^Failure mode: Bearing seizes ${tag}`, "Criticality (Cm)")).toHaveText("0.004 in 100 hours");
+  await expect(await cellOf(page, `^Failure mode: Bearing seizes ${tag}`, "Criticality (Cm)")).toHaveText("0.004 in 100 h");
   const noCm = await cellOf(page, `^Failure mode: Seal leaks ${tag}`, "Criticality (Cm)");
   await expect(noCm).toHaveText("–");
   await expect(noCm.locator("span").first()).toHaveAttribute("title", /^No criticality: needs a failure rate/);

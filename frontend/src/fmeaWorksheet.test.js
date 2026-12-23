@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  CHIPS, COLUMN, COLUMNS, DEFAULT_COLUMNS, FIELDS, SCORE_ERROR, addSums, apSummary, blankSums, checkValue, chipCounts, fmeaCounts, loadPrefs, modeSums,
+  CHIPS, COLUMN, COLUMNS, DEFAULT_COLUMNS, FIELDS, SCORE_ERROR, addSums, anyDue, apSummary, blankSums, checkValue, chipCounts, fmeaCounts, loadPrefs, modeSums,
   nextSort, phoneLine, rpnAtLeast, rpnCount, rpnLabel, rpnMinOf, rateSourceText, savePrefs, scoredWords, siblingOrder, tableCols, usualCols, withTableCols,
 } from "./fmeaWorksheet.js";
 import { buildDisplay, flatten } from "./assetTree.js";
@@ -26,7 +26,21 @@ test("the FMEA preset: the worksheet's columns in order, with the criticality; t
   // cause, end effect, scores, RPN, AP and the action.
   assert.deepEqual(usualCols({ wide: true }), DEFAULT_COLUMNS);
   assert.deepEqual(usualCols(), DEFAULT_COLUMNS.filter((id) => !["effect_local", "effect_next", "detection_method", "action_owner"].includes(id)));
-  assert.deepEqual(usualCols({ narrow: true }), ["failure", "cause", "effects", "severity", "occurrence", "detection", "rpn", "ap", "cm", "action"]);
+  assert.deepEqual(usualCols({ narrow: true }), ["cause", "effects", "severity", "occurrence", "detection", "rpn", "ap", "cm", "action"]);
+  // The due date waits until an action has one: an empty column took the others' room.
+  assert.deepEqual(usualCols({ due: false }), usualCols().filter((id) => id !== "action_due"));
+  assert.ok(tableCols({ colsChosen: true, cols: ["action_due"] }, { due: false }).includes("action_due"));
+  const tree = (m) => ({ rows: new Map([["p", { type: "pos", key: "p", ref: {} }], ["m", mode("m", m)]]) });
+  assert.equal(anyDue(tree({})), false);
+  assert.equal(anyDue(tree({ action_due: "2026-12-01" })), true);
+});
+
+test("a heading and what a level adds up fit the column's least width", () => {
+  // Measured in the table's type (IBM Plex Sans, 12 px, 600): the words, the cell's padding and the sort button's.
+  const NEEDS = { failure: 114, cm: 100, ap: 113, action: 52, action_status: 52, effects: 73 };
+  for (const [id, w] of Object.entries(NEEDS)) assert.ok(COLUMN[id].min >= w, `${id}: ${COLUMN[id].min}`);
+  assert.equal(COLUMN.action.head, "Action");
+  assert.equal(COLUMN.action.label, "Recommended action"); // the Columns menu, the details and the exports
 });
 
 test("the cells, as text: scores, RPN, AP, the action's status, criticality to three figures; a parent row's roll-ups", () => {
@@ -36,7 +50,7 @@ test("the cells, as text: scores, RPN, AP, the action's status, criticality to t
   assert.equal(t("rpn"), "216");
   assert.equal(t("ap"), "High");
   assert.equal(t("action_status"), "Open");
-  assert.equal(t("cm"), "0.004 in 100 hours");
+  assert.equal(t("cm"), "0.004 in 100 h");
   assert.equal(t("failure_rate"), "0.00008");
   assert.equal(t("severity_class"), "I Catastrophic");
   // A mode the server didn't score: RPN from its scores; AP only from the server.
@@ -171,7 +185,7 @@ test("the rate cells: the position's rate where none is typed, said as such; a t
   const parts = { rate_from: { source: "parts count", value: 3e-5, time_unit: "hours" }, mode_ratio: 0.5, loss_probability: 1, operating_time: 150 };
   assert.equal(COLUMN.failure_rate.text(mode("a", parts)), "0.00003");
   assert.equal(rateSourceText(parts), "Parts count");
-  assert.equal(COLUMN.cm.text(mode("a", parts)), "0.00225 in 150 hours");
+  assert.equal(COLUMN.cm.text(mode("a", parts)), "0.00225 in 150 h");
   const typed = { failure_rate: 8e-5, rate_source: "entered", rate_from: { source: "typed", value: 8e-5, position_rate: 3e-5 } };
   assert.equal(COLUMN.failure_rate.text(mode("b", typed)), "0.00008");
   assert.equal(rateSourceText(typed), "Entered (override)");
@@ -190,7 +204,7 @@ test("the Criticality column: Cm by hand with the operating time it's for; the p
   assert.ok(tip(days).startsWith("Cm = β × α × λ × t = 0.5 × 0.4 × 0.00072 /days × 10 days = 0.00144"));
   assert.equal(COLUMN.cm.sort(mode("m", days)), 0.5 * 0.4 * 7.2e-4 * 10);
   // A typed rate (the override): 1 × 0.25 × 3e-5 × 200 hours = 0.0015.
-  assert.equal(t({ failure_rate: 3e-5, mode_ratio: 0.25, loss_probability: 1, operating_time: 200 }), "0.0015 in 200 hours");
+  assert.equal(t({ failure_rate: 3e-5, mode_ratio: 0.25, loss_probability: 1, operating_time: 200 }), "0.0015 in 200 h");
   // Missing figures: a dash, never a number; the tooltip says which and how to get them.
   const noT = { mode_ratio: 0.2, loss_probability: 1, rate_from: days.rate_from };
   assert.equal(t(noT), "–");
