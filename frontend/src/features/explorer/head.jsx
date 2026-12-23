@@ -67,7 +67,7 @@ export function buildHead(scope) {
                 meta={ptasks.tasks ? <span className="tt-rollup mt-rollup">{taskRollup(taskHolder, true)}</span> : null}
                 actions={<>
                   {!viewOnly && (
-                    // The visible way to add a task here (the persona runs, Dec 2026: Add task… only in the ⋯ went unfound).
+                    // The visible way to add a task here: only in the ⋯, Add task… went unfound.
                     <button type="button" className="secondary sm" onClick={() => addTaskAt(taskHolder)}
                             aria-label={`Add a task to ${taskHolder.ref?.name || "this position"}`}><PlusIcon /> Add task…</button>
                   )}
