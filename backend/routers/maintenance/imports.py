@@ -6,6 +6,7 @@ from fastapi import Body, Depends, File, Form, UploadFile
 from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
+from backend.maintenance import class_lives
 from backend.maintenance.service import Invalid, Maintenance, NotFound
 from backend.errors import client_message
 from backend.routers.maintenance._base import (
@@ -104,7 +105,7 @@ async def import_hierarchy(file: UploadFile = File(...), dry_run: bool = Form(Tr
 
 @router.get("/classes")
 def position_classes(m: Maintenance = Depends(maintenance)) -> JSONResponse:
-    return _run(lambda: {"classes": m.position_classes()})
+    return _run(lambda: {"classes": class_lives.with_own_lives(m, m.position_classes())})
 
 
 @router.get("/classes/life-data")

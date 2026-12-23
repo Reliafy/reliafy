@@ -299,3 +299,34 @@ def test_no_class_model_names_the_routes_for_a_typed_model(m):
     text = str(typed.value)
     assert "1 of its 3 positions carries a saved model of its own: its failures, and how many spares to hold" in text
     assert "the Spares forecast opened from the asset" in text and "Fit a life model" in text
+
+
+def test_a_class_with_lives_on_its_positions_says_which_and_where_their_forecast_is(m):
+    # One data-sheet life attached to each of a fleet's door engines: the class has no model of its own, and the
+    # link to it said only that no class had one.
+    from backend.maintenance import class_lives
+
+    fleet = m.create_position("Class fleet")["id"]
+    engines = []
+    for k in range(3):
+        unit = m.create_position(f"Unit {k + 1}", parent_id=fleet)["id"]
+        engines.append(m.create_position(f"D{k + 1}", parent_id=unit, position_class="Door engine")["id"])
+    m.create_position("Spare hook", position_class="Hook")
+    plain = class_lives.with_own_lives(m, m.position_classes())
+    assert all("own_lives" not in c for c in plain)
+    for pid in engines[:2]:
+        m.link_position_model(pid, "model", "life-1", name="Door engine life")
+    m.link_position_model(engines[2], "model", "life-2", name="Door engine life, refit")
+    by = {c["position_class"]: c for c in class_lives.with_own_lives(m, m.position_classes())}
+    own = by["Door engine"]["own_lives"]
+    assert own["positions"] == 3 and [(x["name"], x["positions"]) for x in own["lives"]] == [
+        ("Door engine life", 2), ("Door engine life, refit", 1)]
+    assert own["from"] == own["root"] == {"id": fleet, "name": "Class fleet"}
+    assert "own_lives" not in by["Hook"]
+    # On two assets: no one place forecasts them all.
+    m.link_position_model(m.create_position("Loose", position_class="Door engine")["id"], "model", "life-1", name="x")
+    own = {c["position_class"]: c for c in class_lives.with_own_lives(m, m.position_classes())}["Door engine"]["own_lives"]
+    assert own["positions"] == 4 and own["from"] is None
+    # A class with a model fitted to its pooled history has its own forecast.
+    _model(m, "Door engine")
+    assert "own_lives" not in class_lives.with_own_lives(m, m.position_classes())[0]
