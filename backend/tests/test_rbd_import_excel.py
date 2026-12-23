@@ -179,24 +179,70 @@ def test_repairable_when_every_block_has_a_repair_time():
     normalize_graph(d.graph)
 
 
-def test_partial_repair_data_is_dropped_with_a_warning():
+def test_partial_repair_data_opens_non_repairable_and_keeps_the_times_given():
     data = _book({"Blocks": [
         ["ID", "Distribution", "alpha", "beta", "MTTR"],
         ["a", "Weibull", 1000, 1.5, 10],
         ["b", "Weibull", 1000, 1.5, None],
     ]})
     d = _one(data)
-    assert not d.graph.get("repairable") and "repair" not in _nodes(d.graph)["a"]
-    assert any("not every block has a repair time" in w and "“b”" in w for w in d.warnings)
-
-    standby = _book({"Blocks": [
-        ["ID", "Type", "Distribution", "failure_rate", "MTTR"],
-        ["a", "", "Exponential", 1e-3, 10],
-        ["s", "standby", "Exponential", 1e-3, 10],
-    ]})
-    d = _one(standby)
     assert not d.graph.get("repairable")
-    assert any("doesn't support standby" in w for w in d.warnings)
+    assert _nodes(d.graph)["a"]["repair"]["distribution_id"] == "exponential" and "repair" not in _nodes(d.graph)["b"]
+    (note,) = d.non_repairable_notes
+    assert note in d.warnings and "not every block has a repair time (missing: “b”)" in note
+    # The times kept change nothing while it's non-repairable, and are there when it's switched.
+    from backend.services import rbd_analysis
+
+    graph = normalize_graph(d.graph)
+    plain = {**graph, "nodes": [{**n, "data": {k: v for k, v in (n.get("data") or {}).items() if k != "repair"}} for n in graph["nodes"]]}
+    asked = [rbd_analysis.analyze(g, t_max=500.0) for g in (graph, plain)]
+    assert asked[0]["system"] == asked[1]["system"]
+    problems = rbd_analysis.validate_graph({**graph, "repairable": True})["errors"]
+    assert len(problems) == 1 and "“b” has no repair-time distribution" in problems[0]
+
+
+def test_a_standby_group_keeps_its_repair_times_through_analysis_export_and_import():
+    """Three groups in series, each with spares on a shelf: the sheet's repair times are kept, the
+    availability is the birth-death chain's, and the diagram's own JSON brings it all back."""
+    import numpy as np
+
+    from backend.services import rbd_analysis, rbd_json
+
+    rows = [("Pumps", 4, 3, 6000, 720), ("Motors", 4, 2, 9000, 480), ("Gearboxes", 2, 2, 12000, 1440)]
+    d = _one(_book({"Blocks": [["ID", "Type", "Running", "Spares", "Distribution", "MTTF", "MTTR", "Feeds", "Unit"],
+                               *[[n, "standby", k, s, "Exponential", life, back, feeds, "hours"]
+                                 for (n, k, s, life, back), feeds in zip(rows, ["Motors", "Gearboxes", None])]]}))
+    assert d.graph["repairable"] is True and not d.non_repairable_notes
+    assert not any("repair" in w.lower() for w in d.warnings), d.warnings
+
+    def up(k, spares, life, back):
+        """k units run, each failing at 1/life; every failed one is back after a mean ``back``."""
+        p = [1.0]
+        for i in range(k + spares):
+            p.append(p[-1] * min(k, k + spares - i) / life * back / (i + 1))
+        return sum(p[:spares + 1]) / sum(p)
+
+    want = float(np.prod([up(*r[1:]) for r in rows]))
+    graph = normalize_graph(d.graph)
+    assert rbd_analysis.validate_graph(graph)["errors"] == []
+    got = rbd_analysis.analyze_availability(graph, simulate=False)
+    assert got["availability_basis"] == "exact" and got["steady_state_availability"] == pytest.approx(want, abs=1e-9)
+
+    back = rbd_import.import_file(rbd_json.to_json(rbd_json.to_document(graph, "Line")).encode(), "line.json")[0]
+    again = normalize_graph(back.graph)
+    assert again["repairable"] is True and not any("repair" in w.lower() for w in back.warnings)
+    assert rbd_analysis.analyze_availability(again, simulate=False)["steady_state_availability"] == pytest.approx(want, abs=1e-9)
+
+
+@pytest.mark.parametrize("kind, extra", [("series", {"Count": 2}), ("parallel", {"Count": 2}), ("standby", {"Spares": 1})])
+def test_every_type_a_sheet_names_can_be_repaired(kind, extra):
+    from backend.services import rbd_analysis
+
+    col, n = next(iter(extra.items()))
+    d = _one(_book({"Blocks": [["ID", "Type", "Distribution", "failure_rate", "MTTR", col],
+                               ["a", "", "Exponential", 1e-3, 10, None], ["s", kind, "Exponential", 1e-3, 10, n]]}))
+    assert d.graph["repairable"] is True and _nodes(d.graph)["s"]["repair"]
+    assert rbd_analysis.validate_graph(normalize_graph(d.graph))["errors"] == []
 
 
 # ---------------------------------------------------------------------------

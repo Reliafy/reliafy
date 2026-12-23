@@ -28,9 +28,9 @@ common synonyms): ``alpha`` (η, scale), ``beta`` (β, shape), ``mu``,
 the rate is 1 / MTTF). Supported distributions: see :data:`PARAMS_HELP`.
 Repair: ``MTTR`` (exponential repair) or a repair distribution with
 ``repair alpha`` / ``repair beta`` / ``repair mu`` / ``repair sigma`` /
-``repair rate`` columns; the diagram is repairable only when every block
-that can fail has one (and only component and k-of-n blocks are used, as for
-availability analysis) — otherwise the repair data is dropped with a warning.
+``repair rate`` columns; the diagram is repairable when every block that can
+fail has one (a standby group's is each of its units') — with some missing it
+opens non-repairable, keeping the times given, and says which are missing.
 
 A workbook that doesn't look like the template raises
 :class:`ExcelNeedsMapping`; the frontend then asks the user to map columns
@@ -201,8 +201,9 @@ def parse(data: bytes, filename: str, mapping: Optional[dict] = None) -> list[Im
             blocks, links = _detect(data, filename)
     except xl.ExcelError as exc:
         raise RbdImportError(str(exc)) from None
-    graph, warnings = _convert(blocks, links)
-    return [ImportedDiagram(name=stem, graph=graph, warnings=warnings, source_format=SOURCE_FORMAT)]
+    graph, warnings, note = _convert(blocks, links)
+    return [ImportedDiagram(name=stem, graph=graph, warnings=warnings, source_format=SOURCE_FORMAT,
+                            non_repairable_notes=[note] if note else [])]
 
 
 # ---------------------------------------------------------------------------
@@ -531,7 +532,7 @@ def _key(s: str) -> str:
     return " ".join(str(s).split()).casefold()
 
 
-def _convert(blocks: _Sheet, links: Optional[_Sheet]) -> tuple[dict, list[str]]:
+def _convert(blocks: _Sheet, links: Optional[_Sheet]) -> tuple[dict, list[str], str]:
     warnings: list[str] = []
     nodes: list[dict] = []
     by_ref: dict[str, list[str]] = {}   # id / label (casefolded) -> node ids
@@ -738,26 +739,21 @@ def _convert(blocks: _Sheet, links: Optional[_Sheet]) -> tuple[dict, list[str]]:
                 f"{k} connect into it.")
         node["k"] = k
 
-    # Repair: all or nothing, and only where availability analysis applies.
+    # Repair: a repairable diagram needs a repair time on every block that can fail, and takes every type a
+    # sheet can name (a component, n in series or parallel, a standby group whose units are each repaired).
+    # Short of one, the diagram opens non-repairable and keeps the times given, so Repairable asks only
+    # for the rest.
     failing = [n for n in nodes if n["type"] != "knode"]
-    with_repair = [n for n in failing if n.get("_repair")]
-    repairable = False
-    if with_repair:
-        missing = [n["label"] for n in failing if not n.get("_repair")]
-        other = sorted({n["type"] for n in failing if n["type"] != "component"})
-        if missing:
-            warnings.append(
-                "Repair data was dropped and the diagram imported as non-repairable: not every "
-                f"block has a repair time (missing: {_names(missing)}).")
-        elif other:
-            warnings.append(
-                "Repair data was dropped and the diagram imported as non-repairable: "
-                f"availability analysis doesn't support {', '.join(other)} blocks.")
-        else:
-            repairable = True
+    missing = [n["label"] for n in failing if not n.get("_repair")]
+    repairable = bool(failing) and not missing
+    note = ""
+    if missing and len(missing) < len(failing):
+        note = ("Imported as non-repairable: not every block has a repair time "
+                f"(missing: {_names(missing)}). The times given are kept: switch to Repairable and set the rest.")
+        warnings.append(note)
     for n in nodes:
         rep = n.pop("_repair", None)
-        if repairable and rep is not None:
+        if rep is not None:
             n["repair"] = rep
 
     unit = ""
@@ -776,7 +772,7 @@ def _convert(blocks: _Sheet, links: Optional[_Sheet]) -> tuple[dict, list[str]]:
         graph["repairable"] = True
     if network:
         graph["network"] = spec
-    return graph, warnings
+    return graph, warnings, note
 
 
 def _special(ref: str) -> Optional[str]:
@@ -863,7 +859,7 @@ def _readme() -> list[list[str]]:
         ["Dormancy", "standby only: 0 = cold (spares don't age), 1 = hot, in between = warm (default 0)."],
         ["Count", "series / parallel only (add the column): how many identical units the block stands for."],
         ["Switch reliability", "standby only (add the column): the chance a spare starts when switched in; one that fails to start is skipped and the next tried."],
-        ["MTTR", "Optional mean time to repair (exponential repair). Give it for every block to import a repairable (availability) diagram."],
+        ["MTTR", "Optional mean time to repair (exponential repair). Give it for every block to import a repairable (availability) diagram; a standby group's is each of its units'."],
         ["Repair distribution", "Optional instead of MTTR, with Repair alpha / Repair beta / Repair mu / Repair sigma / Repair rate columns."],
         ["Unit", "The time unit of the parameters (Hours, Cycles, …). One unit per diagram."],
         [""],

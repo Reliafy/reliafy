@@ -20,7 +20,7 @@ const NO_OP = () => {};
 // (useDiagramHistory, useDiagramState). ``autosaveHeld``: a design was applied and not saved yet.
 export default function useSaving({
   embedded, saveGraphRef, snapNow, dirty, savedRbdId, savedRbdName, savedRbdUpdatedAt, savedRbdReadOnly,
-  savedRbdEdited = null, setSavedRbdEdited = NO_OP, savedCalcTime = null, saveFromTab = null,
+  savedRbdEdited = null, setSavedRbdEdited = NO_OP, savedCalcTime = null, saveFromTab = null, repairable = false,
   setSavedRbdId, setSavedRbdName, setSavedRbdUpdatedAt, setSavedRbdReadOnly, setSavedSnap, setModal, setTab,
   setConnectHint, autosaveHeld, setAutosaveHeld, onSaved, onMeta, onDirty,
 }) {
@@ -83,8 +83,8 @@ export default function useSaving({
   // The page header shows the diagram's name and holds Rename…, Share and Copy ID.
   useEffect(() => {
     onMeta?.({ id: savedRbdId, name: savedRbdName, readOnly: savedRbdReadOnly, rename: renameSaved,
-      saveAsNew: saveFromTab ? () => saveFromTab("saveasnew") : null, edited: savedRbdEdited });
-  }, [onMeta, savedRbdId, savedRbdName, savedRbdReadOnly, renameSaved, saveFromTab, savedRbdEdited]);
+      saveAsNew: saveFromTab ? () => saveFromTab("saveasnew") : null, edited: savedRbdEdited, repairable });
+  }, [onMeta, savedRbdId, savedRbdName, savedRbdReadOnly, renameSaved, saveFromTab, savedRbdEdited, repairable]);
 
   // Save (#303): a diagram the user has named and can write saves straight
   // away; an unsaved one, or a shared sample (saved as a copy), asks for a

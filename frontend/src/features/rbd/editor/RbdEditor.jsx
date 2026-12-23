@@ -157,7 +157,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     toggleAutosave, navigate,
   } = useSaving({
     embedded, saveGraphRef, snapNow, dirty, savedRbdId, savedRbdName, savedRbdUpdatedAt, savedRbdReadOnly,
-    savedRbdEdited, setSavedRbdEdited, savedCalcTime, saveFromTab,
+    savedRbdEdited, setSavedRbdEdited, savedCalcTime, saveFromTab, repairable,
     setSavedRbdId, setSavedRbdName, setSavedRbdUpdatedAt, setSavedRbdReadOnly, setSavedSnap, setModal, setTab,
     setConnectHint, autosaveHeld, setAutosaveHeld, onSaved, onMeta, onDirty,
   });
@@ -398,7 +398,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
 //              itself, shows the diagram's name and whether it's saved in its toolbar, and leaves
 //              the address's ?tab= alone
 //   onSaved(id)      saved (a new id after Save as new, or a first save)
-//   onMeta({id, name, readOnly})   onTab(tab)   onDirty(changed since opened or saved)
+//   onMeta({id, name, readOnly, repairable})   onTab(tab)   onDirty(changed since opened or saved)
 //   onDraft(graph)   an unsaved diagram's canvas as it changes (the page keeps it over a reload)
 //   onLoadError(err) the diagram couldn't be opened (not there, not yours, offline)
 //   addModel, onModelAdded   a model's "Add to an RBD" (#294), on the page

@@ -6,7 +6,7 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import { PageTitle } from "../components/usePageTitle.js";
 import { safetyStarter } from "../rbdSafetyStarter.js";
-import { clearDraft, draftKey, readDraft, writeDraft } from "../rbdDraft.js";
+import { clearDraft, draftKey, readDraft, writeDraft, importNotes } from "../rbdDraft.js";
 import { RBDS_LABEL, RBDS_PATH } from "../navigation.js";
 import { plainLoadError } from "../components/loadFailed.js";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
@@ -58,6 +58,7 @@ export default function RbdBuilder() {
   const [fromTree] = useState(() => (id ? location.state?.fromFaultTree || null : null));
   const [fromTreeHidden, setFromTreeHidden] = useState(false);
   const [meta, setMeta] = useState({});
+  const notes = importNotes(imported, meta.repairable);
   const askText = useAskText();
   const [renameError, setRenameError] = useState(null);
   // Rename… (DES-J10): the same prompt as the RBDs list row's, on the page's own ⋯ menu.
@@ -179,9 +180,9 @@ export default function RbdBuilder() {
               {" "}<button className="link" onClick={() => setNotesHidden(true)}>Dismiss</button>
             </p>
           )}
-          {imported.warnings?.length > 0 && (
+          {notes.length > 0 && (
             <ul>
-              {imported.warnings.map((w, i) => <li key={i}>{w}</li>)}
+              {notes.map((w, i) => <li key={i}>{w}</li>)}
             </ul>
           )}
         </Card>
