@@ -65,6 +65,36 @@ def test_quantiles_are_values_the_demand_takes():
     assert curve[0] == [0.0, pytest.approx(1 - math.exp(-1.8), abs=1e-6)] and curve[-1][1] < 0.001
 
 
+def _read(curve, stock):
+    """A stock's chance as the pages read it: the last level at or below it (``riskAt`` in sparesPlan.js)."""
+    return [risk for level, risk in curve if level <= stock + 1e-9][-1]
+
+
+def test_a_large_stocks_curve_gives_every_stock_its_own_chance():
+    # It had every second level past 60, and read 60's chance at 61.
+    demand = spares.Demand.from_pmf(spares.poisson_pmf(49.8))
+    out = spares.answer(demand, demand, None, 0.95)
+    assert out["hold"] == poisson.ppf(0.95, 49.8) == 62
+    assert _read(out["risk_curve"], 62) == pytest.approx(poisson.sf(62, 49.8), abs=1e-6) and _read(out["risk_curve"], 62) < 0.05
+    for stock in (0, 20, 45, 60, 61, 61.5, 63, 70):
+        assert _read(out["risk_curve"], stock) == pytest.approx(poisson.sf(math.floor(stock), 49.8), abs=0.0011), stock
+    # Parts that go two and a half at a time, and a simulated demand with gaps in it.
+    kits = spares.Demand.from_pmf(spares.poisson_pmf(10.0), per=2.5)
+    assert all(_read(kits.curve(), 2.5 * k) == pytest.approx(poisson.sf(k, 10.0), abs=1e-6) for k in range(20))
+    runs = spares.Demand.from_samples(np.random.default_rng(3).poisson(80.0, 2000))
+    assert all(_read(runs.curve(), k) == pytest.approx(runs.prob_short(k), abs=0.0011) for k in range(140))
+
+
+def test_a_very_large_stocks_curve_is_thinned_but_not_at_the_stocks_the_page_names():
+    demand = spares.Demand.from_pmf(spares.poisson_pmf(40_000.0))
+    out = spares.answer(demand, demand, 39_800.0, 0.95)
+    curve = out["risk_curve"]
+    assert len(curve) < 500 and curve[0] == [0.0, 1.0] and curve[-1][1] < 0.0011
+    for stock in (out["hold"] - 1, out["hold"], out["hold"] + 1, 39_801):
+        assert _read(curve, stock) == pytest.approx(demand.prob_short(stock), abs=1e-6)
+    assert _read(curve, 39_800) == pytest.approx(out["risk_at_stock"], abs=1e-6)
+
+
 def test_a_poisson_binomial_count_is_exact():
     p = [0.1, 0.5, 0.9]
     pmf = spares.bernoulli_sum_pmfs([p])[0]
