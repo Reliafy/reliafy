@@ -11,6 +11,12 @@ Needs a server on the same release.
   given. `reliafy.strategy.optimal_replacement(…, current_interval=…)` and `--current-interval` on the command
   line. Without it the answer is as before.
 
+- **Comparing groups of units that entered late** (server change): `analyse compare_groups` takes `trunc_left`
+  (inline) or `trunc_left_column`, the age each unit was first watched at, and counts it only from then on. From a
+  dataset, the count and entry-age columns its reading names are now used unless others are given (`""` for none), so
+  the answer changes for a dataset that has them. Each group also has `rate`: its failures over the time watched,
+  with exact 90% bounds.
+
 - **A finished demonstration test read back** (server change): `analyse plan_demonstration_test` and
   `POST /api/v1/strategy/demonstration-test` take `finished: true` with the units tested (or `test_time`, the total
   test time, for an MTBF test) and the failures seen. The answer has `demonstrated_reliability` or

@@ -39,6 +39,13 @@ the fit page has a link to the comparison too. The panel on the right asks for:
 - **Failure mode (optional)**: to test each mode separately as well (see
   below). With no censor column, a row with a blank mode is a unit still
   running, just as when you fit a competing-risks model.
+- **Observed from (optional)**: the age each unit was first watched at, for units
+  already in service when your records began. The dataset's own column for it is
+  picked for you. Each unit then counts from that age on, in the curves, the tests
+  and the Weibulls: read as new, 900 days nobody saw would count as 900 days
+  survived.
+- **Units per row (optional)**: how many units a row stands for, when identical
+  rows have been added up.
 - **Unit**, and an optional **Window** (more on that shortly).
 
 Press **Compare**. Your settings are kept while the browser tab is open, so the
@@ -99,9 +106,15 @@ appear in your data, so put the rows in the order you want them shown.
 
 ### Fit each group on its own
 
-Under the table, **A Weibull for each group** gives each group's own shape, scale
-and B10 life with their bounds, fitted to that group's rows alone: the figures you
-would get by splitting the file and fitting each part. Read the shapes side by
+Under the table, **Failure rate and Weibull for each group** starts with the failures
+over the time the group's units were watched, with its exact 90% interval: **failures a
+year** as a share of the units when the times are calendar time (the annualised failure
+rate a fleet is tracked by), or per million hours for running hours. It's an average
+over the ages seen, so it moves as a fleet gets older unless the shape is near 1.
+
+Beside it are each group's own shape, scale and B10 life with their bounds, fitted to
+that group's rows alone: the figures you would get by splitting the file and fitting
+each part. Read the shapes side by
 side. If they differ, the groups don't just last a different time, they fail in a
 different way, and a [regression](/guides/covariates-and-regression) with one
 shape for every unit would hide it.

@@ -42,7 +42,7 @@ test("a comparison downloads as one row per group, with its Weibull, then the te
     group_column: "supplier", unit: "months", tau: 24, ci_level: 0.9, reference: "A",
     groups: [
       { group: "A", units: 400, failures: 40, median: null, rmst: 22.1, rmst_lower: 21.8, rmst_upper: 22.4, failed_by_tau: 0.184,
-        failed_by_tau_upper: 0.226, weibull: { beta: 1.57, beta_ci: [1.26, 1.96], alpha: 64.4, alpha_ci: [50, 80], b10: 15.3, b10_lower: 13.4 } },
+        failed_by_tau_upper: 0.226, rate: { value: 0.0021, ci: [0.0016, 0.0027] }, weibull: { beta: 1.57, beta_ci: [1.26, 1.96], alpha: 64.4, alpha_ci: [50, 80], b10: 15.3, b10_lower: 13.4 } },
       { group: "B", units: 400, failures: 1, rmst: 21.2, weibull: { reason: "needs at least 2 failures" } },
     ],
     rmst_differences: [{ group: "B", difference: -0.9, lower: -1.5, upper: -0.3 }],
@@ -53,8 +53,41 @@ test("a comparison downloads as one row per group, with its Weibull, then the te
   assert.equal(head.length, b.length);
   assert.equal(a[head.indexOf("Weibull shape β")], 1.57);
   assert.equal(b[head.indexOf("Weibull shape β")], "");
+  assert.equal(a[head.indexOf("Failures per unit of time (months)")], 0.0021);
   assert.equal(b[head.indexOf("Difference from A")], 0.09);
   assert.deepEqual(gap, []);
   assert.equal(tests[0], "Test");
   assert.deepEqual(first, ["Log-rank", 4.53, 1, 0.033]);
+});
+
+test("a group's failure rate is quoted the way its time unit is: a year's share, per million hours, or per 1,000", async () => {
+  const { rateScale, rateText } = await import("./compareWindow.js");
+  const said = (unit, value, ci) => {
+    const result = { unit, groups: [{ rate: { value, ci } }] };
+    const scale = rateScale(result);
+    return [scale.label, rateText(result.groups[0].rate, scale)];
+  };
+  // 1,206 failures over 25.45 million drive-days: 1.73% a year.
+  assert.deepEqual(said("days", 1206 / 25454528, [4.5162e-5, 4.9649e-5]), ["Failures a year", { value: "1.73%", range: "1.65–1.81%" }]);
+  assert.equal(said("hours", 2e-6, [1e-6, 3e-6])[0], "Failures per million hours");
+  assert.equal(said("hours", 2e-6, [1e-6, 3e-6])[1].value, "2");
+  assert.equal(said("cycles", 0.002, [0.001, 0.003])[0], "Failures per 1,000 cycles");
+  assert.equal(said("km", 2e-6, [1e-6, 3e-6])[0], "Failures per 1,000,000 km");
+  assert.equal(rateScale({ unit: "days", groups: [{ rate: { value: 0 } }, {}] }), null);
+  assert.equal(rateText({ value: null }, { factor: 1 }), null);
+});
+
+test("the line under the answer says every column the rows were read by", async () => {
+  const { readAsText } = await import("./compareWindow.js");
+  assert.equal(readAsText({ failed: 3396, running: 116604, status_column: "failed", entry_column: "entry_age_days", entered_late: 84067, count_column: "count" }),
+    "Read as 3,396 failed, 116,604 still running (from “failed”), with “count” units a row, each watched from “entry_age_days” (84,067 entered late).");
+  assert.equal(readAsText({ failed: 3, running: 0 }), "Read as 3 failed, 0 still running: every row counted as a failure.");
+  assert.equal(readAsText(null), "");
+});
+
+test("the chart starts at 0 unless every curve stays well above a half", async () => {
+  const { chartFloor } = await import("./compareWindow.js");
+  assert.equal(chartFloor([{ curve: { R: [1, 0.865] } }, { curve: { R: [1, 0.91] } }]), 0.8);
+  assert.equal(chartFloor([{ curve: { R: [1, 0.3] } }]), 0);
+  assert.equal(chartFloor([{ curve: { R: [1, 0.55] } }]), 0.5);
 });

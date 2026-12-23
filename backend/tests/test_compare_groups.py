@@ -563,3 +563,123 @@ def test_a_dataset_for_each_group_keeps_the_reading_and_is_made_once(client):
     assert client.post(url, json={"column": "nope"}).status_code == 422
     client.act_as("user-b")
     assert client.post(url, json={"column": "supplier"}).status_code == 404
+
+
+# ---- units that entered late, and rows that stand for several units ------------------------
+
+def _late(seed=7, size=240) -> pd.DataFrame:
+    """Two makes whose units were already in service when the records began: true lives, an entry age
+    each had survived to, and a last look."""
+    rng = np.random.default_rng(seed)
+    make = np.repeat(["A", "B"], size)
+    life = np.where(make == "A", 100, 130) * rng.weibull(2.0, 2 * size)
+    entry = rng.uniform(0, 80, 2 * size) * (rng.random(2 * size) < 0.8)
+    seen = life > entry
+    end = entry + rng.uniform(20, 80, 2 * size)
+    x, failed = np.minimum(life, end), (life <= end).astype(int)
+    df = pd.DataFrame({"make": make, "entry_age": entry.round(3), "exit_age": x.round(3), "failed": failed})[seen]
+    return df.reset_index(drop=True)
+
+
+def _by_hand(x, c, tl, lab, a, b):
+    """The two-sample log-rank with late-entry risk sets, summed over the failure times."""
+    o_e = v = 0.0
+    for t in np.unique(x[c == 0]):
+        risk, died = (x >= t) & (tl < t), (x == t) & (c == 0)
+        r, d, ra = risk.sum(), died.sum(), (risk & (lab == a)).sum()
+        if r > 1:
+            o_e += (died & (lab == a)).sum() - d * ra / r
+            v += d * (r - d) / (r - 1) * (ra / r) * (1 - ra / r)
+    return o_e**2 / v
+
+
+def test_units_that_entered_late_are_at_risk_only_from_then_on():
+    df = _late()
+    kw = dict(time_column="exit_age", group_column="make", censor_column="failed", c_invert=True)
+    res = cg.compare_groups(cg.prepare(df, entry_column="entry_age", **kw), unit="days")
+    x, c, tl = df["exit_age"].to_numpy(), 1 - df["failed"].to_numpy(), df["entry_age"].to_numpy()
+    assert res["logrank"]["statistic"] == pytest.approx(_by_hand(x, c, tl, df["make"].to_numpy(), "A", "B"), rel=1e-9)
+    # Each group's Weibull is the fit page's, late entry and all, near the lives drawn (shape 2, 100 and 130).
+    a, b = res["groups"]
+    fit = sp.Weibull.fit(x[df["make"] == "A"], c=c[df["make"] == "A"], tl=tl[df["make"] == "A"])
+    assert a["weibull"]["beta"] == pytest.approx(fit.params[1], rel=1e-4)
+    assert a["weibull"]["alpha"] == pytest.approx(100, rel=0.1) and b["weibull"]["alpha"] == pytest.approx(130, rel=0.12)
+    # Read as new units, the ages nobody saw count as survived: the lives come out longer.
+    new = cg.compare_groups(cg.prepare(df, **kw), unit="days")
+    assert new["groups"][0]["weibull"]["beta"] > a["weibull"]["beta"] * 1.1
+    assert res["read_as"]["entry_column"] == "entry_age" and res["read_as"]["entered_late"] == int((tl > 0).sum())
+    # Failures over the time watched, with exact bounds.
+    rows = df["make"] == "A"
+    watched, r = float((x - tl)[rows].sum()), int(df["failed"][rows].sum())
+    from scipy.stats import chi2
+    assert a["rate"]["watched"] == pytest.approx(watched) and a["rate"]["value"] == pytest.approx(r / watched)
+    assert a["rate"]["ci"] == pytest.approx([chi2.ppf(0.05, 2 * r) / 2 / watched, chi2.ppf(0.95, 2 * r + 2) / 2 / watched])
+
+
+def test_late_entry_in_pairs_the_trend_and_the_notes():
+    df = _late()
+    df["level"] = np.where(df["make"] == "A", 2, 1)
+    df.loc[df.index[::3], "level"] = 3
+    df.loc[df["level"] == 3, "entry_age"] = np.minimum(df["entry_age"], df["exit_age"] - 1).clip(lower=2.0)
+    df = df[df["exit_age"] > df["entry_age"]]
+    res = cg.compare_groups(cg.prepare(df, time_column="exit_age", group_column="level", censor_column="failed",
+                                       c_invert=True, entry_column="entry_age"), unit="days")
+    x, c, tl, lab = df["exit_age"].to_numpy(), 1 - df["failed"].to_numpy(), df["entry_age"].to_numpy(), df["level"].to_numpy()
+    pair = next(p for p in res["pairwise"]["pairs"] if (p["a"], p["b"]) == ("1", "2"))
+    two = lab != 3
+    assert pair["statistic"] == pytest.approx(_by_hand(x[two], c[two], tl[two], lab[two], 1, 2), rel=1e-9)
+    # With two groups the trend test is the log-rank test, late entry included.
+    trend = cg._trend_test(x[two], c[two], np.ones(two.sum()), lab[two].astype(str), {"1": 1.0, "2": 2.0}, tl[two])
+    assert trend["statistic"] == pytest.approx(pair["statistic"], rel=1e-9)
+    assert any("Nobody in group '3' was watched before 2 days" in n for n in res["notes"])
+
+
+def test_an_entry_age_that_cant_be_is_named_by_its_row():
+    kw = dict(time_column="t", group_column="g", entry_column="from")
+    df = pd.DataFrame({"t": [5, 6, 7, 8], "g": ["a", "a", "b", "b"], "from": [0, 6, None, 9]})
+    with pytest.raises(CompareGroupsError, match=r"2 rows have an age first watched \(Entry age column 'from'\) .* rows 2, 4"):
+        cg.prepare(df, **kw)
+    with pytest.raises(CompareGroupsError, match="found: soon"):
+        cg.prepare(df.assign(**{"from": [0, "soon", None, 1]}), **kw)
+    # Blank is watched from new; a mode column's Gray's test says why it isn't given.
+    df = pd.DataFrame({"t": [5, 6, 7, 8], "g": ["a", "a", "b", "b"], "from": [0, 1, None, 2], "mode": ["w", "s", "w", None]})
+    gray = cg.compare_groups(cg.prepare(df, cause_column="mode", **kw))["competing_risks"]
+    assert gray["available"] is False and "watched from new" in gray["reason"]
+
+
+def test_the_dataset_s_own_entry_and_count_columns_are_used_unless_turned_off(client):
+    df = _late()
+    client.act_as("user-a")
+    did = client.post("/api/datasets/paste", json={"name": "Drives", "content": df.assign(count=2).to_csv(index=False)}).json()["id"]
+    body = {"time_column": "exit_age", "group_column": "make", "censor_column": "failed", "c_invert": True, "unit": "days"}
+    res = client.post(f"/api/datasets/{did}/compare-groups", json=body).json()
+    assert res["read_as"]["entry_column"] == "entry_age" and res["read_as"]["count_column"] == "count"
+    assert res["groups"][0]["units"] == 2 * int((df["make"] == "A").sum())
+    off = client.post(f"/api/datasets/{did}/compare-groups", json={**body, "entry_column": "", "count_column": ""}).json()
+    assert off["read_as"]["entry_column"] is None and off["read_as"]["count_column"] is None
+    assert off["groups"][0]["units"] == int((df["make"] == "A").sum())
+
+
+def test_a_reading_s_columns_are_used_only_with_its_own_time():
+    r = {"x": "exit", "tl": "entry", "n": "qty"}
+    ask = lambda reading, **k: cg.read_as_the_data_is(reading, **{"time_column": "exit", "group_column": "make",  # noqa: E731
+                                                                  "count_column": None, "entry_column": None, **k})
+    assert ask(r) == ("qty", "entry")
+    assert ask(r, time_column="cycles") == (None, None)  # another clock: its entry age isn't known
+    assert ask(r, group_column="entry") == ("qty", None)
+    assert ask(r, entry_column="", count_column="") == (None, None)
+    assert ask(r, entry_column="other") == ("qty", "other")
+    # Start and stop rows: each stretch counts from its start.
+    assert ask({"i": "pump", "xl": "start", "xr": "stop"}, time_column="stop") == (None, "start")
+    assert ask(None) == (None, None)
+
+
+def test_mcp_compare_groups_takes_entry_ages(mcp_env):
+    from backend.tests.test_mcp import _call, _ok
+
+    tok, df = mcp_env.token["user-a"], _late()
+    want = cg.compare_groups(cg.prepare(df, time_column="exit_age", group_column="make", censor_column="failed", c_invert=True,
+                                        entry_column="entry_age"))["logrank"]["statistic"]
+    out = _ok(_call(tok, "analyse", {"action": "compare_groups", "data": df["exit_age"].tolist(), "group": df["make"].tolist(),
+                                     "censored": (1 - df["failed"]).tolist(), "trunc_left": df["entry_age"].tolist()}))
+    assert out["logrank"]["statistic"] == pytest.approx(want, rel=1e-6)

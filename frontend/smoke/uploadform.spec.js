@@ -486,3 +486,28 @@ test("a growth plan is entered as an MTBF and a growth rate", async ({ page, pro
   await expect(page.getByText(/MTBF at 1,000.*324.3/)).toBeVisible();
   await expectHealthy(page, problems, { label: "growth plan form" });
 });
+
+// Units first watched when they were already old, and rows that stand for several: the comparison counts both.
+test("comparing groups counts each unit from the age it was first watched, and says so", async ({ page, problems }) => {
+  const rows = ["HX-8", "KV-10"].flatMap((m, k) => Array.from({ length: 40 }, (_, i) =>
+    `${m},${(i * 7) % 60},${70 + ((i * 13) % 90) + k * 12},${i % 3 ? 0 : 1},${1 + (i % 4)}`));
+  await open(page, "/data");
+  await page.getByRole("button", { name: /New dataset/ }).click();
+  await page.locator('input[type="file"]').first().setInputFiles(csv(`drives-${Date.now()}.csv`, `model,entry_age_days,exit_age_days,failed,count\n${rows.join("\n")}`));
+  await page.getByRole("button", { name: "Create dataset" }).click({ timeout: 20_000 });
+  await expect(page).toHaveURL(/\/data\/[^?]+$/, { timeout: 30_000 });
+  await page.goto(`${page.url()}?compare=model&run=1`);
+  const card = page.locator(".cg-card");
+  const line = card.getByText(/still running \(from “failed”\)/);
+  await expect(line).toContainText("with “count” units a row, each watched from “entry_age_days”", { timeout: 30_000 });
+  // A model's drives run side by side: the column is their group, not one unit's stretches of life.
+  await expect(card.getByText("has several rows here")).toHaveCount(0);
+  await expect(card.getByRole("columnheader", { name: "Failures a year (90% CI)" })).toBeVisible();
+  const before = await card.getByTestId("cg-weibull").innerText();
+  await card.getByRole("combobox", { name: "Observed from" }).click();
+  await page.getByRole("option", { name: "— all from new —" }).click();
+  await card.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(line).not.toContainText("each watched from", { timeout: 30_000 });
+  expect(await card.getByTestId("cg-weibull").innerText()).not.toBe(before);
+  await expectHealthy(page, problems, { label: "compare with entry ages", chart: true });
+});

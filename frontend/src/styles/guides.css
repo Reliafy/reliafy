@@ -165,6 +165,10 @@
   font-size: var(--fs-12); line-height: 1; cursor: pointer;
 }
 .ref-link:hover { color: var(--accent-text); border-color: var(--accent); background: none; }
+/* A phone's buttons are taller, which pulled the circle into a narrow pill. */
+@media (max-width: 720px) {
+  .ref-link { flex: none; width: var(--control-sm); height: var(--control-sm); min-height: 0; }
+}
 
 /* RBD junction — a k-node with n = 1, drawn as a bare dot rather than a full
    "1-out-of-k voting" block. Same node type and same maths (a perfectly reliable

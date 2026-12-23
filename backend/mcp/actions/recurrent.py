@@ -17,6 +17,7 @@ from backend import recurrent_models
 from backend import storage
 from backend.fitting import FitError
 from backend.services import compare_groups as compare_groups_service
+from backend.services import dataset_reading
 from backend.services import datasets as datasets_service
 from backend.services import recurrent as recurrent_service
 from backend.units import unit_in_text
@@ -26,7 +27,8 @@ from backend.mcp.plans import PRO_PRICE, Refusal, _billing_url, _cap
 
 from backend.mcp.actions._shared import _sig
 from backend.mcp.actions.fitting import (
-    _FitCountCol, _FitCounts, _FitData, _FitDataset, _FitTimeCol, _FitUnit, _per_row, _reading_unit,
+    _FitCountCol, _FitCounts, _FitData, _FitDataset, _FitTimeCol, _FitTruncLeft, _FitTruncLeftCol, _FitUnit, _per_row,
+    _reading_unit,
 )
 from backend.mcp.actions.model_summaries import _recurrent_brief, _recurrent_evidence
 from backend.mcp import auth as _auth
@@ -424,12 +426,14 @@ def compare_groups(
     cause_column: Annotated[Optional[str], Field(description="Optional dataset column naming each failure's "
                                                              "mode: adds Gray's test per mode (competing "
                                                              "risks).")] = None,
+    trunc_left_column: _FitTruncLeftCol = None,
     data: _FitData = None,
     group: Annotated[Optional[list[str]], Field(description="Inline: the group label of each time in `data`.")] = None,
     censored: Annotated[Optional[list[int]], Field(description="Inline: 0 = failed, 1 = still running, per time "
                                                                "in `data` (right-censored only: these tests "
                                                                "don't take -1).")] = None,
     counts: _FitCounts = None,
+    trunc_left: _FitTruncLeft = None,
     cause: Annotated[Optional[list[Optional[str]]], Field(description="Inline: each failure's mode (null for a "
                                                                       "unit still running), for Gray's "
                                                                       "test.")] = None,
@@ -455,7 +459,8 @@ def compare_groups(
     """Is A better than B? Split life data by a column (or a group per time) and compare
     without fitting: the log-rank test (and Gehan-Wilcoxon, Tarone-Ware), each group's restricted mean life to
     tau with 90% CIs and the difference from the reference, Gray's test per failure mode, and a one-line numeric summary.
-    Right-censored only (0 = failed, 1 = still running; c_invert flips)."""
+    Right-censored only (0 = failed, 1 = still running; c_invert flips). Units first watched late count from then
+    (trunc_left). From a dataset, its reading's count and entry-age columns are used unless named ("" for none)."""
     user, db = _auth._caller(ctx), _db()
     if (data is None) == (dataset_id is None):
         raise ToolError("Give either inline `data` (with `group`) or a `dataset_id` — exactly one.")
@@ -463,14 +468,16 @@ def compare_groups(
     if data is not None:
         stray = [k for k, v in (("time_column", time_column), ("group_column", group_column),
                                 ("censor_column", censor_column), ("count_column", count_column),
-                                ("cause_column", cause_column)) if v]
+                                ("cause_column", cause_column), ("trunc_left_column", trunc_left_column)) if v]
         if stray:
             raise ToolError(f"{', '.join(stray)} only appl{'ies' if len(stray) == 1 else 'y'} with dataset_id.")
         if not data:
             raise ToolError("`data` is empty.")
         cols: dict[str, list] = {"x": list(data)}
         for key, values, label in (("g", group, "group"), ("c", censored, "censored"), ("n", counts, "counts"),
-                                   ("e", cause, "cause")):
+                                   ("e", cause, "cause"),
+                                   ("tl", None if trunc_left is None else _per_row(trunc_left, len(data), "trunc_left"),
+                                    "trunc_left")):
             if values is not None:
                 if len(values) != len(data):
                     raise ToolError(f"`{label}` must have one entry per time in `data` ({len(data)}).")
@@ -482,9 +489,11 @@ def compare_groups(
         censor_column = "c" if censored is not None else None
         count_column = "n" if counts is not None else None
         cause_column = "e" if cause is not None else None
+        trunc_left_column = "tl" if trunc_left is not None else None
         label = None
     else:
-        stray = [k for k, v in (("group", group), ("censored", censored), ("counts", counts), ("cause", cause))
+        stray = [k for k, v in (("group", group), ("censored", censored), ("counts", counts), ("cause", cause),
+                             ("trunc_left", trunc_left))
                  if v is not None]
         if stray:
             raise ToolError(f"{', '.join(stray)} only appl{'ies' if len(stray) == 1 else 'y'} with inline data.")
@@ -504,11 +513,16 @@ def compare_groups(
             df, time_column=time_column, group_column=group_column, censor_column=censor_column,
             cause_column=cause_column, all_failed=all_failed)
         c_invert = c_invert or flip
+        reading, _ = dataset_reading.for_dataset_db(db, dataset, _auth._owners(user["uid"]))
+        count_column, trunc_left_column = compare_groups_service.read_as_the_data_is(
+            reading, time_column=time_column, group_column=group_column, count_column=count_column,
+            entry_column=trunc_left_column)
     prepared = compare_groups_service.prepare(
         df, time_column=time_column, group_column=group_column, censor_column=censor_column,
-        count_column=count_column, cause_column=cause_column, c_invert=c_invert, c_map=c_map,
+        count_column=count_column, cause_column=cause_column, entry_column=trunc_left_column, c_invert=c_invert,
+        c_map=c_map,
         # Inline data: errors name the arguments, not the frame's columns (#211).
-        names={"c": "`censored`", "n": "`counts`", "e": "`cause`"} if data is not None else None)
+        names={"c": "`censored`", "n": "`counts`", "e": "`cause`", "tl": "`trunc_left`"} if data is not None else None)
     prepared["status_hint"] = hint
     result = compare_groups_service.compare_groups(
         prepared, groups=groups, reference=reference, tau=tau, unit=unit, group_column=label)

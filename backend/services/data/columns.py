@@ -116,6 +116,8 @@ def repeated_units(df: pd.DataFrame) -> dict | None:
         if not (_UNIT_NAME_RE.search(str(g)) or digits >= 0.8):
             continue
         periods = _start_stop_columns(df.loc[col.index], col, numeric)
+        if periods and _overlapping(df.loc[col.index], col, *periods):
+            continue  # units watched at the same time: the column is their group (a make, a site), not one unit's id
         if periods:
             return {"column": str(g), "kind": "time_varying", "start": periods[0], "stop": periods[1]}
         for t in numeric:
@@ -183,6 +185,15 @@ def _start_stop_columns(df: pd.DataFrame, unit: pd.Series, numeric: list) -> tup
             if follows.sum() >= 2 and (lo[follows] == previous_stop[follows]).mean() >= 0.8:
                 return str(a), str(b)
     return None
+
+
+def _overlapping(df: pd.DataFrame, unit: pd.Series, start: str, stop: str) -> bool:
+    """Whether the stretches under one value of ``unit`` run at the same time, as many units' do. One unit's own
+    stretches follow each other, so few start before the last has ended (allowing for a slip in the data)."""
+    rows = df[[start, stop]].assign(_g=unit).sort_values(["_g", start], kind="stable")
+    ended = rows.groupby("_g")[stop].cummax().groupby(rows["_g"]).shift(1)
+    follows = ended.notna()
+    return bool(follows.any()) and float((rows[start][follows] < ended[follows]).mean()) > 0.2
 
 
 # What a dataset holds, as tags on the Data list. Detected

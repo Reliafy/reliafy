@@ -17,6 +17,7 @@ from backend.db import get_session
 from backend.schema import Dataset
 from backend.services import access as access_service
 from backend.services import compare_groups as compare_service
+from backend.services import dataset_reading
 from backend.services import datasets as datasets_service
 from backend.services.access import AccessCtx, get_access
 from backend.errors import client_message
@@ -33,6 +34,7 @@ def compare_groups_endpoint(
     censor_column: Optional[str] = Body(default=None),
     count_column: Optional[str] = Body(default=None),
     cause_column: Optional[str] = Body(default=None),
+    entry_column: Optional[str] = Body(default=None),
     c_invert: bool = Body(default=False),
     c_map: Optional[dict] = Body(default=None),
     all_failed: bool = Body(default=False),
@@ -43,7 +45,8 @@ def compare_groups_endpoint(
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
-    """Split the dataset by ``group_column`` and compare the groups' life."""
+    """Split the dataset by ``group_column`` and compare the groups' life. The count and entry-age columns are the
+    ones the dataset is read with unless named here ("" for none)."""
     dataset, _ = access_service.fetch_readable(session, "datasets", Dataset, dataset_id, ctx)
     if dataset is None or dataset.id in ctx.hidden:
         return JSONResponse(status_code=404, content={"detail": "Dataset not found."})
@@ -53,9 +56,14 @@ def compare_groups_endpoint(
         censor_column, hint, flip = compare_service.auto_status(
             df, time_column=time_column, group_column=group_column, censor_column=censor_column or None,
             cause_column=cause_column or None, all_failed=all_failed)
+        reading, _ = dataset_reading.for_dataset_db(session, dataset, ctx.read_owners, ctx.hidden)
+        count_column, entry_column = compare_service.read_as_the_data_is(
+            reading, time_column=time_column, group_column=group_column, count_column=count_column,
+            entry_column=entry_column)
         data = compare_service.prepare(
             df, time_column=time_column, group_column=group_column, censor_column=censor_column,
-            count_column=count_column or None, cause_column=cause_column or None, c_invert=c_invert or flip,
+            count_column=count_column, cause_column=cause_column or None, entry_column=entry_column,
+            c_invert=c_invert or flip,
             c_map=c_map or None)
         data["status_hint"] = hint
         result = compare_service.compare_groups(

@@ -1,4 +1,5 @@
-import { formatDecimals } from "./format.js";
+import { formatCount, formatDecimals, formatNumber, formatRange } from "./format.js";
+import { calendarUnit } from "./friendlyTime.js";
 // Compare groups: what the average-life window is and why, in words. The
 // window is where every group's curve still has data: by default the last
 // time seen in the group whose data ends first.
@@ -59,6 +60,43 @@ export function pairwiseRows(result, fmtP, fmtN) {
   }));
 }
 
+// How a group's failure rate is quoted: a year's failures as a share of the units for calendar time
+// ("1.73%", the annualised failure rate), per million hours for running hours, else per 1,000 or per
+// million of the unit. { label, factor, percent }; null with no rate.
+const PER_YEAR = { hours: 8766, days: 365.25, weeks: 365.25 / 7, months: 12, years: 1 };
+export function rateScale(result) {
+  const top = Math.max(0, ...(result.groups || []).map((g) => g.rate?.value || 0));
+  if (!top) return null;
+  const unit = calendarUnit(result.unit);
+  if (unit === "hours") return { label: "Failures per million hours", factor: 1e6 };
+  if (unit) return { label: "Failures a year", factor: PER_YEAR[unit] * 100, percent: true };
+  const many = top * 1000 >= 0.1 ? 1000 : 1e6;
+  return { label: `Failures per ${formatCount(many)} ${result.unit || "time units"}`, factor: many };
+}
+export function rateText(rate, scale) {
+  if (rate?.value == null || !scale) return null;
+  const [lo, hi] = (rate.ci || []).map((v) => v * scale.factor);
+  const pc = scale.percent ? "%" : "";
+  return { value: `${formatNumber(rate.value * scale.factor)}${pc}`, range: hi == null ? "" : `${formatRange(lo, hi)}${pc}` };
+}
+
+// How the rows were read, in a line: "Read as 3,396 failed, 116,604 still running (from “failed”), each
+// watched from “entry_age_days” (84,067 entered late)."
+export function readAsText(r) {
+  if (!r) return "";
+  const from = r.status_column ? ` (from “${r.status_column}”)`
+    : r.cause_column ? ` (a blank “${r.cause_column}” is still running)` : ": every row counted as a failure";
+  const many = r.count_column ? `, with “${r.count_column}” units a row` : "";
+  const late = r.entry_column ? `, each watched from “${r.entry_column}” (${formatCount(r.entered_late)} entered late)` : "";
+  return `Read as ${formatCount(r.failed)} failed, ${formatCount(r.running)} still running${from}${many}${late}.`;
+}
+
+// Where a reliability chart starts: at 0, or just under the lowest curve when every curve stays above a half.
+export function chartFloor(groups) {
+  const low = Math.min(1, ...(groups || []).flatMap((g) => g.curve?.R || []));
+  return low <= 0.5 ? 0 : Math.floor((low - 0.02) * 10) / 10;
+}
+
 // The comparison as a file: one row per group, then the tests (csv.js's toCsv takes rows of cells).
 export function comparisonRows(result) {
   const u = result.unit ? ` (${result.unit})` : "";
@@ -69,12 +107,13 @@ export function comparisonRows(result) {
   const head = [result.group_column || "Group", "Units", "Failed", by, `${by}: ${level} one-sided upper`,
     `Difference from ${result.reference}`, "Lower", "Upper", `Median${u}`, `Average life within ${result.tau}${u}`, "Lower", "Upper",
     `Difference from ${result.reference}${u}`, "Lower", "Upper",
+    `Failures per unit of time${u}`, "Lower", "Upper",
     "Weibull shape β", "Lower", "Upper", `Weibull scale η${u}`, "Lower", "Upper", `B10 life${u}`, `B10 ${level} one-sided lower${u}`];
   const pair = (d) => [d?.difference, d?.lower, d?.upper];
   const rows = result.groups.map((g) => {
     const w = g.weibull || {};
     return [g.group, g.units, g.failures, g.failed_by_tau, g.failed_by_tau_upper, ...pair(failed[g.group]), g.median, g.rmst, g.rmst_lower,
-      g.rmst_upper, ...pair(life[g.group]), w.beta, ...(w.beta_ci || [null, null]), w.alpha, ...(w.alpha_ci || [null, null]), w.b10, w.b10_lower]
+      g.rmst_upper, ...pair(life[g.group]), g.rate?.value, ...(g.rate?.ci || [null, null]), w.beta, ...(w.beta_ci || [null, null]), w.alpha, ...(w.alpha_ci || [null, null]), w.b10, w.b10_lower]
       .map((v) => v ?? "");
   });
   return [head, ...rows, [], ["Test", "Chi-squared", "Degrees of freedom", "p-value"],
