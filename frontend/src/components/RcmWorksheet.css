@@ -813,6 +813,11 @@ span.rim-tname.rim-r1-body { display: block; }
 /* A failure mode's Rationale row, the grid's foot: "Based on:" its evidence as citations,
    the status at the right, then the notes (Derryn, 9 Nov 2026). */
 .rw-rationale .rw-notes.bare { display: flex; flex-direction: column; gap: var(--space-1-5); border: 0; padding: 0; margin: 0; min-width: 0; }
+/* A step already answered, in the details beside the table: one line, its answer on it. */
+.rw-stepline { position: relative; border-top: 1px solid var(--border-subtle); padding-top: var(--space-2); min-width: 0; }
+.rw-stepline > .field-saved { position: absolute; top: var(--space-2); right: 0; }
+.rw-stepfold .rw-stepn { color: var(--accent-text); }
+.rw-stepfold .fold-sum { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .rw-basedon-wrap { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .rw-basedon { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); min-width: 0; }
 .rw-basedon-lead { font-weight: 600; }

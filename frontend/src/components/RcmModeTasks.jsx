@@ -92,6 +92,7 @@ import { InlineError } from "./ui/Callout.jsx";
 //   addStart  a value that, when it changes, opens "Add a task" (the row menu's Add a task…)
 //   onSaid    (text) a few words in the page's status line once something's done
 //   onPick    (key) picks a row in the tree (a task's row)
+//   onBegin   (on) the first task's form is open (true) or not, before anything is decided
 
 // A failure mode's steps as one two-column grid, "step | choice" (Derryn, 9 Nov 2026: "this
 // can be made a lot more dense. Let's try a table layout with step and choice"): one row per
@@ -190,7 +191,7 @@ function useIntervalCalc({ r, ops, can, busy = false, onSaid }) {
 }
 
 export default function RcmModeTasks({
-  r, ops = null, readOnly = false, addStart = null, onSaid, options = null, own = null, onPick = null, n = 3,
+  r, ops = null, readOnly = false, addStart = null, onSaid, options = null, own = null, onPick = null, n = 3, onBegin = null,
 }) {
   const confirm = useConfirm();
   const d = r.ref.decision || null;
@@ -251,6 +252,8 @@ export default function RcmModeTasks({
   // picked on a mode with no task.
   const needsFirst = can && ((d && !isCombination(d) && SCHEDULED.includes(d.outcome) && !tasks.some((t) => t.id) && (!eventTask || scheduling))
     || (first && pick.yes && !scheduledDecision(d)));
+  // The first task's form is up, before there's any decision: the steps over it can give way.
+  useEffect(() => { onBegin?.(first); }, [first]); // eslint-disable-line react-hooks/exhaustive-deps
   const kindsHere = allowedChoices(TASK_ORDER, answers.hidden, answers.consequence);
   const decide = (decision) => ops.decide(r, { consequence: r.ref.consequence || null, decision });
   const errorText = (e) => saveErrorText(e, { offline: navigator.onLine === false });

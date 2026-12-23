@@ -26,6 +26,7 @@ import RcmFunctionStandards from "./RcmFunctionStandards.jsx";
 import { COMPARATORS, COMPARATOR_LABEL, addedFailureText, limitReads, limitWords, onlyStandard } from "../rcmStandards.js";
 import RcmModeTasks, { IntervalBasis, RcmTaskSections, StepLabel, removeTaskFromMode } from "./RcmModeTasks.jsx";
 import ModeResponseLinks from "./ModeResponseLinks.jsx";
+import Fold from "./ui/Fold.jsx";
 import { foundNote } from "../failureCosts.js";
 import RcmTaskNeeds from "./RcmTaskNeeds.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
@@ -70,6 +71,7 @@ export { LevelIcon };
 export { phoneLine };
 const CHECK_MARK = { contradicted: "✗", unsure: "?", differs: "!", stale: "–", supported: "✓" };
 
+const STEP_GAP = 12; // px kept clear around the step in hand as it's brought into view
 const n = (count, one, many = `${one}s`) => `${formatCount(count)} ${count === 1 ? one : many}`;
 
 // A cell's tooltip: its whole text (a long one is cut short in the cell),
@@ -637,6 +639,41 @@ export function Details({
       </div>
     </>
   );
+  // Beside the table, the steps already answered are one line each once the third is begun or decided, with
+  // their answer on it and a press to open them: the task form, then the decision's evidence, were under a
+  // screenful of answers. A step with no answer stays open, as does everything across the table.
+  const [stepOpen, setStepOpen] = useState({});
+  const [begun, setBegun] = useState(false);
+  useEffect(() => { setStepOpen({}); setBegun(false); }, [r.key]);
+  const folds = !expanded && !fmea?.on && !readOnly && (!!d || begun);
+  // The step in hand comes into view, whole when there's room for it, else from its top.
+  const steps = useRef(null);
+  useEffect(() => {
+    if (!begun || expanded) return;
+    const card = steps.current?.querySelector(".rim-one");
+    const box = card?.closest(".pnl");
+    if (!box) return;
+    // Clear of the panel's foot, which stays over the end of what scrolls (scrollIntoView goes under it).
+    const c = card.getBoundingClientRect();
+    const foot = box.querySelector(":scope > .pnl-foot")?.getBoundingClientRect().top ?? box.getBoundingClientRect().bottom;
+    const under = c.bottom + STEP_GAP - foot;
+    if (under > 0) box.scrollTop += Math.min(under, c.top - STEP_GAP - box.getBoundingClientRect().top);
+  }, [begun, expanded, r.key]);
+  const effectsSaid = String(r.ref.effects || "").trim();
+  const stepFold = (key, n, title, summary, body, kept, label = title) => (
+    <div className="rw-stepline">
+      <Fold className="rw-stepfold" label={label} title={<><span className="rw-stepn">{n}</span> · {title}</>} summary={summary}
+            open={!!stepOpen[key]} onToggle={(o) => setStepOpen((x) => ({ ...x, [key]: o }))}>{body}</Fold>
+      <SavedMark saved={kept} />
+    </div>
+  );
+  // Which are folded is settled as the row opens, and as the third step begins: one answered since then
+  // stays as it is, its "✓ Saved" beside it, rather than closing under the pointer.
+  const foldsAt = `${r.key}:${folds}`;
+  const [folded, setFolded] = useState({ at: null });
+  if (folded.at !== foldsAt) {
+    setFolded({ at: foldsAt, effects: folds && !!effectsSaid, consequence: folds && !!answers?.consequence && answers.hidden != null });
+  }
   // Link evidence… (step 3's Evidence): the evidence picker alone, in a small dialog.
   // {at}: a combination's member's own evidence (its index), or the decision's (at null).
   const [linkingEvidence, setLinkingEvidence] = useState(null);
@@ -700,6 +737,20 @@ export function Details({
   // is a task card, or the task form while it has none: RcmModeTasks).
   const ownBlock = r.type === "mode" && !readOnly && d?.outcome === "rtf" && COLUMN.task.can(r)
     ? field("What's done on failure", "task", { area: true, optional: true, labelHidden: true, placeholder: "Corrective action on failure" }) : null;
+  const decidedMode = r.type === "mode" && cmms && !!d && !fmea?.on;
+  const rationale = r.type === "mode" && cmms && (
+    <section className={"rw-sg rw-rationale" + (decidedMode ? " rw-steps-first" : "")} aria-label="Rationale">
+      <StepLabel>Rationale</StepLabel>
+      <div className="rw-sc">
+        <RcmNotes key={`${r.key}:notes`} r={r} readOnly={readOnly} bare lead={basedOn}
+                  onSave={(value) => keep("notes", onCommit(r, "notes", value))} />
+      </div>
+    </section>
+  );
+  const effectsField = r.type === "mode" && field("Failure effects", "effects", { area: true, labelHidden: true, placeholder: "What's seen, what stops, what it costs" });
+  // The folded step 2's answer: "Evident · Operational".
+  const consequenceSaid = r.type === "mode" ? [EVIDENT_LABEL[hiddenValue], CATEGORY_LABEL[answers.consequence]].filter(Boolean).join(" · ") : "";
+  const responses = r.type === "mode" && <ModeResponseLinks key={`${r.key}:resp`} modeId={r.ref.id} positionId={r.ref.position_id} noted={foundNote(r.ref.decision)} />;
   // The FME(C)A's two groups on a failure mode (FmeaPanels.jsx): each field
   // kept as you go, as the others are; the RPN and action priority previewed
   // from the scores as they're typed.
@@ -791,20 +842,29 @@ export function Details({
             Decide dialog, where the choice is made; the decision is one card. */}
         {/* A failure mode on the RCM tab: its three steps as one grid, "step | choice", a row
             per question (Derryn, 9 Nov 2026). Each step is still a region of its own. */}
+        {decidedMode && rationale}
         {r.type === "mode" && !fmea?.on && (
-          <section className="rw-sg rw-steps-first" aria-label="Failure effects">
-            <StepLabel n={1} saved={saved.effects}>Failure effects</StepLabel>
-            <div className="rw-sc">
-              {field("Failure effects", "effects", { area: true, labelHidden: true, placeholder: "What's seen, what stops, what it costs" })}
-            </div>
-          </section>
+          folded.effects ? stepFold("effects", 1, "Failure effects", effectsSaid, effectsField, saved.effects) : (
+            <section className="rw-sg rw-steps-first" aria-label="Failure effects">
+              <StepLabel n={1} saved={saved.effects}>Failure effects</StepLabel>
+              <div className="rw-sc">{effectsField}</div>
+            </section>
+          )
         )}
+        {/* Under the consequence, what's done if it fails (and when it's found), read-only: edited on
+            the Maintenance tab. It stays on show with the step folded. */}
         {r.type === "mode" && !fmea?.on && (
-          <section className="rw-sg" aria-label="Failure consequences">
-            {consequenceRows}
-            {/* What's done if it fails (and when it's found), read-only: edited on the Maintenance tab. */}
-            {ops && r.ref.id && <ModeResponseLinks key={`${r.key}:resp`} modeId={r.ref.id} positionId={r.ref.position_id} noted={foundNote(r.ref.decision)} />}
-          </section>
+          folded.consequence ? (
+            <>
+              {stepFold("consequence", 2, "Consequence", consequenceSaid, <div className="rw-sg rw-steps-first">{consequenceRows}</div>, 0, "Failure consequences")}
+              {ops && r.ref.id && <div className="rw-sg">{responses}</div>}
+            </>
+          ) : (
+            <section className="rw-sg" aria-label="Failure consequences">
+              {consequenceRows}
+              {ops && r.ref.id && responses}
+            </section>
+          )
         )}
         {(r.type === "mode" || isTask) && linkingEvidence && (isTask ? modeRow?.ref.decision : d) && (
           <EvidenceDialog r={isTask ? modeRow : r} at={linkingEvidence.at} options={options} workings={workings} ops={ops}
@@ -812,23 +872,16 @@ export function Details({
                           onDone={() => { setLinkingEvidence(null); said("Saved the evidence."); }} />
         )}
         {r.type === "mode" && cmms && (
-          <section className={"rw-sgwrap" + (fmea?.on ? " rw-steps-first" : "")} aria-label="Proactive task or default action">
+          <section ref={steps} className={"rw-sgwrap" + (fmea?.on ? " rw-steps-first" : "")} aria-label="Proactive task or default action">
             <RcmModeTasks key={`${r.key}:tasks`} r={r} ops={ops} readOnly={readOnly} addStart={startOf("task")} onSaid={said}
-                          options={options} own={ownBlock} onPick={onSelect ? (k) => onSelect(k) : null}
+                          options={options} own={ownBlock} onBegin={setBegun} onPick={onSelect ? (k) => onSelect(k) : null}
                           n={fmea?.on ? null : 3} />
           </section>
         )}
         {/* The foot of a failure mode's grid: its rationale, based on its evidence (Derryn,
-            9 Nov 2026), in place of the notes over the steps and the separate Evidence row. */}
-        {r.type === "mode" && cmms && (
-          <section className="rw-sg rw-rationale" aria-label="Rationale">
-            <StepLabel>Rationale</StepLabel>
-            <div className="rw-sc">
-              <RcmNotes key={`${r.key}:notes`} r={r} readOnly={readOnly} bare lead={basedOn}
-                        onSave={(value) => keep("notes", onCommit(r, "notes", value))} />
-            </div>
-          </section>
-        )}
+            9 Nov 2026), in place of the notes over the steps and the separate Evidence row. Once
+            it's decided it leads instead (above): the answer, and why. */}
+        {r.type === "mode" && cmms && !decidedMode && rationale}
         {/* A task (the tree's fifth level): what it is and how often, what's done when its check
             finds it, its instructions, then its evidence, the failure modes it serves and what doing
             it needs (its LSA record, changed on the LSA tab). */}

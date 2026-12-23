@@ -172,6 +172,15 @@ test("a click shows the details beside the table; a double-click on the name spr
   const firstTask = todo.getByRole("group", { name: "The decision's task" });
   await expect(firstTask.getByRole("radiogroup", { name: "Kind of task" }).getByRole("radio"))
     .toHaveText([/On condition/, /Replace at age/, /Failure finding/]);
+  // Beside the table the two steps answered fold to a line each, their answers on them, so the form is in
+  // view; across it (here) every step stays open.
+  await expect(panel(page).locator(".rw-stepfold")).toHaveCount(0);
+  await panel(page).getByRole("button", { name: "Back to table" }).click();
+  await expect(panel(page).locator(".rw-stepfold")).toHaveText([/1 · Failure effectsPump stops; no flow to the tank/, /2 · ConsequenceHidden · Operational/]);
+  await expect(firstTask).toBeInViewport({ ratio: 1 });
+  await panel(page).getByRole("button", { name: /^2 · Consequence/ }).click();
+  await expect(consequence.getByRole("radio", { name: "Operational", exact: true })).toHaveAttribute("aria-checked", "true");
+  await panel(page).getByRole("button", { name: "Expand the details" }).click();
   await page.waitForTimeout(300);
   expect(firstPuts).toBe(0);
   page.off("request", countPut);
@@ -409,9 +418,12 @@ test("one order at every level: its notes under the title and chips, what's insi
     await expect(panel(page).getByRole("heading", { level: 2, name: `Seal leaks ${tag}` })).toBeVisible();
     // The FME(C)A's groups (scores, criticality) are on its own tab, not this one. Its three steps,
     // each a region, then its rationale, together one grid: what happens, how bad, what we do, why.
-    // On a failure mode the notes and rationale are the grid's foot (Derryn, 9 Nov 2026), "Based
-    // on:" its evidence first; no separate Evidence row.
-    expect(await blocks(page)).toEqual(["Failure effects", "Failure consequences", "Proactive task or default action", "Rationale"]);
+    // On a failure mode the notes and rationale are a row of the grid (Derryn, 9 Nov 2026), "Based
+    // on:" its evidence first; no separate Evidence row. Decided, that row leads: what was decided and
+    // why; the step answered under it is one line (its effects have none, so they stay open).
+    expect(await blocks(page)).toEqual(["Rationale", "Failure effects", "rw-stepline", "rw-sg", "Proactive task or default action"]); // the line of step 2, and its responses
+    await expect(panel(page).locator(".rw-stepfold")).toHaveText([/2 · ConsequenceEvident · Operational/]);
+    await panel(page).getByRole("button", { name: /^2 · Consequence/ }).click();
     expect(await notesFirst(page)).toBe(false);
     const rationale = panel(page).getByRole("region", { name: "Rationale" });
     const modeNotes = rationale.getByRole("region", { name: "Notes and rationale" });
@@ -422,8 +434,8 @@ test("one order at every level: its notes under the title and chips, what's insi
     // Under the consequence, one read-only line each for what's done if it fails and, with an
     // on-condition task on it, if an inspection finds it: they're tasks on the Maintenance tab, edited
     // there with the cost of the failure (Derryn, 23 Nov 2026).
-    await expect(panel(page).locator(".rw-sl")).toHaveText(["1 · Failure effects", "2 · Hidden failure?", "Consequence",
-      "Responses", "3 · Task worth doing?", "Tasks", "Rationale"]);
+    await expect(panel(page).locator(".rw-sl")).toHaveText(["Rationale", "1 · Failure effects", "2 · Hidden failure?", "Consequence",
+      "Responses", "3 · Task worth doing?", "Tasks"]);
     const ifFails = panel(page).locator(".mresp-line[data-kind=failure]");
     await expect(ifFails).toContainText("No response if it fails");
     await expect(ifFails.getByRole("link", { name: "Add in Maintenance ›" })).toHaveAttribute("href", /tab=maintenance.*respond=failure|respond=failure.*tab=maintenance/);
@@ -531,7 +543,9 @@ test("fields, chips, ⋯ and refusals: kept where you typed, the reason beside i
   await page.unroute(/\/api\/maintenance\/failure-modes\/[^/]+$/);
   await trow(page, `^Failure mode: Seal leaks ${tag}`).locator(".tp-nm").click();
 
-  // Consequence chips by keyboard: Tab lands on the chosen one, → chooses the next.
+  // Consequence chips by keyboard: Tab lands on the chosen one, → chooses the next. (The step answered is
+  // folded: a press opens it, and it stays open as its answer changes.)
+  await panel(page).getByRole("button", { name: /^2 · Consequence/ }).click();
   const chips = panel(page).getByRole("radiogroup", { name: "Consequence category" });
   await chips.getByRole("radio", { name: "Operational", exact: true }).focus();
   await page.keyboard.press("ArrowRight");
