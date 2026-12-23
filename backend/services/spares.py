@@ -390,9 +390,11 @@ def constant_hazard(dist) -> float | None:
 
 
 def pct(p: float) -> str:
-    """A chance in words: '31%', or 'under 1%' (a simulation's 0 is a small chance,
-    not none)."""
-    return "under 1%" if p < 0.005 else f"{p:.0%}"
+    """A chance in words: '31%', '1.2%', or 'under 0.1%' (a simulation's 0 is a small chance,
+    not none), as the app shows it (sparesPlan.js riskText)."""
+    if p < 0.001:
+        return "under 0.1%"
+    return f"{p:.0%}" if p >= 0.1 else f"{p * 100:.2g}%"
 
 
 def _n(v: float) -> str:

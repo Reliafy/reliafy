@@ -6,8 +6,10 @@ test("service levels and chances read plainly", () => {
   assert.equal(levelText(0.95), "95%");
   assert.equal(levelText(0.995), "99.5%");
   assert.equal(riskText(0.534), "53%");
-  assert.equal(riskText(0.001), "under 1%");
-  assert.equal(riskText(0), "under 1%");
+  assert.equal(riskText(0.0125), "1.3%");
+  assert.equal(riskText(0.00147), "0.15%");
+  assert.equal(riskText(0.0004), "under 0.1%");
+  assert.equal(riskText(0), "under 0.1%");
   assert.equal(riskText(null), "—");
 });
 

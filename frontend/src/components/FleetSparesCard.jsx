@@ -56,7 +56,7 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
         Over a window: it gives the stock to hold for that window.
       </p>
       <div className="row" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap", marginTop: 0 }}>
-        {field("lead_time", `Lead time (${label})`, { placeholder: "required", chars: 9 }, label)}
+        {field("lead_time", `Lead time (${label})`, { placeholder: sp.repairable ? "not used" : "required", chars: 9 }, label)}
         <Field label="Service level" className="fleet-fld-spares">
           <Select value={sp.service_level ?? ""} disabled={readOnly}
                   onChange={(e) => set("service_level", e.target.value === "" ? "" : Number(e.target.value))}>
@@ -74,16 +74,16 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
         <Checkbox checked={!!sp.repairable} disabled={readOnly}
                   onChange={(e) => set("repairable", e.target.checked || null)}
                   label="Repairable: failed ones are repaired and come back" />
-        {sp.repairable && field("turnaround", `Repair turnaround (${label})`, {}, label)}
+        {sp.repairable && field("turnaround", `Repair turnaround (${label})`, { placeholder: "required", chars: 9 }, label)}
       </div>
       {dirty && runWord && <p className="text-muted">{runWord} to update the answer.</p>}
       {!dirty && !answer && (
-        <p className="text-muted">Set the replacement part’s lead time{runWord ? <>, then {runWord}</> : ": the answer follows"}.</p>
+        <p className="text-muted">Set {sp.repairable ? "how long a repair takes" : "the replacement part’s lead time"}{runWord ? <>, then {runWord}</> : ": the answer follows"}.</p>
       )}
       {answer && !ok && <p className="text-muted">{answer.summary || answer.reason}</p>}
       {ok && (
         <>
-          <ResultSummary
+          <ResultSummary className="mt-4"
             stats={[
               { label: answer.repairable ? "Pool" : "Hold", value: holdText(answer),
                 hint: [answer.service_level != null ? `${levelText(answer.service_level)} service level` : null,

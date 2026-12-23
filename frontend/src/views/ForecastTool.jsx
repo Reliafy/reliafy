@@ -24,7 +24,7 @@ import { downloadCsv } from "../csv.js";
 import { unitInText } from "../components/unitText.js";
 import { VIEWS, fromParam, parseAges, sparesShown, sparesTyped, viewOf, whenNext, whenText } from "../sparesForecast.js";
 import {
-  BLANK, BLANK_WORK, CALENDAR_WINDOW, EFFECTS, HOURS_WINDOW, ON_REPLACE, PART_UNITS, RUNNING, WHATIFS, WORK_UNITS, answerOf, noFailureTile,
+  ageless, BLANK, BLANK_WORK, CALENDAR_WINDOW, EFFECTS, HOURS_WINDOW, ON_REPLACE, PART_UNITS, RUNNING, WHATIFS, WORK_UNITS, answerOf, noFailureTile,
   changeText, formWindowWords, isCalendar, isHours, kindWords, lineCells, problems, requestOf, seriesOf, viewKey, windowUnits, windowWords,
 } from "../quickForecast.js";
 import { formatCount, formatDecimals, formatNumber, formatRange, roundSig } from "../format.js";
@@ -708,6 +708,7 @@ function SentenceTool({ view }) {
 
   const out = run.out?.status === "ok" ? run.out : null;
   const ages = parseAges(form.ages);
+  const anyAge = ageless(model);
   const otherUnit = form.part && unit && !isHours(unit) && !isCalendar(unit);
   const partNow = unit ? unitInText(unit) : "";
   const viewWord = view.value === "hours" ? "Hours" : view.value === "costs" ? `Cost (${currency})` : "Spares";
@@ -819,7 +820,8 @@ function SentenceTool({ view }) {
                 </div>
                 <div className="ft-fields">
                   <Field label="Age now" id="ft-age" error={errorOf("age")}
-                         help={ages.ages?.length > 1 ? `${ages.ages.length} ages under More options.` : "How old it is today."}>
+                         optional={anyAge}
+                         help={ages.ages?.length > 1 ? `${ages.ages.length} ages under More options.` : anyAge ? "Makes no difference at a constant failure rate." : "How old it is today."}>
                     <QuantityInput type="text" label="Age now" suffix={partNow} chars={8} value={ages.ages?.length > 1 ? "" : form.ages}
                                    disabled={ages.ages?.length > 1} placeholder="e.g. 9,000" onChange={(x) => set({ ages: x })} />
                   </Field>

@@ -53,7 +53,8 @@ def spares_answer(opts: dict, method: str, model, ages, rates, periods: int, lab
         base.update(repairable=True, turnaround=protect)
     elif lead is None:
         return {**base, "status": "needs_lead_time",
-                "summary": "Set the replacement part's lead time to see how many to hold."}
+                "summary": ("Set how long a repair takes (the turnaround) to see how many to hold." if opts.get("repairable")
+                            else "Set the replacement part's lead time to see how many to hold.")}
     else:
         protect, lead_len = float(lead) + review, float(lead)
         window = (f"the lead time and review period ({_amount(protect, label)})" if review

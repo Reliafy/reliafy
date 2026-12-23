@@ -16,7 +16,7 @@
 .ft-scroll :where(td, tbody th, tfoot th) { white-space: nowrap; }
 .ft-scroll .table :where(tbody th) { font-weight: 400; }
 /* Wide tables scroll inside the card (as .maint-scroll in Maintenance.css, which this page doesn't load). */
-.ft-result .maint-scroll { overflow-x: auto; position: relative; max-width: 100%; }
+.ft .maint-scroll { overflow-x: auto; position: relative; max-width: 100%; }
 .ft-result, .ft-result .rs-details, .ft-result .rs-details-body { min-width: 0; max-width: 100%; }
 .ft-clause { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .ft-clause + .ft-clause { margin-top: var(--space-3); }
