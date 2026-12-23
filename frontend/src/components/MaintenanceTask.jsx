@@ -390,6 +390,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   const onPosition = subject.kind === "position";
   const units = taskUnitChoices({ place: !onPosition || taskUnits(subject.kind).length < 5, counters: loaded.counters, form: f.how });
   const modes = loaded.modes;
+  const rcmTab = explorerHere(location.pathname, location.search, { sel: row.key, tab: "rcm" });
   // The next dates it gives: from when it was last done, else from today.
   const today = workspaceToday();
   // A first due date set (and not done since): the dates start from it.
@@ -448,7 +449,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
           </Field>
         )}
         {resp && adding && (
-          <Field label="Failure mode" error={modes.length ? null : "This position has no failure modes yet: add one on its RCM tab first."}>
+          <Field label="Failure mode" error={modes.length ? null : <span>This position has no failure modes yet. <Link to={rcmTab}>Add one on its RCM tab</Link>, then its response here.</span>}>
             <Select value={f.respMode} onChange={(v) => setF((x) => ({ ...x, respMode: v }))} ariaLabel="Failure mode" className="mt-kind"
                     options={modes.map((m) => ({ value: m.id, label: m.text }))} />
           </Field>
