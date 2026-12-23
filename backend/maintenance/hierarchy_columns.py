@@ -33,7 +33,8 @@ COLUMNS = [
     ("installed_on", "Installed on", "When the item went in: a date (2024-03-15), or a month (2024-03) or year "
                                      "(2024) when that's all that's known, or unknown when nobody knows (its age is then counted "
                                      "from the import, the least it can be, and results say so). Required "
-                                     "for a newly fitted item."),
+                                     "for a newly fitted item, unless its Reading says what it has run since it was "
+                                     "fitted: left blank then, the reading is its age."),
     ("counter", "Counter", "Optional: what the position's counter counts, its unit (hours, cycles, km, starts). "
                            "With a Reading, a counter read by hand is added where the position has none in "
                            "that unit."),

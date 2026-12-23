@@ -69,6 +69,10 @@ def test_each_items_weakest_part_is_its_mission_pages(fleet, m, db):  # noqa: F8
     # through the week) and the pump (0.97167) are HT-02's two weakest.
     assert rows["HT-02"]["weakest"]["label"] == "Transmission"
     assert 0.3 < rows["HT-02"]["weakest"]["share"] < 0.35
+    # The pump is level with it: the top few come beside it, so both can be named (30.2% and 30.1%).
+    assert rows["HT-02"]["drivers"][0] == rows["HT-02"]["weakest"]
+    assert [d["label"] for d in rows["HT-02"]["drivers"]][:2] == ["Transmission", "Hydraulic pump"]
+    assert rows["HT-02"]["drivers"][0]["share"] - rows["HT-02"]["drivers"][1]["share"] < 0.01
     assert rows["HT-03"]["weakest"]["label"] == "Hydraulic pump"
 
 

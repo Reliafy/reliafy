@@ -222,6 +222,8 @@ def build(m, fc: dict, model_rows: list[dict], tree, root) -> dict:
     from backend.maintenance import responses, supporting
     from backend.maintenance.position_forecast import _explorer_link
 
+    # A window that starts later, cut out of the forecast from today (not one that takes every item as working then).
+    later = bool(fc.get("starts_later")) and not fc.get("working_at_start")
     lines: list[dict] = []
     gaps = {"hours": [], "cost": [], "spares": []}
     not_counted: list[dict] = []
@@ -391,7 +393,9 @@ def build(m, fc: dict, model_rows: list[dict], tree, root) -> dict:
         group = {"id": gid, "owner": owner, "owner_kind": "failure_mode", "kind": "failures", "number": number,
                  "positions": g["positions"], "position": where, "on": on, "where": g["where"], "life": rows0.get("name"),
                  "distribution": rows0.get("distribution"), "unit": rows0.get("unit"),
-                 "ages": [x.get("age") for x in g["rows"]],
+                 # A later window is cut out of the forecast from today: the ages are today's.
+                 "ages": [x.get("age_today") if later and x.get("age_today") is not None else x.get("age")
+                          for x in g["rows"]],
                  "times": {"expected": _r(n_all), "interval": count_range(g, 1.0), "probability": prob},
                  "found_share": _r(found, 3) if found else None, "hours": None, "cost": None, "spares": [], "gaps": [],
                  "link": _explorer_link(where["id"], root, "rcm")}
@@ -757,6 +761,7 @@ def _side(fc: dict) -> dict:
             "failure_cost": t.get("failure_cost"), "planned_cost": t.get("planned_cost"),
             "cost": lt["cost"].get("expected"), "cost_range": lt["cost"].get("interval"),
             "tasks": t.get("tasks"), "hours": t.get("hours"),
+            "use": [{k: u[k] for k in ("unit", "total", "items")} for u in fc.get("use_by_period") or []],
             "hours_by_position": [{"position": x["position"], "total": x["total"]}
                                   for x in fc.get("hours_by_position") or []],
             # Each position's own failures, so the what-if's split by part follows its plan too (FLT-J04).
@@ -830,6 +835,7 @@ def plan_whatif_side(m, out: dict, run, position_id: str, raw, root: str | None 
             "words": words, "as_is": as_is, "whatif": alt, "rows": changed["rows"],
             "unchanged": _unchanged_why(out, said, as_is, alt), "inherited_from": said.get("inherited_from"),
             "lines": changed["lines"], "hours_basis": changed.get("hours_basis"),
+            "use_by_period": changed.get("use_by_period") or [],
             "ended": [{"name": p["name"], "text": p["text"], "from": p["from"]} for p in said["ended"]],
             "left_out": [{"name": p["name"], "text": p["text"], "from": p["from"]} for p in said["left_out"]],
             "note": "An unsaved what-if: the operating plans as recorded are unchanged and nothing is written."}
@@ -837,12 +843,13 @@ def plan_whatif_side(m, out: dict, run, position_id: str, raw, root: str | None 
 
 
 def node_forecast(m, fetch, kind: str, node_id: str, root: str | None = None, months=12, whatif=None,
-                  window=None, start=None, plan_whatif=None) -> dict:
+                  window=None, start=None, plan_whatif=None, working_at_start: bool = False) -> dict:
     """The forecast with its lines for an Explorer node (Open in ›): a position and everything
     below it, one task (the position it's on, that task and the failures of the modes it serves),
     or a work package (its tasks, from where they meet). From today (or ``start``, an ISO date
-    today or later: a window that starts in the future, each item aged to it through its plan and
-    taken to be working then) for ``months`` whole months, or for ``window`` {value, unit}: days,
+    today or later: a window that starts in the future, counting what falls inside it of the forecast from
+    today; ``working_at_start``: every item in place today taken to be working then) for ``months`` whole
+    months, or for ``window`` {value, unit}: days,
     weeks, months or the opened position's operating hours (:func:`window_end`). ``plan_whatif``
     {plan, from?, position_id?}: the same forecast with that position (default the one opened) running
     to an unsaved operating plan from a date, beside it (:func:`plan_whatif_side`)."""
@@ -919,13 +926,16 @@ def node_forecast(m, fetch, kind: str, node_id: str, root: str | None = None, mo
 
     def run(plan=None):
         return pf.position_forecast(m, position_id, root, period, None, fetch=fetch, end=end.isoformat(),
-                                    task_ids=task_ids, whatif=plan, start=start.isoformat())
+                                    task_ids=task_ids, whatif=plan, start=start.isoformat(),
+                                    working_at_start=working_at_start)
 
     out = run()
     span = (f"{start.day} {start:%b %Y} to {end.day} {end:%b %Y}" if later else None)
     out["of"] = {"kind": kind, "id": str(node_id), "name": name, "months": months, "window": said,
                  "period": period, "start": start.isoformat(), "end": end.isoformat(), "starts_later": later,
-                 "span_text": span}
+                 "span_text": span,
+                 **({"working_at_start": bool(working_at_start), "starts_text": pf.later_words(start, working_at_start)}
+                    if later else {})}
     # Supporting tasks: each one's worth (dropped against as planned), and the what-if asked for.
     from backend.maintenance import support_whatif
 

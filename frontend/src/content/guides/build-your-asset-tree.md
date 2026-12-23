@@ -140,7 +140,10 @@ adding positions one by one.
    (with its serial, part number and **Installed on** date) if you know them.
    A newly fitted item needs its **Installed on**: a date, a month or a year,
    or `unknown` when nobody knows. A blank one is refused, so an old part
-   never goes in as new today.
+   never goes in as new today. If what you have is how far or how long it has
+   run since it was fitted, leave **Installed on** blank and give that instead:
+   its unit in **Counter** (`km`) and the figure in **Reading** (`357940`), which
+   is then its age.
    A row's parent must be in the file or already in Reliafy.
 3. Choose **Import from Excel…** in the same menu
    and pick the file. Reliafy checks every row first and shows what will
@@ -166,6 +169,15 @@ preview says how many the file would add and how many the plan leaves room for.
 To export one part of the tree, choose **Export this branch…** from a
 position's row menu. A CSV holds the Hierarchy sheet alone; Excel also has the
 Locations sheet.
+
+Items built from a product's design are on a sheet of
+their own, **Built items**: every position of each one, with its counters and
+their last readings. Type new readings there and import the file to record them.
+A built item's row is found by its **ID**, or by a **Path** that starts with its
+name or its serial (`HT-01 > Engine`), on that sheet or on Hierarchy. An import
+records readings on a built item and nothing else: its parts, names and classes
+come from its design, so change them there. The export leaves out the designs
+themselves, tasks, failure modes and history.
 
 ## If you have all of Reliafy Maintenance
 

@@ -391,9 +391,11 @@ test("a class whose positions carry their own models: its Spares tab and its add
     await postOk(request, `${M}/positions/${p.id}/models`, { model_id: "sample-model-bearings-weibull" });
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  // By its address: the class isn't in the list (no fitted model), so its card says why.
+  // By its address: the class has no fitted model, so its card names the life its positions carry and opens their forecast.
   await page.goto(`/forecasts?class=${encodeURIComponent(`Bearing duty ${tag}`)}`);
-  await expect(page.getByText(/2 of its 2 positions carry a saved model of their own/)).toBeVisible({ timeout: 20_000 });
+  const own = page.getByRole("region", { name: `Bearing duty ${tag}: life models on its positions` });
+  await expect(own).toContainText("2 of 2 positions", { timeout: 20_000 });
+  await expect(own.getByRole("link", { name: "Failures and spares" })).toHaveAttribute("href", `/forecasts/spares?from=position:${top.id}&root=${top.id}`);
   await page.goto(`/asset-register/explorer?arrange=classes&root=${top.id}&sel=cls%3A${cls.id}&tab=spares`);
   await page.getByRole("link", { name: `Spares forecast of Conveyor ${tag}` }).click();
   await expect(page.locator(".ft-hold")).toContainText("2 positions: ", { timeout: 30_000 });

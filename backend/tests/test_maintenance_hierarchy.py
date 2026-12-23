@@ -8,7 +8,7 @@ import io
 
 import pytest
 
-from backend.maintenance import hierarchy, service
+from backend.maintenance import hierarchy, hierarchy_columns, service
 from backend.maintenance.service import PROJECTORS, Invalid, Maintenance
 from backend.maintenance.store import GraphStore
 
@@ -125,9 +125,9 @@ def test_xlsx_and_csv_files_read_back_to_the_same_rows(m):
     wb = load_workbook(io.BytesIO(hierarchy.to_xlsx(data)))
     assert wb.sheetnames == ["Hierarchy", "Locations", "Classes", "Read me"]
     readme = [row[0] for row in wb["Read me"].iter_rows(values_only=True)]
-    assert all(h in readme for h in hierarchy.HEADINGS)
+    assert all(h in readme for h in hierarchy_columns.HEADINGS)
     text = hierarchy.to_csv(data).decode("utf-8-sig")
-    assert next(csv.reader(io.StringIO(text))) == hierarchy.HEADINGS
+    assert next(csv.reader(io.StringIO(text))) == hierarchy_columns.HEADINGS
 
 
 # ---- the round trip ------------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assumes24hText, byPeriodCsv, cells, countText, headline, holdAt, holdRows, holdSpan, hourColumns, metaLine, notCountedLines, percentText, planCompareRows, RANGE_NOTE, spanToDay, tableRows, windowLastDay, windowNote, windowProblem } from "./forecastLines.js";
+import { assumes24hText, byPeriodCsv, cells, countText, headline, holdAt, holdRows, holdSpan, hourColumns, metaLine, notCountedLines, percentText, planCompareRows, RANGE_NOTE, spanToDay, tableRows, windowLastDay, windowNote, windowProblem, hoursCount, countedColumns, countedText } from "./forecastLines.js";
 
 // The conveyor gearbox (planning values): one shift as now against two shifts from 1 March.
 test("an unsaved what-if plan beside the plan as it is: hours, failures, the chance of none, costs, services", () => {
@@ -162,6 +162,33 @@ test("hours by month: the opened position's own, a total, and the CSV with every
   const csv = byPeriodCsv(out);
   assert.deepEqual(csv[0], ["from", "to", "operating_hours", "tasks", "labour_hours", "planned_cost", "failures", "unplanned_cost"]);
   assert.deepEqual(csv[1], ["p0", "q0", 488, 0, 0, 0, 0.0646, 904.6]);
+});
+
+// A class of units whose door engines wear by the kilometre: 460 km a day each, on the fleet's own plan.
+test("a life in km: its distance by month in place of the hours, in the table and the CSV", () => {
+  const out = { use_only: true, tasks: [], totals: { hours: 1416 }, use_basis: ["kilometres from the operating plan"],
+    use_by_period: [{ unit: "kilometres", amounts: [14260, 12880], total: 27140, items: 512, positions: [{ id: "a", name: "D01" }] }],
+    rows: [{ start: "2027-01-01", end: "2027-01-31", hours: 744, tasks: 0, labour_hours: 0, planned_cost: 0, failures: 8.03, unplanned_cost: null },
+      { start: "2027-02-01", end: "2027-02-28", hours: 672, tasks: 0, labour_hours: 0, planned_cost: 0, failures: 7.32, unplanned_cost: null }] };
+  assert.equal(hoursCount(out), false);
+  const [km] = countedColumns(out);
+  assert.deepEqual([km.label, km.unit, km.total], ["Distance, each", "km", 27140]);
+  assert.equal(countedText(km.amounts[0], km.unit), "14,260 km");
+  const csv = byPeriodCsv(out);
+  assert.deepEqual(csv[0].slice(0, 4), ["from", "to", "Distance, each (km)", "tasks"]);
+  assert.equal(csv[2][2], 12880);
+  // A task by hours here: the hours are in it too. Two kinds of use: each says whose.
+  assert.equal(hoursCount({ ...out, tasks: [{ by_use: true }] }), true);
+  const two = countedColumns({ use_by_period: [out.use_by_period[0], { unit: "landings", amounts: [80, 72], total: 152, items: 1, positions: [{ id: "g", name: "Nose gear" }] }] });
+  assert.deepEqual(two.map((u) => u.label), ["Distance: 512 positions, each", "Landings: Nose gear"]);
+  assert.deepEqual(countedColumns({ rows: [] }), []);
+});
+
+test("a what-if in km sets the distance beside the plan's", () => {
+  const side = { position: { id: "f", name: "Class fleet" }, as_is: { use: [{ unit: "km", total: 167900, items: 512 }], failures: 98.2, target_hours: 8760 },
+    whatif: { use: [{ unit: "km", total: 200000, items: 512 }], failures: 118, target_hours: 8760 } };
+  const [use] = planCompareRows(side);
+  assert.deepEqual([use.key, use.label, use.now, use.alt, use.change], ["use", "Distance, each", "167,900 km", "200,000 km", "+32,100 km"]);
 });
 
 test("hours by month for a fleet with no plan of its own: one column per position with its own hours", () => {

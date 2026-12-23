@@ -73,6 +73,7 @@ from backend.maintenance.tree_delete import PROJECTORS as _TREE_DELETE_PROJECTOR
 from backend.maintenance.tree_delete import TreeDeleteOps
 from backend.maintenance.design_apply import PROJECTORS as _DESIGN_APPLY_PROJECTORS  # noqa: F401
 from backend.maintenance.design_apply import DesignApplyOps
+from backend.maintenance.design_meters import DesignMeterOps
 from backend.maintenance.rcm_delete import PROJECTORS as _RCM_DELETE_PROJECTORS  # noqa: F401
 from backend.maintenance.rcm_delete import RcmDeleteOps
 from backend.maintenance.position_models import PROJECTORS as _POSITION_MODEL_PROJECTORS  # noqa: F401
@@ -242,7 +243,8 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   StructureOps, MeasurementOps, WorkOrderOps, CorrectionOps, PackageOps, PackageVisitOps,
                   PackageProposalOps, OperatingPlanOps, TaskResourceOps, ItemClassOps, ConditionOps, ConsumableOps,
                   LoopOps, InterfaceOps, DocumentOps, ReadingOps, FailureReportOps, FailureReportReadOps, ReportHandoverOps,
-                  SignalOps, ProgressionOps, ProductOps, DesignApplyOps, TreeDeleteOps, RcmDeleteOps, PositionModelOps, CaptureOps,
+                  SignalOps, ProgressionOps, ProductOps, DesignApplyOps, DesignMeterOps, TreeDeleteOps, RcmDeleteOps,
+                  PositionModelOps, CaptureOps,
                   AssetSearchOps, _restoration.RestorationOps, _supporting.SupportOps, _shutdowns.ShutdownOps,
                   _operations.OperationsOps, _failure_costs.FailureCostOps, _visit_costs.VisitCostOps, _package_overlap.PackageOverlapOps,
                   _responses.ResponseOps, _restart.RestartOps, _support_fit.SupportFitOps, BulkSetupOps,

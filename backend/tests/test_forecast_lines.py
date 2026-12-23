@@ -298,7 +298,10 @@ def test_the_route_and_the_mcp_twin(api):  # noqa: F811
     later = api.get(f"{M}/positions/{pump['id']}/forecast-lines?window=14&window_unit=days&start=2030-01-07")
     assert later.status_code == 200, later.text
     assert (later.json()["start"], later.json()["end"]) == ("2030-01-07", "2030-01-20")
-    assert later.json()["of"]["starts_later"]
+    assert later.json()["of"]["starts_later"] and later.json()["of"]["working_at_start"] is False
+    then = api.get(f"{M}/positions/{pump['id']}/forecast-lines?window=14&window_unit=days&start=2030-01-07"
+                   "&working_at_start=true")
+    assert then.status_code == 200 and then.json()["of"]["working_at_start"] is True
     assert api.get(f"{M}/positions/{pump['id']}/forecast-lines?start=2000-01-01").status_code >= 400
     # An unsaved what-if operating plan beside it; nothing is saved.
     import json

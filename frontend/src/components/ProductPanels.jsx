@@ -111,7 +111,7 @@ export function BuildItemModal({ product, onClose, onDone }) {
   const [preview, setPreview] = useState(null);
   const change = (set) => (e) => { set(e.target.value); setPreview(null); };
   const onText = roughDateValue(on.text, on.precision);
-  // Why Check is greyed, said beside it (FLT-J02: it was greyed with no word until a date was set).
+  // Why Check is greyed, said beside it (it was greyed with no word until a date was set).
   const problem = buildProblem(serial, { dated: unknown || !!onText });
   const serials = serialsOf(serial);
   const several = serials.length > 1;
@@ -152,7 +152,7 @@ export function BuildItemModal({ product, onClose, onDone }) {
           {several && <p>{serials.length} items: <strong>{serials.join(", ")}</strong>. Each is like the first:</p>}
           <p><strong>{preview.name}</strong>{preview.rev ? ` · ${revText(preview.rev)}` : ""}: {c.positions} {c.positions === 1 ? "position" : "positions"},
             {" "}{c.failure_modes} failure {c.failure_modes === 1 ? "mode" : "modes"} and {c.tasks} {c.tasks === 1 ? "task" : "tasks"} copied from the design,
-            and the item (serial {preview.serial}{preview.item?.part ? `, part ${preview.item.part.part_number}` : ""}) fitted new at the top{preview.date_unknown ? " (date unknown)" : preview.built_on ? ` on ${fmtDate(preview.built_on)}` : ""}.</p>
+            {preview.meters ? ` ${preview.meters === 1 ? "a counter" : `${preview.meters} counters`} to read,` : ""} and the item (serial {preview.serial}{preview.item?.part ? `, part ${preview.item.part.part_number}` : ""}) fitted new at the top{preview.date_unknown ? " (date unknown)" : preview.built_on ? ` on ${fmtDate(preview.built_on)}` : ""}.</p>
           <ul className="pp-paths">
             {preview.positions.map((p) => <li key={p.design_position_id}>{p.path}</li>)}
           </ul>

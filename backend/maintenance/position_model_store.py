@@ -569,10 +569,13 @@ def ages_now(m, fetch, position_id: str) -> list[dict]:
     item's own, the position's, one on a position above it, or one on the asset it's at (a set, an
     aircraft), so a counter on the asset ages every part in it. Each row: {link_id, model, unit, age,
     basis, note, fitted_on, counter {id, name, on {id, name, kind}}} or {link_id, model, unit, age None,
-    reason}; with ``unit_check`` where no counter ageing it counts its life's unit (:func:`unit_check`), and
+    reason, needs}, ``needs`` saying what would give it one where nothing is fitted: {reading: whether a counter's
+    reading would do (a life in a measure of use), counter: the one there with no reading yet, design: a design's
+    position, which never has an age}; with ``unit_check`` where no counter ageing it counts its life's unit (:func:`unit_check`), and
     ``mission_age`` {age, note, counter} where nothing is fitted but a counter counts its use: the age a
     mission started as today takes. ``life_data`` stays the calendar (days in service, for fitting)."""
     from backend.maintenance import rbd_tree_plan
+    from backend.maintenance.service import _is_calendar, _norm_unit
 
     position = m.s.node(m.org, position_id)
     if position is None:
@@ -600,6 +603,11 @@ def ages_now(m, fetch, position_id: str) -> list[dict]:
             if taken.get("age") is not None:
                 row["mission_age"] = {"age": round(float(taken["age"]), 2), "note": taken["note"],
                                       "counter": _counter_row(m, taken["counter"])}
+            elif taken:
+                unread = taken.get("counter")
+                row["needs"] = {"reading": not _is_calendar(_norm_unit(unit)),
+                                "design": bool(m._top_of(position_id).get("design")),
+                                "counter": _counter_row(m, unread) if unread else None}
             out.append(row)
             continue
         row |= {"age": round(float(got["age"]), 2), "basis": got.get("basis") or "", "note": got.get("note") or "",

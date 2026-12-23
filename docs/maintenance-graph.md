@@ -953,6 +953,14 @@ replay unchanged; no projection version bump):
   carries `item_id` and `serial` (`built_item_id`, `built_serial`): the item
   built into it, kept when that item is later swapped.
 
+The meters a design gives each item (Dec 2026, `design_meters.py`) are two more
+new types: `design.meter_added {id, position_id, name, unit, on}`, a node of its
+own (`DesignMeter`, `Position HAS_METER DesignMeter`), so nothing that reads
+measuring points meets one, and `design.meter_removed {id, on}`. A design isn't
+run, so it has no readings. A build puts a counter read by hand on the item's
+position for each (`point.added`), and so does a part a design change adds; it's
+the item's own from then on.
+
 Building (`Maintenance.build_item`) is `copy_position` to the top level, then
 `create_item` (the product's part, the serial), `fit` at the new top, then one
 `position.implements` per copied position. The provenance survives renames

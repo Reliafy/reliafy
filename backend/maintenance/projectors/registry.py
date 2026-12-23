@@ -17,6 +17,7 @@ from backend.maintenance.store import GraphStore
 from backend.maintenance.tree_delete import PROJECTORS as _TREE_DELETE_PROJECTORS
 from backend.maintenance.design_apply import PROJECTORS as _DESIGN_APPLY_PROJECTORS
 from backend.maintenance.projectors.report_handover import PROJECTORS as _REPORT_HANDOVER_PROJECTORS
+from backend.maintenance.design_meters import PROJECTORS as _DESIGN_METER_PROJECTORS
 from backend.maintenance.projectors.classes_conditions import (
     _condition_applied, _condition_created, _condition_removed, _item_class_created, _link,
     _manufacturer_created, _manufacturer_merged,
@@ -306,6 +307,8 @@ PROJECTORS.update(_REPORT_HANDOVER_PROJECTORS)
 PROJECTORS.update(_PRODUCT_PROJECTORS)
 # Design changes reaching built items (Dec 2026, design_apply.py).
 PROJECTORS.update(_DESIGN_APPLY_PROJECTORS)
+# The counters a design gives each item built from it (Dec 2026, design_meters.py).
+PROJECTORS.update(_DESIGN_METER_PROJECTORS)
 # Deleting a branch of the tree and undoing it (Nov 2026, tree_delete.py).
 PROJECTORS.update(_TREE_DELETE_PROJECTORS)
 # Deleting an RCM row with everything under it and undoing it (Nov 2026, rcm_delete.py).

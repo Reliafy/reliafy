@@ -99,7 +99,7 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
         One row per position: its Path (Plant 1 &gt; Unit 2 &gt; Feed pump A), and if you like its tag, class, location,
         the item fitted there and what its counter reads (Counter: hours or km, Reading, Read on). Start from an export
         to get the columns. Rows match by ID, else Path: matches are
-        updated, new rows added, and nothing is deleted. You see what will change before anything is written. A plain
+        updated, new rows added, and nothing is deleted. A built item&apos;s row (HT-01 &gt; Engine) takes a reading and nothing else. You see what will change before anything is written. A plain
         equipment list works too: a column of names (Equipment), then Tag, Unit fitted, Serial and Fitted on.
       </p>
       {readOnly && <p className="text-muted sm wrap-anywhere m-0" role="note">{readOnly}</p>}
@@ -176,6 +176,11 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
       <p className="text-muted sm ts-intro wrap-anywhere m-0">
         The positions with their tags, classes, locations and the items fitted now, plus a Read me sheet on each column.
         Edit it in Excel and import it again: nothing is duplicated. CSV holds the Hierarchy sheet alone.
+      </p>
+      <p className="text-muted sm ts-intro wrap-anywhere m-0">
+        Items built from a product&apos;s design are on a sheet of their own, Built items: each position with its counters and
+        their last readings. Type new readings there and import it to record them. Left out: the designs themselves, tasks,
+        failure modes and history.
       </p>
       {branch && (
         <fieldset className="ts-scope">

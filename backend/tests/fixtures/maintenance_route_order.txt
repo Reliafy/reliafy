@@ -182,6 +182,10 @@ GET /api/maintenance/products
 POST /api/maintenance/products
 GET /api/maintenance/products/{product_id}
 GET /api/maintenance/products/{product_id}/items
+GET /api/maintenance/products/{product_id}/readings
+POST /api/maintenance/products/{product_id}/readings
+POST /api/maintenance/products/{product_id}/meters
+DELETE /api/maintenance/products/{product_id}/meters/{meter_id}
 POST /api/maintenance/products/{product_id}/build
 GET /api/maintenance/products/{product_id}/design-changes
 POST /api/maintenance/products/{product_id}/apply

@@ -19,6 +19,7 @@ import RedundancyAsk from "./RedundancyAsk.jsx";
 import { arrangementsFrom, askProblem } from "../redundancyAsk.js";
 import { fmtDate, fmtDated } from "./MaintenanceParts.jsx";
 import { RollupCard, StructureTree } from "./MaintenanceStructure.jsx";
+import ItemReadings from "./ItemReadings.jsx";
 import { BuildItemModal, DesignReports } from "./ProductPanels.jsx";
 import TreeSummary from "./TreeSummary.jsx";
 import { newPredictionPath } from "../predictions.js";
@@ -336,6 +337,7 @@ export default function ProductSummary({ row, version: treeVersion = 0, actions 
         {product && (
           <>
             <BuiltItems product={product} version={version} onBuild={() => setBuilding(true)} />
+            <ItemReadings productId={product.id} version={`${treeVersion}:${version}`} onSaved={() => setVersion((v) => v + 1)} />
             <Section title="Failure reports on the built items" count={product.open_reports || null} id="design-reports"
                      tip="A report is about an item, filed on its tree; here they roll up to the design.">
               <DesignReports positionId={product.id} />

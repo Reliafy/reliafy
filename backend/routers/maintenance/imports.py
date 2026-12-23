@@ -6,8 +6,11 @@ from fastapi import Body, Depends, File, Form, UploadFile
 from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
+from backend.db import get_session
+from backend.maintenance import class_lives
 from backend.maintenance.service import Invalid, Maintenance, NotFound
 from backend.errors import client_message
+from backend.services.access import AccessCtx, get_access
 from backend.routers.maintenance._base import (
     maintenance, maintenance_write, router, tree_maintenance, tree_maintenance_write, _run,
 )
@@ -61,15 +64,17 @@ async def import_sheet(file: UploadFile = File(...), dry_run: bool = Form(False)
 
 @router.get("/hierarchy/export")
 def export_hierarchy(position_id: str | None = None, format: str = "xlsx",
+                     session=Depends(get_session), ctx: AccessCtx = Depends(get_access),
                      m: Maintenance = Depends(tree_maintenance)) -> Response:
-    """The asset tree (or the branch at position_id) as the Excel workbook (Hierarchy,
+    """The asset tree (or the branch at position_id) as the Excel workbook (Hierarchy, Built items,
     Locations, Classes, Read me) or a CSV of the Hierarchy sheet (see hierarchy.py)."""
     from backend.maintenance import hierarchy
+    from backend.maintenance import position_models as pm
 
     if format not in ("xlsx", "csv"):
         return JSONResponse(status_code=422, content={"detail": "format is xlsx or csv."})
     try:
-        data = hierarchy.export(m, position_id or None)
+        data = hierarchy.export(m, position_id or None, pm.fetcher(session, ctx.read_owners, ctx.hidden))
     except NotFound:
         return JSONResponse(status_code=404, content={"detail": "Not found."})
     except Invalid as err:
@@ -104,7 +109,7 @@ async def import_hierarchy(file: UploadFile = File(...), dry_run: bool = Form(Tr
 
 @router.get("/classes")
 def position_classes(m: Maintenance = Depends(maintenance)) -> JSONResponse:
-    return _run(lambda: {"classes": m.position_classes()})
+    return _run(lambda: {"classes": class_lives.with_own_lives(m, m.position_classes())})
 
 
 @router.get("/classes/life-data")
