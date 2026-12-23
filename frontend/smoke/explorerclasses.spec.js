@@ -419,6 +419,10 @@ test("a class with no life model: its Spares tab opens the quick Spares forecast
     await postOk(request, `${M}/item-classes/assign`, { target_id: fit.fitted.item.id, item_class_id: cls.id });
   }
   await page.goto(`/asset-register/explorer?arrange=classes&root=${top.id}&sel=cls%3A${cls.id}&tab=spares`);
+  // Where the stock is kept, too: a position's own parts list, which the page opens at.
+  await page.getByRole("link", { name: `Parts of Bearing 1 ${tag}` }).click();
+  await expect(page.getByRole("heading", { name: "Parts", exact: true })).toBeInViewport({ timeout: 20_000 });
+  await page.goBack();
   await page.getByRole("link", { name: `Spares forecast for Bearing duty ${tag}` }).click();
   await expect(page.locator("#ft-partName")).toHaveValue(`Bearing duty ${tag}`);
   await expect(page.getByLabel("Units", { exact: true })).toHaveValue("2");

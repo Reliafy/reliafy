@@ -562,7 +562,7 @@ STOCKING_NOTE = (
     "Stock levels are read off the simulated demand itself, not a normal approximation. Hold covers each part's "
     "lead time plus the review period at its service level; reorder at covers the lead time alone. Usable stock in "
     "every store counts as one stock: a single site. A repairable part's pool covers its repair turnaround (one "
-    "repair shop, every unit sent comes back).")
+    "repair shop, counting every unit sent as coming back, so none scrapped).")
 
 
 def _days(v: float) -> str:

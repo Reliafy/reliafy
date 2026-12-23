@@ -186,13 +186,13 @@ test("parts worked out one after another sit in one table, and the form comes ba
   // Highest chance of running out first: 0.29 expected with none held, then 1.1 expected with 2.
   const rows = table.locator("tbody tr");
   await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toContainText(/Motor B\s*25%\s*1\s*0\s*1/);
-  await expect(rows.nth(1)).toContainText(/Bearing A\s*9\.5%\s*3\s*2\s*1/);
+  await expect(rows.nth(0)).toContainText(/Motor B\s*1\s*25%\s*1\s*0/);
+  await expect(rows.nth(1)).toContainText(/Bearing A\s*1\s*9\.5%\s*3\s*2/);
   await expect(table).toContainText("Short: 2 of 2 parts");
   // Worked out again, a part keeps its one row.
   await work("Motor B", "6", "90000", "26", "1");
   await expect(rows).toHaveCount(2);
-  await expect(rows.nth(1)).toContainText(/Motor B\s*3\.\d%\s*1\s*1\s*0/);
+  await expect(rows.nth(1)).toContainText(/Motor B\s*0\s*3\.\d%\s*1\s*1/);
   await expect(table).toContainText("Short: 1 of 2 parts");
   await page.reload();
   await expect(label(page, "Units")).toHaveValue("6");
@@ -228,9 +228,11 @@ test("a list of parts pasted from a spreadsheet is worked out in one go, before 
   // 8 × 1,680 h / 22,000 h = 0.61 expected with none held: 46%. 50 × 504 / 14,000 = 1.8 with 2: 27%.
   const rows = list.locator(".spares-parts tbody tr");
   await expect(rows).toHaveCount(3, { timeout: 30_000 });
-  await expect(rows.nth(0)).toContainText(/Label roller \(LR-7\)\s*46%\s*2\s*0\s*2/);
-  await expect(rows.nth(1)).toContainText(/Fan belt \(FB-12\)\s*27%\s*4\s*2\s*2/);
-  await expect(rows.nth(2)).toContainText(/Door roller \(DR-4\)\s*under 0\.1%\s*2\s*4\s*0/);
+  await expect(rows.nth(0)).toContainText(/Label roller \(LR-7\)\s*2\s*46%\s*2\s*0/);
+  await expect(rows.nth(1)).toContainText(/Fan belt \(FB-12\)\s*2\s*27%\s*4\s*2/);
+  await expect(rows.nth(2)).toContainText(/Door roller \(DR-4\)\s*0\s*under 0\.1%\s*2\s*4/);
+  // The two short ones stand apart by a tag on the number; the one with enough has a plain 0.
+  await expect(list.locator(".spares-parts .chip-danger")).toHaveText(["2", "2"]);
   await expect(list).toContainText("Short: 2 of 3 parts");
   // The row left out stays named until it's put away.
   await expect(pane).toContainText("3 added below; 1 left out");
@@ -241,7 +243,7 @@ test("a list of parts pasted from a spreadsheet is worked out in one go, before 
   await expect(label(page, "Units")).toHaveValue("50");
   await expect(label(page, "Lead time")).toHaveValue("3");
   await expect(page.locator("#ft-life").getByRole("textbox").first()).toHaveValue("14000");
-  // On a phone the chance of running out, the hold and the stock's column are seen without a swipe.
+  // On a phone how many it's short by and the chance of running out are seen without a swipe.
   await page.setViewportSize({ width: 400, height: 850 });
   const edge = await list.locator(".spares-parts").evaluate((el) => el.getBoundingClientRect().right);
   for (const k of [1, 2]) {

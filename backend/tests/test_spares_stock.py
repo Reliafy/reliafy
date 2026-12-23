@@ -214,7 +214,7 @@ def test_a_repairable_pool_covers_the_turnaround(m):
     assert st["repairable"] and st["turnaround_days"] == 20 and st["window_days"] == 20
     assert st["hold"] == poisson.ppf(0.95, mu) and st["reorder_at"] is None
     assert st["summary"].startswith("Keep a pool of 2: a 95% chance of no shortage over the repair turnaround "
-                                    "(20 days)") and "one site" in st["summary"]
+                                    "(20 days)") and "one site, counting every unit sent as coming back" in st["summary"]
     # Repairable without a turnaround: bought like any other part.
     m.update_part(m.s.nodes(m.org, "Part")[0]["id"], turnaround_days=None)
     assert not _stocking(m)["repairable"] and _stocking(m)["window_days"] == 60

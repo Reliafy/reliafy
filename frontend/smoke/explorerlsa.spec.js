@@ -119,8 +119,13 @@ test("a part says which tasks use it and for what, an item's part opens the part
   await dialog.getByLabel("Name", { exact: true }).fill("Seal kit");
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText(`NP-${tag}`).first()).toBeVisible();
+  // An item with the part number typed in, not linked, is counted the same in the details as in the list under them.
+  const rig = await postOk(request, `${M}/positions`, { name: `Rig ${tag}` });
+  await postOk(request, `${M}/positions/${rig.id}/fit`, { new_item: { name: `Element ${tag}`, part_number: `CE-${tag}` }, on: "2026-06-02" });
   // The same on a part's own structure.
   await open(page, `/asset-register/parts/${part.id}`);
+  await expect(page.locator(".maint-plate")).toContainText("Items of it1 · 1 with the part number typed in, not linked");
+  await expect(page.getByRole("region", { name: "Where used" })).toContainText(`Element ${tag}`);
   await page.getByRole("button", { name: "Add a part", exact: true }).click();
   const inside = page.getByRole("dialog", { name: `Add a part to CE-${tag}` });
   await inside.getByRole("combobox", { name: "Part", exact: true }).click();
