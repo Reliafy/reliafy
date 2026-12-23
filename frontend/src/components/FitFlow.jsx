@@ -33,7 +33,7 @@ import { tvcProblems } from "../tvcData.js";
 import { isNumeric } from "../datasetGuess.js";
 import Covariates from "./Covariates.jsx";
 import {
-  EMPTY_MAPPING, columnFacts, statusSummary, summaryParts, flagNameContradicts,
+  EMPTY_MAPPING, columnFacts, rowsTotal, statusSummary, summaryParts, flagNameContradicts,
   dataStepIssues, dataSplit, parsePastedValues, pasteLeftOut, addMissingFlags, dropThousands, mappingColumns, unitSettled, UNIT_MISSING,
 } from "../lifeData.js";
 import Units from "./Units.jsx";
@@ -54,10 +54,11 @@ import { pastedAsCsv } from "../readingChecks.js";
 import { rowFromDetail } from "../libraryPicker.js";
 import NewDatasetModal from "./NewDatasetModal.jsx";
 import ReadingSummary, { ReadingChange } from "./ReadingSummary.jsx";
+import OnePeriod from "./OnePeriod.jsx";
 import { useDatasetReading } from "../useDatasetReading.js";
 import { datasetReading, detailColumns, fitFromReading, knownUnit, otherLives, pastedReading, readingIssues, valueKind } from "../datasetReading.js";
 
-import { formatDecimals } from "../format.js";
+import { formatDecimals, formatNumber } from "../format.js";
 import { InlineError } from "./ui/Callout.jsx";
 import FewFailures from "./FewFailures.jsx";
 import SameItemsNote from "./SameItemsNote.jsx";
@@ -504,6 +505,8 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   const summary = !csv || tvc || itemLives ? null
     : inspection ? (reading && !reading.error ? reading : null)
     : statusSummary(mapping, facts, csv.n_rows);
+  // What every row's time adds up to, where a row is one unit from new: said beside the counts.
+  const timeTotal = summary && !inspection && !hasCovariates ? rowsTotal(mapping, facts) : null;
   // A status column named "failed" read as 0 = failed (a column of zeros then counts every unit as
   // failed): said beside the count, with the flip one click away. The data itself is never changed.
   const flagClash = detail && csv && !tvc && !itemLives && !inspection
@@ -1004,7 +1007,11 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
                 const [num, ...rest] = part.split(" ");
                 return <span key={part}>{i > 0 && ", "}<b>{num}</b> {rest.join(" ")}</span>;
               })}
+              {timeTotal != null && <>: <b>{formatNumber(timeTotal, { sig: 6 })}</b> {unit ? `${String(unit).trim().toLowerCase()} ` : ""}in all</>}
             </p>
+          )}
+          {!rd.editing && timeTotal != null && summary?.running > 0 && (
+            <OnePeriod key={datasetId} total={timeTotal} unit={unit} onChange={rd.startChange} />
           )}
           {!rd.editing && flagClash && (
             <div className="fit-flag-warn" role="status">
@@ -1239,6 +1246,8 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
               compare={result.kind === "distribution" && !hasCovariates ? compareFit : null}
               onPick={ownOptions ? null : pickFit}
               onUse={saveForUse}
+              onPrior={priorBlock ? null : () => { pickMethod("bayes"); setStep(3); }}
+              onPerDemand={onPerDemand || null}
             />
           </ModelFrame>
           </>

@@ -174,6 +174,7 @@ def _dataset_detail(dataset, session, ctx: AccessCtx) -> dict:
         "years": preview.get("years"),
         "nonpositive": preview.get("nonpositive"),
         "low_rows": preview.get("low_rows"),
+        "totals": preview.get("totals"),
         "bad_numbers": preview.get("bad_numbers"),
         # Wholly blank rows, skipped by every fit (n_rows still counts them).
         "blank_rows": preview.get("blank_rows", 0),

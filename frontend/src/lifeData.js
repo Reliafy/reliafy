@@ -7,7 +7,7 @@ import {
   guessStatusMeaning, guessUnit, guessUnitColumn, holdsDates, isNumeric, likelyStatusColumns, looksLikeDate, timeUnitOf,
   unitlessTimeName,
 } from "./datasetGuess.js";
-import { formatCount, formatDecimals } from "./format.js";
+import { formatCount, formatDecimals, formatNumber } from "./format.js";
 import { roleName, roleNames } from "./roleNames.js";
 
 // ``e`` names each failure's mode and ``g`` the groups to compare (#177):
@@ -50,7 +50,7 @@ export function mappingFields(mapping) {
 // isn't one, for a message.
 export function columnFacts(csv) {
   const { columns = [], dtypes, blanks, values, n_unique: nUnique, whole, nonpositive, low_rows: lowRows, bad_numbers: badNumbers,
-    value_totals: valueTotals, years, preview = [] } = csv || {};
+    value_totals: valueTotals, years, totals, preview = [] } = csv || {};
   return Object.fromEntries(
     columns.map((name, i) => {
       const sample = preview.map((r) => r[i]).filter((v) => v !== null && v !== "");
@@ -64,11 +64,38 @@ export function columnFacts(csv) {
         nonpositive: nonpositive?.[i] ?? null,
         years: !!years?.[i], // calendar years ("install_year"): when, not how long
         lowRows: lowRows?.[i] ?? null,
+        total: totals?.[i] ?? null, // what the column's rows add up to
         // A column of numbers held back by a few cells that aren't numbers: { n, cells: [{ row, value }], values }.
         badNumbers: badNumbers?.[name] ?? null,
       }];
     })
   );
+}
+
+// What the rows of a life dataset add up to (every unit's time, failed or running), where each row is one unit's
+// time from new: null with a count of units, a range, or the age each was first watched at.
+export function rowsTotal(mapping, facts) {
+  if (!mapping?.x || mapping.n || mapping.xl || mapping.xr || mapping.tl) return null;
+  const total = facts?.[mapping.x]?.total;
+  return total > 0 ? total : null;
+}
+
+// The rows' total against what all the units ran in the one period they cover: { over, title, text }, or null until
+// both are known. Well past it, units had already lasted that long before the period began.
+export function onePeriodWords(total, run, unit = "") {
+  const ran = Number(run);
+  if (!(total > 0) || !(ran > 0)) return null;
+  const amount = (v) => `${formatNumber(v, { sig: 6 })}${unit ? ` ${unit}` : ""}`;
+  if (total <= ran * 1.05) {
+    return { over: false, text: `The rows add up to ${amount(total)}, no more than the period’s ${amount(ran)}.` };
+  }
+  return {
+    over: true,
+    title: `The rows add up to ${amount(total)}; ${amount(ran)} were run in the period.`,
+    text: `The other ${amount(total - ran)} were run before it, by units that had lasted. The ones that failed then aren’t in the data, so counting `
+      + "every unit from new makes the life too long. Give each unit’s age at the start of the period (0 for one installed since) in a column, "
+      + "and read it as Observed from (tl).",
+  };
 }
 
 // Why a column can't be the count (n), or null when it can (#434): a count
@@ -521,9 +548,10 @@ export function summaryParts(s, { inspection = false } = {}) {
     ].filter(Boolean);
   }
   return [
-    plural(s.failed, "failure", "failures"),
-    s.running ? `${formatCount(s.running)} still running` : null,
+    // Failures found at a check are failures: "0 failures" beside one would say there were none.
+    s.failed || !(s.left || s.interval) ? plural(s.failed, "failure", "failures") : null,
     s.left ? `${formatCount(s.left)} found failed (left-censored)` : null,
+    s.running ? `${formatCount(s.running)} still running` : null,
     s.interval ? plural(s.interval, "interval", "intervals") : null,
   ].filter(Boolean);
 }

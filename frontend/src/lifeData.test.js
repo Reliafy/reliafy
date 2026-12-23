@@ -5,7 +5,7 @@ import {
   EMPTY_MAPPING, columnFacts, guessMapping, statusMeaning, setStatusMeaning, encodeStatus,
   statusSummary, summaryParts, dataStepProblems, isSimplePaste, dataSplit,
   countProblem, setMappingField, flagsLookSwapped, flagNameContradicts,
-  noTimeIssue, unitIssue, unitSettled, UNITLESS, UNIT_MISSING, codeReading, dataStepIssues, readCounts, parsePastedValues,
+  onePeriodWords, rowsTotal, noTimeIssue, unitIssue, unitSettled, UNITLESS, UNIT_MISSING, codeReading, dataStepIssues, readCounts, parsePastedValues,
 } from "./lifeData.js";
 
 // A CMMS export: id, hours, a text status, a site.
@@ -439,4 +439,19 @@ test("a comparison takes a status word's meaning from the dataset's own reading"
   assert.equal(statusMeaning("changed at shutdown", statusFromReading("ended", { c: "other", c_map: said }, facts)), null);
   assert.deepEqual(statusFromReading("failed", {}, { failed: {} }, true), { c_invert: true, c_map: null });
   assert.deepEqual(statusFromReading("", { c: "" }, facts), { c_invert: false, c_map: null });
+});
+
+test("what the rows add up to, against what was run in the one period they cover", () => {
+  const facts = columnFacts({ columns: ["hours", "status"], dtypes: ["float64", "object"], totals: [258000, null] });
+  assert.equal(rowsTotal({ x: "hours", c: "status" }, facts), 258000);
+  // A count of units, a range, or an age each was first watched at: the column's total isn't the time watched.
+  for (const more of [{ n: "units" }, { xl: "lo", xr: "hi" }, { tl: "from" }, { x: "status" }]) {
+    assert.equal(rowsTotal({ x: "hours", c: "status", ...more }, facts), null);
+  }
+  const past = onePeriodWords(258000, "61299.9", "flight hours");
+  assert.equal(past.over, true);
+  assert.equal(past.title, "The rows add up to 258,000 flight hours; 61,299.9 flight hours were run in the period.");
+  assert.match(past.text, /^The other 196,700 flight hours were run before it/);
+  assert.equal(onePeriodWords(60000, "61299.9").over, false);
+  for (const none of ["", "0", "abc"]) assert.equal(onePeriodWords(258000, none), null);
 });

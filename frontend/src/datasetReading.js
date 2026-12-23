@@ -598,6 +598,7 @@ export function detailColumns(full) {
     whole: full.whole,
     nonpositive: full.nonpositive,
     low_rows: full.low_rows,
+    totals: full.totals,
   };
 }
 

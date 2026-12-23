@@ -164,6 +164,14 @@ from the dates** counts the units that went in before the first one came out, an
 takes the **First day of the record**: it adds each unit's age that day and reads it
 as **Observed from (tl)**.
 
+The other common case is one period's records: the failures of the last year, with the units in service today as
+still running. Units that failed before the year began aren't in it, but the ones that survived to it are, counted from
+new, so the life comes out too long. A year of 12 failures and 54 units still running, 257,998 hours in all, gives a
+B10 of 4,020 hours; but only 61,300 hours were run that year, and with each unit watched from its age on the first day the B10
+is 2,630. The Model step shows the hours the rows add up to, beside the counts, and under **Do the rows cover one period only?**
+sets them against the hours run in the period. Where the rows hold far more, give each unit's age at the start of the
+period (0 for one installed since) in a column and read it as **Observed from (tl)**.
+
 ## Counts
 
 If one row stands for several identical units — "5 pumps, all failed at 1,000
