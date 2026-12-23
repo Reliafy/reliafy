@@ -1,15 +1,16 @@
 // The Explorer's rows on show: pin, filter, open rows, the flat list.
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { anyFilter, dueOrder, graftTasks, keepShown, shownTasks } from "../../explorerTasks.js";
 import { chipCounts as fmeaChipCounts, rpnAtLeast, rpnMinOf, siblingOrder as fmeaOrder } from "../../fmeaWorksheet.js";
 import { computeFilter, filterOpen, flatten, levelSet } from "../../assetTree.js";
+import { keepFilterOpen, withShown } from "../../outlineTree.js";
 import { pinDisplay, pinTarget } from "../../treePin.js";
 
 // The rows on show: the pinned branch, the filter, what's open, the flat list.
 export function useShownRows(scope) {
   const {
     params, phone, fmeaOn, tasksOn, data, mode, notPlaced, setQuery_, openBy, query, chips, rpnRaw, fopen, setFopen, fsort, tsort, tfilters,
-    setTpicked, setTmode, setPkgPane, setDraftAt, base, ptasks, whole,
+    setTpicked, setTmode, setPkgPane, setDraftAt, base, ptasks, whole, rcmFocus, tableOn,
   } = scope;
   // A branch pinned (?pin=): the pane's tree starts at that row, and
   // everything below (open rows, levels, the filter, counts) works on it alone.
@@ -31,14 +32,34 @@ export function useShownRows(scope) {
   const fmeaChipCount = useMemo(() => (fmeaOn ? fmeaChipCounts(display) : null), [fmeaOn, display]);
   // The FME(C)A's RPN floor: only failure modes at or above it, the tree's order kept.
   const rpnMin = fmeaOn ? rpnMinOf(rpnRaw) : null;
-  const filter = useMemo(() => {
+  const matches = useMemo(() => {
     if (!data) return null;
     const placed = notPlaced ? (r) => r.type === "pos" && !r.ref.location : null;
     const floor = rpnAtLeast(rpnMin);
     const extra = placed && floor ? (r) => placed(r) && floor(r) : placed || floor;
     return computeFilter(display, { query, chips, extra });
   }, [data, display, query, chips, notPlaced, rpnMin]);
-  useEffect(() => setFopen(filter ? filterOpen(filter) : null), [filter, setFopen]);
+  // What was asked for: the same words read again after a save keep the tree as it is (below).
+  const asked = JSON.stringify([mode, query.trim().toLowerCase(), chips, notPlaced, rpnMin, pinKey]);
+  // Rows kept on show while this filter is on though they don't match (any more): the row picked under
+  // it, whose words may have just changed, and rows just added (`showToo`). Another filter forgets them.
+  const [shownToo, setShownToo] = useState({ asked: null, keys: [] });
+  const showToo = useCallback((key) => setShownToo((s) => (s.asked === asked && s.keys.includes(key) ? s
+    : { asked, keys: s.asked === asked ? [...s.keys, key] : [key] })), [asked]);
+  const pickedAt = useRef({ asked: null, key: null }); // the row picked when the filter was typed: it stays hidden until it's picked again
+  if (pickedAt.current.asked !== asked) pickedAt.current = { asked, key: rcmFocus };
+  useEffect(() => {
+    if (matches && tableOn && rcmFocus && (rcmFocus !== pickedAt.current.key || matches.keep.has(rcmFocus))) showToo(rcmFocus);
+  }, [matches, tableOn, rcmFocus, showToo]);
+  const filter = useMemo(() => withShown(display, matches, shownToo.asked === asked ? shownToo.keys : []), [display, matches, shownToo, asked]);
+  const was = useRef({ asked: null, filter: null });
+  useEffect(() => {
+    const before = was.current;
+    was.current = { asked, filter };
+    if (!filter) setFopen(null);
+    else if (before.asked !== asked || !before.filter) setFopen(filterOpen(filter));
+    else setFopen((open) => keepFilterOpen(open, before.filter, filter));
+  }, [filter, asked, setFopen]);
   // The Maintenance tab opens its levels, not its tasks', packages' or Forecast rows' insides
   // (a level chosen, Open everything included, too: each Forecast row opened reads a forecast).
   const levelsOnly = (d, set) => {
@@ -73,6 +94,6 @@ export function useShownRows(scope) {
   useEffect(() => { if (!tasksOn || !phone) setTmode(false); }, [tasksOn, phone, setTmode]);
   useEffect(() => { if (!tasksOn) { setPkgPane(null); setDraftAt(null); } }, [tasksOn, setPkgPane, setDraftAt]);
   Object.assign(scope, {
-    pinKey, display, pinNote, setPinNote, fmeaChipCount, rpnMin, filter, levelsOnly, defaultOpen, open, index, list, tasksShown,
+    pinKey, display, pinNote, setPinNote, fmeaChipCount, rpnMin, filter, showToo, levelsOnly, defaultOpen, open, index, list, tasksShown,
   });
 }

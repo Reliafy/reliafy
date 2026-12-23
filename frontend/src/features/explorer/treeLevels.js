@@ -7,7 +7,7 @@ import { DEFAULT_LEVEL, changedFromUsual, levelShown } from "../../treeControls.
 import {
   CHIPS, ancestorsOf, assetOf, scopedArrangeQuery, carryOver, explorerPath, filterOpen, flatten, levelSet, saveTreeState,
 } from "../../assetTree.js";
-import { keepLevel } from "../../outlineTree.js";
+import { keepLevel, levelUnder } from "../../outlineTree.js";
 import { levelMatches, pinCoversAll } from "../../treePin.js";
 
 // The decision saved, a row opened or closed, the level the tree is open to, the arrangement switched, and the view reset.
@@ -58,8 +58,7 @@ export function useTreeLevels(scope) {
   const setLevel = (n) => {
     dropFocus(); // a level chosen for the whole tree: no focus any more
     setLevelBy((l) => ({ ...l, [mode]: n }));
-    let next = levelsOnly(display, levelSet(display, n));
-    if (filter) next = new Set([...next].filter((k) => filter.keep.has(k)));
+    const next = levelsOnly(display, levelUnder(display, n, filter));
     setOpenSet(next);
     if (focus != null) {
       const { index: shown } = flatten(display, next, filter);

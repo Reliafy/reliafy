@@ -562,3 +562,35 @@ test("fields, chips, ⋯ and refusals: kept where you typed, the reason beside i
   problems.splice(0, problems.length, ...problems.filter((x) => !/status of 422/.test(x)));
   await expectHealthy(page, problems, { label: "rcm shared fields", root: ".tx" });
 });
+
+test("with a filter on, a save leaves the tree as it was: the row worked on open, in view and picked; All opens the failure modes", async ({ page, request, problems }) => {
+  const tag = `k${Date.now()}`;
+  const p = await plant(request, tag);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, url(p));
+  await page.getByRole("searchbox").or(page.getByPlaceholder(/^Filter: name/)).last().fill(`Panel pump ${tag}`);
+  // All: down to the failure modes inside the match, and their tasks.
+  await expect(trow(page, `Bearing seizes ${tag}`)).toHaveCount(0);
+  await page.getByRole("button", { name: /^Tree options/ }).click();
+  await page.getByRole("menu", { name: "Tree options" }).getByText("All", { exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(trow(page, `Task: Replace the seal ${tag}`)).toBeVisible();
+  // A failure mode picked, and its answers saved as they're given: nothing closes.
+  const row = trow(page, `Bearing seizes ${tag}`);
+  await row.locator(".tp-nm").click();
+  const saved = page.waitForResponse((r) => r.url().endsWith(`/failure-modes/${p.mode.id}/decision`) && r.request().method() === "PUT");
+  await panel(page).getByRole("button", { name: "Operational", exact: true }).or(panel(page).getByRole("radio", { name: "Operational", exact: true })).first().click();
+  await saved;
+  await settled(page);
+  await expect(row).toBeVisible();
+  await expect(row).toHaveAttribute("aria-selected", "true");
+  await expect(trow(page, `Task: Replace the seal ${tag}`)).toBeVisible();
+  // Under words only the failure mode has, a functional failure's new failure mode still shows.
+  await page.getByPlaceholder(/^Filter: name/).fill(`No flow ${tag}`);
+  await trow(page, `No flow ${tag}`).locator(".tp-nm").click();
+  await panel(page).getByRole("button", { name: /Add a failure mode/ }).click();
+  await page.keyboard.type(`Shaft breaks ${tag}`);
+  await page.keyboard.press("Enter");
+  await expect(trow(page, `Shaft breaks ${tag}`)).toBeVisible();
+  await expectHealthy(page, problems, { label: "rcm filter kept" });
+});

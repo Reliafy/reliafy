@@ -6,7 +6,7 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { Chevron, Highlight, LevelButtons } from "./OutlineBits.jsx";
 import useOutlineNav from "./useOutlineNav.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
-import { ancestorsOf, depthOf, filterOpen, flatten, levelSet, openLevel, visiblePick } from "../outlineTree.js";
+import { ancestorsOf, depthOf, filterOpen, flatten, keepFilterOpen, levelSet, levelUnder, openLevel, visiblePick } from "../outlineTree.js";
 import {
   CHIPS, COLUMN, COLUMNS, CONSEQUENCE_LABEL, DEFAULT_COLUMNS, FUNCTION_MAX, FUNCTION_NUDGE, LEVELS, LEVEL_OF, NAME_COLUMN, functionCount,
   addNode, belowDecisionText, belowOf, belowPending, buildRcmDisplay, phoneLine, consequenceWords, checkCounts, checkValue, chipCounts, clampCol, computeFilter, decisionText, insideWords,
@@ -576,7 +576,15 @@ export default function RcmStudyWorksheet({
     || levelSet(display, display.rows.size <= 300 ? Infinity : 2));
   const [fopen, setFopen] = useState(null);
   const filter = useMemo(() => computeFilter(display, { query, chips }), [display, query, chips]);
-  useEffect(() => setFopen(filter ? filterOpen(filter) : null), [filter]);
+  // The same words read again after a change keep the rows open as they were.
+  const was = useRef({ asked: null, filter: null });
+  useEffect(() => {
+    const before = was.current;
+    const asked = JSON.stringify([query, chips]);
+    was.current = { asked, filter };
+    if (!filter) setFopen(null);
+    else setFopen((o) => (before.asked === asked && before.filter ? keepFilterOpen(o, before.filter, filter) : filterOpen(filter)));
+  }, [filter]); // eslint-disable-line react-hooks/exhaustive-deps
   const shownOpen = filter ? fopen || filterOpen(filter) : open;
   const order = useMemo(() => siblingOrder(display, sort), [display, sort]);
   const { list, index } = useMemo(() => flatten(display, shownOpen, filter, order), [display, shownOpen, filter, order]);
@@ -645,8 +653,7 @@ export default function RcmStudyWorksheet({
   }, [want, display, index]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setLevel = (lv) => {
-    let next = levelSet(display, lv);
-    if (filter) next = new Set([...next].filter((k) => filter.keep.has(k)));
+    const next = levelUnder(display, lv, filter);
     setOpen(next);
     if (cur != null) {
       const { index: shown } = flatten(display, next, filter);
@@ -763,7 +770,7 @@ export default function RcmStudyWorksheet({
       <div className="cluster gap-3">
         <ListSearch value={query} onChange={setQuery} className="rw-filter"
                     placeholder="Filter: description, effects, task, notes" label="Filter the worksheet" />
-        <LevelButtons levels={levelList} value={openLevel(display, shownOpen, levelList, filter?.keep)}
+        <LevelButtons levels={levelList} value={openLevel(display, shownOpen, levelList, filter)}
                       names={LEVELS.map((l) => l.plural)} onLevel={setLevel} onCloseAll={() => setOpen(new Set())}
                       className="tp-levels cluster flex-nowrap gap-1-5 rw-levels" />
         <div className="rw-tools">

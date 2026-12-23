@@ -11,7 +11,7 @@ import { ancestorsOf, filterOpen } from "../../assetTree.js";
 export function useReveal(scope) {
   const {
     navigate, location, params, phone, fmeaOn, rcmOn, tasksOn, opsOn, tableOn, data, mode, setQuery_, byHand, setOpenBy, selected, setSelected, setFopen,
-    setScrollTo, pending, setRcmFocus, setPanel, ptasks, whole, pinKey, display, setPinNote, filter, defaultOpen,
+    setScrollTo, pending, setRcmFocus, setPanel, ptasks, whole, pinKey, display, setPinNote, filter, showToo, defaultOpen,
   } = scope;
 
   const setOpenSet = (next) => {
@@ -24,7 +24,7 @@ export function useReveal(scope) {
   const reveal = useCallback((key) => {
     if (!display.rows.has(key)) return;
     const up = ancestorsOf(display, key);
-    if (filter) setFopen((s) => new Set([...(s || filterOpen(filter)), ...up]));
+    if (filter) { showToo(key); setFopen((s) => new Set([...(s || filterOpen(filter)), ...up])); }
     else setOpenBy((o) => ({ ...o, [mode]: new Set([...(o[mode] || defaultOpen), ...up]) }));
     const r = display.rows.get(key);
     if (isRcmRow(r) || isMeasRow(r) || isModelRow(r) || isMissionRow(r) || isMaintRow(r)) {
@@ -35,7 +35,7 @@ export function useReveal(scope) {
       setSelected((s) => ({ ...s, [mode]: key }));
     }
     setScrollTo({ key, at: Date.now() });
-  }, [display, filter, mode, defaultOpen, setOpenBy, setSelected, setFopen, setScrollTo, setRcmFocus]);
+  }, [display, filter, mode, defaultOpen, setOpenBy, setSelected, setFopen, setScrollTo, setRcmFocus, showToo]);
   scope.reveal = reveal;
   // A link to a task (?mtask=): its row picked and brought into view once the tasks are in.
   const mtaskShown = useRef(null);
@@ -65,9 +65,9 @@ export function useReveal(scope) {
     if (!id || !display.rows.has(id)) return;
     openNew.current = null;
     const up = ancestorsOf(display, id);
-    if (filter) setFopen((s) => new Set([...(s || filterOpen(filter)), ...up]));
+    if (filter) { showToo(id); setFopen((s) => new Set([...(s || filterOpen(filter)), ...up])); }
     else setOpenBy((o) => ({ ...o, [mode]: new Set([...(o[mode] || defaultOpen), ...up]) }));
-  }, [display, filter, mode, defaultOpen, newTick, setOpenBy, setFopen]);
+  }, [display, filter, mode, defaultOpen, newTick, setOpenBy, setFopen, showToo]);
 
   // A row asked for by the address, or carried over from another arrangement;
   // else the one remembered, brought into view once the tree is drawn.
