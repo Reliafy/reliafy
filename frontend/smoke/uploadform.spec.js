@@ -519,7 +519,7 @@ test("comparing groups counts each unit from the age it was first watched, and s
   await expect(line).toContainText("with “count” units a row, each watched from “entry_age_days”", { timeout: 30_000 });
   // A model's drives run side by side: the column is their group, not one unit's stretches of life.
   await expect(card.getByText("has several rows here")).toHaveCount(0);
-  await expect(card.getByRole("columnheader", { name: "Failures a year (90% CI)" })).toBeVisible();
+  await expect(card.getByRole("rowheader", { name: /^Failures a year\s*\(90% CI\)$/ })).toBeVisible();
   const before = await card.getByTestId("cg-weibull").innerText();
   await card.getByRole("combobox", { name: "Observed from" }).click();
   await page.getByRole("option", { name: "— all from new —" }).click();
@@ -548,7 +548,8 @@ test("groups whose failures were found at inspections are compared by the window
   const card = page.locator(".cg-card");
   await expect(card.getByText("Read as 72 found failed between “km_last_clear” and “km_found_cracked”, 8 still running.")).toBeVisible({ timeout: 30_000 });
   await expect(card.getByText("Log-rank p-value")).toBeVisible();
-  await expect(card.getByRole("columnheader", { name: /Average life/ })).toHaveCount(0);
+  await expect(card.getByRole("rowheader", { name: /^Failed by/ }).first()).toBeVisible();
+  await expect(card.getByRole("rowheader", { name: /Average life/ })).toHaveCount(0);
   await expectHealthy(page, problems, { label: "compare inspections", chart: true });
   // By the found age alone, the boxes still running have none: the answer says how many it left out.
   await card.getByRole("combobox", { name: "Found failed by" }).click();

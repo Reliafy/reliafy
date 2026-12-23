@@ -23,6 +23,14 @@ for (const width of [1440, 400]) {
     await open(page, `/data/${ds.id}?compare=supplier&run=1`);
     const swaps = page.getByTestId("cg-swaps");
     await expect(swaps).toContainText(/A vs B: A fails faster up to [\d,.]+ hours, B after/, { timeout: 30_000 });
+    // Two groups' figures stand side by side, neither of them past the table's edge.
+    for (const table of await page.locator(".cg-across").all()) expect(await table.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    // A phone folds the settings to a line over the answer; a desktop keeps them beside it.
+    if (width === 400) {
+      await expect(page.getByRole("combobox", { name: "Group by" })).toHaveCount(0);
+      await page.getByRole("button", { name: "Change the settings" }).click();
+    }
+    await expect(page.getByRole("combobox", { name: "Group by" })).toBeVisible();
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await shot(page, `groups-swap-${width}`);
     await expectHealthy(page, problems);

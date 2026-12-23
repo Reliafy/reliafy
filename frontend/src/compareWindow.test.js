@@ -109,6 +109,27 @@ test("the chart starts at 0 unless every curve stays well above a half", async (
   assert.equal(chartFloor([{ curve: { R: [1, 0.865] } }, { curve: { R: [1, 0.91] } }]), 0.8);
   assert.equal(chartFloor([{ curve: { R: [1, 0.3] } }]), 0);
   assert.equal(chartFloor([{ curve: { R: [1, 0.55] } }]), 0.5);
+  // With the band drawn, low enough for it.
+  assert.equal(chartFloor([{ curve: { x: [0, 5], R: [1, 0.865], lower: [1, 0.74], upper: [1, 0.93] } }]), 0.7);
+});
+
+test("two or three groups' curves carry their band, on the points that have one", async () => {
+  const { curveBand } = await import("./compareWindow.js");
+  const g = { curve: { x: [0, 5, 9], R: [1, 0.8, 0], lower: [1, 0.7, null], upper: [1, 0.9, null] } };
+  assert.deepEqual(curveBand(g, 2), { x: [0, 5], lower: [1, 0.7], upper: [1, 0.9] });
+  assert.equal(curveBand(g, 4), null);
+  assert.equal(curveBand({ curve: { x: [0, 5], R: [1, 0.8] } }, 2), null); // inspection windows: no band
+});
+
+test("a p-value keeps a third place while it matters", async () => {
+  const { pText } = await import("./compareWindow.js");
+  assert.deepEqual([0.0331, 0.004, 0.00004, 0.4249, null].map(pText), ["0.033", "0.004", "< 0.001", "0.42", "—"]);
+});
+
+test("what was compared, in a line", async () => {
+  const { askedText } = await import("./compareWindow.js");
+  assert.equal(askedText({ timeCol: "months", groupCol: "supplier", censorCol: "running" }), "months by supplier, failed or running from running");
+  assert.equal(askedText({ timeCol: "seen", endCol: "found", groupCol: "route" }), "seen to found by route");
 });
 
 test("late entry switched off is said beside the answer, with how many units it changes", async () => {
