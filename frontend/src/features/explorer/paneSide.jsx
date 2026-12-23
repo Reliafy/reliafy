@@ -121,6 +121,8 @@ export function buildPaneSide(scope) {
       <DesignApplyPane key={`${panePosition.id}:${seed?.n || 0}:${paneAt.item || ""}`} product={panePosition} item={paneAt.item || null}
                        revise={!!paneAt.revise} phone={phone} headingRef={paneHeading} readOnly={viewOnly || null}
                        onClose={() => closePane()}
+                       // The tree read again: a file taken out next is named with the design's revision.
+                       onRevised={() => load()}
                        onApplied={(out) => {
                          closePane({ focusRow: false });
                          setToast({ text: out.message, undoFn: () => undoDesignApply(out.apply_id), show: panePosition.id,

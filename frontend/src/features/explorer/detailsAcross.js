@@ -24,7 +24,7 @@ export function useDetailsAcross(scope) {
     const name = fmeaOn ? "FMECA" : "RCM";
     getPositionRcm(r.key, "below")
       .then((ws) => {
-        saveText(positionRcmCsv(ws), exportFilename(r.ref.name, { what: name, rev: scope.designRev }));
+        saveText(positionRcmCsv(ws), exportFilename(r.ref.name, { what: name, rev: ws.position?.rev || scope.designRev }));
         say(`Downloaded the ${scope.what} as CSV.`, "ok", { fade: true });
       }, (e) => say(e.message, "error"));
   };

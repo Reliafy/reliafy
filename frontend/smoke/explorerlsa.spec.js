@@ -122,6 +122,29 @@ test("a part says which tasks use it and for what, an item's part opens the part
   await expectHealthy(page, problems, { label: "a part's uses" });
 });
 
+// A design's file says which revision it is, also straight after the revision is made (no reload between).
+test("a product's exports are named with its revision, the new one as soon as it's saved", async ({ page, request, problems }) => {
+  const tag = `r${Date.now()}`;
+  const product = await postOk(request, `${M}/products`, { name: `Skid ${tag}`, part_number: `SK-${tag}`, rev: "A" });
+  await postOk(request, `${M}/positions/${product.id}/tasks`, { name: `Look over ${tag}`, interval: 1, unit: "months" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/products/${product.id}`);
+  const exported = async () => {
+    await page.getByRole("tab", { name: "Maintenance" }).click();
+    await expect(nameRow(page, `Skid ${tag}`)).toBeVisible();
+    const item = await headItem(page, "Export CSV");
+    const [download] = await Promise.all([page.waitForEvent("download"), item.click()]);
+    return download.suggestedFilename();
+  };
+  expect(await exported()).toContain(`Skid ${tag} rev A`);
+  await open(page, `/products/${product.id}?apply=${product.id}&applyrev=1`);
+  await page.getByLabel("Revision", { exact: true }).fill("B");
+  await page.getByRole("button", { name: "Save the revision" }).click();
+  await expect(page.getByText("The design is on revision B now.")).toBeVisible();
+  expect(await exported()).toContain(`Skid ${tag} rev B`);
+  await expectHealthy(page, problems, { label: "exports by revision" });
+});
+
 test("Next due follows a task's first due date (start)", async ({ page, request, problems }) => {
   const tag = `s${Date.now()}`;
   const pool = await postOk(request, `${M}/positions`, { name: `Start pool ${tag}` });
