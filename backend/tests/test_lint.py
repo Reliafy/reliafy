@@ -42,6 +42,7 @@ MYPY_MODULES = [
     "backend/maintenance/webhook_runner.py",
     "backend/services/outbound.py",
     "backend/services/save_requests.py",
+    "backend/services/table_files.py",
     "backend/services/text_tables.py",
     "backend/services/webhooks.py",
     "backend/startup_once.py",
