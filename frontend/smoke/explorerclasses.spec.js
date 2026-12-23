@@ -421,3 +421,17 @@ test("an item's page: a class named there is made by Save", async ({ page, reque
   await expect(page.locator(".maint-plate").getByText(`Motor controller ${tag}`)).toBeVisible();
   await expectHealthy(page, problems, { label: "an item's new class" });
 });
+
+// A built position's class is its place on the design. The class typed there is said beside it, so it isn't
+// taken for lost (or for another class) on the built item.
+test("a built position says the class typed on its design", async ({ page, request, problems }) => {
+  const tag = `bc${Date.now()}`;
+  const product = await postOk(request, `${M}/products`, { name: `Tractor ${tag}`, part_number: tag, rev: "A" });
+  await postOk(request, `${M}/positions`, { name: "Drive tyre 1", parent_id: product.id, position_class: `Drive tyre ${tag}` });
+  const built = await postOk(request, `${M}/products/${product.id}/build`, { serial: `S-${tag}`, date_unknown: true, dry_run: false });
+  const tree = await (await request.get(`${M}/positions/${built.top_position_id}`)).json();
+  const tyre = tree.children.find((c) => c.name === "Drive tyre 1");
+  await open(page, `/asset-register/explorer?arrange=positions&root=${built.top_position_id}&sel=${tyre.id}`);
+  await expect(page.getByText(`From its product's design, where its class reads Drive tyre ${tag}`)).toBeVisible();
+  await expectHealthy(page, problems, { label: "a built position's class" });
+});
