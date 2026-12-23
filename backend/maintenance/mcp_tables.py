@@ -535,7 +535,8 @@ TASKS: Table = {
         and simulations count from (no work is recorded). on 'none' clears it (then they count from when the
         task was added or a new item fitted since). last_done_reading: a task by use's counter then."""),
     "set_resources": ("task_id resources", "trade_rates", """What doing it needs (its LSA record): labour, tools, spares,
-        consumables, access, method, duration_hours. Each section given replaces that one (null clears it);
+        consumables, access, method, duration_hours. Each section given replaces that one (null clears it).
+        Read it back with get position (each of its tasks has resources);
         guide topic plan has an example. trade_rates: hourly rates by trade for the whole workspace
         ({'Fitter': 95}; null clears one), which price every task's labour (its cost)."""),
 }
