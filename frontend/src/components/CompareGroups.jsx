@@ -543,7 +543,8 @@ function CompareGroupsResult({ result, dataset, reference, onReference }) {
           </table>
         </div>
         <p className="text-muted sm mt-1 mb-0">
-          ★ the log-rank test. Significance level α = {result.alpha}.
+          ★ the one to quote, unless you chose another before seeing the data: it counts every failure alike, and it's
+          the p-value given with the answer. The others count early failures more. Significance level α = {result.alpha}.
         </p>
 
         {result.pairwise && (
