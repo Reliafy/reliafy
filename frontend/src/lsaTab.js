@@ -55,6 +55,8 @@ export function daysLate(pkg, today) {
   const wo = pkg?.open_work_order;
   if (wo) return wo.late ? Math.max(1, wo.days_late || 0) : 0;
   if (!pkg?.next_visit || !today || pkg.pause) return 0;
+  // A window in hours is counted on the meter, not in days: the server drops a visit once a reading is past it.
+  if (pkg.tolerance?.unit === "hours") return 0;
   const tol = pkg.tolerance?.enforced ? pkg.tolerance.amount || 0 : 0;
   const over = Math.round((toDay(today) - toDay(pkg.next_visit)) / DAY) - tol;
   return over > 0 ? over : 0;
@@ -108,11 +110,12 @@ export function proposalProblem(rows) {
   return null;
 }
 
-// The tasks that could join a package: those in a proposal's drafts (in no
-// package, on the calendar, not an item's or a round), A–Z.
-export function freeTasks(proposal) {
+// The tasks that could join a package: those in a proposal's drafts (in no package, not an item's
+// or a round), A–Z. `pkg`: only its kind, by operating hours or by the calendar (never both in one).
+export function freeTasks(proposal, pkg = null) {
   const seen = new Map();
-  for (const d of proposal?.drafts || []) for (const t of d.tasks || []) if (!seen.has(t.id)) seen.set(t.id, t);
+  const fits = (t) => !pkg || (t.unit === "hours") === (pkg.cadence?.unit === "hours");
+  for (const d of proposal?.drafts || []) for (const t of d.tasks || []) if (!seen.has(t.id) && fits(t)) seen.set(t.id, t);
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base", numeric: true }));
 }
 

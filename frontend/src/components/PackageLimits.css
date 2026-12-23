@@ -1,0 +1,4 @@
+/* The tasks a package's visits don't suit (PackageLimits.jsx), listed inside a Callout. */
+.pk-limits { list-style: none; }
+.callout-body .pk-limits { padding: 0; }
+.pk-limits > li + li { margin-top: var(--space-3); }

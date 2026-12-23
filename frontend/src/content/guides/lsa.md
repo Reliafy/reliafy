@@ -239,14 +239,19 @@ and monthly and longer ones become layers on those visits (the first of that
 day in the month). Untick or rename the drafts, then **Make** them, all together
 or none.
 
+A task on set calendar dates (the first Monday of September, every year) keeps
+them, whatever day you pick. Tasks by operating hours on one hour meter go
+together in a package by operating hours. A task no package can keep stays on
+its own: open the line under the drafts to see which, and why.
+
 ## Look after a package
 
 Click a package's row (or a task's **Packaged** cell) to open it beside the
 table. A product's design has no packages: they belong to the built items. You
 see where it sits and why, its tasks, each with where it
 is, its visit rule ("every visit", "every 4th visit"), what it covers and
-**Owed** when it wasn't done on the last visit (it goes on the next one), and
-its layers, and **Each visit needs**: its tasks' labour, tools, spares and
+**Owed** when it wasn't done on its visit (it stays due from that visit, and goes
+on the next one), and its layers, and **Each visit needs**: its tasks' labour, tools, spares and
 consumables added up. Its **⋯** has:
 
 - **Add tasks…**: the tasks where the package is, and below, that aren't in a
@@ -257,6 +262,26 @@ consumables added up. Its **⋯** has:
 - **Resume** and **Retire…** (its tasks go back to being raised on their own).
 
 A task's own **⋯** has **Remove from package…**.
+
+## When a visit comes too late for a task
+
+A package's visits are checked against each task's own limits: its interval and
+its second limit ("500 hours or 6 months, whichever comes first"). When a visit
+comes later than they allow, the package and the task say so: *Due 23 Jun 2027,
+before its next visit on 7 May 2028.* No date moves by itself. Choose one:
+
+- **Take it out…**: it's raised on its own again, by its own limits.
+- **Accept with a reason…**: it's kept as it is, with your reason and the date.
+  You're asked again if the task's interval or the package's changes.
+
+Until you choose, it's listed under **Needs attention** on Home. A visit up to
+10% past the limit isn't counted as late.
+
+The other way round, a task visited at least twice as often as it asks (due every
+1,000 hours, visited every 500) offers **Do it every 2nd visit**.
+
+On a package by operating hours, **On time within** can be in hours: the visit
+due at 500 h with 50 h after it is late once a meter reading is past 550 h.
 
 ## Where else packages show
 

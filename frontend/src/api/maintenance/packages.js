@@ -28,6 +28,12 @@ export function addPackageTask(id, body) {
 export function removePackageTask(id, taskId) {
   return request(`/api/maintenance/packages/${encodeURIComponent(id)}/tasks/${encodeURIComponent(taskId)}`, { method: "DELETE" });
 }
+// Accept, with a reason, that the package visits a task later than the task's own limit allows
+// (its own_limit), or take that back (accept false). No date moves. Answers the package.
+export function acceptTaskLimit(id, taskId, { reason = "", accept = true } = {}) {
+  return postJson(`/api/maintenance/packages/${encodeURIComponent(id)}/tasks/${encodeURIComponent(taskId)}/accept-limit`,
+    accept ? { reason } : { accept: false });
+}
 // Change a package: name, timing (timing, every, unit, weekday, nth, day, clear_pattern),
 // tolerance (tolerance, tolerance_unit; 0 removes it), trade, notes, or its tasks' visit
 // rules (tasks: [{task_id, visit_rule, every_nth?, suppresses}]). Answers the package.

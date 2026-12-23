@@ -55,6 +55,17 @@ export function packageSentence(pkg, today = null) {
   return parts.join("; ") + ".";
 }
 
+// Its on-time window in words: in days, or by the hour meter; in hours on a package that goes by
+// dates it's kept but can't be counted.
+export function onTimeText(pkg) {
+  const tol = pkg?.tolerance;
+  if (!tol?.amount) return "";
+  const n = plural(Number(tol.amount), tol.unit === "hours" ? "hour" : "day");
+  if (tol.unit !== "hours") return `${n} after the visit date`;
+  return tol.enforced ? `${n} after the visit is due, on its hour meter`
+    : `${n} after the visit date (not counted: its visits are on dates)`;
+}
+
 // A visit rule in words, for a task's row: "every visit", "every 4th visit (the first, then every 4th)".
 export function ruleOf(task) {
   return task?.visit_rule === "nth" && task.every_nth ? { rule: "nth", nth: String(task.every_nth) } : { rule: "every", nth: "" };

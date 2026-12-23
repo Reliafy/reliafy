@@ -6,6 +6,7 @@ import { rcmDetail } from "./changes.js";
 import { dayText } from "./dates.js";
 import { formatNumber } from "./format.js";
 import { datasetPath } from "./navigation.js";
+import { limitAttention } from "./packageLimits.js";
 
 import { partsPath, partsShown } from "./redirects.js";
 import { ORDERS_PATH, PACKAGES_PATH, daysLate, lateText, lateWorkText, ordersPath, workOrderPath } from "./maintenanceOrders.js";
@@ -84,7 +85,7 @@ export const lateSummary = (maintenance) => lateWorkText(maintenance?.late);
 // evidence now contradicts them (from GET /api/changes), tracked items due
 // for replacement (the tracked fleets' health), and — for Maintenance
 // operators — critical spares short today (sparesRows), readings past their
-// alarm limit (alarmRows), every open work order and the tasks due with no
+// alarm limit (alarmRows), tasks due before their package visits them (limitAttention), every open work order and the tasks due with no
 // work order yet (maintenanceRows). Worst first: danger, then warning, then the rest; within
 // each, in the order given (the maintenance rows oldest due first).
 export function attentionRows({ changes = null, tracked = [], maintenance = null } = {}) {
@@ -107,7 +108,7 @@ export function attentionRows({ changes = null, tracked = [], maintenance = null
         url: `/risk/${f.id}`, detail: `${plural(t.plan, "item")} past the plan threshold`, at: null });
     }
   }
-  rows.push(...sparesRows(maintenance), ...alarmRows(maintenance), ...maintenanceRows(maintenance));
+  rows.push(...sparesRows(maintenance), ...alarmRows(maintenance), ...limitAttention(maintenance), ...maintenanceRows(maintenance));
   const rank = { danger: 0, warning: 1 };
   return rows
     .map((r, i) => ({ r, i }))
@@ -139,6 +140,7 @@ export function attentionFailed({ changes, tracked, access, maintenance } = {}) 
 const ATTENTION_HOMES = [
   ["order-", { to: ORDERS_PATH, label: "Orders" }],
   ["due-", { to: ordersPath("due"), label: "Due soon" }],
+  ["limit-", { to: PACKAGES_PATH, label: "Packages" }],
   ["track-", { to: "/risk", label: "Condition monitoring" }],
   ["alert-", { to: "/changes", label: "What changed" }],
   ["rcm-", { to: "/changes", label: "What changed" }],

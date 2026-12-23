@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PackageLayers from "./PackageLayers.jsx";
 import PackageOverlap from "./PackageOverlap.jsx";
+import PackageLimits from "./PackageLimits.jsx";
 import Section from "./ui/Section.jsx";
 import { CardHeader } from "./ui/Card.jsx";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -25,6 +26,7 @@ import {
   renameRow, rollupLines, labourYear, labourYearText, searchTasks, sortParam, sortTasks, tickAll, tickState, toggleRow, visitRuleText, nthVisitsText,
   MAINTENANCE_COLUMNS, costFoot, costWhere, maintenanceOrder, money, tasksHere,
 } from "../lsaTab.js";
+import { addedNote, leftOffText } from "../packageLimits.js";
 import { saveText } from "../sparesPlan.js";
 import { exportFilename } from "../rcmImport.js";
 import LsaTask from "./LsaTask.jsx";
@@ -206,7 +208,7 @@ export function PackageTasks({ scope, where, onBack, onDone }) {
       {state.error && <LoadFailed what="Couldn't load the proposals." error={state.error} />}
       {!data && !state.error && <Loading />}
       {data && rows.length === 0 && (
-        <EmptyState inline>Nothing to package {where}: every task on the calendar here is in a package already{data.already_in_packages ? ` (${plural(data.already_in_packages, "task")})` : ""}.</EmptyState>
+        <EmptyState inline>Nothing to package {where}: every task here that a package can take is in one already{data.already_in_packages ? ` (${plural(data.already_in_packages, "task")})` : ""}.</EmptyState>
       )}
       {data && rows.length > 0 && (
         <ul className="pk-proposal" aria-label="Packages to make">
@@ -302,7 +304,9 @@ export function AddPackageDialog({ scope, where, tasks = [], onClose, onDone, Fr
       ...(tasks.length ? { tasks: packageMembers(tasks, step.every, step.unit) } : {}),
     };
     const made = await createPackage(body);
-    onDone(tasks.length ? `Made ${made.name} with ${plural(tasks.length, "task")}.` : `Made ${made.name}. Add its tasks from its ⋯.`, made.id);
+    const late = addedNote(made, tasks.map((t) => t.id));
+    onDone(tasks.length ? `Made ${made.name} with ${plural(tasks.length, "task")}.${late ? ` ${late}` : ""}`
+      : `Made ${made.name}. Add its tasks from its ⋯.`, made.id);
   };
   const differ = intervalsText(tasks);
   const plan = problem ? "" : visitPlanText(tasks, step.every, step.unit);
@@ -388,7 +392,7 @@ function AddTasksDialog({ pkg, onClose, onDone }) {
   useEffect(() => {
     let live = true;
     const scope = subject?.kind === "location" ? { location_id: subject.id } : { position_id: subject?.id };
-    proposePackages(scope).then((p) => live && setTasks(freeTasks(p))).catch((e) => live && setError(e.message));
+    proposePackages(scope).then((p) => live && setTasks(freeTasks(p, pkg))).catch((e) => live && setError(e.message));
     return () => { live = false; };
   }, [subject?.id, subject?.kind]);
   const flip = (id) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -397,14 +401,14 @@ function AddTasksDialog({ pkg, onClose, onDone }) {
     for (const id of picked) {
       last = await addPackageTask(pkg.id, { task_id: id, visit_rule: rule, ...(rule === "nth" ? { every_nth: Number(nth) } : {}) });
     }
-    onDone(last, `Added ${plural(picked.size, "task")}.`);
+    onDone(last, [`Added ${plural(picked.size, "task")}.`, addedNote(last, picked)].filter(Boolean).join(" "));
   };
   return (
     <FormModal title={`Add tasks to ${pkg.name}`} submitLabel={picked.size ? `Add ${plural(picked.size, "task")}` : "Add tasks"}
                canSubmit={picked.size > 0 && (rule === "every" || Number(nth) >= 2)} onClose={onClose} onSubmit={submit}>
       {error && <LoadFailed what="Couldn't load the tasks." error={error} />}
       {!tasks && !error && <Loading />}
-      {tasks && tasks.length === 0 && <EmptyState inline>Every task at {subject?.name || "its position"} and below is in a package already, by use, or an item&apos;s own.</EmptyState>}
+      {tasks && tasks.length === 0 && <EmptyState inline>Every task at {subject?.name || "its position"} and below is in a package already, or stays on its own.</EmptyState>}
       {tasks && tasks.length > 0 && (
         <ul className="pk-pick">
           {tasks.map((t) => (
@@ -442,10 +446,12 @@ function AddToPackageDialog({ scope, tasks, onClose, onDone }) {
     return () => { live = false; };
   }, [scope]);
   const submit = async () => {
+    let last = null;
     for (const t of tasks) {
-      await addPackageTask(pick, { task_id: t.id, visit_rule: rule, ...(rule === "nth" ? { every_nth: Number(nth) } : {}) });
+      last = await addPackageTask(pick, { task_id: t.id, visit_rule: rule, ...(rule === "nth" ? { every_nth: Number(nth) } : {}) });
     }
-    onDone(`Added ${plural(tasks.length, "task")} to ${list.find((p) => p.id === pick)?.name || "the package"}.`);
+    onDone([`Added ${plural(tasks.length, "task")} to ${list.find((p) => p.id === pick)?.name || "the package"}.`,
+      addedNote(last, tasks.map((t) => t.id))].filter(Boolean).join(" "));
   };
   return (
     <FormModal title={`Add ${plural(tasks.length, "task")} to a package`} submitLabel="Add" pendingLabel="Adding…"
@@ -591,6 +597,8 @@ export function PackageView({ id, today, onBack = null, onOpen, onChanged, onTas
       <div className="pk-chips"><StatusChips pkg={pkg} today={today} /><WhenCell pkg={pkg} /></div>
       {pkg.parent && <p className="text-muted">A layer: its tasks go on <button type="button" className="link" onClick={() => onOpen(pkg.parent.id)}>{pkg.parent.name}</button>&apos;s work order on the days it visits.</p>}
       {said && <p className="text-muted" role="status">{said}</p>}
+      {pkg.open_work_order?.by_meter && <p className="text-muted">{pkg.open_work_order.by_meter.text}</p>}
+      <PackageLimits pkg={pkg} tasks={pkg.tasks} live={live} onChanged={done} />
       <Section headingLevel={4} title="Tasks" count={pkg.tasks.length}>
         {pkg.tasks.length === 0 ? (
           <EmptyState inline>No tasks in it yet. {live ? <button type="button" className="link" onClick={() => setModal("add")}>Add tasks…</button> : null}</EmptyState>
@@ -604,11 +612,11 @@ export function PackageView({ id, today, onBack = null, onOpen, onChanged, onTas
                     : <span className="pk-member-name">{t.name}</span>}
                   <span className="text-muted sm pk-sub">
                     {[t.subject?.name, visitRuleText(t), t.suppresses?.length ? `covers ${t.suppresses.map((s) => s.name).join(", ")}` : null,
-                      t.next_due ? `next ${fmtDate(t.next_due)}` : null].filter(Boolean).join(" · ")}
+                      t.next_due ? (t.left_off ? leftOffText(t) : `next ${fmtDate(t.next_due)}`) : null].filter(Boolean).join(" · ")}
                   </span>
                 </div>
                 <span className="pk-chips">
-                  {t.owed && <Chip tone="warning" title="Not done on the last visit: it goes on the next one">Owed</Chip>}
+                  {t.owed && <Chip tone="warning">Owed</Chip>}
                   {t.retired && <Chip>Retired</Chip>}
                 </span>
                 {live && <MoreMenu label={`Actions for ${t.name}`} items={[{ id: "remove", label: "Remove from package…", danger: true, onSelect: () => remove(t) }]} />}

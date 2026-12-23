@@ -50,6 +50,10 @@ test("the proposal table: tick, rename, batch", () => {
   assert.equal(batch[1].tolerance, undefined);
   assert.equal(proposalProblem(renameRow(rows, "p2", " ")), "Give every ticked package a name.");
   assert.deepEqual(freeTasks({ drafts }).map((t) => t.name), ["Clean cell", "Skim"]);
+  // Adding to one package: only its kind, by operating hours or by the calendar.
+  const both = [{ tasks: [{ id: "o", name: "Oil", unit: "hours" }, { id: "s", name: "Skim", unit: "weeks" }] }];
+  assert.deepEqual(freeTasks({ drafts: both }, pkg()).map((t) => t.name), ["Skim"]);
+  assert.deepEqual(freeTasks({ drafts: both }, pkg({ cadence: { unit: "hours" } })).map((t) => t.name), ["Oil"]);
 });
 
 test("the Summary's next visit", () => {

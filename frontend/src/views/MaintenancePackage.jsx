@@ -6,6 +6,7 @@ import LoadFailed from "../components/LoadFailed.jsx";
 import TablePane from "../components/TablePane.jsx";
 import PackageParts from "../components/PackageParts.jsx";
 import PackageOverlap from "../components/PackageOverlap.jsx";
+import PackageLimits from "../components/PackageLimits.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import { PageTitle } from "../components/usePageTitle.js";
 import { RowLink, rowOpen } from "../components/LibRows.jsx";
@@ -18,9 +19,10 @@ import HowOften from "../components/HowOften.jsx";
 import { HOURS_PACKAGE_NOTE, previewFor } from "../howOften.js";
 import { PACKAGES_PATH, linesText, packagePath, pauseRangeText, workOrderPath } from "../maintenanceOrders.js";
 import {
-  editBody, formProblem, initialForm, outcomeText, packageSentence, packageWithoutWorkOrders,
+  editBody, formProblem, initialForm, onTimeText, outcomeText, packageSentence, packageWithoutWorkOrders,
   taskLabel, unitsFor, visitDay, visitTasksText,
 } from "../packagePage.js";
+import { leftOffText } from "../packageLimits.js";
 import { ORDERS_PATH, PACKAGES_LABEL } from "../navigation.js";
 import { subjectPath } from "../maintenanceSubjects.js";
 import { noDutyBasis, dutyHref } from "../explorerOperations.js";
@@ -131,6 +133,7 @@ export default function MaintenancePackage() {
 
       <div className={"pkg-page" + (editing && !phone ? " is-editing" : "")}>
         <div className="pkg-main">
+          <PackageLimits pkg={pkg} tasks={pkg.tasks} live={live} onChanged={changed} />
           <Details pkg={pkg} />
           <PackageOverlap pkg={pkg} onChanged={(fresh) => fresh?.id === pkg.id && setPkg(fresh)}
                           onEditWindow={() => setEditing(true)} />
@@ -181,7 +184,7 @@ function Details({ pkg }) {
             {pkg.cadence.by_hours.note ? <div className="text-muted">No dates yet: {pkg.cadence.by_hours.note}.</div> : null}
           </dd></>
         )}
-        {pkg.tolerance?.amount ? <><dt>On time within</dt><dd>{pkg.tolerance.amount} {unitWord(pkg.tolerance.amount, pkg.tolerance.unit)} after the visit date</dd></> : null}
+        {pkg.tolerance?.amount ? <><dt>On time within</dt><dd>{onTimeText(pkg)}</dd></> : null}
         {pkg.season?.text && <><dt>Season</dt><dd>{pkg.season.text}</dd></>}
         {pkg.visit_cost != null && <><dt>Each visit costs</dt><dd>{formatCost(pkg.visit_cost)} besides its tasks</dd></>}
         {pkg.trade && <><dt>Trade</dt><dd>{pkg.trade}</dd></>}
@@ -196,6 +199,7 @@ function Details({ pkg }) {
           <><dt>Open visit</dt><dd>
             <Link to={workOrderPath(wo.id)}>#{wo.number}</Link> for {fmtDate(wo.visit_on)}
             {wo.late && <> <Chip tone="danger">late</Chip></>}
+            {wo.by_meter && <div className="text-muted">{wo.by_meter.text}</div>}
           </dd></>
         )}
         {pkg.pause?.text && (pkg.pause.ended ? (
@@ -289,8 +293,9 @@ function Tasks({ pkg, workOrders = true }) {
               <tr key={t.task_id}>
                 <td>
                   {t.name}
-                  {t.owed && <> <Chip tone="warning" title="Not done on the last visit: it goes on the next one">Owed</Chip></>}
+                  {t.owed && <> <Chip tone="warning">Owed</Chip></>}
                   {t.retired && <> <Chip>Retired</Chip></>}
+                  {t.left_off && <div className="text-muted sm">{leftOffText(t)}</div>}
                   {t.suppresses?.length > 0 && <div className="text-muted sm">covers {t.suppresses.map((s) => s.name).join(", ")}</div>}
                 </td>
                 <td><SubjectCell subject={t.subject} /></td>
@@ -392,7 +397,7 @@ function EditPane({ pkg, phone, onClose, onSaved }) {
             <Field label="On time within (0: none)">
               <QuantityInput label="On time within (0: none)" min="0" step={form.toleranceUnit === "days" ? "1" : "any"} value={form.tolerance}
                              onChange={(v) => setForm((f) => ({ ...f, tolerance: v }))} chars={4}
-                             units={[{ value: "days", label: "days after" }, { value: "hours", label: "hours after" }]} unit={form.toleranceUnit}
+                             units={[{ value: "days", label: "days after" }, { value: "hours", label: hours ? "hours after, on the meter" : "hours after" }]} unit={form.toleranceUnit}
                              unitLabel="On time within: unit" onUnitChange={(v) => setForm((f) => ({ ...f, toleranceUnit: v }))} />
             </Field>
           </div>

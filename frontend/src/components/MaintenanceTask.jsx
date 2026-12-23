@@ -35,6 +35,8 @@ import { AGE_NOTE, lengthNote, tooLong } from "../maintenanceText.js";
 import { explorerHere } from "../products.js";
 import { workspaceCurrency } from "../money.js";
 import TaskTwins from "./TaskTwins.jsx";
+import PackageLimits from "./PackageLimits.jsx";
+import { leftOffText } from "../packageLimits.js";
 import NeedsBody, { LabourRows, SparesRows, needsTotals, useNeeds } from "./TaskNeeds.jsx";
 import { every } from "../taskOptimise.js";
 import { restorationBody, restorationForm, restorationProblem, RESTORE_CHOICES } from "../taskRestoration.js";
@@ -146,6 +148,7 @@ function DueBasis({ task, positionId = null, root = null }) {
       {n.on && n.at_reading == null && byUse ? `, or sooner if ${["hours", "h"].includes(byUse.counter?.unit || task.unit) ? "the hours get" : "the meter gets"} there first` : ""}
       {!n.on && n.why ? ` (${n.why.charAt(0).toLowerCase()}${n.why.slice(1)})` : ""}.
       {noDuty ? <> <Link to={dutyHref(positionId, root)}>Set a duty</Link>.</> : null}
+      {task.left_off ? ` ${leftOffText(task)}` : null}
     </p>
   );
 }
@@ -154,7 +157,7 @@ function DueBasis({ task, positionId = null, root = null }) {
 const counterUnits = (pos) => (pos?.measurements || []).filter((p) => p.kind === "counter").map((p) => p.unit);
 
 export default function MaintenanceTask({ row, taskId = null, taskName = "", head = null, headingRef = null, uses = null, onBack, onDone,
-  onOptimise = null, needsOpen = false, section = null, respond = null }) {
+  onChanged = null, onOptimise = null, needsOpen = false, section = null, respond = null }) {
   const location = useLocation();
   const confirm = useConfirm();
   // Reliafy Maintenance's operators (the roles' check): "All dates in a window" is theirs (SUP-SCH-01).
@@ -324,6 +327,16 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   }, can);
   const [twinCheck, setTwinCheck] = useState(null);
 
+  // Its package's visits against its own limits, answered here (PackageLimits.jsx): the task read again,
+  // the form as typed.
+  const [limitSaid, setLimitSaid] = useState(null);
+  const limitsSaved = (_pkg, said) => {
+    setLimitSaid(said);
+    onChanged?.();
+    getTaskLsa(task.id).then((data) => setLoaded((x) => (x.key === key ? { ...x, task: data.task } : x)))
+      .catch(() => setAttempt((n) => n + 1));
+  };
+
   const retire = async () => {
     const ok = await confirm({
       title: "Retire this task?", body: `“${task.name}” stops falling due and raising work orders. It stays in the history.`,
@@ -467,6 +480,8 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
             )}
             {task && <DueBasis task={task} positionId={task.subject?.kind === "position" ? task.subject.id : null}
                                root={new URLSearchParams(location.search).get("root")} />}
+            {task?.package && <PackageLimits own pkg={task.package} tasks={[{ ...task, task_id: task.id }]} onChanged={limitsSaved} />}
+            {limitSaid && <p className="text-muted sm m-0" role="status">{limitSaid}</p>}
             {task && rcm && firstMode && !eventOnly && <RcmBasis modeId={firstMode.id} task={task} to={rcmPath} />}
             {task && <RestsOn taskId={task.id} onOptimise={onOptimise} />}
             {f.outcome === "fixed_interval" && <More summary="How replace at age is counted">{AGE_NOTE}</More>}
