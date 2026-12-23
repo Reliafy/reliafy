@@ -35,11 +35,12 @@ export function currentInterval(current, unit = "", currency = undefined) {
   const { task_interval: every, task_unit: per } = current;
   const planned = every != null && per && per !== unit ? `${formatWithUnit(every, per)} (${model})` : model;
   const rate = formatCostRate(current.cost_rate, currency, unit, { sig: 3 });
-  const share = current.above_minimum;
+  // At the optimum the difference is what the arithmetic leaves (5e-13), not a cost: none under 0.005%.
+  const share = current.above_minimum != null && Math.abs(current.above_minimum) < 5e-5 ? 0 : current.above_minimum;
   const against = current.minimum === "run_to_failure" ? "run to failure" : "the optimum";
   const stat = share == null
     ? { label: "Cost rate now", value: rate, hint: `at ${planned}` }
-    : { label: `Cost rate now vs ${against}`, value: `${share < 0 ? "−" : "+"}${formatPercent(Math.abs(share))}`, hint: `${rate} at ${planned}` };
+    : { label: `Cost rate now vs ${against}`, value: `${share < 0 ? "−" : share > 0 ? "+" : ""}${formatPercent(Math.abs(share))}`, hint: `${rate} at ${planned}` };
   return { stat, row: { label: `Cost rate now, at ${planned}`, value: formatCostRate(current.cost_rate, currency, unit, { sig: 4 }) } };
 }
 

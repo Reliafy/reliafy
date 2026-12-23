@@ -21,7 +21,7 @@ export default function RcmTaskDue({ task: light, can, busy, onSave }) {
     let on = true;
     getTaskLsa(light.id).then((d) => on && setView(d.task || {}), () => on && setView({}));
     return () => { on = false; };
-  }, [light.id, light.interval, light.unit, light.first_due, light.next_due]);
+  }, [light.id, light.interval, light.unit, light.rule_text, light.also_interval, light.season_text, light.first_due, light.next_due]);
   const task = view?.id ? view : light;
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");

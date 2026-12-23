@@ -5,7 +5,7 @@ import ChoiceChips from "./ui/ChoiceChips.jsx";
 import { subjectPath } from "../maintenanceSubjects.js";
 import { progressText } from "../workOrderReadings.js";
 import {
-  LINE_CHOICES, PROBLEM_FINDINGS, asksMode, choiceAsks, draftOf, draftReady, groupLines, lineChoice, lineSaid, markBody,
+  LINE_CHOICES, PROBLEM_FINDINGS, asksMode, choiceAsks, draftOf, draftReady, groupLines, lineChoice, lineSaid, markBody, takenOffText,
 } from "../packageLines.js";
 import { needsOf } from "../jobNeeds.js";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
@@ -33,6 +33,7 @@ export default function PackageLines({ wo, onChanged }) {
           </ul>
         </div>
       ))}
+      {(wo.taken_off || []).map((x) => <p key={x.task_id} className="field-help m-0 wrap-anywhere">{takenOffText(x)}</p>)}
     </Panel.Section>
   );
 }

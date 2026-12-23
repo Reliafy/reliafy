@@ -314,6 +314,7 @@ READS = {
     f"{M}/tasks/{{task_id}}/value", f"{M}/schedule/dates", f"{M}/rbd-tree-plan", f"{M}/rbd-ages-now",
     f"{M}/positions/{{position_id}}/bayes", f"{M}/positions/{{position_id}}/prediction",
     f"{M}/positions/{{position_id}}/fit-preview",
+    f"{M}/tasks/{{task_id}}/impact", f"{M}/plan/impact",  # what a change would touch, worked out on a copy
     f"{M}/settings",  # the reader's own daily email; the workspace's own choices are checked inside
 }
 

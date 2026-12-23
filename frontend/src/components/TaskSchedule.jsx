@@ -204,7 +204,7 @@ function DaySelect({ month, value, onChange, disabled, label, blank }) {
   );
 }
 
-function SeasonFields({ value, onChange, disabled }) {
+export function SeasonFields({ value, onChange, disabled }) {
   const span = seasonSpan(value.season);
   const custom = value.season && !span;
   const setSpan = (next) => onChange({ ...value, season: seasonFrom(next) });

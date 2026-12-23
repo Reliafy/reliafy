@@ -8,6 +8,7 @@ from backend.maintenance import (
     shutdowns as _shutdowns, supporting as _supporting, task_costs as _task_costs, task_season as _task_season,
     visit_costs as _visit_costs, package_overlap as _package_overlap, job_needs as _job_needs,
     part_returns as _part_returns, follow_ups as _follow_ups, workspace_settings as _workspace_settings,
+    job_lines as _job_lines, report_plan as _report_plan,
 )
 from backend.maintenance.captures import PROJECTORS as _CAPTURE_PROJECTORS
 from backend.maintenance.imports import events as _import_events, profiles as _import_profiles
@@ -331,6 +332,10 @@ PROJECTORS.update(_failure_costs.PROJECTORS)
 PROJECTORS.update(_restart.PROJECTORS)
 # A task's season and excluded dates (Dec 2026, task_season.py).
 PROJECTORS.update(_task_season.PROJECTORS)
+# A task's line taken off a work order that hasn't started (Dec 2026, job_lines.py).
+PROJECTORS.update(_job_lines.PROJECTORS)
+# A change to the plan proposed on a failure report's action (Dec 2026, report_plan.py).
+PROJECTORS.update(_report_plan.PROJECTORS)
 PROJECTORS.update(_visit_costs.PROJECTORS)
 PROJECTORS.update(_shutdowns.PROJECTORS)
 # How a top package's visits relate to others on its asset (Dec 2026, package_overlap.py).

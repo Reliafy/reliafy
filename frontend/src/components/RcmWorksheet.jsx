@@ -29,7 +29,6 @@ import ModeResponseLinks from "./ModeResponseLinks.jsx";
 import { foundNote } from "../failureCosts.js";
 import TaskExtras from "./TaskExtras.jsx";
 import { costWords, labourWords, partWords } from "../taskExtras.js";
-import { useConfirm } from "./ConfirmProvider.jsx";
 import { getTaskLsa } from "../api.js";
 import { explorerHere } from "../products.js";
 import { costWhere, money } from "../lsaTab.js";
@@ -482,7 +481,6 @@ export function Details({
   // A task's row: its failure mode's row holds the decision, and every save goes through it.
   const isTask = r.type === "task";
   const modeRow = isTask ? whole.rows.get(r.ref.mode_id) || null : null;
-  const confirm = useConfirm();
   const tasks = r.type === "mode" ? tasksOf(r.ref) : [];
   // "✓ Saved" by a field's label: a count per field that goes up on each save.
   const [saved, setSaved] = useState({});
@@ -557,7 +555,7 @@ export function Details({
   const removeTaskLabel = shared ? "Remove from this failure mode" : "Retire the task";
   const removeTask = async () => {
     if (!modeRow || !ops?.removeTask) return;
-    const ok = await removeTaskFromMode({ confirm, ops, mode: modeRow, task: r.ref.task, onSaid: said });
+    const ok = await removeTaskFromMode({ ops, mode: modeRow, task: r.ref.task, onSaid: said });
     if (ok) onSelect?.(modeRow.key);
   };
   const headItems = readOnly ? [] : isTask ? (modeRow && ops?.removeTask ? [{ id: "remove-task", label: `${removeTaskLabel}…`, danger: true, onSelect: removeTask }] : []) : [
@@ -579,7 +577,7 @@ export function Details({
     : r.type === "mode"
     ? [
       consequenceText(r.ref) ? { text: consequenceText(r.ref), tone: "neutral" } : null,
-      d ? { text: [decisionText(d), d.interval && !isCombination(d) ? `every ${intervalText(d)}` : null].filter(Boolean).join(" · "), tone: "accent" }
+      d ? { text: [decisionText(d), d.interval && !isCombination(d) ? everyText(d) || `every ${intervalText(d)}` : null].filter(Boolean).join(" · "), tone: "accent" }
         : { text: "No decision yet", tone: "warning" },
       // A saved decision that breaks the decision rules: not decided until it's looked at again.
       d && r.ref.needs_review ? { text: "Needs review", tone: "warning", title: r.ref.advice || undefined } : null,
@@ -856,7 +854,7 @@ export function Details({
                                  actions={[{ id: "open", label: "Open", onSelect: () => onSelect(mode.key) }]}
                                  deleteLabel="Remove from this failure mode…"
                                  onDelete={async () => {
-                                   const ok = await removeTaskFromMode({ confirm, ops, mode, task: t, onSaid: said });
+                                   const ok = await removeTaskFromMode({ ops, mode, task: t, onSaid: said });
                                    if (ok && here) onSelect?.(mode.key);
                                  }} />
                       )}

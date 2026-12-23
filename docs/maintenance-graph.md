@@ -878,6 +878,12 @@ the node with who and when (`history`), the way a work order keeps its notes.
   rejected, history}.
 - `FailureReport REPORTED_AT Position` (the key: every read goes by the
   position), `INVOLVES Item` while the item exists, `FOUND FailureMode`.
+- An action can carry a change to the plan (`plan` {kind (interval, task,
+  decision), change, about, from, to, proposed, made}; `report_plan.py`):
+  `failure_report.plan_proposed` and `failure_report.plan_withdrawn` keep it or
+  take it back, and `failure_report.plan_made` {task_ids} records that the
+  change was made, after the change's own events. How those tasks stand now is
+  read, not stored.
 - What passing it on added, each with its own event type and absent on an
   older report: `with` ({name, uid, note, due, on, at, by}: who has it now),
   `notes`, `links` (the analyses behind it), `check` ({text, due, since}: what
@@ -1238,6 +1244,7 @@ Events (all new; no existing event changed meaning or shape, and
 | `service.resumed` | id, on, by? | `out_of_service` cleared, the entry's `ended` |
 | `work_order.needs_copied` | id, on, tasks (see "What a job needs") | `needs` on the work order |
 | `work_order.line_marked` | id, task_id, state (todo, done, not_done, problem), reason?, finding?, on | the task line's `done` and `mark` {state, reason?, finding?, on} (replaced each time; todo and done clear it) |
+| `work_order.line_taken_off` | id, task_id, name, reason, on, by | the task's line, its steps and its `FOR` edge removed from a work order that hasn't started (the plan changed); kept under `taken_off`. The task isn't owed, unlike `work_order.task_released`. A work order only for that task is `work_order.cancelled` instead |
 
 Projectors write only through `put_node`, `patch_node`, `put_edge` and
 `delete_edge`, so both stores stay in step; no store method was added.

@@ -46,6 +46,16 @@ export function listTradeRates() {
 export function setTradeRate(trade, rate) {
   return sendJson("PUT")("/api/maintenance/trade-rates", { trade, rate });
 }
+// What changes to tasks touch, before they're made (task_impact.py; reads only): each a task's ({task_id,
+// interval, …}), an RCM decision's ({failure_mode_id, consequence, decision}) or a proposal's ({proposal_id}).
+export function planImpact(changes, months = 12) {
+  return postJson("/api/maintenance/plan/impact", { changes, months });
+}
+// The follow-up to a change: how the task sits in its package ({do: "every_nth", every_nth}, …) and the
+// open work orders to take its line off.
+export function settleTask(taskId, body) {
+  return postJson(`/api/maintenance/tasks/${encodeURIComponent(taskId)}/settle`, body);
+}
 export function getFailureModeTasks(id) {
   return request(`/api/maintenance/failure-modes/${id}/tasks`);
 }

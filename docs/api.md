@@ -283,6 +283,19 @@ with; an entry left out has its task taken off.
 The app's own route takes the same body (`PUT
 /api/maintenance/failure-modes/{id}/decision`).
 
+A decision's task (or a member of `decision.outcomes`) takes any timing a task
+can, beside `interval` and `interval_unit` or in place of them: `rule` (a
+calendar pattern: `{kind: yearly, month: 9, weekday: Monday, nth: 1}`, the
+first Monday of September), `also_interval` with `also_unit` (a second limit,
+whichever comes first), `season` and `excluding`, `start` (when it first falls
+due), `point_id` (the counter it goes by) and `trigger`. A field left out is
+kept when a decision is saved again; `null` clears it; a new interval replaces
+the pattern. A pattern and an interval that disagree are refused, and so is a
+field a decision doesn't take: nothing is dropped without a word. Reads add
+what's set, with `rule_text` and `season_text` in words. `failure_modes.add_task`
+takes the same fields. A study's decision (one on no position) holds a plain
+interval.
+
 An `on_condition` or `failure_finding` task says what's done when the check
 finds something: `decision.on_found` ("Replace the bearing within 2 weeks"), or
 a member's `on_found` in `decision.outcomes`. Left out of a `decide`, it is
@@ -934,6 +947,49 @@ links (`same_day_only`, `needs_not_a_shutdown`, `linked_package_paused`,
 recorded only: due dates, visits, work orders and forecasts don't use them.
 Both actions answer over MCP, REST and the CLI but aren't in the maintenance
 tool's action list (its size cap); `guide(action=…)` gives their arguments.
+
+What a change to a task touches, before it's made: `get task_impact` (`id`, the
+task, and `change`: `{interval, unit, also_interval, also_unit, rule, season,
+excluding, start, trigger}` or `{retire: true}`; or `changes`, a list made in
+order, each a task's with its `task_id`, an RCM decision's `{failure_mode_id,
+consequence, decision}` or an accepted proposal's `{proposal_id}`). Over HTTP:
+`POST /api/maintenance/tasks/{task_id}/impact` (the body is the change) and
+`POST /api/maintenance/plan/impact` (`changes`). Nothing is saved: the change is
+made on a copy with the same operation, so what it would refuse is refused here.
+For each task touched it answers `what` (`changed`, `retired`, `new`, `kept`),
+`before` and `after` (how often in words, next due, its package, `times` over
+`months`, default 12), `fit` (its package visits it more or less often than it's
+wanted, by hours when it's wanted by the calendar, or not on its pattern) with
+`fixes` (the `suggested` one gives the interval asked for), `jobs` (the open work orders it's on: `started` and `why`, `needed`,
+`can_take_off`) and `modes` (the other failure modes it's done for). `totals` has
+the planned times, labour hours and cost before and after, for these tasks and
+those on the same visits.
+
+`tasks.settle` (`POST /api/maintenance/tasks/{task_id}/settle`) does the
+follow-up: `package` (one of the `fixes`: `{do: every_nth, every_nth: 2}`,
+`{do: move, package_id, every_nth}` or `{do: own}`) and `take_off` (ids of open
+work orders its line comes off, with a `reason`). A work order that was only for
+that task is cancelled. One that has started (in progress or waiting, a line
+ticked, or labour, parts, costs or readings recorded) is left alone, and the
+call says why. All of it happens, or none. Neither is in the tool's action list.
+
+A change made without asking first is still made. When a package then doesn't
+visit the task as it's wanted, the answer says so in `package_fit`: `task`,
+`package`, `text` ("It's wanted every 250 hours, but “500 hour service” visits
+it only every 500 hours…") and `fixes` for `tasks.settle`. That's the answer to
+`tasks.update` with a new timing, `failure_modes.decide`, an accepted proposal,
+Optimise's interval taken, a calculated interval saved with its evidence, and
+`failure_reports.make_change`.
+
+A corrective action on a failure report can change the plan. `failure_reports.propose_change`
+(`POST /api/maintenance/failure-reports/{report_id}/plan-changes`) keeps the `change` on an
+open action (`action_id`, or a new one): a task's new timing, `{failure_mode_id, add_task}` or
+`{failure_mode_id, decision}`, as `get task_impact` takes them. One the plan would refuse is
+refused then. Nothing in the plan changes until `failure_reports.make_change`
+(`POST …/plan-changes/{action_id}/make`); `withdraw_change` (`DELETE …/plan-changes/{action_id}`)
+takes a proposal back. The action's `plan` then has `state` (`proposed`, `made`), `from` and `to`
+in words, who and when, and once made its `tasks` as they stand now: `how_often`, `last_done`,
+`done_since` and `retired`. These three aren't in the tool's action list either.
 
 ### Things only the API can do
 

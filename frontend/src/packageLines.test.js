@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  asksMode, closeBlocker, closePayload, draftOf, draftReady, groupLines, lineChoice, lineSaid, lineText, markBody, unanswered,
+  asksMode, closeBlocker, closePayload, draftOf, draftReady, groupLines, lineChoice, lineSaid, lineText, markBody, takenOffText,
+  unanswered,
 } from "./packageLines.js";
 
 const P1 = { kind: "position", id: "p1", name: "Pump 1" };
@@ -95,4 +96,9 @@ test("a failure mode is asked only for a finding at a position", () => {
   assert.equal(asksMode({ failure_modes: [] }, "found_failed"), true);
   assert.equal(asksMode({ failure_modes: [] }, "other"), false);
   assert.equal(asksMode({}, "found_failed"), false); // a line on a place
+});
+
+test("a line taken off says when and why", () => {
+  assert.equal(takenOffText({ name: "Change the oil", on: "2026-12-23", reason: "The plan changed" }), "Change the oil was taken off on 23 Dec 2026: the plan changed.");
+  assert.equal(takenOffText({ name: "Change the oil", on: "2026-12-23", reason: "" }), "Change the oil was taken off on 23 Dec 2026.");
 });

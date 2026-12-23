@@ -17,6 +17,7 @@ import { fmtDate } from "./MaintenanceParts.jsx";
 import { Actions, Attached, Close, Investigation, NoFaultFound, Notes, Reject, Said, Verification } from "./FailureReportCards.jsx";
 import { AttachModal, CheckModal, DoneModal, EditActionModal, GiveModal, MoveModal, useTeamMembers } from "./FailureReportForms.jsx";
 import NewFailureReportModal from "./NewFailureReportModal.jsx";
+import ReportPlanChanges from "./ReportPlanChanges.jsx";
 import Button from "./ui/Button.jsx";
 import Loading from "./ui/Loading.jsx";
 import Panel from "./Panel.jsx";
@@ -316,6 +317,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
                  onDone={(action) => setDialog({ what: "done", action })} onEdit={(action) => setDialog({ what: "action", action })}
                  onRaise={(aid) => run(() => raiseActionWorkOrder(report.id, aid),
                    (view) => `Raised work order #${view.actions.find((x) => x.id === aid)?.work_order?.number ?? ""}, linked to this action.`, { card: "actions" })} />
+        <ReportPlanChanges report={report} editable={editable} busy={busy} onSaved={(view, text) => run(async () => view, text)} />
       </Fold>
       <Fold id="verification" title="Verification" summary={verSummary} open={!isFolded("verification")} onToggle={toggle}>
         <Verification key={report.id} report={report} editable={editable} today={today} busy={busy} said={saidBy("verification")}

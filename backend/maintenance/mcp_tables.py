@@ -163,6 +163,12 @@ GET_KINDS: Table = {
         k-th (deep_task_id), the cost a year now, the best interval and k, and running both to failure."""),
     "package_strategy": ("id", "", """id = a position. Every live top package on its asset, longest interval
         first: cadence, window and links (packages.set_overlap), with flags on the links. No dates."""),
+    "task_impact": ("", "id change changes months", """What changing a task's timing, or retiring it, touches: how
+        often and when next, its package (and whether its visits still suit it, with fixes), the open work
+        orders it's on, the other failure modes it's done for, and the planned times, hours and cost over
+        months (default 12), before and after. id = the task, change = its new timing ({interval, unit,
+        rule, ...} or {retire: true}); or changes = a list, each with its task_id, or {failure_mode_id,
+        consequence, decision}, or {proposal_id}. Saves nothing; tasks.settle does the follow-up."""),
     "class_life_data": ("id", "unit", """id = a position class's name. Every fitment at every position of the
         class, pooled: x = days in service, c = 0 failed or 1 censored; rough dates add xl / xr (a failure is
         then c = 2, interval censored). unit = a counter's unit (hours, km) for lives by use; excluded lists
@@ -398,12 +404,15 @@ FAILURE_MODES: Table = {
         A combination of tasks (an inspection plus a fixed-time replacement): decision.outcomes [{outcome, task,
         interval, interval_unit, task_id?, evidence?, on_found?}, ...], each scheduled one with a task of its own and
         checked against its own evidence, else the decision's. on_found: what's done when an on_condition or
-        failure_finding check finds it (left out: kept). notes: deprecated, added to the mode's notes (update
-        notes). A decision the RCM decision diagram forbids for the mode is
+        failure_finding check finds it (left out: kept). The decision (or a member) holds any timing its task can:
+        rule, also_interval + also_unit, season, excluding, start, point_id, trigger, as tasks.update takes them; left
+        out, kept. notes: deprecated, added to the mode's notes (update notes). A decision the RCM decision diagram forbids for the mode is
         refused (guide topic plan). Returns it with the evidence check and any advice to relay."""),
-    "add_task": ("failure_mode_id name interval", "unit outcome instructions start", """Another task for the mode
+    "add_task": ("failure_mode_id name", "interval unit outcome instructions start rule also_interval also_unit "
+                 "season excluding point_id trigger", """Another task for the mode
         (an inspection plus a hard-time replacement): it joins the decision, checked and refused as decide is; its
-        decision's stays first. start: the date it first falls due."""),
+        decision's stays first. interval is required unless rule or trigger gives its timing. start: the date it
+        first falls due."""),
     "assign": ("failure_mode_id", "functional_failure_id function_id", "Put it under one of its position's "
                "functional failures, or (function_id) directly under a function (both left out: under none)."),
     "retire": ("failure_mode_id", "cascade dry_run", "Delete it, with its tasks (a shared one is unlinked; "
@@ -476,6 +485,15 @@ FAILURE_REPORTS: Table = {
     "update_action": ("report_id action_id", "what owner due status done_on note work_order_id work_order_ref",
                       "Change one: status open, done (done_on, default today) or dropped; note = what was done and how "
                       "it was checked."),
+    "propose_change": ("report_id change", "action_id what owner due", """A corrective action that changes the plan,
+        kept as a proposal: change = {task_id, interval, unit, rule, ...} (a new timing), {failure_mode_id,
+        add_task: {name, outcome, interval, unit, ...}} (a new task) or {failure_mode_id, consequence?, decision}
+        (a new decision). On an open action (action_id), else a new one (what; default the change in words).
+        Refused now if the plan would refuse it; nothing in the plan changes until make_change."""),
+    "make_change": ("report_id action_id", "", """Make the change an action proposes. Read get.task_impact with
+        changes [the action's plan.change] first; tasks.settle after for its package and open work orders. The
+        action's plan then says when, by whom, and how its tasks stand."""),
+    "withdraw_change": ("report_id action_id", "", "Take a proposed change off its action (the action stays)."),
     "verify": ("report_id result", "notes verified_on", """Did it work? result worked, not_worked or unclear, with
         notes and the date checked. The answer's repeat_check counts failures at the position since the fix."""),
     "give": ("report_id", "to note due", """Hand it to a person: to = a team member's name or email (or anyone's name;
@@ -549,6 +567,10 @@ TASKS: Table = {
     "set_last_done": ("task_id on", "last_done_reading", """When it was last done: a plan input the forecasts
         and simulations count from (no work is recorded). on 'none' clears it (then they count from when the
         task was added or a new item fitted since). last_done_reading: a task by use's counter then."""),
+    "settle": ("task_id", "package take_off reason", """The follow-up to a change (get.task_impact offers it): how
+        the task sits in its package, package {do: every_nth, every_nth: 2} (every 2nd visit), {do: move,
+        package_id, every_nth?} or {do: own} (out of it); take_off: ids of open work orders to take its line
+        off (one that's only for it is cancelled; refused once the work has started). All or nothing."""),
     "set_resources": ("task_id resources", "trade_rates", """What doing it needs (its LSA record): labour, tools, spares,
         consumables, access, method, duration_hours. Each section given replaces that one (null clears it).
         Read it back with get position (each of its tasks has resources);

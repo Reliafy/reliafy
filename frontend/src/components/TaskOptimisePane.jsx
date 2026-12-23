@@ -15,6 +15,7 @@ import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
 import { listDegradationModels, listModels, optimiseTask, applyTaskOptimise } from "../api.js";
 import { saveErrorText } from "../confirm.js";
+import { useTaskChange } from "./TaskChange.jsx";
 import { explorerHere } from "../products.js";
 import { workspaceCurrency } from "../money.js";
 import { pct } from "../rcmIntervals.js";
@@ -103,6 +104,7 @@ function ModeOptimise({ task, start, many, onUsed }) {
   const [failed, setFailed] = useState(null);
   const [library, setLibrary] = useState(null);
   const alive = useRef(true);
+  const change = useTaskChange();
   useEffect(() => () => { alive.current = false; }, []);
   useEffect(() => { setRow(start); }, [start]);
   const dirty = JSON.stringify(edits) !== workedOn;
@@ -126,7 +128,9 @@ function ModeOptimise({ task, start, many, onUsed }) {
     setBusy("use");
     setFailed(null);
     try {
-      const out = await applyTaskOptimise(task.id, body());
+      // The new interval, asked about first where it touches the task's package or an open work order.
+      const out = await change({ change: row.use ? { task_id: task.id, interval: row.use.value, unit: row.use.unit } : null,
+        run: () => applyTaskOptimise(task.id, body()) });
       if (!alive.current) return;
       const text = usedText(out);
       setSaid(text);

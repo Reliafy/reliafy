@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 // What a failed send says: the server's own words, or what to do when there
 // was no answer at all (no connection).
 export function sendErrorText(err) {
+  if (err?.cancelled) return null; // closed without saving (taskImpact.js Cancelled): nothing to say
   const msg = err?.message || "";
   return !msg || msg === "Failed to fetch" || /NetworkError|Load failed/i.test(msg)
     ? "Couldn't save. Check your connection and try again." : msg;

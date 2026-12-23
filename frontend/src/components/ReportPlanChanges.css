@@ -1,0 +1,3 @@
+/* A failure report's changes to the plan (ReportPlanChanges.jsx): a line between one and the next. */
+.rp-list { list-style: none; margin: 0; padding: 0; }
+.rp-change + .rp-change { border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); }
