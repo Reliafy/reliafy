@@ -58,9 +58,9 @@ export function setWorkspace(id) {
   _storage?.setItem(WORKSPACE_KEY, workspaceId);
 }
 
-function workspaceHeaders() {
-  return workspaceId && workspaceId !== "personal"
-    ? { "X-Workspace-Id": workspaceId }
+function workspaceHeaders(id = workspaceId) {
+  return id && id !== "personal"
+    ? { "X-Workspace-Id": id }
     : {};
 }
 
@@ -76,11 +76,13 @@ function noted(res) {
 
 // fetch() with the auth + workspace headers and the same retry/self-heal as
 // every JSON call; resolves to the raw Response (for non-JSON downloads).
+// `opts.workspace`: the workspace this one call is about, when it isn't the
+// one being worked in.
 async function authedFetch(url, opts = {}) {
   const send = async (forceRefresh) => {
     const headers = {
       ...(opts.headers || {}),
-      ...workspaceHeaders(),
+      ...workspaceHeaders(opts.workspace),
       ...(await authHeaders(forceRefresh)),
     };
     return noted(await fetch(url, { ...opts, headers }));
@@ -94,7 +96,7 @@ async function authedFetch(url, opts = {}) {
   // A 403 on the workspace header means the stored team no longer exists (or
   // we were removed). Self-heal: fall back to the personal workspace and
   // retry once instead of stranding every page on an error.
-  if (res.status === 403 && workspaceId !== "personal") {
+  if (res.status === 403 && workspaceId !== "personal" && !opts.workspace) {
     const probe = await res.clone().json().catch(() => ({}));
     if (String(probe.detail || "").includes("not a member")) {
       setWorkspace("personal");

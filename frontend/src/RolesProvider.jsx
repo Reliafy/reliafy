@@ -5,6 +5,7 @@ import { useAppConfig, useWorkManagementOn } from "./ConfigProvider.jsx";
 import { useWorkspace } from "./WorkspaceProvider.jsx";
 import { buildMenu, crumbsFor, liveEntries, rolesInUse } from "./navigation.js";
 import { setExplorerCmms } from "./explorerTabs.js";
+import useApprovalCount from "./useApprovalCount.js";
 
 const RolesContext = createContext({
   roles: [],
@@ -14,6 +15,7 @@ const RolesContext = createContext({
   saveRoles: () => Promise.resolve(),
   dismissOffer: () => Promise.resolve(),
   has: {},
+  waiting: 0,
   noteUse: () => {},
   live: liveEntries({}),
   menu: { main: liveEntries({}), more: [] },
@@ -81,6 +83,9 @@ export function RolesProvider({ children }) {
     };
   }, [maintenanceEnabled]);
 
+  // The requests for approval waiting for this person (a team that uses approvals only).
+  const approvals = useApprovalCount({ allowed: !!(maintenanceEnabled && maintenanceAllowed), workspace });
+
   const saveRoles = useCallback(
     (roles) => setMyRoles(roles).then((d) => setState({ roles: d.roles || [], offer: false, loaded: true })),
     [],
@@ -97,15 +102,16 @@ export function RolesProvider({ children }) {
       risk: !!(uses.risk || previewOn),
       graph: !!(maintenanceEnabled && graphAllowed),
       work_orders: !!(maintenanceEnabled && maintenanceAllowed && workOrders),
+      approvals: !!(maintenanceEnabled && maintenanceAllowed && (approvals.on || uses.approvals)),
     };
     const inUse = rolesInUse(state, !!rolesOn);
     return {
-      ...state, ...inUse, saveRoles, dismissOffer, has, noteUse,
+      ...state, ...inUse, saveRoles, dismissOffer, has, noteUse, waiting: approvals.count,
       live: liveEntries(has),
       menu: buildMenu({ roles: inUse.roles, has }),
     };
   }, [state, saveRoles, dismissOffer, noteUse, uses, maintenanceEnabled, maintenanceAllowed, treeAllowed, graphAllowed, agentEnabled,
-    previewOn, rolesOn, workOrders]);
+    previewOn, rolesOn, workOrders, approvals.on, approvals.count]);
   return <RolesContext.Provider value={value}>{children}</RolesContext.Provider>;
 }
 

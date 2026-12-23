@@ -13,6 +13,7 @@ import Field from "./ui/Field.jsx";
 import { Checkbox, Select as NativeSelect, TextInput } from "./ui/Controls.jsx";
 import Section from "./ui/Section.jsx";
 import { PanelFooter, PanelHead } from "./Panel.jsx";
+import ApprovalLine from "./approvals/ApprovalLine.jsx";
 import Select from "./Select.jsx";
 import { formatDate } from "../dates.js";
 import LoadFailed from "./LoadFailed.jsx";
@@ -424,6 +425,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
           onKeyDown={(e) => { if (e.key === "Enter" && !can && e.target.tagName === "INPUT") setTried(true); }}>
       {top(adding ? addTitle : task.name, sub)}
       <div className="pnl-body"><div className="pnl-sec pnl-sec-bare rw-pbody pk-panel mt-pane">
+        {task && <ApprovalLine about={task.id} />}
         {/* 1. Kind of task: the RCM's own is in the line under the title (edited in RCM only). */}
         {resp ? (
           <Field label="Kind of task">

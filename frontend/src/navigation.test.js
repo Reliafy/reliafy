@@ -13,6 +13,7 @@ import { appRoutes, hasParam } from "../smoke/routes.js";
 
 const ALL = { maintenance: true, tree: true, work_orders: true, agent: true, risk: true };
 const PREVIEW = { ...ALL, preview: true };
+const EVERYTHING = { ...PREVIEW, approvals: true };
 const ids = (entries) => entries.map((e) => e.id);
 // Every page the menu links to, at every level (a group has no page of its own).
 const everyLink = (entries) => flatEntries(entries).flatMap((e) => [e.to, ...(e.children || []).map((c) => c.to)]);
@@ -53,15 +54,22 @@ const REACHED_FROM = {
 };
 
 test("every page in the app is in the menu or opened from a page that is", () => {
-  const menu = new Set(everyLink(liveEntries(PREVIEW)));
+  const menu = new Set(everyLink(liveEntries(EVERYTHING)));
   const missing = [...PAGES]
     .filter((p) => !hasParam(p) && !p.startsWith("/api-docs/"))
     .filter((p) => !menu.has(p) && !REACHED_FROM[p]);
   assert.deepEqual(missing, []);
 });
 
+test("Approvals is under Maintenance only where a team uses them, with a count of what waits", () => {
+  assert.ok(!kids(liveEntries(ALL), "maintenance").includes("Approvals"));
+  const live = liveEntries({ ...ALL, approvals: true });
+  assert.deepEqual(kids(live, "maintenance"), ["Orders", "Packages", "Approvals", "RCM studies"]);
+  assert.equal(find(live, "maintenance").children.find((c) => c.label === "Approvals").count, "waiting");
+});
+
 test("every menu link is a page of the app", () => {
-  for (const has of [{}, ALL, PREVIEW]) {
+  for (const has of [{}, ALL, PREVIEW, EVERYTHING]) {
     for (const to of everyLink(liveEntries(has))) assert.ok(PAGES.has(to), to);
   }
 });

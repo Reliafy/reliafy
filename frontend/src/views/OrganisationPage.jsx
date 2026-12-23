@@ -19,6 +19,8 @@ import "./OrganisationPage.css";
 import Callout from "../components/ui/Callout.jsx";
 
 import Card from "../components/ui/Card.jsx";
+import ApprovalSettings from "../components/approvals/ApprovalSettings.jsx";
+import { useWorkspace } from "../WorkspaceProvider.jsx";
 const HOW = [
   { value: "link", label: "Sign-in link" },
   { value: "password", label: "Temporary password" },
@@ -31,6 +33,8 @@ const HOW = [
 // a one-time link or temporary password, is shown there once.
 export default function OrganisationPage() {
   const { user } = useAuth();
+  // Its approvals are the organisation's, whichever workspace is open.
+  const orgTeam = useWorkspace().teams.find((t) => t.organisation);
   const confirm = useConfirm();
   const phone = usePhone();
   const [data, setData] = useState(null);
@@ -179,6 +183,7 @@ export default function OrganisationPage() {
             </table>
           </div>
           <p className="org-roles-help text-muted sm">{ROLE_HELP}</p>
+          {orgTeam && <ApprovalSettings workspace={orgTeam.id} />}
         </>
       )}
     </div>

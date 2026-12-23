@@ -509,6 +509,22 @@
   font-weight: 600;
 }
 
+/* How many wait for you, after a sub-item's name (Approvals). */
+.side-count {
+  display: inline-block;
+  min-width: var(--space-5);
+  margin-left: var(--space-2);
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--text-on-fill);
+  font-size: var(--fs-12);
+  line-height: var(--lh-13);
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
 /* A group's entry with sub-pages (Models, Strategy): a button drawn as a
    sub-item, its chevron at the end. */
 .sidebar-nav button.side-subtoggle {

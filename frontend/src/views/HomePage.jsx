@@ -10,7 +10,8 @@ import {
   workTodayRows,
 } from "../home.js";
 import { PACKAGES_PATH } from "../maintenanceOrders.js";
-import { RBDS_LABEL, RBDS_PATH, homeCards } from "../navigation.js";
+import { APPROVALS_PATH, waitingRows } from "../approvals.js";
+import { APPROVALS_LABEL, RBDS_LABEL, RBDS_PATH, homeCards } from "../navigation.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { useRoles } from "../RolesProvider.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
@@ -312,6 +313,8 @@ export default function HomePage() {
   const lifeSamples = (lists?.models || []).filter((r) => r.is_sample && r.type === "life");
   const sampleModelId = (lifeSamples.find((r) => r.id === SAMPLE_MODEL) || lifeSamples[0])?.id || null;
   const tracked = lists ? (lists.trackedFailed ? null : lists.tracked) : undefined;
+  // A team's changes waiting for this person's yes; nothing for a team with no approvals.
+  const approvalRows = waitingRows(home?.approvals);
   const attention = attentionRows({ changes, tracked, maintenance });
   const attentionIn = attentionReady({ changes, tracked, access, maintenance });
   // Something it reads failed (or the lists Home is built from): say so, with Try again.
@@ -372,6 +375,11 @@ export default function HomePage() {
                           failed={{ text: "Couldn't load what changed.", onRetry: retry }} />
               : <WhatChangedPanel data={changes} />}
 
+          {(approvalRows.length > 0 || failedParts.includes("approvals")) && (
+            <HomeList id="home-approvals" title="Waiting for me" rows={approvalRows}
+                      all={{ to: APPROVALS_PATH, label: APPROVALS_LABEL }}
+                      failed={failedParts.includes("approvals") ? { text: "Couldn't load what waits for your approval.", onRetry: retry } : null} />
+          )}
           {/* "Nothing" before every source has answered would be a guess. */}
           <HomeList id="home-attention" title="Needs attention" rows={allAttention ? needs : needs.slice(0, ATTENTION_ROWS)}
                     loading={!attentionIn}

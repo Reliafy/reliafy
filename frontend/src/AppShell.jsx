@@ -73,6 +73,7 @@ const MaintainabilityPage = lazy(() => import("./views/MaintainabilityPage.jsx")
 const MaintenanceOrders = lazy(() => import("./views/MaintenanceOrders.jsx"));
 const MaintenancePackages = lazy(() => import("./views/MaintenancePackages.jsx"));
 const MaintenanceFieldReports = lazy(() => import("./views/MaintenanceFieldReports.jsx"));
+const MaintenanceApprovals = lazy(() => import("./views/MaintenanceApprovals.jsx"));
 const MaintenancePackage = lazy(() => import("./views/MaintenancePackage.jsx"));
 const RcmHome = lazy(() => import("./views/RcmHome.jsx"));
 const RcmStudyPage = lazy(() => import("./views/RcmStudyPage.jsx"));
@@ -294,6 +295,7 @@ function Shell() {
             {maintenanceEnabled && <Route path="/maintenance/packages" element={<MaintenancePackages />} />}
             {maintenanceEnabled && <Route path="/maintenance/field-reports" element={<MaintenanceFieldReports />} />}
             {maintenanceEnabled && <Route path="/maintenance/packages/:id" element={<MaintenancePackage />} />}
+            {maintenanceEnabled && <Route path="/maintenance/approvals" element={<MaintenanceApprovals />} />}
             {maintenanceEnabled && (
               <Route path="/maintenance/work-orders/:id"
                      element={workOrders ? <MaintenanceWorkOrder /> : <Navigate to={PACKAGES_PATH} replace />} />

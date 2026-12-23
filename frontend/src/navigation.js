@@ -27,6 +27,7 @@
 //
 // Pure data and functions (no React): the Sidebar draws it, section headers
 // take their breadcrumbs from it, Home reads the roles, and the tests check it.
+import { APPROVALS_PATH } from "./approvals.js";
 import { ORDERS_PATH, PACKAGES_PATH } from "./maintenanceOrders.js";
 
 // System models' block diagrams: the menu's word, the list page's title
@@ -43,6 +44,7 @@ export const MODELS_LABEL = "Models";
 // Maintenance's sub-pages: the menu's words (each page's title) and addresses.
 export const ORDERS_LABEL = "Orders";
 export const PACKAGES_LABEL = "Packages";
+export const APPROVALS_LABEL = "Approvals";
 export { ORDERS_PATH, PACKAGES_PATH };
 
 // The Explorer, Assets' tree pane over the register: its name on the page and
@@ -65,7 +67,11 @@ export const STRUCTURE_PATH = "/systems/structure";
 // deployment shows the menu's not-yet-built entries as blank pages,
 // plannedPages.js; nothing else has them, so they stay hidden), "work_orders"
 // (Reliafy Maintenance with work management on: off, WORK_MANAGEMENT,
-// Maintenance opens on Packages and there's no Orders, workManagement.js).
+// Maintenance opens on Packages and there's no Orders, workManagement.js),
+// "approvals" (a team's workspace with an approval rule, or a request ever sent).
+//
+// `count`: the number shown beside it, "waiting" (the requests waiting for
+// this person's approval; RolesProvider), nothing at 0.
 //
 // `landingNeeds`: the entry's own landing page needs that; without it the
 // entry opens on its first live child instead, and that child isn't repeated
@@ -108,6 +114,7 @@ export const ENTRIES = [
     children: [
       { to: ORDERS_PATH, label: ORDERS_LABEL, needs: "work_orders" },
       { to: PACKAGES_PATH, label: PACKAGES_LABEL, needs: "maintenance" },
+      { to: APPROVALS_PATH, label: APPROVALS_LABEL, needs: "approvals", count: "waiting" },
       // Standalone RCM worksheets, for every account: without Reliafy
       // Maintenance, "Maintenance" opens on them.
       { to: "/maintenance/rcm", label: "RCM studies" },

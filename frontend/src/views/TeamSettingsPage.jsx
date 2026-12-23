@@ -30,6 +30,7 @@ import Field from "../components/ui/Field.jsx";
 import { TextInput } from "../components/ui/Controls.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import { RowActions } from "../components/LibRows.jsx";
+import ApprovalSettings from "../components/approvals/ApprovalSettings.jsx";
 
 const CRUMBS = [{ label: "Settings", to: "/settings" }];
 
@@ -57,6 +58,7 @@ function NoTeam() {
           </Button>
         </Card>
       )}
+      <ApprovalSettings />
       {creating && (
         <CreateTeamModal
           onClose={() => setCreating(false)}
@@ -268,6 +270,8 @@ export default function TeamSettingsPage() {
           </tbody>
         </table>
       </Card>
+
+      <ApprovalSettings key={team.id} />
 
       <Card className="mt-4">
         <CardHeader

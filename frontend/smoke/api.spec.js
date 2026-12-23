@@ -22,6 +22,7 @@ const SIGNED_IN = [
   ["POST", "/api/datasets/smoke/lifetimes"], // the same, with a reading being changed
   // The asset tree in a spreadsheet, both ways (the Explorer's Import from Excel and Export).
   ["GET", "/api/maintenance/hierarchy/export"],
+  ["GET", "/api/maintenance/approvals/settings"], // Team settings › Approvals
   ["GET", "/api/maintenance/operations"], // the Explorer's Operations tab
   ["POST", "/api/maintenance/setup/add-several"], // Add several… (#1007)
   ["POST", "/api/maintenance/setup/fit-every-empty"], // Fit every empty position… (#1007)
