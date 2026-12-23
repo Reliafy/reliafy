@@ -10,7 +10,7 @@ import numpy as np
 
 from backend.maintenance import service as svc
 from backend.maintenance.service import Maintenance
-from backend.maintenance.forecasting.hours import _start_of, _use_map, _use_now
+from backend.maintenance.forecasting.hours import _counter_at, _start_of, _use_map, _use_now
 from backend.maintenance.forecasting.windows import SAMPLES, _LIB_UNITS, _money, _num, _short
 from backend.maintenance.forecasting.lives import _cost_per_failure, _in_life_unit, _task_effects
 
@@ -174,15 +174,13 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
             if counter is None:
                 return None, {**brief, "reason": running_clock.refusal(
                     unit, "days", running_clock.for_position(m, pos["id"])) or f"nothing gives its {unit} a day"}
-            held = m.s.out(m.org, counter["id"], "ON")
-            where = f" on {held[0]['name']}" if held and held[0]["id"] != pos["id"] else ""
-            return None, {**brief, "reason": (f"this life is in {unit}: {counter['name']}{where} gives its age, but "
+            return None, {**brief, "reason": (f"this life is in {unit}: {_counter_at(m, pos, counter)} gives its age, but "
                                               f"not how fast it adds up. Set a duty in {unit} per day for this "
                                               "position, or record a second reading on another day")}
         now = _use_now(m, pos, fitment, unit, root)
         if now.get("age") is None:
             return None, {**brief, "reason": f"this life is in {unit}: {now['reason']}"}
-        usage, hours_text, age, lib_unit = mapped["usage"], mapped["basis"]["text"], now["age"], unit
+        usage, hours_text, age, lib_unit = mapped["usage"], mapped["basis"]["text"], now["age"], mapped["unit"]
         use_basis = {"unit": unit, "text": hours_text}
         age_text = f"{age:,.6g} {unit}{now['note']} {svc.fitted_words(fitment)}"
         added = 0.0
@@ -190,7 +188,7 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
             # From today to the window's start, on the same map.
             today = date.fromisoformat(m.today())
             ahead = _use_map(m, pos, unit, root, today, start)
-            added = float(np.atleast_1d(ahead["usage"].model_time([_start_of(start)], unit=unit))[0])
+            added = float(np.atleast_1d(ahead["usage"].model_time([_start_of(start)], unit=ahead["unit"]))[0])
     cost, cost_basis, consequence = _cost_per_failure(m, pos, mode_ids)
     end = end_excl - timedelta(days=1)
     effects = _task_effects(m, fetch, pos, mode_ids, unit, usage, hours_map, start, end)
@@ -204,7 +202,7 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
                 age = age % effects["every"]
             elif effects["since_renewal"] is not None and effects["since_renewal"] < added:
                 age = min(age, effects["since_renewal"])
-        word = "h" if lib_unit == "hours" else lib_unit
+        word = "h" if lib_unit == "hours" else unit if use_basis else lib_unit
         age_text += (f"; {_num(added, 6):,g} {word} more by the window's start on {_short(carry['start'])}, so "
                      f"{_num(age, 6):,g} {word} then, given it's still working (no failure before the start)")
     policy = {}
@@ -299,11 +297,14 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
 def _own_hours_note(notes, hours_text: str) -> list[str]:
     """The forecast's notes with RePyability's "Operating time comes from the duty plan (about
     9.52555 h a day)" said as the app knows it: the hours' own basis (a duty, the hour-meter
-    readings' rate, or all the time), since the readings' rate reaches the package as a plan."""
+    readings' rate, or all the time), since the readings' rate reaches the package as a plan. The same
+    for a life in km."""
     out = []
     for n in notes or []:
         if hours_text and str(n).startswith("Operating time comes from the duty plan"):
             n = f"Operating time: {hours_text[0].lower() + hours_text[1:]}; the part's age is at the forecast's start."
+        elif hours_text and str(n).startswith("The life is counted in"):
+            n = f"The life is counted in {hours_text}; the part's age is at the forecast's start."
         out.append(n)
     return out
 

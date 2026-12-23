@@ -102,7 +102,7 @@ def test_no_duty_in_km_takes_the_counters_rate(m, db):
     [row] = _forecast(m, db, d01)["models"]
     days = 787  # 5 Nov 2024 to 1 Jan 2027: 454.8 km a day
     assert row["probability"] == pytest.approx(_chance(357_940, 357_940 / days * 365), abs=1e-3)
-    assert "km from Km counter's readings, about 454.8 km a day (no duty in km set)" in row["rests_on"]
+    assert "km from the readings of Km counter, about 454.8 km a day (no duty in km set)" in row["rests_on"]
 
 
 def test_nothing_that_says_how_fast_it_adds_up_is_said_and_never_assumed(m, db):

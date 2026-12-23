@@ -97,10 +97,17 @@ def _amount_a_day(per_day: float, unit: str) -> str:
     return f"{per_day:,.4g} {unit} a day"
 
 
+def _counter_at(m: Maintenance, pos: dict, counter: dict) -> str:
+    """A counter by name, and what it's on when that isn't the position: "Landings on Survey aircraft"."""
+    held = m.s.out(m.org, counter["id"], "ON")
+    return counter["name"] + (f" on {held[0]['name']}" if held and held[0]["id"] != pos["id"] else "")
+
+
 def _use_map(m: Maintenance, pos: dict, unit: str, root, start: date, end_excl: date) -> dict | None:
     """The position's map from dates to ``unit`` over the window: what its operating plan drives of it (its
-    own or the nearest above: "about 3,220 km a week"), else its counter's recent rate; {usage, basis
-    {kind, text}}. None with neither: nothing says how fast it adds up, and it is never assumed."""
+    own or the nearest above: "about 3,220 km a week"), else its counter's recent rate; {usage, unit (the
+    meter to read it from), basis {kind, text}}. None with neither: nothing says how fast it adds up, and it
+    is never assumed."""
     from backend.maintenance import forecast as class_fc
     from backend.maintenance import schedule
 
@@ -111,20 +118,25 @@ def _use_map(m: Maintenance, pos: dict, unit: str, root, start: date, end_excl: 
             usage.reading(unit)
         except (ValueError, TypeError):
             usage = None  # the plan has no meter of it (hours alone)
+        if usage is not None and usage.duty() > 0 and not usage.model_time([_start_of(end_excl)], unit=unit)[0] > 0:
+            usage = None  # it runs, and says nothing of this: starts, on a plan that runs all the time
         if usage is not None:
             where = f", from {duty['inherited_from']['name']}" if duty["inherited_from"] else ""
             text = f"{unit} from the operating plan ({duty['text']}{where})"
             if duty["ended"]:
                 text += f"; the plan ended on {_short(duty['ended'])}: nothing runs after it"
-            return {"usage": usage, "basis": {"kind": "plan", "text": text}}
+            return {"usage": usage, "unit": unit, "basis": {"kind": "plan", "text": text}}
     counter = m._use_counter(pos["id"], unit)
     readings = svc._readings(m.s, m.org, counter, m.tz) if counter else []
     rate, _n = class_fc._counter_rate(readings)
     if not rate:
         return None
-    usage = schedule.DutyPlan(schedule.Rate(rate, per="day", meter=unit)).forecast(start, end_excl)
-    return {"usage": usage, "basis": {"kind": "rate", "text": f"{unit} from {counter['name']}'s readings, about "
-                                                              f"{_amount_a_day(rate, unit)} (no duty in {unit} set)"}}
+    # Under a name of its own: RePyability counts "starts" from a plan's runs alone.
+    meter = f"counted {unit}"
+    usage = schedule.DutyPlan(schedule.Rate(rate, per="day", meter=meter)).forecast(start, end_excl)
+    return {"usage": usage, "unit": meter, "basis": {
+        "kind": "rate", "text": f"{unit} from the readings of {_counter_at(m, pos, counter)}, about "
+                                f"{_amount_a_day(rate, unit)} (no duty in {unit} set)"}}
 
 
 def _use_now(m: Maintenance, pos: dict, fitment: dict, unit: str, root) -> dict:
@@ -144,7 +156,7 @@ def _use_now(m: Maintenance, pos: dict, fitment: dict, unit: str, root) -> dict:
         today = date.fromisoformat(m.today())
         mapped = _use_map(m, pos, unit, root, date.fromisoformat(since), today)
         if mapped is not None:
-            added = float(np.atleast_1d(mapped["usage"].model_time([_start_of(today)], unit=unit))[0])
+            added = float(np.atleast_1d(mapped["usage"].model_time([_start_of(today)], unit=mapped["unit"]))[0])
             note = f" ({age:,.6g} read on {_short(use['as_of'])}, {added:,.4g} since by its duty)"
             age += added
     return {"age": age, "note": note}

@@ -1,4 +1,4 @@
-// A fleet's hours and km (persona runs, Dec 2026). A built truck's mission says when it took its parts as
+// A fleet's hours and km (Dec 2026). A built truck's mission says when it took its parts as
 // new for want of an age, on the figure; Enter readings… takes one meter for the whole truck and the
 // answer is worked out again. And a life in km is laid on dates by the duty's km: the Spares forecast
 // counts it, and lives with no km a day are one line, not one each.
