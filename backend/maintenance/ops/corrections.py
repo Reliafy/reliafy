@@ -506,11 +506,14 @@ class CorrectionOps:
                                   work_order_id=work_order_id)
         elif from_location_id:
             raise Invalid("Stock is issued from the catalogue: give the part_id.")
-        self._emit("work_order.part_used", {"id": new_id(), "work_order_id": work_order_id,
+        entry_id = new_id()
+        self._emit("work_order.part_used", {"id": entry_id, "work_order_id": work_order_id,
                                              "part": _text(part, "part", required=True)[:200],
                                              "part_number": _text(part_number, "part number")[:120],
                                              "quantity": qty, "unit_cost": self._amount(unit_cost, "unit cost"),
                                              "note": _text(note, "note"), "part_id": part_id or None})
+        if part_id and from_location_id:
+            self._record_issue(entry_id, work_order_id, part_id, from_location_id, qty)
         return self.work_order(work_order_id)
 
     def add_cost(self, work_order_id: str, description, amount) -> dict:
@@ -522,6 +525,8 @@ class CorrectionOps:
         return self.work_order(work_order_id)
 
     def remove_entry(self, entry_id: str) -> dict:
+        """Take a labour, part or cost line off a work order. A part line whose parts came from
+        stock puts them back in that store (part_returns.py); ``removed.stock`` says what happened."""
         self._need_work_management()
         node = self.s.node(self.org, entry_id)
         if node is None or node["label"] not in ("Labour", "PartUse", "Cost"):
@@ -529,8 +534,8 @@ class CorrectionOps:
         if node.get("removed"):
             raise Invalid("That entry was already removed.")
         wo = self.s.out(self.org, entry_id, "OF")[0]
-        self._emit("work_order.entry_removed", {"id": entry_id, "on": self.today()})
-        return self.work_order(wo["id"])
+        stock = self._take_back(node, wo)
+        return {**self.work_order(wo["id"]), "removed": {"id": entry_id, "stock": stock}}
 
     def check_item(self, work_order_id: str, index: int, done: bool = True) -> dict:
         self._need_work_management()
@@ -560,7 +565,8 @@ class CorrectionOps:
         strip = lambda e: {k: v for k, v in e.items() if k not in ("label", "removed")}
         return {
             "labour": [strip(e) for e in sorted(labour, key=lambda e: e["on"])],
-            "parts": [strip(e) for e in parts], "other_costs": [strip(e) for e in other],
+            # Each part line with what removing it does to stock (None: its parts didn't come from stock).
+            "parts": [strip(e) | {"stock": self._stock_back(e, work_order_id)} for e in parts], "other_costs": [strip(e) for e in other],
             "totals": {"hours": round(sum(e["hours"] for e in labour), 2), "labour": round(labour_cost, 2),
                        "parts": round(parts_cost, 2), "other": round(other_cost, 2),
                        "total": round(labour_cost + parts_cost + other_cost, 2)},

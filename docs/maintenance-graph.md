@@ -1253,6 +1253,36 @@ how. Each task carries its LSA record: what doing it needs.
 - **Copies.** Copying a position copies its tasks' records, less the tools'
   `point_id` (the copy has no points yet).
 
+## Parts taken from stock on a job, and put back
+
+`work_order.part_used` doesn't say which store its parts came from (the stock
+goes down in a `stock.adjusted` of its own), so removing the line used to leave
+the stock down. Two events since Dec 2026 (`backend/maintenance/part_returns.py`):
+
+- `work_order.part_issued {id, work_order_id, part_id, location_id, quantity,
+  on}`, right after the `part_used` whose id it carries: the store the parts
+  came from (`issued_from` on the `PartUse`).
+- `work_order.part_returned {id, work_order_id, part_id, location_id, delta,
+  reason, on}`, in place of `work_order.entry_removed` for a line whose parts
+  came from stock: the line comes off and the parts go back, in one event. Its
+  projector does nothing for a line already removed, so two servers removing
+  the same line put the parts back once.
+
+A line from before `part_issued` still finds its store when the stock's own
+moves, which name the work order, leave no doubt. Otherwise nothing is guessed:
+the line comes off, stock stays as it is, and `parts[].stock.text` on the work
+order says so. The same for a store or a part that has been retired.
+
+## Work order numbers
+
+A work order's number comes from the event log's counter
+(`log.next_number(org, "WorkOrder", highest)`), as a failure report's does, so
+two server processes sharing one log never give out the same one. The counter
+starts from the highest number already there; no number given before changes.
+Numbers may skip: one given to a change that is then refused isn't used again. A
+device's change runs on a throwaway copy of the workspace, which takes its
+numbers from the workspace's counter too.
+
 ## Stock counts and spares for the year
 
 - **A dated count.** `stock.counted {part_id, location_id, counted, delta, on,
