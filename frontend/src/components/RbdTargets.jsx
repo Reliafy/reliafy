@@ -3,7 +3,7 @@ import Fold from "./ui/Fold.jsx";
 import { allocateRbd } from "../api.js";
 import { diagramGap } from "../rbdReadiness.js";
 import { pctNear1 } from "../rbdCapacity.js";
-import { furthestFirst, heldWords, needsDiagram, toGain } from "../rbdTargets.js";
+import { furthestFirst, heldWords, neededLife, neededRepair, neededText, needsDiagram, toGain } from "../rbdTargets.js";
 import { formatNumber, roundSig } from "../format.js";
 import { keepTab, tabSettings } from "../tabSettings.js";
 import { needsNoTime, sameAtAnyTime } from "../oneShot.js";
@@ -423,7 +423,7 @@ function TargetResult({ result, graph, method, stale, changed, unit, timeless, u
   const repairable = result.kind === "availability";
   const measure = repairable ? "availability" : "reliability";
   const rows = furthestFirst(result.blocks);
-  const drawnNeeds = useMemo(() => needsDiagram(graph, result.blocks), [graph.nodes, graph.edges, result]); // eslint-disable-line react-hooks/exhaustive-deps
+  const drawnNeeds = useMemo(() => needsDiagram(graph, result.blocks, unweighted), [graph.nodes, graph.edges, result]); // eslint-disable-line react-hooks/exhaustive-deps
   // A block with no life yet has no "now": nothing to compare its target with.
   const compared = rows.filter((b) => b.current != null);
   const free = compared.filter((b) => !b.fixed);
@@ -458,7 +458,7 @@ function TargetResult({ result, graph, method, stale, changed, unit, timeless, u
       />
       {rows.length > 1 && rows.length <= DRAWN_MOST && !stale && (
         <RbdDiagramView className="rbd-targets-diagram" inset graph={drawnNeeds}
-                        label={`The diagram, with the ${measure} each block needs: ${rows.map((b) => `${b.label} ${pctNear1(b.required)}`).join(", ")}`} />
+                        label={`The diagram, with the ${measure} each block needs: ${rows.map((b) => `${b.label} ${neededText(b)}`).join(", ")}`} />
       )}
       <div className="cluster justify-between">
         <div className="rbd-section-head">What each block needs · {method}</div>
@@ -492,18 +492,18 @@ function TargetResult({ result, graph, method, stale, changed, unit, timeless, u
                   </td>
                   {compared.length > 0 && <td>{pctNear1(b.current)}</td>}
                   <td className={up ? "rbd-targets-up" : ""}>
-                    {pctNear1(b.required)}
+                    {neededText(b)}
                     {down && <span className="text-muted sm"> (can fall)</span>}
                   </td>
                   {compared.length > 0 && <td>{toGain(b)}</td>}
-                  {showMeans && <td>{b.required_mttf == null ? "—" : formatNumber(b.required_mttf)}</td>}
+                  {showMeans && <td>{b.required_mttf == null ? "—" : neededLife(b.required_mttf)}</td>}
                   {showLevers && (
                     <td>{b.mttf == null ? "—" : result.method === "mttf_mttr" || Math.abs(b.mttf - b.current_mttf) > 1e-9 * b.current_mttf
-                      ? <>{life(b.current_mttf)} → <b>{life(b.mttf)}</b></> : life(b.current_mttf)}</td>
+                      ? <>{life(b.current_mttf)} → <b>{neededLife(b.mttf)}{unit}</b></> : life(b.current_mttf)}</td>
                   )}
                   {showLevers && (
                     <td>{b.mttr == null ? "—" : result.method === "mttf_mttr" || Math.abs(b.mttr - b.current_mttr) > 1e-9 * b.current_mttr
-                      ? <>{life(b.current_mttr)} → <b>{life(b.mttr)}</b></> : life(b.current_mttr)}</td>
+                      ? <>{life(b.current_mttr)} → <b>{neededRepair(b.mttr)}{unit}</b></> : life(b.current_mttr)}</td>
                   )}
                 </tr>
               );

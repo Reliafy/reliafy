@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef } from "react";
-import ReactFlow, { Background, Controls, ReactFlowProvider, getNodesBounds, useNodesInitialized, useReactFlow } from "reactflow";
+import { useEffect, useMemo, useRef, useState } from "react";
+import ReactFlow, { Background, Controls, Panel, ReactFlowProvider, getNodesBounds, useNodesInitialized, useReactFlow } from "reactflow";
 import "reactflow/dist/style.css";
 import { chipValue } from "../ccfModels.js";
 import { RBD_NODE_TYPES, RbdCcfContext, RbdCountedContext, RbdRepairableContext, RbdSafetyContext, RbdUnitContext } from "./RbdNodes.jsx";
@@ -50,6 +50,7 @@ function Canvas({ graph, full, dim, inset }) {
   const { fitView, getNodes, setViewport } = useReactFlow();
   const measured = useNodesInitialized();
   const box = useRef(null);
+  const [cut, setCut] = useState(false); // opened at its start, with the rest off to the side
   const seen = useRef(full);
   useEffect(() => {
     if (seen.current === full) return undefined;
@@ -66,6 +67,7 @@ function Canvas({ graph, full, dim, inset }) {
   useEffect(() => {
     const start = inset && measured ? readableStart(getNodesBounds(getNodes()), box.current?.getBoundingClientRect()) : null;
     if (start) setViewport(start);
+    setCut(!!start);
   }, [inset, measured, graph, getNodes, setViewport]);
   // A network's links work both ways: no arrows (#160).
   const shown = useMemo(() => (isNetwork(graph) ? undirectedEdges(edges) : edges), [graph, edges]);
@@ -75,6 +77,7 @@ function Canvas({ graph, full, dim, inset }) {
                defaultMarkerColor="var(--border-control)" proOptions={{ hideAttribution: true }}>
       <Background gap={22} />
       {!inset && <Controls showInteractive={false} />}
+      {cut && <Panel position="bottom-left"><span className="text-muted sm">Drag the drawing to see the rest</span></Panel>}
     </ReactFlow>
   );
 }

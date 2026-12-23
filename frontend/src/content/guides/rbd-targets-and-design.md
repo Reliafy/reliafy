@@ -33,7 +33,7 @@ press **Allocate**.
 
 For the train, a 99% target at 500 hours needs all three blocks to improve.
 The system is at 93.9% today. The controller has to go from 95.1% to 99.27%,
-the pump pair from 98.9% to 99.78% and the heat exchanger from 99.83% to
+the pump pair from 98.9% to 99.79% and the heat exchanger from 99.83% to
 99.945%. Meet those and the system meets 99.0%.
 
 The method decides how the improvement is shared out. **How the methods
@@ -70,6 +70,9 @@ limited or gave a weight of 0. Where the highest can be reached, a link tries
 it; another goes to the **Design** tab, where a copy of a block may do it.
 
 The answer is drawn on the diagram as well, each block with what it needs.
+The figures go together: the target is met when every block meets its own. They
+are rounded to the side that meets it, a reliability or mean life up and a repair
+time down, so a block that just meets the figure shown is good enough.
 **CSV** by the table saves it as a file, to send a supplier, with the target,
 the mission time and the method beside each block. The target, the
 method and what you typed for each block are saved with the diagram, as are

@@ -879,6 +879,12 @@ test("a target shared among the blocks that aren't held", async ({ page, request
   await expect(targets.locator(".rbd-targets-diagram")).toContainText("fixed at 98.0%");
   await expect(targets.locator(".rbd-targets-diagram")).toContainText("needs 98.5%");
   await expect(targets).toContainText("the target is met when every block meets its own figure");
+  // Too wide to read whole on a phone: it opens at its start and says there's more.
+  await expect(targets.getByText("Drag the drawing to see the rest")).toHaveCount(0);
+  await page.setViewportSize({ width: 400, height: 800 });
+  await targets.getByLabel("Target reliability").fill("94");
+  await targets.getByRole("button", { name: "Allocate" }).click();
+  await expect(targets.getByText("Drag the drawing to see the rest")).toBeVisible();
   await targets.getByLabel("Target reliability").fill("99");
   await targets.getByRole("button", { name: "Allocate" }).click();
   await expect(targets).toContainText("Controller is fixed at 98.0%, and the system can't be better than that.");
