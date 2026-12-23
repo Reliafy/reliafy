@@ -4,7 +4,7 @@ import {
   MAX_ITEMS, capBlock, targets, unitTotal,
   calendarUnit, guessAgeUnit, guessMapping, hasHeader, mergeItems, patchSelected, readBlock, readDate, readItems,
   readNumber, removeSelected, sniffDelimiter, splitRows, summary, unitFactor,
-  ADD_TO_NAME, leftOutText, mapColumn,
+  ADD_TO_NAME, leftOutText, mapColumn, readYear, yearsNotAges,
 } from "./fleetItemsImport.js";
 
 const TODAY = Date.UTC(2026, 10, 12); // 12 Nov 2026
@@ -100,6 +100,29 @@ test("a replacement date gives the age at the item's usage rate, and its time in
   assert.equal(days.items[0].current_use, 10);
   const none = readItems([["S1", "2026-11-02"]], ["name", "last_replaced"], { modelUnit: "Cycles", today: TODAY });
   assert.equal(none.skipped[0].why, "an age from a date needs the usage per period set first");
+});
+
+test("a year on its own is when an item went in, not its age", () => {
+  const rows = [["PS-01", "North", "2021"], ["PS-02", "South", "1998"], ["PS-03", "North", ""]];
+  assert.deepEqual(guessMapping(["pump", "site", "install_year"], rows), ["name", "", "last_replaced"]);
+  assert.deepEqual(guessMapping(["pump", "years in service"], [["PS-01", "2021"]]), ["name", "current_use"]);
+  const out = readItems(rows, ["name", "", "last_replaced"], { modelUnit: "Years", periodLabel: "months", today: TODAY });
+  // From 1 July 2021 to today: read with the same 365.25-day year as a date.
+  assert.equal(out.items[0].current_use, readItems([["A", "2021-07-01"]], ["name", "last_replaced"], { modelUnit: "Years", today: TODAY }).items[0].current_use);
+  assert.ok(out.items[1].current_use > 28 && out.items[1].current_use < 28.5);
+  assert.ok(out.notes.includes("A year on its own is read as the middle of it, 1 July."));
+  assert.equal(out.skipped[0].why, "no current use or replacement date");
+  // This year: midway from 1 January to today; a later one can't be.
+  const now = new Date(TODAY).getUTCFullYear();
+  const half = (TODAY - Date.UTC(now, 0, 1)) / 86400000 / 2;
+  assert.ok(Math.abs((TODAY - readYear(String(now), TODAY)) / 86400000 - half) <= 1);
+  assert.equal(readItems([["A", String(now + 1)]], ["name", "last_replaced"], { modelUnit: "Years", today: TODAY }).skipped[0].why,
+    "the replacement year is in the future");
+  assert.equal(readYear("1200"), null);
+  // Set as ages by hand: every one a calendar year, in years or months.
+  assert.equal(yearsNotAges(["2021", "1998", ""], "years"), true);
+  assert.equal(yearsNotAges(["2021", "1998"], "Hours"), false);
+  assert.equal(yearsNotAges(["2021", "12"], "years"), false);
 });
 
 test("covariate levels are matched to the model's, numbers read as numbers", () => {

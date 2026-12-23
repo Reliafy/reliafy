@@ -3,7 +3,7 @@
 // by header, then each row read into an item with the reason any row is left
 // out. Pure, so `node --test src/` covers it (FleetItemsImport.jsx is the panel).
 
-import { CONVERTIBLE_UNITS, guessUnit, timeUnitOf } from "./datasetGuess.js";
+import { CONVERTIBLE_UNITS, guessUnit, looksLikeYear, namedYear, timeUnitOf } from "./datasetGuess.js";
 import { formatDecimals, roundSig } from "./format.js";
 
 export const MAX_ITEMS = 500; // a fleet's limit on rows (backend/services/fleet.py)
@@ -101,6 +101,16 @@ export function readDate(cell) {
   return back.getUTCMonth() === mo && back.getUTCDate() === d ? ms : null;
 }
 
+// A calendar year on its own ("2021", an install year) as a UTC day (ms), or null: the middle of it, 1 July, and
+// for the year ``today`` is in, midway from its first day to today. A later year is its 1 January.
+export function readYear(cell, today = Date.now()) {
+  if (!looksLikeYear(cell)) return null;
+  const y = Math.round(Number(cell));
+  const now = new Date(today).getUTCFullYear();
+  const start = Date.UTC(y, 0, 1);
+  return y < now ? Date.UTC(y, 6, 1) : y > now ? start : start + Math.floor((today - start) / 172800000) * 86400000;
+}
+
 // ---- Columns ----------------------------------------------------------------------
 
 const NAME_RE = /^(name|id|unit|units|unit id|serial|serial no|serial number|s n|sn|asset|asset id|asset tag|item|item id|tag|tag no|equipment|equipment id|pump|truck|machine|position|system|description|fleet no)\b/;
@@ -120,7 +130,7 @@ const words = (s) => String(s || "").toLowerCase().replace(/[_/\-()[\].,:#]+/g, 
 export const ADD_TO_NAME = "name_also";
 
 // What each column can map to, for the forecast's kind: the item's name, its
-// current use (age), the date it was last replaced (an age from the date), its
+// current use (age), the date or year it was last replaced (an age from it), its
 // own usage rate, and per kind its covariates, its time in service or its next
 // service. ``fields``: the model's covariate (or stress) fields.
 export function targets({ fields = [], repairable = false, warranty = false } = {}) {
@@ -130,7 +140,7 @@ export function targets({ fields = [], repairable = false, warranty = false } = 
     // be one of the model's systems, whose own history the forecast uses.
     ...(repairable ? [] : [{ key: ADD_TO_NAME, label: "Add to the name", many: true }]),
     { key: "current_use", label: "Current use (age)" },
-    { key: "last_replaced", label: "Last replaced (date)" },
+    { key: "last_replaced", label: "Last replaced (date or year)" },
     { key: "rate", label: "Own usage rate" },
     { key: "count", label: "Units (count)" },
     ...(warranty ? [{ key: "service_periods", label: "Time in service" }] : []),
@@ -172,6 +182,8 @@ export function guessMapping(headers, rows, opts = {}) {
     if (j >= 0) claim(j, t.key);
   }
   named.forEach((h, j) => { if (datey[j] && (DATE_RE.test(h) || !h)) claim(j, "last_replaced"); });
+  // "install_year" of 2021 is when it went in, not an age of 2,021.
+  headers.forEach((h, j) => { if (!datey[j] && namedYear(h) && share(columns[j], looksLikeYear) === 1) claim(j, "last_replaced"); });
   named.forEach((h, j) => { if (opts.repairable && NEXT_SERVICE_RE.test(h) && numeric[j]) claim(j, "next_service_at"); });
   named.forEach((h, j) => { if (opts.warranty && IN_SERVICE_RE.test(h) && numeric[j]) claim(j, "service_periods"); });
   named.forEach((h, j) => { if (RATE_RE.test(h) && numeric[j]) claim(j, "rate"); });
@@ -190,6 +202,12 @@ export function guessMapping(headers, rows, opts = {}) {
     if (j >= 0) claim(j, "current_use");
   }
   return out;
+}
+
+// Whether the ages of a column are all calendar years (1998, 2021), in a unit no item could have run that many of.
+export function yearsNotAges(values = [], unit = "") {
+  const filled = values.filter((v) => String(v ?? "").trim() !== "");
+  return ["Years", "Months"].includes(calendarUnit(unit)) && filled.length > 0 && filled.every(looksLikeYear);
 }
 
 // Column ``j`` set to ``key``: a target takes one column (the one that had it is left out again), except one
@@ -236,7 +254,7 @@ export function unitFactor(from, to) {
 
 // ``rows`` (after the header) into items, ``mapping`` the target of each
 // column. ``modelUnit`` the forecast's time unit; ``ageUnit`` the unit the
-// ages were typed in (converted when both are calendar units). A date of last
+// ages were typed in (converted when both are calendar units). A date or year of last
 // replacement becomes an age: the time since, at the item's usage rate (own,
 // else ``defaultRate``) per ``periodLabel`` when there is one, else in the
 // model's unit when that is a calendar unit. ``today`` (UTC ms) for tests.
@@ -281,10 +299,12 @@ export function readItems(rows, mapping, {
     }
     const replaced = at(r, "last_replaced");
     if (item.current_use === null && replaced) {
-      const when = readDate(replaced);
-      if (when === null) return skip(`“${replaced.slice(0, 20)}” isn't a date`);
+      const year = readYear(replaced, todayUtc);
+      const when = readDate(replaced) ?? year;
+      if (when === null) return skip(`“${replaced.slice(0, 20)}” isn't a date or a year`);
       const days = (todayUtc - when) / day;
-      if (days < 0) return skip("the replacement date is in the future");
+      if (days < 0) return skip(`the replacement ${year === null ? "date" : "year"} is in the future`);
+      if (year !== null) notes.add("A year on its own is read as the middle of it, 1 July.");
       const use = item.rate ?? (Number(defaultRate) > 0 ? Number(defaultRate) : null);
       if (use !== null && perDays) {
         item.current_use = clean((days / perDays) * use);

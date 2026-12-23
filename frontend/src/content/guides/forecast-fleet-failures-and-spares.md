@@ -181,7 +181,9 @@ date, horizon and period, how failures were counted, and when it was exported.
      to the model's unit when that is a time too. A preview says how many items
      were read and why any row was skipped, before you **Add** them or
      **Replace** the list.
-   - **Upload file** — the same from a CSV or Excel file.
+   - **Upload file** — the same from a CSV or Excel file. A column of dates or of
+     years on their own (an install year, 2021) goes in as **Last replaced**: each
+     item's age is worked out from it, a year counting from its middle, 1 July.
 
    To change many items at once, tick them (or tick the header to select all)
    and set their current use or own rate, or remove them.
