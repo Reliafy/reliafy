@@ -18,6 +18,7 @@ from backend.maintenance import webhook_events, webhook_runner
 from backend.maintenance.service import PROJECTORS, Maintenance
 from backend.maintenance.store import GraphStore, MongoEventLog
 from backend.services import outbound, webhooks
+from backend.tests.test_api_tools import A, B, env, maint  # noqa: F401 - fixtures
 
 ORG = "user-1"
 URL = "https://tool.example/hook"
@@ -785,6 +786,18 @@ def test_free_signed_out_frozen_and_without_maintenance(api, db, monkeypatch):
     del api["app"].dependency_overrides[get_current_user]
     assert c.get("/api/maintenance/webhooks").status_code == 401
     assert c.post("/api/maintenance/webhooks", json={}).status_code == 401
+
+
+@pytest.mark.usefixtures("mcp_on")
+def test_the_tools_read_the_list_and_change_nothing(maint, receiver):  # noqa: F811 - the fixture
+    _, secret = webhooks.create(maint.db, A, A, URL + "/key-1234", ALL, ALL, 0)
+    r = maint.post("/api/v1/maintenance/list.webhooks")
+    assert r.status_code == 200 and [w["host"] for w in r.json()["webhooks"]] == ["tool.example"]
+    assert secret not in r.text and "key-1234" not in r.text  # nor the address, which can carry a key
+    assert maint.post("/api/v1/maintenance/list.webhooks", uid=B).status_code == 404
+    named = [p for p in maint.client.get("/api/v1/openapi.json", headers={
+        "Authorization": f"Bearer {maint.token[A]}"}).json()["paths"] if "webhook" in p]
+    assert named == ["/api/v1/maintenance/list.webhooks"]
 
 
 def test_a_deleted_teams_webhooks_go_with_it(api, db):

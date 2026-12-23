@@ -1148,8 +1148,8 @@ curl -L -H "Authorization: Bearer $TOKEN" -o maintenance.xlsx \
   The JSON has the text exactly as it was typed.
 - A reading or fitment that was struck out is there, marked **Struck out**; a cost line or document that was
   removed isn't. Attached files are listed with their names, sizes and links, not included.
-- Needs a token with the read scope. In the app it's under **Settings, Export maintenance data**, for anyone who
-  can open the workspace.
+- Needs a token with the read scope, and gives the token's owner's own workspace. In the app it's under
+  **Settings, Export maintenance data**, for anyone who can open the workspace, a team's included.
 
 ---
 
