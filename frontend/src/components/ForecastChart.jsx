@@ -13,9 +13,11 @@ export default function ForecastChart({ forecast, returns = false, ranges = fals
   const { byYear, word, values, planned, x, xaxis, ranges: own } = chartBars(forecast);
   const bands = ranges ? own : null;
   const simulated = forecast.method === "renewals" && (byYear ? forecast.yearly_method : forecast.per_period_method) !== "exact";
+  const what = planned ? "Failures and planned replacements" : returns ? "Expected returns" : "Expected failures";
   return (
     <>
       <Plot
+        download={`${what} by ${word}`}
         data={[{
           type: "bar",
           name: returns ? "Returns" : "Failures",

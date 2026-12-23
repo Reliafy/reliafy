@@ -726,6 +726,7 @@ function DesignResult({ result, shown, picked, onPick, unit, timeless = false, h
         <>
           <div className="rbd-section-head">Cost–reliability trade-off</div>
           <Plot
+            download="Cost and reliability trade-off"
             data={traces}
             layout={{
               height: 380,

@@ -57,6 +57,7 @@ function OverlayChart({ runs, unit }) {
   const pad = Math.max((hi - lo) * 0.25, 1e-5);
   return (
     <Plot
+      download="Availability of each run"
       data={traces}
       layout={{
         height: 320,

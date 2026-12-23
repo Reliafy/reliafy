@@ -104,6 +104,7 @@ export function AvailabilityChart({ exact, steady, unit, sim = null, safety = nu
     : [];
   const plot = (
     <Plot
+      download="Availability over time"
       data={traces}
       layout={{
         height: sim ? 320 : 280,
@@ -117,13 +118,15 @@ export function AvailabilityChart({ exact, steady, unit, sim = null, safety = nu
       }}
     />
   );
-  if (!exact.planned_dips) return plot;
   return (
     <div>
+      <div className="ds-section-h">Availability over time</div>
       {plot}
-      <p className="text-muted sm m-0">
-        The short dips are planned work. Blocks due at the same time are out together.
-      </p>
+      {exact.planned_dips && (
+        <p className="text-muted sm m-0">
+          The short dips are planned work. Blocks due at the same time are out together.
+        </p>
+      )}
     </div>
   );
 }
@@ -138,8 +141,9 @@ export function SimulatedChart({ curve, unit }) {
   const upper = hasBand ? rollingMean(curve.t, curve.upper).y : null;
   const how = smoothedText(mid.span, unit);
   const u = unit ? ` ${unitInText(unit)}` : "";
-  return (
+  const plot = (
     <Plot
+      download="Simulated availability over time"
       data={[
         ...(hasBand ? bandPair(curve.t, lower, upper) : []),
         fitLine({
@@ -158,4 +162,5 @@ export function SimulatedChart({ curve, unit }) {
       }}
     />
   );
+  return <div><div className="ds-section-h">Simulated availability over time</div>{plot}</div>;
 }

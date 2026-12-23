@@ -15,4 +15,4 @@ What the bars are comes from `chartBars` in `src/fleetStrategy.js`. Up to 36 per
 
 Used on the forecast's own page and on its shared copy (a shared copy without the by-year answer adds up its months). Follows it: `ForecastPeriods`.
 
-Built on `Plot`; colours are the chart's own (`ACCENT`, `INK`; `CATEGORY.teal` for the planned replacements).
+Built on `Plot`, with its Table, PNG and SVG buttons; the page above it gives the heading ("Expected failures per month"). Colours are the chart's own (`ACCENT`, `INK`; `CATEGORY.teal` for the planned replacements).
