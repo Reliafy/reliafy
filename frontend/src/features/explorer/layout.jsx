@@ -228,7 +228,13 @@ export function explorerLayout(scope) {
                      }} />
       )}
       <ModelDialogs modal={["rbd-link", "rbd-new", "params", "library", "to-library"].includes(modelModal?.kind) ? null : modelModal} onClose={() => setModelModal(null)}
-                    onDone={(made, text) => { const at = made?.position_id || modelModal?.position?.id; setModelModal(null); say(text); reloadModels(at); }} />
+                    onDone={(made, text) => {
+                      const { position, link, kind } = modelModal || {};
+                      setModelModal(null);
+                      // A saved life put on one position: the others are offered at once, as when it's typed in.
+                      if (position && !link && kind === "assign" && made?.model_type !== "rbd") savedLife(made, text, position); else say(text);
+                      reloadModels(made?.position_id || position?.id);
+                    }} />
       <MeasDialogs modal={measModal} onClose={() => setMeasModal(null)} onSaid={(text) => say(text)}
                    onDone={() => { setMeasModal(null); meas.load(); }} />
       {moving && (moving.src || moving.taskFrom) && (
