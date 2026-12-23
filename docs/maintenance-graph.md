@@ -926,8 +926,9 @@ their agent acts on it with the ordinary tools and marks it `parsed`, then
   days after it was marked done if sooner; none while `keep`. The daily run
   emits `capture.expired` and deletes the content. A photo that also shows
   somewhere else is taken off the report (`photo.unlinked`) and stays; the
-  rest are removed (`photo.removed`). A workspace whose plan has ended is passed
-  over: nobody there could press Keep.
+  rest are removed (`photo.removed`). The day holds in every workspace, whether
+  or not its plan still runs; after a person's own plan ends they can still keep
+  a report or delete it.
 
 Events: `capture.created`, `capture.media_added`, `capture.status`,
 `capture.kept`, `capture.expired`.

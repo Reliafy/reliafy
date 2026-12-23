@@ -19,10 +19,12 @@ team's while its owner's Pro covers it, for every member (those with Pro change 
 rest view, as everywhere in the app: backend/services/access.py). The people
 :func:`allowed` lets in with it off keep what they had.
 
-When a plan ends, nothing is deleted. A personal workspace that holds more than a Free
-one can make (:data:`PRO_LABELS`) opens to read, and its tree and failure reports change
-within the Free limits; a team's is read-only. The daily run leaves both alone
-(:func:`active`). With Pro again everything carries on from where it was.
+When a plan ends, nothing is deleted for it. A personal workspace that holds more than a
+Free one can make (:data:`PRO_LABELS`) opens to read, and its tree and failure reports change
+within the Free limits; a team's is read-only. The daily run raises nothing in either
+(:func:`active`). A field report's content still goes on the day it shows, plan or no plan
+(captures.retention_run), so the person whose workspace it is may still keep one or delete it
+(``keep_reports``). With Pro again everything carries on from where it was.
 
 Every way in (the app's routes, MCP, API tokens, the CLI, ingest, the phone upload page,
 field reports, offline sync, the daily run, search, Home, the menu) asks
@@ -47,7 +49,8 @@ PRO_LABELS = ("Task", "WorkOrder", "WorkPackage", "MeasurementPoint", "Operating
               "SignalChannel", "Stock", "Capture")
 
 ENDED_MSG = ("Your Pro plan has ended, so tasks, work orders and the rest of Maintenance are read-only. Everything "
-             "is kept, and no work is raised meanwhile. With Pro again you carry on where you left off.")
+             "is kept, field reports until the day each one shows, and no work is raised meanwhile. With Pro again "
+             "you carry on where you left off.")
 PRO_MSG = ("Tasks, work orders, packages, readings, parts and forecasts on your asset tree are part of Reliafy Pro. "
            "Upgrade to Pro to use them.")
 
@@ -60,19 +63,23 @@ class Access:
     all: bool = False  # all of Maintenance, to read
     edit: bool = False  # all of Maintenance, to change
     edit_tree: bool = False  # the tree and its failure reports, to change
+    keep_reports: bool = False  # a field report's last day, to change: keep it, or delete it now
     code: str | None = None  # why something here can't be changed: the refusal's code
     why: str | None = None  # ... and in words
 
-    def read_only(self) -> tuple[str, str] | None:
+    def read_only(self, keep_reports: bool = False) -> tuple[str, str] | None:
         """(message, code) a Maintenance made for this person refuses every change with, or None
-        where all of it may be changed (Maintenance.read_only)."""
-        return None if self.edit else (self.why or PRO_MSG, self.code or "pro_required")
+        where all of it may be changed (Maintenance.read_only). ``keep_reports``: one made only to
+        keep or delete a field report."""
+        if self.edit or (keep_reports and self.keep_reports):
+            return None
+        return self.why or PRO_MSG, self.code or "pro_required"
 
-    def refusal(self, tree: bool = False) -> tuple[int, dict] | None:
+    def refusal(self, tree: bool = False, keep_reports: bool = False) -> tuple[int, dict] | None:
         """(status, body) refusing a change here, or None where it may be made: as every other
         write refused for a plan (services/access.py). ``tree``: a change to the tree or its
-        failure reports."""
-        if self.edit or (tree and self.edit_tree):
+        failure reports. ``keep_reports``: keeping or deleting a field report."""
+        if self.edit or (tree and self.edit_tree) or (keep_reports and self.keep_reports):
             return None
         return 402, {"detail": self.why or PRO_MSG, "code": self.code or "pro_required", "upgrade": True}
 
@@ -170,17 +177,20 @@ def access_of(who, org: str | None = None) -> Access:
                  ("member_pro_required", access_service.MEMBER_PRO_MSG) if at.view_only else (None, None))
     may = at.member and code is None
     if not config.MAINTENANCE_FOR_PRO:
-        return Access(tree=True, all=person, edit=person and may, edit_tree=may, code=code, why=why)
+        return Access(tree=True, all=person, edit=person and may, edit_tree=may, keep_reports=person and may,
+                      code=code, why=why)
     if at.public or not at.member:
         return NONE
     if at.personal:
         if person or _has_pro(user):
-            return Access(tree=True, all=True, edit=True, edit_tree=True)
+            return Access(tree=True, all=True, edit=True, edit_tree=True, keep_reports=True)
         if holds_records(at.org):
-            return Access(tree=True, all=True, edit_tree=True, code="maintenance_ended", why=ENDED_MSG)
+            return Access(tree=True, all=True, edit_tree=True, keep_reports=True, code="maintenance_ended",
+                          why=ENDED_MSG)
         return Access(tree=True, edit_tree=True, code="pro_required", why=PRO_MSG)
     everything = person or not at.frozen or holds_records(at.org)
-    return Access(tree=True, all=everything, edit=everything and may, edit_tree=may, code=code, why=why)
+    return Access(tree=True, all=everything, edit=everything and may, edit_tree=may,
+                  keep_reports=everything and may, code=code, why=why)
 
 
 def allowed(who, org: str | None = None) -> bool:
@@ -218,11 +228,12 @@ def access_payload(who) -> dict:
     """What the app asks on load and on every change of workspace (GET /api/maintenance/access):
     ``allowed`` (all of Maintenance, to read at least), ``tree`` (the asset tree and failure
     reports), ``graph``; ``edit`` and ``edit_tree``, whether each may be changed, with ``why``
-    not (and its ``code``); ``pro``, whether Pro would add something here; ``work_orders``,
-    whether this workspace shows them."""
+    not (and its ``code``); ``keep_reports``, whether a field report may be kept or deleted;
+    ``pro``, whether Pro would add something here; ``work_orders``, whether this workspace shows
+    them."""
     a = access_of(who)
     return {"allowed": a.all, "tree": a.tree, "graph": graph_query_allowed(who), "edit": a.edit,
-            "edit_tree": a.edit_tree, "code": a.code, "why": a.why,
+            "edit_tree": a.edit_tree, "keep_reports": a.keep_reports, "code": a.code, "why": a.why,
             "pro": a.code in ("pro_required", "maintenance_ended"), "work_orders": _work_orders(who, a)}
 
 

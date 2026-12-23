@@ -343,11 +343,13 @@ async def openapi(request: Request) -> JSONResponse:
     return JSONResponse(content=build_spec(await visible_tools(user)))
 
 
-async def own_workspace(user: dict, scope: str):
+async def own_workspace(user: dict, scope: str, keep_reports: bool = False):
     """The caller's own Maintenance workspace for a call that needs ``scope``, for the routes that are
     not tools (photos, offline sync, field reports): 404 where they haven't Maintenance (402 where Pro
     would add it), 403 for a token without the scope, and 402 for a change to a workspace they may only
-    read (its plan ended), before any of it is taken, so a device keeps what it has queued."""
+    read (its plan ended), before any of it is taken, so a device keeps what it has queued.
+    ``keep_reports``: a call that keeps or deletes a field report and nothing else, which an ended plan
+    still may."""
     from starlette.concurrency import run_in_threadpool
 
     from backend.maintenance.core.errors import ReadOnly
@@ -355,7 +357,7 @@ async def own_workspace(user: dict, scope: str):
     from backend.services import tokens as tokens_service
 
     try:
-        m = await run_in_threadpool(own_maintenance, user, scope != "read")
+        m = await run_in_threadpool(own_maintenance, user, scope != "read", keep_reports)
     except ReadOnly as err:
         raise HTTPException(status_code=err.status, detail=client_message(err)) from None
     if m is None:

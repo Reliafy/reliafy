@@ -1,14 +1,16 @@
 // What this person may do with Maintenance in the active workspace, from GET /api/maintenance/access:
-// { allowed, tree, graph, edit, edit_tree, why, code, pro, work_orders } (backend/maintenance/access.py).
+// { allowed, tree, graph, edit, edit_tree, keep_reports, why, code, pro, work_orders }
+// (backend/maintenance/access.py).
 // `allowed` opens all of it, `tree` the asset tree and its failure reports; `edit` and `edit_tree` say
-// whether each may be changed. RolesProvider asks on load and on every change of workspace.
+// whether each may be changed, `keep_reports` whether a field report may be kept or deleted.
+// RolesProvider asks on load and on every change of workspace.
 // Pure (the tests import it); the hook is useViewOnly in components/MaintenanceDoor.jsx.
 
 import { viewOnlyReason } from "./treeRowMenu.js";
 
 // Before the first answer: nothing is opened, and nothing is said to be closed.
 export const NO_ANSWER = Object.freeze({
-  loaded: false, allowed: false, tree: false, graph: false, edit: false, editTree: false,
+  loaded: false, allowed: false, tree: false, graph: false, edit: false, editTree: false, keepReports: false,
   code: null, why: null, pro: false, workOrders: true,
 });
 
@@ -20,6 +22,7 @@ export function accessFrom(a) {
   return {
     loaded: true, allowed, tree, graph: !!(allowed && a?.graph),
     edit: allowed && a?.edit !== false, editTree: tree && a?.edit_tree !== false,
+    keepReports: allowed && (a?.keep_reports ?? a?.edit) !== false,
     code: a?.code || null, why: a?.why || null, pro: !!a?.pro,
     workOrders: a?.work_orders !== false,
   };
@@ -29,11 +32,12 @@ const ENDED = "View only: your Pro plan has ended.";
 
 // Why nothing here can be changed, in the words of the "View only" chip, or null where it can.
 // `tree`: for the asset tree and its failure reports, which can still be changed after a plan ends.
-export function viewOnlyText(access, team = null, { tree = false } = {}) {
+// `keepReports`: for keeping or deleting a field report, which can too.
+export function viewOnlyText(access, team = null, { tree = false, keepReports = false } = {}) {
   const teams = viewOnlyReason(team);
   if (teams) return teams;
   if (!access?.loaded || !access.allowed) return null;
-  if (tree ? access.editTree : access.edit) return null;
+  if (access.edit || (tree && access.editTree) || (keepReports && access.keepReports)) return null;
   return access.code === "maintenance_ended" ? ENDED : access.why;
 }
 

@@ -45,6 +45,7 @@ export default function MaintenanceFieldReports() {
   const shown = (rows || []).filter((r) => matches(r, query));
   const day = today();
   const opened = shown.find((r) => r.id === openId) || null;
+  const canKeep = !useViewOnly({ keepReports: true });
   return (
     <div className="app">
       <SectionHeader
@@ -52,7 +53,7 @@ export default function MaintenanceFieldReports() {
         title="Field reports"
         purpose="What people saw in the field: notes, photos and sound, as they recorded them."
       />
-      <ViewOnlyNote />
+      <ViewOnlyNote>{canKeep ? "You can still keep or delete a report." : null}</ViewOnlyNote>
       {error && <Callout tone="danger">{error}</Callout>}
       {data && (
         <p className="maint-answer">
@@ -121,6 +122,7 @@ function ReportRows({ report, day, open, onToggle }) {
 // status changes and Keep, how long it's kept, and Delete content last.
 function ReportDetail({ id, row, day, onChanged }) {
   const viewOnly = useViewOnly();
+  const cantKeep = useViewOnly({ keepReports: true }); // Keep and Delete outlast a person's own plan
   const confirm = useConfirm();
   const workOrders = useWorkManagementOn();
   const [report, setReport] = useState(null);
@@ -173,12 +175,12 @@ function ReportDetail({ id, row, day, onChanged }) {
            ]}
            footer={(
              <Panel.Footer status={keepText(report, day)}
-                           danger={!report.expired ? { label: "Delete content", onClick: remove, disabled: !!viewOnly || busy } : null}>
+                           danger={!report.expired ? { label: "Delete content", onClick: remove, disabled: !!cantKeep || busy } : null}>
                {report.status !== "done" && <button disabled={!!viewOnly || busy} onClick={() => act(() => setFieldReportStatus(id, "done"))}>Mark done</button>}
                {report.status === "new" && <button className="secondary" disabled={!!viewOnly || busy} onClick={() => act(() => setFieldReportStatus(id, "parsed"))}>Mark read</button>}
                {report.status !== "new" && <button className="secondary" disabled={!!viewOnly || busy} onClick={() => act(() => setFieldReportStatus(id, "new"))}>Mark new</button>}
                {!report.expired && (
-                 <button className="secondary" disabled={!!viewOnly || busy} onClick={() => act(() => keepFieldReport(id, !report.keep))}>
+                 <button className="secondary" disabled={!!cantKeep || busy} onClick={() => act(() => keepFieldReport(id, !report.keep))}>
                    {report.keep ? "Stop keeping" : "Keep"}
                  </button>
                )}

@@ -195,16 +195,98 @@ def test_a_frozen_team_with_work_in_it_opens_to_read(on):
             assert (got.status_code, got.json()["code"], got.json()["detail"]) == (402, "team_frozen", FROZEN_MSG)
 
 
+# ---- a field report's last day --------------------------------------------------------------------
+
+@pytest.fixture
+def report_files(on, tmp_path, monkeypatch):
+    """Where field reports' content goes in this test."""
+    from backend.maintenance import captures, photos, runtime
+
+    files = captures.FileCaptureStore(str(tmp_path / "captures"))
+    monkeypatch.setattr(runtime, "_capture_store", files)
+    monkeypatch.setattr(runtime, "_photo_store", photos.FilePhotoStore(str(tmp_path / "photos")))
+    return files
+
+
+def _report(d, org, uid, notes="Seal weeping", on_day=None) -> str:
+    """A field report made in a workspace while it could be."""
+    from uuid import uuid4
+
+    from backend.maintenance.runtime import captures_for
+
+    m = Maintenance(d["store"], org, uid)
+    if on_day:
+        m.today = lambda: on_day
+    return captures_for(m).create(uuid4().hex, notes=notes)["id"]
+
+
+def test_after_a_plan_ends_a_field_report_can_still_be_kept_or_deleted(on, report_files):
+    client = on["client"]
+    kept, gone = _report(on, ENDED, ENDED), _report(on, ENDED, ENDED)
+    on["as_"](ENDED)
+    assert client.get(f"{M}/access").json()["keep_reports"] is True
+    got = client.post(f"{M}/captures/{kept}/keep", json={"keep": True})
+    assert (got.status_code, got.json()["keep"], got.json()["expires_on"]) == (200, True, None)
+    assert client.post(f"{M}/captures/{kept}/keep", json={"keep": False}).json()["expires_on"]
+    assert client.delete(f"{M}/captures/{gone}").status_code == 200
+    assert client.get(f"{M}/captures/{gone}").json()["expired"] and report_files.content(gone) is None
+    assert report_files.content(kept)["notes"] == "Seal weeping"
+    # Everything else about a report stays as it is.
+    before = on["store"].event_count(ENDED)
+    got = client.post(f"{M}/captures/{kept}/status", json={"status": "done"})
+    assert (got.status_code, got.json()["code"], got.json()["detail"]) == (402, "maintenance_ended", ENDED_MSG)
+    assert on["store"].event_count(ENDED) == before
+
+
+@pytest.mark.parametrize("uid,team,code,why", [
+    (LAPSED, "t-frozen", "team_frozen", FROZEN_MSG), (MEMBER_PRO, "t-frozen", "team_frozen", FROZEN_MSG),
+    (MEMBER_FREE, "t-live", "member_pro_required", MEMBER_PRO_MSG)])
+def test_in_a_team_that_can_only_be_read_a_field_report_is_only_read(on, report_files, uid, team, code, why):
+    org = f"team:{team}"
+    cid = _report(on, org, LAPSED)
+    there = on["as_"](uid, team)
+    client, before = on["client"], on["store"].event_count(org)
+    assert client.get(f"{M}/access", headers=there).json()["keep_reports"] is False
+    assert client.get(f"{M}/captures/{cid}", headers=there).json()["notes"] == "Seal weeping"
+    for got in (client.post(f"{M}/captures/{cid}/keep", json={"keep": True}, headers=there),
+                client.delete(f"{M}/captures/{cid}", headers=there)):
+        assert (got.status_code, got.json()["code"], got.json()["detail"]) == (402, code, why)
+    assert on["store"].event_count(org) == before and report_files.content(cid)
+
+
+def test_a_field_report_goes_on_its_day_plan_or_no_plan(on, report_files, monkeypatch):
+    """In a workspace with Pro, one whose plan ended, a team's and a frozen team's: deleted on the day
+    each report shows, not before, and a kept one stays."""
+    from datetime import date
+
+    from backend.maintenance import daily
+
+    places = {PRO: PRO, ENDED: ENDED, "team:t-live": OWNER, "team:t-frozen": LAPSED}
+    due = {org: _report(on, org, uid, on_day="2026-08-01") for org, uid in places.items()}
+    later = {org: _report(on, org, uid, on_day="2026-08-02") for org, uid in places.items()}
+    kept = _report(on, ENDED, ENDED, on_day="2026-08-01")
+    on["as_"](ENDED)
+    assert on["client"].post(f"{M}/captures/{kept}/keep", json={"keep": True}).status_code == 200
+    assert on["client"].get(f"{M}/captures/{due[ENDED]}").json()["expires_on"] == "2026-10-30"
+    for day, expired in (("2026-10-29", 0), ("2026-10-30", 4)):
+        monkeypatch.setattr(Maintenance, "today", lambda self, day=day: day)
+        result = daily.run(on["db"], on["store"], today=date.fromisoformat(day))
+        assert result["field_reports"] == {"orgs": 4, "expired": expired}
+    assert all(report_files.content(cid) is None for cid in due.values())
+    assert all(report_files.content(cid) for cid in [*later.values(), kept])
+
+
 def test_the_answer_the_app_loads_with(on):
     client = on["client"]
     on["as_"](FREE)
     assert client.get(f"{M}/access").json() == {
-        "allowed": False, "tree": True, "graph": False, "edit": False, "edit_tree": True, "code": "pro_required",
-        "why": PRO_MSG, "pro": True, "work_orders": True}
+        "allowed": False, "tree": True, "graph": False, "edit": False, "edit_tree": True, "keep_reports": False,
+        "code": "pro_required", "why": PRO_MSG, "pro": True, "work_orders": True}
     there = on["as_"](MEMBER_FREE, "t-live")
     got = client.get(f"{M}/access", headers=there).json()
     assert got == {"allowed": True, "tree": True, "graph": False, "edit": False, "edit_tree": False,
-                   "code": "member_pro_required", "why": MEMBER_PRO_MSG, "pro": False, "work_orders": True}
+                   "keep_reports": False, "code": "member_pro_required", "why": MEMBER_PRO_MSG, "pro": False,
+                   "work_orders": True}
     # The app's first load carries the same answer, for the workspace it asks about.
     boot = client.get("/api/me/bootstrap", headers=there).json()
     assert boot["parts"]["maintenance_access"] == got
@@ -212,7 +294,7 @@ def test_the_answer_the_app_loads_with(on):
 
 # ---- the walk: every route, every kind of person -------------------------------------------------
 
-#: Routes with no gate of the four below, and why.
+#: Routes with no gate of the five below, and why.
 OTHER_GATES = {
     f"{M}/access": "says what the caller may do",
     f"{M}/skipped": "operators only (test_maintenance_skip_log.py)",
@@ -240,14 +322,15 @@ def _routes_by_gate(app):
     from backend.routers.maintenance import _base
 
     gates = {_base.maintenance: "read", _base.maintenance_write: "write", _base.tree_maintenance: "tree",
-             _base.tree_maintenance_write: "tree_write"}
+             _base.tree_maintenance_write: "tree_write", _base.maintenance_keep_reports: "keep_reports"}
     out = []
     for r in routes(app):
         if r.path in OTHER_GATES or r.path.startswith(PUBLIC + API):
             continue
         found = {gates[d.call] for d in r.dependant.dependencies if d.call in gates}
-        assert len(found) == 1, f"{r.path}: one of maintenance, maintenance_write, tree_maintenance and " \
-                                f"tree_maintenance_write says who may use it (found {found or 'none'})"
+        assert len(found) == 1, f"{r.path}: one of maintenance, maintenance_write, maintenance_keep_reports, " \
+                                f"tree_maintenance and tree_maintenance_write says who may use it " \
+                                f"(found {found or 'none'})"
         [gate] = found
         out.extend((method, r.path, gate) for method in sorted(r.methods))
     return out
@@ -258,7 +341,13 @@ def test_every_route_that_changes_something_asks_who_may_change_it(on):
         if method in ("GET", "HEAD"):
             assert gate in ("read", "tree"), f"{path} reads"
         elif path not in READS:
-            assert gate in ("write", "tree_write"), f"{method} {path} changes the workspace"
+            assert gate in ("write", "tree_write", "keep_reports"), f"{method} {path} changes the workspace"
+
+
+def test_only_keeping_and_deleting_a_field_report_ask_about_that(on):
+    """The gate an ended plan passes lets through nothing else."""
+    assert {(method, path) for method, path, gate in _routes_by_gate(on["app"]) if gate == "keep_reports"} == {
+        ("POST", f"{M}/captures/{{capture_id}}/keep"), ("DELETE", f"{M}/captures/{{capture_id}}")}
 
 
 def _call(client, method, path, ids, headers):
@@ -273,22 +362,24 @@ VIEW = (402, "member_pro_required")
 FROZEN = (402, "team_frozen")
 ENDS = (402, "maintenance_ended")
 WALK_ON = [
-    (None, None, {"read": (401, None), "write": (401, None), "tree": (401, None), "tree_write": (401, None)}),
-    (FREE, None, {"read": CLOSED, "write": CLOSED}),
+    (None, None, {"read": (401, None), "write": (401, None), "keep_reports": (401, None), "tree": (401, None),
+                  "tree_write": (401, None)}),
+    (FREE, None, {"read": CLOSED, "write": CLOSED, "keep_reports": CLOSED}),
     (ENDED, None, {"write": ENDS}),
     (PRO, None, {}),
     (OPERATOR, None, {}),
     (MEMBER_PRO, "t-live", {}),
-    (MEMBER_FREE, "t-live", {"write": VIEW, "tree_write": VIEW}),
-    (MEMBER_PRO, "t-frozen", {"write": FROZEN, "tree_write": FROZEN}),
+    (MEMBER_FREE, "t-live", {"write": VIEW, "keep_reports": VIEW, "tree_write": VIEW}),
+    (MEMBER_PRO, "t-frozen", {"write": FROZEN, "keep_reports": FROZEN, "tree_write": FROZEN}),
 ]
 NOT_THERE = (404, None)
+SHUT = {"read": NOT_THERE, "write": NOT_THERE, "keep_reports": NOT_THERE}
 WALK_OFF = [
     (None, None, WALK_ON[0][2]),
-    (FREE, None, {"read": NOT_THERE, "write": NOT_THERE}),
-    (PRO, None, {"read": NOT_THERE, "write": NOT_THERE}),
-    (MEMBER_PRO, "t-live", {"read": NOT_THERE, "write": NOT_THERE}),
-    (MEMBER_FREE, "t-live", {"read": NOT_THERE, "write": NOT_THERE, "tree_write": VIEW}),
+    (FREE, None, SHUT),
+    (PRO, None, SHUT),
+    (MEMBER_PRO, "t-live", SHUT),
+    (MEMBER_FREE, "t-live", SHUT | {"tree_write": VIEW}),
     (OPERATOR, None, {}),
     (LISTED, None, {}),
 ]

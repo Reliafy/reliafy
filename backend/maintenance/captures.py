@@ -34,7 +34,10 @@ checked and kept as documents.py keeps them.
 Retention: a report's content is deleted :data:`KEEP_DAYS` days after it was
 made, or :data:`KEEP_DAYS_DONE` days after it was marked done if that is
 sooner, unless it is pinned ("keep"). Photos that were linked to something
-else by then stay there. The event log keeps that the report existed.
+else by then stay there. The event log keeps that the report existed. The day
+holds whoever is paying: a workspace whose plan ended has its reports deleted on
+time like any other (:func:`retention_run`), and the person whose workspace it is
+may still keep one or delete it (access.py ``keep_reports``).
 
 Events (new types; older logs replay unchanged):
 
@@ -877,19 +880,16 @@ class Captures:
 
 def retention_run(store, files, photos, db) -> dict:
     """The daily run's step: in every workspace with field reports, delete the
-    content of those past their keep-until day. One whose plan ended is passed over
-    (access.active): nobody there could choose to keep a report."""
+    content of those past their keep-until day. Whether its plan still runs isn't
+    asked: each report shows the day it goes, and the day holds either way."""
     import logging
 
-    from backend.maintenance.access import active
     from backend.maintenance.service import Maintenance
     from backend.services import time_zones
 
     result = {"orgs": 0, "expired": 0}
     for org in store.orgs_with("Capture"):
         try:
-            if not active(db, org):
-                continue
             m = Maintenance(store, org, None, limited=False, time_zone=time_zones.of_owner(db, org))
             result["expired"] += Captures(m, files, photos, db).expire_due()
             result["orgs"] += 1

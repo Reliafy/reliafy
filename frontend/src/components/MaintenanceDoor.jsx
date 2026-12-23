@@ -12,22 +12,23 @@ import "./MaintenanceDoor.css";
 
 // Why this workspace can't be changed by this person, or null (maintenanceAccess.js): what every
 // button that would be refused is greyed by. `tree`: on the asset tree and its failure reports,
-// which can still be changed after a plan ends.
-export function useViewOnly({ tree = false } = {}) {
+// which can still be changed after a plan ends. `keepReports`: on keeping or deleting a field report,
+// which can too.
+export function useViewOnly({ tree = false, keepReports = false } = {}) {
   const { access } = useRoles();
   const { activeTeam } = useWorkspace();
-  return viewOnlyText(access, activeTeam, { tree });
+  return viewOnlyText(access, activeTeam, { tree, keepReports });
 }
 
 // Said once under a page's heading while its buttons are greyed: why, and Pro where that's what would
-// change it. Nothing for someone who may change the page.
-export function ViewOnlyNote({ tree = false }) {
+// change it. Nothing for someone who may change the page. Inside it: what they can still do on the page.
+export function ViewOnlyNote({ tree = false, children = null }) {
   const { access } = useRoles();
   const { activeTeam } = useWorkspace();
   const why = useViewOnly({ tree });
   if (!why) return null;
-  if (activeTeam?.frozen && activeTeam.role !== "owner") return <Callout tone="info" role={null}>{why}</Callout>;
-  return <ProPrompt role={null}>{access.code === "maintenance_ended" ? access.why : why}</ProPrompt>;
+  if (activeTeam?.frozen && activeTeam.role !== "owner") return <Callout tone="info" role={null}>{why}{children && <> {children}</>}</Callout>;
+  return <ProPrompt role={null}>{access.code === "maintenance_ended" ? access.why : why}{children && <> {children}</>}</ProPrompt>;
 }
 
 // Under the heading of a page everyone has (Assets), one notice: why it can only be read, where that's so

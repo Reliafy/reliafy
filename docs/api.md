@@ -113,18 +113,18 @@ workspace, never a team's.
 
 The app asks `GET /api/maintenance/access` for the workspace in `X-Workspace-Id`: `allowed` (all of
 Maintenance, to read at least), `tree` (the asset tree and its failure reports), `edit` and `edit_tree`
-(whether each may be changed) with `why` not and its `code`, `pro` (whether your own Pro would open more
-of it), `graph` and `work_orders`. A change that's refused is `402` with the same `code`:
+(whether each may be changed) with `why` not and its `code`, `keep_reports` (whether a field report may be
+kept or deleted), `pro` (whether your own Pro would open more of it), `graph` and `work_orders`. A change that's refused is `402` with the same `code`:
 
 | `code` | Why |
 |---|---|
 | `pro_required` | a Free account, for anything past the tree and its failure reports |
-| `maintenance_ended` | your Pro has ended: everything still reads, and nothing is deleted. The tree and failure reports still change, within the Free limits |
+| `maintenance_ended` | your Pro has ended: everything still reads, and nothing is deleted for it. The tree and failure reports still change, within the Free limits, and a field report can still be kept or deleted |
 | `member_pro_required` | a team's member without Pro: they read, those with Pro change |
 | `team_frozen` | the team owner's Pro has ended: the team reads only |
 
-While a plan has ended the daily run leaves the workspace alone: no work orders are raised and no field
-report is deleted. With Pro again, the next run raises what is due then, once for each task or package,
+While a plan has ended the daily run raises no work orders in the workspace. A field report's content is
+still deleted on the day the report shows, plan or no plan, unless it's kept. With Pro again, the next run raises what is due then, once for each task or package,
 not once for every date that went by.
 
 A workspace can turn work orders off for itself: `PATCH /api/maintenance/settings {"work_orders": false}`

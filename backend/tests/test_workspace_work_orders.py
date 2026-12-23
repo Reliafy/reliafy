@@ -303,7 +303,7 @@ def test_with_the_setting_off_the_run_is_as_before(monkeypatch, sent):
         d["app"].dependency_overrides.clear()
 
 
-def test_field_reports_are_kept_while_a_plan_has_ended(on):
+def test_field_reports_are_looked_at_in_every_workspace_on_its_own_day(on):
     from backend.maintenance import captures
 
     asked = []
@@ -320,10 +320,10 @@ def test_field_reports_are_kept_while_a_plan_has_ended(on):
 
     original, captures.Captures = captures.Captures, Noted
     try:
-        assert captures.retention_run(store, None, None, on["db"])["orgs"] == 2
+        assert captures.retention_run(store, None, None, on["db"])["orgs"] == 4
     finally:
         captures.Captures = original
-    assert asked == [(PRO, None), ("team:t-live", "Australia/Brisbane")]
+    assert asked == [(PRO, None), (ENDED, None), ("team:t-live", "Australia/Brisbane"), ("team:t-frozen", None)]
 
 
 def test_who_the_digest_could_reach(on, monkeypatch, sent):

@@ -97,6 +97,19 @@ def maintenance_write(ctx: AccessCtx = Depends(get_access)) -> Maintenance:
     return m
 
 
+def maintenance_keep_reports(ctx: AccessCtx = Depends(get_access)) -> Maintenance:
+    """As :func:`maintenance_write`, for a route that keeps or deletes a field report and nothing
+    else: the two choices that decide the day its content goes, so they stay with the person whose
+    workspace it is after their plan ends."""
+    m = maintenance_or_none(ctx, keep_reports=True)
+    if m is None:
+        raise _closed(ctx)
+    denied = access_service.workspace_write_denial(ctx) or access_of(ctx).refusal(keep_reports=True)
+    if denied is not None:
+        raise WriteDenied(*denied)
+    return m
+
+
 def tree_maintenance(ctx: AccessCtx = Depends(get_access)) -> Maintenance:
     """For a route of the asset tree or its failure reports: as :func:`maintenance`,
     but open to every signed-in account (access.tree_allowed), not only to those

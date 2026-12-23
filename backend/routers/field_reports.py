@@ -157,12 +157,12 @@ def _declare(c: captures_mod.Captures, capture_id: str, media_id: str, body: dic
 
 # ---- /api/v1: the phone app, tokens, the CLI ------------------------------------------------
 
-async def _caller(request: Request, scope: str) -> tuple[dict, Maintenance]:
+async def _caller(request: Request, scope: str, keep_reports: bool = False) -> tuple[dict, Maintenance]:
     from backend.routers import api_tools
     from backend.services import usage as usage_service
 
     user = await api_tools._caller(request)
-    m = await api_tools.own_workspace(user, scope)
+    m = await api_tools.own_workspace(user, scope, keep_reports)
     usage_service.note_user(user, channel="api")
     return user, m
 
@@ -209,14 +209,14 @@ async def v1_status(capture_id: str, request: Request) -> JSONResponse:
 
 @v1_router.post("/{capture_id}/keep")
 async def v1_keep(capture_id: str, request: Request) -> JSONResponse:
-    _, m = await _caller(request, "write")
+    _, m = await _caller(request, "write", keep_reports=True)
     body = await _json(request)
     return await run_in_threadpool(_run, captures_for(m).keep, capture_id, body.get("keep", True) is not False)
 
 
 @v1_router.delete("/{capture_id}")
 async def v1_delete(capture_id: str, request: Request) -> JSONResponse:
-    _, m = await _caller(request, "write")
+    _, m = await _caller(request, "write", keep_reports=True)
     return await run_in_threadpool(_run, captures_for(m).expire, capture_id, "deleted")
 
 
@@ -270,13 +270,14 @@ def report_status(capture_id: str, body: dict, m: Maintenance = Depends(maintena
 
 
 @router.post("/{capture_id}/keep")
-def report_keep(capture_id: str, body: dict, m: Maintenance = Depends(maintenance_router.maintenance_write)
+def report_keep(capture_id: str, body: dict, m: Maintenance = Depends(maintenance_router.maintenance_keep_reports)
                 ) -> JSONResponse:
     return _run(captures_for(m).keep, capture_id, body.get("keep", True) is not False)
 
 
 @router.delete("/{capture_id}")
-def report_delete(capture_id: str, m: Maintenance = Depends(maintenance_router.maintenance_write)) -> JSONResponse:
+def report_delete(capture_id: str, m: Maintenance = Depends(maintenance_router.maintenance_keep_reports)
+                  ) -> JSONResponse:
     return _run(captures_for(m).expire, capture_id, "deleted")
 
 

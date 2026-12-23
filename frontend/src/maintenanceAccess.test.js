@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NO_ANSWER, PRO_ADDS, accessFrom, doorOf, keptText, viewOnlyText } from "./maintenanceAccess.js";
 
-const PRO = { allowed: true, tree: true, graph: true, edit: true, edit_tree: true, code: null, why: null, pro: false, work_orders: true };
-const FREE = { ...PRO, allowed: false, graph: false, edit: false, pro: true, code: "pro_required", why: "Tasks need Pro." };
-const MEMBER = { ...PRO, edit: false, edit_tree: false, code: "member_pro_required", why: "Editing needs your own Pro subscription." };
+const PRO = { allowed: true, tree: true, graph: true, edit: true, edit_tree: true, keep_reports: true, code: null, why: null, pro: false, work_orders: true };
+const FREE = { ...PRO, allowed: false, graph: false, edit: false, keep_reports: false, pro: true, code: "pro_required", why: "Tasks need Pro." };
+const MEMBER = { ...PRO, edit: false, edit_tree: false, keep_reports: false, code: "member_pro_required", why: "Editing needs your own Pro subscription." };
 const ENDED = { ...PRO, edit: false, code: "maintenance_ended", why: "Your Pro plan has ended. Everything is kept." };
 
 test("Pro opens everything and nothing is view only", () => {
@@ -45,6 +45,18 @@ test("after a plan ends the rest is view only and the tree still changes", () =>
   assert.equal(doorOf(a), "open");
   assert.match(viewOnlyText(a), /^View only: your Pro plan has ended\.$/);
   assert.equal(viewOnlyText(a, null, { tree: true }), null);
+});
+
+test("a field report can still be kept or deleted after a person's own plan ends, and not by a viewer", () => {
+  const keep = { keepReports: true };
+  assert.equal(viewOnlyText(accessFrom(PRO), null, keep), null);
+  assert.equal(viewOnlyText(accessFrom(ENDED), null, keep), null);
+  assert.equal(viewOnlyText(accessFrom(MEMBER), null, keep), MEMBER.why);
+  const frozen = { id: "t1", name: "Ops", role: "owner", frozen: true };
+  assert.ok(viewOnlyText(accessFrom(ENDED), frozen, keep));
+  // An answer without it says what `edit` says.
+  assert.equal(viewOnlyText(accessFrom({ allowed: true, tree: true }), null, keep), null);
+  assert.ok(viewOnlyText(accessFrom({ ...ENDED, keep_reports: undefined }), null, keep));
 });
 
 test("a frozen team says so in the words of its chip", () => {

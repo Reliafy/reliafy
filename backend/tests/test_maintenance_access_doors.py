@@ -192,8 +192,8 @@ API = [
     ("write", "post", f"/api/v1/maintenance/captures/{REPORT}", {"kind": "note", "text": "Pump leaks"}),
     ("read", "get", f"/api/v1/maintenance/captures/{REPORT}", None),
     ("write", "post", f"/api/v1/maintenance/captures/{REPORT}/status", {"status": "done"}),
-    ("write", "post", f"/api/v1/maintenance/captures/{REPORT}/keep", {"keep": True}),
-    ("write", "delete", f"/api/v1/maintenance/captures/{REPORT}", None),
+    ("keep_reports", "post", f"/api/v1/maintenance/captures/{REPORT}/keep", {"keep": True}),
+    ("keep_reports", "delete", f"/api/v1/maintenance/captures/{REPORT}", None),
     ("write", "post", "/api/v1/maintenance/photos?target_id=nope", {}),
 ]
 
@@ -206,9 +206,11 @@ def _api(d, uid):
     return out
 
 
-def _is(answers, read, write):
+def _is(answers, read, write, keep_reports=...):
+    """``keep_reports``: for keeping or deleting a field report, where it isn't as any other change."""
+    wants = {"read": read, "write": write, "keep_reports": write if keep_reports is ... else keep_reports}
     for scope, status, detail in answers:
-        want = read if scope == "read" else write
+        want = wants[scope]
         if want is None:
             assert status not in (401, 402, 403, 500) and detail not in REFUSED
         else:
@@ -221,7 +223,7 @@ def test_the_api_routes_ask_the_same(on):
     _is(_api(on, FREE), (402, PRO_MSG), (402, PRO_MSG))
     _is(_api(on, MEMBER_FREE), (402, PRO_MSG), (402, PRO_MSG))
     before = on["store"].event_count(ENDED)
-    _is(_api(on, ENDED), None, (402, ENDED_MSG))
+    _is(_api(on, ENDED), None, (402, ENDED_MSG), keep_reports=None)
     assert on["store"].event_count(ENDED) == before
     assert {status for _, status, _ in _api(on, None)} == {401}
 

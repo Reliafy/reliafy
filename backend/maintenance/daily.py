@@ -5,7 +5,9 @@ none there: it refits stale models and emails their proposals and spares short o
 
 A workspace whose plan ended (access.active) is passed over: nothing is raised,
 refitted or sent. Its schedule isn't touched, so with Pro again the next run raises
-what is due then, each task and package once however many of its dates went by.
+what is due then, each task and package once however many of its dates went by. Field
+reports are deleted on the day they show in every workspace, that one included
+(captures.retention_run).
 
 A personal workspace's digest goes to its person. A team's goes to no one yet:
 :func:`people_to_email` is where that would change.
