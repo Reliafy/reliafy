@@ -117,12 +117,14 @@ html.print-layout :is(.public-page, .rc-view) .card { box-shadow: none; }
   :is(.public-page, .rc-view) .rbd-section-head,
   :is(.public-page, .rc-view) .public-rbd-canvas-wrap,
   :is(.public-page, .rc-view) .report-section-head,
+  :is(.public-page, .rc-view) .pnl-head,
   :is(.public-page, .rc-view) .ds-section-h { break-after: avoid; page-break-after: avoid; }
   :is(.public-page, .rc-view) .js-plotly-plot,
   :is(.public-page, .rc-view) .plot-frame,
   :is(.public-page, .rc-view) .public-rbd-canvas,
   :is(.public-page, .rc-view) .stats,
   :is(.public-page, .rc-view) .stat,
+  :is(.public-page, .rc-view) .pnl-fact,
   :is(.public-page, .rc-view) tr,
   :is(.public-page, .rc-view) .report-head,
   :is(.public-page, .rc-view) .report-section-head { break-inside: avoid; page-break-inside: avoid; }
