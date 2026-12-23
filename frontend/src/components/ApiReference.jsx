@@ -322,7 +322,7 @@ rf.push_lives(dataset_id, file="new_failures.csv")      # appends, then refits i
       />
       <ClientFn
         fold
-        sig="strategy.demonstration_test(reliability, *, confidence=0.95, mission_time=None, failures=0, test_multiple=1.0, shape=None, units=None, method='attribute', mtbf=None, design_reliability=None, design_mtbf=None, producer_risk=None, unit=None, b_life=None, shape_interval=None)"
+        sig="strategy.demonstration_test(reliability, *, confidence=0.95, mission_time=None, failures=0, test_multiple=1.0, shape=None, units=None, method='attribute', mtbf=None, design_reliability=None, design_mtbf=None, producer_risk=None, unit=None, b_life=None, shape_interval=None, finished=None, test_time=None)"
         endpoint="POST /api/v1/strategy/demonstration-test"
         desc="Plan a reliability demonstration test: units to test, test time per unit, allowed failures."
         params={[
@@ -336,6 +336,7 @@ rf.push_lives(dataset_id, file="new_failures.csv")      # appends, then refits i
           { name: "producer_risk", type: "number", req: false, desc: "With the good design: the most chance of failing it, e.g. 0.2. The plan keeps both risks and chooses the failures allowed." },
           { name: "b_life", type: "number", req: false, desc: "A B-life requirement instead of reliability: 10 for “B10 ≥ mission_time”." },
           { name: "shape_interval", type: "number[2]", req: false, desc: "β’s interval [lower, upper]: adds shape_sensitivity, warning when β is too poorly known for the plan." },
+          { name: "finished / test_time", type: "bool / number", req: false, desc: "finished=True reads a test that is over: failures among units (or in test_time, the total test time, with method='mtbf') give demonstrated_reliability or demonstrated_mtbf, best_estimate and confidence_in_target." },
         ]}
         returns={`{ "units": 128, "failures": 8, "consumer_risk": 0.097, "producer_risk": 0.192, "summary": "Test 128 units…", "oc_curve": {…}, "tradeoff": {…} }`}
       />
@@ -542,6 +543,8 @@ function HttpDocs({ base }) {
           { name: "design_reliability", type: "number", req: false, desc: "A design's true reliability: its chance of passing." },
           { name: "b_life", type: "number", req: false, desc: "A B-life requirement instead of reliability: 10 for “B10 ≥ mission_time”." },
           { name: "shape_interval", type: "number[2]", req: false, desc: "β’s interval [lower, upper] (e.g. a fit’s 90% interval): adds shape_sensitivity, with a warning when β is too poorly known for the plan." },
+          { name: "finished", type: "boolean", req: false, desc: "true reads a test that is over: failures among units (or in test_time, for method=\"mtbf\") give demonstrated_reliability or demonstrated_mtbf, best_estimate and, with a target, confidence_in_target and met." },
+          { name: "test_time", type: "number", req: false, desc: "With finished and method=\"mtbf\": the total test time, every unit's added up." },
           { name: "unit", type: "string", req: false, desc: "Time unit for display." },
         ]}
         returns={`{ "method": "attribute", "solve_for": "units", "units": 59,

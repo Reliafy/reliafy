@@ -1,9 +1,11 @@
-import { RunButton } from "./ToolPage.jsx";
 import { useEffect, useState } from "react";
+import { RunButton } from "./ToolPage.jsx";
 import DemoTestResult from "./DemoTestResult.jsx";
 import DemoShapeSource, { fmtBeta } from "./DemoShapeSource.jsx";
 import SaveAnalysisButton from "./SaveAnalysisButton.jsx";
-import { TestPlanPythonButton } from "./TestPlanShared.jsx";
+import { PlanAnswerFor, TestPlanPythonButton } from "./TestPlanShared.jsx";
+import { demoForm, samePlan } from "../savedPlans.js";
+import { finishedName } from "../finishedTest.js";
 import { demonstrationTest, getModel } from "../api.js";
 import { betaSource, bLabel } from "../requirement.js";
 import { formatNumber, formatPercentDecimals } from "../format.js";
@@ -23,30 +25,38 @@ const num = (s) => (s === "" || s == null ? null : Number(s));
 // (SurPyval's test planning). Needs no saved model; ``initial`` (from
 // requirement.js's parseDemoPrefill) starts it from a link: a requirement
 // (#295: the B-life, its life, the confidence), the model's unit and its β.
-export default function DemonstrationTest({ initial = null }) {
-  const [method, setMethod] = useState("attribute");
-  const [solveFor, setSolveFor] = useState("units");
+// ``saved`` ({ inputs, results }) opens a saved one again. It also reads a test
+// that is over ("Read a finished test"): units or time and the failures seen in,
+// what they show out.
+export default function DemonstrationTest({ initial: link = null, saved = null }) {
+  const [initial] = useState(() => (saved ? demoForm(saved.inputs) : link));
+  const [reading, setReading] = useState(!!initial?.reading);
+  const [method, setMethod] = useState(initial?.method || "attribute");
+  const [solveFor, setSolveFor] = useState(initial?.solveFor || "units");
   const [target, setTarget] = useState(initial?.target || "reliability");
   const [bLife, setBLife] = useState(initial?.bLife || "10");
-  const [reliability, setReliability] = useState("95");
+  const [reliability, setReliability] = useState(initial?.reliability ?? "95");
   const [confidence, setConfidence] = useState(initial?.confidence || "90");
-  const [missionTime, setMissionTime] = useState(initial?.missionTime || "1000");
-  const [unit, setUnit] = useState(initial?.unit || "hours");
+  const [missionTime, setMissionTime] = useState(initial?.missionTime ?? "1000");
+  const [unit, setUnit] = useState(initial?.unit ?? "hours");
   // β from a saved model (or the fit the requirement came from), and which
   // end of it to plan with.
   const [betaSrc, setBetaSrc] = useState(initial?.beta || null);
   const [betaBound, setBetaBound] = useState("estimate");
-  const [failures, setFailures] = useState("0");
-  const [multiple, setMultiple] = useState("1");
-  const [shape, setShape] = useState("");
-  const [units, setUnits] = useState("20");
-  const [mtbf, setMtbf] = useState("1000");
-  const [design, setDesign] = useState("");
-  const [producerRisk, setProducerRisk] = useState("");
+  const [failures, setFailures] = useState(initial?.failures ?? "0");
+  const [multiple, setMultiple] = useState(initial?.multiple ?? "1");
+  const [shape, setShape] = useState(initial?.shape ?? "");
+  const [units, setUnits] = useState((initial?.method !== "mtbf" && initial?.units) || "20");
+  // An MTBF plan's units on test: only for the time each one runs, so left empty until given.
+  const [onTest, setOnTest] = useState((initial?.method === "mtbf" && initial.units) || "");
+  const [mtbf, setMtbf] = useState(initial?.mtbf ?? "1000");
+  const [testTime, setTestTime] = useState(initial?.testTime ?? "");
+  const [design, setDesign] = useState(initial?.design ?? "");
+  const [producerRisk, setProducerRisk] = useState(initial?.producerRisk ?? "");
   // MTBF tests: stop at a set time (the usual) or at the last failure allowed.
-  const [stopAt, setStopAt] = useState("time");
-  const [result, setResult] = useState(null);
-  const [inputs, setInputs] = useState(null);
+  const [stopAt, setStopAt] = useState(initial?.stopAt || "time");
+  const [result, setResult] = useState(saved?.results || null);
+  const [inputs, setInputs] = useState(saved?.inputs || null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
 
@@ -67,7 +77,7 @@ export default function DemonstrationTest({ initial = null }) {
   }, [initialModel]);
 
   const attribute = method === "attribute";
-  const byTime = attribute && solveFor === "test_time";
+  const byTime = attribute && !reading && solveFor === "test_time";
   const byB = attribute && target === "b_life";
   const betaValue = betaSrc ? (betaBound === "lower" && betaSrc.lower != null ? betaSrc.lower : betaSrc.estimate) : null;
   const onSource = (src, srcUnit) => {
@@ -82,12 +92,15 @@ export default function DemonstrationTest({ initial = null }) {
   };
   const shapeShown = betaSrc ? fmtBeta(betaValue) : shape;
   // Both risks (#223): the plan chooses the failures allowed.
-  const twoRisk = producerRisk !== "" && producerRisk != null;
+  const twoRisk = !reading && producerRisk !== "" && producerRisk != null;
+  // Read back without a target, a test still says what it shows.
+  const noTarget = reading && attribute && !byB && reliability.trim() === "";
   // The percentages on screen, typed as 95 and sent as 0.95 (percent.js).
   const pcts = readPercents(
     "demonstration",
     { reliability, confidence, design, producerRisk, bLife },
-    ["confidence", "producerRisk", ...(attribute ? ["design", byB ? "bLife" : "reliability"] : [])],
+    ["confidence", ...(reading ? [] : ["producerRisk"]),
+      ...(attribute && !reading ? ["design"] : []), ...(attribute && !noTarget ? [byB ? "bLife" : "reliability"] : [])],
   );
   const f = pcts.fractions;
 
@@ -98,6 +111,19 @@ export default function DemonstrationTest({ initial = null }) {
       failures: num(failures) ?? 0,
       unit: unit.trim() || null,
     };
+    if (reading) {
+      body.finished = true;
+      if (attribute) {
+        Object.assign(body, { units: num(units), mission_time: num(missionTime), test_multiple: num(multiple) ?? 1,
+          shape: betaSrc ? betaValue : num(shape) });
+        if (byB) body.b_life = num(bLife);
+        else if (!noTarget) body.reliability = f.reliability;
+      } else {
+        Object.assign(body, { test_time: num(testTime), mtbf: num(mtbf) });
+        if (stopAt === "failure") body.failure_terminated = true;
+      }
+      return body;
+    }
     if (twoRisk) body.producer_risk = f.producerRisk;
     if (attribute) {
       Object.assign(body, {
@@ -114,11 +140,13 @@ export default function DemonstrationTest({ initial = null }) {
       if (byTime) body.units = num(units);
       else body.test_multiple = num(multiple) ?? 1;
     } else {
-      Object.assign(body, { mtbf: num(mtbf), units: num(units), design_mtbf: num(design) });
+      Object.assign(body, { mtbf: num(mtbf), units: num(onTest), design_mtbf: num(design) });
       if (stopAt === "failure") body.failure_terminated = true;
     }
     return body;
   };
+
+  const stale = !!result && !samePlan(buildBody(), inputs);
 
   const run = async () => {
     setLoading(true);
@@ -144,7 +172,8 @@ export default function DemonstrationTest({ initial = null }) {
   );
 
   const defaultName = result
-    ? result.method === "mtbf"
+    ? result.finished ? finishedName(result)
+      : result.method === "mtbf"
       ? `MTBF test: ${result.mtbf} ${unitInText(result.unit)}`.trim()
       : result.b_life != null
       ? `Demonstration test: ${bLabel(result.b_life)} ≥ ${[formatNumber(result.mission_time), unitInText(result.unit)]
@@ -156,6 +185,16 @@ export default function DemonstrationTest({ initial = null }) {
     <div className="strategy-tool">
       <div className="strategy-form">
         <div className="demo-toggles stack gap-4">
+          <SegmentedControl
+            label="The test"
+            showLabel
+            value={reading ? "read" : "plan"}
+            onChange={(v) => setReading(v === "read")}
+            options={[
+              { value: "plan", label: "Plan it" },
+              { value: "read", label: "Read a finished test" },
+            ]}
+          />
           <SegmentedControl
             label="Test type"
             showLabel
@@ -180,17 +219,17 @@ export default function DemonstrationTest({ initial = null }) {
           )}
           {!attribute && (
             <SegmentedControl
-              label="The test stops"
+              label={reading ? "The test stopped" : "The test stops"}
               showLabel
               value={stopAt}
               onChange={setStopAt}
               options={[
                 { value: "time", label: "At a set test time" },
-                { value: "failure", label: "At the last failure allowed" },
+                { value: "failure", label: reading ? "At its last failure" : "At the last failure allowed" },
               ]}
             />
           )}
-          {attribute && (
+          {attribute && !reading && (
             <SegmentedControl
               label="Solve for"
               showLabel
@@ -204,12 +243,21 @@ export default function DemonstrationTest({ initial = null }) {
           )}
         </div>
 
+        {reading && (
+          <div className="strategy-costs">
+            {attribute
+              ? field("Units tested", units, setUnits, { min: "1", step: "1" })
+              : field("Total test time, all units", testTime, setTestTime, { min: "0", placeholder: "e.g. 1945" })}
+            {field("Failures seen", failures, setFailures, { min: "0", step: "1" })}
+          </div>
+        )}
         <div className="strategy-costs">
           {byB
             ? <PercentField label="B-life (% failed)" value={bLife} onChange={setBLife} check={pcts.checks.bLife} />
             : attribute
-            ? <PercentField label="Target reliability" value={reliability} onChange={setReliability} check={pcts.checks.reliability} />
-            : field("MTBF to demonstrate", mtbf, setMtbf, { min: "0" })}
+            ? <PercentField label={reading ? "Target reliability (optional)" : "Target reliability"} value={reliability}
+                            onChange={setReliability} check={pcts.checks.reliability} optional={reading} />
+            : field(reading ? "Target MTBF (optional)" : "MTBF to demonstrate", mtbf, setMtbf, { min: "0" })}
           {byB && field("Life required", missionTime, setMissionTime, { min: "0" })}
           <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={pcts.checks.confidence}
                         hint="One-sided: a lower bound on what it demonstrates" />
@@ -217,7 +265,7 @@ export default function DemonstrationTest({ initial = null }) {
           <Field label="Unit">
             <TextInput placeholder="e.g. hours" value={unit} onChange={(e) => setUnit(e.target.value)} />
           </Field>
-          {field("Failures allowed", twoRisk ? "" : failures, setFailures, {
+          {!reading && field("Failures allowed", twoRisk ? "" : failures, setFailures, {
             min: "0",
             max: "100",
             step: "1",
@@ -229,59 +277,72 @@ export default function DemonstrationTest({ initial = null }) {
         <div className="strategy-costs">
           {attribute && !byTime &&
             field(byB ? "Test length per unit (× the life)" : "Test length per unit (× mission)", multiple, setMultiple, { min: "0.01", max: "100" })}
-          {(byTime || !attribute) &&
-            field(attribute ? "Units available" : "Units on test (optional)", units, setUnits, { min: "1", step: "1" })}
+          {byTime && field("Units available", units, setUnits, { min: "1", step: "1" })}
+          {!reading && !attribute && field("Units on test (optional)", onTest, setOnTest, { min: "1", step: "1", placeholder: "e.g. 20" })}
           {attribute &&
             field(byTime || Number(multiple) !== 1 ? "Weibull shape β" : "Weibull shape β (optional)", shapeShown, setShapeByHand, {
               min: "0",
               placeholder: "e.g. 2",
             })}
-          {attribute
+          {reading ? null : attribute
             ? <PercentField label={twoRisk ? "Good design's reliability" : "Design's true reliability (optional)"}
                 value={design} onChange={setDesign} check={pcts.checks.design} placeholder="e.g. 99" />
             : field(twoRisk ? "Good design's MTBF" : "Design's true MTBF (optional)", design, setDesign, {
                 min: "0",
                 placeholder: "e.g. 3000",
               })}
-          <PercentField label="Producer's risk (optional)" value={producerRisk} onChange={setProducerRisk}
-            check={pcts.checks.producerRisk} placeholder="e.g. 20" />
+          {!reading && (
+            <PercentField label="Producer's risk (optional)" value={producerRisk} onChange={setProducerRisk}
+              check={pcts.checks.producerRisk} placeholder="e.g. 20" />
+          )}
         </div>
         {attribute && (
           <DemoShapeSource source={betaSrc} onSource={onSource} bound={betaBound} onBound={setBetaBound} />
         )}
-        {attribute && (
+        {reading && (
+          <p className="text-muted">
+            {attribute
+              ? "Every unit ran the same length and passed or failed. For units that ran for different times, fit their times as a model instead."
+              : "Every unit's time on test added up, with failed units repaired or replaced and put back on test."}
+          </p>
+        )}
+        {attribute && !reading && (
           <p className="text-muted">
             {byTime
               ? "Solving for the test time per unit trades time for units, which depends on the Weibull shape β of the lifetime (assumed known)."
               : `Testing each unit for longer than ${byB ? "the life" : "one mission"} needs fewer units when the Weibull shape β is known (Weibayes). Leave the length at 1 for a plain success-run / binomial test.`}
           </p>
         )}
-        {!attribute && stopAt === "failure" && (
+        {!attribute && !reading && stopAt === "failure" && (
           <p className="text-muted">
             A failure-terminated test runs until a set number of failures and passes if the last one comes late
             enough. It needs at least one failure allowed, and plans with a producer&apos;s risk are time-terminated.
           </p>
         )}
-        <p className="text-muted">
-          {twoRisk
-            ? "With a producer’s risk, the plan chooses the failures allowed."
-            : "A test sized for the consumer’s risk alone often fails a good design. Give a good design and a producer’s risk (e.g. 20%) for a plan that keeps both."}
-        </p>
-        <RunButton onClick={run} busy={loading} disabled={!pcts.ready} />
+        {!reading && (
+          <p className="text-muted">
+            {twoRisk
+              ? "With a producer’s risk, the plan chooses the failures allowed."
+              : "A test sized for the consumer’s risk alone often fails a good design. Give a good design and a producer’s risk (e.g. 20%) for a plan that keeps both."}
+          </p>
+        )}
+        <RunButton onClick={run} busy={loading} stale={stale} disabled={!pcts.ready} />
       </div>
 
       {error && <Callout tone="danger">{error}</Callout>}
 
       {result && (
-        <DemoTestResult
-          result={result}
-          actions={inputs && (
-            <>
-              <SaveAnalysisButton kind="demonstration_test" inputs={inputs} defaultName={defaultName} />
-              <TestPlanPythonButton kind="demonstration" inputs={inputs} />
-            </>
-          )}
-        />
+        <PlanAnswerFor stale={stale}>
+          <DemoTestResult
+            result={result}
+            actions={inputs && (
+              <>
+                <SaveAnalysisButton kind="demonstration_test" inputs={inputs} defaultName={defaultName} />
+                <TestPlanPythonButton kind="demonstration" inputs={inputs} />
+              </>
+            )}
+          />
+        </PlanAnswerFor>
       )}
     </div>
   );

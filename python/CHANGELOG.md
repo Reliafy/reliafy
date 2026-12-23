@@ -11,6 +11,14 @@ Needs a server on the same release.
   given. `reliafy.strategy.optimal_replacement(…, current_interval=…)` and `--current-interval` on the command
   line. Without it the answer is as before.
 
+- **A finished demonstration test read back** (server change): `analyse plan_demonstration_test` and
+  `POST /api/v1/strategy/demonstration-test` take `finished: true` with the units tested (or `test_time`, the total
+  test time, for an MTBF test) and the failures seen. The answer has `demonstrated_reliability` or
+  `demonstrated_mtbf` at the confidence, `best_estimate` and, with a target, `confidence_in_target` and `met`.
+  `reliafy.strategy.demonstration_test(…, finished=True, test_time=…)` in the client.
+  A plan for a test longer than the mission also has `at_other_shapes`: what it shows, and what it would need, if
+  the shape is a quarter lower or higher than assumed.
+
 - **Past failure reports in the history import** (server change, operators): `maintenance
   workspace.import_history` takes `sheet: "failure_reports"`, one row per report with its dates, investigation,
   up to five corrective actions, verification and closure (a dry run by default; with any error nothing is

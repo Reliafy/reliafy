@@ -337,7 +337,8 @@ def demonstration_test(reliability: float | None = None, *, confidence: float = 
                        mtbf: float | None = None, design_reliability: float | None = None,
                        design_mtbf: float | None = None, producer_risk: float | None = None,
                        unit: str | None = None, b_life: float | None = None,
-                       shape_interval: list[float] | None = None) -> dict:
+                       shape_interval: list[float] | None = None, finished: bool | None = None,
+                       test_time: float | None = None) -> dict:
     """Plan a reliability demonstration test: the units to test (or, given
     ``units``, the test time per unit) to show ``reliability`` over a mission
     at ``confidence`` with at most ``failures`` failures. ``test_multiple``
@@ -348,12 +349,17 @@ def demonstration_test(reliability: float | None = None, *, confidence: float = 
     chooses the failures allowed itself. ``b_life`` (10 for B10) with
     ``mission_time`` plans for "B10 ≥ mission_time" instead of
     ``reliability``; ``shape_interval`` ([lower, upper], β's interval) adds
-    ``shape_sensitivity``, with a warning when β is too poorly known."""
+    ``shape_sensitivity``, with a warning when β is too poorly known.
+
+    ``finished=True`` reads a test that is over instead: ``failures`` among
+    ``units`` (or, with ``method="mtbf"``, in ``test_time`` of total test
+    time) give the reliability or MTBF shown at ``confidence``, the best
+    estimate and, with a target, the confidence in it."""
     body = {"reliability": reliability, "confidence": confidence, "mission_time": mission_time,
             "failures": failures, "test_multiple": test_multiple, "shape": shape,
             "units": units, "method": method, "mtbf": mtbf, "design_reliability": design_reliability,
             "design_mtbf": design_mtbf, "producer_risk": producer_risk, "unit": unit,
-            "b_life": b_life, "shape_interval": shape_interval}
+            "b_life": b_life, "shape_interval": shape_interval, "finished": finished, "test_time": test_time}
     return _request("POST", "/api/v1/strategy/demonstration-test",
                     {k: v for k, v in body.items() if v is not None})
 

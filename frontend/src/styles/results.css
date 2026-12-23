@@ -124,9 +124,10 @@
   margin-bottom: var(--space-6);
 }
 
+/* Lined up on their labels: a hint or a message under one box doesn't lift it off the row. */
 .strategy-costs {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: var(--space-4);
   flex-wrap: wrap;
   margin-top: var(--space-4);

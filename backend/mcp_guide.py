@@ -164,7 +164,8 @@ holds its stated confidence."""),
 Test planning: every plan is exact or numerical and saves nothing (analyse actions). Each answer \
 leads with a plain summary: relay it, with the assumptions that matter.
 - Show a target is met: plan_demonstration_test (fixed length; method attribute or mtbf; with a good design and \
-producer_risk it keeps both risks). plan_sequential_test decides as failures come in, usually sooner: it needs \
+producer_risk it keeps both risks; finished=true with the units or test_time and the failures seen reads a test \
+that is over: what it shows, and the confidence in the target). plan_sequential_test decides as failures come in, usually sooner: it needs \
 the target and a good design (design_mtbf / design_reliability), and with failures_seen plus time_seen (or \
 units_seen) says accept, reject or continue. Budget for its longest run (max_time / max_units).
 - Estimate a life: plan_life_test from planning values (params, the shape matters most): the precision of a \

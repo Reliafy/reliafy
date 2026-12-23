@@ -322,5 +322,9 @@ def api_demonstration_test(
     B10) with ``mission_time`` states the target as "B10 ≥ mission_time"
     instead of ``reliability``; ``shape_interval`` [lower, upper] (β's
     interval) adds ``shape_sensitivity``, warning when β is poorly known.
+    ``finished=true`` reads a test that is over instead: ``failures`` among
+    ``units`` (or, for an MTBF test, in ``test_time`` of total test time)
+    give the reliability or MTBF shown at ``confidence``, the best estimate
+    and, with the target, the confidence in it.
     """
     return _strategy("demonstration_test", body, user["uid"])

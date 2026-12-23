@@ -21,6 +21,41 @@ test("Demonstration: an MTBF test that stops at a failure", async ({ page, probl
   await expectHealthy(page, problems, { label: "failure-terminated test", chart: true });
 });
 
+// 45 units with one failure: 91.6% shown at 90%, and 66.5% confidence in a 95% target.
+test("Demonstration: a finished test read back, saved, and opened again to change", async ({ page, problems }) => {
+  await open(page, "/strategy/test-planning");
+  await page.getByRole("radio", { name: "Read a finished test" }).click();
+  await page.getByLabel("Units tested").fill("45");
+  await page.getByLabel("Failures seen").fill("1");
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  const answer = page.getByTestId("plan-answer");
+  await expect(answer).toContainText("≥ 91.6%", { timeout: 20_000 });
+  await expect(answer).toContainText("66.5%");
+  await expect(answer).toContainText("Not met");
+  await expectHealthy(page, problems, { label: "finished test", chart: true });
+
+  // A changed input marks the answer until it is calculated again.
+  await page.getByLabel("Failures seen").fill("0");
+  await expect(page.getByText("Inputs changed: Calculate again to update this answer.")).toBeVisible();
+  await page.getByRole("button", { name: "Calculate again" }).click();
+  await expect(answer).toContainText("≥ 95.0%");
+  await expect(page.getByText(/Inputs changed/)).toHaveCount(0);
+
+  if (DEPLOYED) return;
+  const id = await page.evaluate(async () => {
+    const r = await fetch("/api/strategy/analyses", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Smoke finished test", kind: "demonstration_test",
+        inputs: { finished: true, method: "mtbf", mtbf: 500, confidence: 0.9, test_time: 1945, failures: 2, unit: "hours" } }) });
+    return (await r.json()).id;
+  });
+  await open(page, `/strategy/analyses/${id}`);
+  await expect(page.getByText("1,945 hours").first()).toBeVisible();
+  await page.getByRole("link", { name: /Open in Test planning/ }).click();
+  await expect(page.getByLabel("Total test time, all units")).toHaveValue("1945");
+  await expect(page.getByTestId("plan-answer")).toContainText("≥ 365 hours");
+  await expectHealthy(page, problems, { label: "saved test opened again" });
+});
+
 const TABS = [
   ["Sequential test", "/strategy/test-planning/sequential", /Good design, on average/],
   ["Life test", "/strategy/test-planning/life", /Precision/],

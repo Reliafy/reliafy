@@ -41,11 +41,22 @@ export function Choice({ label, value, onChange, options }) {
   );
 }
 
+// An answer, or one whose inputs have changed since: then it says so and is greyed until Calculate again.
+export function PlanAnswerFor({ stale, children }) {
+  return (
+    <>
+      {stale && <p className="text-muted mt-4 mb-0" role="status">Inputs changed: Calculate again to update this answer.</p>}
+      <div className={stale ? "tp-stale" : undefined} data-testid="plan-answer">{children}</div>
+    </>
+  );
+}
+
 // Run one calculator: the answer for the latest inputs (an older answer that
-// arrives late is dropped).
-export function usePlan(kind) {
-  const [result, setResult] = useState(null);
-  const [inputs, setInputs] = useState(null);
+// arrives late is dropped). ``saved`` ({ inputs, results }): a saved plan opened
+// again, on show until something changes.
+export function usePlan(kind, saved = null) {
+  const [result, setResult] = useState(saved?.results || null);
+  const [inputs, setInputs] = useState(saved?.inputs || null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const ticket = useRef(0);

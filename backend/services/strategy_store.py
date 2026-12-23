@@ -48,7 +48,7 @@ FAILURE_FINDING_INPUTS = (
 DEMO_INPUTS = (
     "method", "reliability", "confidence", "mission_time", "failures", "test_multiple",
     "shape", "units", "mtbf", "design_reliability", "design_mtbf", "unit", "producer_risk",
-    "b_life", "shape_interval", "shape_model", "failure_terminated",
+    "b_life", "shape_interval", "shape_model", "failure_terminated", "finished", "test_time",
 )
 
 # The sequential test's inputs (the Test planning endpoint body shape): the
@@ -293,8 +293,10 @@ def sequential_headline(r: dict) -> str:
 
 
 def demonstration_headline(r: dict) -> str:
-    """'59 units × 1,000 hours, 0 failures' — the plan in a few words."""
+    """'59 units × 1,000 hours, 0 failures' — the plan in a few words; a finished test's result."""
     fmt = strategy_service.fmt_num
+    if r.get("finished"):
+        return str(r.get("summary") or "Finished test").split(": shows ")[-1].split(". ")[0].rstrip(".")
     unit = unit_in_text(r["unit"]) if r.get("unit") else ""
     failures = r.get("failures") or 0
     allowed = (

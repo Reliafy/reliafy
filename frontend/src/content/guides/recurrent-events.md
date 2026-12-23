@@ -100,6 +100,29 @@ others need each failure's time. The chart's observed curve is the panel-count
 MCF (maximum likelihood, Wellner and Zhang) with its 90% two-sided band from
 resampling the systems.
 
+#### Success or failure trials
+
+Firings, launches or starts that either work or don't are counts too: the clock is
+the number of trials. Give each block of trials one row, with the trials so far
+and the failures in that block, and type **trials** as the unit. Five versions of
+an igniter, each fired 20 times:
+
+```
+design,trials,failures
+igniter,20,8
+igniter,40,5
+igniter,60,4
+igniter,80,2
+igniter,100,2
+```
+
+Fitted as **Counts at inspections**, Crow-AMSAA gives a shape b of 0.569 and a
+**Failure rate** of 0.12 per trial at the end of the data, so a reliability of about 0.88 a trial
+now. In the calculator, **Over a window** from 140 to 160 gives 2.0 expected
+failures: about 0.90 for the eighth version, if the fixes keep coming at the same
+pace. This model lets the failure rate keep falling, so it doesn't give a
+reliability the design is levelling off at.
+
 Three optional columns add more:
 
 - **failure mode** (*each failure's cause*, such as seal or bearing): the MCF of

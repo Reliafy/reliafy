@@ -7,6 +7,7 @@ import { ACCENT, COLORWAY, DANGER, INK, SUCCESS, SURFACE, fitLine, optimumMarker
 import { bLabel } from "../requirement.js";
 import "./Requirement.css";
 import { CardHeader } from "./ui/Card.jsx";
+import FinishedTestResult from "./FinishedTestResult.jsx";
 
 // Series colours by allowed failures: the theme's order, never cycled (there
 // are at most five columns).
@@ -132,7 +133,37 @@ export const REQUIRED = { sig: 4, round: "up" };
 // of labelled figures (#313: said once), the trade-off chart, then the
 // trade-off table, operating characteristic and assumptions under Details.
 // ``actions`` (the live tool's Save) sits with the answer.
-export default function DemoTestResult({ result, actions = null }) {
+export default function DemoTestResult(props) {
+  return props.result?.finished ? <FinishedTestResult {...props} /> : <DemoTestPlan {...props} />;
+}
+
+// The plan if the true shape is a quarter lower or higher than assumed.
+function OtherShapes({ rows, unit, timeUnit }) {
+  const units = rows[0].units != null;
+  return (
+    <>
+      <CardHeader level={3} spaced title="If the shape is different" />
+      <div className="demo-table-wrap mt-4">
+        <table className="table table-numbers">
+          <thead>
+            <tr><th>Weibull shape β</th><th>Reliability this plan shows</th><th>{units ? "Units needed" : "Test time per unit needed"}</th></tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.shape} className={r.assumed ? "is-selected" : undefined}>
+                <td>{formatNumber(r.shape)}{r.assumed ? " (assumed)" : ""}</td>
+                <td>{pct(r.demonstrated)}</td>
+                <td>{units ? formatNumber(r.units, { sig: 7 }) : timeUnit ? formatWithUnit(r.test_time, unit, REQUIRED) : `${formatNumber(r.test_time, REQUIRED)} missions`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+function DemoTestPlan({ result, actions = null }) {
   const unit = result.unit ? unitInText(result.unit) : "";
   const t = result.tradeoff || { failures: [], rows: [] };
   const isMtbf = result.method === "mtbf";
@@ -274,6 +305,10 @@ export default function DemoTestResult({ result, actions = null }) {
             Cells: {t.value_label.charAt(0).toLowerCase() + t.value_label.slice(1)}. The highlighted
             cell is this plan.
           </p>
+        )}
+
+        {result.at_other_shapes?.length > 0 && (
+          <OtherShapes rows={result.at_other_shapes} unit={unit} timeUnit={result.mission_time != null} />
         )}
 
         <OcCurve result={result} />

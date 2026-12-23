@@ -40,6 +40,7 @@ MYPY_MODULES = [
     "backend/security_headers.py",
     "backend/maintenance/hierarchy_columns.py",
     "backend/maintenance/skip_log.py",
+    "backend/services/decisions/strategy/demonstration_result.py",
     "backend/services/save_requests.py",
     "backend/services/text_tables.py",
     "backend/startup_once.py",

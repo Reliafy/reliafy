@@ -115,6 +115,32 @@ the test, in one picture.
 **Save analysis** keeps the plan under **Strategy**, so the
 reasoning behind the test is on record when someone asks why it's 18 units.
 
+**Open in Test planning**, on the saved plan, puts its inputs back in the form, to
+change one and calculate again.
+
+When each unit runs for longer than the life, **Details** also has **If the shape
+is different**: what this plan shows, and the units it would need, if the true
+shape is a quarter lower or higher than the one you assumed.
+
+## Read a finished test
+
+A test rarely ends exactly as planned. On the **Demonstration** tab, set **The
+test** to **Read a finished test** and give what happened: the units tested and
+the failures seen, or for an **MTBF (constant rate)** test the total test time and
+the failures. Say a test of 45 units, each run for one mission, ended with one
+failure, against a target of 95% at 90% confidence:
+
+> **Reliability shown:** ≥ 91.6% · **Best estimate:** 97.8% · **Confidence in the
+> target:** 66.5% · **Target at 90% confidence:** Not met
+
+The best estimate is the share of units that survived. The reliability shown is
+the lower bound the evidence supports, so it's the figure to quote. The chart
+gives it at every other confidence. Leave the target empty to see only what the
+test shows.
+
+If the units ran for different lengths of time, use an MTBF test when the failure
+rate is constant, or [fit their times as a model](/guides/fit-your-first-model).
+
 ## Without a model
 
 The planner works without a fitted model too: open **Decisions → Strategy → Test planning**

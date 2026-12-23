@@ -116,7 +116,7 @@ export default function StrategyAnalysisPage() {
 function AnalysisInputs({ doc, currency }) {
   const rows = inputRows(doc.kind, doc.inputs, currency);
   if (!rows.length) return null;
-  const reopen = reopenLink(doc.kind, doc.inputs);
+  const reopen = reopenLink(doc.kind, doc.inputs, doc.id);
   return (
     <Card as="section" className="analysis-inputs" aria-labelledby="analysis-inputs-h">
       <h2 id="analysis-inputs-h">Inputs</h2>

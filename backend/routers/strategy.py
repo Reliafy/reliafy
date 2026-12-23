@@ -365,9 +365,12 @@ def demonstration_test_endpoint(
     shape_interval: list[float] | None = Body(default=None),
     shape_model: str | None = Body(default=None, max_length=200),
     failure_terminated: bool | None = Body(default=None),
+    finished: bool | None = Body(default=None),
+    test_time: float | None = Body(default=None),
     user: dict = Depends(get_current_user),
 ) -> JSONResponse:
-    """Plan a reliability demonstration test: units, test time and allowed failures
+    """Plan a reliability demonstration test: units, test time and allowed failures, or with ``finished``
+    read one that is over: what its units (or total ``test_time``) and failures show
     (with ``producer_risk`` and the good design, a plan that keeps both risks;
     with ``b_life``, for a B-life requirement; with ``shape_interval``, how far
     the plan moves across β's interval — #295)."""
@@ -379,7 +382,7 @@ def demonstration_test_endpoint(
                 method=method, mtbf=mtbf, design_reliability=design_reliability,
                 design_mtbf=design_mtbf, unit=unit, producer_risk=producer_risk,
                 b_life=b_life, shape_interval=shape_interval, shape_model=shape_model,
-                failure_terminated=failure_terminated,
+                failure_terminated=failure_terminated, finished=finished, test_time=test_time,
             )
         )
     except StrategyError as exc:

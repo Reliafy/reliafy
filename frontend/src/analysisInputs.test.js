@@ -80,3 +80,20 @@ test("the interval in use now is listed with the inputs and carried back to the 
   assert.equal(inputRows("optimal_replacement", without).some((r) => r.label === "Interval now"), false);
   assert.doesNotMatch(reopenLink("optimal_replacement", without).to, /now=/);
 });
+
+test("a saved demonstration test lists its plan, or what a finished one saw, and opens again", () => {
+  const rows = (i) => inputRows("demonstration_test", i).map((r) => [r.label, r.value]);
+  assert.deepEqual(rows({ method: "attribute", reliability: 0.95, confidence: 0.9, mission_time: 5000, failures: 0,
+    test_multiple: 1.5, shape: 2, unit: "Cycles" }), [
+    ["Test", "Planned"], ["Test type", "Pass/fail (failures against units)"], ["Target reliability", "95%"],
+    ["Mission time", "5,000 cycles"], ["Confidence", "90% one-sided"], ["Failures allowed", "0"],
+    ["Test length per unit", "1.5 × the mission"], ["Weibull shape β", "2"],
+  ]);
+  assert.deepEqual(rows({ finished: true, method: "mtbf", mtbf: 500, confidence: 0.9, test_time: 1945, failures: 2, unit: "hours" }), [
+    ["Test", "Finished"], ["Test type", "MTBF (failures against test time)"], ["Target MTBF", "500 hours"],
+    ["Confidence", "90% one-sided"], ["Total test time", "1,945 hours"], ["Failures seen", "2"], ["Stops", "At a set test time"],
+  ]);
+  assert.ok(rows({ b_life: 10, mission_time: 1000, unit: "hours", producer_risk: 0.2 }).every(([l]) => l !== "Failures allowed"));
+  assert.deepEqual(reopenLink("demonstration_test", { method: "mtbf" }, "a1"),
+    { to: "/strategy/test-planning?saved=a1", label: "Open in Test planning" });
+});

@@ -4,6 +4,7 @@
 // Pure functions (node --test covers them).
 import { formatNumber, formatTarget, roundSig } from "./format.js";
 import { formatCost } from "./money.js";
+import { savedPlanLink } from "./savedPlans.js";
 
 const blank = (v) => v === null || v === undefined || v === "";
 
@@ -32,6 +33,35 @@ function shutText(s, currency) {
   if (Array.isArray(s.dates) && s.dates.length) return `${s.name}: ${price}, on ${s.dates.join(", ")}`;
   const every = blank(s.every) ? "" : `, every ${formatNumber(s.every)} ${s.every_unit || "days"}`;
   return `${s.name}: ${price}${every}${s.start ? ` from ${s.start}` : ""}`;
+}
+
+// A demonstration test's inputs: a plan's, or a finished test's counts.
+function demonstrationRows(i, unit, add) {
+  const pct = (v) => (blank(v) ? null : formatTarget(v));
+  const mtbf = i.method === "mtbf";
+  const life = blank(i.mission_time) ? null : withUnit(i.mission_time, unit);
+  add("Test", i.finished ? "Finished" : "Planned");
+  add("Test type", mtbf ? "MTBF (failures against test time)" : "Pass/fail (failures against units)");
+  if (mtbf) add("Target MTBF", withUnit(i.mtbf, unit));
+  else if (!blank(i.b_life)) add("Target", `B${formatNumber(i.b_life)}${life ? ` ≥ ${life}` : ""}`);
+  else {
+    add("Target reliability", pct(i.reliability));
+    add("Mission time", life);
+  }
+  add("Confidence", blank(i.confidence) ? null : `${pct(i.confidence)} one-sided`);
+  add("Units tested", i.finished && !mtbf && !blank(i.units) ? formatNumber(i.units, { sig: 7 }) : null);
+  add(mtbf ? "Units on test" : "Units available", !i.finished && !blank(i.units) ? formatNumber(i.units, { sig: 7 }) : null);
+  add("Total test time", blank(i.test_time) ? null : `${formatNumber(i.test_time, { sig: 9 })}${unit ? ` ${unit}` : ""}`);
+  // With a producer's risk the plan chooses the failures allowed.
+  if (blank(i.producer_risk)) add(i.finished ? "Failures seen" : "Failures allowed", blank(i.failures) ? "0" : formatNumber(i.failures));
+  if (!mtbf && !blank(i.test_multiple) && Number(i.test_multiple) !== 1) {
+    add("Test length per unit", `${formatNumber(i.test_multiple, { sig: 4 })} × ${blank(i.b_life) ? "the mission" : "the life"}`);
+  }
+  add("Weibull shape β", blank(i.shape) ? null : `${formatNumber(i.shape, { sig: 4 })}${i.shape_model ? `, from ${i.shape_model}` : ""}`);
+  add("Design's true reliability", pct(i.design_reliability));
+  add("Design's true MTBF", withUnit(i.design_mtbf, unit));
+  add("Producer's risk", pct(i.producer_risk));
+  if (mtbf) add("Stops", i.failure_terminated ? "At its last failure" : "At a set test time");
 }
 
 // [{ label, value }] for a saved analysis' inputs; [] for a kind it doesn't know.
@@ -93,6 +123,8 @@ export function inputRows(kind, inputs, currency = "$") {
     }
     add("Power", pct(i.power));
     add("Confidence", blank(i.confidence) ? null : `${pct(i.confidence)} ${i.one_sided ? "one-sided" : "two-sided"}`);
+  } else if (kind === "demonstration_test") {
+    demonstrationRows(i, unit, add);
   } else if (kind === "sequential_test") {
     const pct = (v) => (blank(v) ? null : `${formatNumber(v * 100, { sig: 4 })}%`);
     if (i.method === "attribute") {
@@ -116,7 +148,10 @@ export function inputRows(kind, inputs, currency = "$") {
 
 // The tool again with these inputs ({ to, label }), or null when the
 // analysis isn't on a saved model (typed parameters have no id to reopen).
-export function reopenLink(kind, inputs) {
+// A test plan reopens from the saved analysis itself (``id``), as it has no model.
+export function reopenLink(kind, inputs, id = null) {
+  const plan = savedPlanLink(kind, id);
+  if (plan) return { to: plan, label: "Open in Test planning" };
   const i = inputs || {};
   if (!i.model_id) return null;
   const q = new URLSearchParams({ model: i.model_id });
