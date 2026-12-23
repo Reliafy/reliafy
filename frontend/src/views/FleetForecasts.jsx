@@ -329,10 +329,15 @@ export default function FleetForecasts() {
               value={modelKind}
               onChange={(v) => { if (v) { setModelKind(v); setModelId(""); } }}
               options={[
-                { value: "life", label: "Replaced", title: "Failures until each item is replaced (a life, regression or ALT model)." },
-                { value: "recurrent", label: "Repaired", title: "Each item is repaired and fails again: every repeat failure counted (a repairable model)." },
+                { value: "life", label: "Replaced or swapped" },
+                { value: "recurrent", label: "Repaired in place" },
               ]}
             />
+            <p className="text-muted xs m-0" data-testid="forecast-fails-help">
+              {modelKind === "recurrent"
+                ? "The same item is repaired and runs on, so its repeat failures are counted. Uses a repairable model."
+                : "Another one goes in: a new one, or one from a pool while the failed one is repaired (its spares card has the repair turnaround). Uses a life, regression or ALT model."}
+            </p>
           </Field>
           <Field label={modelKind === "recurrent" ? "Repairable model to forecast with" : "Life model to forecast with"}>
             <Select

@@ -148,9 +148,10 @@ date, horizon and period, how failures were counted, and when it was exported.
 ## Build your own forecast
 
 1. On **Forecasts**, press **New forecast**. Give it a name,
-   say **What happens when one fails** — **Replaced** (a life, regression or
-   ALT model) or **Repaired** (a repairable model) — and choose the **Life
-   model to forecast with**. With a regression
+   say **What happens when one fails** — **Replaced or swapped** (another one
+   goes in, new or from a repair pool: a life, regression or ALT model) or
+   **Repaired in place** (the same one runs on: a repairable model) — and choose
+   the **Life model to forecast with**. With a regression
    or ALT model each item is forecast at its own conditions or stress. If you
    already know the life (a handbook value, a supplier's figure), press **Enter
    its shape and scale**, and the form opens again with that model chosen.
