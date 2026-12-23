@@ -87,7 +87,13 @@ test("a feature is found by the words people use for it", () => {
   assert.equal(top("test planning").path, "/strategy/test-planning");
   assert.equal(top("target mtbf").path, "/strategy/test-planning/growth");
   for (const q of ["critical spares", "stock on hand", "spares availability"]) assert.equal(top(q)?.id, "/forecasts/spares", q);
-  for (const q of ["spares short", "critical spares short"]) assert.equal(top(q)?.path, "/home", q); // its card
+  // The page that works it out, then Home's own list of them, which says why it's Home.
+  for (const q of ["critical spares short", "spares short", "short"]) assert.equal(top(q)?.id, "/forecasts/spares", q);
+  for (const q of ["critical spares short", "spares short"]) {
+    const home = searchFeatures(features, q).results[1];
+    assert.equal(home.path, "/home", q);
+    assert.match(home.context, /^On Home: the parts marked critical/);
+  }
   assert.ok(!searchFeatures(featureList({ live: liveEntries({}), has: {} }), "spares short").results.some((r) => r.path === "/home"));
   assert.equal(top("spares to hold").path, "/forecasts/spares");
   assert.equal(top("spares").tier, 0);
