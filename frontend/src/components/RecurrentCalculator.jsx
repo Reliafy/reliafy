@@ -254,7 +254,7 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
                         <dd>{trialsShare(trialWin)}{trialWin.ci && <span className="text-muted xs"> ({trialsRange(trialWin)}, {LEVEL_TEXT} two-sided)</span>}</dd>
                       </div>
                     )}
-                    {sWin && <CountRows res={trialWin ? { ...sWin, stock: null } : sWin} unit={ut} perSystem={(r.n_systems ?? 1) > 1} />}
+                    {sWin && <CountRows res={sWin} unit={ut} perSystem={(r.n_systems ?? 1) > 1} stocked={!trialWin} />}
                     {win && <div><dt>Average failure rate</dt><dd>{rateWords(win.rate, ut).value}{rateWords(win.rate, ut).per ? <span className="text-muted xs"> {rateWords(win.rate, ut).per}</span> : null}</dd></div>}
                     {win && <div><dt>Average MTBF</dt><dd>{win.mtbf != null ? `${fmt(win.mtbf)}${ut ? ` ${ut}` : ""}` : "—"}</dd></div>}
                   </dl>
@@ -442,7 +442,7 @@ function FromNow({ modelId, unit, renewal }) {
 // A count over a stretch: how many failures there could be (the range for
 // spares), the expected number's own range, the stock to hold and the
 // record's average rate over the same stretch.
-function CountRows({ res, unit, perSystem = false }) {
+function CountRows({ res, unit, perSystem = false, stocked = true }) {
   const each = perSystem ? " per system" : "";
   const count = countRange(res.ci);
   const mean = meanRange(res.mean_ci);
@@ -459,7 +459,7 @@ function CountRows({ res, unit, perSystem = false }) {
           <dt>Expected number, {LEVEL_TEXT} range</dt><dd>{mean}</dd>
         </div>
       )}
-      {res.stock && (
+      {res.stock && stocked && (
         <div>
           <dt>Stock to hold</dt>
           <dd>{formatCount(res.stock.hold)}{each} <span className="text-muted xs">for a {stockLevel} chance of not running out; {runoutText(res.stock)}</span>
