@@ -220,10 +220,13 @@ MAX_ROLLUP_SOLVES = 400
 
 
 def _weakest(got: dict) -> dict:
-    """{weakest: {label, share}} of a one-phase answer, or {}."""
+    """{weakest: {label, share}, drivers: [the top few, the weakest first]} of a one-phase answer, or {}."""
     rows = got.get("phases") or []
     top = rows[0].get("weakest") if len(rows) == 1 else None
-    return {"weakest": {"label": top["label"], "share": top["share"]}} if top else {}
+    if not top:
+        return {}
+    return {"weakest": {"label": top["label"], "share": top["share"]},
+            "drivers": [{"label": d["label"], "share": d["share"]} for d in rows[0].get("drivers") or [top]]}
 
 
 def sync_built_copies(m, session, ctx: AccessCtx, owner: dict) -> None:
@@ -250,7 +253,8 @@ def built_rollup(session, ctx: AccessCtx, rbd, mission_id: str) -> tuple[int, di
     own starting state (as today, with its own what-ifs): {mission, design: {chance, method}, items:
     [{rbd_id, position_id, top_position_id, serial, name, chance, method, start, no_ages, renewed, message}]
     (no_ages: as today, but no block had an age to read, so the figure is from new; taken_as_new: the parts
-    with no age to read, of ``parts``; weakest: {label, share} of its failures, for a mission of one phase),
+    with no age to read, of ``parts``; weakest: {label, share} of its failures and drivers, the top few with it,
+    for a mission of one phase),
     all_together: {chance, note, taken_as_new: the items with such a part} | None, notes}. 404 where it isn't a design's mission or Maintenance
     isn't on for the caller."""
     from backend.maintenance import built_missions

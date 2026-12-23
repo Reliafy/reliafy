@@ -80,8 +80,9 @@ or product. The form asks for its name, then, under **Clock and length** and **W
   landings counter, never a cycles one. A life on hours and starts reads
   both: its run-hour counter and its start counter (with no start counter
   and no usage rate on the block, the answer asks for one). A
-  new mission on an asset with items fitted starts As today; a product's
-  design (no items) starts New. Switching between them works the answers
+  new mission on an asset with items fitted starts As today, and so does one on
+  a product's design whose built items have meters; any other design starts
+  New. Switching between them works the answers
   out again at once, without saving; **Save** keeps the choice. As today on
   a design has no age to read, and the answers say it's the from-new figure.
   - **Enter readings…** (As today, by the figure when a part has no age, and
@@ -146,7 +147,8 @@ sum.
 
 ## The two answers
 
-Open a mission (double-click it, or **Open** in its menu) to see two cards:
+Open a mission (double-click it, or **Open** in its menu) to see two cards, over
+the set-up they come from:
 
 - **Chance of completing:** the chance the system gets through every phase
   without a system failure, on the mission's clock ("97.8% chance of
@@ -191,11 +193,12 @@ name it: give it a model in its RBD, then open the mission again.
 
 On a product's design (**Products**, then the product, then its **Missions**
 tab), a mission that has items built from the design shows **Built items**
-above its answers: one table with the design's own figure (from new), then each
-built item's chance of completing, each flown on its own copy of the mission
-from its own starting state (as today, with that copy's renewals and stress so
-far), the lowest chance first. For a mission of one phase it also names each
-item's **Weakest part**: the one behind most of its failures, with its share.
+above its answers: one table with each built item's chance of completing, each
+flown on its own copy of the mission from its own starting state (as today, with
+that copy's renewals and stress so far), the lowest chance first, and the
+design's own figure (from new) after them. For a mission of one phase it also
+names each item's **Weakest part**: the one behind most of its failures, with
+its share, and any part level with it (within one percentage point).
 
 Where hours are missing, the row says so. **As today, 2 of 5 parts taken as new
 (no age recorded)** has some of its hours and not others. **From new (no ages

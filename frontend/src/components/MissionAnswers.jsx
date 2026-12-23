@@ -23,6 +23,7 @@ import { ProLink } from "./ui/ProPrompt.jsx";
 //
 //   answers   POST …/answers' payload (null: not worked out yet)   busy   error
 //   onOpenRbd() to give the blocks their models   onUpgrade (the range is Pro)
+//   quiet: a design's from-new figure under its items' own (MissionPane's Built items): written smaller
 //   position {id, name}: the mission's; onReadings(text) (can write): readings were entered here, so the caller works it out again
 
 // A mission built from a position's tree is a copy: after a position's model in use changes it says so,
@@ -66,7 +67,7 @@ export function StartingAges({ answers, onEnter = null }) {
   );
 }
 
-export default function MissionAnswers({ answers, busy = false, error = null, onOpenRbd = null, onRefresh = null, refreshing = false, builtCopies = null, waiting = "phases", onReadings = null, position = null }) {
+export default function MissionAnswers({ answers, busy = false, error = null, onOpenRbd = null, onRefresh = null, refreshing = false, builtCopies = null, waiting = "phases", onReadings = null, position = null, quiet = false }) {
   const [entering, setEntering] = useState(false);
   if (error) return <p className="field-error" role="alert">{error}</p>;
   // Changed and not saved: the answers worked out before the change aren't shown, and it says so
@@ -102,7 +103,7 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
   const design = builtCopies != null;
   const enter = onReadings && !design && !entering && readingBoxes(answers.start_ages).length > 0 ? () => setEntering(true) : null;
   return (
-    <div className="mission-answers" aria-busy={busy || undefined}>
+    <div className={"mission-answers" + (quiet ? " is-quiet" : "")} aria-busy={busy || undefined}>
       <OutOfDate stale={answers.out_of_date} onRefresh={onRefresh} busy={refreshing} />
       <div className="mission-cards">
         <Card className="mission-card">
@@ -161,7 +162,7 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
         <StartingReadings ages={answers.start_ages} whole={position} onCancel={() => setEntering(false)}
                           onSaved={(text, all) => { if (all) setEntering(false); onReadings?.(text); }} />
       )}
-      <StartingAges answers={answers} onEnter={enter} />
+      {!(design && answers.setup?.no_ages) && <StartingAges answers={answers} onEnter={enter} />}
       <ul className="mission-assumed text-muted sm" aria-label="What it assumed">
         <li>
           {answers.clock?.kind === "calendar" ? `Calendar time: ${answers.clock.words}` : `Operating time: ${answers.clock ? missionLength(answers.clock) : lengthText(length, unit)}, no calendar needed`}

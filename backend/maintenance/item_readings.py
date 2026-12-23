@@ -125,6 +125,19 @@ class Meters:
         return readings[-1] if readings else None
 
 
+def counted(m: Maintenance, position_id: str) -> bool:
+    """Whether the items built from a position's design count their use: the design has a meter, or one of them a
+    counter. Its items then have ages to fly a mission from, so a new one there starts as today."""
+    top = m._top_of(position_id)
+    if not top.get("design"):
+        return False
+    if m.design_meters(top["id"]):
+        return True
+    meters = Meters(m)
+    return any(meters.at(pid) for t in m._built_tops(top["id"]) if not t.get("retired")
+               for pid in m._unit_map(t["id"]).values())
+
+
 def _in_order(m: Maintenance, top_id: str) -> list[tuple[dict, list[str]]]:
     """A tree's live positions, each with its path from the top, a position before what's inside it."""
     out: list[tuple[dict, list[str]]] = []

@@ -115,9 +115,13 @@ export function modelsChangedText(result) {
   return `Worked out before ${list} ${names.length === 1 ? "was" : "were"} edited: this figure is from the earlier version. Calculate it again for the new one.`;
 }
 
+// A mission flown as today, with no figure kept: its ages move every day, so it's worked out each time it's opened.
+export const AS_TODAY_TITLE = "Starts as today: worked out from its ages now each time it's opened.";
+export const worksOutWhenOpened = (m) => m?.setup?.from === "today" && m?.result?.reliability == null;
+
 export function completesText(m) {
   const r = m?.result;
-  if (!r) return "—";
+  if (!r) return worksOutWhenOpened(m) ? "As today" : "—";
   if (r.reliability != null) return pct(r.reliability);
   return r.through ? `Waiting · ${pct(r.through.reliability)} to ${r.through.phase}` : "Needs values";
 }
@@ -141,7 +145,7 @@ export function graftMissions(display, links = [], hasModel = [], otherModel = [
   const out = { ...display, rows, missions: true };
   for (const r of rows.values()) {
     if (r.type === "pos") {
-      Object.assign(r, { msum: { rbds: 0, missions: 0, done: 0, with: 0 }, mall: { rbds: 0, missions: 0, done: 0, with: 0 }, rbds: [], hasModel: withModel.has(r.key), otherModel: withOther.has(r.key) && !withModel.has(r.key) });
+      Object.assign(r, { msum: { rbds: 0, missions: 0, done: 0, today: 0, with: 0 }, mall: { rbds: 0, missions: 0, done: 0, today: 0, with: 0 }, rbds: [], hasModel: withModel.has(r.key), otherModel: withOther.has(r.key) && !withModel.has(r.key) });
       // Positions inside it (its kids may be model rows too, on the Models tab).
       r.inside = r.kids.some((k) => rows.get(k)?.type === "pos");
     }
@@ -209,6 +213,7 @@ export function graftMissions(display, links = [], hasModel = [], otherModel = [
         p.msum.missions += 1;
         // Worked out: its chance of completing is in (not one still waiting on a value).
         if (m.result?.reliability != null) p.msum.done += 1;
+        else if (worksOutWhenOpened(m)) p.msum.today += 1;
       }
     }
     p.kids = [...keys, ...p.kids];
@@ -225,6 +230,7 @@ export function graftMissions(display, links = [], hasModel = [], otherModel = [
         t.rbds += s.rbds;
         t.missions += s.missions;
         t.done += s.done;
+        t.today += s.today;
         t.with += s.with;
       }
     }
@@ -390,7 +396,8 @@ export function rollupText(r, open = false) {
 // The roll-up over the tab for the position picked (the Explorer aggregates downwards): its own
 // missions, kept as they are, then everything below it at any depth, and how many have their
 // chance worked out. "2 missions here · 5 on 3 positions below · 4 of 7 worked out"; with none of
-// its own where one can be added, it ends "· Add a mission" (MissionRollup's button).
+// its own where one can be added, it ends "· Add a mission" (MissionRollup's button). One flown as today
+// keeps no figure (its ages move), so it isn't counted as not worked out: "worked out as today when opened".
 export function headRollupText(r) {
   if (!r?.msum) return "";
   const own = r.msum;
@@ -402,7 +409,9 @@ export function headRollupText(r) {
     const on = all.with - (own.missions ? 1 : 0);
     parts.push(`${formatCount(below)} on ${count(on, "position")} below`);
   }
-  parts.push(`${formatCount(all.done)} of ${formatCount(all.missions)} worked out`);
+  const kept = all.missions - (all.today || 0);
+  if (kept) parts.push(`${formatCount(all.done)} of ${formatCount(kept)} worked out`);
+  if (all.today) parts.push(`${kept ? `${formatCount(all.today)} ` : ""}worked out as today when opened`);
   if (canAddMission(r)) parts.push("Add a mission");
   return parts.join(" · ");
 }
@@ -414,6 +423,15 @@ export function startText(m) {
   if (at.now) return s?.basis === "now" ? `From its age now (${lengthText(s.age, m.unit)})` : "From its age now";
   if (at.age != null) return `From ${lengthText(at.age, m.unit)}`;
   return "From new";
+}
+
+// The part behind most of the failures, with any others level with it (within a point of its share): one named
+// alone would say the next is far behind. [{label, share}], the first the weakest; at most three.
+export function weakestParts(row) {
+  const top = row?.weakest;
+  if (!top) return [];
+  const level = (row.drivers || []).filter((d, i) => i > 0 && top.share - d.share < 0.01);
+  return [top, ...level].slice(0, 3);
 }
 
 // The phases cell: "3 phases: Take-off, Survey, Landing".

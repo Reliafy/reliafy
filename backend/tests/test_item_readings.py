@@ -256,6 +256,19 @@ def test_a_designs_meters_go_on_each_item_built_from_it(m):
     rebuilt(m)
 
 
+def test_a_design_whose_items_have_meters_starts_its_missions_as_today(m):
+    design, tops = fleet(m, ("HT-01",))
+    engine = part(m, design, "Engine")
+    assert not item_readings.counted(m, design) and not item_readings.counted(m, engine)
+    meter = m.add_design_meter(design, engine, "hours")[0]
+    assert item_readings.counted(m, design) and item_readings.counted(m, engine)
+    m.remove_design_meter(design, meter["id"])
+    assert not item_readings.counted(m, design)
+    item_readings.save(m, design, [{"position_id": tops["HT-01"], "unit": "hours", "value": 10}])
+    assert item_readings.counted(m, design)
+    assert not item_readings.counted(m, tops["HT-01"])  # an item, not a design: what's fitted says
+
+
 def test_a_part_a_design_change_adds_brings_its_meter_and_can_be_undone(m):
     design, tops = fleet(m, ("HT-01",))
     retarder = m.create_position("Retarder", parent_id=design)["id"]

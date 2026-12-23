@@ -40,9 +40,47 @@ for (const width of [1440, 400]) {
     await expect(card).toContainText("96.4", { timeout: 30_000 });
     await expect(card).not.toContainText("No ages recorded");
     await expect(page.getByText("8,000 hours, from its Hour meter").first()).toBeVisible();
+    // The answers come over the set-up they're from, the wiring said once under them, and every phase fits.
+    const y = async (name) => (await page.getByRole("heading", { name, exact: true }).first().boundingBox()).y;
+    expect(await y("Answers")).toBeLessThan(await y("Set-up"));
+    await expect(page.getByText(/^Its blocks were placed in series/)).toHaveCount(1);
+    await expect(page.getByText("Check the wiring:")).toHaveCount(0);
+    expect(await page.locator(".mission-phase-scroll").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    // Flown as today it keeps no figure: it isn't said to be waiting to be worked out.
+    if (width > 720) await expect(page.getByText("1 mission here · worked out as today when opened")).toBeVisible();
+    await expectHealthy(page, problems);
+    if (width < 720) return;
+
+    // The design's mission: the truck's own row first, the from-new one after it, and a new mission as today.
+    await open(page, `/products/${truck.id}`);
+    await page.getByRole("tab", { name: "Missions" }).click();
+    await page.getByText("Next week", { exact: true }).first().click();
+    const rows = page.locator(".mission-sec", { hasText: "Built items" }).getByRole("row");
+    await expect(rows.nth(1)).toContainText("HT-01", { timeout: 30_000 });
+    await expect(rows.nth(1)).toContainText("96.4");
+    await expect(rows.nth(2)).toContainText("The design");
+    await expect(page.locator(".mission-answers.is-quiet")).toBeVisible();
+    await page.getByRole("button", { name: /^New mission on/ }).first().click();
+    await expect(page.locator(".mission-new").getByRole("radio", { name: "As today" })).toBeChecked({ timeout: 15_000 });
     await expectHealthy(page, problems);
   });
 }
+
+test("a part with nothing fitted says what would give it an age", async ({ page, request }) => {
+  const tag = `an${Date.now()}`;
+  const set = await postOk(request, `${M}/positions`, { name: `Pump set ${tag}` });
+  const pump = await postOk(request, `${M}/positions`, { name: `Pump ${tag}`, parent_id: set.id });
+  await postOk(request, `${M}/positions/${pump.id}/models`, { model_type: "model", model_id: await life(request, `Pump life ${tag}`, "Hours", 8000, 2) });
+  const at = `/asset-register/explorer?root=${set.id}&sel=${pump.id}&arrange=positions&tab=summary`;
+  await open(page, at);
+  await expect(page.getByText("Age now: No age yet: add a counter in hours with its reading, here or on what it's inside, or fit an item here.")).toBeVisible({ timeout: 30_000 });
+  const point = await postOk(request, `${M}/positions/${set.id}/points`, { name: "Hour meter", kind: "counter", unit: "hours", source: "manual" });
+  await open(page, at);
+  await expect(page.getByText(`Age now: No age yet: enter a reading for Hour meter on Pump set ${tag}, or fit an item here.`)).toBeVisible({ timeout: 30_000 });
+  await postOk(request, `${M}/points/${point.id}/readings`, { value: 2000 });
+  await open(page, at);
+  await expect(page.getByText(/^Age now: 2,000 hours, from Hour meter/)).toBeVisible({ timeout: 30_000 });
+});
 
 test("a life in km: spares by the duty's km a week, and one line where nothing says how fast it adds up", async ({ page, request, problems }) => {
   const tag = `km${Date.now()}`;
