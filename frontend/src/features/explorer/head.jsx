@@ -13,6 +13,7 @@ import { rowKind, tabsFor } from "../../explorerTabs.js";
 import { PlusIcon } from "../../components/LibRows.jsx";
 import { explorerRowMenu } from "../../explorerMenu.js";
 import { NEVER_FAILS, rollupOf } from "./pieces.js";
+import MoreMenu from "../../components/ui/MoreMenu.jsx";
 
 // The panel's heading (the row picked, its way up, the tab's menu) and its tabs.
 export function buildHead(scope) {
@@ -20,7 +21,7 @@ export function buildHead(scope) {
     root, phone, tab, fmeaOn, rcmOn, measOn, modelsOn, missionTabOn, tasksOn, opsOn, tableOn, heading, headingRef, tabMenu, rcm, panel, message,
     setTfilters, base, meas, pmodels, pops, pmissions, ptasks, whole, display, focusRow, setTab, reveal, openPane, leavePane, crumbGo, above,
     viewOnly, designScope, addMission, missionAction, addTaskAt, treeChangesOf, tabActions, rowAction, posRow, fullButton, msg, summaryRow, rcmMenu,
-    columns, measMenu, measColumns, measAdd, modelMenu, modelColumns, taskHolder, taskMenu,
+    columns, exportMenu, measMenu, measColumns, measAdd, modelMenu, modelColumns, taskHolder, taskMenu,
   } = scope;
   // The panel heading's ⋯: the same menu as the row's (right-click, its ⋯), with what the tab adds
   // for the heading (Columns…, Export CSV, Trade rates…, Open the full page) among the row's own
@@ -41,6 +42,7 @@ export function buildHead(scope) {
     });
     return items.map(bind);
   };
+  const exportButton = exportMenu && <MoreMenu text="Export" label={`Export ${posRow.ref.name || "this position"}`} items={exportMenu} />;
   const openDuty = () => leavePane().then((ok) => ok && openPane("plan", { id: posRow.key, name: posRow.ref.name || "(no name)" }));
   const dutyWord = pops.byId.get(posRow?.key)?.duty?.source === "own" ? "Change duty" : "Set duty";
   const head = phone ? null : opsOn ? posRow && (posRow.type === "pos" || posRow.type === "item") && (
@@ -63,11 +65,14 @@ export function buildHead(scope) {
     <SlimHeader display={whole} row={posRow} onSelect={reveal} onCrumb={(k) => crumbGo(k, reveal)} above={above}
                 headingRef={headingRef} fullScreenButton={fullButton} message={msg} heading={heading}
                 meta={ptasks.tasks ? <span className="tt-rollup mt-rollup">{taskRollup(taskHolder, true)}</span> : null}
-                actions={!viewOnly ? (
-                  // The visible way to add a task here (the persona runs, Dec 2026: Add task… only in the ⋯ went unfound).
-                  <button type="button" className="secondary sm" onClick={() => addTaskAt(taskHolder)}
-                          aria-label={`Add a task to ${taskHolder.ref?.name || "this position"}`}><PlusIcon /> Add task…</button>
-                ) : null}
+                actions={<>
+                  {!viewOnly && (
+                    // The visible way to add a task here (the persona runs, Dec 2026: Add task… only in the ⋯ went unfound).
+                    <button type="button" className="secondary sm" onClick={() => addTaskAt(taskHolder)}
+                            aria-label={`Add a task to ${taskHolder.ref?.name || "this position"}`}><PlusIcon /> Add task…</button>
+                  )}
+                  {exportButton}
+                </>}
                 menu={headMenu(posRow, taskMenu)} />
   ) : missionTabOn ? posRow && posRow.type === "pos" && (
     <SlimHeader display={whole} row={posRow} onSelect={reveal} onCrumb={(k) => crumbGo(k, reveal)} above={above}
@@ -124,7 +129,7 @@ export function buildHead(scope) {
                   n: ptasks.error ? 0 : tasksWithoutMode(base?.rows, posRow.key, ptasks.tasks || []),
                   onClick: () => { setTfilters(NO_MODE_FILTER); setTab("maintenance"); },
                 }} /></span> : null}
-                menu={headMenu(posRow, rcmMenu)} popover={columns} />
+                actions={exportButton} menu={headMenu(posRow, rcmMenu)} popover={columns} />
   ) : summaryRow && (
     <SlimHeader display={whole} row={summaryRow} onSelect={reveal} onCrumb={(k) => crumbGo(k, reveal)} above={above}
                 headingRef={headingRef} fullScreenButton={fullButton} heading={heading} menu={headMenu(summaryRow, tabMenu || [])}

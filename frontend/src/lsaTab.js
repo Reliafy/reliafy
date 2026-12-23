@@ -664,7 +664,7 @@ export function annualText(a) {
 
 // The table as CSV: every column, with the tools, spares and consumables named
 // (not counted) and the labour lines in full.
-export function lsaCsv(tasks) {
+export function lsaRows(tasks) {
   const cols = TASK_COLUMNS.filter((c) => c.id !== "tools" && c.id !== "spares" && c.id !== "consumables");
   const head = [...cols.map((c) => (c.id === "hours" ? "Labour (h)" : c.label)), "Labour", "Tools", "Spares", "Consumables", "Duration (h)", "Downtime (h)", "Permits", "Instructions"];
   const rows = tasks.map((t) => {
@@ -676,8 +676,9 @@ export function lsaCsv(tasks) {
       r.duration_hours ?? "", r.access?.downtime_hours ?? "", (r.access?.permits || []).join("; "), t.instructions || "",
     ];
   });
-  return toCsv([head, ...rows]);
+  return [head, ...rows];
 }
+export const lsaCsv = (tasks) => toCsv(lsaRows(tasks));
 
 // ---- a task's LSA, edited ---------------------------------------------------------------
 // Each section is edited as rows of text (what the inputs hold) and saved

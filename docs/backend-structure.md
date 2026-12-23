@@ -88,6 +88,7 @@ that replace that name stay as they are.
 | `backend/services/renewal_counts.py` | How many times a part fails in a window from now, replaced each time (`count_pmf`), and a fleet's total (`together`): the exact count a stock level reads off. |
 | `backend/services/time_zones.py` | A workspace's time zone and its "today". |
 | `backend/services/excel.py` | Reading uploaded workbooks and CSV files as plain tables. |
+| `backend/services/table_workbook.py` | Several tables the page already has, written as one Excel workbook. |
 | `backend/services/text_tables.py` | A text table's first steps: `as_text` (bytes to text), `delimiter_of`. |
 | `backend/maintenance/core/` | Maintenance's own shared words, errors, limits and date and cost helpers. |
 

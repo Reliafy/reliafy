@@ -6,6 +6,7 @@ A ⋯ button that opens a small menu of one item's actions (Edit, Move up, Move 
 
 - `label` — what it's for, the button's name: "Actions for pH 7.4–7.6".
 - `items` — `[{id, label, danger?, disabled?, reason?, onSelect, items?}]`; `items` on an entry is a submenu ("Open in ›"); `reason` says why a greyed entry can't be used, in the menu.
+- `text` — a word on the button in place of ⋯: a secondary button with a down arrow ("Export", on the heading of the Explorer's Maintenance, RCM and FME(C)A tabs). For one kind of action with several forms, which people look for by its name; the other actions stay under ⋯.
 - `disabled`, `className` (layout only).
 
 ## Rules

@@ -67,19 +67,22 @@ the position picked: a replacement every 4,000 hours, say.
 
 ### Take the tasks out as a file
 
-The heading's **…** has three files (CSV, for Excel), each of the tasks at the
-level picked and below it:
+**Export** in the heading lists the files, each of the tasks at the level picked
+and below it (the heading's **…** has the first three too):
 
-- **Export CSV**: a row for each task, with its interval, trade, cost, labour
+- **Tasks, one per row**: each task's interval, trade, cost, labour
   hours, tools, spares and consumables.
-- **Export needs, one per row**: a row for each trade, tool, spare and
+- **Needs, one per row**: a row for each trade, tool, spare and
   consumable each task needs, with the quantity, the unit and the part number
   in columns of their own. This is the layout a logistics database, or a
   customer's task analysis, usually asks for. *Times a year* comes from the
   task's interval; a task counted by use, or raised by an event, says so and
   has no yearly quantity.
-- **Export support equipment**: each tool once, with the tasks that use it, how
+- **Support equipment**: each tool once, with the tasks that use it, how
   many are needed at once and how many times a year it's used.
+- **Parts list**: on a product, every part with how many go into one.
+- **Everything, one workbook**: all of these in one Excel file, a sheet each, with
+  the RCM and FME(C)A worksheet. The RCM and FME(C)A tabs' **Export** has it too.
 
 ### Import the plan you have
 
@@ -231,8 +234,8 @@ spares: 2 lines": each task's labour hours times how many times a year it's
 due. Tasks raised by an event, or counted by run hours, have no yearly count,
 so they're left out and the line says how many.
 
-To take the tasks into a spreadsheet, choose **Export CSV** from the heading's
-**More actions (…)**: every task here and below, with the labour, tools,
+To take the tasks into a spreadsheet, choose **Tasks, one per row** from the
+heading's **Export**: every task here and below, with the labour, tools,
 spares and consumables named.
 
 ## Packages by operating hours

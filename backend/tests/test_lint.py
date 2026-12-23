@@ -26,6 +26,7 @@ RUFF_PATHS = ["backend", "python"]
 #: a larger one (other than mixins), get added here. A module goes on the list
 #: once it passes as it stands; code isn't bent to get it on.
 MYPY_MODULES = [
+    "backend/services/table_workbook.py",
     "backend/build_id.py",
     "backend/clock.py",
     "backend/errors.py",

@@ -1,4 +1,4 @@
-"""Excel (.xlsx) upload helpers shared by every spreadsheet import.
+"""Excel (.xlsx) helpers shared by every spreadsheet import, and one workbook of several tables out.
 
 The frontend's sheet picker calls :func:`inspect_workbook` to list sheets and
 guess the header row, then either :func:`workbook_table` (to map columns for
@@ -11,11 +11,11 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Body, Depends, File, Form, UploadFile
 from fastapi.responses import JSONResponse, Response
 
 from backend.auth import get_current_user
-from backend.services import excel, import_guard
+from backend.services import excel, import_guard, table_workbook
 from backend.errors import client_message
 
 logger = logging.getLogger(__name__)
@@ -173,6 +173,17 @@ def workbook_csv(
         media_type="text/csv; charset=utf-8",
         headers={**headers, "Content-Disposition": f'attachment; filename="{_ascii(name)}"'},
     )
+
+
+@router.post("/workbook")
+def tables_workbook(body: dict = Body(...), user: dict = Depends(get_current_user)) -> Response:
+    """Tables the page already has (``sheets``: ``[{name, rows}]``) as one workbook, a sheet each.
+    Nothing is stored."""
+    try:
+        data = table_workbook.write(body.get("sheets"))
+    except table_workbook.WorkbookError as err:
+        return JSONResponse(status_code=422, content={"detail": client_message(err)})
+    return Response(content=data, media_type=table_workbook.XLSX, headers={"Cache-Control": "no-store"})
 
 
 def _ascii(name: str) -> str:

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { needsCsv, NEED_COLUMNS, partsCsv, PART_COLUMNS, timesAYear, toolRows, toolsCsv, TOOL_COLUMNS } from "./lsaExports.js";
+import { needsCsv, NEED_COLUMNS, partsCsv, PART_COLUMNS, supportSheets, timesAYear, toolRows, toolsCsv, TOOL_COLUMNS } from "./lsaExports.js";
 import { cellText, lsaCsv, tradeText } from "./lsaTab.js";
 
 // A skid with two alike pump sets, five tasks each.
@@ -82,4 +82,16 @@ test("partsCsv: every part with how many go into one, and what the planned tasks
   assert.deepEqual(table(partsCsv(structure))[2].slice(6), ["65", "", ""]);
   const byUse = [{ name: "Swap", interval: 4000, unit: "hours", resources: { spares: [{ part_id: "p1", qty: 1 }] } }];
   assert.deepEqual(table(partsCsv(structure, byUse))[2].slice(7), ["by use", "Swap"]);
+});
+
+test("one workbook: a sheet for each file the tabs export, the parts list only where there is one", () => {
+  const modes = [["Failure mode"], ["Seal leaks"]];
+  const structure = { part: { part_number: "FT" }, rollup: [] };
+  const names = (o) => supportSheets(o).map((s) => s.name);
+  assert.deepEqual(names({ tasks: [], modes }), ["Tasks", "Needs", "Support equipment", "RCM and FMECA"]);
+  assert.deepEqual(names({ tasks: [], modes, structure }), ["Tasks", "Needs", "Support equipment", "RCM and FMECA", "Parts list"]);
+  const sheets = supportSheets({ tasks: skid, modes, structure });
+  // The same rows as the separate files.
+  assert.equal(sheets[1].rows.length, table(needsCsv(skid)).length);
+  assert.deepEqual(sheets[3].rows, modes);
 });

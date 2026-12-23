@@ -91,6 +91,18 @@ test("the heading's menu exports the tasks, what each needs one per row, and the
   expect(needs.rows).toHaveLength(1 + 2 * 4);
   const tools = await file("Export support equipment");
   expect(tools.rows.slice(1).map((r) => r.split(",").slice(0, 3))).toEqual([["Alignment kit", "1", "2"], ["Torque wrench", "1", "2"]]);
+  // The same files from Export on the heading, and all of them as one workbook.
+  const from = async (name) => {
+    await page.getByRole("button", { name: `Export Transfer skid ${tag}`, exact: true }).click();
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name }).click()]);
+    return { name: download.suggestedFilename(), data: readFileSync(await download.path()) };
+  };
+  expect((await from("Needs, one per row (CSV)")).data.toString("utf8").trim().split("\n")).toEqual(needs.rows);
+  const book = await from("Everything, one workbook (Excel)");
+  expect(book.name).toBe(`Transfer skid ${tag} Support data.xlsx`);
+  expect(book.data.subarray(0, 2).toString()).toBe("PK"); // a zip, as every .xlsx is
+  await page.getByRole("tab", { name: "RCM", exact: true }).click();
+  expect((await from("RCM worksheet (CSV)")).name).toBe(`Transfer skid ${tag} RCM.csv`);
   await expectHealthy(page, problems, { label: "Maintenance exports" });
 });
 

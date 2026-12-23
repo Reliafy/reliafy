@@ -4,9 +4,10 @@
 //   toolsCsv   the support equipment list: each tool once, with the tasks that use it and how often a year.
 //   partsCsv   the parts list a provisioning list starts from: every part with how many go into one, its
 //              price, and what the planned tasks use of it in a year.
-// The table itself, a row a task with what it needs named in one cell, is lsaTab.js's lsaCsv.
+// Each is its rows (needsRows, toolsRows, partsRows) as CSV; the rows go in one workbook too (supportSheets).
+// The table itself, a row a task with what it needs named in one cell, is lsaTab.js's lsaRows.
 import { csvNumber, toCsv } from "./csv.js";
-import { cellText, modeLine, yearlyCount } from "./lsaTab.js";
+import { cellText, lsaRows, modeLine, yearlyCount } from "./lsaTab.js";
 
 // Why a task has no yearly count, in the column that would hold it.
 export function timesAYear(t) {
@@ -35,7 +36,7 @@ function needLine(kind, x, t) {
 export const NEED_COLUMNS = ["Position", "In", "Failure mode", "Function › failure", "Task", "Kind", "Interval", "Times a year",
   "Need", "Part number", "Name", "Quantity", "Unit", "People", "Hours each", "Quantity a year", "Cost each time"];
 
-export function needsCsv(tasks) {
+export function needsRows(tasks) {
   const num = (v) => (typeof v === "number" ? csvNumber(v) : v ?? "");
   const rows = tasks.flatMap((t) => {
     const a = yearlyCount(t);
@@ -50,8 +51,9 @@ export function needsCsv(tasks) {
     // A task with nothing recorded yet keeps a row, so it isn't lost from the hand-over.
     return lines.length ? lines : [[...task, "Nothing recorded", ...Array(8).fill("")]];
   });
-  return toCsv([NEED_COLUMNS, ...rows]);
+  return [NEED_COLUMNS, ...rows];
 }
+export const needsCsv = (tasks) => toCsv(needsRows(tasks));
 
 // Each tool once, whatever its capitals: {name, qty (the most any one task needs), a year's uses, the
 // tasks with no yearly count, the tasks}.
@@ -74,11 +76,12 @@ export function toolRows(tasks) {
 
 export const TOOL_COLUMNS = ["Tool", "Needed at once", "Uses a year", "Tasks with no yearly count", "Used by", "On"];
 
-export function toolsCsv(tasks) {
-  return toCsv([TOOL_COLUMNS, ...toolRows(tasks).map((r) => [
+export function toolsRows(tasks) {
+  return [TOOL_COLUMNS, ...toolRows(tasks).map((r) => [
     r.name, csvNumber(r.qty), r.uses ? csvNumber(r.uses) : r.uncounted ? "" : 0, r.uncounted || "",
-    [...new Set(r.tasks)].join("; "), [...r.positions].join("; ")])]);
+    [...new Set(r.tasks)].join("; "), [...r.positions].join("; ")])];
 }
+export const toolsCsv = (tasks) => toCsv(toolsRows(tasks));
 
 export const PART_COLUMNS = ["Level", "Part number", "Name", "Manufacturer", "Quantity in one", "Unit", "Cost each",
   "Planned use a year in one", "Tasks that use it"];
@@ -86,7 +89,7 @@ export const PART_COLUMNS = ["Level", "Part number", "Name", "Manufacturer", "Qu
 // structure: a part's (GET /api/maintenance/parts/{id}/structure). tasks: its design's (the task table),
 // null where there's no design to read them from. Planned use is blank, never 0, then and for a part no planned
 // task uses: a 0 read as "none needed", for a pump that is replaced when it fails. "No planned task" says which.
-export function partsCsv(structure, tasks = null) {
+export function partsRows(structure, tasks = null) {
   const use = new Map();
   for (const t of tasks || []) {
     for (const x of t.resources?.spares || []) {
@@ -98,11 +101,25 @@ export function partsCsv(structure, tasks = null) {
       use.set(x.part_id, row);
     }
   }
-  return toCsv([PART_COLUMNS, ...(structure?.rollup || []).map((p) => {
+  return [PART_COLUMNS, ...(structure?.rollup || []).map((p) => {
     const u = use.get(p.id);
     // Only by use, or on an event: used, with no yearly figure to give.
     const year = !tasks ? "" : u ? (u.year || !u.uncounted ? csvNumber(u.year) : "by use") : "";
     return [p.level || "", p.part_number, p.name || "", p.manufacturer || "", csvNumber(p.total), p.unit || "each",
       p.unit_cost ?? "", year, u ? [...u.tasks].join("; ") : tasks ? "No planned task" : ""];
-  })]);
+  })];
+}
+export const partsCsv = (structure, tasks = null) => toCsv(partsRows(structure, tasks));
+
+// Everything the tabs export of a position and what's inside it, a sheet each: the tasks, what they need,
+// the support equipment, the failure modes (the RCM's columns and the FME(C)A's, as either tab's file has
+// them) and, on a product, its parts list. `modes`: the worksheet's rows (rcmImport.js worksheetRows).
+export function supportSheets({ tasks, modes, structure = null }) {
+  return [
+    { name: "Tasks", rows: lsaRows(tasks) },
+    { name: "Needs", rows: needsRows(tasks) },
+    { name: "Support equipment", rows: toolsRows(tasks) },
+    { name: "RCM and FMECA", rows: modes },
+    structure && { name: "Parts list", rows: partsRows(structure, tasks) },
+  ].filter(Boolean);
 }

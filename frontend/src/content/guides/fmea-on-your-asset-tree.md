@@ -155,8 +155,8 @@ on a Mac) brings it all back as it was, scores and all.
 
 ## Take the worksheet out
 
-**Export CSV** and **Export Excel**, in the panel's **⋯** menu, write the position's worksheet (it and
-everything inside it) one row per failure mode, with every column above.
+**Export**, in the panel's heading, writes the position's worksheet (it and
+everything inside it) as CSV or Excel, one row per failure mode, with every column above.
 **Print view** opens the same worksheet as one plain page for printing or a PDF.
 
 ## If you also have the RCM tab

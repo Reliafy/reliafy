@@ -396,7 +396,8 @@ test("the RCM tab's heading is two slim rows: the way up and the name with the â
   // both control-md square like the tree pane's Â« and 8 px apart; nothing else.
   await expect(bar.getByRole("heading", { name: `Rcm motor ${tag}` })).toBeVisible();
   await expect(bar.getByRole("navigation", { name: "Breadcrumb" })).toContainText(`Rcm pump ${tag}`);
-  await expect(bar.locator(".tt-actions > *")).toHaveCount(2);
+  await expect(bar.locator(".tt-actions > *")).toHaveCount(3);
+  await expect(bar.getByRole("button", { name: `Export Rcm motor ${tag}` })).toBeVisible();
   await expect(bar.getByRole("button", { name: "More actions" })).toBeVisible();
   await expect(bar.getByRole("button", { name: "Full screen", exact: true })).toBeVisible();
   for (const name of ["Columns", "Add function", "Pin this branch"]) await expect(bar.getByRole("button", { name, exact: true })).toHaveCount(0);

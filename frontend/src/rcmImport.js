@@ -226,13 +226,15 @@ export function positionRcmRows(worksheet) {
   return rows;
 }
 
-export function positionRcmCsv(worksheet) {
+// The rows as this account may see them (a CSV file, or a sheet of the one workbook).
+export function worksheetRows(worksheet) {
   const rows = positionRcmRows(worksheet);
-  if (!worksheet?.fmea_only) return toCsv(rows);
+  if (!worksheet?.fmea_only) return rows;
   // An account with the FME(C)A alone: without the RCM's columns, as its Excel file is.
   const kept = EXPORT_HEADER.map((h, i) => [h, i]).filter(([h]) => !RCM_HEADER.has(h)).map(([, i]) => i);
-  return toCsv(rows.map((row) => kept.map((i) => row[i])));
+  return rows.map((row) => kept.map((i) => row[i]));
 }
+export const positionRcmCsv = (worksheet) => toCsv(worksheetRows(worksheet));
 // The export's columns that are the RCM's (backend fmea_sheet.py RCM_COLUMNS).
 const RCM_HEADER = new Set(["Function notes", "Performance standard", "Standard notes", "Standard working", "Functional failure notes",
   "Caused by (below)", "Consequence", "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found", "Evidence check",
