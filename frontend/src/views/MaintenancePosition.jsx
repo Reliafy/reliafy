@@ -306,7 +306,7 @@ export default function MaintenancePosition() {
       )}
       {modal === "child" && (
         <NewPositionModal positions={positions} parentId={id} parentName={p.name} onClose={() => setModal(null)}
-                          onCreated={(c) => navigate(`/asset-register/positions/${c.id}`)} />
+                          onCreated={(c) => { setModal(null); navigate(`/asset-register/positions/${c.id}`); }} />
       )}
       </Panel>
     </div>
