@@ -712,7 +712,8 @@ document links): nothing is erased, and `maintenance list.events`
 shows what changed, with the ids to restore.
 
 Failure reports (the `failure_reports` area: `file`, `update`, `set_status`,
-`investigate`, `add_action`, `update_action`, `verify`; reads `get
+`investigate`, `add_action`, `update_action`, `verify`, and to pass one on
+`give`, `add_note`, `attach`, `detach`, `plan_check`; reads `get
 failure_report` and `list failure_reports`) record what failed at a position
 and what was done about it, from the report through investigation, corrective
 actions and verification to closure. A list is scoped to a position (and, by

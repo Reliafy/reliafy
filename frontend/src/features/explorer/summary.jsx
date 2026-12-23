@@ -9,7 +9,7 @@ import { classFields } from "../../positionClass.js";
 // The Summary tab's panel for the row picked (TreeDetail), and the phone's tabs.
 export function buildSummary(scope) {
   const {
-    navigate, location, params, root, phone, tab, modelsOn, tableOn, data, mode, title, heading, setQuery_, version, setSelected, setReportFor,
+    navigate, location, params, root, phone, tab, modelsOn, tableOn, data, mode, title, heading, setQuery_, pushQuery, version, setSelected, setReportFor,
     headingRef, setTabMenu, tabMenu, setLifeAdd, load, say, structure, whole, focus, setTab, reveal, detailKey, pick, openRedundancy, redundancyNext,
     crumbGo, above, viewOnly, designScope, kids, rowMenu, nothing, emptyDetail, treeRow, row, posRow, fullButton, headMenu,
   } = scope;
@@ -43,8 +43,9 @@ export function buildSummary(scope) {
   // the row picked once filed), and the tree read again when one opens or closes.
   const reportsApi = {
     id: params.get("report"),
-    open: (id) => setQuery_((q) => (id ? q.set("report", id) : q.delete("report"))),
-    onNew: (id, name) => setReportFor({ id, name, select: row?.key ?? id }),
+    // Opening one is a step the browser's Back goes back over, to the list.
+    open: (id) => (id ? pushQuery((q) => q.set("report", id)) : setQuery_((q) => q.delete("report"))),
+    onNew: (id, name, on) => setReportFor({ id, name, on, select: row?.key ?? id }),
     onChanged: load,
     viewOnly,
   };

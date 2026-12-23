@@ -155,7 +155,7 @@ def test_an_account_with_the_asset_tree_alone_sees_its_assets_and_open_reports(c
     out = client.get("/api/home/summary").json()
     assert out["maintenance"] is False and out["errors"] == {}
     [row] = out["sections"]["open_reports"]
-    assert row["name"] == "FR-1 · Diaphragm split" and row["position"] == "Dosing pump A"
+    assert row["name"] == "FR-1 · Diaphragm split" and row["position"] == "Dosing skid › Dosing pump A"
     assert (row["actions"], row["overdue"], row["next_due"]) == (2, 1, "2026-01-20")
     assert f"root={skid}" in row["path"] and f"sel={pump}" in row["path"] and f"report={report}" in row["path"]
     recent = out["sections"]["maintenance_recent"]

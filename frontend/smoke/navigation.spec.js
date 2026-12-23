@@ -257,6 +257,9 @@ const EMPTY = {
   datasets: { datasets: [] },
   rbds: { rbds: [] },
   strategy_analyses: { analyses: [] },
+  predictions: { predictions: [] },
+  maintainability_predictions: { predictions: [] },
+  reports: { reports: [] },
   maintenance_overview: {
     summary: { positions: 0, items: 0, tasks: 0 }, time_zone: null, today: "2026-10-16", due: [],
     open_work_orders: [], proposals: [], critical_spares: [], critical_marked: 0,

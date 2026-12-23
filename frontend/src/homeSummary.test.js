@@ -90,6 +90,14 @@ test("an account with the asset tree alone: its assets in Recent, its open failu
   const [row] = attentionRows({ reports: home.openReports });
   assert.deepEqual([row.kind, row.name, row.url, row.tone], ["Failure report", report.name, report.path, null]);
   assert.equal(row.detail, "Dosing pump A · Corrective action · 2 open actions · next due 8 Jan 2027");
+  // Who has it and who reported it, when that's known; nobody yet, while it's only reported.
+  const [given] = attentionRows({ reports: [{ ...report, with: "Robin Vale", reported_by: "Jo", reported_on: "2026-12-20" }] });
+  assert.equal(given.detail, "Dosing pump A · Corrective action · with Robin Vale · 2 open actions · next due 8 Jan 2027 · reported by Jo, 20 Dec 2026");
+  assert.match(attentionRows({ reports: [{ ...report, status: "reported", actions: 0 }] })[0].detail, /Reported · with nobody yet/);
+  // One waiting on the person reading: what they're asked first, with its own date.
+  const [mine] = attentionRows({ reports: [{ ...report, mine: true, asked: "Why does it keep failing?", overdue: 1 }] });
+  assert.ok(mine.mine);
+  assert.equal(mine.detail, "For you: Why does it keep failing? · was due 8 Jan 2027 · Dosing pump A · Corrective action");
   // An action past its date: in warning colours, above the rest.
   const late = attentionRows({ reports: [report, { ...report, id: "fr2", overdue: 1 }] });
   assert.deepEqual(late.map((r) => [r.key, r.tone]), [["report-fr2", "warning"], ["report-fr1", null]]);

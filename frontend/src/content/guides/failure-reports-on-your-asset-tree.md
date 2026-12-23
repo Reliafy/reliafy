@@ -75,6 +75,11 @@ what the RCM expected of that failure mode. Pick the failure mode from the
 position's own list, from the modes analysed on the positions above it, or
 describe a new one.
 
+Something noticed that may not be a failure (a rattle, a smell, a warm bearing)
+can be reported too: choose **Something to look at**. It takes the same path,
+but isn't counted as a failure anywhere until somebody presses **It was a
+failure** on it. If it turns out to be nothing, close it with a note.
+
 A report counts in the position's life data straight away: the item fitted
 then is counted as failed on the day the report gives, even before it's
 replaced. When it's later replaced for the same failure, that ends the same
@@ -82,6 +87,26 @@ life, so the failure is never counted twice. A rejected report doesn't
 count, and neither does one with no fault found: if the item came off for it,
 that life ends as still working (censored). A report with no item isn't in
 any item's life data. The report's facts say which item it counts against.
+
+## Pass it to the next person
+
+One person finds a failure, another looks into it, and somebody else signs it
+off. **Give to…** hands the report to the next of them: who has it, what you're
+asking and by when. In a team's workspace you pick from its members, and the
+report goes to the top of that person's **Home**, under **Waiting for you**, with
+your question; so do the actions they own. Reliafy doesn't send an email, so tell
+anyone who isn't in the workspace yourself. The report's **With** line says who
+has it now, and Home's *What changed* lists every report that changed and who
+changed it.
+
+**Notes** are dated and carry the writer's name; nobody edits anyone else's.
+Under **Analyses**, **Attach an analysis…** keeps the model, comparison or data
+behind the cause with the report: find it by name, or paste its address (a
+comparison open on your screen: copy the address from your browser). It opens
+for everyone in the workspace.
+
+A report filed on the wrong part is moved from its **⋯** menu, **Move to another
+position…**.
 
 ## Follow the loop
 
@@ -93,12 +118,18 @@ under the facts, and the card for the current stage is open.
   why, up to seven.
 - **Corrective actions** — add each action with its owner and due date. A
   number or link kept in another system (the job that carries it out, say)
-  goes in the reference box. Mark an action **Done** when it is, or **Drop** it
-  if it isn't needed after all.
-- **Verification** — say whether the action worked. Beside it Reliafy shows
-  the repeat check: whether the same position has failed again since the
-  action was done, and whether it was the same failure mode.
-- **Close** — sign off with a note. A report can't be closed until it's
+  goes in the reference box. **Done…** asks for the day the work was done (often
+  not today: repeat failures are counted from it) and what was done; **Drop it**,
+  in the action's **⋯**, is for one that isn't needed after all.
+- **Verification** — first say what will show it worked: how long it must run
+  without failing again, the day that's counted from, and when to look. Reliafy
+  shows the repeat check beside it: whether the same position has failed again
+  since, whether it was the same failure mode, and how many days it has run. Then
+  record what you found. **Too early to say** is an answer too; **Check again**
+  adds a later check and keeps the earlier one with its own name and date.
+- **Close** — a table of who did what and when, so the person signing can see
+  it's all there, then their note. It says whose name the sign-off will carry,
+  and what of it they did themselves. A report can't be closed until it's
   verified and every corrective action is done or dropped (the Close card
   lists any still open). If the verification says the fix didn't work, add
   another action and verify again, or reject the report. Rejecting a report,
@@ -109,6 +140,10 @@ under the facts, and the card for the current stage is open.
 
 A closed, rejected or no-fault-found report can be reopened at any stage; its sign-off stays in
 the history.
+
+To hand a report to somebody with no account here (an auditor, a supplier), choose
+**Print or save as PDF…** from its **⋯** menu: one document with what failed, who
+did what and when, the investigation, the actions, the checks and every change.
 
 ## Rank what fails most
 
@@ -154,4 +189,9 @@ Reports at the same position with the same failure mode are the signal that
 the way it's looked after needs another look: the failure reports show whether
 a fix is holding. Use the **Rejected** chip to find reports that turned out to be duplicates, and the
 **All** chip to see the whole history of a position before you change its
-strategy.
+strategy. Once some are closed, the line above the list says how long they took
+from report to sign-off.
+
+Under the list, **Failed, with no report** shows the failures in the history that
+nobody reported (an item removed for a failure, say). **Report it…** opens the form
+on that position and day.

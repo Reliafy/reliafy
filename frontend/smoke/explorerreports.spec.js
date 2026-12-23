@@ -70,7 +70,7 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   await expect(menu.locator(":scope > [role='menuitem']").nth(7)).toHaveText("New position inside");
   await menu.getByRole("menuitem", { name: "Add failure report…" }).click();
   const dialog = page.getByRole("dialog", { name: "New failure report" });
-  await expect(dialog).toContainText(`At Report pump ${tag}`);
+  await expect(dialog).toContainText(`› Report circulation ${tag} › Report pump ${tag}`);
   await expect(dialog).toContainText(`Report unit ${tag} · serial RU-${tag}`); // the fitted item
   await expect(dialog.getByRole("textbox", { name: /Who found it/ })).toHaveValue("Dev User");
   await expect(dialog.getByRole("button", { name: "Report it" })).toBeDisabled(); // nothing said yet
@@ -140,8 +140,14 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   const actions = detail(page).locator(".fr-actions table");
   await expect(actions).toContainText("Replace the seal and check alignment");
   await expect(actions).toContainText("WO-77");
-  await actions.getByRole("button", { name: "Done" }).click();
+  // Done asks when it was done, and what was done.
+  await actions.getByRole("button", { name: "Done…" }).click();
+  const done = page.getByRole("dialog", { name: "Mark this action done" });
+  await done.getByRole("textbox", { name: /What was done/ }).fill("Aligned to 0.04 mm");
+  await done.getByRole("button", { name: "Mark done" }).click();
+  await expect(done).toHaveCount(0);
   await expect(said(page)).toHaveText("Marked done.");
+  await expect(actions).toContainText("Done: Aligned to 0.04 mm");
   await expect(actions.locator(".td-pill")).toHaveText("Done");
 
   // Verification, with the repeat check beside it; then the close with its sign-off.
@@ -151,6 +157,9 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   await detail(page).getByRole("button", { name: "Save verification" }).click();
   await expect(said(page)).toHaveText("Verification saved.");
   await detail(page).getByRole("button", { name: /^Close$/ }).click();
+  // Before it's signed: who did what, and whose name the sign-off will carry.
+  await expect(detail(page)).toContainText(/Closing it signs it off as Dev User/);
+  await expect(detail(page)).toContainText("You also reported it, recorded the cause and did 1 action.");
   await detail(page).getByRole("textbox", { name: /Sign-off note/ }).fill("New seal fitted; dry after a week");
   await detail(page).getByRole("button", { name: "Close report" }).click();
   await expect(said(page)).toHaveText(/Closed FR-\d+\./);

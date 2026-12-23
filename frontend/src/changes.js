@@ -91,6 +91,13 @@ export function simulationDetail(s) {
   return `${runs}; ${move}${s.diagram_changed ? " (the diagram was edited too)" : ""}`;
 }
 
+// "P-302 · 3 changes by Lee Carter and Alex Reid · last: Action added: …" for a failure report.
+export function reportDetail(r) {
+  const by = r.by || [];
+  const who = by.length > 1 ? `${by.slice(0, -1).join(", ")} and ${by.at(-1)}` : by[0] || "";
+  return [r.position, `${r.changes} ${r.changes === 1 ? "change" : "changes"}${who ? ` by ${who}` : ""}`, r.last && `last: ${r.last}`].filter(Boolean).join(" · ");
+}
+
 // Every fact as one row, most important first:
 // { key, kind, tone, name, url, detail, at }. tone, a chip's colour where it
 // means something: "warning" (an alert fired), "danger" (evidence now
@@ -119,6 +126,9 @@ export function changeRows(data) {
     rows.push({ key: `sim-${s.id}`, kind: "Simulation moved", tone: null, name: s.name,
       url: s.before?.run_id ? `/systems/runs/compare?ids=${s.before.run_id},${s.run_id}` : `/systems/runs/${s.run_id}`,
       detail: simulationDetail(s), at: s.at });
+  }
+  for (const r of data.failure_reports || []) {
+    rows.push({ key: `report-${r.id}`, kind: "Failure report", tone: null, name: r.name, url: r.url, detail: reportDetail(r), at: r.at });
   }
   for (const n of data.new || []) {
     rows.push({ key: `new-${n.collection}-${n.id}`, kind: `New ${kindInText(n.type)}`, tone: null,

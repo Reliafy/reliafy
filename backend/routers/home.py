@@ -83,9 +83,10 @@ def _parts(session, ctx: AccessCtx, maintenance_on: bool, rcm=None, horizon_days
             session, ctx, maintenance_router.maintenance(ctx), rcm=rcm_read())
         # The packages and tasks this viewer changed lately, for Recent.
         parts["maintenance_recent"] = lambda: recent_work(maintenance_router.maintenance(ctx), ctx.uid)
+        parts["open_reports"] = lambda: open_reports(maintenance_router.maintenance(ctx), me=ctx.user)
     elif tree_allowed(ctx.user):
         parts["maintenance_recent"] = lambda: recent_assets(maintenance_router.tree_maintenance(ctx), ctx.uid)
-        parts["open_reports"] = lambda: open_reports(maintenance_router.tree_maintenance(ctx))
+        parts["open_reports"] = lambda: open_reports(maintenance_router.tree_maintenance(ctx), me=ctx.user)
     return parts
 
 

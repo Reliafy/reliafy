@@ -862,8 +862,9 @@ events as it always would; a batch isn't one event.
 ## Failure reports: from a failure to its closure
 
 A failure report (FRACAS: failure reporting, analysis and corrective action)
-is an event-sourced record like everything else: seven `failure_report.*`
-event types, one `FailureReport` node per report, and every change kept on
+is an event-sourced record like everything else: `failure_report.*` event
+types (the loop's in `projectors/failure_reports.py`, passing it between
+people in `projectors/report_handover.py`), one `FailureReport` node per report, and every change kept on
 the node with who and when (`history`), the way a work order keeps its notes.
 
 - `FailureReport` {number (shown as FR-n), position_id, title, description,
@@ -877,6 +878,15 @@ the node with who and when (`history`), the way a work order keeps its notes.
   rejected, history}.
 - `FailureReport REPORTED_AT Position` (the key: every read goes by the
   position), `INVOLVES Item` while the item exists, `FOUND FailureMode`.
+- What passing it on added, each with its own event type and absent on an
+  older report: `with` ({name, uid, note, due, on, at, by}: who has it now),
+  `notes`, `links` (the analyses behind it), `check` ({text, due, since}: what
+  will show the fix worked), `earlier_checks` (verifying again keeps the check
+  before it) and `to_look_at` (something noticed, counted as no failure until
+  `failure_report.confirmed`; every count asks `core/terms.py`
+  `counts_as_failure`).
+- Failures in the history that no report is about are worked out on read by
+  the ranking's own matching (`failure_ranking.unreported_failures`).
 - The repeat check (reports at the same position since the fix) is worked
   out on read, never stored. "This level and below" is one function,
   `Maintenance._report_scope`, which the list reads and the tree roll-up

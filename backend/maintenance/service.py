@@ -102,7 +102,7 @@ logger = logging.getLogger(__name__)
 from backend.maintenance.core.terms import (  # noqa: F401
     _NO_TASKS, SCHEDULED_OUTCOMES, CALENDAR_UNITS, ACTION_KINDS, FINDINGS, WORK_ORDER_TYPES, OPEN_STATUSES,
     DONE_STATUSES, END_REASONS, TASK_SOURCES, REPORT_STATUSES, OPEN_REPORT_STATUSES, REPORT_STATUS_WORDS,
-    NOT_FAILURE_STATUSES, REPORT_CONSEQUENCES, ROOT_CAUSE_CATEGORIES, VERIFICATION_RESULTS, ACTION_STATUSES,
+    NOT_FAILURE_STATUSES, counts_as_failure, REPORT_CONSEQUENCES, ROOT_CAUSE_CATEGORIES, VERIFICATION_RESULTS, ACTION_STATUSES,
     REPORT_SORTS,
 )
 from backend.maintenance.core.errors import (  # noqa: F401
@@ -232,6 +232,7 @@ from backend.maintenance.ops.documents import DocumentOps
 from backend.maintenance.ops.reading import ReadingOps
 from backend.maintenance.ops.failure_reports import FailureReportOps
 from backend.maintenance.ops.failure_report_reads import FailureReportReadOps
+from backend.maintenance.ops.report_handover import ReportHandoverOps
 
 
 # ---- the domain ------------------------------------------------------------------
@@ -240,7 +241,7 @@ from backend.maintenance.ops.failure_report_reads import FailureReportReadOps
 class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, TaskUseOps, TaskOps, PartOps,
                   StructureOps, MeasurementOps, WorkOrderOps, CorrectionOps, PackageOps, PackageVisitOps,
                   PackageProposalOps, OperatingPlanOps, TaskResourceOps, ItemClassOps, ConditionOps, ConsumableOps,
-                  LoopOps, InterfaceOps, DocumentOps, ReadingOps, FailureReportOps, FailureReportReadOps,
+                  LoopOps, InterfaceOps, DocumentOps, ReadingOps, FailureReportOps, FailureReportReadOps, ReportHandoverOps,
                   SignalOps, ProgressionOps, ProductOps, DesignApplyOps, TreeDeleteOps, RcmDeleteOps, PositionModelOps, CaptureOps,
                   AssetSearchOps, _restoration.RestorationOps, _supporting.SupportOps, _shutdowns.ShutdownOps,
                   _operations.OperationsOps, _failure_costs.FailureCostOps, _visit_costs.VisitCostOps, _package_overlap.PackageOverlapOps,

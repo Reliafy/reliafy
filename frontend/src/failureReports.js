@@ -90,7 +90,7 @@ export const RESULTS = [
   { id: "not_worked", label: "It didn't work: the failure came back" },
   { id: "unclear", label: "Too early to say" },
 ];
-export const resultLabel = (r) => ({ worked: "Worked", not_worked: "Didn't work", unclear: "Unclear" })[r] || "";
+export const resultLabel = (r) => ({ worked: "Worked", not_worked: "Didn't work", unclear: "Too early to say" })[r] || "";
 
 export const ACTION_STATUSES = { open: "Open", done: "Done", dropped: "Dropped" };
 export const MAX_WHYS = 7;
@@ -162,16 +162,18 @@ export function itemText(item) {
 
 // The repeat check, in a sentence: "No repeat failure at this position since
 // 12 Oct 2026", or "2 repeat failures since 12 Oct 2026, 1 of the same
-// failure mode". `fmt` formats a date.
+// failure mode". With actions still open it says how many, so a clean record isn't read as the
+// whole fix's doing. `fmt` formats a date.
 export function repeatSentence(check, fmt = (d) => d) {
   if (!check) return "";
   const since = check.since ? ` since ${fmt(check.since)}` : "";
   const n = check.repeats || 0;
-  if (!n) return `No repeat failure at this position${since}.`;
+  const open = check.waiting ? ` ${check.waiting} ${check.waiting === 1 ? "action is" : "actions are"} still open.` : "";
+  if (!n) return `No repeat failure at this position${since}.${open}`;
   const same = check.same_mode_repeats || 0;
   const head = `${n} repeat ${n === 1 ? "failure" : "failures"} at this position${since}`;
-  if (!same) return `${head}, none of the same failure mode.`;
-  return `${head}, ${same} of the same failure mode.`;
+  if (!same) return `${head}, none of the same failure mode.${open}`;
+  return `${head}, ${same} of the same failure mode.${open}`;
 }
 
 // Why the report can't be closed now, in words (null: it can). The server's
@@ -320,9 +322,10 @@ export function actionWhoText(action, fmt = (d) => d) {
   return parts.join(" · ");
 }
 
-// History, newest first.
+// History, newest first, in the page's words (the log says "unclear" for "Too early to say").
 export function historyRows(history) {
-  return [...(history || [])].reverse();
+  return [...(history || [])].reverse()
+    .map((h) => (h.change === "Verified: unclear" ? { ...h, change: "Checked: too early to say" } : h));
 }
 
 // A history line's time, for the page: "1 Nov 2026, 14:05" in the viewer's time zone.

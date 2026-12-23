@@ -121,20 +121,31 @@ export function attentionRows({ changes = null, tracked = [], maintenance = null
     .map(({ r }) => r);
 }
 
-// Open failure reports (GET /api/home/summary open_reports): where, how far each has got, and its open
-// actions with the next date, in warning colours once one is past it.
+// Open failure reports (GET /api/home/summary open_reports), in warning colours once one is past its
+// date. One that waits on the person reading (`mine`: given to them, or an action of theirs is open)
+// says so first, with what they're asked and by when (Home lists it on its own, first); any
+// other says who has it, how far it has got and its open actions with the next date.
 export function reportRows(reports) {
-  return (reports || []).map((r) => ({
-    key: `report-${r.id}`,
-    kind: "Failure report",
-    tone: r.overdue > 0 ? "warning" : null,
-    name: r.name,
-    url: r.path,
-    detail: [r.position, statusLabel(r.status), r.actions > 0 && plural(r.actions, "open action"),
-      r.overdue > 0 ? `${r.overdue} past ${r.overdue === 1 ? "its date" : "their dates"}`
-        : r.next_due && `next due ${dayText(r.next_due)}`].filter(Boolean).join(" · "),
-    at: null,
-  }));
+  return (reports || []).map((r) => {
+    const late = r.overdue > 0;
+    const due = r.next_due && `${late ? "was due" : "due"} ${dayText(r.next_due)}`;
+    const detail = r.mine
+      ? [r.asked ? `For you: ${r.asked}` : "With you", due, r.position, statusLabel(r.status)]
+      : [r.position, r.to_look_at ? "Something to look at" : statusLabel(r.status), r.with ? `with ${r.with}` : r.status === "reported" && "with nobody yet",
+        r.actions > 0 && plural(r.actions, "open action"),
+        late ? `${r.overdue} past ${r.overdue === 1 ? "its date" : "their dates"}` : r.next_due && `next due ${dayText(r.next_due)}`,
+        r.reported_by && `reported by ${r.reported_by}${r.reported_on ? `, ${dayText(r.reported_on)}` : ""}`];
+    return {
+      key: `report-${r.id}`,
+      kind: "Failure report",
+      tone: late ? "warning" : null,
+      mine: !!r.mine,
+      name: r.name,
+      url: r.path,
+      detail: detail.filter(Boolean).join(" · "),
+      at: null,
+    };
+  });
 }
 
 // Whether everything "Needs attention" reads has answered, so "nothing" is

@@ -1,0 +1,299 @@
+"""A failure report passed between people: who has it, dated notes, attached analyses, the check that will show the
+fix worked, something to look at that isn't a failure, and a report moved to the right position."""
+from datetime import date, timedelta
+
+import pytest
+
+from backend.maintenance.core.errors import Invalid, LimitReached, NotFound
+from backend.maintenance.failure_ranking import unreported_failures
+from backend.maintenance.ops.report_handover import same_person
+from backend.maintenance.recent_work import open_reports
+from backend.tests.test_maintenance_failure_reports import UID, _file, _plant, api, m  # noqa: F401 - fixtures
+
+ROBIN = {"uid": "u-robin", "name": "Robin Vale", "email": "robin@example.org"}
+
+
+def _rebuilt(m):  # noqa: F811
+    before = m.s.snapshot()
+    m.s.rebuild()
+    assert m.s.snapshot() == before
+
+
+def test_a_report_is_given_to_a_person_and_they_see_it(m):  # noqa: F811
+    ids = _plant(m)
+    rid = _file(m, ids["pump"], by="Jo")["id"]
+    r = m.give_failure_report(rid, "Robin Vale", "Why does it keep losing its seal?", "2030-01-22", to_uid="u-robin", by="Alex")
+    assert {k: r["with"][k] for k in ("name", "uid", "note", "due", "by")} == {
+        "name": "Robin Vale", "uid": "u-robin", "note": "Why does it keep losing its seal?", "due": "2030-01-22", "by": "Alex"}
+    assert r["history"][-1]["change"] == "Given to Robin Vale, by 2030-01-22: Why does it keep losing its seal?"
+    # The same again changes nothing; the next person replaces the last.
+    assert len(m.give_failure_report(rid, "Robin Vale", "Why does it keep losing its seal?", "2030-01-22")["history"]) == len(r["history"])
+    (row,) = open_reports(m, me=ROBIN)
+    assert row["mine"] and row["asked"] == "Why does it keep losing its seal?" and row["next_due"] == "2030-01-22"
+    assert (row["with"], row["reported_by"]) == ("Robin Vale", "Jo")
+    m.give_failure_report(rid, "Lee Carter", "Sign it off", by="Robin Vale")
+    (row,) = open_reports(m, me=ROBIN)
+    assert not row["mine"] and row["with"] == "Lee Carter"
+    assert m.give_failure_report(rid, "")["with"] is None
+    with pytest.raises(Invalid, match="Say who it's for"):
+        m.give_failure_report(rid, "", "please look")
+    _rebuilt(m)
+
+
+def test_your_open_actions_are_yours_on_home_and_come_first(m):  # noqa: F811
+    ids = _plant(m)
+    mine = _file(m, ids["pump"], "Seal leaking", occurred_on="2026-01-01")["id"]
+    _file(m, ids["fan"], "Belt snapped")
+    m.add_corrective_action(mine, "Fit the cut-out", owner="robin  vale", due="2026-02-05")
+    m.add_corrective_action(mine, "Rewrite the procedure", owner="Alex Reid", due="2026-01-20")
+    rows = open_reports(m, me=ROBIN)
+    # Newest first otherwise; the older one is Robin's, so it leads, with their own action and its own date.
+    assert [r["mine"] for r in rows] == [True, False]
+    assert rows[0]["asked"] == "Fit the cut-out" and rows[0]["next_due"] == "2026-02-05" and rows[0]["overdue"] == 1
+    # Nobody named: every action's dates, as before.
+    assert open_reports(m)[1]["next_due"] == "2026-01-20" and open_reports(m)[1]["overdue"] == 2
+
+
+@pytest.mark.parametrize("name, uid, same", [
+    ("Robin Vale", None, True), ("ROBIN@example.org", None, True), ("Robin", None, False), ("", None, False),
+    ("Somebody else", "u-robin", True), ("Robin Vale", "u-other", False)])
+def test_who_a_name_is(name, uid, same):
+    assert same_person(name, ROBIN, uid) is same
+
+
+def test_notes_keep_who_and_when_even_on_a_closed_report(m):  # noqa: F811
+    ids = _plant(m)
+    rid = _file(m, ids["pump"], "Seal leaking", description="Floor wet.")["id"]
+    m.note_failure_report(rid, "Tank was empty, seal housing hot.", by="Jo")
+    m.set_failure_report_status(rid, "rejected", note="A test")
+    r = m.note_failure_report(rid, "Kept the old seal.", by="Robin")
+    assert [(n["by"], n["text"], n["on"]) for n in r["notes"]] == [
+        ("Jo", "Tank was empty, seal housing hot.", m.today()), ("Robin", "Kept the old seal.", m.today())]
+    assert r["description"] == "Floor wet."
+    with pytest.raises(Invalid, match="required"):
+        m.note_failure_report(rid, "  ")
+    _rebuilt(m)
+
+
+def test_an_analysis_is_attached_and_taken_off(m, monkeypatch):  # noqa: F811
+    ids = _plant(m)
+    rid = _file(m, ids["pump"])["id"]
+    url = "/data/abc?compare=cleaned&run=1"
+    r = m.attach_to_failure_report(rid, url, "Seals by cleaning", "comparison", by="Robin")
+    (link,) = r["links"]
+    assert (link["title"], link["url"], link["kind"], link["by"]) == ("Seals by cleaning", url, "comparison", "Robin")
+    assert r["history"][-1]["change"] == "Attached: Seals by cleaning"
+    for bad, why in ((url, "already"), ("javascript:alert(1)", "address"), ("//evil.example", "address"), ("", "required")):
+        with pytest.raises(Invalid, match=why):
+            m.attach_to_failure_report(rid, bad)
+    assert m.attach_to_failure_report(rid, "https://example.org/a")["links"][1]["title"] == "https://example.org/a"
+    monkeypatch.setattr("backend.maintenance.core.limits.MAX_LINKS_PER_REPORT", 2)
+    with pytest.raises(LimitReached):
+        m.attach_to_failure_report(rid, "/models/1")
+    assert len(m.detach_from_failure_report(rid, link["id"])["links"]) == 1
+    with pytest.raises(NotFound):
+        m.detach_from_failure_report(rid, "nope")
+    _rebuilt(m)
+
+
+def test_the_check_says_what_will_show_it_worked_and_the_repeats_count_from_it(m):  # noqa: F811
+    ids = _plant(m)
+    rid = _file(m, ids["pump"], occurred_on="2026-01-18")["id"]
+    a = m.add_corrective_action(rid, "Find out why")["actions"][0]["id"]
+    m.add_corrective_action(rid, "Fit the cut-out")
+    m.update_corrective_action(rid, a, status="done", done_on="2026-01-20")
+    r = m.failure_report(rid)
+    # One of two done: the count starts at the last one done, and says another is still open.
+    assert (r["repeat_check"]["since"], r["repeat_check"]["waiting"]) == ("2026-01-20", 1)
+    r = m.plan_report_check(rid, "3,500 hours on line 2 without a leak", due="2026-08-06", since="2026-02-12", by="Robin")
+    assert (r["check"]["due"], r["check"]["since"], r["check"]["by"]) == ("2026-08-06", "2026-02-12", "Robin")
+    _file(m, ids["pump"], "Leaking again", occurred_on="2026-02-01")  # before the fix was all in
+    assert m.failure_report(rid)["repeat_check"]["repeats"] == 0
+    _file(m, ids["pump"], "Leaking again", occurred_on="2026-03-01")
+    assert m.failure_report(rid)["repeat_check"] | {"latest": None} == {
+        "since": "2026-02-12", "repeats": 1, "waiting": 1, "same_mode_repeats": 0, "latest": None}
+    with pytest.raises(Invalid, match="before the day it counts from"):
+        m.plan_report_check(rid, "x", due="2026-01-01", since="2026-02-01")
+    assert m.plan_report_check(rid, due="2026-09-01")["check"]["due"] == "2026-09-01"  # only a day to look again
+    assert m.plan_report_check(rid, "")["check"] is None
+    _rebuilt(m)
+
+
+def test_checking_again_keeps_the_earlier_check(m):  # noqa: F811
+    ids = _plant(m)
+    rid = _file(m, ids["pump"], occurred_on="2026-01-18")["id"]
+    one = m.verify_failure_report(rid, "unclear", "Too soon: look again in August", "2026-01-20", by="Robin")
+    assert one["earlier_checks"] == []
+    two = m.verify_failure_report(rid, "worked", "3,600 hours", "2026-08-09", by="Lee")
+    assert (two["verification"]["by"], two["verification"]["result"]) == ("Lee", "worked")
+    assert [(c["by"], c["verified_on"], c["notes"]) for c in two["earlier_checks"]] == [
+        ("Robin", "2026-01-20", "Too soon: look again in August")]
+    _rebuilt(m)
+
+
+def test_how_long_reports_take_to_close(m):  # noqa: F811
+    ids = _plant(m)
+    for occurred, closed in (("2026-01-01", True), ("2026-02-01", True), ("2026-03-01", False)):
+        rid = _file(m, ids["pump"], occurred_on=occurred)["id"]
+        if closed:
+            m.verify_failure_report(rid, "worked")
+            m.set_failure_report_status(rid, "closed")
+    got = m.failure_reports(status="all")["closing"]
+    assert got["closed"] == 2 and got["median_days"] == 0 and got["longest_days"] == 0  # filed and closed today
+    assert m.failure_reports(since="2026-02-15")["closing"] == {"closed": 0, "median_days": None, "longest_days": None}
+
+
+def test_what_changed_says_whose_reports_moved_on(api):  # noqa: F811
+    M = "/api/maintenance"
+    top = api.post(f"{M}/positions", json={"name": "Pump"}).json()["id"]
+    r = api.post(f"{M}/failure-reports", json={"position_id": top, "title": "Seal leaking"}).json()
+    api.post(f"{M}/failure-reports/{r['id']}/notes", json={"text": "Tank was empty", "by": "Jo"})
+    got = api.get("/api/changes").json()
+    (row,) = got["failure_reports"]
+    assert row["name"] == "FR-1 · Seal leaking" and row["changes"] == 2 and row["last"] == "Note: Tank was empty"
+    assert row["by"] == ["Frances", "Jo (recorded by Frances)"] and row["url"].endswith(f"report={r['id']}")
+    assert "1 failure report changed" in got["sentence"] and got["counts"]["failure_reports"] == 1
+
+
+def test_an_action_done_says_what_was_done_and_how_it_was_checked(m):  # noqa: F811
+    ids = _plant(m)
+    rid = _file(m, ids["pump"])["id"]
+    aid = m.add_corrective_action(rid, "Fit the cut-out")["actions"][0]["id"]
+    r = m.update_corrective_action(rid, aid, status="done", done_note="Stopped in 4 s, three times out of three.")
+    assert r["actions"][0]["done_note"] == "Stopped in 4 s, three times out of three."
+    assert r["history"][-1]["change"] == "Action done: Fit the cut-out (Stopped in 4 s, three times out of three.)"
+    # Never said, and nothing sent: no empty field appears.
+    bid = m.add_corrective_action(rid, "Tell nights")["actions"][1]["id"]
+    assert "done_note" not in m.update_corrective_action(rid, bid, status="done", done_note="")["actions"][1]
+    _rebuilt(m)
+
+
+def test_something_to_look_at_ends_no_life_until_its_confirmed(m):  # noqa: F811
+    ids = _plant(m)
+    r = _file(m, ids["pump"], "Rattle from the guard", occurred_on="2026-01-18", to_look_at=True, by="Jo")
+    assert r["to_look_at"] and not r["life_data"]["counts"] and "to look at" in r["life_data"]["why"]
+    assert r["history"][0]["change"] == "Reported as something to look at"
+    assert [x["c"] for x in m.life_data(ids["pump"])] == [1]
+    # Dealt with: what was found closes it, with no verification to invent.
+    with pytest.raises(Invalid, match="what was found"):
+        m.set_failure_report_status(r["id"], "closed")
+    assert m.set_failure_report_status(r["id"], "closed", note="One loose bolt, tightened.")["status"] == "closed"
+    assert [x["c"] for x in m.life_data(ids["pump"])] == [1]
+    # Another turns out to be a failure: it counts from then, on the day it occurred.
+    b = _file(m, ids["pump"], "Rattle again", occurred_on="2026-02-01", to_look_at=True)
+    b = m.confirm_failure_report(b["id"], by="Alex")
+    assert b["life_data"]["counts"] and b["life_data"]["on"] == "2026-02-01" and not b["to_look_at"]
+    assert [x["c"] for x in m.life_data(ids["pump"])] == [0]
+    assert b["can"]["reasons"]  # a failure needs its verification again
+    _rebuilt(m)
+
+
+def test_a_report_moves_to_the_position_its_really_about(m):  # noqa: F811
+    ids = _plant(m)
+    r = _file(m, ids["area"], "Floor wet", failure_mode_text="Leaks")
+    assert r["item"] is None
+    moved = m.move_failure_report(r["id"], ids["pump"], by="Alex")
+    assert moved["position"]["id"] == ids["pump"] and moved["item"]["id"] == ids["item"]
+    assert moved["failure_mode"]["text"] == "Leaks"  # analysed one level up: still nameable from here
+    assert moved["history"][-1]["change"] == "Moved from Area to Pump"
+    assert [x["c"] for x in m.life_data(ids["pump"])] == [0]
+    assert not m.failure_reports(position_id=ids["fan"])["reports"]
+    # Somewhere the mode isn't: it's cleared rather than left pointing at another part's.
+    away = m.move_failure_report(r["id"], ids["fan"])
+    assert away["failure_mode"] is None and away["item"] is None
+    _rebuilt(m)
+
+
+def test_a_duplicate_names_the_other_and_the_other_names_it(m):  # noqa: F811
+    ids = _plant(m)
+    a = _file(m, ids["pump"], "Leaking at the seal")["id"]
+    b = _file(m, ids["area"], "Wet floor", found_by="Sam")["id"]
+    m.set_failure_report_status(b, "rejected", note="Same leak", duplicate_of=a)
+    assert m.failure_report(b)["rejected"]["duplicate_report"]["label"] == "FR-1"
+    (dup,) = m.failure_report(a)["duplicates"]
+    assert (dup["label"], dup["title"], dup["found_by"]) == ("FR-2", "Wet floor", "Sam")
+
+
+def test_what_went_in_since_and_the_failures_nobody_reported(m):  # noqa: F811
+    ids = _plant(m)
+    r = _file(m, ids["pump"], occurred_on="2026-01-18")
+    assert r["fitted_since"] is None and unreported_failures(m, ids["pump"]) == {"total": 0, "failures": []}
+    m.replace(ids["pump"], new_item={"name": "Pump unit 8", "serial": "MU-8"}, on="2026-01-18", reason="failure")
+    since = m.failure_report(r["id"])["fitted_since"]
+    assert (since["item"]["serial"], since["from"]) == ("MU-8", "2026-01-18")
+    m.replace(ids["pump"], new_item={"name": "Pump unit 9", "serial": "MU-9"}, on="2026-03-01", reason="failure",
+              failure_mode_text="Leaks")
+    # Asked at the area above it: the one nobody reported, not the one FR-1 is about.
+    got = unreported_failures(m, ids["area"])
+    assert got["total"] == 1
+    (x,) = got["failures"]
+    assert (x["on"], x["item"], x["serial"], x["failure_mode"]) == ("2026-03-01", "Pump unit 8", "MU-8", "Leaks")
+    assert x["position"]["id"] == ids["pump"] and [a["id"] for a in x["position"]["path"]] == [ids["plant"], ids["area"]]
+    assert unreported_failures(m, ids["area"], until="2026-02-28")["total"] == 0
+    # Reported: it's off the list.
+    _file(m, ids["pump"], "Leaking again", occurred_on="2026-03-01")
+    assert unreported_failures(m, ids["area"])["total"] == 0
+
+
+def test_something_to_look_at_goes_out_and_comes_back_in_a_sheet_as_no_failure(m):  # noqa: F811
+    from backend.maintenance import report_import
+
+    ids = _plant(m)
+    r = _file(m, ids["pump"], "Rattle", to_look_at=True)
+    (row,) = report_import.export_rows(m, [r["id"]])
+    assert row["to_look_at"] == "yes"
+    fan = {**row, "id": "", "position": "Plant > Other area > Fan", "item_serial": ""}
+    with pytest.raises(Invalid, match="to_look_at"):
+        report_import.run(m, [{**fan, "to_look_at": "perhaps"}], dry_run=True)
+    (got,) = report_import.run(m, [fan], dry_run=False)["imported"]
+    back = m.failure_report(got["id"])
+    assert back["to_look_at"] is True
+    before = m.s.snapshot()
+    m.s.rebuild()
+    assert m.s.snapshot() == before
+
+
+def test_the_routes(api):  # noqa: F811
+    M = "/api/maintenance"
+    top = api.post(f"{M}/positions", json={"name": "Pump"}).json()["id"]
+    r = api.post(f"{M}/failure-reports", json={"position_id": top, "title": "Rattle", "to_look_at": True}).json()
+    assert r["to_look_at"]
+    at = f"{M}/failure-reports/{r['id']}"
+    assert not api.post(f"{at}/confirm").json()["to_look_at"]
+    due = (date.today() + timedelta(days=5)).isoformat()
+    assert api.put(f"{at}/with", json={"to": "Alex Reid", "note": "Look at it", "due": due}).json()["with"]["name"] == "Alex Reid"
+    assert api.post(f"{at}/notes", json={"text": "Seen again"}).json()["notes"][0]["text"] == "Seen again"
+    # A record's page is named by the record; one that isn't in this workspace is refused: nobody here could open it.
+    from backend import db
+
+    db._db.datasets.insert_one({"_id": "d1", "name": "Milk pump seals", "owner_id": UID})
+    db._db.datasets.insert_one({"_id": "d2", "name": "Private", "owner_id": "someone-else"})
+    link = api.post(f"{at}/links", json={"url": "/data/d1?compare=cleaned&run=1"}).json()["links"][0]
+    assert (link["title"], link["kind"]) == ("Milk pump seals: compared by cleaned", "comparison")
+    refused = api.post(f"{at}/links", json={"url": "/data/d2"})
+    assert refused.status_code == 422 and "isn't in this workspace" in refused.json()["detail"] and "Private" not in refused.text
+    tool = api.post(f"{at}/links", json={"url": "/strategy/optimal-replacement?eta=100", "title": "Seals"}).json()["links"][1]
+    assert (tool["title"], tool["kind"]) == ("Seals", "link")
+    api.delete(f"{at}/links/{tool['id']}")
+    assert api.delete(f"{at}/links/{link['id']}").json()["links"] == []
+    assert api.put(f"{at}/check", json={"text": "A month without one", "due": due}).json()["check"]["due"] == due
+    fan = api.post(f"{M}/positions", json={"name": "Fan"}).json()["id"]
+    assert api.post(f"{at}/move", json={"position_id": fan}).json()["position"]["id"] == fan
+    assert api.put(f"{at}/with", json={"to": "", "note": "x"}).status_code == 422
+
+
+def test_a_team_member_is_found_by_name_or_email(api):  # noqa: F811
+    """Picked or typed, a report given to a member is theirs by who they are, not by how the name reads."""
+    from backend import db
+    from backend.services.access import AccessCtx
+    from backend.services.report_handover import person
+
+    db._db.teams.insert_one({"_id": "t1", "name": "Dairy", "owner_uid": UID, "members": [
+        {"uid": UID, "name": "Frances", "email": "fr@example.org", "role": "owner"},
+        {"uid": "u-robin", "name": "Robin Vale", "email": "robin@example.org", "role": "member"}]})
+    ctx = AccessCtx(user={"uid": UID, "name": "Frances"}, uid=UID, workspace="t1", write_owner="team:t1",
+                    read_owners=["team:t1"], list_owners=["team:t1"])
+    for typed in (("Robin Vale", None), ("ROBIN@example.org", None), ("anything", "u-robin")):
+        assert person(db._db, ctx, *typed) == ("Robin Vale", "u-robin")
+    assert person(db._db, ctx, "Seal supplier") == ("Seal supplier", None)
+    assert person(db._db, ctx, "") == ("", None)

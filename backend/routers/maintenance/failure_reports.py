@@ -34,6 +34,15 @@ def list_failure_reports(position_id: str | None = None, below: str = "1", locat
                 offset=offset)
 
 
+@router.get("/failure-reports/unreported")
+def unreported_failures(position_id: str, since: str | None = None, until: str | None = None, limit: int = 20,
+                        m: Maintenance = Depends(tree_maintenance)) -> JSONResponse:
+    """The failures recorded at a position and inside it that no report was filed for, newest first."""
+    from backend.maintenance import failure_ranking as fr
+
+    return _run(fr.unreported_failures, m, position_id, since or None, until or None, limit)
+
+
 @router.get("/failure-ranking")
 def failure_ranking(position_id: str, group_by: str = "position", rank_by: str = "failures",
                     window: str | None = None, since: str | None = None, until: str | None = None,
@@ -50,10 +59,12 @@ def failure_ranking(position_id: str, group_by: str = "position", rank_by: str =
 def file_failure_report(body: dict = Body(...), ctx: AccessCtx = Depends(get_access),
                         m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """A failure report at a position: title (what happened), description, occurred_on (default today),
-    found_by, consequence, failure_mode_id or failure_mode_text, item_id (default: the item fitted there that day)."""
+    found_by, consequence, failure_mode_id or failure_mode_text, item_id (default: the item fitted there that day);
+    to_look_at true: something noticed that may not be a failure, counted as none until it's confirmed."""
     return _run(m.file_failure_report, body.get("position_id"), body.get("title"), body.get("description", ""),
                 body.get("occurred_on"), body.get("found_by", ""), body.get("consequence"),
-                body.get("failure_mode_id"), body.get("failure_mode_text"), body.get("item_id"), by=_who(ctx, body))
+                body.get("failure_mode_id"), body.get("failure_mode_text"), body.get("item_id"), by=_who(ctx, body),
+                to_look_at=body.get("to_look_at") is True)
 
 
 @router.get("/failure-reports/{report_id}")

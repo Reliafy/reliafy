@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getDesignRollup, getMaintenanceTree, listFailureReports } from "../api.js";
+import { getDesignRollup, getMaintenanceTree, listFailureReports, listUnreportedFailures } from "../api.js";
 import {
   ALL_STATUSES, CONSEQUENCES, DEFAULT_FILTERS, DESIGN_FILTERS, SORTS, STATUS_CHIPS, builtItemChoices, builtItemPlace, consequenceShort,
-  countsSentence, filtering, levelText, positionsInScope, positionsWithin, queryParams, scopeOf, statusLabel,
+  countsSentence, filtering, isOpen, levelText, positionsInScope, positionsWithin, queryParams, scopeOf, statusLabel,
 } from "../failureReports.js";
+import { closingText, positionPath, shortPath } from "../reportHandover.js";
 import { isDesignRow } from "../explorerTabs.js";
 import { PRODUCTS_GUIDE } from "../products.js";
 import FailureReportDetail from "./FailureReportDetail.jsx";
+import Panel from "./Panel.jsx";
 import FailureRanking from "./FailureRanking.jsx";
 import { VIEWS, viewAsked } from "../failureRanking.js";
 import { choiceAsk } from "../urlAsks.js";
@@ -35,7 +37,7 @@ import { InlineError } from "./ui/Callout.jsx";
 // the position picked (a location or an item: which position, first).
 //
 // `reports` is the page's: {id (the report open), open(id | null), onNew
-// (positionId, name), onChanged (the tree read again), viewOnly}.
+// (positionId, name, on), onChanged (the tree read again), viewOnly}.
 //
 // On a product's page (a design's position, the product's own row included) the
 // list is the reports raised on the items built from the product, at the position
@@ -107,7 +109,7 @@ function Row({ r, scopeKind, onOpen }) {
   const level = levelText(r.level);
   const where = level || (scopeKind === "pos" ? "" : r.position?.name || "");
   const unit = r.unit && (r.unit.serial ? `Serial ${r.unit.serial}` : "(no serial)");
-  const sub = [unit, where, r.item?.name, r.failure_mode?.text].filter(Boolean).join(" · ");
+  const sub = [unit, where, r.item?.name, r.failure_mode?.text, r.with && isOpen(r.status) && `with ${r.with.name}`].filter(Boolean).join(" · ");
   return (
     <li>
       <button type="button" className="plain fr-row" onClick={() => onOpen(r.id)}>
@@ -117,11 +119,37 @@ function Row({ r, scopeKind, onOpen }) {
         <span className="fr-when text-muted sm">{fmtDate(r.occurred_on)}</span>
         <span className="fr-pills">
           {r.consequence && <span className={`td-pill cons-${r.consequence}`}>{consequenceShort(r.consequence)}</span>}
-          <span className={`td-pill st-${r.status}`}>{statusLabel(r.status)}</span>
+          {r.to_look_at && <span className="td-pill">To look at</span>}
+          <span className={`td-pill st-${r.status}`}>{r.duplicate_of ? `The same as ${r.duplicate_of.label}` : statusLabel(r.status)}</span>
           {r.open_actions > 0 && <span className="text-muted sm fr-open-actions">{r.open_actions} open {r.open_actions === 1 ? "action" : "actions"}</span>}
         </span>
       </button>
     </li>
+  );
+}
+
+// Failures in the history here that nobody filed a report for (a part removed for a failure, a
+// repair that found one): a reader of the list would otherwise take them for never having happened.
+// "Report it…" opens the form on that position and day.
+function Unreported({ data, rootId, onReport }) {
+  if (data?.error) return <InlineError>Couldn't check for failures with no report: {data.error}</InlineError>;
+  if (!data?.total) return null;
+  const left = data.total - data.failures.length;
+  return (
+    <Panel.Section title="Failed, with no report" count={data.total} fold={false}>
+      <ul className="fr-links">
+        {data.failures.map((x, i) => (
+          <li key={i} className="cluster flex-nowrap items-baseline justify-between gap-3">
+            <div className="fr-ref">
+              {[x.position.id !== rootId && shortPath(x.position), x.failure_mode || "Failure mode not said"].filter(Boolean).join(" · ")}
+              <div className="text-muted sm">{[fmtDate(x.on), x.item && (x.serial ? `${x.item}, serial ${x.serial}` : x.item), x.how].filter(Boolean).join(" · ")}</div>
+            </div>
+            {onReport && <button type="button" className="link quiet sm" onClick={() => onReport(x)}>Report it…</button>}
+          </li>
+        ))}
+      </ul>
+      {left > 0 && <p className="text-muted sm m-0">And {formatCount(left)} earlier.</p>}
+    </Panel.Section>
   );
 }
 
@@ -201,6 +229,17 @@ export default function FailureReportsPanel({ row, display, today, version, repo
       });
   }, [filters, scope?.position_id, scope?.location_id, scope?.item_id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { fetchList(0); }, [fetchList, version]);
+  // Between the same dates as the list.
+  const [unreported, setUnreported] = useState(null);
+  const around = !design && row?.type === "pos" ? row.key : null;
+  useEffect(() => {
+    setUnreported(null);
+    if (!around) return undefined;
+    let live = true;
+    listUnreportedFailures(around, { since: filters.since, until: filters.until })
+      .then((d) => live && setUnreported(d)).catch((e) => live && setUnreported({ error: e.message }));
+    return () => { live = false; };
+  }, [around, filters.since, filters.until, version]);
 
   const set = (k, v) => setFilters((f) => ({ ...f, [k]: v }));
   const positions = useMemo(() => positionsInScope(display, row), [display, row]);
@@ -319,7 +358,7 @@ export default function FailureReportsPanel({ row, display, today, version, repo
     <div className="fr-panel stack">
       {switcher && <div className="cluster justify-between">{switcher}</div>}
       <div className="cluster justify-between">
-        <p className="fr-counts text-muted sm">{data ? countsSentence(counts, data.scope, { kind: row.type }) : " "}</p>
+        <p className="fr-counts text-muted sm">{data ? [countsSentence(counts, data.scope, { kind: row.type }), closingText(data.closing)].filter(Boolean).join(" · ") : " "}</p>
         {designAdd}
       </div>
       {!none && (
@@ -358,6 +397,7 @@ export default function FailureReportsPanel({ row, display, today, version, repo
       </div>
       )}
       {body}
+      {!error && <Unreported data={unreported} rootId={row.key} onReport={reports.viewOnly ? null : (x) => reports.onNew(x.position.id, positionPath(x.position), x.on)} />}
       {picking && design && (
         <PickItemModal items={built || []} onClose={() => setPicking(false)}
                        onPick={(it) => { setPicking(false); fileOn(it); }} />

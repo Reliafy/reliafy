@@ -146,7 +146,7 @@ def test_the_item_snapshot_survives_a_later_fitment_change(m):
     new_item = m.position(ids["pump"])["fitted"]["item"]["id"]
     changed = m.update_failure_report(r["id"], item_id=new_item)
     assert changed["item"]["serial"] == "MU-8" and changed["item"]["part"] is None
-    assert changed["history"][-1]["change"] == "Changed the item"
+    assert changed["history"][-1]["change"] == "Changed the item: Pump unit 7 → Pump unit 8"
     assert [i["id"] for i in m.s.out(ORG, r["id"], "INVOLVES")] == [new_item]
     cleared = m.update_failure_report(r["id"], item_id=None)
     assert cleared["item"] is None and m.s.out(ORG, r["id"], "INVOLVES") == []
@@ -160,7 +160,8 @@ def test_updating_a_reports_own_fields(m):
     assert (out["title"], out["consequence"], out["occurred_on"], out["found_by"]) == (
         "Seal leaking badly", "safety", "2026-10-01", "Ana")
     assert out["history"][-1] == {"at": out["history"][-1]["at"], "by": "Ana",
-                                  "change": "Changed what happened, the details, when, who found it, the consequence"}
+                                  "change": f"Changed what happened: Seal leaking → Seal leaking badly; when: {m.today()} → 2026-10-01; "
+                                            "who found it: not said → Ana; the consequence: not said → safety; the details"}
     # The mode in other words: a new ad-hoc mode; '' clears it; the same value again changes nothing.
     other = m.update_failure_report(r["id"], failure_mode_text="Impeller cracked")
     assert other["failure_mode"]["text"] == "Impeller cracked" and len(other["history"]) == 3
@@ -271,7 +272,8 @@ def test_filters_sort_pagination_and_counts(m):
             m.failure_reports(position_id=root, **bad)
     brief = every["reports"][0]
     assert set(brief) == {"id", "number", "label", "title", "status", "consequence", "occurred_on", "found_by",
-                          "position", "level", "failure_mode", "item", "part", "open_actions", "last_change"}
+                          "position", "level", "failure_mode", "item", "part", "open_actions", "last_change",
+                          "to_look_at", "filed_on", "with", "duplicate_of"}
     assert brief["last_change"]["change"] == "Investigating" and brief["failure_mode"] == {
         "id": b["failure_mode"]["id"], "text": "Bearing worn"}
 
@@ -323,7 +325,8 @@ def test_every_status_rule(m):
     with pytest.raises(Invalid, match="goes with status rejected"):
         m.set_failure_report_status(rid, "investigating", duplicate_of=other)
     rejected = m.set_failure_report_status(rid, "rejected", note="Same as FR-2", duplicate_of=other)
-    assert rejected["rejected"] == {"on": m.today(), "by": "tester", "note": "Same as FR-2", "duplicate_of": other}
+    assert rejected["rejected"] == {"on": m.today(), "by": "tester", "note": "Same as FR-2", "duplicate_of": other,
+                                    "duplicate_report": m._report_ref(other)}
     with pytest.raises(Invalid, match="only move"):
         m.set_failure_report_status(rid, "closed")
     back = m.set_failure_report_status(rid, "reported")
@@ -391,7 +394,7 @@ def test_verification_and_the_repeat_check(m):
     ids = _plant(m)
     r = _file(m, ids["pump"], "Seal leaking", occurred_on="2026-10-01", failure_mode_text="Seal worn")
     rid, mode = r["id"], r["failure_mode"]["id"]
-    assert r["repeat_check"] == {"since": "2026-10-01", "repeats": 0, "same_mode_repeats": 0, "latest": None}
+    assert r["repeat_check"] == {"since": "2026-10-01", "repeats": 0, "waiting": 0, "same_mode_repeats": 0, "latest": None}
     with pytest.raises(Invalid, match="result is one of"):
         m.verify_failure_report(rid, "yes")
     with pytest.raises(Invalid, match="future"):
@@ -412,7 +415,7 @@ def test_verification_and_the_repeat_check(m):
     rejected = _file(m, ids["pump"], "Not a failure", occurred_on="2026-10-15", failure_mode_id=mode)["id"]
     m.set_failure_report_status(rejected, "rejected", note="Planned stop")
     _file(m, ids["fan"], "Belt snapped", occurred_on="2026-10-20")
-    assert m.failure_report(rid)["repeat_check"] == {"since": "2026-10-04", "repeats": 2, "same_mode_repeats": 1,
+    assert m.failure_report(rid)["repeat_check"] == {"since": "2026-10-04", "repeats": 2, "waiting": 0, "same_mode_repeats": 1,
                                                      "latest": "2026-10-12"}
 
 
@@ -427,7 +430,7 @@ def test_history_names_who_and_when_for_every_change(m):
     m.verify_failure_report(rid, "worked", by="Sam")
     r = m.set_failure_report_status(rid, "closed", by="Ana")
     assert [(h["by"], h["change"]) for h in r["history"]] == [
-        ("Sam", "Reported"), ("Ana", "Changed the consequence"), ("Ana", "Investigating: Looking"),
+        ("Sam", "Reported"), ("Ana", "Changed the consequence: not said → safety"), ("Ana", "Investigating: Looking"),
         ("Ana", "Investigated: wear"), ("Ana", "Action added: Fit seal"), ("Sam", "Action done: Fit seal"),
         ("Sam", "Verified: it worked"), ("Ana", "Closed")]
     assert all(h["at"] for h in r["history"])
@@ -693,7 +696,8 @@ def test_the_nine_routes(api):
 
     patched = api.patch(f"{M}/failure-reports/{rid}", json={"title": "Seal leaking badly", "by": "Ana"})
     assert patched.status_code == 200 and patched.json()["history"][-1] == {
-        "at": patched.json()["history"][-1]["at"], "by": "Ana (recorded by Frances)", "change": "Changed what happened"}
+        "at": patched.json()["history"][-1]["at"], "by": "Ana (recorded by Frances)",
+        "change": "Changed what happened: Seal leaking → Seal leaking badly"}
     assert api.patch(f"{M}/failure-reports/{rid}", json={"nope": 1}).status_code == 422
 
     inv = api.put(f"{M}/failure-reports/{rid}/investigation", json={"root_cause_category": "wear",
@@ -715,7 +719,7 @@ def test_the_nine_routes(api):
     assert refused.status_code == 422 and "verification" in refused.json()["detail"]
     ver = api.put(f"{M}/failure-reports/{rid}/verification", json={"result": "worked", "notes": "Dry"})
     assert ver.status_code == 200 and ver.json()["verification"]["result"] == "worked"
-    assert ver.json()["repeat_check"] == {"since": ver.json()["actions"][0]["done_on"], "repeats": 0,
+    assert ver.json()["repeat_check"] == {"since": ver.json()["actions"][0]["done_on"], "repeats": 0, "waiting": 0,
                                           "same_mode_repeats": 0, "latest": None}  # FR-2 is from the fix's day
     assert api.put(f"{M}/failure-reports/{rid}/verification", json={"result": "maybe"}).status_code == 422
     closed = api.post(f"{M}/failure-reports/{rid}/status", json={"status": "closed", "note": "Done"})

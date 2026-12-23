@@ -692,6 +692,8 @@ def _sentence(label: str, counts: dict) -> str:
         parts.append(f"{total} answers moved ({', '.join(_plural(n, word) for n, word in kinds)})")
     if counts["rcm_evidence"]:
         parts.append("evidence changed on " + _plural(counts["rcm_evidence"], "RCM decision"))
+    if counts.get("failure_reports"):
+        parts.append(_plural(counts["failure_reports"], "failure report") + " changed")
     if counts["new"]:
         parts.append(_plural(counts["new"], "item") + (" was added" if counts["new"] == 1 else " were added"))
     if counts["changed"]:
@@ -708,12 +710,14 @@ FLEETS_LEFT_OUT = {"what": "Fleet forecasts and alerts",
 
 
 def summarize(db, list_owners, uid: str, period: dict, fleets: bool = True, user: dict | None = None,
-              rcm_all=None) -> dict:
+              rcm_all=None, reports=None) -> dict:
     """The workspace's changes over ``period`` (from :func:`resolve_period`).
     ``fleets`` false leaves fleet forecasts and alerts out (a plan without them).
     ``user`` (the caller) decides whether the RCM on the asset tree is read
     (Reliafy Maintenance): without it, or without Maintenance, no RCM rows.
-    ``rcm_all``: the RCM already read, per organisation (:func:`_rcm_modes`)."""
+    ``rcm_all``: the RCM already read, per organisation (:func:`_rcm_modes`).
+    ``reports(since, until)``: the failure reports changed in it (maintenance/recent_work.py
+    changed_reports), given by the caller, which may read Maintenance."""
     since, until = period["since"], period["until"]
     owners = _scope(list_owners)
     new, changed, ids = _items(db, owners, since, until, uid)
@@ -727,13 +731,14 @@ def summarize(db, list_owners, uid: str, period: dict, fleets: bool = True, user
         forecasts, unrecorded, alerts = [], 0, []
     rcm = _rcm(db, ids["models"], refit_rows, owners, user, rcm_all)
     runs = _runs(db, ids["rbds"], since, until, owners)
+    reports = list(reports(since, until)) if reports else []
 
     counts = {
         "items": sum(len(docs) for docs in ids.values()),
         "new": len(new), "changed": len(changed),
         "refits": len(refits), "refits_moved": sum(1 for r in refits if r["moved"]),
         "forecasts_moved": sum(1 for r in forecasts if r["moved"]),
-        "alerts": len(alerts), "rcm_evidence": len(rcm),
+        "alerts": len(alerts), "rcm_evidence": len(rcm), "failure_reports": len(reports),
         "runs": sum(r["runs"] for r in runs), "runs_moved": sum(1 for r in runs if r["moved"]),
     }
     not_compared = list(NOT_COMPARED)
@@ -751,7 +756,7 @@ def summarize(db, list_owners, uid: str, period: dict, fleets: bool = True, user
         "counts": counts,
         "new": new[:MAX_ROWS], "changed": changed[:MAX_ROWS],
         "refits": refits[:MAX_ROWS], "forecasts": forecasts, "alerts": alerts[:MAX_ROWS],
-        "rcm_evidence": rcm[:MAX_ROWS], "simulations": runs[:MAX_ROWS],
+        "rcm_evidence": rcm[:MAX_ROWS], "simulations": runs[:MAX_ROWS], "failure_reports": reports[:MAX_ROWS],
         "thresholds": {"relative": MOVE_FRACTION, "availability_points": AVAILABILITY_POINTS * 100},
         "not_compared": not_compared,
     }

@@ -3,6 +3,8 @@ import { createFailureReport, getMaintenancePosition, updateFailureReport } from
 import { failureModeBody, failureModeReady } from "../maintenanceModes.js";
 import { SHORT_TEXT, tooLong } from "../maintenanceText.js";
 import { CONSEQUENCES, defaultFoundBy, itemText } from "../failureReports.js";
+import { positionPath } from "../reportHandover.js";
+import { LONG_TEXT } from "./FailureReportForms.jsx";
 import { useAuth } from "../AuthProvider.jsx";
 import { FailureModePicker, Field } from "./MaintenanceParts.jsx";
 import FormModal from "./ui/FormModal.jsx";
@@ -16,18 +18,21 @@ import { InlineError } from "./ui/Callout.jsx";
 // already filed (Edit…). What happened, the detail, when, who found it, the
 // item fitted there (shown: the server keeps a copy of it with the report),
 // the consequence, and the failure mode: one of the position's, or words for
-// a new one. `today` is the workspace's day (the tree's); `user` the person
-// signed in, whose name is who found it unless changed.
+// a new one. `today` is the workspace's day (the tree's); `on` the day it happened, when that's
+// known (a failure in the history nobody reported); `user` the person signed in, whose name is
+// who found it unless changed.
 const DESCRIPTION_HINT = "put the detail below";
 
-export default function NewFailureReportModal({ positionId, positionName, today, report = null, onClose, onDone }) {
+export default function NewFailureReportModal({ positionId, positionName, today, on = null, report = null, onClose, onDone }) {
   const { user } = useAuth();
   const editing = !!report;
   const [title, setTitle] = useState(report?.title || "");
   const [description, setDescription] = useState(report?.description || "");
-  const [occurredOn, setOccurredOn] = useState(report?.occurred_on || today || "");
+  const [occurredOn, setOccurredOn] = useState(report?.occurred_on || on || today || "");
   const [foundBy, setFoundBy] = useState(editing ? (report.found_by || "") : defaultFoundBy(user));
   const [consequence, setConsequence] = useState(report?.consequence || "");
+  // Something noticed that may not be a failure (a rattle, a smell): a report all the same, counted as none.
+  const [look, setLook] = useState(false);
   const [mode, setMode] = useState(report?.failure_mode?.id ? { choice: `id:${report.failure_mode.id}`, typed: "" } : { choice: "", typed: "" });
   // The position's failure modes and what's fitted there.
   const [position, setPosition] = useState(null);
@@ -50,13 +55,13 @@ export default function NewFailureReportModal({ positionId, positionName, today,
   const fitted = position?.fitted?.item || null;
   const itemLine = editing ? itemText(report.item) : fitted ? itemText({ ...fitted, exists: true }) : "";
 
-  const canSubmit = !!title.trim() && !tooLong(title) && !!occurredOn && !tooLong(foundBy) && failureModeReady(mode);
+  const canSubmit = !!title.trim() && !tooLong(title) && !!occurredOn && !tooLong(foundBy) && !tooLong(description, LONG_TEXT) && failureModeReady(mode);
   const submit = async () => {
     const modeBody = failureModeBody(mode);
     if (!editing) {
       onDone(await createFailureReport({
         position_id: positionId, title: title.trim(), description: description.trim(), occurred_on: occurredOn,
-        found_by: foundBy.trim(), consequence: consequence || null, ...modeBody,
+        found_by: foundBy.trim(), consequence: consequence || null, ...modeBody, ...(look ? { to_look_at: true } : {}),
       }));
       return;
     }
@@ -81,13 +86,20 @@ export default function NewFailureReportModal({ positionId, positionName, today,
   return (
     <FormModal title={editing ? `Edit ${report.label}` : "New failure report"} submitLabel={editing ? "Save" : "Report it"}
                pendingLabel={editing ? "Saving…" : "Reporting…"} canSubmit={canSubmit} onClose={onClose} onSubmit={submit}>
-      <p className="text-muted fr-modal-where">At <strong>{positionName || position?.name || "this position"}</strong></p>
+      <p className="text-muted fr-modal-where">At <strong>{positionPath(position) || positionName || "this position"}</strong></p>
+      {!editing && (
+        <Field label="What it is" as="fieldset">
+          <div role="radiogroup" aria-label="What it is">
+            <Radio name="fr-look" checked={!look} onChange={() => setLook(false)} label="A failure: it stopped doing its job" />
+            <Radio name="fr-look" checked={look} onChange={() => setLook(true)} label="Something to look at: it may not be a failure, so it isn't counted as one" />
+          </div>
+        </Field>
+      )}
       <Field label="What happened" text={title} max={SHORT_TEXT} hint={DESCRIPTION_HINT}>
         <TextInput autoFocus value={title} placeholder="e.g. Seal leaking at the drive end" onChange={(e) => setTitle(e.target.value)} />
       </Field>
-      <Field label="Details (optional)">
-        <TextArea rows={3} value={description} placeholder="What was seen, what was running, what was done at the time"
-                  onChange={(e) => setDescription(e.target.value)} />
+      <Field label="Details" optional text={description} max={LONG_TEXT} help="What was seen, what was running, what was done at the time.">
+        <TextArea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
       </Field>
       <div className="fr-modal-row">
         <Field label="When">

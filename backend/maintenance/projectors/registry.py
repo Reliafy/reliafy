@@ -16,6 +16,7 @@ from backend.maintenance.signals import PROJECTORS as _SIGNAL_PROJECTORS
 from backend.maintenance.store import GraphStore
 from backend.maintenance.tree_delete import PROJECTORS as _TREE_DELETE_PROJECTORS
 from backend.maintenance.design_apply import PROJECTORS as _DESIGN_APPLY_PROJECTORS
+from backend.maintenance.projectors.report_handover import PROJECTORS as _REPORT_HANDOVER_PROJECTORS
 from backend.maintenance.projectors.classes_conditions import (
     _condition_applied, _condition_created, _condition_removed, _item_class_created, _link,
     _manufacturer_created, _manufacturer_merged,
@@ -299,6 +300,8 @@ PROJECTORS = {
 
 
 PROJECTORS.update(_SIGNAL_PROJECTORS)
+# A failure report passed between people (Dec 2026): who has it, notes, attached analyses, the planned check.
+PROJECTORS.update(_REPORT_HANDOVER_PROJECTORS)
 # Products (Nov 2026): design trees and the items built from them (products.py).
 PROJECTORS.update(_PRODUCT_PROJECTORS)
 # Design changes reaching built items (Dec 2026, design_apply.py).

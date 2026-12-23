@@ -885,6 +885,14 @@ Failure reports: the loop from a failure to its closure (so the same failure doe
 happened; description, occurred_on (default today), found_by, consequence, failure_mode_id or \
 failure_mode_text, item_id). It's numbered FR-n and starts as reported. The item fitted there that day is kept \
 as a snapshot (name, serial, part, item class), so the report still says what was there after a replacement.
+- Something noticed that may not be a failure (a rattle, a smell): file with to_look_at true. It ends no life and \
+is in no ranking until update with to_look_at false; set_status closed with a note is enough to finish it.
+- Passing it between people: failure_reports.give (report_id, to = a team member's name or email, note = what they're asked, \
+due) puts it on their Home page, first; no email is sent, so tell the user that. It replaces whoever had it. \
+failure_reports.add_note (report_id, note) keeps a dated note with who wrote it, in any status: use it rather than adding to somebody's \
+description. failure_reports.attach (report_id, url, title) puts the analysis behind it on the report (url = the page's path, e.g. \
+'/data/…?compare=cleaned'); it opens for everyone in the workspace; failure_reports.detach (report_id, link_id) takes it off. update with \
+position_id moves a report filed at the wrong position to where it belongs, with the item fitted there that day.
 - consequence uses the RCM vocabulary, so a report compares with its failure mode's decision: safety, \
 environmental, operational, non_operational, hidden, or none when not sure.
 - The failure mode: one of the position's by id (maintenance get.position lists them), one analysed on a \
@@ -901,12 +909,17 @@ rejected or no_fault_found the only move is back to an open status (a reopen).
 - Investigate: failure_reports.investigate (notes, root_cause_category: design, material, installation, \
 operation, maintenance, wear, environment, unknown, other; root_cause in words; whys, up to 7 lines).
 - Corrective actions: add_action (what, owner, due; work_order_id links a work order here, work_order_ref is a \
-number or link kept elsewhere: text only, no integration); update_action marks one done (done_on) or dropped. \
+number or link kept elsewhere: text only, no integration); update_action marks one done (done_on; note = what \
+was done and how it was checked) or dropped. \
 Each action says who added it (added: on, by) and who marked it done or dropped (ended: on, by, status; none \
 while open).
-- Verify: failure_reports.verify (result worked, not_worked or unclear, notes, verified_on). The report's \
+- Before checking, say what will show the fix worked: failure_reports.plan_check (report_id, what, e.g. '3,500 hours on line \
+2 without a leak'; due, the day to look; since, the day the fix was all in, which repeat_check then counts from).
+- Verify: failure_reports.verify (result worked, not_worked or unclear, notes, verified_on). Checking again keeps \
+the earlier check in earlier_checks. The report's \
 repeat_check then says how many failures at the same position occurred after the fix (since the latest action \
-done, else the verification, else the report), and how many of the same failure mode.
+done, else the verification, else the report), and how many of the same failure mode; waiting is how many actions \
+are still open, so no repeat yet isn't the whole fix's doing.
 - Close: set_status closed, note = the sign-off. Refused without a verification, after one that didn't \
 work (add another action and verify again, or reject the report), or while any corrective action is still open \
 (mark each done or dropped first). Rejecting and no_fault_found don't need the actions finished.
@@ -921,7 +934,7 @@ occurred_on (required), reported_on (default occurred_on), description, found_by
 searchable with q), status (default closed when closed_on is given, else reported), root_cause_category, \
 root_cause, investigation_notes, action_1_what … action_5_what with _owner, _due, _status (open, done, \
 dropped) and _done_on, verification_result, verified_on, closed_on (needed for closed, rejected, \
-no_fault_found), closed_by, note (the sign-off, reason or finding). Every row is checked first and each \
+no_fault_found), closed_by, note (the sign-off, reason or finding), to_look_at (yes: noticed, counted as no failure). Every row is checked first and each \
 problem names its row and column; with any, nothing is written. dry_run (default true) shows the counts. A \
 closed row needs no verification (history is history). Reports take the next FR numbers in the order they \
 occurred, keep their own dates in the history and say who imported them. A row whose reference (or id) is \

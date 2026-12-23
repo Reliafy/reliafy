@@ -451,12 +451,15 @@ FAILURE_MODES: Table = {
 
 FAILURE_REPORTS: Table = {
     "file": ("position_id title", "description occurred_on found_by consequence failure_mode_id failure_mode_text "
-             "item_id by", """A failure report at a position (FR-n): title = what happened, occurred_on (default
+             "item_id to_look_at by", """A failure report at a position (FR-n): title = what happened, occurred_on (default
         today), found_by, consequence (safety, environmental, operational, non_operational, hidden; none = not
         sure), the failure mode by id or in words (a new ad-hoc mode when the position has none of that name),
-        item_id (default: the item fitted there that day; kept as a snapshot). by: who files it (default: you)."""),
+        item_id (default: the item fitted there that day; kept as a snapshot). to_look_at true: something noticed
+        that may not be a failure, counted as none until confirmed. by: who files it (default: you)."""),
     "update": ("report_id", "title description occurred_on found_by consequence failure_mode_id failure_mode_text "
-               "item_id", "Change a report's own fields while it's open ('' clears the failure mode or item)."),
+               "item_id position_id to_look_at", """Change a report's own fields while it's open ('' clears the failure mode or
+        item). position_id moves it to the position it's really about, with the item fitted there that day;
+        to_look_at false says something reported to look at was a failure: from here it counts as one."""),
     "set_status": ("report_id status", "note duplicate_of tested_with", """Move it along: reported, investigating,
         corrective_action, verifying (any direction), closed (needs a verification that worked or was unclear;
         note = the sign-off), rejected (note = the reason; duplicate_of = the other report's id) or
@@ -467,10 +470,19 @@ FAILURE_REPORTS: Table = {
         maintenance, wear, environment, unknown, other), root_cause in words, whys (up to 7 lines)."""),
     "add_action": ("report_id what", "owner due work_order_id work_order_ref", """A corrective action: what, owner,
         due. work_order_id links a work order here; work_order_ref is a number or link kept elsewhere."""),
-    "update_action": ("report_id action_id", "what owner due status done_on work_order_id work_order_ref",
-                      "Change one: status open, done (done_on, default today) or dropped."),
+    "update_action": ("report_id action_id", "what owner due status done_on note work_order_id work_order_ref",
+                      "Change one: status open, done (done_on, default today) or dropped; note = what was done and how "
+                      "it was checked."),
     "verify": ("report_id result", "notes verified_on", """Did it work? result worked, not_worked or unclear, with
         notes and the date checked. The answer's repeat_check counts failures at the position since the fix."""),
+    "give": ("report_id", "to note due", """Hand it to a person: to = a team member's name or email (or anyone's name;
+        none = nobody has it), note = what they're asked, due. It shows on their Home; no email is sent."""),
+    "add_note": ("report_id note", "", "A dated note, kept as written with who and when, whatever the status."),
+    "attach": ("report_id url", "title", """The analysis behind it: url = a page in Reliafy as its path ('/models/m/…',
+        '/data/…?compare=…') or a web address; title defaults to the record's name."""),
+    "detach": ("report_id link_id", "", "Take an attached analysis off (the analysis isn't touched)."),
+    "plan_check": ("report_id", "what due since", """How anyone will know the fix worked, said before it's checked: what
+        (e.g. '3,500 hours without a leak'), due (the day to look), since (the day it counts from). None clears it."""),
 }
 
 PRODUCTS: Table = {

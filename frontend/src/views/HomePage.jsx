@@ -327,7 +327,9 @@ export default function HomePage() {
   const cardShows = (r) => (cards.includes("due") && (r.key.startsWith("due-") || r.key.startsWith("order-")))
     || (cards.includes("fleets") && (r.key.startsWith("alert-") || r.key.startsWith("track-")))
     || (cards.includes("spares") && r.key.startsWith("spare-"));
-  const needs = attention.filter((r) => !cardShows(r));
+  // What waits on this person by name (a report given to them, an action of theirs) leads the page.
+  const forYou = attention.filter((r) => r.mine);
+  const needs = attention.filter((r) => !r.mine && !cardShows(r));
   const rest = otherRecent(cards, recent);
 
   return (
@@ -350,6 +352,8 @@ export default function HomePage() {
         <HomeWaiting />
       ) : (
         <>
+          {forYou.length > 0 && <HomeList id="home-for-you" title="Waiting for you" rows={forYou} />}
+
           {place === "large" && (firstRun === null
             ? <div className="wc-card home-start-wait"><Loading label="Loading the ways to start…" /></div>
             : <StartHere info={firstRun} sampleModelId={sampleModelId} />)}

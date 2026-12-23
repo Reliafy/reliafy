@@ -9,7 +9,7 @@
 //   rcm          the RCM rollup (as maintenance)
 //   maintenanceRecent  the packages and tasks this viewer changed lately; with the asset tree alone,
 //                      the assets and failure reports
-//   openReports  that account's open failure reports ([] with all of Maintenance; null: couldn't be read)
+//   openReports  the open failure reports, those waiting on the person reading first (null: couldn't be read)
 //   failedParts  the names of the parts that failed (cardFailed says which lists they spoil)
 // `summary` null: the request itself failed, so every section says it couldn't load.
 import { modelRows } from "./modelRows.js";
