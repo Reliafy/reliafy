@@ -211,7 +211,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
 
   const work = crewWork(result.repair_crews, unit);
   const crewRow = work && { label: "Repair work coming in", value: <><b>{work.value}</b> <span className="text-muted sm">{work.note}</span></> };
-  const gainLabel = made ? "Largest single gain, by downtime" : "Largest single gain";
+  const gainLabel = capacities ? "Largest single gain, in time with any output" : "Largest single gain";
   const answer = safety ? (
     <SifAnswer
       safety={safety}
