@@ -7,7 +7,8 @@
 // design has What it needs too (no packaging there), and its links stay on the product's page.
 // At 400 px nothing scrolls sideways. Each test makes its own small plant through the API.
 import { test, expect, open, expectHealthy, postOk } from "./health.js";
-import { subItem } from "./explorer.js";
+import { readFileSync } from "node:fs";
+import { headItem, subItem } from "./explorer.js";
 
 const M = "/api/maintenance";
 const SHOTS = process.env.SMOKE_SHOTS_DIR || "";
@@ -60,6 +61,37 @@ test("Package the tasks… on a level makes every draft; each package sits where
   await expect(pkgRows).toHaveCount(2);
   await shot(page, "lsa-package-made");
   await expectHealthy(page, problems, { label: "Package the tasks, made" });
+});
+
+// The tasks as files to hand over: a row a task, a row for each thing a task needs, and each tool once.
+test("the heading's menu exports the tasks, what each needs one per row, and the support equipment", async ({ page, request, problems }) => {
+  const tag = `x${Date.now()}`;
+  const set = await postOk(request, `${M}/positions`, { name: `Transfer skid ${tag}` });
+  for (const n of [1, 2]) {
+    const pump = await postOk(request, `${M}/positions`, { name: `Pump set ${n} ${tag}`, parent_id: set.id });
+    const task = await postOk(request, `${M}/positions/${pump.id}/tasks`, { name: `Replace coupling ${tag}`, interval: 12, unit: "months" });
+    const needs = await request.patch(`${M}/tasks/${task.id}`, { data: { resources: {
+      labour: [{ trade: "Fitter", people: 1, hours: 1.5 }], tools: [{ name: "Alignment kit" }, { name: "Torque wrench" }],
+      consumables: [{ name: "Grease", qty: 0.2, unit: "kg", cost: 4 }] } } });
+    expect(needs.ok(), await needs.text()).toBeTruthy();
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${set.id}&sel=${set.id}&tab=maintenance`);
+  await expect(nameRow(page, `Pump set 2 ${tag}`)).toBeVisible();
+  const file = async (name) => {
+    const item = await headItem(page, name);
+    const [download] = await Promise.all([page.waitForEvent("download"), item.click()]);
+    return { name: download.suggestedFilename(), rows: readFileSync(await download.path(), "utf8").trim().split("\n") };
+  };
+  const tasks = await file("Export CSV");
+  expect(tasks.rows).toHaveLength(3);
+  expect(tasks.rows[1]).toContain(",Fitter,"); // the trade its labour names
+  const needs = await file("Export needs, one per row");
+  expect(needs.name).toBe(`Transfer skid ${tag} Maintenance needs.csv`);
+  expect(needs.rows).toHaveLength(1 + 2 * 4);
+  const tools = await file("Export support equipment");
+  expect(tools.rows.slice(1).map((r) => r.split(",").slice(0, 3))).toEqual([["Alignment kit", "1", "2"], ["Torque wrench", "1", "2"]]);
+  await expectHealthy(page, problems, { label: "Maintenance exports" });
 });
 
 test("Next due follows a task's first due date (start)", async ({ page, request, problems }) => {

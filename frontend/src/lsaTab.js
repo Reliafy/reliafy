@@ -192,6 +192,14 @@ export function kindText(t) {
 export function modeLine(m) {
   return m ? [m.function, m.failure].filter(Boolean).join(" › ") : "";
 }
+// Who does a task: its own trade or, with none typed on it, the trades its labour names.
+export function tradeText(t) {
+  if (t?.trade) return t.trade;
+  const seen = new Map();
+  for (const x of t?.resources?.labour || []) if (x.trade && !seen.has(x.trade.toLowerCase())) seen.set(x.trade.toLowerCase(), x.trade);
+  return [...seen.values()].join(", ");
+}
+
 export function cellText(t, col) {
   switch (col) {
     case "position": return t.subject?.name || "";
@@ -199,7 +207,7 @@ export function cellText(t, col) {
     case "task": return t.name || "";
     case "kind": return kindText(t);
     case "interval": return t.on_event ? "" : t.rule_text || whenText({ interval: t.interval, interval_unit: t.unit, trigger: t.trigger });
-    case "trade": return t.trade || "";
+    case "trade": return tradeText(t);
     case "due": return t.next_due || "";
     case "package": return t.package?.name || "";
     case "from": return fromText(t);
@@ -564,6 +572,13 @@ export function rollupLines(rollup, labourLabel = "Labour") {
   return out;
 }
 
+// How many times a year a task is done: 365.25 ÷ its interval in days. null when nothing says: it's
+// raised by an event, or counted by use (run hours).
+export function yearlyCount(t) {
+  const days = !t.on_event && t.unit !== "hours" && DAYS[t.unit] && t.interval > 0 ? t.interval * DAYS[t.unit] : null;
+  return days ? 365.25 / days : null;
+}
+
 // A position's labour in a year, from its tasks' LSA and intervals: each
 // calendar task's labour hours × 365.25 ÷ its interval in days, added up.
 // Tasks raised by an event, or counted by use (run hours), have no yearly
@@ -599,10 +614,9 @@ export function labourYear(tasks = [], rates = []) {
   for (const t of tasks) {
     const lines = t.resources?.labour || [];
     if (!lines.length) continue;
-    const days = !t.on_event && t.unit !== "hours" && DAYS[t.unit] && t.interval > 0 ? t.interval * DAYS[t.unit] : null;
-    if (!days) { leftOut.push(t.name); continue; }
+    const perYear = yearlyCount(t);
+    if (!perYear) { leftOut.push(t.name); continue; }
     counted += 1;
-    const perYear = 365.25 / days;
     for (const x of lines) {
       const trade = x.trade || t.trade || "";
       const row = by.get(key(trade)) || { trade, hours: 0 };
