@@ -145,6 +145,7 @@ def import_model(
     extras: dict | None = None,
     notes: str | None = None,
     source_dataset_id: str | None = None,
+    evidence: dict | None = None,
 ) -> Model:
     """Create a model from an external fit (e.g. a SurPyval notebook).
 
@@ -158,13 +159,27 @@ def import_model(
       Reliability functions and life metrics are available; there's no plot.
       ``notes`` and ``source_dataset_id`` (the dataset the parameters were
       fitted to elsewhere) are kept in the spec as references only — the
-      model is never refitted from that dataset.
+      model is never refitted from that dataset. ``evidence`` (``{"failures",
+      "total_time", "terminated"?}``) in place of ``params``: a constant rate
+      known as failures in a total time, with its exact bounds.
 
     Raises ``fitting.FitError`` on a bad distribution/params/data.
     """
     import pandas as pd
 
     distribution_id = fitting.resolve_distribution_id(distribution)
+    seen = None
+    if evidence:
+        from backend import exact_exponential
+
+        if distribution_id != "exponential":
+            raise fitting.FitError("Failures in a total time give a constant rate: use the exponential distribution.")
+        try:
+            seen = exact_exponential.experience(evidence.get("failures"), evidence.get("total_time"),
+                                                evidence.get("terminated") or exact_exponential.TIME)
+        except ValueError as exc:
+            raise fitting.FitError(str(exc)) from exc
+        params = [{"name": "failure_rate", "value": seen["r"] / seen["T"]}]
 
     if data and data.get("x"):
         x = list(data["x"])
@@ -194,7 +209,7 @@ def import_model(
         v = (extras or {}).get(key)
         if v is not None and float(v) != default:
             clean[key] = float(v)
-    result = fitting.result_from_params(distribution_id, params, clean or None, unit)
+    result = fitting.result_from_params(distribution_id, params, clean or None, unit, seen)
     spec = {"distribution_id": distribution_id, "unit": canonical_unit(unit),
             "params_only": True, "options": result.get("options") or None}
     if (notes or "").strip():
@@ -279,8 +294,12 @@ def update_params(db, model_id: str, owner_id: str, distribution: str, params: l
                                "fitted to data.")
     distribution_id = fitting.resolve_distribution_id(distribution)
     extras = {k: v for k, v in ((model.results or {}).get("extras") or {}).items() if k in ("gamma", "p", "f0", "hr")}
-    result = fitting.result_from_params(distribution_id, params, extras or None, unit)
     before = model.results
+    # A rate entered as failures in a total time keeps them while its figure stands (its unit put right);
+    # another figure has nothing behind it.
+    seen = (before or {}).get("rate_evidence") if [q.get("value") for q in (before or {}).get("params") or []] == \
+        fitting.param_values(distribution_id, params) else None
+    result = fitting.result_from_params(distribution_id, params, extras or None, unit, seen)
     now = datetime.now(timezone.utc)
     # Each edit is a new version: the one it replaces is kept (its distribution, unit and numbers, and
     # when it was made), so its history stays and what uses it can say it changed (never silently).
@@ -583,7 +602,9 @@ def public_results(model: Model) -> dict:
         functions = dict(functions)
         functions["evaluate_path"] = f"/api/models/{model.id}/evaluate"
         functions["life_path"] = f"/api/models/{model.id}/life"
-        if not results.get("rate_uncertainty"):  # a library rate shows its spread across plants instead
+        if results.get("rate_evidence"):  # failures in a total time: bounded exactly
+            functions["confidence_path"] = f"/api/models/{model.id}/confidence"
+        elif not results.get("rate_uncertainty"):  # a library rate shows its spread across plants instead
             functions["bands_note"] = PARAMS_ONLY_BOUNDS_NOTE
         results["functions"] = functions
     return results
@@ -613,6 +634,8 @@ def _params_live(model: Model) -> str | None:
     try:
         live = entry["dist"].from_params(fitting.param_values(dist_id, results["params"]),
                                          **fitting.surpyval_extras(results.get("extras")))
+        if results.get("rate_evidence"):
+            live.rate_evidence = results["rate_evidence"]
     except Exception:  # noqa: BLE001 - parameters that make no model: not found, as before
         left_out("models._params_live")
         return None
@@ -846,7 +869,7 @@ def confidence(db, model_id: str, params: dict, owner_id: str, x_min=None, x_max
     """Confidence bounds of a saved model's function (configurable level /
     bound), re-fitting on demand if the live model isn't cached."""
     model = get_model(db, model_id, owner_id)
-    if model is not None and is_params_only(model):
+    if model is not None and is_params_only(model) and not (model.results or {}).get("rate_evidence"):
         raise fitting.FitError(PARAMS_ONLY_BOUNDS_NOTE)
     return fitting.confidence_bounds(
         _live_cache_id(db, model_id, owner_id),
@@ -875,7 +898,7 @@ def life(db, model_id: str, body: dict, owner_id) -> dict:
     if regression_bands.is_regression(entry):  # at the body's covariates (#54)
         return regression_bands.life_answer(entry.get("model"), entry["fields"], body, no_finite_maximum=no_max)
     out = life_bounds.answer(entry.get("model"), body, no_finite_maximum=no_max)
-    if is_params_only(model) and out.get("bounds_note"):
+    if is_params_only(model) and out.get("bounds_note") and not (model.results or {}).get("rate_evidence"):
         out["bounds_note"] = PARAMS_ONLY_BOUNDS_NOTE
     return out
 

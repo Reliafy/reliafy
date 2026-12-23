@@ -16,6 +16,7 @@ import math
 
 import pandas as pd
 import pytest
+from scipy.stats import chi2
 
 from backend import fitting, life_bounds
 from backend import recurrent as rec
@@ -156,3 +157,117 @@ def test_remaining_life_given_an_age_takes_the_exact_bounds():
     cr = conditional_life.conditional_reliability(model, 1000.0, 5000.0, 0.9, "lower")
     assert cr["points"][0]["lower"] == pytest.approx(math.exp(-1000 * 7.779440 / 20000), rel=1e-6)
     assert cr["method"] == "exact (chi-square)"
+
+
+# ---- a rate entered as failures in a total time ---------------------------------------------
+
+def _entered(client, failures=11, total=9.1e6, **more):
+    r = client.post("/api/models/from-params", json={
+        "name": "PSU field rate", "distribution": "exponential", "unit": "hours",
+        "evidence": {"failures": failures, "total_time": total, **more}})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+@pytest.fixture()
+def params_client(monkeypatch):
+    import mongomock
+    from fastapi.testclient import TestClient
+
+    from backend import config, db
+    from backend.main import app
+    from backend.services import models as models_service
+
+    monkeypatch.setattr(config, "AUTH_DISABLED", True)
+    monkeypatch.setattr(config, "BILLING_ENABLED", False)
+    test_db = mongomock.MongoClient()["reliafy_rate_evidence"]
+    monkeypatch.setattr(db, "_db", test_db)
+    monkeypatch.setattr(db, "_simulated", True)
+    models_service._LIVE.clear()
+    tc = TestClient(app)
+    tc.db = test_db
+    return tc
+
+
+def test_failures_in_a_total_time_make_a_rate_with_its_exact_bounds(params_client):
+    # 11 failures in 9.1 million unit-hours: 1,209 FIT, 90% 678 to 2,001 (time-terminated), MTBF 827,273 h.
+    m = _entered(params_client)
+    (rate,) = m["results"]["params"]
+    assert rate["value"] * 1e9 == pytest.approx(1208.79, abs=0.01)
+    assert [v * 1e9 for v in rate["ci"]] == pytest.approx([677.9, 2000.8], abs=0.6)
+    assert rate["ci"] == pytest.approx([chi2.ppf(0.05, 22) / 18.2e6, chi2.ppf(0.95, 24) / 18.2e6])
+    assert m["results"]["rate_evidence"] == {"r": 11.0, "T": 9.1e6, "terminated": "time"}
+    # The B-lives and the mean, on the page, from the calculator after a restart, and at an age.
+    up = chi2.ppf(0.9, 24) / 18.2e6
+    life = m["results"]["life"]
+    b10 = next(b for b in life["b_lives"] if b["label"] == "B10")
+    assert b10["lower"] == pytest.approx(-math.log(0.9) / up) and life["mttf"]["lower"] == pytest.approx(1 / up)
+    from backend.services import models as models_service
+
+    models_service._LIVE.clear()
+    path = f"/api/models/{m['id']}"
+    asked = params_client.post(f"{path}/life", json={"reliability": [0.9], "bound": "lower"}).json()
+    assert asked["points"][0]["lower"] == pytest.approx(b10["lower"]) and "Exact" in asked["bounds_note"]
+    band = params_client.post(f"{path}/confidence?at=1000", json={"on": "sf", "bound": "two-sided"}).json()
+    assert band["lower"][0] == pytest.approx(math.exp(-1000 * rate["ci"][1]))
+    shown = params_client.get(path).json()["results"]["functions"]
+    assert shown["confidence_path"].endswith("/confidence") and "bands_note" not in shown
+
+
+def test_a_test_stopped_at_its_last_failure_has_the_narrower_bound_and_none_failed_is_refused(params_client):
+    m = _entered(params_client, 5, 1000.0, terminated="failure")
+    assert m["results"]["params"][0]["ci"][1] == pytest.approx(chi2.ppf(0.95, 10) / 2000)
+    for failures, total, words in ((0, 1000, "no failures"), (2.5, 1000, "whole number"), (3, 0, "above 0"), ("x", 5, "numbers")):
+        r = params_client.post("/api/models/from-params", json={"name": "n", "distribution": "exponential",
+                                                                "evidence": {"failures": failures, "total_time": total}})
+        assert r.status_code == 422 and words in r.json()["detail"]
+    r = params_client.post("/api/models/from-params", json={"name": "n", "distribution": "weibull",
+                                                            "evidence": {"failures": 3, "total_time": 100}})
+    assert r.status_code == 422 and "exponential" in r.json()["detail"]
+
+
+def test_an_edited_figure_loses_its_failures_and_a_unit_put_right_keeps_them(params_client):
+    from backend.services import models as models_service
+
+    m = _entered(params_client)
+    owner = params_client.db.models.find_one({"_id": m["id"]})["owner_id"]
+    same = [{"name": "failure_rate", "value": m["results"]["params"][0]["value"]}]
+    kept = models_service.update_params(params_client.db, m["id"], owner, "exponential", same, "flight hours")
+    assert kept.results["rate_evidence"]["r"] == 11 and kept.results["params"][0]["ci"]
+    typed = models_service.update_params(params_client.db, m["id"], owner, "exponential", [{"name": "failure_rate", "value": 1e-6}], "hours")
+    assert "rate_evidence" not in typed.results and typed.results["params"][0]["ci"] is None
+
+
+def test_adjusted_to_last_longer_its_bounds_scale_with_it(params_client):
+    m = _entered(params_client)
+    r = params_client.post(f"/api/models/{m['id']}/adjust", json={"life_scale": 4, "save": True})
+    assert r.status_code == 200, r.text
+    child = r.json()["results"]
+    assert child["params"][0]["ci"] == pytest.approx([v / 4 for v in m["results"]["params"][0]["ci"]])
+    assert child["rate_evidence"]["T"] == pytest.approx(4 * 9.1e6)
+
+
+def test_a_block_on_it_carries_its_range_into_a_diagram(params_client):
+    m = _entered(params_client)
+    from backend.services import models as models_service
+    from backend.services import rbd_measures
+
+    owner = params_client.db.models.find_one({"_id": m["id"]})["owner_id"]
+    got = rbd_measures._fit_of(m["id"], lambda mid: models_service.get_live_model(params_client.db, mid, owner))
+    assert got["fit"]["exact"]["r"] == 11 and got["fit"]["covariance"][0][0] == pytest.approx((11 / 9.1e6) ** 2 / 11)
+
+
+def test_its_python_download_prints_the_same_figures(params_client, tmp_path):
+    import subprocess
+    import sys
+
+    m = _entered(params_client)
+    r = params_client.get(f"/api/models/{m['id']}/export.py")
+    assert r.status_code == 200, r.text
+    f = tmp_path / "m.py"
+    f.write_text(r.text)
+    said = subprocess.run([sys.executable, str(f)], capture_output=True, text=True, timeout=120)
+    assert said.returncode == 0, said.stderr
+    assert "1.20879e-06 (6.77" in said.stdout.replace("6.78", "6.77") and "Mean life: 827273 hours" in said.stdout
+    lower = m["results"]["life"]["mttf"]["lower"]
+    assert f"lower bound {lower:.6g}" in said.stdout

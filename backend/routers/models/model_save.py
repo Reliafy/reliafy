@@ -249,13 +249,17 @@ def create_from_params(
     unit: str | None = Body(default=None),
     extras: dict | None = Body(default=None),
     notes: str | None = Body(default=None),
+    evidence: dict | None = Body(default=None),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
     """Create a parameters-only model (no data) — reliability functions and
     life metrics, but no probability plot. ``notes``: where the numbers come
     from ("Supplier's figure: data sheet DS-200"), kept with the model and
-    shown as its source where it's attached. Counts against the model cap."""
+    shown as its source where it's attached. ``evidence`` in place of
+    ``params``, for an exponential: ``{"failures", "total_time",
+    "terminated": "time" | "failure"}``, a constant rate with its exact
+    bounds. Counts against the model cap."""
     denied = _creation_denied(session, ctx, "models")
     if denied is not None:
         return denied
@@ -265,7 +269,7 @@ def create_from_params(
         model = models_service.import_model(
             session, ctx.write_owner, name.strip(),
             distribution=distribution, unit=unit, params=params, extras=extras,
-            notes=(notes or "")[:500] or None,
+            notes=(notes or "")[:500] or None, evidence=evidence,
         )
         access_service.stamp_editor(session, "models", model.id, ctx)
     except FitError as exc:

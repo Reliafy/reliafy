@@ -258,7 +258,7 @@ function CovariateRow({ series, covariates, onUpdate, onAdd, canAdd, onEdit, lab
 // `paramLabel(p)`: a parameter's on-screen label; without it, the shared label for `distribution`
 // (paramLabels.js: "Scale η (hours)", "Shape β"), never SurPyval's raw name.
 export default function Calculator({ functions, unit, params, state, setState, nextIdRef, name = null,
-                                     paramLabel = null, distribution = null, fill = false, ciLabel = "90%", ciNote = null,
+                                     paramLabel = null, rates = [], exactRate = false, distribution = null, fill = false, ciLabel = "90%", ciNote = null,
                                      credible = false, spread = null, bases = {}, dataRange = null,
                                      stressStrengthId = null, stressStrengthParams = [] }) {
   const { meta, evaluate_path: evaluatePath } = functions;
@@ -1111,13 +1111,13 @@ export default function Calculator({ functions, unit, params, state, setState, n
                                          params: params.map((p) => ({ ...p, label: labelOfParam(p) })),
                                          ciLabel: ciLabel || "90%",
                                        })} />}
-                     facts={params.map((p) => ({
+                     facts={[...params.map((p) => ({
                        key: p.name,
                        label: labelOfParam(p),
                        value: formatNumber(p.value, { sig: 4 }),
                        bound: p.ci ? paramBound(formatNumber(p.ci[0]), formatNumber(p.ci[1]), ciLabel) : null,
-                     }))}>
-                {ciNote ? <p className="param-ci-note text-muted xs">{ciNote}</p> : <CiNote params={params} level={ciLabel} />}
+                     })), ...rates.map((q) => ({ key: q.key, label: q.label, value: q.value, bound: q.ci && paramBound(q.lower, q.upper, ciLabel) }))]}>
+                {ciNote ? <p className="param-ci-note text-muted xs">{ciNote}</p> : <CiNote params={params} level={ciLabel} exact={exactRate} />}
               </Panel>
             )}
             {/* A saved single-distribution model: its stress-strength interference with another. */}

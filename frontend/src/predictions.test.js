@@ -179,3 +179,19 @@ test("a prediction's rate as a constant-rate model, named for where it came from
   assert.equal(predictionAsModel({ name: "x", results: { failure_rate_per_hour: 0 } }), null);
   assert.equal(predictionAsModel({ name: "x", results: {} }), null);
 });
+
+test("a prediction beside the field: the same units, the field's interval, and their ratio", async () => {
+  const { againstField } = await import("./predictions.js");
+  const field = { failures: 11, hours: 9.1e6, rate_per_million_hours: 11 / 9.1, lower: 0.67793, upper: 2.00083 };
+  const [predicted, seen, ratio] = againstField({ failure_rate_per_million_hours: 0.412 }, field);
+  assert.deepEqual([predicted.million.value, predicted.fit.value, predicted.mtbf.value], ["0.412", "412", "2,430,000"]);
+  assert.equal(predicted.million.range, null);
+  assert.deepEqual([seen.sub, seen.fit.value, seen.fit.range, seen.mtbf.value], ["11 failures in 9,100,000 hours", "1,209", "677.9–2,001", "827,000"]);
+  assert.equal(seen.mtbf.range, "500,000–1,480,000");
+  assert.deepEqual([ratio.million.value, ratio.million.range], ["2.934", "1.645–4.856"]);
+  // None failed: no rate or MTBF, only the most the rate can be.
+  const [, none] = againstField({ failure_rate_per_million_hours: 0.412 }, { failures: 0, hours: 1e6, rate_per_million_hours: 0, lower: 0, upper: 2.9957 });
+  assert.deepEqual([none.million.value, none.million.range, none.mtbf.value, none.mtbf.range], ["0", "0–2.996", "—", "≥ 334,000"]);
+  assert.deepEqual(againstField({ failure_rate_per_million_hours: 0 }, field), []);
+  assert.deepEqual(againstField({ failure_rate_per_million_hours: 1 }, null), []);
+});

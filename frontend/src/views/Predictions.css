@@ -94,6 +94,8 @@
 @media (min-width: 901px) {
   .pred-pareto { grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); }
 }
+.pred-field-form { align-items: end; }
+.pred-field-sub { display: block; }
 .pred-source { margin-top: var(--space-2); }
 .pred-source ul { margin: var(--space-1) 0 0; padding-left: var(--space-5); }
 .pred-notes { white-space: pre-line; }

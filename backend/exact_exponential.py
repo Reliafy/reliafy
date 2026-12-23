@@ -66,11 +66,41 @@ def _plain_exponential(model) -> bool:
     return isinstance(getattr(model, "data", None), dict)
 
 
+def experience(failures, total_time, terminated: str = TIME, none_ok: bool = False) -> dict:
+    """``{"r", "T", "terminated"}`` for a constant rate known as ``failures`` in ``total_time`` on test or in
+    service (11 failures in 9.1 million unit-hours): all the information a constant rate's data holds.
+    With no failures (``none_ok``) only the rate's upper end is known. Raises ValueError in words."""
+    try:
+        r, t = float(failures), float(total_time)
+    except (TypeError, ValueError):
+        raise ValueError("Give the failures and the total time as numbers.") from None
+    if r != int(r) or r < 0 or not math.isfinite(t) or t <= 0:
+        raise ValueError("The failures must be a whole number, and the total time a number above 0.")
+    if r < 1 and not none_ok:
+        raise ValueError("With no failures there's no rate to estimate, only a limit on it: a finished demonstration "
+                         "test gives the MTBF the time shows.")
+    if terminated not in (TIME, FAILURE):
+        raise ValueError(f"terminated must be '{TIME}' (watched for a set time) or '{FAILURE}' (stopped at the last failure).")
+    return {"r": r, "T": t, "terminated": terminated}
+
+
+def rate_fields(info: dict, level: float) -> dict:
+    """What a model's results say of its rate's exact interval: ``{"ci", "ci_note", "bounds_method"}``."""
+    note = NOTE[info["terminated"]]
+    return {"ci": rate_interval(info, 1 - level), "ci_note": note,
+            "bounds_method": {"id": "chi_square", "terminated": info["terminated"], "failures": info["r"],
+                              "total_time": info["T"], "text": note}}
+
+
 def life_data(model) -> Optional[dict]:
     """``{"r", "T", "terminated"}`` for an Exponential fit the exact bounds apply to, else None.
 
     Failure-terminated only for complete data (every unit failed); any suspension, at whatever age,
-    makes it time-terminated (field data whose units stopped being watched at a set date)."""
+    makes it time-terminated (field data whose units stopped being watched at a set date). A rate entered
+    as failures in a total time carries them itself (``rate_evidence``)."""
+    entered = getattr(model, "rate_evidence", None)
+    if entered:
+        return entered
     if not _plain_exponential(model):
         return None
     data = model.data

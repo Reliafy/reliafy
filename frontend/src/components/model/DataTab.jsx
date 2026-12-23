@@ -3,6 +3,7 @@
 // options, the notes that used to sit under "Details") and every parameter
 // with its interval.
 import { extraParamView } from "../../paramLabels.js";
+import { modelRateReadings } from "../../constantRate.js";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import CiNote from "../CiNote.jsx";
@@ -84,7 +85,8 @@ function howWords(result) {
       break;
     default:
   }
-  if (result.params_only) out.push("Made from parameters, not fitted to data: the functions and life figures work, but there's nothing to check it against.");
+  if (result.rate_evidence) out.push(`A constant rate: the failures over the total running time. ${result.ci_note || ""}`.trim());
+  else if (result.params_only) out.push("Made from parameters, not fitted to data: the functions and life figures work, but there's nothing to check it against.");
   if (result.tvc) {
     const t = result.tvc;
     out.push(`Each item's covariates follow its rows (${t.layout === "timeline" ? "timeline rows" : "start and stop rows"}).`);
@@ -102,6 +104,7 @@ function Counts({ result, split, datasetId }) {
     if (s.running) rows.push(["Still running", s.running]);
     if (s.other) rows.push(["Other censored", s.other]);
   }
+  if (result.rate_evidence) rows.push(["Failures", result.rate_evidence.r], ["Total running time", result.rate_evidence.T]);
   if (result.n != null) rows.push(["Observations", result.n]);
   if (result.frailty) rows.push([`Groups (${result.frailty.group_column})`, result.frailty.n_groups]);
   return (
@@ -298,6 +301,9 @@ function Parameters({ result }) {
             const v = paramView(result.kind === "regression" ? base : result, p);
             return <tr key={p.name}><td>{v.label}</td><td className="mf-num">{formatNumber(p.value, { sig: 4 })}</td>{se(p)}<td className="mf-num">{v.ci || "—"}</td>{pCell(null)}</tr>;
           })}
+          {modelRateReadings(result).map((q) => (
+            <tr key={q.key}><td>{q.label}</td><td className="mf-num">{q.value}</td>{se({})}<td className="mf-num">{q.ci || "—"}</td>{pCell(null)}</tr>
+          ))}
           {extra.map((p) => {
             const v = extraParamView(p.name, p.value, result.unit, (x) => formatNumber(x, { sig: 4 }), p.ci);
             return <tr key={p.name}><td>{v.label}</td><td className="mf-num">{v.value}</td>{se(p)}<td className="mf-num">{v.ci || "—"}</td>{pCell(null)}</tr>;
@@ -318,7 +324,7 @@ function Parameters({ result }) {
       </table>
       {lv.credible || result.method === "library"
         ? result.ci_note && <p className="param-ci-note text-muted xs">{result.ci_note}</p>
-        : <CiNote params={params} note={result.ci_note} level={lv.label} />}
+        : <CiNote params={params} note={result.ci_note} level={lv.label} exact={result.bounds_method?.id === "chi_square"} />}
     </ScrollCard>
   );
 }

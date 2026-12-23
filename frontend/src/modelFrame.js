@@ -12,6 +12,7 @@ import { hasMeanLife, meanLifeAnswer } from "./meanLife.js";
 import { unitInText } from "./components/unitText.js";
 import { anyAt } from "./competingRisks.js";
 import { extraParamView } from "./paramLabels.js";
+import { evidenceWords } from "./constantRate.js";
 import { rankColumn, riskText, sortRiskRows } from "./joint.js";
 import { LEVEL_TEXT, ciLevelOf, ciPct, levelPct } from "./levels.js";
 
@@ -334,7 +335,7 @@ export function answerParts(result, { split = null, saved = null } = {}) {
       add(shapeWords(r));
       add(bLifeWords(r) || (r.metrics?.b10 != null && `B10 ${withUnit(r.metrics.b10, r.unit)}`));
       add(meanWords(r));
-      add(r.params_only ? "made from parameters" : dataWords(r, split));
+      add(r.params_only ? evidenceWords(r) || "made from parameters" : dataWords(r, split));
     }
   }
   add(saved);

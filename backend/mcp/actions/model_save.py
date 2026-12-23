@@ -126,14 +126,21 @@ def save_model(
         "gumbel, gumbel_lev, logistic, rayleigh (SurPyval class names such as 'Weibull' work too). Also: "
         "weibull_two_clock / lognormal_two_clock / exponential_two_clock (life on two clocks), gamma_process / "
         "wiener_process (wear to a limit; needs threshold), crow_amsaa / duane (repairable; needs horizon)."))],
-    params: Annotated[Union[list[Param], dict[str, float]], Field(description=(
+    params: Annotated[Union[list[Param], dict[str, float], None], Field(description=(
         "Every fitted parameter by SurPyval name, as {alpha: 5000, beta: 2} or [{name, value}]: weibull "
         "[alpha (scale), beta (shape)], exponential "
         "[failure_rate], normal/lognormal [mu, sigma], gamma [alpha, beta], expo_weibull [alpha, beta, mu]. "
         "Optional extras from a SurPyval fit: gamma (offset / failure-free life), p (limited failure "
         "population), f0 (zero-inflation). *_two_clock: the distribution's plus k (one second-clock unit is "
         "worth k first-clock units: age = hours + k x starts). gamma_process [alpha (shape per unit time), "
-        "beta (rate per unit wear)], wiener_process [mu, sigma]. crow_amsaa/duane [alpha (scale), beta (shape)]."))],
+        "beta (rate per unit wear)], wiener_process [mu, sigma]. crow_amsaa/duane [alpha (scale), beta (shape)]."))] = None,
+    failures: Annotated[Optional[int], Field(ge=1, description=(
+        "exponential, in place of params: a constant rate known as this many failures in total_time. Its bounds are "
+        "exact (chi-square)."))] = None,
+    total_time: Annotated[Optional[float], Field(gt=0, description=(
+        "With failures: the running time of every unit added up, in unit."))] = None,
+    stopped_at_failure: Annotated[bool, Field(description=(
+        "With failures: the test stopped at the last failure (default: watched for a set time)."))] = False,
     unit: _FitUnit = None,
     dataset_id: Annotated[Optional[str], Field(description=(
         "Optional: the saved dataset (list kind datasets / change dataset_upload) the parameters were fitted to, "
@@ -156,9 +163,18 @@ def save_model(
     """Save a model from parameters fitted elsewhere (e.g. locally with SurPyval: surpyval.Weibull.fit(x=times,
     c=censored), then its params), by SurPyval names, in the unit they were fitted in: non-repairable, on two
     clocks, a wear process or a repairable (Crow-AMSAA). It works wherever a fitted model does (missions, RBD
-    blocks, positions, forecasts), but without its data it has no confidence bounds."""
+    blocks, positions, forecasts), but without its data it has no confidence bounds (a constant rate from failures
+    in a total time has)."""
     user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
+    evidence = None
+    if failures is not None or total_time is not None:
+        if params or failures is None or total_time is None:
+            raise ToolError("Give params, or failures and total_time together, not both.")
+        if fitting.resolve_distribution_id(distribution) != "exponential":
+            raise ToolError("failures and total_time give a constant rate: use distribution exponential.")
+        evidence = {"failures": failures, "total_time": total_time, "terminated": "failure" if stopped_at_failure else "time"}
+        params = {"failure_rate": failures / total_time}
     params = _param_list(params)
     special = _save_special(user, db, name.strip(), distribution.strip().lower(), params, unit, dataset_id, notes,
                             second_clock_unit, usage_rate, threshold, y0, measurement_unit, horizon)
@@ -192,7 +208,7 @@ def save_model(
     model = models_service.import_model(
         db, uid, name.strip(), distribution=dist_id, unit=unit,
         params=[{"name": n, "value": given[n]} for n in names], extras=extras,
-        notes=notes, source_dataset_id=dataset_id or None,
+        notes=notes, source_dataset_id=dataset_id or None, evidence=evidence,
     )
     try:
         live = entry["dist"].from_params([given[n] for n in names], **fitting.surpyval_extras(extras))
@@ -211,6 +227,9 @@ def save_model(
         "metrics": metrics,
         "url": _url(f"/models/m/{model.id}"),
     }
+    if evidence:
+        out["params"] = [{**p, "ci": q.get("ci")} for p, q in zip(out["params"], r["params"])]
+        out["ci_note"] = r.get("ci_note")
     if r.get("extra_params"):
         out["extra_params"] = r["extra_params"]
     if dataset_id:

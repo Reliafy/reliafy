@@ -421,6 +421,19 @@ the same numbers from SurPyval.
 
 <a id="reading-the-fit"></a>
 
+## Only a count: failures in a total running time
+
+Fleet records often come down to two numbers: 11 failures in 9.1 million unit-hours. That's all a
+constant failure rate needs. Go to **Models › New model › Enter parameters**, pick **Exponential**, press
+**Give failures in a total time instead**, and type the failures and every unit's running time added up
+(*9.1 million* is fine). The model's failure rate is the failures over the time, 1.209 per million hours,
+with exact 90% bounds of 0.678 to 2.001 from the chi-square distribution, and the same in **FIT** (failures
+per billion hours, how electronics rates are quoted): 1,209 FIT, 678 to 2,001. Tick **The test stopped at its last failure** for a test ended by a
+failure; leave it unticked for field data or a test run for a set time.
+
+It works wherever a fitted model does, bounds included. It says nothing about wear: if you have each
+unit's age, fit those instead.
+
 ## Reading the fit
 
 The figures come first, in one line under the model's name: the distribution,

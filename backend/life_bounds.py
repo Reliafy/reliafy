@@ -101,7 +101,7 @@ def _no_bounds_reason(model) -> Optional[str]:
         if hasattr(model, "m") and hasattr(model, "w"):
             return MIXTURE_NOTE
         return CURVE_ONLY_NOTE if hasattr(model, "cb") and hasattr(model, "knots") else NO_COVARIANCE
-    if _is_nonparametric(model) or is_bayesian(model):
+    if _is_nonparametric(model) or is_bayesian(model) or getattr(model, "rate_evidence", None):
         return None
     method = getattr(model, "method", "MLE")
     if method == "given parameters":

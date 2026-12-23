@@ -24,6 +24,7 @@ import Diagnostics from "./model/Diagnostics.jsx";
 import DataTab from "./model/DataTab.jsx";
 import { COLORWAY, INK, legendBg, withAlpha } from "../plotTheme.js";
 import { baseLevels, intervalLevel, modelTabs, pmfFromCurves, resolveTab } from "../modelFrame.js";
+import { modelRateReadings } from "../constantRate.js";
 import { unitInText } from "./unitText.js";
 import { formatBound, formatChanceSig } from "../format.js";
 
@@ -283,6 +284,8 @@ function LifeResult({ result, modelId = null, name = null, split = null, compare
           functions={result.functions}
           unit={result.unit}
           params={result.params_only ? result.params : null}
+          rates={modelRateReadings(result)}
+          exactRate={result.bounds_method?.id === "chi_square"}
           state={calc}
           setState={setCalc}
           nextIdRef={calcNextId}

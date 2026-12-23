@@ -526,6 +526,22 @@ def test_maintenance_adds_its_calls_to_the_same_sets():
     assert len({t.name for t in anyio.run(mcp_server.mcp.list_tools)}) == 6
 
 
+def test_model_save_takes_a_constant_rate_as_failures_in_a_total_time(env):
+    """11 failures in 9.1 million hours: 1.209 per million, with its exact 90% interval."""
+    token = env.oauth[PRO]
+    asked = {"action": "model_save", "name": "PSU field", "distribution": "exponential", "unit": "hours",
+             "failures": 11, "total_time": 9.1e6}
+    saved = _ok(_call(token, "change", asked))
+    rate = saved["params"][0]
+    assert rate["value"] == pytest.approx(11 / 9.1e6)
+    assert rate["ci"] == pytest.approx([6.7793e-7, 2.00083e-6], rel=1e-3) and "chi-square" in saved["ci_note"]
+    ended = _ok(_call(token, "change", {**asked, "name": "Ended", "stopped_at_failure": True}))
+    assert ended["params"][0]["ci"][1] < rate["ci"][1]
+    assert "not both" in _err(_call(token, "change", {**asked, "params": {"failure_rate": 1e-6}}))
+    assert "together" in _err(_call(token, "change", {k: v for k, v in asked.items() if k != "total_time"}))
+    assert "exponential" in _err(_call(token, "change", {**asked, "distribution": "weibull"}))
+
+
 def test_model_save_takes_params_as_a_plain_object(env):
     """DSC-J03: params as {name: value} saves the same model as [{name, value}]."""
     token = env.oauth[PRO]

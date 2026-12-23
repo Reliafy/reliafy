@@ -288,8 +288,8 @@ r_ = float(n_[c_ == 0].sum())
 T_ = float((x_ * n_).sum())
 df_up = 2 * r_ + (2 if (n_[c_ == 1] > 0).any() else 0)
 print("Bounds: exact (chi-square),", "time-terminated" if df_up > 2 * r_ else "failure-terminated")
-
-
+'''.strip("\n").splitlines()
+_RATE_BOUNDS = '''
 def rate_lower(a):
     return chi2.ppf(a, 2 * r_) / (2 * T_)
 
@@ -297,6 +297,7 @@ def rate_lower(a):
 def rate_upper(a):
     return chi2.ppf(1 - a, df_up) / (2 * T_)
 '''.strip("\n").splitlines()
+_EXACT_LINES += ["", "", *_RATE_BOUNDS]
 
 
 def _life_lines(unit: str, *, bounds: bool, how: str = "parametric", exact: bool = False) -> list[str]:
@@ -802,6 +803,26 @@ def _params_only_script(model: Model) -> str:
     values = [p["value"] for p in results.get("params") or []]
     extras = fitting.surpyval_extras(results.get("extras"))
     unit = _unit_words(model)
+    seen = results.get("rate_evidence")
+    if seen:
+        body = [
+            f"# The rate as it was entered: failures in a total time{f' ({unit})' if unit else ''}.",
+            f"r_, T_ = {px.num(seen['r'])}, {px.num(seen['T'])}",
+            f"model = {name}.from_params([r_ / T_]{unit_arg(model)})",
+            "",
+            "# Its exact bounds, from the chi-square distribution. Watched for a set time: 2r + 2 degrees of",
+            "# freedom on the rate's upper end (the life's lower bound); stopped at the last failure: 2r.",
+            "from scipy.stats import chi2",
+            "",
+            f"df_up = 2 * r_{' + 2' if seen['terminated'] == 'time' else ''}",
+            "",
+            *_RATE_BOUNDS,
+            "",
+            f'print_interval("{name}: {results["params"][0]["name"]}", r_ / T_, rate_lower(0.05), rate_upper(0.05))',
+            *_life_lines(unit, bounds=True, exact=True),
+        ]
+        return px.assemble(px.header(model.name, f"a {entry['name']} life model from failures in a total time.", unit=unit),
+                           _imports(name), px.PRINT_HELPERS, ["", ""], body)
     call = "".join(f", {k}={px.num(v)}" for k, v in extras.items())
     body = [
         "# The parameters as they were entered (no data, so no intervals or bounds).",

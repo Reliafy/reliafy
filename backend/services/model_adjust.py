@@ -160,8 +160,11 @@ def _live_of(db, model: Model, owners):
     if models_service.is_params_only(model):
         results = model.results or {}
         entry = fitting.DISTRIBUTIONS[_dist_id(model)]
-        return entry["dist"].from_params(fitting.param_values(_dist_id(model), results["params"]),
+        live = entry["dist"].from_params(fitting.param_values(_dist_id(model), results["params"]),
                                          **fitting.surpyval_extras(results.get("extras")))
+        if results.get("rate_evidence"):
+            live.rate_evidence = results["rate_evidence"]
+        return live
     entry = models_service.get_live_model(db, model.id, owners)
     if not entry or entry.get("model") is None:
         raise AdjustError("This model's fit couldn't be brought back (its data may be gone), so it can't be adjusted.")
@@ -234,9 +237,13 @@ def _adjusted_live(model: Model, live, hr: Optional[float], scale: Optional[floa
     if scale is None:
         return with_hr(live, _hr_of(model) * hr)
     try:
-        return with_scale(live, scale)
+        child = with_scale(live, scale)
     except ValueError as exc:
         raise AdjustError(f"This model's life can't be scaled: {exc}") from None
+    seen = getattr(live, "rate_evidence", None)
+    if seen:  # the same failures, in as many times the total time
+        child.rate_evidence = {**seen, "T": seen["T"] * scale}
+    return child
 
 
 def _adjustment(model: Model, hr: Optional[float], scale: Optional[float]) -> dict:
@@ -319,7 +326,8 @@ def adjust(db, model: Model, owners, owner_id: str, hazard_ratio=None, life_scal
     if params_only:
         params = [{**p, "value": float(v)} for p, v in zip(parent_results["params"], child.params)]
         results = fitting.result_from_params(_dist_id(model), params, extras,
-                                             parent_results.get("unit") or (model.spec or {}).get("unit"))
+                                             parent_results.get("unit") or (model.spec or {}).get("unit"),
+                                             getattr(child, "rate_evidence", None))
         serialized = None
     else:
         results = copy.deepcopy(parent_results)

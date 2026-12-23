@@ -4,6 +4,7 @@ import LoadFailed from "../components/LoadFailed.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import PredictionResult from "../components/PredictionResult.jsx";
+import PredictionAgainstField from "../components/PredictionAgainstField.jsx";
 import { itemName } from "../components/LibRows.jsx";
 import { PageTitle } from "../components/usePageTitle.js";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
@@ -114,7 +115,7 @@ export default function ReliabilityPredictionPage() {
       </PageHeader>
 
       <Card>
-        <PredictionResult results={doc.results} name={itemName(doc)} />
+        <PredictionResult results={doc.results} name={itemName(doc)} against={<PredictionAgainstField results={doc.results} />} />
         {predictionAsModel(doc) && (
           <div className="row" style={{ gap: "0.8rem", alignItems: "center", flexWrap: "wrap" }} data-testid="prediction-spares">
             <button className="secondary" onClick={onSpares} disabled={sizing}>

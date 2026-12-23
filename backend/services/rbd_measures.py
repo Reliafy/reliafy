@@ -595,7 +595,10 @@ def _fit_of(model_id: str, resolve_model):
         return ru._UNREADABLE
     from backend.fitting import _covariance_of
 
+    exact = exact_exponential.life_data(live)
     cov = _covariance_of(live)
+    if cov is None and exact:  # a rate entered as failures in a total time: its own variance, rate² / r
+        cov = np.array([[float(np.ravel(live.params)[0]) ** 2 / exact["r"]]])
     if cov is None:
         return "no parameter covariance (not a maximum-likelihood fit)"
     params = np.atleast_1d(np.asarray(live.params, dtype=float))
@@ -606,7 +609,6 @@ def _fit_of(model_id: str, resolve_model):
     if cov.shape != (k, k) or not np.all(np.isfinite(cov)):
         return "its fit's parameter covariance doesn't match its parameters"
     fit = {"params": [float(v) for v in params], "covariance": cov.tolist()}
-    exact = exact_exponential.life_data(live)
     if exact:
         fit["exact"] = exact  # a constant rate: its spread is its page's exact bounds
     return {"live": live, "fit": fit}

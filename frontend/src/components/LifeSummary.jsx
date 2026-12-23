@@ -9,6 +9,7 @@ import { formatBound, formatCount, formatDecimals, formatNumber } from "../forma
 import { bestFitSentence, compareRows, criterionLabel, exponentialMean, medianLife, timeAtValue } from "../lifeResults.js";
 import { unitInText } from "./unitText.js";
 import { PARAMS, extraParamView, paramLabel } from "../paramLabels.js";
+import { modelRateReadings } from "../constantRate.js";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { ciPct, LEVEL_TEXT, levelPct } from "../levels.js";
 import { useFriendlyUnit } from "./FriendlyUnit.jsx";
@@ -330,6 +331,9 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
                    title: p.ci_reason || result.ci_note || HOW_CI,
                  };
                }),
+               ...modelRateReadings(result).map((q) => ({
+                 key: q.key, label: q.label, value: q.value, bound: q.ci ? `${q.ci} · ${boundWords(result)}` : null,
+                 title: q.ci ? result.ci_note || HOW_CI : undefined })),
                ...(result.extra_params || []).map((p) => {
                  const v = extraParamView(p.name, p.value, result.unit, formatNumber, p.ci);
                  return { key: p.name, label: v.label, value: v.value,

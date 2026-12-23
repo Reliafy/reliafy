@@ -3,7 +3,7 @@ import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { ACCENT, REFERENCE } from "../plotTheme.js";
 import { saveBlob } from "../download.js";
 import {
-  csvFileName, factorsText, fmtHours, fmtPerHour, fmtPerMillion, fmtQuantity, fmtReliability, fmtShare, linesCsv,
+  csvFileName, factorsText, fmtFit, fmtHours, fmtPerHour, fmtPerMillion, fmtQuantity, fmtReliability, fmtShare, linesCsv,
   paretoBars,
 } from "../predictions.js";
 import Callout, { InlineError } from "./ui/Callout.jsx";
@@ -13,7 +13,8 @@ import ColumnTip from "./ui/ColumnTip.jsx";
 // compute): the key figures first, the Pareto, the rate per assembly, every line,
 // and what the handbook method applies and leaves out. Rendered from the
 // stored results alone, so a saved prediction reads as it was computed.
-export default function PredictionResult({ results, name = "Reliability prediction" }) {
+// ``against``: the field's failures beside the total, under what drives it and above the long table of lines.
+export default function PredictionResult({ results, name = "Reliability prediction", against = null }) {
   if (!results) return null;
   const r = results;
   const rate = r.failure_rate_per_million_hours;
@@ -51,7 +52,7 @@ export default function PredictionResult({ results, name = "Reliability predicti
         tone={none ? "caveat" : "neutral"}
         stats={[
           { label: "Failure rate (per million hours)", value: none ? "—" : fmtPerMillion(rate),
-            hint: none ? undefined : `${fmtPerHour(r.failure_rate_per_hour)} per hour` },
+            hint: none ? undefined : `${fmtPerHour(r.failure_rate_per_hour)} per hour${rate <= 100 ? ` · ${fmtFit(rate)} FIT` : ""}` },
           { label: "MTBF", value: none ? "—" : `${fmtHours(r.mtbf_hours)} hours`, hint: "1 ÷ the failure rate" },
           { label: `Reliability over ${fmtHours(t)} hours`, value: fmtReliability(r.reliability_at_mission), hint: "chance of no failure in that time" },
           { label: "Parts counted", value: `${fmtQuantity(counts.parts_assigned)} in ${counts.assigned ?? 0} ${counts.assigned === 1 ? "line" : "lines"}`,
@@ -125,6 +126,8 @@ export default function PredictionResult({ results, name = "Reliability predicti
         </section>
       )}
 
+      {!none && against}
+
       <section className="pred-block">
         <div className="card-head">
           <h3>Every line</h3>
@@ -160,7 +163,7 @@ export default function PredictionResult({ results, name = "Reliability predicti
                         {l.quality_factor_source === "default" && l.quality_level && (
                           <div className="text-muted xs">πQ {fmtQuantity(l.quality_factor)}: {l.quality_level.toLowerCase()} (the default)</div>
                         )}
-                        {(l.line_warnings || []).map((w, j) => <InlineError warning as="div" key={j}>{w}</InlineError>)}
+                        {(l.user_given ? [] : l.line_warnings || []).map((w, j) => <InlineError warning as="div" key={j}>{w}</InlineError>)}
                       </>
                     ) : l.excluded ? <span className="text-muted xs">Not an electronic part: left out</span>
                       : <span className="text-muted xs">No handbook part type: left out of the total</span>}

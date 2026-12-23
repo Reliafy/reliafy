@@ -16,7 +16,8 @@ One figure in a shared `Field`, the **MTBF** by default, labelled with its unit 
 - `as`: `"mtbf"` (default) or `"rate"`.
 - `onChange({ value, as })`: on every change. The rate to save is `exponentialRate(as, value)` (`explorerModels.js`), NaN until a number above 0 is typed.
 - `unit`: the model's unit, or `""`.
+- `counts`: opt-in (`ParamsPanel`), `{ failures, time, stopped }`. A second quiet link, **Give failures in a total time instead**, sets `as` to `"counts"` and swaps the box for **Failures**, **Total running time** (a `QuantityInput` in the model's unit, taking "9.1 million") and a tick for a test stopped at its last failure; `onChange` then carries `counts` too. The rate and MTBF they give sit under the time as its help (`countsReading`, `constantRate.js`). With no failures the field says there's no rate to estimate and links to Test planning.
 
 ## Words
 
-Never change the number for the user. Say what the figure means in both terms ("2,500 failures every flight hour is an MTBF of 0.0004 flight hours: it fails more than once an hour"), then offer the other reading.
+The box takes a figure with its own words too ("412 FIT", "35 per million hours", "12 years"). Never change the number for the user. Say what the figure means in both terms ("2,500 failures every flight hour is an MTBF of 0.0004 flight hours: it fails more than once an hour"), then offer the other reading.

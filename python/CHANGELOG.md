@@ -11,6 +11,10 @@ Needs a server on the same release.
   given. `reliafy.strategy.optimal_replacement(…, current_interval=…)` and `--current-interval` on the command
   line. Without it the answer is as before.
 
+- **A constant rate from failures in a total running time** (server change): `change model_save` takes
+  `failures` and `total_time` (and `stopped_at_failure`) in place of `params` for an exponential, and answers with
+  the rate's exact 90% interval (chi-square). The model has bounds wherever it's used. `params` is now optional.
+
 - **Comparing groups of units that entered late** (server change): `analyse compare_groups` takes `trunc_left`
   (inline) or `trunc_left_column`, the age each unit was first watched at, and counts it only from then on. From a
   dataset, the count and entry-age columns its reading names are now used unless others are given (`""` for none), so

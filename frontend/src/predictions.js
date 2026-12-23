@@ -1,7 +1,7 @@
 // Reliability prediction (a parts count from handbook base rates): the
 // addresses, the words the pages use, reading a pasted parts list, and the
 // numbers as shown. Pure functions; the pages only display.
-import { formatCount, formatNumber, formatPercent, formatPercentDecimals, formatPlain } from "./format.js";
+import { formatCount, formatNumber, formatPercent, formatPercentDecimals, formatPlain, formatRange } from "./format.js";
 import { toCsv } from "./csv.js";
 import { isCovariateId, lineConditions } from "./covariate.js";
 
@@ -202,6 +202,8 @@ export function parsePartsList(text) {
 
 // Failures per million hours: "2.08", "0.0228", "112".
 export const fmtPerMillion = (v) => formatNumber(v, { sig: 3 });
+// FIT, failures per billion hours: how electronics rates are quoted ("412").
+export const fmtFit = (perMillion) => formatNumber(perMillion * 1000, { sig: 4 });
 // Per hour: scientific, "2.28e-8".
 export function fmtPerHour(v) {
   if (v == null || !Number.isFinite(Number(v))) return "—";
@@ -230,6 +232,26 @@ export function fmtQuantity(q) {
   const n = Number(q);
   if (!Number.isFinite(n)) return "—";
   return Number.isInteger(n) ? formatCount(n) : formatNumber(n, { sig: 4 });
+}
+
+// A prediction beside what the field shows (getFieldRate), each rate per million hours, in FIT and as an MTBF:
+// [{ key, label, sub, million, fit, mtbf }], each cell { value, range }. The last row is the field over the
+// prediction. The MTBF's ends are the rate's turned over; with no failures it has only a lower one.
+export function againstField(results, field) {
+  const predicted = Number(results?.failure_rate_per_million_hours);
+  if (!(predicted > 0) || !field) return [];
+  const { rate_per_million_hours: rate, lower, upper } = field;
+  const cell = (v, range = null) => ({ value: v, range });
+  const span = (k, fmt) => formatRange(lower * k, upper * k, fmt);
+  const sig4 = (v) => formatNumber(v, { sig: 4 });
+  const many = formatCount(field.failures);
+  return [
+    { key: "predicted", label: "Predicted", sub: "parts count", million: cell(sig4(predicted)), fit: cell(fmtFit(predicted)), mtbf: cell(fmtHours(1e6 / predicted)) },
+    { key: "field", label: "Field", sub: `${many} ${field.failures === 1 ? "failure" : "failures"} in ${formatNumber(field.hours, { sig: 12 })} hours`,
+      million: cell(sig4(rate), span(1, sig4)), fit: cell(fmtFit(rate), span(1000, sig4)),
+      mtbf: rate > 0 ? cell(fmtHours(1e6 / rate), formatRange(1e6 / upper, 1e6 / lower, fmtHours)) : cell("—", `≥ ${fmtHours(1e6 / upper)}`) },
+    { key: "ratio", label: "Field ÷ predicted", sub: null, million: cell(sig4(rate / predicted), span(1 / predicted, sig4)), fit: null, mtbf: null },
+  ];
 }
 
 // The one-line answer: "112 failures per million hours (1.12e-4 per hour) ·

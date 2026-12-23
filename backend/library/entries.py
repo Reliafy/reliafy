@@ -466,6 +466,8 @@ def basis_text(collection: str, mdoc: dict, entry_source: str = "") -> str:
         return f"From {src}" if src else "From a published library"
     if method == "bayesian_update":
         return "A Bayesian update of a prior with data" if mdoc.get("dataset_id") else "A Bayesian update of a prior"
+    if r.get("rate_evidence"):
+        return f"From {r['rate_evidence']['r']:,.0f} failures in a total time of {r['rate_evidence']['T']:,.6g}"
     if r.get("params_only") or spec.get("params_only") or method == "params":
         return "From parameters"
     if r.get("per_demand") or mdoc.get("kind") == "per_demand":

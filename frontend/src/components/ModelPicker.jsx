@@ -481,7 +481,7 @@ export default function ModelPicker({ label, value: stored, onChange, rbdBlock =
           {distId === "exponential" && !meanEntry ? (
             <ExponentialLifeField value={expEntry.value} as={expEntry.as} unit={unit} onChange={(e) => {
               setExpEntry(e);
-              const rate = exponentialRate(e.as, e.value);
+              const rate = exponentialRate(e.as, e.value, unit);
               const next = { failure_rate: Number.isFinite(rate) ? rate : "" };
               setPvals(next);
               emitParams("exponential", next);
