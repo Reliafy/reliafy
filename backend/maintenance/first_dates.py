@@ -119,21 +119,45 @@ class FirstDatesOps:
         elif first != node["anchor"]:
             self.update_package(node["id"], anchor=first)
 
+    @staticmethod
+    def _spreads(task: dict) -> bool:
+        """Whether a design's task has a first date to spread: by the calendar, on no pattern or trigger (the
+        others keep the dates they're given)."""
+        return _is_calendar(task["unit"]) and not _on_event_only(task) \
+            and (task.get("rule") or {}).get("kind") in (None, "every")
+
     def spread_applied(self, records: list[dict], start) -> list[dict]:
         """After a design is applied to several items: the calendar tasks it added, each design task's
-        copies spread over the items from ``start``. Those by use, on a pattern or raised by a trigger keep
-        the dates they were given. Returns the dates set."""
+        copies spread over the items from ``start``. Returns the dates set."""
         by_design: dict[str, list[dict]] = {}
         for rec in records:
             ids = [*rec["tasks_added"], *(t["id"] for pid in rec["positions_added"] for t in self._tasks_on(pid))]
             for tid in ids:
                 task = self.s.node(self.org, tid)
-                if task and _is_calendar(task["unit"]) and not _on_event_only(task) \
-                        and (task.get("rule") or {}).get("kind") in (None, "every"):
-                    by_design.setdefault((task.get("from_design") or {}).get("task_id") or tid, []).append(task)
-        out = []
-        for tasks in by_design.values():
-            for task, first in zip(tasks, spread_dates(start, tasks[0]["interval"], tasks[0]["unit"], len(tasks))):
-                self._set_first_date(task, first)
-                out.append({"id": task["id"], "name": task["name"], "first": first})
+                if task and self._spreads(task):
+                    by_design.setdefault((task.get("from_design") or {}).get("task_id") or tid, []).append(
+                        task | {"serial": self._built_serial(self._get(rec["top"], "Position"))})
+        out = self._spread_over(by_design, start)
+        for row in out:
+            self._set_first_date(self._get(row["id"], "Task"), row["first"])
         return out
+
+    def spread_to_apply(self, plans: list[tuple[str, list[dict]]], start) -> list[dict]:
+        """The same before anything is written: ``plans``: (an item's serial, the changes it takes)."""
+        by_design: dict[str, list[dict]] = {}
+        for serial, take in plans:
+            tasks = [self._get(c["design_id"], "Task") for c in take if c["kind"] == "task_added"]
+            for c in take:
+                if c["kind"] == "position_added":
+                    tasks += [t for pos in self._tree_positions(c["design_id"]) if not pos.get("retired")
+                              for t in self._tasks_on(pos["id"])]
+            for task in tasks:
+                if self._spreads(task):
+                    by_design.setdefault(task["id"], []).append(task | {"id": None, "serial": serial})
+        return self._spread_over(by_design, start)
+
+    @staticmethod
+    def _spread_over(by_design: dict, start) -> list[dict]:
+        return [{"id": task["id"], "name": task["name"], "serial": task["serial"], "first": first}
+                for tasks in by_design.values()
+                for task, first in zip(tasks, spread_dates(start, tasks[0]["interval"], tasks[0]["unit"], len(tasks)))]

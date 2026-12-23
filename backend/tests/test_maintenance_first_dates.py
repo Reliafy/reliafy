@@ -84,8 +84,14 @@ def test_applying_a_design_spreads_the_tasks_it_adds(m):
     flush = m.create_task(new, "Flush", 1, "months")["id"]
     with pytest.raises(Invalid, match="date to spread from"):
         m.apply_design(root, dry_run=False, spread_from="soon")
-    assert "spread" not in m.apply_design(root, spread_from="2027-02-01")
+    dry = m.apply_design(root, spread_from="2027-02-01")
+    assert dry["dry_run"] and not _events(m, "task.rescheduled")
     out = m.apply_design(root, dry_run=False, spread_from="2027-02-01")
+
+    def rows(view):  # what the dry run said is what was done
+        return sorted((r["name"], r["serial"], r["first"]) for r in view["spread"])
+
+    assert rows(dry) == rows(out) and [r[2] for r in rows(out) if r[0] == "Service"] == FOUR
 
     def firsts(design_task):
         found = [t for t in m.s.nodes(m.org, "Task") if (t.get("from_design") or {}).get("task_id") == design_task]

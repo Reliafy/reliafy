@@ -500,7 +500,8 @@ class DesignApplyOps:
         revision the items are marked with (default the design's). dry_run (default) writes nothing
         and says, per item, what would be added, changed or skipped and why. spread_from: a date to
         spread the new tasks' first dates from, evenly across their interval over the items
-        (first_dates.py); None: each starts from today, as always."""
+        (first_dates.py; ``spread`` lists them, in a dry run too); None: each starts from today, as
+        always."""
         spread_from = _helpers._day(spread_from, "date to spread from") if spread_from not in (None, "") else None
         design = self._live_design(product_id)
         ctx = self._design_context(design)
@@ -551,7 +552,8 @@ class DesignApplyOps:
         out = {"dry_run": dry_run, "product": {"id": design["id"], "name": design["name"]}, "rev": rev_text,
                "counts": counts, "items": rows}
         if dry_run:
-            return out
+            planned = [(self._built_serial(top), take) for top, take, *_, writes in plans if writes]
+            return out | ({"spread": self.spread_to_apply(planned, spread_from)} if spread_from else {})
         apply_id = new_id()
         record = []
         self._event_tag = {"apply_id": apply_id}
