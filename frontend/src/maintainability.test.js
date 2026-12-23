@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  ELEMENTS, availabilityText, emptyForm, emptyLine, formProblem, fromInputs, hasElements, isBlank, lineColumns, lineMttr, mttrIsSum,
-  linesFromProduct, parsePartsList, plainHeadline, toInputs, usedElements, weightsText,
+  ELEMENTS, availabilityText, emptyForm, emptyLine, formProblem, fromInputs, hasElements, isBlank, leftOutText, lineColumns, lineMttr, mttrIsSum,
+  linesFromProduct, parsePartsList, plainHeadline, startLevel, toInputs, usedElements, weightsText,
 } from "./maintainability.js";
 
 const line = (over = {}) => ({ ...emptyLine(), ...over, elements: { ...emptyLine().elements, ...(over.elements || {}) } });
@@ -176,4 +176,26 @@ test("with the split on, every line has a box for each of the five steps, under 
   const form = { ...emptyForm(), lines: [line] };
   assert.equal(formProblem(form), null);
   assert.deepEqual(toInputs(form).lines[0].elements, { isolation: 20, access: 40, replace: 60, restore: 30, checkout: 30 });
+});
+
+test("a line with no repair time and no failure rate is left out and named; one with a rate still needs its time", () => {
+  const form = { ...emptyForm(), lines: [line({ name: "Pump", mttr: "4", failure_rate: "135" }), line({ name: "Filter element", ref: "FE-200" }), emptyLine()] };
+  assert.equal(formProblem(form), null);
+  assert.equal(leftOutText(form), "Left out, with no repair time or failure rate: Filter element.");
+  assert.deepEqual(toInputs(form).lines.map((l) => l.name), ["Pump"]);
+  // A rate typed, or one its part number has in the product's parts count, is a line to finish.
+  assert.match(formProblem({ ...form, lines: [form.lines[0], line({ name: "Filter element", failure_rate: "5" })] }), /Filter element: give its repair time/);
+  assert.match(formProblem({ ...form, rated: new Set(["fe-200"]) }), /Filter element: give its repair time/);
+  // Nothing given on any line: the first is asked for, none is left out.
+  const none = { ...form, lines: [line({ name: "Motor" }), line({ name: "Pump" })] };
+  assert.match(formProblem(none), /Motor: give its repair time/);
+  assert.equal(leftOutText(none), "");
+  const many = { ...form, lines: [form.lines[0], ...["A", "B", "C", "D", "E"].map((name) => line({ name }))] };
+  assert.equal(leftOutText(many), "Left out, with no repair time or failure rate: A, B, C and 2 more.");
+});
+
+test("a product's lines start at the units changed on site, when its parts list has them", () => {
+  assert.equal(startLevel(["Subsystem", "LRU", "SRU"]), "LRU");
+  assert.equal(startLevel(["Assembly", "Part"]), "");
+  assert.equal(startLevel(undefined), "");
 });

@@ -83,9 +83,10 @@ export const mttrIsSum = (line) => hasElements(line);
 
 // Why the form can't be computed yet (null when it can): the first thing to fix.
 export function formProblem(form) {
-  const lines = (form.lines || []).filter((l) => !isBlank(l));
-  if (!lines.length) return "Add a line: a part or item, and how long its repair takes.";
-  for (const [i, line] of lines.entries()) {
+  if (!(form.lines || []).some((l) => !isBlank(l))) return "Add a line: a part or item, and how long its repair takes.";
+  const lines = countedLines(form);
+  for (const [i, line] of (form.lines || []).entries()) {
+    if (!lines.includes(line)) continue;
     const label = line.name?.trim() || line.ref?.trim() || `line ${i + 1}`;
     if (!line.name?.trim() && !line.ref?.trim()) return `Line ${i + 1} needs a name.`;
     const q = num(line.quantity);
@@ -112,10 +113,36 @@ export function isBlank(line) {
     && !String(line.mttr ?? "").trim() && !String(line.failure_rate ?? "").trim();
 }
 
+// A line named and given nothing else: no repair time, no failure rate (typed, or matched in the product's
+// parts count, `rated`: refKey's of the part numbers that have one). It says nothing yet, so it's left out
+// of the answer, and named beside Calculate; a line with a rate and no time still has to be given one.
+const saysNothing = (line, rated) => !hasElements(line) && num(line.mttr) === null && num(line.failure_rate) === null
+  && num(line.maximum) === null && !rated?.has(refKey(line.ref));
+export const refKey = (ref) => String(ref ?? "").trim().split(/\s+/).join(" ").toLowerCase();
+// The lines the answer is worked out from. With none of them given a time or a rate yet, all of them: what's
+// missing is then said of the first.
+function countedLines(form) {
+  const typed = (form.lines || []).filter((l) => !isBlank(l));
+  const said = typed.filter((l) => !saysNothing(l, form.rated));
+  return said.length ? said : typed;
+}
+const lineName = (line) => line.name?.trim() || line.ref?.trim() || "a line with no name";
+export function leftOutText(form) {
+  const counted = countedLines(form);
+  const out = (form.lines || []).filter((l) => !isBlank(l) && !counted.includes(l));
+  if (!out.length) return "";
+  const names = out.slice(0, 3).map(lineName).join(", ");
+  return `Left out, with no repair time or failure rate: ${names}${out.length > 3 ? ` and ${out.length - 3} more` : ""}.`;
+}
+
+// The level a product's lines start at: the units changed on site (LRUs) when its parts list has them, else
+// its lowest parts ("").
+export const startLevel = (levels) => (levels || []).find((l) => refKey(l) === "lru") || "";
+
 // The request the server computes from (analyse, or a saved prediction's
 // inputs): numbers parsed, blank cells left out.
 export function toInputs(form) {
-  const lines = (form.lines || []).filter((l) => !isBlank(l)).map((l) => {
+  const lines = countedLines(form).map((l) => {
     const out = { name: l.name?.trim() || "", ref: l.ref?.trim() || "", assembly: l.assembly?.trim() || "" };
     const q = num(l.quantity);
     out.quantity = q === null ? 1 : q;
