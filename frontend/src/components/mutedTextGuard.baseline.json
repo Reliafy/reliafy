@@ -27,8 +27,8 @@
       "why": "Failure link picker: the linked-item state. lp-sec and lp-pos (2) are left for role 8."
     },
     "components/FailureReports.css": {
-      "n": 10,
-      "why": "Failure reports: mono report label, pill states, stepper separator and step chip, fieldset legends, done-action rows, filter labels."
+      "n": 8,
+      "why": "Failure reports: mono report label, pill states, fieldset legends, done-action rows, filter labels."
     },
     "components/FitLifeModel.css": {
       "n": 2,

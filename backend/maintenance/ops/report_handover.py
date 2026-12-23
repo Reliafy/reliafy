@@ -150,12 +150,12 @@ class ReportHandoverOps:
                 for x in sorted(found, key=lambda x: x["number"])]
 
     def _fitted_since(self, r: dict) -> dict | None:
-        """What went in at the report's position after the item it's about: {item, from}; None when that item (or
+        """What went in at the report's position after the item it's about: {item, from, fitment_id}; None when that item (or
         nothing) is still there."""
         for f in sorted(self._fitments_at(r["position_id"]), key=lambda f: f["from"]):
             item = self.s.inn(self.org, f["id"], "IN")
             if item and f["from"] >= r["occurred_on"] and item[0]["id"] != r.get("item_id"):
-                return {"item": self._item_brief(item[0]), "from": f["from"]}
+                return {"item": self._item_brief(item[0]), "from": f["from"], "fitment_id": f["id"]}
         return None
 
     def report_waits_on(self, r: dict, user: dict | None) -> dict:

@@ -295,15 +295,24 @@ def _not_reported(reports: list[dict], events: list[dict]) -> list[dict]:
     return kept
 
 
-#: How many of the newest removals are read to say who took a part off.
+#: How many of the newest removals (or fittings) are read to say who recorded one.
 REMOVALS = 1000
 
 
 def _took_off(m: Maintenance, fitments: set) -> dict[str, str]:
     """Who recorded each of these fitments' ends, by fitment id, from the log."""
+    return _recorded(m, "item.removed", fitments)
+
+
+def put_in(m: Maintenance, fitments: set) -> dict[str, str]:
+    """Who recorded each of these items going in, by fitment id, from the log."""
+    return _recorded(m, "item.fitted", fitments)
+
+
+def _recorded(m: Maintenance, event: str, fitments: set) -> dict[str, str]:
     if not fitments:
         return {}
-    return {e["payload"]["fitment_id"]: e["actor"] for e in reversed(m.s.events(m.org, REMOVALS, type="item.removed"))
+    return {e["payload"]["fitment_id"]: e["actor"] for e in reversed(m.s.events(m.org, REMOVALS, type=event))
             if e.get("actor") and e["payload"].get("fitment_id") in fitments}
 
 

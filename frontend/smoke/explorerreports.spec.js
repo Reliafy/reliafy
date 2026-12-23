@@ -3,7 +3,7 @@
 // consequence, a failure mode typed in) → the report opens in the tab with
 // ?report= in the address and a few words in the heading; the parent's list
 // shows it with its level under the parent and the counts; the loop: status
-// to Investigating from the stepper, the investigation saved, a corrective
+// to Investigating from the stage's drop-down, the investigation saved, a corrective
 // action added and marked done, the verification with the repeat check, the
 // close with its sign-off. At 400 px the row's ⋯ button offers the same, the
 // report is its own screen, and nothing scrolls sideways.
@@ -35,7 +35,8 @@ const rowMenu = (page, name) => page.getByRole("menu", { name: new RegExp(`^Acti
 const query = (page) => new URL(page.url()).searchParams;
 const panel = (page) => page.locator(".fr-panel, .fr-detail").first();
 const detail = (page) => page.locator(".fr-detail");
-const stepper = (page) => page.getByRole("list", { name: "Stage" });
+const stage = (page) => detail(page).getByRole("combobox", { name: "Stage" });
+// How it ended, once it has: an open one's stage is the drop-down's.
 const status = (page) => page.locator(".fr-detail .pnl-status .td-pill");
 const said = (page) => page.locator(".fr-msg");
 
@@ -75,8 +76,8 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   await expect(dialog.getByRole("textbox", { name: /Who found it/ })).toHaveValue("Dev User");
   await expect(dialog.getByRole("button", { name: "Report it" })).toBeDisabled(); // nothing said yet
   await dialog.getByRole("textbox", { name: /What happened/ }).fill(`Seal leaking at the drive end ${tag}`);
-  await dialog.getByRole("radio", { name: "Safety" }).check();
-  await choose(dialog.getByRole("combobox"), "new");
+  await choose(dialog.getByRole("combobox", { name: "Consequence" }), "safety");
+  await choose(dialog.getByRole("combobox", { name: "Failure mode" }), "new");
   await dialog.getByPlaceholder("e.g. Seal leaking", { exact: true }).fill("Mechanical seal leak");
   await shot(page, "reports-desktop-new");
   await dialog.getByRole("button", { name: "Report it" }).click();
@@ -88,7 +89,9 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   expect(query(page).get("sel")).toBe(p.pump.id);
   await expect(detail(page).locator(".pnl-title")).toContainText(/FR-\d+ Seal leaking at the drive end/);
   await expect(page.locator(".tt-headslot")).toContainText(/Reported FR-\d+\./);
-  await expect(status(page)).toHaveText("Reported");
+  await expect(stage(page)).toContainText("Reported");
+  // Where it stands, a step at a time.
+  await expect(detail(page).getByRole("list", { name: "Where it stands" }).getByRole("listitem")).toHaveCount(5);
   await expect(detail(page)).toContainText(`Report unit ${tag} · serial RU-${tag}`);
   await expect(detail(page)).toContainText("Mechanical seal leak");
   await expect(detail(page)).toContainText("Safety");
@@ -97,9 +100,9 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   const reportId = query(page).get("report");
   await shot(page, "reports-desktop-report");
 
-  // Investigating, from the stepper.
-  await stepper(page).getByRole("button", { name: "Investigating" }).click();
-  await expect(status(page)).toHaveText("Investigating");
+  // Investigating, from the stage's drop-down.
+  await choose(stage(page), "investigating");
+  await expect(stage(page)).toContainText("Investigating");
   await expect(said(page)).toHaveText("Now investigating.");
   // The investigation card is open for the stage: the root cause saved.
   await choose(detail(page).getByRole("combobox", { name: /Root cause category/ }), "wear");
@@ -109,6 +112,7 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   await detail(page).getByRole("textbox", { name: "Why 2" }).fill("It ran dry during the shutdown");
   await detail(page).getByRole("button", { name: "Save investigation" }).click();
   await expect(said(page)).toHaveText("Investigation saved.");
+  await detail(page).getByRole("button", { name: "Who did what, and when", exact: true }).click();
   await expect(detail(page)).toContainText("Investigated: Seal faces worn through");
 
   // The parent's list: the report with its level under the parent, and the counts.
@@ -123,21 +127,22 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   await expect(panel(page)).toContainText("1 open · 1 in all, at this position and the 2 positions inside it");
   await expect(panel(page).getByRole("button", { name: /^Investigating/ })).toContainText("1");
   await shot(page, "reports-desktop-list");
-  // The Closed chip: nothing yet, and a way back.
-  await panel(page).getByRole("button", { name: /^Closed/ }).click();
+  // A stage nothing is at has no chip. Nothing found, and a way back.
+  await expect(panel(page).getByRole("button", { name: /^Closed/ })).toHaveCount(0);
+  await panel(page).getByRole("searchbox", { name: "Search failure reports" }).fill("nothing like this");
   await expect(panel(page)).toContainText("Nothing matches these filters.");
   await panel(page).getByRole("button", { name: "Show open reports" }).click();
   await list.getByRole("button", { name: /FR-\d+/ }).click();
   await expect.poll(() => query(page).get("report")).toBe(reportId);
 
   // A corrective action, marked done.
-  await detail(page).getByRole("button", { name: "Corrective actions" }).click();
+  await detail(page).getByRole("button", { name: "Corrective actions", exact: true }).click();
   await detail(page).getByRole("textbox", { name: /What will be done/ }).fill("Replace the seal and check alignment");
   // Work order is now a picker of real work orders (#816); a number from elsewhere is the reference.
   await detail(page).getByRole("textbox", { name: /reference kept elsewhere/i }).fill("WO-77");
   await detail(page).getByRole("button", { name: "Add action" }).click();
-  await expect(said(page)).toHaveText("Action added.");
-  const actions = detail(page).locator(".fr-actions table");
+  await expect(said(page)).toHaveText("Action added. Now corrective action."); // the work moves the stage on
+  const actions = detail(page).locator(".fr-actions");
   await expect(actions).toContainText("Replace the seal and check alignment");
   await expect(actions).toContainText("WO-77");
   // Done asks when it was done, and what was done.
@@ -151,12 +156,12 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   await expect(actions.locator(".td-pill")).toHaveText("Done");
 
   // Verification, with the repeat check beside it; then the close with its sign-off.
-  await detail(page).getByRole("button", { name: "Verification" }).click();
+  await detail(page).getByRole("button", { name: "Move to verifying" }).click();
+  await expect(said(page)).toHaveText("Now verifying.");
   await expect(detail(page).locator(".fr-repeat")).toContainText("No repeat failure at this position since");
   await detail(page).getByRole("radio", { name: /It worked/ }).check();
   await detail(page).getByRole("button", { name: "Save verification" }).click();
   await expect(said(page)).toHaveText("Verification saved.");
-  await detail(page).getByRole("button", { name: /^Close$/ }).click();
   // Before it's signed: who did what, and whose name the sign-off will carry.
   await expect(detail(page)).toContainText(/Closing it signs it off as Dev User/);
   await expect(detail(page)).toContainText("You also reported it, recorded the cause, did 1 action and checked the fix.");
@@ -165,7 +170,7 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   await expect(said(page)).toHaveText(/Closed FR-\d+\./);
   await expect(status(page)).toHaveText("Closed");
   await expect(detail(page).locator(".fr-signoff")).toContainText(/^Closed on .* by Dev User: New seal fitted; dry after a week$/);
-  await expect(detail(page)).toContainText("Closed: New seal fitted; dry after a week"); // in the history
+  await expect(detail(page)).toContainText("Closed: New seal fitted; dry after a week");
   await expect(row(page, `Report pump ${tag}`).locator(".tp-mini")).toHaveCount(0);
   // A link opens on the report.
   await open(page, `/asset-register/explorer?arrange=positions&tab=reports&sel=${p.pump.id}&report=${reportId}`);
@@ -202,7 +207,7 @@ test("Failure reports at 400 px: the ⋯ button offers Report a problem…, the 
   await expect(page.getByRole("tab", { name: "History", exact: true })).toHaveAttribute("aria-selected", "true");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
   await shot(page, "reports-phone-report");
-  await detail(page).getByRole("button", { name: "Corrective actions" }).click();
+  await detail(page).getByRole("button", { name: "Corrective actions", exact: true }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
 
   // Back to the list: the row stacks; the filters wrap.

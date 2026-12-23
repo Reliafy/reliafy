@@ -278,20 +278,22 @@ export function positionsInScope(display, row) {
   if (!display || !row) return [];
   const out = [];
   const seen = new Set();
-  const walk = (key, depth) => {
+  const walk = (key, path) => {
     const r = display.rows.get(key);
     if (!r) return;
-    if (r.type === "pos" && !seen.has(r.key)) {
+    const pos = r.type === "pos";
+    const name = r.ref.name || "(no name)";
+    if (pos && !seen.has(r.key)) {
       seen.add(r.key);
-      out.push({ id: r.key, name: r.ref.name || "(no name)", depth });
+      out.push({ id: r.key, name, depth: path.length, path, ...(r.ref.tag ? { tag: r.ref.tag } : {}) });
     }
-    for (const k of r.kids) walk(k, r.type === "pos" ? depth + 1 : depth);
+    for (const k of r.kids) walk(k, pos ? [...path, name] : path);
   };
   if (row.type === "item" && row.ref.fitted_to?.id) {
     seen.add(row.ref.fitted_to.id);
-    out.push({ id: row.ref.fitted_to.id, name: row.ref.fitted_to.name || "(no name)", depth: 0 });
+    out.push({ id: row.ref.fitted_to.id, name: row.ref.fitted_to.name || "(no name)", depth: 0, path: [] });
   }
-  walk(row.key, 0);
+  walk(row.key, []);
   return out;
 }
 
@@ -327,10 +329,21 @@ export function actionWhoText(action, fmt = (d) => d) {
   return parts.join(" · ");
 }
 
-// History, newest first, in the page's words (the log says "unclear" for "Too early to say").
-export function historyRows(history) {
-  return [...(history || [])].reverse()
-    .map((h) => (h.change === "Verified: unclear" ? { ...h, change: "Checked: too early to say" } : h));
+// History, newest first, in the page's words (the log says "unclear" for "Too early to say", and
+// "by 2027-01-22" when a report is given to somebody). `fmt`: how the page writes a day. `actions`: the
+// report's, so an action recorded late says the day it was done too, not only the day it was typed.
+export function historyRows(history, fmt = (d) => d, actions = []) {
+  return [...(history || [])].reverse().map((h) => {
+    if (h.change === "Verified: unclear") return { ...h, change: "Checked: too early to say" };
+    if (/^Action done: /.test(h.change || "")) {
+      const said = h.change.slice(13).split("…")[0];
+      const day = String(h.at || "").slice(0, 10);
+      const a = actions.find((x) => x.status === "done" && x.done_on && x.ended?.on === day && (x.what.startsWith(said) || said.startsWith(x.what)));
+      return a && a.done_on !== day ? { ...h, change: `${h.change} · done on ${fmt(a.done_on)}` } : h;
+    }
+    const change = String(h.change || "").replace(/^(Given to [^:]*?, by |Changed what [^:]*? is asked, by )(\d{4}-\d{2}-\d{2})/, (_, w, d) => w + fmt(d));
+    return change === h.change ? h : { ...h, change };
+  });
 }
 
 // A history line's time, for the page: "1 Nov 2026, 14:05" in the viewer's time zone.
@@ -385,10 +398,19 @@ export function lifeDataText(life, fmt = (d) => d) {
       : ". If it's replaced later for this failure, that ends the same life: not a second failure.");
 }
 
+// How long an open report has been open, for its row: "open 203 days" ("" on its first day).
+export function openFor(filed, today) {
+  const n = daysBetween(filed, today);
+  return n > 0 ? `open ${formatCount(n)} ${n === 1 ? "day" : "days"}` : "";
+}
+// The failures beside the reports counted: the ranking counts both.
+export const unreportedText = (n) => (n ? `${formatCount(n)} more ${n === 1 ? "failure" : "failures"} with no report` : "");
+const daysBetween = (from, to) => (from && to ? Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000) : "");
+
 // The list as a sheet, with the failures nobody reported under it: what a yearly summary is made from.
 // `unreported`: GET /failure-reports/unreported's failures.
 export function reportsCsv(list, unreported, today) {
-  const days = (from, to) => (from && to ? Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000) : "");
+  const days = daysBetween;
   const head = ["Report", "What happened", "Position", "Item", "Serial", "Happened", "Reported", "Status", "Counts as a failure", "Failure mode",
     "Consequence", "With", "Open actions", "Signed off", "Days from report to sign-off", "Days open so far"];
   const rows = (list || []).map((r) => [r.label, r.title, (r.level?.length ? levelText(r.level) : r.position?.name) || "", r.item?.name || "", r.item?.serial || "",

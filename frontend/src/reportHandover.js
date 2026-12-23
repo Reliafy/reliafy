@@ -2,7 +2,7 @@
 // fix worked, and what an attached address is. Pure functions (no React), tested in
 // reportHandover.test.js; the server's side is backend/maintenance/ops/report_handover.py.
 
-import { rootCauseLabel, isOpen, statusLabel } from "./failureReports.js";
+import { STATUSES, isOpen, resultLabel, rootCauseLabel, statusLabel } from "./failureReports.js";
 import { formatCount } from "./format.js";
 
 const tidy = (s) => String(s || "").trim().replace(/\s+/g, " ");
@@ -42,6 +42,17 @@ export function shortPath(position) {
   return positionPath(position).split(" › ").slice(-2).join(" › ");
 }
 
+// The open reports that may be about the same failure as one being written at `position`: those on it,
+// on what it's in (the pump its seal is on; the whole asset only when it's straight in that) and on what's
+// inside it.
+export function openNear(reports, position, inside = []) {
+  if (!position) return [];
+  const above = (position.path || []).map((x) => x.id);
+  const below = inside.some((p) => p.id === position.id && !p.path?.length) ? inside.map((p) => p.id) : [];
+  const near = new Set([position.id, ...above.slice(1), ...above.slice(-1), ...below]);
+  return (reports || []).filter((r) => near.has(r.position?.id));
+}
+
 // What will show the fix worked, in one line, or "" when nobody has said.
 export function checkPlanText(check, fmt = (d) => d) {
   if (!check) return "";
@@ -51,16 +62,19 @@ export function checkPlanText(check, fmt = (d) => d) {
 
 // Who did what on a report and when, in the order it's done: [{step, what, who, on}]. What a
 // person signing it off, or an auditor, reads first. A step nobody has done isn't listed.
-export function whoDidWhat(report) {
+export function whoDidWhat(report, today = "", { asked = true } = {}) {
   if (!report) return [];
   const rows = [];
   const add = (step, what, who, on) => rows.push({ step, what: what || "", who: who || "Not recorded", on: on || null });
   const first = (report.history || [])[0];
   if (report.found_by) add("Found by", "", report.found_by, report.occurred_on);
   add("Reported by", "", first?.by || report.found_by, report.filed_on);
-  // Whoever first moved it on from Reported, or gave it to somebody, took it up.
+  // Whoever first moved it on from Reported, or gave it to somebody, took it up; handed on by the person
+  // who filed it, it's the one it went to who has it.
   const taken = (report.history || []).find((h, i) => i > 0 && /^(Investigating|Given to|Corrective action|Verifying)/.test(h.change));
-  if (taken) add("Taken up by", taken.change, taken.by, taken.at?.slice(0, 10));
+  const to = taken && taken.by === first?.by && ASKED.exec(taken.change);
+  if (to?.[1]) add("Given to", `by ${taken.by}${asked ? `: ${to[3]}` : ""}`, to[1], taken.at?.slice(0, 10));
+  else if (taken) add("Taken up by", taken.change, taken.by, taken.at?.slice(0, 10));
   const inv = report.investigation;
   if (inv) add("Cause found by", [rootCauseLabel(inv.root_cause_category), inv.root_cause].filter(Boolean).join(": "), inv.by, inv.on);
   for (const a of report.actions || []) {
@@ -71,11 +85,15 @@ export function whoDidWhat(report) {
       if (a.ended?.on && on && a.ended.on > on) rows.at(-1).recorded = a.ended.on;
     }
     else if (a.status === "dropped") add("Dropped by", a.what, a.ended?.by, a.ended?.on);
-    else add("Still to do", a.what, a.owner || "Nobody named", null);
+    else {
+      add("Still to do", a.what, a.owner || "Nobody named", null);
+      if (a.due) Object.assign(rows.at(-1), { due: a.due, late: !!today && a.due < today });
+    }
   }
-  for (const c of report.earlier_checks || []) add("Checked by", RESULT_SHORT[c.result], c.by, c.verified_on);
-  const v = report.verification;
-  if (v) add("Checked by", RESULT_SHORT[v.result], v.by, v.verified_on);
+  // The check's own words too: "It worked" alone doesn't say on what, or how it was looked at.
+  const checked = (c) => add("Checked by", [RESULT_SHORT[c.result], c.notes].filter(Boolean).join("\n"), c.by, c.verified_on);
+  (report.earlier_checks || []).forEach(checked);
+  if (report.verification) checked(report.verification);
   const end = report.closed || report.rejected || report.no_fault_found;
   if (end && !isOpen(report.status)) add(report.status === "closed" ? "Signed off by" : `${statusLabel(report.status)} by`, end.note, end.by, end.on);
   if (isOpen(report.status) && !report.to_look_at) {
@@ -83,6 +101,42 @@ export function whoDidWhat(report) {
     rows.push({ step: "Signed off by", what: n ? `${formatCount(n)} ${n === 1 ? "action" : "actions"} still open` : "", who: "Nobody yet", on: null });
   }
   return rows;
+}
+
+// Where a report stands, one step of the loop at a time: what's been recorded at each, by whom and
+// when, before any of it is opened. [{key, label, value, bound, late, now, done}]; `key` is the card it opens
+// (null: nothing to open). `late`: an open action or the check is past its day. `now`: the stage it's at.
+export function standing(report, today, fmt = (d) => d) {
+  if (!report) return [];
+  const by = (who, on) => [who, on && fmt(on)].filter(Boolean).join(", ") || null;
+  const at = STATUSES.indexOf(report.status);
+  const step = (i, key, label, value, bound, more = {}) => (
+    { key, label, value, bound: bound || null, late: false, now: at === i, done: workRecorded(report, STATUSES[i]) && (at < 0 || at > i), ...more });
+  const inv = report.investigation;
+  const actions = (report.actions || []).filter((a) => a.status !== "dropped");
+  const open = actions.filter((a) => a.status === "open");
+  const late = open.filter((a) => a.due && today && a.due < today).length;
+  const next = open.map((a) => a.due).filter(Boolean).sort()[0];
+  const v = report.verification;
+  const check = report.repeat_check;
+  const days = sinceDays(check, today);
+  const plan = report.check?.due;
+  const repeated = (n) => `${formatCount(n)} repeat ${n === 1 ? "failure" : "failures"}`;
+  const repeats = days && !v ? `${repeated(check.repeats || 0)} in ${days}` : null;
+  // Checked, and it failed the same way since: said beside the result, whoever recorded it.
+  const since = v && check?.repeats ? `${repeated(check.repeats)} since, the last on ${fmt(check.latest)}` : null;
+  const end = report.closed || report.rejected || report.no_fault_found;
+  const ended = !isOpen(report.status) && end;
+  return [
+    step(0, null, "Reported", fmt(report.filed_on), (report.history || [])[0]?.by || report.found_by, { done: true }),
+    step(1, "investigation", "Investigation", inv ? rootCauseLabel(inv.root_cause_category) || "Recorded" : "Not recorded", inv && by(inv.by, inv.on)),
+    step(2, "actions", "Corrective actions", actions.length ? `${formatCount(actions.length - open.length)} of ${formatCount(actions.length)} done` : "None",
+      late ? `${formatCount(late)} overdue` : next ? `next by ${fmt(next)}` : null, { late: late > 0 }),
+    step(3, "verification", "Verification", v ? resultLabel(v.result) : "Not checked",
+      v ? [by(v.by, v.verified_on), since].filter(Boolean).join(" · ") : [repeats, plan && `check on ${fmt(plan)}`].filter(Boolean).join(" · "), { late: !v && !ended && !!plan && !!today && plan < today }),
+    step(4, ended ? null : "close", ended && report.status !== "closed" ? statusLabel(report.status) : "Sign-off", ended ? end.by || "Not recorded" : "Not signed off",
+      ended ? end.on && fmt(end.on) : null, { now: !!ended, done: !!ended }),
+  ];
 }
 
 const RESULT_SHORT = { worked: "It worked", not_worked: "It didn't work", unclear: "Too early to say" };
@@ -105,9 +159,10 @@ export function ownPart(report, user) {
 export function closingText(closing) {
   if (!closing?.closed) return "";
   const days = (n) => `${formatCount(n)} ${n === 1 ? "day" : "days"}`;
-  if (!closing.longest_days) return `${formatCount(closing.closed)} closed, ${closing.closed === 1 ? "" : "each "}on the day it was reported`;
-  if (closing.closed === 1) return `1 closed, ${days(closing.longest_days)} from report to sign-off`;
-  return `${formatCount(closing.closed)} closed, ${days(closing.median_days)} from report to sign-off (median; longest ${days(closing.longest_days)})`;
+  // Failures: one looked at and found to be nothing is counted under Closed, not here.
+  if (!closing.longest_days) return `${formatCount(closing.closed)} ${closing.closed === 1 ? "failure closed, " : "failures closed, each "}on the day it was reported`;
+  if (closing.closed === 1) return `1 failure closed, ${days(closing.longest_days)} from report to sign-off`;
+  return `${formatCount(closing.closed)} failures closed, ${days(closing.median_days)} from report to sign-off (median; longest ${days(closing.longest_days)})`;
 }
 
 // What's typed in "Attach an analysis": an address, as the server keeps it (a page of this site as
@@ -136,6 +191,21 @@ export function sinceDays(check, today) {
   const n = check?.since && today ? Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${check.since}T00:00:00Z`)) / 86400000) : 0;
   return n > 0 ? `${formatCount(n)} ${n === 1 ? "day" : "days"}` : "";
 }
+
+// The notes and what each person was asked, one list in the order they were written: a question is replaced on
+// the report when it's handed on, and whoever asked still wants it seen. [{id, by, at, text, to}] (`to`: who was asked).
+const ASKED = /^(?:Given to (.+?)|Changed what (.+?) is asked)(?:, by \d{4}-\d{2}-\d{2})?: ([\s\S]+)$/;
+export function conversation(report) {
+  const notes = (report?.notes || []).map((n) => ({ id: n.id, by: n.by, at: n.at, text: n.text, to: null }));
+  const asked = (report?.history || []).map((h, i) => {
+    const m = ASKED.exec(h.change || "");
+    return m && { id: `asked-${i}`, by: h.by, at: h.at, text: m[3], to: m[1] || m[2] };
+  }).filter(Boolean);
+  // A question put another way takes the place of the one it replaced.
+  const said = asked.filter((a, i) => !(asked[i + 1] && asked[i + 1].to === a.to && asked[i + 1].by === a.by && sameHour(a.at, asked[i + 1].at)));
+  return [...notes, ...said].sort((a, b) => String(a.at || "").localeCompare(String(b.at || "")));
+}
+const sameHour = (a, b) => Math.abs(Date.parse(b) - Date.parse(a)) < 3600000;
 
 // Whether anything was recorded at a stage of the loop, for its step on the report.
 export function workRecorded(report, stage) {

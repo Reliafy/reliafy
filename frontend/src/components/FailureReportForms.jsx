@@ -7,7 +7,7 @@ import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { ATTACH_KINDS, attachAsk, giveStart, positionPath } from "../reportHandover.js";
 import { SHORT_TEXT, tooLong } from "../maintenanceText.js";
 import { positionChoices } from "../positionChoices.js";
-import { Field, PositionPicker } from "./MaintenanceParts.jsx";
+import { Field, PositionPicker, fmtDate } from "./MaintenanceParts.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import Loading from "./ui/Loading.jsx";
@@ -75,6 +75,14 @@ export function GiveModal({ report, user, today, members, onClose, onDone }) {
   const [due, setDue] = useState(start.due);
   const name = to.name.trim();
   const theirs = !!name && name === start.to.name;
+  // Somebody else: what the last person was asked isn't what they're asked.
+  const pick = (next) => {
+    if (theirs && next.name.trim() !== start.to.name) {
+      if (note === start.note) setNote("");
+      if (due === start.due) setDue("");
+    }
+    setTo(next);
+  };
   const same = theirs && note.trim() === start.note && due === start.due;
   const submit = async () => onDone(await giveFailureReport(report.id, { to: name, to_uid: to.uid, note: note.trim(), due: due || null }),
     theirs ? "Saved." : name ? `Given to ${name}.` : "Nobody has it now.");
@@ -83,7 +91,7 @@ export function GiveModal({ report, user, today, members, onClose, onDone }) {
                canSubmit={!same && (name ? !tooLong(name) : !!had) && !tooLong(note, LONG_TEXT)} missing={same ? "Change who has it, what you're asking or the date." : name || had ? null : "Say who has it next."}
                onClose={onClose} onSubmit={submit}>
       {had?.name && <p className="text-muted m-0">{had.name} has it now.</p>}
-      <PersonField label="Who has it next" value={to} onChange={setTo} members={members} />
+      <PersonField label="Who has it next" value={to} onChange={pick} members={members} />
       <Field label="What you're asking" optional text={note} max={LONG_TEXT} help="Such as: find out why it failed.">
         <TextArea rows={3} value={note} disabled={!name} onChange={(e) => setNote(e.target.value)} />
       </Field>
@@ -149,12 +157,12 @@ export function AttachModal({ report, onClose, onDone }) {
 export function DoneModal({ report, action, today, onClose, onDone }) {
   const [on, setOn] = useState(today || "");
   const [note, setNote] = useState("");
-  const submit = async () => onDone(await updateCorrectiveAction(report.id, action.id, { status: "done", done_on: on, done_note: note.trim() }), "Marked done.");
+  const submit = async () => onDone(await updateCorrectiveAction(report.id, action.id, { status: "done", done_on: on, done_note: note.trim() }), on === today ? "Marked done." : `Marked done, on ${fmtDate(on)}.`);
   return (
     <FormModal title="Mark this action done" submitLabel="Mark done" canSubmit={!!on && !tooLong(note, LONG_TEXT)}
                missing={on ? null : "Say the day it was done."} onClose={onClose} onSubmit={submit}>
       <p className="fr-pre">{action.what}</p>
-      <Field label="Done on" help="The day the work was done, not the day you record it: repeat failures are counted from it.">
+      <Field label="Done on" help={`The day the work was done, not the day you record it${report.check?.since ? `. Repeat failures are counted from ${fmtDate(report.check.since)}, as the check says.` : ": repeat failures are counted from it."}`}>
         <DateInput value={on} max={today || undefined} onChange={(e) => setOn(e.target.value)} />
       </Field>
       <Field label="What was done, and how it was checked" optional text={note} max={LONG_TEXT}>

@@ -567,6 +567,8 @@ test("Maintenance › Strategy (12 Dec 2026): beside Tasks for Reliafy Maintenan
 test("Assets says which tab was asked for, and where one that only a class has is", () => {
   assert.equal(pickAssetText(""), "Pick an asset to open it in the Explorer. Each asset opens on its own.");
   assert.equal(pickAssetText("arrange=positions&tab=rcm"), "Pick an asset to open it in the Explorer, on its RCM tab.");
+  // Under the name the tab has there: a failure report is on History.
+  assert.equal(pickAssetText("arrange=positions&tab=reports"), "Pick an asset to open it in the Explorer, on its History tab.");
   assert.equal(pickAssetText("arrange=classes&tab=spares"), "Pick an asset to open it in the Explorer. Spares is a tab on an item class: "
     + "arrange the asset by Classes and pick one. To size spares from a saved life, use Forecasts.");
   assert.equal(pickAssetText("tab=nope"), pickAssetText(null));

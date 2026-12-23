@@ -77,11 +77,22 @@ def file_failure_report(body: dict = Body(...), ctx: AccessCtx = Depends(get_acc
 
 
 @router.get("/failure-reports/{report_id}")
-def get_failure_report(report_id: str, ctx: AccessCtx = Depends(get_access),
+def get_failure_report(report_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access),
                        m: Maintenance = Depends(tree_maintenance)) -> JSONResponse:
     """One report in full: facts, item snapshot, investigation, corrective actions, verification,
-    repeat_check, history, photos and can.close. you: the name what you do on it is recorded under."""
-    return _run(lambda: {**m.failure_report(report_id), "you": _who(ctx, {})})
+    repeat_check, history, photos and can.close. you: the name what you do on it is recorded under;
+    fitted_since.recorded_by: the name of who recorded the replacement."""
+    from backend.maintenance import failure_ranking as fr
+
+    def read() -> dict:
+        out = {**m.failure_report(report_id), "you": _who(ctx, {})}
+        since = out["fitted_since"]
+        if since:
+            who = fr.put_in(m, {since["fitment_id"]}).get(since["fitment_id"])
+            out["fitted_since"] = {**since, "recorded_by": named(session, ctx, who) if who else None}
+        return out
+
+    return _run(read)
 
 
 @router.patch("/failure-reports/{report_id}")

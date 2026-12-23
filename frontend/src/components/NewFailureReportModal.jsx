@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
-import { createFailureReport, getMaintenancePosition, updateFailureReport } from "../api.js";
+import { Link } from "react-router-dom";
+import { createFailureReport, getMaintenancePosition, giveFailureReport, listFailureReports, updateFailureReport } from "../api.js";
 import { failureModeBody, failureModeReady } from "../maintenanceModes.js";
 import { SHORT_TEXT, tooLong } from "../maintenanceText.js";
-import { CONSEQUENCES, defaultFoundBy, itemText } from "../failureReports.js";
-import { positionPath } from "../reportHandover.js";
-import { LONG_TEXT } from "./FailureReportForms.jsx";
+import { CONSEQUENCES, defaultFoundBy, itemText, reportLink } from "../failureReports.js";
+import { openNear, positionPath } from "../reportHandover.js";
+import { LONG_TEXT, PersonField, useTeamMembers } from "./FailureReportForms.jsx";
 import { useAuth } from "../AuthProvider.jsx";
-import { FailureModePicker, Field } from "./MaintenanceParts.jsx";
+import { FailureModePicker, Field, PositionPicker, fmtDate } from "./MaintenanceParts.jsx";
 import Button from "./ui/Button.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import Loading from "./ui/Loading.jsx";
-import { Radio, TextArea, TextInput } from "./ui/Controls.jsx";
-import { InlineError } from "./ui/Callout.jsx";
+import { Radio, Select, TextArea, TextInput } from "./ui/Controls.jsx";
+import Callout, { InlineError } from "./ui/Callout.jsx";
 
 // A new failure report at a position (the tree's row menu "Add failure
 // report…", or the Failure reports tab's button), or the same fields on one
@@ -21,10 +22,12 @@ import { InlineError } from "./ui/Callout.jsx";
 // the consequence, and the failure mode: one of the position's, or words for
 // a new one. `today` is the workspace's day (the tree's); `on` the day it happened, when that's
 // known (a failure in the history nobody reported); `user` the person signed in, whose name is
-// who found it unless changed.
+// who found it unless changed; `inside` the positions here and inside it ({id, name, path}), so the
+// part that failed can be named without starting again from its row. What's already open on it, on what
+// it's in and on what's inside it is named first: the same failure is often half reported already.
 const DESCRIPTION_HINT = "put the detail below";
 
-export default function NewFailureReportModal({ positionId, positionName, today, on = null, report = null, onMove = null, onClose, onDone }) {
+export default function NewFailureReportModal({ positionId, positionName, today, on = null, report = null, inside = [], onMove = null, onClose, onDone }) {
   const { user } = useAuth();
   const editing = !!report;
   const [title, setTitle] = useState(report?.title || "");
@@ -35,16 +38,33 @@ export default function NewFailureReportModal({ positionId, positionName, today,
   // Something noticed that may not be a failure (a rattle, a smell): a report all the same, counted as none.
   const [look, setLook] = useState(false);
   const [mode, setMode] = useState(report?.failure_mode?.id ? { choice: `id:${report.failure_mode.id}`, typed: "" } : { choice: "", typed: "" });
+  const [at, setAt] = useState(positionId);
+  const members = useTeamMembers();
+  const [to, setTo] = useState({ name: "", uid: null });
+  const [ask, setAsk] = useState("");
   // The position's failure modes and what's fitted there.
   const [position, setPosition] = useState(null);
   const [positionError, setPositionError] = useState(null);
   useEffect(() => {
     let live = true;
-    getMaintenancePosition(positionId)
+    setPosition(null);
+    setPositionError(null);
+    getMaintenancePosition(at)
       .then((p) => live && setPosition(p))
       .catch((e) => live && setPositionError(e.message));
     return () => { live = false; };
-  }, [positionId]);
+  }, [at]);
+  const pickAt = (id) => { setAt(id || positionId); setMode({ choice: "", typed: "" }); };
+  // The open reports in the asset it's in, once; which of them are near follows the position picked.
+  const [open, setOpen] = useState([]);
+  const top = position ? position.path?.[0]?.id || position.id : null;
+  useEffect(() => {
+    if (editing || !top) return undefined;
+    let live = true;
+    listFailureReports({ position_id: top, status: "open", limit: 200 }).then((d) => live && setOpen(d.reports || [])).catch(() => {}); // the form works without it
+    return () => { live = false; };
+  }, [editing, top]);
+  const near = openNear(open, position, inside);
 
   const modes = position?.failure_modes || [];
   const classModes = position?.class_failure_modes || [];
@@ -56,7 +76,7 @@ export default function NewFailureReportModal({ positionId, positionName, today,
   const fitted = position?.fitted?.item || null;
   const itemLine = editing ? itemText(report.item) : fitted ? itemText({ ...fitted, exists: true }) : "";
 
-  const canSubmit = !!title.trim() && !tooLong(title) && !!occurredOn && !tooLong(foundBy) && !tooLong(description, LONG_TEXT) && failureModeReady(mode);
+  const canSubmit = !!title.trim() && !tooLong(title) && !!occurredOn && !tooLong(foundBy) && !tooLong(description, LONG_TEXT) && failureModeReady(mode) && !tooLong(to.name) && !tooLong(ask, LONG_TEXT);
   // What an edit changes ({} for nothing).
   const edits = () => {
     const modeBody = failureModeBody(mode);
@@ -75,10 +95,15 @@ export default function NewFailureReportModal({ positionId, positionName, today,
   };
   const submit = async () => {
     if (!editing) {
-      onDone(await createFailureReport({
-        position_id: positionId, title: title.trim(), description: description.trim(), occurred_on: occurredOn,
+      const view = await createFailureReport({
+        position_id: at, title: title.trim(), description: description.trim(), occurred_on: occurredOn,
         found_by: foundBy.trim(), consequence: consequence || null, ...failureModeBody(mode), ...(look ? { to_look_at: true } : {}),
-      }));
+      });
+      const name = to.name.trim();
+      if (!name) return onDone(view);
+      // Filed already: a hand-over that fails is said on the report, not as a form that never saved.
+      const given = await giveFailureReport(view.id, { to: name, to_uid: to.uid, note: ask.trim() }).catch(() => null);
+      onDone(given || view, given ? `Reported ${view.label} and gave it to ${name}.` : `Reported ${view.label}, but it couldn't be given to ${name}: use Give to… on it.`);
       return;
     }
     const changes = edits();
@@ -95,6 +120,19 @@ export default function NewFailureReportModal({ positionId, positionName, today,
       <p className="text-muted fr-modal-where">At <strong>{positionPath(position) || positionName || "this position"}</strong>
         {editing && onMove && !Object.keys(edits()).length && <>{" "}<Button variant="link" size="sm" onClick={onMove}>Move it to another position…</Button></>}
       </p>
+      {!editing && inside.length > 1 && (
+        <Field label="Which part">
+          <PositionPicker positions={inside.map((p) => (p.id === positionId ? { ...p, name: `${p.name} (the whole item)`, path: [] } : p))}
+                          value={at} onChange={pickAt} emptyLabel={null} aria-label="Which part" />
+        </Field>
+      )}
+      {near.length > 0 && (
+        <Callout tone="info">
+          Already open here: {near.slice(0, 3).map((r, i) => (
+            <span key={r.id}>{i > 0 && "; "}<Link to={reportLink({ id: r.id, position_id: r.position?.id })} onClick={onClose}>{r.label} {r.title}</Link> ({fmtDate(r.occurred_on)}{r.position?.name ? `, ${r.position.name}` : ""})</span>
+          ))}{near.length > 3 ? ` and ${near.length - 3} more` : ""}. If it's the same failure, add to that one.
+        </Callout>
+      )}
       {!editing && (
         <Field label="What it is" as="fieldset">
           <div role="radiogroup" aria-label="What it is">
@@ -124,17 +162,21 @@ export default function NewFailureReportModal({ positionId, positionName, today,
             : itemLine || <span className="text-muted">Nothing fitted at this position. The report is kept at the position, with no item.</span>}
         </p>
       </Field>
-      <fieldset className="fr-radios">
-        <legend>Consequence</legend>
-        {CONSEQUENCES.map((c) => (
-          <Radio key={c.id || "none"} className="fr-radio" name="fr-consequence" value={c.id} checked={consequence === c.id}
-                 onChange={() => setConsequence(c.id)} label={<span>{c.label}</span>} />
-        ))}
-      </fieldset>
+      <Field label="Consequence">
+        <Select value={consequence} onChange={(e) => setConsequence(e.target.value)}>
+          {CONSEQUENCES.map((c) => <option key={c.id || "none"} value={c.id}>{c.label}</option>)}
+        </Select>
+      </Field>
       <Field label="Failure mode">
         {positionError && !editing ? <InlineError as="span">Couldn't read the position's failure modes.</InlineError>
           : <FailureModePicker modes={[...extraMode, ...modes]} aboveModes={aboveModes} classModes={classModes} value={mode} onChange={setMode} />}
       </Field>
+      {!editing && <PersonField label="Give it to" value={to} onChange={setTo} members={members} optional />}
+      {!editing && to.name.trim() && (
+        <Field label="What you're asking" optional text={ask} max={LONG_TEXT} help="It goes to the top of their Home page. Reliafy doesn't send an email.">
+          <TextArea rows={2} value={ask} onChange={(e) => setAsk(e.target.value)} />
+        </Field>
+      )}
     </FormModal>
   );
 }

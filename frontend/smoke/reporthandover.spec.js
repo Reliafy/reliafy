@@ -42,7 +42,7 @@ test("a failure report handed on: given to somebody, noted, with its analysis, a
   await openReport(page, seal, fr.id);
   // Which seal: the pump's name before it. Nobody has it yet.
   await expect(detail(page)).toContainText(`Handover pump ${tag} › Mechanical seal`);
-  await expect(detail(page)).toContainText("Nobody yet");
+  await expect(detail(page)).toContainText("With nobody yet");
 
   await detail(page).getByRole("button", { name: "Give to…" }).click();
   const give = page.getByRole("dialog", { name: /^Give FR-\d+ to someone/ });
@@ -55,14 +55,15 @@ test("a failure report handed on: given to somebody, noted, with its analysis, a
   await expect(detail(page).getByTestId("fr-asked")).toHaveText("Why does it keep losing its seal?");
 
   // A note: dated, under the writer's name.
-  await fold(page, "Notes").click();
-  await detail(page).getByRole("textbox", { name: /Add a note/ }).fill("Three seals in two years on this pump.");
-  await detail(page).getByRole("button", { name: "Add note" }).click();
+  await fold(page, "Notes and questions").click();
+  await detail(page).getByRole("button", { name: "Add a note" }).click();
+  await detail(page).getByRole("textbox", { name: "Note" }).fill("Three seals in two years on this pump.");
+  await detail(page).getByRole("button", { name: "Save note" }).click();
   await expect(said(page)).toHaveText("Note added.");
   await expect(detail(page).locator(".fr-notes")).toContainText(/Dev User · .*Three seals in two years on this pump\./);
 
   // The analysis: a sample model, found by name.
-  await fold(page, "Analyses").click();
+  await fold(page, "Investigation").click();
   await detail(page).getByRole("button", { name: "Attach an analysis…" }).click();
   const attach = page.getByRole("dialog", { name: "Attach an analysis" });
   const models = (await (await request.get("/api/models")).json()).models;
@@ -75,13 +76,13 @@ test("a failure report handed on: given to somebody, noted, with its analysis, a
   await expect(said(page)).toHaveText("Attached.");
   await expect(detail(page).locator(".fr-links").getByRole("link")).toHaveCount(1);
 
-  // An action with a long address for its reference: the table keeps its owner, and Done is on the page.
+  // An action with a long address for its reference: it wraps, and Done is on the page.
   await fold(page, "Corrective actions").click();
   await detail(page).getByRole("textbox", { name: /What will be done/ }).fill("Fit the tungsten carbide seal and check alignment");
   await detail(page).getByRole("textbox", { name: /reference kept elsewhere/i }).fill(`https://files.example.com/jobs/${"x".repeat(120)}`);
   await detail(page).getByRole("button", { name: "Add action" }).click();
-  await expect(said(page)).toHaveText("Action added.");
-  const actions = detail(page).locator(".fr-actions table");
+  await expect(said(page)).toHaveText("Action added. Now corrective action.");
+  const actions = detail(page).locator(".fr-actions");
   const box = await actions.boundingBox();
   const pane = await detail(page).boundingBox();
   expect(box.x + box.width).toBeLessThanOrEqual(pane.x + pane.width + 1);
@@ -134,6 +135,11 @@ test("the report on one page to print: who did what and when, and everything it 
   await expect(who).toContainText(/Reported by\s*Dev User/);
   await expect(who).toContainText(/Still to do\s*Alex Reid/);
   await expect(page.locator(".fr-print")).toContainText("Every change, newest first");
+  // For somebody outside: without what people wrote to each other.
+  await page.getByLabel("Notes and every change").click();
+  await expect(page.locator(".fr-print")).not.toContainText("Every change, newest first");
+  await expect(who).toContainText(/Still to do\s*Alex Reid/);
+  await page.getByLabel("Notes and every change").click();
   await expectHealthy(page, problems, { label: "the printed report" });
   await shot(page, "handover-print", { fullPage: true });
   // On paper: no menu, no buttons, and nothing cut off at the side.
@@ -182,6 +188,41 @@ test("a failure in the history that nobody reported is listed, and reported from
   await expect(page.getByRole("list", { name: "Failure reports" })).toContainText("Seal dripping");
 });
 
+test("a report begun on the pump: the part picked, what's open there named, and given to somebody as it's filed", async ({ page, request, problems }) => {
+  const tag = `w${Date.now()}`;
+  const { pump, seal } = await plant(request, tag);
+  await postOk(request, `${M}/failure-reports`, { position_id: pump.id, title: "Wet floor by the pump" });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&tab=reports&sel=${pump.id}`);
+  await page.locator(".fr-panel").getByRole("button", { name: "Report a problem", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "New failure report" });
+  await expect(dialog).toContainText(/Already open here: FR-\d+ Wet floor by the pump/);
+  await dialog.getByRole("combobox", { name: "Which part" }).click();
+  await page.getByRole("option", { name: /Mechanical seal/ }).click();
+  await expect(dialog).toContainText(`serial MS-${tag}`); // the seal's own item now
+  await expect(dialog).toContainText(/Wet floor by the pump/); // on the pump it's in: still named
+  await dialog.getByRole("textbox", { name: /What happened/ }).fill("Seal running dry");
+  await dialog.getByRole("textbox", { name: "Give it to" }).fill("Alex Reid");
+  await dialog.getByRole("textbox", { name: /What you're asking/ }).fill("How long did it run dry?");
+  await shot(page, "handover-new");
+  await dialog.getByRole("button", { name: "Report it" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(detail(page)).toContainText(`Handover pump ${tag} › Mechanical seal`);
+  await expect(detail(page).getByTestId("fr-asked")).toHaveText("How long did it run dry?");
+  // Passed on: what the last person was asked isn't what the next one is, and it stays on the report.
+  await detail(page).getByRole("button", { name: "Give to…" }).click();
+  const give = page.getByRole("dialog", { name: /to someone$/ });
+  await expect(give.getByRole("textbox", { name: /What you're asking/ })).toHaveValue("How long did it run dry?");
+  await give.getByRole("textbox", { name: "Who has it next" }).fill("Robin Vale");
+  await expect(give.getByRole("textbox", { name: /What you're asking/ })).toHaveValue("");
+  await give.getByRole("textbox", { name: /What you're asking/ }).fill("Why do the seals keep going?");
+  await give.getByRole("button", { name: "Give it to them" }).click();
+  await expect(detail(page).getByTestId("fr-asked")).toHaveText("Why do the seals keep going?");
+  await expect(detail(page).locator(".fr-notes")).toContainText(/Dev User asked Alex Reid · .*How long did it run dry\?/);
+  await expectHealthy(page, problems, { label: "a report begun on the pump", root: ".tx" });
+  expect(seal.id).toBeTruthy();
+});
+
 test("something to look at isn't a failure until it's confirmed; at 400 px nothing scrolls sideways", async ({ page, request, problems }) => {
   const tag = `l${Date.now()}`;
   const { seal } = await plant(request, tag);
@@ -193,7 +234,7 @@ test("something to look at isn't a failure until it's confirmed; at 400 px nothi
   await page.setViewportSize({ width: 400, height: 860 });
   await openReport(page, seal, fr.id);
   await expect(detail(page)).toContainText("Something to look at.");
-  // What's yours to do is at the top, with its button; somebody else's stays in the table.
+  // What's yours to do is at the top, with its button; somebody else's stays with the rest.
   const own = detail(page).getByTestId("fr-own");
   await expect(own).toContainText("Listen to it with the guard off");
   await expect(own).not.toContainText("Check the guard bolts");
@@ -224,6 +265,7 @@ test("something to look at isn't a failure until it's confirmed; at 400 px nothi
   await give.getByRole("textbox", { name: /What you're asking/ }).fill(`${question} Today, please.`);
   await give.getByRole("button", { name: "Save" }).click();
   await expect(asked).toHaveText(`${question} Today, please.`);
+  await fold(page, "Who did what, and when").click();
   await expect(detail(page).locator(".fr-history")).toContainText(`Changed what Robin Vale is asked: ${question} Today, please.`);
   await detail(page).getByRole("button", { name: "It was a failure" }).click();
   await expect(said(page)).toHaveText("It counts as a failure now.");

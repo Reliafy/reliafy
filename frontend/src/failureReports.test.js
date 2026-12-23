@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   CONSEQUENCES, DEFAULT_FILTERS, DESIGN_FILTERS, OPEN_STATUSES, STATUSES, STATUS_CHIPS, canMoveTo, closeBlock, consequenceLabel,
   consequenceShort, countsSentence, defaultFoundBy, filtering, fmtWhen, historyRows, isOpen, itemText, levelText, nextStatus,
-  builtItemChoices, builtItemPlace, reportsCsv, lifeDataText, positionsInScope, positionsWithin, ALL_STATUSES, queryParams, repeatSentence, reportLink, scopeOf, signOffText, statusLabel, actionWhoText,
+  builtItemChoices, builtItemPlace, reportsCsv, lifeDataText, positionsInScope, positionsWithin, ALL_STATUSES, queryParams, repeatSentence, reportLink, scopeOf, signOffText, statusLabel, actionWhoText, openFor, unreportedText,
 } from "./failureReports.js";
 import { buildDisplay } from "./assetTree.js";
 
@@ -65,7 +65,17 @@ test("the words: consequence, item line, repeat check, sign-off", () => {
   assert.equal(signOffText("Closed", { on: "2026-10-12", by: "Sam", note: "Seal replaced" }, (d) => d), "Closed on 2026-10-12 by Sam: Seal replaced");
   assert.equal(signOffText("Rejected", { on: "2026-10-12", by: "", note: "" }), "Rejected on 2026-10-12");
   assert.equal(signOffText("Closed", null), "");
+  assert.deepEqual([openFor("2027-01-18", "2027-08-09"), openFor("2027-01-18", "2027-01-19"), openFor("2027-01-18", "2027-01-18"), openFor(null, "2027-01-18")],
+    ["open 203 days", "open 1 day", "", ""]);
+  assert.deepEqual([unreportedText(2), unreportedText(1), unreportedText(0), unreportedText(undefined)],
+    ["2 more failures with no report", "1 more failure with no report", "", ""]);
+  // An action recorded months after it was done says both days.
+  const late = historyRows([{ at: "2027-08-09T15:00:00Z", change: "Action done: Rewrite CP-14 (Read to nights)" }], (d) => `day ${d}`,
+    [{ what: "Rewrite CP-14", status: "done", done_on: "2027-02-10", ended: { on: "2027-08-09" } }]);
+  assert.equal(late[0].change, "Action done: Rewrite CP-14 (Read to nights) · done on day 2027-02-10");
   assert.deepEqual(historyRows([{ change: "a" }, { change: "b" }]).map((h) => h.change), ["b", "a"]);
+  const given = [{ change: "Given to Robin Vale, by 2027-01-22: Look by 2027-01-20?" }, { change: "Given to Lee: By 2027-01-22" }];
+  assert.deepEqual(historyRows(given, (d) => `day ${d}`).map((h) => h.change), ["Given to Lee: By 2027-01-22", "Given to Robin Vale, by day 2027-01-22: Look by 2027-01-20?"]);
   assert.equal(defaultFoundBy({ displayName: "Dev User", email: "dev@local" }), "Dev User");
   assert.equal(defaultFoundBy({ email: "dev@local" }), "dev@local");
   assert.equal(defaultFoundBy(null), "");

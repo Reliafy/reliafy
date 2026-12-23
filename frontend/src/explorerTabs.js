@@ -197,7 +197,7 @@ export function pickAssetText(carry) {
   const tab = BY_ID.get(new URLSearchParams(carry || "").get("tab"));
   const pick = "Pick an asset to open it in the Explorer";
   if (!tab || tab.id === "summary") return `${pick}. Each asset opens on its own.`;
-  if (tab.kinds.includes("pos")) return `${pick}, on its ${tab.label} tab.`;
+  if (tab.kinds.includes("pos")) return `${pick}, on its ${tabPlace(tab.id)} tab.`;
   return `${pick}. ${tab.label} is a tab on an item class: arrange the asset by Classes and pick one.`
     + (tab.id === "spares" ? " To size spares from a saved life, use Forecasts." : "");
 }

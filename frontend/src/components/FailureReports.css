@@ -13,7 +13,6 @@
 /* ---- The list ---------------------------------------------------------- */
 .fr-counts { margin: 0; }
 .fr-chips .chip { cursor: pointer; }
-.fr-chips .chip:focus-visible {  }
 .fr-chip-n { margin-left: var(--space-1); opacity: 0.75; font-weight: 400; }
 .fr-controls select, .fr-controls .sel-trigger { min-width: 0; max-width: 100%; font-size: var(--fs-13); line-height: var(--lh-13); padding: var(--space-1) var(--space-2); }
 .fr-controls .fr-search { flex: 1 1 160px; }
@@ -42,24 +41,19 @@
 .fr-row .fr-label { grid-area: label; padding-top: var(--space-1); }
 .fr-title { grid-area: title; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .fr-sub { grid-area: sub; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fr-when { grid-area: when; white-space: nowrap; }
-.fr-pills { grid-area: pills; display: flex; flex-wrap: wrap; gap: var(--space-1); justify-content: flex-end; align-items: center; min-width: 0; max-width: 100%; }
+.fr-when { grid-area: when; white-space: nowrap; justify-self: end; }
+.fr-pills { grid-area: pills; display: flex; flex-wrap: wrap; gap: var(--space-0-5) var(--space-3); justify-content: flex-end; align-items: center; min-width: 0; max-width: 100%; }
 .fr-pills .td-pill { white-space: nowrap; }
 .fr-open-actions { white-space: nowrap; }
 .fr-more { margin: var(--space-1-5) 0 0; }
 
-/* Status and consequence pills (the list and the report). */
+/* Status pills (the list and the report). */
 .td-pill.st-reported { color: var(--warning-text); background: var(--warning-bg); border-color: var(--warning-border); }
 .td-pill.st-investigating,
 .td-pill.st-corrective_action,
 .td-pill.st-verifying { color: var(--accent-text); background: var(--accent-subtle); border-color: var(--accent-border); }
 .td-pill.st-closed { color: var(--success-text); background: var(--success-bg); border-color: var(--success-border); }
 .td-pill.st-rejected, .td-pill.st-no_fault_found { color: var(--text-secondary); background: var(--bg-subtle); }
-.td-pill.cons-safety,
-.td-pill.cons-environmental { color: var(--danger-text); background: var(--danger-bg); border-color: var(--danger-border); }
-.td-pill.cons-operational { color: var(--warning-text); background: var(--warning-bg); border-color: var(--warning-border); }
-.td-pill.cons-non_operational,
-.td-pill.cons-hidden { color: var(--text-secondary); }
 .td-pill.act-open { color: var(--accent-text); background: var(--accent-subtle); border-color: var(--accent-border); }
 .td-pill.act-done { color: var(--success-text); background: var(--success-bg); border-color: var(--success-border); }
 .td-pill.act-dropped { color: var(--text-secondary); }
@@ -71,33 +65,80 @@
 .fr-msg { font-size: var(--fs-13); line-height: var(--lh-13); color: var(--success-text); }
 .fr-msg.error { color: var(--danger-text); font-weight: 600; }
 
-.fr-steps { display: flex; flex-wrap: wrap; gap: var(--space-1); list-style: none; margin: 0; padding: 0; }
-.fr-step { display: flex; align-items: center; }
-.fr-step + .fr-step::before { content: "›"; color: var(--text-secondary); margin-right: var(--space-1); }
-.fr-step-btn {
-  display: inline-block;
-  padding: var(--space-0-5) var(--space-3);
-  border-radius: var(--radius-full);
-  border: 1px solid var(--border);
-  background: none;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--fs-13);
-  line-height: var(--lh-13);
+/* The report is read across the whole pane, not down a narrow column. */
+.fr-detail.pnl-wide > .pnl-head > *, .fr-detail.pnl-wide > .pnl-body > * { max-width: 64rem; }
+.fr-detail > .pnl-body { container: frbody / inline-size; }
+.fr-detail .pnl-where { white-space: normal; }
+
+/* Where it stands: the loop's five steps across, each with what's recorded at it; one a row where it's narrow. */
+.fr-standing {
+  list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden;
 }
-button.fr-step-btn { cursor: pointer; color: inherit; }
-button.fr-step-btn:hover:not(:disabled) { border-color: var(--accent-border); color: var(--accent-text); }
-button.fr-step-btn:focus-visible {  }
-.fr-step.done .fr-step-btn { color: var(--success-text); border-color: var(--success-border); }
-.fr-step.current .fr-step-btn { color: var(--accent-text); background: var(--accent-subtle); border-color: var(--accent-border); font-weight: 600; }
+.fr-standing > li { min-width: 0; border-top: 2px solid transparent; }
+.fr-standing > li + li { border-left: 1px solid var(--border-subtle); }
+.fr-standing > li.now { border-top-color: var(--accent); background: var(--accent-wash); }
+.fr-stand { display: flex; flex-direction: column; width: 100%; height: 100%; justify-content: flex-start; align-items: flex-start; gap: var(--space-0-5); padding: var(--space-2) var(--space-3) var(--space-3); text-align: left; white-space: normal; border-radius: 0; }
+button.fr-stand { cursor: pointer; }
+button.fr-stand:hover { background: var(--accent-wash); }
+button.fr-stand:focus-visible { outline-offset: -2px; }
+.fr-stand-k { font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 500; color: var(--text-secondary); }
+.fr-standing > .now .fr-stand-k { color: var(--accent-text); }
+.fr-stand-v { font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.fr-stand-b { font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); overflow-wrap: anywhere; }
+.fr-stand-b.maint-overdue { color: var(--danger-text); }
+@container frbody (max-width: 560px) {
+  .fr-standing { grid-template-columns: minmax(0, 1fr); }
+  .fr-standing > li { border-top: 0; border-left: 2px solid transparent; }
+  .fr-standing > li + li { border-left: 2px solid transparent; border-top: 1px solid var(--border-subtle); }
+  .fr-standing > li.now { border-left-color: var(--accent); }
+  .fr-stand { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); column-gap: var(--space-2); row-gap: 0; padding: var(--space-2) var(--space-3); align-items: baseline; }
+  .fr-stand-b { grid-column: 2; }
+}
+
+/* The facts across, a name over each, under what happened. */
+.pnl-facts.fr-facts {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: var(--space-3) var(--space-4);
+  border: 0; border-radius: 0; background: none; padding-top: var(--space-1); overflow: visible;
+}
+.fr-facts > .pnl-fact { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 0; padding: 0; border: 0; }
+.fr-facts .pnl-fact-k { flex: none; font-size: var(--fs-12); line-height: var(--lh-12); }
+.fr-facts .pnl-fact-v { flex: none; max-width: 100%; align-items: flex-start; text-align: left; }
+.fr-facts .pnl-v { font-weight: 500; }
+@container frbody (max-width: 560px) { .pnl-facts.fr-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* The loop's cards as one, a rule between them: the folded ones are a row each, their summary beside the name. */
+.fr-loop { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+.fr-loop > .pnl-sec { margin: 0; border: 0; border-radius: 0; background: none; }
+.fr-loop > .pnl-sec + .pnl-sec { border-top: 1px solid var(--border-subtle); }
+.fr-loop > .pnl-sec.is-open > .pnl-sec-head { border-bottom: 0; }
+.fr-loop > .pnl-sec > .pnl-sec-body { padding-top: 0; }
+/* What's recorded reads as text on the card: no box in the box. */
+:is(.fr-loop, .fr-print) .pnl-facts:not(.fr-facts) { margin: 0; border: 0; border-radius: 0; background: none; overflow: visible; display: flex; flex-direction: column; gap: var(--space-2); padding-bottom: var(--space-1); }
+:is(.fr-loop, .fr-print) .pnl-fact { flex-direction: column; gap: 0; padding: 0; border: 0; }
+:is(.fr-loop, .fr-print) .pnl-fact-k { flex: none; font-size: var(--fs-12); line-height: var(--lh-12); }
+:is(.fr-loop, .fr-print) .pnl-fact-v { max-width: none; align-items: flex-start; text-align: left; }
+:is(.fr-loop, .fr-print) .pnl-fact-v .pnl-v { font-weight: 400; }
+@container frbody (max-width: 560px) { .fr-loop > .is-folded > .pnl-sec-head { padding-bottom: var(--space-2); } }
+@container frbody (min-width: 561px) {
+  .fr-loop .pnl-sec-label { flex-wrap: nowrap; }
+  .fr-loop .pnl-sec-title { flex: none; min-width: 11.5rem; text-align: left; }
+  .fr-loop .pnl-sec-sum { flex: 1 1 auto; min-width: 0; padding-left: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+.fr-nowrap { white-space: nowrap; }
+.fr-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.fr-stage { width: auto; min-width: 9.5rem; }
 
 .fr-signoff { margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); }
 .fr-notes, .fr-links { list-style: none; margin: 0; padding: 0; }
-.fr-notes li, .fr-links li { padding: var(--space-1-5) 0; border-bottom: 1px solid var(--border-subtle); }
+.fr-notes li, .fr-links li { padding: var(--space-2) 0; border-bottom: 1px solid var(--border-subtle); }
+.fr-notes li:first-child, .fr-links li:first-child { padding-top: 0; }
+.fr-notes li:last-child, .fr-links li:last-child { padding-bottom: 0; border-bottom: 0; }
 .fr-notes .fr-pre { margin: var(--space-0-5) 0 0; }
 .fr-links li > button { flex: none; }
-.fr-signoff.td-ok,
-.fr-repeat.td-ok { color: var(--success-text); }
+.fr-signoff.td-ok { color: var(--success-text); }
+
 .fr-form { margin-top: var(--space-2); gap: var(--space-2); }
 /* minmax(0, 1fr): a column never grows to its widest control's own width (a select with a long
    option pushed the phone page sideways); the controls fill the column instead. */
@@ -121,13 +162,18 @@ button.fr-step-btn:focus-visible {  }
 .fr-pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 var(--space-2); }
 .fr-repeat { margin: 0 0 var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
 .fr-block { margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); color: var(--danger-text); }
-/* What's to be done gets the room; a long web address wraps under it instead of pushing the owner out. */
-.fr-action-what { width: 45%; min-width: 12rem; overflow-wrap: anywhere; }
+/* The corrective actions: what's to be done across the card, whose and by when under it, its button at the end. */
+.fr-actions { list-style: none; margin: 0; padding: 0; }
+.fr-actions > li { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-2) var(--space-4); padding: var(--space-3) 0; border-bottom: 1px solid var(--border-subtle); }
+.fr-actions > li:first-child { padding-top: 0; }
+.fr-actions > li:last-child { border-bottom: 0; padding-bottom: 0; }
+.fr-action-main { flex: 1 1 16rem; min-width: 0; }
+.fr-action-main .fr-pre { margin: 0 0 var(--space-1); }
+.fr-action-meta { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
+.fr-action-btns { display: flex; align-items: center; gap: var(--space-1); flex: none; }
+.fr-action-what { min-width: 12rem; overflow-wrap: anywhere; }
 .fr-action-what .fr-pre { margin: 0; }
 .fr-ref { min-width: 0; overflow-wrap: anywhere; }
-.fr-action-done td { color: var(--text-secondary); }
-.fr-action-btns { white-space: nowrap; }
-.fr-action-btns button + button { margin-left: var(--space-1); }
 .fr-history { margin: 0 0 var(--space-2); padding-left: var(--space-5); }
 .fr-history li { margin: var(--space-0-5) 0; overflow-wrap: anywhere; font-size: var(--fs-13); line-height: var(--lh-13); }
 
@@ -137,14 +183,6 @@ button.fr-step-btn:focus-visible {  }
   .fr-modal-row,
   .fr-row-cause,
   .fr-row-3 { grid-template-columns: minmax(0, 1fr); }
-  .fr-step-btn { line-height: 24px; }
-  /* A corrective action is a card, not a table to scroll sideways: Done was off the screen. */
-  .fr-actions thead { display: none; }
-  .fr-actions :is(table, tbody, tr, td) { display: block; }
-  .fr-actions tr { padding: var(--space-2) 0; border-bottom: 1px solid var(--border); }
-  .fr-actions td { padding: var(--space-0-5) 0; border: 0; overflow-wrap: anywhere; }
-  .fr-actions td[data-label]::before { content: attr(data-label) ": "; }
-  .fr-actions .fr-action-btns { padding-top: var(--space-1-5); }
 }
 
 /* ---- Ranking (FailureRanking): the failures below the row, ranked ------- */
@@ -167,6 +205,7 @@ button.fr-step-btn:focus-visible {  }
 .fr-rank-notes { margin: 0; padding-left: var(--space-4); }
 
 /* ---- The printed report (FailureReportPrint): the FME(C)A print view's page, upright ---- */
+.fr-print > .stack { container: frbody / inline-size; }
 .fr-print .pnl-facts { margin-inline: 0; }
 @media print {
   .fm-print.fr-print { page: auto; }

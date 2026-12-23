@@ -5,39 +5,36 @@ import {
   saveFailureReportInvestigation, setFailureReportStatus, updateCorrectiveAction, verifyFailureReport,
 } from "../api.js";
 import {
-  STATUSES, canMoveTo, closeBlock, consequenceLabel, fmtWhen, historyRows, isOpen, itemText, lifeDataText, reportLink, resultLabel, rootCauseLabel,
-  signOffText, stageOf, statusLabel,
+  OPEN_STATUSES, fmtWhen, historyRows, isOpen, lifeDataText, reportLink, rootCauseLabel, signOffText, stageOf, statusLabel,
 } from "../failureReports.js";
-import { isMe, positionPath, withFact, workRecorded } from "../reportHandover.js";
+import { conversation, isMe, positionPath, standing, withFact } from "../reportHandover.js";
 import { useAuth } from "../AuthProvider.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import MaintenancePhotos from "./MaintenancePhotos.jsx";
 import { explorerCmms } from "../explorerTabs.js";
 import { fmtDate } from "./MaintenanceParts.jsx";
-import { Actions, Attached, Close, Investigation, NoFaultFound, Notes, Reject, Said, Verification } from "./FailureReportCards.jsx";
+import { Actions, Attached, Finish, Investigation, Notes, ReportFacts, Said, Standing, Verification, WhoDidWhat } from "./FailureReportCards.jsx";
 import { AttachModal, CheckModal, DoneModal, EditActionModal, GiveModal, MoveModal, useTeamMembers } from "./FailureReportForms.jsx";
 import NewFailureReportModal from "./NewFailureReportModal.jsx";
 import Button from "./ui/Button.jsx";
+import { Select } from "./ui/Controls.jsx";
 import Loading from "./ui/Loading.jsx";
 import Panel from "./Panel.jsx";
 import { panelMode } from "./panel.js";
 import usePhone from "../usePhone.js";
 import LoadFailed from "./LoadFailed.jsx";
 
-// One failure report, in the Failure reports tab in place of the list: its
-// stage on the loop (Reported › Investigating › Corrective action › Verifying
-// › Closed, with Rejected and No fault found aside), the facts, then the loop's cards in order,
-// the one for the stage it's at open: Investigation (notes, root cause, the
-// whys), Corrective actions (what, who, by when, done or dropped), Verification
-// (did it work? with the repeat check beside it), Close (who did what, the sign-off), No fault
-// found (tested, nothing wrong: kept as a removal) and Reject (the reason, a duplicate). The cards are in
-// FailureReportCards.jsx, the dialogs in FailureReportForms.jsx. Notes and the attached analyses sit with them.
-// "Give to…" hands it to the person who has it next. Photos, then every change at the bottom.
+// One failure report, in the Failure reports tab in place of the list. In order: who has it and the stage
+// it's at (a drop-down moves it, or opens a closed one again, asked first); what you're asked and your own
+// actions; where it stands, one step of the loop at a time (Standing: each opens its card); what happened, with
+// the facts; then the loop's cards, the one for the stage it's at open: Investigation (what was found, the
+// cause, the analyses behind it), Corrective actions (what, who, by when, done or dropped), Verification (did it
+// work?), the notes and questions, and Finish (sign it off, no fault found, or reject). The cards are in
+// FailureReportCards.jsx, the dialogs in FailureReportForms.jsx. Last, who did what and every change; then the photos.
 // Every save shows a short message and the report as the server now has it;
 // a refusal shows the server's words. `onStatusChanged`: the tree's roll-up
 // counts open reports, so it's read again when a report opens or closes.
 
-const HISTORY_ROWS = 8; // the latest ones; the rest under "Show all"
 const CARD_OF_STAGE = { investigating: "investigation", corrective_action: "actions", verifying: "verification" };
 
 // What happened, in a few words, when a save fails.
@@ -58,33 +55,17 @@ function Fold({ id, title, summary, open, onToggle, children, className = "" }) 
   );
 }
 
-// The loop as steps: the stage it's at is marked; an open report can be moved
-// to any other open stage by its step (Closed goes through the Close card);
-// a closed or rejected one back into the loop (a reopen, asked first).
-// A step passed is marked done when something was recorded at it (workRecorded): a report closed
-// straight from Reported didn't have its cause found or its fix checked.
-function Stepper({ report, onMove, busy }) {
-  const status = report.status;
-  const at = STATUSES.indexOf(status);
+// The stage it's at, and the way to change it. One that has ended shows its stage as a status, so this
+// is only the way to open it again.
+function Stage({ report, onMove, busy }) {
+  const open = isOpen(report.status);
+  const value = open ? report.status : "";
   return (
-    <ol className="fr-steps" aria-label="Stage">
-      {STATUSES.map((s, i) => {
-        const can = s !== "closed" && canMoveTo(status, s);
-        const cls = ["fr-step", s === status ? "current" : "", at >= 0 && i < at && workRecorded(report, s) ? "done" : ""].filter(Boolean).join(" ");
-        return (
-          <li key={s} className={cls}>
-            {can ? (
-              <button type="button" className="fr-step-btn" disabled={busy} onClick={() => onMove(s)}
-                      title={isOpen(status) ? `Move to ${statusLabel(s)}` : `Reopen at ${statusLabel(s)}`}>
-                {statusLabel(s)}
-              </button>
-            ) : (
-              <span className="fr-step-btn" aria-current={s === status ? "step" : undefined}>{statusLabel(s)}</span>
-            )}
-          </li>
-        );
-      })}
-    </ol>
+    <Select className="fr-stage" size="compact" value={value} aria-label={open ? "Stage" : "Reopen at"} disabled={busy}
+            onChange={(e) => e.target.value && e.target.value !== value && onMove(e.target.value)}>
+      {!open && <option value="">Reopen at…</option>}
+      {OPEN_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
+    </Select>
   );
 }
 
@@ -100,7 +81,6 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
   const [message, setMessage] = useState(null);
   // The dialog open: {what: "edit" | "give" | "attach" | "check" | "move" | "done" | "action", action?}.
   const [dialog, setDialog] = useState(null);
-  const [allHistory, setAllHistory] = useState(false);
   const members = useTeamMembers();
   const navigate = useNavigate();
   const [folds, setFolds] = useState({});
@@ -115,7 +95,6 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
     setReport(null);
     setFolds({});
     setDialog(null);
-    setAllHistory(false);
     load();
   }, [load]);
   useEffect(() => {
@@ -128,6 +107,9 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
     const t = setTimeout(() => setMessage((m) => (m === message ? null : m)), 6000);
     return () => clearTimeout(t);
   }, [message]);
+
+  // Said in the head, whose button may be screens below it (closed, rejected) or gone (your own action): show the head.
+  const showHead = () => requestAnimationFrame(() => heading.current?.scrollIntoView({ block: "center" }));
 
   // A change: the server's view of the report comes back; the tree's roll-up
   // is read again when the status changed (it counts open reports).
@@ -143,6 +125,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
       setReport(view);
       say(typeof text === "function" ? text(view) : text, "ok", card);
       if (tree || view.status !== before) onStatusChanged?.();
+      if (!card) showHead();
       return true;
     } catch (e) {
       say(failText(e), "error", card);
@@ -151,11 +134,19 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
       setBusy(false);
     }
   };
+  // Work done at a stage moves the report on to it, never back: a cause recorded under "Reported"
+  // read as though nobody had looked.
+  const along = async (save, to) => {
+    const view = await save();
+    return isOpen(view.status) && OPEN_STATUSES.indexOf(view.status) < OPEN_STATUSES.indexOf(to) ? setFailureReportStatus(view.id, { status: to }) : view;
+  };
+  const movedTo = (text) => (view) => (view.status === report.status ? text : `${text} Now ${statusLabel(view.status).toLowerCase()}.`);
   // A dialog's own save (its error shows in it): the report as it now is, and what happened.
   const saved = (view, text, card = null) => {
     setDialog(null);
     setReport(view);
     say(text, "ok", card);
+    if (!card) showHead();
   };
   const move = async (status) => {
     if (!report) return;
@@ -190,23 +181,31 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
   const stage = stageOf(report);
   const stageCard = CARD_OF_STAGE[stage];
   const saidBy = (card) => (message?.card === card ? message : null);
-  const isFolded = (key) => !(folds[key] ?? (key === stageCard || (key === "notes" && notes.length > 0) || (key === "close" && report.to_look_at) || (stage === "verifying" && key === "close")));
+  // What it's with somebody for is at the top of the page: not here a second time.
+  const asked = open && report.with?.note;
+  const talk = conversation(report).filter((n) => !(asked && n.to === report.with.name && n.text === report.with.note));
+  const byDefault = (key) => key === stageCard || (key === "notes" && talk.length > 0) || (key === "close" && (report.to_look_at || stage === "verifying")) || (key === "history" && !open);
+  const isFolded = (key) => !(folds[key] ?? byDefault(key));
   const toggle = (key) => setFolds((f) => ({ ...f, [key]: isFolded(key) }));
+  // From where it stands to that card: open, and in view.
+  const goTo = (key) => {
+    setFolds((f) => ({ ...f, [key]: true }));
+    requestAnimationFrame(() => document.getElementById(`fr-${key}`)?.scrollIntoView({ block: "start" }));
+  };
+  const steps = standing(report, today, fmtDate);
+  const said = Object.fromEntries(steps.map((x) => [x.key, [x.value, x.bound].filter(Boolean).join(" · ")]));
   const actions = report.actions || [];
-  const openActions = actions.filter((a) => a.status === "open").length;
   const inv = report.investigation;
-  const invSummary = inv ? ([rootCauseLabel(inv.root_cause_category), inv.root_cause].filter(Boolean).join(": ") || "Notes recorded") : "Not started";
-  const actSummary = actions.length ? `${actions.length} ${actions.length === 1 ? "action" : "actions"}${openActions ? `, ${openActions} open` : ", all done"}` : "None yet";
-  const verSummary = report.verification ? `${resultLabel(report.verification.result)} · ${fmtDate(report.verification.verified_on)}` : "Not yet";
-  const closeSummary = report.closed ? signOffText("Closed", report.closed, fmtDate) : closeBlock(report) ? "Not yet" : "Ready to close";
+  const links = report.links || [];
+  const invSummary = [inv ? [rootCauseLabel(inv.root_cause_category), inv.root_cause].filter(Boolean).join(": ") || "Recorded" : "Not recorded",
+    links.length && `${links.length} ${links.length === 1 ? "analysis" : "analyses"} attached`].filter(Boolean).join(" · ");
   const p = report.position || {};
-  const notes = report.notes || [];
   // (One to look at says it isn't counted on its own card.)
   const lifeText = report.to_look_at ? "" : lifeDataText(report.life_data, fmtDate);
-  const links = report.links || [];
   const given = withFact(report.with, user, fmtDate);
   const duplicate = report.rejected?.duplicate_report;
-  const history = historyRows(report.history);
+  const history = historyRows(report.history, fmtDate, report.actions);
+  const last = history[0];
   const more = [
     { id: "print", label: "Print or save as PDF…", onSelect: () => navigate(`/asset-register/failure-reports/${report.id}/print`) },
     editable && { id: "move", label: "Move to another position…", onSelect: () => setDialog({ what: "move" }) },
@@ -225,43 +224,35 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
         <span className="text-muted sm"> · kept as a removal, not a failure</span>
       </span>
     ) : null;
-  const fm = report.failure_mode;
-  // What's yours to do comes first, not three screens down among everyone's.
+  // What's yours to do comes first, not three screens down among everyone's: before what somebody else is asked.
   const ownActions = actions.filter((a) => a.status === "open" && isMe(a.owner, user, a.owner_uid));
+  const askedMe = isMe(report.with?.name, user, report.with?.uid);
+  const askedCard = asked && (
+    <Panel.Section className="fr-card" title={askedMe ? "What you're asked" : `What ${report.with.name} is asked`} fold={false}>
+      <p className="fr-pre m-0" data-testid="fr-asked">{report.with.note}</p>
+    </Panel.Section>
+  );
+  // The stage the actions bring it to: written, then all done (or dropped).
+  const allDone = actions.some((a) => a.status === "done") && !actions.some((a) => a.status === "open");
+  const next = allDone ? "verifying" : actions.length ? "corrective_action" : null;
+  const nextStage = next && OPEN_STATUSES.indexOf(stage) < OPEN_STATUSES.indexOf(next) ? { name: statusLabel(next).toLowerCase(), go: () => move(next) } : null;
 
   return (
-    <Panel {...frame} busy={busy} ariaLabel={`Failure report ${report.label}`} where={p.name || ""}
+    <Panel {...frame} busy={busy} ariaLabel={`Failure report ${report.label}`} where={positionPath(p)}
            title={<><span className="fr-label">{report.label}</span> {report.title}</>} headingRef={heading}
-           status={<span className={`td-pill st-${report.status}`}>{statusLabel(report.status)}</span>}
+           status={open && !viewOnly ? null : <span className={`td-pill st-${report.status}`}>{statusLabel(report.status)}</span>}
            sub={message && !message.card ? <Said message={message} /> : null}
-           answer={signoff}
+           answer={signoff || (report.with?.name ? <>With <strong>{given.value}</strong>{given.bound ? ` · ${given.bound}` : ""}</> : "With nobody yet")}
            more={more} moreLabel="More for this report"
-           actions={editable ? (
+           actions={viewOnly ? null : (
              <>
-               <Button variant="secondary" size="sm" onClick={() => setDialog({ what: "give" })}>Give to…</Button>
-               <Button variant="secondary" size="sm" onClick={() => setDialog({ what: "edit" })}>Edit…</Button>
+               <Stage report={report} onMove={move} busy={busy} />
+               {open && <Button variant="secondary" size="sm" onClick={() => setDialog({ what: "give" })}>Give to…</Button>}
+               {open && <Button variant="secondary" size="sm" onClick={() => setDialog({ what: "edit" })}>Edit…</Button>}
              </>
-           ) : null}
-           facts={[
-             open && { key: "with", label: "With", value: given.value, bound: given.bound },
-             { key: "when", label: "When", value: fmtDate(report.occurred_on), bound: `reported ${fmtDate(report.filed_on)}` },
-             { key: "who", label: "Who found it", value: report.found_by || "Not said" },
-             { key: "position", label: "Position", value: positionPath(p) || "—" },
-             { key: "item", label: "Item", value: itemText(report.item) || "None", bound: itemText(report.item) ? null : "nothing was fitted at this position at the time" },
-             report.fitted_since && { key: "since", label: "Fitted since", value: itemText({ ...report.fitted_since.item, exists: true }), bound: `from ${fmtDate(report.fitted_since.from)}` },
-             { key: "mode", label: "Failure mode", value: fm ? fm.text : "Not known",
-               bound: fm ? [fm.on && `analysed on ${fm.on.name}`, fm.ad_hoc && "not in the RCM"].filter(Boolean).join(" · ") || null : null },
-             { key: "consequence", label: "Consequence", value: consequenceLabel(report.consequence) },
-             report.duplicates?.length > 0 && { key: "also", label: "Also reported as", value: report.duplicates.map((d, i) => (
-               <span key={d.id}>{i > 0 && ", "}<Link to={reportLink(d)}>{d.label} {d.title}</Link>{d.found_by ? ` (${d.found_by})` : ""}</span>)) },
-           ].filter(Boolean)}>
-      <Stepper report={report} onMove={move} busy={busy || !!viewOnly} />
+           )}>
       {viewOnly && <p className="text-muted">{viewOnly}</p>}
-      {open && report.with?.note && (
-        <Panel.Section className="fr-card" title={isMe(report.with.name, user, report.with.uid) ? "What you're asked" : `What ${report.with.name} is asked`} fold={false}>
-          <p className="fr-pre m-0" data-testid="fr-asked">{report.with.note}</p>
-        </Panel.Section>
-      )}
+      {askedMe && askedCard}
       {editable && ownActions.length > 0 && (
         <Panel.Section className="fr-card" title={ownActions.length === 1 ? "Your action" : "Your actions"} fold={false}>
           <ul className="fr-links" data-testid="fr-own">
@@ -271,13 +262,14 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
                   <span className="fr-pre">{a.what}</span>
                   {a.due && <div className={a.due < today ? "maint-overdue sm" : "text-muted sm"}>by {fmtDate(a.due)}</div>}
                 </div>
-                <Button variant="secondary" size="sm" disabled={busy} onClick={() => setDialog({ what: "done", action: a })}>Done…</Button>
+                <Button variant="secondary" size="sm" disabled={busy} onClick={() => setDialog({ what: "done", action: a, own: true })}>Done…</Button>
               </li>
             ))}
           </ul>
         </Panel.Section>
       )}
-      {report.to_look_at && (
+      {!askedMe && askedCard}
+      {report.to_look_at ? (
         <Panel.Section className="fr-card">
           <p className="m-0"><strong>Something to look at.</strong> It isn't counted as a failure unless it's confirmed as one.</p>
           {editable && (
@@ -286,83 +278,64 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
             </div>
           )}
         </Panel.Section>
-      )}
-      {(report.description || lifeText) && (
-        <Panel.Section className="fr-card">
-          {report.description && <p className="fr-pre">{report.description}</p>}
-          {lifeText && <p className="text-muted">{lifeText}</p>}
-        </Panel.Section>
-      )}
+      ) : <Standing steps={steps} onGo={goTo} />}
+      <Panel.Section className="fr-card" title="What happened" fold={false}>
+        {report.description && <p className="fr-pre m-0">{report.description}</p>}
+        <ReportFacts report={report} />
+        {lifeText && <p className="text-muted sm m-0">{lifeText}</p>}
+      </Panel.Section>
 
-      <Fold id="notes" title="Notes" summary={notes.length ? `${notes.length}, the last by ${notes.at(-1).by || "somebody"}` : "None yet"}
-            open={!isFolded("notes")} onToggle={toggle}>
-        <Notes report={report} canAdd={!viewOnly} busy={busy} said={saidBy("notes")}
-               onAdd={(text) => run(() => addFailureReportNote(report.id, text), "Note added.", { card: "notes" })} />
-      </Fold>
-      <Fold id="investigation" title="Investigation" summary={invSummary} open={!isFolded("investigation")} onToggle={toggle}>
-        <Investigation key={report.id} report={report} editable={editable} busy={busy} said={saidBy("investigation")}
-                       next={editable && report.status === "reported" && inv ? () => move("investigating") : null}
-                       onSave={(body) => run(() => saveFailureReportInvestigation(report.id, body), "Investigation saved.", { card: "investigation" })} />
-      </Fold>
-      <Fold id="links" title="Analyses" summary={links.length ? links.map((x) => x.title).join(", ") : "None attached"} open={!isFolded("links")} onToggle={toggle}>
-        <Attached report={report} editable={editable} busy={busy} said={saidBy("links")} onAttach={() => setDialog({ what: "attach" })}
-                  onDetach={(linkId) => run(() => detachFromFailureReport(report.id, linkId), "Taken off.", { card: "links" })} />
-      </Fold>
-      <Fold id="actions" title="Corrective actions" summary={actSummary} open={!isFolded("actions")} onToggle={toggle}>
-        <Actions key={report.id} report={report} editable={editable} today={today} members={members} busy={busy} said={saidBy("actions")}
-                 next={editable && ["reported", "investigating"].includes(report.status) && actions.length ? () => move("corrective_action") : null}
-                 onAdd={(body) => run(() => addCorrectiveAction(report.id, body), "Action added.", { card: "actions" })}
-                 onUpdate={(aid, body, text) => run(() => updateCorrectiveAction(report.id, aid, body), text, { card: "actions" })}
-                 onDone={(action) => setDialog({ what: "done", action })} onEdit={(action) => setDialog({ what: "action", action })}
-                 onRaise={(aid) => run(() => raiseActionWorkOrder(report.id, aid),
-                   (view) => `Raised work order #${view.actions.find((x) => x.id === aid)?.work_order?.number ?? ""}, linked to this action.`, { card: "actions" })} />
-      </Fold>
-      <Fold id="verification" title="Verification" summary={verSummary} open={!isFolded("verification")} onToggle={toggle}>
-        <Verification key={report.id} report={report} editable={editable} today={today} busy={busy} said={saidBy("verification")}
-                      onPlan={() => setDialog({ what: "check" })}
-                      onSave={(body) => run(() => verifyFailureReport(report.id, body), "Verification saved.", { card: "verification" })} />
-      </Fold>
-      {open && (
-        <Fold id="close" title="Close" summary={closeSummary} open={!isFolded("close")} onToggle={toggle}>
-          {editable ? (
-            <Close report={report} user={user} today={today} busy={busy} onGive={() => setDialog({ what: "give" })}
-                   onClose={(note) => run(() => setFailureReportStatus(report.id, { status: "closed", note }), `Closed ${report.label}.`)} />
-          ) : <p className="text-muted">{viewOnly}</p>}
+      <div className="fr-loop">
+        <Fold id="notes" title="Notes and questions" summary={talk.length ? `${talk.length}, the last by ${talk.at(-1).by || "somebody"}` : "None yet"}
+              open={!isFolded("notes")} onToggle={toggle}>
+          <Notes notes={talk} canAdd={!viewOnly} busy={busy} said={saidBy("notes")}
+                 onAdd={(text) => run(() => addFailureReportNote(report.id, text), "Note added.", { card: "notes" })} />
         </Fold>
-      )}
-      {open && (
-        <Fold id="nff" title="No fault found" summary="Tested and nothing wrong: kept as a removal" open={!isFolded("nff")} onToggle={toggle}>
-          {editable ? (
-            <NoFaultFound busy={busy}
-                          onSave={(note, testedWith) => run(() => setFailureReportStatus(report.id, { status: "no_fault_found", note, tested_with: testedWith || undefined }), `${report.label}: no fault found.`)} />
-          ) : <p className="text-muted">{viewOnly}</p>}
+        <Fold id="investigation" title="Investigation" summary={invSummary} open={!isFolded("investigation")} onToggle={toggle}>
+          <Investigation key={report.id} report={report} editable={editable} busy={busy} said={saidBy("investigation")}
+                         next={editable && report.status === "reported" && inv ? () => move("investigating") : null}
+                         onSave={(body) => run(() => along(() => saveFailureReportInvestigation(report.id, body), "investigating"), movedTo("Investigation saved."), { card: "investigation" })} />
+          <Attached report={report} editable={editable} busy={busy} said={saidBy("links")} onAttach={() => setDialog({ what: "attach" })}
+                    onDetach={(linkId) => run(() => detachFromFailureReport(report.id, linkId), "Taken off.", { card: "links" })} />
         </Fold>
-      )}
-      {open && (
-        <Fold id="reject" title="Reject" summary="Not a failure (no removal), or a duplicate" open={!isFolded("reject")} onToggle={toggle} className="fr-reject">
-          {editable ? (
-            <Reject report={report} busy={busy}
-                    onReject={(note, duplicateOf) => run(() => setFailureReportStatus(report.id, { status: "rejected", note, duplicate_of: duplicateOf }), `Rejected ${report.label}.`)} />
-          ) : <p className="text-muted">{viewOnly}</p>}
+        <Fold id="actions" title="Corrective actions" summary={said.actions} open={!isFolded("actions")} onToggle={toggle}>
+          <Actions key={report.id} report={report} editable={editable} today={today} members={members} busy={busy} said={saidBy("actions")}
+                   next={editable ? nextStage : null}
+                   onAdd={(body) => run(() => along(() => addCorrectiveAction(report.id, body), "corrective_action"), movedTo("Action added."), { card: "actions" })}
+                   onUpdate={(aid, body, text) => run(() => updateCorrectiveAction(report.id, aid, body), text, { card: "actions" })}
+                   onDone={(action) => setDialog({ what: "done", action })} onEdit={(action) => setDialog({ what: "action", action })}
+                   onRaise={(aid) => run(() => raiseActionWorkOrder(report.id, aid),
+                     (view) => `Raised work order #${view.actions.find((x) => x.id === aid)?.work_order?.number ?? ""}, linked to this action.`, { card: "actions" })} />
         </Fold>
-      )}
+        <Fold id="verification" title="Verification" summary={said.verification} open={!isFolded("verification")} onToggle={toggle}>
+          <Verification key={report.id} report={report} editable={editable} today={today} busy={busy} said={saidBy("verification")}
+                        onPlan={() => setDialog({ what: "check" })}
+                        onSave={(body) => run(() => verifyFailureReport(report.id, body), "Verification saved.", { card: "verification" })} />
+        </Fold>
+        {editable && <Fold id="close" title="Finish" summary="Sign it off, no fault found, or reject it" open={!isFolded("close")} onToggle={toggle}>
+          <Finish key={report.status} report={report} user={user} today={today} busy={busy} onGive={() => setDialog({ what: "give" })}
+                  onClose={(note) => run(() => setFailureReportStatus(report.id, { status: "closed", note }), `Closed ${report.label}.`)}
+                  onNoFault={(note, testedWith) => run(() => setFailureReportStatus(report.id, { status: "no_fault_found", note, tested_with: testedWith || undefined }), `${report.label}: no fault found.`)}
+                  onReject={(note, duplicateOf) => run(() => setFailureReportStatus(report.id, { status: "rejected", note, duplicate_of: duplicateOf }), `Rejected ${report.label}.`)} />
+        </Fold>}
+
+        <Fold id="history" title="Who did what, and when" summary={last ? `${history.length} ${history.length === 1 ? "change" : "changes"}, the last by ${last.by || "somebody"}, ${fmtWhen(last.at)}` : "None yet"}
+              open={!isFolded("history")} onToggle={toggle}>
+          {!report.to_look_at && <WhoDidWhat report={report} today={today} />}
+          <p className="m-0 text-muted sm">Every change, newest first:</p>
+          <ul className="fr-history">
+            {history.map((h, i) => (
+              <li key={i}><span className="text-muted sm">{fmtWhen(h.at)}{h.by ? ` · ${h.by}` : ""} · </span>{h.change}</li>
+            ))}
+          </ul>
+        </Fold>
+      </div>
 
       {explorerCmms() && <MaintenancePhotos targetId={report.id} targetName={report.label} targetKind="FailureReport" photos={report.photos || []} onChanged={load}
                          related={[
                            p.id ? { id: p.id, kind: "Position", name: p.name } : null,
                            report.item?.id && report.item.exists !== false ? { id: report.item.id, kind: "Item", name: report.item.name } : null,
                          ].filter(Boolean)} />}
-
-      <Panel.Section title="History" count={history.length || null} fold={false} className="fr-card">
-        <ul className="fr-history">
-          {(allHistory ? history : history.slice(0, HISTORY_ROWS)).map((h, i) => (
-            <li key={i}><span className="text-muted sm">{fmtWhen(h.at)}{h.by ? ` · ${h.by}` : ""} · </span>{h.change}</li>
-          ))}
-        </ul>
-        {!allHistory && history.length > HISTORY_ROWS && (
-          <Button variant="link" size="sm" onClick={() => setAllHistory(true)}>Show all {history.length}</Button>
-        )}
-      </Panel.Section>
 
       {dialog?.what === "edit" && (
         <NewFailureReportModal positionId={p.id} positionName={positionPath(p)} today={today} report={report}
@@ -376,7 +349,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
       {dialog?.what === "attach" && <AttachModal report={report} onClose={() => setDialog(null)} onDone={(view, text) => saved(view, text, "links")} />}
       {dialog?.what === "check" && <CheckModal report={report} onClose={() => setDialog(null)} onDone={(view, text) => saved(view, text, "verification")} />}
       {dialog?.what === "done" && (
-        <DoneModal report={report} action={dialog.action} today={today} onClose={() => setDialog(null)} onDone={(view, text) => saved(view, text, "actions")} />
+        <DoneModal report={report} action={dialog.action} today={today} onClose={() => setDialog(null)} onDone={(view, text) => saved(view, text, dialog.own ? null : "actions")} />
       )}
       {dialog?.what === "action" && (
         <EditActionModal report={report} action={dialog.action} members={members} onClose={() => setDialog(null)} onDone={(view, text) => saved(view, text, "actions")} />

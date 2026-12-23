@@ -233,8 +233,10 @@ class FailureReportOps:
             parts.append(f"the item: {said('item_name', old.get('item_name'))} → {said('item_name', new.get('item_name'))}")
         if "description" in out:
             before, after = r.get("description") or "", out["description"]
-            added = after[len(before):].strip() if before and after.startswith(before) else ""
-            parts.append(f"the details, adding: {shortened(added, 120)[0]}" if added else "the details")
+            added = after[len(before):].strip().lstrip(".,; ") if before and after.startswith(before) else ""
+            # Somebody else's words written over: what they said stays readable.
+            parts.append(f"the details, adding: {shortened(added, 120)[0]}" if added
+                         else f"the details, which were: {shortened(before, 400)[0]}" if before else "the details")
         return "Changed " + "; ".join(parts)
 
     @one_at_a_time

@@ -53,10 +53,9 @@ the row you picked. Pick a higher row to see more of the tree; pick a location
 to see the reports at the positions there; pick an item to see the failures it
 was involved in.
 
-The chips above the list narrow it to one stage, or show everything that has
-ever been reported. Search finds a report by what happened, who found it, the
-failure mode or the position. The tree marks each position with the number of
-open reports at it and inside it, so a branch with trouble stands out.
+The chips above the list narrow it to one of the stages reports are at, or show
+everything that has ever been reported. Search finds a report by what happened, who
+found it, the failure mode or the position.
 
 ## Report a failure
 
@@ -65,6 +64,9 @@ choose **Report a problem…**, or choose it from the **⋯** menu at the top
 right of the panel (on a location or an item it asks which position first).
 Say what happened in a line, and add the detail if there is any. The
 date is today unless you change it, and the person signed in is who found it.
+**Which part** starts on the position you picked and lists what's inside it, so a leak
+found at the pump can be put on its seal. If a report is already open there, on what
+it's in or inside it, the form names it with a link.
 The item fitted at the position is recorded with the report, so the report
 still says what was there even if the item is replaced later. A position with
 nothing fitted takes a report too: it's kept at the position, with no item.
@@ -73,8 +75,9 @@ Choose the consequence in the same words RCM uses (safety, environmental,
 operational, non-operational, or hidden), so a report can be compared with
 what the RCM expected of that failure mode. Pick the failure mode from the
 position's own list, from the modes analysed on the positions above it, or
-describe a new one. A report made at the wrong position moves with its history:
-**Edit…** has **Move it to another position…**.
+describe a new one. **Give it to** hands it on as it's filed, with what you're asking;
+left blank, nobody has it yet. A report made at the wrong position moves with its
+history: **Edit…** has **Move it to another position…**.
 
 Something noticed that may not be a failure (a rattle, a smell, a warm bearing)
 can be reported too: choose **Something to look at**. It takes the same path,
@@ -100,8 +103,9 @@ anyone who isn't in the workspace yourself. The report says who has it now and
 what they're asked; **Give to…** again opens on that, to put it right. Home's *What changed* lists every report that changed and who
 changed it.
 
-**Notes** are dated and carry the writer's name; nobody edits anyone else's.
-Under **Analyses**, **Attach an analysis…** keeps the model, comparison or data
+**Notes and questions** keeps what people wrote and what each was asked, dated and
+under the writer's name; nobody edits anyone else's. In **Investigation**,
+**Attach an analysis…** keeps the model, comparison or data
 behind the cause with the report: find it by name, or paste its address (a
 comparison open on your screen: copy the address from your browser). It opens
 for everyone in the workspace.
@@ -111,8 +115,12 @@ position…**.
 
 ## Follow the loop
 
-The report opens with its stage shown across the top. Each stage has a card
-under the facts, and the card for the current stage is open.
+The report opens with who has it and what they're asked, then where it stands: the
+five stages in a row, each with who did it and when, or what's still to come and what's
+past its date. Press one to open its part below. What happened is next, then one card with
+the notes, the investigation, the actions, the verification, the finish and the history;
+the part for the current stage is open. The stage moves on as the work is recorded, or
+pick it yourself from the drop-down beside **Give to…**.
 
 - **Investigation** — write what was found, pick a root cause category and say
   the cause in a line. The *whys* are a short list: add one each time you ask
@@ -128,23 +136,26 @@ under the facts, and the card for the current stage is open.
   since, whether it was the same failure mode, and how many days it has run. Then
   record what you found. **Too early to say** is an answer too; **Check again**
   adds a later check and keeps the earlier one with its own name and date.
-- **Close** — a table of who did what and when, so the person signing can see
-  it's all there, then their note. It says whose name the sign-off will carry,
+- **Finish** — **Sign it off**, **No fault found** or **Reject**. Signing off shows a
+  table of who did what and when, so the person signing can see
+  it's all there, then takes their note. It says whose name the sign-off will carry,
   and what of it they did themselves. A report can't be closed until it's
-  verified and every corrective action is done or dropped (the Close card
+  verified and every corrective action is done or dropped (the card
   lists any still open). If the verification says the fix didn't work, add
   another action and verify again, or reject the report. Rejecting a report,
   or recording no fault found, doesn't need the actions finished.
 
-- **No fault found** — when the removed item was tested and nothing was
-  wrong, record what the test found and how it was tested.
+**No fault found** is for a removed item that was tested with nothing wrong: record what
+the test found and how it was tested.
 
-A closed, rejected or no-fault-found report can be reopened at any stage; its sign-off stays in
+A closed, rejected or no-fault-found report can be reopened at any stage (**Reopen
+at…**, where its stage was); its sign-off stays in
 the history.
 
 To hand a report to somebody with no account here (an auditor, a supplier), choose
 **Print or save as PDF…** from its **⋯** menu: one document with what failed, who
-did what and when, the investigation, the actions, the checks and every change.
+did what and when, the investigation, the actions, the checks and every change. Untick
+**Notes and every change** at the top to leave out what people wrote to each other.
 
 ## Rank what fails most
 

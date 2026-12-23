@@ -80,7 +80,7 @@ export function treeChanges(scope) {
       : workOrders ? `Logged ${out.event.event_type}. No task here is waiting for it, or its work order is open already.`
         : `Logged ${out.event.event_type}. It's kept in the history, as data.`, "ok", { fade: !raised.length });
   };
-  const reportFiled = (view) => {
+  const reportFiled = (view, said) => {
     const select = reportFor?.select || view.position?.id;
     setReportFor(null);
     if (select != null) pending.current = select;
@@ -90,7 +90,7 @@ export function treeChanges(scope) {
     if (select != null) q.set("sel", select);
     q.set("report", view.id);
     navigate(`${location.pathname}?${q}${location.hash}`, { replace: true, state: phone ? { treeDetail: select } : location.state });
-    say(`Reported ${view.label}.`, "ok", { fade: true });
+    say(said || `Reported ${view.label}.`, "ok", { fade: true });
   };
   // Where a row can move to: its kind's tree, without it and what's inside it.
   const targetsFor = (row) => moveTargets(row.type === "loc" ? data?.locations : data?.positions, row.key);

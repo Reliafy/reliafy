@@ -162,9 +162,14 @@ def test_updating_a_reports_own_fields(m):
     assert out["history"][-1] == {"at": out["history"][-1]["at"], "by": "Ana",
                                   "change": f"Changed what happened: Seal leaking → Seal leaking badly; when: {m.today()} → 2026-10-01; "
                                             "who found it: not said → Ana; the consequence: not said → safety; the details"}
+    # Written over: the words it had stay in the history. Added to: only what's new is.
+    out = m.update_failure_report(r["id"], description="Oil and water on the floor")
+    assert out["history"][-1]["change"] == "Changed the details, which were: Oil on the floor"
+    out = m.update_failure_report(r["id"], description="Oil and water on the floor. Stopped at 06:40")
+    assert out["history"][-1]["change"] == "Changed the details, adding: Stopped at 06:40"
     # The mode in other words: a new ad-hoc mode; '' clears it; the same value again changes nothing.
     other = m.update_failure_report(r["id"], failure_mode_text="Impeller cracked")
-    assert other["failure_mode"]["text"] == "Impeller cracked" and len(other["history"]) == 3
+    assert other["failure_mode"]["text"] == "Impeller cracked" and len(other["history"]) == 5
     assert [x["id"] for x in m.s.out(ORG, r["id"], "FOUND")] == [other["failure_mode"]["id"]]
     none = m.update_failure_report(r["id"], failure_mode_id=None)
     assert none["failure_mode"] is None and m.s.out(ORG, r["id"], "FOUND") == []

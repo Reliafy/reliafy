@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  attachAsk, checkPlanText, closingText, giveStart, isMe, leavesApp, ownPart, positionPath, shortPath, sinceDays, whoDidWhat, withFact, workRecorded, youOr,
+  attachAsk, checkPlanText, closingText, conversation, giveStart, isMe, leavesApp, openNear, ownPart, positionPath, shortPath, sinceDays, standing, whoDidWhat, withFact, workRecorded, youOr,
 } from "./reportHandover.js";
 
 const LEE = { uid: "u-lee", displayName: "Lee Carter", email: "lee@example.com" };
@@ -76,12 +76,23 @@ test("who did what, in the order it's done, with the day the work was done and n
     ["Checked by", "Alex Reid", "2027-08-09"],
     ["Signed off by", "Lee Carter", "2027-08-10"],
   ]);
+  // Handed on by the person who filed it: the one it went to, and what they were asked.
+  const handed = { ...REPORT, history: [REPORT.history[0], { change: "Given to Alex Reid, by 2027-01-20: Was it run dry?", by: "Jo Mason", at: "2027-01-18T06:20:00Z" }] };
+  assert.deepEqual(whoDidWhat(handed)[2], { step: "Given to", what: "by Jo Mason: Was it run dry?", who: "Alex Reid", on: "2027-01-18" });
+  assert.equal(whoDidWhat(handed, "", { asked: false })[2].what, "by Jo Mason");
   // Still open: it says nobody has signed it, even a report closed once and opened again.
   assert.deepEqual(whoDidWhat({ ...REPORT, status: "verifying" }).at(-1), { step: "Signed off by", what: "1 action still open", who: "Nobody yet", on: null });
   // What was asked and what was done, and the day it was entered when that was later.
   const late = { ...REPORT, actions: [{ what: "Rewrite the procedure", status: "done", done_on: "2027-02-10", done_note: "Issue C is out", ended: { on: "2027-08-09", by: "Alex Reid" } }] };
   const row = whoDidWhat(late).find((r) => r.step === "Done by");
   assert.deepEqual([row.what, row.on, row.recorded], ["Rewrite the procedure\nDone: Issue C is out", "2027-02-10", "2027-08-09"]);
+  // Still to do: by when, and whether that's gone; a check in its own words.
+  const waiting = { ...REPORT, actions: [{ what: "Fit the cut-out", status: "open", owner: "Jo Marsh", due: "2027-02-05" }],
+    verification: { result: "worked", notes: "On P-302 only.", by: "Lee Carter", verified_on: "2027-08-09" } };
+  const todo = whoDidWhat(waiting, "2027-08-10").find((r) => r.step === "Still to do");
+  assert.deepEqual([todo.who, todo.due, todo.late], ["Jo Marsh", "2027-02-05", true]);
+  assert.equal(whoDidWhat(waiting, "2027-02-05").find((r) => r.step === "Still to do").late, false);
+  assert.equal(whoDidWhat(waiting).filter((r) => r.step === "Checked by").at(-1).what, "It worked\nOn P-302 only.");
   assert.deepEqual(whoDidWhat(null), []);
 });
 
@@ -96,10 +107,10 @@ test("the person signing off is told what of it they did themselves", () => {
 test("how long the closed ones took", () => {
   assert.equal(closingText(null), "");
   assert.equal(closingText({ closed: 0 }), "");
-  assert.equal(closingText({ closed: 3, median_days: 0, longest_days: 0 }), "3 closed, each on the day it was reported");
-  assert.equal(closingText({ closed: 1, median_days: 0, longest_days: 0 }), "1 closed, on the day it was reported");
-  assert.equal(closingText({ closed: 1, median_days: 1, longest_days: 1 }), "1 closed, 1 day from report to sign-off");
-  assert.equal(closingText({ closed: 3, median_days: 41, longest_days: 205 }), "3 closed, 41 days from report to sign-off (median; longest 205 days)");
+  assert.equal(closingText({ closed: 3, median_days: 0, longest_days: 0 }), "3 failures closed, each on the day it was reported");
+  assert.equal(closingText({ closed: 1, median_days: 0, longest_days: 0 }), "1 failure closed, on the day it was reported");
+  assert.equal(closingText({ closed: 1, median_days: 1, longest_days: 1 }), "1 failure closed, 1 day from report to sign-off");
+  assert.equal(closingText({ closed: 3, median_days: 41, longest_days: 205 }), "3 failures closed, 41 days from report to sign-off (median; longest 205 days)");
 });
 
 test("an address pasted to attach, or words to look for", () => {
@@ -129,4 +140,65 @@ test("a stage is done when something was recorded at it, not because the report 
   const worked = { investigation: { root_cause: "Runs dry" }, actions: [{ id: "a" }], verification: { result: "worked" } };
   assert.ok(["investigating", "corrective_action", "verifying"].every((s) => workRecorded(worked, s)));
   assert.ok(workRecorded({ investigation: {}, links: [{ id: "l" }] }, "investigating"));
+});
+
+test("where a report stands: one cell a step, what's recorded at it, and which one it's at", () => {
+  const bare = { status: "reported", filed_on: "2027-01-18", history: [{ by: "Sam", change: "Reported" }], actions: [] };
+  const cells = (r, today) => standing(r, today).map((x) => [x.label, x.value, x.bound].filter(Boolean).join(" | "));
+  assert.deepEqual(cells(bare, "2027-01-18"),
+    ["Reported | 2027-01-18 | Sam", "Investigation | Not recorded", "Corrective actions | None", "Verification | Not checked", "Sign-off | Not signed off"]);
+  assert.deepEqual(standing(bare, "2027-01-18").map((x) => x.now), [true, false, false, false, false]);
+  const going = {
+    ...bare, status: "corrective_action", investigation: { root_cause_category: "operation", by: "Robin", on: "2027-01-20", notes: "Run dry" },
+    actions: [{ status: "done" }, { status: "open", due: "2027-02-01" }, { status: "open", due: "2027-03-01" }, { status: "dropped" }],
+    repeat_check: { since: "2027-01-19", repeats: 0 }, check: { due: "2027-04-19" },
+  };
+  // A dropped action isn't one still to do; one past its day is counted, and marked late.
+  const mid = standing(going, "2027-02-10");
+  assert.deepEqual([mid[2].value, mid[2].bound, mid[2].late, mid[2].now], ["1 of 3 done", "1 overdue", true, true]);
+  assert.equal(standing(going, "2027-01-25")[2].bound, "next by 2027-02-01");
+  assert.match(mid[3].bound, /^0 repeat failures in 22 days · check on 2027-04-19$/);
+  assert.equal(mid[3].late, false);
+  assert.equal(standing(going, "2027-05-01")[3].late, true);
+  assert.equal(mid[1].bound, "Robin, 2027-01-20");
+  // Ended: who by and when, under the way it ended.
+  const closed = standing({ ...going, status: "closed", closed: { by: "Lee", on: "2027-05-02" }, verification: { result: "worked", by: "Jo", verified_on: "2027-05-01" } }, "2027-05-03");
+  assert.deepEqual([closed[4].label, closed[4].value, closed[4].bound, closed[4].now], ["Sign-off", "Lee", "2027-05-02", true]);
+  assert.equal(closed[3].late, false);
+  // It was called a fix, and it failed again: both are said.
+  assert.equal(standing({ ...bare, status: "closed", verification: { result: "worked", by: "Alex", verified_on: "2026-05-24" }, repeat_check: { since: "2026-05-24", repeats: 2, latest: "2027-01-18" } }, "2027-01-20")[3].bound,
+    "Alex, 2026-05-24 · 2 repeat failures since, the last on 2027-01-18");
+  assert.equal(standing({ ...bare, status: "rejected", rejected: { by: "Lee", on: "2027-01-19" } }, "2027-01-20")[4].label, "Rejected");
+  assert.deepEqual(standing(null), []);
+});
+
+test("notes and what each person was asked, in the order they were said; a question put another way replaces the first", () => {
+  const report = {
+    notes: [{ id: "n1", by: "Jo", at: "2027-01-18T06:56:00Z", text: "New seal in" }],
+    history: [
+      { at: "2027-01-18T05:50:00Z", by: "Sam", change: "Reported" },
+      { at: "2027-01-18T06:55:00Z", by: "Jo", change: "Given to Alex: How long did it run dry?" },
+      { at: "2027-01-18T06:56:00Z", by: "Jo", change: "Note: New seal in" },
+      { at: "2027-01-18T09:03:00Z", by: "Alex", change: "Given to Robin, by 2027-01-22: Why do seals keep going?" },
+      { at: "2027-01-18T09:05:00Z", by: "Alex", change: "Changed what Robin is asked, by 2027-01-22: Why do the seals fail?" },
+      { at: "2027-01-19T09:05:00Z", by: "Robin", change: "Given to Lee" },
+    ],
+  };
+  assert.deepEqual(conversation(report).map((n) => [n.by, n.to, n.text]),
+    [["Jo", "Alex", "How long did it run dry?"], ["Jo", null, "New seal in"], ["Alex", "Robin", "Why do the seals fail?"]]);
+  assert.deepEqual(conversation(null), []);
+});
+
+test("what's already open near a new report: on it, on what it's in, and inside it", () => {
+  const seal = { id: "seal", name: "Seal", path: [{ id: "skid" }, { id: "pump" }] };
+  const pump = { id: "pump", name: "Pump", path: [{ id: "skid" }] };
+  const skid = { id: "skid", name: "Skid", path: [] };
+  const reports = [{ id: 1, position: { id: "pump" } }, { id: 2, position: { id: "skid" } }, { id: 3, position: { id: "other" } }, { id: 4, position: { id: "seal" } }];
+  const inside = [{ id: "pump", path: [] }, { id: "seal", path: ["Pump"] }];
+  assert.deepEqual(openNear(reports, seal, inside).map((r) => r.id), [1, 4]);
+  assert.deepEqual(openNear(reports, pump, inside).map((r) => r.id), [1, 2, 4]);
+  assert.deepEqual(openNear(reports, pump, []).map((r) => r.id), [1, 2]);
+  assert.deepEqual(openNear(reports, skid, []).map((r) => r.id), [2]);
+  assert.deepEqual(openNear(reports, null), []);
+  assert.deepEqual(openNear(null, seal), []);
 });

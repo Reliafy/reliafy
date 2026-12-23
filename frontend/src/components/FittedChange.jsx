@@ -11,6 +11,7 @@ import { FailureModePicker, fmtDate } from "./MaintenanceParts.jsx";
 import { failureModeBody, failureModeReady, modeFromReports } from "../maintenanceModes.js";
 import { saveErrorText } from "../confirm.js";
 import { fitInsideNote } from "../fittingRequest.js";
+import { positionPath } from "../reportHandover.js";
 import { TreeCapNotice, useCapReached } from "./StorageCap.jsx";
 
 // What's fitted at a position, changed from the Explorer's Summary (#989): Replace (a renewal: the
@@ -72,10 +73,10 @@ export default function FittedChange({ kind, position, today = "", onDone, onCan
       if (kind === "replace") {
         await replaceMaintenanceItem(position.id, { on, reason: why, ...ends, new_item: item });
         if (classless && cls.trim()) { await updateMaintenancePosition(position.id, { position_class: cls.trim() }); classesChanged(); }
-        onDone?.(`Replaced ${old?.name || "the item"} at ${position.name}${item.serial ? ` with serial ${item.serial}` : ""}: its tasks count from ${fmtDate(on)}.`);
+        onDone?.(`Replaced ${old?.name || "the item"} at ${positionPath(position)}${item.serial ? ` with serial ${item.serial}` : ""}: its tasks count from ${fmtDate(on)}.`);
       } else if (kind === "remove") {
         await removeMaintenanceItem(position.id, { on, reason: why, ...ends });
-        onDone?.(`Removed ${old?.name || "the item"} from ${position.name}.`);
+        onDone?.(`Removed ${old?.name || "the item"} from ${positionPath(position)}.`);
       } else {
         await fitMaintenanceItem(position.id, { new_item: item, ...(unknown ? { date_unknown: true } : { on }) });
       }
@@ -84,7 +85,7 @@ export default function FittedChange({ kind, position, today = "", onDone, onCan
         await updateMaintenancePosition(position.id, { position_class: classed });
         classesChanged();
       }
-      if (kind === "fit") onDone?.(`Fitted ${item.name} at ${position.name}${classed ? `, a ${classed}` : ""}.`);
+      if (kind === "fit") onDone?.(`Fitted ${item.name} at ${positionPath(position)}${classed ? `, a ${classed}` : ""}.`);
     } catch (err) {
       setError(saveErrorText(err, { offline: navigator.onLine === false }));
     } finally {
@@ -92,7 +93,9 @@ export default function FittedChange({ kind, position, today = "", onDone, onCan
     }
   };
 
-  const title = `${TITLES[kind]}${old && kind !== "fit" ? ` ${old.name}` : ""} ${kind === "remove" ? "from" : kind === "fit" ? "in" : "at"} ${position?.name || "this position"}`;
+  // The names above it too: a "Mechanical seal" is one of four.
+  const place = positionPath(position) || "this position";
+  const title = `${TITLES[kind]}${old && kind !== "fit" ? ` ${old.name}` : ""} ${kind === "remove" ? "from" : kind === "fit" ? "in" : "at"} ${place}`;
   // Full: said on its own. The fields could be filled in and never saved.
   if (full) {
     return (
