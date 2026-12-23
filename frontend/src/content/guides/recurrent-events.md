@@ -74,6 +74,13 @@ the times between failures. **Sum the gaps** saves a new dataset with the gaps
 added up within each system, in row order, and fits from it; the dataset you
 uploaded stays as it is. A fit on such a column also carries a warning.
 
+### A test in phases
+
+When a phase's clock starts again at 0, add the hours of the phases before it to each of its
+times: after a first phase of 640 hours, a failure 75 hours into the second is at 715. Put
+every phase's rows in one file, and set **Where the record ends** to the hours of all the
+phases together.
+
 ### Counts at inspections
 
 Sometimes you never see when each failure happened, only how many were found
