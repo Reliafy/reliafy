@@ -49,7 +49,8 @@ compare** under the form explains each one; in short:
   works on series systems only.
 - **Simple (weighted)** starts from the diagram alone, before you have block
   data. A weight makes a block take more or less of the change.
-- **Equal** gives every block the same reliability: a quick first budget.
+- **Equal** gives every block the same reliability: a quick first budget. Fix
+  a block at what it is, and the rest share what's left equally.
 
 **Equal** and **Simple (weighted)** need no life on any block and no mission
 time, so you can split a target as soon as the diagram is drawn. With a
@@ -57,17 +58,21 @@ mission time, each target is also given as a mean life at a constant failure
 rate: 99.75% over 500 hours is a mean life of about 199,000 hours, a figure a
 supplier can quote against.
 
-**Advanced: per-block settings** lets you **Fix** a block you can't change
-(a bought-in unit, say), give it a weight, cap how good it can get (**Best
-(%)**) or say how easily it improves (**Feasibility**, 0 to 0.99). Which
-columns appear depends on the method.
+**Settings for each block** lets you tick a block you can't change as **Fixed**
+(a bought-in unit, say), give it a **Weight** (blank counts as 1), cap how good
+it can get (**Best (%)**) or say how easily it improves (**Feasibility**, 0 to
+0.99). Which columns appear depends on the method. Under **Equal** only the
+block you fix needs a figure of its own, so the rest can still be blank.
 
 If the target can't be reached that way, the answer says so, gives the
-range the system can reach and names the blocks you fixed, limited or gave a
-weight of 0. Where the highest can be reached, a link tries it.
+range the system can reach and names the blocks you fixed (and what at),
+limited or gave a weight of 0. Where the highest can be reached, a link tries
+it; another goes to the **Design** tab, where a copy of a block may do it.
 
-**CSV** by the table saves it as a file, to send a supplier. The target, the
-method and what you typed under **Advanced** are saved with the diagram, as are
+The answer is drawn on the diagram as well, each block with what it needs.
+**CSV** by the table saves it as a file, to send a supplier, with the target,
+the mission time and the method beside each block. The target, the
+method and what you typed for each block are saved with the diagram, as are
 the prices and limits on the **Design** tab.
 
 ### A repairable diagram: availability targets
@@ -117,7 +122,8 @@ controller and a third pump. Reliability at 500 hours goes from 0.9388 to
 good enough on its own.
 
 The **Cost–reliability trade-off** chart shows the most reliable design for
-every cost. The diamond is the design as drawn. Click any point to inspect
+every cost. The diamond is the design as drawn, and a hollow point falls short
+of the target. Click any point to inspect
 that design instead. It is often worth paying a little more for a big step
 up, or saving a lot for a small step down.
 
@@ -134,7 +140,8 @@ is open.
 
 Only single components and parallel blocks of identical units can be given
 copies. The tab lists any other blocks (standby, k-out-of-n, sub-systems)
-as staying as drawn.
+as staying as drawn, and says when the cost leaves them out. A target can be out
+of reach because of one of them: the answer names it and what it holds the system to.
 
 ### A repairable diagram: the cheapest design to own
 

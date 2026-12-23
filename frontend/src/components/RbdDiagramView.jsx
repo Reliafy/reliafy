@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import ReactFlow, { Background, Controls, ReactFlowProvider, getNodesBounds, useReactFlow } from "reactflow";
+import ReactFlow, { Background, Controls, ReactFlowProvider, getNodesBounds, useNodesInitialized, useReactFlow } from "reactflow";
 import "reactflow/dist/style.css";
 import { chipValue } from "../ccfModels.js";
 import { RBD_NODE_TYPES, RbdCcfContext, RbdCountedContext, RbdRepairableContext, RbdSafetyContext, RbdUnitContext } from "./RbdNodes.jsx";
@@ -16,6 +16,8 @@ import { readableStart } from "../rbdFit.js";
 //   graph   the saved graph (its layout kept when every node is placed)
 //   full    in full screen (the diagram fits itself again when it changes)
 //   dim     block ids drawn faded: a mission phase's blocks it doesn't need
+//   inset     a picture inside a page: no zoom buttons, the wheel scrolls the page (drag or pinch to move
+//             it), and on a phone it opens at its start when the whole would be too small to read
 //   label   the canvas's name for screen readers
 
 // The whole diagram, filling the box: a third of its width was left blank, so on a phone and on
@@ -41,11 +43,12 @@ export function canvasGraph(graph) {
   return norm;
 }
 
-function Canvas({ graph, full, dim }) {
+function Canvas({ graph, full, dim, inset }) {
   const { nodes, edges } = useMemo(() => canvasGraph(graph), [graph]);
   const shownNodes = useMemo(() => (dim?.size ? nodes.map((n) => (dim.has(n.id) || dim.has(n.data?.repeat_of)
     ? { ...n, className: `${n.className || ""} rbd-node-dim`.trim() } : n)) : nodes), [nodes, dim]);
   const { fitView, getNodes, setViewport } = useReactFlow();
+  const measured = useNodesInitialized();
   const box = useRef(null);
   const seen = useRef(full);
   useEffect(() => {
@@ -60,29 +63,33 @@ function Canvas({ graph, full, dim }) {
     });
     return () => window.cancelAnimationFrame(id);
   }, [full, fitView, getNodes, setViewport]);
+  useEffect(() => {
+    const start = inset && measured ? readableStart(getNodesBounds(getNodes()), box.current?.getBoundingClientRect()) : null;
+    if (start) setViewport(start);
+  }, [inset, measured, graph, getNodes, setViewport]);
   // A network's links work both ways: no arrows (#160).
   const shown = useMemo(() => (isNetwork(graph) ? undirectedEdges(edges) : edges), [graph, edges]);
   return (
     <ReactFlow ref={box} nodes={shownNodes} edges={shown} nodeTypes={RBD_NODE_TYPES} edgeTypes={RBD_EDGE_TYPES} nodesDraggable={false} nodesConnectable={false}
-               elementsSelectable={false} zoomOnDoubleClick={false} fitView fitViewOptions={FIT} minZoom={0.1}
+               elementsSelectable={false} zoomOnDoubleClick={false} zoomOnScroll={!inset} preventScrolling={!inset} fitView fitViewOptions={FIT} minZoom={0.1}
                defaultMarkerColor="var(--border-control)" proOptions={{ hideAttribution: true }}>
       <Background gap={22} />
-      <Controls showInteractive={false} />
+      {!inset && <Controls showInteractive={false} />}
     </ReactFlow>
   );
 }
 
 // The canvas alone, inside the caller's own contexts (the unit, repairable, common-cause groups).
-export function RbdDiagramCanvas({ graph, full = false, dim = null }) {
+export function RbdDiagramCanvas({ graph, full = false, dim = null, inset = false }) {
   return (
     <ReactFlowProvider>
-      <Canvas graph={graph} full={full} dim={dim} />
+      <Canvas graph={graph} full={full} dim={dim} inset={inset} />
     </ReactFlowProvider>
   );
 }
 
 // The canvas with the contexts the nodes read, from the graph itself.
-export default function RbdDiagramView({ graph, full = false, dim = null, label = "The RBD", className = "" }) {
+export default function RbdDiagramView({ graph, full = false, dim = null, inset = false, label = "The RBD", className = "" }) {
   // Blocks whose measure (landings) its phases count need no usage rate: no "! set …" on them.
   const counted = useMemo(() => countedUnits(graph, normalizeUnit), [graph]);
   const ccfById = useMemo(() => {
@@ -97,7 +104,7 @@ export default function RbdDiagramView({ graph, full = false, dim = null, label 
       <RbdSafetyContext.Provider value={!!graph?.repairable && !!graph?.safety_function}>
         <RbdCcfContext.Provider value={ccfById}>
           <div className={"rbd-canvas rbd-diagram-view" + (className ? ` ${className}` : "")} role="img" aria-label={label}>
-            <RbdDiagramCanvas graph={graph || { nodes: [], edges: [] }} full={full} dim={dim} />
+            <RbdDiagramCanvas graph={graph || { nodes: [], edges: [] }} full={full} dim={dim} inset={inset} />
           </div>
         </RbdCcfContext.Provider>
       </RbdSafetyContext.Provider>

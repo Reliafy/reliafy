@@ -761,6 +761,26 @@ def test_an_unreachable_target_says_the_target_and_what_to_do():
     assert "85%" in text and "within the budget" in text and "Raise the budget" in text
 
 
+def test_a_target_out_of_reach_names_the_block_left_as_drawn():
+    """More copies of the others can't make up for it, so the advice isn't "allow more copies"."""
+    with pytest.raises(DesignError) as exc:
+        rd.design_redundancy(_series((0.0002, 0.004)), T, [_block("b", 1, 2)], target=0.99)
+    text = str(exc.value)
+    assert f"A ({_p(0.0002) * 100:.4g}%) stays as drawn, which holds the system to {_p(0.0002) * 100:.4g}% at most" in text
+    assert "allow more copies" not in text and "Design it too" in text
+    # Where the rest isn't what stops it, the copies are.
+    with pytest.raises(DesignError, match="allow more copies"):
+        rd.design_redundancy(_series((0.0002, 0.004)), T, [_block("b", 1, 2)], target=0.95)
+    # A pair left as drawn, neither a single point of failure.
+    with pytest.raises(DesignError, match="the blocks that stay as drawn fall short on their own"):
+        rd.design_redundancy(_bridge_free(), T, [_block("ctrl", 1, 3)], target=0.99)
+
+
+def test_no_copies_says_how_to_leave_a_block_out():
+    with pytest.raises(DesignError, match="untick it"):
+        rd.design_redundancy(_series(), T, [_block("a", 1, 0)], target=0.9)
+
+
 # ---------------------------------------------------------------------------
 # k-out-of-n (voting) nodes: the voters can be designed, the vote stays as drawn
 # ---------------------------------------------------------------------------

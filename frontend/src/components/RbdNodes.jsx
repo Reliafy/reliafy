@@ -52,6 +52,9 @@ export const RbdCalcDataContext = createContext({});
 // "2oo3": a vote of M out of N branches, as IEC 61508 / 61511 write it (#298).
 export const moonText = (m, n) => `${m || "M"}oo${n || "N"}`;
 
+// With a mouse only: a finger selects the block, and "Open …" shows under the canvas (EditorCanvas.jsx).
+const TO_OPEN = <span className="rbd-hint-mouse"> — double-click</span>;
+
 // A block's name: select the block and press F2 (or More › Rename) to rename
 // it in place. Enter or leaving the field keeps the new name; Escape keeps the
 // old one. A double-click anywhere on a block, its name too, opens the block
@@ -230,14 +233,16 @@ function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false 
   const title = [data.label, repeat ? repeatTitle : null, detail].filter(Boolean).join("\n");
   let body;
   if (missing) body = <div className="rbd-comp-empty warn">The block it repeats was removed</div>;
+  // A picture of an answer (the Targets tab): the block's figure in place of its life.
+  else if (data.note) body = <div className="rbd-comp-model one-line">{data.note}</div>;
   // Marked as never failing (Status › Working): it needs no model, so nothing is missing.
   else if (!data.model && data.state === "working") body = <div className="rbd-comp-model one-line">Never fails</div>;
-  else if (!data.model) body = <div className="rbd-comp-empty">No failure data — double-click</div>;
+  else if (!data.model) body = <div className="rbd-comp-empty">No failure data{TO_OPEN}</div>;
   else if (repairable && !data.repair && !data.instant_repair) {
     body = (
       <>
         <div className="rbd-comp-model">{life}</div>
-        <div className="rbd-comp-empty warn">No repair time — double-click</div>
+        <div className="rbd-comp-empty warn">No repair time{TO_OPEN}</div>
       </>
     );
   } else if (repairable) {
@@ -425,7 +430,7 @@ export function StructureNode({ id, data: nodeData, type }) {
       // On a repairable diagram, as a single block: a unit's life, then its repair.
       <>
         <div className="rbd-block-model one-line">{lifeLine(data.model, lineUnit(data.model, rbdUnit), { short: true, repairable: true, rate })}{count > 1 && " each"}</div>
-        {rep ? <div className="rbd-block-model one-line">{rep}</div> : <div className="rbd-comp-empty warn">No repair time — double-click</div>}
+        {rep ? <div className="rbd-block-model one-line">{rep}</div> : <div className="rbd-comp-empty warn">No repair time{TO_OPEN}</div>}
       </>
     ) : data.model ? (
       // The life is one unit's, not the group's: "MTTF 2,000 h each".
@@ -433,7 +438,7 @@ export function StructureNode({ id, data: nodeData, type }) {
     ) : data.state === "working" ? (
       <div className="rbd-block-sub">Never fails</div>
     ) : (
-      <div className="rbd-block-sub">No failure data — double-click</div>
+      <div className="rbd-block-sub">No failure data{TO_OPEN}</div>
     );
   } else if (data.kind === "standby") {
     // "cold · 1 spare" ("4 running + 3 cold spares"), then a line each for the unit's life and (repairable,
@@ -458,7 +463,7 @@ export function StructureNode({ id, data: nodeData, type }) {
         {data.model && <div className="rbd-block-model one-line">{lifeLine(data.model, lineUnit(data.model, rbdUnit), { short: true, repairable, rate })}</div>}
         {repairable && data.repair && <div className="rbd-block-model one-line">{repairLine(data.repair, rbdUnit)}</div>}
         {repairable && !data.repair && (
-          <div className="rbd-comp-empty warn">No repair time — double-click</div>
+          <div className="rbd-comp-empty warn">No repair time{TO_OPEN}</div>
         )}
       </>
     );
@@ -476,7 +481,7 @@ export function StructureNode({ id, data: nodeData, type }) {
   } else if (data.kind === "subsystem") {
     body = (
       <div className={data.rbd ? "rbd-block-model" : "rbd-block-sub"}>
-        {data.rbd ? data.rbd.name : "No RBD — double-click"}
+        {data.rbd ? data.rbd.name : <>No RBD{TO_OPEN}</>}
       </div>
     );
   } else {

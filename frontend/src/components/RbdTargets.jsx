@@ -3,13 +3,14 @@ import Fold from "./ui/Fold.jsx";
 import { allocateRbd } from "../api.js";
 import { diagramGap } from "../rbdReadiness.js";
 import { pctNear1 } from "../rbdCapacity.js";
-import { furthestFirst, toGain } from "../rbdTargets.js";
+import { furthestFirst, heldWords, needsDiagram, toGain } from "../rbdTargets.js";
 import { formatNumber, roundSig } from "../format.js";
 import { keepTab, tabSettings } from "../tabSettings.js";
-import { needsNoTime } from "../oneShot.js";
+import { needsNoTime, sameAtAnyTime } from "../oneShot.js";
 import { csvFileName } from "../csv.js";
 import { hasCapacity } from "../rbdCapacity.js";
 import CsvButton from "./CsvButton.jsx";
+import RbdDiagramView from "./RbdDiagramView.jsx";
 import RbdEmptyState from "./RbdEmptyState.jsx";
 import Select from "./Select.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
@@ -41,7 +42,7 @@ export const NONREPAIRABLE_METHODS = [
     value: "cost_based",
     label: "Cost-based",
     what: "The cheapest way to the target: improving a block costs more the closer it gets to its best, and rises faster for a block that is hard to improve.",
-    use: "Any diagram, when you know roughly how far and how easily each block can be improved (under Advanced).",
+    use: "Any diagram, when you know roughly how far and how easily each block can be improved (under Settings for each block).",
     limits: "The cost is a model, not your prices: it ranks the effort, it doesn't price it.",
   },
   {
@@ -63,12 +64,12 @@ export const NONREPAIRABLE_METHODS = [
     label: "Simple (weighted)",
     what: "Starts every block at 50% and makes the smallest change that meets the target; the blocks that matter most to the system move furthest. A weight makes a block take more or less of the change.",
     use: "Early design, from the diagram alone, before you have block data.",
-    limits: "Ignores how reliable the blocks are today.",
+    limits: "Ignores how reliable the blocks are today, so a block you can't change isn't held at its figure: use Equal for that.",
   },
   {
     value: "equal",
     label: "Equal",
-    what: "Every block gets the same reliability.",
+    what: "Every block gets the same reliability. Fixed blocks stay as they are, and the rest share what's left.",
     use: "A quick first budget when nothing is known about the blocks.",
     limits: "Asks as much of a simple, reliable block as of a complex, weak one.",
   },
@@ -101,9 +102,11 @@ const APPORTION = [
   { value: "equal", label: "Equal" },
 ];
 
-// The per-block options each method reads (Advanced).
+// The per-block options each method reads, and what each is called on the fold's line.
+const COLUMN_NAMES = { fixed: "fixed", weight: "weight", max: "best it can reach", feasibility: "how easily it improves",
+  max_mttf: "longest life", min_mttr: "shortest repair" };
 const COLUMNS = {
-  equal: [],
+  equal: ["fixed"],
   simple: ["weight"],
   minimum_effort: [],
   improvement: ["fixed", "weight"],
@@ -153,7 +156,8 @@ function limitsInUse(blocks, opts, columns) {
 // ``needsLife``: the blocks with no life model yet ([{id, label}], the builder's own check). ``kept``
 // and ``onKeep``: the tab's settings as the diagram keeps them (tabSettings.js), and what changes them.
 // ``askedTime``: the time typed in the Calculator, which the mission time starts at.
-export default function RbdTargets({ graph, onBuild, needsLife = [], kept = null, onKeep = null, askedTime = null }) {
+// ``onDesign``: goes to the Design tab.
+export default function RbdTargets({ graph, onBuild, onDesign = null, needsLife = [], kept = null, onKeep = null, askedTime = null }) {
   const repairable = !!graph.repairable;
   const nodes = graph.nodes || [];
   const blocks = useMemo(
@@ -166,7 +170,7 @@ export default function RbdTargets({ graph, onBuild, needsLife = [], kept = null
   const { method, apportion, levers, target, t, blocks: opts } = tabSettings(onKeep ? kept : own, "targets", askedTime);
   const set = (patch) => keep((k) => keepTab(k, "targets", patch, null, askedTime));
   const [phase, setPhase] = useState("idle");
-  const [error, setError] = useState(null); // {message, reachable?}
+  const [error, setError] = useState(null); // {message, reachable?, held?}
   const [run, setRun] = useState(null); // {result, sig}
 
   // Before the blocks have lives, Equal: the methods that start from today's figures can't run yet.
@@ -196,7 +200,11 @@ export default function RbdTargets({ graph, onBuild, needsLife = [], kept = null
     const rows = tabSettings(k, "targets").blocks;
     return keepTab(k, "targets", { blocks: { ...rows, [id]: { ...rows[id], [key]: value } } }, new Set(nodes.map((n) => n.id)), askedTime);
   });
-  const needsTime = !repairable && !timeless && !STRUCTURE_METHODS.includes(chosen) && !(Number(tValue) > 0);
+  // Equal and Simple read the diagram alone, but a block held where it is needs a figure to be held at.
+  const lifeless = new Set(bare.map((b) => b.id));
+  const held = columns.includes("fixed") ? blocks.filter((n) => opts[n.id]?.fixed && !lifeless.has(n.id)) : [];
+  const timeOptional = STRUCTURE_METHODS.includes(chosen) && !held.some((n) => !sameAtAnyTime([n]));
+  const needsTime = !repairable && !timeless && !timeOptional && !(Number(tValue) > 0);
   const options = () => {
     const out = {};
     const pick = (key, scale = 1) => {
@@ -208,8 +216,7 @@ export default function RbdTargets({ graph, onBuild, needsLife = [], kept = null
       return Object.keys(m).length ? m : null;
     };
     if (columns.includes("fixed")) {
-      const fixed = blocks.filter((n) => opts[n.id]?.fixed).map((n) => n.id);
-      if (fixed.length) out.fixed = fixed;
+      if (held.length) out.fixed = held.map((n) => n.id);
     }
     if (columns.includes("weight")) out.weights = pick("weight");
     if (columns.includes("max")) out.max = pick("max", 100);
@@ -243,7 +250,7 @@ export default function RbdTargets({ graph, onBuild, needsLife = [], kept = null
         asked: JSON.stringify([chosen, goal, tValue, sig, columns, opts, apportion, levers]) });
     } catch (e) {
       setRun(null);
-      setError({ message: percentApiMessage(e.message), reachable: e.data?.reachable || null });
+      setError({ message: percentApiMessage(e.message), reachable: e.data?.reachable || null, held: e.data?.held || [] });
     } finally {
       setPhase("idle");
     }
@@ -260,7 +267,9 @@ export default function RbdTargets({ graph, onBuild, needsLife = [], kept = null
     : null;
 
   const canTry = reachable != null && reachable > 0 && reach.high_reached;
-  const limits = reach ? limitsInUse(blocks, opts, columns) : [];
+  const inUse = limitsInUse(blocks, opts, columns);
+  // With the server's own figures for the blocks it held, only the limits are left to name.
+  const limits = !reach ? [] : [heldWords(error.held, reach.high), ...inUse.filter((l) => !error.held.length || l.startsWith("With a limit"))].filter(Boolean);
 
   return (
     <div className="rbd-targets">
@@ -276,7 +285,7 @@ export default function RbdTargets({ graph, onBuild, needsLife = [], kept = null
         <PercentField label={`Target ${repairable ? "availability" : "reliability"}`} value={targetValue}
           onChange={(v) => set({ target: v })} check={targetCheck.checks.target} />
         {!repairable && !timeless && (
-          <Field label="Mission time" optional={STRUCTURE_METHODS.includes(chosen)}>
+          <Field label="Mission time" optional={timeOptional}>
             <QuantityInput label={`Mission time${unit ? ` (${unit.toLowerCase()})` : ""}`} unit={unit ? unit.toLowerCase() : null}
                            min="0" chars={8} value={tValue} onChange={(v) => set({ t: v })} />
           </Field>
@@ -317,14 +326,15 @@ export default function RbdTargets({ graph, onBuild, needsLife = [], kept = null
       <MethodHelp methods={methods} />
 
       {columns.length > 0 && (
-        <Fold className="rbd-targets-advanced" title="Advanced: per-block settings">
+        <Fold className="rbd-targets-advanced" title="Settings for each block"
+              summary={inUse.join(" ") || columns.map((c) => COLUMN_NAMES[c]).filter(Boolean).join(", ")}>
           <ScrollCue className="rbd-design-scroll rbd-targets-grid">
             <table className="table table-numbers">
               <thead>
                 <tr>
                   <th>Block</th>
                   {columns.includes("fixed") && <th>Fixed <ColumnTip about="Fixed">Keeps what it has now</ColumnTip></th>}
-                  {columns.includes("weight") && <th>Weight <ColumnTip about="Weight">A larger weight takes more of the change; 0 none (default 1)</ColumnTip></th>}
+                  {columns.includes("weight") && <th>Weight <ColumnTip about="Weight">A larger weight takes more of the change. At 0 the block takes none and stays where the method starts it. Blank counts as 1.</ColumnTip></th>}
                   {columns.includes("max") && <th>Best (%) <ColumnTip about="Best (%)">{`The most this block's ${measure} can reach (default: towards 100%)`}</ColumnTip></th>}
                   {columns.includes("feasibility") && <th>Feasibility <ColumnTip about="Feasibility">How easily it improves, 0 to 0.99 (default 0.5): higher is easier</ColumnTip></th>}
                   {columns.includes("max_mttf") && <th>Longest life{u} <ColumnTip about="Longest life">The longest mean life it can reach</ColumnTip></th>}
@@ -340,23 +350,26 @@ export default function RbdTargets({ graph, onBuild, needsLife = [], kept = null
                     <td>
                       <TextInput
                         size="compact" className="rbd-design-num" type="number" inputMode="decimal" step="any" min="0" placeholder="—"
-                        aria-label={`${n.data?.label || n.id}: ${key}`} disabled={o.fixed}
+                        aria-label={`${n.data?.label || n.id}: ${key}`} disabled={columns.includes("fixed") && !!o.fixed}
                         value={o[key] ?? ""} onChange={(e) => setOpt(n.id, key, e.target.value)} {...props}
                       />
                     </td>
                   );
                   return (
                     <tr key={n.id}>
-                      <td className="rbd-design-block">{n.data?.label || n.id}</td>
+                      <td className="rbd-design-block">
+                        {n.data?.label || n.id}
+                        {columns.includes("fixed") && lifeless.has(n.id) && <span className="text-muted sm"> · no life yet to hold it at</span>}
+                      </td>
                       {columns.includes("fixed") && (
                         <td>
                           <Checkbox
-                            aria-label={`Fix ${n.data?.label || n.id}`} checked={!!o.fixed}
+                            aria-label={`Fix ${n.data?.label || n.id}`} checked={!!o.fixed && !lifeless.has(n.id)} disabled={lifeless.has(n.id)}
                             onChange={(e) => setOpt(n.id, "fixed", e.target.checked)}
                           />
                         </td>
                       )}
-                      {columns.includes("weight") && field("weight")}
+                      {columns.includes("weight") && field("weight", { placeholder: "1" })}
                       {columns.includes("max") && field("max", { max: "100" })}
                       {columns.includes("feasibility") && field("feasibility", { max: "0.99" })}
                       {columns.includes("max_mttf") && field("max_mttf")}
@@ -382,33 +395,39 @@ export default function RbdTargets({ graph, onBuild, needsLife = [], kept = null
               hint: reach.high_reached ? undefined : "the upper end only if every other block never fails" },
           ]}
         >
-          {(limits.length > 0 || canTry) && (
-            <>
-              {limits.join(" ")}{" "}
-              {canTry && (
-                <button type="button" className="link" onClick={() => { set({ target: String(reachable) }); allocate(String(reachable)); }}>
-                  Try {reachable}%
-                </button>
-              )}
-            </>
-          )}
+          {limits.length > 0 && <p className="m-0">{limits.join(" ")}</p>}
+          <div className="cluster gap-4">
+            {canTry && (
+              <button type="button" className="link" onClick={() => { set({ target: String(reachable) }); allocate(String(reachable)); }}>
+                Try {reachable}%
+              </button>
+            )}
+            {onDesign && !repairable && (
+              <button type="button" className="link" onClick={onDesign}>Add copies of a block, on the Design tab</button>
+            )}
+          </div>
         </ResultSummary>
       )}
       {error && !reach && <Callout tone="danger">{error.message}</Callout>}
 
-      {result && <TargetResult result={result} method={run.method} unweighted={run.unweighted} stale={stale}
+      {result && <TargetResult result={result} graph={graph} method={run.method} unweighted={run.unweighted} stale={stale}
                                changed={run.sig !== sig ? "diagram has" : "settings have"} unit={u} timeless={timeless} />}
     </div>
   );
 }
 
-function TargetResult({ result, method, stale, changed, unit, timeless, unweighted }) {
+// A diagram with more blocks than this is too small to read in the answer's picture.
+const DRAWN_MOST = 20;
+
+function TargetResult({ result, graph, method, stale, changed, unit, timeless, unweighted }) {
   const repairable = result.kind === "availability";
   const measure = repairable ? "availability" : "reliability";
   const rows = furthestFirst(result.blocks);
+  const drawnNeeds = useMemo(() => needsDiagram(graph, result.blocks), [graph.nodes, graph.edges, result]); // eslint-disable-line react-hooks/exhaustive-deps
   // A block with no life yet has no "now": nothing to compare its target with.
   const compared = rows.filter((b) => b.current != null);
-  const raise = compared.filter((b) => b.required > b.current * (1 + 1e-9) + 1e-12);
+  const free = compared.filter((b) => !b.fixed);
+  const raise = free.filter((b) => b.required > b.current * (1 + 1e-9) + 1e-12);
   const known = result.system.current != null;
   const met = known && result.system.current >= result.target - 1e-12;
   const at = repairable || timeless || result.t == null ? "" : ` at ${formatNumber(result.t)}${unit}`;
@@ -417,11 +436,12 @@ function TargetResult({ result, method, stale, changed, unit, timeless, unweight
   const life = (v) => (v == null ? "—" : `${formatNumber(v)}${unit}`);
   const inUnit = unit.trim() ? ` (${unit.trim()})` : "";
   // The table as a file, at full precision: what to send a supplier.
+  const about = { [`Target ${measure}`]: result.target, ...(repairable || timeless || result.t == null ? {} : { [`Mission time${inUnit}`]: result.t }), Method: method };
   const csv = () => [
     ["Block", compared.length > 0 && `${measure} now`, `${measure} needed`, compared.length > 0 && `${measure} to gain`, showMeans && `Mean life needed${inUnit}`,
-      showLevers && `Mean life to give it${inUnit}`, showLevers && `Repair time to give it${inUnit}`],
+      showLevers && `Mean life to give it${inUnit}`, showLevers && `Repair time to give it${inUnit}`, ...Object.keys(about)],
     ...rows.map((b) => [b.label, compared.length > 0 && (b.current ?? ""), b.required, compared.length > 0 && (b.current == null ? "" : roundSig(b.required - b.current, 6)), showMeans && (b.required_mttf ?? ""),
-      showLevers && (b.mttf ?? ""), showLevers && (b.mttr ?? "")]),
+      showLevers && (b.mttf ?? ""), showLevers && (b.mttr ?? ""), ...Object.values(about)]),
   ].map((r) => r.filter((v) => v !== false));
 
   return (
@@ -433,13 +453,18 @@ function TargetResult({ result, method, stale, changed, unit, timeless, unweight
             ...(known ? { hint: met ? "met now" : "not met now", tone: met ? "good" : "bad" } : {}) },
           known && { label: "System now", value: pctNear1(result.system.current) },
           { label: "With these targets", value: pctNear1(result.system.allocated) },
-          compared.length > 0 && { label: "Blocks to improve", value: `${raise.length} of ${compared.length}` },
+          free.length > 0 && { label: "Blocks to improve", value: `${raise.length} of ${free.length}` },
         ].filter(Boolean)}
       />
+      {rows.length > 1 && rows.length <= DRAWN_MOST && !stale && (
+        <RbdDiagramView className="rbd-targets-diagram" inset graph={drawnNeeds}
+                        label={`The diagram, with the ${measure} each block needs: ${rows.map((b) => `${b.label} ${pctNear1(b.required)}`).join(", ")}`} />
+      )}
       <div className="cluster justify-between">
         <div className="rbd-section-head">What each block needs · {method}</div>
         <CsvButton rows={csv} filename={csvFileName(`${measure} targets`)} what="the targets" />
       </div>
+      {rows.length > 1 && <p className="text-muted sm m-0">All together: the target is met when every block meets its own figure, not when one does.</p>}
       <ScrollCue className="rbd-design-scroll rbd-targets-grid">
         <table className="table table-numbers">
           <thead>

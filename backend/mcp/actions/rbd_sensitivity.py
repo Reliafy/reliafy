@@ -150,7 +150,7 @@ def allocate_targets(
         "method=mttf_mttr: change both (default), only the MTTFs (reliability) or only the MTTRs "
         "(maintainability)."))] = None,
     fixed: Annotated[Optional[list[str]], Field(description=(
-        "Block ids that keep what they have now (improvement, cost_based, availability, mttf_mttr)."))] = None,
+        "Block ids that keep what they have now (every method but simple and minimum_effort)."))] = None,
     weights: Annotated[Optional[dict[str, float]], Field(description=(
         "simple or improvement (and availability with improvement): a weight per block id, default 1; a larger "
         "weight changes a block more, 0 leaves it."))] = None,

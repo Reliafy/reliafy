@@ -13,6 +13,9 @@
   align-items: flex-start;
 }
 
+/* Room between a table's last row and the button under it; on a phone the words take rows of their own. */
+:is(.rbd-design, .rbd-design-result) > .rbd-calc-actions { margin-top: var(--space-3); flex-wrap: wrap; }
+
 .rbd-design-goal > .field > .ctl {
   width: 9rem;
 }

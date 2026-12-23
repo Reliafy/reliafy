@@ -84,6 +84,12 @@ function defaults(node) {
   };
 }
 
+// "Valve and Skid"; "Valve, Skid, Controller and 2 more"
+const namesInShort = (names, most = 3) => {
+  const list = names.length > most ? [...names.slice(0, most), `${names.length - most} more`] : names;
+  return list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
+};
+
 // How a design builds one block, in words.
 function arrangement(b) {
   if (b.copies === 1) return "1 unit";
@@ -110,8 +116,10 @@ export function spendWords(current, budget) {
 
 // ``kept`` and ``onKeep``: the tab's settings as the diagram keeps them (tabSettings.js), and what
 // changes them; without ``onKeep`` they last as long as the tab. ``askedTime``: the time typed in the Calculator.
+// ``needsLife``: the blocks with no life yet ([{id, label}], the builder's own check): a design can't be scored
+// until they have one, so the button waits and says which.
 export default function RbdDesignPanel({ graph, onApply, onView, onBuild, onCalc = null, readOnly = false, onSaveCopy = null,
-                                         kept = null, onKeep = null, askedTime = null, onCosts = null }) {
+                                         kept = null, onKeep = null, askedTime = null, onCosts = null, needsLife = [] }) {
   const nodes = graph.nodes || [];
   // A component drawn in several places (a repeated block, #102) — the copy
   // or its original — can't be given copies; it stays as drawn.
@@ -176,6 +184,9 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, onCalc
   const error = failed?.of === question ? failed.message : null;
   const setError = (message) => setFailed(message ? { message, of: question } : null);
   const needsTime = !timeless && !(Number(tValue) > 0);
+  // The cost is the designed blocks' alone: say which blocks it leaves out.
+  const notCosted = [...new Set([...fixed, ...designable.filter((n) => !row(n).include)].map(blockName))];
+  const leavesOut = notCosted.length ? `Leaves out ${namesInShort(notCosted)}, which ${notCosted.length === 1 ? "stays" : "stay"} as drawn.` : "";
 
   // Nothing to design yet (#271) — nor, on a repairable diagram, any
   // intervals to choose: one next step for the whole tab.
@@ -329,8 +340,8 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, onCalc
           />
         </div>
         {goal === "budget" ? (
-          <Field label="Total cost of the design" title="What the whole design may cost: the blocks as drawn plus any copies added"
-                 help={spendWords(currentCost, Number(budgetCost))}>
+          <Field label={notCosted.length ? "Total cost of the designed blocks" : "Total cost of the design"} title="What the designed blocks may cost in all: as drawn, plus any copies added"
+                 help={[spendWords(currentCost, Number(budgetCost)), leavesOut].filter(Boolean).join(" ")}>
             <TextInput
               type="number" inputMode="decimal" min="0" step="any" value={budgetCost}
               onChange={(e) => setLimit("cost", e.target.value)}
@@ -378,7 +389,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, onCalc
                 <th>Unit cost</th>
                 {useWeight && <th>Weight</th>}
                 {useVolume && <th>Volume</th>}
-                <th>Max copies <ColumnTip about="Max copies">The most copies of this block</ColumnTip></th>
+                <th>Max copies <ColumnTip about="Max copies">The most copies of this block. To leave a block as it&rsquo;s drawn, untick it.</ColumnTip></th>
                 <th>Must work <ColumnTip about="Must work">How many copies must work (k-out-of-n)</ColumnTip></th>
                 <th className="lbl">Redundancy</th>
                 <th className="lbl">Types</th>
@@ -490,7 +501,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, onCalc
           {Object.entries(
             fixed.reduce((groups, n) => {
               const kind = repeated.has(n.id) ? "repeated block"
-                : DESIGNABLE.has(n.type) ? "no non-repairable model" : KIND_NAMES[n.type] || n.type;
+                : DESIGNABLE.has(n.type) ? "no life yet" : KIND_NAMES[n.type] || n.type;
               return { ...groups, [kind]: [...(groups[kind] || []), n.data?.label || n.id] };
             }, {})
           )
@@ -501,10 +512,15 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, onCalc
       )}
 
       <div className="rbd-calc-actions">
-        <button type="button" onClick={find} disabled={phase === "working" || included.length === 0 || needsTime || (goal === "target" && !targetCheck.ready)}>
+        <button type="button" onClick={find} disabled={phase === "working" || included.length === 0 || needsLife.length > 0 || needsTime || (goal === "target" && !targetCheck.ready)}>
           {phase === "working" ? "Finding design…" : result && !stale ? "Find again" : "Find design"}
         </button>
-        {needsTime && <Reason>Type a mission time first</Reason>}
+        {needsLife.length > 0 ? (
+          <Reason>
+            {namesInShort(needsLife.map((b) => b.label))} {needsLife.length === 1 ? "has" : "have"} no life yet, so no design can be worked out.
+            {onBuild && !readOnly && <> <button type="button" className="link" onClick={onBuild}>Give {needsLife.length === 1 ? "it" : "them"} one on the Builder tab</button></>}
+          </Reason>
+        ) : needsTime && <Reason>Type a mission time first</Reason>}
         {stale && !appliedCurrent && (
           <span className="text-muted">{run.drawn !== drawn ? "The diagram has changed" : "The settings have changed"}: find the design again.</span>
         )}
@@ -536,6 +552,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, onCalc
           timeless={timeless}
           hasTypes={hasTypes}
           designable={designable}
+          leavesOut={leavesOut}
           onApply={apply}
         />
       )}
@@ -560,13 +577,14 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, onCalc
   );
 }
 
-function DesignResult({ result, shown, picked, onPick, unit, timeless = false, hasTypes, designable, onApply }) {
+function DesignResult({ result, shown, picked, onPick, unit, timeless = false, hasTypes, designable, leavesOut, onApply }) {
   const extra = result.resources.filter((r) => r !== "cost");
   const nowCopies = Object.fromEntries(
     designable.map((n) => [n.id, n.type === "parallel" ? Math.max(Number(n.data.n) || 1, 1) : 1])
   );
   const front = result.front || [];
   const target = result.mode === "target" ? result.target : null;
+  const falls = (d) => target != null && d.reliability < target;
   // No time to say where every block is one-shot.
   const R = timeless ? "Reliability" : `R(t = ${formatNumber(result.t, { sig: 6 })}${unit})`;
   const traces = [
@@ -579,6 +597,17 @@ function DesignResult({ result, shown, picked, onPick, unit, timeless = false, h
       name: "Best design for its cost",
       hovertemplate: "Cost %{x:,}<br>R(t) %{y:.6f}<extra>click to inspect</extra>",
     }),
+    // Short of the target: hollow, as every point read as one that would do. Drawn over the curve's own
+    // points, which take the click.
+    front.some(falls) && {
+      x: front.filter(falls).map((d) => d.cost),
+      y: front.filter(falls).map((d) => d.reliability),
+      type: "scatter",
+      mode: "markers",
+      marker: { color: SURFACE, size: 8, line: { color: ACCENT, width: 2 } },
+      name: "Short of the target",
+      hoverinfo: "skip",
+    },
     {
       x: [result.current.cost],
       y: [result.current.reliability],
@@ -597,7 +626,7 @@ function DesignResult({ result, shown, picked, onPick, unit, timeless = false, h
       showlegend: true,
       hovertemplate: "Cost %{x:,}<br>R(t) %{y:.6f}<extra></extra>",
     }),
-  ];
+  ].filter(Boolean);
   const shapes = [];
   if (result.mode === "budget" && result.budget.cost != null) shapes.push(referenceShape({ x: result.budget.cost }));
   if (result.mode === "target") shapes.push(referenceShape({ y: result.target }));
@@ -617,6 +646,7 @@ function DesignResult({ result, shown, picked, onPick, unit, timeless = false, h
             {shown.cost != null && result.current.cost != null && shown.cost !== result.current.cost
               ? ` · ${shown.cost > result.current.cost ? "+" : "−"}${formatNumber(Math.abs(shown.cost - result.current.cost), { sig: 6 })} on the design as drawn`
               : ""}
+            {leavesOut && `. ${leavesOut.replace(/\.$/, "")}`}
           </div>
         </div>
         {extra.map((r) => (
@@ -711,8 +741,8 @@ function DesignResult({ result, shown, picked, onPick, unit, timeless = false, h
           />
           <p className="text-muted m-0">
             Each point is the most reliable design for its cost
-            {extra.length ? ` within the ${extra.join(" and ")} limits` : ""}. Click one to inspect it
-            and apply it instead.
+            {extra.length ? ` within the ${extra.join(" and ")} limits` : ""}. Click one to
+            inspect it and apply it instead.
             {result.front_note ? ` ${result.front_note}` : ""}
           </p>
         </>

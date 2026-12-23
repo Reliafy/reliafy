@@ -843,6 +843,50 @@ test("targets for a diagram with no block data", async ({ page, problems }) => {
   await expectHealthy(page, problems, { label: "targets with no block data" });
 });
 
+// A bought-in block held at what it is, the rest with no life yet: the others share the target equally, on
+// the diagram too, and a target the held block puts out of reach says which block and at what.
+test("a target shared among the blocks that aren't held", async ({ page, request, problems }) => {
+  const at = (i) => ({ x: 200 + 220 * i, y: 80 });
+  const ids = ["input", "c", "p", "v", "output"];
+  const saved = await postOk(request, "/api/rbds", {
+    name: `Bought-in controller ${Date.now()}`,
+    graph: {
+      unit: "Hours",
+      nodes: [{ id: "input", type: "input", position: { x: 0, y: 100 }, data: {} }, { id: "output", type: "output", position: at(3), data: {} },
+        { id: "c", type: "component", position: at(0), data: { label: "Controller", model: { kind: "per_demand", source: "params", reliability: 0.98 } } },
+        { id: "p", type: "component", position: at(1), data: { label: "Pump" } }, { id: "v", type: "component", position: at(2), data: { label: "Valve" } }],
+      edges: ids.slice(1).map((id, i) => ({ id: `e${i}`, source: ids[i], target: id })),
+    },
+  });
+  await open(page, `/systems/b/${saved.id}`);
+  // One click outlines a block and says how to open it; the menu that adds one beside it stays on the screen.
+  await page.locator(".react-flow__node-component", { hasText: "Controller" }).click();
+  await expect(page.getByText("Double-click Controller to open it · right-click for more")).toBeVisible();
+  await page.getByRole("button", { name: "Add block" }).click();
+  const last = page.locator(".rbd-add-menu .ovm-item").last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+  await page.getByRole("tab", { name: "Targets" }).click();
+  const targets = page.locator(".rbd-targets");
+  await targets.getByLabel("Target reliability").fill("95");
+  await targets.getByRole("button", { name: /Settings for each block/ }).click();
+  await expect(targets.getByLabel("Fix Pump")).toBeDisabled();
+  await targets.getByLabel("Fix Controller").check();
+  await targets.getByRole("button", { name: "Allocate" }).click();
+  // √(0.95 / 0.98) = 98.46%, shown as 98.5%
+  await expect(targets.locator(".rbd-targets-result tbody tr", { hasText: "Valve" })).toContainText("98.5%");
+  await expect(targets.locator(".rbd-targets-diagram")).toContainText("fixed at 98.0%");
+  await expect(targets.locator(".rbd-targets-diagram")).toContainText("needs 98.5%");
+  await expect(targets).toContainText("the target is met when every block meets its own figure");
+  await targets.getByLabel("Target reliability").fill("99");
+  await targets.getByRole("button", { name: "Allocate" }).click();
+  await expect(targets).toContainText("Controller is fixed at 98.0%, and the system can't be better than that.");
+  // The refusal is the answer (a 422): the browser logs it.
+  problems.splice(0, problems.length, ...problems.filter((x) => !/status of 422 .*\/rbds\/allocate/.test(x)));
+  await expectHealthy(page, problems, { label: "a target with a block held" });
+});
+
 // One-shot blocks alone: no running time is asked for or shown, and a design's target
 // is a percentage. Changing the target takes the old answer, and its Apply, away.
 test("a diagram of one-shot blocks: no time asked, a target typed as 98", async ({ page, problems }) => {

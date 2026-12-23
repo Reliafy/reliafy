@@ -7,7 +7,8 @@ block needs against what it has now.
 
 Non-repairable (``NonRepairableRBD``, each block's reliability at ``t``):
 
-* ``equal`` — ``equal_allocation``: every block the same reliability;
+* ``equal`` — ``equal_allocation``: every block the same reliability, or every one but the blocks held
+  fixed at what they have;
 * ``simple`` — ``simple_allocation``: the smallest weighted change from 50/50,
   by the diagram's structure alone (no component data);
 * ``minimum_effort`` — ``minimum_effort_allocation``: Albert's method for a
@@ -72,11 +73,13 @@ _AT_MOST = re.compile(r"hold the system to at most ([-+0-9.eE]+)")
 class AllocationError(ValueError):
     """A target or setting that can't be allocated (user-facing text).
     ``reachable`` is ``{"low", "high", "high_reached"}`` when the target is
-    out of reach."""
+    out of reach, and ``held`` then the blocks the settings keep where they are:
+    ``[{"id", "label", "at", "why"}]``, ``why`` being ``fixed`` or ``weight`` (a weight of 0)."""
 
     def __init__(self, message: str, reachable: Optional[dict] = None):
         super().__init__(message)
         self.reachable = reachable
+        self.held: list[dict] = []
 
 
 # ---------------------------------------------------------------------------
@@ -232,6 +235,29 @@ def _with_stand_ins(graph: dict, missing: set) -> dict:
     return out
 
 
+#: Where "simple" starts every block, and so where one with a weight of 0 stays.
+_SIMPLE_START = 0.5
+#: Where "equal" starts the blocks it is free to set when others are held: low, so any target can be met.
+_EQUAL_START = 1e-9
+
+
+def _equal_around(rbd, target: float, current: dict, fixed: list) -> dict:
+    """Every block but the fixed ones the same reliability. "Improvement" cuts each free block's chance of
+    failing by one factor, so from one starting point it brings them all to one figure."""
+    return rbd.improvement_allocation(
+        target, {nid: v if nid in fixed else _EQUAL_START for nid, v in current.items()}, fixed=fixed)
+
+
+def _held(blocks: dict, current: dict, fixed: list, weights: dict, method: str) -> list[dict]:
+    """The blocks these settings keep where they are, with what they stay at."""
+    out = [{"id": nid, "label": blocks[nid], "at": current[nid], "why": "fixed"} for nid in fixed]
+    if method in ("simple", "improvement"):
+        out += [{"id": nid, "label": blocks[nid], "why": "weight",
+                 "at": _SIMPLE_START if method == "simple" else current[nid]}
+                for nid, w in weights.items() if w == 0 and nid not in fixed]
+    return out
+
+
 def _constant_rate_mean(reliability: float, t: float) -> Optional[float]:
     """The mean life that gives ``reliability`` at ``t`` at a constant failure rate."""
     return -t / math.log(reliability) if 0.0 < reliability < 1.0 else None
@@ -268,17 +294,27 @@ def _nonrepairable(graph, target, method, t, options, resolve_model, resolve_sub
         raise AllocationError(str(exc)) from None
     blocks = {nid: labels[nid] for nid in labels if node_types.get(nid) != "knode" and nid in rbd.nodes}
     current = {nid: float(np.ravel(v)[0]) for nid, v in rbd.node_sf(t).items() if nid in blocks}
+    one_shot = rbd_one_shot.blocks(graph)
+    once = {b["id"] for b in one_shot}
     # With no mission time, what a block is now is known only where time doesn't matter to it.
-    known = {nid for nid in blocks if nid not in missing and (given or timeless)}
+    at_any_time = {b["id"] for b in one_shot if rbd_one_shot.demand_count(b["model"]) is not None}
+    known = {nid for nid in blocks if nid not in missing and (given or nid in at_any_time)}
     system_now = float(np.ravel(rbd.sf(t))[0]) if len(known) == len(blocks) else None
-    once = {b["id"] for b in rbd_one_shot.blocks(graph)}
     weights = _per_block(options.get("weights"), "The weights", blocks, 0.0, 1e6)
-    fixed = _fixed(options.get("fixed"), blocks)
+    fixed = _fixed(options.get("fixed"), blocks) if method != "simple" else []
+    blank = [blocks[nid] for nid in fixed if nid in missing]
+    if blank:
+        raise AllocationError(f"A fixed block keeps the reliability it has now, and {', '.join(blank)} "
+                              f"{'has' if len(blank) == 1 else 'have'} no life yet to give one.")
+    timed = [blocks[nid] for nid in fixed if nid not in known]
+    if timed:
+        raise AllocationError(f"A fixed block keeps the reliability it has now, and {', '.join(timed)} "
+                              f"{'changes' if len(timed) == 1 else 'change'} with time: give the mission time.")
     notes: list[str] = []
     with collect_warnings() as caught:
         try:
             if method == "equal":
-                allocated = rbd.equal_allocation(target)
+                allocated = _equal_around(rbd, target, current, fixed) if fixed else rbd.equal_allocation(target)
             elif method == "simple":
                 full = {nid: weights.get(nid, 1.0) for nid in blocks} if weights else None
                 allocated = rbd.simple_allocation(target, weights=full)
@@ -296,7 +332,10 @@ def _nonrepairable(graph, target, method, t, options, resolve_model, resolve_sub
                 allocated = rbd.cost_based_allocation(
                     target, current, max_probabilities=maxima or None, feasibility=feasibility or None)
         except (ValueError, KeyError, NotImplementedError) as exc:
-            raise _engine_error(exc, labels, "reliability", target) from None
+            error = _engine_error(exc, labels, "reliability", target)
+            if error.reachable is not None:
+                error.held = _held(blocks, current, fixed, weights, method)
+            raise error from None
     if any("may not be the cheapest" in str(w.message) for w in caught):
         notes.append("The cost search stopped before it fully converged: this allocation meets the target, but "
                      "may not be the cheapest.")
@@ -442,7 +481,8 @@ def allocate(
 ) -> dict:
     """What each block needs for the system to meet ``target``: a reliability
     at ``t`` (non-repairable) or a long-run availability (repairable), by
-    ``method``. ``equal`` and ``simple`` need no block data and no ``t``. ``options``: ``weights``, ``fixed``, ``max``, ``feasibility``
+    ``method``. ``equal`` and ``simple`` need no block data and no ``t`` (``equal`` with ``fixed``
+    blocks needs theirs). ``options``: ``weights``, ``fixed``, ``max``, ``feasibility``
     (``{block id: value}``; ``fixed`` a list), and for repairable diagrams
     ``availability_method``, ``levers``, ``max_mttf``, ``min_mttr``,
     ``mttf_feasibility`` and ``mttr_feasibility``. Raises
