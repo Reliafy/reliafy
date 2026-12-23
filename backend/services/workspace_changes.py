@@ -558,7 +558,9 @@ def _rcm_modes(owners: list, user: dict | None, evidence_ids=None, rcm_all=None)
     evidence_ids, so the whole RCM gives the same rows."""
     from backend.maintenance.access import allowed
 
-    if not allowed(user):
+    # Whose Maintenance the reader may open, workspace by workspace.
+    owners = [org for org in owners if org != SAMPLE_OWNER and allowed(user, org)]
+    if not owners:
         return []
     from backend.maintenance.service import Maintenance
     from backend.maintenance.runtime import get_store
@@ -566,8 +568,6 @@ def _rcm_modes(owners: list, user: dict | None, evidence_ids=None, rcm_all=None)
     store = get_store()
     out = []
     for org in owners:
-        if org == SAMPLE_OWNER:
-            continue
         read = (rcm_all or {}).get(org)
         if read is None:
             read = Maintenance(store, org, (user or {}).get("uid") or org).rcm_all(evidence_ids=evidence_ids, shared=True)

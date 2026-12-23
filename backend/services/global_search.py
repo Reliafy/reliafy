@@ -273,7 +273,8 @@ def search(db, ctx: access.AccessCtx, q, kinds=None, limit: Any = DEFAULT_LIMIT,
     """Every kind's best ``limit`` matches for ``q``, grouped by kind: the group with the
     best match first (KINDS order on a tie), each group best first, with its total.
     ``maintenance``: the workspace's Reliafy Maintenance (a function making it), only when
-    the viewer may use it; ``work_orders``: work management is on."""
+    the viewer may use it; ``work_orders``: work management is on here at all (the workspace's
+    own choice is read with it)."""
     started = time.perf_counter()
     try:
         limit = max(1, min(int(limit), MAX_LIMIT))
@@ -302,7 +303,10 @@ def _search(db, ctx, match: Matcher, wanted: set, limit: int, maintenance, work_
     if not work_orders:
         m_kinds.discard("work_order")
     if maintenance is not None and m_kinds:
-        for kind, (total, hits) in maintenance().search_records(match.tier, m_kinds, limit).items():
+        m = maintenance()
+        if not m.work_orders_on():  # turned off in this workspace
+            m_kinds.discard("work_order")
+        for kind, (total, hits) in m.search_records(match.tier, m_kinds, limit).items():
             if hits:
                 found[kind], totals[kind] = hits, total
     order = list(KINDS)

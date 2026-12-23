@@ -1,0 +1,330 @@
+"""Who may open Maintenance, asked the same way by every way in (backend/maintenance/access.py):
+MAINTENANCE_FOR_PRO off, the people let in one by one; on, every workspace whose Pro covers it.
+
+The walk goes over every maintenance route the app serves, as one person of each kind, so a new
+route is covered the day it's added: one without a known gate fails here until it has one."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from backend.maintenance.access import (
+    ENDED_MSG, PRO_MSG, access_of, allowed, holds_records,
+)
+from backend.maintenance.service import Maintenance
+from backend.services.access import FROZEN_MSG, MEMBER_PRO_MSG, get_access
+from backend.tests.maintenance_people import (
+    ENDED, FREE, LAPSED, LISTED, M, MEMBER_FREE, MEMBER_PRO, OPERATOR, OWNER, PRO, deployment, params, routes, seed,
+    user_of,
+)
+
+BACKEND = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture
+def on(monkeypatch):
+    yield from _deployed(monkeypatch, True)
+
+
+@pytest.fixture
+def off(monkeypatch):
+    yield from _deployed(monkeypatch, False)
+
+
+def _deployed(monkeypatch, for_pro):
+    d = deployment(monkeypatch, for_pro)
+    try:
+        yield d | {"client": TestClient(d["app"], raise_server_exceptions=False)}
+    finally:
+        d["app"].dependency_overrides.clear()
+
+
+def _ctx(d, uid, team=None):
+    return get_access(user=user_of(uid), session=d["db"], x_workspace_id=team)
+
+
+def _had_pro(d, org, uid):
+    """The workspace holds work from when it had Pro."""
+    return seed(Maintenance(d["store"], org, uid))
+
+
+# ---- the one question --------------------------------------------------------------------------
+
+# (who, team) -> all, edit, edit_tree, code. A team "t-frozen" is one whose owner's Pro ended.
+ON = [
+    (FREE, None, False, False, True, "pro_required"),
+    (PRO, None, True, True, True, None),
+    (OPERATOR, None, True, True, True, None),
+    (LISTED, None, True, True, True, None),
+    (OWNER, "t-live", True, True, True, None),
+    (MEMBER_PRO, "t-live", True, True, True, None),
+    (MEMBER_FREE, "t-live", True, False, False, "member_pro_required"),
+    (MEMBER_PRO, "t-frozen", False, False, False, "team_frozen"),
+    (MEMBER_FREE, "t-frozen", False, False, False, "team_frozen"),
+    (LAPSED, "t-frozen", False, False, False, "team_frozen"),
+]
+OFF = [
+    (FREE, None, False, False, True, None),
+    (PRO, None, False, False, True, None),
+    (OPERATOR, None, True, True, True, None),
+    (LISTED, None, True, True, True, None),
+    (OWNER, "t-live", False, False, True, None),
+    (MEMBER_PRO, "t-live", False, False, True, None),
+    (MEMBER_FREE, "t-live", False, False, False, "member_pro_required"),
+    (MEMBER_PRO, "t-frozen", False, False, False, "team_frozen"),
+]
+
+
+def _answers(d, rows):
+    for uid, team, all_, edit, edit_tree, code in rows:
+        a = access_of(_ctx(d, uid, team))
+        assert (a.tree, a.all, a.edit, a.edit_tree, a.code) == (True, all_, edit, edit_tree, code), (uid, team)
+        # The same answer for the person and the workspace's owner id, as an upload link or a job asks it.
+        assert access_of(user_of(uid), f"team:{team}" if team else None) == a, (uid, team)
+
+
+def test_with_pro_every_workspace_its_plan_covers(on):
+    _answers(on, ON)
+
+
+def test_off_only_the_people_let_in_one_by_one(off):
+    _answers(off, OFF)
+
+
+def test_someone_outside_a_team_has_nothing_in_it(on):
+    assert not access_of(user_of(FREE), "team:t-live").all and not access_of(user_of(PRO), "team:t-live").tree
+    assert not allowed(user_of(PRO), FREE)
+    assert not allowed(None) and not allowed({})
+
+
+def test_with_no_plans_at_all_everyone_has_it(monkeypatch):
+    """A self-hosted install (billing off) that turns the setting on."""
+    d = deployment(monkeypatch, for_pro=True, billing=False)
+    try:
+        for uid, team in ((FREE, None), (MEMBER_FREE, "t-live"), (MEMBER_FREE, "t-frozen")):
+            assert access_of(_ctx(d, uid, team)).edit
+    finally:
+        d["app"].dependency_overrides.clear()
+
+
+def test_sign_in_off_has_everything_either_way(monkeypatch):
+    from backend import config
+
+    for for_pro in (False, True):
+        d = deployment(monkeypatch, for_pro, billing=False)
+        monkeypatch.setattr(config, "AUTH_DISABLED", True)
+        d["app"].dependency_overrides.clear()
+        assert access_of(user_of(FREE)).edit
+        got = TestClient(d["app"]).get(f"{M}/access").json()
+        assert got["allowed"] and got["edit"] and got["why"] is None
+
+
+def test_maintenance_off_is_off_for_everyone(on, monkeypatch):
+    from backend import config
+
+    monkeypatch.setattr(config, "MAINTENANCE_ENABLED", False)
+    for uid in (PRO, OPERATOR, LISTED):
+        a = access_of(user_of(uid))
+        assert not (a.tree or a.all or a.edit)
+
+
+def test_a_plan_that_ended_leaves_everything_to_read(on):
+    client = on["client"]
+    ids = _had_pro(on, ENDED, ENDED)
+    on["as_"](ENDED)
+    a = access_of(user_of(ENDED))
+    assert (a.all, a.edit, a.edit_tree, a.code) == (True, False, True, "maintenance_ended")
+    # All of it opens.
+    for path in ("overview", "work-orders", "packages", "parts", f"work-orders/{ids['work_order_id']}",
+                 "due", f"packages/{ids['package_id']}"):
+        assert client.get(f"{M}/{path}").status_code == 200, path
+    # A change to the rest is refused, saying why; nothing is written.
+    before = on["store"].event_count(ENDED)
+    for method, path, body in (("post", "work-orders", {"position_id": ids["position_id"], "title": "Fix"}),
+                               ("post", f"points/{ids['point_id']}/readings", {"value": 4}),
+                               ("post", "packages", {"name": "Weekly", "position_id": ids["position_id"]})):
+        got = getattr(client, method)(f"{M}/{path}", json=body)
+        assert got.status_code == 402, path
+        assert got.json() == {"detail": ENDED_MSG, "code": "maintenance_ended", "upgrade": True}
+    assert on["store"].event_count(ENDED) == before
+    # The tree and its failure reports change as a Free account's do, within its limits.
+    assert client.patch(f"{M}/positions/{ids['position_id']}", json={"description": "Renamed"}).status_code == 200
+    capped = client.post(f"{M}/positions", json={"name": "One more"})
+    assert capped.status_code == 402 and capped.json()["code"] == "cap"
+
+
+def test_pro_again_carries_on_where_it_was(on):
+    ids = _had_pro(on, ENDED, ENDED)
+    kept = on["store"].snapshot()
+    on["db"].users.update_one({"_id": ENDED}, {"$set": {"plan": "pro"}})
+    on["as_"](ENDED)
+    a = access_of(user_of(ENDED))
+    assert a.edit and a.why is None and on["store"].snapshot() == kept
+    order = on["client"].get(f"{M}/work-orders/{ids['work_order_id']}").json()
+    assert order["status"] == "open"
+    assert on["client"].post(f"{M}/points/{ids['point_id']}/readings", json={"value": 4}).status_code == 200
+
+
+def test_what_a_free_account_makes_never_reads_as_a_plan_that_ended(on):
+    """Everything the tree and failure reports can make, by every route open to a Free account."""
+    client = on["client"]
+    on["as_"](FREE)
+    plant = client.post(f"{M}/positions", json={"name": "Plant"}).json()["id"]
+    pump = client.post(f"{M}/positions", json={"name": "Pump", "parent_id": plant,
+                                               "new_item": {"name": "Pump set"}}).json()["id"]
+    assert client.post(f"{M}/positions/{pump}/failure-modes", json={"text": "Seal worn"}).status_code == 200
+    assert client.post(f"{M}/positions/{pump}/backup", json={}).status_code == 200
+    report = client.post(f"{M}/failure-reports", json={"position_id": pump, "title": "Leak"}).json()["id"]
+    assert client.post(f"{M}/failure-reports/{report}/actions", json={"what": "New seal"}).status_code == 200
+    assert not holds_records(FREE)
+    assert access_of(user_of(FREE)).code == "pro_required"
+
+
+def test_a_frozen_team_with_work_in_it_opens_to_read(on):
+    client = on["client"]
+    ids = _had_pro(on, "team:t-frozen", LAPSED)
+    for uid in (LAPSED, MEMBER_PRO, MEMBER_FREE):
+        there = on["as_"](uid, "t-frozen")
+        assert client.get(f"{M}/work-orders/{ids['work_order_id']}", headers=there).status_code == 200
+        for path, body in (("work-orders", {"position_id": ids["position_id"], "title": "Fix"}),
+                           ("positions", {"name": "New"})):
+            got = client.post(f"{M}/{path}", json=body, headers=there)
+            assert (got.status_code, got.json()["code"], got.json()["detail"]) == (402, "team_frozen", FROZEN_MSG)
+
+
+def test_the_answer_the_app_loads_with(on):
+    client = on["client"]
+    on["as_"](FREE)
+    assert client.get(f"{M}/access").json() == {
+        "allowed": False, "tree": True, "graph": False, "edit": False, "edit_tree": True, "code": "pro_required",
+        "why": PRO_MSG, "pro": True, "work_orders": True}
+    there = on["as_"](MEMBER_FREE, "t-live")
+    got = client.get(f"{M}/access", headers=there).json()
+    assert got == {"allowed": True, "tree": True, "graph": False, "edit": False, "edit_tree": False,
+                   "code": "member_pro_required", "why": MEMBER_PRO_MSG, "pro": False, "work_orders": True}
+    # The app's first load carries the same answer, for the workspace it asks about.
+    boot = client.get("/api/me/bootstrap", headers=there).json()
+    assert boot["parts"]["maintenance_access"] == got
+
+
+# ---- the walk: every route, every kind of person -------------------------------------------------
+
+#: Routes with no gate of the four below, and why.
+OTHER_GATES = {
+    f"{M}/access": "says what the caller may do",
+    f"{M}/skipped": "operators only (test_maintenance_skip_log.py)",
+    f"{M}/rcm/options": "the words the RCM forms offer: nobody's data",
+    f"{M}/rcm/interval/on-condition": "a calculation from the numbers sent; the position's duty only where allowed",
+    f"{M}/rcm/interval/failure-finding": "as above",
+    f"{M}/graph/query": "graph_query_allowed, 404 for everyone else (test_graph_query.py)",
+    f"{M}/graph/schema": "as above",
+    f"{M}/graph/design": "as above",
+}
+PUBLIC = ("/photos/up/", f"{M}/document-links/")  # the link's token is the credential
+API = ("/api/v1/maintenance/", "/api/ingest/maintenance/")  # a token or a signed-in phone: see below
+
+#: POSTs and PATCHes that change nothing in the workspace, so whoever may read may make them.
+READS = {
+    f"{M}/positions/{{position_id}}/rcm/import/preview", f"{M}/tasks/{{task_id}}/optimise",
+    f"{M}/tasks/{{task_id}}/value", f"{M}/schedule/dates", f"{M}/rbd-tree-plan", f"{M}/rbd-ages-now",
+    f"{M}/positions/{{position_id}}/bayes", f"{M}/positions/{{position_id}}/prediction",
+    f"{M}/positions/{{position_id}}/fit-preview",
+    f"{M}/settings",  # the reader's own daily email; the workspace's own choices are checked inside
+}
+
+
+def _routes_by_gate(app):
+    from backend.routers.maintenance import _base
+
+    gates = {_base.maintenance: "read", _base.maintenance_write: "write", _base.tree_maintenance: "tree",
+             _base.tree_maintenance_write: "tree_write"}
+    out = []
+    for r in routes(app):
+        if r.path in OTHER_GATES or r.path.startswith(PUBLIC + API):
+            continue
+        found = {gates[d.call] for d in r.dependant.dependencies if d.call in gates}
+        assert len(found) == 1, f"{r.path}: one of maintenance, maintenance_write, tree_maintenance and " \
+                                f"tree_maintenance_write says who may use it (found {found or 'none'})"
+        [gate] = found
+        out.extend((method, r.path, gate) for method in sorted(r.methods))
+    return out
+
+
+def test_every_route_that_changes_something_asks_who_may_change_it(on):
+    for method, path, gate in _routes_by_gate(on["app"]):
+        if method in ("GET", "HEAD"):
+            assert gate in ("read", "tree"), f"{path} reads"
+        elif path not in READS:
+            assert gate in ("write", "tree_write"), f"{method} {path} changes the workspace"
+
+
+def _call(client, method, path, ids, headers):
+    for name in params(path):
+        path = path.replace("{" + name + "}", str(ids.get(name, "nope")))
+    return client.request(method, path, headers=headers, **({} if method in ("GET", "HEAD") else {"json": {}}))
+
+
+# Who, where, and what each gate answers them: None (let in), or (status, code).
+CLOSED = (402, "pro_required")
+VIEW = (402, "member_pro_required")
+FROZEN = (402, "team_frozen")
+ENDS = (402, "maintenance_ended")
+WALK_ON = [
+    (None, None, {"read": (401, None), "write": (401, None), "tree": (401, None), "tree_write": (401, None)}),
+    (FREE, None, {"read": CLOSED, "write": CLOSED}),
+    (ENDED, None, {"write": ENDS}),
+    (PRO, None, {}),
+    (OPERATOR, None, {}),
+    (MEMBER_PRO, "t-live", {}),
+    (MEMBER_FREE, "t-live", {"write": VIEW, "tree_write": VIEW}),
+    (MEMBER_PRO, "t-frozen", {"write": FROZEN, "tree_write": FROZEN}),
+]
+NOT_THERE = (404, None)
+WALK_OFF = [
+    (None, None, WALK_ON[0][2]),
+    (FREE, None, {"read": NOT_THERE, "write": NOT_THERE}),
+    (PRO, None, {"read": NOT_THERE, "write": NOT_THERE}),
+    (MEMBER_PRO, "t-live", {"read": NOT_THERE, "write": NOT_THERE}),
+    (MEMBER_FREE, "t-live", {"read": NOT_THERE, "write": NOT_THERE, "tree_write": VIEW}),
+    (OPERATOR, None, {}),
+    (LISTED, None, {}),
+]
+
+
+def _walk(d, uid, team, expected):
+    org = f"team:{team}" if team else uid
+    ids = _had_pro(d, org, uid) if uid and "read" not in expected else {}
+    headers = d["as_"](uid, team)
+    count = d["store"].event_count(org) if uid else 0
+    wrong = []
+    for method, path, gate in _routes_by_gate(d["app"]):
+        got = _call(d["client"], method, path, ids, headers)
+        want = expected.get(gate)
+        body = got.json() if got.headers.get("content-type", "").startswith("application/json") else {}
+        code = body.get("code") if isinstance(body, dict) else None
+        if want is None:
+            ok = got.status_code < 500 and got.status_code not in (401, 403) and code not in (
+                "pro_required", "maintenance_ended", "member_pro_required", "team_frozen")
+        else:
+            ok = (got.status_code, code) == want
+        if not ok:
+            wrong.append((method, path, gate, got.status_code, body if isinstance(body, dict) else ""))
+        elif want is not None or method == "GET":  # refused, or a read: nothing was written
+            now = d["store"].event_count(org) if uid else 0
+            if now != count:
+                wrong.append((method, path, gate, "wrote", now - count))
+        count = d["store"].event_count(org) if uid else 0
+    assert not wrong, "\n".join(map(str, wrong))
+
+
+@pytest.mark.parametrize("uid,team,expected", WALK_ON, ids=lambda v: v if isinstance(v, str) else None)
+def test_every_route_with_maintenance_in_pro(on, uid, team, expected):
+    _walk(on, uid, team, expected)
+
+
+@pytest.mark.parametrize("uid,team,expected", WALK_OFF, ids=lambda v: v if isinstance(v, str) else None)
+def test_every_route_with_the_setting_off(off, uid, team, expected):
+    _walk(off, uid, team, expected)

@@ -388,7 +388,7 @@ class TaskResourceOps:
         None when one is open already (one event, one work order) or the task or
         what it's on is retired. A work order that can't be opened is logged and
         skipped: it never stops the reading or event being recorded. Work orders off: none."""
-        if task.get("retired") or not work_management_on():
+        if task.get("retired") or not work_management_on(self):
             return None
         subject = _subject(self.s, self.org, task)
         if not subject or subject.get("retired"):
@@ -527,7 +527,7 @@ class TaskResourceOps:
         if self.current_fitment(position_id):
             why.append(f"{who}{'s' if named else 'S'}omething is still fitted. Remove or move it first.")
         if any(w["label"] == "WorkOrder" and w["status"] in OPEN_STATUSES for w in self.s.inn(self.org, position_id, "ON")):
-            why.append(f"{who}{_open_work_why('it has' if named else 'It has')}")
+            why.append(f"{who}{_open_work_why('it has' if named else 'It has', self)}")
         why += [f"{who}{pkg['name']} (a work package) is on it: retire the package first."
                 for pkg in self.s.inn(self.org, position_id, "PLANNED_FOR") if not pkg.get("retired")]
         return why
@@ -622,7 +622,7 @@ class TaskResourceOps:
                        "with a negative quantity).")
         if any(w["label"] == "WorkOrder" and w["status"] in OPEN_STATUSES
                for w in self.s.inn(self.org, location_id, "ON")):
-            why.append(_open_work_why(f"{loc['name']} has"))
+            why.append(_open_work_why(f"{loc['name']} has", self))
         why += [f"{pkg['name']} (a work package) is at {loc['name']}: retire the package first."
                 for pkg in self.s.inn(self.org, location_id, "PLANNED_AT") if not pkg.get("retired")]
         return why

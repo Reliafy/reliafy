@@ -90,8 +90,10 @@ from backend.maintenance import support_fit as _support_fit
 from backend.maintenance import visit_costs as _visit_costs
 from backend.maintenance import shutdowns as _shutdowns
 from backend.maintenance import package_overlap as _package_overlap
+from backend.maintenance import workspace_settings as _workspace_settings
 from backend.maintenance import operations as _operations
 from backend.maintenance import purge as _purge  # noqa: F401
+from backend.maintenance.core import errors as _errors
 from backend.maintenance.core import limits as _limits
 from backend.maintenance.core import free_caps as _free_caps
 
@@ -107,7 +109,7 @@ from backend.maintenance.core.terms import (  # noqa: F401
 )
 from backend.maintenance.core.errors import (  # noqa: F401
     NotFound, Invalid, NeedsChoice, LimitReached, WORK_MANAGEMENT_OFF, WorkManagementOff, _open_work_why,
-    work_management_on, RateLimited,
+    work_management_on, work_orders_off, RateLimited, ReadOnly,
 )
 from backend.maintenance.core.limits import (  # noqa: F401
     SHORT_TEXT, LONG_TEXT, MAX_NOTES, BASIS_TEXT, FUNCTION_NOTES, WORKING_LINE, DECISION_LINE, BASIS_PREVIEW,
@@ -245,7 +247,7 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   AssetSearchOps, _restoration.RestorationOps, _supporting.SupportOps, _shutdowns.ShutdownOps,
                   _operations.OperationsOps, _failure_costs.FailureCostOps, _visit_costs.VisitCostOps, _package_overlap.PackageOverlapOps,
                   _responses.ResponseOps, _restart.RestartOps, _support_fit.SupportFitOps, BulkSetupOps,
-                  _task_season.TaskSeasonOps):
+                  _task_season.TaskSeasonOps, _workspace_settings.WorkspaceSettingsOps):
     """One organisation's maintenance graph, acted on by one person."""
 
     def __init__(self, store: GraphStore, org: str, actor: str | None = None, limited: bool = True,
@@ -310,7 +312,9 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
     def check_limits(self) -> None:
         """Before a change: refuse when the organisation has started too many
         changes this minute, or holds MAX_EVENTS events. Counted per change
-        (one request, one tool call), not per event, so a large import is one."""
+        (one request, one tool call), not per event, so a large import is one.
+        Refused outright for someone who may only read the workspace."""
+        self._may_write()
         self._checked = True
         if not self.limited:
             return
@@ -332,12 +336,22 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
     # Maintenance (access.tree_allowed): reads leave out links to work orders.
     cmms: bool = True
 
+    # (message, code) for someone who may read the workspace and not change it (access.py
+    # Access.read_only); None: they may. Every way in refuses their changes itself, with the
+    # reason: this is what stops one that forgot to.
+    read_only: tuple[str, str] | None = None
+
+    def _may_write(self) -> None:
+        if self.read_only is not None:
+            raise _errors.ReadOnly(*self.read_only)
+
     def _quota(self, label: str, limit: int, adding: int = 1, what: str = "") -> None:
         if self.limited and self.s.count(self.org, label) + adding > limit:
             raise LimitReached(f"This maintenance workspace can hold at most {limit:,} {what or label.lower() + 's'}.")
         _free_caps.check(self, label, adding)
 
     def _emit(self, type: str, payload: dict) -> None:
+        self._may_write()
         if not self._checked:
             self.check_limits()
         self._memo.clear()
@@ -359,7 +373,7 @@ def summary(m: Maintenance) -> dict:
         "locations": sum(1 for x in m.s.nodes(m.org, "Location") if not x.get("retired")),
         "items": sum(1 for x in m.s.nodes(m.org, "Item") if not x.get("retired")),
         "open_work_orders": sum(1 for w in m.s.nodes(m.org, "WorkOrder") if w["status"] in OPEN_STATUSES)
-        if work_management_on() else 0,
+        if work_management_on(m) else 0,
         "low_stock": sum(1 for st in m.s.nodes(m.org, "Stock")
                          if st.get("reorder_point") is not None and st["quantity"] <= st["reorder_point"]),
         "critical_short": len(m.critical_spares_short()),

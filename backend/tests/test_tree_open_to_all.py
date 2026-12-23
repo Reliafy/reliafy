@@ -113,7 +113,9 @@ def test_the_refused_routes_exist_for_maintenance_users(api, monkeypatch):
 
 
 def test_access_says_tree_but_not_the_rest(api):
-    assert api["client"].get(f"{M}/access").json() == {"allowed": False, "tree": True, "graph": False}
+    assert api["client"].get(f"{M}/access").json() == {
+        "allowed": False, "tree": True, "graph": False, "edit": False, "edit_tree": True, "code": None, "why": None,
+        "pro": False, "work_orders": True}
 
 
 def test_personal_workspace_loop_and_refusals(api):

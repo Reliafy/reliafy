@@ -812,7 +812,7 @@ def for_shared_rbd(session, grantor_uid: str, owner_id: str, rbd_id: str, graph:
     doc = session.users.find_one({"_id": grantor_uid}) or {}
     user = {"uid": grantor_uid, "email": doc.get("email"),
             "email_verified": email_trust.profile_flag(session, grantor_uid, doc)}
-    if not allowed(user):
+    if not allowed(user, owner_id):
         return graph
     try:
         m = Maintenance(get_store(), owner_id, grantor_uid)

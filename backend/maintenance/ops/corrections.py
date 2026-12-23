@@ -89,7 +89,7 @@ class CorrectionOps:
         if self._live_children(item_id, "Position"):
             raise Invalid("Positions inside it are still in use. Retire or move them first.")
         if any(w["label"] == "WorkOrder" and w["status"] in OPEN_STATUSES for w in self.s.inn(self.org, item_id, "ON")):
-            raise Invalid(_open_work_why("It has"))
+            raise Invalid(_open_work_why("It has", self))
         tasks = []
         for task in self._tasks_on(item_id):
             self._emit("task.retired", {"id": task["id"], "on": self.today(), "reason": "Its item was retired."})

@@ -295,7 +295,7 @@ class ConsumableOps:
         loose = self._loose_items(inside)
         open_wos = {p["id"]: sum(1 for w in self.s.inn(self.org, p["id"], "ON")
                                  if w["label"] == "WorkOrder" and w["status"] in OPEN_STATUSES)
-                    if work_management_on() else 0 for p, _, _ in found}
+                    if work_management_on(self) else 0 for p, _, _ in found}
         systems: dict[str, dict] = {}
         for position, at, source in found:
             top = self._system_of(position["id"])
@@ -449,7 +449,7 @@ class ConsumableOps:
             with self._read_in_bulk():
                 return self._places(horizon_days)
 
-        key = ("places", self.org, horizon_days, self.today(), str(self.tz), work_management_on())
+        key = ("places", self.org, horizon_days, self.today(), str(self.tz), work_management_on(self))
         return cached(self.s, key, compute, series=True)
 
     def _places(self, horizon_days: int = 30) -> dict:

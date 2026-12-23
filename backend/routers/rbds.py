@@ -83,7 +83,7 @@ def _position_nodes(ctx: AccessCtx):
         from backend.maintenance.access import allowed
         from backend.maintenance.runtime import get_store
 
-        if not allowed(ctx.user):
+        if not allowed(ctx):
             return lambda pid: None
         store = get_store()
     except Exception:  # noqa: BLE001 - the list never fails for want of a name

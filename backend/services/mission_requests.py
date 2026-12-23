@@ -88,7 +88,6 @@ def age_now_of(ctx: AccessCtx, graph: dict) -> dict | None:
 def age_now_for(user, org: str, actor: str, time_zone, graph: dict, any_start: bool = False) -> dict | None:
     """As :func:`age_now_of`, for any caller (the MCP tools too). ``any_start``: whatever the mission
     starts at (the editor offers "Its age now" where an item is fitted)."""
-    from backend import config
     from backend.services import rbd_missions
 
     start = rbd_missions.start_of(graph) or {}
@@ -96,14 +95,12 @@ def age_now_for(user, org: str, actor: str, time_zone, graph: dict, any_start: b
     if not ((any_start or start.get("now")) and owner and rbd_missions.simple_block(graph) is not None):
         return None
     try:
-        from backend.maintenance.access import allowed
         from backend.maintenance import rbd_tree_plan
-        from backend.maintenance.service import Maintenance
-        from backend.maintenance.runtime import get_store
+        from backend.maintenance.runtime import opened
 
-        if not (config.MAINTENANCE_ENABLED and allowed(user)):
+        m = opened(user, org, actor, time_zone)
+        if m is None:
             return {"reason": "Reliafy Maintenance isn't on for this account, so the item's age can't be read"}
-        m = Maintenance(get_store(), org, actor, time_zone=time_zone)
         p = m.s.node(m.org, owner["position_id"])
         if p is None:
             return {"reason": "its position isn't there any more"}
@@ -142,16 +139,10 @@ def as_today_state(user, org: str, actor: str, time_zone, graph: dict, phases) -
 def maintenance_for(user, org: str, actor: str, time_zone):
     """The caller's Maintenance (for a mission's position: its duty, today's ages, its plan), or
     None where Maintenance isn't on for them."""
-    from backend import config
-
     try:
-        from backend.maintenance.access import allowed
-        from backend.maintenance.service import Maintenance
-        from backend.maintenance.runtime import get_store
+        from backend.maintenance.runtime import opened
 
-        if not (config.MAINTENANCE_ENABLED and allowed(user)):
-            return None
-        return Maintenance(get_store(), org, actor, time_zone=time_zone)
+        return opened(user, org, actor, time_zone)
     except Exception:  # noqa: BLE001 - the answers say what they couldn't read
         logger.exception("Couldn't open Maintenance for a mission's answers")
         return None

@@ -438,7 +438,7 @@ class TaskOps:
             if scheduled and (not held.get("until") or scheduled < held["until"]):
                 scheduled = held.get("until")
         out["scheduled_due"] = scheduled
-        if not work_management_on():
+        if not work_management_on(self):
             # A hypothetical plan has no to-do: its next date is planned, never overdue.
             out["overdue"] = False
             out.pop("overdue_before_package", None)
@@ -447,15 +447,14 @@ class TaskOps:
             basis = self._cadence(entry["root"]).basis or {}
             out["package"] = {**out["package"], "dated": basis.get("kind") in _next_due.DATED_BASES}
         # When it's next due, only when that's known (blank otherwise, never from "now").
-        out["next"] = _next_due.task_next(task, out, self.today(), work_management_on())
+        out["next"] = _next_due.task_next(task, out, self.today(), work_management_on(self))
         return out
 
-    @staticmethod
-    def _open_wo_for(work_orders) -> dict | None:
+    def _open_wo_for(self, work_orders) -> dict | None:
         """A task's open work order, of the work orders raised for it: the one due first
         (one with no due date last), then the lowest number. None while work orders are
         turned off: the ones raised before are hidden."""
-        if not work_management_on():
+        if not work_management_on(self):
             return None
         return min((w for w in work_orders if w.get("status") in OPEN_STATUSES),
                    key=lambda w: (w.get("due") or "9999-12-31", w["number"]), default=None)

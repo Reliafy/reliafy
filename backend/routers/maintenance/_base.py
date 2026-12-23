@@ -9,6 +9,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 
+from backend import config
 from backend.maintenance import documents as documents_mod
 from backend.maintenance import photos as photos_mod
 from backend.maintenance.runtime import (  # noqa: F401 - re-exported for the route modules
@@ -19,9 +20,9 @@ from backend.maintenance.runtime import (  # noqa: F401 - re-exported for the ro
 from backend.maintenance.service import (
     Invalid, LimitReached, Maintenance, NeedsChoice, NotFound, WorkManagementOff, work_management_on,
 )
-from backend.maintenance.core.errors import Changed
+from backend.maintenance.access import access_of
+from backend.maintenance.core.errors import Changed, ReadOnly, work_orders_off
 from backend.maintenance.core.free_caps import FreeCapReached
-from backend.services import access as access_service
 from backend.services.access import AccessCtx, get_access
 from backend.errors import client_message
 
@@ -55,13 +56,6 @@ async def _read_body(request: Request) -> bytes:
     return bytes(body)
 
 
-def maintenance(ctx: AccessCtx = Depends(get_access)) -> Maintenance:
-    m = maintenance_or_none(ctx)
-    if m is None:
-        raise HTTPException(status_code=404, detail="Not found.")
-    return m
-
-
 class WriteDenied(Exception):
     """A write refused for the workspace (frozen team, view-only member):
     answered with the same body as the rest of the app's write refusals."""
@@ -75,12 +69,28 @@ async def write_denied_handler(request: Request, exc: WriteDenied) -> JSONRespon
     return JSONResponse(status_code=exc.status, content=exc.payload)
 
 
+def maintenance(ctx: AccessCtx = Depends(get_access)) -> Maintenance:
+    m = maintenance_or_none(ctx)
+    if m is None:
+        raise _closed(ctx)
+    return m
+
+
+def _closed(ctx: AccessCtx) -> Exception:
+    """What someone meets who may not open all of Maintenance here: "Not found" while it's only
+    for some people; once it comes with Pro (MAINTENANCE_FOR_PRO), that Pro adds it, as every
+    other part of Pro answers."""
+    a = access_of(ctx)
+    denied = a.refusal() if config.MAINTENANCE_FOR_PRO and a.tree else None
+    return WriteDenied(*denied) if denied else HTTPException(status_code=404, detail="Not found.")
+
+
 def maintenance_write(ctx: AccessCtx = Depends(get_access)) -> Maintenance:
     """For a route that changes the workspace: as :func:`maintenance`, and
     refused like any other write in a frozen team or to a team member who may
     only view."""
     m = maintenance(ctx)
-    denied = access_service.workspace_write_denial(ctx)
+    denied = access_of(ctx).refusal()
     if denied is not None:
         raise WriteDenied(*denied)
     return m
@@ -98,8 +108,10 @@ def tree_maintenance(ctx: AccessCtx = Depends(get_access)) -> Maintenance:
 
 def tree_maintenance_write(ctx: AccessCtx = Depends(get_access)) -> Maintenance:
     """As :func:`maintenance_write`, for a route of the tree or its failure reports."""
-    m = tree_maintenance(ctx)
-    denied = access_service.workspace_write_denial(ctx)
+    m = maintenance_or_none(ctx, tree=True, write=True)
+    if m is None:
+        raise HTTPException(status_code=404, detail="Not found.")
+    denied = access_of(ctx).refusal(tree=True)
     if denied is not None:
         raise WriteDenied(*denied)
     return m
@@ -113,6 +125,8 @@ def _run(fn, *args, **kwargs) -> JSONResponse:
     except FreeCapReached as err:
         # As every Free storage limit: 402, so the app offers Pro.
         return JSONResponse(status_code=402, content={"detail": client_message(err), "code": "cap", "upgrade": True})
+    except ReadOnly as err:
+        return JSONResponse(status_code=402, content={"detail": client_message(err), "code": err.code, "upgrade": True})
     except NeedsChoice as err:
         # Not a refusal: the move goes ahead once the caller says what its tasks count there.
         return JSONResponse(status_code=409, content={"detail": client_message(err), "needs_choice": err.choice})
@@ -124,11 +138,15 @@ def _run(fn, *args, **kwargs) -> JSONResponse:
         return JSONResponse(status_code=422, content={"detail": client_message(err)})
 
 
-def _work_management_on() -> None:
-    """The work-management routes' gate: with work management turned off (WORK_MANAGEMENT),
-    each answers 409 saying so; work orders stay in the log, hidden."""
+def _work_management_on(ctx: AccessCtx = Depends(get_access)) -> None:
+    """The work-management routes' gate: with work orders turned off (on the deployment, or in this
+    workspace), each answers 409 saying so; work orders stay in the log, hidden. Someone who may
+    not open the workspace meets the route's own answer."""
     if not work_management_on():
-        raise HTTPException(status_code=409, detail=str(WorkManagementOff()))
+        raise HTTPException(status_code=409, detail=str(work_orders_off()))
+    m = maintenance_or_none(ctx)
+    if m is not None and not work_management_on(m):
+        raise HTTPException(status_code=409, detail=str(work_orders_off(m)))
 
 
 WORK_ORDERS = [Depends(_work_management_on)]

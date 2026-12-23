@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from backend.maintenance.store import new_id
 from backend.maintenance.core.dates_costs import FIT_DATE_NEEDED, UNKNOWN, _check_order, _end_reason, dated
-from backend.maintenance.core.errors import Invalid, WorkManagementOff, work_management_on
+from backend.maintenance.core.errors import Invalid, work_management_on, work_orders_off
 from backend.maintenance.core.helpers import _day, _text
 from backend.maintenance.core import limits as _limits
 
@@ -126,9 +126,9 @@ class ItemOps:
         return [f for f in self.s.out(self.org, item_id, "IN") if f["label"] == "Fitment" and not f.get("voided")]
 
     def _need_work_management(self) -> None:
-        """Refuse when work management is turned off (config.WORK_MANAGEMENT)."""
-        if not work_management_on():
-            raise WorkManagementOff()
+        """Refuse where work orders are turned off (on the deployment, or in this workspace)."""
+        if not work_management_on(self):
+            raise work_orders_off(self)
 
     def current_fitment(self, position_id: str) -> dict | None:
         return next((f for f in self._fitments_at(position_id) if f.get("to") is None), None)
@@ -148,7 +148,7 @@ class ItemOps:
         self._not_a_design(position_id)
         if self.current_fitment(position_id):
             raise Invalid("Something is already fitted here. Replace it through a work order, "
-                          "or remove it first." if work_management_on() else
+                          "or remove it first." if work_management_on(self) else
                           "Something is already fitted here. Remove it first (saying how it ended), "
                           "then fit the new one.")
         if from_precision == UNKNOWN:
@@ -189,7 +189,7 @@ class ItemOps:
             new_item = {**(new_item or {}), "name": self._replacement_name(position_id)}
         if item_id:
             self._get(item_id, "Item")
-        if work_management_on():
+        if work_management_on(self):
             old = self.s.inn(self.org, current["id"], "IN")
             title = f"Replace {old[0]['name'] if old else 'the item'}"[:200]
             wo = self.open_work_order(position_id, title, type="corrective" if reason == "failure" else "preventive",

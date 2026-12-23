@@ -438,7 +438,7 @@ class MeasurementOps:
         above, below = point.get("alarm_above"), point.get("alarm_below")
         status = "high" if above is not None and value >= above else "low" if below is not None and value <= below \
             else "ok"
-        if status == "ok" or not work_management_on():
+        if status == "ok" or not work_management_on(self):
             # Work orders off: the reading is kept and the point shows its alarm; nothing is raised.
             return None
         if any(w["label"] == "WorkOrder" and w["status"] in OPEN_STATUSES
@@ -660,7 +660,7 @@ class MeasurementOps:
                             xs, ys, slope, mx, sxx, target, last)
             alarm_wo = next((w for w in self.s.inn(self.org, point_id, "ALARM_FOR")
                              if w["label"] == "WorkOrder" and w["status"] in OPEN_STATUSES), None) \
-                if work_management_on() else None
+                if work_management_on(self) else None
             out |= {"trend_per_day": trend, "projected_alarm": projection, "projected_alarm_range": projection_range,
                     "alarm_work_order": alarm_wo and {"id": alarm_wo["id"], "number": alarm_wo["number"]}}
         return out

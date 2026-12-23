@@ -106,7 +106,7 @@ def build_summary(session, ctx: AccessCtx, took: dict | None = None, horizon_day
     """``took`` (optional): filled with each part's seconds, for the Server-Timing header.
     ``horizon_days``: how far ahead the maintenance overview's ``due`` looks (0–366; the
     viewer's Horizon choice on Home)."""
-    maintenance_on = allowed(ctx.user)
+    maintenance_on = allowed(ctx)
     sections: dict = {}
     errors: dict = {}
     took = {} if took is None else took

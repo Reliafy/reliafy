@@ -122,7 +122,7 @@ class WorkOrderOps:
 
         location_id: only the work in that area (a site and the places inside it): tasks
         whose work is there, and packages on a position or place there."""
-        if not work_management_on():
+        if not work_management_on(self):
             # Work orders off: nothing is raised, by hand or by the daily run.
             return {"work_orders": [], "skipped": []}
         made, skipped = [], []

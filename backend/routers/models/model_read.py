@@ -58,7 +58,7 @@ def model_used_in(
     positions = None
     from backend.maintenance.access import allowed
 
-    if allowed(ctx.user):
+    if allowed(ctx):
         from backend.maintenance import position_models
         from backend.routers import maintenance as maintenance_router
 

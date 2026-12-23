@@ -390,6 +390,11 @@ MAINTENANCE_ENABLED = _truthy(os.environ.get("MAINTENANCE_ENABLED"))
 MAINTENANCE_EMAILS = {
     e.strip().lower() for e in (os.environ.get("MAINTENANCE_EMAILS") or "").split(",") if e.strip()
 }
+# MAINTENANCE_FOR_PRO (off by default): Maintenance comes with Reliafy Pro. A personal workspace has
+# all of it when its user has Pro; a team's when its owner's Pro covers the team, for every member
+# (those with Pro change it, the rest view). Operators and MAINTENANCE_EMAILS keep it either way.
+# Off, only those people have it, as before (backend/maintenance/access.py).
+MAINTENANCE_FOR_PRO = _truthy(os.environ.get("MAINTENANCE_FOR_PRO"))
 # Work management (WORK_MANAGEMENT): on by default. Off ("0", "false", "no",
 # "off") keeps Reliafy as reliability software: the tree, RCM and the tasks it
 # gives, maintenance plans as hypothetical plans (tasks, intervals, packages and

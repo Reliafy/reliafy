@@ -393,7 +393,7 @@ class ConditionOps:
         """The work orders on a position, item or location, newest first. Work orders off:
         the closed ones only (the record of work done; open ones from before are hidden)."""
         wos = [w for w in self.s.inn(self.org, node_id, "ON") if w["label"] == "WorkOrder"
-               and (work_management_on() or w["status"] == "closed")]
+               and (work_management_on(self) or w["status"] == "closed")]
         return [self._wo_brief(w) for w in sorted(wos, key=lambda w: w["number"], reverse=True)]
 
     def _points_on(self, node_id: str) -> list[dict]:

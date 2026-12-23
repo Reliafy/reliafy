@@ -19,7 +19,7 @@ from backend.db import get_db, is_simulated
 from backend.maintenance import captures as captures_mod
 from backend.maintenance import documents as documents_mod
 from backend.maintenance import photos as photos_mod
-from backend.maintenance.access import allowed, tree_allowed
+from backend.maintenance.access import access_of
 from backend.maintenance.service import PROJECTORS, Maintenance, NotFound
 from backend.maintenance.store import GraphStore, MongoEventLog, new_id
 
@@ -251,19 +251,53 @@ def link_payload(request_or_base, m: Maintenance, target: dict, caption: str = "
             "max_photos": photos_mod.MAX_PER_LINK}
 
 
-def maintenance_or_none(ctx, tree: bool = False) -> Maintenance | None:
+def maintenance_or_none(ctx, tree: bool = False, write: bool = False) -> Maintenance | None:
     """The caller's Maintenance in their active workspace, or None where they may
     not use it (the routes answer 404 then). ``tree``: a route of the asset tree or
     its failure reports, open to every signed-in account (access.tree_allowed); one
-    who isn't :func:`allowed` gets a Maintenance with ``cmms`` off and, on the Free
-    plan in their own workspace, the Free caps (core/free_caps.py)."""
-    if allowed(ctx.user):
-        return Maintenance(get_store(), ctx.write_owner, ctx.uid, time_zone=ctx.time_zone)
-    if not (tree and tree_allowed(ctx.user)):
+    who hasn't the rest gets a Maintenance with ``cmms`` off and, on the Free
+    plan in their own workspace, the Free caps (core/free_caps.py). One who may only
+    read (access.py) gets one that refuses every change. ``write``: for a change; an
+    account whose Pro ended reads all of its workspace, and changes the tree and its
+    failure reports as a Free one."""
+    a = access_of(ctx)
+    if a.all and not (tree and write and a.edit_tree and not a.edit):
+        return workspace_of(ctx.write_owner, ctx.uid, ctx.time_zone, a)
+    if not (tree and a.tree):
         return None
     m = Maintenance(get_store(), ctx.write_owner, ctx.uid, time_zone=ctx.time_zone)
     m.cmms = False
     m.free_caps = free_caps_of(ctx)
+    return m
+
+
+def workspace_of(org: str, uid: str, time_zone: str | None, a) -> Maintenance:
+    """A workspace's Maintenance for someone who may open it (``a``: access.access_of), refusing
+    their changes when they may only read it."""
+    m = Maintenance(get_store(), org, uid, time_zone=time_zone)
+    m.read_only = a.read_only()
+    return m
+
+
+def opened(user: dict, org: str, actor: str, time_zone: str | None) -> Maintenance | None:
+    """The workspace of the owner id ``org`` for this person, or None where they may not open all of
+    its Maintenance."""
+    a = access_of(user, org)
+    return workspace_of(org, actor, time_zone, a) if a.all else None
+
+
+def own_maintenance(user: dict, write: bool = False) -> Maintenance | None:
+    """A person's own workspace, for what acts for them outside the app's routes (an agent, an API
+    token): None where they may not open it. Where they may only read it, it refuses every change;
+    ``write`` refuses at once (ReadOnly), before any of the request is read."""
+    from backend.services import time_zones
+
+    a = access_of(user)
+    if not a.all:
+        return None
+    m = workspace_of(user["uid"], user["uid"], time_zones.of_owner(get_db(), user["uid"]), a)
+    if write:
+        m._may_write()
     return m
 
 

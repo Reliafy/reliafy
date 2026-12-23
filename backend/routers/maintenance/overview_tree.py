@@ -16,7 +16,7 @@ def access(ctx: AccessCtx = Depends(get_access)) -> dict:
     """Whether the caller may use Reliafy Maintenance (the app shows it if so), the
     asset tree and its failure reports (``tree``: every signed-in account), and
     whether they have graph access (the Data model page)."""
-    return access_payload(ctx.user)
+    return access_payload(ctx)
 
 
 # ---- overview ----------------------------------------------------------------------
@@ -46,7 +46,7 @@ def overview_payload(m: Maintenance, tree: bool = True, horizon_days: int = 30) 
     ahead ``due`` looks (0–366)."""
     from backend.maintenance.read_cache import cached
 
-    on = work_management_on()
+    on = work_management_on(m)
     days = horizon_days_within(horizon_days)
     key = ("overview", m.org, m.actor, tree, on, m.today(), m.time_zone, days)
     return cached(m.s, key, lambda: _overview(m, tree, on, days), series=True)
