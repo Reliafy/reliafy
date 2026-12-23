@@ -382,8 +382,8 @@ function FromRecords({ view, from, root }) {
           )}
           {refused ? <LoadFailed what="Can't forecast this window." error={refused} /> : <div hidden={away}>
           <ResultSummary stats={h.tiles}>
-            {h.gap ? `${h.gap} ` : ""}{RANGE_NOTE} Each task is counted from its schedule; failures from
-            each life model, as the plan leaves them. Nothing here is written back.
+            {h.gap ? `${h.gap} ` : ""}{RANGE_NOTE} Each task is counted by the dates it falls due in the window
+            (a weekly one can fall 53 times in a year); failures from each life model, as the plan leaves them. Nothing here is written back.
             {out.of?.starts_text ? ` ${out.of.starts_text}` : ""}
           </ResultSummary>
           {h.more?.length > 0 && <ResultDetails summary="More figures" rows={h.more} />}
@@ -396,7 +396,7 @@ function FromRecords({ view, from, root }) {
           <ScrollCue className="maint-scroll ft-scroll ft-lines">
             <table className="table">
               <caption className="sr-only">The forecast by task and failure</caption>
-              <thead><tr><th scope="col">Task or failure</th><th scope="col" className="num">Times</th><th scope="col" className="num">Hours</th>
+              <thead><tr><th scope="col">Task or failure</th><th scope="col" className="num">Times<span className="th-unit">in {holdSpan(out.of)}</span></th><th scope="col" className="num">Hours</th>
                 <th scope="col" className="num">Cost</th>{alt && <th scope="col" className="num">With your changes</th>}
                 <th scope="col">Spares</th><th scope="col">How it&apos;s counted</th></tr></thead>
               <tbody>{rows.map((r) => {

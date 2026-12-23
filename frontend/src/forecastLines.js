@@ -65,6 +65,9 @@ const NUMBER_WORDS = { certain: "From the schedule", "worked out": "From the lif
 // The one line under every forecast on what its ranges mean (#993: "0.0465 (0 to 0)" read as no range).
 export const RANGE_NOTE = `Ranges are ${LEVEL_TEXT} two-sided; on a count of failures they're whole numbers.`;
 
+// "1 weeks", as the schedule keeps it, read as "1 week".
+const onceUnit = (every) => String(every || "").replace(/^1 (\w+)s$/, "1 $1");
+
 // The table's rows in order: tasks (and visits) first, then each failure mode with its two lines
 // under it. [{id, depth, owner, meta, times, hours, cost, spares, number, gaps}]
 export function tableRows(lines) {
@@ -73,7 +76,7 @@ export function tableRows(lines) {
   const groups = all.filter((l) => l.kind === "failures");
   const rows = planned.map((l) => ({
     id: l.id, depth: 0, owner: l.owner, link: l.link || null,
-    meta: [l.how_often, l.position?.name, l.does?.text, l.note].filter(Boolean).join(" · "),
+    meta: [onceUnit(l.how_often), l.position?.name, l.does?.text, l.note].filter(Boolean).join(" · "),
     marker: l.does?.marker || null, line: l,
   }));
   for (const g of groups) {

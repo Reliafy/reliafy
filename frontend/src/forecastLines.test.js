@@ -434,3 +434,11 @@ test("nothing to hold: which positions have a life and nothing fitted, and where
   assert.equal(notCountedLines([slot("c", "Coupling")])[0].fix, "Fit an item");
   assert.match(notCountedLines([slot("c", "Coupling")])[0].link, /tab=summary$/);
 });
+
+test("a task every one week reads 1 week", () => {
+  const line = (how_often) => ({ id: "t", kind: "planned", owner_kind: "task", owner: "Leak check", number: "certain", how_often, position: { name: "Pump set 1" }, times: { expected: 53 } });
+  const meta = (how) => tableRows({ lines: [line(how)] })[0].meta;
+  assert.equal(meta("1 weeks"), "1 week · Pump set 1");
+  assert.equal(meta("3 months"), "3 months · Pump set 1");
+  assert.equal(meta("the first Saturday of every month"), "the first Saturday of every month · Pump set 1");
+});
