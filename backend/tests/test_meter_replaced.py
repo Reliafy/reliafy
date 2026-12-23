@@ -70,6 +70,7 @@ def test_an_old_meter_at_9000_and_a_new_one_reading_3_is_9003_hours_of_life(m, t
     out = m.record_reading(meter, 120)
     assert out["reading"] == 9_120 and out["meter"]["reading"] == 120
     assert out["rate_per_day"] == round((9_120 - 8_000) / (date(2027, 1, 20) - date(2026, 9, 1)).days, 3)
+    assert [r.get("meter_replaced") for r in out["readings"]] == [None, "first", "last", None, None]
     assert [(r["value"], r.get("life")) for r in out["readings"]] == [
         (120, 9_120), (3, 9_003), (9_000, None), (8_900, None), (8_000, None)]
     with pytest.raises(Invalid, match="lower than the reading of 120 on 2027-01-20"):

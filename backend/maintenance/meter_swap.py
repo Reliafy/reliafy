@@ -206,9 +206,9 @@ class MeterSwapOps:
 
     def _meter_marks(self, r: dict) -> dict:
         """What a reading in a point's list says once the meter was replaced: life (what it comes to), and
-        meter_replaced (the old meter's last, or the new one's first)."""
+        meter_replaced (last: the old meter's last; first: the new one's first)."""
         return ({"life": meter_life.life_value(r)} if r.get("offset") else {}) | (
-            {"meter_replaced": r["swap"]} if r.get("swap") else {})
+            {"meter_replaced": "last" if r.get("swap_end") else "first"} if r.get("swap") else {})
 
     @staticmethod
     def _not_a_swap(r: dict) -> None:
