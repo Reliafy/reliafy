@@ -117,6 +117,18 @@ export const EXPORT_HEADER = [
 ];
 const BLANK_FMEA = FMEA_HEADER.map(() => "");
 
+// The export's columns the import never reads: worked out, or what the evidence says.
+const WORKED_OUT = new Set(["action priority", "mode criticality", "evidence check", "evidence", "what the evidence shows"]);
+// How many of a file's columns the import reads, when that's every one it could (the app's own
+// export, say), so the mapping needs no looking over; else 0.
+export function columnsAllMatched(columns, mapping) {
+  const used = new Set(Object.values(mapping || {}).filter(Boolean));
+  const read = (columns || []).filter((c) => used.has(c));
+  const rest = (columns || []).filter((c) => !used.has(c));
+  return rest.every((c) => WORKED_OUT.has(String(c).trim().toLowerCase())) && read.length === Object.values(mapping || {}).filter(Boolean).length
+    ? read.length : 0;
+}
+
 // A failure mode's FME(C)A cells, in FMEA_HEADER's order (blank for none).
 export function fmeaCells(m) {
   if (!m) return BLANK_FMEA;

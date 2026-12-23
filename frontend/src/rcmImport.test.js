@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EXPORT_HEADER, FMEA_HEADER, PLAN_FIELDS, causedBy, exportFilename, importSummary, isCsvFile, planFields, planImportedText, planMapping, planSummary, positionRcmCsv, positionRcmRows } from "./rcmImport.js";
+import { EXPORT_HEADER, FMEA_HEADER, PLAN_FIELDS, causedBy, columnsAllMatched, exportFilename, importSummary, isCsvFile, planFields, planImportedText, planMapping, planSummary, positionRcmCsv, positionRcmRows } from "./rcmImport.js";
 import { NEEDS_HEADER, needsCells } from "./taskNeedsCells.js";
 
 const F = FMEA_HEADER.length;
@@ -288,4 +288,14 @@ test("how each task is done goes in the last columns, on its own row", () => {
   assert.equal(needsCells({ resources: { tools: [{ name: "Shim × 2" }] } })[2], "Shim × 2 × 1"); // its own quantity after it
   // An account with the FME(C)A alone has no tasks: none of these columns.
   assert.ok(!positionRcmCsv({ fmea_only: true, positions: [] }).includes("Labour hours"));
+});
+
+test("a file whose columns all matched needs no looking over: the app's own export, or a plain one", () => {
+  const columns = ["Function", "Failure mode", "Evidence check", "Action priority"];
+  assert.equal(columnsAllMatched(columns, { function: "Function", mode: "Failure mode" }), 2);
+  assert.equal(columnsAllMatched([...columns, "Notes from Sam"], { function: "Function", mode: "Failure mode" }), 0);
+  assert.equal(columnsAllMatched(["Task", "Interval"], { task: "Task", interval: "Interval" }), 2);
+  assert.equal(columnsAllMatched(["Task"], { task: "Task", action: "Task" }), 0); // one column used twice: worth a look
+  assert.equal(columnsAllMatched([], {}), 0);
+  assert.equal(columnsAllMatched(null, null), 0);
 });

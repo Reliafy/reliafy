@@ -689,6 +689,9 @@ the failure mode. Only **Failure mode** is required; without a Function or
 Functional failure column everything goes under *Imported*. Blank function and failure cells carry down
 from the row above, as most worksheets expect.
 
+When every column matched by its name (Reliafy's own export, say), the mapping is
+one line, **Columns** · *All 46 matched by name*; open it to change one.
+
 Reliafy lists the distinct values it finds in the consequence and decision
 columns, guesses what each means, and lets you correct any guess. Other
 columns, such as severity, occurrence and RPN, are kept in each failure mode's

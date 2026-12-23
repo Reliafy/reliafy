@@ -57,7 +57,12 @@ test("import a worksheet onto a position from the RCM tab, then again: nothing m
   const result = d.getByTestId("rcm-import-result");
   await expect(result).toContainText("Adds 2 functions · 3 functional failures · 4 failure modes · 3 tasks");
   await expect(d.locator(".import-pane-note")).toHaveText("Adds 2 functions · 3 functional failures · 4 failure modes · 3 tasks.");
-  await expect(d.getByText("Severity", { exact: true }).first()).toBeVisible(); // kept in the notes
+  // Every column matched by name: one line says so, and opens to change them.
+  const columns = d.getByRole("button", { name: /^Columns/ });
+  await expect(columns).toContainText(/All \d+ matched by name/);
+  await expect(d.getByText("Severity", { exact: true })).toHaveCount(0);
+  await columns.click();
+  await expect(d.getByText("Severity", { exact: true }).first()).toBeVisible();
   await result.scrollIntoViewIfNeeded();
   await shot(page, "rcm-import-2-preview-1280");
   await d.getByRole("button", { name: `Add to “${name}”` }).click();
@@ -132,13 +137,13 @@ test("a pump's exported RCM goes on a like pump, each row at the same place insi
   await page.getByRole("button", { name: `Actions for Pump set 2 ${tag}` }).first().click();
   const direct = page.getByRole("menuitem", { name: "Import worksheet…" });
   if (!(await direct.count())) await page.getByRole("menuitem", { name: "More", exact: true }).hover();
+  // The entry says it takes the other pump's export.
+  await expect(direct).toContainText("a like position's export");
   await direct.click();
   await page.locator("input[type=file][aria-label='Worksheet file']").setInputFiles({ name: "Pump set 1 RCM.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
   const said = page.getByTestId("rcm-import-result");
   await expect(said).toContainText(`The sheet is for “Pump set 1 ${tag}”: each row goes on the same place in Pump set 2 ${tag}.`);
   await expect(said).toContainText("1 decision on a failure mode already there");
-  // The entry says it takes the other pump's export.
-  await expect(direct).toContainText("a like position's export");
   await expect(page.getByTestId("rcm-import-positions")).toContainText("Mechanical seal — 1 decision · 1 task");
   await page.getByRole("button", { name: new RegExp(`^Add to “Pump set 2 ${tag}`) }).click();
   await expect(said).toHaveCount(0);

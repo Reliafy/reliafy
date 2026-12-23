@@ -4,11 +4,12 @@ import Select from "./Select.jsx";
 import ExcelSheetPicker, { useExcelInspection } from "./ExcelSheetPicker.jsx";
 import SheetColumnMapper, { mappingComplete } from "./SheetColumnMapper.jsx";
 import { excelTable, importPositionRcm, previewPositionRcmImport } from "../api.js";
-import { WORKSHEET_ACCEPT, importSummary, isCsvFile, planFields, planMapping, planSummary } from "../rcmImport.js";
+import { WORKSHEET_ACCEPT, columnsAllMatched, importSummary, isCsvFile, planFields, planMapping, planSummary } from "../rcmImport.js";
 import { Checkbox } from "./ui/Controls.jsx";
 import { formatCount, formatDecimals } from "../format.js";
 import Loading from "./ui/Loading.jsx";
 import Callout from "./ui/Callout.jsx";
+import Fold from "./ui/Fold.jsx";
 
 const CONSEQUENCES = [
   ["safety", "Safety"],
@@ -52,6 +53,8 @@ export default function RcmImportPane({ position, onClose, onImported, mode = "r
   const [sel, setSel] = useState(null);
   const [table, setTable] = useState(null);
   const [mapping, setMapping] = useState({});
+  // How many columns matched by name, when that's all of them: the mapping is folded to a line saying so.
+  const [matched, setMatched] = useState({ all: 0, changed: false });
   const [extras, setExtras] = useState([]);
   const [extrasOn, setExtrasOn] = useState(true);
   const [consequenceMap, setConsequenceMap] = useState({});
@@ -90,7 +93,9 @@ export default function RcmImportPane({ position, onClose, onImported, mode = "r
   const toMapping = async (f = file, at = sel) => {
     const t = await excelTable(f, at.sheet, at.headerRow, "rcm");
     setTable(t);
-    setMapping(plan ? planMapping(t.guess) : t.guess || {});
+    const guess = plan ? planMapping(t.guess) : t.guess || {};
+    setMapping(guess);
+    setMatched({ all: columnsAllMatched(t.columns, guess), changed: false });
     setExtras(t.extra_columns || []);
     setConsequenceMap({});
     setOutcomeMap({});
@@ -170,6 +175,11 @@ export default function RcmImportPane({ position, onClose, onImported, mode = "r
     },
   };
   const at = steps[step];
+  const folded = matched.all > 0 && ready;
+  const mapper = step === "map" && table && (
+    <SheetColumnMapper fields={fields} columns={table.columns} mapping={mapping} rows={table.rows}
+                       onChange={(m) => { setMapping(m); setMatched((x) => ({ ...x, changed: true })); }} />
+  );
 
   return (
     <ImportPane title={plan ? "Import a maintenance plan" : "Import a worksheet"} subject={position.name}
@@ -234,7 +244,7 @@ export default function RcmImportPane({ position, onClose, onImported, mode = "r
       {step === "map" && table && (
         <div className="fit-step">
           <p className="text-muted import-pane-lead">
-            {plan ? (
+            {folded ? <><b>{table.sheet}</b> · {formatCount(table.n_rows)} row{table.n_rows === 1 ? "" : "s"}.</> : plan ? (
               <><b>{table.sheet}</b> · {formatCount(table.n_rows)} rows. Map Task and Interval: each row
               with a task becomes a task on {clip(position.name)}. A row with no interval is left out.</>
             ) : (
@@ -243,10 +253,11 @@ export default function RcmImportPane({ position, onClose, onImported, mode = "r
               ready to link to a failure mode. A missing Function or Functional failure column puts everything under “Imported”.</>
             )}
           </p>
-          <SheetColumnMapper fields={fields} columns={table.columns} mapping={mapping}
-                             onChange={setMapping} rows={table.rows} />
+          {folded ? (
+            <Fold title="Columns" summary={matched.changed ? "Changed by you" : `All ${formatCount(matched.all)} matched by name`}>{mapper}</Fold>
+          ) : mapper}
 
-          {!plan && unmapped.length > 0 && (
+          {!plan && (!folded || matched.changed) && unmapped.length > 0 && (
             <div className="stack">
               <Checkbox className="ds-check" checked={extrasOn} onChange={(e) => setExtrasOn(e.target.checked)}
                         label="Keep the other columns ticked here in each failure mode's notes" />
