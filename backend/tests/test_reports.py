@@ -419,6 +419,25 @@ def test_a_section_shows_its_diagram_at_the_time_set_for_it(client):
         assert client.post("/api/reports", content=body, headers={"content-type": "application/json"}).status_code == 400, bad
 
 
+def test_a_diagram_of_one_chance_blocks_is_offered_with_no_time_to_ask_for(client):
+    client.act_as(A)
+    here = {"position": {"x": 0, "y": 0}}
+
+    def picked(model):
+        graph = {"unit": "Hours", "nodes": [{"id": "in", "type": "input", "data": {"label": "Input"}, **here},
+                                            {"id": "out", "type": "output", "data": {"label": "Output"}, **here},
+                                            {"id": "a", "type": "component", "data": {"label": "Squib", "model": model}, **here}],
+                 "edges": [{"id": "e1", "source": "in", "target": "a"}, {"id": "e2", "source": "a", "target": "out"}]}
+        saved = client.post("/api/rbds", json={"name": "Skid", "graph": graph})
+        assert saved.status_code == 200, saved.text
+        (pick,) = [i for i in client.get("/api/reports/items").json()["items"] if i["artifact_id"] == saved.json()["id"]]
+        return pick["reads_at"]
+
+    chance = {"kind": "per_demand", "source": "params", "reliability": 0.98}
+    assert picked(chance) == {"unit": "Hours", "t": None, "any_time": True}
+    assert picked({**chance, "demand_rate": 2, "demand_rate_unit": "Hours"}) == {"unit": "Hours", "t": None}
+
+
 def test_a_repairable_diagram_in_a_report_shows_only_the_saved_result(client):
     """As on its own share page: the owner's saved result, or a plain note
     when there is none — never a simulation run for an anonymous viewer."""

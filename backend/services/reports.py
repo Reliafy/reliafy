@@ -35,6 +35,7 @@ from datetime import datetime, timezone
 
 from backend.config import SAMPLE_OWNER
 from backend.services import access
+from backend.services import rbd_one_shot
 from backend.services import samples as samples_service
 from backend.clock import utc_now as _now
 from backend.numbers import finite_or_none
@@ -237,6 +238,18 @@ def public(db, doc: dict) -> dict:
     }
 
 
+# What says whether a diagram's figures change with time (rbd_one_shot.same_at_any_time).
+_TIME_KEYS = ("id", "type", "data.repeat_of", "data.model.kind", "data.model.demand_rate", "data.model.demands")
+
+
+def _any_time(graph: dict) -> bool:
+    """One-shot blocks alone: the diagram has one figure, whatever the time, so none is asked for."""
+    try:
+        return rbd_one_shot.same_at_any_time(graph)
+    except rbd_one_shot.OneShotError:
+        return False
+
+
 def pickable_items(db, owner: str, hidden: set | None = None) -> list[dict]:
     """Everything that could go in a report of the workspace ``owner``: its
     own items (newest first) and then the samples the user hasn't hidden.
@@ -249,7 +262,7 @@ def pickable_items(db, owner: str, hidden: set | None = None) -> list[dict]:
             {"owner_id": {"$in": [owner, SAMPLE_OWNER]}},
             {"name": 1, "kind": 1, "owner_id": 1, "updated_at": 1, "created_at": 1,
              **({"graph.unit": 1, "graph.repairable": 1, "graph.network": 1, "graph.tab_settings.network": 1,
-                 "calc": 1} if coll == "rbds" else {})},
+                 "calc": 1, **{f"graph.nodes.{k}": 1 for k in _TIME_KEYS}} if coll == "rbds" else {})},
         )
         for doc in cursor:
             sample = samples_service.is_sample(doc.get("owner_id"))
@@ -268,7 +281,8 @@ def pickable_items(db, owner: str, hidden: set | None = None) -> list[dict]:
                 # What the composer asks a time for: the diagram's unit, and the time it's read at if none is set.
                 graph = doc.get("graph") or {}
                 row["reads_at"] = {"unit": graph.get("unit") or "", "t": saved_calc(doc)["evaluate_at"],
-                                   **({"network": True} if graph.get("network") else {})}
+                                   **({"network": True} if graph.get("network") else {}),
+                                   **({"any_time": True} if _any_time(graph) else {})}
             (samples if sample else own).append(row)
     own.sort(key=lambda r: str(r["updated_at"] or ""), reverse=True)
     return own + samples

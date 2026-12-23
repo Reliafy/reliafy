@@ -11,6 +11,7 @@ import {
 import Chip from "./ui/Chip.jsx";
 import { reportTimeText } from "../features/rbd/calculator/calcInputs.js";
 import { formatDate } from "../dates.js";
+import { sameAtAnyTime } from "../oneShot.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { RowMore } from "./LibRows.jsx";
 import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
@@ -126,7 +127,7 @@ function DiagramTime({ rbdId }) {
     let live = true;
     Promise.all([getRbd(rbdId), getRbdCalc(rbdId)]).then(([rbd, kept]) => {
       const graph = rbd.graph || {};
-      if (!live) return;
+      if (!live || (!graph.repairable && sameAtAnyTime(graph.nodes))) return; // one figure, whatever the time
       if (!graph.repairable) setText(`${reportTimeText(kept, graph.unit, formatDate, !!graph.network)} To change it, calculate at another time on the Calculator tab.`);
       else if (NO_FIGURES[kept.availability]) setText(`${NO_FIGURES[kept.availability]} Press Calculate on the Calculator tab and the page shows them.`);
     }).catch(() => {});

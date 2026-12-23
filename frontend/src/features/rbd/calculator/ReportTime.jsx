@@ -20,7 +20,7 @@ export default function ReportTime({ rbdId, unit, result }) {
     if (rbdId) getRbdCalc(rbdId).then((k) => { if (live) setKept(k); }).catch(() => { if (live) setKept(null); });
     return () => { live = false; };
   }, [rbdId, result]);
-  if (!rbdId || !kept) return null;
+  if (!rbdId || !kept || result?.any_time) return null; // one-shot blocks alone: no time to keep
   const imp = result?.importance || {};
   // Only a time typed for this result, from new: an "as of now" or "given survived to" answer
   // runs from another start, which a shared page doesn't show.
