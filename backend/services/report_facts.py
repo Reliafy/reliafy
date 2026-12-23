@@ -122,6 +122,7 @@ def _degradation(payload: dict) -> list[str]:
     _add(lines, "Wear path", (r.get("path_model") or {}).get("name"))
     _add(lines, "Units measured", num(r.get("n_units")))
     _add(lines, "Measurements", num(r.get("n_measurements")))
+    _add(lines, "Readings left out of the fit", num(len(r.get("left_out") or [])) if r.get("left_out") else None)
     threshold = num(r.get("threshold"))
     if threshold is not None:
         _add(lines, "Failure threshold", f"{threshold} {r.get('measurement_unit') or ''}".strip())

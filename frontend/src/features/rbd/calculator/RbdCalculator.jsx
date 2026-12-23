@@ -9,7 +9,7 @@ import { analyzeRbd, cancelRbdJob } from "../../../api.js";
 import { missionOnly } from "../../../rbdMission.js";
 import { CANCELLED_TEXT, createRunGuard } from "../../../jobCancel.js";
 import ValidationPanel from "../../../components/RbdValidation.jsx";
-import { graphSignature, resultIsStale } from "../../../rbdSignature.js";
+import { calculatedFor, resultForTarget, resultIsStale } from "../../../rbdSignature.js";
 import RbdEmptyState from "../../../components/RbdEmptyState.jsx";
 import { diagramGap } from "../../../rbdReadiness.js";
 import CovariatesModal from "../../../components/CovariatesModal.jsx";
@@ -55,13 +55,17 @@ export default function RbdCalculator({
   onNodeData = null, onConditions = null, onCurrentState = null, onTime = null, savedTime = null, onOpenBlock = null,
   onFixVote = null, onCosts = null,
 }) {
-  const [result, setResult] = useState(null);
+  const [calculated, setResult] = useState(null);
   // The diagram the shown result is for. A result is never shown as current
   // for a diagram that has changed since, even once the change passes the
   // check: a Valid check doesn't mean the new diagram was calculated.
-  const graphSig = graphSignature(graph);
-  const [resultSig, setResultSig] = useState(null);
-  const stale = resultIsStale({ result, resultSig, graphSig, checkStale });
+  const graphFor = calculatedFor(graph);
+  const graphSig = graphFor.all;
+  const [resultFor, setResultFor] = useState(null);
+  // A new target changes only the count of the simulated periods, so what's calculated stays, checked or not.
+  const targetOnly = !!calculated && resultFor?.answer === graphFor.answer && resultFor.all !== graphFor.all;
+  const result = useMemo(() => (targetOnly ? resultForTarget(calculated) : calculated), [calculated, targetOnly]);
+  const stale = !targetOnly && resultIsStale({ result, resultSig: resultFor?.all, graphSig, checkStale });
   const [phase, setPhase] = useState("idle"); // idle | calculating | error
   const [error, setError] = useState(null);
   const [needsPro, setNeedsPro] = useState(false); // 402 pro_required (availability)
@@ -257,7 +261,7 @@ export default function RbdCalculator({
     setCapMessage(null);
     setJob(null);
     setCancelNote(null);
-    const sentSig = graphSig;
+    const sentFor = graphFor;
     // A simulation can take a while: a token lets Cancel stop it even while
     // it computes in the request itself.
     const token = graph.repairable && (simulate || force || quick) ? runGuard.current.start() : null;
@@ -310,7 +314,7 @@ export default function RbdCalculator({
       if (!graph.repairable && relView && atUsed != null && !now && s == null) {
         window.dispatchEvent(new CustomEvent(RBD_CALCULATED_EVENT, { detail: { rbdId, evaluate_at: atUsed, band: bandSent } }));
       }
-      setResultSig(sentSig);
+      setResultFor(sentFor);
       // The blocks' states the figures are from, for the phased mission beside them.
       if (onCurrentState) onCurrentState(res.current_state || null);
       if (res.free_sims) setQuickOffer(res.free_sims);
@@ -369,7 +373,7 @@ export default function RbdCalculator({
       if (err.status === 503) setRetryable({ force, simulate, exact, quick });
       // A result for another version of the diagram isn't this one's answer:
       // the error stands alone, not above a result it contradicts.
-      if (resultSig !== sentSig) setResult(null);
+      if (resultFor?.answer !== sentFor.answer) setResult(null);
       setError(err.message);
       setPhase("error");
     }
@@ -430,10 +434,10 @@ export default function RbdCalculator({
   // Open the other view of a repairable diagram: each keeps its own result, so going back shows it again.
   const switchView = (v) => {
     if (v === view) return;
-    stash.current[view] = { result, resultSig, calcSig, runBand };
+    stash.current[view] = { result: calculated, resultFor, calcSig, runBand };
     const back = stash.current[v] || {};
     setResult(back.result ?? null);
-    setResultSig(back.resultSig ?? null);
+    setResultFor(back.resultFor ?? null);
     setCalcSig(back.calcSig ?? null);
     setRunBand(back.runBand ?? null);
     setError(null);

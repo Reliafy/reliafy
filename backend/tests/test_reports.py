@@ -187,6 +187,21 @@ def test_items_picker_lists_own_items_first_then_samples(client):
     assert rec["kind"] == "Repairable model"
 
 
+def test_a_condition_and_life_model_is_called_one(client):
+    """It's kept with the life models, and the picker and the report say which it is."""
+    client.act_as(A)
+    life = _fit_model(client)
+    doc = copy.deepcopy(client.db.models.find_one({"_id": life}))
+    client.db.models.insert_one({**doc, "_id": "alice-joint", "name": "Gearboxes", "kind": "joint"})
+    kinds = {i["artifact_id"]: i["kind"] for i in client.get("/api/reports/items").json()["items"]}
+    assert kinds["alice-joint"] == "Condition and life model" and kinds[life] == "Non-repairable model"
+    rep = _report(client, [{"collection": "models", "artifact_id": i} for i in ("alice-joint", life)]).json()
+    assert [(s["kind"], s["name"]) for s in rep["sections"]] == [
+        ("Condition and life model", "Gearboxes"), ("Non-repairable model", "Pump bearings")]
+    page = _view(client, _link(client, rep["id"])["token"]).json()["artifact"]
+    assert [s["kind"] for s in page["sections"]] == ["Condition and life model", "Non-repairable model"]
+
+
 # ---- access ---------------------------------------------------------------------
 
 def test_a_report_is_its_owner_s_alone(client):

@@ -24,6 +24,7 @@ from backend.services.decisions.strategy.common import (  # noqa: F401
     _TRAPZ,
     StrategyError,
     _clean,
+    fmt_about,
     fmt_num,
     _plain,
     _scalar,

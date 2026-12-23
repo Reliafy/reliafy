@@ -159,8 +159,9 @@ the **Diagnostics** tab: lower is better.
 
 Name what is read (vibration, say), and press
 **Check data**. It counts the units, failures, running units and readings, and
-says if anything doesn't line up. Then press **Fit model**. A fleet takes from a
-few seconds to about a minute.
+says if anything doesn't line up. Then press **Fit model**. A small fleet takes
+a few seconds and one with 500 readings can take minutes: the page says how long
+one of your size usually takes, and how long this one has been going.
 
 ## Read the risk table
 
@@ -177,7 +178,8 @@ such as *720 hours (30 days)*; other units get horizons in their own terms) and 
 having failed. The table ranks by the horizon that tells the units apart best
 (the line above it names it). Pick another above the table, or type your own
 under **or in the next**: *1,000 hours* until the next service, say. The
-**Calculator** takes your own too, as **Look ahead**.
+**Calculator** takes your own too, as **Look ahead**. **CSV**, beside the table's
+heading, downloads it with every bound.
 
 ![The risk table: each running unit's chance of failing, from its own readings](/guides/img/cbr-02-risk.png)
 

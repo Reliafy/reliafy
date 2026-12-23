@@ -1,7 +1,7 @@
 // Plain-words helpers for a fitted recurrent-event model (#65): parameter
 // names in full, the growth shape with its range, a rate with its unit, and
 // the model's family. Labelled numbers only: no reading of the outcome. Pure functions, so `node --test` covers them.
-import { formatBound, formatCount, formatNumber, formatPercentDecimals, formatRange, roundSig } from "./format.js";
+import { formatBound, formatCount, formatNumber, formatPercentDecimals, formatRange, formatWithUnit, roundSig } from "./format.js";
 import { ciLevelOf, ciPct, levelPct } from "./levels.js";
 import { checkFigure } from "./modelChecks.js";
 
@@ -242,6 +242,13 @@ export function beyondDataWords(beyond, unit = "") {
   const past = beyond.times < 1.05 ? "just past" : `${formatNumber(beyond.times, { sig: 2 })}×`;
   return `This is ${past} the longest record in the data (${end}). The data stop `
     + "there, so the answer assumes the fitted trend carries on unchanged past them.";
+}
+
+// An optimal interval's 90% range from the fit: "18,500 hours to no upper limit"; null without one.
+export function intervalRangeText(range, unit = "") {
+  const [lo, hi] = range?.ci || [];
+  if (lo == null) return null;
+  return `${formatWithUnit(lo, unit)} to ${hi != null ? formatWithUnit(hi, unit) : "no upper limit"}`;
 }
 
 // What the data are: "4 systems, 30 failures".

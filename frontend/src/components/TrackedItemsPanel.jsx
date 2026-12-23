@@ -3,7 +3,9 @@ import FormModal from "./ui/FormModal.jsx";
 import { createTrackedItem, addTrackedMeasurement, trackFittedItems } from "../api.js";
 import { pairsIn } from "../pastedPairs.js";
 import { unitInText } from "./unitText.js";
-import { rulBoundText, rulLowerText } from "../lifeBound.js";
+import { rulBoundText, rulLowerText, trackedCsvRows } from "../lifeBound.js";
+import { csvFileName } from "../csv.js";
+import CsvButton from "./CsvButton.jsx";
 import Chip from "./ui/Chip.jsx";
 import Card, { CardHeader } from "./ui/Card.jsx";
 import { PlusIcon, RowActions } from "./LibRows.jsx";
@@ -29,6 +31,9 @@ export function healthBadge(pred) {
   return { label: "Inside limits", tone: "success" };
 }
 
+// Its label: the count starts at the item's last reading, not today, which can be years later.
+export const LIFE_LEFT = "Life left after the last reading";
+
 export function rulText(pred, unit) {
   // Life left with its 90% one-sided lower bound (lifeBound.js), never a two-sided range.
   return rulBoundText(pred, unit ? unitInText(unit) : "");
@@ -36,7 +41,7 @@ export function rulText(pred, unit) {
 
 // Fleet table for a degradation model's tracked items, plus the register-item
 // modal. Selecting a row surfaces its RUL chart in the parent.
-export default function TrackedItemsPanel({ model, fleetId, items, selectedId, onSelect, onChanged, onDelete }) {
+export default function TrackedItemsPanel({ model, fleetId, items, selectedId, onSelect, onChanged, onDelete, name = "" }) {
   const [registering, setRegistering] = useState(false);
   const [measuring, setMeasuring] = useState(null); // item receiving a new reading
   const [bringing, setBringing] = useState(false);
@@ -65,16 +70,22 @@ export default function TrackedItemsPanel({ model, fleetId, items, selectedId, o
       <CardHeader
         title="Tracked items"
         subtitle="Your monitored assets. Add measurements as inspections happen — the prediction updates each time."
-        actions={writable && (
+        actions={(writable || items.length > 0) && (
           <>
-            {fitted.length > 0 && (
+            {items.length > 0 && (
+              <CsvButton rows={() => trackedCsvRows(items, u, (p) => healthBadge(p).label)}
+                         filename={csvFileName(name || model?.name || "Tracked items", "tracked items")} what="the tracked items" />
+            )}
+            {writable && fitted.length > 0 && (
               <Button variant="secondary" size="sm" onClick={bring} disabled={bringing}>
                 {bringing ? "Adding…" : fitted.length === 1 ? `Track ${fitted[0].id} from the model` : `Track the model's ${formatCount(fitted.length)} items`}
               </Button>
             )}
-            <button className="secondary sm" onClick={() => setRegistering(true)}>
-              <PlusIcon /> Register item
-            </button>
+            {writable && (
+              <button className="secondary sm" onClick={() => setRegistering(true)}>
+                <PlusIcon /> Register item
+              </button>
+            )}
           </>
         )}
       />
@@ -89,9 +100,10 @@ export default function TrackedItemsPanel({ model, fleetId, items, selectedId, o
               <tr>
                 <th>Item</th>
                 <th>Health</th>
-                <th>Remaining life</th>
+                <th>{LIFE_LEFT}</th>
                 <th>At least (90%)</th>
                 <th>Predicted crossing</th>
+                <th>Last read at</th>
                 <th>Readings</th>
                 <th />
               </tr>
@@ -113,6 +125,7 @@ export default function TrackedItemsPanel({ model, fleetId, items, selectedId, o
                     <td className="lib-n">{formatWithUnit(pred.method === "error" ? null : pred.rul, u)}</td>
                     <td className="lib-n">{rulLowerText(pred, u)}</td>
                     <td className="lib-n">{formatWithUnit(pred.failure_time, u)}</td>
+                    <td className="lib-n">{formatWithUnit(pred.last_t ?? it.measurements?.at(-1)?.t, u)}</td>
                     <td className="lib-n">{it.n_measurements}</td>
                     {(it.read_only ?? it.is_sample) ? <td /> : (
                       <RowActions item={it} onDelete={() => onDelete(it)}

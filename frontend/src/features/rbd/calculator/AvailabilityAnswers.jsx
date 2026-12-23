@@ -4,7 +4,7 @@ import { unitInText } from "../../../components/unitText.js";
 import Chip from "../../../components/ui/Chip.jsx";
 import { expectedTitle, formatExpected, formatNumber, formatPercent } from "../../../format.js";
 import { AT_TIME_NOTE, atTimeLabel, peakPastLimit, peakPfdText, pfdAtLabel } from "../../../rbdAtTime.js";
-import { pctOf } from "./availabilityText.js";
+import { chanceText, chanceTitle, pctOf } from "./availabilityText.js";
 
 // The answer card (#311): rows of label and value (no interpreting sentence),
 // toned only by a method caveat or a target test, with an optional note and action. Built on ResultSummary's classes.
@@ -174,7 +174,7 @@ export function AtTimeAnswer({ at, unit, fromNow, safety = false }) {
             { label: atTimeLabel(r, unit ? unitInText(unit) : "", fromNow), value: <b>{pctOf(r.availability)}</b> },
             r.no_stoppage != null && {
               label: `No stoppage by ${formatNumber(r.t, { sig: 4 })}${u}`,
-              value: <><b>{pctOf(r.no_stoppage)}</b> chance of no system failure</>,
+              value: <><b title={chanceTitle(r.no_stoppage)}>{chanceText(r.no_stoppage)}</b> chance of no system failure</>,
             },
             r.mission_availability != null && {
               label: `Average over 0 to ${formatNumber(r.t, { sig: 4 })}${u}`,

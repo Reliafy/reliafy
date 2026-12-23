@@ -106,9 +106,7 @@ from backend.services.decisions.fleet.life import (  # noqa: F401
     _LIFE_MEMO,
     _compute_life,
     _exact_constant_rate,
-    _EXACT_ITEM_GROUPS,
-    _EXACT_ITEM_RENEWALS,
-    _item_expected,
+    _work_out,
     _add_count_years,
 )
 from backend.services.decisions.fleet.covariate import (  # noqa: F401

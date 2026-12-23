@@ -256,6 +256,7 @@ test("formatPercentDecimals: a set number of decimals, never rounding a chance t
   assert.equal(formatPercentDecimals(0.999996, { decimals: 2 }), "99.9996%");
   assert.equal(formatPercentDecimals(0.99999, { decimals: 4, trim: true }), "99.999%");
   assert.equal(formatPercentDecimals(0.000004, { decimals: 2 }), "0.0004%");
+  assert.equal(formatPercentDecimals(2e-32, { decimals: 2 }), "< 0.0001%");
   assert.equal(formatPercentDecimals(1, { decimals: 2 }), "100.00%");
   assert.equal(formatPercentDecimals(0, { decimals: 1 }), "0.0%");
   // A difference: signed, kept at its decimals.

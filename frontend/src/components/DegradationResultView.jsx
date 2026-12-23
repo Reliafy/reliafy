@@ -9,12 +9,14 @@ import { formatBound, formatCount, formatDecimals, formatNumber, formatPercent, 
 import { ModelTabs } from "./model/ModelFrame.jsx";
 import { CheckCard, ChecksGrid, NumbersSheet, PlotCard, PlotPanel, ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
 import ChartPair from "./model/ChartPair.jsx";
+import CsvButton from "./CsvButton.jsx";
+import { csvFileName } from "../csv.js";
 import Panel from "./Panel.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { InducedLifeCard, InducedLifeCheck, useInducedLife } from "./DegradationInducedLife.jsx";
 import {
-  PATH_FORMULAS, POPULATION_METHODS, bLives, pathChosenText, bandLevel, degradationTabs, crossingRows, lifeBoundLevel, meanAnswer, notHeading, pathParams, pathRanking,
+  PATH_FORMULAS, POPULATION_METHODS, bLives, pathChosenText, bandLevel, degradationTabs, crossingCsvRows, crossingRows, itemList, leftOutWords, lifeBoundLevel, meanAnswer, notHeading, pathParams, pathRanking,
   reliabilityAt, resolveDegradationTab, scatterCheck, thresholdText, timeAtReliability,
 } from "../degradationFrame.js";
 import WearProcessView from "./WearProcessView.jsx";
@@ -154,9 +156,6 @@ function BoundsCaveat({ r }) {
   return r?.bounds_caveat ? <Callout tone="warning" role={null} title="Life bounds unreliable">{r.bounds_caveat}</Callout> : null;
 }
 
-// "SP-03, SP-05 and 4 more" for a list of items.
-const itemList = (ids, n = 6) => (ids.length > n ? `${ids.slice(0, n).join(", ")} and ${ids.length - n} more` : ids.join(", "));
-
 // ---- Paths --------------------------------------------------------------------
 
 function PathsTab({ r, name, design, onDiag, onCalc, onData }) {
@@ -189,6 +188,8 @@ function PathsTab({ r, name, design, onDiag, onCalc, onData }) {
                    mean.kind === "mean" && { key: "mean", label: "Mean life", value: `${formatNumber(mean.value)}${tUnit}` },
                    { key: "data", label: "Data",
                      value: `${formatCount(r.n_units ?? units.length)} items${never ? `, ${never} not heading to the threshold` : ""}` },
+                   r.left_out?.length > 0 && { key: "left", label: "Readings left out of the fit", value: formatCount(r.left_out.length),
+                     bound: leftOutWords(r) },
                    r.against_wear?.length > 0 && { key: "against", label: "Readings moving away from the threshold",
                      value: itemList(r.against_wear),
                      title: "Items with a later reading further from the threshold than an earlier one (against the wear): gauge scatter or a reading to check" },
@@ -199,7 +200,8 @@ function PathsTab({ r, name, design, onDiag, onCalc, onData }) {
           <BoundsCaveat r={r} />
           <p className="life-method text-muted xs">
             Each item's path is extended to the threshold; the {r.life_model?.distribution || "life"} model is fitted
-            to those crossing times. A path is paler past its item's last reading.{!fewItems(units.length) && " Hover a point for its item."}
+            to those crossing times, and gives a new item's life: one with no readings yet. These items have their own
+            times, on the Data tab. A path is paler past its item's last reading.{!fewItems(units.length) && " Hover a point for its item."}
           </p>
         </>
       }
@@ -214,7 +216,7 @@ function FirstToCross({ r, onData }) {
   const unit = r.unit ? unitInText(r.unit) : "";
   return (
     <>
-      <Panel mode="inline" compact title="First to reach the threshold"
+      <Panel mode="inline" compact title="First of these items to reach the threshold"
              facts={rows.slice(0, 3).map((x) => ({
                key: x.id, label: x.id, value: formatWithUnit(x.time ?? x.own, unit),
                bound: x.lower != null ? formatBound(null, { lower: x.lower }, { side: "lower", level: x.level, unit }) : null,
@@ -241,7 +243,7 @@ function DesignLife({ design, onCalc }) {
     : { key: "b", label, value: `Not reached within the curve (${pct(relPct)}% survival)` };
   return (
     <>
-      <Panel mode="inline" compact title="Design life" facts={[fact]} />
+      <Panel mode="inline" compact title="Design life of a new item" facts={[fact]} />
       {onCalc && <button type="button" className="link quiet deg-to-calc" onClick={onCalc}>Another reliability or confidence ›</button>}
     </>
   );
@@ -505,7 +507,7 @@ function DiagTab({ r, name, modelId }) {
 
 // ---- Data ---------------------------------------------------------------------
 
-function DataTab({ r, datasetId }) {
+function DataTab({ r, name, datasetId }) {
   const units = r.units || [];
   const never = notHeading(r);
   const rows = crossingRows(r);
@@ -529,10 +531,13 @@ function DataTab({ r, datasetId }) {
                  aside={datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
                  facts={[
                    ...counts.map(([k, n]) => ({ key: k, label: k, value: formatCount(Number(n)) })),
+                   r.left_out?.length > 0 && { key: "left", label: "Readings left out", value: formatCount(r.left_out.length), bound: leftOutWords(r) },
                    r.unit && { key: "unit", label: "Time unit", value: unitInText(r.unit) },
                    r.measurement_unit && { key: "munit", label: "Measurement unit", value: r.measurement_unit },
                  ]} />
-          <ScrollCard className="deg-crossings" title={r.unit ? `When each item reaches the threshold, in ${unitInText(r.unit)}` : "When each item reaches the threshold"} sub={ranged ? CROSSING_BASIS : NO_RANGE}>
+          <ScrollCard className="deg-crossings" title={r.unit ? `When each item reaches the threshold, in ${unitInText(r.unit)}` : "When each item reaches the threshold"} sub={ranged ? CROSSING_BASIS : NO_RANGE}
+                      actions={rows.length > 0 && <CsvButton rows={() => crossingCsvRows(r)} filename={csvFileName(name || "Degradation model", "items")}
+                                                             what="the items' times" />}>
             <table className="table table-compact">
               <thead><tr><th>Item</th>
                 {ranged && <><th className="mf-num">Best estimate</th><th className="mf-num">At least (90%)</th></>}
@@ -667,7 +672,7 @@ function PathModelView({ results, modelId = null, name = null, datasetId = null,
   } else if (tab === "diag") {
     body = <DiagTab r={r} name={name} modelId={modelId} />;
   } else if (tab === "data") {
-    body = <DataTab r={r} datasetId={datasetId} />;
+    body = <DataTab r={r} name={name} datasetId={datasetId} />;
   }
   return <ModelTabs tabs={tabs} value={tab} onChange={setTab}>{body}</ModelTabs>;
 }

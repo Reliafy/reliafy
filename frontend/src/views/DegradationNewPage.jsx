@@ -8,18 +8,21 @@ import { capReason } from "../plan.js";
 import {
   getDataset,
   getDegradationOptions,
+  getDegradationReadings,
   listDatasets,
   saveDegradationModel,
   SPREADSHEET_ACCEPT,
 } from "../api.js";
 import {
-  degradationIssues, degradationMappingFromReading, guessDirection, thresholdProblem, usableForDegradation,
+  degradationIssues, degradationMappingFromReading, guessDirection, readingsFor, thresholdProblem, usableForDegradation,
 } from "../degradation.js";
 import { emptyReading } from "../datasetReading.js";
 import { useDatasetReading } from "../useDatasetReading.js";
 import { columnFacts } from "../lifeData.js";
 import ReadingSummary, { ReadingChange } from "../components/ReadingSummary.jsx";
 import MeasurementsReadingChange from "../components/MeasurementsReadingChange.jsx";
+import ReadingsToLeaveOut from "../components/ReadingsToLeaveOut.jsx";
+import { unitInText } from "../components/unitText.js";
 import NewDatasetModal from "../components/NewDatasetModal.jsx";
 import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import Select from "../components/Select.jsx";
@@ -63,6 +66,9 @@ export default function DegradationNewPage() {
   const [threshold, setThreshold] = useState("");
   // Which way m goes to failure: a check on the threshold (the fit reads each item's path).
   const [direction, setDirection] = useState(null);
+  // The server's look at every reading (which way they go, which move away), and the ones ticked to leave out.
+  const [check, setCheck] = useState(null);
+  const [leftOut, setLeftOut] = useState([]);
   const [nameTyped, setNameTyped] = useState(null);
   const [measEditing, setMeasEditing] = useState(false);
   const [options, setOptions] = useState({ paths: [], distributions: [], population_methods: [] });
@@ -114,7 +120,20 @@ export default function DegradationNewPage() {
 
   // What stops the Data step, beside its selector (at least 2 items, each read twice).
   const dataIssues = derived?.missing ? [] : csv ? degradationIssues(csv, mapping) : [];
-  const way = direction ?? guessDirection(csv, mapping);
+  const readable = !!datasetId && !!csv && !!mapping.i && !!mapping.x && !!mapping.y && !dataIssues.length;
+  const checkOf = readable ? JSON.stringify([datasetId, mapping, direction]) : null;
+  useEffect(() => {
+    if (!checkOf) return undefined;
+    let live = true;
+    const [id, columns, chosen] = JSON.parse(checkOf);
+    setCheck((was) => (was?.of === JSON.stringify([id, columns]) ? was : null));
+    setLeftOut([]);
+    getDegradationReadings(id, columns, chosen)
+      .then((d) => { if (live) setCheck({ ...d, of: JSON.stringify([id, columns]) }); })
+      .catch(() => { if (live) setCheck(null); }); // the fit says what's wrong with the readings
+    return () => { live = false; };
+  }, [checkOf]);
+  const way = direction ?? check?.direction ?? guessDirection(csv, mapping);
 
   // A file is saved as a dataset first (with how its columns are read), then used.
   const pickFile = (picked) => {
@@ -172,6 +191,7 @@ export default function DegradationNewPage() {
         ...(isProcess ? { y0: y0.trim() } : { distribution, populationMethod }),
         unit: unit.trim(),
         measurementUnit: measurementUnit.trim(),
+        leaveOut: readingsFor(check, leftOut),
       });
       navigate(`/models/degradation/${saved.id}`);
     } catch (err) {
@@ -360,6 +380,8 @@ export default function DegradationNewPage() {
                 </div>
                 {thresholdWhy && <div className="xcn-below"><p className="xcn-issue" role="status">{thresholdWhy}</p></div>}
               </div>
+              <ReadingsToLeaveOut check={check} out={leftOut} onChange={setLeftOut}
+                                  units={{ time: unit ? unitInText(unit) : "", value: measurementUnit }} />
               <div className="xcn-row">
                 <span className="xcn-key"><span className="xcn-name">Path</span><span className="text-muted sm">the shape a reading follows on each item</span></span>
                 <div className="xcn-fields">

@@ -89,10 +89,18 @@ which is how a set of wear curves becomes a reliability model of the population.
 
 For the sample brake pads (six pads, an 8 mm wear limit, linear paths) the
 crossing times fit a Weibull with a mean life of **5,960 hours**. The line under
-the model's name gives the answer: B10 is **4,710 hours** (the time by which 10%
+the model's name gives the answer: a new item's B10 is **4,710 hours** (the time by which 10%
 of pads reach the limit), with **≥ 3,670 at 90%** beside it: we're 90% sure at
 least 90% of pads last 3,670 hours. That one-sided lower bound is the design
 life to plan with; the shaded band on the reliability curve is two-sided 90%.
+
+A reading can move away from the threshold: a wall that reads thicker at a later
+survey. The form lists those readings under **Readings to check**, each with the
+one it goes against. Tick one to leave it out of this fit. The model says how many
+were left out, and which; the dataset keeps them all.
+
+B10 is for a new pad, one with no readings yet. The pads you've read have their
+own times on the **Data** tab, and they can all be later than B10.
 
 ## Wear in random steps: a gamma or Wiener process
 
@@ -158,10 +166,11 @@ The population model is useful, but the real payoff is per-asset.
 
 Under **Decisions → Risk →** [Condition monitoring](/risk) (or **Track items** on the model's page, which opens the model's fleet, or a new one on that model),
 **Track the model's items** brings in every item the model was fitted to, with its
-readings; **Register item** adds another one — Truck 07's front-left pad, specifically. Record measurements against
+readings, and **CSV** downloads the list; **Register item** adds another one — Truck 07's front-left pad, specifically. Record measurements against
 them as you take them; the items with the least life left are at the top. Each new reading updates that asset's own projection: its
 current trajectory, when it's forecast to cross the threshold, and how much
-confidence to place in that. Each asset's remaining life comes with a 90% lower
+confidence to place in that. Each asset's life left, counted from its last reading
+and not from today, comes with a 90% lower
 bound (the sample Truck 12 pad: *4,585 hours, at least 4,290 at 90%*), and its page shows
 **Expected limit crossing** and **Crossing, lower bound (90% one-sided)**: with 90% confidence it
 won't cross before that. Change the

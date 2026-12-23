@@ -41,6 +41,7 @@ test("only a saved model is kept beside the figures", () => {
   assert.deepEqual(savedInputs({ source: "saved", modelId: "m1", name: "Pumps" }), { model_id: "m1", model_name: "Pumps" });
   assert.deepEqual(savedInputs({ source: "params" }), {});
   assert.equal(modelText({ distribution_id: "weibull", params: weib }), "Weibull (alpha 4,147, beta 3.073)");
+  assert.equal(modelText({ distribution_id: "crow_amsaa", params: [4000, 1.9] }), "Crow-AMSAA (alpha 4,000, beta 1.9)");
 });
 
 test("a target reads as typed: 99.5% is never 100%", () => {

@@ -65,6 +65,13 @@ export function enteredUseText({ start, today }) {
     : "Give each item’s use as it is today.";
 }
 
+// When planned replacement at an age begins: with the forecast. Until a later start the items run to failure.
+export function plannedFromText({ start, today }) {
+  const later = laterStart(start, today);
+  return later ? `Until ${formatDate(later)} items run to failure, not counted here; those still running and past the age then are replaced in the first period.`
+    : "Items already past the age are replaced in the first period.";
+}
+
 // What an item's chance of failing covers and how it's worked out, for its column: the same chance asked of the
 // model's Calculator starts at the age typed there, not at the forecast's start.
 export function itemChanceText(forecast = {}, today) {

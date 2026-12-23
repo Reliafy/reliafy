@@ -6,6 +6,7 @@ import { formatNumber, formatTarget, roundSig } from "./format.js";
 import { formatCost } from "./money.js";
 import { savedPlanLink } from "./savedPlans.js";
 import { releaseAsk } from "./releaseResult.js";
+import { TYPED_FORMS } from "./overhaulReplace.js";
 
 const blank = (v) => v === null || v === undefined || v === "";
 
@@ -20,11 +21,14 @@ export function savedInputs(model) {
 export function modelText(inputs) {
   if (!inputs) return "—";
   if (inputs.model_name) return inputs.model_name;
+  const id = String(inputs.distribution_id || "model");
+  // A repairable model's form, typed in as its scale alpha and shape beta (plain numbers).
+  const form = TYPED_FORMS.find((f) => f.value === id)?.label.replace(/ \(.*$/, "");
   const params = (inputs.params || [])
-    .map((p) => (p && typeof p === "object" ? `${p.name} ${formatNumber(p.value, { sig: 4 })}` : formatNumber(p, { sig: 4 })))
+    .map((p, k) => (p && typeof p === "object" ? p : { name: form ? ["alpha", "beta"][k] : null, value: p }))
+    .map((p) => [p.name, formatNumber(p.value, { sig: 4 })].filter(Boolean).join(" "))
     .join(", ");
-  const dist = String(inputs.distribution_id || "model");
-  return params ? `${dist[0].toUpperCase()}${dist.slice(1)} (${params})` : dist;
+  return params ? `${form || `${id[0].toUpperCase()}${id.slice(1)}`} (${params})` : id;
 }
 
 const withUnit = (v, unit) => (blank(v) ? null : `${formatNumber(v, { sig: 4 })}${unit ? ` ${unit}` : ""}`);

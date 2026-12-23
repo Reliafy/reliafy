@@ -122,7 +122,7 @@ export const SYNONYMS = {
   [TEST_PLANNING_PATH]: ["test planning", "test plan", "demonstration test", "zero-failure test", "success run",
     "sample size", "reliability test", "test result", "finished test", "test failed", "units failed", "demonstrated reliability",
     "demonstrated mtbf"],
-  "/forecasts": ["fleet forecast", "forecast", "spares", "spare parts", "demand", "how many failures", "warranty returns",
+  "/forecasts": ["fleet forecast", "forecast", "spares", "spare parts", "demand", "how many failures", "warranty returns", "financial year", "budget",
     "provisioning", "initial provisioning list", "initial spares", "recommended spares", "stock level",
     "rotable pool", "repair pool", "depot", "deliveries", "fleet entering service"],
   "/forecasts/spares": ["critical spares", "spares to hold", "how many to hold", "stock to hold", "stock on hand", "lead time",

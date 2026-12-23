@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import LoadFailed from "../components/LoadFailed.jsx";
-import Plot from "../components/Plot.jsx";
-import { ACCENT, INK, REFERENCE, sentence } from "../plotTheme.js";
+import { sentence } from "../plotTheme.js";
 import Select from "../components/Select.jsx";
 import FleetAlertsCard from "../components/FleetAlertsCard.jsx";
 import { ShareButton } from "../components/ShareDialog.jsx";
@@ -42,11 +41,11 @@ import { modelChangedText } from "../modelChanged.js";
 import { capReason } from "../plan.js";
 import { usePlaces } from "../components/StorageCap.jsx";
 import { forecastAssumptions, itemChanceText, enteredUseText, equalUseText, carriedUseText, warrantyLeftOutText } from "../fleetAssumptions.js";
-import { periodBands } from "../fleetStrategy.js";
+import ForecastChart from "../components/ForecastChart.jsx";
 import ForecastPeriods from "../components/ForecastPeriods.jsx";
 import { workspaceToday } from "../workspaceDate.js";
 import { laterStart } from "../fleetUsage.js";
-import { periodAxis, periodLabelError, periodLabels as datedPeriodLabels } from "../fleetPeriods.js";
+import { periodLabelError, periodStart } from "../fleetPeriods.js";
 
 const METHOD_OPTIONS = [
   { value: "renewals", label: "Failures with replacement", hint: "Failed items are replaced and can fail again — spares demand." },
@@ -355,11 +354,8 @@ export default function FleetForecastPage() {
     saveBlob(blob, `${fleet.name.replace(/[^\w\- ]+/g, "").trim() || "fleet-forecast"}.csv`, { append: false, revokeAfterMs: null });
   };
 
-  // Each period by its dates from the forecast's start ("Jul 2027"), or 1, 2, 3 … when the
-  // period has no calendar length.
-  const dated = datedPeriodLabels(forecast.start_date, forecast.period_label, forecast.periods || 0);
-  const periodLabels = dated || Array.from({ length: forecast.periods || 0 }, (_, i) => i + 1);
-  const periodBand = periodBands(forecast);
+  // Whether its periods have dates ("Jul 2027"): a period with no calendar length is numbered.
+  const dated = !!periodStart(forecast.start_date, forecast.period_label, 0);
   // With a warranty limit applied, the failures counted are the returns under warranty.
   const returns = forecast.out_of_warranty != null;
   const periodWord = String(forecast.period_label || "period").replace(/s$/, "");
@@ -683,40 +679,7 @@ export default function FleetForecastPage() {
           </ResultSummary>
           {(forecast.per_period || []).some((v) => v > 0) && (
             <>
-              <Plot
-                data={[{
-                  type: "bar",
-                  x: periodLabels,
-                  y: forecast.per_period,
-                  marker: { color: ACCENT },
-                  ...(periodBand ? {
-                    error_y: {
-                      type: "data",
-                      symmetric: false,
-                      array: forecast.per_period.map((v, i) => Math.max(0, (periodBand[i]?.[1] ?? v) - v)),
-                      arrayminus: forecast.per_period.map((v, i) => Math.max(0, v - (periodBand[i]?.[0] ?? v))),
-                      color: forecast.per_period.length > 24 ? REFERENCE : INK,
-                      thickness: 1,
-                      // Past two years of months they run into each other (a black wall on a phone): no caps, and lighter.
-                      width: forecast.per_period.length > 24 ? 0 : 3,
-                    },
-                    customdata: periodBand,
-                    hovertemplate: "%{y:.2f} expected (likely %{customdata[0]}–%{customdata[1]})<extra></extra>",
-                  } : { hovertemplate: "%{y:.2f} expected<extra></extra>" }),
-                }]}
-                layout={{
-                  height: 260,
-                  bargap: 0.35,
-                  // Whole periods, at most about a dozen labels.
-                  xaxis: dated
-                    ? periodAxis(periodLabels, sentence(forecast.period_label || "period"))
-                    : { title: { text: sentence(forecast.period_label || "period") }, tick0: 1, dtick: Math.max(1, Math.ceil(periodLabels.length / 12)) },
-                  yaxis: { title: { text: `Expected ${returns ? "returns" : "failures"} a ${periodWord}` }, rangemode: "tozero" },
-                }}
-              />
-              {periodBand && (
-                <p className="text-muted sm mt-1 mb-0">Whiskers: each {periodWord}’s likely range ({rangeLevelText(forecast.interval_level)}).</p>
-              )}
+              <ForecastChart forecast={forecast} returns={returns} ranges />
               {dated && equalUseText(forecast.period_label) && <p className="text-muted sm mt-1 mb-0" data-testid="fleet-equal-use">{equalUseText(forecast.period_label)}</p>}
               <ForecastPeriods forecast={forecast} returns={returns} />
             </>

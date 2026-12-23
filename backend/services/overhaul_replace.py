@@ -42,6 +42,7 @@ import numpy as np
 from scipy.optimize import minimize_scalar
 
 from backend.fitting import FitError, _json_safe
+from backend.optional import left_out
 
 #: The most overhauls before a replacement searched by default (RePyability's own default is
 #: 20 periods; N overhauls is N + 1 periods).
@@ -361,6 +362,12 @@ def _run_to_failure(model, cr: float, cp: float) -> dict[str, Any]:
     return out
 
 
+def _about(v: float) -> str:
+    from backend.services.strategy import fmt_about
+
+    return fmt_about(v)
+
+
 def _fmt(v: float) -> str:
     from backend.services.strategy import fmt_num
 
@@ -391,17 +398,52 @@ INPUTS = ("cost_repair", "cost_overhaul", "cost_replace", "overhaul_restores", "
           "downtime_overhaul", "downtime_replace", "downtime_cost", "max_overhauls", "current_interval")
 
 
-def from_inputs(inputs: dict, live=None) -> dict[str, Any]:
+def _from_the_fit(out: dict, fit, data_end) -> dict[str, Any]:
+    """What the fit says about the answer, as Plan ahead › Overhaul interval gives it: how far the
+    replacement is past the longest record (``beyond_data``) and, for a unit that's only replaced, the
+    interval's 90% range from the fit's uncertainty (``interval_range``)."""
+    from backend.recurrent import beyond_data
+    from backend.recurrent_forecast import overhaul_range
+
+    if not out.get("best"):
+        return out
+    more: dict[str, Any] = {"beyond_data": beyond_data(out["best"]["replace_every"], data_end)}
+    if out["replace_only"]:
+        try:
+            more["interval_range"] = overhaul_range(fit, out["costs"]["repair"], out["costs"]["replace"])
+        except Exception:  # noqa: BLE001 - the interval stands without its range
+            left_out("overhaul_replace._from_the_fit")
+            more["interval_range"] = {"ci": None, "reason": "No range could be worked out for this fit."}
+    return {**out, **more}
+
+
+def _same_model(params_or_model, fit) -> bool:
+    """Whether a saved analysis's own parameters are still the fit's (it may have been fitted again since)."""
+    a, b = _model(params_or_model), _model(fit)
+    with np.errstate(all="ignore"):
+        t = float(_unit(b, 1.0, 2.0).expected_time_to_nth_failure(1))
+        x = np.array([0.5, 1.0, 5.0]) * t
+        got, own = (np.asarray(m.cif(x), dtype=float).ravel() for m in (a, b))
+    return bool(np.allclose(got, own, rtol=1e-4, atol=0.0))
+
+
+def from_inputs(inputs: dict, live=None, *, fit=None, data_end=None) -> dict[str, Any]:
     """Run it from an endpoint body or a saved analysis's inputs: the model is ``live`` (a saved
     repairable model, read by the caller) or ``form`` + ``params`` (crow_amsaa, duane, hpp,
-    cox_lewis; params as numbers or ``{name, value}``)."""
-    if live is None:
+    cox_lewis; params as numbers or ``{name, value}``). ``fit``: the fitted model those parameters came
+    from (``live`` is its own), for the interval's range; ``data_end`` where its record stops."""
+    if live is not None:
+        fit = live
+    else:
         form = str(inputs.get("form") or "").strip()
         params = inputs.get("params") or []
         if not form or not params:
             raise FitError("Choose a saved repairable model, or enter the model's form and parameters.")
         live = {"model_id": form, "params": params}
-    return optimal_overhaul_replace(live, **{k: inputs.get(k) for k in INPUTS})
+        if fit is not None and not _same_model(live, fit):
+            fit = None
+    out = optimal_overhaul_replace(live, **{k: inputs.get(k) for k in INPUTS})
+    return out if fit is None else _from_the_fit(out, fit, data_end)
 
 
 def headline(results: dict) -> str:
@@ -413,7 +455,7 @@ def headline(results: dict) -> str:
         return "Minimum cost rate: Repair on failure"
     u = f" {unit_in_text(results.get('unit'))}" if results.get("unit") else ""
     if best["overhauls"] == 0:
-        return f"Optimal replacement interval: {_fmt(best['interval'])}{u}"
+        return f"Optimal replacement interval: {_about(best['interval'])}{u}"
     n = best["overhauls"]
-    return (f"Optimal overhaul interval: {_fmt(best['interval'])}{u} · "
+    return (f"Optimal overhaul interval: {_about(best['interval'])}{u} · "
             f"Overhauls before replacement: {n}")

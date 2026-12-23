@@ -559,6 +559,92 @@ def test_readings_moving_against_the_wear_are_named():
     assert payload["against_wear"] == ["S1", "S3"]
 
 
+def _walls() -> pd.DataFrame:
+    """Four walls thinning towards 8 mm; S1's and S3's second survey reads too thick."""
+    rows = []
+    for k, (a, b, c) in enumerate([(12.0, 11.0, 10.0), (12.0, 12.3, 10.1), (11.9, 11.2, 10.4), (12.1, 12.4, 10.2)]):
+        rows += [(4, f"S{k}", a), (8, f"S{k}", b), (12, f"S{k}", c)]
+    return pd.DataFrame(rows, columns=["t", "unit", "y"]).sort_values(["t", "unit"])
+
+
+def test_the_readings_say_which_way_they_go_and_which_move_away():
+    """Laid out a survey at a time, so the first rows are all one date: the direction is from every item's
+    first and last reading, not from the rows at the top."""
+    m = {"i": "unit", "x": "t", "y": "y"}
+    out = degradation.readings_check(_walls(), m)
+    assert out["direction"] == "falls" and out["n_items"] == 4 and out["n_readings"] == 12
+    assert out["moving_away"] == [
+        {"item": "S1", "time": 8.0, "value": 12.3, "near_time": 4.0, "near_value": 12.0},
+        {"item": "S3", "time": 8.0, "value": 12.4, "near_time": 4.0, "near_value": 12.1}]
+    up = degradation.readings_check(_walls().assign(y=lambda d: 24 - d["y"]), m)
+    assert up["direction"] == "rises" and [r["item"] for r in up["moving_away"]] == ["S1", "S3"]
+    # One bad first reading is the one named, not the three good ones after it.
+    odd = pd.DataFrame({"unit": ["A"] * 4, "t": [1, 2, 3, 4], "y": [9.0, 12.0, 11.0, 8.5]})
+    assert degradation.readings_check(odd, m)["moving_away"] == [
+        {"item": "A", "time": 1.0, "value": 9.0, "near_time": 2.0, "near_value": 12.0}]
+    # Level readings tell no direction; a gauge's scatter is counted, not listed.
+    assert degradation.readings_check(odd.assign(y=5.0), m) == {
+        "direction": None, "n_items": 1, "n_readings": 4, "n_moving_away": 0, "moving_away": []}
+    rng = np.random.default_rng(1)
+    noisy = pd.DataFrame({"unit": "A", "t": np.arange(400.0), "y": rng.normal(0, 1, 400) - np.arange(400) / 200})
+    noisy = degradation.readings_check(noisy, m)
+    assert noisy["n_moving_away"] > 60 and noisy["moving_away"] == []
+
+
+def test_a_fit_can_leave_readings_out_and_the_dataset_keeps_them(session):
+    from backend.services import datasets as datasets_service
+    from backend.services import degradation as service
+    from backend.services import degradation_export
+
+    df, m = _walls(), {"i": "unit", "x": "t", "y": "y"}
+    out = [{"item": r["item"], "time": r["time"], "value": r["value"]}
+           for r in degradation.readings_check(df, m)["moving_away"]]
+    payload, _ = degradation.fit(df, m, 8.0, path="linear", leave_out=out)
+    assert payload["n_measurements"] == 10 and payload["left_out"] == out and "against_wear" not in payload
+    # As though the two rows weren't in the file.
+    rows = df[~((df["t"] == 8) & df["unit"].isin(["S1", "S3"]))]
+    same, _ = degradation.fit(rows, m, 8.0, path="linear")
+    assert payload["life_model"] == same["life_model"] and payload["units"] == same["units"]
+    # Left with one reading, an item has no path: it's named.
+    with pytest.raises(degradation.FitError, match="With only one: S1."):
+        degradation.fit(df[df["t"] < 12], m, 8.0, leave_out=out[:1])
+    with pytest.raises(degradation.FitError, match="isn't in the data: S1 at 9"):
+        degradation.fit(df, m, 8.0, path="linear", leave_out=[{"item": "S1", "time": 9, "value": 12.3}])
+
+    ds = datasets_service.create_dataset(session, "walls.csv", df.to_csv(index=False).encode(), A)
+    doc = service.save_model(session, "Walls", ds, {"mapping": m, "threshold": 8.0, "path": "linear",
+                                                    "leave_out": out}, A)
+    assert doc.results["n_measurements"] == 10 and ds.n_rows == 12
+    # Fitted again from the dataset, and in the downloaded script, without them too.
+    assert len(service._refit(session, doc).x) == 10
+    assert len(degradation_export.readings(session, doc)) == 10
+
+
+def test_the_form_asks_for_the_readings_then_saves_without_some(monkeypatch):
+    from backend.auth import get_current_user
+
+    client, app = _client(monkeypatch, mongomock.MongoClient()["reliafy_test"])
+    try:
+        app.dependency_overrides[get_current_user] = lambda: {"uid": A, "email": "a@x.com", "name": "A",
+                                                              "email_verified": True}
+        r = client.post("/api/datasets", files={"file": ("walls.csv", _walls().to_csv(index=False), "text/csv")})
+        assert r.status_code == 200, r.text
+        ask = {"dataset_id": r.json()["id"], "i": "unit", "x": "t", "y": "y"}
+        look = client.get("/api/degradation/readings", params=ask).json()
+        assert look["direction"] == "falls" and [q["item"] for q in look["moving_away"]] == ["S1", "S3"]
+        other = client.get("/api/degradation/readings", params={**ask, "direction": "rises"}).json()
+        assert other["direction"] == "rises" and other["n_moving_away"] > 2
+        assert client.get("/api/degradation/readings", params={**ask, "y": "nope"}).status_code == 422
+        assert client.get("/api/degradation/readings", params={**ask, "dataset_id": "nope"}).status_code == 422
+        form = {**ask, "name": "Walls", "threshold": "8", "path": "linear"}
+        saved = client.post("/api/degradation/models", data={**form, "leave_out": json.dumps(look["moving_away"])}).json()
+        assert [q["item"] for q in saved["results"]["left_out"]] == ["S1", "S3"]
+        assert saved["results"]["n_measurements"] == 10
+        assert client.post("/api/degradation/models", data={**form, "leave_out": "S1"}).status_code == 422
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_two_readings_an_item_fall_back_to_a_straight_line():
     """The default choice of path can't score any shape on two readings an item: it fits a straight line and says
     why, and with no scatter to work from there is a point for each item and no range."""

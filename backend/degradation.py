@@ -115,6 +115,26 @@ def build_inputs(df: pd.DataFrame, mapping: dict) -> tuple:
     )
 
 
+def without(df: pd.DataFrame, mapping: dict, left_out: list | None) -> pd.DataFrame:
+    """The readings less those left out of the fit: ``[{item, time, value}]``, each matched on all three.
+    The dataset keeps them; a model says which it was fitted without."""
+    if not left_out:
+        return df
+    x, y, i = (df[mapping[k]] if mapping.get(k) in df.columns else None for k in ("x", "y", "i"))
+    if x is None or y is None or i is None:
+        return df  # build_inputs says what's missing
+    x, y, i = pd.to_numeric(x, errors="coerce"), pd.to_numeric(y, errors="coerce"), i.astype(str)
+    keep = np.ones(len(df), dtype=bool)
+    for row in left_out:
+        hit = ((i == str(row["item"])) & np.isclose(x, float(row["time"]), rtol=1e-12, atol=0.0)
+               & np.isclose(y, float(row["value"]), rtol=1e-12, atol=0.0)).to_numpy()
+        if not hit.any():
+            raise FitError(f"The reading to leave out isn't in the data: {row['item']} at {row['time']}, "
+                           f"{row['value']}.")
+        keep &= ~hit
+    return df[keep]
+
+
 @hides_solver_names
 def fit(
     df: pd.DataFrame,
@@ -126,6 +146,7 @@ def fit(
     unit: str = "",
     measurement_unit: str = "",
     y0=None,
+    leave_out: list | None = None,
 ) -> tuple[dict, str]:
     """Fit a degradation model and build the JSON-safe results payload.
 
@@ -135,7 +156,13 @@ def fit(
     ``path`` "gamma_process" or "wiener_process" fits a wear process instead
     (:mod:`backend.wear_process`; ``y0`` a new part's wear, where every item
     starts at time 0); the distribution and population method don't apply.
+    ``leave_out`` ``[{item, time, value}]``: readings the fit is made without (``without``), listed on
+    the payload as ``left_out``.
     """
+    if leave_out:
+        payload, cache_id = fit(without(df, mapping, leave_out), mapping, threshold, path, distribution_id,
+                                population_method, unit, measurement_unit, y0)
+        return {**payload, "left_out": list(leave_out)}, cache_id
     if path not in PATH_CHOICES:
         raise FitError(f"Unknown path model '{path}'. Choose one of: {', '.join(PATH_CHOICES)}.")
     if path in PROCESS_PATHS:
@@ -185,7 +212,13 @@ def fit(
     except FitError:
         # Two or three readings an item leave no shape with anything to be scored on: a straight line,
         # the one shape two readings can give, rather than a failure of the default choice.
-        fewest = min(len(np.unique(x[i == u])) for u in np.unique(i))
+        times = {str(u): len(np.unique(x[i == u])) for u in np.unique(i)}
+        fewest = min(times.values())
+        if path == "best" and fewest < 2:
+            alone = [u for u, n in times.items() if n < 2]
+            more = f" and {len(alone) - 6} more" if len(alone) > 6 else ""
+            raise FitError(f"A path needs readings at two times or more. With only one: "
+                           f"{', '.join(alone[:6])}{more}.") from None
         if path != "best" or not 2 <= fewest <= _FEW_READINGS:
             raise
         model = run("linear")
@@ -308,6 +341,59 @@ def against_wear(model) -> list[str]:
         if np.any(step > 0) if down else np.any(step < 0):
             out.append(str(u))
     return out
+
+
+#: More readings than this moving away is the scatter of a gauge, not mistakes to pick out by hand; an
+#: item with more readings than the second is only counted.
+_LISTED_AWAY = 60
+_PICKED_FROM = 500
+
+
+def readings_check(df: pd.DataFrame, mapping: dict, direction: str | None = None) -> dict:
+    """What the fit form needs to know of the readings before a fit: ``direction``, the way they go to
+    failure ("falls" or "rises": how most items' last reading compares with their first; None when it
+    can't be told), and the ones that move away from it. ``moving_away`` are the fewest readings to take
+    out of each item for the rest to keep heading one way, each with the kept one before it (or after, for
+    an item's first): ``[{item, time, value, near_time, near_value}]``, with ``n_moving_away`` their count
+    (the list is empty above ``_LISTED_AWAY``)."""
+    x, y, i = build_inputs(df, mapping)
+    items = [(u, np.argsort(x[i == u], kind="stable")) for u in np.unique(i)]
+    ends = [np.sign(y[i == u][o][-1] - y[i == u][o][0]) for u, o in items]
+    if direction not in ("falls", "rises"):
+        falls, rises = ends.count(-1.0), ends.count(1.0)
+        direction = "falls" if falls > rises else "rises" if rises > falls else None
+    away: list[dict] = []
+    count = 0
+    for u, order in items if direction else []:
+        ux, uy = x[i == u][order], y[i == u][order]
+        level = -uy if direction == "falls" else uy  # rising to failure either way
+        if level.size > _PICKED_FROM:
+            count += int(np.sum(np.diff(level) < 0))
+            continue
+        kept = _heading_run(level)
+        for k in sorted(set(range(level.size)) - set(kept)):
+            near = max((j for j in kept if j < k), default=min(kept))
+            away.append({"item": str(u), "time": float(ux[k]), "value": float(uy[k]),
+                         "near_time": float(ux[near]), "near_value": float(uy[near])})
+            count += 1
+    return {"direction": direction, "n_items": len(items), "n_readings": int(x.size), "n_moving_away": count,
+            "moving_away": away if count <= _LISTED_AWAY else []}
+
+
+def _heading_run(level: np.ndarray) -> list[int]:
+    """The longest run of readings that never goes back (its positions), the earliest where several tie."""
+    best = np.ones(level.size, dtype=int)
+    before = np.full(level.size, -1)
+    for k in range(1, level.size):
+        reach = np.where(level[:k] <= level[k], best[:k], 0)
+        if reach.max(initial=0) > 0:
+            before[k] = int(np.argmax(reach))
+            best[k] = int(reach.max()) + 1
+    run, k = [], int(np.argmax(best))
+    while k >= 0:
+        run.append(k)
+        k = int(before[k])
+    return run[::-1]
 
 
 _DEFAULT_ALPHA = 0.10  # 90% two-stage confidence band by default

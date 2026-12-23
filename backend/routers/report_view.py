@@ -81,7 +81,7 @@ def build(session, report: dict, grantor_uid: str, with_ids: bool = False) -> di
         payload = item_payload(session, s["collection"], s["artifact_id"], grantor_uid, at=s.get("at"))
         section = {
             "collection": s["collection"],
-            "kind": reports_service.ITEM_KINDS.get(s["collection"], ""),
+            "kind": reports_service.kind_of(s["collection"], payload),
             "name": (payload or {}).get("name"),
             "note": s.get("note") or "",
             "artifact": payload,

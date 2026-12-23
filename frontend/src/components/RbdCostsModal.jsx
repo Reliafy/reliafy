@@ -49,7 +49,7 @@ export default function RbdCostsModal({ initial, unit, onClose, onSubmit, only =
   return (
     <FormModal title={target ? "Guaranteed availability" : "Diagram costs"} submitLabel={target ? "Set target" : "Set costs"} canSubmit={valid}
                missing={valid ? null : `Fix the ${target ? "figures" : "costs"} listed above to set them.`}
-               note={target ? "Then calculate again and run the simulation." : "Block costs: double-click a block."}
+               note={target ? "Then run the simulation, which counts the periods." : "Block costs: double-click a block."}
                onClose={onClose} onSubmit={submit}>
       {!target && <>
       <p className="text-muted mt-0">

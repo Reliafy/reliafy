@@ -188,7 +188,7 @@ export function formatPercent(fraction, { sig } = {}) {
 // → "95.12%"; for figures shown to a precision chosen for them (a simulation's
 // tolerance, a column lined up to the same decimals). A chance short of 1 never
 // shows as "100%", nor one above 0 as "0%": it keeps more decimals until it
-// doesn't (0.999996 at 2 → "99.9996%"). ``trim`` drops trailing zeros ("12.5%").
+// doesn't (0.999996 at 2 → "99.9996%"), and one no decimals show reads "< 0.0001%". ``trim`` drops trailing zeros ("12.5%").
 // ``signed`` writes "+" or "−" before a difference (not a chance, so kept at its decimals).
 export function formatPercentDecimals(fraction, { decimals = 1, trim = false, signed = false } = {}) {
   if (fraction == null || fraction === "") return MISSING;
@@ -198,6 +198,7 @@ export function formatPercentDecimals(fraction, { decimals = 1, trim = false, si
   let d = Math.max(0, Math.min(12, Math.floor(decimals)));
   const r = (n) => Math.round(Math.abs(p) * 10 ** n) / 10 ** n;
   if (!signed && v > 0 && v < 1) while (d < 12 && (r(d) >= 100 || r(d) <= 0)) d += 1;
+  if (!signed && v > 0 && r(d) <= 0) return "< 0.0001%"; // too small for any number of decimals (2e-32)
   const text = formatDecimals(Math.abs(p), { min: trim ? 0 : d, max: d });
   const sign = text.replace(/[0.,]/g, "") === "" ? "" : p < 0 ? (signed ? "−" : "-") : signed && p > 0 ? "+" : "";
   return `${sign}${text}%`;

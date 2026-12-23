@@ -28,8 +28,10 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     await expect(dialog.getByLabel(/Discount rate/)).toHaveCount(0);
     await dialog.getByLabel("Target availability").fill("92");
     await dialog.getByLabel("Contract period").fill("720");
+    // The target changes only the count of the periods: the availability stays, and one press simulates.
     await dialog.getByRole("button", { name: "Set target" }).click();
-    await page.getByRole("button", { name: /^Calculate/ }).first().click();
+    await expect(answer).toContainText("93.75%");
+    await expect(page.getByText("The diagram has changed since these results")).toHaveCount(0);
     await expect(answer).toContainText("The average can meet a target while single periods miss it.", { timeout: 30_000 });
     await answer.getByRole("button", { name: /^Run simulation/ }).click();
     await expect(answer).toContainText("Chance a month falls below 92%", { timeout: 60_000 });

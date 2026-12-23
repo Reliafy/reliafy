@@ -55,7 +55,7 @@ Press **Calculate**.
 
 The result is four figures for the cheapest plan searched: **Overhaul every**
 (the interval X), **Replace after** (the number of overhauls N, with the
-replacement interval), the **Cost rate** per unit of time and the **Repairs per
+replacement interval), the **Cost rate** per unit of time (a long-run average, not discounted) and the **Repairs per
 replacement cycle**. For a gearbox modelled as a power law with alpha 500 and
 beta 2.2 flight hours, a repair at 2,000, an overhaul at 15,000 that takes off
 60% of its age, and a replacement at 60,000: **Overhaul every 805 flight hours**
@@ -63,6 +63,10 @@ and **Replace after 19 overhauls**. **Overhaul every: None** means the cheapest
 plan has no overhauls (replace only). When the failures don't get more frequent
 with age, the result is **Minimum cost rate: Run to failure**, with its cost
 rate.
+
+On a saved model fitted to data, a **Repaired only** answer also gives the
+interval's 90% two-sided range from the fit, and any plan says when its replacement
+is past the longest record in the data. A saved analysis keeps both.
 
 The chart shows the cost rate against the overhaul interval for no overhauls
 (replace only) and for a few numbers of overhauls, with the best plan marked.
@@ -86,7 +90,7 @@ overhauls searched points the same way: search more and compare.
 
 **Repaired only** gives **Replace every** instead. For a pump modelled as a
 power law with alpha 1,000 and beta 2 hours, a repair at 100 and a replacement at
-1,000: **Replace every 3,162 hours**, at a cost rate of 0.6325 an hour with about
+1,000: **Replace every 3,160 hours**, at a cost rate of 0.6325 an hour with about
 10 repairs on the way. Replaced at 5,000 hours it costs 11% more.
 
 **The best X for each number of overhauls** lists every N with its own best

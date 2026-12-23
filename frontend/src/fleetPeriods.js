@@ -91,7 +91,7 @@ function spanTick(label) {
   return { tick: y1 === y2 ? `${from}–${to}<br>${y1}` : `${from} ${y1} –<br>${to} ${y2}` };
 }
 
-// A whole year of the horizon by its short name, for a narrow table: { name: "2027–28", months: "Jul to Jun" };
+// A whole year of the horizon by its short name: { name: "2027–28", months: "Jul to Jun" };
 // null for one that isn't twelve whole months from the 1st.
 export function shortYear(range) {
   const t = spanTick(range || "");

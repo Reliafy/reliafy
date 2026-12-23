@@ -9,7 +9,7 @@ import { wearBlockRows } from "../paramLabels.js";
 import { ModelTabs } from "./model/ModelFrame.jsx";
 import { PlotCard, PlotPanel, ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
 import Panel from "./Panel.jsx";
-import { processBLife, processLabel, thresholdText } from "../degradationFrame.js";
+import { leftOutWords, processBLife, processLabel, thresholdText } from "../degradationFrame.js";
 
 // A wear process saved on the Degradation page (gamma: wear only grows; Wiener: it can dip), in
 // the model frame's tabs:
@@ -151,6 +151,7 @@ function DataTab({ r, datasetId }) {
   const rows = [
     ["Items", formatCount(r.n_units)],
     ["Readings", formatCount(r.n_measurements)],
+    ...(r.left_out?.length ? [["Readings left out", `${formatCount(r.left_out.length)}: ${leftOutWords(r)}`]] : []),
     ["Steps between readings", formatCount(r.n_increments)],
     ["Limit", thresholdText(r)],
     ["A new part’s reading", r.y0_given ? `${formatNumber(r.y0)}${r.measurement_unit ? ` ${r.measurement_unit}` : ""}, at time 0`

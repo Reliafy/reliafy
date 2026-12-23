@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import TrackedItemsPanel, { rulText } from "../components/TrackedItemsPanel.jsx";
+import TrackedItemsPanel, { LIFE_LEFT, rulText } from "../components/TrackedItemsPanel.jsx";
 import { unitInText } from "../components/unitText.js";
 import RulChart from "../components/RulChart.jsx";
 import Select from "../components/Select.jsx";
@@ -197,6 +197,7 @@ export default function StrategyTracking() {
         <TrackedItemsPanel
           model={panelModel}
           fleetId={fleet.id}
+          name={fleet.name}
           items={items}
           selectedId={selectedId}
           onSelect={setSelectedId}
@@ -237,7 +238,7 @@ export default function StrategyTracking() {
             </ResultSummary>
           ) : (
             activePred && activePred.method !== "error" && (
-              <ResultSummary stats={[{ label: "Remaining life", value: rulText(activePred, unit) }]} />
+              <ResultSummary stats={[{ label: LIFE_LEFT, value: rulText(activePred, unit) }]} />
             )
           )}
 

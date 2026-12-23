@@ -19,7 +19,7 @@ async function model(request, name, times) {
 test("the items soonest at the threshold, with a lower bound, then all of them tracked in one press", async ({ page, request, problems }) => {
   const m = await model(request, `Walls ${Date.now()}`, [4, 8, 12]);
   await open(page, `/models/degradation/${m.id}`);
-  const first = page.getByLabel("First to reach the threshold");
+  const first = page.getByLabel("First of these items to reach the threshold");
   await expect(first.getByText("SP-01")).toBeVisible();
   await expect(first.getByText(/^≥ .* years · 90% one-sided$/).first()).toBeVisible();
   await page.getByRole("button", { name: "All 6 items ›" }).click();
@@ -47,6 +47,29 @@ test("the items soonest at the threshold, with a lower bound, then all of them t
   await expect(boxes).toHaveCount(4);
   await expect(boxes.nth(3)).toHaveValue("10.62");
   await expectHealthy(page, problems, { label: "tracked from the model" });
+});
+
+test("a survey at a time: the form sees the readings fall, and one that reads too thick is left out of the fit", async ({ page, request, problems }) => {
+  // The first rows are all the first survey's: no item's direction shows in them. SP-02 reads thicker at 8 years.
+  const rows = [4, 8, 12].flatMap((t) => RATES.map((b, k) =>
+    `SP-0${k + 1},${t},${k === 1 && t === 8 ? 12.31 : (12.6 - b * t + 0.03 * Math.sin(5 * k + t)).toFixed(3)}`));
+  const res = await request.post("/api/datasets", { multipart: {
+    reading: JSON.stringify({ i: "spool", x: "age_years", m: "thickness_mm", unit: "Years", m_unit: "mm" }),
+    file: { name: `Surveys ${Date.now()}.csv`, mimeType: "text/csv", buffer: Buffer.from(`spool,age_years,thickness_mm\n${rows.join("\n")}`) } } });
+  expect(res.ok(), await res.text()).toBeTruthy();
+  const ds = await res.json();
+  await open(page, `/models/degradation/new?dataset=${ds.id}`);
+  await expect(page.getByRole("radio", { name: "falls to" })).toBeChecked();
+  const check = page.getByRole("group", { name: "Readings to leave out of this fit" });
+  await expect(check).toContainText("1 of 18 readings moves away from the threshold.");
+  await check.getByRole("checkbox", { name: /^SP-02 at 8 years: 12.31 mm, against/ }).check();
+  await expect(check).toContainText("1 left out of this fit.");
+  await page.getByLabel("Failure threshold").fill("8");
+  await page.getByRole("button", { name: "Fit and save" }).click();
+  await expect(page.getByText(/6 items, 17 readings, 1 left out/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("SP-02 at 8 years (12.31 mm)")).toBeVisible();
+  expect((await (await request.get(`/api/datasets/${ds.id}`)).json()).n_rows).toBe(18);
+  await expectHealthy(page, problems, { label: "a reading left out" });
 });
 
 test("two readings an item: a straight line, a point for each and no range, at 400 px", async ({ page, request, problems }) => {

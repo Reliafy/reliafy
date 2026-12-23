@@ -36,9 +36,9 @@ The answer comes first:
 Two tiles sit under it:
 
 - **Likely range (90% two-sided)** — **34–46**. In nine years out of ten the count falls
-  in this range; in one year in twenty it's above 46. The range comes from
-  simulating the fleet many times, so it includes the chance in *which* items
-  fail and when. For a model fitted to data it also allows for the fit's own
+  in this range; in one year in twenty it's above 46. The range puts together
+  each item's own chances of failing once, twice or not at all, so it includes
+  the chance in *which* items fail and when. For a model fitted to data it also allows for the fit's own
   uncertainty: its parameters are drawn from their covariance, so a fit from
   few failures gives a wider range. A model typed in as parameters has no
   covariance, and its range is chance alone.
@@ -48,6 +48,7 @@ The chart shows the expected failures in each month. Month 1 is high (about
 6.5) because the oldest bearings, at 5,200 and 4,100 hours, are already past the
 bearings' characteristic life of 1,440 hours and due to fail almost at once;
 after that the fleet settles to about 3 a month as replacements cycle through.
+Past 36 months the chart is drawn by year, so the bars can be read.
 Open **Month by month** under the chart for the same figures as a table: each
 month's dates, its expected failures, its likely range and the running total. A
 shared link shows the table too.
@@ -58,8 +59,9 @@ failing at least once, and the expected failures of the item and its
 replacements over its use in the horizon, with planned replacement and a later
 start too. With more distinct ages than can be worked out one by one, they're
 simulated, and a line under the table says so with the number of runs; an item's
-expected failures are never shown below its **P(failure)**. Where the items are exact, the fleet's total, its months and
-their cost add up to them; the likely ranges come from the simulation. Truck 01, the oldest, expects 5.24 failures; Truck 08, at 350
+expected failures are never shown below its **P(failure)**. Where the items are exact, so are the fleet's total and its
+years, with their likely ranges and cost, and a year reads the same on its own as inside a longer forecast. Over many
+months, each month's share of its year and its range are simulated. Truck 01, the oldest, expects 5.24 failures; Truck 08, at 350
 hours, 4.56. With 500 hours a month and a 1,440-hour characteristic life every
 item is nearly certain to fail at least once, and the page says so instead of
 showing a column of 100%s.
@@ -193,11 +195,11 @@ date, horizon and period, how failures were counted, and when it was exported.
    interval follow, so the forecast covers the same time at the same use.
    **Starts** is the day the horizon begins: today unless you pick a later
    day. For a calendar-year budget, set it to 1 January and the horizon to 12
-   months. The items keep running, failing and being replaced from today until
+   months; for a financial year, to its first day (1 July 2027, say, or 1 April). The items keep running, failing and being replaced from today until
    then; only failures from the start day are counted, and the answer says
    "Expected failures, 12 months from 1 Jan 2027". The chart's months, the
-   strategy card's years ("Jan 2027 – Dec 2027") and its first-quarter parts are
-   named by their dates from the start. The spares answer (**Hold**) is the stock
+   strategy card's years ("2027", or "2027–28" for a financial year from July) and
+   its first-quarter parts are named by their dates from the start. The spares answer (**Hold**) is the stock
    to hold now, counted from today, and says so when the start is later.
    Once a saved **Starts** day has passed, the forecast starts today and says
    so. The items' current use is taken as at that day (or the day it was last
@@ -261,7 +263,12 @@ Under **Change settings › Maintenance strategy**, choose how the fleet is run:
 - **Run to failure** — each item is replaced when it fails (the forecast above).
 - **Replace at an age** — each item is also replaced when it reaches the age you
   give, in the model's unit, failed or not. Items already past that age are
-  replaced in the first period: the catch-up.
+  replaced in the first period: the catch-up. The strategy starts with the
+  forecast. If it starts later than today, items run to failure until then, and
+  those still running and past the age when it starts are replaced in its first
+  period. One that fails before the start is replaced before the forecast, so
+  the planned replacements can come to a little less than the number of items
+  past the age.
 
 Add the **Cost of a failure** (and, for planned replacement, the **Cost of a
 planned replacement**) and press **Save & forecast**. A card under the answer

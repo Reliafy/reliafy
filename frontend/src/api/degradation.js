@@ -7,7 +7,14 @@ export function getDegradationOptions() {
   return request("/api/degradation/options");
 }
 
-function degradationForm(file, { datasetId, mapping, threshold, path, distribution, populationMethod, unit, measurementUnit, name, y0 } = {}) {
+// A dataset's readings before a fit: { direction: "falls" | "rises" | null, n_readings, n_moving_away,
+// moving_away: [{ item, time, value, near_time, near_value }] } for the columns { i, x, y }.
+export function getDegradationReadings(datasetId, { i, x, y }, direction = null) {
+  const q = new URLSearchParams({ dataset_id: datasetId, i, x, y, ...(direction ? { direction } : {}) });
+  return request(`/api/degradation/readings?${q}`);
+}
+
+function degradationForm(file, { datasetId, mapping, threshold, path, distribution, populationMethod, unit, measurementUnit, name, y0, leaveOut } = {}) {
   const form = new FormData();
   if (name) form.append("name", name);
   if (datasetId) form.append("dataset_id", datasetId);
@@ -23,6 +30,8 @@ function degradationForm(file, { datasetId, mapping, threshold, path, distributi
   if (measurementUnit) form.append("measurement_unit", measurementUnit);
   // A wear process's new part's reading (every item starts there at time 0).
   if (y0 !== undefined && y0 !== null && y0 !== "") form.append("y0", y0);
+  // Readings to fit without: [{ item, time, value }].
+  if (leaveOut?.length) form.append("leave_out", JSON.stringify(leaveOut));
   return form;
 }
 
