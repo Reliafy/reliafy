@@ -311,7 +311,10 @@ export default function useTreeRcm({ on, prefetch = false, onTreeChanged, askTex
           ...(hidden !== undefined ? { hidden } : {}), consequence: consequence || null, decision,
         });
         const gone = noted || decision === undefined ? [] : evidenceGone(r.ref.decision, decision);
-        return gone.length ? { ...out, notes: (await updateFailureMode(r.ref.id, { notes: notesWith(r.ref.notes, goneLines(gone)) })).notes } : out;
+        if (!gone.length) return out;
+        const notes = notesWith(out.notes ?? r.ref.notes, goneLines(gone));
+        await updateFailureMode(r.ref.id, { notes }); // its answer has no notes: what adds to them next needs these
+        return { ...out, notes };
       };
       return after(save());
     },

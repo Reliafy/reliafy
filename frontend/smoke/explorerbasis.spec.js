@@ -148,6 +148,26 @@ test("a changed decision names the evidence it no longer rests on; a calculation
   await shot(page, "evidence-gone-said-1440");
   expect(await notes()).toMatch(new RegExp(`^Evidence until \\d{1,2} \\w{3} \\d{4} \\(run to failure\\): “Seal life ${tag}”, a life model\\.$`));
 
+  // The same change with the interval worked out in the form: what was in the notes stays, then the model, then
+  // the working. (An answer with no notes in it once put the working over all of them.)
+  const again = await postOk(request, `${M}/positions/${pump.id}/failure-modes`, { text: `Bearing hums ${tag}` });
+  const put = await request.put(`${M}/failure-modes/${again.id}/decision`, { data: { hidden: false, consequence: "operational",
+    decision: { outcome: "rtf", rtf_basis: "random", evidence: { type: "model", id: model.id } } } });
+  expect(put.ok()).toBeTruthy();
+  expect((await request.patch(`${M}/failure-modes/${again.id}`, { data: { notes: "Agreed with the crew." } })).ok()).toBeTruthy();
+  await open(page, `${at}${again.id}`);
+  await panel.getByRole("radio", { name: /^Task\(s\) worth doing/ }).click();
+  await panel.getByRole("radio", { name: "On condition" }).click();
+  await panel.getByRole("textbox", { name: "Task", exact: true }).fill(`Listen to it ${tag}`);
+  await panel.getByRole("button", { name: "Calculate…" }).click();
+  await panel.getByRole("spinbutton", { name: "P-F interval" }).fill("8");
+  await panel.getByRole("button", { name: "Calculate", exact: true }).click();
+  await panel.getByRole("button", { name: "Use 4 days" }).click();
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText(`“Seal life ${tag}” is no longer its evidence: named in the notes.`).first()).toBeVisible();
+  const kept = async () => (await (await request.get(`${M}/failure-modes/${again.id}/interval-inputs`)).json()).notes;
+  await expect.poll(kept).toMatch(new RegExp(`^Agreed with the crew\\.\n\nEvidence until .* \\(run to failure\\): “Seal life ${tag}”, a life model\\.\n\nInterval from the P-F calculator`));
+
   // A comparison linked to the check, then the calculator's own answer used: it says what it replaces.
   const analysis = await postOk(request, "/api/strategy/analyses", { name: `Seal comparison ${tag}`, kind: "on_condition_interval", inputs: { pf_interval: 40, pf_unit: "days" } });
   const now = (await (await request.get(`${M}/positions/${pump.id}`)).json()).tasks[0];
