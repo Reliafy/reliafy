@@ -127,7 +127,7 @@ export const RENAMABLE = new Set([
 
 // Reports' address for one report (#30): ``?open=<id>`` shows it as readers
 // see it; ``&edit=1`` opens its editor; ``?new=1`` starts a new one, with
-// ``&add=<collection>:<id>`` (an item's Share › Add to a report…) in it.
+// ``&add=<collection>:<id>`` (an item's Share › Send it with a note, in a report…) in it.
 export function reportHref({ open = "", edit = false, add = null } = {}) {
   const q = new URLSearchParams();
   if (open) {

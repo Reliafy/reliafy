@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { looksLikeCounts, looksLikeGaps, summedGapsCsv, withSummedGaps } from "./recurrentMapping.js";
+import { fromFirstFailure, looksLikeCounts, looksLikeGaps, madeGaps, summedGapsCsv, withSummedGaps } from "./recurrentMapping.js";
 
 // SWR-J04: 30 gaps between failures were read as failure times ("0 faults left").
 test("a gaps column that falls within a system is spotted", () => {
@@ -18,6 +18,17 @@ test("a gaps column that falls within a system is spotted", () => {
   const fleet = [["A", 10], ["A", 20], ["B", 5], ["B", 9]];
   assert.equal(looksLikeGaps("tbf", "unit", ["unit", "tbf"], fleet), false);
   assert.equal(looksLikeGaps("tbf", "unit", ["unit", "tbf"], [...fleet, ["B", 2]]), true);
+});
+
+test("a column the app made from dates is known to hold gaps; one only named like them is asked about", () => {
+  assert.equal(madeGaps("Days since the failure before"), true);
+  assert.equal(madeGaps("Hours since the failure before (2)"), true);
+  assert.equal(madeGaps("Days since the failure before summed"), false);
+  assert.equal(madeGaps("tbf"), false);
+  // Added up, they count from the first failure, whose own row was left out.
+  assert.equal(fromFirstFailure("Days since the failure before summed"), true);
+  assert.equal(fromFirstFailure("Days since the failure before (2) summed 2"), true);
+  assert.equal(fromFirstFailure("tbf summed"), false);
 });
 
 test("the gaps are summed within each system, in row order, into a new column", () => {

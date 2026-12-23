@@ -87,4 +87,12 @@ test("a teammate's new item says who made it, or who saved it last", () => {
   assert.equal(detail({}), null);
   assert.equal(detail({ by: "Tom", saved_again: false }), "by Tom");
   assert.equal(detail({ by: "Tom", saved_again: true }), "last saved by Tom");
+  // Edited since it was made: when, as this row is its only one.
+  const at = new Date(Date.now() - 5 * 60000).toISOString();
+  assert.equal(detail({ by: "Tom", saved_again: true, saved_at: at }), "last saved 5 min ago by Tom");
+  assert.equal(detail({ by_you: true, saved_again: true, saved_at: at }), "last saved 5 min ago");
+  assert.equal(detail({ by_you: true, saved_again: false }), null);
+  const page = (extra) => changeRows({ ...DATA, new: [{ ...n, ...extra }] }, { you: true }).find((r) => r.kind === "New RBD").detail;
+  assert.equal(page({ by_you: true, saved_again: true, saved_at: at }), "last saved 5 min ago by you");
+  assert.equal(page({ by_you: true, saved_again: true }), "by you");
 });

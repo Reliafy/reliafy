@@ -32,7 +32,7 @@ import QuantityInput from "../../../components/ui/QuantityInput.jsx";
 import Callout from "../../../components/ui/Callout.jsx";
 import { ProLink } from "../../../components/ui/ProPrompt.jsx";
 import { savedOn } from "./availabilityText.js";
-import ReportTime from "./ReportTime.jsx";
+import ReportTime, { useReportTime } from "./ReportTime.jsx";
 import { sameAtAnyTime } from "../../../oneShot.js";
 import { AvailabilityUpgrade } from "./SimulationActions.jsx";
 import { AvailabilityView } from "./AvailabilityView.jsx";
@@ -53,7 +53,7 @@ const VIEWS = [
 export default function RbdCalculator({
   graph, validation, stale: checkStale, onValidate = null, rbdId = null, name = null, onBuild, onProduction = null,
   onNodeData = null, onConditions = null, onCurrentState = null, onTime = null, savedTime = null, onOpenBlock = null,
-  onFixVote = null, onCosts = null, onTargets = null,
+  onFixVote = null, onCosts = null, onTargets = null, kept = null,
 }) {
   const [calculated, setResult] = useState(null);
   // The diagram the shown result is for. A result is never shown as current
@@ -143,6 +143,8 @@ export default function RbdCalculator({
   // failure). A non-repairable diagram has the reliability only. Each view keeps its own result.
   const [view, setView] = useState("availability");
   const relView = !graph.repairable || view === "reliability";
+  const timed = !graph.repairable && !sameAtAnyTime(graph.nodes);
+  const [reportTime, setReportTime] = useReportTime(timed ? rbdId : null, result);
   const viewRef = useRef(view);
   viewRef.current = view;
   const stash = useRef({});
@@ -471,11 +473,13 @@ export default function RbdCalculator({
     );
   }
 
+  // When Calculate can't be pressed, Enter in one of its boxes does nothing either.
+  const calcOff = blocked || !!countedOnly || checking || phase === "calculating";
   // The action comes after the settings it uses: settings, then Calculate,
   // then the answer.
   const action = (
     <CalculateAction
-      result={result} stale={stale} dirty={dirty} blocked={blocked} countedOnly={countedOnly}
+      result={result} stale={stale} dirty={dirty} blocked={blocked} countedOnly={countedOnly} off={calcOff}
       checking={checking} phase={phase} busy={busy} job={job}
       onCalculate={() => calculate(false)} onCancel={cancelSimulation}
     />
@@ -575,7 +579,11 @@ export default function RbdCalculator({
           asOf={asOf}
           onAsOf={setAsOf}
           action={action}
+          onEnter={calcOff ? null : () => calculate(false)}
         />
+      )}
+      {timed && (
+        <ReportTime before rbdId={rbdId} unit={graph.unit} result={stale ? null : result} kept={reportTime} onKept={setReportTime} />
       )}
 
       {relView && asOf && (
@@ -744,6 +752,7 @@ export default function RbdCalculator({
           tMax={tSent}
           conditionalAge={result.conditional_age || 0}
           name={name}
+          kept={kept}
           bandAsked={result.band ? true : runBand ? runBand.asked : false}
           bandReason={runBand?.reason ?? null}
           covUsed={covUsed}
@@ -757,14 +766,14 @@ export default function RbdCalculator({
           onTargets={onTargets}
         />
       )}
-      {result && !stale && result.kind !== "repairable" && !graph.repairable && rbdId && !result.any_time && (
-        <ReportTime rbdId={rbdId} unit={graph.unit} result={result} />
+      {result && !stale && result.kind !== "repairable" && timed && (
+        <ReportTime rbdId={rbdId} unit={graph.unit} result={result} kept={reportTime} onKept={setReportTime} />
       )}
       {result && !stale && result.kind !== "repairable" && !graph.repairable && (
         <RbdProduction graph={graph} t={evalT === "" ? null : Number(evalT)} onProduction={onProduction} />
       )}
       {result && !stale && result.kind !== "repairable" && result.kind !== "network" && !graph.repairable && (
-        <RbdCompareDesigns graph={graph} rbdId={rbdId} anyTime={!!result.any_time} t={evalT === "" ? null : Number(evalT)}
+        <RbdCompareDesigns graph={graph} rbdId={rbdId} kept={kept} anyTime={!!result.any_time} t={evalT === "" ? null : Number(evalT)}
                            covariates={covNodes.length ? covPayload() : null}
                            covariatesText={covNodes.length
                              ? covariatesInUse(covNodes, covValues).text.replace(/^Covariates used: /, "") : null} />

@@ -34,6 +34,7 @@ import { WorkspaceProvider } from "./WorkspaceProvider.jsx";
 import { LOCAL_AUTH, SELF_HOSTED } from "./firebase.js";
 import { installTelemetry, trackEvent } from "./telemetry.js";
 import { publicLibraryId, showsPublicLibrary } from "./libraries.js";
+import { signInPath } from "./signIn.js";
 import Loading from "./components/ui/Loading.jsx";
 
 // The authenticated app (and its heavyweight dependencies — Plotly, the RBD
@@ -51,11 +52,12 @@ const OAuthConsent = lazy(() => import("./views/OAuthConsent.jsx"));
 const PublicLibraryPage = lazy(() => import("./views/PublicLibraryPage.jsx"));
 
 // Gate the app shell behind authentication: while auth initialises show a
-// spinner; if signed out, redirect to /login.
+// spinner; if signed out, redirect to /login, which comes back to this page.
 function RequireAuth({ children }) {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (loading) return <div className="auth-loading"><Loading inline /></div>;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to={signInPath(location)} replace />;
   // Local accounts: a temporary password is changed before anything else.
   if (user.mustChangePassword) return <Navigate to="/login" replace />;
   return children;

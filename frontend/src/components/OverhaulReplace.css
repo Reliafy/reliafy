@@ -5,6 +5,8 @@
 .overhaul-replace .or-model-fixed { margin: 0; }
 .overhaul-replace .or-downtime { margin: 0; }
 .or-scroll > .table { min-width: 520px; }
+.or-fit > .table { min-width: 0; }
+.or-fit > .table thead th { white-space: normal; }
 .or-scroll tr.or-best > * { font-weight: 600; background: var(--accent-wash); }
 /* On a repairable model's Plan ahead tab: the tab fits the screen, so the tool scrolls inside it. */
 .rec-plan-scroll { overflow: auto; padding: var(--space-4); }

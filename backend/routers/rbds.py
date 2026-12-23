@@ -12,6 +12,7 @@ from fastapi import APIRouter, Body, Depends, File, Form, Query, UploadFile
 from fastapi.responses import JSONResponse, Response
 
 from backend.auth import get_current_user
+from backend.config import SAMPLE_OWNER
 from backend.db import get_session
 from backend.services import billing as billing_service
 from backend.routers import excel as excel_router
@@ -19,6 +20,7 @@ from backend.services import import_guard
 from backend.services import rbd_import
 from backend.services import rbd_standby
 from backend.services import rbds as rbds_service
+from backend.services import reports as reports_service
 from backend.services import samples as samples_service
 from backend.services import access as access_service
 from backend.services import shares as shares_service
@@ -221,19 +223,30 @@ def rbd_import_template(user: dict = Depends(get_current_user)) -> Response:
 
 
 def import_links(session, ctx: AccessCtx):
-    """``(saved_model, saved_rbd)``: id -> the saved model / diagram the
-    importing user can open, else None (see
-    :func:`backend.services.rbd_import.link_references`)."""
+    """``(saved_model, saved_rbd, named)``: id -> the saved model / diagram in the
+    active workspace (or a sample), else None, and a name -> the ids of the
+    workspace's models called that (see
+    :func:`backend.services.rbd_import.link_references`).
+
+    This workspace's only, whatever else the person can open: a diagram brought
+    from one team into another kept its links to the first one's models, which
+    nobody in the second could see and the block's own list didn't show."""
     from backend.services import models as models_service
 
+    owners = [ctx.write_owner, SAMPLE_OWNER]
+
     def saved_model(model_id: str):
-        return models_service.get_model(session, model_id, ctx.read_owners)
+        return models_service.get_model(session, model_id, owners)
 
     def saved_rbd(rbd_id: str):
-        rbd = rbds_service.get_rbd(session, rbd_id, ctx.read_owners)
+        rbd = rbds_service.get_rbd(session, rbd_id, owners)
         return rbd if rbd is not None and rbd.id not in ctx.hidden else None
 
-    return saved_model, saved_rbd
+    def named(name: str) -> list[str]:
+        found = session.models.find({"name": name, "owner_id": ctx.write_owner}, {"_id": 1})
+        return [d["_id"] for d in found.sort("created_at", -1).limit(20)]
+
+    return saved_model, saved_rbd, named
 
 
 @router.post("/rbds/import")
@@ -261,12 +274,12 @@ def import_rbd_file(
             kwargs["excel_mapping"] = json.loads(mapping)
         except ValueError:
             return JSONResponse(status_code=422, content={"detail": "The column mapping isn't valid JSON."})
-    saved_model, saved_rbd = import_links(session, ctx)
+    saved_model, saved_rbd, named = import_links(session, ctx)
 
     def parse():
         found = rbd_import.import_file(data, file.filename or "", **kwargs)
         # RePyability JSON from Reliafy: links back to what this user can open.
-        rbd_import.link_references(found, saved_model, saved_rbd)
+        rbd_import.link_references(found, saved_model, saved_rbd, named)
         return found
 
     try:
@@ -377,11 +390,14 @@ def _remember_calc(session, ctx: AccessCtx, rbd_id: str, graph: dict, evaluate_a
                    only_if_none: bool = False) -> None:
     """A non-repairable diagram calculated (or saved) as saved, by someone who may edit it: keep the
     time and band, so its shared page and report sections show it at that time, and who kept it.
-    ``only_if_none`` (a Calculate): only when none is kept yet, so a later Calculate never moves what a
-    shared report shows without a save or "Use for shared pages and reports"."""
+    ``only_if_none`` (a Calculate): only when none is kept yet. A diagram that has a public link, or is in a
+    report, keeps the time it has (none included) either way: what somebody was sent changes only when
+    "Show … on shared pages" is pressed (:func:`set_rbd_calc`)."""
     try:
         doc = session.rbds.find_one({"_id": rbd_id})
         if doc is None or not access_service.can_write(ctx, doc.get("owner_id")) or not matches_saved(doc, graph):
+            return
+        if any(reports_service.shown_on(session, "rbds", doc).values()):
             return
         rbds_service.remember_calc(session, doc, evaluate_at, band, by=access_service.editor_of(ctx).get("name"),
                                    only_if_none=only_if_none)
@@ -401,14 +417,15 @@ def _shared_graph(session, ctx: AccessCtx, rbd: Rbd) -> tuple[dict, dict]:
 @router.get("/rbds/{rbd_id}/calc")
 def get_rbd_calc(rbd_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
     """The time (and band) the diagram's shared pages and report sections show it at, and who kept
-    it: ``{"evaluate_at", "band", "set_by", "set_at"}`` (None each when not kept). An availability
-    diagram has no time to keep: ``availability`` says whether its page has figures to show ("kept",
-    "changed" since they were calculated, or "none")."""
+    it: ``{"evaluate_at", "band", "set_by", "set_at"}`` (None each when not kept), and ``shared``,
+    how many public links and reports show it at that time. An availability diagram has no time to
+    keep: ``availability`` says whether its page has figures to show ("kept", "changed" since they
+    were calculated, or "none")."""
     rbd, _ = access_service.fetch_readable(session, "rbds", Rbd, rbd_id, ctx)
     if rbd is None or rbd.id in ctx.hidden:
         return JSONResponse(status_code=404, content={"detail": "RBD not found."})
     doc = session.rbds.find_one({"_id": rbd_id})
-    kept = rbds_service.saved_calc(doc)
+    kept = {**rbds_service.saved_calc(doc), "shared": reports_service.shown_on(session, "rbds", doc)}
     if (rbd.graph or {}).get("repairable"):
         graph, models = _shared_graph(session, ctx, rbd)
         kept = {**kept, "availability": rbds_service.availability_kept(doc, graph, models)}
@@ -431,7 +448,7 @@ def set_rbd_calc(
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
     """Use a time (and band) for the saved diagram's shared pages and report sections (non-repairable):
-    the Calculator's "Use for shared pages and reports". Kept with who set it and when."""
+    the Calculator's "Show … on shared pages". Kept with who set it and when."""
     rbd, _ = access_service.fetch_readable(session, "rbds", Rbd, rbd_id, ctx)
     if rbd is None or rbd.id in ctx.hidden:
         return JSONResponse(status_code=404, content={"detail": "RBD not found."})
@@ -447,7 +464,8 @@ def set_rbd_calc(
                                                                 "diagram's unit."})
     doc = session.rbds.find_one({"_id": rbd_id})
     rbds_service.remember_calc(session, doc, evaluate_at, _saved_band(band), by=access_service.editor_of(ctx).get("name"))
-    return JSONResponse(content=rbds_service.saved_calc(session.rbds.find_one({"_id": rbd_id}, {"calc": 1})))
+    return JSONResponse(content={**rbds_service.saved_calc(session.rbds.find_one({"_id": rbd_id}, {"calc": 1})),
+                                 "shared": reports_service.shown_on(session, "rbds", doc)})
 
 
 def _saved_band(band) -> dict | None:

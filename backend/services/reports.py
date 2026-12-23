@@ -35,6 +35,7 @@ from datetime import datetime, timezone
 
 from backend.config import SAMPLE_OWNER
 from backend.services import access
+from backend.services import public_links
 from backend.services import rbd_one_shot
 from backend.services import samples as samples_service
 from backend.clock import utc_now as _now
@@ -194,6 +195,16 @@ def delete(db, owner: str, report_id: str) -> bool:
 
 def list_reports(db, owner: str) -> list[dict]:
     return list(db[COLLECTION].find({"owner_id": owner}).sort("updated_at", -1))
+
+
+def shown_on(db, collection: str, doc: dict) -> dict:
+    """Where an item can be read by somebody it was sent to: ``{"links"}``, its own live public links, and
+    ``{"reports"}``, the reports holding it (a diagram's section with a time of its own left out: it doesn't
+    follow the diagram's)."""
+    owner, item = doc["owner_id"], doc["_id"]
+    held = [r for r in list_reports(db, owner) if any(
+        s["collection"] == collection and s["artifact_id"] == item and not s.get("at") for s in r.get("sections") or [])]
+    return {"links": len(public_links.list_links(db, owner, collection, item)), "reports": len(held)}
 
 
 def _names(db, sections: list[dict]) -> dict:

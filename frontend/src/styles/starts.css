@@ -75,6 +75,17 @@
   font-weight: 600;
 }
 
+/* The other ways in: a name and what you'd bring to it, as many to a row as fit. */
+.first-run-others {
+  list-style: none;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-2) var(--space-6);
+}
+.first-run-others li { font-size: var(--fs-14); line-height: var(--lh-14); }
+
 .first-run-more {
   margin: var(--space-4) 0 0;
 }

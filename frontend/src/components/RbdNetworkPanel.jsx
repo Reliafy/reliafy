@@ -4,6 +4,7 @@ import EmptyState from "./ui/EmptyState.jsx";
 import { rbdNetwork } from "../api.js";
 import { askNetwork, askedPoints, networkGap, networkPoints, pointChoices, terminalOptions, terminals } from "../rbdMission.js";
 import NetworkAnswer from "./NetworkAnswer.jsx";
+import { NetworkTimeNote } from "../features/rbd/calculator/ReportTime.jsx";
 import { graphSignature } from "./RbdValidation.jsx";
 import { formatNumber } from "../format.js";
 import { keepTab, tabSettings } from "../tabSettings.js";
@@ -28,7 +29,7 @@ const ASK = [
   { value: "some", label: "Some points" },
 ];
 
-export default function RbdNetworkPanel({ graph, active, name, kept = null, onKeep, onNetworkChange, onBuild }) {
+export default function RbdNetworkPanel({ graph, active, name, rbdId = null, kept = null, onKeep, onNetworkChange, onBuild }) {
   usePageGuide("network-reliability"); // the top bar's "?" opens the guide about networks
   const { source, target } = terminals(graph);
   const options = useMemo(() => terminalOptions(graph.nodes, graph.edges), [graph.nodes, graph.edges]);
@@ -130,6 +131,7 @@ export default function RbdNetworkPanel({ graph, active, name, kept = null, onKe
   return (
     <div className="rbd-calc rbd-network" aria-busy={loading}>
       {controls}
+      <NetworkTimeNote rbdId={rbdId} />
       {!tOk && <InlineError>The time must be a number of 0 or more.</InlineError>}
       {error && !stale && <Callout tone="danger">{error}</Callout>}
       {!result && !error && <p className="text-muted">Working out the network…</p>}

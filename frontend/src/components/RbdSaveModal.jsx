@@ -9,11 +9,12 @@ import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 
 // Name and save the current RBD — or (``asNew``) a copy of it under a new id.
+// ``toShare``: saved because Share was pressed: a link needs something kept to point at.
 // ``initialError``: why a straight save of a named diagram failed (#303) — the
 // Error itself, so a save refused at the Free limit shows the upgrade card.
 // A refusal at the Free limit (now or on this save) shows that card; any other
 // refusal shows in FormModal's one error place.
-export default function RbdSaveModal({ initialName, onClose, onSubmit, asNew = false, initialError = null }) {
+export default function RbdSaveModal({ initialName, onClose, onSubmit, asNew = false, toShare = false, initialError = null }) {
   const [name, setName] = useState(initialName || "");
   const [cap, setCap] = useState(initialError && isCapRefusal(initialError) ? initialError : null);
   const [earlier, setEarlier] = useState(initialError && !isCapRefusal(initialError) ? initialError : null);
@@ -32,7 +33,7 @@ export default function RbdSaveModal({ initialName, onClose, onSubmit, asNew = f
     }
   };
 
-  const title = asNew ? "Save as new RBD" : "Save RBD";
+  const title = asNew ? "Save as new RBD" : toShare ? "Save the RBD to share it" : "Save RBD";
   if (full) {
     // The picture needs no saving, and is drawn from the canvas behind this.
     const picture = () => { onClose(); window.dispatchEvent(new CustomEvent(RBD_PICTURE_EVENT, { detail: "png" })); };
@@ -44,9 +45,9 @@ export default function RbdSaveModal({ initialName, onClose, onSubmit, asNew = f
     );
   }
   return (
-    <FormModal title={title} className="modal-sm" submitLabel={asNew ? "Save as new" : "Save RBD"} submitOnEnter
+    <FormModal title={title} className="modal-sm" submitLabel={asNew ? "Save as new" : toShare ? "Save and share" : "Save RBD"} submitOnEnter
                canSubmit={!!name.trim()} missing={name.trim() ? null : "Give the RBD a name to save it."}
-               note={asNew ? "A separate copy: this diagram stays as it was last saved." : "Saved RBDs can be embedded as sub-systems."}
+               note={asNew ? "A separate copy: this diagram stays as it was last saved." : toShare ? "Next: make the link." : "Saved RBDs can be embedded as sub-systems."}
                onClose={onClose} onSubmit={submit}>
       {!cap && <NewCapNotice kind="rbds" hit={null} />}
       {!cap && <LastPlaceNote last={last} />}

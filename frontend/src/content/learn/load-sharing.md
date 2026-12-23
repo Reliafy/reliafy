@@ -4,6 +4,7 @@ description: "In a load-sharing system, surviving units pick up the load of fail
 cta_text: "Reliafy models load-sharing on a reliability block diagram — the units are an accelerated-failure-time model of load versus life, and the shared load accelerates the survivors as siblings fail."
 cta_label: "Model load-sharing redundancy"
 cta_href: "/reliability-block-diagram-software"
+cta_start: "/systems/b"
 ---
 
 **In a load-sharing arrangement, several units carry a total load together, and

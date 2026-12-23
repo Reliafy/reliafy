@@ -244,7 +244,10 @@ test("key figures carry their one-sided bounds as hints; a design life at a set 
   const band = { level: 0.9, mttf: { lower: 900, upper: 1300, bound: 950 }, design_life: { bound: 400 } };
   const f = rbdKeyFigures({ unit: "Hours", t: 100, r: 0.9359, bound: { value: 0.8921, level: 0.9 }, mttf: 1000,
                             blife: { b10: 318, b50: 900 }, band, designLife: { time: 500, target: 0.95, from: "new" } });
-  assert.equal(f.tiles[0].hint, "≥ 89.21% · 90% one-sided");
+  // The answer says it has no repairs in it: a repairable system is up far more of the time.
+  assert.equal(f.tiles[0].hint, "≥ 89.21% · 90% one-sided · with no repairs");
+  assert.equal(rbdKeyFigures({ unit: "Hours", t: 100, r: 0.9359 }).tiles[0].hint, "with no repairs");
+  assert.equal(rbdKeyFigures({ kind: "first_failure", unit: "Hours", t: 100, r: 0.9359 }).tiles[0].hint, null);
   assert.equal(f.tiles[1].hint, "≥ 950 hours · 90% one-sided");
   assert.deepEqual(f.tiles.map((x) => x.label), ["Reliability over the first 100 hours", "Mean life (MTTF)", "B10 life", "Design life at 95% reliability"]);
   assert.equal(f.rows[0].value, "6.4% · ≤ 11% · 90% one-sided");
@@ -298,12 +301,13 @@ test("a shared diagram's answer line: at the owner's time, then the lives", asyn
   assert.deepEqual(publicRbdAnswer({ analysis: null }), []);
 });
 
-test("a shared page's tiles: a reliability at a time nobody chose comes last and says so", () => {
+test("a shared page's tiles: a reliability at a time nobody chose is under Details and says so", () => {
   const given = { unit: "Hours", t: 28430, r: 0.06876, mttf: 11200, blife: { b10: 1610 } };
   assert.equal(rbdKeyFigures(given).tiles[0].label, "Reliability over the first 28,430 hours");
-  const { tiles } = rbdKeyFigures({ ...given, timeChosen: false });
-  assert.deepEqual(tiles.map((f) => f.key), ["mttf", "b10", "answer"]);
-  assert.match(tiles[2].hint, /^no time was chosen: this is the middle of the chart/);
+  const { tiles, rows } = rbdKeyFigures({ ...given, timeChosen: false });
+  assert.deepEqual(tiles.map((f) => f.key), ["mttf", "b10"]);
+  assert.deepEqual(rows.find((f) => /^Reliability/.test(f.label)), { label: "Reliability over the first 28,430 hours",
+    value: "6.876% (no time was chosen: this is the middle of the chart · with no repairs)" });
   assert.match(boundsStatement({ band: null, asked: false, reason: "shared-hand" }).text, /every block here was typed in\.$/);
 });
 

@@ -1,6 +1,7 @@
 // "What changed" (#41): the server computes every fact (GET /api/changes);
 // this turns them into rows for the panel, the page and the assistant.
 import { formatExpected, formatNumber, formatPercent } from "./format.js";
+import { relativeTime } from "./instrument.js";
 
 export const PERIODS = [
   { value: "30", label: "Last 30 days" },
@@ -98,11 +99,19 @@ export function reportDetail(r) {
   return [r.position, `${r.changes} ${r.changes === 1 ? "change" : "changes"}${who ? ` by ${who}` : ""}`, r.last && `last: ${r.last}`].filter(Boolean).join(" · ");
 }
 
+// Who saved an item last, and for a new one edited since it was made, when: "last saved 5 min ago by Tom".
+function savedText(item, you) {
+  const who = item.by ? `by ${item.by}` : you && item.by_you ? "by you" : "";
+  if (item.saved_at) return ["last saved", relativeTime(item.saved_at), who].filter(Boolean).join(" ");
+  return who ? `${item.saved_again && item.by ? "last saved " : ""}${who}` : null;
+}
+
 // Every fact as one row, most important first:
 // { key, kind, tone, name, url, detail, at }. tone, a chip's colour where it
 // means something: "warning" (an alert fired), "danger" (evidence now
 // contradicts the decision), else null.
-export function changeRows(data) {
+// ``you``: say "by you" too (the page; on Home every row would say it).
+export function changeRows(data, { you = false } = {}) {
   if (!data) return [];
   const rows = [];
   for (const a of data.alerts || []) {
@@ -132,11 +141,11 @@ export function changeRows(data) {
   }
   for (const n of data.new || []) {
     rows.push({ key: `new-${n.collection}-${n.id}`, kind: `New ${kindInText(n.type)}`, tone: null,
-      name: n.name, url: n.url, detail: n.by ? `${n.saved_again ? "last saved " : ""}by ${n.by}` : null, at: n.at });
+      name: n.name, url: n.url, detail: savedText(n, you), at: n.at });
   }
   for (const c of data.changed || []) {
     rows.push({ key: `changed-${c.collection}-${c.id}`, kind: `${c.type} changed`, tone: null, name: c.name,
-      url: c.url, detail: c.detail || (c.by ? `by ${c.by}` : null), at: c.at });
+      url: c.url, detail: c.detail || savedText(c, you), at: c.at });
   }
   for (const r of (data.refits || []).filter((x) => !x.moved?.length)) {
     rows.push({ key: `refit-${r.id}`, kind: "Refitted", tone: null, name: r.name, url: r.url,

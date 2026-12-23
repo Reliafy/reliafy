@@ -36,8 +36,9 @@ in the diagram's settings (below).
 voting node or one of the other block types, and wires it in for you, whatever
 the type: on a new diagram between Input and Output, after the block you've
 selected, on the connection you've selected, or otherwise last in series,
-just before Output. (A right-click on the canvas offers the same list and drops
-the block where you clicked, unconnected.)
+just before Output. A new component opens straight away for its name and its life;
+press `Esc` to leave it empty and fill it in later. (A right-click on the canvas
+offers the same list and drops the block where you clicked, unconnected.)
 
 There are three ways to connect blocks yourself. Drag from one block's dot to
 another's; select two blocks and press `C` (below); or right-click a block and
@@ -410,12 +411,21 @@ the box holds the automatic time), a note above the table says so, with a
 **Rank at** button that ranks the components at the time in the box.
 
 A saved diagram's shared pages and report sections show it at one time, kept
-with the diagram. Under the result, a line says which time that is and who
-kept it ("Shared pages and reports show this diagram at 2,000 hours"). The
-first time you calculate at a typed **Running time** sets it; after that a
-Calculate never moves it on its own, so a colleague's look at another time
-doesn't change a report a customer already has. To move it, press **Use …
-for shared pages and reports** on that line.
+with the diagram. The first time you calculate at a typed **Running time**
+sets it, and a line under the result says which time that is and who kept it
+("If you share this diagram or put it in a report, it shows at 2,000 hours").
+
+Once the diagram has a public link, or is in a report, somebody may already be
+reading it, so calculating or saving never changes that time. A note beside
+**Running time** says so before you press Calculate: "On 1 public link and 2
+reports. Shared pages and reports show this diagram at 2,000 hours." To move
+it, calculate at the time you want, then press **Show … on shared pages** in
+that note. **Share** shows the same time, and changes it there too, before or
+after you make a link. A report's section with a time of its own keeps its own.
+
+With a target for that time on the **Targets** or **Design** tab, the answer
+says whether it's met and by how many percentage points, and the chart has a
+line at it.
 
 With **Confidence band** on, the MTTF, B-lives and design life each get a
 one-sided lower bound under the value ("≥ 1,880 hours · 90% one-sided": at
@@ -466,13 +476,17 @@ and the note under the chart says so.
 
 **Parts in series**, under the chart, is the working behind the answer: each
 block every path goes through, or group of blocks side by side, with how many of
-it must work and its reliability at your **Running time**. They multiply to the
-system's: 90.48% × 84.52% × 91.33% = 69.85%. It isn't shown where they wouldn't: a
+it must work and its reliability at your **Running time**. Where the group's units are alike,
+**One unit alone** is the reliability of one of them by itself, so you can see what the
+redundancy adds. The parts multiply to the system's: 90.48% × 84.52% × 91.33% = 69.85%. It isn't shown where they wouldn't: a
 block drawn in two of the parts, or a common-cause group across them.
 
 **Compare with other designs**, under the results, puts this diagram beside
-other saved non-repairable designs: the reliability at your **Running time**,
-MTTF, B10, B50 and single points of failure for each, side by side.
+other saved non-repairable designs. Choose one and it's compared at once: the
+reliability at your **Running time**, MTTF, B10, B50 and single points of failure
+for each, the blocks that differ, and the reliability curves on one chart. With a
+target for that time on the **Targets** tab, each design says whether it's met and
+by how many percentage points.
 
 **Path sets and cut sets**, under the chart, says how many there are and names
 any single point of failure; open it for the lists. **Minimal cut sets** are the smallest groups of components whose combined failure

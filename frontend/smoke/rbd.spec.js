@@ -116,9 +116,16 @@ const noFullscreenApi = () => {
   }
   for (const k of ["exitFullscreen", "webkitExitFullscreen"]) delete Document.prototype[k];
 };
+// A new block opens its own dialog: Escape leaves it empty, as someone sketching would.
+const leaveEmpty = async (page) => {
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+};
 const addComponent = async (page) => {
   await page.getByRole("button", { name: "Add block" }).click();
   await page.locator(".ovm-item").and(page.getByRole("button", { name: "Component", exact: true })).click();
+  await leaveEmpty(page);
 };
 
 test("full screen: edit, open dialogs and save without leaving it", async ({ page, problems }) => {
@@ -517,6 +524,7 @@ test("a new diagram built with Add block is connected from Input to Output", asy
   const menuItem = async (name) => {
     await page.getByRole("button", { name: "Add block" }).click();
     await page.locator(".ovm-item").and(page.getByRole("button", { name })).click();
+    await leaveEmpty(page);
   };
   await menuItem(/^Component$/);
   await expect(nodes.filter({ hasText: "Component 1" })).toHaveCount(1);
@@ -551,8 +559,7 @@ test("a new diagram built with Add block is connected from Input to Output", asy
 // width the table scrolls inside its card, never the page.
 test("the maintenance plan edits planned work and duty in place", async ({ page, problems }) => {
   await open(page, "/systems/b");
-  await page.getByRole("button", { name: "Add block" }).click();
-  await page.locator(".ovm-item").and(page.getByRole("button", { name: "Component", exact: true })).click();
+  await addComponent(page);
   await page.getByRole("button", { name: /^Diagram settings/ }).click();
   const settings = page.getByRole("dialog", { name: "Diagram settings" });
   await settings.getByRole("radio", { name: /^Repairable/ }).click();
@@ -759,7 +766,6 @@ test("a new diagram: figures as quoted, Save from the leaving question, the weak
   for (const [name, life] of [["Steady", "12 years"], ["Weak", "35 per million hours"]]) {
     await page.getByRole("button", { name: "Add block" }).click();
     await page.locator(".ovm-item", { hasText: /^Component/ }).click();
-    await page.locator(".react-flow__node", { hasText: /Component \d/ }).dblclick();
     const dlg = page.getByRole("dialog");
     await expect(dlg.getByText("As quoted: 60,000, 12 years, 5e-4 per hour or 35 per million hours.")).toBeVisible();
     await dlg.getByLabel("Block name").fill(name);
@@ -791,6 +797,7 @@ test("targets for a diagram with no block data", async ({ page, problems }) => {
   for (let i = 0; i < 2; i += 1) {
     await page.getByRole("button", { name: "Add block" }).click();
     await page.locator(".ovm-item", { hasText: /^Component/ }).click();
+    await leaveEmpty(page);
   }
   await expect(page.getByRole("button", { name: "2 models to add" })).toBeVisible();
   await page.getByRole("tab", { name: "Targets" }).click();
@@ -900,7 +907,6 @@ test("a diagram of one-shot blocks: no time asked, a target typed as 98", async 
   for (const chance of ["95%", "90%"]) {
     await page.getByRole("button", { name: "Add block" }).click();
     await page.locator(".ovm-item", { hasText: /^Component/ }).click();
-    await page.locator(".react-flow__node-component").last().dblclick();
     // The second block opens on the form the first one used.
     if (chance === "95%") await page.getByRole("dialog").getByText("Fixed reliability", { exact: true }).click();
     await page.getByRole("textbox", { name: /^Chance it works/ }).fill(chance);
@@ -1036,7 +1042,6 @@ test("a new diagram with repairs: asked at the start, exact said beside the figu
   for (const [name, life, repair] of [["Feeder", "2000", "24"], ["Crusher", "5000", "48"]]) {
     await page.getByRole("button", { name: "Add block" }).click();
     await page.locator(".ovm-item", { hasText: /^Component/ }).click();
-    await page.locator(".react-flow__node-component").last().dblclick();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Block name").fill(name);
     await dialog.getByLabel(/^Mean life/).first().fill(life);

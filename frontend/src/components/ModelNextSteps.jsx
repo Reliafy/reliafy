@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import Modal from "./Modal.jsx";
+import UseModelDialog from "./UseModelDialog.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import Select from "./Select.jsx";
 import Field from "./ui/Field.jsx";
 import { getModel, listRbds } from "../api.js";
 import { STEP_LABELS, STEP_WHAT, nextStepLink, plainName, savedModelRef, stepsFor } from "../modelNext.js";
-import { InlineError } from "./ui/Callout.jsx";
 
 // "Use this model" (#294): the tools a fitted non-repairable model feeds, each opened
 // with the model chosen. One quiet button in the panel beside the plot
@@ -96,25 +95,10 @@ export default function ModelNextSteps({ result, modelId = null, onUse = null, s
         </button>
       )}
       {listOpen && (
-        <Modal title="Use this model" className="modal-sm use-model-modal" onClose={() => setListOpen(false)}
-               locked={!!busy}>
-          <p className="text-muted use-model-intro">Open a tool with this model already chosen.</p>
-          <ul className="use-model-list">
-            {steps.map((s) => (
-              <li key={s}>
-                <button type="button" className="use-model-step" onClick={() => pick(s)} disabled={!!busy}>
-                  <span className="use-model-step-name">
-                    {busy === s ? "Opening…" : STEP_LABELS[s]}
-                    <span aria-hidden="true"> ›</span>
-                  </span>
-                  <span className="use-model-step-what text-muted sm">{STEP_WHAT[s]}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {!modelId && <p className="text-muted xs use-model-note">Saves the model first, under the name beside Save.</p>}
-          {error && <InlineError className="use-model-note">{error}</InlineError>}
-        </Modal>
+        <UseModelDialog steps={steps.map((id) => ({ id, label: STEP_LABELS[id], what: STEP_WHAT[id] }))}
+                        intro="Open a tool with this model already chosen." busy={busy} onPick={pick} error={error}
+                        note={modelId ? null : "Saves the model first, under the name beside Save."}
+                        onClose={() => setListOpen(false)} />
       )}
       {modal}
     </>

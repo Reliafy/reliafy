@@ -840,7 +840,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
           </>
         ) : (
           <span className="text-muted m-0">
-            {dataFull ? "Choose Saved data to continue" : source === "paste" ? "Paste your values to continue" : "Upload a CSV or Excel file to continue"}
+            {dataFull ? "Choose Saved data to continue" : source === "paste" ? (pasted.trim() ? "Use these values, above, to continue" : "Paste your values to continue") : "Upload a CSV or Excel file to continue"}
           </span>
         )}
       </>
@@ -1201,7 +1201,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
               ? "Covariates change over time — choose a covariate model. Each item's covariates follow its rows."
               : hasCovariates
               ? "Covariates detected — choose a regression model (proportional-hazards or accelerated-failure-time)."
-              : "Choose a parametric distribution or a non-parametric estimator."}
+              : "Choose the model to fit. Weibull is the most common; Best fit tries them all."}
           </p>
           {byMode ? (
             <CompetingRisksStep

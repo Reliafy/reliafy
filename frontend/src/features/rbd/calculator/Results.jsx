@@ -2,7 +2,7 @@
 // the importance measures and the notes that say what the figures are from.
 import { useMemo, useRef, useState } from "react";
 import Plot from "../../../components/Plot.jsx";
-import { COLORWAY, DATA_INK, fitLine, pointMarker, referenceShape, seriesDash } from "../../../plotTheme.js";
+import { COLORWAY, DATA_INK, fitLine, legendBg, pointMarker, referenceShape, seriesDash } from "../../../plotTheme.js";
 import { takenAsNew } from "../../../rbdAgesNow.js";
 import { BandNote, BandTargets, bandTraces, hasBand } from "../../../components/RbdBand.jsx";
 import MethodTag from "../../../components/MethodTag.jsx";
@@ -10,12 +10,13 @@ import { unitInText } from "../../../components/unitText.js";
 import SegmentedControl from "../../../components/ui/SegmentedControl.jsx";
 import ResultSummary, { ResultDetails } from "../../../components/ui/ResultSummary.jsx";
 import { formatBound, formatChanceSig, formatNumber, roundSig } from "../../../format.js";
-import { blockCounts, boundsStatement, rbdKeyFigures, reliabilityBoundOf, reliabilityMethod, timeInWords } from "../../../rbdCalcText.js";
+import { NO_REPAIRS_NOTE, REPAIRS_WHERE, blockCounts, boundsStatement, rbdKeyFigures, reliabilityBoundOf, reliabilityMethod, timeInWords } from "../../../rbdCalcText.js";
 import { VoteFix } from "../../../components/RbdValidation.jsx";
 import CovariateMethod from "../../../components/CovariateMethod.jsx";
 import { heldSaidBeside } from "../../../covariateMethod.js";
 import { ProLink } from "../../../components/ui/ProPrompt.jsx";
 import Card from "../../../components/ui/Card.jsx";
+import { againstTarget, targetName, typedTarget } from "../../../reportDesigns.js";
 import { exactAt } from "./calcInputs.js";
 import SeriesParts from "./SeriesParts.jsx";
 import Button from "../../../components/ui/Button.jsx";
@@ -131,10 +132,11 @@ function FirstFailureMethod({ result }) {
 // ``bandAsked`` / ``bandReason``: whether the confidence band was on for this run, and why not
 // (bandDefault), for the one statement on bounds every result carries. ``graphNodes``:
 // the diagram's blocks, for the Blocks card's units. ``voteNodes`` / ``onFixVote``: the check's
-// vote nodes and the builder's fix, for "Make it 1 of 2" beside a 2-of-2 warning.
+// vote nodes and the builder's fix, for "Make it 1 of 2" beside a 2-of-2 warning. ``kept``: the diagram's
+// tab_settings; a target typed there for the time answered at is set beside the answer and on the chart.
 export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBandTargets = null, onRankAt = null, ranking = false, onTargets = null,
                           bandAsked = null, bandReason = null, timeChosen = true, graphNodes = null, voteNodes = null, onFixVote = null,
-                          covUsed = null }) {
+                          covUsed = null, kept = null }) {
   const x = result.time;
   const [active, setActive] = useState("sf");
   const answered = useRef({ result: null, t: null }); // the last time this result answered at
@@ -163,8 +165,18 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
     [result.nodes]
   );
 
+  const target = cond || now || !timeChosen ? null : typedTarget(kept, t);
   const sysY = active === "sf" ? result.system.sf : result.system.ff;
-  const sysAtT = t == null ? null : interp(x, sysY, Number(t));
+  // Exact at the time asked: a point of the result's grid (the backend puts it there). A time typed
+  // since the result was worked out isn't on it: the answer stays the last one, which says its own
+  // time, until Calculate, and the chart's marker stays with it.
+  const tAsked = t == null || t === "" ? null : Number(t);
+  const tExact = tAsked != null && exactAt(x, result.system.sf, tAsked) != null;
+  if (tExact) answered.current = { result, t: tAsked };
+  const tTold = tExact ? tAsked : answered.current.result === result ? answered.current.t : null;
+  // A time nobody chose isn't marked on the chart.
+  const tMarked = timeChosen ? tTold ?? tAsked : null;
+  const sysAtT = tMarked == null ? null : interp(x, sysY, tMarked);
   // Confidence band (#103), when asked for: shaded under the system curve.
   const band = result.band || null;
 
@@ -188,7 +200,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
     });
   });
   if (sysAtT != null) {
-    traces.push({ ...pointMarker(), x: [Number(t)], y: [sysAtT] });
+    traces.push({ ...pointMarker(), x: [tMarked], y: [sysAtT] });
   }
 
   const layout = {
@@ -199,7 +211,12 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
       range: [0, tMax != null ? Number(tMax) : x[x.length - 1]],
     },
     yaxis: { title: { text: activeLabel }, range: [0, 1.02] },
-    shapes: t == null ? [] : [referenceShape({ x: Number(t), line: { dash: "dot" } })],
+    shapes: [
+      ...(tMarked == null ? [] : [referenceShape({ x: tMarked, line: { dash: "dot" } })]),
+      ...(target ? [referenceShape({ y: active === "sf" ? target : 1 - target })] : []),
+    ],
+    annotations: target ? [{ xref: "paper", x: 1, xanchor: "right", y: active === "sf" ? target : 1 - target, yanchor: "bottom",
+      showarrow: false, text: targetName(target), bgcolor: legendBg(0.9) }] : [],
   };
 
   // A shared page has no Evaluate box: the headings say the time, and nothing asks for another.
@@ -215,13 +232,6 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   const figureMethod = reliabilityMethod(result);
   // The key figures (StatTile): the answer at the time asked about, common cause with and without,
   // the lives; the rest under Details below the chart.
-  const tAsked = t == null || t === "" ? null : Number(t);
-  // Exact at the time asked: a point of the result's grid (the backend puts it there). A time typed
-  // since the result was worked out isn't on it: the answer stays the last one, which says its own
-  // time, until Calculate.
-  const tExact = tAsked != null && exactAt(x, result.system.sf, tAsked) != null;
-  if (tExact) answered.current = { result, t: tAsked };
-  const tTold = tExact ? tAsked : answered.current.result === result ? answered.current.t : null;
   const rAtT = anyTime ? result.system.sf[0] : tTold == null ? null : exactAt(x, result.system.sf, tTold);
   const figures = rbdKeyFigures({
     kind: result.kind, unit, now, survived: cond ? conditionalAge : 0, t: tTold, r: rAtT,
@@ -229,6 +239,10 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
     ccf: result.ccf, mttf: result.mttf, blife: result.blife, band, designLife: result.design_life, counts, anyTime, timeChosen,
     shot: shot?.sf_lower && rAtT != null ? { low: anyTime ? shot.sf_lower[0] : exactAt(x, shot.sf_lower, tTold), blocks: shot.blocks || [], level: shot.level } : null,
   });
+
+  const aim = target && rAtT != null && Number(tTold) === Number(t) ? againstTarget(rAtT, target) : null;
+  const tiles = figures.tiles.map((tile) => (tile.key === "answer" && aim
+    ? { ...tile, hint: [tile.hint, `${targetName(target)}: ${aim.value.toLowerCase()}, ${aim.hint}`].filter(Boolean).join(" · ") } : tile));
 
   return (
     <div className="calc">
@@ -241,13 +255,15 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
       ))}
       {(now || result.as_of_all_new) && <AsOfNote result={result} idToLabel={idToLabel} />}
       <JointAgesNote result={result} />
-      <ResultSummary className="rbd-key-figures" stats={figures.tiles.map(({ key, ...tile }) => (key === "mttf" && now && result.mean_residual_life
+      <ResultSummary className="rbd-key-figures" stats={tiles.map(({ key, ...tile }) => (key === "mttf" && now && result.mean_residual_life
         ? { ...tile, label: <>{tile.label} <MethodTag method={result.mean_residual_life.method} /></> } : tile))} />
       {/* A block on a covariate schedule: how the changing value is applied (proportional hazards and
           cumulative wear give different answers) and what is held at the fitted range, by the number. */}
       {figures.tiles.some((f) => f.key === "answer") && (
         <CovariateMethod as="p" schedules={result.covariate_schedules} className="rbd-covariate-method text-muted sm" />
       )}
+      {/* onRankAt: the live Calculator, where it can be changed; a shared page only says it. */}
+      {figureMethod && !anyTime && <p className="mt-2 mb-2">{NO_REPAIRS_NOTE}{onRankAt ? ` ${REPAIRS_WHERE}` : ""}</p>}
       {covUsed && <CovariatesUsed used={covUsed} />}
       {bounds && <p className={"rbd-bounds-note text-muted sm" + (bounds.bounds ? "" : " is-none")} role="note">{bounds.text}</p>}
       {figureMethod && (

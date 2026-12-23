@@ -60,7 +60,7 @@ export default function CountModal({ initial, onClose, onSubmit }) {
                submitLabel={adding ? "Add block" : "Set count"} className="rbd-block-dlg" submitOnEnter
                canSubmit={!problem} missing={problem ? (countError(n) ? `${n.trim() ? "Fix" : "Enter"} the number of identical units to ${adding ? "add the block" : "set the count"}.`
                  : `${need.trim() ? "Fix" : "Enter"} how many must work to add the block.`) : null}
-               note={split ? "Next: their model, typed once for all of them." : "Change it later in the block's dialog."}
+               note={adding ? "Next: their life, typed once for all of them." : "Change it later in the block's dialog."}
                onClose={onClose} onSubmit={() => { onSubmit({ n: Number(n), ...(voting ? { need: Number(need) } : {}) }); }}>
       <Panel.Section>
         <CountField kind={initial?.kind} value={n} onChange={setN} autoFocus help={voting ? "" : null} />

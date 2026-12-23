@@ -14,7 +14,9 @@ for (const width of [1440, 400]) {
     await page.getByText("Upload a file", { exact: true }).first().click();
     await page.locator('input[type="file"]').first().setInputFiles(DATED);
     const dialog = page.getByRole("dialog");
-    await dialog.getByRole("combobox", { name: /^Time .* \(x\)$/ }).click({ timeout: 20_000 });
+    // The columns wait behind a link while the days are still to be added.
+    await dialog.getByRole("button", { name: "Or pick the columns yourself" }).click({ timeout: 20_000 });
+    await dialog.getByRole("combobox", { name: /^Time .* \(x\)$/ }).click();
     await page.getByRole("option", { name: "Failure date" }).click();
     // Beside the column, whole, and scrolled to; the footer names it before asking for the next column.
     const note = dialog.locator(".xcn-issue", { hasText: "holds dates" });
@@ -111,13 +113,13 @@ test("days since the one before: the life fit says they're all one machine, and 
     + ["2024-02-26", "2024-07-20", "2024-08-21", "2024-11-14", "2024-11-15", "2025-01-30"].map((d) => `K-101,${d}`).join("\n")));
   const dialog = page.getByRole("dialog");
   const days = panel(dialog);
-  await days.getByRole("combobox", { name: "Counted from" }).click({ timeout: 20_000 });
-  await page.getByRole("option", { name: "The failure before it, for the same Item" }).click();
-  await days.getByRole("button", { name: "Add the days" }).click();
-  await expect(dialog.getByText("1 row with nothing to count from is left out.")).toBeVisible({ timeout: 20_000 });
+  // One date column and one machine down the file: counted from the failure before it, with nothing to set.
+  await expect(days.getByRole("combobox", { name: "Counted from" })).toContainText("The failure before it, for the same Item", { timeout: 20_000 });
+  await expect(days.getByText("The first failure has nothing before it, so it's left out.")).toBeVisible();
   const name = `Gaps ${Date.now()}`;
   await dialog.getByLabel("Dataset name").fill(name);
-  await dialog.getByRole("button", { name: "Create dataset" }).click();
+  // The form's own button adds them on the way.
+  await dialog.getByRole("button", { name: "Add the days and create" }).click();
   const note = page.getByText("All 5 rows are K-101");
   await expect(note).toBeVisible({ timeout: 20_000 });
   // The note stays on the result, and its button carries the data across (leaving a fit asks first
@@ -127,8 +129,15 @@ test("days since the one before: the life fit says they're all one machine, and 
   await expect(note).toBeVisible();
   await page.getByRole("button", { name: "Fit a repairable model" }).click();
   await expect(page).toHaveURL(/\/models\/recurrent\/new\?dataset=/);
-  await page.getByRole("button", { name: "Sum the gaps" }).click();
+  // The app made that column, so it adds the days up without asking, and says so.
   await expect(page.getByText("Days since the failure before summed").first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/^The times between failures were added up/)).toBeVisible();
+  await expect(page.getByText(/^Counted from: \d{1,2} \w{3} \d{4}, the first failure, which is day 0\. The 5 failures after it/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sum the gaps" })).toHaveCount(0);
+  // One machine: no systems to choose between, and the usual model is a line to open.
+  await expect(page.getByRole("radiogroup", { name: "Which systems" })).toHaveCount(0);
+  await expect(page.getByRole("radiogroup", { name: "Kind of model" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^How it's modelled/ })).toBeVisible();
   // The dates run beside the days, so the end of the record can be given as a date.
   await page.getByLabel("Or the date it ended").fill("31 Mar 2025");
   await page.keyboard.press("Tab");
@@ -142,7 +151,10 @@ test("days since the one before: the life fit says they're all one machine, and 
   await expect(page).toHaveURL(/\/models\/recurrent\/new/);
   await expectHealthy(page, problems, { label: "one machine's gaps" });
   const sets = await (await request.get("/api/datasets")).json();
-  for (const d of (sets.datasets || sets).filter((x) => x.name.startsWith(name))) await request.delete(`/api/datasets/${d.id}`);
+  // Once: the file's dataset and the one with its gaps added up.
+  const made = (sets.datasets || sets).filter((x) => x.name.startsWith(name));
+  expect(made.map((d) => d.name).sort()).toEqual([name, `${name} (gaps summed)`]);
+  for (const d of made) await request.delete(`/api/datasets/${d.id}`);
 });
 
 test("three columns to read: the item is in the open, and what a date list doesn't need stays folded", async ({ page, problems }) => {
@@ -150,7 +162,8 @@ test("three columns to read: the item is in the open, and what a date list doesn
   await page.getByText("Upload a file", { exact: true }).first().click();
   await page.locator('input[type="file"]').first().setInputFiles(DATED);
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("combobox", { name: /\(i\)$/ })).toBeVisible({ timeout: 20_000 });
+  await dialog.getByRole("button", { name: "Or pick the columns yourself" }).click({ timeout: 20_000 });
+  await expect(dialog.getByRole("combobox", { name: /\(i\)$/ })).toBeVisible();
   await expect(dialog.getByRole("button", { name: /^More columns/ })).toHaveAttribute("aria-expanded", "false");
   await expect(dialog.getByRole("button", { name: /^Or (a range|each row)/ })).toHaveAttribute("aria-expanded", "false");
   await expectHealthy(page, problems, { label: "three columns" });
@@ -619,6 +632,7 @@ test("install and replaced years become ages, and a blank one is still running",
   const ages = dialog.getByRole("region", { name: "Get the ages from the years" });
   await expect(ages.getByText("2 rows have no replaced_year: read as still running in this year.")).toBeVisible({ timeout: 20_000 });
   // No year is taken for an age: the time waits to be picked.
+  await dialog.getByRole("button", { name: "Or pick the columns yourself" }).click();
   await expect(dialog.getByRole("combobox", { name: /^Time .* \(x\)$/ })).toContainText("pick a column");
   await ages.getByLabel("Still running in").fill("2026");
   await ages.getByRole("button", { name: "Add the ages" }).click();

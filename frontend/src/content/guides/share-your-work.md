@@ -21,10 +21,16 @@ link**. You get a URL that anyone can open, with no account and no sign-in,
 showing a read-only view of the result, with the analyses it relies on. A link
 that expires says so at the top of the page: *Link expires on 13 Dec 2026*.
 
+A block diagram's Share also has **Running time on the shared page**: the time
+its reliability is shown at. Type another and press **Show this time**, before or
+after you make the link.
+
 A link shows the result as it is now, not as it was when you sent it: refit the
 model and the page shows the new numbers. So a shared model gives the date at the
 top too, *Figures last changed 22 Dec 2026*. A new name doesn't move it. A model
-saved before Reliafy kept that date shows the day it was saved.
+saved before Reliafy kept that date shows the day it was saved. A block diagram
+gives when it was last edited, to the minute, on its own page and in a report: a
+report's own date doesn't move when a diagram in it does.
 
 ![The Share dialog: create a public link, or share with a colleague by email](/guides/img/share-01-dialog.png)
 
@@ -33,6 +39,10 @@ who is never going to create an account. It's also the answer to "can you send m
 the report" — the link *is* the report, and unlike a PDF it doesn't go stale in
 someone's inbox: reopen it later and it reflects the current state of the
 analysis.
+
+A shared model leads with two lives in words, the age **1 in 10 failed by** (the B10
+life) and the **average life**, then opens on its **Calculator**, the reliability by age,
+with the probability plot a tab away. The page also shows the data the model was fitted to.
 
 Treat the URL as the access control. Anyone holding it can view, so share it as
 deliberately as you'd share the file itself. For something sensitive, tick **Require
@@ -45,8 +55,8 @@ can be revoked on its own, and you can make several, one per audience.
 
 When the story needs more than one item — the fitted model, the diagram built
 on it and the replacement interval that follows — put them in one report. In
-the Share dialog, choose **Add to a report…** at the bottom: Reports opens on a
-new report with that item in it (or choose **Add it to** an existing one). Give the report a
+the Share dialog, choose **Send it with a note, in a report…** beside **Create public
+link**: Reports opens on a new report with that item in it (or choose **Add it to** an existing one). Give the report a
 **Title** and an **Author or organisation**, write an **Introduction**, and add
 the other items under **Sections** with **Add an item**: type part of a name in
 the search box or pick a kind (each item shows its kind and when it was saved),
@@ -55,7 +65,10 @@ A report can hold models of every kind (accelerated life included), block
 diagrams, fault trees, reliability and maintainability predictions, forecasts,
 analyses and datasets. Give each an optional note, reorder them with the arrows, then
 **Save report**. On the shared page a model leads with its answer line: its
-figures and bounds, labelled.
+figures and bounds, labelled. Two or more block diagrams come first side by side:
+their figures, the blocks that differ and their reliability curves on one chart. A
+diagram whose blocks say where their figures came from lists those sources under
+its result.
 
 Nothing is public until you create a link: once the report is saved, **Share**
 beside its title (or **Share…** in its **⋯** on Reports) makes a public link the

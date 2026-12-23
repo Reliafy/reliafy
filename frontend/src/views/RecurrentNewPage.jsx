@@ -18,7 +18,7 @@ import RecurrentResultView from "../components/RecurrentResultView.jsx";
 import ModelFrame, { AnswerLine } from "../components/model/ModelFrame.jsx";
 import { recurrentAnswer } from "../recurrentResults.js";
 import {
-  looksLikeCounts, looksLikeGaps, readingWithRecurrentMapping, recordEndIssue, recurrentIssues,
+  fromFirstFailure, looksLikeCounts, looksLikeGaps, madeGaps, readingWithRecurrentMapping, recordEndIssue, recurrentIssues,
   recurrentMappingFromReading, recurrentWithCovariates, savedRecurrentMapping, summedGapsFile,
 } from "../recurrentMapping.js";
 import { readingPayload } from "../datasetReading.js";
@@ -40,7 +40,7 @@ import Button from "../components/ui/Button.jsx";
 import { capReason } from "../plan.js";
 import Chip from "../components/ui/Chip.jsx";
 import { guessCostColumns, systemIds, toggleSystem } from "../recurrentSystems.js";
-import { formatDecimals } from "../format.js";
+import { formatCount, formatDecimals } from "../format.js";
 import { formatDate } from "../dates.js";
 import { countStart, dayOfTime, timeOfDay } from "../recordDates.js";
 import { DateInput } from "../components/ui/DateTimeInput.jsx";
@@ -357,10 +357,19 @@ export default function RecurrentNewPage() {
   const gapsLikely = !panel && !!detail && looksLikeGaps(map.x, map.i, detail.preview_columns, detail.preview, !!detail.same_items);
   const [summing, setSumming] = useState(false);
   const [sumError, setSumError] = useState(null);
+  const [added, setAdded] = useState(""); // the dataset made here by adding the gaps up
   const sumGaps = async () => {
     setSumming(true);
     setSumError(null);
     try {
+      const name = `${sourceName || "Dataset"} (gaps summed)`;
+      // Added up before (this dataset opened here again): that one, not another copy.
+      const before = (datasets || []).find((d) => d.name === name && d.n_rows === detail.n_rows);
+      if (before) {
+        setAdded(before.id);
+        await pickDataset(before);
+        return;
+      }
       const all = [];
       let columns = [];
       for (let offset = 0, pages = 0; pages < 50; pages += 1) {
@@ -372,7 +381,8 @@ export default function RecurrentNewPage() {
       }
       const { file: summed, column } = summedGapsFile(columns, all, map.x, map.i, `${sourceName || "dataset"} gaps summed.csv`);
       const next = { ...readingPayload(reading), x: column };
-      const ds = await uploadDataset(summed, `${sourceName || "Dataset"} (gaps summed)`, false, null, next);
+      const ds = await uploadDataset(summed, name, false, null, next);
+      setAdded(ds.id);
       onCreated(ds);
     } catch (err) {
       setSumError(err);
@@ -380,6 +390,20 @@ export default function RecurrentNewPage() {
       setSumming(false);
     }
   };
+
+  // Gaps the app itself made from the file's dates: added up without asking, while the plan has room to spare for
+  // the dataset that makes. For its last place, or with none, the question below is asked.
+  const setsRoom = usePlaces("datasets");
+  const addedFor = useRef(null);
+  const addUp = step === 2 && gapsLikely && madeGaps(map.x) && !rd.editing && !rd.readOnly && setsRoom.known && !setsRoom.hit && !setsRoom.last && datasets != null
+    // Not while the dataset this makes is loading: the columns still read are the old one's, and it would be done twice.
+    && !loading && detail?.id === datasetId && added !== datasetId;
+  useEffect(() => {
+    if (!addUp || addedFor.current === datasetId) return;
+    addedFor.current = datasetId;
+    sumGaps();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addUp, datasetId]);
 
   const onDrop = (e) => {
     e.preventDefault();
@@ -464,6 +488,16 @@ export default function RecurrentNewPage() {
     setStep((s) => s - 1);
   };
 
+  // One machine's record: nothing to choose between systems, and the usual model is a line to open, not a form to
+  // read first. Anything but the usual one is in view.
+  const oneSystem = !!map.i && rd.facts?.[map.i]?.nUnique === 1;
+  const usual = model === "crow_amsaa" && recorded === "times";
+  const foldModel = (choices) => (!oneSystem ? choices : (
+    <ResultDetails open={!usual} summary={usual ? "How it's modelled: a repair puts it back as it was just before (Crow-AMSAA)" : "How it's modelled"}>
+      <div className="stack gap-3">{choices}</div>
+    </ResultDetails>
+  ));
+
   const stepper = (
     <div className="steps">
       {STEPS.map((label, i) => {
@@ -518,7 +552,7 @@ export default function RecurrentNewPage() {
         title={mode === "data" ? "Fit to event data"
           : mode === "params" ? "From parameters"
           : "New repairable model"}
-        meta={mode === "data" ? "Pick the failure log of one machine or a fleet, fit a growth model, then review and save."
+        meta={mode === "data" ? "Pick the failure log of one machine or a fleet, fit how its failures come over time, then save it."
           : mode === "params" ? "A model with no data, for reliability-growth planning and repair-vs-replace decisions."
           : "How do you want to build the model?"}
       />
@@ -621,7 +655,19 @@ export default function RecurrentNewPage() {
                 ))}
               </div>
             )}
-            {!missing && !rd.editing && gapsLikely && (
+            {addUp && !sumError && <Loading inline as="p" label="Adding up the days from each failure to the next…" />}
+            {added && added === datasetId && (
+              <p className="text-muted m-0" role="status">
+                The times between failures were added up. That&rsquo;s this dataset; the one it came from is as it was.
+              </p>
+            )}
+            {!missing && !rd.editing && fromFirstFailure(map.x) && (
+              <p className="m-0">
+                <b>Counted from:</b> {oneSystem || !map.i ? `${countsFrom != null ? `${formatDate(dayOfTime(0, countsFrom))}, ` : ""}the first failure` : "each system's first failure"},
+                {" "}which is day 0. The {formatCount(detail.n_rows)} failures after {oneSystem || !map.i ? "it" : "them"} are fitted.
+              </p>
+            )}
+            {!missing && !rd.editing && gapsLikely && (!addUp || sumError) && (
               <Callout tone="warning" role={null} title={`Does x (“${map.x}”) hold the times between failures?`}
                        actions={<button type="button" className="secondary" onClick={sumGaps} disabled={summing}>
                          {summing ? "Summing…" : "Sum the gaps"}</button>}>
@@ -653,7 +699,7 @@ export default function RecurrentNewPage() {
               )}
               </div>
             )}
-            <Field label="Which systems" as="fieldset"
+            {(!oneSystem || someOnly) && <Field label="Which systems" as="fieldset"
                    help="Every system fits one model to the whole fleet. Only some fits the chosen systems by themselves, for example one that fails more than the rest.">
               <SegmentedControl label="Which systems" value={someOnly ? "some" : "all"}
                                 onChange={(v) => setSomeOnly(v === "some")}
@@ -677,7 +723,8 @@ export default function RecurrentNewPage() {
                   {systems.length ? `${systems.length} of ${allSystems.length} systems chosen.` : "None chosen yet."}
                 </p>
               )}
-            </Field>
+            </Field>}
+            {foldModel(<>
             <Field label="How the failures are recorded" as="fieldset" help={RECORDED_DESC[recorded]}>
               <SegmentedControl label="How the failures are recorded" value={recorded} onChange={pickRecorded}
                                 options={RECORDED} style={{ alignSelf: "flex-start", maxWidth: "100%" }} />
@@ -739,6 +786,7 @@ export default function RecurrentNewPage() {
                 </div>
               </ResultDetails>
             )}
+            </>)}
             {!panel && (
             <>
             <ResultDetails summary="Downtime and cost (optional)" open={!!(costs.downtime || costs.cost)}>
@@ -785,7 +833,7 @@ export default function RecurrentNewPage() {
               Review the fit below. Go <b>Back</b> to change the model or how the columns are read and fit again, or save it.
             </p>
             {/* The model page's frame, inside the wizard: the answer line over the tabs. */}
-            <ModelFrame embedded notice={<div className="mf-wizard-head"><AnswerLine parts={recurrentAnswer(result.results)} /></div>}>
+            <ModelFrame embedded notice={<div className="mf-wizard-head"><AnswerLine parts={recurrentAnswer(result.results, { afterFirst: fromFirstFailure(map.x) })} /></div>}>
               <RecurrentResultView results={result.results} name={name || null} onSaveToPlan={onSave} />
             </ModelFrame>
           </div>

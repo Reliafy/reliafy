@@ -326,6 +326,23 @@ def test_a_saved_replacement_keeps_the_fits_range_and_how_far_past_the_record_it
             assert out["interval_range"]["ci"][0] == pytest.approx(plan["interval_range"]["ci"][0], rel=1e-6)
             assert out["interval_range"]["ci"][1] is None and "no upper end" in out["interval_range"]["reason"]
             assert out["beyond_data"]["times"] == pytest.approx(plan["beyond_data"]["times"], rel=1e-3)
+            # One system, so where its record ends against the interval is said too, and the plan that counts
+            # failures is the same one on both.
+            assert out["at_end"]["t"] == 24000
+            assert out["at_end"]["above_pct"] == pytest.approx(plan["at_end"]["above_pct"], rel=1e-3)
+            assert out["at_end"]["failures"] == 5  # so "at the 9th failure" can be read against the ones it has had
+            counted = next(c for c in out["comparisons"] if c["id"] == "run_to_failure")
+            assert counted["failure_count"] == plan["failure_limit"]["failure_count"]
+            assert counted["cost_rate"] == pytest.approx(plan["failure_limit"]["cost_rate"], rel=1e-3)
+            assert "either" not in out and "repairs_only" not in out
+        # Saved from Plan ahead › Overhaul interval, where the renewal may be either: kept, so it's worded the same.
+        # What repairs alone cost is kept too: the page it's saved from compares the interval with that.
+        either = save({"either": True})
+        assert either["either"] is True
+        assert "An overhaul or a replacement makes it as good as new." in either["assumptions"]
+        assert either["repairs_only"]["horizon"] == pytest.approx(plan["never_overhaul"]["horizon"], rel=1e-3)
+        assert either["repairs_only"]["cost_rate"] == pytest.approx(plan["never_overhaul"]["cost_rate"], rel=1e-3)
+        assert either["repairs_only"]["saving_pct"] == pytest.approx(plan["saving_pct"], rel=1e-3)
         # Downtime is part of each cost, so of the range too: it follows the interval.
         down = save({"downtime_replace": 100, "downtime_cost": 900})
         assert down["interval_range"]["ci"][0] > plan["interval_range"]["ci"][0]
