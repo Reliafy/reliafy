@@ -8,11 +8,15 @@ answer to "what's the plan". An asset with tasks and no plan record works exactl
 an asset's own plan comes before its place's.
 
 **Versions.** Issuing a draft for the plan (plan_drafts.py), or marking it as it stands, gives the plan its
-next number, with the date, who and a note (``plan.issued``). A version is a place in the log, not a copy:
-the plan as it was then can be rebuilt from the events up to it. What people compare most (each task's and
-package's name, timing, hours and cost) is kept with the version as a summary, so two versions are compared
-without replaying anything; the wording of instructions, steps and needs is kept as a fingerprint, which
-says that it changed, and is read from a rebuild when somebody asks to see it.
+next number, with the date, who and a note (``plan.issued``). What a comparison shows is kept with the
+version when it's made, so two versions are compared by reading them and never by replaying the log: a
+summary (each task's and package's name, timing, hours and cost, with a fingerprint of its instructions,
+steps and needs), and the words behind those fingerprints. Words are kept once, however many versions they
+stay the same in (node ``PlanWords``): each version adds only what no earlier one had.
+
+A version is also a place in the log. One whose summary or words weren't kept (made in an earlier shape,
+or too large to keep) is worked out again from the events up to it, when there are few enough of them
+(MAX_REPLAY) to do that while somebody waits; past that the comparison says it can't.
 
 New events (older logs replay unchanged): ``plan.created``, ``plan.updated``, ``plan.retired``,
 ``plan.issued``.
@@ -25,6 +29,7 @@ import json
 
 from backend.maintenance import how_often, plan_year
 from backend.maintenance import task_season as _task_season
+from backend.maintenance.long_work import when_settled
 from backend.maintenance.store import GraphStore, new_id
 from backend.maintenance.core.dates_costs import add_interval
 from backend.maintenance.core.errors import Invalid, NotFound
@@ -35,8 +40,12 @@ REVIEW_UNITS = ("months", "years")
 MAX_PLANS = 5000
 #: The summary's shape. One stored in an earlier shape is worked out again from the log.
 SUMMARY = 1
-#: Past this many tasks a version keeps its totals only, and comparing it rebuilds it.
+#: Past this many tasks a version keeps its totals only.
 MAX_SUMMARY_TASKS = 3000
+#: The new words one version may add, as bytes of JSON (they're part of one record in the log).
+MAX_WORDS_BYTES = 4_000_000
+#: The longest history a version is worked out again from (a few seconds' work).
+MAX_REPLAY = 25_000
 NEXT_VISITS = 12
 #: The fields that say how often a task or a package is done, by the record's label.
 OFTEN = {"Task": ("interval", "unit", "also_interval", "also_unit", "rule", "season", "excluding", "trigger"),
@@ -67,10 +76,16 @@ def _version_id(plan_id: str, version: int) -> str:
     return f"{plan_id}-v{version}"
 
 
+def _words_id(plan_id: str, print: str) -> str:
+    return f"{plan_id}-w-{print}"
+
+
 def _issued(s: GraphStore, org: str, p: dict) -> None:
     nid = _version_id(p["id"], p["version"])
     if s.node(org, nid) is not None:
         return  # marked twice at the same moment: the first in the log counts
+    for key, said in (p.get("words") or {}).items():
+        s.put_node(org, _words_id(p["id"], key), "PlanWords", {"plan_id": p["id"], "said": said})
     s.put_node(org, nid, "PlanVersion", {
         "plan_id": p["id"], "version": p["version"], "on": p["on"], "by": p.get("by"),
         "by_name": p.get("by_name") or "", "note": p.get("note") or "",
@@ -86,8 +101,8 @@ PROJECTORS = {"plan.created": _created, "plan.updated": _updated, "plan.retired"
 #: What two versions are compared by, in the order they're shown.
 TASK_FIELDS = ("name", "on", "every", "package", "kind", "source", "reference", "trade", "hours", "cost")
 PACKAGE_FIELDS = ("name", "every", "window", "trade", "status", "tasks")
-#: Long ones: kept as a fingerprint, read in full from a rebuild.
-WORDING = ("instructions", "steps", "needs")
+#: Long ones, and each with nothing in it: a summary has their fingerprints, and the words are kept apart.
+WORDING: dict = {"instructions": "", "steps": [], "needs": {}}
 
 
 def _print(value) -> str | None:
@@ -109,7 +124,7 @@ def _compared(was: list[dict], now: list[dict], fields, prints=()) -> dict:
             changed.append({"id": rid, "name": y["name"], "on": y.get("on"), "fields": rows})
 
     def tidy(rows):
-        return sorted(({k: v for k, v in r.items() if k != "prints"} for r in rows),
+        return sorted(({k: v for k, v in r.items() if k not in ("prints", "texts")} for r in rows),
                       key=lambda r: (str(r["name"]).lower(), r["id"]))
 
     return {"added": tidy(b[r] for r in b.keys() - a.keys()), "removed": tidy(a[r] for r in a.keys() - b.keys()),
@@ -332,6 +347,10 @@ class PlanOps:
         exists, its package, when it's next due, and what a year of it takes; the packages with their next
         visits; failure modes with no task, tasks with no failure mode or no package; the drafts and
         versions. A figure nobody has entered is None, and counted in ``year`` (no_cost, no_hours)."""
+        with self._read_in_bulk():
+            return self._plan_page(subject_id)
+
+    def _plan_page(self, subject_id: str) -> dict:
         node = self.s.node(self.org, str(subject_id or ""))
         if node is not None and node["label"] == "Plan" and not node.get("retired"):
             node = self._plan_subject(node["id"])
@@ -390,7 +409,7 @@ class PlanOps:
         try:
             return plan_year.year_of(self, ids), None
         except Invalid as err:
-            return {"tasks": {}, "packages": {}}, str(err)
+            return {"tasks": {}, "undated": {}, "packages": {}}, str(err)
 
     def _draft_is_here(self, draft_id: str, ids: set[str]) -> bool:
         """Whether a draft for no plan in particular changes something among ``ids``."""
@@ -457,8 +476,9 @@ class PlanOps:
 
     # -- versions -----------------------------------------------------------------------------------------
 
-    def _plan_summary(self, node: dict, wording: bool = False) -> dict:
-        """The plan on ``node`` as a version keeps it. wording: the long texts in full too (a rebuild)."""
+    def _plan_summary(self, node: dict) -> dict:
+        """The plan on ``node`` in short, as a version keeps it, with each task's long texts in full
+        (``texts``), which a version keeps apart."""
         ids, _ = self._plan_scope(node)
         year, year_note = self._plan_year(ids)
         tasks = []
@@ -471,30 +491,48 @@ class PlanOps:
                 "package": row["package"]["name"] if row["package"] else None, "kind": row["kind"],
                 "source": row["source"], "reference": row["reference"], "trade": row["trade"],
                 "hours": row["hours_each"], "cost": row["cost_each"],
-                "prints": {k: _print(v) for k, v in texts.items()}} | ({"texts": texts} if wording else {}))
+                "prints": {k: _print(v) for k, v in texts.items()}, "texts": texts})
         packages = [{k: p[k] for k in ("id", "name", "every", "window", "trade", "status", "tasks")}
                     for p in self._plan_packages(ids, year, set())]
-        full = wording or len(tasks) <= MAX_SUMMARY_TASKS
-        return {"format": SUMMARY, "tasks": tasks if full else None, "packages": packages if full else None,
-                "count": len(tasks), "year": None if year_note else {
-                    **{k: year["totals"][k] for k in ("visits", "jobs", "labour_hours", "cost")},
-                    "from": year["from"], "to": year["to"]}}
+        return {"format": SUMMARY, "tasks": tasks, "packages": packages, "count": len(tasks), "year": None if year_note else {
+            **{k: year["totals"][k] for k in ("visits", "jobs", "labour_hours", "cost")},
+            "from": year["from"], "to": year["to"]}}
+
+    def _to_keep(self, plan: dict, summary: dict) -> tuple[dict, dict]:
+        """(a summary as a version keeps it, {fingerprint: the words} no earlier version of the plan has).
+        ``words`` in the summary says whether they're kept: not when there are too many of them."""
+        if len(summary["tasks"]) > MAX_SUMMARY_TASKS:
+            return {**summary, "tasks": None, "packages": None, "words": False}, {}
+        kept = [v.get("summary") or {} for v in self.s.inn(self.org, plan["id"], "VERSION_OF")]
+        had = {key for one in kept if one.get("words") for t in one["tasks"] for key in t["prints"].values()}
+        words = {t["prints"][k]: said for t in summary["tasks"] for k, said in t["texts"].items()
+                 if t["prints"][k] and t["prints"][k] not in had}
+        fits = len(json.dumps(words)) <= MAX_WORDS_BYTES
+        tasks = [{k: v for k, v in t.items() if k != "texts"} for t in summary["tasks"]]
+        return {**summary, "tasks": tasks, "words": fits}, words if fits else {}
+
+    def _version_of(self, plan: dict, note: str, draft: dict | None = None) -> dict:
+        """The plan as it is now, as its next version (a ``plan.issued``)."""
+        summary, words = self._to_keep(plan, self._plan_summary(self._plan_subject(plan["id"])))
+        return {"id": plan["id"], "version": int(plan.get("version") or 0) + 1, "note": note, **self._signed_by(),
+                "on": self.today(), "draft": {k: draft[k] for k in ("id", "number", "title")} if draft else None,
+                "summary": summary, "words": words}
 
     def _issue_version(self, plan: dict, note: str, draft: dict | None = None) -> int:
         """Give the plan its next number, as it is now."""
-        version = int(plan.get("version") or 0) + 1
-        node = self._plan_subject(plan["id"])
-        self._emit("plan.issued", {
-            "id": plan["id"], "version": version, "note": note, **self._signed_by(), "on": self.today(),
-            "draft": {k: draft[k] for k in ("id", "number", "title")} if draft else None,
-            "summary": self._plan_summary(node)})
-        return version
+        payload = self._version_of(plan, note, draft)
+        self._emit("plan.issued", payload)
+        return payload["version"]
 
     def mark_plan_version(self, plan_id: str, note: str = "") -> dict:
         """Name the plan as it stands: its next version, with no draft."""
         note = _text(note, "note", max_len=2000)
-        with self.s.exclusive():
-            self._issue_version(self._plan_node(plan_id), note)
+
+        def as_it_is() -> dict:
+            with self._read_in_bulk():
+                return self._version_of(self._plan_node(plan_id), note)
+
+        when_settled(self, as_it_is, lambda payload: self._emit("plan.issued", payload))
         return self.plan(plan_id)
 
     def _plan_version(self, plan: dict, version) -> dict:
@@ -525,43 +563,60 @@ class PlanOps:
             raise Invalid(f"Version {wanted[0]} isn't in the log any more.")
 
     def _version_summaries(self, plan: dict, versions, wording: bool) -> tuple[list[tuple[dict, dict]], bool]:
-        """([(the version as listed, its summary)], whether any had to be rebuilt from the log). A version is
-        its number, or "now": the plan as it is."""
+        """([(the version as listed, its summary)], whether any had to be worked out again from the log). A
+        version is its number, or "now": the plan as it is."""
         nodes = [None if v in (None, "", "now") else self._plan_version(plan, v) for v in versions]
-        kept: dict = {}
+        found: dict = {}
+        again = set()
         for v in filter(None, nodes):
             had = v.get("summary") or {}
-            if not wording and had.get("format") == SUMMARY and had.get("tasks") is not None:
-                kept[v["version"]] = had
-        missing = {v["version"] for v in nodes if v} - set(kept)
-        if missing:
-            for version, then in self._as_at_versions(plan, missing):
-                kept[version] = then._plan_summary(then._plan_subject(plan["id"]), wording)
+            if had.get("format") == SUMMARY and had.get("tasks") is not None:
+                found[v["version"]] = had
+            if v["version"] not in found or (wording and not had.get("words")):
+                again.add(v["version"])
+        if again and self.s.event_count(self.org) > MAX_REPLAY:  # too long to wait for
+            if again - set(found):
+                raise Invalid(f"Version {min(again - set(found))} can't be compared: what was in it wasn't kept "
+                              "when it was made, and there's too much history here to work it out again.")
+            again = set()
+        for version, then in self._as_at_versions(plan, again) if again else ():
+            found[version] = then._plan_summary(then._plan_subject(plan["id"]))
         if None in nodes:
-            kept[None] = self._plan_summary(self._plan_subject(plan["id"]), wording)
-        return [({k: v.get(k) for k in ("version", "on", "by", "by_name", "note")}, kept[v["version"]]) if v else
-                ({"version": None, "on": self.today()}, kept[None]) for v in nodes], bool(missing)
+            with self._read_in_bulk():
+                found[None] = self._plan_summary(self._plan_subject(plan["id"]))
+        return [({k: v.get(k) for k in ("version", "on", "by", "by_name", "note")}, found[v["version"]]) if v else
+                ({"version": None, "on": self.today()}, found[None]) for v in nodes], bool(again)
+
+    def _said(self, plan_id: str, task: dict, what: str):
+        """A task's instructions, steps or needs, as a version has them."""
+        if "texts" in task:
+            return task["texts"][what]
+        key = task["prints"][what]
+        kept = self.s.node(self.org, _words_id(plan_id, key), "PlanWords") if key else None
+        return kept["said"] if kept else WORDING[what]
 
     def compare_plan_versions(self, plan_id: str, a, b="now", wording: bool = False) -> dict:
         """What changed in a plan between two versions (``b`` "now": the plan as it is): tasks and packages
         added, taken out and changed, field by field, and the year each came to. wording: also the words of
-        instructions, steps and needs that changed, which rebuilds each version from the log."""
+        instructions, steps and needs that changed; ``no_words`` lists a version whose words weren't kept,
+        and what changed in them is then only named."""
         plan = self._plan_node(plan_id)
-        ((one, was), (two, now)), rebuilt = self._version_summaries(plan, (a, b), wording)
-        tasks = _compared(was["tasks"] or [], now["tasks"] or [], TASK_FIELDS, WORDING)
-        if wording:
-            texts = [{t["id"]: t["texts"] for t in side["tasks"] or []} for side in (was, now)]
+        sides, rebuilt = self._version_summaries(plan, (a, b), wording)
+        (one, was), (two, now) = sides
+        tasks = _compared(was["tasks"], now["tasks"], TASK_FIELDS, WORDING)
+        no_words = [v["version"] for v, s in sides if v["version"] and not s.get("words") and s["tasks"]
+                    and "texts" not in s["tasks"][0]] if wording else []
+        if wording and not no_words:
+            before, after = ({t["id"]: t for t in side["tasks"]} for side in (was, now))
             for row in tasks["changed"]:
                 for f in row["fields"]:
                     if f.get("wording"):
-                        f["was"], f["now"] = (side[row["id"]][f["field"]] for side in texts)
-            for rows in (tasks["added"], tasks["removed"]):
-                for row in rows:
-                    row.pop("texts", None)
+                        f["was"], f["now"] = (self._said(plan["id"], side[row["id"]], f["field"])
+                                              for side in (before, after))
         return {"plan": {"id": plan["id"], "name": plan["name"]}, "a": {**one, "year": was["year"]},
                 "b": {**two, "year": now["year"]}, "tasks": tasks,
-                "packages": _compared(was["packages"] or [], now["packages"] or [], PACKAGE_FIELDS),
-                "rebuilt": rebuilt}
+                "packages": _compared(was["packages"], now["packages"], PACKAGE_FIELDS),
+                "rebuilt": rebuilt, "no_words": no_words}
 
 
 # ---- helpers -------------------------------------------------------------------------------------------------
@@ -596,14 +651,19 @@ def _window(overlap: dict | None) -> str | None:
 
 def _next_visits(year: dict) -> list[dict]:
     """What comes next, soonest first: each package's visits (with how many tasks are done on it) and the
-    tasks done on their own."""
-    rows = []
-    for p in year["packages"].values():
-        for on in p["dates"][:NEXT_VISITS]:
-            due = sum(1 for t in year["tasks"].values() if t["package_id"] == p["id"] and on in t["dates"])
-            rows.append({"on": on, "kind": "package", "id": p["id"], "name": p["name"], "tasks": due})
-    for t in year["tasks"].values():
-        if not t["package_id"]:
-            rows += [{"on": on, "kind": "task", "id": t["id"], "name": t["name"], "position": t["position"], "tasks": 1}
-                     for on in t["dates"][:NEXT_VISITS]]
-    return sorted(rows, key=lambda r: (r["on"], r["name"].lower(), r["id"]))[:NEXT_VISITS]
+    tasks done on their own, first on its Next due."""
+    if not year.get("to"):
+        return []  # too many to add up
+    rows: dict[tuple, dict] = {}
+    for t in [*year["tasks"].values(), *year["undated"].values()]:
+        package = year["packages"].get(t.get("package_id"))
+        for on in plan_year.coming(t, package)[:NEXT_VISITS]:
+            if on > year["to"]:
+                break
+            row = rows.setdefault((on, package["id"] if package else t["id"]), {
+                "on": on, "overdue": False, "tasks": 0, **(
+                    {"kind": "package", "id": package["id"], "name": package["name"]} if package else
+                    {"kind": "task", "id": t["id"], "name": t["name"], "position": t["position"]})})
+            row["tasks"] += 1
+            row["overdue"] = row["overdue"] or (t["overdue"] and on == t["next"])
+    return sorted(rows.values(), key=lambda r: (r["on"], r["name"].lower(), r["id"]))[:NEXT_VISITS]

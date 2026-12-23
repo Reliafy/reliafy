@@ -146,7 +146,7 @@ def maintenance_apply(
         return real, m.s.event_count(m.org) - before
 
     # Written, unless a rule holds what the dry pass did (approvals/gate.py).
-    real, events = gate.decide(m, Trial(m, copy, ops, rehearsal), operations, write)
+    real, events = gate.decide(m, Trial(m, copy, ops, rehearsal), operations, write)()
     out = apply_mod.summarise(ops, real, False, events)
     if real["failed"] and stop:
         out["detail"] = (f"Stopped at {real['failed']['error']} The operations before it were applied (undo "

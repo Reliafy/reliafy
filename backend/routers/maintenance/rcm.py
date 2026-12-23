@@ -422,7 +422,7 @@ def rcm_apply(body: dict = Body(...), m: Maintenance = Depends(maintenance_write
         return real, m.s.event_count(m.org) - before
 
     # Written, unless an approval rule holds what the dry pass did (approvals/gate.py).
-    real, events = gate.decide(m, Trial(m, copy, ops, rehearsal), [{"do": "app.rcm_apply", "args": {"body": body}}], write)
+    real, events = gate.decide(m, Trial(m, copy, ops, rehearsal), [{"do": "app.rcm_apply", "args": {"body": body}}], write)()
     out = apply_mod.summarise(ops, real, False, events)
     if real["failed"]:
         out["detail"] = (f"Stopped at {real['failed']['error']} The operations before it were applied (undo lists "

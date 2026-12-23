@@ -34,7 +34,10 @@ from typing import Any, Callable
 from backend.maintenance import write_classes as _classes
 from backend.maintenance.approvals import words as _words
 from backend.maintenance.approvals.people import is_team
+from backend.maintenance.approvals.says import plan_lines
 from backend.maintenance.core.errors import Invalid, NotFound
+from backend.maintenance.long_work import when_settled
+from backend.maintenance.store import new_id
 
 logger = logging.getLogger(__name__)
 
@@ -141,33 +144,36 @@ def through(m, change: Change):
 def _look_first(m, change: Change):
     from backend.maintenance.plan_drafts import Trial
 
-    copy = m._rehearsal_copy()
-    answer = change.run(copy)
-    if change.refused(answer) or not (copy.s.log.since(0) or copy.later):
-        return answer  # refused, or it changes nothing: the same answer as making it
-    ops = change.ops()
-    trial = Trial(m, copy, [{"index": i, **op} for i, op in enumerate(ops)], {"results": [], "failed": None})
-    return decide(m, trial, ops, lambda approval: change.run(m), refused=change.refused)
+    def look() -> Callable[[], Any]:
+        live, copy = m._copies()
+        answer = change.run(copy)
+        if change.refused(answer) or not (copy.s.log.since(0) or copy.later):
+            return lambda: answer  # refused, or it changes nothing: the same answer as making it
+        ops = change.ops()
+        trial = Trial(live, copy, [{"index": i, **op} for i, op in enumerate(ops)], {"results": [], "failed": None})
+        return decide(m, trial, ops, lambda approval: change.run(m), refused=change.refused)
+
+    # Looked at with nothing locked (long_work.py), and again if somebody changed something meanwhile. Where
+    # that never stops, the last look stands: the change is checked as it's made, as any other is.
+    return when_settled(m, look, lambda go: go, busy=lambda go: go)()
 
 
 def decide(m, trial, changes: list[dict], write: Callable[[str | None], Any], draft: dict | None = None,
-           refused: Callable[[Any], bool] = lambda answer: False):
-    """What a trial of some changes did, matched against the rules: ``write(approval id or None)`` them, or
-    hold them. ``changes``: as a draft keeps them; ``draft``: the draft they are in already."""
-    if rehearsing(m) or m.system:
-        return write(None)
-    if not kinds(m):
-        return write(None)
+           refused: Callable[[Any], bool] = lambda answer: False) -> Callable[[], Any]:
+    """What a trial of some changes did, matched against the rules: what to do about it, as a function to
+    call. That is ``write(approval id or None)``, or, for whoever said so, sending them; otherwise a change
+    a rule covers raises :class:`Held` here. Nothing is written before the function is called.
+    ``changes``: as a draft keeps them; ``draft``: the draft they are in already."""
+    if rehearsing(m) or m.system or not kinds(m):
+        return lambda: write(None)
 
     def go(approval):
         m.let_through, m.all_settled, m.batch_approval = True, True, approval
         return write(approval)
 
-    from backend.maintenance.approvals.says import plan_lines
-
-    context = _what_it_is(m, trial)
+    context = _what_it_is(trial)
     if context is None:
-        return go(None)
+        return lambda: go(None)
     kind = context.pop("kind")
     context["says"] = (plan_lines(trial) if kind == "plan_change" else []) + [
         line for part in (context, *context.get("also", [])) for line in part.get("says") or []]
@@ -180,7 +186,7 @@ def decide(m, trial, changes: list[dict], write: Callable[[str | None], Any], dr
     def send(reason: str) -> dict:
         if draft:
             return m.request_approval(kind, context, subject, draft["id"], reason)
-        new = m._draft_of(trial, changes, title, reason)
+        new = m._new_draft(new_id(), changes, trial.basis(), title, reason)
         if subject["id"] is None:
             subject.update(id=new["id"], label="PlanDraft")
         return m._ask(kind, context, subject, new["id"], reason, m._person(m.actor),
@@ -191,8 +197,6 @@ def decide(m, trial, changes: list[dict], write: Callable[[str | None], Any], dr
 
 def foresee(m, trial, changes: list[dict]) -> dict | None:
     """For a dry run: what :class:`Held` would say of these changes, or None when they'd be made."""
-    if rehearsing(m) or m.system or not kinds(m):
-        return None
     token = ASKING.set(None)
     try:
         decide(m, trial, changes, lambda approval: None)
@@ -203,22 +207,29 @@ def foresee(m, trial, changes: list[dict]) -> dict | None:
     return None
 
 
-def settle(m, kind: str, context: dict, subject: dict, write, send, draft_id=None, refused=lambda answer: False):
+def settle(m, kind: str, context: dict, subject: dict, write, send, draft_id=None,
+           refused=lambda answer: False) -> Callable[[], Any]:
+    """What to do about one kind of change, as :func:`decide` answers it."""
     asking, plan = ASKING.get(), m._approval_plan(kind, context)
     if plan["refused"]:
         raise Invalid(plan["refused"])
     if not plan["steps"]:
         if asking:
             raise Invalid(NOT_NEEDED)
-        return write(None)
+        return lambda: write(None)
     if asking is None:
         raise Held(_held(m, kind, context, plan))
     asking.settled = True
-    if asking.now:
+
+    def now():
         asking.request, answer = m._ask_after(kind, context, subject, draft_id, asking.reason, write, refused)
         return answer
-    asking.request = send(asking.reason)
-    raise Sent(asking.request)
+
+    def later():
+        asking.request = send(asking.reason)
+        raise Sent(asking.request)
+
+    return now if asking.now else later
 
 
 def _held(m, kind: str, context: dict, plan: dict) -> dict:
@@ -229,13 +240,13 @@ def _held(m, kind: str, context: dict, plan: dict) -> dict:
             "says": (context.get("says") or [])[:20], "now": plan["after"], "send": SEND_ACTION}
 
 
-def _what_it_is(m, trial) -> dict | None:
+def _what_it_is(trial) -> dict | None:
     """What some changes come to, as the context a rule is matched on, with its ``kind``; ``also``: the
     others, for a batch that is several. None: nothing a rule can cover."""
     events = trial.copy.s.log.since(0)
     parts = []
     if any(_classes.PLAN in _classes.class_of(e) for e in events):
-        parts.append({"kind": "plan_change", **m._context_of(trial)})
+        parts.append({"kind": "plan_change", **trial.live._context_of(trial)})
     parts += trial.copy.asks
     if not parts:
         return None

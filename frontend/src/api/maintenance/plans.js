@@ -28,7 +28,7 @@ export function markPlanVersion(id, note = "") {
   return postJson(`${one(id)}/versions`, { note });
 }
 // What changed from one version to another, or to the plan as it is. wording: the words of instructions,
-// steps and needs too (slower: each version is rebuilt from the log).
+// steps and needs too.
 export function comparePlan(id, version, withVersion = "now", wording = false) {
   return request(`${one(id)}/compare${qs({ version, with_version: withVersion, ...(wording ? { wording: 1 } : {}) })}`);
 }

@@ -29,8 +29,8 @@ PLAN_DATA: dict[str, tuple[str, str, str]] = {
         visits; failure modes with no task; open drafts; versions. No figure entered = null."""),
     "plans": ("", "", "Every plan record, with its owner, version and next review."),
     "compare": ("plan_id version", "with_version wording", """What changed from a version to another (with_version
-        left out: the plan as it is). wording true: the words of instructions, steps and needs too (slower: it
-        rebuilds each version)."""),
+        left out: the plan as it is). wording true: the changed words of instructions, steps and needs too
+        (no_words: versions whose words weren't kept)."""),
     "drafts": ("", "status plan_id", "The drafts, newest first (status: open, sent, issued, withdrawn)."),
     "draft": ("draft_id", "", "One draft: its changes, history, and conflicts with changes made since."),
 }

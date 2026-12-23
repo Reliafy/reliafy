@@ -394,5 +394,11 @@ export function compareRows(found, sources = {}, [came, went] = ["Added", "Taken
       : row(r, fieldWords(f.field), said(f.field, f.was), said(f.field, f.now))))),
   ];
 }
-// Whether some long text changed and only a rebuild can say how.
+// The versions whose words weren't kept when they were made, said once the words have been asked for and matter.
+export function wordsNotKept(cmp) {
+  if (!cmp?.no_words?.length || !hasHiddenWording(cmp)) return "";
+  const which = cmp.no_words.map((v) => `version ${v}`).join(" and ");
+  return `The wording wasn't kept with ${which}, so it can't be shown.`;
+}
+// Whether some long text changed and its words haven't been read.
 export const hasHiddenWording = (cmp) => (cmp?.tasks?.changed || []).some((r) => r.fields.some((f) => f.wording && f.now === undefined));

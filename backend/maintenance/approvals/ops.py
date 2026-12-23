@@ -16,7 +16,7 @@ from backend.maintenance.approvals.requests import APPROVE, REJECT, SEND_BACK, W
 from backend.maintenance.approvals.setup_ops import ApprovalSetupOps, NotYours
 from backend.maintenance.core.errors import Changed, Invalid, NotFound
 from backend.maintenance.core.helpers import _text, _utc_now
-from backend.maintenance.store import new_id, scratch_copy
+from backend.maintenance.store import new_id
 
 logger = logging.getLogger(__name__)
 
@@ -419,7 +419,7 @@ class ApprovalOps(GateOps, ApprovalSetupOps):
         why, tried = None, kind.all_or_nothing or bool(r["draft_id"])  # a draft is issued whole, or not at all
         try:
             if not tried:
-                kind.approved(self._rehearsal(), r)
+                kind.approved(self._on_a_copy(self.s), r)  # what fails on a throwaway copy is never tried for real
                 tried = True
             kind.approved(self, r)
         except NotFound:
@@ -434,13 +434,6 @@ class ApprovalOps(GateOps, ApprovalSetupOps):
         self._emit("approval.finished", {"id": r["id"], "ok": why is None, "why": why or "",
                                          **self._signed(self._person(self.actor))})
         return why
-
-    def _rehearsal(self):
-        """A Maintenance on a throwaway copy of the workspace: what fails there is never tried for real."""
-        copy = type(self)(scratch_copy(self.s, self.org), self.org, self.actor, limited=False, time_zone=self.time_zone,
-                          as_of=self.as_of)
-        copy.cmms = self.cmms
-        return copy
 
     def retry_approved(self, request_id: str) -> dict:
         """Make an approved change that couldn't be made when it was approved (what stopped it has been
