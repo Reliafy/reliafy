@@ -188,7 +188,7 @@ function Conflicts({ rows, canTake, busy, onTake }) {
       <div className="maint-scroll"><table className="table table-compact">
         <thead><tr><th>What</th><th>Field</th><th>When this was saved</th><th className="maint-nowrap">Now</th><th>With this draft</th></tr></thead>
         <tbody>{rows.map((r) => (
-          <tr key={`${r.id}-${r.field}`}><td className="plan-name">{r.name}</td><td className="maint-nowrap">{r.field || "—"}</td><td>{r.then || "—"}</td><td>{r.now}</td><td>{r.draft || "—"}</td></tr>
+          <tr key={`${r.id}-${r.field}`}><td className="plan-name">{r.name}</td><td className="maint-nowrap">{r.field || "—"}</td><td className="plan-words">{r.then || "—"}</td><td className="plan-words">{r.now}</td><td className="plan-words">{r.draft || "—"}</td></tr>
         ))}</tbody>
       </table></div>
     </Callout>

@@ -84,9 +84,9 @@ function PlansTab({ plans, drafts, navigate }) {
             <tr key={p.id} className="is-clickable" onClick={rowOpen(navigate, planPath(p.subject.id))}>
               <td><RowLink to={planPath(p.subject.id)}>{p.name}</RowLink></td>
               <td><SubjectCell subject={p.subject} link={false} /></td>
-              <td>{p.owner || <span className="text-muted">None</span>}</td>
-              <td className="maint-nowrap">{p.version ? <>{p.version} <span className="text-muted sm">{fmtDate(p.issued_on)}</span></> : <span className="text-muted">None yet</span>}</td>
-              <td className="maint-nowrap">{p.next_review ? fmtDate(p.next_review) : <span className="text-muted">None set</span>}{p.review_due && <> <Chip tone="warning">Due</Chip></>}</td>
+              <td data-label="Owner">{p.owner || <span className="text-muted">None</span>}</td>
+              <td className="maint-nowrap" data-label="Version">{p.version ? <>{p.version} <span className="text-muted sm">{fmtDate(p.issued_on)}</span></> : <span className="text-muted">None yet</span>}</td>
+              <td className="maint-nowrap" data-label="Next review">{p.next_review ? fmtDate(p.next_review) : <span className="text-muted">None set</span>}{p.review_due && <> <Chip tone="warning">Due</Chip></>}</td>
               <td className="num" data-label="Drafts">{p.drafts}</td>
               <RowActions item={p} to={planPath(p.subject.id)} />
             </tr>
@@ -122,7 +122,7 @@ function DraftsTab({ drafts, navigate }) {
                 <td><Chip tone={s.tone}>{s.text}</Chip></td>
                 <td className="num" data-label="Changes">{d.count}</td>
                 <td>{d.by_name || "—"}</td>
-                <td className="maint-nowrap">{fmtDate(d.on)}</td>
+                <td className="maint-nowrap" data-label="Started">{fmtDate(d.on)}</td>
                 <RowActions item={{ name: d.title }} to={planDraftPath(d.id)} />
               </tr>
             );
