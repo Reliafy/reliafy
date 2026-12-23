@@ -38,6 +38,8 @@ const TAB_FRAMES = {
   "features/rbd/editor/RbdEditor.jsx": "page: the RBD's tabs, under the header (the top of the pane in the Explorer)",
   "views/SettingsPage.jsx": "page",
   "views/MaintenanceOrders.jsx": "page",
+  "views/MaintenancePlans.jsx": "page",
+  "views/MaintenancePlan.jsx": "page",
   "views/RcmStudyPage.jsx": "page",
   "views/StrategyTestPlanning.jsx": "page",
   "views/DatasetPage.jsx": "page: the dataset's parts, at the top of its main column",

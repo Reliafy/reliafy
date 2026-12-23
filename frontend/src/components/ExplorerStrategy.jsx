@@ -10,6 +10,7 @@ import EmptyState from "./ui/EmptyState.jsx";
 import Loading from "./ui/Loading.jsx";
 import LoadFailed from "./LoadFailed.jsx";
 import { ShowMe } from "./SectionPage.jsx";
+import { planPath } from "../maintenancePlans.js";
 import "./ExplorerStrategy.css";
 
 // The Explorer's Maintenance › Strategy view (explorerTabs.js PANEL_TABS; operators only, as the
@@ -108,7 +109,7 @@ export default function ExplorerStrategy({ row, version = 0 }) {
     <div className="stack gap-4 explorer-strategy">
       <Card as="section" aria-label={strategyHeading(read)}>
         <CardHeader title={strategyHeading(read)} subtitle={strategySubtitle(read, row)}
-                    actions={<ShowMe help={GUIDE} asHelp />} />
+                    actions={<><Link className="link" to={planPath(positionId)}>Open the plan</Link><ShowMe help={GUIDE} asHelp /></>} />
         <div className="table-scroll xst-scroll">
           <table className="table">
             <thead>

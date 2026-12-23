@@ -141,6 +141,11 @@ export default async function seed(config) {
     // A weekly check in a work package (Maintenance › Packages, and a package's own page).
     const check = await post(`${m}/positions/${position_id}/tasks`, { name: "Smoke test belt check", interval: 1, unit: "weeks" });
     await post(`${m}/packages`, { name: "Smoke test weekly round", position_id, every: 1, unit: "weeks", tasks: [check.id] });
+    // Its plan's record with a version, and a draft that spaces the check out (Maintenance › Plans).
+    const plan = await post(`${m}/plans`, { subject_id: position_id, owner: "Smoke test planner", review_every: 12 });
+    await post(`${m}/plans/${plan.id}/versions`, { note: "As it was" });
+    await post(`${m}/plan-drafts`, { title: "Smoke test: check every 2 weeks", plan_id: plan.id,
+      changes: [{ do: "tasks.update", args: { task_id: check.id, interval: 2, unit: "weeks" } }] });
     // A hand-read condition point with alarm limits and a few readings, one voided: its
     // full view (the Measurements tab's &point=) draws the chart and the readings table.
     const vib = await post(`${m}/positions/${position_id}/points`, {

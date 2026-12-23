@@ -12,6 +12,7 @@ import FormModal from "../components/ui/FormModal.jsx";
 import MaintenancePhotos from "../components/MaintenancePhotos.jsx";
 import ApprovalLine from "../components/approvals/ApprovalLine.jsx";
 import WorkOrderReadings from "../components/WorkOrderReadings.jsx";
+import PlanChangeNotes from "../components/PlanChangeNotes.jsx";
 import PackageLines from "../components/PackageLines.jsx";
 import { mergeValues, progressText, readingRows, readingsToSend } from "../workOrderReadings.js";
 import { partChoices } from "../maintenanceSpares.js";
@@ -96,6 +97,7 @@ export default function MaintenanceWorkOrder() {
         <p className="text-muted">For the place <Link to={subjectPath(wo.subject)}>{wo.subject.name}</Link>: a round or area
           inspection. A replacement is recorded on a position's own work order.</p>
       )}
+      <PlanChangeNotes wo={wo} />
       {wo.task && <p className="text-muted">From the task “{wo.task.name}”.</p>}
       {(wo.failure_reports || []).map((r) => (
         <p key={`${r.id}-${r.action.id}`} className="text-muted">

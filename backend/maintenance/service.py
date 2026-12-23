@@ -92,6 +92,8 @@ from backend.maintenance import visit_costs as _visit_costs
 from backend.maintenance import shutdowns as _shutdowns
 from backend.maintenance import package_overlap as _package_overlap
 from backend.maintenance.approvals.ops import ApprovalOps
+from backend.maintenance.plan_drafts import PlanDraftOps
+from backend.maintenance.plans import PlanOps
 from backend.maintenance import operations as _operations
 from backend.maintenance import purge as _purge  # noqa: F401
 from backend.maintenance.core import limits as _limits
@@ -249,7 +251,7 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   AssetSearchOps, _restoration.RestorationOps, _supporting.SupportOps, _shutdowns.ShutdownOps,
                   _operations.OperationsOps, _failure_costs.FailureCostOps, _visit_costs.VisitCostOps, _package_overlap.PackageOverlapOps,
                   _responses.ResponseOps, _restart.RestartOps, _support_fit.SupportFitOps, BulkSetupOps,
-                  _task_season.TaskSeasonOps, ApprovalOps):
+                  _task_season.TaskSeasonOps, PlanDraftOps, PlanOps, ApprovalOps):
     """One organisation's maintenance graph, acted on by one person."""
 
     def __init__(self, store: GraphStore, org: str, actor: str | None = None, limited: bool = True,

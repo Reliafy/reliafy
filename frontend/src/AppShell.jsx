@@ -75,6 +75,9 @@ const MaintenancePackages = lazy(() => import("./views/MaintenancePackages.jsx")
 const MaintenanceFieldReports = lazy(() => import("./views/MaintenanceFieldReports.jsx"));
 const MaintenanceApprovals = lazy(() => import("./views/MaintenanceApprovals.jsx"));
 const MaintenancePackage = lazy(() => import("./views/MaintenancePackage.jsx"));
+const MaintenancePlans = lazy(() => import("./views/MaintenancePlans.jsx"));
+const MaintenancePlan = lazy(() => import("./views/MaintenancePlan.jsx"));
+const MaintenancePlanDraft = lazy(() => import("./views/MaintenancePlanDraft.jsx"));
 const RcmHome = lazy(() => import("./views/RcmHome.jsx"));
 const RcmStudyPage = lazy(() => import("./views/RcmStudyPage.jsx"));
 const MaintenanceAssets = lazy(() => import("./views/MaintenanceAssets.jsx"));
@@ -303,6 +306,9 @@ function Shell() {
             {maintenanceEnabled && <Route path="/maintenance/field-reports" element={<MaintenanceFieldReports />} />}
             {maintenanceEnabled && <Route path="/maintenance/packages/:id" element={<MaintenancePackage />} />}
             {maintenanceEnabled && <Route path="/maintenance/approvals" element={<MaintenanceApprovals />} />}
+            {maintenanceEnabled && <Route path="/maintenance/plans" element={<MaintenancePlans />} />}
+            {maintenanceEnabled && <Route path="/maintenance/plans/:id" element={<MaintenancePlan />} />}
+            {maintenanceEnabled && <Route path="/maintenance/plans/drafts/:id" element={<MaintenancePlanDraft />} />}
             {maintenanceEnabled && (
               <Route path="/maintenance/work-orders/:id"
                      element={workOrders ? <MaintenanceWorkOrder /> : <Navigate to={PACKAGES_PATH} replace />} />
