@@ -1,4 +1,5 @@
 // The Explorer's RCM and FME(C)A tabs: a row's actions and the details beside the table.
+import { onlyStandard } from "../../rcmStandards.js";
 import { useMemo } from "react";
 import { rememberChange, usePosition } from "../../components/TreeDetail.jsx";
 import { dragSource } from "../../rcmDrag.js";
@@ -39,13 +40,13 @@ export function rcmRowActions(scope) {
         say(`Added the ${kind === "fn" ? "function" : kind === "std" ? "performance standard" : kind === "fail" ? "functional failure" : "failure mode"}.`);
       }, (e) => say(saveErrorText(e, { offline: navigator.onLine === false }), "error"));
   };
-  // Inside a function: a functional failure (under no standard); inside a
+  // Inside a function: a functional failure (under its one standard, else under none); inside a
   // standard's row: one that breaches it; inside the "No standard" row: one
   // under none; inside a functional failure: a failure mode.
   const addInside = (r) => runAdd({ ref: {
     add: r.type === "fn" || r.type === "std" || r.type === "nostd" ? "fail" : "mode", position_id: r.ref.position_id,
     function_id: r.type === "fn" ? r.ref.id : r.type === "std" || r.type === "nostd" ? r.ref.function_id : null,
-    standard_id: r.type === "std" ? r.ref.standard_id : null,
+    standard_id: r.type === "std" ? r.ref.standard_id : r.type === "fn" ? onlyStandard(r.ref)?.id ?? null : null,
     functional_failure_id: r.type === "fail" ? r.ref.id : null,
   } });
   // The confirm stays open (its button saying "Deleting…") until the server

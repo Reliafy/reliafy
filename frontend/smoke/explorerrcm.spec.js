@@ -850,7 +850,7 @@ test("the decision dialog says what's missing: the interval a schedule needs, wh
   await expect(dialog.getByRole("radio", { name: /Failure finding/ })).toHaveCount(0);
   await dialog.getByRole("radio", { name: "Hidden" }).click();
   await expect(dialog.getByRole("radio", { name: /Failure finding/ })).toHaveCount(1);
-  for (const [tile, words] of [[/Fixed interval/, "how often it's replaced or restored"], [/Failure finding/, "how often the hidden function is checked"]]) {
+  for (const [tile, words] of [[/Replace at age/, "how often it's replaced or restored"], [/Failure finding/, "how often the hidden function is checked"]]) {
     await dialog.getByRole("radio", { name: tile }).click();
     const interval = dialog.getByRole("spinbutton", { name: "Interval (needed)" });
     await expect(interval).toHaveAttribute("aria-invalid", "true");
@@ -991,3 +991,31 @@ async function menuLabels(page, menu) {
   }
   return out;
 }
+
+test("a cause written from the picker takes the failure mode its position has under none", async ({ page, request, problems }) => {
+  const tag = `c${Date.now()}`;
+  const post = (path, data) => postOk(request, `${M}${path}`, data);
+  const pump = await post("/positions", { name: `Cause pump ${tag}` });
+  const seal = await post("/positions", { name: `Cause seal ${tag}`, parent_id: pump.id });
+  const fn = await post(`/positions/${pump.id}/functions`, { text: `Pump water ${tag}` });
+  const ff = await post(`/functions/${fn.id}/failures`, { text: `Delivers less ${tag}` });
+  const worn = await post(`/positions/${seal.id}/failure-modes`, { text: `Seal faces worn ${tag}` }); // from its history
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${pump.id}&tab=rcm&fm=${ff.id}`);
+  const details = page.getByRole("complementary", { name: "Details" });
+  await details.getByRole("button", { name: "Link to a cause…" }).click();
+  const picker = page.getByRole("dialog", { name: /^Link a cause of/ });
+  await expect(picker).toContainText(`No functional failures yet; its failure mode “Seal faces worn ${tag}” isn't under one`);
+  await picker.getByRole("button", { name: "New…" }).last().click();
+  await picker.getByRole("textbox", { name: "What must it do?" }).fill(`Keep the water in ${tag}`);
+  await picker.getByRole("textbox", { name: "How does it fail to do it?" }).fill(`Leaks ${tag}`);
+  await expect(picker.getByRole("checkbox", { name: `Put its failure mode “Seal faces worn ${tag}” under it` })).toBeChecked();
+  await picker.getByRole("button", { name: "Add to the list" }).click();
+  await picker.getByRole("button", { name: "Link 1 cause" }).click();
+  await expect(picker).toHaveCount(0);
+  const rcm = async (id) => (await (await request.get(`${M}/positions/${id}/rcm?scope=this`)).json()).positions[0];
+  const there = await rcm(seal.id);
+  expect(there.functions[0].failures[0].modes.map((m) => m.id)).toEqual([worn.id]);
+  expect((await rcm(pump.id)).functions[0].failures[0].causes.map((c) => c.text)).toEqual([`Leaks ${tag}`]);
+  await expectHealthy(page, problems, { label: "a cause that takes its mode" });
+});

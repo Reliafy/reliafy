@@ -23,7 +23,7 @@ import {
 import { charCount } from "../maintenanceText.js";
 import { modeAnswers } from "../decisionCheck.js";
 import RcmFunctionStandards from "./RcmFunctionStandards.jsx";
-import { COMPARATORS, COMPARATOR_LABEL, limitReads, limitWords } from "../rcmStandards.js";
+import { COMPARATORS, COMPARATOR_LABEL, addedFailureText, limitReads, limitWords, onlyStandard } from "../rcmStandards.js";
 import RcmModeTasks, { IntervalBasis, RcmTaskSections, StepLabel, removeTaskFromMode } from "./RcmModeTasks.jsx";
 import ModeResponseLinks from "./ModeResponseLinks.jsx";
 import TaskExtras from "./TaskExtras.jsx";
@@ -949,14 +949,14 @@ function InsideList({ r, kids, ops, readOnly, addLabel, addStart, status = null,
   const where = {
     positionId: r.ref.position_id,
     functionId: r.type === "fn" ? r.ref.id : r.type === "std" || r.type === "nostd" ? r.ref.function_id : null,
-    standardId: r.type === "std" ? r.ref.standard_id ?? null : null,
+    standardId: r.type === "std" ? r.ref.standard_id ?? null : r.type === "fn" && failures ? onlyStandard(r.ref)?.id ?? null : null,
     failureId: r.type === "fail" ? r.ref.id : null,
   };
   const add = useInlineAdd({
     disabled: readOnly,
     startToken: addStart,
     onSave: (text) => ops.create(failures ? "fail" : "mode", where, text)
-      .then(() => { onSaid?.(failures ? "Added the functional failure." : "Added the failure mode."); }),
+      .then(() => { onSaid?.(failures ? addedFailureText(r) : "Added the failure mode."); }),
     errorText: (e) => saveErrorText(e, { offline: navigator.onLine === false }),
   });
   const kind = failures ? "fail" : "mode";

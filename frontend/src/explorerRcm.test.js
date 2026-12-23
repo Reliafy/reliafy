@@ -370,6 +370,7 @@ test("the pickers: the whole tree, the likely positions first; linked ones are m
   assert.equal(down[1].items[1].summary, "1 failure mode · 1 to decide");
   assert.equal(down[2].items[0].summary, "no failure modes yet");
   assert.deepEqual(down[1].functions, [{ id: "f1", text: "Pump water" }]);
+  assert.ok(down.every((g) => Array.isArray(g.loose))); // its failure modes under no functional failure
   // Effects from the motor: its own position, then those above (nearest first).
   const up = linkChoices(d, "mx", "effect");
   assert.deepEqual(up.map((g) => [g.name, g.section]), [["Motor", "here"], ["Pump", "above"], ["Plant", "above"]]);

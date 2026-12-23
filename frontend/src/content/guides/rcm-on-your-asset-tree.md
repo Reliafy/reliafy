@@ -770,7 +770,8 @@ the rows:
   another to change the order (from the keyboard: **Move up** and **Move
   down** in its menu).
 - Which performance standard a functional failure breaches is where it sits in
-  the tree. To change it, drag it onto another performance standard (or onto
+  the tree. Added from a function with one performance standard, it goes under
+  that one; with several, under **No performance standard** until you say. To change it, drag it onto another performance standard (or onto
   **No performance standard**, for the whole function, as a total loss is), or
   use **Move to…** in its menu.
 - A performance standard's Details have its text and the functional failures

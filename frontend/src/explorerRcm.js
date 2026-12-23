@@ -690,7 +690,11 @@ export function linkChoices(whole, ffKey, direction) {
         });
       }
     }
-    return { id: p.key, name: p.ref.name || "(no name)", depth: Math.max(0, depth), section, functions, items };
+    // Its failure modes under no functional failure (found in history, say): one written here can take them.
+    const loose = p.kids.map((k) => rows.get(k)).filter((x) => x?.type === "unassigned")
+      .flatMap((x) => x.kids).map((k) => rows.get(k)).filter((m) => m?.type === "mode")
+      .map((m) => ({ id: m.ref.id, text: m.ref.text || "" }));
+    return { id: p.key, name: p.ref.name || "(no name)", depth: Math.max(0, depth), section, functions, items, loose };
   });
 }
 
