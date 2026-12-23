@@ -158,6 +158,7 @@ test("where every block is in the one group none of them is the weakest", () => 
   const group = { ids: Object.keys(importance), labels: Object.values(importance).map((i) => i.label) };
   const groups = new Map(group.ids.map((id) => [id, group]));
   assert.equal(weakestLink({ importance }, groups), null); // 32 blocks, 10% each: 320% said nothing
+  assert.equal(weakestLink({ importance }), null); // on a shared page too, which has no diagram beside the result
   assert.equal(weakestLink({ importance: { ...importance, ctrl: { label: "Controller", unavailability_criticality: 0.02 } } }, groups).alike, 32);
   // Simulated shares differ by chance; the blocks don't.
   const per_node = group.ids.map((id, i) => ({ id, label: group.labels[i], share: 0.1 + i / 1000 }));
@@ -181,6 +182,10 @@ test("too many combinations of blocks for an exact chance is said without the na
   assert.equal(plainWhy("A structure that is not a series follows the lives and repairs that are not exponential as phases, and the chain of "
     + "components [“Compressor A”, “Compressor B”] would have more than the 400,000 states it is followed over (about 20,796,875)."),
     "“Compressor A”, “Compressor B” back each other up, and following their lives and repairs exactly takes more than 400,000 combinations, too many to work out. The simulation gives it.");
+  assert.equal(plainWhy("With 1 repair crew for 32 repair jobs, a component can wait for a crew, and the exact long-run values come from a Markov chain "
+    + "of the components' states and the repair queue: here it has more than the 15,000 states it can be solved for. Simulate the system."),
+    "With 1 repair crew for 32 repair jobs, a block can wait for a crew, and the exact long-run figures need every combination of blocks up, down "
+    + "and waiting: here there are more than 15,000, too many to work out. The simulation gives them.");
   const many = Array.from({ length: 36 }, (_, i) => `“Unit ${i + 1}”`).join(", ");
   assert.match(plainWhy(`A structure that is not a series follows them as phases, and the chain of components [${many}] would have more than the 400,000 states it is followed over.`),
     /^“Unit 1”, “Unit 2”, “Unit 3” and 33 more back each other up/);
