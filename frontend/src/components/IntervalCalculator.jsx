@@ -139,6 +139,9 @@ export default function IntervalCalculator({ r, task, kind, onClose, onUse, inli
         if (got.costs?.unplanned_cost != null && blank(f.unplanned_cost)) next.unplanned_cost = String(got.costs.unplanned_cost);
       }
       if (calc.key === "pf" && got.pf) said.pf_interval = got.pf.text;
+      // Nothing typed and no unit of the task's own: days when the life here is in days.
+      if (calc.key === "pf" && !unitChosen.current && !task?.unit && blank(f.pf_interval)
+        && taskUnit(got.life_model?.unit) === "days") next.pf_unit = "days";
       const prev = got.previous?.inputs;
       if (prev && got.previous.kind === ANALYSIS_KIND[calc.key]) {
         for (const [k, v] of Object.entries(prev)) if (k in next && blank(next[k]) && !blank(v)) next[k] = String(v);

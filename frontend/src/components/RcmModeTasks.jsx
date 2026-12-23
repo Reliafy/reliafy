@@ -615,6 +615,7 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
   const [name, setName] = useState(start.name || "");
   const [interval, setInterval_] = useState(start.interval != null ? String(start.interval) : "");
   const [unit, setUnit] = useState(() => startUnit(d || {}));
+  const [unitPicked, setUnitPicked] = useState(!!start.interval); // chosen here (or the decision's own), not where the box starts
   const [choices, setChoices] = useState(null);
   const [picked, setPicked] = useState("");
   const [found, setFound] = useState("");
@@ -723,7 +724,7 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
           <>
             <TextInput className="rim-in-name" value={name} readOnly={busy} placeholder={NAME_EG[kind] || "e.g. Replace the seal"} aria-label="Task"
                        aria-invalid={tried && !name.trim() ? "true" : undefined} onChange={(e) => setName(e.target.value)} />
-            <EveryInputs interval={interval} unit={unit} onInterval={setInterval_} onUnit={setUnit} busy={busy}
+            <EveryInputs interval={interval} unit={unit} onInterval={setInterval_} onUnit={(u) => { setUnit(u); setUnitPicked(true); }} busy={busy}
                          invalid={tried && !!intervalWhy(interval)} />
             {canWork && (
               <button type="button" className="link" disabled={busy} aria-expanded={calcOpen} onClick={() => setCalcOpen((o) => !o)}>
@@ -770,7 +771,7 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
       )}
     </form>
     {canWork && calcOpen && (
-      <IntervalCalculator inline r={r} task={{ name, unit }} kind={kind} onClose={() => setCalcOpen(false)}
+      <IntervalCalculator inline r={r} task={{ name, unit: unitPicked || interval !== "" ? unit : null }} kind={kind} onClose={() => setCalcOpen(false)}
                           onUse={async (payload) => {
                             setInterval_(String(payload.value));
                             setUnit(payload.unit);

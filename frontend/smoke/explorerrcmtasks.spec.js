@@ -446,7 +446,7 @@ test("Interval based on, in an on-condition task's details: the calculation in p
   await expect(calc.getByText("the task must make the risk tolerable whatever it costs", { exact: false })).toBeVisible();
   await expect(calc.getByRole("spinbutton", { name: "Cost of a check ($)" })).toHaveCount(0);
   await calc.getByRole("spinbutton", { name: "P-F interval" }).fill("10");
-  await choose(calc.getByRole("combobox", { name: "P-F interval unit" }), "weeks");
+  await expectChosen(calc.getByRole("combobox", { name: "P-F interval unit" }), "weeks"); // the task's own unit
   await expect(calc.getByText("Assumed: every check finds it.", { exact: false })).toBeVisible();
   await calc.getByRole("button", { name: "Calculate", exact: true }).click();
   await expect(calc.locator(".ivc-answer")).toHaveText("Check every 5 weeks: half the P-F interval of 10 weeks.");
@@ -496,7 +496,7 @@ test("how often is worked out before the task is saved, and kept with it", async
   await tasks.getByRole("button", { name: "Calculate…" }).click();
   const calc = tasks.getByRole("group", { name: "Calculate the check interval" });
   await calc.getByRole("spinbutton", { name: "P-F interval" }).fill("8");
-  await choose(calc.getByRole("combobox", { name: "P-F interval unit" }), "weeks");
+  await expectChosen(calc.getByRole("combobox", { name: "P-F interval unit" }), "weeks"); // no interval typed yet: weeks, not the form's hours
   await calc.getByRole("button", { name: "Calculate", exact: true }).click();
   await calc.getByRole("button", { name: "Use 4 weeks" }).click();
   await expect(calc).toHaveCount(0);
