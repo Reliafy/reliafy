@@ -428,6 +428,10 @@ class TaskOps:
             out["next_due"] = min(out["next_due"] or carried["due"], carried["due"])
             out["overdue"] = True
             out["overdue_before_package"] = {"due": carried["due"], "since": carried.get("on")}
+        # Left off a visit and not done since: due from that visit still (visit_lateness.py).
+        out["next_due"], out["overdue"], left = self._with_left_off(task, entry, out["next_due"], out["overdue"])
+        if left:
+            out["left_off"] = left
         # On something out of service: not due (nor late) until it's back.
         held = subject and not task.get("retired") and self._out_of_service_on(subject["id"], self.today())
         if held:
@@ -484,7 +488,8 @@ class TaskOps:
             key = (w["id"], today)
             if key not in memo:
                 raised = self.s.out(self.org, w["id"], "RAISED_FROM")
-                memo[key] = (self._lateness(raised[0], w["visit_on"], self._tolerance_days(raised[0]), today)["late"]
+                memo[key] = (self._lateness(raised[0], w["visit_on"], self._tolerance_days(raised[0]), today,
+                                             w.get("visit_hours"))["late"]
                              if raised else w["due"] < today)
             return memo[key]
         return w["due"] < today

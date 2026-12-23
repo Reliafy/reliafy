@@ -21,6 +21,8 @@ never from running 24 hours a day.
 
 from __future__ import annotations
 
+from datetime import date
+
 from backend.maintenance.rcm_decisions import norm_unit
 
 CALENDAR = {"days", "weeks", "months", "years"}
@@ -34,6 +36,11 @@ NO_RECORD_USE = "No record of when this was last done, or at what reading"
 
 def _blank(why: str) -> dict:
     return {"on": None, "at_reading": None, "unit": None, "basis": None, "why": why, "overdue": False}
+
+
+def day_words(day: str) -> str:
+    d = date.fromisoformat(day[:10])
+    return f"{d.day} {d.strftime('%b')} {d.year}"
 
 
 def _calendar(unit) -> bool:
@@ -88,6 +95,15 @@ def task_next(task: dict, view: dict, today: str, overdue_shown: bool = True) ->
     if view.get("on_event") and not view.get("open_work_order"):
         return _blank("Raised by an event, not on a date")
     wo = view.get("open_work_order")
+    left = view.get("left_off")
+    if left and not view.get("out_of_service"):
+        # Left off a visit and not done since: due from that visit still, on the next one.
+        goes = (f"on work order #{wo['number']} now" if wo else
+                f"it goes on the visit of {day_words(view['scheduled_due'])}" if view.get("scheduled_due") else
+                "it goes on the next visit")
+        return {"on": left["visit_on"], "at_reading": None, "unit": None,
+                "basis": f"Left off the visit of {day_words(left['visit_on'])}: {goes}", "why": None,
+                "overdue": bool(left["late"] or view.get("overdue")) and overdue_shown}
     if wo and wo.get("due"):
         out = {"on": wo["due"], "at_reading": None, "unit": None,
                "basis": f"Owed on work order #{wo['number']}", "why": None}

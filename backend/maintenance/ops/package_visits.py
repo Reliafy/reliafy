@@ -237,7 +237,8 @@ class PackageVisitOps:
                            # The same cadence in the shape a task's "how often" rule has (how_often.py).
                            "rule": None if pkg["unit"] == "hours" else how_often.rule_of_package(pkg)},
                "tolerance": (root.get("tolerance") and {**root["tolerance"],
-                                                        "enforced": root["tolerance"]["unit"] == "days"}),
+                                                        "enforced": (root["tolerance"]["unit"] == "days"
+                                                                     or root["unit"] == "hours")}),
                "trade": pkg.get("trade", ""), "subject": self._subject_brief(subject),
                # Where it lives is where its tasks meet (subject); the asset they're all on, which
                # any task can join from; and where it was made (its hours counter's position).
@@ -275,7 +276,7 @@ class PackageVisitOps:
             out["open_work_order"] = {"id": w["id"], "number": w["number"], "status": w["status"],
                                       "visit_on": w["visit_on"], **{k: state[k] for k in (
                                           "late", "days_late", "visits_missed", "on_time_until", "paused",
-                                          "out_of_season")}}
+                                          "out_of_season")}, "by_meter": state.get("by_meter")}
         if status == "paused" and pause and pause.get("until") and not state["open"]:
             # The first visit once it's back (PLN-RET-01: "None while it's paused" beside its task's
             # "Next planned 21 Dec"): the next visit as planned when that's on or after the return
@@ -526,6 +527,7 @@ class PackageVisitOps:
                          "last_done": task.get("last_done"), "next_due": view["next_due"],
                          "overdue": view["overdue"], "owed": self._owed(task),
                          "overdue_before_package": view.get("overdue_before_package"),
+                         "left_off": view.get("left_off"),
                          "open_work_order": view["open_work_order"]})
         for row in rows:
             row["suppresses"] = [{"id": sid, "name": names.get(sid) or (self.s.node(self.org, sid) or {}).get("name")}

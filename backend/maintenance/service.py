@@ -90,6 +90,7 @@ from backend.maintenance import support_fit as _support_fit
 from backend.maintenance import visit_costs as _visit_costs
 from backend.maintenance import shutdowns as _shutdowns
 from backend.maintenance import package_overlap as _package_overlap
+from backend.maintenance import visit_lateness as _visit_lateness
 from backend.maintenance import operations as _operations
 from backend.maintenance import purge as _purge  # noqa: F401
 from backend.maintenance.core import limits as _limits
@@ -244,6 +245,7 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   SignalOps, ProgressionOps, ProductOps, DesignApplyOps, TreeDeleteOps, RcmDeleteOps, PositionModelOps, CaptureOps,
                   AssetSearchOps, _restoration.RestorationOps, _supporting.SupportOps, _shutdowns.ShutdownOps,
                   _operations.OperationsOps, _failure_costs.FailureCostOps, _visit_costs.VisitCostOps, _package_overlap.PackageOverlapOps,
+                  _visit_lateness.VisitLatenessOps,
                   _responses.ResponseOps, _restart.RestartOps, _support_fit.SupportFitOps, BulkSetupOps,
                   _task_season.TaskSeasonOps):
     """One organisation's maintenance graph, acted on by one person."""

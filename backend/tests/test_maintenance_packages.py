@@ -249,7 +249,12 @@ def test_missed_visit_keeps_one_work_order_and_adds_lines(m, today):
     done = m._task_view(m.s.node(m.org, plant["monthly"][0]))
     assert done["last_done"] == "2027-01-03"
     owed = m._task_view(m.s.node(m.org, skipped_monthly))
-    assert owed["last_done"] is None and owed["next_due"] == "2027-01-09"
+    # Each stays due from its own visit, though it goes on the next one (9 Jan): the monthly line from
+    # Sat 2 Jan, with Sunday still fine; the weekly one from 26 Dec, late since.
+    assert owed["last_done"] is None and owed["next_due"] == "2027-01-02" and owed["overdue"] is False
+    assert owed["scheduled_due"] == "2027-01-09"
+    weekly_owed = m._task_view(m.s.node(m.org, skipped_weekly))
+    assert weekly_owed["next_due"] == "2026-12-26" and weekly_owed["overdue"] is True
     _same_after_rebuild(m)
 
     # The next visit is the next Saturday after the close (the missed one isn't made up).

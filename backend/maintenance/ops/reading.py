@@ -258,6 +258,8 @@ class ReadingOps:
                 if not due and not _on_event_only(t):
                     # Can't be put on a date yet: by use with no counter (or no readings) to count from.
                     on_node(subject)["unscheduled"] += 1
+            if packaged and not (out_of_service(subject) or subject in designs):
+                due, overdue, _ = self._with_left_off(t, packaged, due, overdue)
             if due:
                 st = on_node(subject)
                 st["next_due"] = min(st["next_due"] or due, due)
@@ -821,7 +823,8 @@ class ReadingOps:
             out["lines_answered"] = sum(1 for c in task_lines if self._line_state(c) != "todo")
             out["lines_total"] = len(w.get("lines") or [])
             if w["status"] in OPEN_STATUSES:
-                out |= self._lateness(raised[0], w["visit_on"], self._tolerance_days(raised[0]), self.today())
+                out |= self._lateness(raised[0], w["visit_on"], self._tolerance_days(raised[0]), self.today(),
+                                      w.get("visit_hours"))
         # Open with its due date passed (the same rule as its task's row, and every count).
         out["overdue"] = self._wo_overdue(w)
         return out
