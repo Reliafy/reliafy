@@ -105,6 +105,15 @@ test("a mean past the data's oldest age says so in the answer line", () => {
   assert.ok(answerParts({ ...weibull, data_range: { last_seen: 5000 } }).includes("mean 1,270 hours (at least 1,150, 90% one-sided)"));
 });
 
+test("a constant rate leads with the rate as it's quoted, with its interval", () => {
+  const rate = { kind: "distribution", distribution: "Exponential", distribution_id: "exponential", unit: "Hours",
+    params: [{ name: "failure_rate", value: 1.209e-6, ci: [6.78e-7, 2.001e-6] }], ci_level: 0.9, life: { confidence: 0.9, b_lives: [] } };
+  assert.equal(answerParts(rate)[1], "1,209 FIT (678 to 2,001, 90% two-sided)");
+  // No interval (a rate typed in): the figure alone. Not a unit of time: no FIT.
+  assert.equal(answerParts({ ...rate, params: [{ name: "failure_rate", value: 1e-6 }] })[1], "1,000 FIT");
+  assert.ok(!answerParts({ ...rate, unit: "cycles" }).some((p) => /FIT|per million/.test(p)));
+});
+
 test("no mean life where it can be infinite", () => {
   const lfp = { ...weibull, extras: { p: 0.6 }, life: { ...weibull.life, mttf: { value: null } } };
   assert.ok(!answerParts(lfp).some((p) => p.startsWith("mean")));

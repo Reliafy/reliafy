@@ -12,7 +12,7 @@ import { hasMeanLife, meanLifeAnswer } from "./meanLife.js";
 import { unitInText } from "./components/unitText.js";
 import { anyAt } from "./competingRisks.js";
 import { extraParamView } from "./paramLabels.js";
-import { evidenceWords } from "./constantRate.js";
+import { evidenceWords, modelRateReadings } from "./constantRate.js";
 import { rankColumn, riskText, sortRiskRows } from "./joint.js";
 import { LEVEL_TEXT, ciLevelOf, ciPct, levelPct } from "./levels.js";
 
@@ -222,6 +222,15 @@ function shapeWords(result) {
   return `β ${formatBound(beta.value, { lower: beta.ci?.[0], upper: beta.ci?.[1] }, { level: lv.pct, form: "sentence", fmt: shape3, credible: lv.credible })}`;
 }
 
+// A constant rate as the trade quotes it, with its interval: "1,209 FIT (677.9 to 2,001, 90% two-sided)", or per
+// million hours where FIT would be a huge number. Only for a unit of time.
+function rateWords(result) {
+  const r = modelRateReadings(result).at(-1);
+  if (!r) return null;
+  const lv = intervalLevel(result);
+  return formatBound(r.short, { lower: r.lower, upper: r.upper }, { level: lv.pct, form: "sentence", credible: lv.credible });
+}
+
 // The covariate with the largest effect, in a few words: "temp_C: ×1.15 per °C".
 function strongestEffect(result) {
   const rows = forestRows(result).filter((r) => r.ratio != null);
@@ -335,6 +344,7 @@ export function answerParts(result, { split = null, saved = null } = {}) {
       else add(r.distribution);
       add(shareWords(r));
       add(shapeWords(r));
+      add(rateWords(r));
       add(bLifeWords(r) || (r.metrics?.b10 != null && `B10 ${withUnit(r.metrics.b10, r.unit)}`));
       add(meanWords(r));
       add(r.params_only ? evidenceWords(r) || "made from parameters" : dataWords(r, split));
