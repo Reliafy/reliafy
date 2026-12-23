@@ -6,6 +6,7 @@ import Plot from "./Plot.jsx";
 import { CATEGORY, COLORWAY, DATA_INK, lineDash } from "../plotTheme.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
+import { pfdStats } from "../rbdAtTime.js";
 import { formatCount, formatDecimals, formatNumber, formatPercentDecimals } from "../format.js";
 import { unitInText } from "./unitText.js";
 import "./RbdMeasures.css";
@@ -411,8 +412,11 @@ function Uncertainty({ data, unit }) {
   const rows = (data.shares || []).map((r) => ({
     label: `${r.label} · ${r.what}`, value: Math.min(1, Math.max(0, r.first_order ?? 0)),
   }));
+  const level = `${Math.round((data.level || 0.95) * 100)}%`;
   const stats = [
-    { label: "Long-run availability", value: pct(a.nominal, d), hint: `${Math.round((data.level || 0.95) * 100)}%: ${lo} – ${hi}` },
+    // A safety function's answer is its PFDavg (the long-run unavailability) and the SIL each end falls in.
+    ...(data.pfd ? pfdStats(data.pfd, level) : [
+      { label: "Long-run availability", value: pct(a.nominal, d), hint: `${level}: ${lo} – ${hi}` }]),
     { label: "Uncertain inputs", value: String((data.shares || []).length), hint: "saved fitted models" },
   ];
   return (

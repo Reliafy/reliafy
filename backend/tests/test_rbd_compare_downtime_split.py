@@ -69,3 +69,22 @@ def test_a_series_of_n_takes_its_plan_row_as_each_units_task():
     b = ra.analyze_availability(drawn, n_simulations=N)["steady_state_availability"]
     c = ra.analyze_availability(bare, n_simulations=N)["steady_state_availability"]
     assert a == pytest.approx(b, rel=1e-9) and abs(a - c) > 1e-3
+
+
+def test_two_safety_functions_compare_by_pfdavg_and_sil():
+    """Each design's PFDavg and SIL are its own page's; a diagram that isn't one carries none."""
+    from backend.services import rbd_analysis as ra
+
+    def sif(months):
+        g = _series(_node("v", model=_exp(4e-6), repair=_exp(1 / 8), inspection={"interval": 730 * months, "duration": 0}))
+        return {**g, "safety_function": True, "target_sil": 2}
+
+    out = rbd_compare.compare_availability(sif(12), sif(3), t_simulation=8760, n_simulations=100)
+    for key, months, sil in (("a", 12, 1), ("b", 3, 2)):
+        said = out["designs"][key]["safety"]
+        own = ra.analyze_availability(sif(months), t_simulation=8760, n_simulations=100)["safety"]
+        assert said["pfd_avg"] == pytest.approx(own["pfd_avg"], rel=1e-9) and said["sil"] == own["sil"] == sil
+        assert said["pfd_avg"] == pytest.approx(4e-6 * 730 * months / 2, rel=0.05)
+    plain = _series(_node("p", model=_exp(1 / 1000), repair=_exp(1 / 10)))
+    assert "safety" not in rbd_compare.compare_availability(
+        plain, copy.deepcopy(plain), t_simulation=2000, n_simulations=100)["designs"]["a"]

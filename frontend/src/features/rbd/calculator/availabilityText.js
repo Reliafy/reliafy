@@ -185,3 +185,28 @@ export function downPerYear({ steady, windowAvailability = null, simulatedOnly =
   if (a == null || !Number.isFinite(a)) return null;
   return Math.max(0, 1 - a) * 8760;
 }
+
+// "How each figure is computed": each figure by the name the page gives it, how it was worked out, and
+// RePyability's reason in the reader's words where it's one of the usual ones.
+const FIGURES = {
+  mean_availability: "Long-run availability", point_availability: "Availability at a time",
+  mission_availability: "Average availability over the window", expected_failures: "Expected failures",
+  expected_events: "Each block's failures, repairs and maintenance", expected_cost: "Expected cost",
+  first_failure_sf: "Chance of no failure to a time", availability: "Spread from run to run",
+};
+const HOW = { exact: "exact", numerical: "calculated, not simulated", simulated: "simulated", refused: "not available" };
+const REASONS = [
+  [/^The structure function over the components' long-run availabilities, exactly\.$/,
+    "The diagram worked out from each block's long-run availability."],
+  [/^Each component's renewal equation solved on a grid \(to about 1e-7\), and the system exactly at its components' availabilities at each time\.$/,
+    "Each block's failures and repairs followed through time (to about 1 part in 10 million), and the diagram worked out from them at each time."],
+  [/^Each component's expected events from its renewal equation, solved on a grid \(to about 1e-7\), and the system's failures by the time-dependent Birnbaum\/Vesely formula\.$/,
+    "Each block's expected failures followed through time (to about 1 part in 10 million). The system's are the failures that come while that block is the one keeping it up (the Birnbaum/Vesely formula)."],
+  [/^A discrete-event simulation of the components' failures, repairs and maintenance\..*$/s,
+    "Each run plays out the blocks' failures, repairs and maintenance. The averages don't need it; it gives how much they vary from run to run."],
+];
+export function routeLine(key, r = {}) {
+  const usual = REASONS.find(([re]) => re.test(r.reason || ""));
+  return { figure: FIGURES[key] || key.replace(/_/g, " "), how: HOW[r.route] || r.route,
+    why: usual ? usual[1] : (r.reason || "").replace(/\bcomponent(s?)\b/g, "block$1").replace(/\bComponent(s?)\b/g, "Block$1") };
+}

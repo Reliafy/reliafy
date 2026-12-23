@@ -23,7 +23,7 @@ import ColumnTip from "../../../components/ui/ColumnTip.jsx";
 import Card from "../../../components/ui/Card.jsx";
 import Button from "../../../components/ui/Button.jsx";
 import MethodTag from "../../../components/MethodTag.jsx";
-import { pctOf, headlineMethod, hoursText, weakestLink, methodLine, noDowntimeText, simulatedWindow, windowDownUp, windowWords, startChanceText, downPerYear, runningCost } from "./availabilityText.js";
+import { pctOf, headlineMethod, hoursText, weakestLink, methodLine, noDowntimeText, simulatedWindow, windowDownUp, windowWords, startChanceText, downPerYear, routeLine, runningCost } from "./availabilityText.js";
 import { DowntimeBars, AvailabilityChart, SimulatedChart } from "./AvailabilityCharts.jsx";
 import { AnswerCard, SifAnswer, AtTimeAnswer } from "./AvailabilityAnswers.jsx";
 import { SimulationActions, QuickTag } from "./SimulationActions.jsx";
@@ -522,11 +522,10 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
         {routes.length > 0 && (
           <Fold className="rbd-routes text-muted xs" title="How each figure is computed">
             <ul>
-              {routes.map(([k, r]) => (
-                <li key={k}>
-                  <code>{k}</code> {r.route === "refused" ? "not available" : r.route} — {r.reason}
-                </li>
-              ))}
+              {routes.map(([k, r]) => {
+                const line = routeLine(k, r);
+                return <li key={k}><b>{line.figure}</b>: {line.how}. {line.why}</li>;
+              })}
             </ul>
           </Fold>
         )}

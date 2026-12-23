@@ -3,7 +3,7 @@
 import { unitInText } from "../../../components/unitText.js";
 import Chip from "../../../components/ui/Chip.jsx";
 import { expectedTitle, formatExpected, formatNumber, formatPercent } from "../../../format.js";
-import { AT_TIME_NOTE, atTimeLabel, peakPfdText, pfdAtLabel } from "../../../rbdAtTime.js";
+import { AT_TIME_NOTE, atTimeLabel, peakPastLimit, peakPfdText, pfdAtLabel } from "../../../rbdAtTime.js";
 import { pctOf } from "./availabilityText.js";
 
 // The answer card (#311): rows of label and value (no interpreting sentence),
@@ -58,6 +58,7 @@ export function SifAnswer({ safety, peak = null }) {
     : ratio <= 1
     ? `${formatPercent(ratio)} of the SIL ${ref} limit (${formatNumber(silLimit(ref))})`
     : `${formatNumber(ratio, { sig: 2 })}× the SIL ${ref} limit (${formatNumber(silLimit(ref))})`;
+  const past = peak && peakPastLimit(peak.pfd, ref);
   const rows = [
     {
       label: "PFDavg",
@@ -79,7 +80,7 @@ export function SifAnswer({ safety, peak = null }) {
     // The highest PFD(t) in a test cycle, just before a test (FSE-J01).
     peak && {
       label: "Peak PFD",
-      value: <><b>{peak.value}</b><span className="text-muted sm"> {peak.where}</span></>,
+      value: <><b>{peak.value}</b><span className="text-muted sm"> {peak.where}{past ? `; ${past}` : ""}</span></>,
     },
     hft && { label: "Fault tolerance (HFT)", value: <HftValue hft={hft} /> },
   ];

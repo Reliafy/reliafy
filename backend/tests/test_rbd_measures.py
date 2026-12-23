@@ -210,6 +210,22 @@ def test_uncertainty_sobol_and_several_times():
             (m_lo[i], m_hi[i]))
 
 
+def test_a_safety_functions_uncertainty_is_its_pfdavgs():
+    """The PFDavg is the long-run unavailability: its range turns the availability's round, and the SIL is
+    given at both ends (a PFDavg in SIL 2 can reach into SIL 1)."""
+    plain = rm.analyze_measure(_train(), _resolver(MODELS), measure="uncertainty")
+    assert "pfd" not in plain
+    out = rm.analyze_measure({**_train(), "safety_function": True}, _resolver(MODELS), measure="uncertainty")
+    a, pfd = out["availability"], out["pfd"]
+    assert (pfd["nominal"], pfd["lower"], pfd["upper"]) == pytest.approx(
+        (1 - a["nominal"], 1 - a["upper"], 1 - a["lower"]))
+    assert pfd["lower"] < pfd["nominal"] < pfd["upper"]
+    from backend.services.rbd_policies import sil_band
+    assert [pfd[f"sil_{k}"] for k in ("nominal", "lower", "upper")] == [
+        sil_band(pfd[k]) for k in ("nominal", "lower", "upper")]
+    assert out["answer"].startswith("The PFDavg is ")
+
+
 def test_uncertainty_converts_a_model_fitted_in_another_unit():
     """A saved model in days on an hours diagram: the panel read its days as hours, and gave a long-run
     availability far below the page's own."""

@@ -747,6 +747,8 @@ def _uncertainty(head, opts, resolve_model, fits, fixed, *, rbd, labels, gates, 
            "basis_reason": ra._with_labels(reason, labels), "n_draws": N_DRAWS,
            "availability": {"nominal": _num(long_run.nominal), "lower": _num(lo), "upper": _num(hi)},
            "shares": rows, "variance": _num(parts.variance)}
+    if graph.get("safety_function"):
+        out["pfd"] = _pfd_range(out["availability"])
     if opts["method"] == "sobol":
         out["n_draws_sobol"] = N_DRAWS_SOBOL
     times = opts.get("times")
@@ -770,12 +772,33 @@ def _uncertainty(head, opts, resolve_model, fits, fixed, *, rbd, labels, gates, 
     return out
 
 
+def _sil(band: Optional[int]) -> str:
+    return f"SIL {band}" if band else "no SIL"
+
+
+def _pfd_range(availability: dict) -> dict:
+    """A safety function's PFDavg over the same draws, with the SIL band at each end. The PFDavg is the
+    long-run unavailability, so its high end is the availability's low one; no SIL is None."""
+    from backend.services.rbd_policies import sil_band
+
+    out = {}
+    for key, of in (("nominal", "nominal"), ("lower", "upper"), ("upper", "lower")):
+        a = availability[of]
+        out[key] = None if a is None else _num(1.0 - a)
+        out[f"sil_{key}"] = sil_band(out[key])
+    return out
+
+
 def _uncertainty_answer(out: dict) -> str:
     a = out["availability"]
     lvl = f"{round(out['level'] * 100):g}%"
     lo, hi = _pct_pair(a["lower"], a["upper"])
     mid = _pct_pair(a["nominal"], a["nominal"] + (a["upper"] - a["lower"]))[0]
     text = f"The long-run availability is {mid}, known to within {lo} to {hi} ({lvl})."
+    pfd = out.get("pfd")
+    if pfd and None not in (pfd["nominal"], pfd["lower"], pfd["upper"]):
+        text = (f"The PFDavg is {pfd['nominal']:.3g} ({_sil(pfd['sil_nominal'])}), known to within {pfd['lower']:.3g} "
+                f"({_sil(pfd['sil_lower'])}) to {pfd['upper']:.3g} ({_sil(pfd['sil_upper'])}) ({lvl}).")
     rows = [r for r in out["shares"] if (r["first_order"] or 0) > 0]
     if rows:
         top = rows[0]

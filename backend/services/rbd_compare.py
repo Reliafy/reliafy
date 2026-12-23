@@ -109,7 +109,17 @@ def _design(graph: dict, resolve_model) -> dict:
         "blocks": {nid for nid in rbd.components if nid not in gate_ids},
         # Common-cause groups (#226): in the design's figures, or not and why.
         "common_cause": ra.common_cause_status(rbd),
+        "safety": _safety(graph, rbd, resolve_model, overrides, steady),
     }
+
+
+def _safety(graph: dict, rbd, resolve_model, overrides: dict, steady) -> Optional[dict]:
+    """A safety function's PFDavg and SIL, as its own page gives them (its common-cause groups with
+    it where they can be), or None for any other diagram."""
+    from backend.services.rbd_policies import safety_summary
+
+    said = safety_summary(graph, rbd, resolve_model, overrides, steady, None, 0.0)
+    return None if said is None else {k: said.get(k) for k in ("pfd_avg", "sil", "target_sil", "meets_target")}
 
 
 def _long_run_split(graph: dict, rbd, overrides: dict, steady) -> Optional[dict]:
@@ -470,6 +480,7 @@ def _result(a: dict, b: dict, graph_a: dict, t_sim: float, capped: bool, exact: 
             "steady_state_availability": exact_value,
             "unavailability": (1.0 - exact_value) if exact_value is not None else None,
             "downtime": design.get("downtime"),
+            **({"safety": design["safety"]} if design.get("safety") else {}),
             "window_availability": ra._f(windows["availability"][i]),
             "window_availability_basis": differences["availability"].get("route", "simulation")
             if differences["availability"]["method"] == "exact" else "simulation",

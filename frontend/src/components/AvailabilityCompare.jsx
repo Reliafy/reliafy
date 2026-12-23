@@ -65,6 +65,27 @@ const QUANTITIES = [
 // Design A: whatever is in the builder, saved or not.
 const THIS = "This diagram";
 
+// Safety functions side by side: the figures the diagram's own page leads with.
+function SafetyTable({ designs, nameA, nameB }) {
+  return (
+    <ScrollCue className="rbd-avail-imp-scroll">
+      <table className="table table-numbers">
+        <thead><tr><th>Design</th><th>PFDavg</th><th>SIL</th><th>Risk reduction (RRF)</th></tr></thead>
+        <tbody>
+          {[["A", nameA, designs.a.safety], ["B", nameB, designs.b.safety]].map(([tag, name, s]) => (
+            <tr key={tag}>
+              <td className="rbd-compare-name"><span className="rbd-compare-tag">{tag}</span>{name}</td>
+              <td>{s?.pfd_avg == null ? "—" : formatNumber(s.pfd_avg)}</td>
+              <td>{!s ? "—" : s.sil ? `SIL ${s.sil}` : "No SIL"}</td>
+              <td>{s?.pfd_avg > 0 ? formatNumber(1 / s.pfd_avg) : "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </ScrollCue>
+  );
+}
+
 // ``tMax`` is the window the Calculator used (null: the long run, when the
 // comparison picks its own simulated window); ``windowLabel`` names it ("1 year").
 export default function AvailabilityCompare({ graph, rbdId, result: availability, tMax = null, windowLabel = null }) {
@@ -192,6 +213,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
       {c?.cost_note && <p className="text-muted m-0">{c.cost_note}</p>}
 
       {c && <DowntimeSplitTable comparison={c} nameA={nameA} nameB={nameB} unit={graph.unit} />}
+      {c && (c.designs.a.safety || c.designs.b.safety) && <SafetyTable designs={c.designs} nameA={nameA} nameB={nameB} />}
       {c && QUANTITIES.filter((q) => c.differences?.[q.key]).map((q) => {
         const diff = c.differences[q.key];
         const d = q.digits(diff.half_width || diff.tolerance);
@@ -249,7 +271,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
                   ? ", exact"
                   : `, from the same paired simulations as the availability${c.common_random_numbers ? " (common random numbers)" : ""}`}.
                 {longRun
-                  ? "The running cost per unit time is the long-run rate, exact where RePyability has it. "
+                  ? " The running cost per unit time is the long-run rate, exact where RePyability has it. "
                   : ""}
                 Costs aren&rsquo;t discounted.
               </p>

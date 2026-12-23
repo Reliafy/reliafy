@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { costBasis, downPerYear, runningCost, firstFailureStartsText, headlineMethod, noDowntimeText, simulatedWindow, startChanceText, weakestLink, windowDownUp, windowWords } from "./availabilityText.js";
+import { costBasis, downPerYear, runningCost, firstFailureStartsText, headlineMethod, noDowntimeText, routeLine, simulatedWindow, startChanceText, weakestLink, windowDownUp, windowWords } from "./availabilityText.js";
 
 test("down per year comes from the long-run availability, not a short window (#1139)", () => {
   // ANA-CVR-08: a from-now week at 99.8676% read "≈ 11.6 h down per year"; the long run is
@@ -101,4 +101,17 @@ test("the costs name their method in the headline's word", () => {
   assert.equal(costBasis("exact", { long_run_method: { route: "exact" } }), "exact");
   assert.equal(costBasis("simulation", result), "simulated");
   assert.equal(costBasis("exact", {}), "exact");
+});
+
+test("how each figure is computed names the figure and the method in the reader's words", () => {
+  const exact = routeLine("mean_availability", { route: "exact",
+    reason: "The structure function over the components' long-run availabilities, exactly." });
+  assert.deepEqual(exact, { figure: "Long-run availability", how: "exact",
+    why: "The diagram worked out from each block's long-run availability." });
+  const spread = routeLine("availability", { route: "simulated",
+    reason: "A discrete-event simulation of the components' failures, repairs and maintenance. Its expected values over the window need none: mission_availability." });
+  assert.equal(spread.figure, "Spread from run to run");
+  assert.ok(!/mission_availability|component/.test(spread.why));
+  // A reason not seen before keeps its own words, with blocks for components.
+  assert.equal(routeLine("first_failure_sf", { route: "refused", reason: "A component wears out." }).why, "A block wears out.");
 });
