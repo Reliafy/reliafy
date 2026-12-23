@@ -73,7 +73,7 @@ Under **It runs**, pick the kind that fits how the position really works:
   time (*2026-11-14 12:31, 2026-11-15 03:27*). Paste two columns from a
   spreadsheet or use **Import a CSV…**. It is off between the runs.
 - **Km or cycles**: for what wears by distance or by counts, not by hours:
-  *About 3,220 km a week*. It shows what that comes to a day, a month and a
+  *About 2,400 km a week*. It shows what that comes to a day, a month and a
   year, and in each of the next 12 months. Anything there that does go by
   hours is taken to run around the clock.
 - **All the time**: around the clock, every day.

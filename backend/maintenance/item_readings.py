@@ -22,8 +22,8 @@ SEP = " > "
 #: The Built items sheet's columns: (field, heading, what it is).
 BUILT_COLUMNS = [
     ("id", "ID", "Reliafy's id for the position. Leave it as exported: it's how a row finds its position."),
-    ("path", "Path", "The built item, then where the part sits in it (Haul truck · HT-01 > Engine). An item's serial "
-                     "does for its name (HT-01 > Engine). It's read to find the position, never to move it."),
+    ("path", "Path", "The built item, then where the part sits in it (Forklift · FL-03 > Mast). An item's serial "
+                     "does for its name (FL-03 > Mast). It's read to find the position, never to move it."),
     ("serial", "Item serial", "The built item's serial number, for reference."),
     ("counter", "Counter", "What the meter counts, its unit (hours, cycles, km, starts). With a Reading, a counter "
                            "read by hand is added where the position has none in that unit."),

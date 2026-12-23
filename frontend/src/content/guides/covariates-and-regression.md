@@ -213,7 +213,7 @@ predicted). **Test details and residuals** opens the per-covariate tests. If
 the assumption fails, try an AFT or PO model, or stratify a Cox model on the
 offending column.
 
-With one covariate that is a category (a route, a supplier) of two to six groups,
+With one covariate that is a category (a supplier, a material) of two to six groups,
 *Does each group's curve follow its data?* draws the model's curve for each group
 over that group's own estimate, with no distribution assumed, and gives the largest
 gap between them. The same picture opens the **Effects** tab. It needs no exact

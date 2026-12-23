@@ -118,7 +118,7 @@ appear in your data, so put the rows in the order you want them shown.
 
 ### Failures found at inspections
 
-An axle box that was sound at 600,000 km and cracked at 720,000 km failed somewhere
+A smoke alarm that passed its test at 24 months and failed it at 36 months failed somewhere
 between the two. Set **Time column** to the age each unit was last seen working and
 **Found failed by** to the age it was found failed, blank for a unit still running.
 A dataset read with those two columns has them picked already.
@@ -126,7 +126,7 @@ A dataset read with those two columns has them picked already.
 The comparison then uses each unit's whole window:
 
 - The curve is Turnbull's, the Kaplan–Meier for windows. It drops at the
-  inspection a failure was found at, so a figure at 600,000 km is the share *found*
+  inspection a failure was found at, so a figure at 36 months is the share *found*
   failed by then.
 - The log-rank test is the one made for windows (Sun's scores), and each Weibull is
   fitted to the windows.

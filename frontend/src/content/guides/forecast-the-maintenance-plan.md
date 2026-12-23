@@ -23,7 +23,7 @@ shows the spares, the labour hours (planned plus corrective) and the costs
 Nothing is saved.
 
 A life in km, cycles or landings goes on dates the same way as one in hours: by
-the use its operating plan gives (**Other use**: *About 3,220 km a week*), else
+the use its operating plan gives (**Other use**: *About 2,400 km a week*), else
 by the rate its counter's readings show. With neither, the forecast says which
 positions it left out, and what to set. A replacement task that goes by km isn't
 counted against a life in km yet, and is listed as not counted.

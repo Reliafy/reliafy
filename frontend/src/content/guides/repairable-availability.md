@@ -263,11 +263,11 @@ controller in series with two redundant pumps, that's **99.384%**, about
 settling from 100% when everything is new to its long-run value.
 
 Change the diagram and calculate again, and **Before** shows the answer it had just before, beside the new one,
-with what changed (*MTTR 1.2 d, not 2 d, on 32 blocks*). It's one earlier answer, kept in this browser tab only.
+with what changed (*MTTR 2 d, not 3 d, on 20 blocks*). It's one earlier answer, kept in this browser tab only.
 
 **Weakest link** names the block behind most of the downtime: here the
 **controller, with 97%**, because it sits alone in series while the pumps cover
-for each other. It's left out where every block is alike, as none is weaker than the rest. **Largest single gain** names the change from **What to improve**
+for each other. Where every block is alike it names them together, with the share each has. **Largest single gain** names the change from **What to improve**
 with the largest effect (**Largest gain** where that's alike blocks moved together): a 10% shorter mean repair
 time on the controller lifts availability to 99.444% and saves about 5 hours of
 downtime a year.
@@ -277,10 +277,10 @@ life, its repair time, its proof-test interval, a common-cause β, one more repa
 crew. Blocks replaced together in a maintenance group have one interval
 lever for the group, moved together, so the group's stop is never split. A
 lever whose step changes nothing is listed as **No effect**, not ranked. Blocks that are
-alike and joined the same way (32 identical units at one vote) are one row: *any one of
-the 32*. **All 32 together** beside it is the same step on every one of them, worked out as one
-change to the diagram: a 10% shorter repair on 32 units (one failure every 23 days, 2 days to repair, 28 needed)
-lifts 89.15% to 92.12%, where on one of them it adds 0.1 points. On a
+alike and joined the same way (20 identical taxis at one vote) are one row: *any one of
+the 20*. **All 20 together** beside it is the same step on every one of them, worked out as one
+change to the diagram: a 10% shorter repair on 20 taxis (one failure every 45 days, 3 days to repair, 17 needed)
+lifts 96.70% to 97.60%, where on one of them it adds 0.05 points. On a
 simulated diagram, a step the simulation can't tell from no change goes the
 way the lever helps (a longer life, a shorter repair) and ranks below the
 gains it can tell. In the example the pumps' levers are worth about a thirtieth of the
