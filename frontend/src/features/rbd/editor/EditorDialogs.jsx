@@ -22,7 +22,7 @@ import { SAMPLE_SUFFIX, policyFields } from "./constants.js";
 export default function EditorDialogs({
   modal, setModal, nodes, edges, rbdUnit, repairable, policies, setPolicies, setRepairable, conditions, groupNames,
   treePlan, pane, modalNodeId, setModalNodeId, setNodeModel, openPlanFor, ccfCtx, setCcfCtx, labelFor, submitCcf,
-  unitIds = null, setUnitIds, togetherIds = null, setTogetherIds, knodeCtx, setKnodeCtx, submitKnode, countCtx, setCountCtx, submitCount, loadshareCtx, setLoadshareCtx,
+  fresh = false, unitIds = null, setUnitIds, togetherIds = null, setTogetherIds, knodeCtx, setKnodeCtx, submitKnode, countCtx, setCountCtx, submitCount, loadshareCtx, setLoadshareCtx,
   submitLoadshare, standbyCtx, setStandbyCtx, submitStandby, connectFrom, setConnectFrom, connectTo,
   setSubsystemNodeId, pickSubsystem, diagramCosts, setDiagramCosts, savedRbdId, savedRbdName, saveError, onSaveRbd,
 }) {
@@ -32,6 +32,7 @@ export default function EditorDialogs({
         <LifeModelModal
           initial={togetherIds ? { ...nodes.find((n) => n.id === modalNodeId)?.data, label: null } : unitIds ? { ...nodes.find((n) => n.id === modalNodeId)?.data, label: "Unit" } : nodes.find((n) => n.id === modalNodeId)?.data}
           units={unitIds?.length ?? null}
+          fresh={fresh}
           together={togetherIds?.length ?? null}
           repairable={repairable}
           crews={Number(policies.repair_crews?.crews ?? policies.repair_crews) || 0}
@@ -160,6 +161,14 @@ export default function EditorDialogs({
           initialError={saveError}
           onClose={() => setModal(null)}
           onSubmit={onSaveRbd}
+        />
+      )}
+      {modal === "savetoshare" && (
+        <RbdSaveModal
+          toShare
+          initialName={savedRbdName}
+          onClose={() => setModal(null)}
+          onSubmit={(name) => onSaveRbd(name, false, { share: true })}
         />
       )}
       {modal === "saveasnew" && (

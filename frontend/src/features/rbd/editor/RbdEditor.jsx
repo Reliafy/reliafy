@@ -16,6 +16,7 @@ import { cardClass } from "../../../components/ui/Card.jsx";
 import Tabs from "../../../components/ui/Tabs.jsx";
 import { builderWidthClass } from "../../../rbdEditorLayout.js";
 import { rbdDirty } from "../../../rbdSaveState.js";
+import { hasBlocks } from "../../../rbdReadiness.js";
 import { idleEnds } from "../../../rbdMission.js";
 import { calcDataById } from "../../../rbdTreePlan.js";
 import { testEvery } from "../../../rbdMaintenancePlan.js";
@@ -115,7 +116,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   const {
     menu, setMenu, closeMenu, modal, setModal, modalNodeId, setModalNodeId, connectFrom, setConnectFrom,
     knodeCtx, setKnodeCtx, countCtx, setCountCtx, standbyCtx, setStandbyCtx, loadshareCtx, setLoadshareCtx,
-    setSubsystemNodeId, saveFromTab, openBlockModel, unitIds, setUnitIds, togetherIds, setTogetherIds, editTogether, placeNewRef, placeVoteRef, submitKnode, submitCount,
+    setSubsystemNodeId, saveFromTab, openBlockModel, openLife, freshId, unitIds, setUnitIds, togetherIds, setTogetherIds, editTogether, placeNewRef, placeVoteRef, submitKnode, submitCount,
     askCount, submitStandby, submitLoadshare, pickSubsystem, setNodeModel, onNodeDoubleClick,
   } = useBlockDialogs({ liveRef, setTab, setNodes, getEdges, makeKNode, addKNode, makeBlock, dropBlock });
   const { treePlan, calcNodes } = useTreePlan({ savedRbdId, nodes, rbdUnit, repairable, liveRef });
@@ -157,7 +158,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     toggleAutosave, navigate,
   } = useSaving({
     embedded, saveGraphRef, snapNow, dirty, savedRbdId, savedRbdName, savedRbdUpdatedAt, savedRbdReadOnly,
-    savedRbdEdited, setSavedRbdEdited, savedCalcTime, saveFromTab, repairable,
+    savedRbdEdited, setSavedRbdEdited, savedCalcTime, saveFromTab, repairable, drawn: hasBlocks({ nodes }),
     setSavedRbdId, setSavedRbdName, setSavedRbdUpdatedAt, setSavedRbdReadOnly, setSavedSnap, setModal, setTab,
     setConnectHint, autosaveHeld, setAutosaveHeld, onSaved, onMeta, onDirty,
   });
@@ -183,6 +184,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   } = useAddBlock({
     wrapper, screenToFlowPosition, nodes, edges, setNodes, setEdges, repairable, network, idRef, newId,
     fitWhenMeasured, setConnectHint, dropBlock, makeBlock, placeNewRef, placeVoteRef, clickOrder, setCcfGroups,
+    openLife,
   });
   addInPlaceRef.current = addInPlace; // for a block's right-click menu (useCanvasMenu, above)
   const {
@@ -315,7 +317,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         groupNames={groupNames} treePlan={treePlan} pane={pane} modalNodeId={modalNodeId}
         setModalNodeId={setModalNodeId} setNodeModel={setNodeModel} openPlanFor={openPlanFor} ccfCtx={ccfCtx}
         setCcfCtx={setCcfCtx} labelFor={labelFor} submitCcf={submitCcf} knodeCtx={knodeCtx} setKnodeCtx={setKnodeCtx}
-        submitKnode={submitKnode} unitIds={unitIds} setUnitIds={setUnitIds} togetherIds={togetherIds} setTogetherIds={setTogetherIds} countCtx={countCtx} setCountCtx={setCountCtx} submitCount={submitCount}
+        submitKnode={submitKnode} fresh={!!freshId} unitIds={unitIds} setUnitIds={setUnitIds} togetherIds={togetherIds} setTogetherIds={setTogetherIds} countCtx={countCtx} setCountCtx={setCountCtx} submitCount={submitCount}
         loadshareCtx={loadshareCtx} setLoadshareCtx={setLoadshareCtx} submitLoadshare={submitLoadshare}
         standbyCtx={standbyCtx} setStandbyCtx={setStandbyCtx} submitStandby={submitStandby} connectFrom={connectFrom}
         setConnectFrom={setConnectFrom} connectTo={connectTo} setSubsystemNodeId={setSubsystemNodeId}

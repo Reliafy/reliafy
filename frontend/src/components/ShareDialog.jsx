@@ -77,6 +77,12 @@ function PassphraseNote({ phrase, onDismiss }) {
   );
 }
 
+// What a model's own page shows besides the model: the data in its charts and its Data tab. Said before a link is made.
+const DATA_SHOWN = {
+  models: "the failure times it was fitted to", recurrent_models: "the failure times it was fitted to",
+  alt_models: "the test results it was fitted to", degradation_models: "the readings it was fitted to",
+};
+
 // One existing public link: its URL, label, expiry and password state, with
 // copy, password changes and revoke.
 function LinkRow({ link, phrase, busy, onCopy, copied, onChange, onRevoke, onDismissPhrase, openable }) {
@@ -138,8 +144,9 @@ function DiagramTime({ rbdId }) {
 // Public links: anyone with the URL can view, no account needed. An
 // artifact can have several (one per recipient), each with an optional
 // label, expiry and password, each revocable on its own. A report's Share
-// uses it too (`openable` adds an "Open page" link to each).
-export function PublicLinks({ collection, artifactId, onError, openable = false }) {
+// uses it too (`openable` adds an "Open page" link to each). `onReport`: put it in a report instead, where it
+// can have a title and a note.
+export function PublicLinks({ collection, artifactId, onError, onReport = null, openable = false }) {
   const [links, setLinks] = useState(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(null); // token
@@ -191,7 +198,7 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
 
   const confirm = useConfirm();
   const onRevoke = async (link) => {
-    if (!(await confirm({ title: "Revoke this link?", body: `Anyone holding “${link.label || "this link"}” can't open it any more. You can make a new link later.`, confirmLabel: "Revoke link" }))) return;
+    if (!(await confirm({ title: "Revoke this link?", body: `Anyone holding ${link.label ? `“${link.label}”` : `the link ending ${link.token.slice(-5)}`} can't open it any more. You can make a new link later.`, confirmLabel: "Revoke link" }))) return;
     await run(async () => {
       await revokePublicLink(link.token);
       if (phrase?.token === link.token) setPhrase(null);
@@ -212,9 +219,9 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
     <div className="pl-section">
       <label className="field-label">Public links</label>
       <p className="text-muted" style={{ margin: "0.2rem 0 0.5rem" }}>
-        Anyone with a link can view it, no account needed; a link with a password asks for that
-        first. They can't change it, and you can revoke a link at any time. It shows the analyses this one relies on too,
-        and it always shows the latest version: your later changes appear on it.
+        Anyone with a link can view it, no account needed, and can't change it. It shows {DATA_SHOWN[collection] ? `${DATA_SHOWN[collection]} and ` : ""}the
+        analyses it relies on too, always as they are now: your later changes appear on it. You can revoke a link at any
+        time.
       </p>
       {collection === "rbds" && <DiagramTime rbdId={artifactId} />}
 
@@ -266,9 +273,14 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
           </Field>
         )}
         {tooShort && <p className="text-muted xs pl-hint">Use at least 8 characters, or leave it blank.</p>}
-        <button type="button" className="secondary" onClick={onCreate} disabled={busy || tooShort}>
-          {busy ? "Working…" : links?.length ? "Create another link" : "Create public link"}
-        </button>
+        <div className="cluster gap-3">
+          <button type="button" className="secondary" onClick={onCreate} disabled={busy || tooShort}>
+            {busy ? "Working…" : links?.length ? "Create another link" : "Create public link"}
+          </button>
+          {/* Beside the link, before one is made: a link with a sentence on it is a report's, and finding that out
+              after making the first left two. */}
+          {onReport && <Button variant="link" onClick={onReport}>Send it with a note, in a report…</Button>}
+        </div>
       </div>
     </div>
   );
@@ -330,14 +342,7 @@ export default function ShareDialog({ collection, artifactId, name, notice, onCl
       onClose={onClose}
       footer={
         <>
-          {linkable ? (
-            // "Add to a report…" opens Reports with a new report holding this item (#30).
-            <Button variant="link"
-              onClick={() => { onClose(); navigate(reportHref({ add: { collection, artifact_id: artifactId } })); }}
-              title="Put this and other items on one page, with a title and notes, ready to print">
-              Add to a report…
-            </Button>
-          ) : <span />}
+          <span />
           <Button variant="secondary" onClick={onClose}>Done</Button>
         </>
       }
@@ -345,7 +350,11 @@ export default function ShareDialog({ collection, artifactId, name, notice, onCl
       {notice && <Callout tone="info">{notice}</Callout>}
       {/* The link first: it needs no account, and is what most people come for. */}
       {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
-      {linkable && <PublicLinks collection={collection} artifactId={artifactId} onError={setError} />}
+      {linkable && (
+        // Opens Reports with a new report holding this item (#30).
+        <PublicLinks collection={collection} artifactId={artifactId} onError={setError}
+                     onReport={() => { onClose(); navigate(reportHref({ add: { collection, artifact_id: artifactId } })); }} />
+      )}
       <div className="pl-section">
         <label className="field-label">By email</label>
         <p className="text-muted mt-0">
@@ -402,9 +411,9 @@ export function ReportShareDialog({ reportId, title, unsaved = false, onClose })
 
 // The share button that opens the dialog — render on detail pages when the
 // artifact is the user's own (not read-only, personal workspace).
-export function ShareButton({ collection, artifactId, name, readOnly, notice, className = "secondary" }) {
+export function ShareButton({ collection, artifactId, name, readOnly, notice, startOpen = false, className = "secondary" }) {
   const { workspace } = useWorkspace();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   // Only your own personal artifacts are sharable (team artifacts are already
   // shared with the team; read-only means it isn't yours).
   if (readOnly || workspace !== "personal") return null;

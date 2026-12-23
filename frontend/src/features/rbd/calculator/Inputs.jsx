@@ -123,16 +123,21 @@ export function AsOfPanel({ blocks, states, onChange, unitLabel, repairable, sou
   );
 }
 
+// Enter pressed in a number box (not on a button, a tick or a menu, which have their own Enter).
+export const entersInBox = (e) => e.key === "Enter" && !e.defaultPrevented && !e.nativeEvent?.isComposing
+  && e.target?.tagName === "INPUT" && !["checkbox", "radio", "button", "submit"].includes(e.target.type);
+
 // The reliability view's settings: one component for both kinds of diagram, a non-repairable
 // diagram's reliability and a repairable one's Reliability view (the time to its first system
 // failure). A repairable diagram's presets and Custom (``horizon``), the time the answer is read at,
 // the system's age (non-repairable only: ``ageNow``), the design life, the confidence band, how far
 // a non-repairable diagram's chart runs (``chartTo``) and "As of now"; then the action. ``anyTime``
-// (one-shot blocks alone): nothing about time is asked.
+// (one-shot blocks alone): nothing about time is asked. ``onEnter``: Enter in a box calculates.
 export function ReliabilityInputs({ horizon = null, chartTo = null, unitLabel, unitWords = null, evalT, onEvalT, evalLabel, tMax, ageNow = null, targetPct, onTargetPct,
-                             targetCheck, band, onBand, asOf, onAsOf, action, className = "", anyTime = false }) {
+                             targetCheck, band, onBand, asOf, onAsOf, action, className = "", anyTime = false, onEnter = null }) {
   return (
-    <div className={"calc-controls rbd-calc-inputs" + (className ? ` ${className}` : "")}>
+    <div className={"calc-controls rbd-calc-inputs" + (className ? ` ${className}` : "")}
+         onKeyDown={onEnter ? (e) => { if (entersInBox(e)) onEnter(); } : undefined}>
       {horizon}
       {!anyTime && <Field label={evalLabel}>
         <QuantityInput label={`${evalLabel}${unitLabel}`} unit={unitWords} chars={8} min="0" max={tMax || undefined}
@@ -157,7 +162,7 @@ export function ReliabilityInputs({ horizon = null, chartTo = null, unitLabel, u
 // The action comes after the settings it uses: settings, then Calculate,
 // then the answer. Beside it: why it can't be pressed, Cancel for a simulation computing in the
 // request, and a queued job's status.
-export function CalculateAction({ result, stale, dirty, blocked, countedOnly, checking, phase, busy, job, onCalculate, onCancel }) {
+export function CalculateAction({ result, stale, dirty, blocked, countedOnly, off, checking, phase, busy, job, onCalculate, onCancel }) {
   return (
     <div className="rbd-calc-actions">
       <button
@@ -166,7 +171,7 @@ export function CalculateAction({ result, stale, dirty, blocked, countedOnly, ch
         // own action (a simulation, say) is the primary one.
         className={result && !stale && !dirty ? "secondary" : ""}
         onClick={onCalculate}
-        disabled={blocked || !!countedOnly || checking || phase === "calculating"}
+        disabled={off}
         title={blocked || countedOnly ? undefined : "Check the diagram and calculate"}
       >
         {checking

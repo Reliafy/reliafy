@@ -30,8 +30,9 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import DatasetPartInput, { EMPTY_PART, PART_WORDS, partHasData, submitPart } from "./DatasetPartInput.jsx";
 import { columnTypeLabel, fileStem, firstRowIsData, parsePreview } from "../datasetGuess.js";
 import ReadingEditor, { readingWaiting } from "./ReadingEditor.jsx";
+import ReadingSummary from "./ReadingSummary.jsx";
 import { useUploadReading } from "../useUploadReading.js";
-import { ITEM_NAMES, emptyReading, readingPayload, withItem, withoutColumn } from "../datasetReading.js";
+import { ITEM_NAMES, emptyReading, readingPayload, valueKind, withItem, withoutColumn } from "../datasetReading.js";
 import "./Datasets.css";
 import { Checkbox, TextArea, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
@@ -337,6 +338,14 @@ export default function NewDatasetModal({
   const dateCols = useMemo(() => (wantsDays && checkText ? dateColumns(checkText, checkNoHeader) : []), [wantsDays, checkText, checkNoHeader]);
   const itemCols = useMemo(() => (reading?.i ? [reading.i] : (up.cols?.columns || []).filter((c) => ITEM_NAMES.test(c.replace(/[_\-.]+/g, " ")) && !dateCols.some((d) => d.name === c))),
     [reading?.i, up.cols, dateCols]);
+  // Until the days are added there's no time to read, so the columns wait behind a link; after, they're one line
+  // with Change. ``daysReady``: DatesToDays can add them now, so Create does it on the way (addDaysFirst).
+  const [colsOpen, setColsOpen] = useState(false);
+  const [daysAdded, setDaysAdded] = useState(false);
+  const daysFirst = dateCols.length > 0 && !reading?.x;
+  const daysAdd = useRef(null);
+  const [daysReady, setDaysReady] = useState(false);
+  const onDaysReady = (add) => { daysAdd.current = add; setDaysReady(!!add); };
   const inYears = dateCols.some((d) => d.years) && (dateCols.every((d) => d.years) || !!up.facts[reading?.x]?.years);
   const onDays = (out, { item, kind, years }) => {
     if (ofReadings) setKeep({ ...reading, x: out.column, unit: years ? "Years" : "Days" });
@@ -350,6 +359,7 @@ export default function NewDatasetModal({
       ...(out.observed ? { tl: out.observed } : {}),
     });
     putText(out.text, step === "enter");
+    setDaysAdded(true);
     setFixed(`Added “${out.column}” to ${formatCount(out.n)} rows${out.running ? `, ${formatCount(out.running)} of them still running` : ""}`
       + `${out.observed ? `, and “${out.observed}”: ${formatCount(out.late)} in service before the record started` : ""}`
       + `${out.half ? `. ${out.half === 1 ? "1 that came and went in one year counts" : `${formatCount(out.half)} that came and went in one year count`} half a year` : ""}`
@@ -374,6 +384,7 @@ export default function NewDatasetModal({
   const forFit = repairable ? { need: ["i"], events: true } : withReadings ? { need: ["i"] } : {};
   const readingWait = reading ? readingWaiting(reading, up.facts, up.nRows, { readings, dates: inYears ? "years" : dateCols.length > 0, ...forFit })
     : up.error ? "The columns couldn't be read." : readingSource ? "Reading the columns…" : null;
+  const colsTidy = !colsOpen && (daysFirst || (daysAdded && !readingWait));
   const readingBox = (busy) => (readingSource || up.reading) && (
     <section className="ds-reading" aria-label="How the columns are read">
       {/* Under the table, not after the columns, where it was below the fold and the form's button. */}
@@ -388,7 +399,7 @@ export default function NewDatasetModal({
         <>
         {dateCols.length > 0 && (
           <DatesToDays key={dateCols.map((d) => d.name).join("|")} text={checkText} noHeader={checkNoHeader} dates={dateCols}
-                       picked={reading.x} items={itemCols} readings={ofReadings} disabled={busy} onAdd={onDays} />
+                       picked={reading.x} items={itemCols} readings={ofReadings} events={repairable} disabled={busy} onAdd={onDays} onReady={onDaysReady} />
         )}
         {heaped && (
           <WholeAges text={checkText} noHeader={checkNoHeader} reading={reading} found={heaped} disabled={busy} onRead={onRanges} />
@@ -399,10 +410,19 @@ export default function NewDatasetModal({
             ✓ Left out {l.n === 1 ? "1 row" : `${formatCount(l.n)} rows`} with {LEFT_OUT[l.kind][l.n === 1 ? 0 : 1]} in “{l.col}”{l.kind === "no-time" ? " or its range" : ""}. The dataset is saved without {l.n === 1 ? "it" : "them"}.
           </p>
         ))}
-        <ReadingEditor key={fixed || ""} columns={readingCols} facts={up.facts} nRows={up.nRows} reading={reading}
-                       onChange={up.setReading} disabled={busy} readings={readings}
-                       onLeaveOut={readings ? null : leaveOutBlank} onDates={inYears ? "years" : dateCols.length > 0}
-                       extra={readings ? [] : noTime} {...forFit} />
+        {colsTidy && daysFirst && (
+          <p className="m-0"><Button variant="link" onClick={() => setColsOpen(true)} disabled={busy}>Or pick the columns yourself</Button></p>
+        )}
+        {colsTidy && !daysFirst && (
+          <ReadingSummary reading={reading} onChange={() => setColsOpen(true)}
+                          kind={valueKind(reading, up.facts, up.nRows, { readings, events: repairable })} />
+        )}
+        {!colsTidy && (
+          <ReadingEditor key={fixed || ""} columns={readingCols} facts={up.facts} nRows={up.nRows} reading={reading}
+                         onChange={up.setReading} disabled={busy} readings={readings}
+                         onLeaveOut={readings ? null : leaveOutBlank} onDates={inYears ? "years" : dateCols.length > 0}
+                         extra={readings ? [] : noTime} {...forFit} />
+        )}
         </>
       )}
     </section>
@@ -431,6 +451,8 @@ export default function NewDatasetModal({
     setKeep(null);
     setLeftOut([]);
     setFixed(null);
+    setDaysAdded(false);
+    setColsOpen(false);
     let next = { file };
     if (isSpreadsheetFile(file)) {
       // An Excel workbook: pick the sheet and header row; the server converts
@@ -557,6 +579,20 @@ export default function NewDatasetModal({
       : !unitSettled(warrantyUnit) ? "Say the unit of one period." : !name.trim() ? "Give the dataset a name." : libraryWait)
       : enterMode === "paste" ? (!name.trim() ? "Give the dataset a name." : !(preview && preview.nCols > 1) ? "Paste a header row and at least one row of data, in two or more columns." : readingWait || libraryWait)
         : (!name.trim() ? "Give the dataset a name." : !hasValue || rowCount === 0 ? "Fill in the times." : !lengthsMatch ? `Give each list one value per unit: ${rowCount} here.` : libraryWait);
+  // The days worked out and the file read again with them, then created. Anything the new columns still ask
+  // leaves the dialog open on it.
+  const now = useRef(null);
+  now.current = { valid: !!valid, run, reading: reading?.x || "", settled: !up.loading && !!reading, failed: up.error };
+  const addDaysFirst = async () => {
+    const problem = daysAdd.current?.();
+    if (problem) return;
+    for (let k = 0; k < 600 && !now.current.valid; k += 1) {
+      await new Promise((done) => setTimeout(done, 100));
+      const at = now.current;
+      if (at.failed || (at.settled && at.reading && !at.valid && k > 10)) return;
+    }
+    if (now.current.valid) await now.current.run();
+  };
   const submit = split.active ? {
     submitLabel: split.saveLabel, pendingLabel: "Saving…", onSubmit: onSaveSplit,
     canSubmit: split.canSave && !readingWait && libraryReady, missing: split.waitingFor || readingWait || libraryWait,
@@ -564,6 +600,11 @@ export default function NewDatasetModal({
     // The dataset exists but its measurements didn't go in: open it (the refusal said why).
     submitLabel: "Open the dataset", pendingLabel: "Opening…", onSubmit: async () => onCreated(created.ds, created.typedName),
     canSubmit: true, missing: null,
+  } : daysFirst && daysReady && !readings && (!enter || enterMode === "paste") ? {
+    // The one thing left is adding the days, as they're set above: done on the way.
+    submitLabel: `Add the ${inYears ? "ages" : "days"} and create`, pendingLabel: "Creating…", onSubmit: addDaysFirst,
+    onBack: enter ? () => go("upload") : null,
+    canSubmit: libraryReady && (!enter || !!pasteValid), missing: libraryWait || (enter && !pasteValid ? createWait : null), note: last,
   } : {
     submitLabel: "Create dataset", pendingLabel: "Creating…", onSubmit: run,
     // Entering data: Back to the file drop.

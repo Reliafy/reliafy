@@ -471,11 +471,13 @@ export default function RbdCalculator({
     );
   }
 
+  // When Calculate can't be pressed, Enter in one of its boxes does nothing either.
+  const calcOff = blocked || !!countedOnly || checking || phase === "calculating";
   // The action comes after the settings it uses: settings, then Calculate,
   // then the answer.
   const action = (
     <CalculateAction
-      result={result} stale={stale} dirty={dirty} blocked={blocked} countedOnly={countedOnly}
+      result={result} stale={stale} dirty={dirty} blocked={blocked} countedOnly={countedOnly} off={calcOff}
       checking={checking} phase={phase} busy={busy} job={job}
       onCalculate={() => calculate(false)} onCancel={cancelSimulation}
     />
@@ -575,6 +577,7 @@ export default function RbdCalculator({
           asOf={asOf}
           onAsOf={setAsOf}
           action={action}
+          onEnter={calcOff ? null : () => calculate(false)}
         />
       )}
 

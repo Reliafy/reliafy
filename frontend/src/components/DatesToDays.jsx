@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { addDays, inBefore, repeatedItem } from "../datesToDays.js";
 import { formatDate } from "../dates.js";
 import { parseDayText } from "../dateFields.js";
@@ -22,16 +22,22 @@ const FROM_COLUMN = "col:";
 //                    (calendar years are dates too: the ages are then counted in years)
 //   readings         the rows are readings taken on units, not failures: no "failure before", no end of record
 //   picked           the date column picked as the time, to start from; items: the columns that may name the unit
+//   events           the data is for a repairable fit: its failures along one time line, from a start date
 //   onAdd(out, how)  the file with the days ({ text, column, status, ... }) and how: { item } for the reading
-export default function DatesToDays({ text, noHeader = false, dates, picked = "", items = [], readings = false, disabled = false, onAdd }) {
+//   onReady(add)     the same as the button, once nothing more is asked (else null), so the form's own button can
+//                    add the days and go on; it returns what couldn't be worked out, or null
+export default function DatesToDays({ text, noHeader = false, dates, picked = "", items = [], readings = false, events = false, disabled = false, onAdd, onReady = null }) {
   const [date, setDate] = useState(picked || dates[dates.length - 1].name);
   const shown = dates.some((d) => d.name === date) ? date : dates[dates.length - 1].name;
   const years = !!dates.find((d) => d.name === shown).years;
   // A year counted from a day, or a day from a year, is no age: only columns of the same kind.
   const others = dates.filter((d) => d.name !== shown && !!d.years === years);
+  const item = useMemo(() => items.map((c) => repeatedItem(text, c, noHeader)).find(Boolean) || null, [text, noHeader, items]);
+  // Counted from, to start with: the other date on the row; with one date and the same item down the file (one
+  // machine's failures), the failure before it, which the file says; else a start date, which has to be typed.
   const [from, setFrom] = useState("");
   const source = from && (!from.startsWith(FROM_COLUMN) || others.some((d) => FROM_COLUMN + d.name === from)) ? from
-    : others.length ? FROM_COLUMN + others[0].name : "start";
+    : others.length ? FROM_COLUMN + others[0].name : item && !readings && !events ? "previous" : "start";
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [record, setRecord] = useState("");
@@ -40,7 +46,6 @@ export default function DatesToDays({ text, noHeader = false, dates, picked = ""
   const upTo = years ? until.slice(0, 4) : until;
   const [monthFirst, setMonthFirst] = useState(false);
   const [problem, setProblem] = useState(null);
-  const item = useMemo(() => items.map((c) => repeatedItem(text, c, noHeader)).find(Boolean) || null, [text, noHeader, items]);
   const col = dates.find((d) => d.name === shown);
   const kind = source.startsWith(FROM_COLUMN) ? "column" : source;
   const fromCol = kind === "column" ? dates.find((d) => FROM_COLUMN + d.name === source) : null;
@@ -59,8 +64,13 @@ export default function DatesToDays({ text, noHeader = false, dates, picked = ""
     });
     if (out.problem) setProblem(out.problem);
     else onAdd(out, { item: item?.column || "", kind, years });
+    return out.problem || null;
   };
   const started = years ? looksLikeYear(start) : !!parseDayText(start);
+  const waiting = kind === "start" && !started;
+  // Dates that read both ways are the reader's to settle, so those are added with the button here.
+  useEffect(() => { onReady?.(waiting || either ? null : add); }); // every render: ``add`` reads what's typed now
+  useEffect(() => () => onReady?.(null), []); // eslint-disable-line react-hooks/exhaustive-deps
   const say = years ? String : formatDate;
   // A day is picked from the calendar; a year is typed.
   const when = (value, fn) => (years
@@ -110,7 +120,7 @@ export default function DatesToDays({ text, noHeader = false, dates, picked = ""
         {readings ? "Each reading's age: how long the item had been in service when it was taken."
           : kind === "column" ? "For units that run once: each row is one unit's life (a non-repairable model)."
           : kind === "start" ? "For something repaired and put back to work: its failures along one time line (a repairable model)."
-          : "Each gap between failures is read as a life of its own, as if every repair left it as new (a non-repairable model)."}
+          : `Each gap between failures is read as a life of its own, as if every repair left it as new (a non-repairable model). ${item && !item.one ? `The first failure of each ${item.column}` : "The first failure"} has nothing before it, so it's left out.`}
       </p>
       {before?.n > 0 && (
         <p className="text-muted sm m-0" role="note" data-testid="d2d-in-before">
@@ -133,7 +143,7 @@ export default function DatesToDays({ text, noHeader = false, dates, picked = ""
       )}
       {problem && <InlineError>{problem}</InlineError>}
       <div>
-        <Button variant="secondary" onClick={add} disabled={disabled || (kind === "start" && !started)}
+        <Button variant="secondary" onClick={add} disabled={disabled || waiting}
                 reason={kind === "start" && !start ? `Give the start ${years ? "year" : "date"}` : null}>
           Add the {years ? "ages" : "days"}
         </Button>

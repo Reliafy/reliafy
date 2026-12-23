@@ -318,7 +318,10 @@
   max-width: 100%;
 }
 
-/* A standby block's four lines (name, kind, life, repair) fit its box. */
+/* A standby block's four lines (name, kind, life, repair) fit its box, as do a stack's (name, life, how many
+   must work). */
+.rbd-parallel.is-stack .rbd-block-sub,
+.rbd-parallel.is-stack .rbd-block-model,
 .rbd-standby .rbd-block-sub,
 .rbd-standby .rbd-block-model {
   font-size: calc(var(--fs-12) * var(--node-scale));
@@ -339,6 +342,19 @@
 }
 .rbd-parallel .rbd-block-title {
   color: var(--text);
+}
+/* Two or more units side by side: the edge of the next one behind, and of a third. */
+.rbd-parallel.is-stack,
+.react-flow__node.selected .rbd-parallel.is-stack {
+  box-shadow: 5px 5px 0 -1px var(--accent-subtle), 5px 5px 0 0 var(--accent-border);
+}
+.rbd-parallel.is-stack.is-deep,
+.react-flow__node.selected .rbd-parallel.is-stack.is-deep {
+  box-shadow: 5px 5px 0 -1px var(--accent-subtle), 5px 5px 0 0 var(--accent-border),
+    10px 10px 0 -1px var(--accent-subtle), 10px 10px 0 0 var(--accent-border);
+}
+.react-flow__node.selected .rbd-parallel.is-stack {
+  border-color: var(--accent);
 }
 
 .rbd-subsystem {

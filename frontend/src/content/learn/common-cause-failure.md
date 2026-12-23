@@ -4,6 +4,7 @@ description: "Redundancy only helps if the redundant units fail independently. C
 cta_text: "Reliafy models common-cause groups on a reliability block diagram — select the redundant components, set a beta-factor, and see the honest system reliability with the shared cause included."
 cta_label: "Model common-cause failures"
 cta_href: "/reliability-block-diagram-software"
+cta_start: "/systems/b"
 ---
 
 **A common-cause failure is a single event that fails several components at

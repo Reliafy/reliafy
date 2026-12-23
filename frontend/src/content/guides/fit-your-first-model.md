@@ -191,9 +191,11 @@ own, the one the API uses.
   be time: operating hours, cycles or kilometres all work, and so does a
   strength or a load, which the form then calls **Value at failure (x)**.
   With dates or calendar years instead (*installed*, *failed*), the form works
-  the ages out: **Add the days** counts from another column on the row or from a
-  start date, and **Add the ages** does the same for years. A row with no end
-  date is read as still running on the day you give.
+  the ages out: **Add the days** counts from another column on the row, from the
+  failure before it (a list of one machine's failures) or from a start date, and
+  **Add the ages** does the same for years. A row with no end date is read as still
+  running on the day you give. When nothing else is asked, **Add the days and create**
+  does both.
 - **Unit**: pick one or type your own (guessed from the column name where it
   can be), or tick **no unit** if the values really have none. It flows
   through to every chart and result.

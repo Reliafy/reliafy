@@ -43,6 +43,7 @@ const RbdHero = () => (
 export const PRODUCT_PAGES = [
   {
     path: "/weibull-analysis-software",
+    start: "/models/new?mode=paste",
     title: "Weibull Analysis Software — Online, Free to Start | Reliafy",
     description:
       "Weibull analysis in your browser: fit life distributions to censored and suspended data, get confidence bounds and B10 life, straight from a CSV. Free to start, open source.",
@@ -179,6 +180,7 @@ export const PRODUCT_PAGES = [
   },
   {
     path: "/reliability-block-diagram-software",
+    start: "/systems/b",
     title: "Reliability Block Diagram (RBD) Software — Cloud-Based | Reliafy",
     description:
       "Build reliability block diagrams in the browser: series, parallel, k-of-n, and standby structures with system reliability, MTTF, importance measures, and minimal cut sets.",
@@ -198,11 +200,12 @@ export const PRODUCT_PAGES = [
           before you compute, not after.
         </p>
 
-        <h2>Blocks backed by fitted models, not typed-in numbers</h2>
+        <h2>An MTBF as it's quoted, or a model from your own data</h2>
         <p>
-          Each block links to a non-repairable model <Link to="/weibull-analysis-software">fitted from your
-          own failure data</Link> — Weibull, Lognormal, Gamma, proportional hazards — rather than a
-          reliability number typed in from a datasheet. When you refit a model with new data, every
+          Type a supplier's figure the way it's written: 8,000 hours, 12 years, 35 failures per
+          million hours. Or link the block to a non-repairable model{" "}
+          <Link to="/weibull-analysis-software">fitted from your own failure data</Link> — Weibull,
+          Lognormal, Gamma, proportional hazards — and when you refit the model with new data, every
           diagram that uses it reflects the update. Mixed time units across blocks are detected and
           flagged.
         </p>

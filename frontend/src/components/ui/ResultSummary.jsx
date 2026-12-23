@@ -11,7 +11,7 @@ import "./ResultSummary.css";
 //
 //   stats     [{ label, value, hint?, tone? }] — at most 4, values formatted by the caller
 //             (format.js: formatNumber / formatPercent). A factual state is a tile too
-//             ("Minimum cost rate: Run to failure"), never advice.
+//             ("Lowest-cost plan: Run to failure"), never advice.
 //   tone      "neutral" | "caveat": caveat when the note says whether the method holds (few
 //             failures, placeholder lives, bounds unavailable); it then shows as a warning Callout
 //   children  an optional short note under the tiles: method, assumptions, basis or a warning

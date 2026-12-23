@@ -244,7 +244,10 @@ test("key figures carry their one-sided bounds as hints; a design life at a set 
   const band = { level: 0.9, mttf: { lower: 900, upper: 1300, bound: 950 }, design_life: { bound: 400 } };
   const f = rbdKeyFigures({ unit: "Hours", t: 100, r: 0.9359, bound: { value: 0.8921, level: 0.9 }, mttf: 1000,
                             blife: { b10: 318, b50: 900 }, band, designLife: { time: 500, target: 0.95, from: "new" } });
-  assert.equal(f.tiles[0].hint, "≥ 89.21% · 90% one-sided");
+  // The answer says it has no repairs in it: a repairable system is up far more of the time.
+  assert.equal(f.tiles[0].hint, "≥ 89.21% · 90% one-sided · with no repairs");
+  assert.equal(rbdKeyFigures({ unit: "Hours", t: 100, r: 0.9359 }).tiles[0].hint, "with no repairs");
+  assert.equal(rbdKeyFigures({ kind: "first_failure", unit: "Hours", t: 100, r: 0.9359 }).tiles[0].hint, null);
   assert.equal(f.tiles[1].hint, "≥ 950 hours · 90% one-sided");
   assert.deepEqual(f.tiles.map((x) => x.label), ["Reliability over the first 100 hours", "Mean life (MTTF)", "B10 life", "Design life at 95% reliability"]);
   assert.equal(f.rows[0].value, "6.4% · ≤ 11% · 90% one-sided");

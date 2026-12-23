@@ -36,8 +36,9 @@ in the diagram's settings (below).
 voting node or one of the other block types, and wires it in for you, whatever
 the type: on a new diagram between Input and Output, after the block you've
 selected, on the connection you've selected, or otherwise last in series,
-just before Output. (A right-click on the canvas offers the same list and drops
-the block where you clicked, unconnected.)
+just before Output. A new component opens straight away for its name and its life;
+press `Esc` to leave it empty and fill it in later. (A right-click on the canvas
+offers the same list and drops the block where you clicked, unconnected.)
 
 There are three ways to connect blocks yourself. Drag from one block's dot to
 another's; select two blocks and press `C` (below); or right-click a block and
@@ -465,8 +466,9 @@ and the note under the chart says so.
 
 **Parts in series**, under the chart, is the working behind the answer: each
 block every path goes through, or group of blocks side by side, with how many of
-it must work and its reliability at your **Running time**. They multiply to the
-system's: 90.48% × 84.52% × 91.33% = 69.85%. It isn't shown where they wouldn't: a
+it must work and its reliability at your **Running time**. Where the group's units are alike,
+**One unit alone** is the reliability of one of them by itself, so you can see what the
+redundancy adds. The parts multiply to the system's: 90.48% × 84.52% × 91.33% = 69.85%. It isn't shown where they wouldn't: a
 block drawn in two of the parts, or a common-cause group across them.
 
 **Compare with other designs**, under the results, puts this diagram beside

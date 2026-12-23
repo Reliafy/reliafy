@@ -110,7 +110,7 @@ script that works the answer out with SurPyval and RePyability from the same
 inputs, the interval now included, and prints the numbers on the page.
 
 Sometimes the cost rate has no minimum below running to failure: the result then
-shows **Minimum cost rate: Run to failure**, with the run-to-failure cost rate.
+shows **Lowest-cost plan: Run to failure**, with the run-to-failure cost rate.
 That happens whenever the component isn't wearing out. If
 your Weibull β is around 1, the failure rate is constant: a new unit is exactly
 as likely to fail as an old one, so swapping a working component for a fresh one
@@ -153,7 +153,7 @@ divided by its hours a year (9,790 ÷ 1,393 = 7.03; the shape stays as it is), a
 
 ### A worked example
 
-A part whose life follows a Weibull distribution with **α = 365 days** and
+A part whose life follows a Weibull distribution with **η = 365 days** and
 **β = 2** (it wears out). The plant shuts every **180 days**, and changing the
 part at a shut costs **100**. A failure costs **400**, and a planned change
 between shuts costs **150**. Press **Calculate**:

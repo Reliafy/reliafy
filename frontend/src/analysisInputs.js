@@ -97,7 +97,7 @@ export function inputRows(kind, inputs, currency = "$") {
     add("Time unit", i.unit);
     add("Repair cost, per failure", blank(i.cost_repair) ? null : formatCost(i.cost_repair, currency));
     add("Overhaul cost", blank(i.cost_overhaul) ? null : formatCost(i.cost_overhaul, currency));
-    add("Replacement cost", blank(i.cost_replace) ? null : formatCost(i.cost_replace, currency));
+    add(i.either ? "Overhaul or replacement cost" : "Replacement cost", blank(i.cost_replace) ? null : formatCost(i.cost_replace, currency));
     add("An overhaul takes off", blank(i.overhaul_restores) ? null : `${formatNumber(i.overhaul_restores, { sig: 4 })}% of its age`);
     add("Hours down per repair", blank(i.downtime_repair) ? null : formatNumber(i.downtime_repair, { sig: 4 }));
     add("Hours down per overhaul", blank(i.downtime_overhaul) ? null : formatNumber(i.downtime_overhaul, { sig: 4 }));

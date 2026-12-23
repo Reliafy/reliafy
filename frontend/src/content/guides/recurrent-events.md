@@ -72,7 +72,9 @@ since the one before. When that column is named like gaps (gap, interval, betwee
 TBF) and its values fall within a system, the Model step asks whether it holds
 the times between failures. **Sum the gaps** saves a new dataset with the gaps
 added up within each system, in row order, and fits from it; the dataset you
-uploaded stays as it is. A fit on such a column also carries a warning.
+uploaded stays as it is. A column Reliafy made itself from the file's dates (*Days
+since the failure before*) is added up without asking, and the step says so. Those times count from the first
+failure on file, which is day 0: the step gives its date, and 24 failure dates are 23 failures after the first. A fit on such a column also carries a warning.
 
 ### Counts at inspections
 
@@ -401,7 +403,8 @@ same as the `analyse next_failure` tool's, and Download as Python prints them.
 **Plan ahead** holds the decisions, each where it applies. On a fit that isn't
 saved yet, Plan ahead is there too: its tools work on the saved model, so each
 asks you to **Save to plan ahead**, which saves the fit under its name and opens
-the model at that tool.
+the model at that tool. On a saved model, **Use this model**, top right, lists the
+same tools with a line on what each gives.
 
 - **Next failure** (imperfect repair): each system's chance of running a further
   time without failing, from where its own history leaves it.
@@ -435,7 +438,10 @@ the model at that tool.
   **Repair cost per failure** and the **Overhaul or replacement cost** (either
   leaves the system as good as new), with its 90% range. **Cost rate change
   against repairs only** is the percentage the optimum's cost rate differs from
-  repairing alone, with repairs only costed over the horizon shown under it. A software growth model's rate
+  repairing alone, with repairs only costed over the horizon shown under it (three intervals). For one
+  system, the curve also marks where its record ends. **Against the other plans**, under the curve, puts the
+  best interval beside the best number of failures to renew at, renewing where the record ends, and
+  repairs only, each with its cost rate. A software growth model's rate
   falls, so overhauls never pay: it has no Overhaul interval or Overhaul and
   replace, and it can't be a block in a repairable RBD.
 
