@@ -64,7 +64,7 @@ test("Maintenance: the tasks in the tree with a roll-up at each level; open one,
   // No record of when it was last done: Next due is a dash saying why, never a date from today.
   const due = nameRow(page, `Inspect the guard ${tag}`).locator(".mt-c-due span");
   await expect(due).toHaveText("—");
-  await expect(due).toHaveAttribute("title", "No record of when this was last done");
+  await expect(due).toHaveAttribute("title", /^No record of when this was last done\. Counted from the day it was added: /);
   await expect(nameRow(page, `Check the seal ${tag}`)).toContainText("$45");
   await expect(nameRow(page, `Inspect the guard ${tag}`)).toContainText("Added directly: law, regulation or standard (AS 4024)");
   await expect(nameRow(page, `Inspect the guard ${tag}`)).toContainText("Not set");

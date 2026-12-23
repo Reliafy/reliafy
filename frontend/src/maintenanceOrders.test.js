@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  lateWorkText, createDetail, createLabel, createPlan, dueSearchText, inArea, daysLate, doneText, dueDays, dueHorizon, dueHorizonParams, dueWithinText, groupDue, lateText, linesText,
+  undatedRows, lateWorkText, createDetail, createLabel, createPlan, dueSearchText, inArea, daysLate, doneText, dueDays, dueHorizon, dueHorizonParams, dueWithinText, groupDue, lateText, linesText,
   orderCardMeta, orderKind, orderTab, ordersPath, ordersSummary, packageMatches, packageNextVisit, packagePath, pauseRangeText, packageStatusText, packageStatusTone, packageTasksOn, splitOpen,
 } from "./maintenanceOrders.js";
 
@@ -210,4 +210,17 @@ test("a paused package's next visit in the list is its first visit back, as its 
   assert.equal(pauseRangeText(paused.pause, fmt), "[2026-11-09] – [2026-12-01]");
   assert.equal(pauseRangeText({ on: "2026-11-09", until: null }, fmt), "from [2026-11-09], no return date");
   assert.equal(pauseRangeText(null, fmt), "");
+});
+
+test("what Due soon can't list: each task, where it is and what it needs", () => {
+  const rows = [
+    { id: "t1", name: "Replace the diaphragm", why: "needs a hours counter on the position",
+      subject: { kind: "position", id: "p1", name: "CD-201", within: "Works › Chemical dosing" }, location: { id: "l1", path: [] } },
+    { id: "t2", name: "Grease it", why: "needs counter readings", subject: { kind: "item", id: "i1", name: "Motor" } },
+  ];
+  assert.deepEqual(undatedRows(rows), [
+    { id: "t1", name: "Replace the diaphragm", where: "Works › Chemical dosing › CD-201", why: "an hours counter on the position", position: "p1" },
+    { id: "t2", name: "Grease it", where: "Motor", why: "counter readings", position: null }]);
+  assert.deepEqual(undatedRows(rows, "l1").map((r) => r.id), ["t1"]); // one site picked
+  assert.deepEqual(undatedRows(undefined), []);
 });

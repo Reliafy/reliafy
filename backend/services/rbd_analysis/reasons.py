@@ -22,6 +22,8 @@ _PY_CALL = re.compile(r"with\s+availability\((?:demand=\.\.\.)?\)(?:\s+or\s+cost
 _WHICH_TAKE = re.compile(r"\bsimulation, which take\b")
 # Matched from the literal text; the crew count before it is read by hand.
 _CREW_JOBS = re.compile(r" repair crew\(s\) for (\d+) components\b")
+# The size of the crews' chain, written out: up to sixty figures. That there are too many is what matters.
+_STATES = re.compile(r"here it has [\d,]+ states, more than the ([\d,]+) it is solved for")
 
 
 def plain_reason(text):
@@ -31,7 +33,7 @@ def plain_reason(text):
     if not isinstance(text, str):
         return text
     text = hide_engine_names(_WHICH_TAKE.sub("simulation, which takes", _drop_py_calls(text)))
-    return _crew_jobs(text)
+    return _STATES.sub(r"here it has more than the \1 states it can be solved for", _crew_jobs(text))
 
 
 def _drop_py_calls(text: str) -> str:

@@ -5,6 +5,7 @@ import { applyBlockExtras } from "../../../components/RbdBlockCosts.jsx";
 import { BLOCK_TYPES } from "../../../components/RbdNodes.jsx";
 import { originalId } from "../../../rbdRepeats.js";
 import { inputCounts } from "../../../rbdVotes.js";
+import { fillUnits } from "../../../rbdBuilderOps.js";
 
 // ``liveRef``: the canvas as it is now (useDiagramState). The block makers are useBlockOps'.
 export default function useBlockDialogs({
@@ -13,6 +14,8 @@ export default function useBlockDialogs({
   const [menu, setMenu] = useState(null); // { kind, x, y, flow?, id? }
   const [modal, setModal] = useState(null); // 'lifemodel'|'knode'|'count'|...|null
   const [modalNodeId, setModalNodeId] = useState(null);
+  const [togetherIds, setTogetherIds] = useState(null); // blocks edited together: the dialog's answer goes on each, names kept
+  const [unitIds, setUnitIds] = useState(null); // units added together ("2 of 3"): the open block's model goes on each
   const [connectFrom, setConnectFrom] = useState(null); // Connect to › Another block…: the block the line starts at
   const [knodeCtx, setKnodeCtx] = useState(null); // { mode, flowPos?, nodeId?, n, k }
   const [countCtx, setCountCtx] = useState(null); // { nodeId, kind, label, n }
@@ -41,6 +44,7 @@ export default function useBlockDialogs({
 
   // Apply the n/k from the modal: add a new node or update the edited one.
   const placeNewRef = useRef(null);
+  const placeVoteRef = useRef(null);
   const submitKnode = useCallback(
     ({ n, k, label }) => {
       if (knodeCtx?.mode === "edit") {
@@ -65,10 +69,19 @@ export default function useBlockDialogs({
   // Set the count n on a series/parallel block; or, for a new one, add it with that n:
   // where the right-click was, or wired in place as + Add block places any block.
   const submitCount = useCallback(
-    ({ n }) => {
+    ({ n, need = 1 }) => {
       if (countCtx?.mode === "add") {
         const block = makeBlock(countCtx.kind);
         block.data.n = n;
+        if (need > 1) {
+          block.data.label = "Unit";
+          const units = placeVoteRef.current(block, need, countCtx.flow);
+          setCountCtx(null);
+          setUnitIds(units);
+          setModalNodeId(units[0]);
+          setModal("lifemodel");
+          return;
+        }
         if (countCtx.flow) dropBlock(block, countCtx.flow);
         else placeNewRef.current?.(block, `a ${countCtx.kind} block of ${n}`);
         setModal(null);
@@ -152,21 +165,26 @@ export default function useBlockDialogs({
   // Assign a non-repairable model (saved or from parameters) to the node the modal targets.
   const setNodeModel = useCallback(
     ({ model, repair, extras, label, n }) => {
-      setNodes((nds) =>
-        nds.map((node) =>
-          node.id === modalNodeId
-            ? { ...node, data: applyBlockExtras({
-                ...node.data, model, ...(repair !== undefined ? { repair } : {}), ...(label ? { label } : {}),
-                ...(n != null ? { n } : {}),
-              }, extras) }
-            : node
-        )
-      );
+      const fill = (data) => applyBlockExtras({
+        ...data, model, ...(repair !== undefined ? { repair } : {}), ...(label ? { label } : {}), ...(n != null ? { n } : {}),
+      }, extras);
+      setNodes((nds) => (togetherIds ? nds.map((node) => (togetherIds.includes(node.id) ? { ...node, data: fill(node.data) } : node))
+        : unitIds ? fillUnits(nds, unitIds, label || "Unit", fill)
+        : nds.map((node) => (node.id === modalNodeId ? { ...node, data: fill(node.data) } : node))));
       setModal(null);
       setModalNodeId(null);
+      setUnitIds(null);
+      setTogetherIds(null);
     },
-    [setNodes, modalNodeId]
+    [setNodes, modalNodeId, unitIds, togetherIds]
   );
+
+  // Edit several blocks in one go: the dialog opens on the first one's figures.
+  const editTogether = useCallback((ids) => {
+    setTogetherIds(ids);
+    setModalNodeId(ids[0]);
+    setModal("lifemodel");
+  }, []);
 
   const closeMenu = useCallback(() => setMenu(null), []);
 
@@ -217,7 +235,7 @@ export default function useBlockDialogs({
   return {
     menu, setMenu, closeMenu, modal, setModal, modalNodeId, setModalNodeId, connectFrom, setConnectFrom,
     knodeCtx, setKnodeCtx, countCtx, setCountCtx, standbyCtx, setStandbyCtx, loadshareCtx, setLoadshareCtx,
-    subsystemNodeId, setSubsystemNodeId, saveFromTab, openBlockModel, placeNewRef, submitKnode, submitCount,
+    subsystemNodeId, setSubsystemNodeId, saveFromTab, openBlockModel, unitIds, setUnitIds, togetherIds, setTogetherIds, editTogether, placeNewRef, placeVoteRef, submitKnode, submitCount,
     askCount, submitStandby, submitLoadshare, pickSubsystem, setNodeModel, onNodeDoubleClick,
   };
 }

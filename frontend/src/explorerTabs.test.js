@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  DEFAULT_TAB, EXPLORER_LSA_TAB, EXPLORER_PARTS_CLASSES_TABS, EXPLORER_SIGNALS_TAB, TABS, forecastRedirect, maintenanceRedirect, sparesForecastLink, branchOf, classesInBranch, isDesignRow, isProductRow, partsInBranch, rowKind, shownTab, tabParam, tabsFor,
+  DEFAULT_TAB, EXPLORER_LSA_TAB, EXPLORER_PARTS_CLASSES_TABS, EXPLORER_SIGNALS_TAB, TABS, forecastRedirect, maintenanceRedirect, sparesForecastLink, branchOf, classesInBranch, isDesignRow, isProductRow, partsInBranch, rowKind, shownTab, tabParam, tabsFor, pickAssetText,
   addressTab, hasTabBar, tabCarried, tabForArrangement, TREE_TABLE_TABS, positionsTreeLock,
 } from "./explorerTabs.js";
 import { arrangementFor } from "./assetTree.js";
@@ -562,4 +562,12 @@ test("Maintenance › Strategy (12 Dec 2026): beside Tasks for Reliafy Maintenan
   assert.equal(tabPlace("maintenance"), "Maintenance");
   // Old addresses still open Tasks.
   assert.deepEqual(panelView(tabParam("lsa"), asset, ops), { tab: "maintenance", view: "tasks" });
+});
+
+test("Assets says which tab was asked for, and where one that only a class has is", () => {
+  assert.equal(pickAssetText(""), "Pick an asset to open it in the Explorer. Each asset opens on its own.");
+  assert.equal(pickAssetText("arrange=positions&tab=rcm"), "Pick an asset to open it in the Explorer, on its RCM tab.");
+  assert.equal(pickAssetText("arrange=classes&tab=spares"), "Pick an asset to open it in the Explorer. Spares is a tab on an item class: "
+    + "arrange the asset by Classes and pick one. To size spares from a saved life, use Forecasts.");
+  assert.equal(pickAssetText("tab=nope"), pickAssetText(null));
 });

@@ -140,7 +140,8 @@ items. Under **Life model**:
   **Use it here**, so the same supplier's figure isn't saved twice.
 - **Use on several positions…** on a life model's row puts the same model on
   other positions too: tick them, or type a name such as `Motor *` and tick
-  every match. It's one model, kept once, so a supplier's figure is typed once
+  every match. Attaching a life to one position offers it at once, as **Use it
+  on other positions too…**. It's one model, kept once, so a supplier's figure is typed once
   for eight motors. A life model belongs to the position (the job), not the
   item fitted there; an item's page says so and links to it.
 - **From the data library…** attaches a published record (Models ›
@@ -165,8 +166,9 @@ its design's models when it's built, as it takes the RCM.
 ### Adjust a model for the conditions here
 
 A model row's **⋯ → Adjust for conditions…** opens in the table area: give a hazard ratio
-(1.5 is 1.5 times the hazard, harsher), or for a Weibull or exponential how long it lasts
-here. It shows the B10 and mean life now and adjusted, then saves a new model with the ratio
+(1.5 is 1.5 times the hazard, harsher), how many times as long it lasts here, or the
+temperatures it was tested and is used at. It shows the B10 and mean life now and adjusted,
+then saves a new model with the factor
 and either uses it here in place of the row's model (the default) or adds it beside it. The
 original model, and every other position and RBD that uses it, is unchanged. Adding a record
 from the data library takes the same hazard ratio as an option (with every covariate fixed,

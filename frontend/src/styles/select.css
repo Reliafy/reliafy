@@ -119,7 +119,9 @@
 .sel-check svg { width: 13px; height: 13px; }
 /* A finger-sized row on a phone (control-lg); the search box's 16px text comes from the touch block. */
 @media (max-width: 720px) {
-  .sel-option { min-height: var(--control-lg); }
+  .sel-option { min-height: var(--control-lg); flex-shrink: 0; }
+  /* Two names alike at the start are told apart by their ends. */
+  .sel-option-label, .sel-option-hint { white-space: normal; overflow-wrap: anywhere; }
 }
 
 /* Embedded variant: fused into a bordered parent (column mapper fields). */

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_RANKING, GROUP_BY, tickLabels, RANK_BY, VIEWS, groupHeading, paretoSeries, rangeText, rankingCsv, rankingParams, reportsFilter,
-  totalsLine, rankingAsked, viewAsked, rankTest,
+  totalsLine, rankingAddress, rankingAsked, viewAsked, rankTest,
 } from "./failureRanking.js";
 import { queryParams } from "./failureReports.js";
 
@@ -83,4 +83,18 @@ test("the History tab opens on what the address asks for", () => {
   assert.equal(rankingAsked("?group=part&rank=cost&window=all").window, "all");
   assert.equal(rankingAsked("?window=range").window, "12m");
   assert.equal(rankingAsked("?rank=nope").rank_by, "failures");
+});
+
+test("the ranking's choices are in the address, dates and all, and the usual ones aren't", () => {
+  const opts = { ...DEFAULT_RANKING, group_by: "part", window: "range", since: "2026-01-01", until: "2026-12-31" };
+  const q = rankingAddress("sel=p1&tab=history&fview=ranking&window=all", opts).toString();
+  assert.equal(q, "sel=p1&tab=history&fview=ranking&window=range&group=part&since=2026-01-01&until=2026-12-31");
+  assert.deepEqual(rankingAsked(q), opts);
+  assert.equal(rankingAddress(q, DEFAULT_RANKING).toString(), "sel=p1&tab=history&fview=ranking");
+  assert.deepEqual(rankingAsked("window=range&since=last-week"), DEFAULT_RANKING); // no dates to go by
+});
+
+test("failures counted with no report are said beside those reported", () => {
+  assert.equal(totalsLine({ failures: 6, reports: 4, logged: 2 }), "6 failures (4 reported, 2 with no report)");
+  assert.equal(totalsLine({ failures: 4, reports: 4, logged: 0 }), "4 failures");
 });

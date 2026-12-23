@@ -27,7 +27,7 @@ test("a position on the Summary tab: general, the tree's adds and its own (the r
   const items = [...withAssetMoves(summaryActions(POS, { mode: "positions" }), POS, { root: "p0" }), ...focus, ...pin];
   const m = check("summary", explorerRowMenu(POS, items, { tree }));
   assert.deepEqual(labels(m), [...GENERAL, "———", "New position inside", "Add a backup…", "More", "———", "Delete…"]);
-  assert.deepEqual(labels(m.find((it) => it.id === "more").items), ["Add failure report…", "———", "Log an event…", "Fit an item…", "Make this its own asset…", "Export this branch…"]);
+  assert.deepEqual(labels(m.find((it) => it.id === "more").items), ["Report a problem…", "———", "Log an event…", "Fit an item…", "Make this its own asset…", "Export this branch…"]);
   assert.deepEqual(labels(m.find((it) => it.id === "focus").items), ["What", "Focus tasks", "———", "Depth", "1 level", "2 levels", "3 levels"]);
 });
 
@@ -38,10 +38,10 @@ test("a position on the Maintenance and Models tabs gets Move to… and Delete�
   assert.equal(maint[2].disabled, undefined);
 });
 
-test("a position on the Monitoring tab: its four adds in Add ›", () => {
+test("a position on the Monitoring tab: its five adds in Add ›", () => {
   const m = check("monitoring", explorerRowMenu(POS, [...measAddActions(POS), { id: "plan-open", label: "Operating plan…" }, ...tree, ...focus, ...pin], { tree }));
   assert.equal(m[7].label, "Add");
-  assert.equal(m[7].items.length, 4);
+  assert.equal(m[7].items.length, 5);
   assert.equal(m.at(-1).label, "Delete…");
 });
 
@@ -91,7 +91,7 @@ test("model, mission and phase rows: Unlink… and Delete… are red and last", 
 });
 
 test("a heading row has no menu of greyed items: none at all, or only what it can do", () => {
-  const g = explorerRowMenu({ key: "g", type: "group", ref: { name: "No class" }, kids: ["a"] }, [...isolateItems({ key: "g", type: "group", kids: ["a"] }, { can: false }), ...pin]);
+  const g = explorerRowMenu({ key: "g", type: "group", ref: { name: "No item class" }, kids: ["a"] }, [...isolateItems({ key: "g", type: "group", kids: ["a"] }, { can: false }), ...pin]);
   assert.deepEqual(g, []);
   // An RCM placeholder keeps its add, and nothing greyed.
   const nofail = explorerRowMenu({ key: "nf", type: "nofail", ref: {}, kids: [] }, [{ id: "add-fail", label: "Add functional failure…" }]);

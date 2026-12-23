@@ -5,11 +5,12 @@ import { RunButton } from "./ToolPage.jsx";
 import { useState } from "react";
 import Plot from "./Plot.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
-import { Assumptions, Field, PlanAnswer, TestPlanPythonButton, usePlan } from "./TestPlanShared.jsx";
+import { Assumptions, Field, PlanAnswer, PlanAnswerFor, TestPlanPythonButton, usePlan } from "./TestPlanShared.jsx";
 import SaveAnalysisButton from "./SaveAnalysisButton.jsx";
 import { formatNumber, formatPercentDecimals, formatWithUnit } from "../format.js";
 import { DANGER, INK, SUCCESS, SURFACE, fitLine } from "../plotTheme.js";
 import { given, num } from "../testPlanning.js";
+import { samePlan, sequentialForm } from "../savedPlans.js";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { unitInText } from "./unitText.js";
@@ -154,24 +155,26 @@ export function SequentialResult({ result, actions = null }) {
   );
 }
 
-export default function SequentialTestPlan() {
-  const [method, setMethod] = useState("mtbf");
-  const [target, setTarget] = useState("1000");
-  const [good, setGood] = useState("2000");
-  const [rTarget, setRTarget] = useState("90");
-  const [rGood, setRGood] = useState("97");
-  const [confidence, setConfidence] = useState("90");
-  const [producerRisk, setProducerRisk] = useState("10");
-  const [unit, setUnit] = useState("hours");
-  const [failuresSeen, setFailuresSeen] = useState("");
-  const [seen, setSeen] = useState("");
-  const { result, inputs, error, loading, run } = usePlan("sequential");
+export default function SequentialTestPlan({ saved = null }) {
+  // A saved plan opened again (?saved=) starts the form with its own inputs.
+  const [start] = useState(() => (saved ? sequentialForm(saved.inputs) : {}));
+  const [method, setMethod] = useState(start.method ?? "mtbf");
+  const [target, setTarget] = useState(start.target ?? "1000");
+  const [good, setGood] = useState(start.good ?? "2000");
+  const [rTarget, setRTarget] = useState(start.rTarget ?? "90");
+  const [rGood, setRGood] = useState(start.rGood ?? "97");
+  const [confidence, setConfidence] = useState(start.confidence ?? "90");
+  const [producerRisk, setProducerRisk] = useState(start.producerRisk ?? "10");
+  const [unit, setUnit] = useState(start.unit ?? "hours");
+  const [failuresSeen, setFailuresSeen] = useState(start.failuresSeen ?? "");
+  const [seen, setSeen] = useState(start.seen ?? "");
+  const { result, inputs, error, loading, run } = usePlan("sequential", saved);
   const mtbf = method === "mtbf";
 
   const pcts = readPercents("sequential", { rTarget, rGood, confidence, producerRisk },
     ["confidence", "producerRisk", ...(mtbf ? [] : ["rTarget", "rGood"])]);
   const f = pcts.fractions;
-  const compute = () => {
+  const request = () => {
     const body = { method, confidence: f.confidence, producer_risk: f.producerRisk };
     if (mtbf) Object.assign(body, { mtbf: num(target), good_mtbf: num(good), unit: unit.trim() || null });
     else Object.assign(body, { reliability: f.rTarget, good_reliability: f.rGood });
@@ -180,8 +183,9 @@ export default function SequentialTestPlan() {
       if (mtbf) body.time_seen = num(seen);
       else body.units_seen = num(seen);
     }
-    run(body);
+    return body;
   };
+  const stale = !!result && !samePlan(request(), inputs);
 
   return (
     <div className="strategy-tool">
@@ -236,17 +240,19 @@ export default function SequentialTestPlan() {
           passes. The producer&apos;s risk is the chance a good design fails. The closer the good design is to the
           target, the longer any test must run to tell them apart.
         </p>
-        <RunButton onClick={compute} busy={loading} disabled={!pcts.ready} />
+        <RunButton onClick={() => run(request())} busy={loading} stale={stale} disabled={!pcts.ready} />
       </div>
 
       {error && <Callout tone="danger">{error}</Callout>}
       {result && (
-        <SequentialResult result={result} actions={inputs && (
-          <div className="row tp-actions">
-            <SaveAnalysisButton kind="sequential_test" inputs={inputs} defaultName={seqName(inputs)} />
-            <TestPlanPythonButton kind="sequential" inputs={inputs} />
-          </div>
-        )} />
+        <PlanAnswerFor stale={stale}>
+          <SequentialResult result={result} actions={inputs && (
+            <div className="row tp-actions">
+              <SaveAnalysisButton kind="sequential_test" inputs={inputs} defaultName={seqName(inputs)} />
+              <TestPlanPythonButton kind="sequential" inputs={inputs} />
+            </div>
+          )} />
+        </PlanAnswerFor>
       )}
     </div>
   );

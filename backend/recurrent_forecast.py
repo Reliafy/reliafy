@@ -751,7 +751,7 @@ def calculate(model, results: dict, t: float, start: float | None = None, profil
     out.update(_rates(n_t, n_ci, rocof, r_ci, r_up))
     if n_ci is None:
         out["bounds_note"] = "No bounds: this model was built from parameters, not fitted, so it has no uncertainty."
-    elif _same_bounds_as_headline(out, results, t):
+    elif _exact_constant_rate(out, results, t) or _same_bounds_as_headline(out, results, t):
         pass
     else:
         out["bounds_method"] = "wald"
@@ -767,6 +767,9 @@ def calculate(model, results: dict, t: float, start: float | None = None, profil
             means = lam[:, 1] - lam[:, 0]
             lo, hi = _quantiles(means)
             win["mean_ci"] = [float(lo), float(hi)]
+            if out.get("bounds_method") == "chi_square" and out["rocof"].get("ci"):
+                # The span at the rate's own exact range, so one expected number never shows two.
+                win["mean_ci"] = [r * (t - start) for r in out["rocof"]["ci"]]
             pmf = _mixture_pmf(means)
             win["range_note"] = COUNT_NOTE
         else:  # built from parameters: chance only
@@ -797,6 +800,21 @@ def _with_constant_rate(win: dict, model, span: float, systems: int = 1) -> dict
 
 
 _METHOD_NAMES = {"crow": "Crow's exact method (MIL-HDBK-189C)", "chi_square": "the exact (chi-square) method"}
+
+
+def _exact_constant_rate(out: dict, results: dict, t: float) -> bool:
+    """A constant rate's exact (chi-square) range is the same at every time: the headline's rate and MTBF
+    bounds, and that rate times ``t`` for the expected failures. Returns True when it took them."""
+    dm = (results or {}).get("demonstrated_mtbf") or {}
+    rate, mtbf = (results or {}).get("rocof_ci"), (results or {}).get("mtbf_ci")
+    if (results or {}).get("bounds_method") != "chi_square" or not rate or not mtbf or dm.get("lower") is None:
+        return False
+    out["rocof"] = {**out["rocof"], "ci": list(rate)}
+    out["mtbf"] = {**out["mtbf"], "ci": list(mtbf), "lower": dm["lower"]}
+    out["expected"] = {**out["expected"], "ci": [r * t for r in rate]}
+    out["bounds_method"] = "chi_square"
+    out["bounds_note"] = "Exact (chi-square) bounds: the rate is constant, so its range is the same at every time."
+    return True
 
 
 def _same_bounds_as_headline(out: dict, results: dict, t: float) -> bool:
@@ -880,14 +898,15 @@ def _renewal_calc(model, t: float, start: float | None, level: float = DEFAULT_S
     return out
 
 
-def from_now(model, horizon: float, service_level=None) -> dict:
+def from_now(model, horizon: float, service_level=None, results: dict | None = None) -> dict:
     """The fleet's failures over the next ``horizon`` from where each fitted
     system is now (the end of its record), with each system's share: the
     model's own systems run through the forecast. ``interval`` is the count's
     range (chance and the fit's uncertainty), ``mean_interval`` the expected
     number's; ``stock`` the smallest stock with at least ``service_level``
     (90% unless given) chance of not running out; ``constant_rate`` the
-    same stretch at the record's average rate."""
+    same stretch at the record's average rate. ``results`` are the model's saved ones: a constant rate's
+    exact range is the expected number's too."""
     try:
         h = float(horizon)
     except (TypeError, ValueError):
@@ -917,6 +936,10 @@ def from_now(model, horizon: float, service_level=None) -> dict:
            # One system is no fleet (FLT-J06: one truck's final drive read "fleet rate").
            "note": (f"One system ({ids[0]}), from where its record ends at {ends[0]:,.0f}." if len(ids) == 1
                     else fc["units"]["text"])}
+    # One rate for every system: the expected number's range is that rate's own exact one, as over a window.
+    rate = (results or {}).get("rocof_ci") if (results or {}).get("bounds_method") == "chi_square" else None
+    if rate and all(r.get("rate_factor") == 1.0 for r in fc["per_item"]):
+        out["mean_interval"] = [r * h * len(ids) for r in rate]
     cr = constant_rate(model)
     if cr is not None:
         out["constant_rate"] = {**cr, "expected": cr["rate"] * h * len(ids)}

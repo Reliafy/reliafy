@@ -86,11 +86,14 @@ def save_model(
     item_lives: str | None = Form(default=None),
     covariate_units: str | None = Form(default=None),
     cox: str | None = Form(default=None),
+    reading_once: str | None = Form(default=None),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
     """Fit and persist a model from a fit spec and either an uploaded CSV
     (``file``) or an existing saved dataset (``dataset_id``).
+    ``reading_once``: "true" when the columns were read another way for this
+    fit only, so later fits from the dataset don't start from it.
     ``covariate_units`` (optional, regression): a JSON object of each
     covariate's unit, ``{"temp_C": "°C"}``."""
     denied = _creation_denied(session, ctx, "models")
@@ -133,6 +136,7 @@ def save_model(
             heuristic=heuristic, rr=rr, correlated=correlated,
             ), cox),
             covariate_units=covariate_units_from_form(covariate_units),
+            reading_once=str(reading_once or "").lower() in ("true", "1"),
         )
         access_service.stamp_editor(session, "models", model.id, ctx)
     except FitError as exc:
@@ -245,13 +249,17 @@ def create_from_params(
     unit: str | None = Body(default=None),
     extras: dict | None = Body(default=None),
     notes: str | None = Body(default=None),
+    evidence: dict | None = Body(default=None),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
     """Create a parameters-only model (no data) — reliability functions and
     life metrics, but no probability plot. ``notes``: where the numbers come
     from ("Supplier's figure: data sheet DS-200"), kept with the model and
-    shown as its source where it's attached. Counts against the model cap."""
+    shown as its source where it's attached. ``evidence`` in place of
+    ``params``, for an exponential: ``{"failures", "total_time",
+    "terminated": "time" | "failure"}``, a constant rate with its exact
+    bounds. Counts against the model cap."""
     denied = _creation_denied(session, ctx, "models")
     if denied is not None:
         return denied
@@ -261,7 +269,7 @@ def create_from_params(
         model = models_service.import_model(
             session, ctx.write_owner, name.strip(),
             distribution=distribution, unit=unit, params=params, extras=extras,
-            notes=(notes or "")[:500] or None,
+            notes=(notes or "")[:500] or None, evidence=evidence,
         )
         access_service.stamp_editor(session, "models", model.id, ctx)
     except FitError as exc:
@@ -275,15 +283,17 @@ def adjust_model(
     hazard_ratio: float | None = Body(default=None),
     life_scale: float | None = Body(default=None),
     name: str | None = Body(default=None),
+    reason: str | None = Body(default=None),
     save: bool = Body(default=False),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
     """Adjust for conditions: the model with a known hazard ratio (``hazard_ratio`` times the hazard at
-    every age, the same shape), or the ratio that makes it last ``life_scale`` times as long (a Weibull or
-    an exponential only). Without ``save``: what it does, B10 and mean life before and after, nothing
-    saved. With ``save``: a new model (``name``, default "<name> (×1.5 hazard)") that records this one
-    and the ratio; this one is unchanged. Counts against the model cap."""
+    every age, the same shape), or with every life ``life_scale`` times as long (an assumed acceleration
+    factor: 8, and its bounds are 8 times this one's). Without ``save``: what it does, B10 and mean life
+    before and after, nothing saved. With ``save``: a new model (``name``, default "<name> (×1.5 hazard)" or
+    "<name> (life ×8)") that records this one, the factor and its ``reason``; this one is unchanged. Counts
+    against the model cap."""
     from backend.services import model_adjust
 
     model, _ = access_service.fetch_readable(session, "models", Model, model_id, ctx)
@@ -295,7 +305,8 @@ def adjust_model(
         denied = _creation_denied(session, ctx, "models")
         if denied is not None:
             return denied
-        doc = model_adjust.adjust(session, model, ctx.read_owners, ctx.write_owner, hazard_ratio, life_scale, name)
+        doc = model_adjust.adjust(session, model, ctx.read_owners, ctx.write_owner, hazard_ratio, life_scale, name,
+                                  reason)
         access_service.stamp_editor(session, "models", doc.id, ctx)
     except (model_adjust.AdjustError, FitError) as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})

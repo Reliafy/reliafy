@@ -302,7 +302,14 @@ class OperatingPlanOps:
                 if current is None and not any(r["from"] > today for r in live):
                     ended = max((r.get("until") or "") for r in records) or None
                 try:
-                    dp = schedule.duty_plan(live, zone, self._outages_of(holder))
+                    # One plan for every position that runs to it (a fleet of 500 on the fleet's own): laid on
+                    # dates once (forecasting/hours.py).
+                    outages = self._outages_of(holder)
+                    shared = self._memo.setdefault("duty_plans", {})
+                    same = (source["id"] if source else holder, zone, repr(outages))
+                    if same not in shared:
+                        shared[same] = schedule.duty_plan(live, zone, outages)
+                    dp = shared[same]
                 except (ValueError, TypeError) as err:  # a plan the library can't take: say so, use the rate
                     dp, ended = None, None
                     logging.getLogger(__name__).warning("operating plan not usable: %s", err)

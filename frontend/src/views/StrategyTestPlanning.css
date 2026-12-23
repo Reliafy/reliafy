@@ -19,3 +19,6 @@
 }
 
 .tp-check { align-self: flex-end; }
+
+/* An answer whose inputs have changed since it was worked out. */
+.tp-stale { opacity: 0.6; }

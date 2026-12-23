@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { allInstant, chainPairs, clearSpot, setInstantRepair, trackSelection } from "./rbdBuilderOps.js";
+import { allInstant, chainPairs, clearSpot, setInstantRepair, togetherWith, trackSelection } from "./rbdBuilderOps.js";
 
 test("trackSelection: clicks keep their order; a box select has none", () => {
   let s = trackSelection(undefined, ["c3"]);
@@ -79,4 +79,17 @@ test("addParallelPair: with no place to wire them, the pair and its junction lan
   const out = addParallelPair({ nodes, edges }, a, b, { junctionId: "k9", pos: { x: 300, y: 300 } });
   assert.equal(out.wired, false);
   assert.deepEqual(out.edges.filter((e) => e.target === "k9").map((e) => e.source).sort(), ["c1", "c2"]);
+});
+
+test("edit together: the selected blocks, or those with the same model and repair as one", () => {
+  const model = { source: "params", params: [{ name: "failure_rate", value: 1 }] };
+  const block = (id, extra = {}) => ({ id, type: "component", data: { label: id, model, ...extra } });
+  const nodes = [{ id: "input", type: "input", selected: true }, block("a"), block("b"), block("c", { repair: { source: "params" } }),
+    { ...block("r"), data: { repeat_of: "a" } }, { id: "none", type: "component", data: { label: "none" } }];
+  assert.deepEqual(togetherWith(nodes, "a"), { ids: ["a", "b"], selected: false });
+  assert.deepEqual(togetherWith(nodes, "c").ids, []);
+  assert.deepEqual(togetherWith(nodes, "none").ids, []);
+  const picked = nodes.map((n) => (["b", "c"].includes(n.id) ? { ...n, selected: true } : n));
+  assert.deepEqual(togetherWith(picked, "b"), { ids: ["b", "c"], selected: true });
+  assert.deepEqual(togetherWith(picked, "a").ids, ["a", "b"]); // not one of those selected
 });

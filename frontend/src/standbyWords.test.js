@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { describeStandby, hasOwnUnits, kindOf, standbyUnits, tidyOwn } from "./standbyWords.js";
+import { describeStandby, hasOwnUnits, kindOf, standbyCounts, standbyUnits, tidyOwn } from "./standbyWords.js";
 
 const W = (a, b) => ({ distribution_id: "weibull", params: [{ name: "alpha", value: a }, { name: "beta", value: b }] });
 
@@ -35,4 +35,11 @@ test("tidies a per-unit list to its count", () => {
   assert.deepEqual(tidyOwn([W(1, 1), null, null], 3), [W(1, 1)]);
   assert.equal(tidyOwn([null, null], 2), null);
   assert.deepEqual(tidyOwn([null, W(1, 1), W(2, 2)], 2), [null, W(1, 1)]);
+});
+
+test("a standby block's line leads with its counts when several run", () => {
+  assert.equal(standbyCounts({ k: 4, spares: 3, dormancy: 0 }), "4 running + 3 cold spares");
+  assert.equal(standbyCounts({ k: 2, spares: 1, dormancy: 0.3 }), "2 running + 1 warm (0.3) spare");
+  assert.equal(standbyCounts({ spares: 2, dormancy: 1 }), "hot · 2 spares");
+  assert.equal(standbyCounts({ cold: true }), "cold · 1 spare");
 });

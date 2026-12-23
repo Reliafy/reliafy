@@ -182,7 +182,7 @@ def update_failure_mode(mode_id: str, body: dict = Body(...), m: Maintenance = D
     action, the criticality figures; null clears one) and what a failure costs (failure_cost,
     downtime_hours, downtime_rate; null clears one: failure_costs.py). With any FME(C)A field the answer
     carries rpn, ap and cm; with a cost, costs."""
-    from backend.maintenance import fmea
+    from backend.maintenance import fmea, fmea_read
 
     def go():
         from backend.maintenance import failure_costs
@@ -192,7 +192,8 @@ def update_failure_mode(mode_id: str, body: dict = Body(...), m: Maintenance = D
         costs = {k: body[k] for k in failure_costs.FIELDS if k in body}
         out = m.update_failure_mode(mode_id, **words) if words or not (scores or costs) else None
         if scores:
-            out = {**(out or m._mode_view(m._get(mode_id, "FailureMode"))), **m.score_failure_mode(mode_id, scores)}
+            out = {**(out or m._mode_view(m._get(mode_id, "FailureMode"))),
+                   **fmea_read.answer(m, m.score_failure_mode(mode_id, scores))}
         if costs:
             out = {**(out or m._mode_view(m._get(mode_id, "FailureMode"))), "costs": m.set_mode_costs(mode_id, **costs)}
         return out

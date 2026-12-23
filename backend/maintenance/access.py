@@ -8,7 +8,9 @@ off), and on a deployment only operators (``ADMIN_EMAILS``) and the addresses in
 The asset tree and failure reports are wider (Derryn, 12 Dec 2026): every
 signed-in account, in its own workspaces, may use the tree (positions, items,
 locations, what's fitted, failure modes) and the failure reports on it
-(:func:`tree_allowed`). The rest (tasks, work orders, packages, strategy,
+(:func:`tree_allowed`). Since 22 Dec 2026 that includes the tree's Excel import and
+export (without counters and item classes) and FME(C)A scoring (functions, failure
+modes, their scores and criticality: fmea_read.py), without the RCM's decisions. The rest (tasks, work orders, packages, strategy,
 parts and stock, measurements, models) stays with :func:`allowed`.
 """
 

@@ -863,6 +863,21 @@ def test_the_workspaces_time_zone_over_mcp(env):
     assert env["db"].users.find_one({"_id": UID})["time_zone"] == "Australia/Brisbane"
 
 
+def test_a_time_zone_set_before_the_app_was_ever_opened_is_kept(env, monkeypatch):
+    """A self-hosted app set up by an agent first has no profile yet: the zone was answered as set and lost."""
+    from backend import config
+
+    monkeypatch.setattr(config, "AUTH_DISABLED", True)
+
+    async def flow(client):
+        assert _ok(await _do(client, "maintenance", "workspace.time_zone", time_zone="Australia/Brisbane")) == {
+            "time_zone": "Australia/Brisbane"}
+        return _ok(await client.call_tool("maintenance", {"action": "overview"}))
+
+    env["db"].users.delete_one({"_id": config.DEV_USER_ID})
+    assert _session("", flow)["time_zone"] == "Australia/Brisbane"
+
+
 def test_tasks_on_items_and_locations_through_mcp(env):
     """A task takes exactly one subject; the item's and the location's tasks show on
     the item and the location, and their work orders on the item (where it is) and the

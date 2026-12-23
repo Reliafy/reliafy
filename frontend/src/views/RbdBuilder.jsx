@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import RbdEditor, { SAMPLE_SUFFIX } from "../components/RbdEditor.jsx";
 import { ShareButton } from "../components/ShareDialog.jsx";
@@ -6,17 +6,20 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import { PageTitle } from "../components/usePageTitle.js";
 import { safetyStarter } from "../rbdSafetyStarter.js";
-import { clearDraft, draftKey, readDraft, writeDraft } from "../rbdDraft.js";
+import { clearDraft, draftKey, readDraft, writeDraft, importNotes } from "../rbdDraft.js";
 import { RBDS_LABEL, RBDS_PATH } from "../navigation.js";
 import { plainLoadError } from "../components/loadFailed.js";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, renamePrompt } from "../confirm.js";
-import { deleteRbd } from "../api.js";
+import { PYTHON_EXPORT_TIP, deleteRbd, downloadRbdPython } from "../api.js";
+import DownloadPythonItem from "../components/model/DownloadPythonItem.jsx";
+import { RBD_EVALUATE_AT_EVENT, RBD_PICTURE_EVENT } from "../rbdBuilderOps.js";
 import { rbdDeleteConfirm, rbdDeleteLabel } from "../rbdDelete.js";
 import { lastEditedText } from "../rbdSaveState.js";
 
 import Card from "../components/ui/Card.jsx";
 import Callout from "../components/ui/Callout.jsx";
+import { NewCapNotice } from "../components/StorageCap.jsx";
 // Design › Systems › an RBD (/systems/b/:id, /systems/b for a new one): the page around the RBD
 // editor. The editor itself (components/RbdEditor.jsx) is the one the Explorer's table area shows
 // for a position's RBD, so a change to the builder is a change to both. This page adds what only
@@ -55,6 +58,7 @@ export default function RbdBuilder() {
   const [fromTree] = useState(() => (id ? location.state?.fromFaultTree || null : null));
   const [fromTreeHidden, setFromTreeHidden] = useState(false);
   const [meta, setMeta] = useState({});
+  const notes = importNotes(imported, meta.repairable);
   const askText = useAskText();
   const [renameError, setRenameError] = useState(null);
   // Rename… (DES-J10): the same prompt as the RBDs list row's, on the page's own ⋯ menu.
@@ -87,6 +91,13 @@ export default function RbdBuilder() {
       setDeleting(false);
     }
   };
+  // The Calculator's running time, which the script ranks importance at (as the editor's own ⋯ does).
+  const evaluateAt = useRef(null);
+  useEffect(() => {
+    const onAt = (e) => { evaluateAt.current = e.detail ?? null; };
+    window.addEventListener(RBD_EVALUATE_AT_EVENT, onAt);
+    return () => window.removeEventListener(RBD_EVALUATE_AT_EVENT, onAt);
+  }, []);
   const [tab, setTab] = useState("builder");
   const [loadError, setLoadError] = useState(null); // { id, missing, message }
   const onLoadError = useCallback((err) => setLoadError({
@@ -96,7 +107,7 @@ export default function RbdBuilder() {
   // route catching up with the Builder's own save (a new diagram's first
   // save, or Save as new) keeps it, so the canvas, its view and full screen
   // carry on as they were.
-  const routeKey = id || (starter ? `starter-${location.key}` : "new");
+  const routeKey = id || (starter ? `starter-${location.key}` : `new${location.search}`);
   const keyRef = useRef({ route: routeKey, gen: 0, savedId: null });
   const keys = keyRef.current;
   if (keys.route !== routeKey) {
@@ -135,22 +146,23 @@ export default function RbdBuilder() {
         title={(meta.name || "").replace(SAMPLE_SUFFIX, "") || (id ? "" : "Untitled RBD")}
         badges={SAMPLE_SUFFIX.test(meta.name || "") && <Chip>Sample</Chip>}
         id={meta.id || id}
-        meta={meta.id ? lastEditedText(meta.updatedAt, meta.updatedBy) || null : null}
+        meta={meta.id ? lastEditedText(meta.edited?.at, meta.edited?.by) || null : null}
+        actions={meta.id && (
+          <ShareButton collection="rbds" artifactId={meta.id} name={meta.name || "Untitled RBD"} readOnly={meta.readOnly} />
+        )}
         menu={meta.id && (
           <>
             {!meta.readOnly && <button type="button" className="ovm-item" onClick={onRename}>Rename…</button>}
-            <ShareButton
-              collection="rbds"
-              artifactId={meta.id}
-              name={meta.name || "Untitled RBD"}
-              readOnly={meta.readOnly}
-              className="ovm-item"
-            />
+            <DownloadPythonItem download={() => downloadRbdPython(meta.id, evaluateAt.current)} onError={setRenameError} title={PYTHON_EXPORT_TIP} />
+            <button type="button" className="ovm-item"
+                    onClick={() => window.dispatchEvent(new CustomEvent(RBD_PICTURE_EVENT, { detail: "png" }))}>Download picture (PNG)</button>
+            {meta.saveAsNew && <button type="button" className="ovm-item" onClick={meta.saveAsNew}>Save as new…</button>}
             <button type="button" className="ovm-item danger" onClick={onDelete} disabled={deleting}>{rbdDeleteLabel(meta)}</button>
           </>
         )}
       />
       {renameError && <Callout tone="danger">{renameError}</Callout>}
+      {!id && !meta.id && <NewCapNotice kind="rbds" can="draw one and calculate it here" />}
       {imported && !notesHidden && (
         <Card className="note rbd-import-note">
           {imported.starter ? (
@@ -168,9 +180,9 @@ export default function RbdBuilder() {
               {" "}<button className="link" onClick={() => setNotesHidden(true)}>Dismiss</button>
             </p>
           )}
-          {imported.warnings?.length > 0 && (
+          {notes.length > 0 && (
             <ul>
-              {imported.warnings.map((w, i) => <li key={i}>{w}</li>)}
+              {notes.map((w, i) => <li key={i}>{w}</li>)}
             </ul>
           )}
         </Card>

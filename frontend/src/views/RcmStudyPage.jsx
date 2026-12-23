@@ -4,7 +4,9 @@ import RcmTree from "../components/RcmTree.jsx";
 import RcmStudyWorksheet from "../components/RcmStudyWorksheet.jsx";
 import RcmStudyDecisionModal from "../components/RcmStudyDecisionModal.jsx";
 import { RollupBadges } from "../components/RcmStatusBadge.jsx";
-import { useAskText } from "../components/ConfirmProvider.jsx";
+import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
+import { leaveConfirm } from "../confirm.js";
+import { useLeaveGuard } from "../useLeaveGuard.js";
 import { changedText, renamePrompt } from "../confirm.js";
 import { getRcmStudy, getRcmStudyOptions, putRcmTree, renameRcmStudy } from "../api.js";
 import { toCsv } from "../csv.js";
@@ -56,6 +58,8 @@ export default function RcmStudyPage() {
   const [functions, setFunctions] = useState([]);
   const [options, setOptions] = useState(null);
   const [dirty, setDirty] = useState(false);
+  const confirm = useConfirm();
+  useLeaveGuard(() => dirty, () => confirm(leaveConfirm("study")));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [editTarget, setEditTarget] = useState(null); // { at: [fi, xi, mi], mode }
@@ -208,7 +212,7 @@ export default function RcmStudyPage() {
           </button>
         )}
         id={study.id}
-        menu={!readOnly && <button className="ovm-item" onClick={onRename}>Rename</button>}
+        menu={!readOnly && <button className="ovm-item" onClick={onRename}>Rename…</button>}
       >
         {study.rollup && <div className="ph-chips" data-wt="rcm-checks"><RollupBadges rollup={study.rollup} /></div>}
       </PageHeader>

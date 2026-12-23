@@ -767,11 +767,28 @@ def _loadshare_model(data: dict, label: str, resolve_model=None):
     try:
         # Identical units: numerical reliability since RePyability 0.12 (the
         # simulation-count and seed arguments are deprecated).
-        return LoadSharingModel([fitted] * n, load=load, k=k)
+        group = LoadSharingModel([fitted] * n, load=load, k=k)
     except Exception as exc:  # RePyability validates the AFT unit
         raise AnalysisError(
             f"{label}: {exc} — load-sharing needs an accelerated-failure-time (AFT) "
             "non-repairable model with the load as its covariate.") from exc
+    c = _loadshare_factor(model, fitted, label)
+    return group if c == 1.0 else model_units.TimeScaled(group, c)
+
+
+def _loadshare_factor(model: dict, fitted, label: str) -> float:
+    """How many of the diagram's units make one of the load-life model's (days on an hours diagram: 24).
+    A diagram saved before the block kept its model's unit has only the fit's own (``model.unit``)."""
+    from backend.units import unit_factor
+
+    done = model.get("converted") or {}
+    if done.get("factor"):
+        return float(done["factor"])
+    own, diagram = model.get("unit") or getattr(fitted, "unit", None), _DIAGRAM_UNIT.get()
+    if model_units.other_kind(own, diagram):
+        raise AnalysisError(f"“{label}” has a load-life model in {unit_in_text(own)}, but this diagram counts in "
+                            f"{unit_in_text(diagram)}. Use a model in {unit_in_text(diagram)}.")
+    return unit_factor(own, diagram) or 1.0
 
 
 def _standby_model(data: dict, label: str, resolve_model=None, cov_values=None):

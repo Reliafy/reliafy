@@ -26,7 +26,8 @@ _TITLES = {"optimal-replacement": "Optimal replacement", "failure-finding": "Fai
 #: The fields each calculator takes (its endpoint body); ``model_id`` and ``model_name`` name the saved model.
 FIELDS = {
     "optimal-replacement": {"distribution_id", "params", "planned_cost", "unplanned_cost", "unit", "extras",
-                            "use_per_year", "units", "covariance", "model_id", "model_name", "position_id"},
+                            "use_per_year", "units", "current_interval", "covariance", "model_id", "model_name",
+                            "position_id"},
     "failure-finding": {"distribution_id", "params", "target_availability", "unit", "extras", "test_duration",
                         "test_cost", "renewed_at_test", "covariance", "model_id", "model_name", "position_id"},
 }
@@ -115,6 +116,20 @@ def _replacement(body: dict, result: dict) -> list[str]:
         'print_value("Cost rate vs run to failure", None if rate is None else (rate - rtf) / rtf)',
         "",
     ]
+    if result.get("current"):
+        lines += [
+            *px.comment("The replacement age in use now: its cost rate, and the share above the lowest (the "
+                        "optimum's, or run to failure's where no age pays)."),
+            f"INTERVAL_NOW = {px.num(float(result['current']['interval']))}",
+            "part = NonRepairable(model)",
+            "part.set_costs_planned_and_unplanned(PLANNED_COST, UNPLANNED_COST)",
+            "now = float(np.ravel(part.cost_rate(INTERVAL_NOW))[0])",
+            "lowest = rtf if rate is None else rate",
+            'print_value("Interval now", INTERVAL_NOW, UNIT)',
+            'print_value("Cost rate now", now)',
+            'print_value("Cost rate now, share above the lowest", (now - lowest) / lowest if lowest else None)',
+            "",
+        ]
     ci = result.get("optimal_time_interval")
     if ci and _one_ci(body.get("params") or []):
         lo, hi = _one_ci(body["params"])

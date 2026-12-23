@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 import Plot from "../Plot.jsx";
 import ChartPair from "../model/ChartPair.jsx";
 import { PlotCard, PlotPanel, ScrollCard } from "../model/ModelLayouts.jsx";
-import { COLORWAY, DATA_INK, INK, SURFACE, WARNING, bandPair, fitLine, legendBg, token, withAlpha } from "../../plotTheme.js";
+import { COLORWAY, DATA_INK, INK, SURFACE, WARNING, bandPair, fitLine, legendBg, token, withAlpha, lineDash, seriesSymbol } from "../../plotTheme.js";
 import { formatNumber } from "../../format.js";
 import { evaluateAlt } from "../../api.js";
 import { CHART_LIVES, accelerationRows, activationEnergy, enteredUnit, fromKelvin, inputStressName, lifeLineFor, meanAtUse, plotInEnteredUnits, kelvinWords, levelWords, shapeParam, stressAtUseFor, rangeWarningAtUse } from "../../altFrame.js";
@@ -47,7 +47,7 @@ export function LifeStressChart({ plot, unit, along = null, usePoint = null, oth
     if (!two && along) return;
     traces.push(fitLine({
       x: ln.stress, y: ln.life,
-      line: { color: SERIES[i % SERIES.length] },
+      line: { color: SERIES[i % SERIES.length], dash: lineDash(i) },
       name: two ? `${p.secondary_label} = ${formatNumber(ln.secondary, { sig: 4 })}` : "Fitted line",
       legendgroup: `g${i}`,
     }));
@@ -76,7 +76,7 @@ export function LifeStressChart({ plot, unit, along = null, usePoint = null, oth
     const idx = two ? Math.max(0, secLevels.indexOf(pt.secondary)) : 0;
     traces.push({
       x: [pt.stress], y: [pt.life], mode: "markers", type: "scatter",
-      marker: { color: two ? SERIES[idx % SERIES.length] : INK, size: 10, symbol: "diamond",
+      marker: { color: two ? SERIES[idx % SERIES.length] : INK, size: 10, symbol: two ? seriesSymbol(idx) : "diamond",
                 line: { color: SURFACE, width: 1.5 } },
       name: "Tested level", legendgroup: `g${idx}`, showlegend: false,
       hovertemplate: `${p.x_label}: %{x}<br>Life: %{y:.4~g}<extra>tested level</extra>`,

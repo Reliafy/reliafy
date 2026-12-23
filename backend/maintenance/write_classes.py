@@ -59,7 +59,8 @@ ACTIONS: dict[str, str] = {"apply": EACH} | _by_name({
     "proposals": {PLAN: "accept", RECORD: "reject"},
     "approvals": {FREE: "answer withdraw"},
     "work_orders": {WORK: "open update status close cancel generate labour part_used cost remove_entry check mark"},
-    "failure_reports": {RECORD: "file update set_status investigate add_action update_action verify"},
+    "failure_reports": {RECORD: "file update set_status investigate add_action update_action verify give add_note "
+                                "attach detach plan_check"},
     "products": {PLAN: "build apply undo follow_design clear", RECORD: "create declare revise", FREE: "changes"},
     "packages": {PLAN: "create update add_task remove_task pause resume retire restore set_overlap", FREE: "propose"},
     # A task by use counts a point, and an alarm limit on one raises an inspection.
@@ -98,13 +99,14 @@ EVENTS: dict[str, str] = _by_name({
     "coordinates": {RECORD: "cleared set"},
     "copy": {PLAN: "follow_reset"},
     "derived_point": {RECORD: "added"},
-    "design": {PLAN: "applied apply_undone cleared", RECORD: "declared revised template_marked"},
+    "design": {PLAN: "applied apply_undone cleared", RECORD: "declared meter_added meter_removed revised template_marked"},
     "document": {RECORD: "added removed restored updated uploaded"},
     "duty": {PLAN: "changed"},
     "event": {FREE: "purged"},
     "failure_mode": {PLAN: "added assigned merged moved outcomes_set placed restored retired updated",
                      RECORD: "analysed costs_set decision_notes_merged scored"},
-    "failure_report": {RECORD: "action_added action_updated filed imported investigated no_fault_found status "
+    "failure_report": {RECORD: "action_added action_updated check_planned checked_again confirmed filed given imported "
+                               "investigated linked moved no_fault_found noted noticed status to_look_at unlinked "
                                "updated verified"},
     "fitment": {RECORD: "added corrected found_failed reinstated voided"},
     "function": {PLAN: "moved removed restored", RECORD: "added notes_set updated working_merged"},

@@ -5,6 +5,8 @@ import { formatNumber, formatPercent, formatPercentDecimals } from "./format.js"
 import { csvNumber, toCsv } from "./csv.js";
 import { saveBlob as save } from "./download.js";
 import { levelPct } from "./levels.js";
+import { formatCost } from "./money.js";
+import { periodStart } from "./fleetPeriods.js";
 
 export const SERVICE_LEVELS = [0.8, 0.9, 0.95, 0.98, 0.99, 0.995, 0.999];
 
@@ -14,11 +16,11 @@ export function levelText(level) {
   return formatPercentDecimals(level, { decimals: 1, trim: true });
 }
 
-// A chance of running out: "31%", or "under 1%" (a simulation's 0 is a small
-// chance, not none).
+// A chance of running out: "31%", "1.2%", "0.15%", or "under 0.1%" (a simulation's 0 is a small
+// chance, not none). Small ones are shown: they are what tells one more spare from the next.
 export function riskText(p) {
   if (p == null) return "—";
-  return p < 0.005 ? "under 1%" : formatPercent(p);
+  return p < 0.001 ? "under 0.1%" : formatPercent(p);
 }
 
 // The what-if's answer after its field: the number held said again in the words (SPC-J02: read
@@ -62,6 +64,12 @@ export function leadTimeHint(value, periodLabel) {
   const shown = formatNumber(days / size, { sig: 2 });
   return `${formatNumber(n, { sig: 6 })} ${n === 1 ? key.replace(/s$/, "") : plural} ≈ ${shown} ${word}${shown === "1" ? "" : "s"}`;
 }
+
+// The quick tool's lengths of time (lead time, review, repair turnaround) each have a unit of their own, kept
+// beside the number as `<key>_unit` whatever the forecast's window is counted in: 26 weeks stays 26 weeks,
+// and "20" is never read as months. The server converts them (quick_forecast.spares_in_periods).
+export const LENGTH_UNITS = ["days", "weeks", "months"];
+export const lengthUnit = (sp, key) => sp?.[`${key}_unit`] || sp?.time_unit || (key === "turnaround" ? "days" : "weeks");
 
 // The chance a stock runs out, read off a risk curve ([[stock, chance], ...],
 // ascending): the level at or below it. Past the curve's end it's under 0.1%.
@@ -130,6 +138,28 @@ export function holdText(sp) {
   return sp.hold_rising ? `${now} → ${formatNumber(sp.hold_rising.hold)}` : now;
 }
 
+// What a shared answer was worked out for, as nobody there can see the settings: "Lead time 1 month",
+// "Repaired and returned in 2 months", with the review, the parts a failure takes and the price each.
+export function sparesTermsText(sp, periodLabel = "periods") {
+  const word = String(periodLabel || "periods").replace(/s$/i, "");
+  const span = (v) => `${formatNumber(v, { sig: 6 })} ${word}${Number(v) === 1 ? "" : "s"}`;
+  return [
+    sp.repairable ? (sp.turnaround != null ? `Failed ones are repaired and come back in ${span(sp.turnaround)}` : "Failed ones are repaired and come back")
+      : sp.lead_time != null ? `Lead time ${span(sp.lead_time)}` : null,
+    sp.review > 0 ? `stock reviewed every ${span(sp.review)}` : null,
+    sp.per_failure > 1 ? `${formatNumber(sp.per_failure)} parts a failure` : null,
+    sp.unit_cost != null ? `${formatCost(sp.unit_cost, undefined, { sig: 6 })} each` : null,
+  ].filter(Boolean).join(" · ");
+}
+
+// What the hold costs, at the cost each: "$840", or "$0 → $1,680" when a later period needs more
+// (beside "0 → 4", "$0" alone read as the price of the four).
+export function holdCostText(sp) {
+  if (sp?.unit_cost == null || sp.hold == null) return "";
+  const cost = (n) => formatCost(n * sp.unit_cost, undefined, { sig: 6 });
+  return sp.hold_rising ? `${cost(sp.hold)} → ${cost(sp.hold_rising.hold)}` : cost(sp.hold);
+}
+
 // Under the hold: "3 from quarter 2" (one step up) or "3 by quarter 5" (more
 // than one; the table by period has each). Empty when the need doesn't rise.
 export function risingText(sp, periodLabel = "periods") {
@@ -142,33 +172,37 @@ export function risingText(sp, periodLabel = "periods") {
 
 // A fleet's replacement-part plan: one row per period, and on the first the
 // answer for the whole forecast (its demand, what to order now and to buy).
-export function fleetSparesCsv(sp, { fleet = "", periodLabel = "periods" } = {}) {
+// today (ISO): each period's first day, last, for a plan to be read by date.
+export function fleetSparesCsv(sp, { fleet = "", periodLabel = "periods", today = "" } = {}) {
   if (!sp || sp.status !== "ok") return "";
   const y = sp.year || {};
   const rows = [["fleet", "period", "hold", "reorder_at", "expected_demand", "service_level",
     `lead_time_${periodLabel}`, `review_${periodLabel}`, "per_failure", "repairable", `turnaround_${periodLabel}`,
     "unit_cost", "hold_cost", "horizon_demand_mean", "horizon_demand_p95", "horizon_planned", "order_now",
-    "buy_for_horizon", "buy_high_case"]];
+    "buy_for_horizon", "buy_high_case", "period_start"]];
   (sp.per_period || []).forEach((p, i) => {
     const first = i === 0;
     rows.push([fleet, p.period, p.hold, p.reorder_at ?? "", csvNumber(p.expected_demand), sp.service_level,
       sp.lead_time ?? "", sp.review ?? "", sp.per_failure, sp.repairable ? "yes" : "no", sp.turnaround ?? "",
       sp.unit_cost ?? "", sp.unit_cost != null ? csvNumber(p.hold * sp.unit_cost) : "",
       first ? csvNumber(y.mean) ?? "" : "", first ? y.high ?? y.p90 ?? "" : "", first ? csvNumber(y.planned) ?? "" : "",
-      first ? y.order_now ?? "" : "", first ? y.buy ?? "" : "", first ? y.buy_high_case ?? "" : ""]);
+      first ? y.order_now ?? "" : "", first ? y.buy ?? "" : "", first ? y.buy_high_case ?? "" : "",
+      periodStart(today, periodLabel, i)?.toISOString().slice(0, 10) ?? ""]);
   });
   return toCsv(rows);
 }
 
-// The demand over the whole forecast in words: "about 2.4 over 12 months
-// (1–4 · 90% two-sided): 1.4 failures + 1 planned". The range is the 5th to the 95th
-// percentile, its level said beside it like every other range.
-export function yearText(y) {
-  if (!y || y.mean == null) return "";
-  const span = `${y.periods} ${String(y.period_label || "periods").replace(/s$/i, "")}${y.periods === 1 ? "" : "s"}`;
-  let text = `${demandText(y.mean).replace("≈", "about")} over ${span} (${formatNumber(y.low ?? y.p10)}–${formatNumber(y.high ?? y.p90)} · ${y.low != null ? levelPct(y.level) : "80%"} two-sided)`;
-  if (y.planned > 0) text += `: ${formatNumber(y.failures, { sig: 3 })} failures + ${formatNumber(y.planned, { sig: 3 })} planned`;
-  return text;
+// The demand over the whole forecast, as a figure and what goes under it: "≈ 2.4", and "over 12
+// months · 1–4 · 90% two-sided · 1.4 failures + 1 planned". The range is the 5th to the 95th
+// percentile, its level said beside it like every other range. chanceOnly: said when the forecast's
+// own range allows for the fit too, so two 90% ranges on one page aren't taken for the same one.
+// fromToday: the forecast starts later and this counts from today, so its 98 isn't the forecast's 98.7.
+export function yearParts(y, { chanceOnly = false, fromToday = false } = {}) {
+  if (!y || y.mean == null) return { value: "—", detail: "" };
+  const span = `over ${y.periods} ${String(y.period_label || "periods").replace(/s$/i, "")}${y.periods === 1 ? "" : "s"}${fromToday ? " from today" : ""}`;
+  const range = `${formatNumber(y.low ?? y.p10)}–${formatNumber(y.high ?? y.p90)} · ${y.low != null ? levelPct(y.level) : "80%"} two-sided${chanceOnly ? ", chance only" : ""}`;
+  const split = y.planned > 0 ? `${formatNumber(y.failures, { sig: 3 })} failures + ${formatNumber(y.planned, { sig: 3 })} planned` : null;
+  return { value: demandText(y.mean), detail: [span, range, split].filter(Boolean).join(" · ") };
 }
 
 // Save text as a file (CSV exports).

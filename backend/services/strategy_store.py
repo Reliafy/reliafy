@@ -25,7 +25,10 @@ from backend.clock import utc_now as _now
 
 KINDS = ("optimal_replacement", "compare_two", "failure_finding", "demonstration_test",
          "on_condition_interval", "failure_finding_interval", "calendar_replacement", "overhaul_replace",
-         "sequential_test", "comparison_test")
+         "sequential_test", "comparison_test", "release_time")
+
+# The best release time's inputs (a software growth model's Plan ahead), as saved with the model's name and unit.
+RELEASE_INPUTS = ("test_cost", "fix_cost", "field_cost", "life", "reliability", "mission", "data_end", "per_week")
 
 # The shutdown-calendar calculator's inputs (the endpoint body shape), as saved.
 CALENDAR_INPUTS = (
@@ -48,7 +51,7 @@ FAILURE_FINDING_INPUTS = (
 DEMO_INPUTS = (
     "method", "reliability", "confidence", "mission_time", "failures", "test_multiple",
     "shape", "units", "mtbf", "design_reliability", "design_mtbf", "unit", "producer_risk",
-    "b_life", "shape_interval", "shape_model", "failure_terminated",
+    "b_life", "shape_interval", "shape_model", "failure_terminated", "finished", "test_time",
 )
 
 # The sequential test's inputs (the Test planning endpoint body shape): the
@@ -71,10 +74,25 @@ class AnalysisNotFound(KeyError):
     """Raised when a saved analysis id is unknown / not visible."""
 
 
-def compute(kind: str, inputs: dict) -> dict:
+def compute(kind: str, inputs: dict, live=None, others=None) -> dict:
     """Run the calculator for ``kind`` on ``inputs`` (the endpoint body shape,
     including a fitted model's ``extras`` — offset, LFP fraction, zero
-    inflation — so a saved analysis matches what the calculator showed)."""
+    inflation — so a saved analysis matches what the calculator showed).
+    ``live``: the fitted repairable model a release time or a replacement interval is
+    worked out on (its range needs the fit, not only the parameters), read by the caller, and
+    ``others`` the growth models fitted beside it, for their own answers."""
+    if kind == "release_time":
+        from backend import recurrent_software
+        from backend.fitting import FitError
+
+        if live is None:
+            raise StrategyError("A release time is worked out on a saved software growth model: open the model and "
+                                "save it from Plan ahead.")
+        try:
+            plan = recurrent_software.release_plan(live, **{k: inputs.get(k) for k in RELEASE_INPUTS}, others=others)
+        except FitError as exc:
+            raise StrategyError(str(exc)) from exc
+        return {**plan, "unit": inputs.get("unit") or ""}
     if kind in ("optimal_replacement", "failure_finding") and inputs.get("clock"):
         # Run from a position: its answer on the calendar too, at the position's duty (running_clock).
         from backend.services import running_clock
@@ -93,6 +111,7 @@ def compute(kind: str, inputs: dict) -> dict:
             use_per_year=inputs.get("use_per_year"),
             units=inputs.get("units"),
             covariance=inputs.get("covariance"),
+            current_interval=inputs.get("current_interval"),
         )
     if kind == "compare_two":
         return strategy_service.compare_two(
@@ -136,7 +155,7 @@ def compute(kind: str, inputs: dict) -> dict:
         from backend.services import overhaul_replace
 
         try:
-            return overhaul_replace.from_inputs(inputs)
+            return overhaul_replace.from_inputs(inputs, fit=live, data_end=inputs.get("data_end"))
         except FitError as exc:
             raise StrategyError(str(exc)) from exc
     if kind == "demonstration_test":
@@ -154,12 +173,13 @@ def compute(kind: str, inputs: dict) -> dict:
     raise StrategyError(f"Unknown analysis kind '{kind}'.")
 
 
-def save_analysis(db, name: str, kind: str, inputs: dict, owner_id: str) -> StrategyAnalysis:
+def save_analysis(db, name: str, kind: str, inputs: dict, owner_id: str, live=None,
+                  others=None) -> StrategyAnalysis:
     if not (name or "").strip():
         raise StrategyError("The analysis needs a name.")
     if kind not in KINDS:
         raise StrategyError(f"kind must be one of: {', '.join(KINDS)}.")
-    results = compute(kind, inputs or {})
+    results = compute(kind, inputs or {}, live, others)
     doc = StrategyAnalysis(
         id=uuid.uuid4().hex,
         name=name.strip(),
@@ -208,13 +228,6 @@ def delete_analysis(db, analysis_id: str, owner_id: str) -> None:
         raise AnalysisNotFound(analysis_id)
 
 
-def _about(value) -> str:
-    """An interval for a list row, rounded as the result page shows it (3
-    significant figures) before it is written: "2,000 hours", not the
-    "1,999" that 1,999.4 gave beside the page's "2,000"."""
-    return strategy_service.fmt_num(float(f"{float(value):.3g}"))
-
-
 def headline(doc: StrategyAnalysis) -> str:
     """One line for list rows: the key figure as a label and its value ("Optimal replacement
     age: 580 hours"), or a factual state ("Minimum cost rate: Run to failure"). Never advice."""
@@ -223,14 +236,14 @@ def headline(doc: StrategyAnalysis) -> str:
         if r.get("beneficial"):
             unit = f" {unit_in_text(r['unit'])}" if r.get("unit") else ""
             t = r.get("optimal_time")
-            return f"Optimal replacement age: {_about(t)}{unit}" if t is not None else "Optimal replacement age"
+            return f"Optimal replacement age: {strategy_service.fmt_about(t)}{unit}" if t is not None else "Optimal replacement age"
         return "Minimum cost rate: Run to failure"
     if doc.kind == "compare_two":
         return strategy_service.compare_headline(r) or "Comparison"
     if doc.kind == "failure_finding":
         unit = f" {unit_in_text(r['unit'])}" if r.get("unit") else ""
         i = r.get("interval")
-        return f"Check interval: {_about(i)}{unit}" if i is not None else "Failure finding"
+        return f"Check interval: {strategy_service.fmt_about(i)}{unit}" if i is not None else "Failure finding"
     if doc.kind == "demonstration_test":
         return demonstration_headline(r)
     if doc.kind == "sequential_test":
@@ -244,6 +257,11 @@ def headline(doc: StrategyAnalysis) -> str:
         from backend.services import overhaul_replace
 
         return overhaul_replace.headline(r)
+    if doc.kind == "release_time":
+        unit = f" {unit_in_text(r['unit'])}" if r.get("unit") else ""
+        if r.get("reached"):
+            return f"Least-cost release time: before the {strategy_service.fmt_about(r['data_end'])}{unit} tested"
+        return f"Release time: {strategy_service.fmt_about(r['time'])}{unit}" if r.get("time") is not None else "Release time"
     if doc.kind in ("on_condition_interval", "failure_finding_interval"):
         rec = r.get("recommended")
         what = "Check interval" if doc.kind == "on_condition_interval" else "Test interval"
@@ -292,8 +310,10 @@ def sequential_headline(r: dict) -> str:
 
 
 def demonstration_headline(r: dict) -> str:
-    """'59 units × 1,000 hours, 0 failures' — the plan in a few words."""
+    """'59 units × 1,000 hours, 0 failures' — the plan in a few words; a finished test's result."""
     fmt = strategy_service.fmt_num
+    if r.get("finished"):
+        return str(r.get("summary") or "Finished test").split(": shows ")[-1].split(". ")[0].rstrip(".")
     unit = unit_in_text(r["unit"]) if r.get("unit") else ""
     failures = r.get("failures") or 0
     allowed = (

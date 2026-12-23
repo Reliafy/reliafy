@@ -6,9 +6,10 @@ import Button from "./ui/Button.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import {
   createShare, listShares, revokeShare,
-  createPublicLink, listPublicLinks, updatePublicLink, revokePublicLink,
+  createPublicLink, listPublicLinks, updatePublicLink, revokePublicLink, getRbd, getRbdCalc,
 } from "../api.js";
 import Chip from "./ui/Chip.jsx";
+import { reportTimeText } from "../features/rbd/calculator/calcInputs.js";
 import { formatDate } from "../dates.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { RowMore } from "./LibRows.jsx";
@@ -112,10 +113,32 @@ function LinkRow({ link, phrase, busy, onCopy, copied, onChange, onRevoke, onDis
   );
 }
 
+// A diagram's shared page reads its reliability at one time (features/rbd/calculator/ReportTime.jsx keeps
+// it): which one, said before the link is sent. An availability diagram has none: its page shows the
+// figures last calculated for it, so with none that match it as it is now, that's said here too.
+const NO_FIGURES = {
+  none: "The page shows the diagram without results: its availability hasn't been calculated yet.",
+  changed: "The page shows the diagram without results: it has changed since its availability was last calculated.",
+};
+function DiagramTime({ rbdId }) {
+  const [text, setText] = useState(null);
+  useEffect(() => {
+    let live = true;
+    Promise.all([getRbd(rbdId), getRbdCalc(rbdId)]).then(([rbd, kept]) => {
+      const graph = rbd.graph || {};
+      if (!live) return;
+      if (!graph.repairable) setText(`${reportTimeText(kept, graph.unit, formatDate, !!graph.network)} To change it, calculate at another time on the Calculator tab.`);
+      else if (NO_FIGURES[kept.availability]) setText(`${NO_FIGURES[kept.availability]} Press Calculate on the Calculator tab and the page shows them.`);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [rbdId]);
+  return text && <p className="text-muted">{text}</p>;
+}
+
 // Public links: anyone with the URL can view, no account needed. An
 // artifact can have several (one per recipient), each with an optional
-// label, expiry and password, each revocable on its own. The report
-// composer uses it too (`openable` adds an "Open page" link to each).
+// label, expiry and password, each revocable on its own. A report's Share
+// uses it too (`openable` adds an "Open page" link to each).
 export function PublicLinks({ collection, artifactId, onError, openable = false }) {
   const [links, setLinks] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -189,9 +212,11 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
     <div className="pl-section">
       <label className="field-label">Public links</label>
       <p className="text-muted" style={{ margin: "0.2rem 0 0.5rem" }}>
-        Anyone with a link can view it — no account needed. Read-only,
-        revocable, and it includes the linked analyses this one relies on.
+        Anyone with a link can view it, no account needed; a link with a password asks for that
+        first. They can't change it, and you can revoke a link at any time. It shows the analyses this one relies on too,
+        and it always shows the latest version: your later changes appear on it.
       </p>
+      {collection === "rbds" && <DiagramTime rbdId={artifactId} />}
 
       {(links || []).map((link) => (
         <LinkRow
@@ -252,7 +277,8 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
 // Share an artifact (view-only) with any registered user by email, and manage
 // existing shares. Linked evidence/datasets are readable for recipients too,
 // resolved live server-side.
-export default function ShareDialog({ collection, artifactId, name, onClose }) {
+// ``notice``: what on the page isn't in what's shared (a comparison open over its dataset).
+export default function ShareDialog({ collection, artifactId, name, notice, onClose }) {
   const [shares, setShares] = useState(null);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
@@ -316,50 +342,67 @@ export default function ShareDialog({ collection, artifactId, name, onClose }) {
         </>
       }
     >
-      <p className="text-muted mt-0">
-        Recipients get a read-only view — including any linked analyses this
-        one relies on. They need a Reliafy account. You can revoke at any time.
-      </p>
-      <div className="row" style={{ gap: "0.6rem", alignItems: "flex-end" }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <Field label="Share with (email)">
-            <TextInput
-              type="email"
-              autoFocus
-              value={email}
-              placeholder="colleague@company.com"
-              onChange={(e) => setEmail(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && onShare()}
-            />
-          </Field>
-        </div>
-        <Button onClick={onShare} disabled={busy || !email.trim()} aria-busy={busy || undefined}>
-          {busy ? "Sharing…" : "Share"}
-        </Button>
-      </div>
+      {notice && <Callout tone="info">{notice}</Callout>}
+      {/* The link first: it needs no account, and is what most people come for. */}
       {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
-      {note && <p className="text-muted mb-0">{note}</p>}
-
-      {shares && shares.length > 0 && (
-        <div className="mt-3">
-          <label className="field-label">Shared with</label>
-          {shares.map((s) => (
-            <div key={s.id} className="share-row">
-              <span>{s.email}</span>
-              <RowMore name={s.email} deleteLabel="Stop sharing…" onDelete={() => onRevoke(s)} />
-            </div>
-          ))}
-        </div>
-      )}
-
       {linkable && <PublicLinks collection={collection} artifactId={artifactId} onError={setError} />}
+      <div className="pl-section">
+        <label className="field-label">By email</label>
+        <p className="text-muted mt-0">
+          Someone with a Reliafy account sees it in their own lists, read-only, with any linked
+          analyses this one relies on. You can stop at any time.
+        </p>
+        <div className="row" style={{ gap: "0.6rem", alignItems: "flex-end" }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <Field label="Share with (email)">
+              <TextInput
+                type="email"
+                value={email}
+                placeholder="colleague@company.com"
+                onChange={(e) => setEmail(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && onShare()}
+              />
+            </Field>
+          </div>
+          <Button onClick={onShare} disabled={busy || !email.trim()} aria-busy={busy || undefined}>
+            {busy ? "Sharing…" : "Share"}
+          </Button>
+        </div>
+        {note && <p className="text-muted mb-0">{note}</p>}
+
+        {shares && shares.length > 0 && (
+          <div className="mt-3">
+            <label className="field-label">Shared with</label>
+            {shares.map((s) => (
+              <div key={s.id} className="share-row">
+                <span>{s.email}</span>
+                <RowMore name={s.email} deleteLabel="Stop sharing…" onDelete={() => onRevoke(s)} />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+// A report's Share: its public links alone (a report has no sharing by email). Beside Print on the report
+// and in its row's ⋯ on Reports.
+export function ReportShareDialog({ reportId, title, unsaved = false, onClose }) {
+  const [error, setError] = useState(null);
+  return (
+    <Modal title={`Share — ${title || "Untitled report"}`} className="modal-sm share-modal" onClose={onClose}
+           footer={<><span /><Button variant="secondary" onClick={onClose}>Done</Button></>}>
+      {unsaved && <Callout tone="warning">Your last changes aren't saved, so a link doesn't show them yet.</Callout>}
+      {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
+      <PublicLinks collection="reports" artifactId={reportId} onError={setError} openable />
     </Modal>
   );
 }
 
 // The share button that opens the dialog — render on detail pages when the
 // artifact is the user's own (not read-only, personal workspace).
-export function ShareButton({ collection, artifactId, name, readOnly, className = "secondary" }) {
+export function ShareButton({ collection, artifactId, name, readOnly, notice, className = "secondary" }) {
   const { workspace } = useWorkspace();
   const [open, setOpen] = useState(false);
   // Only your own personal artifacts are sharable (team artifacts are already
@@ -373,6 +416,7 @@ export function ShareButton({ collection, artifactId, name, readOnly, className 
           collection={collection}
           artifactId={artifactId}
           name={name}
+          notice={notice}
           onClose={() => setOpen(false)}
         />
       )}

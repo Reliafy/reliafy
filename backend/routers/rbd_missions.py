@@ -1,5 +1,5 @@
 """Phased missions and undirected networks of an RBD (#160): the mission's
-reliability phase by phase, and a network's two-terminal reliability."""
+reliability phase by phase, and the chance a network's terminals stay connected."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from fastapi import APIRouter, Body, Depends
 from fastapi.responses import JSONResponse
 
 from backend.db import get_session
-from backend.services import rbd_network, rbd_phases
+from backend.services import rbd_graph, rbd_network, rbd_phases
 from backend.services.access import AccessCtx, get_access
 # maintenance_for is read through the module, so a test that replaces it there reaches the routes too.
 from backend.services import mission_requests
@@ -93,8 +93,8 @@ def network_reliability(
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
-    """A network graph's two-terminal reliability: the chance its terminals
-    stay connected over time, at ``t`` (default: where it falls to about
+    """A network graph's reliability: the chance its terminals (two, several
+    or every point) stay connected over time, at ``t`` (default: where it falls to about
     90%), the mean time until they part, and each block's Birnbaum
     importance. Exact by decision diagram, or simulated where that is too
     large. Quick, so not plan-gated."""
@@ -109,6 +109,19 @@ def network_reliability(
         logger.exception("Failed to analyse a network")
         return JSONResponse(status_code=500, content={
             "detail": "Failed to analyse the network. The error has been logged."})
+
+
+@router.post("/rbds/network/arrange")
+def arrange_network(graph: dict = Body(..., embed=True), _ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
+    """A network's points and lines placed by what joins what, for Auto-arrange: ``positions`` by node id."""
+    nodes = [n for n in graph.get("nodes") or [] if isinstance(n, dict) and n.get("id")]
+    edges = [e for e in graph.get("edges") or [] if isinstance(e, dict)]
+    try:
+        rbd_graph.check_size(nodes, edges)
+    except rbd_graph.GraphError as exc:
+        return JSONResponse(status_code=422, content={"detail": str(exc)})
+    return JSONResponse(content={"positions": {
+        n["id"]: n["position"] for n in rbd_graph.arrange(nodes, edges, network=True)}})
 
 
 # ---- missions on a saved RBD (rbd_missions.py): list, open, create, change, delete, calculate ----

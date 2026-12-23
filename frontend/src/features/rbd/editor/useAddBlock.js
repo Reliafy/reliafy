@@ -4,16 +4,16 @@
 import { useCallback, useMemo, useRef } from "react";
 import {
   addParallelPair, allInstant, blockName, clearSpot, copyForAlongside, gatherable, inPlaceItems, insertAfter,
-  insertAlongside, insertOnEdge, unwiredBlocks, wireNewBlock, wrapInStandby,
+  insertAlongside, insertOnEdge, splitIdentical, unwiredBlocks, voteFedBy, wireNewBlock, wrapInStandby,
 } from "../../../rbdBuilderOps.js";
 import { makeRepeat } from "../../../rbdRepeats.js";
 import { BESIDE_HINT, EDGE_OPTIONS, HORIZONTAL, WIRING_HINT } from "./constants.js";
 
-// ``placeNewRef`` is given the current placeNew each render: the dialogs' answers add through it
-// (useBlockDialogs). ``clickOrder``: the order the selection was clicked in (useConnectBlocks).
+// ``placeNewRef`` and ``placeVoteRef`` are given the current placeNew and placeVote each render: the
+// dialogs' answers add through them (useBlockDialogs). ``clickOrder``: the order the selection was clicked in (useConnectBlocks).
 export default function useAddBlock({
   wrapper, screenToFlowPosition, nodes, edges, setNodes, setEdges, repairable, network, idRef, newId,
-  fitWhenMeasured, setConnectHint, dropBlock, makeBlock, placeNewRef, clickOrder, setCcfGroups,
+  fitWhenMeasured, setConnectHint, dropBlock, makeBlock, placeNewRef, placeVoteRef, clickOrder, setCcfGroups,
 }) {
   // "+ Add block" (#299): the block lands in the middle of the canvas in view,
   // a step down and right of the last one so a few in a row don't stack.
@@ -33,9 +33,11 @@ export default function useAddBlock({
   // It becomes the selection.
   const inPlace = useMemo(() => inPlaceItems(nodes, edges, { repeats: !repairable && !network }), [nodes, edges, repairable, network]);
   const gathering = useMemo(() => (network ? null : gatherable(nodes)), [nodes, network]);
-  const unwired = useMemo(() => unwiredBlocks(nodes, edges), [nodes, edges]);
-  const addInPlace = useCallback((key) => {
-    const choice = inPlaceItems(nodes, edges, { repeats: !repairable && !network });
+  const unwired = useMemo(() => unwiredBlocks(nodes, edges, { network }), [nodes, edges, network]);
+  // ``at``: the block it's for (its right-click menu), else what's selected.
+  const addInPlace = useCallback((key, at = null) => {
+    const picked = at ? nodes.map((x) => ({ ...x, selected: x.id === at })) : nodes;
+    const choice = inPlaceItems(picked, edges, { repeats: !repairable && !network });
     const item = choice?.items.find((i) => i.key === key);
     if (!item || item.reason) return;
     if (key === "repeat") {
@@ -66,17 +68,19 @@ export default function useAddBlock({
     // "beside" and "bypass" are a new, different block in parallel; "alongside" a copy.
     const out = key === "after" ? insertAfter(graph, choice.ids[0], block)
       : key === "split" ? insertOnEdge(graph, choice.edge, block)
-      : insertAlongside(graph, choice.ids, block, { junctionId: newId("knode"), junctions: !network });
+      : insertAlongside(graph, choice.ids, block, { junctionId: newId("knode"), junctions: !network, joinVote: key === "alongside" });
     setNodes(out.nodes);
     setEdges(out.edges.map((e) => (e.type ? e : { ...EDGE_OPTIONS, ...e })));
     // The canvas is as tall as the diagram: fit it again with the new block in.
     fitWhenMeasured([block]);
     const name = (id) => nodes.find((x) => x.id === id)?.data?.label || "the block";
+    const vote = network ? null : voteFedBy(nodes, edges, choice.ids[0]);
     setConnectHint(
       key === "after" ? `Added ${block.data.label} after ${name(choice.ids[0])}, in series. ${BESIDE_HINT}`
         : key === "split" ? `Added ${block.data.label} on the line, in series. ${BESIDE_HINT}`
-        : key === "beside" ? `Added ${block.data.label} beside ${name(choice.ids[0])}, in parallel: either one is enough. Give it its model.`
-        : key === "alongside" ? `Added ${block.data.label}, a copy of ${name(choice.ids[0])}, beside it in parallel: a separate unit with its own failures. If it's the same unit drawn twice (one supply feeding two trains), use Repeat it elsewhere instead.`
+        : key === "beside" ? `Added ${block.data.label} beside ${name(choice.ids[0])}, in parallel: either one is enough${vote ? ` for that input of the vote, still ${vote.need} of ${vote.of}` : ""}. Give it its model.`
+        : key === "alongside" && vote ? `Added ${block.data.label}, a copy of ${name(choice.ids[0])}, as one more into the vote: ${vote.need} of ${vote.of + 1} needed now. A partner for ${name(choice.ids[0])} alone? Use New block beside it.`
+        : key === "alongside" ? `Added ${block.data.label}, a copy of ${name(choice.ids[0])}, in parallel: a separate unit. The same unit drawn twice? Use Repeat it elsewhere.`
         : `Added ${block.data.label} beside the ${choice.ids.length} selected blocks, in parallel.`
     );
   }, [nodes, edges, repairable, network, newId, setNodes, setEdges, fitWhenMeasured, idRef, setConnectHint]);
@@ -128,7 +132,24 @@ export default function useAddBlock({
     );
   }, [nodes, edges, dropBlock, centrePos, setNodes, setEdges, fitWhenMeasured, setConnectHint]);
 
+  // "2 of 3" in one step: a parallel block of n with ``need`` working goes in as n blocks joined at
+  // a vote, wired as any new block is (or at ``flow``, a right-click). Gives the units' ids: their
+  // model is asked for once, for all of them.
+  const placeVote = useCallback((block, need, flow = null) => {
+    const wired = flow ? null : wireNewBlock({ nodes, edges }, block, EDGE_OPTIONS);
+    const base = wired || { nodes: [...nodes, { ...block, position: clearSpot(nodes, flow || centrePos()) }], edges };
+    const count = block.data.n;
+    const ids = [...Array.from({ length: count }, () => newId("component")), newId("knode")];
+    const out = splitIdentical(base, block.id, ids, EDGE_OPTIONS, need);
+    setNodes(out.nodes);
+    setEdges(out.edges.map((e) => (e.type ? e : { ...EDGE_OPTIONS, ...e })));
+    fitWhenMeasured(out.nodes.filter((x) => out.units.includes(x.id)));
+    setConnectHint(`Added ${count} blocks side by side, ${need} of ${count} needed${wired ? "" : `, not connected yet. ${WIRING_HINT}`}`);
+    return out.units;
+  }, [nodes, edges, centrePos, newId, setNodes, setEdges, fitWhenMeasured, setConnectHint]);
+
   placeNewRef.current = placeNew;
+  placeVoteRef.current = placeVote;
 
   // "Standby group" with two or more components selected wraps them, as Junction and Voting node
   // gather theirs: the first is the duty unit, the rest its spares, in their place on the diagram.

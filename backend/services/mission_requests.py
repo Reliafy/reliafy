@@ -114,7 +114,8 @@ def age_now_for(user, org: str, actor: str, time_zone, graph: dict, any_start: b
             p = rbd_tree_plan.block_positions(m, p["id"], [node]).get(node["id"]) or p
         # As a mission flown as today reads it: with nothing fitted, the position's counter (or the
         # nearest above) from its 0, said (mission_answers.today_state does the same per block).
-        return rbd_tree_plan.block_age(m, p, graph.get("unit") or "", unfitted_counter=True)
+        return rbd_tree_plan.block_age(m, p, graph.get("unit") or "", unfitted_counter=True) | {
+            "at": {"id": p["id"], "name": p.get("name") or ""}}
     except Exception:  # noqa: BLE001 - said in words, worked out from new
         logger.exception("Couldn't read a mission's age now")
         return {"reason": "the item's age couldn't be read"}
@@ -214,6 +215,20 @@ ALL_TOGETHER_NOTE = ("All together: the product of the items' chances, taking th
                      "each other.")
 
 
+#: The most blocks times items the Built items table works out the weakest part for (one solve each).
+MAX_ROLLUP_SOLVES = 400
+
+
+def _weakest(got: dict) -> dict:
+    """{weakest: {label, share}, drivers: [the top few, the weakest first]} of a one-phase answer, or {}."""
+    rows = got.get("phases") or []
+    top = rows[0].get("weakest") if len(rows) == 1 else None
+    if not top:
+        return {}
+    return {"weakest": {"label": top["label"], "share": top["share"]},
+            "drivers": [{"label": d["label"], "share": d["share"]} for d in rows[0].get("drivers") or [top]]}
+
+
 def sync_built_copies(m, session, ctx: AccessCtx, owner: dict) -> None:
     """Every item built from a design gets its copy of the design's missions (built_missions.sync): one
     built before the mission was added (with a build date or not) has none yet, and would be left out
@@ -237,8 +252,10 @@ def built_rollup(session, ctx: AccessCtx, rbd, mission_id: str) -> tuple[int, di
     """(status, payload) of one design mission flown on each item built from the design, each from its
     own starting state (as today, with its own what-ifs): {mission, design: {chance, method}, items:
     [{rbd_id, position_id, top_position_id, serial, name, chance, method, start, no_ages, renewed, message}]
-    (no_ages: as today, but no block had an age to read, so the figure is from new),
-    all_together: {chance, note} | None, notes}. 404 where it isn't a design's mission or Maintenance
+    (no_ages: as today, but no block had an age to read, so the figure is from new; taken_as_new: the parts
+    with no age to read, of ``parts``; weakest: {label, share} of its failures and drivers, the top few with it,
+    for a mission of one phase),
+    all_together: {chance, note, taken_as_new: the items with such a part} | None, notes}. 404 where it isn't a design's mission or Maintenance
     isn't on for the caller."""
     from backend.maintenance import built_missions
     from backend.services import rbd_missions, rbd_standby
@@ -259,11 +276,11 @@ def built_rollup(session, ctx: AccessCtx, rbd, mission_id: str) -> tuple[int, di
         links = {}
     copies = links.get("built_copies") or []
 
-    def fly(g, mis, state=None, age_now=None) -> dict:
+    def fly(g, mis, state=None, age_now=None, weakest=False) -> dict:
         try:
             with mission_simulation(session, ctx):
                 got = rbd_missions.analyze(session, ctx.read_owners, g, mis["phases"], current_state=state,
-                                           age_now=age_now, weakest=False)
+                                           age_now=age_now, weakest=weakest)
         except rbd_standby.SimulationNeedsPro as exc:
             return {"chance": None, "method": None, "message": mission_pro_payload(exc)["detail"], "pro": True}
         except AnalysisError as exc:
@@ -271,9 +288,13 @@ def built_rollup(session, ctx: AccessCtx, rbd, mission_id: str) -> tuple[int, di
         if got.get("needs"):
             return {"chance": None, "method": None, "message": rbd_missions.needs_message(got["needs"])}
         return {"chance": got.get("reliability"), "method": got.get("method"),
-                **({"interval": got["interval"]} if got.get("interval") else {})}
+                **({"interval": got["interval"]} if got.get("interval") else {}),
+                **_weakest(got)}
 
-    design = fly(graph, mission)
+    # Each item's weakest part, for a mission of one phase (several each have their own, on its page).
+    size = sum(1 for n in graph.get("nodes") or [] if isinstance(n, dict) and n.get("type") == "component")
+    rank = len(mission.get("phases") or []) == 1 and size > 1 and size * len(copies) <= MAX_ROLLUP_SOLVES
+    design = fly(graph, mission, weakest=rank)
     items = []
     tz = getattr(ctx, "time_zone", None)
     for c in copies:
@@ -288,7 +309,7 @@ def built_rollup(session, ctx: AccessCtx, rbd, mission_id: str) -> tuple[int, di
             items.append({**row, "chance": None, "message": "Its copy of the mission has no phases."})
             continue
         setup = rbd_missions.setup_of(g) or {}
-        state, renewed, no_ages = None, [], False
+        state, renewed, no_ages, ages = None, [], False, []
         simple = rbd_missions.is_simple(g, mis)
         if setup.get("from") == "today" and not simple:
             state, _, ages = as_today_state(ctx.user, ctx.write_owner, ctx.uid, tz, g, mis["phases"])
@@ -301,8 +322,13 @@ def built_rollup(session, ctx: AccessCtx, rbd, mission_id: str) -> tuple[int, di
         if simple:
             start = "today" if (rbd_missions.start_of(g) or {}).get("now") else "new"
             no_ages = start == "today" and (age_now or {}).get("age") is None
+            ages = [{"label": ((age_now or {}).get("at") or {}).get("name") or c.get("name")}] if no_ages else []
+        # The parts with no age to read, each taken as new (a constant rate has none to miss).
+        missing = [a["label"] for a in ages if a.get("age") is None and not a.get("renewed")
+                   and not a.get("constant_rate")]
         items.append({**row, "mission_id": mis["id"], "start": start, **({"no_ages": True} if no_ages else {}),
-                      "renewed": renewed, **fly(g, mis, state, age_now)})
+                      **({"taken_as_new": missing, "parts": len(ages)} if missing else {}),
+                      "renewed": renewed, **fly(g, mis, state, age_now, rank)})
     chances = [r.get("chance") for r in items]
     together = None
     if len(items) > 1 and all(isinstance(x, (int, float)) for x in chances):
@@ -310,6 +336,9 @@ def built_rollup(session, ctx: AccessCtx, rbd, mission_id: str) -> tuple[int, di
         for x in chances:
             prod *= float(x)
         together = {"chance": prod, "note": ALL_TOGETHER_NOTE}
+        as_new = [r.get("serial") or r.get("name") for r in items if r.get("taken_as_new")]
+        if as_new:
+            together["taken_as_new"] = as_new
     notes = ["Each item flies its own copy of the mission from its own starting state (as today: each block at "
              "its item's age now, with that copy's what-ifs)."]
     if len(copies) >= 50:

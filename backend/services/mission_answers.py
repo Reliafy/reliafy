@@ -224,6 +224,14 @@ def _age_measure(model, unit: str, counted: dict) -> tuple[str, Optional[float]]
     return (model["unit"], rate) if rate else (unit, None)
 
 
+def _read_at(position: Optional[dict], got: dict) -> dict:
+    """Where a block's age is read, for a Starting ages row: its position, and the counter that counts it."""
+    counter = got.get("counter") or {}
+    return {**({"position": {"id": position["id"], "name": position.get("name") or ""}} if position else {}),
+            **({"counter": {k: counter.get(k) for k in ("id", "name", "reading", "read_on")}} if counter.get("id")
+               else {})}
+
+
 def _constant_rate(model) -> bool:
     model = model if isinstance(model, dict) else {}
     dist = str(model.get("distribution_id") or model.get("distribution") or "").lower()
@@ -237,7 +245,9 @@ def today_state(m, position_id: str, graph: dict, phases: Optional[list] = None,
     (:func:`_age_measure`). Every block's age says where it came from: a block with no
     age to read starts new and says why; one aged at 24 h a day (no hours counter, no duty) or from a
     counter with no reading at fitting says so. ``ages``, when given, is filled with a row per block
-    ({block, label, age, unit, source, note | reason, starts_new}) for the mission's Starting ages."""
+    ({block, label, age, unit, source, note | reason, starts_new, position {id, name}, counter {id, name,
+    reading, read_on}, constant_rate}) for the mission's Starting ages: ``position`` and ``counter`` are where
+    a reading of its use goes, and ``constant_rate`` a life whose age changes nothing."""
     from backend.maintenance import rbd_tree_plan
     from backend.services import rbd_mission_clock
 
@@ -263,7 +273,8 @@ def today_state(m, position_id: str, graph: dict, phases: Optional[list] = None,
         got = rbd_tree_plan.block_age(m, pos, measure, unfitted_counter=True) if pos \
             else {"reason": "it stands for no position"}
         age = got.get("age")
-        row = {"block": b["id"], "label": label, "unit": word}
+        row = {"block": b["id"], "label": label, "unit": word, **_read_at(pos, got),
+               **({"constant_rate": True} if _constant_rate((b.get("data") or {}).get("model")) else {})}
         if age is None:
             reason = got.get("reason") or "no age to read"
             new.append(f"{label} ({reason})")
@@ -702,7 +713,7 @@ def _simple_start(graph: dict, setup: dict, start: dict, age_now: Optional[dict]
         return setup, []
     node = rbd_missions.simple_block(graph) or {}
     row = {"block": node.get("id"), "label": (node.get("data") or {}).get("label") or node.get("id"),
-           "unit": str(graph.get("unit") or "").lower()}
+           "unit": str(graph.get("unit") or "").lower(), **_read_at((age_now or {}).get("at"), age_now or {})}
     got = age_now or {}
     if start.get("basis") == "now":
         age = float(start.get("age") or 0.0)
@@ -746,8 +757,8 @@ def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Op
         state, more = today_state(m, position_id, graph, phases, ages=start_ages)
         notes += more
         # As today with no age to read anywhere (a product's design has no items): the from-new
-        # figure, said beside it rather than only in a truncated note.
-        no_ages = state is None
+        # figure, said beside it rather than only in a truncated note. An age of 0 has been read.
+        no_ages = not any(a.get("age") is not None for a in start_ages)
         # The starting state's what-ifs: parts renewed before the mission, each aged block's stress so far.
         state, more = rbd_missions.starting_state(state, setup, graph, start_ages)
         notes += more

@@ -96,6 +96,13 @@ def test_wrong_stress_count_raises():
         alt.fit(_arrhenius_df(), {"x": "hours"}, ["tempK"], "weibull", "power_exponential")
 
 
+def test_units_all_tested_at_one_stress_are_told_what_to_do():
+    df = _arrhenius_df()
+    df = df[df.tempK == 340.0]
+    with pytest.raises(FitError, match=r"tested at one stress \(tempK 340\).*Adjust for other conditions"):
+        alt.fit(df, {"x": "hours", "c": "cens"}, ["tempK"], "weibull", "arrhenius", "hours")
+
+
 def test_unknown_ids_raise():
     with pytest.raises(FitError, match="Unknown ALT distribution"):
         alt.fit(_arrhenius_df(), {"x": "hours"}, ["tempK"], "nope", "arrhenius")

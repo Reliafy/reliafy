@@ -124,6 +124,7 @@
   z-index: var(--z-navbar);
 }
 .ovm-menu[hidden] { display: none; }
+.ovm.is-rightwards > .ovm-menu { left: 0; right: auto; }
 .ovm-item {
   width: 100%;
   text-align: left;

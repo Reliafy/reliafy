@@ -1,9 +1,9 @@
 // Reliability results of a diagram: the answer at a time, the curves, the design life and bounds,
 // the importance measures and the notes that say what the figures are from.
 import Fold from "../../../components/ui/Fold.jsx";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Plot from "../../../components/Plot.jsx";
-import { COLORWAY, DATA_INK, fitLine, pointMarker, referenceShape } from "../../../plotTheme.js";
+import { COLORWAY, DATA_INK, fitLine, pointMarker, referenceShape, seriesDash } from "../../../plotTheme.js";
 import { takenAsNew } from "../../../rbdAgesNow.js";
 import { BandNote, BandTargets, bandTraces, hasBand } from "../../../components/RbdBand.jsx";
 import MethodTag from "../../../components/MethodTag.jsx";
@@ -11,7 +11,7 @@ import { unitInText } from "../../../components/unitText.js";
 import SegmentedControl from "../../../components/ui/SegmentedControl.jsx";
 import ResultSummary, { ResultDetails } from "../../../components/ui/ResultSummary.jsx";
 import { formatBound, formatChanceSig, formatCount, formatNumber, roundSig } from "../../../format.js";
-import { blockCounts, boundsStatement, importanceHeading, importanceOutOfDate, rbdKeyFigures, reliabilityBoundOf, reliabilityMethod, reliabilityPct, timeInWords } from "../../../rbdCalcText.js";
+import { blockCounts, boundsStatement, importanceHeading, importanceOrder, importanceOutOfDate, rbdKeyFigures, reliabilityBoundOf, reliabilityMethod, reliabilityPct, timeInWords } from "../../../rbdCalcText.js";
 import { VoteFix } from "../../../components/RbdValidation.jsx";
 import ScrollCue from "../../../components/ui/ScrollCue.jsx";
 import CovariateMethod from "../../../components/CovariateMethod.jsx";
@@ -20,6 +20,7 @@ import { ProLink } from "../../../components/ui/ProPrompt.jsx";
 import ColumnTip from "../../../components/ui/ColumnTip.jsx";
 import Card from "../../../components/ui/Card.jsx";
 import { exactAt } from "./calcInputs.js";
+import SeriesParts from "./SeriesParts.jsx";
 import { firstFailureStartsText } from "./availabilityText.js";
 
 // Linear interpolation of y at xq on the (x, y) grid (null y = gap).
@@ -75,7 +76,9 @@ function ImportanceHelp({ structural }) {
         <dt>Risk reduction</dt>
         <dd>How many times less likely the system is to fail if this block never failed.</dd>
         <dt>Criticality</dt>
-        <dd>The share of system failures this block accounts for.</dd>
+        <dd>If the system has failed by this time: the chance that mending this block alone would bring it back.
+          Sometimes more than one block has failed by then, or either of two would do, so the column needn't add
+          up to 100%.</dd>
         <dt>Improvement potential</dt>
         <dd>How much the system's reliability would rise if this block never failed. To choose what to improve
           first, read it at the time that matters to you (a mission or a service life): the ranking can change
@@ -171,12 +174,15 @@ function FirstFailureMethod({ result }) {
 // the diagram's blocks, for the Blocks card's units. ``voteNodes`` / ``onFixVote``: the check's
 // vote nodes and the builder's fix, for "Make it 1 of 2" beside a 2-of-2 warning.
 export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBandTargets = null, onRankAt = null, ranking = false,
-                          bandAsked = null, bandReason = null, graphNodes = null, voteNodes = null, onFixVote = null,
+                          bandAsked = null, bandReason = null, timeChosen = true, graphNodes = null, voteNodes = null, onFixVote = null,
                           covUsed = null }) {
   const x = result.time;
   const [active, setActive] = useState("sf");
+  const answered = useRef({ result: null, t: null }); // the last time this result answered at
   const unit = result.unit;
   const cond = conditionalAge > 0;
+  // One-shot blocks alone: one chance, whatever the running time, so no time, chart or life is shown.
+  const anyTime = !!result.any_time;
   // As of now (#173): the curves, MTTF and B-lives run from now.
   const now = !!result.current_state;
   const sLabel = `${conditionalAge}${unit ? ` ${unit}` : ""}`;
@@ -203,7 +209,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   // Confidence band (#103), when asked for: shaded under the system curve.
   const band = result.band || null;
 
-  // System curve plus a faint dotted curve per node.
+  // System curve plus a thinner broken curve per node.
   const traces = [
     ...bandTraces(band, x, active),
     fitLine({ x, y: sysY, line: { width: 2.5 }, name: "System", connectgaps: false }),
@@ -215,11 +221,11 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
       y,
       mode: "lines",
       // Past the series colours, blocks are plain ink (colours aren't reused).
-      line: { color: NODE_COLORS[i] || DATA_INK, width: 1.25, dash: "dot" },
+      // Each has a dash of its own too, so they're told apart without colour.
+      line: { color: NODE_COLORS[i] || DATA_INK, width: 1.5, dash: seriesDash(i) },
       name: n.label,
       type: "scatter",
       connectgaps: false,
-      opacity: 0.8,
     });
   });
   if (sysAtT != null) {
@@ -238,14 +244,18 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   };
 
   const importance = result.importance || {};
-  const impNodes = Object.keys(importance.birnbaum || {});
-  const impHead = importanceHeading(importance, unit);
+  // The block to improve first on top (improvement potential, which criticality ranks the same way);
+  // equal ones keep the diagram's order.
+  const impNodes = importanceOrder(importance);
+  // A shared page has no Evaluate box: the heading says the time, and nothing asks for another.
+  const sharedPage = String(bandReason).startsWith("shared");
+  const impHead = importanceHeading(importance, unit, sharedPage, anyTime);
   // The system's reliability at the time the importances are for.
   const impR = importance.time == null ? null
     : importance.reliability ?? exactAt(x, result.system.sf, Number(importance.time));
   // The table is at one time; the Evaluate box may say another (a time
   // typed since, or the automatic half-window): say so, with the rerun.
-  const impOff = importanceOutOfDate(importance.time, t);
+  const impOff = !sharedPage && !anyTime && importanceOutOfDate(importance.time, t);
   const tWords = impOff ? timeInWords(roundSig(Number(t), 4), unit) : null;
   // One statement on bounds, on every result: what they are, or why there are none.
   // The band draws one-shot blocks from their test counts: when it carries them, its bound is the one
@@ -260,18 +270,22 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   // the lives; the rest under Details below the chart.
   const tAsked = t == null || t === "" ? null : Number(t);
   // Exact at the time asked: a point of the result's grid (the backend puts it there). A time typed
-  // since the result was worked out isn't on it, so no answer is stated for it until Calculate.
-  const rAtT = tAsked == null ? null : exactAt(x, result.system.sf, tAsked);
+  // since the result was worked out isn't on it: the answer stays the last one, which says its own
+  // time, until Calculate.
+  const tExact = tAsked != null && exactAt(x, result.system.sf, tAsked) != null;
+  if (tExact) answered.current = { result, t: tAsked };
+  const tTold = tExact ? tAsked : answered.current.result === result ? answered.current.t : null;
+  const rAtT = anyTime ? result.system.sf[0] : tTold == null ? null : exactAt(x, result.system.sf, tTold);
   const figures = rbdKeyFigures({
-    kind: result.kind, unit, now, survived: cond ? conditionalAge : 0, t: tAsked, r: rAtT,
-    bound: hasBand(band) && rAtT != null ? reliabilityBoundOf(band, (ys) => exactAt(x, ys, tAsked)) : null,
-    ccf: result.ccf, mttf: result.mttf, blife: result.blife, band, designLife: result.design_life, counts,
-    shot: shot?.sf_lower && rAtT != null ? { low: exactAt(x, shot.sf_lower, tAsked), blocks: shot.blocks || [], level: shot.level } : null,
+    kind: result.kind, unit, now, survived: cond ? conditionalAge : 0, t: tTold, r: rAtT,
+    bound: hasBand(band) && rAtT != null ? reliabilityBoundOf(band, (ys) => (anyTime ? ys[0] : exactAt(x, ys, tTold))) : null,
+    ccf: result.ccf, mttf: result.mttf, blife: result.blife, band, designLife: result.design_life, counts, anyTime, timeChosen,
+    shot: shot?.sf_lower && rAtT != null ? { low: anyTime ? shot.sf_lower[0] : exactAt(x, shot.sf_lower, tTold), blocks: shot.blocks || [], level: shot.level } : null,
   });
 
   return (
     <div className="calc">
-      {(result.warnings || []).filter((w) => t == null || t === "" || !heldBesideAnswer(w, result)).map((w) => (
+      {(result.warnings || []).filter((w) => !(anyTime && w.startsWith("No mean life")) && (t == null || t === "" || !heldBesideAnswer(w, result))).map((w) => (
         <p className="text-muted" key={w}>⚠ {w} <VoteFix message={w} voteNodes={voteNodes} onFix={onFixVote} /></p>
       ))}
       {/* Blocks fitted in another unit of the diagram's kind, converted before the analysis. */}
@@ -294,32 +308,38 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
       )}
       <FirstFailureMethod result={result} />
 
-      <div className="calc-controls">
+      {!anyTime && <div className="calc-controls">
         <SegmentedControl
           label="Function"
           value={active}
           onChange={setActive}
           options={FUNCS.map((f) => ({ value: f.id, label: f.id === "sf" ? "R(t)" : "F(t)", title: f.label }))}
         />
-      </div>
+      </div>}
 
-      <Plot data={traces} layout={layout} download={`${name || "System"} — ${activeLabel}`} />
+      {!anyTime && <Plot data={traces} layout={layout} download={`${name || "System"} — ${activeLabel}`} />}
       {figures.rows.length > 0 && <ResultDetails rows={figures.rows} />}
+      <SeriesParts result={result} t={tTold} reliability={rAtT} anyTime={anyTime}
+                   when={anyTime || tTold == null ? "" : `${timeInWords(roundSig(tTold, 4), unit)}${cond ? ` past ${sLabel}` : ""}`} />
       <BandNote band={band} />
       <BandTargets band={band} unit={unit} onChange={onBandTargets} />
 
       {impNodes.length > 0 && (
         <div className="rbd-importance">
           <div className="rbd-section-head">
-            Importance at {impHead ? impHead.at : formatNumber(importance.time, { sig: 4 })}
-            {impR != null && <span className="text-muted"> (system reliability {reliabilityPct(impR)} there)</span>}
+            Importance{anyTime ? "" : ` at ${impHead ? impHead.at : formatNumber(importance.time, { sig: 4 })}`}
+            {impR != null && !anyTime && <span className="text-muted"> (system reliability {reliabilityPct(impR)} there)</span>}
           </div>
-          {impHead && <p className="text-muted rbd-importance-why">{impHead.why.charAt(0).toUpperCase() + impHead.why.slice(1)}. The ranking can change with time.</p>}
+          {impHead && (
+            <p className="text-muted rbd-importance-why">
+              {impHead.why ? `${impHead.why.charAt(0).toUpperCase()}${impHead.why.slice(1)}. ` : ""}The ranking can change with time.
+            </p>
+          )}
           {impOff && (
             <div className="rbd-importance-stale" role="status">
               <span>
                 <span aria-hidden="true">! </span>
-                These are at {impHead ? impHead.at : formatNumber(importance.time, { sig: 4 })}, not at the {tWords} in Evaluate at t.
+                These are at {impHead ? impHead.at : formatNumber(importance.time, { sig: 4 })}, not at the {tWords} in Running time.
               </span>
               {onRankAt && (
                 <button type="button" className="secondary sm" disabled={ranking} onClick={() => onRankAt(Number(t))}>
@@ -341,7 +361,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
                 <ColumnTip about="Fussell-Vesely">{`Fussell-Vesely — fraction of system unreliability this component contributes to${importance.fussell_vesely_basis ? ` (from ${importance.fussell_vesely_basis}; this diagram has too many cut sets to derive them all)` : ""}`}</ColumnTip></th>
                 <th>Risk achievement <ColumnTip about="Risk achievement">Risk achievement worth (RAW) — how much worse the system gets if this component fails</ColumnTip></th>
                 <th>Risk reduction <ColumnTip about="Risk reduction">Risk reduction worth (RRW) — how much better the system gets if this component were perfect</ColumnTip></th>
-                <th>Criticality <ColumnTip about="Criticality">Criticality importance (failure-oriented) — the share of system failures this component accounts for</ColumnTip></th>
+                <th>Criticality <ColumnTip about="Criticality">Criticality importance (failure-oriented) — if the system has failed by this time, the chance that mending this component alone would bring it back</ColumnTip></th>
                 <th>Improvement potential <ColumnTip about="Improvement potential">Improvement potential — gain available from perfecting this component</ColumnTip></th>
                 {importance.structural && (
                   <th>Structural <ColumnTip about="Structural">Structural importance — from the diagram's structure alone, the share of the other components' working/failed states in which this one decides whether the system works. Needs no failure data.</ColumnTip></th>

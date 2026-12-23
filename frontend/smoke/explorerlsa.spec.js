@@ -7,7 +7,8 @@
 // design has What it needs too (no packaging there), and its links stay on the product's page.
 // At 400 px nothing scrolls sideways. Each test makes its own small plant through the API.
 import { test, expect, open, expectHealthy, postOk } from "./health.js";
-import { subItem } from "./explorer.js";
+import { readFileSync } from "node:fs";
+import { headItem, subItem } from "./explorer.js";
 
 const M = "/api/maintenance";
 const SHOTS = process.env.SMOKE_SHOTS_DIR || "";
@@ -62,6 +63,99 @@ test("Package the tasks… on a level makes every draft; each package sits where
   await expectHealthy(page, problems, { label: "Package the tasks, made" });
 });
 
+// The tasks as files to hand over: a row a task, a row for each thing a task needs, and each tool once.
+test("the heading's menu exports the tasks, what each needs one per row, and the support equipment", async ({ page, request, problems }) => {
+  const tag = `x${Date.now()}`;
+  const set = await postOk(request, `${M}/positions`, { name: `Transfer skid ${tag}` });
+  for (const n of [1, 2]) {
+    const pump = await postOk(request, `${M}/positions`, { name: `Pump set ${n} ${tag}`, parent_id: set.id });
+    const task = await postOk(request, `${M}/positions/${pump.id}/tasks`, { name: `Replace coupling ${tag}`, interval: 12, unit: "months" });
+    const needs = await request.patch(`${M}/tasks/${task.id}`, { data: { resources: {
+      labour: [{ trade: "Fitter", people: 1, hours: 1.5 }], tools: [{ name: "Alignment kit" }, { name: "Torque wrench" }],
+      consumables: [{ name: "Grease", qty: 0.2, unit: "kg", cost: 4 }] } } });
+    expect(needs.ok(), await needs.text()).toBeTruthy();
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${set.id}&sel=${set.id}&tab=maintenance`);
+  await expect(nameRow(page, `Pump set 2 ${tag}`)).toBeVisible();
+  const file = async (name) => {
+    const item = await headItem(page, name);
+    const [download] = await Promise.all([page.waitForEvent("download"), item.click()]);
+    return { name: download.suggestedFilename(), rows: readFileSync(await download.path(), "utf8").trim().split("\n") };
+  };
+  const tasks = await file("Export CSV");
+  expect(tasks.rows).toHaveLength(3);
+  expect(tasks.rows[1]).toContain(",Fitter,"); // the trade its labour names
+  const needs = await file("Export needs, one per row");
+  expect(needs.name).toBe(`Transfer skid ${tag} Maintenance needs.csv`);
+  expect(needs.rows).toHaveLength(1 + 2 * 4);
+  const tools = await file("Export support equipment");
+  expect(tools.rows.slice(1).map((r) => r.split(",").slice(0, 3))).toEqual([["Alignment kit", "1", "2"], ["Torque wrench", "1", "2"]]);
+  await expectHealthy(page, problems, { label: "Maintenance exports" });
+});
+
+// The trace from a part to the work that uses it, and the ways in and out of a part.
+test("a part says which tasks use it and for what, an item's part opens the part, and a new part is made where it's listed", async ({ page, request, problems }) => {
+  const tag = `u${Date.now()}`;
+  const product = await postOk(request, `${M}/products`, { name: `Skid ${tag}`, part_number: `SK-${tag}`, rev: "A" });
+  const pump = await postOk(request, `${M}/positions`, { name: `Pump set ${tag}`, parent_id: product.id });
+  const part = await postOk(request, `${M}/parts`, { part_number: `CE-${tag}`, name: "Coupling element" });
+  const task = await postOk(request, `${M}/positions/${pump.id}/tasks`, { name: `Replace coupling ${tag}`, interval: 12, unit: "months" });
+  await request.patch(`${M}/tasks/${task.id}`, { data: { resources: { spares: [{ part_id: part.id, qty: 1 }] } } });
+  const built = await postOk(request, `${M}/products/${product.id}/build`, { serial: `S-${tag}`, dry_run: false, date_unknown: true });
+  await open(page, `/asset-register/items/${built.item.id}`);
+  await page.getByRole("link", { name: `SK-${tag}` }).click();
+  await expect(page).toHaveURL(new RegExp(`/asset-register/parts/${product.part.id}$`));
+  await open(page, `/asset-register/parts/${part.id}`);
+  await page.getByRole("link", { name: `Replace coupling ${tag}` }).first().click(); // the design's task
+  await expect(page).toHaveURL(new RegExp(`/products/${product.id}\\?.*mtask=${task.id}`));
+  await expect(nameRow(page, `Replace coupling ${tag}`)).toBeVisible();
+  await open(page, `/asset-register/positions/${pump.id}`);
+  await page.getByRole("button", { name: "Add part" }).click();
+  const dialog = page.getByRole("dialog", { name: `Add a part to Pump set ${tag}` });
+  await dialog.getByRole("combobox", { name: "Part", exact: true }).click();
+  await page.getByRole("option", { name: "New part…" }).click();
+  await dialog.getByLabel("Part number").fill(`NP-${tag}`);
+  await dialog.getByLabel("Name", { exact: true }).fill("Seal kit");
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText(`NP-${tag}`).first()).toBeVisible();
+  // The same on a part's own structure.
+  await open(page, `/asset-register/parts/${part.id}`);
+  await page.getByRole("button", { name: "Add a part", exact: true }).click();
+  const inside = page.getByRole("dialog", { name: `Add a part to CE-${tag}` });
+  await inside.getByRole("combobox", { name: "Part", exact: true }).click();
+  await page.getByRole("option", { name: "New part…" }).click();
+  await inside.getByLabel("Part number").fill(`SP-${tag}`);
+  await inside.getByLabel("Name", { exact: true }).fill("Spider");
+  await inside.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(inside).toHaveCount(0);
+  await expect(page.getByText(`SP-${tag}`).first()).toBeVisible();
+  await expectHealthy(page, problems, { label: "a part's uses" });
+});
+
+// A design's file says which revision it is, also straight after the revision is made (no reload between).
+test("a product's exports are named with its revision, the new one as soon as it's saved", async ({ page, request, problems }) => {
+  const tag = `r${Date.now()}`;
+  const product = await postOk(request, `${M}/products`, { name: `Skid ${tag}`, part_number: `SK-${tag}`, rev: "A" });
+  await postOk(request, `${M}/positions/${product.id}/tasks`, { name: `Look over ${tag}`, interval: 1, unit: "months" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/products/${product.id}`);
+  const exported = async () => {
+    await page.getByRole("tab", { name: "Maintenance" }).click();
+    await expect(nameRow(page, `Skid ${tag}`)).toBeVisible();
+    const item = await headItem(page, "Export CSV");
+    const [download] = await Promise.all([page.waitForEvent("download"), item.click()]);
+    return download.suggestedFilename();
+  };
+  expect(await exported()).toContain(`Skid ${tag} rev A`);
+  await open(page, `/products/${product.id}?apply=${product.id}&applyrev=1`);
+  await page.getByLabel("Revision", { exact: true }).fill("B");
+  await page.getByRole("button", { name: "Save the revision" }).click();
+  await expect(page.getByText("The design is on revision B now.")).toBeVisible();
+  expect(await exported()).toContain(`Skid ${tag} rev B`);
+  await expectHealthy(page, problems, { label: "exports by revision" });
+});
+
 test("Next due follows a task's first due date (start)", async ({ page, request, problems }) => {
   const tag = `s${Date.now()}`;
   const pool = await postOk(request, `${M}/positions`, { name: `Start pool ${tag}` });
@@ -96,7 +190,7 @@ test("What it needs is a section of the task's details: add a labour line and a 
   const labour = side(page).getByRole("region", { name: "Labour" });
   await labour.getByRole("button", { name: "+ Add labour" }).click();
   await labour.getByRole("textbox", { name: "Trade, line 1" }).fill("Pool technician");
-  await labour.getByRole("spinbutton", { name: "Hours each, line 1" }).fill("0.5");
+  await labour.getByRole("spinbutton", { name: "Hours each, line 1" }).fill("0.1"); // any figure, not only quarter hours
   const tools = side(page).getByRole("region", { name: "Tools and instruments" });
   await tools.getByRole("button", { name: "+ Add a tool" }).click();
   await tools.getByRole("textbox", { name: "Tool, line 1" }).fill("Photometer");
@@ -106,11 +200,42 @@ test("What it needs is a section of the task's details: add a labour line and a 
   await expect.poll(() => query(page).get("mtask")).toBeNull();
   // The old address opens the task with the section open, and what was saved is there.
   await open(page, `/asset-register/explorer?arrange=positions&root=${p.pool.id}&sel=${p.pump.id}&tab=maintenance&mtask=${test.id}&needs=1`);
-  await expect(side(page).getByRole("button", { name: /^Labour/ })).toContainText("0.5 h Pool technician");
+  await expect(side(page).getByRole("button", { name: /^Labour/ })).toContainText("0.1 h Pool technician");
   await expect(side(page).getByRole("textbox", { name: "Tool, line 1" })).toHaveValue("Photometer");
   await expect(side(page).getByRole("link", { name: "What it needs (LSA)" })).toHaveCount(0);
   await expectHealthy(page, problems, { label: "lsa task", root: ".tx" });
 });
+test("a task's form with changes not saved asks before another tab or row takes it", async ({ page, request, problems }) => {
+  const tag = `u${Date.now()}`;
+  const p = await plant(request, tag);
+  const tasks = await (await request.get(`${M}/task-table?position_id=${p.pump.id}`)).json();
+  const task = tasks.tasks[0];
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${p.pool.id}&sel=${p.pump.id}&tab=maintenance&mtask=${task.id}`);
+  const tab = (name) => page.getByRole("tab", { name, exact: true });
+  // Only opened: nothing is asked.
+  await expect(side(page).getByRole("button", { name: /^Labour/ })).toBeVisible();
+  await tab("Summary").click();
+  await expect(tab("Summary")).toHaveAttribute("aria-selected", "true");
+  await open(page, `/asset-register/explorer?arrange=positions&root=${p.pool.id}&sel=${p.pump.id}&tab=maintenance&mtask=${task.id}`);
+  await side(page).getByRole("button", { name: /^Labour/ }).click();
+  const labour = side(page).getByRole("region", { name: "Labour" });
+  await labour.getByRole("button", { name: "+ Add labour" }).click();
+  await labour.getByRole("textbox", { name: "Trade, line 1" }).fill("Pool technician");
+  const ask = page.getByRole("alertdialog", { name: "Discard the changes to this task?" });
+  await tab("RCM").click();
+  await ask.getByRole("button", { name: "Keep editing" }).click();
+  await expect(labour.getByRole("textbox", { name: "Trade, line 1" })).toHaveValue("Pool technician");
+  await expect(tab("Maintenance")).toHaveAttribute("aria-selected", "true");
+  await page.locator(`.tp-row[data-key="${p.pool.id}"] .tp-nm`).click(); // another row
+  await ask.getByRole("button", { name: "Keep editing" }).click();
+  await expect(labour).toBeVisible();
+  await tab("RCM").click();
+  await ask.getByRole("button", { name: "Discard the changes" }).click();
+  await expect(tab("RCM")).toHaveAttribute("aria-selected", "true");
+  await expectHealthy(page, problems, { label: "leaving a task's form" });
+});
+
 test("a task's LSA and its row on the RCM tab link to each other: Serves → the task's row, What it needs → back", async ({ page, request, problems }) => {
   const tag = `k${Date.now()}`;
   const post = (path, data) => postOk(request, path, data);
@@ -196,5 +321,10 @@ test("What it needs at 400 px: the task's LSA fits, nothing scrolls sideways", a
   await side(page).getByRole("region", { name: "Labour" }).getByRole("button", { name: "+ Add labour" }).click();
   await side(page).getByRole("region", { name: "Tools and instruments" }).getByRole("button", { name: "+ Add a tool" }).click();
   await shot(page, "lsa-task-phone");
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  // A phone has no panel heading to say it in, so a save is said at the foot of the screen.
+  await side(page).getByRole("textbox", { name: "What's done" }).fill(`Skim well ${tag}`);
+  await side(page).getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: `Saved Skim well ${tag}.` })).toBeVisible();
   expect(await sideways(page)).toBeLessThanOrEqual(0);
 });

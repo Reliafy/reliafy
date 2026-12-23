@@ -17,11 +17,11 @@ const pct = demandPct;
 // batches of demands (sites, lots of different sizes, test campaigns) pooled
 // into one failure probability with exact bounds (#233) -- entered here or
 // read from a dataset with one row per batch. Rendered as a page panel; calls
-// onCreated with the saved model.
-export default function PerDemandPanel({ onCreated, onBack }) {
+// onCreated with the saved model. `initial`: { demands, failures } to start from.
+export default function PerDemandPanel({ onCreated, onBack, initial = null }) {
   const [name, setName] = useState("");
   const [source, setSource] = useState("enter"); // "enter" | "dataset"
-  const [rows, setRows] = useState([{ label: "", demands: "", failures: "" }]);
+  const [rows, setRows] = useState([{ label: "", demands: String(initial?.demands ?? ""), failures: String(initial?.failures ?? "") }]);
   const [conf, setConf] = useState("90"); // confidence % of the exact bounds (the app's 90%)
   const [datasets, setDatasets] = useState(null);
   const [datasetId, setDatasetId] = useState("");
@@ -87,11 +87,11 @@ export default function PerDemandPanel({ onCreated, onBack }) {
   return (
     <Card className="per-demand-new">
       <p className="text-muted mt-0">
-        Per-demand reliability for one-shot or protective equipment (a valve
-        that must open, a device that must start). Enter how many times it was
-        demanded and how many times it failed — as one count, or one row per
-        batch (sites, lots, test campaigns), which are pooled into one failure
-        probability per demand. Bounds are <b>exact</b> at your confidence; with{" "}
+        For a check that finds something or doesn&apos;t, and for one-shot or protective
+        equipment (a valve that must open, a device that must start). Enter how many
+        checks or demands there were and how many failed: as one count, or one row per
+        batch (sites, lots, test campaigns), which are pooled into one chance
+        per check or demand. Bounds are <b>exact</b> at your confidence; with{" "}
         <b>zero failures</b> the lower bound is the success-run demonstration.
       </p>
 
@@ -115,7 +115,7 @@ export default function PerDemandPanel({ onCreated, onBack }) {
         <div className="stack gap-1-5">
           <div className={"pd-batch pd-batch-head" + (rows.length > 1 ? " multi" : "")} aria-hidden="true">
             {rows.length > 1 && <span>Batch</span>}
-            <span>Demands</span><span>Failures</span>{rows.length > 1 && <span />}
+            <span>Checks or demands</span><span>Failures or findings</span>{rows.length > 1 && <span />}
           </div>
           {rows.map((r, i) => (
             <div className={"pd-batch" + (rows.length > 1 ? " multi" : "")} key={i}>
@@ -123,9 +123,9 @@ export default function PerDemandPanel({ onCreated, onBack }) {
                 <TextInput aria-label={`Batch ${i + 1} name`} placeholder={`Batch ${i + 1}`}
                            value={r.label} onChange={(e) => setRow(i, "label", e.target.value)} />
               )}
-              <TextInput type="number" inputMode="numeric" min="1" step="1" aria-label="Demands" placeholder="Demands"
+              <TextInput type="number" inputMode="numeric" min="1" step="1" aria-label="Checks or demands" placeholder="Checks or demands"
                          value={r.demands} onChange={(e) => setRow(i, "demands", e.target.value)} />
-              <TextInput type="number" inputMode="numeric" min="0" step="1" aria-label="Failures" placeholder="Failures"
+              <TextInput type="number" inputMode="numeric" min="0" step="1" aria-label="Failures or findings" placeholder="Failures or findings"
                          value={r.failures} onChange={(e) => setRow(i, "failures", e.target.value)} />
               {rows.length > 1 && (
                 <button className="secondary pd-remove" aria-label={`Remove batch ${i + 1}`}

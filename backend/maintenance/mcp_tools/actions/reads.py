@@ -126,6 +126,8 @@ def maintenance_get(kind: _choice(GET_KINDS), ctx: Context,
                         "forecast: {value, unit: days|weeks|months|hours} in place of months; hours go on "
                         "dates by the position's duty or hours rate, else refused."))] = None,
                     start: Annotated[str | None, Field(description="forecast: the window's first day.")] = None,
+                    working_at_start: Annotated[bool | None, Field(description=(
+                        "forecast, with start: true takes every item in place today as working then."))] = None,
                     plan_whatif: Annotated[dict[str, Any] | None, Field(description=(
                         "forecast: {plan, from?, position_id?}, unsaved."))] = None,
                     hours_per_day: float | None = None,
@@ -219,7 +221,7 @@ def maintenance_get(kind: _choice(GET_KINDS), ctx: Context,
 
             of = {"Task": "task", "WorkPackage": "package"}.get(label, "position")
             return run(forecast_lines.node_forecast, m, fetch, of, rid, root, _d(months, 12), whatif, window,
-                       start, plan_whatif)
+                       start, plan_whatif, bool(working_at_start))
         return run(position_forecast.position_forecast, m, rid, root, _d(period, "month"), _d(periods, 12),
                    fetch)
     if kind == "item_class" and fleet:

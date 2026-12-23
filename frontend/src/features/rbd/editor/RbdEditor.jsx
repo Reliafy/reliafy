@@ -8,14 +8,17 @@ import RbdMaintenancePlan from "../../../components/RbdMaintenancePlan.jsx";
 import RbdPhasesPane from "../../../components/RbdPhasesPane.jsx";
 import {
   RbdCcfContext, RbdCountedContext, RbdRenameContext, RbdRepairableContext, RbdUnitContext, RbdVoteFixContext, RbdModelNamesContext,
-  RbdCalcDataContext,
+  RbdCalcDataContext, RbdSafetyContext,
 } from "../../../components/RbdNodes.jsx";
-import { unitInText } from "../../../components/unitText.js";
+import Button from "../../../components/ui/Button.jsx";
+import SegmentedControl from "../../../components/ui/SegmentedControl.jsx";
 import { cardClass } from "../../../components/ui/Card.jsx";
 import Tabs from "../../../components/ui/Tabs.jsx";
 import { builderWidthClass } from "../../../rbdEditorLayout.js";
 import { rbdDirty } from "../../../rbdSaveState.js";
+import { idleEnds } from "../../../rbdMission.js";
 import { calcDataById } from "../../../rbdTreePlan.js";
+import { testEvery } from "../../../rbdMaintenancePlan.js";
 import { choiceAsk } from "../../../urlAsks.js";
 import usePhone from "../../../usePhone.js";
 import AddBlockMenu from "./AddBlockMenu.jsx";
@@ -36,6 +39,7 @@ import useDiagramHistory from "./useDiagramHistory.js";
 import useDiagramState from "./useDiagramState.js";
 import useEditorKeys from "./useEditorKeys.js";
 import useExport from "./useExport.js";
+import { pictureWords } from "../../../diagramPicture.js";
 import useOpenDiagram from "./useOpenDiagram.js";
 import useSaving from "./useSaving.js";
 import useTreePlan from "./useTreePlan.js";
@@ -62,8 +66,11 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   const startsNew = !rbdId && !imported?.graph && !addModel;
   // The calculator's As of now (blocks' states), for the phased mission beside it.
   const [asOfState, setAsOfState] = useState(null);
-  // The Calculator's "Evaluate at t" (null until it has one): the fault tree opens at the same time.
+  // The Calculator's "Running time" (null until it has one): the fault tree opens at the same time.
   const [calcTime, setCalcTime] = useState(null);
+  // That time when it was asked for, not worked out: Design and Targets start at it too.
+  const [askedTime, setAskedTime] = useState(null);
+  const onCalcTime = useCallback((t, typed) => { setCalcTime(t); setAskedTime(typed ? t : null); }, []);
   // ?tab=outages is the page's: in the Explorer, ?tab= is the Explorer's own.
   // The Maintenance plan (repairable): a table under the canvas, the one place planned work is edited.
   const [planOpen, setPlanOpen] = useState(false);
@@ -89,30 +96,32 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   const {
     nodes, setNodes, onNodesChange, edges, setEdges, onEdgesChange,
     savedRbdId, setSavedRbdId, savedRbdName, setSavedRbdName, savedRbdUpdatedAt, setSavedRbdUpdatedAt,
-    savedRbdUpdatedBy, setSavedRbdUpdatedBy, linkedModelNames, savedRbdReadOnly, setSavedRbdReadOnly,
+    savedRbdEdited, setSavedRbdEdited, savedCalcTime, linkedModelNames, savedRbdReadOnly, setSavedRbdReadOnly,
     rbdUnit, setRbdUnit, askUnit, setAskUnit, repairable, setRepairable, ccfGroups, setCcfGroups,
     diagramCosts, setDiagramCosts, policies, setPolicies, setProduction, mission, setMission,
-    conditions, setConditions, network, countedMeasures, costsField, setMode, setSafety,
+    conditions, setConditions, tabKept, setTabKept, network, countedMeasures, costsField, setMode, setSafety,
     idRef, newId, rebaseRef, changedOnOpenRef, liveRef, saveGraph, snapNow, saveGraphRef,
     loadGraph, applyGraph, restoreGraph, applyDesign,
-  } = useDiagramState({ startsNew, fitWhenMeasured, setAutosaveHeld });
+  } = useDiagramState({ startsNew, startsNetwork: startsNew && !embedded && choiceAsk("kind", ["network"]) === "network",
+    fitWhenMeasured, setAutosaveHeld });
   const {
-    onEdgesChangeVotes, makeRepeatOf, keepSeparate, keepAllNeeded, fixVote, autoLayout, setNodeState, addComponent,
+    onEdgesChangeVotes, makeRepeatOf, keepSeparate, keepAllNeeded, fixVote, autoLayout, changeKind, setNodeState, addComponent,
     makeKNode, makeBlock, dropBlock, addKNode, addBlock, cloneNode, repeatNode, handleNodesChange, deleteNode,
     deleteEdge, everyInstant, toggleAllInstant, groupNames,
   } = useBlockOps({
     nodes, edges, setNodes, setEdges, onNodesChange, onEdgesChange, getNodes, getEdges, repairable, idRef, newId,
-    fitWhenMeasured, setConnectHint,
+    fitWhenMeasured, setConnectHint, network, setMode,
   });
   const {
     menu, setMenu, closeMenu, modal, setModal, modalNodeId, setModalNodeId, connectFrom, setConnectFrom,
     knodeCtx, setKnodeCtx, countCtx, setCountCtx, standbyCtx, setStandbyCtx, loadshareCtx, setLoadshareCtx,
-    setSubsystemNodeId, saveFromTab, openBlockModel, placeNewRef, submitKnode, submitCount,
+    setSubsystemNodeId, saveFromTab, openBlockModel, unitIds, setUnitIds, togetherIds, setTogetherIds, editTogether, placeNewRef, placeVoteRef, submitKnode, submitCount,
     askCount, submitStandby, submitLoadshare, pickSubsystem, setNodeModel, onNodeDoubleClick,
   } = useBlockDialogs({ liveRef, setTab, setNodes, getEdges, makeKNode, addKNode, makeBlock, dropBlock });
   const { treePlan, calcNodes } = useTreePlan({ savedRbdId, nodes, rbdUnit, repairable, liveRef });
   // Tree-linked blocks' chips show the plan they're calculated with, not their own unused one.
   const calcData = useMemo(() => calcDataById(nodes, calcNodes), [nodes, calcNodes]);
+  const idle = useMemo(() => idleEnds({ nodes, edges, network: mission.network }), [nodes, edges, mission.network]);
   const { history, savedSnap, setSavedSnap, rebasing, dirty, dirtySinceStep, stepHistory, undo, redo } = useDiagramHistory({
     nodes, saveGraph, snapNow, saveGraphRef, rebaseRef, changedOnOpenRef, restoreGraph, setConnectHint,
   });
@@ -139,13 +148,16 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     fullSeen.current = full;
     fitWhenMeasured();
   }, [full, fitWhenMeasured]);
-  const { exporting, exportAs } = useExport({ savedRbdId, setConnectHint });
+  const { exporting, exportAs, exportPicture } = useExport({
+    savedRbdId, setConnectHint, wrapper, toCanvas: toBuilder, name: (savedRbdName || "").replace(SAMPLE_SUFFIX, ""),
+    about: pictureWords({ network, repairable, safety: repairable && !!policies.safety_function, unit: rbdUnit }),
+  });
   const {
     loadedRef, lastCalcRef, onSaveRbd, saveError, quickSave, autosavePref, autosave, saveStatus, saverRef,
     toggleAutosave, navigate,
   } = useSaving({
     embedded, saveGraphRef, snapNow, dirty, savedRbdId, savedRbdName, savedRbdUpdatedAt, savedRbdReadOnly,
-    savedRbdUpdatedBy, setSavedRbdUpdatedBy,
+    savedRbdEdited, setSavedRbdEdited, savedCalcTime, saveFromTab, repairable,
     setSavedRbdId, setSavedRbdName, setSavedRbdUpdatedAt, setSavedRbdReadOnly, setSavedSnap, setModal, setTab,
     setConnectHint, autosaveHeld, setAutosaveHeld, onSaved, onMeta, onDirty,
   });
@@ -153,23 +165,26 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     rbdId, imported, addModel, onModelAdded, onLoadError, loadGraph, applyGraph, saveGraph, liveRef, changedOnOpenRef,
     loadedRef, lastCalcRef, setModal,
   });
+  const addInPlaceRef = useRef(null);
   const { canvasMenuFor, onPaneContextMenu, onNodeContextMenu, onEdgeContextMenu, renaming, rename } = useCanvasMenu({
     menu, setMenu, closeMenu, nodes, edges, setNodes, setEdges, getEdges, screenToFlowPosition, liveRef, newId,
     fitWhenMeasured, setConnectHint, network, repairable, treePlan, pane, navigate, addComponent, addKNode, addBlock,
-    askCount, autoLayout, deleteNode, deleteEdge, connectTo, setConnectFrom, setNodeState, repeatNode, cloneNode,
+    askCount, autoLayout, deleteNode, deleteEdge, connectTo, setConnectFrom, setNodeState, repeatNode, cloneNode, addInPlaceRef,
     setModal, setModalNodeId, setKnodeCtx, setCountCtx, setStandbyCtx, setLoadshareCtx, setSubsystemNodeId,
+    editTogether,
   });
   useEditorKeys({
-    embedded, tab, modal, menu, renaming, rename, ownsKey, liveRef, clickOrder, shellRef, stepHistory, toggleFull,
-    getNodes, getEdges, deleteElements,
+    embedded, network, tab, modal, menu, renaming, rename, ownsKey, liveRef, clickOrder, shellRef, stepHistory, toggleFull,
+    getNodes, getEdges, setNodes, deleteElements,
   });
   const {
     inPlace, gathering, unwired, addInPlace, addPairFromMenu, placeNew, standbyWraps, addStandbyFromMenu,
     addComponentFromMenu,
   } = useAddBlock({
     wrapper, screenToFlowPosition, nodes, edges, setNodes, setEdges, repairable, network, idRef, newId,
-    fitWhenMeasured, setConnectHint, dropBlock, makeBlock, placeNewRef, clickOrder, setCcfGroups,
+    fitWhenMeasured, setConnectHint, dropBlock, makeBlock, placeNewRef, placeVoteRef, clickOrder, setCcfGroups,
   });
+  addInPlaceRef.current = addInPlace; // for a block's right-click menu (useCanvasMenu, above)
   const {
     ccfListOpen, setCcfListOpen, ccfCtx, setCcfCtx, ccfMap, selectedComponentIds, ccfOffered, ccfTip, labelFor,
     openCcfForSelection, submitCcf, editCcf, removeCcf,
@@ -200,6 +215,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     <RbdUnitContext.Provider value={rbdUnit}>
     <RbdCountedContext.Provider value={countedMeasures}>
     <RbdRepairableContext.Provider value={repairable}>
+    <RbdSafetyContext.Provider value={repairable && !!policies.safety_function}>
     <RbdCcfContext.Provider value={ccfMap}>
     <RbdRenameContext.Provider value={rename}>
     <RbdVoteFixContext.Provider value={savedRbdReadOnly ? null : fixVote}>
@@ -238,12 +254,13 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           autosavePref={autosavePref} autosaveHeld={autosaveHeld} autosave={autosave} toggleAutosave={toggleAutosave}
           autoLayout={autoLayout} network={network} repairable={repairable} setPhasesOpen={setPhasesOpen}
           mission={mission} everyInstant={everyInstant} toggleAllInstant={toggleAllInstant} diagramCosts={diagramCosts}
-          rbdUnit={rbdUnit} policies={policies} exportAs={exportAs} exporting={exporting} pane={pane}
+          rbdUnit={rbdUnit} policies={policies} exportAs={exportAs} exporting={exporting}
+          exportPicture={exportPicture} pane={pane}
         />
       }
       history={history} undo={undo} redo={redo} dirtySinceStep={dirtySinceStep} rbdUnit={rbdUnit} setRbdUnit={setRbdUnit}
-      repairable={repairable} network={network} setMode={setMode} policies={policies} setSafety={setSafety}
-      setModal={setModal} planOpen={planOpen} togglePlan={togglePlan} ccfGroups={ccfGroups} ccfListOpen={ccfListOpen}
+      repairable={repairable} network={network} setMode={changeKind} policies={policies} setSafety={setSafety}
+      setModal={setModal} diagramCosts={diagramCosts} planOpen={planOpen} togglePlan={togglePlan} ccfGroups={ccfGroups} ccfListOpen={ccfListOpen}
       setCcfListOpen={setCcfListOpen} labelFor={labelFor} editCcf={editCcf} removeCcf={removeCcf}
       connectHint={connectHint} setConnectHint={setConnectHint} full={full} savedRbdName={savedRbdName}
       savedRbdId={savedRbdId} savedRbdReadOnly={savedRbdReadOnly} saveStatus={saveStatus} saverRef={saverRef}
@@ -253,14 +270,30 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
       toggleFull={toggleFull} pane={pane}
     />
     {askUnit && !savedRbdId && (
-      <div className="rbd-unit-ask" role="group" aria-label="Time unit for this diagram">
-        <span>Times in this diagram are in</span>
+      <div className="rbd-unit-ask" role="group" aria-label="Time unit and repairs for this diagram">
+        <span>Times are in</span>
         <Select className="rbd-unit-ask-select" ariaLabel="Time unit" value={TIME_UNITS.includes(rbdUnit) ? rbdUnit : ""}
                 placeholder={rbdUnit || "Choose a unit"}
                 options={TIME_UNITS} searchable={false}
-                onChange={(v) => { setRbdUnit(v); setAskUnit(false); setConnectHint(`Times are in ${v.toLowerCase()}. Change it any time in Diagram settings.`); }} />
-        <span className="text-muted sm">Every block's times use it; change it any time in Diagram settings.</span>
-        <button type="button" className="ghost sm" onClick={() => setAskUnit(false)}>Keep {unitInText(rbdUnit) || "it"}</button>
+                onChange={setRbdUnit} />
+        {/* Repairs decide what the diagram answers, and only Diagram settings said so. */}
+        {network ? (
+          <>
+            <span>A network: its connections work both ways.</span>
+            <Button variant="ghost" size="sm" onClick={() => setMode("non")}>Make it a block diagram</Button>
+          </>
+        ) : (
+          <>
+            <span>A block that fails</span>
+            <SegmentedControl size="sm" label="A block that fails" value={repairable ? "repairable" : "non"} onChange={setMode}
+                              options={[{ value: "non", label: "Stays failed", title: "Non-repairable: reliability over time" },
+                                { value: "repairable", label: "Is repaired", title: "Repairable: availability, with a repair time on each block" }]} />
+            <Button variant="ghost" size="sm" title="Lines or pipes that work both ways: whether points stay connected"
+                    onClick={() => changeKind("network")}>It&rsquo;s a network</Button>
+          </>
+        )}
+        <span className="text-muted sm">Change either any time in Diagram settings.</span>
+        <button type="button" className="ghost sm" onClick={() => setAskUnit(false)}>Done</button>
       </div>
     )}
     {/* The canvas, and beside it the Phased mission pane while it's open (RbdMission.css: without
@@ -273,7 +306,8 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
       onNodeContextMenu={onNodeContextMenu} onNodeDoubleClick={onNodeDoubleClick} onEdgeContextMenu={onEdgeContextMenu}
       closeMenu={closeMenu} movedRef={movedRef} fitWhenMeasured={fitWhenMeasured} menu={menu}
       canvasMenuFor={canvasMenuFor} ccfOffered={ccfOffered} openCcfForSelection={openCcfForSelection}
-      selectedComponentIds={selectedComponentIds} ccfTip={ccfTip}
+      editTogether={editTogether} selectedComponentIds={selectedComponentIds} ccfTip={ccfTip} idle={idle}
+      onSafety={!network && !(repairable && policies.safety_function) ? () => setSafety(true) : null}
     >
       <EditorDialogs
         modal={modal} setModal={setModal} nodes={nodes} edges={edges} rbdUnit={rbdUnit} repairable={repairable}
@@ -281,7 +315,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         groupNames={groupNames} treePlan={treePlan} pane={pane} modalNodeId={modalNodeId}
         setModalNodeId={setModalNodeId} setNodeModel={setNodeModel} openPlanFor={openPlanFor} ccfCtx={ccfCtx}
         setCcfCtx={setCcfCtx} labelFor={labelFor} submitCcf={submitCcf} knodeCtx={knodeCtx} setKnodeCtx={setKnodeCtx}
-        submitKnode={submitKnode} countCtx={countCtx} setCountCtx={setCountCtx} submitCount={submitCount}
+        submitKnode={submitKnode} unitIds={unitIds} setUnitIds={setUnitIds} togetherIds={togetherIds} setTogetherIds={setTogetherIds} countCtx={countCtx} setCountCtx={setCountCtx} submitCount={submitCount}
         loadshareCtx={loadshareCtx} setLoadshareCtx={setLoadshareCtx} submitLoadshare={submitLoadshare}
         standbyCtx={standbyCtx} setStandbyCtx={setStandbyCtx} submitStandby={submitStandby} connectFrom={connectFrom}
         setConnectFrom={setConnectFrom} connectTo={connectTo} setSubsystemNodeId={setSubsystemNodeId}
@@ -297,6 +331,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           edges={edges}
           unit={rbdUnit}
           conditions={conditions}
+          ccfGroups={ccfGroups}
           name={(savedRbdName || "").replace(SAMPLE_SUFFIX, "")}
           phone={phone}
           onClose={() => setPhasesOpen(false)}
@@ -319,6 +354,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         groupNames={groupNames}
         selected={selectedComponentIds}
         onChange={setPlanNode}
+        onTestEvery={repairable && policies.safety_function ? (n) => setNodes((ns) => testEvery(ns, n, Object.keys(treePlan?.blocks || {}))) : null}
         onShowAll={clearSelection}
         onCrewsAndGroups={() => setModal("crews")}
         onClose={() => togglePlan(false)}
@@ -330,13 +366,14 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     </div>
     <ResultPanels
       tab={tab} setTab={setTab} embedded={embedded} network={network} nodes={nodes} calcNodes={calcNodes} edges={edges}
-      rbdUnit={rbdUnit} repairable={repairable} ccfGroups={ccfGroups} costsField={costsField} setNodes={setNodes}
+      rbdUnit={rbdUnit} repairable={repairable} ccfGroups={ccfGroups} costsField={costsField} tabKept={tabKept} setTabKept={setTabKept} setNodes={setNodes}
       setMission={setMission} setProduction={setProduction} setConditions={setConditions}
       setPhasesOpen={setPhasesOpen} asOfState={asOfState} setAsOfState={setAsOfState} calcTime={calcTime}
-      setCalcTime={setCalcTime} validation={validation} validationStale={validationStale} runValidate={runValidate}
+      setCalcTime={onCalcTime} askedTime={askedTime} savedCalcTime={savedCalcTime} validation={validation} validationStale={validationStale} runValidate={runValidate}
       savedRbdId={savedRbdId} savedRbdName={savedRbdName} savedRbdReadOnly={savedRbdReadOnly} toBuilder={toBuilder}
       saveFromTab={saveFromTab} openBlockModel={openBlockModel} fixVote={fixVote} applyDesign={applyDesign}
       quickSave={quickSave} fitView={fitView} wrapper={wrapper}
+      onCosts={savedRbdReadOnly ? null : (part) => setModal(part === "contract" ? "contract" : "costs")}
     />
     </div>
     </div>
@@ -345,6 +382,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     </RbdVoteFixContext.Provider>
     </RbdRenameContext.Provider>
     </RbdCcfContext.Provider>
+    </RbdSafetyContext.Provider>
     </RbdRepairableContext.Provider>
     </RbdCountedContext.Provider>
     </RbdUnitContext.Provider>
@@ -360,7 +398,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
 //              itself, shows the diagram's name and whether it's saved in its toolbar, and leaves
 //              the address's ?tab= alone
 //   onSaved(id)      saved (a new id after Save as new, or a first save)
-//   onMeta({id, name, readOnly})   onTab(tab)   onDirty(changed since opened or saved)
+//   onMeta({id, name, readOnly, repairable})   onTab(tab)   onDirty(changed since opened or saved)
 //   onDraft(graph)   an unsaved diagram's canvas as it changes (the page keeps it over a reload)
 //   onLoadError(err) the diagram couldn't be opened (not there, not yours, offline)
 //   addModel, onModelAdded   a model's "Add to an RBD" (#294), on the page

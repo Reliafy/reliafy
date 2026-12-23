@@ -11,6 +11,7 @@ import { unitInText } from "./unitText.js";
 import "./RegressionChecks.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { levelPct } from "../levels.js";
+import { ownHazardsTest, pText } from "../modelChecks.js";
 
 // "Does the model hold?" (#61), beside "How good is this model?" in a
 // regression model's Validation tab: each check's result as numbers (no
@@ -72,19 +73,23 @@ export default function RegressionChecks({ diagnostics, modelId, residualsPath, 
   } else {
     const ph = d.ph_test || {};
     const rob = d.robust;
+    // Inspection windows: the model's own test answers, as the table under this panel has it.
+    const own = ph.available ? null : ownHazardsTest(d.model_checks);
+    const said = own || ph;
     body = (
       <>
         <div className="vrow">
           <div className="vrow-head">
             <span className="vkey">
               Proportional hazards
-              <span className="vterm text-muted xs">{!ph.available && rob && rob.reason === ph.reason ? "test and robust errors" : "Grambsch-Therneau test"}</span>
+              <span className="vterm text-muted xs">{own ? own.test : !ph.available && rob && rob.reason === ph.reason ? "test and robust errors" : "Grambsch-Therneau test"}</span>
             </span>
-            {ph.available && <span className="vval">p {ph.global.p < 0.001 ? "" : "= "}{fmtP(ph.global.p)}</span>}
+            {said.available && <span className="vval">{own ? pText(own.global.p) : <>p {ph.global.p < 0.001 ? "" : "= "}{fmtP(ph.global.p)}</>}</span>}
           </div>
-          {ph.available ? (
+          {said.available ? (
             <>
-              <PhResult ph={ph} />
+              <PhResult ph={said} />
+              {own && ph.reason && <div className="vsub text-muted xs">Grambsch-Therneau test: {ph.reason[0].toLowerCase() + ph.reason.slice(1)}</div>}
               {ph.source_note && <div className="vsub text-muted xs">{ph.source_note}</div>}
             </>
           ) : (
@@ -92,7 +97,7 @@ export default function RegressionChecks({ diagnostics, modelId, residualsPath, 
           )}
         </div>
         {/* Said once: a stratified fit has neither, for the same reason. */}
-        {rob && !(!rob.available && rob.reason === ph.reason) && (
+        {rob && (own || rob.available || rob.reason !== ph.reason) && (
           <div className="vrow">
             <div className="vrow-head">
               <span className="vkey">

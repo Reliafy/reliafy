@@ -4,6 +4,7 @@ import { BUILD_HEADER, noteServerBuild } from "../buildCheck.js";
 import { trackEvent } from "../telemetry.js";
 import { mappingFields } from "../lifeData.js";
 import { saveBlob } from "../download.js";
+import { forgetRecord } from "../recentOpened.js";
 
 // SSE streaming (the metered assistant) is served straight from Cloud Run to
 // bypass Firebase Hosting's CDN, which buffers Server-Sent Events. Cross-origin
@@ -107,7 +108,10 @@ async function authedFetch(url, opts = {}) {
 }
 
 async function request(url, opts = {}) {
-  return readJson(await authedFetch(url, opts));
+  const res = await authedFetch(url, opts);
+  // Deleted, or no longer there: not offered again among what was opened lately.
+  if (res.status === 404 || (res.ok && opts.method === "DELETE")) forgetRecord(workspaceId, url);
+  return readJson(res);
 }
 
 // Share-link endpoints that need no account: a plain fetch, with no auth

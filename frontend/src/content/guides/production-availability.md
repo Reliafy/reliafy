@@ -14,7 +14,8 @@ of four down is still exporting, so it counts as up, but it is short of
 power. A plant with two of three trains running is up, at two-thirds of its
 rate.
 
-Production availability weighs every partial outage by the output it costs.
+Production availability (energy availability, for a wind or solar plant)
+weighs every partial outage by the output it costs.
 Give each block a **capacity** (what it delivers while it works) and set the
 **demand**. Reliafy then reports the share of the demand the system delivers
 and the output lost over a period.
@@ -30,6 +31,9 @@ value** and enter the **Capacity while it works**: 250 for each inverter,
 
 ![A block's Capacity section: the inverter delivers 250 while it works](/guides/img/production-01-capacity.png)
 
+A block of several identical units (**Series** or **Parallel**, n identical)
+asks for the **Capacity of each unit**: 250, for four 250 kW inverters.
+
 Two rules combine the blocks:
 
 - Blocks in **series** pass the least of their capacities: a 1,000 kW
@@ -43,18 +47,20 @@ shares must add up to 100.
 
 ## Set the demand and read the result
 
-Once any block has a capacity, the **Calculator** tab gains a **Production**
-section under the availability. Enter the **Demand**, its **Unit** (kW,
-t/h, m³/day: any label) and, for a repairable diagram, the **Period** to
-total the lost output over. They are saved with the diagram.
+Once any block has a capacity, the **Calculator** tab leads with the
+**Production availability**, and gains a **Production** section under it.
+Enter the **Demand**, its **Unit** (kW, t/h, m³/day: any label) and, for a
+repairable diagram, the **Period** to total the lost output over. They are
+saved with the diagram. With no demand, the figure is the share of the
+system's full output.
 
 ![Production: 99.11% of the demand delivered, against 99.55% plain availability](/guides/img/production-02-result.png)
 
 For the solar farm:
 
 - **Production availability, long run**: **99.11%**, the share of the 900 kW
-  demand delivered. Plain availability (any output) is **99.55%**, under
-  **Capacity distribution and details**. The gap is the partial outages.
+  demand delivered. **Availability, any output**, is **99.55%**. The gap is
+  the partial outages.
 - **Output lost over 8,760 h**: about **69,400 kW·h** in the first year.
 - **Demand fully met**: **96.9%** of the time. The rest of the time at
   least one inverter, or the transformer, is down.
@@ -68,10 +74,19 @@ The dashed line is the demand: every bar left of it is a shortfall.
 
 The two views rank the blocks differently. Plain availability puts all of
 the downtime on the transformer, because losing one inverter never stops
-the farm, so **What to improve** ranks the inverters last. Production says
-the inverters cost real output: one down for 2.6% of the time is 150 kW
-short each time. Use the production figures when output is what you are
-paid for.
+the farm, so **What to improve** ranks the inverters last. **Output lost to**,
+under Production, ranks the blocks by output: one inverter down for 2.6% of
+the time is 150 kW short each time. Use it when output is what you are paid
+for.
+
+The average can meet a guaranteed output that single years miss. **Guaranteed
+output or availability**, in the answer, takes the target, and the simulation
+then gives the chance a year's output falls below it. See
+[check an availability guarantee](/guides/availability-guarantee).
+
+A spare can add output without saving a single stoppage. **Compare with…**
+shows both designs' production availability and that chance side by side,
+above their plain availability.
 
 On a non-repairable diagram the section reads the capacity at a time (**At
 time**) instead: the chance the demand is fully met then, and the average

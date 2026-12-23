@@ -21,7 +21,12 @@ link**. You get a URL that anyone can open, with no account and no sign-in,
 showing a read-only view of the result, with the analyses it relies on. A link
 that expires says so at the top of the page: *Link expires on 13 Dec 2026*.
 
-![The Share dialog: share with a colleague by email, or create a public link](/guides/img/share-01-dialog.png)
+A link shows the result as it is now, not as it was when you sent it: refit the
+model and the page shows the new numbers. So a shared model gives the date at the
+top too, *Figures last changed 22 Dec 2026*. A new name doesn't move it. A model
+saved before Reliafy kept that date shows the day it was saved.
+
+![The Share dialog: create a public link, or share with a colleague by email](/guides/img/share-01-dialog.png)
 
 This is the right choice for a contractor, a vendor, a regulator, or a manager
 who is never going to create an account. It's also the answer to "can you send me
@@ -47,23 +52,27 @@ the other items under **Sections** with **Add an item**: type part of a name in
 the search box or pick a kind (each item shows its kind and when it was saved),
 then **Add**. **Rename** gives an item of yours a clearer name on the spot.
 A report can hold models of every kind (accelerated life included), block
-diagrams, fault trees, reliability predictions, forecasts, analyses and
-datasets. Give each an optional note, reorder them with the arrows, then
+diagrams, fault trees, reliability and maintainability predictions, forecasts,
+analyses and datasets. Give each an optional note, reorder them with the arrows, then
 **Save report**. On the shared page a model leads with its answer line: its
 figures and bounds, labelled.
 
-Nothing is public until you create a link: once the report is saved, the same
-**Create public link** controls appear under it, and the page is laid out ready
-to print. **Draft notes** has the assistant word the introduction from the
+Nothing is public until you create a link: once the report is saved, **Share**
+beside its title (or **Share…** in its **⋯** on Reports) makes a public link the
+same way, and the page is laid out ready to print. **Draft notes** has the assistant word the introduction from the
 items' saved figures (it uses AI credits); read it through before publishing,
 and it flags any figure it can't find in the saved results.
 
 ### Everything you've shared, in one place
 
 [Reports](/reports) in the menu lists your reports (open one to read it as its
-readers will, with **Print**, or switch to **Edit** to change it; **New report**
+readers will, with **Share** and **Print**, or switch to **Edit** to change it; **New report**
 starts one there), your saved analyses, and every live
 share link with what it shows, so you can see at a glance what's out there.
+Read here and printed, a fleet forecast's section also has its cost and planned
+replacements by year. The report's public link leaves that table out, as the
+forecast's own link does.
+
 Reading a report here, each section has **Open ›** beside its kind: it opens
 the model (or diagram, analysis, dataset) the section came from, to check a
 figure or work from it. The shared page and the printout leave it out.
@@ -75,9 +84,19 @@ A public link to a model or a diagram also offers **Download as Python** (in the
 model), so the person you share it with can rerun it without an account.
 
 
+## Reproduce a number later
+
+For an audit, or a file you'll be asked about in two years, keep the script with the figure. On a saved
+model, **Download as Python** (in the **⋯** menu) gives a file that holds the data the model was fitted to,
+makes the same fit and prints the same numbers with their bounds. It also prints the reliability at the time
+you last asked for in the Calculator. The first lines name the SurPyval version to install, so it can be run
+again without Reliafy.
+
+A public link isn't that record: it always shows the latest version.
+
 ## Sharing with a named person — for a specific colleague
 
-In the same dialog, **Share with (email)** shares that one artifact with someone
+In the same dialog, under **By email**, **Share with (email)** shares that one artifact with someone
 by email address. They see it, view-only, inside their own Reliafy account.
 
 This suits the one-off: a colleague who needs to review your bearing model, but

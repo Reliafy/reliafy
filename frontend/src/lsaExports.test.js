@@ -1,0 +1,85 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { needsCsv, NEED_COLUMNS, partsCsv, PART_COLUMNS, timesAYear, toolRows, toolsCsv, TOOL_COLUMNS } from "./lsaExports.js";
+import { cellText, lsaCsv, tradeText } from "./lsaTab.js";
+
+// A skid with two alike pump sets, five tasks each.
+const set = (name) => [
+  { name: "Leak check", interval: 1, unit: "weeks", kind: "on_condition", modes: [{ text: "Seal leaks", function: "Pump water", failure: "No flow" }],
+    resources: { labour: [{ trade: "Operator", people: 1, hours: 0.1 }] } },
+  { name: "Vibration check", interval: 1, unit: "months", kind: "on_condition",
+    resources: { labour: [{ trade: "Technician", people: 1, hours: 0.25 }], tools: [{ name: "Vibration meter" }] } },
+  { name: "Flow test", interval: 3, unit: "months", kind: "on_condition",
+    resources: { labour: [{ trade: "Technician", people: 1, hours: 0.5 }], tools: [{ name: "Clamp-on flowmeter" }] } },
+  { name: "Replace coupling", interval: 12, unit: "months", kind: "fixed_interval",
+    resources: { labour: [{ trade: "Fitter", people: 2, hours: 1.5 }], tools: [{ name: "Alignment kit" }, { name: "Torque wrench", qty: 2 }],
+                 spares: [{ part_id: "p1", part_number: "CE-42", name: "Coupling element", qty: 2, unit_cost: 65 }] } },
+  { name: "Oil change", interval: 6, unit: "months", kind: "fixed_interval",
+    resources: { labour: [{ trade: "Fitter", people: 1, hours: 0.5 }], consumables: [{ name: "ISO VG 68 oil", qty: 0.5, unit: "L", cost: 4.5 }] } },
+].map((t) => ({ ...t, id: `${name}-${t.name}`, subject: { id: name, name, within: "Skid" } }));
+const skid = [...set("Pump set 1"), ...set("Pump set 2")];
+const table = (csv) => csv.split("\n").map((l) => l.split(","));
+
+test("needsCsv: one row for each thing each task needs, quantity and unit in their own columns", () => {
+  const rows = table(needsCsv(skid));
+  assert.deepEqual(rows[0], NEED_COLUMNS);
+  const at = (row, col) => row[NEED_COLUMNS.indexOf(col)];
+  const of = (need) => rows.slice(1).filter((r) => at(r, "Need") === need);
+  // Each set: five labour lines, four tools, a spare and a consumable.
+  assert.deepEqual([of("Labour").length, of("Tool").length, of("Spare").length, of("Consumable").length, rows.length - 1], [10, 8, 2, 2, 22]);
+  const spare = of("Spare")[0];
+  assert.deepEqual(["Position", "In", "Part number", "Name", "Quantity", "Unit", "Quantity a year", "Cost each time"].map((c) => at(spare, c)),
+    ["Pump set 1", "Skid", "CE-42", "Coupling element", "2", "each", "2", "130"]);
+  const labour = of("Labour").find((r) => at(r, "Task") === "Replace coupling");
+  assert.deepEqual(["Name", "Quantity", "Unit", "People", "Hours each"].map((c) => at(labour, c)), ["Fitter", "3", "h", "2", "1.5"]);
+  const oil = of("Consumable")[0];
+  assert.deepEqual(["Name", "Quantity", "Unit", "Times a year", "Quantity a year", "Cost each time"].map((c) => at(oil, c)),
+    ["ISO VG 68 oil", "0.5", "L", "2", "1", "4.5"]);
+});
+
+test("needsCsv: a task with nothing recorded keeps a row, and one by use or on an event has no yearly quantity", () => {
+  const bare = { name: "Look over", interval: 1, unit: "weeks", subject: { name: "Skid" } };
+  const byUse = { name: "Grease", interval: 500, unit: "hours", subject: { name: "Skid" }, resources: { tools: [{ name: "Grease gun" }], consumables: [{ name: "Grease", qty: 0.1, unit: "kg" }] } };
+  const rows = table(needsCsv([bare, byUse])).slice(1);
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0][NEED_COLUMNS.indexOf("Need")], "Nothing recorded");
+  assert.ok(rows.every((r) => r.length === NEED_COLUMNS.length));
+  assert.equal(rows[2][NEED_COLUMNS.indexOf("Quantity a year")], "");
+  assert.equal(timesAYear(byUse), "by use");
+  assert.equal(timesAYear({ on_event: true }), "on event");
+});
+
+test("toolsCsv: each tool once, the tasks that use it and how many times a year", () => {
+  assert.deepEqual(toolRows(skid).map((r) => [r.name, r.qty, Math.round(r.uses), r.tasks.length]),
+    [["Alignment kit", 1, 2, 2], ["Clamp-on flowmeter", 1, 8, 2], ["Torque wrench", 2, 2, 2], ["Vibration meter", 1, 24, 2]]);
+  const rows = table(toolsCsv(skid));
+  assert.deepEqual(rows[0], TOOL_COLUMNS);
+  assert.deepEqual(rows[4], ["Vibration meter", "1", "24", "", "Vibration check", "Pump set 1; Pump set 2"]);
+  // The same tool typed with other capitals is one tool; a task by use is counted apart.
+  const one = toolRows([...skid, { name: "Check", interval: 500, unit: "hours", resources: { tools: [{ name: "torque Wrench " }] } }]);
+  assert.equal(one.length, 4);
+  assert.equal(one.find((r) => r.name === "Torque wrench").uncounted, 1);
+});
+
+test("a task's trade is the one typed on it, or those its labour names", () => {
+  assert.equal(tradeText({ trade: "Electrician", resources: { labour: [{ trade: "Fitter", hours: 1 }] } }), "Electrician");
+  assert.equal(tradeText({ resources: { labour: [{ trade: "Fitter", hours: 1 }, { trade: "fitter", hours: 2 }, { trade: "Rigger", hours: 1 }] } }), "Fitter, Rigger");
+  assert.equal(tradeText({}), "");
+  assert.equal(cellText(skid[1], "trade"), "Technician");
+  assert.match(lsaCsv([skid[1]]).split("\n")[1], /,1 month,Technician,/);
+});
+
+test("partsCsv: every part with how many go into one, and what the planned tasks use of it in a year", () => {
+  const structure = { rollup: [
+    { id: "p0", level: "LRU", part_number: "CPL", name: "Coupling", total: 2, unit: "each", unit_cost: null },
+    { id: "p1", level: "SRU", part_number: "CE-42", name: "Coupling element", total: 2, unit: "each", unit_cost: 65 }] };
+  const rows = table(partsCsv(structure, skid));
+  assert.deepEqual(rows[0], PART_COLUMNS);
+  assert.deepEqual(rows[1], ["LRU", "CPL", "Coupling", "", "2", "each", "", "0", ""]);
+  // Two sets, two elements each, once a year.
+  assert.deepEqual(rows[2], ["SRU", "CE-42", "Coupling element", "", "2", "each", "65", "4", "Replace coupling"]);
+  // With no design to read tasks from the planned use is blank; a task by use has no yearly figure.
+  assert.deepEqual(table(partsCsv(structure))[2].slice(6), ["65", "", ""]);
+  const byUse = [{ name: "Swap", interval: 4000, unit: "hours", resources: { spares: [{ part_id: "p1", qty: 1 }] } }];
+  assert.deepEqual(table(partsCsv(structure, byUse))[2].slice(7), ["by use", "Swap"]);
+});

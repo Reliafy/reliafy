@@ -277,9 +277,13 @@ def test_rest_routes(monkeypatch, plant, m):
         assert client.get(f"{api}/parts/{plant['a']}").json()["used_at"][0]["listing_id"] == lid
         overview = client.get(f"{api}/overview").json()
         assert overview["summary"]["critical_short"] == 1 and overview["critical_spares"][0]["id"] == lid
+        assert overview["critical_marked"] == 1
         cover = client.get(f"{api}/spares", params={"include_unlisted": True}).json()
         assert cover["no_spare"][0]["id"] == lid and cover["without_parts_list"] == []
         assert client.delete(f"{api}/position-parts/{lid}").json()["parts_list"] == []
+        # None marked is said apart from none short: both leave the list of short ones empty.
+        overview = client.get(f"{api}/overview").json()
+        assert (overview["critical_spares"], overview["critical_marked"]) == ([], 0)
         assert client.delete(f"{api}/position-parts/nope").status_code == 404
     finally:
         app.dependency_overrides.clear()

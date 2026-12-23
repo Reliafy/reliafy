@@ -4,7 +4,7 @@ One choice from a few, as chips: the chosen one filled with `accent-subtle`, an 
 
 ## Props
 
-- `options` — `[{value, label, title?}]` (title: the chip's tooltip).
+- `options` — `[{value, label, title?, disabled?}]` (title: the chip's tooltip; disabled: greyed, and the arrows pass over it. Say why in words beside the chips).
 - `value` — the chosen value ("" or null: none).
 - `onChange(value | "")`.
 - `clearable` — choosing the chosen one again clears it.

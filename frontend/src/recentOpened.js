@@ -27,3 +27,51 @@ export function noteOpened(ws, item, at = new Date().toISOString(), storage = gl
     // Not remembered on this device.
   }
 }
+
+// ---- The records opened lately ---------------------------------------------
+// Every record's page names itself (components/usePageTitle.js), so what a user last opened is
+// known here: for Home's Recent and for the search box before anything is typed. On this device
+// only, per workspace, forgotten when a record is deleted and at sign-out.
+const PAGES = "reliafy.recentPages.";
+export const PAGES_KEPT = 20;
+// A record's address ends in its id: digits in it, or a sample's ("sample-model-…").
+const RECORD = /\/(sample-[^/]+|[^/]*\d[^/]*)$/;
+
+export function pagesOpened(ws, storage = globalThis.localStorage) {
+  try {
+    const v = JSON.parse(storage?.getItem(PAGES + (ws || "personal")) || "[]");
+    return Array.isArray(v) ? v.filter((r) => r && r.path && r.name) : [];
+  } catch {
+    return [];
+  }
+}
+
+const keep = (key, rows, storage) => {
+  try {
+    storage?.setItem(key, JSON.stringify(rows.slice(0, PAGES_KEPT)));
+  } catch {
+    // Not remembered on this device.
+  }
+};
+
+export function notePage(ws, path, name, at = new Date().toISOString(), storage = globalThis.localStorage) {
+  if (!name || !RECORD.test(path || "")) return;
+  keep(PAGES + (ws || "personal"), [{ path, name: String(name), at }, ...pagesOpened(ws, storage).filter((r) => r.path !== path)], storage);
+}
+
+// A record deleted (the API address it was deleted at ends in its id).
+export function forgetRecord(ws, url, storage = globalThis.localStorage) {
+  const id = String(url || "").split("?")[0].split("/").pop();
+  const rows = pagesOpened(ws, storage);
+  const left = rows.filter((r) => r.path.split("/").pop() !== id);
+  if (id && left.length < rows.length) keep(PAGES + (ws || "personal"), left, storage);
+}
+
+// Signed out: the next person at this device doesn't see what was opened.
+export function forgetPages(storage = globalThis.localStorage) {
+  try {
+    for (const k of Object.keys(storage || {})) if (k.startsWith(PAGES)) storage.removeItem(k);
+  } catch {
+    // Nothing to forget.
+  }
+}

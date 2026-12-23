@@ -13,6 +13,7 @@ import Chip from "../components/ui/Chip.jsx";
 import { SectionHeader, SectionList } from "../components/SectionPage.jsx";
 import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/LibRows.jsx";
 import { formatNumber } from "../format.js";
+import { notListedText } from "../fleetAssumptions.js";
 import { modelFromSearch, plainName } from "../modelNext.js";
 import ClassForecastList from "../components/ClassForecastList.jsx";
 import { useRoles } from "../RolesProvider.jsx";
@@ -23,7 +24,8 @@ import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, TextInput } from "../components/ui/Controls.jsx";
 import Field from "../components/ui/Field.jsx";
 import Callout from "../components/ui/Callout.jsx";
-import ProPrompt from "../components/ui/ProPrompt.jsx";
+import { capReason } from "../plan.js";
+import { NewCapNotice, StorageCapNotice, usePlaces } from "../components/StorageCap.jsx";
 
 // A forecast's row figure: "≈ 40.3 in 12 months" as last worked out (the list works nothing out:
 // opening a forecast does), or why there isn't one.
@@ -47,6 +49,10 @@ function expectedCell(f) {
     </>
   );
 }
+
+// To typing in a life (NewModelPage's parameters), which comes back to the new forecast with it chosen.
+const paramsPath = (name, more = {}) =>
+  `/models/new?${new URLSearchParams({ mode: "params", then: "forecast", ...(name.trim() ? { fleet: name.trim() } : {}), ...more })}`;
 
 const HELP = { walkthrough: "fleet", guide: "forecast-fleet-failures-and-spares" };
 
@@ -107,7 +113,6 @@ export default function FleetForecasts() {
   const { has } = useRoles();
   const [fleets, setFleets] = useState(null);
   const [error, setError] = useState(null);
-  const [capHit, setCapHit] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [name, setName] = useState("");
   const [modelId, setModelId] = useState("");
@@ -117,6 +122,7 @@ export default function FleetForecasts() {
   const [modelKind, setModelKind] = useState("life");
   const [recurrentModels, setRecurrentModels] = useState([]);
   const [hiddenCovariate, setHiddenCovariate] = useState(0);
+  const [notListed, setNotListed] = useState(""); // the saved models a forecast can't use, and why
   // Forecasts ticked to compare (ids, in the order ticked), and whether the pane is open.
   const [ticked, setTicked] = useState([]);
   const [comparing, setComparing] = useState(false);
@@ -132,6 +138,7 @@ export default function FleetForecasts() {
       .catch(setLoadError);
   }, []);
   useEffect(() => refresh(), [refresh]);
+  const { hit: full, last } = usePlaces("fleets", fleets); // the Free plan's place for one
 
   // ``preset`` (a model's "Forecast a fleet", #294): that model chosen and
   // the forecast named after it.
@@ -152,7 +159,7 @@ export default function FleetForecasts() {
     ]);
     const plain = life.filter((m) => m.kind === "distribution" && m.distribution);
     const regression = life.filter((m) => m.kind === "regression");
-    const asOpt = (m, value, hint) => ({ value, label: m.name, hint });
+    const asOpt = (m, value, hint) => ({ value, label: m.name, hint, savedAt: m.created_at });
     setModels([
       ...(plain.length ? [{ heading: "Life distributions" }] : []),
       ...plain.map((m) => asOpt(m, m.id, m.distribution)),
@@ -161,6 +168,7 @@ export default function FleetForecasts() {
       ...(alt.length ? [{ heading: "ALT models — each item at its own stress" }] : []),
       ...alt.map((m) => asOpt(m, `alt:${m.id}`, [m.distribution, m.life_model].filter(Boolean).join(" · "))),
     ]);
+    setNotListed(notListedText(life));
     // Covariate (proportional intensity) models can't drive a forecast yet: the
     // items carry no covariate values. They're left out, and the dialog says why.
     setRecurrentModels(rec.filter((m) => m.family !== "regression").map((m) => asOpt(m, m.id, m.model)));
@@ -172,31 +180,27 @@ export default function FleetForecasts() {
     }
   };
 
-  // Opened as /forecasts?new=1&model=<id>: the new-forecast dialog, with the
-  // model chosen. The query is dropped so a reload doesn't reopen it.
+  // Opened as /forecasts?new=1: the new-forecast dialog, with &model=<id> chosen
+  // and &name= filled in when the link carries them. The query is dropped so a reload doesn't reopen it.
   const { search } = useLocation();
   useEffect(() => {
-    const wanted = modelFromSearch(search);
-    if (!wanted || new URLSearchParams(search).get("new") !== "1") return;
+    const query = new URLSearchParams(search);
+    if (query.get("new") !== "1") return;
+    const named = query.get("name");
     navigate("/forecasts", { replace: true });
-    openCreate(wanted);
+    if (named) setName(named);
+    openCreate(modelFromSearch(search));
     // openCreate is this render's; it runs once per link.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
-  // FormModal sends it once, says "Creating…" and shows a refusal; the free plan's cap closes
-  // the dialog and says so on the page.
+  // FormModal sends it once, says "Creating…" and shows a refusal, the free plan's limit too, over
+  // the form as it was filled in.
   const onCreate = async () => {
-    try {
-      const alt = modelKind !== "recurrent" && modelId.startsWith("alt:");
-      const fleet = await createFleet(
-        name.trim(), alt ? modelId.slice(4) : modelId, modelKind === "recurrent" ? "recurrent" : alt ? "alt" : "life");
-      navigate(`/forecasts/${fleet.id}`);
-    } catch (err) {
-      if (err.code !== "cap") throw err;
-      setModalOpen(false);
-      setCapHit(true);
-    }
+    const alt = modelKind !== "recurrent" && modelId.startsWith("alt:");
+    const fleet = await createFleet(
+      name.trim(), alt ? modelId.slice(4) : modelId, modelKind === "recurrent" ? "recurrent" : alt ? "alt" : "life");
+    navigate(`/forecasts/${fleet.id}`);
   };
 
   const confirm = useConfirm();
@@ -238,9 +242,7 @@ export default function FleetForecasts() {
       />
 
       {error && <Callout tone="danger">{error}</Callout>}
-      {capHit && (
-        <ProPrompt role={null}>You've reached the free-plan limit of 1 failure forecast. Pro has unlimited fleets.</ProPrompt>
-      )}
+      <StorageCapNotice kind="fleets" one="fleet forecast" many="fleet forecasts" refreshKey={fleets} />
 
       {/* The fleets are the page's list, on the page (ListPage.md); with Maintenance the position
           classes follow as a second list, a Section of their own. */}
@@ -266,8 +268,8 @@ export default function FleetForecasts() {
           noun={["forecast", "forecasts"]}
           help={HELP}
           empty={{
-            title: "No failure forecasts yet",
-            body: "Create one from a saved non-repairable model and list the items you have in service.",
+            title: "No fleet forecasts yet",
+            body: "Create one from a saved model, for items replaced or repaired when they fail, and list the items you have in service.",
             action: newForecast,
           }}
           head={[
@@ -302,15 +304,17 @@ export default function FleetForecasts() {
 
       {modalOpen && (
         <FormModal
-          title="New failure forecast"
+          title="New fleet forecast"
           onClose={closeCreate}
           submitLabel="Create forecast"
           pendingLabel="Creating…"
-          canSubmit={!!name.trim() && !!modelId}
-          missing={!name.trim() ? "Name the forecast to create it." : !modelId ? "Choose the model to forecast with." : ""}
+          canSubmit={!full && !!name.trim() && !!modelId}
+          missing={full ? capReason("fleets", full) : !name.trim() ? "Name the forecast to create it." : !modelId ? "Choose the model to forecast with." : ""}
+          note={last}
           submitOnEnter
           onSubmit={onCreate}
         >
+          <NewCapNotice kind="fleets" hit={full} />
           <Field label="Name">
             <TextInput
               autoFocus
@@ -338,10 +342,17 @@ export default function FleetForecasts() {
               options={modelKind === "recurrent" ? recurrentModels : models}
             />
           </Field>
+          {modelKind !== "recurrent" && (
+            <p className="text-muted sm m-0">
+              Know the life already?{" "}
+              <Link to={paramsPath(name)}>Enter its shape and scale</Link>, or{" "}
+              <Link to={paramsPath(name, { life: "rate" })}>a failure rate</Link>, then come back here with it chosen.
+            </p>
+          )}
           <p className="text-muted m-0">
             {modelKind === "recurrent"
               ? `The forecast counts each item's repeat failures from its age (time since new) under this model — fit one under Modelling › Models › Repairable first if you don't have one yet.${hiddenCovariate ? ` ${hiddenCovariate} covariate model${hiddenCovariate === 1 ? " isn't" : "s aren't"} listed: a forecast can't use one yet, as items carry no covariate values.` : ""} Name items as the model's systems to use each one's own history.`
-              : "The forecast evaluates this model at each item's age (and, for a regression or ALT model, at each item's own conditions) — fit one under Models first if you don't have one yet."}
+              : `The forecast evaluates this model at each item's age (and, for a regression or ALT model, at each item's own conditions) — fit one under Models first if you don't have one yet.${notListed ? ` ${notListed}` : ""}`}
           </p>
         </FormModal>
       )}

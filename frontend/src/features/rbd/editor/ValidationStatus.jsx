@@ -2,11 +2,12 @@
 import { useCallback, useRef, useState } from "react";
 import useMenuDismiss from "../../../components/useMenuDismiss.js";
 import ValidationPanel, { emptyStatus } from "../../../components/RbdValidation.jsx";
+import { modelsToAdd } from "../../../rbdReadiness.js";
 import { Caret } from "./icons.jsx";
 import { useKeepOnScreen } from "./ToolbarMenu.jsx";
 
 // Validation runs by itself a moment after each change (#314): the toolbar shows its answer as
-// a chip, "✓ Valid", "! 1 warning" or "✕ 2 problems", toned by the worst item, that opens the
+// a chip, "✓ Valid", "+ 1 model to add", "! 1 warning" or "✕ 2 problems", toned by the worst item, that opens the
 // full check. It never stops a save: a half-built diagram saves as it is and the chip says
 // what's left to do.
 export default function ValidationStatus({ validation, stale, validating, onValidate, onOpenBlock = null, onMakeRepeat = null,
@@ -29,9 +30,12 @@ export default function ValidationStatus({ validation, stale, validating, onVali
   const errors = validation.errors?.length || 0;
   const warnings = validation.warnings?.length || 0;
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  const toAdd = modelsToAdd(validation);
   // [tone, icon, words, the count that stays beside the icon on a phone, the accessible name]
   const [tone, icon, text, count, name] = validation.empty
     ? ["todo", emptyStatus(validation).icon, emptyStatus(validation).text, null, emptyStatus(validation).text]
+    : toAdd
+    ? ["todo", "+", `${plural(toAdd, "model")} to add`, toAdd, `${plural(toAdd, "model")} to add`]
     : !validation.valid
     ? ["bad", "✕", errors ? plural(errors, "problem") : "Not valid", errors || null, errors ? plural(errors, "problem") : "Diagram not valid"]
     : warnings

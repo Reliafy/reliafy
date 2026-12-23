@@ -61,6 +61,14 @@ def test_search_finds_positions_by_tag_and_name_with_their_site(m):
     assert m.asset_search("  ") == {"q": "", "positions": [], "items": [], "positions_total": 0, "items_total": 0}
 
 
+def test_search_finds_a_tag_or_serial_however_it_is_typed(m):
+    ids = _plant(m)
+    for q in ("p101", "P 101", "P-101", "pump p101"):
+        assert [p["id"] for p in m.asset_search(q)["positions"]] == [ids["p1"]], q
+    assert [i["serial"] for i in m.asset_search("sn42")["items"]] == ["SN-42"]
+    assert m.asset_search("p103")["positions"] == []
+
+
 def test_search_finds_items_by_serial_with_where_they_are(m):
     _plant(m)
     item = m.asset_search("sn-42")["items"]

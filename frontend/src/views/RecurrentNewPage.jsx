@@ -35,10 +35,18 @@ import {
   uploadDataset,
   SPREADSHEET_ACCEPT,
 } from "../api.js";
-import { ErrorNotice } from "../components/StorageCap.jsx";
+import { ErrorNotice, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import Button from "../components/ui/Button.jsx";
+import { capReason } from "../plan.js";
 import Chip from "../components/ui/Chip.jsx";
 import { guessCostColumns, systemIds, toggleSystem } from "../recurrentSystems.js";
 import { formatDecimals } from "../format.js";
+import { formatDate } from "../dates.js";
+import { countStart, dayOfTime, timeOfDay } from "../recordDates.js";
+import { DateInput } from "../components/ui/DateTimeInput.jsx";
+import { useConfirm } from "../components/ConfirmProvider.jsx";
+import { useLeaveGuard } from "../useLeaveGuard.js";
+import { FIT_LEAVE_CONFIRM, fitLeaveDirty } from "../fitLeave.js";
 import Loading from "../components/ui/Loading.jsx";
 import Callout, { InlineError } from "../components/ui/Callout.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
@@ -117,7 +125,7 @@ export default function RecurrentNewPage() {
   // Observation gaps: window columns (ws, we) or windows typed in (#65).
   const [gaps, setGaps] = useState({ ws: "", we: "" });
   const [windows, setWindows] = useState("");
-  // When the test ended (one number for every system with no end of record
+  // When the record ended (one number for every system with no end of record
   // of its own); blank: each system ends at its last failure.
   const [recordEnd, setRecordEnd] = useState("");
   // Which systems: every one (the fleet), or only some, fitted by themselves.
@@ -141,6 +149,7 @@ export default function RecurrentNewPage() {
   const [result, setResult] = useState(null); // { dataset_id, results }
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
+  const room = usePlaces("models"); // the Free plan's places
 
   useEffect(() => {
     getRecurrentOptions().then((o) => {
@@ -167,6 +176,16 @@ export default function RecurrentNewPage() {
     () => recurrentMappingFromReading(reading, rd.facts, rd.nRows),
     [reading, rd.facts, rd.nRows],
   );
+  // "Fit another model" reads the columns as the model it starts from did, so the two compare: for this fit
+  // only, where the dataset's own reading is another.
+  const [asFitted, setAsFitted] = useState(null);
+  useEffect(() => {
+    if (!asFitted || !rd.reading || rd.cols == null) return;
+    setAsFitted(null);
+    const as = readingWithRecurrentMapping(rd.reading, savedRecurrentMapping(asFitted, rd.cols.columns), rd.facts, rd.nRows);
+    const read = (r) => JSON.stringify(recurrentMappingFromReading(r, rd.facts, rd.nRows));
+    if (read(as) !== read(rd.reading)) rd.useOnce(as);
+  }, [asFitted, rd]);
   const unit = derived?.unit || "";
 
   const modelEntry = modelOpts.find((m) => m.id === model);
@@ -253,8 +272,9 @@ export default function RecurrentNewPage() {
   // dataset, at the Model step.
   const [params] = useSearchParams();
   const startDataset = params.get("dataset");
-  // ?from=<model id>&system=<id>… (a repairable model's "Fit alone") starts
-  // on that model's data and settings, with only those systems chosen.
+  // ?from=<model id> (a saved model's "Fit another model") starts on that
+  // model's data and settings, its end of record included; &system=<id>…
+  // ("Fit alone") with only those systems chosen.
   const startFrom = params.get("from");
   const started = useRef(false);
   useEffect(() => {
@@ -278,10 +298,13 @@ export default function RecurrentNewPage() {
         setWindows(Object.entries(spec.windows).flatMap(([sid, spans]) => (spans || []).map(([a, b]) => `${sid}, ${a}, ${b}`)).join("\n"));
       }
       const m = spec.mapping || {};
+      setAsFitted({ mapping: m, unit: spec.unit });
       setCosts({ downtime: m.downtime || "", cost: m.cost || "" });
       setRecorded(m.panel ? "inspections" : "times");
-      setSomeOnly(true);
-      setSystems(wanted.length ? wanted : spec.systems || []);
+      // Without a system named ("Fit another model"), every system the model covers.
+      const chosenThen = wanted.length ? wanted : spec.systems || [];
+      setSomeOnly(chosenThen.length > 0);
+      setSystems(chosenThen);
     }).catch((err) => setError(err));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startDataset, startFrom]);
@@ -331,7 +354,7 @@ export default function RecurrentNewPage() {
   // x named like gaps and falling within a system: probably the times between
   // failures (SWR-J04). Asked, never changed silently: "Sum the gaps" saves a
   // new dataset with the gaps summed within each system, and fits from it.
-  const gapsLikely = !panel && !!detail && looksLikeGaps(map.x, map.i, detail.preview_columns, detail.preview);
+  const gapsLikely = !panel && !!detail && looksLikeGaps(map.x, map.i, detail.preview_columns, detail.preview, !!detail.same_items);
   const [summing, setSumming] = useState(false);
   const [sumError, setSumError] = useState(null);
   const sumGaps = async () => {
@@ -371,6 +394,8 @@ export default function RecurrentNewPage() {
   // offered only when none is mapped.
   const askEnd = !map.tr && !panel;
   const endTyped = askEnd ? recordEnd : "";
+  // The day the times count from, where the data's dates run beside them: the end as a date.
+  const countsFrom = askEnd && detail ? countStart(detail.preview_columns || detail.columns, detail.preview, map.x, unit) : null;
   const endIssue = recordEndIssue(endTyped);
   // The dataset's own end of record (its reading) is the fit's end of test when none is typed here.
   const datasetEnd = askEnd && reading?.record_end > 0 ? reading.record_end : null;
@@ -380,7 +405,7 @@ export default function RecurrentNewPage() {
   const fitBlock = !readingValid
     ? "First fix how the columns are read: Change the reading."
     : rd.editing ? "First save or cancel the change to the reading."
-    : endIssue ? "First fix when the test ended, or leave it empty."
+    : endIssue ? "First fix when the record ended, or leave it empty."
     : someOnly && !systems.length ? "Pick the systems to fit, or choose Every system."
     : modelBlock;
 
@@ -418,12 +443,19 @@ export default function RecurrentNewPage() {
         recordEnd: endTyped,
         systems: chosen,
       });
+      leave.current.kept = result;
       navigate(`/models/recurrent/${saved.id}${typeof view === "string" ? `?tab=${encodeURIComponent(view)}` : ""}`);
     } catch (err) {
       setError(err);
       setSaving(false);
     }
   };
+
+  // Leaving for another page with a fit not saved, or options chosen, asks first, as the life fit does.
+  const confirmLeave = useConfirm();
+  const leave = useRef({ kept: null });
+  leave.current = { ...leave.current, step: step + 1, result, fitOpts: options };
+  useLeaveGuard(() => fitLeaveDirty(leave.current), () => confirmLeave(FIT_LEAVE_CONFIRM));
 
   // Back from step 1 returns to the build-mode choice; from Result to Model.
   const goBack = () => {
@@ -474,7 +506,8 @@ export default function RecurrentNewPage() {
     nav = (
       <>
         <button className="secondary" onClick={goBack} disabled={saving}>Back</button>
-        <button onClick={onSave} disabled={!name.trim() || saving}>{saving ? "Saving…" : "Save model"}</button>
+        {room.last && <span className="text-muted sm">{room.last}</span>}
+        <Button onClick={onSave} disabled={!!room.hit || !name.trim() || saving} reason={capReason("models", room.hit) || null}>{saving ? "Saving…" : "Save model"}</Button>
       </>
     );
   }
@@ -486,21 +519,25 @@ export default function RecurrentNewPage() {
         title={mode === "data" ? "Fit to event data"
           : mode === "params" ? "From parameters"
           : "New repairable model"}
-        meta={mode === "data" ? "Pick a repairable fleet's event history, fit a growth model, then review and save."
-          : mode === "params" ? "Build a simple model from known parameters — for repair-vs-replace decisions."
+        meta={mode === "data" ? "Pick the failure log of one machine or a fleet, fit a growth model, then review and save."
+          : mode === "params" ? "A model with no data, for reliability-growth planning and repair-vs-replace decisions."
           : "How do you want to build the model?"}
       />
+      <NewCapNotice kind="models" can="make one and see its results here" />
 
       {mode === null && (
         <Card>
           <ChoiceTile label="How do you want to build the model?" columns={2} moveOnly value={null} onChange={setMode}
                       options={[
                         { value: "data", title: "Fit to event data",
-                          body: "Upload or pick a saved dataset of a repairable fleet's failure history — fit an MCF and a growth "
-                            + "model with confidence bounds, trend tests and a goodness-of-fit test." },
+                          body: "Get the MTBF of equipment that is repaired and runs again, and whether its failures are coming "
+                            + "faster or slower; or, from the defects found in software testing, how many are left and when "
+                            + "to release. Upload the log or pick a saved dataset: it fits an MCF and a growth "
+                            + "model, with confidence bounds, trend tests and a goodness-of-fit test. Or a design's growth "
+                            + "over success/fail trials: trials so far, and failures in each block." },
                         { value: "params", title: "From parameters",
-                          body: "No data — enter a growth model's parameters (α, β) directly. A simple model for "
-                            + "reliability-growth planning and repair-vs-replace decisions." },
+                          body: "No data. Enter a growth model's α and β, or a growth plan's starting MTBF and growth rate. "
+                            + "For reliability-growth planning and repair-vs-replace decisions." },
                       ]} />
         </Card>
       )}
@@ -556,17 +593,17 @@ export default function RecurrentNewPage() {
 
         {file && (
           <NewDatasetModal title="Save the file as a dataset" initialFile={file} initialName={fileStem(file.name)}
-                           withMeasurements={false} onCreated={onCreated} onClose={() => setFile(null)} />
+                           withMeasurements={false} repairable onCreated={onCreated} onClose={() => setFile(null)} />
         )}
 
         {step === 2 && detail && reading && (
           <div className="fit-step">
-            <ReadingSummary name={sourceName} reading={reading} source={rd.source}
+            <ReadingSummary name={sourceName} reading={reading} source={rd.source} kind="events"
                             use={family === "regression" ? [...USES, "z"] : USES}
                             note={codedStatusNote(derived?.status)}
                             onChange={rd.editing ? null : () => rd.setDraft(reading)}
                             onConfirm={() => rd.keep(reading)} confirming={rd.saving} readOnly={rd.readOnly} />
-            <ReadingChange name={sourceName} rd={rd} need={["i"]} />
+            <ReadingChange name={sourceName} rd={rd} need={["i"]} events />
             {!rd.editing && <ErrorNotice error={rd.error} />}
             {missing ? (
               <div className="xcn-below" role="status">
@@ -589,7 +626,7 @@ export default function RecurrentNewPage() {
               <Callout tone="warning" role={null} title={`Does x (“${map.x}”) hold the times between failures?`}
                        actions={<button type="button" className="secondary" onClick={sumGaps} disabled={summing}>
                          {summing ? "Summing…" : "Sum the gaps"}</button>}>
-                Its values aren&rsquo;t increasing within a system, and its name says gaps. A repairable fit reads x as
+                Its values go up and down within a system. A repairable fit reads x as
                 each failure&rsquo;s time, counted from the start. If the column holds gaps, Sum the gaps saves a new
                 dataset with them added up within each system, and fits from it; this dataset stays as it is.
                 {sumError && <ErrorNotice error={sumError} inline />}
@@ -599,17 +636,22 @@ export default function RecurrentNewPage() {
               <>
             {askEnd && (
               <div style={{ width: 360, maxWidth: "100%" }}>
-              <Field label="When did the test end?" optional error={endIssue} as="fieldset"
+              <Field label="When did the record end?" optional error={endIssue} as="fieldset"
                      help={datasetEnd
                        ? `The dataset's record ends at ${formatDecimals(datasetEnd, { max: 6 })}${unit ? ` ${String(unit).toLowerCase()}` : ""}; leave this empty to use that, or type another end for this fit.`
-                       : "The time the test or record stopped, for every system without an end of record of its own. Leave it empty if it stopped at the last failure."}>
-                <InputGroup label="When the test ended, and its unit">
+                       : "How far the record or test ran, for every system without an end of its own: for equipment still in service, its age today. Leave it empty if it stopped at the last failure."}>
+                <InputGroup label="When the record ended, and its unit">
                   <TextInput type="number" inputMode="decimal" min="0" step="any" value={recordEnd}
-                             onChange={(e) => setRecordEnd(e.target.value)} aria-label="When the test ended"
+                             onChange={(e) => setRecordEnd(e.target.value)} aria-label="When the record ended"
                              placeholder={datasetEnd ? String(datasetEnd) : "e.g. 1000"} />
                   {unit && <Addon>{String(unit).toLowerCase()}</Addon>}
                 </InputGroup>
               </Field>
+              {countsFrom != null && (
+                <Field label="Or the date it ended" optional help={`Counted from ${formatDate(dayOfTime(0, countsFrom))}, as the times in “${map.x}” are.`}>
+                  <DateInput value={dayOfTime(recordEnd, countsFrom)} onChange={(e) => setRecordEnd(timeOfDay(e.target.value, countsFrom))} />
+                </Field>
+              )}
               </div>
             )}
             <Field label="Which systems" as="fieldset"

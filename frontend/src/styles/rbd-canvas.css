@@ -302,7 +302,7 @@
 }
 
 .rbd-block-count {
-  margin-left: var(--space-1-5);
+  margin-right: var(--space-1);
   font-size: calc(var(--fs-13) * var(--node-scale));
   font-weight: 600;
   color: var(--text-secondary);
@@ -391,6 +391,8 @@
 }
 /* A row of a model's parameters (compact Fields): each about 150px, shrinking on a phone. */
 .param-fields > .field { flex: 0 1 150px; min-width: 0; }
+/* The mean, taken as quoted ("35 per million hours"): room for it and for the line that says so. */
+.param-fields > .field.param-mean { flex-basis: 320px; }
 
 /* Handles are quiet until a block is hovered or selected (then the accent:
    where to drag from). */
@@ -434,8 +436,9 @@
   background: var(--accent);
 }
 
+/* The lines say what works with what, so they're drawn at a control's 3:1, not a disabled grey. */
 .rbd-canvas .react-flow__edge-path {
-  stroke: var(--text-disabled);
+  stroke: var(--border-control);
   stroke-width: 2;
 }
 
@@ -657,7 +660,7 @@
 /* The hint says how to connect for the pointer in use: a mouse and
    keyboard, or a finger. */
 .rbd-hint-touch { display: none; }
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 720px) {
   .rbd-hint-mouse { display: none; }
   .rbd-hint-touch { display: inline; }
 }
@@ -667,13 +670,13 @@
   bottom: 14px;
   transform: translateX(-50%);
   z-index: calc(var(--z-sticky) + 3);
+  width: max-content; /* two lines rather than cut off */
   max-width: calc(100% - 120px);
-  overflow: hidden;
-  text-overflow: ellipsis;
   background: var(--bg-surface);
   border-radius: var(--radius-md);
   padding: var(--space-1) var(--space-3);
   pointer-events: none;
-  white-space: nowrap;
+  text-align: center;
 }
+.rbd-hint button { pointer-events: auto; } /* the hint itself lets the canvas have its clicks */
 

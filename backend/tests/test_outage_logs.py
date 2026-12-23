@@ -92,6 +92,20 @@ def test_series_and_parallel_history_matches_the_hand_calculation():
     assert h["series"]["t"][:3] == [0, 100, 110] and h["series"]["up"][:3] == [1, 0, 1]
 
 
+def test_an_outage_ending_at_the_last_record_is_not_still_down():
+    """The last record sets the window's end: a block back up at that moment has been repaired."""
+    csv = "asset,down,up\nPump A,100,110\nValve B,200,230\n"
+    log = ol.parse_log(csv, GRAPH, window_start=0)
+    assert log["window"]["end"] == 230
+    h = ol.system_history(GRAPH, {**log, "_id": "log"})
+    assert h["outages"][-1]["end"] == 230 and h["outages"][-1]["ongoing"] is False
+    assert h["kpis"]["ongoing"] is False and not any(b["ongoing"] for b in h["bars"])
+    # Back up only after the window closed, it was still down then.
+    log = ol.parse_log(csv, GRAPH, window_start=0, window_end=220)
+    h = ol.system_history(GRAPH, {**log, "_id": "log"})
+    assert h["outages"][-1]["ongoing"] is True and h["bars"][-1]["ongoing"] is True
+
+
 def test_planned_outages_are_counted_apart():
     text = "asset,start,end,planned\nPump A,100,110,yes\nValve B,200,230,no\n"
     _, h = _history(text)

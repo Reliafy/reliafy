@@ -15,9 +15,12 @@ import IconButton from "./ui/IconButton.jsx";
 import { CloseIcon } from "./icons.jsx";
 
 // Open the Help drawer at a specific guide from anywhere (contextual
-// "How do I…?" links on features). No shared store needed — a window event.
-export function openGuide(slug) {
-  window.dispatchEvent(new CustomEvent("reliafy:help", { detail: { guide: slug } }));
+// "How do I…?" links on features), at a section of it when ``anchor`` names one (an id="…" in its
+// text). No shared store needed — a window event. A page with no drawer (a shared link) has nobody
+// listening: the public guide opens in a tab instead of nothing happening.
+export function openGuide(slug, anchor = null) {
+  const e = new CustomEvent("reliafy:help", { detail: { guide: slug, anchor }, cancelable: true });
+  if (window.dispatchEvent(e)) window.open(publicUrl(`/guides/${slug}${anchor ? `#${anchor}` : ""}`), "_blank", "noopener");
 }
 
 // The same drawer, opened at a model-reference entry — used by the "?" beside
@@ -59,6 +62,7 @@ export default function HelpButton({ openSlug = null }) {
   const [open, setOpen] = useState(false);
   const [slug, setSlug] = useState(openSlug);
   const [refId, setRefId] = useState(null);
+  const [anchor, setAnchor] = useState(null); // the section of the guide asked for
   const [query, setQuery] = useState("");
   const guide = slug ? getGuide(slug) : null;
   const entry = refId ? getEntry(refId) : null;
@@ -70,6 +74,8 @@ export default function HelpButton({ openSlug = null }) {
       const d = e.detail;
       // Older callers passed a bare slug string; keep that working.
       const next = typeof d === "string" ? { guide: d } : d || {};
+      e.preventDefault(); // this page has a drawer (openGuide)
+      setAnchor(next.anchor || null);
       setSlug(next.guide || null);
       setRefId(next.reference || null);
       setQuery("");
@@ -84,6 +90,19 @@ export default function HelpButton({ openSlug = null }) {
   const drawer = useRef(null);
   useDialogFocus(drawer, open);
 
+  // At the section asked for, and again as the pictures above it load, until the reader moves.
+  useEffect(() => {
+    const root = drawer.current;
+    const target = open && slug && anchor ? root?.querySelector(`[id="${CSS.escape(anchor)}"]`) : null;
+    if (!target) return undefined;
+    const show = () => target.scrollIntoView({ block: "start" });
+    const stop = () => root.removeEventListener("load", show, true);
+    show();
+    root.addEventListener("load", show, true);
+    ["wheel", "touchstart", "keydown", "pointerdown"].forEach((t) => root.addEventListener(t, stop, { once: true, passive: true }));
+    return stop;
+  }, [open, slug, anchor]);
+
   // Escape closes the drawer, as it does a modal (#302).
   useEffect(() => {
     if (!open) return undefined;
@@ -94,7 +113,7 @@ export default function HelpButton({ openSlug = null }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  const back = () => { setSlug(null); setRefId(null); };
+  const back = () => { setSlug(null); setRefId(null); setAnchor(null); };
 
   return (
     <>
@@ -102,7 +121,7 @@ export default function HelpButton({ openSlug = null }) {
               onClick={() => {
                 // The guide for the page you're on ("← All guides" lists the rest); none: the list.
                 setSlug(openSlug || guideForPath(guides, pathname, search, pageGuide));
-                setRefId(null); setQuery(""); setOpen(true);
+                setRefId(null); setAnchor(null); setQuery(""); setOpen(true);
               }}>
         <QIcon />
       </button>

@@ -16,6 +16,7 @@ const RolesContext = createContext({
   dismissOffer: () => Promise.resolve(),
   has: {},
   waiting: 0,
+  accessLoaded: false,
   noteUse: () => {},
   live: liveEntries({}),
   menu: { main: liveEntries({}), more: [] },
@@ -56,7 +57,7 @@ export function RolesProvider({ children }) {
   const noteUse = useCallback((key) => setUses((u) => (u[key] ? u : { ...u, [key]: true })), []);
 
   const {
-    reliability_agent: agentEnabled, maintenance: maintenanceEnabled, menu_preview: previewOn, menu_roles: rolesOn,
+    reliability_agent: agentEnabled, maintenance: maintenanceEnabled, menu_preview: previewOn, menu_roles: rolesOn, loaded: configLoaded,
   } = useAppConfig();
   const workOrders = useWorkManagementOn();
   // Reliafy Maintenance is for its operators only: the same check its pages make.
@@ -65,6 +66,8 @@ export function RolesProvider({ children }) {
   // The asset tree and failure reports: every signed-in account (Derryn, 12 Dec 2026).
   const [treeAllowed, setTreeAllowed] = useState(false);
   const [graphAllowed, setGraphAllowed] = useState(false);
+  // The access answer is in (or there is none to wait for): what `has` says is settled.
+  const [accessAnswered, setAccessAnswered] = useState(false);
   useEffect(() => {
     if (!maintenanceEnabled) return undefined;
     let alive = true;
@@ -77,7 +80,8 @@ export function RolesProvider({ children }) {
         setExplorerCmms(!!a.allowed);
         setGraphAllowed(!!(a.allowed && a.graph));
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => alive && setAccessAnswered(true));
     return () => {
       alive = false;
     };
@@ -107,16 +111,25 @@ export function RolesProvider({ children }) {
     const inUse = rolesInUse(state, !!rolesOn);
     return {
       ...state, ...inUse, saveRoles, dismissOffer, has, noteUse, waiting: approvals.count,
+      accessLoaded: accessAnswered || (!!configLoaded && !maintenanceEnabled),
       live: liveEntries(has),
       menu: buildMenu({ roles: inUse.roles, has }),
     };
   }, [state, saveRoles, dismissOffer, noteUse, uses, maintenanceEnabled, maintenanceAllowed, treeAllowed, graphAllowed, agentEnabled,
-    previewOn, rolesOn, workOrders, approvals.on, approvals.count]);
+    accessAnswered, configLoaded, previewOn, rolesOn, workOrders, approvals.on, approvals.count]);
   return <RolesContext.Provider value={value}>{children}</RolesContext.Provider>;
 }
 
 export function useRoles() {
   return useContext(RolesContext);
+}
+
+// Does this account have all of Maintenance (tasks, work orders, parts, measurements, conditions,
+// photos, documents), or the asset tree and failure reports alone (backend/maintenance/access.py)?
+// The Assets, place, position and item pages show only what the server lets it do. False until the
+// answer comes, so an account without it never sees a button it can't use.
+export function useCmms() {
+  return !!useContext(RolesContext).has?.maintenance;
 }
 
 // The breadcrumbs for the page shown: its menu entry, and (`childTo`) the

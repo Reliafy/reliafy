@@ -241,7 +241,7 @@ test("a technician sees Home, Assets and Maintenance; the rest is under More", (
 
 test("a role keeps the menu's own order", () => {
   assert.deepEqual(ids(buildMenu({ roles: ["fleet"], has: ALL }).main),
-    ["home", "assets", "maintenance", "modelling", "libraries", "decisions", "reports"]);
+    ["home", "products", "assets", "maintenance", "modelling", "libraries", "decisions", "reports"]);
   assert.deepEqual(ids(buildMenu({ roles: ["planner", "analyst"], has: ALL }).main),
     ["home", "assets", "maintenance", "modelling", "libraries", "decisions", "reports", "agent"]);
   assert.deepEqual(ids(buildMenu({ roles: ["manager"], has: ALL }).main),

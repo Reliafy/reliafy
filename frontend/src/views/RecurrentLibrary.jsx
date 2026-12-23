@@ -20,7 +20,7 @@ export default function RecurrentLibrary({ models, hrefFor, onDelete, help, empt
       empty={empty}
       head={[
         <th key="m" style={{ width: "36%" }}>Model</th>,
-        <th key="g">Model</th>,
+        <th key="g">Type</th>,
         <th key="s" className="lib-opt" style={{ width: 90 }}>Systems</th>,
         <th key="f" className="lib-opt" style={{ width: 90 }}>Failures</th>,
         <th key="d" className="lib-opt">Saved</th>,

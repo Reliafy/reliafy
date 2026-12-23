@@ -214,6 +214,7 @@ def test_startup_work_runs_in_one_worker_at_a_time(tmp_path, monkeypatch):
 
     from backend import startup_once
 
+    monkeypatch.setattr("backend.config.MONGODB_URI", "mongodb://shared")  # one database for them all
     monkeypatch.setattr(startup_once, "_lock_path", lambda name: str(tmp_path / f"{name}.lock"))
     ran, inside, gate = [], threading.Event(), threading.Event()
 
@@ -239,3 +240,14 @@ def test_startup_work_runs_in_one_worker_at_a_time(tmp_path, monkeypatch):
     assert ran == [1, "skipped 2"]
     with startup_once.once("seed") as first:  # nobody holding it: this one does the work
         assert first is True
+
+
+def test_a_process_with_its_own_in_memory_database_seeds_it_whatever_another_does(tmp_path, monkeypatch):
+    """Two single-user installs started at the same moment: the second waited for the first and then came up
+    with no samples, though the first had only written them to its own memory."""
+    from backend import startup_once
+
+    monkeypatch.setattr("backend.config.MONGODB_URI", None)
+    monkeypatch.setattr(startup_once, "_lock_path", lambda name: str(tmp_path / f"{name}.lock"))
+    with startup_once.once("seed") as first, startup_once.once("seed") as second:
+        assert first is True and second is True

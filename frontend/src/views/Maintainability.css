@@ -1,8 +1,5 @@
 /* Maintainability prediction: the lines table, the results' bars. */
 
-/* A wide table scrolls on its own (as .maint-scroll in Maintenance.css, which these pages don't load). */
-.mp-lines.maint-scroll, .mp-result .maint-scroll { overflow-x: auto; position: relative; max-width: 100%; }
-
 .mp-settings {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -49,7 +46,7 @@
 .mp-section h3 { margin: 0 0 var(--space-1); font-size: var(--fs-16); line-height: var(--lh-16); }
 .mp-section .text-muted { margin: 0 0 var(--space-2); }
 
-.table .mp-barcol { width: 28%; min-width: 120px; }
+.mp-result .mp-barcol { width: 28%; min-width: 120px; }
 
 .mp-bar {
   display: block;
@@ -71,5 +68,7 @@
 
 @media (max-width: 720px) {
   .mp-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .table .mp-barcol { min-width: 80px; }
+  /* The share is in figures beside it: on a phone the numbers get the bars' room. */
+  .mp-result .mp-barcol { display: none; }
+  .mp-result .table th { white-space: normal; }
 }
