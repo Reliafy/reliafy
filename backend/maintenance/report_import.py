@@ -50,7 +50,7 @@ from backend.maintenance.core.terms import (
     ACTION_STATUSES, REPORT_CONSEQUENCES, REPORT_STATUSES, ROOT_CAUSE_CATEGORIES,
     VERIFICATION_RESULTS,
 )
-from backend.maintenance.importer import MAX_ROWS, _date, check_rows
+from backend.maintenance.importer import MAX_ROWS, check_rows
 from backend.maintenance.store import new_id
 
 SHEET = "failure_reports"
@@ -72,6 +72,20 @@ def _key(name) -> str:
 def _word(value) -> str:
     """A vocabulary word as typed ('No fault found', 'not-worked') in its stored form."""
     return _key(value)
+
+
+def _date(value: str) -> str | None:
+    """A day as this sheet has them: 2024-03-18 as its own export writes it, or day first.
+    ValueError when it isn't one."""
+    import pandas as pd
+
+    from backend.services.excel import serial_day
+
+    try:
+        # serial_day: an Excel date stored as its number.
+        return serial_day(value) or pd.to_datetime(value, dayfirst=not re.match(r"^\d{4}-", value)).date().isoformat()
+    except (TypeError, OverflowError) as err:
+        raise ValueError(str(err)) from None
 
 
 class _Row:
@@ -100,8 +114,8 @@ class _Row:
                 self.problem(column, "a date is needed (like 2024-03-18).")
             return None
         try:
-            day = _date(value, column.replace("_", " "), self.n)
-        except Invalid:
+            day = _date(value)
+        except ValueError:
             self.problem(column, f"'{value[:40]}' isn't a date (use 2024-03-18).")
             return None
         if day and day > today:
