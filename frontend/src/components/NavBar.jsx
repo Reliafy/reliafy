@@ -3,7 +3,7 @@ import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import Logo from "./Logo.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import Select from "./Select.jsx";
-import HelpButton from "./HelpButton.jsx";
+import HelpButton, { openGuide } from "./HelpButton.jsx";
 import GlobalSearch from "./GlobalSearch.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { askToLeave } from "../useLeaveGuard.js";
@@ -67,6 +67,12 @@ export function CreateTeamModal({ onClose, onCreated }) {
             Everyone you invite can view everything in the team workspace —
             editing needs their own Pro plan. Your personal workspace stays
             private.
+          </p>
+          <p className="text-muted m-0">
+            You&rsquo;ll be its owner. An owner can&rsquo;t leave a team or pass it on, and if your Pro plan
+            lapses the team is read-only for everyone. For a client&rsquo;s work, ask the client to create the
+            team and invite you.{" "}
+            <button type="button" className="link" onClick={() => openGuide("work-as-a-team", "work-that-will-belong-to-someone-else")}>Working for a client</button>
           </p>
         </>
       )}

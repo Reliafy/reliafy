@@ -243,7 +243,7 @@ test("build a library: data and a model added, used, shared and published", asyn
 
   // Use this model: a copy, which says where it came from.
   await entry.getByRole("button", { name: "Use this model" }).click();
-  await expect(entry.getByRole("status")).toContainText("Copied to your workspace");
+  await expect(entry.getByRole("status")).toContainText("Copied to your Personal workspace");
   await entry.getByRole("status").getByRole("link").first().click();
   await expect(page).toHaveURL(/\/models\/m\//);
   await expect(page.locator(".from-library")).toContainText(`Site gearboxes ${tag}`);

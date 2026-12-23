@@ -182,3 +182,18 @@ test("an entry says what it came from once", () => {
   assert.equal(entrySource({ type: "data", source: "Gate records 2025", data: {} }), "Gate records 2025");
   assert.equal(entrySource({ type: "data", source: "", data: {} }), null);
 });
+
+test("a team's page keeps the libraries of your other workspaces apart from what's shared with you", async () => {
+  const { splitShared } = await import("./libraries.js");
+  const here = { workspace: "b2", teams: [{ id: "a1", name: "Client A" }, { id: "b2", name: "Client B" }] };
+  const cards = [{ id: "x", made_in: "a1" }, { id: "y", made_in: null }];
+  assert.deepEqual(splitShared(cards, here), { elsewhere: [cards[0]], shared: [cards[1]] });
+  assert.deepEqual(splitShared([], here), { elsewhere: [], shared: [] });
+});
+
+test("a copied model says when it brings the failure times it was fitted to", async () => {
+  const { carriesTimes } = await import("./libraries.js");
+  assert.equal(carriesTimes({ type: "model", model: { basis_text: "Fitted to data (6 failed, 2 still running)" } }), true);
+  assert.equal(carriesTimes({ type: "model", model: { basis_text: "Typed in" } }), false);
+  assert.equal(carriesTimes({ type: "data", data: {} }), false);
+});

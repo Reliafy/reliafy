@@ -32,6 +32,7 @@ import { CountField, countError } from "./CountModal.jsx";
 import { rateLooksLikeMean } from "../rateCheck.js";
 import { singular } from "../paramLabels.js";
 import Reason from "./ui/Reason.jsx";
+import ViewOnlyNote, { TRY_BLOCK, useViewOnly } from "./ViewOnlyNote.jsx";
 
 // "Mean 13.6 h · median 12 h" under a model's inputs, so what the parameters
 // mean is visible as they're typed (#299): SurPyval's mean and median.
@@ -221,6 +222,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   };
 
   const u = unit ? ` ${unitAbbr(unit) || unit}` : "";
+  const viewOnly = useViewOnly();
   // Why Save block is greyed, beside it.
   const why = valid ? null : !countOk ? "Fix the count above."
     : !model ? (lifeMissing ? `Still to enter: ${lifeMissing}.` : "Enter a mean or parameters, or pick a saved model.")
@@ -271,8 +273,9 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   );
 
   return (
-    <FormModal title={together ? `Edit ${together} blocks together` : units ? `The ${units} units` : initial?.label || "Block"} onClose={close} className="rbd-block-dlg" submitLabel={together ? `Save ${together} blocks` : "Save block"} pendingLabel="Checking the rate…"
+    <FormModal title={together ? `Edit ${together} blocks together` : units ? `The ${units} units` : initial?.label || "Block"} onClose={close} className="rbd-block-dlg" submitLabel={viewOnly ? TRY_BLOCK : together ? `Save ${together} blocks` : "Save block"} pendingLabel="Checking the rate…"
                canSubmit={valid} missing={why} onSubmit={submit}>
+      <ViewOnlyNote reason={viewOnly} />
       {/* The guide, always at hand (the footer's note place says why Save is greyed). */}
       {repairable && (
         <p className="text-muted m-0">

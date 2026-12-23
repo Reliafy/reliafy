@@ -20,7 +20,7 @@ import { EntryList, LibraryAbout, LibraryCard, LibraryChips, useRobots } from ".
 import { PageTitle } from "../components/usePageTitle.js";
 import { LibrarySource } from "./LibraryPages.jsx";
 import {
-  LIBRARIES_PATH, VISIBILITY_WORDS, addWorkspaceId, countsText, groupLibraries, namedWorkspaces, libraryMatches, otherWorkspaceOf, libraryPath, sharingProblems,
+  LIBRARIES_PATH, VISIBILITY_WORDS, addWorkspaceId, countsText, groupLibraries, namedWorkspaces, libraryMatches, otherWorkspaceOf, libraryPath, sharingProblems, splitShared,
   visibilityBody,
 } from "../libraries.js";
 import "./LibraryPages.css";
@@ -28,6 +28,7 @@ import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import Section from "../components/ui/Section.jsx";
+import Fold from "../components/ui/Fold.jsx";
 import Button from "../components/ui/Button.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import Card, { CardHeader } from "../components/ui/Card.jsx";
@@ -42,7 +43,8 @@ const HELP = { guide: "build-and-share-a-library" };
 const CRUMBS = [{ label: "Libraries", to: LIBRARIES_PATH }];
 const SECTIONS = [
   { key: "yours", title: "Yours" },
-  { key: "shared", title: "From your other workspaces or shared with you" },
+  { key: "elsewhere", title: "From your other workspaces" },
+  { key: "shared", title: "Shared with you" },
   { key: "public", title: "Public" },
 ];
 
@@ -82,8 +84,11 @@ export default function LibrariesHome() {
     listLibraries().then((x) => live && setD(x), (e) => live && setError(e));
     return () => { live = false; };
   }, [attempt]);
-  const groups = useMemo(() => groupLibraries((d?.libraries || []).filter((l) => libraryMatches(l, q))), [d, q]);
-  const shownCount = groups.yours.length + groups.shared.length + groups.public.length;
+  const groups = useMemo(() => {
+    const g = groupLibraries((d?.libraries || []).filter((l) => libraryMatches(l, q)));
+    return { ...g, ...splitShared(g.shared, here) };
+  }, [d, q, here]);
+  const shownCount = groups.yours.length + groups.elsewhere.length + groups.shared.length + groups.public.length;
   // Making a library is Pro (public libraries are free to use): without it New library… carries the
   // Pro tag and opens the upgrade prompt.
   const locked = d?.signed_in === true && d?.can_make === false;
@@ -113,16 +118,28 @@ export default function LibrariesHome() {
               );
             }
             if (!cards.length) return null;
+            const list = (
+              <div className="lib-sources">
+                {cards.map((l) => <LibraryCard key={l.id} lib={l} to={l.url || libraryPath(l.id)} from={otherWorkspaceOf(l.made_in, here)} />)}
+              </div>
+            );
+            // On a team's page they're folded: one client's names don't stand on another's screen.
+            if (key === "elsewhere" && here.activeTeam) {
+              return (
+                <Fold key={key} id={`lib-${key}`} className="libs-section" title={title}
+                      summary={`${cards.length === 1 ? "1 library" : `${cards.length} libraries`}. Others in ${here.activeTeam.name} see one only if it's shared with them.`}>
+                  {list}
+                </Fold>
+              );
+            }
             return (
               <Section key={key} id={`lib-${key}`} className="libs-section" headingLevel={2} title={title}>
-                <div className="lib-sources">
-                  {cards.map((l) => <LibraryCard key={l.id} lib={l} to={l.url || libraryPath(l.id)} from={otherWorkspaceOf(l.made_in, here)} />)}
-                </div>
+                {list}
               </Section>
             );
           })}
           <WorkspaceIdLine id={d.workspace_id}>Give it to a library’s owner to have it shared with you.</WorkspaceIdLine>
-          {q && !groups.yours.length && !groups.shared.length && !groups.public.length && (
+          {q && !shownCount && (
             <EmptyState inline>No library matches “{q}”.</EmptyState>
           )}
         </>

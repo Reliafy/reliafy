@@ -112,8 +112,9 @@ Your personal items don't move into a team, but you can copy them there:
   choose **Add to library…**. Switch to the team, open that
   [library](/guides/build-and-share-a-library) under **[Libraries](/libraries)**
   and choose **Use this data** or **Use this model** on it. Your own
-  libraries are listed for you in every team you're in. Your teammates see one
-  only if you share it.
+  libraries are listed for you in every team you're in, folded under **From your
+  other workspaces**. Your teammates see one only if you share it. A copied model
+  brings the failure times it was fitted to with it.
 - **A block diagram:** open the **⋯** menu in its toolbar and choose **Download as
   RePyability JSON**. Switch to the team and
   [import the file](/guides/import-a-diagram).
