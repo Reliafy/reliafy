@@ -9,7 +9,7 @@ import {
 } from "../forecastDetails.js";
 import { costRangeText, dayText, failuresText, hoursText, moneyText, sig } from "../positionForecast.js";
 import { saveText } from "../sparesPlan.js";
-import { ASSUMES_24H, inferredRateText } from "../forecastLines.js";
+import { ASSUMES_24H, byReason, inferredRateText, notCountedLines, positionsText } from "../forecastLines.js";
 import { tabPlace } from "../explorerTabs.js";
 import { ShowMe } from "./SectionPage.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
@@ -139,7 +139,10 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
   const error = state.key === key ? state.error : null;
   const cols = d ? columns(d) : [];
   const groups = d?.prompts ? promptGroups(d.prompts) : [];
-  const left = d ? [...(d.not_placed || []), ...(d.not_forecast || []).map((x) => ({ ...x, life: true }))] : [];
+  // What couldn't be placed: over three lives left out for one reason are one line.
+  const lives = byReason(d?.not_forecast, (x) => `${x.name}|${x.reason}`).map((all) => ({ ...all[0], all, life: true }));
+  const left = d ? [...(d.not_placed || []), ...lives] : [];
+  const leftCount = d ? (d.not_placed || []).length + (d.not_forecast || []).length : 0;
   const shownBasis = basis || d?.basis || "calendar";
   const what = subject.kind === "task" ? "this task" : subject.kind === "package" ? "this package" : `${name || "here"} and everything inside it`;
   const csvName = `forecast-${(subject.name || name || "here").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`;
@@ -197,8 +200,8 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
           )}
           {(d.states || []).length > 0 && (
             <ul className="fc-states" aria-label="What's missing">
-              {d.states.map((s, i) => (
-                <li key={i} className={`fc-state fc-${s.kind}`}><span className="fc-state-icon" aria-hidden="true">!</span>{s.text}</li>
+              {notCountedLines(d.states).map((s, i) => (
+                <li key={i} className="fc-state"><span className="fc-state-icon" aria-hidden="true">!</span>{s.text}</li>
               ))}
             </ul>
           )}
@@ -234,10 +237,10 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
           {d.totals?.probability != null && <p className="text-muted">Chance of at least one failure, {horizonText(d)}: {formatChance(d.totals.probability)}</p>}
           <WhenNext d={d} />
           {left.length > 0 && (
-            <ResultDetails summary={`Not placed (${left.length})`} open={left.length <= 4}>
+            <ResultDetails summary={`Not placed (${formatCount(leftCount)})`} open={left.length <= 4}>
               <ul className="td-rows fc-list">
                 {left.map((x) => (x.life ? (
-                  <li key={`m-${x.link_id}-${x.position.id}`}><strong>{x.position.name}</strong>: {x.name}<div className="text-muted sm">Failures not forecast: {x.reason}.</div></li>
+                  <li key={`m-${x.link_id}-${x.position.id}`}><strong>{x.all.length > 1 ? positionsText(x.all) : x.position.name}</strong>: {x.name}<div className="text-muted sm">Failures not forecast: {x.reason}.</div></li>
                 ) : (
                   <li key={`t-${x.task.id}`}><strong>{x.task.name}</strong> <span className="text-muted sm">· {x.position.name}</span>
                     <div className="text-muted sm">{x.reason}{x.link ? <> · <Link to={x.link}>Set a duty</Link></> : null}</div></li>

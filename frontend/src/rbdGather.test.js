@@ -61,8 +61,10 @@ test("one block selected: the gate goes after it, as before; Input and Output ar
   assert.equal(gatherable(select(g.nodes, ["a"])), null);
   assert.equal(gatherable(select(g.nodes, ["input", "a"])), null);
   assert.equal(wireNewBlock({ ...g, nodes: select(g.nodes, ["a"]) }, vote(2)).how, "after");
-  // A component added with several selected isn't gathered.
-  assert.equal(wireNewBlock({ ...g, nodes: select(g.nodes, ["a", "b"]) }, block("n", 0)), null);
+  // A component added with several selected isn't gathered: it goes last in series, wired, as with none selected.
+  const last = wireNewBlock({ ...g, nodes: select(g.nodes, ["a", "b"]) }, block("n", 0));
+  assert.equal(last.how, "last");
+  assert.deepEqual(pairs(last.edges), ["a>b", "b>c", "c>n", "input>a", "n>output"]);
 });
 
 test("New block beside it is a different, empty block in parallel", () => {

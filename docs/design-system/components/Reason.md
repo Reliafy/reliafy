@@ -35,7 +35,7 @@ A form that opens with a required field empty (Add task's How often, What's done
 
 ## Wording
 
-The reason says what to do, in a few words: "Save this diagram first", "Tick two or more finished runs", "Type a time in Evaluate at t first". Not "Disabled" and not "Not available".
+The reason says what to do, in a few words: "Save this diagram first", "Tick two or more finished runs", "Type a Running time first". Not "Disabled" and not "Not available".
 
 ## Don't
 

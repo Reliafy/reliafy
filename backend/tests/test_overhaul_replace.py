@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from backend.fitting import FitError
-from backend.services.overhaul_replace import optimal_overhaul_replace
+from backend.services.overhaul_replace import headline, optimal_overhaul_replace
 from backend.tests.test_mcp import _ok
 from backend.tests.test_mcp_plans import FREE, PRO, _call, env  # noqa: F401
 
@@ -129,6 +129,43 @@ def test_downtime_is_costed():
     assert plain["best"]["interval"] != down["best"]["interval"]
 
 
+def test_a_unit_thats_never_overhauled_is_replaced_at_the_two_cost_optimum():
+    """Repairs and a replacement only. Power law alpha 1000, beta 2: g(T) = (100 (T/1000)^2 + 1000) / T is
+    lowest at T = 1000 sqrt(10) = 3162.3, where it's 0.63246; at 5,000 it's (2500 + 1000) / 5000 = 0.7."""
+    m = {"model_id": "crow_amsaa", "params": [1000.0, 2.0]}
+    out = optimal_overhaul_replace(m, cost_repair=100, cost_replace=1000, unit="hours", current_interval=5000)
+    assert out["replace_only"] is True and out["best"]["overhauls"] == 0
+    assert out["best"]["interval"] == pytest.approx(3162.28, abs=0.01)
+    assert out["best"]["cost_rate"] == pytest.approx(0.632456, abs=1e-6)
+    assert out["best"]["repairs_per_cycle"] == pytest.approx(10.0, rel=1e-6)
+    by = {c["id"]: c for c in out["comparisons"]}
+    assert set(by) == {"run_to_failure", "now"}
+    assert by["now"]["cost_rate"] == pytest.approx(0.7) and by["now"]["vs_best_pct"] == pytest.approx(10.68, abs=0.01)
+    # Replacing at the n-th failure is a little cheaper here: said, with nothing about overhauls. For a power
+    # law the n-th comes, on average, at alpha Gamma(n + 1/beta) / Gamma(n).
+    assert out["cheaper"] == "run_to_failure"
+    rtf = by["run_to_failure"]
+    n = rtf["failure_count"]
+    assert rtf["expected_time"] == pytest.approx(1000 * math.exp(math.lgamma(n + 0.5) - math.lgamma(n)), rel=1e-6)
+    assert rtf["cost_rate"] == pytest.approx((100 * (n - 1) + 1000) / rtf["expected_time"], rel=1e-6)
+    said = " ".join([out["sentence"], *out["warnings"], *out["assumptions"]])
+    assert "overhaul-and-replace" not in said and "not discounted" in said
+    assert out["costs"]["overhaul"] is None and len(out["by_overhauls"]) == 1
+    from backend.recurrent import optimal_overhaul
+    two = optimal_overhaul(m, 100, 1000, data_end=2000)
+    assert two["optimal"]["interval"] == pytest.approx(out["best"]["interval"], rel=1e-6)
+    # Renewed at 2,000, where the record ends: (400 + 1000) / 2000 = 0.7.
+    assert two["at_end"] == {"t": 2000.0, "cost_rate": pytest.approx(0.7), "above_pct": pytest.approx(10.68, abs=0.01)}
+
+
+def test_a_replacement_cheaper_than_a_repair_is_refused():
+    with pytest.raises(FitError, match="more than a repair"):
+        optimal_overhaul_replace(CROW, cost_repair=100, cost_replace=50)
+    # Half the overhaul's figures isn't a unit without overhauls.
+    with pytest.raises(FitError, match="takes off"):
+        optimal_overhaul_replace(CROW, cost_repair=1, cost_overhaul=5, cost_replace=20)
+
+
 @pytest.mark.parametrize("bad,match", [
     ({"cost_overhaul": 0.5}, "more than a repair"),
     ({"overhaul_restores": 0}, "takes off none"),
@@ -245,3 +282,58 @@ def test_a_constant_rate_unit_runs_to_failure_at_the_repair_rate():
     assert rtf["id"] == "run_to_failure" and "never replace" in rtf["label"]
     assert rtf["cost_rate"] == pytest.approx(1200 / 25000, rel=1e-9)
     assert "failure_count" not in rtf
+
+
+def test_the_saved_list_gives_the_interval_as_the_page_rounds_it():
+    # Crow-AMSAA 4,000 / 1.9, a repair at 5,000 and a replacement at 60,000: X* = 4,000 (12 / 0.9)^(1 / 1.9).
+    r = optimal_overhaul_replace({"model_id": "crow_amsaa", "params": [4000.0, 1.9]}, cost_repair=5000,
+                                 cost_replace=60000, unit="Hours")
+    assert r["best"]["interval"] == pytest.approx(4000 * (12 / 0.9) ** (1 / 1.9), rel=1e-4)
+    assert headline(r) == "Optimal replacement interval: 15,600 hours"
+
+
+def test_a_saved_replacement_keeps_the_fits_range_and_how_far_past_the_record_it_is(monkeypatch):
+    """One unit, five failures, its record ending at 24,000 h: the saved answer has the range and the
+    distance past the record that Plan ahead › Overhaul interval gives, and typed parameters have neither."""
+    from backend.auth import get_current_user
+    from backend.tests.test_recurrent import _client
+
+    test_db = mongomock.MongoClient()["reliafy_test"]
+    client, app = _client(monkeypatch, test_db)
+    app.dependency_overrides[get_current_user] = lambda: {"uid": "u1", "email": "a@x.com", "name": "A"}
+    try:
+        csv = "unit,hours\n" + "\n".join(f"T-4,{t}" for t in (6100, 11800, 16200, 19900, 22300))
+        fit = client.post("/api/recurrent/models", files={"file": ("t4.csv", csv.encode(), "text/csv")},
+                          data={"name": "Final drive", "i": "unit", "x": "hours", "record_end": "24000", "unit": "hours"})
+        assert fit.status_code == 200, fit.text
+        doc = fit.json()
+        params = [{"name": p["name"], "value": p["value"]} for p in doc["results"]["params"]]
+        costs = {"cost_repair": 25000, "cost_replace": 180000}
+        plan = client.post(f"/api/recurrent/models/{doc['id']}/overhaul",
+                           json={"cost_repair": 25000, "cost_overhaul": 180000}).json()
+        assert plan["interval_range"]["ci"][1] is None and plan["beyond_data"]["data_end"] == 24000
+        inputs = {**costs, "form": "crow_amsaa", "params": params, "unit": "hours", "model_id": doc["id"]}
+
+        def save(extra):
+            r = client.post("/api/strategy/analyses", json={"name": "Drive", "kind": "overhaul_replace",
+                                                            "inputs": {**inputs, **extra}})
+            assert r.status_code == 200, r.text
+            return r.json()["results"]
+
+        live = client.post("/api/strategy/overhaul-replace", json={**costs, "recurrent_model_id": doc["id"]}).json()
+        for out in (save({}), live):
+            assert out["best"]["interval"] == pytest.approx(plan["optimal"]["interval"], rel=1e-3)
+            assert out["interval_range"]["ci"][0] == pytest.approx(plan["interval_range"]["ci"][0], rel=1e-6)
+            assert out["interval_range"]["ci"][1] is None and "no upper end" in out["interval_range"]["reason"]
+            assert out["beyond_data"]["times"] == pytest.approx(plan["beyond_data"]["times"], rel=1e-3)
+        # Downtime is part of each cost, so of the range too: it follows the interval.
+        down = save({"downtime_replace": 100, "downtime_cost": 900})
+        assert down["interval_range"]["ci"][0] > plan["interval_range"]["ci"][0]
+        # Other parameters than the model's (it has been fitted again since): no range that isn't theirs.
+        assert "interval_range" not in save({"params": [params[0], {"name": "beta", "value": 2.5}]})
+        assert "interval_range" not in save({"model_id": None})
+        # Overhauled on the way: how far past the record its replacement is, no range for the plan's X.
+        both = save({"cost_overhaul": 60000, "overhaul_restores": 50})
+        assert "interval_range" not in both and both["beyond_data"]["times"] > 1
+    finally:
+        app.dependency_overrides.clear()

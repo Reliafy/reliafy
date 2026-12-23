@@ -172,6 +172,7 @@ reliafy push model.json                          # {distribution, params | data,
 reliafy upload bearings.xlsx --name Bearings
 reliafy upload --notation "120, 310, [400, 450], 1000+" --name Seals --unit hours   # a few lives typed in
 reliafy upload returns.csv --layout warranty --name Returns --unit months   # a warranty table (Nevada chart)
+reliafy upload failures.csv --x-col hours --i-col truck --tr-col record_end --unit hours   # several machines' failures, each with its own end of record
 reliafy upload replacements.csv --x-col fleet_hours --one-stream --record-end 216000   # one stream of events, observed to 216000
 reliafy import rbd plant.xml
 reliafy import rbd tree.xml --as-fault-tree   # Open-PSA or Galileo top events as fault trees (keeps NOT gates)

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  cancelNote, isOpenOrder, lateWorkText, createDetail, createLabel, createPlan, dueSearchText, inArea, daysLate, doneText, dueDays, dueHorizon, dueHorizonParams, dueWithinText, groupDue, lateText, linesText,
+  cancelNote, isOpenOrder, undatedRows, lateWorkText, createDetail, createLabel, createPlan, dueSearchText, inArea, daysLate, doneText, dueDays, dueHorizon, dueHorizonParams, dueWithinText, groupDue, lateText, linesText,
   orderCardMeta, orderKind, orderTab, ordersPath, ordersSummary, packageMatches, packageNextVisit, packagePath, pauseRangeText, packageStatusText, packageStatusTone, packageTasksOn, splitOpen,
 } from "./maintenanceOrders.js";
 
@@ -224,4 +224,17 @@ test("cancelling says what it leaves: answered lines, and parts taken from stock
   assert.match(cancelNote({ lines_answered: 1 }), /^1 line is already answered: cancelling records no work done on it\.$/);
   assert.match(cancelNote({ lines: [{ state: "done" }, { state: "problem" }, { state: "todo" }] }), /^2 lines are already answered/);
   assert.match(cancelNote({ parts: [{ stock: { returns: true } }, { stock: null }] }), /^Parts taken from stock stay out.*remove their line under/);
+});
+
+test("what Due soon can't list: each task, where it is and what it needs", () => {
+  const rows = [
+    { id: "t1", name: "Replace the diaphragm", why: "needs a hours counter on the position",
+      subject: { kind: "position", id: "p1", name: "CD-201", within: "Works › Chemical dosing" }, location: { id: "l1", path: [] } },
+    { id: "t2", name: "Grease it", why: "needs counter readings", subject: { kind: "item", id: "i1", name: "Motor" } },
+  ];
+  assert.deepEqual(undatedRows(rows), [
+    { id: "t1", name: "Replace the diaphragm", where: "Works › Chemical dosing › CD-201", why: "an hours counter on the position", position: "p1" },
+    { id: "t2", name: "Grease it", where: "Motor", why: "counter readings", position: null }]);
+  assert.deepEqual(undatedRows(rows, "l1").map((r) => r.id), ["t1"]); // one site picked
+  assert.deepEqual(undatedRows(undefined), []);
 });

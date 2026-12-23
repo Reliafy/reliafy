@@ -3,8 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  CAPPED_KINDS, FREE_CAPS, capPhrase, errorText, freeStorageLines, isCapRefusal, showProTags,
+  CAPPED_KINDS, FREE_CAPS, capPhrase, capReason, errorText, freeStorageLines, isCapRefusal, overCapText, whenProEnds, showProTags,
 } from "./plan.js";
+import { noSubsystemNote } from "./plan.js";
 
 test("Free users see Pro tags", () => {
   assert.equal(showProTags({ billing_enabled: true, plan: "free", admin: false }), true);
@@ -38,6 +39,17 @@ test("storage cap reached: only at or past the plan's cap", async () => {
   assert.equal(storageCapReached(free(5), "maintainability_predictions"), null);
 });
 
+test("the Free plan's last place is said before it's taken", async () => {
+  const { lastPlaceNote } = await import("./plan.js");
+  const free = (used, cap = 1) => ({ billing_enabled: true, plan: "free", admin: false, plan_caps: { rbds: cap }, usage: { rbds: used } });
+  assert.equal(lastPlaceNote(free(0), "rbds"), "The Free plan keeps 1 RBD: this one. Delete it or go Pro to save another.");
+  assert.equal(lastPlaceNote(free(2, 3), "rbds"), "The Free plan keeps 3 RBDs, and this is the last of them. Delete one or go Pro to save another.");
+  assert.equal(lastPlaceNote(free(1), "rbds"), null);
+  assert.equal(lastPlaceNote(free(1, 3), "rbds"), null);
+  assert.equal(lastPlaceNote({ ...free(0), plan_caps: null }, "rbds"), null);
+  assert.equal(lastPlaceNote(null, "rbds"), null);
+});
+
 // The public pricing copy reads FREE_CAPS, so it must match the server's
 // defaults (backend/config.py FREE_MAX_*) and cover every capped kind
 // (backend/services/billing.py CAPPED_KINDS), in the same order.
@@ -69,7 +81,7 @@ test("freeStorageLines names every capped kind once, in plain words", () => {
     "1 RBD, 1 fault tree and 1 outage log",
     "1 reliability prediction and 1 maintainability prediction",
     "Degradation tracking: 1 degradation model and 3 tracked items",
-    "1 fleet failure forecast and 1 RCM study",
+    "1 fleet forecast and 1 RCM study",
     "5 lines in the asset tree and 5 failure reports",
   ]);
   // Follows a changed limit (the live caps from GET /api/billing).
@@ -79,10 +91,41 @@ test("freeStorageLines names every capped kind once, in plain words", () => {
 test("isCapRefusal and errorText", () => {
   const cap = Object.assign(new Error("You've reached the free-plan limit of 1 saved RBD."), { code: "cap", status: 402 });
   assert.equal(isCapRefusal(cap), true);
+  // A member on Free saving in a team's workspace; not one whose team is held by the owner's plan.
+  assert.equal(isCapRefusal(Object.assign(new Error("x"), { code: "member_pro_required" })), true);
+  assert.equal(isCapRefusal(Object.assign(new Error("x"), { code: "team_frozen" })), false);
   assert.equal(isCapRefusal(Object.assign(new Error("x"), { code: "pro_required" })), false);
   assert.equal(isCapRefusal("You've reached the limit"), false);
   assert.equal(isCapRefusal(null), false);
   assert.equal(errorText(cap), cap.message);
   assert.equal(errorText("plain"), "plain");
   assert.equal(errorText(null), "");
+});
+
+test("the sub-system picker says when the plan keeps only the diagram being edited", () => {
+  const free = { billing_enabled: true, plan_caps: { rbds: 1 } };
+  assert.match(noSubsystemNote(free, 0), /^The Free plan keeps 1 RBD, this one, so only the samples/);
+  assert.equal(noSubsystemNote(free, 1), null);
+  assert.equal(noSubsystemNote({ billing_enabled: true, plan_caps: {} }, 0), null);
+  assert.equal(noSubsystemNote({ billing_enabled: false, plan_caps: { rbds: 1 } }, 0), null);
+});
+
+test("a save greyed at the limit says what the plan keeps and what's there", () => {
+  assert.equal(capReason("rbds", { used: 1, cap: 1 }), "The Free plan keeps 1 RBD, and you have 1");
+  assert.equal(capReason("models", { used: 4, cap: 3 }), "The Free plan keeps 3 models, and you have 4");
+  assert.equal(capReason("models", null), "");
+});
+
+test("over the limit after Pro: how many to delete, and that the rest stay", () => {
+  assert.equal(overCapText({ used: 3, cap: 3 }), "delete one you no longer need to save another");
+  assert.equal(overCapText({ used: 4, cap: 3 }),
+    "delete 2 you no longer need to save another. You have 4, and they all stay");
+});
+
+test("what stays when Pro ends: the live limits and days, and nothing where there are none", () => {
+  const lines = whenProEnds({ caps: { datasets: 3, models: 3, rbds: 1 }, run_days: { free: 7, pro: 90 } });
+  assert.match(lines[0], /^Everything you've saved stays\./);
+  assert.ok(lines.some((l) => l.includes("3 datasets, 3 models and 1 RBD")));
+  assert.ok(lines.some((l) => l.includes("kept for its 90 days")));
+  assert.ok(!whenProEnds({}).some((l) => l.includes("undefined")));
 });

@@ -129,6 +129,10 @@ def export_run(run_id: str, format: str = "csv", session=Depends(get_session),
         "Content-Disposition": f'attachment; filename="{_filename(view, ext)}"', "Cache-Control": "no-store"})
 
 
+RERUN_PRO = ("Nothing new was run. The diagram already keeps a full simulation of these inputs, and a free quick run "
+             "doesn't replace it. Running it in full again is part of Pro.")
+
+
 @router.post("/rbd-runs/{run_id}/rerun")
 def rerun(run_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
     """Run the same inputs again (the diagram as it was then, its window and
@@ -166,6 +170,9 @@ def rerun(run_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(ge
                                                       "status": payload["job"]["status"]})
     new = session.rbd_jobs.find_one({"uid": ctx.uid, "kind": rbd_runs.KIND, "created_at": {"$gte": started}},
                                     sort=[("created_at", -1)])
+    if new is None and not entitled:
+        # A free quick run never takes the place of the full one the diagram keeps.
+        return JSONResponse(status_code=402, content={"detail": RERUN_PRO, "code": "pro_required", "upgrade": True})
     if new is None:
         return JSONResponse(status_code=409, content={"detail": "Nothing new was run."})
     return JSONResponse(content={"run_id": new["_id"], "status": new.get("status")})

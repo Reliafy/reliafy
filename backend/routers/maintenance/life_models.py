@@ -104,11 +104,14 @@ def position_mission_measures(position_id: str, link_id: str | None = None, tree
                               m: Maintenance = Depends(maintenance)) -> JSONResponse:
     """The measures besides time (landings, starts) a new mission's phases would count, for the New
     mission form to ask for with its length: link_id and tree as the create call takes them.
-    {measures: [as written]}. Agents give the counts on the phases themselves (models.link's
-    mission phases, each phase's usage)."""
+    {measures: [as written], as_today}. ``as_today``: a design whose built items count their use, so the form
+    starts it as today. Agents give the counts on the phases themselves (models.link's mission phases, each
+    phase's usage)."""
+    from backend.maintenance import item_readings
     from backend.maintenance import position_models as pm
 
-    return _run(pm.mission_measures, m, session, ctx.read_owners, ctx.hidden, position_id, link_id, tree)
+    return _run(lambda: {**pm.mission_measures(m, session, ctx.read_owners, ctx.hidden, position_id, link_id, tree),
+                         "as_today": item_readings.counted(m, position_id)})
 
 
 @router.post("/positions/{position_id}/missions")

@@ -1,5 +1,8 @@
-import { openGuide } from "./HelpButton.jsx";
-import { formatNumber } from "../format.js";
+import { Meanings, MeaningsButton, useMeanings } from "./FigureMeanings.jsx";
+import { repairableMeanings } from "../figureMeanings.js";
+import { formatDecimals, formatNumber, formatWithUnit } from "../format.js";
+import { unitInText } from "./unitText.js";
+import { growthModels, shareOf } from "../otherGrowth.js";
 import { boundWords } from "../lifeResults.js";
 import { COLORWAY } from "../plotTheme.js";
 import { ciLevelOf, ciPct } from "../levels.js";
@@ -7,10 +10,14 @@ import Panel from "./Panel.jsx";
 import { boundText } from "./panel.js";
 import "./RecurrentAside.css";
 import Swatch from "./ui/Swatch.jsx";
-import {
-  endNumber,
-  ciText, clippedPct, dataText, faultsReading, familyOf, growthReading, pct, perUnit, ratioText, restoresRange,
-  scaledParam,
+import SegmentedControl from "./ui/SegmentedControl.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
+import ScrollCue from "./ui/ScrollCue.jsx";
+import { pText } from "../modelChecks.js";
+import { trialsRange, trialsReliability, trialsShare,
+  endNumber, constantRateCheck,
+  ciText, clippedPct, dataText, faultsReading, familyOf, growthReading, hasSpreadBand, lastStep, pct, ratioText, restoresRange,
+  rateWords, scaledParam,
 } from "../recurrentResults.js";
 
 const sig = (v, n = 3) => formatNumber(v, { sig: n });
@@ -29,11 +36,15 @@ const twoSided = (ci, r, n = 3) => (ciText(ci, n)
 // MTBF now (for imperfect repair, how much a repair restores and the systems
 // due soonest), the model in words, and a card with the model, its data and
 // links to its fit statistics (Diagnostics) and every parameter (Data).
-export default function RecurrentAside({ r, onStats = null, onData = null, onNext = null }) {
+//
+// ``share``: on a software growth model, the share of the faults the testing is asked for (GrowthModels' choice).
+export default function RecurrentAside({ r, onStats = null, onData = null, onNext = null, share = 0.95 }) {
   const fam = familyOf(r);
+  const meanings = useMeanings();
   const unit = String(r.unit || "").trim().toLowerCase();
   const aic = (r.gof || []).find((g) => g.id === "aic");
   const data = dataText(r);
+  const steady = constantRateCheck(r);
   const rest = r.restoration;
   const b = r.growth_basis;
   const shape = b && (r.params || []).find((p) => p.name === b.parameter);
@@ -53,7 +64,7 @@ export default function RecurrentAside({ r, onStats = null, onData = null, onNex
 
   return (
     <>
-      {r.faults?.finite && <FaultsCard r={r} unit={unit} />}
+      {r.faults?.finite && <FaultsCard r={r} unit={unit} share={share} />}
       {fam !== "renewal" && r.mtbf != null && <NowCard r={r} unit={unit} />}
       {fam === "renewal" && rest && <RepairCard rest={rest} level={ciPct(r)} />}
       {fam === "renewal" && r.next_failure?.units?.length > 0 && <NextCard nf={r.next_failure} unit={unit} onNext={onNext} />}
@@ -66,7 +77,7 @@ export default function RecurrentAside({ r, onStats = null, onData = null, onNex
       )}
 
       <Panel mode="inline" compact title="Model"
-             aside={<button type="button" className="link life-help" onClick={() => openGuide("recurrent-events")}>What does this mean?</button>}
+             aside={<MeaningsButton state={meanings} />}
              facts={[
                { key: "model", label: "Model", value: fam === "regression" && r.baseline ? `${r.baseline.name} baseline` : r.model?.name || "—" },
                shape && fam !== "renewal" && (() => {
@@ -74,11 +85,21 @@ export default function RecurrentAside({ r, onStats = null, onData = null, onNex
                  return { key: "shape", label: d.label, value: sig(d.value), bound: twoSided(d.ci, r) };
                })(),
                data && { key: "data", label: "Data", value: data },
+               r.faults && r.gof_test?.p_value != null && {
+                 key: "gof", label: "Fit test", value: pText(r.gof_test.p_value), bound: "Cramér-von Mises",
+                 title: "The chance of failures at least this far from the model's curve, if the model were right." },
+               onStats && steady && { key: "trend", label: "Trend test (Laplace)", value: steady, onClick: onStats,
+                            ariaLabel: `Trend test (Laplace): ${steady}. Null hypothesis: a constant failure rate. Open Diagnostics` },
                onStats && { key: "stats", label: "Fit statistics", value: aic ? `AIC ${formatNumber(aic.value, { sig: 5 })}` : "Checks",
                             onClick: onStats, ariaLabel: `Fit statistics: ${aic ? `AIC ${formatNumber(aic.value, { sig: 5 })}` : "checks"}. Open Diagnostics` },
                onData && { key: "params", label: "Every parameter", value: String((r.params || []).length + (r.coefficients || []).length),
                            onClick: onData, ariaLabel: "Every parameter. Open Data" },
-             ]} />
+             ]}>
+        {meanings.open && (
+          <Meanings state={meanings} guide="recurrent-events" anchor="reading-the-result"
+                    terms={repairableMeanings({ powerLaw: fam === "nhpp" && shape?.name === "beta", intervals: !r.from_params })} />
+        )}
+      </Panel>
     </>
   );
 }
@@ -88,6 +109,7 @@ export default function RecurrentAside({ r, onStats = null, onData = null, onNex
 function NowCard({ r, unit }) {
   const at = r.end_of_observation ?? r.horizon;
   const dm = r.demonstrated_mtbf;
+  const rate = Number.isFinite(r.rocof) ? rateWords(r.rocof, unit, 3) : null;
   const level = Math.round((dm?.confidence || 0.9) * 100);
   const fmtT = (v) => `${formatNumber(v)}${unit ? ` ${unit}` : ""}`;
   const mtbfTitle = [
@@ -95,11 +117,14 @@ function NowCard({ r, unit }) {
     dm?.lower != null ? boundWords(level, "lower", dm.lower, null, fmtT) : null,
     ciText(r.mtbf_ci) ? `${ciPct(r)} interval ${ciText(r.mtbf_ci)}` : null,
   ].filter(Boolean).join(". ");
+  const trial = trialsReliability(unit, r.rocof, 1, r.rocof_ci);
   const sub = at != null
     ? `at ${endNumber(at)}${unit ? ` ${unit}` : ""}${r.rates_at ? ", at the fleet's average covariates" : ""}` : null;
   return (
     <Panel mode="inline" compact className="life-card" title={r.from_params ? "At the horizon" : "Now"} sub={sub}
            facts={[
+             ...(trial ? [{ key: "trial", label: "Reliability, each trial", value: trialsShare(trial),
+                            bound: trial.ci ? `${trialsRange(trial)} · ${ciPct(r)} two-sided` : null }] : []),
              ...(r.rates_by_group || []).filter((g) => g.mtbf != null).map((g) => ({
                key: `g-${g.label}`, label: `MTBF, ${g.label}`, value: sig(g.mtbf),
                bound: g.mtbf_lower != null ? boundText({ lo: sig(g.mtbf_lower), level: 0.9, side: "lower" }) : null,
@@ -109,19 +134,59 @@ function NowCard({ r, unit }) {
                bound: dm?.lower != null ? boundText({ lo: sig(dm.lower), level, side: "lower" }) : twoSided(r.mtbf_ci, r),
              },
              {
-               key: "rate", label: "Failure rate", value: `${sig(r.rocof)}${unit ? ` per ${perUnit(unit)}` : ""}`,
-               bound: twoSided(r.rocof_ci, r),
+               // Per 1,000 (or more) where it's small, as the Calculator shows it: never 3.4e-5.
+               key: "rate", label: "Failure rate", value: rate ? `${rate.value}${rate.per ? ` ${rate.per}` : ""}` : sig(r.rocof),
+               bound: twoSided(rate ? r.rocof_ci?.map((c) => (c == null ? c : c * rate.k)) : r.rocof_ci, r),
              },
            ]} />
+  );
+}
+
+// The growth models fitted to the same data, side by side under the chart: two of them an AIC point apart can
+// leave very different numbers of faults. The share of the faults to find is chosen here, for the chart and the
+// Faults card too.
+export function GrowthModels({ r, share = 0.95, onShare = null }) {
+  const shares = r.faults?.shares || [];
+  const rows = growthModels(r, share);
+  if (!rows.length) return null;
+  const u = r.unit ? ` (${unitInText(String(r.unit).toLowerCase())})` : "";
+  return (
+    <Panel mode="inline" compact className="mf-flex-none" title="Growth models on this data"
+           aside={onShare && shares.length > 1 && (
+             <SegmentedControl size="sm" label="Share of the faults to find" value={share} onChange={onShare}
+                               options={shares.map((s) => ({ value: s.share, label: `${pct(s.share)} found` }))} />
+           )}>
+      <ScrollCue>
+        <table className="table table-numbers table-compact">
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>AIC <ColumnTip about="AIC">How well each fits, for its number of parameters: lower fits better. Models under 2 apart fit about equally well, so the data can’t choose between them.</ColumnTip></th>
+              <th>Faults left</th><th>{pct(share)} found by{u}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((m) => (
+              <tr key={m.id} className={m.own ? "is-selected" : undefined}>
+                <td>{m.name}{m.own && <span className="text-muted xs"> · this model</span>}</td>
+                <td>{m.aic == null ? "—" : formatDecimals(m.aic, { min: 1, max: 1 })}</td>
+                <td>{m.reason ? <span className="text-muted xs">{m.reason}</span> : m.left == null ? "no total" : sig(m.left)}</td>
+                <td>{m.foundBy == null ? "—" : sig(m.foundBy)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ScrollCue>
+    </Panel>
   );
 }
 
 // A software growth model's faults: how many are left and expected in all
 // (each with its 90% two-sided interval), how many were found, and the
 // testing that would find 95% of them.
-function FaultsCard({ r, unit }) {
+function FaultsCard({ r, unit, share: asked }) {
   const f = r.faults;
-  const to = f.to_share || {};
+  const to = shareOf(f, asked) || {};
   const each = f.per_system ? ", per system" : "";
   const share = pct(to.share ?? f.share);
   return (
@@ -137,10 +202,18 @@ function FaultsCard({ r, unit }) {
              to.at != null && {
                key: "to", label: `${share} found by${unit ? ` (${unit})` : ""}`, value: sig(to.at),
                bound: twoSided(to.ci, r) || (to.reached ? "inside the test" : null),
-               title: to.reached ? `${share} of all faults were expected to be found within the test.`
-                 : `${formatNumber(to.more, { sig: 3 })}${unit ? ` ${unit}` : ""} more testing than so far.`,
+               title: to.reached ? `${share} of all faults were expected to be found within the test.` : "Testing time from the start.",
              },
-           ]} />
+             to.at != null && to.more != null && {
+               key: "more", label: `More testing for ${share}${unit ? ` (${unit})` : ""}`, value: sig(to.more),
+               bound: twoSided(to.more_ci, r),
+             },
+           ]}>
+      {f.total_ci && f.remaining_ci && (
+        <p className="text-muted xs mf-pad">Each range is worked out on its own: left and found don’t add up to the range in all.
+          With little of the levelling off seen yet, their upper ends are too low.</p>
+      )}
+    </Panel>
   );
 }
 
@@ -200,6 +273,12 @@ function NextCard({ nf, unit, onNext }) {
   );
 }
 
+// "last at 2,870 hours": when a cause was last seen, on its system's clock (the last step of its MCF).
+function lastSeen(cause, unit) {
+  const at = lastStep(cause.mcf);
+  return at == null ? null : `last at ${formatWithUnit(at, unitInText(unit || ""), { sig: 4 })}`;
+}
+
 // The By cause view's panel: each cause (choose one to see its band), its
 // failures and growth shape, and the chosen cause's reading.
 export function CausesSide({ r, chosen, onChoose }) {
@@ -215,16 +294,16 @@ export function CausesSide({ r, chosen, onChoose }) {
     <>
       {/* Choosing a cause picks its band, so its rows are toggle buttons (not the Panel's
           way-deeper rows), laid out as the Panel's ruled rows. */}
-      <Panel mode="inline" compact title="Causes" sub="failures · shape β">
+      <Panel mode="inline" compact title="Causes" sub="failures · shape β · last seen">
         <div className="rec-causes" role="group" aria-label="Choose a cause">
           {causes.map((c, k) => (
             <button type="button" key={c.label}
                     className={"plain rec-cause-row" + (c === current ? " on" : "")}
                     aria-pressed={c === current} onClick={() => onChoose(c.label)}>
               <Swatch color={COLORWAY[k % COLORWAY.length]} className="rec-cause-k">{c.label}</Swatch>
-              <span className="rec-cause-v">
-                <span className="pnl-v">{c.failures} <span className="text-muted xs">({pct(c.share)})</span></span>
-                {c.fit && <span className="pnl-b text-muted xs">β {formatNumber(c.fit.beta, { sig: 3 })}</span>}
+              <span className="pnl-v">{c.failures} <span className="text-muted xs">({pct(c.share)})</span></span>
+              <span className="rec-cause-more text-muted xs">
+                {[c.fit && `β ${formatNumber(c.fit.beta, { sig: 3 })}`, lastSeen(c, r.unit)].filter(Boolean).join(" · ")}
               </span>
             </button>
           ))}
@@ -238,7 +317,7 @@ export function CausesSide({ r, chosen, onChoose }) {
       )}
       <p className="life-method text-muted xs">
         {bc.model || "Crow-AMSAA per cause"}{bc.aic != null ? ` · AIC ${formatNumber(bc.aic, { sig: 5 })} (not comparable with the all-failures AIC)` : ""}.
-        {bc.note ? ` ${bc.note}` : ""} Choose a cause to see its {ciPct(r)} band.
+        {bc.note ? ` ${bc.note}` : ""}{causes.some((c) => hasSpreadBand(r, c.mcf)) ? ` Choose a cause to see its ${ciPct(r)} band.` : ""}
       </p>
     </>
   );

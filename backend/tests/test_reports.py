@@ -14,6 +14,7 @@ matplotlib.use("Agg")
 import copy
 import io
 import json
+import math
 
 import mongomock
 import numpy as np
@@ -42,6 +43,7 @@ REPORT_ONLY = {
     "alt_models": "sample-alt-fluid",
     "fault_trees": None,
     "reliability_predictions": None,
+    "maintainability_predictions": None,
 }
 
 
@@ -183,6 +185,21 @@ def test_items_picker_lists_own_items_first_then_samples(client):
     assert mine["kind"] == "Non-repairable model" and mine["created_at"] and mine["updated_at"]
     rec = next(i for i in items if i["collection"] == "recurrent_models")
     assert rec["kind"] == "Repairable model"
+
+
+def test_a_condition_and_life_model_is_called_one(client):
+    """It's kept with the life models, and the picker and the report say which it is."""
+    client.act_as(A)
+    life = _fit_model(client)
+    doc = copy.deepcopy(client.db.models.find_one({"_id": life}))
+    client.db.models.insert_one({**doc, "_id": "alice-joint", "name": "Gearboxes", "kind": "joint"})
+    kinds = {i["artifact_id"]: i["kind"] for i in client.get("/api/reports/items").json()["items"]}
+    assert kinds["alice-joint"] == "Condition and life model" and kinds[life] == "Non-repairable model"
+    rep = _report(client, [{"collection": "models", "artifact_id": i} for i in ("alice-joint", life)]).json()
+    assert [(s["kind"], s["name"]) for s in rep["sections"]] == [
+        ("Condition and life model", "Gearboxes"), ("Non-repairable model", "Pump bearings")]
+    page = _view(client, _link(client, rep["id"])["token"]).json()["artifact"]
+    assert [s["kind"] for s in page["sections"]] == ["Condition and life model", "Non-repairable model"]
 
 
 # ---- access ---------------------------------------------------------------------
@@ -336,6 +353,9 @@ def test_report_only_kinds_render_in_a_report(client):
         "fault_trees": lambda: client.post("/api/fault-trees", json={"name": "Water supply", "tree": tree}),
         "reliability_predictions": lambda: client.post("/api/predictions", json={
             "name": "Box", "inputs": {"lines": lines, "environment": "GF"}}),
+        "maintainability_predictions": lambda: client.post("/api/maintainability/predictions", json={
+            "name": "Skid", "inputs": {"lines": [{"name": "Pump", "quantity": 2, "failure_rate": 135, "mttr": 4},
+                                                 {"name": "Coupling", "quantity": 2, "failure_rate": 15, "mttr": 1.5}]}}),
     }
     ids = {}
     for coll, sid in REPORT_ONLY.items():
@@ -348,7 +368,7 @@ def test_report_only_kinds_render_in_a_report(client):
     rep = _report(client, [{"collection": c, "artifact_id": i} for c, i in ids.items()])
     assert rep.status_code == 200, rep.text
     assert [s["kind"] for s in rep.json()["sections"]] == [
-        "Accelerated life model", "Fault tree", "Reliability prediction"]
+        "Accelerated life model", "Fault tree", "Reliability prediction", "Maintainability prediction"]
     page = _view(client, _link(client, rep.json()["id"])["token"]).json()["artifact"]
     by_coll = {s["collection"]: s for s in page["sections"]}
     for coll in REPORT_ONLY:
@@ -358,12 +378,45 @@ def test_report_only_kinds_render_in_a_report(client):
     assert tree["analysis_error"] is None and 0 < tree["analysis"]["top_event_probability"] < 1
     assert tree["analysis"]["cut_sets"]["count"] > 0 and "tree" not in tree
     assert by_coll["reliability_predictions"]["artifact"]["results"]
+    # (270 × 4 + 30 × 1.5) ÷ 300 hours.
+    assert by_coll["maintainability_predictions"]["artifact"]["results"]["mct"] == pytest.approx(3.75)
     assert "owner_id" not in set(_strings(page))
 
     # Still no link of their own.
     client.act_as(A)
     r = client.post("/api/public-links", json={"collection": "fault_trees", "artifact_id": ids["fault_trees"]})
     assert r.status_code == 400
+
+
+def test_a_section_shows_its_diagram_at_the_time_set_for_it(client):
+    """A pack led with the middle of the diagram's axis; the time asked for is set on the section,
+    and the diagram's own (what its share page reads at) isn't touched."""
+    client.act_as(A)
+    life = {"source": "params", "distribution": "Exponential", "distribution_id": "exponential",
+            "params": [{"name": "failure_rate", "value": 1 / 10_000}]}
+    here = {"position": {"x": 0, "y": 0}}
+    graph = {"unit": "Hours", "nodes": [{"id": "in", "type": "input", "data": {"label": "Input"}, **here},
+                                        {"id": "out", "type": "output", "data": {"label": "Output"}, **here},
+                                        {"id": "a", "type": "component", "data": {"label": "Seal", "model": life}, **here}],
+             "edges": [{"id": "e1", "source": "in", "target": "a"}, {"id": "e2", "source": "a", "target": "out"}]}
+    saved = client.post("/api/rbds", json={"name": "Skid", "graph": graph})
+    assert saved.status_code == 200, saved.text
+    rid = saved.json()["id"]
+    (pick,) = [i for i in client.get("/api/reports/items").json()["items"] if i["artifact_id"] == rid]
+    assert pick["reads_at"] == {"unit": "Hours", "t": None}
+    section = {"collection": "rbds", "artifact_id": rid, "at": 2000}
+    rep = _report(client, [section]).json()
+    assert rep["sections"][0]["at"] == 2000
+    (shown,) = client.get(f"/api/reports/{rep['id']}/view").json()["sections"]
+    assert shown["artifact"]["evaluated_at"] == 2000
+    assert shown["artifact"]["analysis"]["importance"]["reliability"] == pytest.approx(math.exp(-0.2))
+    assert client.get(f"/api/rbds/{rid}").json()["calc_time"] is None
+    # None set: the diagram's own.
+    plain = _report(client, [{**section, "at": ""}]).json()
+    assert "at" not in plain["sections"][0]
+    for bad in (0, -5, "soon", float("1e999")):
+        body = json.dumps({"title": "x", "sections": [{**section, "at": bad}]})
+        assert client.post("/api/reports", content=body, headers={"content-type": "application/json"}).status_code == 400, bad
 
 
 def test_a_repairable_diagram_in_a_report_shows_only_the_saved_result(client):
@@ -396,7 +449,7 @@ def test_a_repairable_diagram_in_a_report_shows_only_the_saved_result(client):
             assert a["t"] == b["t"] and a["t"][0] == 0 and a["t"][-1] > 1000
             compared += 1
     assert compared
-    assert without["artifact"]["analysis_note"] == "The owner hasn't run the availability simulation for this diagram yet."
+    assert without["artifact"]["analysis_note"] == "The owner hasn't calculated this diagram's availability yet."
 
 
 # ---- drafting the notes (#41) -----------------------------------------------------

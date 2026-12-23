@@ -484,6 +484,52 @@ def test_one_year_does_not_pay_for_a_second_pump():
     assert one["design"]["units"] == {"pump": 1} and not one["changed"] and one["graph"] is None
 
 
+def _priced_plant(two):
+    """A pump alone in the line, then two in parallel (``two``: the nodes and edges drawn for them)."""
+    pump = {"model": _w(1000, 2.5), "repair": _ln(3.0, 0.5), "costs": {"replace": 5000, "acquisition": 2000}}
+    if two == "block":
+        nodes = [_node("a", 200, **pump), {**_node("b", 400, **pump), "type": "parallel"}]
+        nodes[1]["data"]["n"] = 2
+        edges = [("input", "a"), ("a", "b"), ("b", "output")]
+    else:
+        nodes = [_node("a", 200, **pump), _node("b1", 400, **pump), _node("b2", 400, **pump)]
+        edges = [("input", "a"), ("a", "b1"), ("a", "b2"), ("b1", "output"), ("b2", "output")]
+    return {"repairable": True, "unit": "hours", "nodes": [*_io(), *nodes], "costs": {"downtime_rate": 500000},
+            "edges": [{"source": s, "target": t} for s, t in edges]}
+
+
+def test_cheapest_design_gives_a_parallel_block_more_units():
+    """The design came back with the block drawn out as loose units with no place on the canvas."""
+    block = rbd_costs.cheapest_design(_priced_plant("block"), horizon=87600)
+    apart = rbd_costs.cheapest_design(_priced_plant("apart"), horizon=87600)
+    assert block["design"]["total_cost"] == pytest.approx(apart["design"]["total_cost"], rel=1e-9)
+    rows = {r["id"]: r for r in block["design"]["blocks"]}
+    in_all = sum(r["copies"] for r in apart["design"]["blocks"] if r["id"] != "a")
+    assert set(rows) == {"a", "b"} and rows["b"]["label"] == "B"
+    assert rows["b"]["now"] == 2 and rows["b"]["copies"] == in_all > 2
+    # Drawn: the same block with more units, everything placed, and at the design's own cost.
+    drawn = block["graph"]
+    assert all(n.get("position") for n in drawn["nodes"])
+    assert next(n for n in drawn["nodes"] if n["id"] == "b")["data"]["n"] == in_all
+    again = rbd_costs.cheapest_design(drawn, horizon=87600)
+    assert again["current"]["total_cost"] == pytest.approx(block["design"]["total_cost"], rel=1e-9)
+    # Only the single pump may be copied: the block stays as it is.
+    one = rbd_costs.cheapest_design(_priced_plant("block"), horizon=87600, blocks=["a"])
+    assert next(n for n in one["graph"]["nodes"] if n["id"] == "b")["data"]["n"] == 2
+    assert [r["id"] for r in rbd_costs.cheapest_design(
+        _priced_plant("block"), horizon=87600, blocks=["b"])["design"]["blocks"]] == ["b"]
+
+
+def test_cheapest_design_places_the_units_it_draws_out():
+    """A copy beside one unit of a series block: the block is drawn as its units, all of them placed."""
+    g = _priced_plant("block")
+    g["nodes"][-1]["type"] = "series"
+    out = rbd_costs.cheapest_design(g, horizon=87600)
+    assert any(r["copies"] > 1 for r in out["design"]["blocks"] if r["id"].startswith("b/"))
+    assert all(n.get("position") for n in out["graph"]["nodes"])
+    assert len({(n["position"]["x"], n["position"]["y"]) for n in out["graph"]["nodes"]}) == len(out["graph"]["nodes"])
+
+
 def test_applied_copies_join_a_vote_through_a_junction():
     """Copies of a block feeding a 2-out-of-3 vote must not add branches to
     the vote: they join at a junction first."""

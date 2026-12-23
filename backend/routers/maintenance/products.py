@@ -38,6 +38,41 @@ def product_items(product_id: str, m: Maintenance = Depends(maintenance)) -> JSO
     return _run(m.product_items, product_id)
 
 
+@router.get("/products/{product_id}/readings")
+def item_readings(product_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access),
+                  m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """The meters of every item built from a product, the items down and the meters across, each with its last
+    reading (see backend/maintenance/item_readings.py)."""
+    from backend.maintenance import item_readings as readings
+    from backend.maintenance import position_models as pm
+
+    return _run(readings.table, m, pm.fetcher(session, ctx.read_owners, ctx.hidden), product_id)
+
+
+@router.post("/products/{product_id}/readings")
+def save_item_readings(product_id: str, body: dict = Body(...),
+                       m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Record many items' readings at once (readings: [{position_id, unit, value, on?}]; on: the day for the
+    rest, default today). All of them or, with any problem, none: {ok, saved, counters, problems}."""
+    from backend.maintenance import item_readings as readings
+
+    return _run(readings.save, m, product_id, body.get("readings"), body.get("on"))
+
+
+@router.post("/products/{product_id}/meters")
+def add_design_meter(product_id: str, body: dict = Body(...),
+                     m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """A counter for each item built from the design from now on: {position_id? (the whole item), unit, name?}."""
+    return _run(lambda: {"design_meters": m.add_design_meter(product_id, body.get("position_id"), body.get("unit"),
+                                                             body.get("name"))})
+
+
+@router.delete("/products/{product_id}/meters/{meter_id}")
+def remove_design_meter(product_id: str, meter_id: str, m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Take a meter off the design; the items built already keep theirs."""
+    return _run(lambda: {"design_meters": m.remove_design_meter(product_id, meter_id)})
+
+
 @router.post("/products/{product_id}/build")
 def build_item(product_id: str, body: dict = Body(...), session=Depends(get_session),
                ctx: AccessCtx = Depends(get_access), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:

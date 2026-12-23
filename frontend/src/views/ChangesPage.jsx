@@ -19,6 +19,7 @@ function countTiles(counts = {}) {
     counts.alerts && { label: "Fleet alerts fired", value: formatCount(counts.alerts) },
     moved && { label: "Answers moved", value: formatCount(moved) },
     counts.rcm_evidence && { label: "RCM decisions with changed evidence", value: formatCount(counts.rcm_evidence) },
+    counts.failure_reports && { label: "Failure reports changed", value: formatCount(counts.failure_reports) },
     counts.new && { label: "Items added", value: formatCount(counts.new) },
     counts.changed && { label: "Items changed", value: formatCount(counts.changed) },
   ].filter(Boolean);

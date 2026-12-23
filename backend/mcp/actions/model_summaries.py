@@ -141,7 +141,10 @@ def _faults_evidence(f: dict) -> dict:
             "remaining": _sig(f.get("remaining")), "remaining_ci": sig_all(f.get("remaining_ci")),
             "share_found": _sig(f.get("share_found")), "at": _sig(f.get("at")),
             "time_to_95pct_found": _sig(to.get("at")), "time_to_95pct_ci": sig_all(to.get("ci")),
-            "more_testing_to_95pct": _sig(to.get("more")), "per_system": f.get("per_system")}
+            "more_testing_to_95pct": _sig(to.get("more")), "per_system": f.get("per_system"),
+            **({"other_models": [{"id": o["id"], "aic_difference": _sig(o["delta"]), "remaining": _sig(o.get("remaining")),
+                                  "time_to_95pct_found": _sig(o.get("found_by"))}
+                                 for o in f["others"] if o.get("params")]} if f.get("others") else {})}
 
 
 _CAUSES_LISTED = 12
@@ -197,7 +200,9 @@ def _recurrent_extras(r: dict) -> dict:
         out["fit_best"] = {
             "criterion": sel.get("criterion"), "note": sel.get("note"),
             "ranking": [{"model": c["name"], "k": c["k"], "aic": _sig(c["aic"]), "bic": _sig(c.get("bic")),
-                         "delta_aic": _sig(c["delta"])} for c in sel.get("candidates") or []],
+                         "delta_aic": _sig(c["delta"]),
+                         **({"faults_left": _sig(c["faults_left"]), "found_95pct_by": _sig(c.get("faults_found_by"))}
+                            if c.get("faults_left") is not None else {})} for c in sel.get("candidates") or []],
             "failed": [{"model": f["name"], "reason": f["reason"]} for f in sel.get("failed") or []],
             "left_out": [{"model": f["name"], "reason": f["reason"]} for f in sel.get("left_out") or []]}
     bc = r.get("by_cause")
@@ -298,6 +303,12 @@ def _cr_summary(result: dict) -> dict:
                 + ("." if bounded else f", which has Kaplan-Meier {pct} bounds; a single mode's incidence comes "
                    "without an interval.")),
     }
+    if result.get("own_lives"):
+        # Each mode's own Weibull: the life if it were the only mode (the others' failures as running).
+        out["life_by_mode"] = [
+            {k: e.get(k) for k in ("cause", "failures", "params", "b_life", "lower", "reason")
+             if e.get(k) is not None} | {"distribution": "Weibull", "quantity": "B10", "bound": "90% one-sided lower"}
+            for e in result["own_lives"]]
     if result.get("eliminated"):
         # Life if each mode were eliminated: a Weibull on the other modes' failures, this one's as running.
         out["if_mode_eliminated"] = [

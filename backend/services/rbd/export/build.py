@@ -26,6 +26,7 @@ def to_python(
     versions: Optional[dict] = None,
     exported_at: Optional[datetime] = None,
     evaluate_at: Optional[float] = None,
+    window: Optional[float] = None,
 ) -> str:
     """Render ``graph`` as a standalone Python script.
 
@@ -39,10 +40,14 @@ def to_python(
     ``None``); without it sub-system blocks become explanatory placeholders.
     ``versions`` overrides :func:`detect_versions` and ``exported_at`` the
     export timestamp (both mainly for tests). ``evaluate_at`` (a
-    non-repairable diagram) is the Calculator's "Evaluate at t": the script
-    reads the importance measures at it, as the page does.
+    non-repairable diagram) is the Calculator's "Running time": the script
+    reads the importance measures at it, as the page does. ``window`` (a
+    repairable diagram) is the window its availability was last calculated
+    over; None runs the default one, and the header says which.
     """
-    graph = graph or {}
+    from backend.services import rbd_capacity
+
+    graph = rbd_capacity.with_units(graph)  # identical units with a capacity each: drawn out, as calculated
     versions = {**detect_versions(), **(versions or {})}
     exported_at = exported_at or datetime.now(timezone.utc)
     unit = _one_line(graph.get("unit") or "")
@@ -53,7 +58,9 @@ def to_python(
 
     network = not repairable and rbd_network.is_network(graph)
     if repairable:
-        body = _repairable_body(script, _expanded(graph, resolve_model, resolve_subsystem))
+        good_w = window is not None and np.isfinite(window) and window > 0
+        expanded = _expanded(graph, resolve_model, resolve_subsystem)
+        body = _repairable_body(script, expanded, float(window) if good_w else None)
     elif network:
         body = rbd_network.python_body(script, graph, resolve_model,
                                        resolve_subsystem)
@@ -64,7 +71,9 @@ def to_python(
         body = rbd_phases.python_section(body, graph, script)
     header = _header(name, unit, repairable, versions, exported_at,
                      script.placeholders, filename(name), lfp=script.uses_lfp,
-                     what=rbd_network.PYTHON_WHAT if network else None)
+                     what=rbd_network.PYTHON_WHAT if network else None,
+                     notes=_window_notes(graph, expanded, float(window) if good_w else None, unit)
+                     if repairable else None)
     imports = _imports(script, repairable)
     helpers = _helpers(script)
     parts = [helpers] if helpers else []
@@ -83,6 +92,25 @@ def to_python(
             + "\n\n\n".join(p.strip("\n") for p in parts) + "\n")
     # Collapse runs of blank lines (PEP 8: at most two).
     return re.sub(r"\n{4,}", "\n\n\n", text)
+
+
+def _window_notes(graph: dict, expanded: dict, window: Optional[float], unit: str) -> list[str]:
+    """What a filed copy has to say for itself: the window its figures cover, and that a phased
+    mission kept with an availability diagram isn't in the script."""
+    from backend.services import rbd_analysis, rbd_phases
+    from backend.units import unit_in_text
+
+    length = window or rbd_analysis._availability_horizon(expanded)
+    said = f"{length:,.6g} {unit_in_text(unit)}".strip()
+    notes = [
+        f"The figures over time cover {said}, the window last calculated in Reliafy."
+        if window else
+        f"The figures over time cover {said}: Reliafy's own window for this diagram, ten times its longest "
+        "life or repair time, as no window had been calculated. Set T_SIMULATION to cover another."
+    ]
+    if rbd_phases.has_phases(graph):
+        notes.append("The diagram's phased mission is not in this script.")
+    return notes
 
 
 def _expanded(graph: dict, resolve_model, resolve_subsystem) -> dict:

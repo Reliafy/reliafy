@@ -4,6 +4,7 @@ upgrade link.
 Part of the core MCP tools: each action is one line in ``_A`` (backend/mcp/tools.py), and
 backend/mcp_server.py re-exports every name here.
 """
+from functools import partial
 from typing import Annotated, Any, Literal, Optional
 
 from mcp.server.mcpserver import Context
@@ -21,7 +22,7 @@ from backend.services import recurrent as recurrent_service
 from backend.services import samples as samples_service
 from backend.services import subscriptions
 
-from backend.mcp.context import _db, _url
+from backend.mcp.context import _db, _reader, _url
 from backend.mcp.plans import PRO_PRICE, _PLAN_NAMES, _cap, _in_days, _upgrade_path
 
 from backend.mcp.actions.datasets import (
@@ -125,14 +126,16 @@ def adjust_model(
         "Known hazard ratio: this many times the hazard at every age, same shape (1.5 harsher, 0.8 "
         "milder). Or life_scale."))] = None,
     life_scale: Annotated[Optional[float], Field(gt=0, description=(
-        "Lasts this many times as long (0.67: about 2/3 as long), converted exactly to a hazard ratio: "
-        "Weibull or exponential with no offset, LFP or zero inflation only."))] = None,
+        "Lasts this many times as long, bounds included: 0.67 about 2/3 as long; 8 for an ageing test whose "
+        "acceleration factor to use is taken as 8. Any distribution but the Beta."))] = None,
+    reason: Annotated[Optional[str], Field(description=(
+        "Where the factor comes from, kept on the model: 'rate doubles every 10 °C, 55 to 25 °C'."))] = None,
     name: Annotated[Optional[str], Field(description="Name; default '<name> (×1.5 hazard)'.")] = None,
     save: Annotated[bool, Field(description="False: preview only, nothing saved.")] = True,
 ) -> dict[str, Any]:
-    """Adjust for conditions: a new model with a known hazard ratio (SurPyval's hr), recording the original,
-    which is unchanged; usable wherever a model is. Gives B10 and mean life before and after, 90% one-sided
-    lower bounds holding hr fixed (SurPyval gives none on the mean with hr)."""
+    """Adjust for conditions: a new model with a known hazard ratio (SurPyval's hr) or a known factor on its
+    life (an acceleration factor), recording the original, which is unchanged; usable wherever a model is.
+    Gives B10 and mean life before and after, 90% one-sided lower bounds holding the factor fixed."""
     from backend.services import model_adjust
 
     user, db = _auth._caller(ctx), _db()
@@ -144,7 +147,8 @@ def adjust_model(
         if not save:
             return {"saved": False, **before}
         _cap(db, user, "models", "models")
-        doc = model_adjust.adjust(db, model, _auth._owners(user["uid"]), user["uid"], hazard_ratio, life_scale, name)
+        doc = model_adjust.adjust(db, model, _auth._owners(user["uid"]), user["uid"], hazard_ratio, life_scale, name,
+                                  reason)
     except model_adjust.AdjustError as exc:
         raise ToolError(str(exc)) from None
     return {"saved": True, **model_adjust.summary(doc, before["before"]), "assumes": before["assumes"],
@@ -232,7 +236,12 @@ def workspace_changes(
         raise ToolError(str(exc)) from exc
     # Fleets are Pro over MCP (_FLEET_TOOLS): a plan without them gets the rest.
     fleets = user.get("mcp_plan", "pro") == "pro"
-    return _absolute_urls(changes_service.summarize(db, user["uid"], user["uid"], period, fleets=fleets, user=user))
+    from backend.maintenance.recent_work import changed_reports
+    from backend.maintenance.runtime import maintenance_or_none
+
+    m = maintenance_or_none(_reader(user), tree=True)
+    return _absolute_urls(changes_service.summarize(db, user["uid"], user["uid"], period, fleets=fleets, user=user,
+                                                    reports=partial(changed_reports, m) if m else None))
 
 
 # ---- get kind account (#133): the caller's plan and what's left on it -------------

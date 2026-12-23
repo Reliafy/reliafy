@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { importanceRows } from "./rbdImportance.js";
+import { meanMovesText } from "./rbdImportance.js";
 
 test("a block the API gives no measures for is named, with a note, never its raw id", () => {
   const result = {
@@ -50,4 +51,9 @@ test("a block of identical units is one row with the whole block's share (#1137)
   });
   assert.deepEqual(rows.map((r) => [r.label, r.crit]), [["Controller (2 units)", 0.9174], ["Pump (3 units)", 0.0825]]);
   assert.equal(rows[1].birnbaum, 0.002);
+});
+
+test("a spread's step says how far it moves the mean", () => {
+  assert.equal(meanMovesText({ mean_moves: [48, 43.66] }, "Hours"), "48 → 43.7 hours");
+  assert.equal(meanMovesText({}, "Hours"), "");
 });

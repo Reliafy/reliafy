@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { acceptTeamInvite, declineTeamInvite } from "../api.js";
 import Button from "./ui/Button.jsx";
@@ -8,7 +9,8 @@ import { InlineError } from "./ui/Callout.jsx";
 // Team invitations waiting for the signed-in user's answer. Membership starts
 // only on Accept; Decline removes the invitation. Renders nothing when there
 // are none.
-export default function TeamInvites({ style }) {
+export default function TeamInvites({ style, className }) {
+  const navigate = useNavigate();
   const { invites, refreshInvites, refreshTeams, setWorkspaceId } = useWorkspace();
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
@@ -22,6 +24,7 @@ export default function TeamInvites({ style }) {
         await acceptTeamInvite(invite.team_id);
         await refreshTeams();
         setWorkspaceId(invite.team_id);
+        navigate("/home"); // the team's, now that it's the workspace
       } else {
         await declineTeamInvite(invite.team_id);
       }
@@ -34,7 +37,7 @@ export default function TeamInvites({ style }) {
   };
 
   return (
-    <Card style={style}>
+    <Card style={style} className={className}>
       <CardHeader
         title="Team invitations"
         subtitle="You join a team only if you accept. Everyone in a team sees everything in its workspace."

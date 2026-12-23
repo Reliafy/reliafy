@@ -31,13 +31,15 @@ export function quickForecast(body) {
 }
 // The forecast by owner for an Explorer node (Open in › in the quick forecast tool): `kind`
 // position (and everything below it), task or package; `root` the asset opened; months 12–60.
-export function getForecastLines({ kind, id, root = null, months = 12, window = null, windowUnit = null, whatif = null, start = null, planWhatif = null }) {
+export function getForecastLines({ kind, id, root = null, months = 12, window = null, windowUnit = null, whatif = null, start = null, workingAtStart = false, planWhatif = null }) {
   const base = { position: "positions", task: "tasks", package: "packages" }[kind];
   // The window: 12, 24, 36 or 60 months, or so many days, weeks, months or (operating) hours.
   const q = new URLSearchParams(window != null ? { window: String(window), window_unit: windowUnit || "days" } : { months: String(months) });
   if (root) q.set("root", root);
-  // A window that starts later (an ISO day): each item aged to it by its plan, working then.
+  // A window that starts later (an ISO day): what falls inside it of the forecast from today; or, if asked,
+  // every item in place today taken to be working then.
   if (start) q.set("start", start);
+  if (start && workingAtStart) q.set("working_at_start", "true");
   // An unsaved what-if operating plan, {plan, from?, position_id?}: its forecast beside (nothing saved).
   if (planWhatif) q.set("plan_whatif", JSON.stringify(planWhatif));
   // A what-if on supporting tasks: {task_id: {drop: true} | {interval: N}} (nothing is written).
@@ -53,6 +55,15 @@ export function getForecastStart({ kind, id, root = null }) {
 }
 export function getFleet(id) {
   return request(`/api/fleet/fleets/${id}`);
+}
+
+// The same forecast worked out from another saved life in the same unit (a refit): its items and settings kept.
+export function changeFleetModel(id, modelId) {
+  return request(`/api/fleet/fleets/${id}/model`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model_id: modelId }),
+  });
 }
 
 export function renameFleet(id, name) {

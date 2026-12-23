@@ -17,6 +17,7 @@ from backend import recurrent_models
 from backend import storage
 from backend.fitting import FitError
 from backend.services import compare_groups as compare_groups_service
+from backend.services import dataset_reading
 from backend.services import datasets as datasets_service
 from backend.services import recurrent as recurrent_service
 from backend.units import unit_in_text
@@ -26,7 +27,8 @@ from backend.mcp.plans import PRO_PRICE, Refusal, _billing_url, _cap
 
 from backend.mcp.actions._shared import _sig
 from backend.mcp.actions.fitting import (
-    _FitCountCol, _FitCounts, _FitData, _FitDataset, _FitTimeCol, _FitUnit, _per_row, _reading_unit,
+    _FitCountCol, _FitCounts, _FitData, _FitDataset, _FitTimeCol, _FitTruncLeft, _FitTruncLeftCol, _FitUnit, _per_row,
+    _reading_unit,
 )
 from backend.mcp.actions.model_summaries import _recurrent_brief, _recurrent_evidence
 from backend.mcp import auth as _auth
@@ -231,7 +233,8 @@ def fit_recurrent_model(
     release_costs: Annotated[Optional[dict[str, float]], Field(description=(
         "Software growth models: adds the best release time (Okumoto-Goel) with its 90% interval. {test: cost "
         "per unit of testing time, fix: per fault fixed in testing, field: per fault found in use; optional "
-        "life (needed for musa_okumoto), reliability with mission}."))] = None,
+        "life (needed for musa_okumoto), reliability with mission, per_week (testing done in a week: the answer "
+        "in weeks too)}."))] = None,
     prediction_check: Annotated[bool, Field(description=(
         "One stream of failures: adds how well each software model and Crow-AMSAA would have predicted each "
         "next failure (prequential likelihood, u-plot, y-plot). Up to a minute."))] = False,
@@ -369,11 +372,16 @@ def _software_extras(live, df, spec: dict, payload: dict, release_costs, check: 
         try:
             plan = software.release_plan(live, rc.get("test"), rc.get("fix"), rc.get("field"), life=rc.get("life"),
                                          reliability=rc.get("reliability"), mission=rc.get("mission"),
-                                         data_end=payload.get("end_of_observation"))
+                                         data_end=payload.get("end_of_observation"), per_week=rc.get("per_week"),
+                                         others=(payload.get("faults") or {}).get("others"))
             out["release"] = {"time": _sig(plan["time"]), "ci": [_sig(v) for v in plan["ci"]] if plan["ci"] else None,
                               "more_testing": _sig(plan["more"]), "expected_cost": _sig(plan["cost"]),
                               "binding": plan["binding"], "near_best_band": [_sig(v) for v in plan["band"]],
-                              "reliability_time": _sig(plan["reliability_time"])}
+                              "reliability_time": _sig(plan["reliability_time"]),
+                              **({"weeks_more": _sig(plan["weeks"]["more"])} if plan["weeks"] else {}),
+                              "other_models": [{"id": o["id"], "aic_difference": _sig(o["delta"]),
+                                                "time": _sig(o.get("time")), "expected_cost": _sig(o.get("cost"))}
+                                               for o in plan["others"]]}
         except FitError as exc:
             out["release"] = {"reason": str(exc)}
     if check:
@@ -415,6 +423,9 @@ def compare_groups(
     ctx: Context,
     dataset_id: _FitDataset = None,
     time_column: _FitTimeCol = None,
+    time_right_column: Annotated[Optional[str], Field(description=(
+        "Failures found at inspections: the column of the age each unit was found failed (blank = still running), "
+        "with time_column the age it was last seen working. The dataset's own unless named; \"\" for none."))] = None,
     group_column: Annotated[Optional[str], Field(description="Dataset column to split by (supplier, site, design "
                                                             "revision…); required with dataset_id.")] = None,
     censor_column: Annotated[Optional[str], Field(description="Dataset column of censoring flags: 0 = failed, "
@@ -424,12 +435,14 @@ def compare_groups(
     cause_column: Annotated[Optional[str], Field(description="Optional dataset column naming each failure's "
                                                              "mode: adds Gray's test per mode (competing "
                                                              "risks).")] = None,
+    trunc_left_column: _FitTruncLeftCol = None,
     data: _FitData = None,
     group: Annotated[Optional[list[str]], Field(description="Inline: the group label of each time in `data`.")] = None,
     censored: Annotated[Optional[list[int]], Field(description="Inline: 0 = failed, 1 = still running, per time "
                                                                "in `data` (right-censored only: these tests "
                                                                "don't take -1).")] = None,
     counts: _FitCounts = None,
+    trunc_left: _FitTruncLeft = None,
     cause: Annotated[Optional[list[Optional[str]]], Field(description="Inline: each failure's mode (null for a "
                                                                       "unit still running), for Gray's "
                                                                       "test.")] = None,
@@ -455,22 +468,26 @@ def compare_groups(
     """Is A better than B? Split life data by a column (or a group per time) and compare
     without fitting: the log-rank test (and Gehan-Wilcoxon, Tarone-Ware), each group's restricted mean life to
     tau with 90% CIs and the difference from the reference, Gray's test per failure mode, and a one-line numeric summary.
-    Right-censored only (0 = failed, 1 = still running; c_invert flips)."""
+    Right-censored (0 = failed, 1 = still running; c_invert flips) or, from a dataset, failures found between two
+    inspections: those give the Turnbull curve and its tests, and no restricted mean life. Units first watched late count from then
+    (trunc_left). From a dataset, its reading's count and entry-age columns are used unless named ("" for none)."""
     user, db = _auth._caller(ctx), _db()
     if (data is None) == (dataset_id is None):
         raise ToolError("Give either inline `data` (with `group`) or a `dataset_id` — exactly one.")
     url = None
     if data is not None:
-        stray = [k for k, v in (("time_column", time_column), ("group_column", group_column),
-                                ("censor_column", censor_column), ("count_column", count_column),
-                                ("cause_column", cause_column)) if v]
+        stray = [k for k, v in (("time_column", time_column), ("time_right_column", time_right_column),
+                                ("group_column", group_column), ("censor_column", censor_column), ("count_column", count_column),
+                                ("cause_column", cause_column), ("trunc_left_column", trunc_left_column)) if v]
         if stray:
             raise ToolError(f"{', '.join(stray)} only appl{'ies' if len(stray) == 1 else 'y'} with dataset_id.")
         if not data:
             raise ToolError("`data` is empty.")
         cols: dict[str, list] = {"x": list(data)}
         for key, values, label in (("g", group, "group"), ("c", censored, "censored"), ("n", counts, "counts"),
-                                   ("e", cause, "cause")):
+                                   ("e", cause, "cause"),
+                                   ("tl", None if trunc_left is None else _per_row(trunc_left, len(data), "trunc_left"),
+                                    "trunc_left")):
             if values is not None:
                 if len(values) != len(data):
                     raise ToolError(f"`{label}` must have one entry per time in `data` ({len(data)}).")
@@ -482,9 +499,11 @@ def compare_groups(
         censor_column = "c" if censored is not None else None
         count_column = "n" if counts is not None else None
         cause_column = "e" if cause is not None else None
+        trunc_left_column = "tl" if trunc_left is not None else None
         label = None
     else:
-        stray = [k for k, v in (("group", group), ("censored", censored), ("counts", counts), ("cause", cause))
+        stray = [k for k, v in (("group", group), ("censored", censored), ("counts", counts), ("cause", cause),
+                             ("trunc_left", trunc_left))
                  if v is not None]
         if stray:
             raise ToolError(f"{', '.join(stray)} only appl{'ies' if len(stray) == 1 else 'y'} with inline data.")
@@ -498,18 +517,19 @@ def compare_groups(
         df = datasets_service.load_dataframe(dataset)
         label = group_column
         url = _url(f"/data/{dataset.id}?compare={quote(group_column)}")
-    hint = None
     if data is None:
-        censor_column, hint, flip = compare_groups_service.auto_status(
+        reading, _ = dataset_reading.for_dataset_db(db, dataset, _auth._owners(user["uid"]))
+        prepared = compare_groups_service.from_dataset(
+            df, reading, time_column=time_column, group_column=group_column, time_right_column=time_right_column,
+            censor_column=censor_column, count_column=count_column, cause_column=cause_column,
+            entry_column=trunc_left_column, c_invert=c_invert, c_map=c_map, all_failed=all_failed)
+    else:
+        prepared = compare_groups_service.prepare(
             df, time_column=time_column, group_column=group_column, censor_column=censor_column,
-            cause_column=cause_column, all_failed=all_failed)
-        c_invert = c_invert or flip
-    prepared = compare_groups_service.prepare(
-        df, time_column=time_column, group_column=group_column, censor_column=censor_column,
-        count_column=count_column, cause_column=cause_column, c_invert=c_invert, c_map=c_map,
-        # Inline data: errors name the arguments, not the frame's columns (#211).
-        names={"c": "`censored`", "n": "`counts`", "e": "`cause`"} if data is not None else None)
-    prepared["status_hint"] = hint
+            count_column=count_column, cause_column=cause_column, entry_column=trunc_left_column, c_invert=c_invert,
+            c_map=c_map,
+            # Errors name the arguments, not the frame's columns (#211).
+            names={"c": "`censored`", "n": "`counts`", "e": "`cause`", "tl": "`trunc_left`"})
     result = compare_groups_service.compare_groups(
         prepared, groups=groups, reference=reference, tau=tau, unit=unit, group_column=label)
     verdict = result["verdict"]

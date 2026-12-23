@@ -517,13 +517,29 @@ def test_maintenance_adds_its_calls_to_the_same_sets():
         _, table = mcp_tools.TOOL_TABLES["maintenance"]
         expected = {f"{area[len('maintenance_'):]}.{verb}" for area, (_, t) in mcp_tools.TABLES.items() for verb in t}
         expected |= {"overview", "guide", "view_photo", "graph_schema", "graph_query", "apply"}
-        assert set(table) == expected and len(table) == 266  # + packages.set_overlap, get.package_strategy (Dec 2026; guide-only); + products.changes, apply, undo, revise, follow_design (Dec 2026: design changes reaching built items); + positions.add_many, fitments.fit_empty (Dec 2026, #1007); + list.fracas (Nov 2026: the failure ranking); + get.support_fit (Nov 2026: a supporting task's fitted impact); + get.operations (Nov 2026: the Operations tab); + rcm.optimise (Nov 2026: Optimise… on a task); + list.rcm_evidence (Nov 2026); + get.spares_year, get.package_parts, parts.count (Nov 2026); + get.forecast (Nov 2026); + get.operating_plan (Nov 2026); - products.add_sample (Nov 2026); + list.tree (Nov 2026: the asset tree sheet); 189 + work packages (Nov 2026): 9 actions, 2 reads, work_orders.mark, out of service ×4; + signals ×9, signal_data ×3; progression ×2; + failure reports (Nov 2026): 7 actions, 2 reads; + FME(C)A: failure_modes.score (positions.add_sample_uav since removed: the sample quadcopter is products.add_sample); + products (Nov 2026): 4 actions, 2 gets, 3 lists; products.add_sample; - positions.add_sample_truck (Nov 2026: the sample product is the one sample); + failure_modes.undo_delete (Nov 2026); + positions.log_event (Nov 2026); + measurements.move_point (Nov 2026); + tasks.set_resources (Nov 2026: the LSA); + rcm.pf_interval, rcm.ff_interval (Nov 2026; first named interval_on_condition, interval_failure_finding); + models.link, models.unlink (Nov 2026: life models on positions)
+        assert set(table) == expected and len(table) == 271  # + failure_reports.give, add_note, attach, detach, plan_check (Dec 2026: a report passed between people); + packages.set_overlap, get.package_strategy (Dec 2026; guide-only); + products.changes, apply, undo, revise, follow_design (Dec 2026: design changes reaching built items); + positions.add_many, fitments.fit_empty (Dec 2026, #1007); + list.fracas (Nov 2026: the failure ranking); + get.support_fit (Nov 2026: a supporting task's fitted impact); + get.operations (Nov 2026: the Operations tab); + rcm.optimise (Nov 2026: Optimise… on a task); + list.rcm_evidence (Nov 2026); + get.spares_year, get.package_parts, parts.count (Nov 2026); + get.forecast (Nov 2026); + get.operating_plan (Nov 2026); - products.add_sample (Nov 2026); + list.tree (Nov 2026: the asset tree sheet); 189 + work packages (Nov 2026): 9 actions, 2 reads, work_orders.mark, out of service ×4; + signals ×9, signal_data ×3; progression ×2; + failure reports (Nov 2026): 7 actions, 2 reads; + FME(C)A: failure_modes.score (positions.add_sample_uav since removed: the sample quadcopter is products.add_sample); + products (Nov 2026): 4 actions, 2 gets, 3 lists; products.add_sample; - positions.add_sample_truck (Nov 2026: the sample product is the one sample); + failure_modes.undo_delete (Nov 2026); + positions.log_event (Nov 2026); + measurements.move_point (Nov 2026); + tasks.set_resources (Nov 2026: the LSA); + rcm.pf_interval, rcm.ff_interval (Nov 2026; first named interval_on_condition, interval_failure_finding); + models.link, models.unlink (Nov 2026: life models on positions)
         # The whole list an operator loads on every connection, guarded (301,819 characters as 40 tools).
         listed = json.dumps([t.model_dump(mode="json", by_alias=True, exclude_none=True) for t in every])
         assert len(listed) < 22_000  # was 20,000 before the signal channel actions, 21,000 before failure reports
     finally:
         mcp_tools.unregister()
     assert len({t.name for t in anyio.run(mcp_server.mcp.list_tools)}) == 6
+
+
+def test_model_save_takes_a_constant_rate_as_failures_in_a_total_time(env):
+    """11 failures in 9.1 million hours: 1.209 per million, with its exact 90% interval."""
+    token = env.oauth[PRO]
+    asked = {"action": "model_save", "name": "PSU field", "distribution": "exponential", "unit": "hours",
+             "failures": 11, "total_time": 9.1e6}
+    saved = _ok(_call(token, "change", asked))
+    rate = saved["params"][0]
+    assert rate["value"] == pytest.approx(11 / 9.1e6)
+    assert rate["ci"] == pytest.approx([6.7793e-7, 2.00083e-6], rel=1e-3) and "chi-square" in saved["ci_note"]
+    ended = _ok(_call(token, "change", {**asked, "name": "Ended", "stopped_at_failure": True}))
+    assert ended["params"][0]["ci"][1] < rate["ci"][1]
+    assert "not both" in _err(_call(token, "change", {**asked, "params": {"failure_rate": 1e-6}}))
+    assert "together" in _err(_call(token, "change", {k: v for k, v in asked.items() if k != "total_time"}))
+    assert "exponential" in _err(_call(token, "change", {**asked, "distribution": "weibull"}))
 
 
 def test_model_save_takes_params_as_a_plain_object(env):

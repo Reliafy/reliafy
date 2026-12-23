@@ -5,7 +5,7 @@ import {
   EMPTY_MAPPING, columnFacts, guessMapping, statusMeaning, setStatusMeaning, encodeStatus,
   statusSummary, summaryParts, dataStepProblems, isSimplePaste, dataSplit,
   countProblem, setMappingField, flagsLookSwapped, flagNameContradicts,
-  unitIssue, unitSettled, UNITLESS, UNIT_MISSING, codeReading, dataStepIssues, readCounts,
+  noTimeIssue, unitIssue, unitSettled, UNITLESS, UNIT_MISSING, codeReading, dataStepIssues, readCounts, parsePastedValues,
 } from "./lifeData.js";
 
 // A CMMS export: id, hours, a text status, a site.
@@ -54,7 +54,7 @@ test("a text time column is refused before the fit, not with 'cannot contain NaN
   const blank = columnFacts({ ...PUMPS, blanks: [0, 2, 1, 0] });
   const { mapping } = guessMapping(PUMPS.columns, blank);
   assert.deepEqual(dataStepProblems(mapping, blank, 21), [
-    "2 rows have no value in “Operating Hours”. Fill them in, give those rows a range (xl to xr), or delete them.",
+    "2 rows have no value in “Operating Hours”. Fill them in, give those rows a range (Last seen working (xl) and Found failed (xr)), or delete them.",
     "1 row has no value in “Status”. Say what a blank means (failed or still running) beside the column, or fill them in.",
   ]);
 });
@@ -110,10 +110,10 @@ test("no status column: every row is a failure; a count column defers to the fil
 
 test("the range must come as a pair; x alone, the range alone or both are fine", () => {
   const m = { ...EMPTY_MAPPING, xl: "Operating Hours" };
-  assert.equal(dataStepProblems(m, facts, 21)[0], "Pick both xl and xr for the range, or neither.");
-  assert.equal(dataStepProblems({ ...m, x: "Operating Hours" }, facts, 21)[0], "Pick both xl and xr for the range, or neither.");
+  assert.equal(dataStepProblems(m, facts, 21)[0], "Pick both Last seen working (xl) and Found failed (xr) for the range, or neither.");
+  assert.equal(dataStepProblems({ ...m, x: "Operating Hours" }, facts, 21)[0], "Pick both Last seen working (xl) and Found failed (xr) for the range, or neither.");
   assert.equal(dataStepProblems(EMPTY_MAPPING, facts, 21)[0],
-    "Pick x: the column with the value when each unit failed or was removed.");
+    "Pick a column for Time to failure (x): the hours, cycles or km each unit had run when it failed, or has run so far. If you only know it was found failed at an inspection, give a range instead.");
   // Blanks in x are the rows read from the range: no problem when there is one.
   const blank = columnFacts({ ...PUMPS, blanks: [0, 2, 0, 0] });
   const both = { ...EMPTY_MAPPING, x: "Operating Hours", xl: "Operating Hours", xr: "Operating Hours" };
@@ -305,7 +305,7 @@ test("a fit by failure mode with a range says what to do, for this fit", () => {
   const issues = dataStepIssues({ ...EMPTY_MAPPING, x: "t", xl: "lo", xr: "hi", e: "m" }, facts, 10);
   const mode = issues.find((i) => i.kind === "mode-exact");
   assert.equal(mode.col, "m");
-  assert.match(mode.text, /also has a range \(xl to xr\)/);
+  assert.match(mode.text, /also has Last seen working \(xl\) and Found failed \(xr\)\./);
   assert.match(mode.text, /set the failure mode to none for this fit/);
 });
 
@@ -367,4 +367,76 @@ test("With a count column and ranges, the status is counted in units and a bare 
   assert.deepEqual(flagsLookSwapped(m, statusSummary(m, facts, 27)), { code: "1" });
   // A count column with no totals (an older preview) still says nothing rather than counting rows.
   assert.equal(statusSummary(m, columnFacts({ ...csv, value_totals: undefined }), 27), null);
+});
+
+test("a column of dates says what to work out, not only that it isn't numbers", () => {
+  const f = columnFacts({ columns: ["fitted", "Hours"], preview: [["14/03/2024", 120]], dtypes: ["str", "int64"], n_rows: 9 });
+  const say = (m) => dataStepIssues({ ...EMPTY_MAPPING, ...m }, f, 9).map((i) => i.text);
+  assert.deepEqual(say({ x: "fitted" }), ["“fitted” holds dates (e.g. “14/03/2024”), not numbers. Reliafy needs the time from fitting to failure "
+    + "(or to today, if it's still running) as a number of hours or days: work it out in the spreadsheet, then pick that column."]);
+  // The same wherever a time goes: a range, late entry.
+  assert.match(say({ x: "Hours", tl: "fitted" })[0], /holds dates/);
+  // Pasted dates say it too, with the item's tag beside them or not.
+  assert.throws(() => parsePastedValues("2024-01-05\n2024-02-01"), /This paste holds dates \(e\.g\. “2024-01-05”\).*the hours or days from one date to another/);
+  assert.throws(() => parsePastedValues("2024-01-05\n2024-02-01"), (e) => e.fix === "dates"); // the upload form works them out
+  assert.throws(() => parsePastedValues("item\tfailed on\nP-102\t2024-01-05"), /holds dates/);
+  assert.throws(() => parsePastedValues("14 Mar 2024\n2 Apr 2024"), /holds dates/);
+  // A table with other columns points at the upload.
+  assert.throws(() => parsePastedValues("P-102 seal 120\nP-103 seal 300"), /"P-102" isn't a number\..*choose Upload a file/);
+});
+
+test("a paste copied from a spreadsheet: thousands commas, status words, the header's unit", () => {
+  const sheet = "Hours\tStatus\n370\tfailed\n3,845\tfailed\n\n1,250\trunning\n3,100.5\tStill running";
+  assert.deepEqual(parsePastedValues(sheet),
+    { csv: "time,censored\n370,0\n3845,0\n1250,1\n3100.5,1\n", rows: 4, cols: 2, unit: "Hours" });
+  // The same typed with spaces, or commas between the two.
+  assert.equal(parsePastedValues("3,845 failed\n370, failed\n1250 still running").csv, "time,censored\n3845,0\n370,0\n1250,1\n");
+  // The times column alone.
+  assert.deepEqual(parsePastedValues("Operating days\n12\n30"), { csv: "time\n12\n30\n", rows: 2, cols: 1, unit: "Days" });
+  // Codes are read by the column's name, as an upload reads them; without one, 0 = failed.
+  assert.equal(parsePastedValues("Hours\tFailed (1 = yes)\n370\t1\n400\t0").csv, "time,censored\n370,0\n400,1\n");
+  assert.equal(parsePastedValues("Hours\tCensored\n370\t1\n400\t0").csv, "time,censored\n370,1\n400,0\n");
+  assert.equal(parsePastedValues("370 1\n400 0").csv, "time,censored\n370,1\n400,0\n");
+  // A word that says neither is named, with what to write.
+  assert.throws(() => parsePastedValues("370 failed\n400 swapped"), /^Error: Line 2: “swapped” should say whether it failed: use failed or running/);
+  // Commas between values still separate them.
+  assert.equal(parsePastedValues("312,420,506").rows, 3);
+  assert.equal(parsePastedValues("312,420,506\n100,200,300").rows, 6);
+});
+
+test("a comma that could be thousands or a separator is asked about, with the fix offered", async () => {
+  const { dropThousands } = await import("./lifeData.js");
+  for (const text of ["370\n3,845\n1,480", "3,845\n1,480\n2,700"]) {
+    let err;
+    try { parsePastedValues(text); } catch (e) { err = e; }
+    assert.equal(err?.fix, "thousands", text);
+    assert.match(err.message, /holds “3,845”\. A comma separates values here, so it reads as 2 of them\./);
+    assert.equal(parsePastedValues(dropThousands(text)).rows, 3);
+  }
+  assert.equal(dropThousands("370\n3,845\n1,234,567.5 x"), "370\n3845\n1234567.5 x");
+});
+
+test("rows below 0, and rows with no time at all, are named and can be left out in one click", () => {
+  const facts = columnFacts({ columns: ["age", "ok", "bad", "status"], dtypes: ["float64", "float64", "float64", "object"], n_rows: 6,
+    blanks: [1, 5, 5, 0], values: [null, null, null, [["Running", 5], ["Failed", 1]]],
+    low_rows: [{ negative: 2, negative_rows: [1, 2], negative_values: [-3, -11], zero: 0, zero_rows: [] }, null, null, null] });
+  const issue = dataStepIssues({ ...EMPTY_MAPPING, x: "age", c: "status", c_map: { failed: 0, running: 1 } }, facts, 6).find((i) => i.kind === "below-zero");
+  assert.equal(issue.n, 2);
+  assert.match(issue.text, /^Rows 1 and 2 \(-3 and -11\) have values below 0 in “age”/);
+  const none = noTimeIssue(["age", "ok", "bad"], [3]);
+  assert.deepEqual([none.kind, none.n, none.rows, none.col], ["no-time", 1, [3], "age"]);
+  assert.match(none.text, /^Row 3 has no time: “age”, “ok” and “bad” are all blank\./);
+});
+
+test("a comparison takes a status word's meaning from the dataset's own reading", async () => {
+  const { statusFromReading } = await import("./lifeData.js");
+  const facts = { ended: { dtype: "object", values: { failed: 16, "still running": 4, "changed at shutdown": 1 } } };
+  const said = { failed: 0, "still running": 1, "changed at shutdown": 1 };
+  const got = statusFromReading("ended", { c: "ended", c_map: said }, facts);
+  assert.deepEqual(got, { c_invert: false, c_map: said });
+  assert.equal(statusMeaning("changed at shutdown", got), 1);
+  // Another column, or a dataset that never said: guessed from the values, as before.
+  assert.equal(statusMeaning("changed at shutdown", statusFromReading("ended", { c: "other", c_map: said }, facts)), null);
+  assert.deepEqual(statusFromReading("failed", {}, { failed: {} }, true), { c_invert: true, c_map: null });
+  assert.deepEqual(statusFromReading("", { c: "" }, facts), { c_invert: false, c_map: null });
 });

@@ -41,6 +41,7 @@ test("only a saved model is kept beside the figures", () => {
   assert.deepEqual(savedInputs({ source: "saved", modelId: "m1", name: "Pumps" }), { model_id: "m1", model_name: "Pumps" });
   assert.deepEqual(savedInputs({ source: "params" }), {});
   assert.equal(modelText({ distribution_id: "weibull", params: weib }), "Weibull (alpha 4,147, beta 3.073)");
+  assert.equal(modelText({ distribution_id: "crow_amsaa", params: [4000, 1.9] }), "Crow-AMSAA (alpha 4,000, beta 1.9)");
 });
 
 test("a target reads as typed: 99.5% is never 100%", () => {
@@ -70,4 +71,44 @@ test("a saved comparison plan lists its inputs, with the confidence's side", () 
   assert.equal(by.Confidence, "95% two-sided");
   assert.equal(by["Stopping boundary"], "O'Brien-Fleming type");
   assert.equal(by["Also stop early for futility"], "No");
+});
+
+test("the interval in use now is listed with the inputs and carried back to the tool", () => {
+  const inputs = { model_id: "m1", unit: "Hours", planned_cost: 300, unplanned_cost: 2400, current_interval: 1000 };
+  assert.deepEqual(inputRows("optimal_replacement", inputs).find((r) => r.label === "Interval now"), { label: "Interval now", value: "1,000 hours" });
+  assert.equal(new URL(reopenLink("optimal_replacement", inputs).to, "https://x").searchParams.get("now"), "1000");
+  const without = { ...inputs, current_interval: null };
+  assert.equal(inputRows("optimal_replacement", without).some((r) => r.label === "Interval now"), false);
+  assert.doesNotMatch(reopenLink("optimal_replacement", without).to, /now=/);
+});
+
+test("a saved demonstration test lists its plan, or what a finished one saw, and opens again", () => {
+  const rows = (i) => inputRows("demonstration_test", i).map((r) => [r.label, r.value]);
+  assert.deepEqual(rows({ method: "attribute", reliability: 0.95, confidence: 0.9, mission_time: 5000, failures: 0,
+    test_multiple: 1.5, shape: 2, unit: "Cycles" }), [
+    ["Test", "Planned"], ["Test type", "Pass/fail (failures against units)"], ["Target reliability", "95%"],
+    ["Mission time", "5,000 cycles"], ["Confidence", "90% one-sided"], ["Failures allowed", "0"],
+    ["Test length per unit", "1.5 × the mission"], ["Weibull shape β", "2"],
+  ]);
+  assert.deepEqual(rows({ finished: true, method: "mtbf", mtbf: 500, confidence: 0.9, test_time: 1945, failures: 2, unit: "hours" }), [
+    ["Test", "Finished"], ["Test type", "MTBF (failures against test time)"], ["Target MTBF", "500 hours"],
+    ["Confidence", "90% one-sided"], ["Total test time", "1,945 hours"], ["Failures seen", "2"], ["Stops", "At a set test time"],
+  ]);
+  // At one mission a unit the shape plays no part, so it isn't listed as if it did.
+  const shape = (i) => rows({ method: "attribute", reliability: 0.95, confidence: 0.9, shape: 2, ...i }).some(([l]) => l === "Weibull shape β");
+  assert.equal(shape({ test_multiple: 1 }), false);
+  assert.equal(shape({ units: 20 }), true); // solved for the time each unit runs
+  assert.ok(rows({ b_life: 10, mission_time: 1000, unit: "hours", producer_risk: 0.2 }).every(([l]) => l !== "Failures allowed"));
+  assert.deepEqual(reopenLink("demonstration_test", { method: "mtbf" }, "a1"),
+    { to: "/strategy/test-planning?saved=a1", label: "Open in Test planning" });
+});
+
+test("a saved release time lists its costs and opens again on the model, worked out", () => {
+  const inputs = { model_id: "m 1", model_name: "Firmware", unit: "Hours", data_end: 800, test_cost: 62.5, fix_cost: 400, field_cost: 4500, reliability: 0.95, mission: 24 };
+  const rows = Object.fromEntries(inputRows("release_time", inputs, "$").map((r) => [r.label, r.value]));
+  assert.equal(rows["Testing, per hour"], "$62.5");
+  assert.equal(rows["Tested so far"], "800 hours");
+  assert.equal(rows["Reliability target"], "95% over 24 hours");
+  assert.equal(reopenLink("release_time", inputs).to,
+    "/models/recurrent/m%201?tab=release&testing=62.5&fixing=400&in_use=4500&target=0.95&mission=24");
 });

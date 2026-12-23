@@ -21,6 +21,62 @@ test("Demonstration: an MTBF test that stops at a failure", async ({ page, probl
   await expectHealthy(page, problems, { label: "failure-terminated test", chart: true });
 });
 
+// 45 units with one failure: 91.6% shown at 90%, and 66.5% confidence in a 95% target.
+test("Demonstration: each option's total test time, and a plan's figures carried into the finished test", async ({ page, problems }) => {
+  await open(page, "/strategy/test-planning");
+  // A finished test read on its own starts with no target; back on the plan the example is there again.
+  await page.getByRole("radio", { name: "Read a finished test" }).click();
+  await expect(page.getByLabel("Target reliability (optional)")).toHaveValue("");
+  await page.getByRole("radio", { name: "Plan it" }).click();
+  await expect(page.getByLabel("Target reliability", { exact: true })).toHaveValue("95");
+  await page.getByLabel("Mission time (optional)").fill("5000");
+  await page.getByLabel("Test length per unit (× mission)").fill("1.5");
+  await page.getByLabel("Weibull shape β").fill("2");
+  await page.getByRole("button", { name: "Calculate" }).click();
+  await page.getByText("Details", { exact: true }).first().click();
+  const plan = page.locator("tr.is-selected").first();
+  await expect(plan).toContainText("20 · 150,000 hours", { timeout: 20_000 });
+  await page.getByRole("radio", { name: "Read a finished test" }).click();
+  await expect(page.getByText("Filled in from your plan: check the units tested and the test length")).toBeVisible();
+  await expectHealthy(page, problems, { label: "demonstration plan", chart: true });
+});
+
+test("Demonstration: a finished test read back, saved, and opened again to change", async ({ page, problems }) => {
+  await open(page, "/strategy/test-planning");
+  await page.getByRole("radio", { name: "Read a finished test" }).click();
+  await page.getByLabel("Units tested").fill("45");
+  await page.getByLabel("Failures seen").fill("1");
+  await page.getByLabel("Target reliability (optional)").fill("95");
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  const answer = page.getByTestId("plan-answer");
+  await expect(answer).toContainText("≥ 91.6%", { timeout: 20_000 });
+  await expect(answer).toContainText("66.5%");
+  await expect(answer).toContainText("Not met");
+  await expect(answer).toContainText("More units to reach it, none failing: 32 (77 in all)");
+  await expectHealthy(page, problems, { label: "finished test", chart: true });
+
+  // A changed input marks the answer until it is calculated again.
+  await page.getByLabel("Failures seen").fill("0");
+  await expect(page.getByText("Inputs changed: Calculate again to update this answer.")).toBeVisible();
+  await page.getByRole("button", { name: "Calculate again" }).click();
+  await expect(answer).toContainText("≥ 95.0%");
+  await expect(page.getByText(/Inputs changed/)).toHaveCount(0);
+
+  if (DEPLOYED) return;
+  const id = await page.evaluate(async () => {
+    const r = await fetch("/api/strategy/analyses", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Smoke finished test", kind: "demonstration_test",
+        inputs: { finished: true, method: "mtbf", mtbf: 500, confidence: 0.9, test_time: 1945, failures: 2, unit: "hours" } }) });
+    return (await r.json()).id;
+  });
+  await open(page, `/strategy/analyses/${id}`);
+  await expect(page.getByText("1,945 hours").first()).toBeVisible();
+  await page.getByRole("link", { name: /Open in Test planning/ }).click();
+  await expect(page.getByLabel("Total test time, all units")).toHaveValue("1945");
+  await expect(page.getByTestId("plan-answer")).toContainText("≥ 365 hours");
+  await expectHealthy(page, problems, { label: "saved test opened again" });
+});
+
 const TABS = [
   ["Sequential test", "/strategy/test-planning/sequential", /Good design, on average/],
   ["Life test", "/strategy/test-planning/life", /Precision/],
@@ -103,4 +159,34 @@ test("Settings: the currency symbol labels replacement costs", async ({ page, pr
   await form.getByRole("button", { name: "Save" }).click();
   await expect(form.getByText("Saved.")).toBeVisible();
   await expectHealthy(page, problems, { label: "currency symbol" });
+});
+
+// The interval in use now, priced beside the optimum. By hand: Weibull 1,370.5 h, 1.86, $300 planned and
+// $2,400 a failure: the lowest cost rate is $1.26 an hour at 530 h; at 1,000 h it is $1.43, 14% above it.
+test("Replacement: the interval in use now is priced, marked on the curve and saved", async ({ page, problems }) => {
+  await open(page, "/strategy/replacement");
+  await page.getByRole("radio", { name: "Type parameters" }).click();
+  await page.getByLabel(/Scale η/).fill("1370.5");
+  await page.getByLabel(/Shape β/).fill("1.86");
+  await page.getByRole("textbox", { name: "Unit of the model's times" }).fill("hours");
+  await page.getByLabel(/^Planned replacement cost/).fill("300");
+  await page.getByLabel(/^Unplanned \(failure\) cost/).fill("2400");
+  const calculate = page.getByRole("button", { name: "Calculate", exact: true });
+  await calculate.click();
+  const result = page.locator(".result-summary:visible").first();
+  await expect(result).toContainText(/Optimal replacement age\s*530 hours/, { timeout: 20_000 });
+  await expect(result).not.toContainText("now");
+  await page.getByRole("spinbutton", { name: "Interval now" }).fill("1000");
+  await page.getByRole("button", { name: "Calculate again" }).click();
+  // Either symbol: the currency test above, which can run beside this one, switches the account to € for a moment.
+  await expect(result).toContainText(/Cost rate now vs the optimum\s*\+14%\s*[$€]1\.43 per hour at 1,000 hours/);
+  await expect(page.locator(".js-plotly-plot:visible").first()).toContainText("Now 1,000");
+  await expectHealthy(page, problems, { label: "replacement with the interval now", chart: true });
+  // Saved, it reads back with its interval, and the tool opens again with it.
+  await page.getByRole("button", { name: "Save analysis" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("link", { name: "Open analysis" }).click();
+  await expect(page.getByText("Interval now").first()).toBeVisible();
+  await expect(page.getByText("Cost rate now vs the optimum").first()).toBeVisible();
+  await expectHealthy(page, problems, { label: "saved replacement with the interval now", chart: true });
 });

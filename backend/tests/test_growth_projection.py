@@ -247,6 +247,8 @@ def test_mcp_growth_projection_from_a_saved_model(env):
 
     payload = recurrent_service.run_projection(env.db, doc, fef=FEF, test_end=400)
     recurrent_service.save_projection(env.db, doc, payload, None, A)
+    # A projection adds figures to the model's page, so the date its figures last changed moves.
+    assert env.db.recurrent_models.find_one({"_id": doc.id})["figures_changed_at"] > doc.created_at.replace(tzinfo=None)
     out = _ok(_call(env.token[A], "analyse", {"action": "growth_projection", "model_id": doc.id}))
     assert out["projected"]["mtbf"] == pytest.approx(62.8, abs=0.01)
     brief = _ok(_call(env.token[A], "get", {"kind": "model", "id": doc.id}))["growth_projection"]

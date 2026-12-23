@@ -34,6 +34,9 @@
   margin: 0 0 0 var(--space-2);
 }
 
+/* The picture's PNG and SVG, at the right of the tools. */
+.ft-dl { margin-left: auto; }
+
 .ft-canvas {
   position: relative;
   /* Until the tree is framed; then as tall as it (RbdFaultTree's TreeCanvas). */
@@ -113,6 +116,11 @@
   line-clamp: 3;
   overflow-wrap: anywhere;
 }
+/* The top event has its level to itself: a long diagram name shows whole. */
+.ft-box-top .ft-box-title {
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+}
 .ft-box-sub {
   margin-top: var(--space-0-5);
   font-size: calc(var(--fs-12) * var(--ft-scale));
@@ -136,7 +144,8 @@
 
 .ft-tag {
   position: absolute;
-  top: -8px;
+  /* On the box's top edge, clear of a three-line name. */
+  top: -14px;
   right: 8px;
   font-size: calc(var(--fs-12) * var(--ft-scale));
   font-weight: 500;

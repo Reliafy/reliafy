@@ -5,7 +5,7 @@ import {
   BLOCK_STATES, MAX_PHASES, covKey, ruleKey, isCovRow, isRuleRow, covStatus, ruleText, ruleState, phaseSettingsText, answerText, leaveOut, placeholderTitle, placeholderTone, placeholderWarning, blockState, fadedIn, withBlockState, changedPhases, cleanPhases, completesText, editablePhase, feedsText, graftMissions, isMissionRow,
   isPhaseRow, latestOnly, lengthText, missionKey, missionParam, missionRowActions, movePhase, newPhase, parseMissionParam, phaseCompletes,
   phaseCovariates, phaseKey, phaseLengthText, phaseLine, phaseNeeds, phaseOfText, phasesText, positionMissionActions, rollupText, startText, typed,
-  withBlockValue, withNewPhase, withoutPhase, withValue, modelsChangedText,
+  withBlockValue, withNewPhase, withoutPhase, withValue, modelsChangedText, weakestParts,
 } from "./explorerMissions.js";
 
 const DATA = {
@@ -64,6 +64,14 @@ test("a mission row's cells in words", () => {
   assert.equal(completesText(m2), "—");
   assert.equal(completesText({ result: { reliability: null, through: { phase: "Take-off", reliability: 0.999 } } }),
     "Waiting · 99.90% to Take-off");
+});
+
+test("the parts level with the weakest are named with it, each with its share", () => {
+  const drivers = [{ label: "Transmission", share: 0.302 }, { label: "Engine", share: 0.301 }, { label: "Pump", share: 0.22 }];
+  assert.deepEqual(weakestParts({ weakest: drivers[0], drivers }).map((d) => d.label), ["Transmission", "Engine"]);
+  assert.deepEqual(weakestParts({ weakest: drivers[2], drivers: [drivers[2]] }).map((d) => d.label), ["Pump"]);
+  assert.deepEqual(weakestParts({ weakest: drivers[0] }).map((d) => d.label), ["Transmission"]);
+  assert.deepEqual(weakestParts(null), []);
 });
 
 test("a position's actions: Add a mission (an RBD of its own), wherever one can be built", () => {
@@ -448,10 +456,17 @@ test("the roll-up over the tab counts the missions below at every depth, and how
   const d = graftMissions(buildDisplay(DATA, "positions"), links);
   // Its own two kept as they are; the motor's, two levels down, counted below it.
   assert.equal(headRollupText(d.rows.get("drone")), "2 missions here · 1 on 1 position below · 2 of 3 worked out · Add a mission");
-  assert.deepEqual(d.rows.get("drone").mall, { rbds: 3, missions: 3, done: 2, with: 2 });
+  assert.deepEqual(d.rows.get("drone").mall, { rbds: 3, missions: 3, done: 2, today: 0, with: 2 });
   // None of its own, one below: says so, and offers to add one.
   assert.equal(headRollupText(d.rows.get("arm")), "No missions here · 1 on 1 position below · 1 of 1 worked out · Add a mission");
   assert.equal(headRollupText(d.rows.get("arm-motor")), "1 mission here · 1 of 1 worked out · Add a mission");
+  // One flown as today keeps no figure: it isn't said to be waiting to be worked out.
+  const today = (links2) => headRollupText(graftMissions(buildDisplay(DATA, "positions"), links2).rows.get("arm-motor"));
+  const asToday = { id: "m4", name: "Next week", phases: 1, phase_names: ["All"], phase_durations: [140], duration: 140, unit: "Hours", setup: { from: "today" } };
+  assert.equal(today([{ ...links[links.length - 1], missions: [asToday] }]), "1 mission here · worked out as today when opened · Add a mission");
+  assert.equal(today([{ ...links[links.length - 1], missions: [...links[links.length - 1].missions, asToday] }]),
+    "2 missions here · 1 of 1 worked out · 1 worked out as today when opened · Add a mission");
+  assert.equal(completesText(asToday), "As today");
   // Nothing here or below: the row's own words.
   assert.equal(headRollupText(d.rows.get("battery")), "No missions yet · needs a life model or positions inside");
 });

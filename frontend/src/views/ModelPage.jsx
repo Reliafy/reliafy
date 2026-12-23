@@ -9,12 +9,15 @@ import { ParamsModal } from "../components/ModelTable.jsx";
 import { enteredOfModel } from "../explorerModels.js";
 import { AddToLibraryDialog } from "../components/LibraryParts.jsx";
 import ProTag from "../components/ProTag.jsx";
+import { usePageGuide } from "../components/HelpButton.jsx";
+import { lifeModelGuide } from "../guideFilter.js";
 import FromLibrary from "../components/FromLibrary.jsx";
 import { ShareButton } from "../components/ShareDialog.jsx";
 import { compareModel, getModel, deleteModel, downloadModelPython, renameModel } from "../api.js";
 import DownloadPythonItem from "../components/model/DownloadPythonItem.jsx";
 import { relativeTime } from "../instrument.js";
 import Chip from "../components/ui/Chip.jsx";
+import SameItemsNote from "../components/SameItemsNote.jsx";
 import ModelFrame from "../components/model/ModelFrame.jsx";
 import useTabParam from "../components/model/useTabParam.js";
 import { itemName } from "../components/LibRows.jsx";
@@ -30,6 +33,7 @@ import ModelSetsInterval from "../components/ModelSetsInterval.jsx";
 import ModelUsedIn from "../components/ModelUsedIn.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import AdjustModelPanel from "../components/AdjustModelPanel.jsx";
+import { askedTimes } from "../calcMemory.js";
 import { adjustableWhy, adjustedLine } from "../modelAdjust.js";
 import Callout from "../components/ui/Callout.jsx";
 import Card from "../components/ui/Card.jsx";
@@ -44,6 +48,7 @@ export default function ModelPage() {
   const navigate = useNavigate();
   const [model, setModel] = useState(null);
   const [error, setError] = useState(null);
+  usePageGuide(model?.results ? lifeModelGuide(model.results) : null); // the top bar's "?"
   // Not on this list (404): ModelNotFound looks in the others.
   const [missing, setMissing] = useState(false);
   // Edit fit opens as a pane beside the model's tabs (a sheet on a phone), not a dialog.
@@ -95,7 +100,7 @@ export default function ModelPage() {
   };
 
   // A competing-risks fit (#177) is refitted from the wizard, not edited here.
-  // One adjusted for conditions is another model's fit with a hazard ratio: refit the original instead.
+  // One adjusted for conditions is another model's fit with a factor on it: refit the original instead.
   const canEdit = model && !model.read_only && model.dataset_id && model.kind !== "competing_risks" && !model.spec?.adjusted;
   const canAdjust = !!model && adjustableWhy(model) == null;
   const adjusted = adjustedLine(model?.results);
@@ -129,9 +134,13 @@ export default function ModelPage() {
       id={model?.id}
       menu={model && (
         <>
-          <DownloadPythonItem download={() => downloadModelPython("life", model.id)} onError={setError} />
-          {!model.read_only && <button className="ovm-item" onClick={onRename}>Rename</button>}
+          <DownloadPythonItem download={() => downloadModelPython("life", model.id, askedTimes(model.id, results?.unit))} onError={setError} />
+          {!model.read_only && <button className="ovm-item" onClick={onRename}>Rename…</button>}
           {canEdit && <button className="ovm-item" onClick={() => setEditing(true)}>Edit fit</button>}
+          {canEdit && (
+            <button className="ovm-item" title="A second model of the same data; this one stays as it is"
+                    onClick={() => navigate(`/models/new?dataset=${encodeURIComponent(model.dataset_id)}`)}>Fit another model</button>
+          )}
           {entered && <button className="ovm-item" onClick={() => setEditingParams(true)}>Edit parameters</button>}
           {canAdjust && <button className="ovm-item" onClick={() => setAdjust(true)}>Adjust for conditions…</button>}
           {canAddToLibrary && <button className="ovm-item" onClick={() => setAdding(true)}>Add to library… <ProTag /></button>}
@@ -142,6 +151,7 @@ export default function ModelPage() {
       )}
       notice={(
         <>
+          {model && <SameItemsNote datasetId={model.dataset_id} after />}
           {model && <ModelSetsInterval modelId={model.id} />}
           {model && <ModelUsedIn modelId={model.id} />}
           {model?.from_library && <FromLibrary from={model.from_library} className="mf-notice" />}
@@ -149,7 +159,7 @@ export default function ModelPage() {
           {adjusted && (
             <p className="mf-notice adj-from">
               Adjusted for conditions from <Link to={`/models/m/${adjusted.from}`}>{adjusted.name}</Link>:
-              {" "}{adjusted.ratio} times its hazard at every age, the same shape.
+              {" "}{adjusted.how}, the same shape.{adjusted.reason ? ` ${adjusted.reason}.` : ""}
             </p>
           )}
           {error && <Callout tone="danger">{error}</Callout>}

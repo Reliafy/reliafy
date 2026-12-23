@@ -286,28 +286,34 @@ def models_for_dataset(db, dataset_id: str, owner_id: str, hidden=frozenset()) -
 
 def last_mappings(db, owner_id, datasets, hidden=frozenset()) -> dict[str, dict]:
     """``{dataset_id: last_mapping}`` for the ``datasets`` with no saved
-    reading: how the newest model fitted from each read its columns
-    (``dataset_reading.last_model_mapping``), in one query, so the Data list
-    counts failures the way the dataset's page and the fit wizard do."""
+    reading, or one that doesn't say the time unit: how the newest model fitted
+    from each read its columns (``dataset_reading.last_model_mapping``), in one
+    query, so the Data list counts failures and names the unit the way the
+    dataset's page and the fit wizard do."""
     from types import SimpleNamespace
 
     from backend.services import dataset_reading  # local: it imports this module
 
-    wanted = {d.id: d for d in datasets if not isinstance(getattr(d, "reading", None), dict) or not d.reading}
+    def settled(d) -> bool:
+        reading = getattr(d, "reading", None)
+        return isinstance(reading, dict) and bool(reading) and bool(str(reading.get("unit") or "").strip())
+
+    wanted = {d.id: d for d in datasets if not settled(d)}
     if not wanted:
         return {}
     by_dataset: dict[str, list] = {}
     for m in db.models.find(
         {"dataset_id": {"$in": list(wanted)}, "owner_id": {"$in": access.owner_in(owner_id)}},
-        {"dataset_id": 1, "spec.mapping": 1, "spec.options": 1, "spec.unit": 1, "name": 1, "created_at": 1},
+        {"dataset_id": 1, "owner_id": 1, "spec.mapping": 1, "spec.options": 1, "spec.unit": 1, "spec.reading_once": 1,
+         "name": 1, "created_at": 1},
     ).sort("created_at", -1):
         if m["_id"] in hidden:
             continue
         by_dataset.setdefault(m["dataset_id"], []).append(
-            SimpleNamespace(spec=m.get("spec") or {}, results={}, name=m.get("name")))
+            SimpleNamespace(spec=m.get("spec") or {}, results={}, name=m.get("name"), owner_id=m.get("owner_id")))
     out = {}
     for ds_id, models in by_dataset.items():
-        last = dataset_reading.last_model_mapping(models, wanted[ds_id].columns)
+        last = dataset_reading.last_model_mapping(models, wanted[ds_id].columns, wanted[ds_id].owner_id)
         if last:
             out[ds_id] = last
     return out

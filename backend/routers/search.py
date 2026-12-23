@@ -18,18 +18,18 @@ router = APIRouter(prefix="/api", tags=["search"])
 
 
 def maintenance_for(ctx: AccessCtx):
-    """A function making the workspace's Reliafy Maintenance, or None when the viewer
-    may not use it (it's off, or they aren't one of its users)."""
-    from backend.maintenance.access import allowed
+    """A function making the workspace's Reliafy Maintenance, or None when it's off. One of its
+    users finds everything in it; any other signed-in account finds the asset tree and its failure
+    reports, as those pages show them (``search_records`` reads ``cmms`` off)."""
+    from backend.maintenance.access import tree_allowed
 
-    if not allowed(ctx.user):
+    if not tree_allowed(ctx.user):
         return None
 
     def make():
-        from backend.maintenance.service import Maintenance
-        from backend.maintenance.runtime import get_store
+        from backend.maintenance.runtime import maintenance_or_none
 
-        return Maintenance(get_store(), ctx.write_owner, ctx.uid, time_zone=ctx.time_zone)
+        return maintenance_or_none(ctx, tree=True)
 
     return make
 

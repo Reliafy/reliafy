@@ -24,9 +24,9 @@ time) or **repairable** (analysed for availability). It's a single choice for
 the whole diagram, because it changes what each block needs and what the results
 mean — you can't mix the two in one diagram.
 
-Open **Modelling → System models → RBDs → New diagram**, open the diagram's settings in the toolbar (the
-button that reads "Hours · Non-repairable") and set **Kind** to
-*Repairable*. (Non-repairable diagrams give you reliability over time; repairable
+Open **Modelling → System models → RBDs → New diagram**. A new diagram asks what happens to a block
+that fails: choose **Is repaired**. On a diagram you already have, open its settings in the toolbar
+(the button that reads "Hours · Non-repairable") and set **Kind** to *Repairable*. (Non-repairable diagrams give you reliability over time; repairable
 ones give you availability — hover the menu for the reminder.)
 
 ![The diagram settings, with Kind set to Repairable](/guides/img/availability-02-system.png)
@@ -183,7 +183,16 @@ be 91.79%. A block that's down now in a series diagram makes it 0.
 
 Wear-out lives or other repair-time models in a redundant arrangement, standby
 groups, planned work and common-cause groups have no exact answer. The answer then
-says why, and the simulation (Pro) estimates it.
+says why, naming the blocks, and offers the simulation beside it (a quick one is
+free a few times a day; the full one is Pro). Once it has run, the answer gives the
+share of simulated windows with **no downtime at all**, which counts planned work
+too, and the simulated availability on a line of its own beside the exact one.
+
+Many blocks sharing busy repair crews have no exact long-run answer either. With
+**Long run** chosen, the simulation runs past its start: failed blocks queue, and the
+first weeks from new say little about later. The answer is the mean over the second half
+of the run, with the times it covers beside it. If that half was still changing, there is
+no long-run figure and the answer gives the window's own, with the hours down in it.
 
 ### A block that may not start
 
@@ -260,7 +269,9 @@ downtime a year.
 life, its repair time, its proof-test interval, a common-cause β, one more repair
 crew. Blocks replaced together in a maintenance group have one interval
 lever for the group, moved together, so the group's stop is never split. A
-lever whose step changes nothing is listed as **No effect**, not ranked. On a
+lever whose step changes nothing is listed as **No effect**, not ranked. Blocks that are
+alike and joined the same way (32 identical units at one vote) are one row: *any one of
+the 32*. On a
 simulated diagram, a step the simulation can't tell from no change goes the
 way the lever helps (a longer life, a shorter repair) and ranks below the
 gains it can tell. In the example the pumps' levers are worth about a thirtieth of the
@@ -271,15 +282,17 @@ elsewhere, however satisfying they feel.
 The figures behind the headline (mean up and down time, failure frequency
 per hour with the stops a year beside it,
 expected failures and downtime over the window, and each block's importance) are
-under **Details**. There, **Run simulation** (Pro) adds the spread of outcomes:
+under **Details and simulation**. There, **Run simulation** (Pro) adds the spread of outcomes:
 **Downtime risk** (the median downtime per window with its 5th to 95th
 percentile band, and the downtime in the worst 1 year in 10), a confidence band,
-and the chance of no outage where it isn't exact. The range given beside the
+and the chance of a window with no downtime. The range given beside the
 simulated availability is the precision of the average, not the spread from one
 year to the next. On the Free plan,
 **Run quick simulation** gives a shorter, time-capped estimate a few times a
 day. Each run on a saved diagram is kept under **Run history** (7 days on Free,
-90 on Pro), where you can compare two runs side by side.
+90 on Pro), where you can compare two runs side by side. Coming back to the
+diagram, the Calculator opens on the horizon you last used and links to its last
+simulation.
 
 ## Where to go next
 

@@ -68,7 +68,6 @@ export default function MaintenanceWorkOrder() {
     <div className="app">
       <PageTitle name={wo && `#${wo.number} ${wo.title}`} />
       <PageHeader
-        className="wo-head"
         crumbs={[{ label: ORDERS_LABEL, to: ORDERS_PATH },
           ...(wo.subject ? [{ label: wo.subject.name, to: subjectPath(wo.subject) }] : [])]}
         title={`#${wo.number} ${wo.title}`}

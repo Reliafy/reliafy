@@ -17,10 +17,10 @@ import { fitOptionsFor } from "./constants.js";
 const OutageHistory = lazy(() => import("../../../components/OutageHistory.jsx"));
 
 export default function ResultPanels({
-  tab, setTab, embedded, network, nodes, calcNodes, edges, rbdUnit, repairable, ccfGroups, costsField, setNodes,
-  setMission, setProduction, setConditions, setPhasesOpen, asOfState, setAsOfState, calcTime, setCalcTime,
+  tab, setTab, embedded, network, nodes, calcNodes, edges, rbdUnit, repairable, ccfGroups, costsField, tabKept, setTabKept, setNodes,
+  savedCalcTime, setMission, setProduction, setConditions, setPhasesOpen, asOfState, setAsOfState, calcTime, setCalcTime, askedTime,
   validation, validationStale, runValidate, savedRbdId, savedRbdName, savedRbdReadOnly, toBuilder, saveFromTab,
-  openBlockModel, fixVote, applyDesign, quickSave, fitView, wrapper,
+  openBlockModel, fixVote, applyDesign, quickSave, fitView, wrapper, onCosts,
 }) {
   return (
     <>
@@ -33,6 +33,8 @@ export default function ResultPanels({
           graph={{ nodes: calcNodes, edges, unit: rbdUnit, repairable, ccf_groups: ccfGroups, ...costsField }}
           active={tab === "calc"}
           name={savedRbdName}
+          kept={tabKept}
+          onKeep={setTabKept}
           onNetworkChange={(n) => setMission((m) => ({ ...m, network: n }))}
           onBuild={toBuilder}
         />
@@ -47,6 +49,7 @@ export default function ResultPanels({
         onBuild={toBuilder}
         onOpenBlock={openBlockModel}
         onFixVote={savedRbdReadOnly ? null : fixVote}
+        onCosts={onCosts}
         onProduction={setProduction}
         onCurrentState={setAsOfState}
         onNodeData={(updates) =>
@@ -56,6 +59,7 @@ export default function ResultPanels({
         }
         onConditions={setConditions}
         onTime={setCalcTime}
+        savedTime={savedCalcTime}
       />
       )}
       <RbdPhasesResult
@@ -95,9 +99,14 @@ export default function ResultPanels({
     >
       {network ? <NetworkOnlyNote what="Redundancy design" onCalc={() => setTab("calc")} /> : (
       <RbdDesignPanel
+        kept={tabKept}
+        askedTime={askedTime}
+        onKeep={setTabKept}
         graph={{ nodes: calcNodes, edges, unit: rbdUnit, repairable, ccf_groups: ccfGroups, ...costsField }}
         onApply={applyDesign}
         onBuild={toBuilder}
+        onCalc={() => setTab("calc")}
+        onCosts={onCosts}
         readOnly={savedRbdReadOnly}
         onSaveCopy={savedRbdId ? () => saveFromTab("saveasnew") : null}
         onView={() => {
@@ -114,14 +123,19 @@ export default function ResultPanels({
     >
       {network ? <NetworkOnlyNote what="Target allocation" onCalc={() => setTab("calc")} /> : (
       <RbdTargets
+        kept={tabKept}
+        askedTime={askedTime}
+        onKeep={setTabKept}
         graph={{ nodes: calcNodes, edges, unit: rbdUnit, repairable, ccf_groups: ccfGroups, ...costsField }}
         onBuild={toBuilder}
+        needsLife={validation?.needs_model || undefined}
       />
       )}
     </div>
     {tab === "outages" && (
       <div className="rbd-calc-panel">
         <Suspense fallback={<Loading />}>
+          {network ? <NetworkOnlyNote what="An outage history" onCalc={() => setTab("calc")} /> : (
           <OutageHistory
             rbdId={savedRbdId}
             graph={{ nodes, edges, unit: rbdUnit }}
@@ -134,6 +148,7 @@ export default function ResultPanels({
               setNodes((nds) => nds.map((n) => (updates[n.id] ? { ...n, data: { ...n.data, ...updates[n.id] } } : n)))
             }
           />
+          )}
         </Suspense>
       </div>
     )}

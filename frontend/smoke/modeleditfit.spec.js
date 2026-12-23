@@ -41,9 +41,9 @@ for (const width of [1280, 400]) {
       await page.evaluate(() => { window.__editFitLoad = "kept"; });
 
       const pane = await openEditFit(page);
-      // The x / c / n rows keep their words.
-      await expect(pane).toContainText("the value when it failed or was removed");
-      await expect(pane).toContainText("failed or still running");
+      // The rows are named as on the upload.
+      await expect(pane).toContainText("Time to failure (x)");
+      await expect(pane).toContainText("Failed or still running (c)");
       if (width > 720) {
         // Beside the plot, not over it.
         const plot = await page.locator(".mf-split-main").boundingBox();
@@ -55,7 +55,7 @@ for (const width of [1280, 400]) {
       }
       expect(await sideways(page)).toBeLessThanOrEqual(0);
 
-      await choose(pane.getByRole("combobox", { name: "x", exact: true }), "cycles");
+      await choose(pane.getByRole("combobox", { name: "Time to failure (x)" }), "cycles");
       await pane.getByLabel("Unit of the values").fill("cycles");
       await pane.getByRole("button", { name: "Refit & update" }).click();
       await expect(pane).toContainText("Refitted. The page shows the new fit.", { timeout: 30_000 });
@@ -71,7 +71,7 @@ for (const width of [1280, 400]) {
 
       // A change not yet refitted asks first.
       const again = await openEditFit(page);
-      await choose(again.getByRole("combobox", { name: "x", exact: true }), "hours");
+      await choose(again.getByRole("combobox", { name: "Time to failure (x)" }), "hours");
       await again.getByRole("heading", { name: /^Edit fit · / }).focus();
       await page.keyboard.press("Escape");
       const ask = page.getByRole("dialog").or(page.getByRole("alertdialog"));
@@ -88,3 +88,63 @@ for (const width of [1280, 400]) {
     }
   });
 }
+
+// Leaving with changes not refitted was silent (the menu, a reload, a phone's Back): the block dialog asks, and so does this.
+for (const width of [1280, 400]) {
+  test(`Leaving Edit fit with changes asks first, and a phone's Back closes the pane, not the page (${width} px)`, async ({ page, request }) => {
+    const { ds, model } = await fitted(request, `Leaving ${Date.now()}`);
+    try {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, "/models/life");
+      await page.locator(`a[href="/models/m/${model.id}"]`).first().click();
+      await expect(page.locator(".mf-answer").first()).toContainText("B10");
+      const here = page.url();
+      const goBack = () => page.evaluate(() => window.history.back());
+      const asks = page.getByRole("alertdialog", { name: "Discard these changes?" });
+
+      let pane = await openEditFit(page);
+      if (width < 720) {
+        await goBack();
+        await expect(pane).toHaveCount(0);
+        expect(page.url()).toBe(here);
+        pane = await openEditFit(page);
+      }
+      await pane.getByLabel("Unit of the values").fill("cycles");
+      await goBack();
+      await expect(asks).toBeVisible();
+      expect(page.url()).toBe(here);
+      await page.getByRole("button", { name: "Keep editing" }).click();
+      await expect(pane.getByLabel("Unit of the values")).toHaveValue("cycles");
+      if (width > 720) {
+        await page.getByRole("link", { name: "Reports", exact: true }).first().click();
+        await expect(asks).toBeVisible();
+        await page.getByRole("button", { name: "Keep editing" }).click();
+      }
+      await goBack();
+      await page.getByRole("button", { name: "Discard the changes" }).click();
+      await expect(pane).toHaveCount(0);
+      if (width < 720) expect(page.url()).toBe(here);
+      else await expect(page).toHaveURL(/\/models\/life/);
+    } finally {
+      await request.delete(`/api/models/${model.id}`);
+      await request.delete(`/api/datasets/${ds.id}`);
+    }
+  });
+}
+
+test("Rename gives the focus back to the ⋯ button it came from", async ({ page, request }) => {
+  const { ds, model } = await fitted(request, `Renamed ${Date.now()}`);
+  try {
+    await open(page, `/models/m/${model.id}`);
+    await page.getByRole("button", { name: "More actions" }).first().click();
+    await page.locator(".ovm-item", { hasText: /^Rename/ }).first().click();
+    await expect(page.getByRole("dialog").getByRole("textbox")).toBeFocused();
+    await page.getByRole("dialog").getByRole("textbox").fill("Seal life, second batch");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Seal life, second batch");
+    await expect(page.getByRole("button", { name: "More actions" }).first()).toBeFocused();
+  } finally {
+    await request.delete(`/api/models/${model.id}`);
+    await request.delete(`/api/datasets/${ds.id}`);
+  }
+});

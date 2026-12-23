@@ -74,3 +74,22 @@ test("the export stands on its own: start, period dates, model and when it was m
   assert.match(text, /horizon,2027-07-01,2028-06-30/);
   assert.match(text, /exported_at,2026-12-06T03:00:00\.000Z/);
 });
+
+test("a warranty forecast's CSV says the limit its failures were counted up to", () => {
+  const forecast = { expected: 6.5, interval: [3, 11], period_label: "months" };
+  const lines = fleetForecastCsv({ forecast, warranty: { periods: 12, use: "", unit: "Months" } }).split("\n");
+  assert.ok(lines.includes("warranty_limit,12,months"));
+  assert.ok(!lines.some((l) => l.startsWith("warranty_limit_use")));
+  assert.ok(fleetForecastCsv({ forecast, warranty: { periods: null, use: 20000, unit: "km" } }).split("\n").includes("warranty_limit_use,20000,km"));
+  assert.ok(!fleetForecastCsv({ forecast }).includes("warranty"));
+});
+
+test("the export says what its use, rates and costs are in", () => {
+  const cost = { failures: { expected: 1, interval: [0, 3] }, cost: { expected: 100, interval: [0, 300] } };
+  const forecast = { expected: 1, interval: [0, 3], period_label: "months", strategy: { kind: "first_failures", total: cost, per_period: [] } };
+  const lines = fleetForecastCsv({ forecast, unit: "Hours", currency: "€" }).split("\n");
+  assert.ok(lines.includes("use_unit,Hours,rate_unit,Hours per month"));
+  assert.ok(lines.includes("cost_unit,€"));
+  const bare = fleetForecastCsv({ forecast: { expected: 1, interval: [0, 3] } });
+  assert.ok(!/use_unit|cost_unit/.test(bare));
+});

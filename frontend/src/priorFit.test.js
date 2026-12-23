@@ -20,6 +20,7 @@ test("a prior takes one time column and a status column", () => {
   assert.match(priorBlocked({ ...MAP, x: "", xl: "a", xr: "b" }), /one time column/);
   assert.match(priorBlocked({ ...MAP, n: "count" }), /count column/);
   assert.match(priorBlocked({ ...MAP, tl: "from" }), /truncation/);
+  assert.match(priorBlocked(MAP, { foundBefore: true }), /not ones found at an inspection/); // <50: a flag of −1
 });
 
 test("what's missing: the data's unit first, then the prior's own", () => {

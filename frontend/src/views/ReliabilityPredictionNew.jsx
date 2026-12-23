@@ -7,7 +7,9 @@ import {
 } from "../api.js";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
-import { CapRefusal } from "../components/StorageCap.jsx";
+import { CapRefusal, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import { capReason } from "../plan.js";
+import Button from "../components/ui/Button.jsx";
 import Field from "../components/ui/Field.jsx";
 import { TextArea, TextInput } from "../components/ui/Controls.jsx";
 import InputGroup, { Addon } from "../components/ui/InputGroup.jsx";
@@ -19,6 +21,8 @@ import { conditionsLabel, isCovariateLine } from "../predictionPane.js";
 import PredictionResult from "../components/PredictionResult.jsx";
 import { ShowMe } from "../components/SectionPage.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
+import { leaveConfirm } from "../confirm.js";
+import { useTypedLeaveGuard } from "../useLeaveGuard.js";
 import { itemName } from "../components/LibRows.jsx";
 import {
   DEFAULT_ENVIRONMENT, DEFAULT_MISSION_HOURS, PREDICTIONS_GUIDE, PREDICTIONS_LABEL, PREDICTIONS_PATH, blankLine,
@@ -48,6 +52,7 @@ export default function ReliabilityPredictionNew() {
   const productId = params.get("product");
   const { maintenance } = useAppConfig();
   const confirm = useConfirm();
+  const touched = useTypedLeaveGuard(".pred-new", () => confirm(leaveConfirm("prediction"))); // lines typed and not saved
 
   const [name, setName] = useState("");
   const [environment, setEnvironment] = useState(DEFAULT_ENVIRONMENT);
@@ -69,6 +74,8 @@ export default function ReliabilityPredictionNew() {
   const [capError, setCapError] = useState(null); // a save refused at the Free storage limit
   const [conditionsOf, setConditionsOf] = useState(null); // the line whose NSWC-11 conditions are open
   const [saving, setSaving] = useState(false);
+  const places = usePlaces("reliability_predictions"); // the Free plan's places
+  const full = editing ? null : places.hit; // a change to one that's saved takes no place
 
   useEffect(() => {
     getPredictionEnvironments()
@@ -177,6 +184,7 @@ export default function ReliabilityPredictionNew() {
       const doc = editing
         ? await updatePrediction(editing.id, { name: name.trim(), inputs })
         : await savePrediction(name.trim(), inputs);
+      touched.current = false;
       navigate(predictionPath(doc.id));
     } catch (e) {
       if (e.code === "cap") setCapError(e);
@@ -190,7 +198,7 @@ export default function ReliabilityPredictionNew() {
   const typed = lines.filter((l) => String(l.name || "").trim());
   const assigned = typed.filter((l) => !l.excluded && (l.record_id || String(l.user_rate ?? "").trim() !== "")).length;
   const leftOut = typed.filter((l) => l.excluded).length;
-  const canSave = Boolean(results && !stale && name.trim() && !problem);
+  const canSave = Boolean(!full && results && !stale && name.trim() && !problem);
 
   if (loadError) {
     return (
@@ -209,8 +217,13 @@ export default function ReliabilityPredictionNew() {
         title={editing ? `Edit ${editing.name}` : "New prediction"}
         badges={editing ? null : (fromId ? <Chip>Copy</Chip> : null)}
         meta={<>A parts count: each line's handbook rate for the environment × a quality factor × its quantity, added up. <ShowMe help={HELP} /></>}
-        primary={<button onClick={save} disabled={!canSave || saving}>{saving ? "Saving…" : editing ? "Save changes" : "Save prediction"}</button>}
+        primary={(
+          <Button onClick={save} disabled={!canSave || saving} reason={capReason("reliability_predictions", full) || null}>
+            {saving ? "Saving…" : editing ? "Save changes" : "Save prediction"}
+          </Button>
+        )}
       />
+      {!editing && <NewCapNotice kind="reliability_predictions" can="work one out here" hit={full} />}
 
       <div className="pred-grid">
         <Card as="section" className="pred-setup stack gap-3">

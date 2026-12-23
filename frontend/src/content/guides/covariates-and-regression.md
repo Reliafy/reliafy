@@ -36,8 +36,8 @@ tested at 60, 80 and 100 °C and at two loads.
 ## Add the covariates
 
 The covariates are part of the dataset's reading: when you upload it under
-[Data](/data) → **New dataset**, every column that isn't x, c or another role
-is a covariate (**Z**), apart from ids, dates and free text, which start as
+[Data](/data) → **New dataset**, every column that isn't the time, the status or another role
+is one of its **Covariates (Z)**, apart from ids, dates and free text, which start as
 *not used* (one tap includes one). See
 [fit your first non-repairable model](/guides/fit-your-first-model).
 
@@ -61,7 +61,10 @@ distributions, in four families. They differ in *how* a covariate acts:
 - **Proportional hazards (PH)**: a covariate multiplies the failure rate. Each
   +1 °C makes failure, say, 15% more likely at every age. This is the usual
   starting point. **Cox PH (semi-parametric)** does the same without assuming
-  a distribution for the baseline.
+  a distribution for the baseline. It needs each failure's exact age. For failures found
+  at inspections (last seen working, found failed), use **Weibull PH** or another
+  regression with a distribution; to test two or more groups without one, open
+  the dataset and use **Compare groups**.
 - **Accelerated failure time (AFT)**: a covariate speeds up or slows down
   time. Each +1 °C makes the seal age as if 2.5% more hours had passed. This is
   the natural reading for a stress that wears a part out faster.

@@ -9,19 +9,26 @@
 // its chart. `download="Bearings — probability plot"` adds small PNG and SVG
 // buttons that save the chart named after it (the Plotly toolbar is off);
 // `csv={{ rows: () => [[…]], filename }}` adds a CSV button beside them that
-// saves the numbers drawn (csv.js downloadCsv).
+// saves the numbers drawn (csv.js downloadCsv). `caption` (lines of text) goes
+// under the title of the saved picture only: the figures the page shows beside it.
 //
 // Zoom: every chart can be zoomed (drag a box) and panned. While any
 // axis is off the range it was drawn with, a "Reset zoom" button shows in the
 // plot area's top right corner; it, a double-click on the chart, or Escape
 // with the button focused, puts the axes back.
+//
+// Touch: a finger that starts on a chart scrolls the page, as anywhere else on
+// it: Plotly isn't given the touch, so no zoom box is drawn under a swipe. A tap
+// still reads a point (the browser passes it on as a mouse's move and click). A
+// chart made to be dragged on says so with a `dragmode` in its layout, and keeps
+// the finger.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import createPlotlyComponent from "react-plotly.js/factory";
 import Plotly from "plotly.js-basic-dist-min";
 import { downloadCsv } from "../csv.js";
 import { saveUrl } from "../download.js";
 import {
-  DATE_LOCALE, DOWNLOAD_ROW, INK, SURFACE, axisRanges, chartFileName, downloadCorner, minPlotSize, ownHeight, reachesCorner,
+  DATE_LOCALE, DOWNLOAD_ROW, INK, SURFACE, axisRanges, chartFileName, chartName, downloadCorner, minPlotSize, ownHeight, reachesCorner,
   resetZoomUpdate, shorterBy, smallValueAxes, themedConfig, themedLayout, zoomedAxes,
 } from "../plotTheme.js";
 
@@ -36,6 +43,8 @@ const NARROW = "(max-width: 720px)";
 const ROW_ALWAYS = "(max-width: 720px), (hover: none)";
 // Clear space kept between legend text and the buttons.
 const CORNER_GAP = 6;
+
+const keepFromPlotly = (e) => e.stopPropagation();
 
 const media = (query) => (typeof window !== "undefined" && window.matchMedia ? window.matchMedia(query) : null);
 
@@ -56,23 +65,24 @@ function useMedia(query) {
 // on white, at a readable width, titled with its name. `height`: the chart's
 // height on screen plus any row it gave up to the buttons, so the image is the
 // same wherever the buttons sit.
-async function downloadImage(gd, title, format, height = 0) {
+async function downloadImage(gd, title, format, height = 0, caption = []) {
   if (!gd) return;
   height = height || gd.offsetHeight || gd.layout?.height || 400;
+  const extra = 18 * caption.length; // a line of its own for each line of the caption, under the title
   const layout = {
     ...gd.layout,
     paper_bgcolor: SURFACE,
     plot_bgcolor: SURFACE,
     title: {
-      text: title, x: 0, xref: "paper", xanchor: "left", y: 1, yref: "container", yanchor: "top",
+      text: [title, ...caption.map((line) => `<span style="font-size:12px">${line}</span>`)].join("<br>"), x: 0, xref: "paper", xanchor: "left", y: 1, yref: "container", yanchor: "top",
       pad: { t: 16 }, font: { size: 15, color: INK },
     },
     // Room for the title above the legend, which the theme puts above the plot.
-    margin: { ...(gd.layout?.margin || {}), t: Math.max(gd.layout?.margin?.t || 0, 80) },
+    margin: { ...(gd.layout?.margin || {}), t: Math.max(gd.layout?.margin?.t || 0, 80) + extra },
     width: 1000,
-    height: height + 48,
+    height: height + 48 + extra,
   };
-  const size = { width: 1000, height: height + 48, scale: format === "png" ? 2 : 1 };
+  const size = { width: 1000, height: height + 48 + extra, scale: format === "png" ? 2 : 1 };
   const url = await Plotly.toImage({ data: gd.data, layout, config: DATE_LOCALE }, { format, ...size });
   saveUrl(url, chartFileName(title, format), { append: true });
 }
@@ -94,6 +104,7 @@ export default function Plot({
   layout,
   config,
   download = null,
+  caption = undefined,
   csv = null,
   style,
   useResizeHandler = true,
@@ -102,6 +113,7 @@ export default function Plot({
   onAfterPlot,
   onDoubleClick,
   fill = false,
+  label = "",
   className,
   ...rest
 }) {
@@ -191,6 +203,14 @@ export default function Plot({
     return () => { cancelAnimationFrame(raf); ro.disconnect(); };
   }, [fill]);
 
+  // Plotly's graph is a stack of unnamed drawings: one image with a name, for a screen reader.
+  const said = useMemo(() => chartName(label || download, merged, rest.data), [label, download, merged, rest.data]);
+  const name = useCallback((div) => {
+    div.setAttribute("role", "img");
+    div.setAttribute("aria-label", said);
+  }, [said]);
+  useEffect(() => { if (gd.current) name(gd.current); }, [name]);
+
   const plot = (
     <PlotlyPlot
       {...rest}
@@ -202,7 +222,7 @@ export default function Plot({
         ? { width: "100%", height: "100%", minWidth: least.width, minHeight: least.height, ...style }
         : { width: "100%", height: ownHeight(layout, ownRow ? DOWNLOAD_ROW : 0), minWidth: least.width, ...style }}
       useResizeHandler={useResizeHandler}
-      onInitialized={(fig, div) => { gd.current = div; measure(); checkZoom(div); onInitialized?.(fig, div); }}
+      onInitialized={(fig, div) => { gd.current = div; name(div); measure(); checkZoom(div); onInitialized?.(fig, div); }}
       // Also fired on every zoom, pan and double-click (react-plotly's update events).
       onUpdate={(fig, div) => { gd.current = div; measure(); checkZoom(div); onUpdate?.(fig, div); }}
       onAfterPlot={(...args) => { measure(); checkZoom(); onAfterPlot?.(...args); }}
@@ -222,12 +242,13 @@ export default function Plot({
     </button>
   );
   const own = ownRow ? " plot-dl-own" : "";
+  const scrolls = layout?.dragmode ? undefined : keepFromPlotly;
   // The saved image is as tall as the chart was before it gave up that row.
   const height = () => (gd.current?.offsetHeight || 0) + (ownRow ? DOWNLOAD_ROW : 0);
   if (fill) {
     return (
-      <div className={"plot-fill plot-frame" + own + (className ? " " + className : "")} ref={frame}>
-        {download && <DownloadButtons title={download} gd={gd} height={height} csv={csv} />}
+      <div className={"plot-fill plot-frame" + own + (className ? " " + className : "")} ref={frame} onTouchStartCapture={scrolls}>
+        {download && <DownloadButtons title={download} caption={caption} gd={gd} height={height} csv={csv} />}
         <div className="plot-fill-inner" ref={box}>{plot}{reset}</div>
       </div>
     );
@@ -235,8 +256,8 @@ export default function Plot({
   // Always framed, even without downloads, so the reset button can show over
   // the chart without remounting it (a remount would drop the zoom).
   return (
-    <div className={"plot-frame" + own} ref={frame}>
-      {download && <DownloadButtons title={download} gd={gd} height={height} csv={csv} />}
+    <div className={"plot-frame" + own} ref={frame} onTouchStartCapture={scrolls}>
+      {download && <DownloadButtons title={download} caption={caption} gd={gd} height={height} csv={csv} />}
       {plot}
       {reset}
     </div>
@@ -252,7 +273,7 @@ function ResetIcon() {
   );
 }
 
-function DownloadButtons({ title, gd, height, csv = null }) {
+function DownloadButtons({ title, caption, gd, height, csv = null }) {
   return (
     <div className="plot-dl" role="group" aria-label={`Download ${title}`}>
       <DownloadIcon />
@@ -263,7 +284,7 @@ function DownloadButtons({ title, gd, height, csv = null }) {
           className="plot-dl-btn"
           title={`Download ${format.toUpperCase()}`}
           aria-label={`Download ${title} as ${format.toUpperCase()}`}
-          onClick={() => downloadImage(gd.current, title, format, height?.())}
+          onClick={() => downloadImage(gd.current, title, format, height?.(), caption)}
         >
           {format.toUpperCase()}
         </button>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agedBy, agesLine, counterName, notAged, notAgedLine, unitKey } from "./addCounter.js";
+import { agedBy, agesLine, counterName, notAged, notAgedLine, startUnit, unitKey } from "./addCounter.js";
 
 const rows = new Map([
   ["set", { type: "pos", kids: ["eng", "st", "pump"], ref: { name: "Gen set" } }],
@@ -83,4 +83,15 @@ test("FLT-J02: the add-counter dialog's optional First reading (a value and its 
   assert.match(src, /const takesFirst = counter && f\.source === "manual";/);
   assert.match(src, /if \(firstGot\.reading\) await recordMeasurementReading\(point\.id, firstGot\.reading\.value, firstGot\.reading\.on\);/);
   assert.match(src, /<Field label="First reading" optional/);
+});
+
+test("a new counter starts on the unit the lives there are in", () => {
+  const units = ["hours", "flight hours", "landings", "starts", "km"];
+  const models = [{ position_id: "eng", unit: "Hours" }, { position_id: "axle", unit: "km" }, { position_id: "tyre", unit: "km" }];
+  assert.equal(startUnit({ rootKey: "eng", models, units }), "hours"); // its own life first
+  assert.equal(startUnit({ rootKey: "set", models, units }), "km"); // else the most lives below
+  // A unit counted there already isn't offered again; a calendar life needs no counter.
+  assert.equal(startUnit({ rootKey: "set", models, counters: [{ position_id: "set", unit: "km" }], units }), "hours");
+  assert.equal(startUnit({ rootKey: "set", models: [{ position_id: "seal", unit: "days" }], units }), "");
+  assert.equal(startUnit({ rootKey: "wing", models: [{ position_id: "wing", unit: "Flight Hours" }], units }), "flight hours");
 });

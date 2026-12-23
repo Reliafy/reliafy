@@ -26,6 +26,7 @@ import { ORDERS_PATH, PACKAGES_PATH } from "./maintenanceOrders.js";
 // picked there) and carry no ?scope, ?show or ?class, which only those tabs read.
 // Switched on again, they open the tabs as they were.
 const EXPLORER = "/asset-register/explorer";
+const RCM_STUDIES_PATH = "/maintenance/rcm";
 const ASSETS = "/asset-register";
 const tabAt = (query) => (EXPLORER_PARTS_CLASSES_TABS ? `${EXPLORER}?${query}` : ASSETS);
 
@@ -107,8 +108,8 @@ export const MOVED = [
   // The Demonstration test page is Test planning's first tab.
   { path: "/strategy/demonstration-test", to: "/strategy/test-planning" },
   // RCM studies were first at /rcm; they live under Maintenance.
-  { path: "/rcm", to: "/maintenance/rcm" },
-  { path: "/rcm/studies", to: "/maintenance/rcm" },
+  { path: "/rcm", to: RCM_STUDIES_PATH },
+  { path: "/rcm/studies", to: RCM_STUDIES_PATH },
   { path: "/rcm/studies/:id", to: "/maintenance/rcm/:id" },
   // Maintenance's own page (what's due, the open work orders) → its sub-pages:
   // Maintenance › Orders, with tabs for the open work orders, what's due soon and
@@ -191,8 +192,10 @@ export function movedHref(to, search = "", hash = "") {
 
 // Where an earlier address lands in this deployment: its row's `to`, except that
 // with work management turned off (workManagement.js) Maintenance's own address opens
-// on Packages, its landing page then, rather than on Orders.
-export function movedTarget(row, { workOrders = true } = {}) {
+// on Packages, its landing page then, rather than on Orders. `cmms`: false for an account with the
+// asset tree and failure reports alone, whose Maintenance is RCM studies, as its menu entry opens.
+export function movedTarget(row, { workOrders = true, cmms = true } = {}) {
+  if (!cmms && row.to === ORDERS_PATH) return RCM_STUDIES_PATH;
   if (!workOrders && row.to === ORDERS_PATH) return PACKAGES_PATH;
   return row.to;
 }

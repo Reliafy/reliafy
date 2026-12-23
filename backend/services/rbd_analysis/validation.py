@@ -279,6 +279,8 @@ def _validate_graph_in_unit(
 
     errors.extend(rbd_ccf_models.overlap_errors(graph, labels))  # a block in two groups
     errors.extend(rbd_ccf_models.errors(graph, labels))  # MGL letters (#84)
+    if not graph.get("repairable"):  # a repairable diagram's figures leave the group out, and say so
+        errors.extend(rbd_ccf_models.held_errors(graph, labels))
     koon_errors, koon_warnings = _koon_checks(nodes, edges, labels)
     errors.extend(koon_errors)
     warnings.extend(koon_warnings)

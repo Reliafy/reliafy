@@ -37,18 +37,20 @@ export function useNextStep({ result, modelId = null, onUse = null }) {
       navigate(nextStepLink(step, id, { unit: result?.unit || "" }));
     }
   };
-  const go = async (step) => {
+  // ``done``: called once it's open, for a step that opens on this same page.
+  const go = async (step, done = null) => {
     setError(null);
     setBusy(step);
     try {
       await openStep(step);
+      if (done) { setBusy(null); done(); }
     } catch (err) {
       setError(err.message);
       setBusy(null);
     }
   };
 
-  const open = (step) => (step === "rbd" ? setRbdOpen(true) : go(step));
+  const open = (step, done = null) => (step === "rbd" ? setRbdOpen(true) : go(step, done));
   const modal = rbdOpen && (
     <AddToRbdModal onClose={() => setRbdOpen(false)} onAdd={(rbdId) => openStep("rbd", rbdId)} />
   );
@@ -77,7 +79,7 @@ export default function ModelNextSteps({ result, modelId = null, onUse = null, s
   // The diagram picker replaces the list rather than opening over it.
   const pick = (s) => {
     if (s === "rbd") setListOpen(false);
-    open(s);
+    open(s, s === "adjust" ? () => setListOpen(false) : null);
   };
   return (
     <>

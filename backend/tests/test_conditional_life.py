@@ -197,6 +197,32 @@ def test_reliability_at_gives_the_90pct_lower_bound_without_being_asked(samples)
 from backend.tests.test_model_export import client as export_client  # noqa: E402,F401 - a fixture
 
 
+def test_export_answers_the_calculators_question(export_client, tmp_path):
+    """?at= and ?age=: the time asked on the page is printed with its bound, from new or given the age survived."""
+    from backend.tests.python_scripts import close, run
+    from backend.tests.test_model_export import PUMPS, _save
+
+    model = _save(export_client, PUMPS, distribution="weibull", x="months", c="censored", unit="months")
+    url, functions = f"/api/models/{model['id']}/export.py", model["results"]["functions"]
+    printed = run(export_client.get(f"{url}?at=12").text, tmp_path)
+    life = functions["life_path"]
+    new = export_client.post(life, json={"conditional": {"further": [12], "given": 0}}).json()["points"][0]
+    close(printed["Reliability at 12 months"]["value"], new["reliability"])
+    close(printed["Reliability at 12 months"]["bound"], new["lower"])
+    given = export_client.get(f"{url}?at=6&age=10").text
+    assert "Reliability at" not in given  # the question was of a unit already 10 months old
+    printed = run(given, tmp_path)
+    cond = export_client.post(life, json={"conditional": {"further": [6], "given": 10}}).json()["points"][0]
+    close(printed["Reliability for a further 6 at age 10 months"]["value"], cond["reliability"])
+    close(printed["Reliability for a further 6 at age 10 months"]["bound"], cond["lower"])
+    assert "Mean remaining life at age 10 months" in printed
+    assert export_client.get(f"{url}?at=-1").status_code == 422
+    # A fit with no bounds prints the chance alone.
+    plotted = _save(export_client, PUMPS, distribution="weibull", x="months", c="censored", unit="months", how="MPP")
+    alone = run(export_client.get(f"/api/models/{plotted['id']}/export.py?at=12").text, tmp_path)
+    assert 0 < alone["Reliability at 12 months"]["value"] < 1 and alone["Reliability at 12 months"]["bound"] is None
+
+
 def test_export_given_an_age(export_client, tmp_path):
     from backend.tests.python_scripts import close, run
     from backend.tests.test_model_export import PUMPS, _save, _script
@@ -207,8 +233,12 @@ def test_export_given_an_age(export_client, tmp_path):
     b10 = model["results"]["life"]["b_lives"][2]["value"]
     mid = model["results"]["functions"]["life_path"]
     cond = export_client.post(mid, json={"conditional": {"further": [b10], "given": b50}}).json()["points"][0]
-    close(printed["Conditional reliability"]["value"], cond["reliability"])
-    close(printed["Conditional reliability"]["bound"], cond["lower"])
+
+    def line(words):  # the age and the time are in the line's own words
+        return next(v for k, v in printed.items() if k.startswith(words))
+
+    close(line("Reliability for a further ")["value"], cond["reliability"])
+    close(line("Reliability for a further ")["bound"], cond["lower"])
     rem = export_client.post(mid, json={"remaining": {"age": b50}}).json()
-    close(printed["Mean remaining life"]["value"], rem["value"])
-    close(printed["Mean remaining life"]["bound"], rem["lower"])
+    close(line("Mean remaining life at age ")["value"], rem["value"])
+    close(line("Mean remaining life at age ")["bound"], rem["lower"])

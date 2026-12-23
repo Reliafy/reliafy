@@ -24,6 +24,10 @@
 @media (max-width: 720px) {
   .nav-workspace { min-width: 0; }
   .nav-workspace .nav-workspace-select { max-width: 140px; }
+  /* In a team's workspace its name says whose work this is: it takes the brand word's room. So does an
+     invitation, which left the workspace's name no room at all. */
+  .navbar.needs-room .brand-name { display: none; }
+  .navbar.needs-room .nav-workspace-select { max-width: 200px; }
 }
 
 /* ---- Sharing ------------------------------------------------------------ */
@@ -44,7 +48,7 @@
 .pd-batch.multi { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) 34px; max-width: 640px; }
 .pd-batch-head { font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); font-weight: 600; }
 .pd-batch .ctl { width: 100%; }
-.pd-remove { padding: var(--space-1-5) 0; width: 34px; line-height: 1; }
+.pd-remove { padding: var(--space-1-5) 0; width: 34px; line-height: 1; justify-content: center; }
 .pd-add { align-self: flex-start; margin-top: var(--space-1); }
 .pd-batch-scroll { overflow-x: auto; margin-top: var(--space-2); max-width: 640px; }
 

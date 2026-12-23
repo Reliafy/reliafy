@@ -28,7 +28,8 @@ export const PRO_LINK_LABEL = "See what Pro adds";
 export function ProLink({ look = "text", onClick, className = "", children = PRO_LINK_LABEL }) {
   const cls = look === "text" ? "pro-link" : `pro-link-btn${look === "primary" ? " primary" : ""}`;
   return (
-    <Link className={cls + (className ? ` ${className}` : "")} to={PRO_HREF} onClick={onClick}>{children}</Link>
+    // data-new-tab: with something here not saved, it opens beside this page and nothing is asked (useLeaveGuard).
+    <Link className={cls + (className ? ` ${className}` : "")} to={PRO_HREF} data-new-tab="" onClick={onClick}>{children}</Link>
   );
 }
 

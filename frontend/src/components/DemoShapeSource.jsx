@@ -98,7 +98,7 @@ export default function DemoShapeSource({ source, onSource, bound, onBound }) {
           onChange={pick}
           placeholder={models == null ? "Loading…" : models.length ? "Choose a Weibull model" : "No saved Weibull models"}
           disabled={!models?.length}
-          options={(models || []).map((m) => ({ value: m.id, label: m.name }))}
+          options={(models || []).map((m) => ({ value: m.id, label: m.name, savedAt: m.created_at }))}
         />
         <button type="button" className="link" onClick={() => setPicking(false)}>Cancel</button>
       </div>

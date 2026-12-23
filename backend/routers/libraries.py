@@ -70,6 +70,7 @@ def _out(session, ctx: AccessCtx | None, lib: dict) -> dict:
     allowed = _allowed(session, ctx)
     rel = lib_entries.relation(lib, ctx.write_owner if ctx else None, _principals(ctx))
     out = lib_entries.library_out(session, lib, rel, owner and allowed, _principals(ctx))
+    out["made_in"] = lib_entries.made_in(lib, _principals(ctx))
     # The owner without Pro: read-only, but the library stays theirs to delete or make private.
     out["can_delete"] = owner
     out["pro_needed"] = owner and not allowed

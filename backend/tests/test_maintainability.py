@@ -421,6 +421,28 @@ def test_a_products_parts_list_as_lines(api):
                              "level": ""}]
 
 
+def test_a_products_lines_stop_at_the_level_replaced_on_site(api):
+    """The lines were always the lowest parts (a seal, a bearing), when repairs are predicted for the units
+    changed on site: the levels are offered, and a branch with none at that level gives its lowest part."""
+    from backend.routers import maintenance as router
+    from backend.maintenance.service import Maintenance
+
+    m = Maintenance(router.get_store(), A, A)
+    ids = {n: m.create_part(n, n.title())["id"] for n in ("SKID", "SET", "PUMP", "SEAL", "MOTOR", "FILTER", "BOLT")}
+    for parent, child, qty in (("SKID", "SET", 2), ("SET", "PUMP", 1), ("PUMP", "SEAL", 1), ("SET", "MOTOR", 1),
+                               ("SKID", "FILTER", 1), ("SKID", "BOLT", 8)):
+        m.add_component(ids[parent], ids[child], quantity=qty)
+    for n, level in (("SET", "Subsystem"), ("PUMP", "LRU"), ("MOTOR", "LRU"), ("FILTER", "LRU"), ("SEAL", "SRU")):
+        m.set_part_level(ids[n], level)
+    url = f"/api/maintainability/products/{m.create_product('Skid', part_id=ids['SKID'])['id']}/lines"
+    low = api.get(url).json()
+    assert low["levels"] == ["Subsystem", "LRU", "SRU"]
+    assert {(ln["ref"], ln["quantity"]) for ln in low["lines"]} == {("SEAL", 2), ("MOTOR", 2), ("FILTER", 1), ("BOLT", 8)}
+    lru = api.get(url, params={"level": "lru"}).json()
+    assert {(ln["ref"], ln["quantity"], ln["assembly"]) for ln in lru["lines"]} == {
+        ("PUMP", 2, "Set"), ("MOTOR", 2, "Set"), ("FILTER", 1, ""), ("BOLT", 8, "")}
+
+
 def test_products_lines_need_maintenance(api, monkeypatch):
     from backend import config
 

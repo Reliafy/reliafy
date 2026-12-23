@@ -120,3 +120,23 @@ def test_a_saved_fit_rehydrated_without_its_data_is_refitted_for_the_contour(exp
     models_service._forget_live(model["id"])
     gof = export_client.post(f"/api/models/{model['id']}/gof-test")
     assert gof.status_code == 200, gof.text
+
+
+def test_a_refusal_is_quoted_and_a_fault_is_only_logged(caplog):
+    class Odd:
+        data = object()
+
+        class dist:
+            parameter_names = ["a", "b"]
+
+        def __init__(self, exc):
+            self.exc = exc
+
+        def likelihood_contour(self, **_):
+            raise self.exc
+
+    said = lc.contour(Odd(ValueError("The region is open.")))
+    assert said["available"] is False and said["reason"].endswith("The region is open.")
+    fault = lc.contour(Odd(AttributeError("'Odd' object has no attribute 'surv_data'")))
+    assert fault["available"] is False and fault["reason"] == lc.NOT_TWO
+    assert "Unexpected error in likelihood contour" in caplog.text

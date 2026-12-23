@@ -165,6 +165,10 @@
   font-size: var(--fs-12); line-height: 1; cursor: pointer;
 }
 .ref-link:hover { color: var(--accent-text); border-color: var(--accent); background: none; }
+/* A phone's buttons are taller, which pulled the circle into a narrow pill. */
+@media (max-width: 720px) {
+  .ref-link { flex: none; width: var(--control-sm); height: var(--control-sm); min-height: 0; }
+}
 
 /* RBD junction — a k-node with n = 1, drawn as a bare dot rather than a full
    "1-out-of-k voting" block. Same node type and same maths (a perfectly reliable
@@ -195,14 +199,16 @@
 }
 .react-flow__node.selected .rbd-junction::before { box-shadow: var(--ring-selected); }
 .rbd-junction .rbd-status { top: calc(50% - 21px); }
-/* A named junction's name, under its dot (NET-J01); the rename field there while renaming. */
-.rbd-junction-name {
+/* A named junction's name, or a named end's, under its mark; the rename field there while renaming. */
+.rbd-junction-name, .rbd-end-name {
   position: absolute; top: calc(50% + 16px); left: 13px; transform: translateX(-50%);
-  width: max-content; max-width: 140px; text-align: center;
-  font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 500; color: var(--text);
+  width: max-content; max-width: 170px; text-align: center;
+  font-size: calc(var(--fs-13) * var(--node-scale)); line-height: 1.25; font-weight: 500; color: var(--text);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 0 var(--space-1); border-radius: var(--radius-sm); background: var(--bg-surface); /* a line passing under it stays off the letters */
 }
-.rbd-junction-name.is-renaming { width: 140px; overflow: visible; }
+.rbd-end-name { left: 22px; top: calc(50% + 25px); }
+.rbd-junction-name.is-renaming, .rbd-end-name.is-renaming { width: 140px; overflow: visible; }
 
 /* Fit-method picker in the advanced options, and the warning a fitter emits
    when its optimisation failed but it returned numbers anyway. */

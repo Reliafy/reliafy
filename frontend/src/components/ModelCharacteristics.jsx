@@ -5,11 +5,12 @@ import { useTvcEvaluation } from "./TvcResult.jsx";
 import { AUTO_BOUND } from "../levels.js";
 import { lifeAt } from "../api.js";
 import { formatBound, formatNumber, formatRange, roundSig } from "../format.js";
+import { extraParamView } from "../paramLabels.js";
 import { boundWords, timeAtValue } from "../lifeResults.js";
 import { boundUnavailable, meanLevels, meanLifeAnswer, medianOf } from "../meanLife.js";
 import { unitInText } from "./unitText.js";
 import { paramView } from "./LifeSummary.jsx";
-import { SHARED_SHAPE_NOTE, intervalLevel, sharesShape } from "../modelFrame.js";
+import { SHARED_SHAPE_NOTE, intervalLevel, lifeFactorFact, sharesShape } from "../modelFrame.js";
 import { withUnit as covariateWithUnit } from "./stressName.js";
 import FriendlyUnitSwitch, { useFriendlyUnit } from "./FriendlyUnit.jsx";
 import { friendlyText } from "../friendlyTime.js";
@@ -256,24 +257,30 @@ function LifeCharacteristics({ result, level, onLevel, onBLives = null, name = "
       </Panel>
       <BLivesCard life={life} level={shownLevel} pending={pending} unit={unit} noun={noun} credible={lv.credible}
                   spread={spread} friendly={friendly} name={name} />
-      {lv.credible && <CredibleParams result={result} label={lv.label} name={name} />}
+      {(lv.credible || result.adjusted) && <ParamsCard result={result} lv={lv} name={name} />}
     </div>
   );
 }
 
-// A Bayesian update's parameters (posterior medians) with their credible
-// intervals, and why there's no probability plot when there isn't one.
-function CredibleParams({ result, label, name = "" }) {
+// The parameters of a model with no probability plot to show them beside: a Bayesian update's
+// (posterior medians with their credible intervals, and why there's no plot), and those of one
+// adjusted for conditions, with the factor put on it and where that came from.
+function ParamsCard({ result, lv, name = "" }) {
   const params = result.params || [];
+  const label = lv.label;
+  const factor = lifeFactorFact(result);
   if (!params.length) return null;
   return (
-    <Panel mode="inline" compact className="model-chars-card" title="Parameters" sub={`median, ${label} interval`}
+    <Panel mode="inline" compact className="model-chars-card" title="Parameters" sub={lv.credible ? `median, ${label} interval` : null}
            aside={<CsvButton what="the parameters" filename={csvFileName(name, "parameters")}
                              rows={() => paramsCsvRows({ params: params.map((p) => ({ ...p, label: paramView(result, p).label })), ciLabel: label })} />}
-           facts={params.map((p) => {
-             const v = paramView(result, p);
-             return { key: p.name, label: v.label, value: v.value, bound: v.ci ? `${v.ci} · ${label}` : null };
-           })}>
+           facts={[
+             ...params.map((p) => ({ key: p.name, ...paramView(result, p) })),
+             ...(result.extra_params || []).map((p) => ({
+               key: p.name, ...extraParamView(p.name, p.value, result.unit, (x) => formatNumber(x), p.ci),
+             })),
+           ].map((v) => ({ key: v.key, label: v.label, value: v.value, bound: v.ci ? `${v.ci} · ${lv.credible ? label : `${label} two-sided`}` : null }))
+             .concat(factor ? [factor] : [])}>
       {result.bayes?.label && <p className="text-muted sm mf-pad">{result.bayes.label}. {result.bayes.words}</p>}
       {result.plot_note && <p className="text-muted sm mf-pad">{result.plot_note}</p>}
     </Panel>

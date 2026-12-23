@@ -2,15 +2,19 @@
 // every interval after. Without one, it's one interval from when it was made (or last
 // done). The server sends next_due, and first_due while a date set for it stands.
 import { dayText } from "./measuringPoint.js";
+import { dueBasisText } from "./taskTrigger.js";
 
-// "first due 1 Oct 2027" (a date set for it), "next due 9 Nov 2027", or "" (by use, raised
+// "first due 1 Oct 2027" (a date set for it), "next due 9 Nov 2027, 6 months after it was last done"
+// (what it rests on, when the task's whole record is given), or "" (by use, raised
 // only by an event, or no date yet).
 // plan: work management turned off (workManagement.js), a hypothetical plan's "planned".
 export function dueText(task, { plan = false } = {}) {
   if (!task) return "";
   const word = plan ? "planned" : "due";
   if (task.first_due) return `first ${word} ${dayText(task.first_due)}`;
-  return task.next_due ? `next ${word} ${dayText(task.next_due)}` : "";
+  const basis = dueBasisText(task);
+  const late = task.overdue && !plan ? " (overdue)" : "";
+  return task.next_due ? `next ${word} ${dayText(task.next_due)}${late}${basis ? `, ${basis}` : ""}` : "";
 }
 
 // Whether a task takes a start date: one by the calendar (a task by use falls due on its counter).

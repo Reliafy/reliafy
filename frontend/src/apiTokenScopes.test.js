@@ -13,5 +13,6 @@ test("each scope says what it allows, in the tools' own words", () => {
   assert.match(hint.read, /analyse/);
   assert.match(hint.write, /fit and save a model/);
   assert.match(hint.ingest, /can't read/);
+  assert.match(hint.ingest, /new rows for a dataset/);
   assert.equal(SCOPE_LABEL.ingest, "Push data");
 });

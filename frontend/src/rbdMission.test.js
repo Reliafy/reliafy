@@ -1,8 +1,8 @@
 // Run with: node --test src/
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { missionRbdLine,
-  cleanPhases, missionFields, networkGap, phaseBlocks, reliabilityPercent, terminals, topBlocks,
+import { missionRbdLine, phasesCcfNote,
+  cleanPhases, missionFields, networkGap, networkRows, phaseBlocks, reliabilityPercent, terminals, tiedTop,
   undirectedEdges, voteNodes,
 } from "./rbdMission.js";
 
@@ -64,7 +64,7 @@ test("a network link with no marker of its own doesn't pick up the default arrow
   for (const e of shown) {
     assert.equal(e.markerEnd, undefined, e.id);
     assert.equal(e.markerStart, undefined, e.id);
-    assert.equal(e.type, "smoothstep");
+    assert.equal(e.type, "link"); // drawn straight, by components/NetworkLink.jsx
   }
   assert.equal(shown[1].className, "rbd-link hot");
   assert.equal(shown[0].className, "rbd-link");
@@ -111,9 +111,9 @@ test("a reliability near 1 never rounds to 100%", () => {
 });
 
 test("ties for the most important block are all named", () => {
-  assert.deepEqual(topBlocks([{ label: "C", birnbaum: 0.3 }, { label: "D", birnbaum: 0.3 }, { label: "A", birnbaum: 0.1 }])
+  assert.deepEqual(tiedTop([{ label: "C", birnbaum: 0.3 }, { label: "D", birnbaum: 0.3 }, { label: "A", birnbaum: 0.1 }], "birnbaum")
     .map((r) => r.label), ["C", "D"]);
-  assert.deepEqual(topBlocks([{ label: "C", birnbaum: 0 }]), []);
+  assert.deepEqual(tiedTop([{ label: "C", birnbaum: 0 }], "birnbaum"), []);
 });
 
 test("a mission's own RBD says which mission and position it belongs to in the list", () => {
@@ -248,4 +248,64 @@ test("a diagram counted only by its missions asks for no answer over time", asyn
   assert.equal(missionOnly({ valid: true, can_calculate: true, needs_rate: [] }), "");
   assert.equal(missionOnly({ valid: true, mission_counts: ["landings"] }), "");
   assert.equal(missionOnly(null), "");
+});
+
+test("the phases pane says a common-cause group stops the mission before any phase is typed", () => {
+  assert.equal(phasesCcfNote([]), "");
+  assert.equal(phasesCcfNote([{ members: ["a"] }]), "");
+  assert.match(phasesCcfNote([{ members: ["a", "b"] }]), /^This diagram has 1 common-cause group, .* while it's there; the phases are kept\.$/);
+  assert.match(phasesCcfNote([{ members: ["a", "b"] }, { members: ["c", "d"] }]), /^This diagram has 2 common-cause groups, .* while they're there/);
+});
+
+test("Input and Output a network doesn't use are left out of the drawing", async () => {
+  const { idleEnds, pointChoices, terminalOptions } = await import("./rbdMission.js");
+  const nodes = [{ id: "input", type: "input" }, { id: "a", type: "component", data: { label: "Line a" } },
+    { id: "S", type: "knode", data: { n: 1, label: "S" } }, { id: "H", type: "knode", data: { n: 1, label: "H" } }, { id: "output", type: "output" }];
+  const edges = [{ source: "S", target: "a" }, { source: "a", target: "H" }];
+  const of = (network, more = {}) => ({ nodes, edges, network, ...more });
+  assert.deepEqual(idleEnds(of({ source: "S", target: "H" })), ["input", "output"]);
+  assert.deepEqual(idleEnds(of({ terminals: "all" })), ["input", "output"]);
+  // One the question is about, one with a line to it, and both on a canvas with nothing else yet, are drawn.
+  assert.deepEqual(idleEnds(of({ source: "input", target: "H" })), ["output"]);
+  assert.deepEqual(idleEnds(of({ terminals: "all" }, { edges: [...edges, { source: "H", target: "output" }] })), ["input"]);
+  assert.deepEqual(idleEnds(of({ terminals: "all" }, { nodes: [nodes[0], nodes[4]], edges: [] })), []);
+  assert.deepEqual(idleEnds(of(undefined)), []); // a block diagram always has both
+  // From and To list the points first, then the lines.
+  const g = of({ source: "S", target: "H" });
+  assert.deepEqual(pointChoices(terminalOptions(nodes, edges), g, ["S", "H"]).map((o) => o.label), ["S", "H", "Line a"]);
+});
+
+test("a network asks about two points, every point or a chosen few", async () => {
+  const { askNetwork, askedPoints, connectedWords, networkPoints } = await import("./rbdMission.js");
+  const z = ["Z1", "Z2", "Z3"].map((id) => ({ id, type: "knode", data: { n: 1, label: id } }));
+  const lines = ["a", "b"].map((id) => ({ id, type: "component", data: { label: id } }));
+  const nodes = [{ id: "input", type: "input" }, { id: "output", type: "output" }, ...z, ...lines];
+  const edges = [["Z1", "a"], ["a", "Z2"], ["Z2", "b"], ["b", "Z3"]].map(([source, target]) => ({ source, target }));
+  const of = (network, more = {}) => ({ nodes, edges, network, ...more });
+  assert.deepEqual([{}, { terminals: "all" }, { terminals: ["Z1", "Z2"] }, { terminals: [] }].map((n) => askedPoints(of(n))), ["two", "all", "some", "some"]);
+  // Every junction, never a line, and Input and Output only once they're wired in to something else.
+  assert.deepEqual(networkPoints(of({ terminals: "all" })), ["Z1", "Z2", "Z3"]);
+  assert.deepEqual(networkPoints(of({ terminals: "all" }, { edges: [...edges, { source: "input", target: "a" }] })), ["input", "Z1", "Z2", "Z3"]);
+  assert.deepEqual(networkPoints(of({ terminals: "all" }, { edges: [...edges, { source: "input", target: "Z1" }] })), ["Z1", "Z2", "Z3"]);
+  assert.deepEqual(networkPoints(of({ terminals: ["Z1", "gone", "Z3"] })), ["Z1", "Z3"]);
+  assert.equal(networkGap(of({ terminals: "all" })), null);
+  assert.equal(networkGap(of({ terminals: "all" }, { edges: edges.slice(0, 3) })), "not_connected");
+  assert.equal(networkGap(of({ terminals: ["Z1"] })), "few_points");
+  // Changing the question keeps From and To, and "some" starts from what was asked.
+  const two = { source: "Z1", target: "Z3" };
+  assert.deepEqual(askNetwork(of(two), "all"), { ...two, terminals: "all" });
+  assert.deepEqual(askNetwork(of({ ...two, terminals: "all" }), "some"), { ...two, terminals: ["Z1", "Z2", "Z3"] });
+  assert.deepEqual(askNetwork(of({ ...two, terminals: "all" }), "two"), two);
+  const { pointChoices, terminalOptions } = await import("./rbdMission.js");
+  assert.deepEqual(pointChoices(terminalOptions(nodes, edges), of({})).map((o) => o.value), ["Z1", "Z2", "Z3", "a", "b"]);
+  assert.equal(connectedWords(["A", "B"]), "A to B connected");
+  assert.equal(connectedWords(["Z1", "Z2", "Z3"]), "Z1, Z2 and Z3 all connected");
+  assert.equal(connectedWords("abcdefg".split("")), "all 7 points connected");
+});
+
+test("a network's blocks are listed by what each would add, and a server without gains keeps its order", () => {
+  const rows = [{ id: "ch", birnbaum: 0.067, improvement: 0.00329 }, { id: "ah", birnbaum: 0.05, improvement: 0.0034 }];
+  assert.deepEqual(networkRows(rows).map((r) => r.id), ["ah", "ch"]);
+  assert.deepEqual(networkRows(rows.map(({ id, birnbaum }) => ({ id, birnbaum }))).map((r) => r.id), ["ch", "ah"]);
+  assert.deepEqual(networkRows(null), []);
 });

@@ -68,6 +68,56 @@ test("type five lives in, create the dataset and fit a Weibull", async ({ page, 
 // one click to take it as the MTBF; the model saves with a mean life of 2,500, never 0.0004.
 const sidewaysPx = (page) => page.evaluate(() => document.documentElement.scrollWidth);
 
+// 11 failures in 9.1 million unit-hours: a rate with its exact interval, in FIT too, then beside a prediction.
+test("an exponential from failures in a total running time has its bounds, and a prediction sits beside the field", async ({ page, request, problems }) => {
+  for (const [width, height] of [[400, 860], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await open(page, "/models/new?mode=params");
+    await page.getByLabel("Model name").fill(`Field rate ${width} ${Date.now()}`);
+    await choose(page.getByRole("combobox", { name: "Distribution" }), "exponential");
+    await page.getByRole("combobox", { name: "Unit of the times" }).fill("hours");
+    await page.getByRole("button", { name: "Give failures in a total time instead" }).click();
+    await page.getByLabel("Failures", { exact: true }).fill("0");
+    await expect(page.getByText("With no failures there's no rate to estimate")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Create model" })).toBeDisabled();
+    await page.getByLabel("Failures", { exact: true }).fill("11");
+    await page.getByLabel("Total running time").fill("9.1 million");
+    await expect(page.getByText("MTBF 827,273 hours")).toBeVisible();
+    expect(await sidewaysPx(page)).toBeLessThanOrEqual(width);
+    await page.getByRole("button", { name: "Create model" }).click();
+    await expect(page).toHaveURL(/\/models\/m\//, { timeout: 30_000 });
+    await expect(page.locator("body")).toContainText("11 failures in 9,100,000 hours");
+    await expect(page.locator("body")).toContainText("677.9–2,001");
+    await expectHealthy(page, problems, { label: "Exponential from a total time", chart: true });
+  }
+  const lines = [["Capacitors", 0.152], ["MOSFETs", 0.108], ["The rest", 0.152]]
+    .map(([name, rate]) => ({ name, quantity: 1, rate_per_million_hours: rate }));
+  const saved = await (await request.post("/api/predictions", { data: { name: `PSU board ${Date.now()}`, inputs: { lines, environment: "GB" } } })).json();
+  await open(page, `/predictions/${saved.id}`);
+  const field = page.getByTestId("prediction-field");
+  await field.getByLabel("Failures seen").fill("11");
+  await field.getByLabel("Total running time").fill("9.1 million");
+  await field.getByRole("button", { name: "Compare" }).click();
+  await expect(field.getByRole("row", { name: /^FIT/ })).toContainText("4121,209(677.9–2,001)");
+  await expect(field.getByRole("row", { name: /^A year, per 100 units/ })).toContainText("0.3611.06(0.594–1.75)");
+  await expect(field.getByRole("row", { name: /^Field ÷ predicted/ })).toContainText("2.934(1.645–4.856)");
+  // The address keeps it: a reload shows the same table.
+  await page.reload();
+  await expect(page.getByTestId("prediction-field").getByRole("table")).toContainText("1,209");
+  for (const width of [400, 1440]) {
+    await page.setViewportSize({ width, height: 860 });
+    expect(await sidewaysPx(page)).toBeLessThanOrEqual(width);
+  }
+  await expectHealthy(page, problems, { label: "Prediction beside the field", chart: true });
+  // Back through the menu, without the address: still there. Then the counts become a model without typing them again.
+  await open(page, new URL(page.url()).pathname);
+  await expect(page.getByTestId("prediction-field").getByRole("table")).toContainText("1,209");
+  await page.getByRole("link", { name: "enter it as a model" }).click();
+  await expect(page.getByLabel("Failures", { exact: true })).toHaveValue("11");
+  await expect(page.getByText(/MTBF 827,273 hours/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create model" })).toBeEnabled();
+});
+
 test("New model › Enter parameters: an exponential takes its MTBF first and warns a rate that can't be meant", async ({ page, problems }) => {
   for (const [width, height] of [[400, 860], [1440, 900]]) {
     await page.setViewportSize({ width, height });

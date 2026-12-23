@@ -4,7 +4,7 @@
 // prior: the class's history, a saved model, numbers you know or a B10 you believe). These are the
 // dialog's rules and the request it sends; the arithmetic is the server's (fit_life.py).
 
-import { baselineOf } from "./bayesUpdate.js";
+import { baselineOf, priorEntryError, priorNames } from "./bayesUpdate.js";
 import { formatNumber, formatRange } from "./format.js";
 
 export const DATA_CHOICES = [
@@ -94,6 +94,8 @@ export function problem(s) {
     return null;
   }
   if (method === "bayes" && priorKind !== "class" && !baselineOf({ ...s, kind: priorKind })) {
+    const typed = priorKind === "params" && priorNames(s.distribution).map((k) => priorEntryError(k, s.params?.[k], s.unit)).find(Boolean);
+    if (typed) return typed;
     return priorKind === "model" ? "Pick the model to use as the prior." : priorKind === "params"
       ? "Give the prior's numbers." : "Give the B10 with the values you'd be surprised under and over.";
   }
@@ -141,6 +143,10 @@ export const DATA_CHIPS = [
 export const METHOD_LINE = {
   mle: "Maximum likelihood: the numbers that make the data most likely, with 90% confidence bounds.",
   bayes: "Bayesian: the prior moved by the data, with 90% credible intervals.",
+  MPP: "Probability plot: a straight line through the points on probability paper, as drawn by hand. No bounds on the B-lives.",
+  MPS: "Maximum product spacing: the numbers that space the data most evenly along the curve.",
+  MSE: "Mean square error: the curve closest to the data's own estimate, by least squares.",
+  MOM: "Method of moments: the distribution's mean and spread matched to the data's.",
 };
 
 // "For": every failure of the position, one mode by name, or "3 of 8 picked".

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getDesignRollup, getMaintenanceTree, listFailureReports } from "../api.js";
+import { useLocation, useNavigate } from "react-router-dom";
+import { getDesignRollup, getMaintenanceTree, listFailureReports, listUnreportedFailures } from "../api.js";
 import {
   ALL_STATUSES, CONSEQUENCES, DEFAULT_FILTERS, DESIGN_FILTERS, SORTS, STATUS_CHIPS, builtItemChoices, builtItemPlace, consequenceShort,
-  countsSentence, filtering, levelText, positionsInScope, positionsWithin, queryParams, scopeOf, statusLabel,
+  countsSentence, filtering, isOpen, levelText, positionsInScope, positionsWithin, queryParams, reportsCsv, scopeOf, statusLabel,
 } from "../failureReports.js";
+import { closingText, positionPath, shortPath } from "../reportHandover.js";
 import { isDesignRow } from "../explorerTabs.js";
 import { PRODUCTS_GUIDE } from "../products.js";
 import FailureReportDetail from "./FailureReportDetail.jsx";
+import Panel from "./Panel.jsx";
 import FailureRanking from "./FailureRanking.jsx";
 import { VIEWS, viewAsked } from "../failureRanking.js";
 import { choiceAsk } from "../urlAsks.js";
@@ -14,6 +17,7 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { Field, PositionPicker, fmtDate } from "./MaintenanceParts.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import { usePanelMenu } from "../panelMenu.js";
+import { csvFileName, downloadCsv } from "../csv.js";
 import "./FailureReports.css";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import Loading from "./ui/Loading.jsx";
@@ -23,6 +27,7 @@ import ListSearch from "./ListSearch.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import LoadFailed from "./LoadFailed.jsx";
 import { InlineError } from "./ui/Callout.jsx";
+import Button from "./ui/Button.jsx";
 
 // The Explorer's Failure reports tab: every report at the row picked and
 // below it (a position and everything inside it; a location's positions; the
@@ -30,18 +35,18 @@ import { InlineError } from "./ui/Callout.jsx";
 // otherwise. The counts in a line, chips for the stage, a search box, the
 // consequence, failure mode, dates and order to narrow it, and "Show more"
 // for a long list. A row opens the report in place of the list (?report= in
-// the address, so a link opens on it). "Add failure report…" (a position's row
+// the address, so a link opens on it). "Report a problem…" (a position's row
 // menu, and the panel heading's "…" menu, given through `onMenu`) files one at
 // the position picked (a location or an item: which position, first).
 //
 // `reports` is the page's: {id (the report open), open(id | null), onNew
-// (positionId, name), onChanged (the tree read again), viewOnly}.
+// (positionId, name, on), onChanged (the tree read again), viewOnly}.
 //
 // On a product's page (a design's position, the product's own row included) the
 // list is the reports raised on the items built from the product, at the position
 // implementing the row on each item and below it (the server rolls them up given
 // the design position), every one, open first; each row says which item (serial).
-// No report is filed on a design: "Report a failure" asks which built item it was
+// No report is filed on a design: "Report a problem" asks which built item it was
 // on and where on it (that item's position, or one inside it), then files it there.
 
 const HELP = { guide: "failure-reports-on-your-asset-tree" };
@@ -107,7 +112,7 @@ function Row({ r, scopeKind, onOpen }) {
   const level = levelText(r.level);
   const where = level || (scopeKind === "pos" ? "" : r.position?.name || "");
   const unit = r.unit && (r.unit.serial ? `Serial ${r.unit.serial}` : "(no serial)");
-  const sub = [unit, where, r.item?.name, r.failure_mode?.text].filter(Boolean).join(" · ");
+  const sub = [unit, where, r.item?.name, r.failure_mode?.text, r.with && isOpen(r.status) && `with ${r.with.name}`].filter(Boolean).join(" · ");
   return (
     <li>
       <button type="button" className="plain fr-row" onClick={() => onOpen(r.id)}>
@@ -117,11 +122,37 @@ function Row({ r, scopeKind, onOpen }) {
         <span className="fr-when text-muted sm">{fmtDate(r.occurred_on)}</span>
         <span className="fr-pills">
           {r.consequence && <span className={`td-pill cons-${r.consequence}`}>{consequenceShort(r.consequence)}</span>}
-          <span className={`td-pill st-${r.status}`}>{statusLabel(r.status)}</span>
+          {r.to_look_at && <span className="td-pill">To look at</span>}
+          <span className={`td-pill st-${r.status}`}>{r.duplicate_of ? `The same as ${r.duplicate_of.label}` : statusLabel(r.status)}</span>
           {r.open_actions > 0 && <span className="text-muted sm fr-open-actions">{r.open_actions} open {r.open_actions === 1 ? "action" : "actions"}</span>}
         </span>
       </button>
     </li>
+  );
+}
+
+// Failures in the history here that nobody filed a report for (a part removed for a failure, a
+// repair that found one): a reader of the list would otherwise take them for never having happened.
+// "Report it…" opens the form on that position and day.
+function Unreported({ data, rootId, onReport }) {
+  if (data?.error) return <InlineError>Couldn't check for failures with no report: {data.error}</InlineError>;
+  if (!data?.total) return null;
+  const left = data.total - data.failures.length;
+  return (
+    <Panel.Section title="Failed, with no report" count={data.total} fold={false}>
+      <ul className="fr-links">
+        {data.failures.map((x, i) => (
+          <li key={i} className="cluster flex-nowrap items-baseline justify-between gap-3">
+            <div className="fr-ref">
+              {[x.position.id !== rootId && shortPath(x.position), x.failure_mode || "Failure mode not said"].filter(Boolean).join(" · ")}
+              <div className="text-muted sm">{[fmtDate(x.on), x.item && (x.serial ? `${x.item}, serial ${x.serial}` : x.item), x.how, x.by && `recorded by ${x.by}`].filter(Boolean).join(" · ")}</div>
+            </div>
+            {onReport && <button type="button" className="link quiet sm" onClick={() => onReport(x)}>Report it…</button>}
+          </li>
+        ))}
+      </ul>
+      {left > 0 && <p className="text-muted sm m-0">And {formatCount(left)} earlier.</p>}
+    </Panel.Section>
   );
 }
 
@@ -146,6 +177,8 @@ export default function FailureReportsPanel({ row, display, today, version, repo
   const [modes, setModes] = useState(new Map());
   const seq = useRef(0);
   // Reports (the list) or Ranking (FRACAS: the failures below, ranked), on a position's row.
+  const navigate = useNavigate();
+  const location = useLocation();
   const [view, setView] = useState(() => viewAsked(typeof window !== "undefined" ? window.location.search : ""));
   const [partLabel, setPartLabel] = useState("");
   const canRank = row?.type === "pos";
@@ -201,8 +234,55 @@ export default function FailureReportsPanel({ row, display, today, version, repo
       });
   }, [filters, scope?.position_id, scope?.location_id, scope?.item_id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { fetchList(0); }, [fetchList, version]);
+  // Back from a report: the list again, with what was changed in it.
+  const wasOpen = useRef(reports.id);
+  useEffect(() => {
+    if (wasOpen.current && !reports.id) fetchList(0);
+    wasOpen.current = reports.id;
+  }, [reports.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Between the same dates as the list.
+  const [unreported, setUnreported] = useState(null);
+  const around = !design && row?.type === "pos" ? row.key : null;
+  useEffect(() => {
+    setUnreported(null);
+    if (!around) return undefined;
+    let live = true;
+    listUnreportedFailures(around, { since: filters.since, until: filters.until })
+      .then((d) => live && setUnreported(d)).catch((e) => live && setUnreported({ error: e.message }));
+    return () => { live = false; };
+  }, [around, filters.since, filters.until, version]);
 
   const set = (k, v) => setFilters((f) => ({ ...f, [k]: v }));
+  // Reports or Ranking is in the address, as a link asks for it (urlAsks.js), so Back comes to it.
+  const showView = (v) => {
+    setView(v);
+    const q = new URLSearchParams(window.location.search);
+    if (v === "ranking") q.set("fview", v); else for (const k of ["fview", "group", "rank", "window", "since", "until"]) q.delete(k);
+    navigate({ pathname: location.pathname, search: `?${q}`, hash: location.hash }, { replace: true, state: location.state });
+  };
+  // Every report the filters leave, not just the page shown, then the failures nobody reported.
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(null);
+  const saveList = async () => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const all = [];
+      for (;;) {
+        const d = await listFailureReports(queryParams(filters, scope, { limit: 500, offset: all.length }));
+        all.push(...d.reports);
+        if (!d.reports.length || all.length >= d.total) break;
+      }
+      // A failure with no report has no stage, words or consequence to match.
+      const every = filters.status === "all" && !filters.consequence && !filters.failure_mode_id && !filters.part_id && !filters.q.trim();
+      const alone = every ? unreported?.failures : [];
+      downloadCsv(reportsCsv(all, alone, today), csvFileName(row.ref?.name || "Failures", ["failure reports", filters.since && `from ${filters.since}`, filters.until && `to ${filters.until}`].filter(Boolean).join(" ")));
+    } catch (e) {
+      setSaveError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
   const positions = useMemo(() => positionsInScope(display, row), [display, row]);
   const fileOn = (choice) => reports.onNew(choice.id, builtItemPlace(choice));
   const addHere = () => {
@@ -218,7 +298,7 @@ export default function FailureReportsPanel({ row, display, today, version, repo
     ? (built && !built.length ? "No items have been built from this product yet." : undefined)
     : row.type !== "pos" && !positions.length
       ? (row.type === "item" ? "This item isn't fitted to a position; a report sits at a position." : "No positions here to report a failure at.") : undefined);
-  usePanelMenu(onMenu, [{ id: "report-new", label: design ? "Report a failure…" : "Add failure report…", onSelect: addHere, disabled: !canAdd, title: addTitle }]);
+  usePanelMenu(onMenu, [{ id: "report-new", label: "Report a problem…", onSelect: addHere, disabled: !canAdd, title: addTitle }]);
 
   const openReports = (filter, name) => {
     if (filter.failure_mode_id) setModes((m) => new Map(m).set(filter.failure_mode_id, name));
@@ -227,7 +307,7 @@ export default function FailureReportsPanel({ row, display, today, version, repo
     setView("reports");
   };
   const switcher = canRank && (
-    <SegmentedControl options={VIEWS} value={view} onChange={setView} label="Failure reports or ranking" size="sm" />
+    <SegmentedControl options={VIEWS} value={view} onChange={showView} label="Failure reports or ranking" size="sm" />
   );
 
   if (reports.id) {
@@ -255,12 +335,20 @@ export default function FailureReportsPanel({ row, display, today, version, repo
     body = (
       <EmptyState card={false} body="No failure reports on the items built from this product here yet." />
     );
+  } else if (!list.length && !narrowed && total > 0) {
+    body = (
+      <EmptyState inline>None open.{" "}
+        <button type="button" className="link" onClick={() => setFilters({ ...defaults, status: "all" })}>
+          {total === 1 ? "Show the 1 report" : `Show all ${formatCount(total)}`}
+        </button>
+      </EmptyState>
+    );
   } else if (!list.length && !narrowed) {
     body = (
       <EmptyState card={false} help={HELP} guideLabel="How failure reports work"
                   body={`No failure reports here yet.${canAdd
-                    ? " Report a failure (above) when something here fails or is found failed."
-                    : ` To add one, ${touch() ? "tap ⋯ on a position in the tree" : "right-click a position in the tree"} and choose Add failure report….`}`} />
+                    ? " Report a problem (above) when something here fails, is found failed or needs looking at."
+                    : ` To add one, ${touch() ? "tap ⋯ on a position in the tree" : "right-click a position in the tree"} and choose Report a problem….`}`} />
     );
   } else if (!list.length) {
     body = (
@@ -304,22 +392,22 @@ export default function FailureReportsPanel({ row, display, today, version, repo
       </div>
     );
   }
-  // A design: "Report a failure" (once the items built are read).
+  // A design: "Report a problem" (once the items built are read).
   let designAdd = null;
   if (design && !reports.viewOnly) {
     designAdd = builtError
       ? <InlineError>Couldn't read the items built from this product: {builtError}</InlineError>
-      : <button type="button" className="secondary sm" onClick={addHere} disabled={!built?.length}>Report a failure</button>;
+      : <button type="button" className="secondary sm" onClick={addHere} disabled={!built?.length}>Report a problem</button>;
   } else if (!design && !reports.viewOnly && canAdd) {
     // The same button on a position, a place or an item (a place or an item: which position, first).
-    designAdd = <button type="button" className="secondary sm" onClick={addHere}>Report a failure</button>;
+    designAdd = <button type="button" className="secondary sm" onClick={addHere}>Report a problem</button>;
   }
 
   return (
     <div className="fr-panel stack">
       {switcher && <div className="cluster justify-between">{switcher}</div>}
       <div className="cluster justify-between">
-        <p className="fr-counts text-muted sm">{data ? countsSentence(counts, data.scope, { kind: row.type }) : " "}</p>
+        <p className="fr-counts text-muted sm">{data ? [countsSentence(counts, data.scope, { kind: row.type, notFailures: data.not_failures }), closingText(data.closing)].filter(Boolean).join(" · ") : " "}</p>
         {designAdd}
       </div>
       {!none && (
@@ -354,10 +442,13 @@ export default function FailureReportsPanel({ row, display, today, version, repo
           <Select value={filters.sort} aria-label="Order" onChange={(e) => set("sort", e.target.value)}>
             {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
           </Select>
+          <Button variant="secondary" size="sm" disabled={saving || !list.length} onClick={saveList}>{saving ? "Saving…" : "Export CSV"}</Button>
         </div>
+        {saveError && <InlineError error={saveError} />}
       </div>
       )}
       {body}
+      {!error && <Unreported data={unreported} rootId={row.key} onReport={reports.viewOnly ? null : (x) => reports.onNew(x.position.id, positionPath(x.position), x.on)} />}
       {picking && design && (
         <PickItemModal items={built || []} onClose={() => setPicking(false)}
                        onPick={(it) => { setPicking(false); fileOn(it); }} />

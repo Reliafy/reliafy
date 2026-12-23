@@ -41,6 +41,19 @@ test("every problem names its field, so Calculate can say it there and go to it"
   assert.deepEqual(problems({ ...BLANK, part: true, ages: "23" }, WEIBULL, "hours"), []);
 });
 
+test("a constant failure rate doesn't ask for an age: it makes no difference", async () => {
+  const { problems } = await import("./quickForecast.js");
+  const flat = { distribution_id: "exponential", params: [{ name: "failure_rate", value: 1 / 6000 }] };
+  const f = { ...BLANK, part: true };
+  assert.deepEqual(problems(f, flat, "hours"), []);
+  assert.equal(requestOf(f, flat, "hours").part.age, 0);
+  assert.equal(requestOf({ ...f, ages: "500" }, flat, "hours").part.age, 500);
+  // A word typed is still said, and a failure-free time makes the age count again.
+  assert.deepEqual(problems({ ...f, ages: "old" }, flat, "hours").map((p) => p.field), ["age"]);
+  assert.deepEqual(problems(f, { ...flat, extras: { gamma: 1000 } }, "hours").map((p) => p.field), ["age"]);
+  assert.equal(problems(f, { ...flat, extras: { gamma: 0 } }, "hours").length, 0);
+});
+
 test("a part with a list of ages counts the units; replaces only with a part", () => {
   const f = { ...BLANK, part: true, ages: "120 900 1,450", costIfFails: "900", work: { ...BLANK_WORK, every: "100", effect: "replaces" } };
   const body = requestOf(f, WEIBULL, "hours");

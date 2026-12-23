@@ -72,7 +72,8 @@ def python_script(name: str, df: pd.DataFrame, spec: dict) -> str:
     stress_cols = list(spec.get("stress_cols") or [])
     n_stress = len(stress_cols)
     kelvin_from = (list(spec.get("kelvin_from") or []) + [""] * n_stress)[:n_stress]
-    inputs = alt_fit.build_inputs(df, spec.get("mapping", {}), stress_cols, kelvin_from)
+    inputs = alt_fit.build_inputs(alt_fit.with_status_codes(df, spec), spec.get("mapping", {}), stress_cols,
+                                  kelvin_from)
     table, interval = _frame(inputs, n_stress)
 
     given = [str(v or "") for v in (spec.get("stress_labels") or [])]

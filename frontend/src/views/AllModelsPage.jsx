@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getLibrarySources, getLibraryUsed } from "../api.js";
 import { LIBRARY_PATH, recordPath, sourcePath } from "../libraryModels.js";
+import { otherWorkspaceOf } from "../libraries.js";
+import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { relativeTime } from "../instrument.js";
 import { TYPE_LABEL, TYPE_FILTERS, deleteAnyModel, loadAllModels } from "../allModels.js";
 import Chip from "../components/ui/Chip.jsx";
@@ -115,6 +117,7 @@ export default function AllModelsPage() {
 // uncertainty: models to use as they are or as priors), its sources with their record counts, and
 // the records used lately.
 function LibraryList() {
+  const { workspace, teams } = useWorkspace();
   const [sources, setSources] = useState(null);
   const [used, setUsed] = useState([]);
   useEffect(() => {
@@ -122,19 +125,28 @@ function LibraryList() {
     getLibraryUsed().then((d) => setUsed(d.records || []), () => {});
   }, []);
   if (!sources?.length) return null;
-  const mine = sources.filter((s) => s.mine);
+  // Libraries are yours in each of your workspaces: one made in another says which.
+  const mine = sources.filter((s) => s.mine).map((s) => ({ ...s, from: otherWorkspaceOf(s.made_in, { workspace, teams }) }));
+  const groups = [["Yours", mine.filter((s) => !s.from)], ["From your other workspaces", mine.filter((s) => s.from)]];
   const published = sources.filter((s) => !s.mine);
   return (
     <Panel.Section title="Libraries" headingLevel={2} className="models-libraries" id="models-library" aside={<Link to={LIBRARY_PATH}>All libraries</Link>}>
       <p className="text-muted">Published failure rates and probabilities with their uncertainty, and libraries of your own data and models.</p>
       {mine.length > 0 && (
         <>
-          <CardHeader level={3} title="Yours" />
-          <ul className="lib-list">
-            {mine.map((s) => (
-              <li key={s.id}><Link to={sourcePath(s.id)}>{s.name}</Link> <span className="text-muted sm">{s.records} {s.records === 1 ? "record" : "records"}</span></li>
-            ))}
-          </ul>
+          {groups.filter(([, rows]) => rows.length > 0).map(([title, rows]) => (
+            <Fragment key={title}>
+              <CardHeader level={3} title={title} />
+              <ul className="lib-list">
+                {rows.map((s) => (
+                  <li key={s.id}>
+                    <Link to={sourcePath(s.id)}>{s.name}</Link>{" "}
+                    <span className="text-muted sm">{s.records} {s.records === 1 ? "record" : "records"}{s.from ? ` · in ${s.from}` : ""}</span>
+                  </li>
+                ))}
+              </ul>
+            </Fragment>
+          ))}
           <CardHeader level={3} title="Published" />
         </>
       )}

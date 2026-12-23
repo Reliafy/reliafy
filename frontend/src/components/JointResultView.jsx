@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Plot from "./Plot.jsx";
-import { getJointUnit, predictJointUnit } from "../api.js";
+import { getJointRisk, getJointUnit, predictJointUnit } from "../api.js";
 import { formatCount, formatNumber } from "../format.js";
 import { jointParamLabel } from "../paramLabels.js";
 import { INK, bandPair, fitLine, withAlpha } from "../plotTheme.js";
-import { jointFitSentence, medianText, paramGroups, parseReadings, readingsText, riskBoundNote, sortRiskRows } from "../joint.js";
+import { jointFitSentence, riskCsvRows, medianText, paramGroups, parseReadings, readingsText, riskBoundNote, sortRiskRows } from "../joint.js";
 import { ModelTabs } from "./model/ModelFrame.jsx";
 import { PlotCard, ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
 import { RiskTable, SurvivalChart, UnitCharts, UnitSummary, rankColumn } from "./model/RiskTable.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
+import CsvButton from "./CsvButton.jsx";
+import { csvFileName } from "../csv.js";
 import { JointEffects } from "./model/Effects.jsx";
 import { JointDiagnostics } from "./model/Diagnostics.jsx";
 import { modelTabs, resolveTab } from "../modelFrame.js";
@@ -20,12 +22,14 @@ import Panel from "./Panel.jsx";
 import "./CalcRail.css";
 import Callout from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import usePhone from "../usePhone.js";
 import { TextArea, TextInput } from "./ui/Controls.jsx";
 
 // A fitted condition and life model in the model frame's five tabs:
-//   Risk now     the running units' risk (highest first) and the chosen unit
-//                in words; under them its updating prediction (its survival
-//                from now and its reading's path). The table and the charts
+//   Risk now     the running units' risk (highest first) down the whole height, over the usual
+//                stretches or one of the reader's own; beside it the chosen unit in words and its
+//                updating prediction (its survival from now and its reading's path). The table and the charts
 //                are the shared ones (model/RiskTable.jsx). Always shown: where
 //                positions on the asset tree use the model (`onPositions`), a
 //                line adds a link to the Explorer's class fleet as well
@@ -99,49 +103,81 @@ export function PathChart({ results, name, fill = false }) {
   return <Plot fill={fill} data={traces} layout={layout} download={`${name || "Model"} — reading path`} />;
 }
 
-// Risk now: the table and the chosen unit in words across the top, its two
-// charts under them over the whole width.
+// Risk now: the ranking down the left, the chosen unit in words with its charts on the right.
 function RiskNow({ modelId, results, name, unitId, onUnitId, onEnter }) {
   const [view, setView] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  // A stretch of the reader's own to look ahead: the table, the ranking and the unit's words follow it.
+  const [typed, setTyped] = useState("");
+  const [within, setWithin] = useState(null);
+  const [own, setOwn] = useState(null); // { within, horizons, risk }
+  const unit = results.unit ? unitInText(results.unit) : "";
+  const commit = () => {
+    const v = typed.trim() === "" ? null : Number(typed);
+    if (v === null || (Number.isFinite(v) && v > 0)) setWithin(v);
+  };
+  useEffect(() => {
+    if (!within || !modelId) { setOwn(null); return undefined; }
+    let live = true;
+    setError(null);
+    getJointRisk(modelId, within)
+      .then((r) => live && setOwn({ within, ...r }))
+      .catch((e) => live && setError(e.message));
+    return () => { live = false; };
+  }, [modelId, within]);
   useEffect(() => {
     if (!unitId || !modelId) return undefined;
     let live = true;
     setBusy(true); setError(null);
-    getJointUnit(modelId, unitId)
+    getJointUnit(modelId, unitId, within)
       .then((v) => live && setView(v))
       .catch((e) => live && setError(e.message))
       .finally(() => live && setBusy(false));
     return () => { live = false; };
-  }, [modelId, unitId]);
+  }, [modelId, unitId, within]);
   const shown = view && view.unit_id === unitId ? view : null;
   // The horizon the table ranks by: the one that tells the units apart best (rankColumn), or the
   // one chosen. The words above the table name it.
+  const phone = usePhone();
   const labels = results.horizons?.labels || [];
   const [picked, setPicked] = useState(null);
-  const col = picked != null && picked < labels.length ? picked : rankColumn(results.risk, labels);
+  const col = own ? 0 : picked != null && picked < labels.length ? picked : rankColumn(results.risk, labels);
+  const rows = own ? own.risk : results.risk;
+  const cols = own ? own.horizons.labels : labels;
+  const pick = (v) => { setPicked(Number(v)); setTyped(""); setWithin(null); };
   return (
     <div className={"detail-panel mf-joint-risk" + (shown ? "" : " mf-joint-risk-table")}>
-      <div className="mf-joint-risk-top">
-        <ScrollCard title="Running units' risk"
-                    sub={`highest chance of failing in the next ${labels[col] || "stretch"} first; ties, shortest median life left first`}>
+      <ScrollCard title="Running units' risk"
+                  sub={`highest chance of failing in the next ${cols[col] || "stretch"} first; ties, shortest median life left first`}
+                  actions={rows?.length > 0 && (
+                    <CsvButton rows={() => riskCsvRows(sortRiskRows(rows.filter((x) => x.risk), col), cols, unit)}
+                               filename={csvFileName(name || "Condition and life", "running units")} what="the running units" />
+                  )}>
+        <div className="mf-pad cluster items-end">
           {labels.length > 1 && (
-            <SegmentedControl size="sm" label="Rank by the chance of failing in the next" showLabel value={String(col)}
-                              onChange={(v) => setPicked(Number(v))}
-                              options={labels.map((l, i) => ({ value: String(i), label: l }))} />
+            <SegmentedControl size="sm" label="Chance of failing in the next" showLabel value={own ? "" : String(col)}
+                              onChange={pick} options={labels.map((l, i) => ({ value: String(i), label: l }))} />
           )}
-          <RiskTable rows={results.risk} labels={labels} unit={results.unit || ""} sortCol={col}
-                     selected={unitId} onPick={onUnitId} live={!!modelId} />
-        </ScrollCard>
+          {modelId && (
+            <Field size="compact" label="or in the next">
+              <QuantityInput min="0" chars={7} value={typed} suffix={unit || null} onChange={setTyped} onBlur={commit}
+                             onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />
+            </Field>
+          )}
+          {within && own?.within !== within && !error && <span className="text-muted sm" role="status">Calculating…</span>}
+        </div>
+        <RiskTable rows={rows} labels={cols} unit={results.unit || ""} sortCol={col} only={phone ? col : null}
+                   selected={unitId} onPick={onUnitId} live={!!modelId} />
+        <p className="text-muted sm mf-pad">
+          Each unit's chance of failing over the next stretch, given its own readings so far.
+          {" "}“&gt; 99.9%” means very likely, not certain. {riskBoundNote(rows)}
+        </p>
+      </ScrollCard>
+      <div className="mf-joint-risk-unit">
         <section className="mf-joint-risk-words" id="joint-unit-view" aria-label="A unit's updating prediction">
           {shown && <UnitSummary view={shown} results={results} />}
-          <p className="text-muted">
-            Each unit's chance of failing over the next stretch, given its own readings so far.
-            {" "}“&gt; 99.9%” means very likely, not certain.
-          </p>
-          {riskBoundNote(results.risk) && <p className="text-muted">{riskBoundNote(results.risk)}</p>}
-          {!modelId && <p className="text-muted">{SIGN_IN}</p>}
+          {!modelId && <p className="sign-in-note text-muted">{SIGN_IN}</p>}
           {error && <Callout tone="danger">{error}</Callout>}
           {busy && !shown && <p className="text-muted">Calculating…</p>}
           {!unitId && modelId && <p className="text-muted">Choose a unit in the table to see its prediction.</p>}
@@ -151,8 +187,8 @@ function RiskNow({ modelId, results, name, unitId, onUnitId, onEnter }) {
             </p>
           )}
         </section>
+        {shown && <UnitCharts view={shown} results={results} name={name} together={phone} />}
       </div>
-      {shown && <UnitCharts view={shown} results={results} name={name} />}
     </div>
   );
 }
@@ -173,6 +209,7 @@ function JointCalculator({ modelId, results, name, entered, setEntered }) {
       const cov = Object.fromEntries(covNames.map((c) => [c, Number(entered.covariates[c])]));
       setView(await predictJointUnit(modelId, {
         age: entered.age === "" ? null : Number(entered.age), markers: parsed.readings, covariates: cov,
+        within: entered.within || null,
       }));
     } catch (e) { setError(e.message); setView(null); }
     finally { setBusy(false); }
@@ -196,10 +233,14 @@ function JointCalculator({ modelId, results, name, entered, setEntered }) {
             <TextArea rows={5} value={entered.readings} placeholder={"0 2.1\n20 2.6\n40 3.0"}
                       onChange={(e) => setEntered({ ...entered, readings: e.target.value })} />
           </Field>
+          <Field size="compact" label="Look ahead" optional help="A stretch of your own, beside the usual three">
+            <QuantityInput min="0" chars={7} value={entered.within} suffix={unit ? unitInText(unit) : null}
+                           onChange={(within) => setEntered({ ...entered, within })} />
+          </Field>
           <div>
             <button type="button" onClick={onPredict} disabled={busy || !modelId}>{busy ? "Working…" : "Predict"}</button>
           </div>
-          {!modelId && <p className="text-muted m-0">{SIGN_IN}</p>}
+          {!modelId && <p className="sign-in-note text-muted m-0">{SIGN_IN}</p>}
           {error && <Callout tone="danger">{error}</Callout>}
         </div>
       </Panel>
@@ -211,7 +252,7 @@ function JointCalculator({ modelId, results, name, entered, setEntered }) {
           </>
         ) : (
           <>
-            <p className="joint-unit-sum">
+            <p className="m-0">
               A new unit with typical covariates{life != null ? <>: median life <b>{medianText({ median_remaining: life, median_reached: true }, unit)}</b></> : ""}.
               {" "}Enter a unit's age and readings to see its own.
             </p>
@@ -280,7 +321,7 @@ export default function JointResultView({ results, modelId, name, tab: wanted = 
   const [unitId, setUnitId] = useState(() => sortRiskRows((r.risk || []).filter((x) => x.risk), rankColumn(r.risk, r.horizons?.labels))[0]?.id || "");
   const covNames = useMemo(() => r.covariates || [], [r.covariates]);
   const [entered, setEntered] = useState(() => ({
-    age: "", readings: "", covariates: Object.fromEntries(covNames.map((c) => [c, String(r.typical_covariates?.[c] ?? "")])),
+    age: "", readings: "", within: "", covariates: Object.fromEntries(covNames.map((c) => [c, String(r.typical_covariates?.[c] ?? "")])),
   }));
 
   let body = null;
@@ -288,7 +329,7 @@ export default function JointResultView({ results, modelId, name, tab: wanted = 
     body = (
       <RiskNow modelId={modelId} results={r} name={name} unitId={unitId} onUnitId={setUnitId}
                onEnter={(view) => {
-                 setEntered({ age: String(view.age), readings: readingsText(view.markers),
+                 setEntered({ ...entered, age: String(view.age), readings: readingsText(view.markers),
                    covariates: Object.fromEntries(covNames.map((c) => [c, String(view.covariates?.[c] ?? "")])) });
                  setTab("calc");
                }} />

@@ -9,6 +9,8 @@ import { formatNumber } from "../format.js";
 export default function SuspectReadingsNotice({ suspects, m, busy = false, onFix, duplicatesLabel = "Leave out the repeated rows", note = null }) {
   if (!suspects || (!suspects.duplicates.length && !suspects.scale.length)) return null;
   const dup = suspects.duplicates;
+  const items = suspects.repeated || [];
+  const names = items.length ? ` (${items.slice(0, 6).join(", ")}${items.length > 6 ? ", …" : ""})` : "";
   return (
     <Callout tone="warning" role={null} title="Some rows look wrong"
              actions={<span className="chip-row">
@@ -27,7 +29,7 @@ export default function SuspectReadingsNotice({ suspects, m, busy = false, onFix
              </span>}>
       <ul className="m-0">
         {dup.length > 0 && (
-          <li>{dup.length === 1 ? `Row ${dup[0]} repeats` : `Rows ${dup.slice(0, 6).join(", ")}${dup.length > 6 ? ", …" : ""} repeat`} an earlier row exactly.</li>
+          <li>{dup.length === 1 ? `Row ${dup[0]} repeats` : `Rows ${dup.slice(0, 6).join(", ")}${dup.length > 6 ? ", …" : ""} repeat`} an earlier row exactly{names}, so {dup.length === 1 ? "it is" : "they are"} counted twice.</li>
         )}
         {note && <li>{note}</li>}
         {suspects.scale.slice(0, 6).map((x) => (

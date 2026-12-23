@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   builtStartLabel,
   DEFAULT_SETUP, boundText, lengthLine, rangeShort, clockOf, withClock, phaseShown, phaseStored, chanceOf, missionLength, calendarText, runsOnBody, runsOnOptions, sameSetup, setupBody,
-  setupErrors, setupForm, pastBody, startBlocks, startLine, withPast, missionStale,
+  assumedLines, builtOrder, togetherLabel, setupErrors, setupForm, pastBody, startBlocks, startLine, withPast, missionStale,
 } from "./missionSetup.js";
 
 test("a setup is checked field by field and sent with numbers as numbers", () => {
@@ -177,6 +177,27 @@ test("as today never claims items' ages for a block taken as new; it names them 
 test("a built item with no ages says its figure is from new, not As today (FLT-J02)", () => {
   assert.equal(builtStartLabel({ start: "today" }), "As today");
   assert.equal(builtStartLabel({ start: "today", no_ages: true }), "From new (no ages recorded)");
+  assert.equal(builtStartLabel({ start: "today", taken_as_new: ["Pump", "Engine"], parts: 5 }),
+    "As today, 2 of 5 parts taken as new (no age recorded)");
   assert.equal(builtStartLabel({ start: "new" }), "New");
   assert.equal(builtStartLabel({ start: "today", message: "Its mission can't be opened." }), "Its mission can't be opened.");
+});
+
+test("built items: the lowest chance first, one with no ages recorded never ahead as the best", () => {
+  const rows = [{ serial: "HT-01", chance: 0.998, no_ages: true }, { serial: "HT-02", chance: 0.9117 }, { serial: "HT-03", chance: null },
+    { serial: "HT-04", chance: 0.9355 }, { serial: "HT-05", chance: 0.9, taken_as_new: ["Engine"], parts: 5 }];
+  assert.deepEqual(builtOrder(rows).map((r) => r.serial), ["HT-02", "HT-04", "HT-05", "HT-01", "HT-03"]);
+  assert.deepEqual(builtOrder(null), []);
+});
+
+test("all together names the items counted with parts taken as new", () => {
+  assert.equal(togetherLabel({ chance: 0.8 }), "Independent");
+  assert.equal(togetherLabel({ chance: 0.9, taken_as_new: ["HT-01", "HT-03"] }), "Counts HT-01, HT-03 with parts taken as new (no age recorded)");
+  assert.match(togetherLabel({ taken_as_new: ["a", "b", "c", "d", "e", "f"] }), /^Counts a, b, c, d and 2 more with/);
+});
+
+test("the parts that start new are listed once, in Starting ages", () => {
+  const assumed = ["Starts new, with no age to read: Engine (nothing is fitted).", "Planned maintenance isn't counted yet."];
+  assert.deepEqual(assumedLines({ setup: { from: "today" }, start_ages: [{ label: "Engine", age: null }], assumed }), [assumed[1]]);
+  assert.deepEqual(assumedLines({ setup: { from: "today" }, assumed }), assumed);
 });

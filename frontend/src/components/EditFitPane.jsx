@@ -5,6 +5,7 @@ import Button from "./ui/Button.jsx";
 import { useSendOnce } from "./ui/useSendOnce.js";
 import { formModalFooter } from "./ui/formModalFooter.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
+import { usePaneGuard } from "../useLeaveGuard.js";
 import { isCapRefusal } from "../plan.js";
 import "./EditFitPane.css";
 import ColumnMapper from "./ColumnMapper.jsx";
@@ -15,6 +16,7 @@ import DistributionStep from "./DistributionStep.jsx";
 import CoxOptions from "./CoxOptions.jsx";
 import { getDataReading, getDataset, getDistributions, updateModelFit } from "../api.js";
 import { EMPTY_MAPPING, columnFacts, dataStepIssues, dataStepNotes, unitIssue } from "../lifeData.js";
+import { valueKind } from "../datasetReading.js";
 import { TvcToggle } from "./TvcColumns.jsx";
 import { tvcMapping, tvcProblems } from "../tvcData.js";
 import { frailtyFitOptions, groupProblem, withGroup } from "../moreModels.js";
@@ -79,7 +81,7 @@ export default function EditFitPane({ model, phone = false, onClose, onUpdated }
         const cols = d.preview_columns || [];
         const f = columnFacts({
           columns: cols, preview: d.preview || [], n_unique: d.n_unique,
-          dtypes: d.dtypes, blanks: d.blanks, values: d.values, whole: d.whole, nonpositive: d.nonpositive, low_rows: d.low_rows,
+          dtypes: d.dtypes, blanks: d.blanks, values: d.values, whole: d.whole, years: d.years, nonpositive: d.nonpositive, low_rows: d.low_rows,
         });
         setColumns(cols);
         setRows((d.preview || []).slice(0, 5));
@@ -95,11 +97,12 @@ export default function EditFitPane({ model, phone = false, onClose, onUpdated }
   // A shared-frailty model's Group by column (#179) is saved in the mapping.
   const selectedOpt = distributions.find((d) => d.id === distribution);
   const groupBlock = groupProblem(selectedOpt, mapping.group);
-  // The Data step's checks, in plain words (#291).
+  // The Data step's checks, in plain words (#291), each row by the name of what the model's rows hold.
+  const kind = valueKind({ ...mapping, unit }, facts, nRows);
   // A refit settles its unit too: said by the unit box (x's row) until it has one.
   const issues = !columns ? [] : [
     ...(tvc ? tvcProblems(mapping, facts, tvc, hasCovariates ? 1 : 0).map((text) => ({ col: null, text }))
-      : dataStepIssues(mapping, facts, nRows, unit)),
+      : dataStepIssues(mapping, facts, nRows, unit, { kind })),
     ...[unitIssue(unit)].filter(Boolean),
   ];
   const problems = issues.map((i) => i.text);
@@ -172,6 +175,7 @@ export default function EditFitPane({ model, phone = false, onClose, onUpdated }
     if (dirty && !(await confirm(DISCARD_EDIT_FIT))) return;
     onClose();
   };
+  usePaneGuard({ isDirty: () => dirty, ask: () => confirm(DISCARD_EDIT_FIT), close, phone });
 
   return (
     <Panel
@@ -210,6 +214,7 @@ export default function EditFitPane({ model, phone = false, onClose, onUpdated }
               unit={unit}
               onUnitChange={touch(setUnit)}
               facts={facts}
+              kind={kind}
               timeVarying={tvc}
               issues={issues}
               notes={tvc ? [] : dataStepNotes(mapping, facts)}

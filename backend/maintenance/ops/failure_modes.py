@@ -78,6 +78,8 @@ class FailureModeOps:
         return fid
 
     def _mode_view(self, fm: dict) -> dict:
+        if not self.cmms:  # the asset tree alone (access.py): its decision is the rest of Maintenance's
+            fm = {k: v for k, v in fm.items() if k not in ("outcome", "outcomes")}
         return {k: fm.get(k) for k in ("id", "text", "function", "failure", "consequence", "outcome")} | {
             "ad_hoc": bool(fm.get("ad_hoc")),
         } | ({"outcomes": [o["outcome"] for o in fm["outcomes"]]} if fm.get("outcomes") else {})
