@@ -86,5 +86,9 @@ test("a task by its Flight hours counter: P-F in flight hours, warnings found at
   await calc.getByRole("spinbutton", { name: /Cost of a check/ }).fill("28.5");
   await calc.getByRole("button", { name: "Calculate", exact: true }).click();
   await expect(calc.getByRole("status")).toContainText("Check every 60 hours");
+  // With a time needed to act: what a check leaves of the P-F interval, beside what's needed.
+  await calc.getByRole("spinbutton", { name: "Time needed to act" }).fill("20");
+  await calc.getByRole("button", { name: "Calculate", exact: true }).click();
+  await expect(calc.getByRole("status")).toContainText("60 hours · Needed: 20 hours");
   await expect(calc.getByRole("alert")).toHaveCount(0);
 });

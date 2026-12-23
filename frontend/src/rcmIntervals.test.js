@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  analysisName, appendNotes, calculatorFor, linksEvidence, money, pct, rationale, roundDown, roundedWords, taskUnit, withUnit,
+  analysisName, appendNotes, calculatorFor, leftToActLabel, linksEvidence, money, pct, rationale, roundDown, roundedWords, taskUnit, withUnit,
 } from "./rcmIntervals.js";
 
 const DAY = new Date(Date.UTC(2026, 10, 9, 12)); // midday UTC: 9 Nov on any workspace clock from UTC−11 to UTC+11
@@ -40,6 +40,12 @@ test("the P-F rationale names only the inputs given", () => {
   const net = rationale("pf", { pf_interval: 10, pf_unit: "weeks", act_time: 8 },
     { basis: "net_pf", at_recommended: {} }, { value: 2, unit: "weeks" }, DAY);
   assert.equal(net, "Interval from the P-F calculator (9 Nov 2026): P-F 10 weeks, time to act 8 weeks → 2 weeks (the net P-F interval).");
+  // The time to act given: what's left of the P-F interval after a check beside it.
+  const acts = rationale("pf", { pf_interval: 30, pf_unit: "days", act_time: 7, detection_probability: 1 },
+    { basis: "half_pf", at_recommended: { left_to_act: { value: 16, unit: "days" } } }, { value: 2, unit: "weeks" }, DAY);
+  assert.equal(acts, "Interval from the P-F calculator (9 Nov 2026): P-F 30 days, time to act 7 days → 2 weeks "
+    + "(half the P-F interval; left to act, at the least: 16 days).");
+  assert.equal(leftToActLabel(0.8), "Left to act, if the first check finds it");
   const priced = rationale("pf",
     { pf_interval: 10, pf_unit: "weeks", onset_rate: 0.5, inspection_cost: 20, found_cost: 200, failure_cost: 2000, detection_probability: 1 },
     { basis: "half_pf", at_recommended: { cost_rate: 308 }, run_to_failure_cost_rate: 1000, cost_optimal: { at_recommended: { cost_rate: 220 } } },

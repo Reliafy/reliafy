@@ -363,8 +363,11 @@ def _on_condition_interval(pf_interval=None, pf_unit=None, onset_rate=None, insp
         "basis": "net_pf" if by_net else "half_pf",
         "unit": nice["unit"], "interval": rule_days / DAYS_IN[shown_key],
         "recommended": {"value": nice["value"], "unit": nice["unit"]},
+        # left_to_act: from the check that finds the warning to the failure, at the least (the warning
+        # came just after the check before), in the P-F interval's unit.
         "at_recommended": {"detection_probability": at,
-                           "failures_per_year": None if onset is None else onset * (1 - at)},
+                           "failures_per_year": None if onset is None else onset * (1 - at),
+                           "left_to_act": _left_to_act(pf_days, nice["days"], pf_key)},
         "rule_of_thumb": {"value": half / DAYS_IN[shown_key], "unit": nice["unit"],
                           "text": f"Rule of thumb: check at least every half P-F interval, {_with_unit(pf / 2, TASK_UNIT[pf_key])}."},
         "explanation": ("A failure gives a warning a while before it happens: the P-F interval. Checks at least every "
@@ -396,7 +399,8 @@ def _on_condition_interval(pf_interval=None, pf_unit=None, onset_rate=None, insp
                 "recommended": {"value": cheap["value"], "unit": cheap["unit"]},
                 "cost_rate": best["cost_rate"] * DAYS_A_YEAR,
                 "at_recommended": {"cost_rate": cheap_at["cost_rate"] * DAYS_A_YEAR,
-                                   "detection_probability": cheap_at["detection_probability"]},
+                                   "detection_probability": cheap_at["detection_probability"],
+                                   "left_to_act": _left_to_act(pf_days, cheap["days"], pf_key)},
                 "worth_it": best["cost_rate"] * DAYS_A_YEAR < rtf,
             }
             worth = out["cost_optimal"]["worth_it"]
@@ -437,6 +441,13 @@ def _same_use_unit(unit, use_unit, label: str) -> None:
                             f"not {unit_in_text(unit)}.")
 
 
+def _left_to_act(pf_days: float, every_days: float, unit_key: str) -> Optional[dict]:
+    """The least time from finding a warning to the failure, checking every ``every_days``; None when a
+    check can come after the failure."""
+    left = pf_days - every_days
+    return {"value": left / DAYS_IN[unit_key], "unit": TASK_UNIT[unit_key]} if left > 0 else None
+
+
 def _on_condition_by_use(pf, pf_unit, act_time, detection_probability, onset_rate, inspection_cost, found_cost,
                          failure_cost, unit, current_interval, current_unit) -> dict:
     """on_condition_interval with the P-F interval in a unit of use (cycles, flight
@@ -469,7 +480,8 @@ def _on_condition_by_use(pf, pf_unit, act_time, detection_probability, onset_rat
         "basis": "net_pf" if by_net else "half_pf",
         "unit": word, "interval": rule,
         "recommended": {"value": value, "unit": word},
-        "at_recommended": {"detection_probability": at, "failures_per_year": None},
+        "at_recommended": {"detection_probability": at, "failures_per_year": None,
+                           "left_to_act": {"value": pf - value, "unit": word}},
         "rule_of_thumb": {"value": half, "unit": word,
                           "text": f"Rule of thumb: check at least every half P-F interval, {_with_unit(half, word)}."},
         "explanation": ("A failure gives a warning a while before it happens: the P-F interval, here in use "

@@ -16,7 +16,7 @@ import { modeAnswers } from "../decisionCheck.js";
 import { formatCost } from "../money.js";
 import { tabPlace } from "../explorerTabs.js";
 import {
-  ANALYSIS_KIND, TASK_COST_FIELD, TIME_UNITS, analysisName, taskCostWords, answerUnitWords, calculatorFor, foundPct, currentOf, isUseUnit, meterUnit, money, num, pct, pfStartUnit, pfUnits, rationale, roundDown, roundedWords, taskUnit, withUnit,
+  ANALYSIS_KIND, TASK_COST_FIELD, TIME_UNITS, analysisName, taskCostWords, answerUnitWords, calculatorFor, foundPct, currentOf, isUseUnit, leftToActLabel, meterUnit, money, num, pct, pfStartUnit, pfUnits, rationale, roundDown, roundedWords, taskUnit, withUnit,
 } from "../rcmIntervals.js";
 import { roundSig } from "../format.js";
 import Loading from "./ui/Loading.jsx";
@@ -506,6 +506,10 @@ function Result({ k, out, task, use, leftOut = null, meter = null, acts = null }
         <dl className="ivc-facts">
           <dt>{out.basis === "net_pf" ? "Net P-F interval" : "Half the P-F interval"}</dt>
           <dd>{roundedWords(out.interval, out.unit, use)}</dd>
+          {at.left_to_act && (
+            <><dt>{leftToActLabel(out.detection_probability)}</dt>
+              <dd>{withUnit(at.left_to_act.value, at.left_to_act.unit)}{out.act_time ? ` · Needed: ${withUnit(out.act_time, out.pf_unit)}` : ""}</dd></>
+          )}
           {partial && <><dt>Warnings found in time</dt><dd>{foundPct(at.detection_probability)} at {withUnit(use.value, use.unit)}{out.current?.detection_probability != null ? `; ${foundPct(out.current.detection_probability)} at ${now}, the task's now` : ""}</dd></>}
           {priced && <><dt>Cost a year there</dt><dd>{money(at.cost_rate)}, against {money(out.run_to_failure_cost_rate)} letting it fail</dd></>}
           {c && <><dt>Cheapest interval</dt><dd>{withUnit(c.interval, c.unit)}: {money(c.at_recommended.cost_rate)} a year at {withUnit(c.recommended.value, c.recommended.unit)}</dd></>}

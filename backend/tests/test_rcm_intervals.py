@@ -407,3 +407,20 @@ def test_found_in_time_is_within_the_net_pf_interval():
     u = ri.on_condition_interval(10, "flight hours", act_time=4, detection_probability=0.8, current_interval=3,
                                  current_unit="flight hours")
     assert u["current"]["detection_probability"] == pytest.approx(0.96)
+
+
+def test_the_time_left_to_act_is_said_beside_the_check_interval():
+    # 30 days from first sign to failure, checked every 2 weeks: found 14 days in at the latest, so 16 are left.
+    r = ri.on_condition_interval(30, "days", act_time=7)
+    assert r["recommended"] == {"value": 2, "unit": "weeks"}
+    assert r["at_recommended"]["left_to_act"] == {"value": pytest.approx(16), "unit": "days"}
+    # The net P-F interval sets it: exactly the time needed is left.
+    net = ri.on_condition_interval(10, "weeks", act_time=8)
+    assert net["at_recommended"]["left_to_act"]["value"] == pytest.approx(8)
+    use = ri.on_condition_interval(500, "flight hours", act_time=300)
+    assert use["at_recommended"]["left_to_act"] == {"value": pytest.approx(300), "unit": "flight hours"}
+    # The cheapest interval has its own.
+    priced = ri.on_condition_interval(10, "weeks", onset_rate=0.5, inspection_cost=20, found_cost=200, failure_cost=2000)
+    cheap = priced["cost_optimal"]
+    days = cheap["recommended"]["value"] * {"weeks": 7, "months": 365.25 / 12, "days": 1}[cheap["recommended"]["unit"]]
+    assert cheap["at_recommended"]["left_to_act"]["value"] == pytest.approx((70 - days) / 7)

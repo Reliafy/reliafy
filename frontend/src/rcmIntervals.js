@@ -106,11 +106,14 @@ export function rationale(key, inputs, result, use, date = new Date()) {
     const why = use.cheapest ? "the cheapest interval"
       : result.basis === "net_pf" ? "the net P-F interval" : "half the P-F interval";
     let tail = "";
+    const at = use.cheapest ? result.cost_optimal?.at_recommended : result.at_recommended;
+    const left = Number(inputs.act_time) > 0 && at?.left_to_act
+      ? `; ${leftToActLabel(inputs.detection_probability).toLowerCase()}: ${withUnit(at.left_to_act.value, at.left_to_act.unit)}` : "";
     if (priced) {
-      const cost = use.cheapest ? result.cost_optimal?.at_recommended?.cost_rate : result.at_recommended?.cost_rate;
+      const cost = at?.cost_rate;
       tail = `; cost rate ${money(cost)}/year (letting it fail: ${money(result.run_to_failure_cost_rate)}/year)`;
     }
-    return `Interval from the P-F calculator (${when}): ${parts.join(", ")} → ${to} (${why})${tail}.`;
+    return `Interval from the P-F calculator (${when}): ${parts.join(", ")} → ${to} (${why}${left})${tail}.`;
   }
   if (key === "ff") {
     const dev = result.device || {};
@@ -134,6 +137,9 @@ export function rationale(key, inputs, result, use, date = new Date()) {
     + `cost rate ${money(result.optimal_cost_rate)}/${unit.replace(/s$/, "")} against ${money(result.run_to_failure_cost_rate)}/${unit.replace(/s$/, "")} `
     + `running to failure${saving}.`;
 }
+
+// The time from finding the warning to the failure. A check that can miss it leaves less when it does.
+export const leftToActLabel = (detection) => (Number(detection ?? 1) < 1 ? "Left to act, if the first check finds it" : "Left to act, at the least");
 
 // The notes with the paragraph added at the end (a blank line between).
 export function appendNotes(notes, line) {
