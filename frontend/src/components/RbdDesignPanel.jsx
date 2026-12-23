@@ -167,7 +167,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, onCalc
 
   const targetCheck = readPercents("rbdDesign", { target });
   // What an answer is for: the diagram and every setting. Change one and the answer goes, with its
-  // Apply (persona runs, Dec 2026: a design for the question before was still on offer).
+  // Apply (Dec 2026: a design for the question before was still on offer).
   const drawn = graphSignature(graph);
   const asked = JSON.stringify([tValue, goal, goal === "budget" ? budgetCost : target, useWeight && budget.weight,
     useVolume && budget.volume, mixing, included.map((n) => [n.id, row(n)])]);

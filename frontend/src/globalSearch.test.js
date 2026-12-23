@@ -110,7 +110,7 @@ test("a feature is found by the words people use for it", () => {
   assert.equal(top("parts and stock").path, "/products");
   // The reliability prediction keeps its own way in.
   assert.ok(searchFeatures(features, "MTBF").results.some((r) => r.path === "/predictions"));
-  // Methods, by the name an engineer types (persona runs, Dec 2026).
+  // Methods, by the name an engineer types (Dec 2026).
   for (const [q, path] of [["stress-strength", "/models/life"], ["Kaplan-Meier", "/models/life"], ["cox", "/models/life"],
     ["standby", "/systems/rbds"], ["2oo3", "/systems/rbds"], ["common cause", "/systems/rbds"], ["upgrade", "/billing"],
     ["import readings", "/data"], ["warranty table", "/data"]]) assert.equal(top(q)?.path, path, q);

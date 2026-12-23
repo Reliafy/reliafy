@@ -1,5 +1,5 @@
 """Download as Python for a model fitted by failure mode: the script runs on its own and prints the
-numbers its page shows (ANL-J01: the menu offered it, then said it wasn't available)."""
+numbers its page shows (the menu offered it, then said it wasn't available)."""
 
 import pytest
 

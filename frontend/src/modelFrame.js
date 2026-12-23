@@ -203,7 +203,7 @@ function meanWords(result) {
   // Most units still running: a mean of 24,200 days from data that stop at 2,592 is the curve's shape past them.
   const past = answer.pastData ? `, past the data's oldest age of ${answer.pastData}` : "";
   if (answer.lower == null || !level) return `mean ${withUnit(answer.value, result.unit)}${past}`;
-  // Its bound, as the B10 before it has (REL-04: a mean of 33,600 h quoted bare, from six failures).
+  // Its bound, as the B10 before it has (a mean of 33,600 h quoted bare, from six failures).
   return `mean ${formatBound(answer.value, { lower: answer.lower }, { side: "lower", level, unit: unitInText(result.unit), form: "sentence", credible: intervalLevel(result).credible })}${past}`;
 }
 

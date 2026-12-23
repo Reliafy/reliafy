@@ -206,7 +206,7 @@ test("every failure rate in a tree reads in one unit (ANA-RBD-35)", () => {
   assert.equal(eventSummary(ev("a", 5e-4), "Hours", false), "Failure rate 5e-4 per hour");
 });
 
-test("the time typed in Running time is saved with the tree; blank goes back to the default (SYS-FTA-01)", async () => {
+test("the time typed in Running time is saved with the tree; blank goes back to the default", async () => {
   const { withEvaluateAt } = await import("./faultTree.js");
   const tree = emptyTree();
   assert.equal(withEvaluateAt(tree, "8760").evaluate_at, 8760);

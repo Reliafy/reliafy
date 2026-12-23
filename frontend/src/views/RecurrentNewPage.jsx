@@ -394,7 +394,7 @@ export default function RecurrentNewPage() {
   // offered only when none is mapped.
   const askEnd = !map.tr && !panel;
   const endTyped = askEnd ? recordEnd : "";
-  // The day the times count from, where the data's dates run beside them: the end as a date (NEW-J18).
+  // The day the times count from, where the data's dates run beside them: the end as a date.
   const countsFrom = askEnd && detail ? countStart(detail.preview_columns || detail.columns, detail.preview, map.x, unit) : null;
   const endIssue = recordEndIssue(endTyped);
   // The dataset's own end of record (its reading) is the fit's end of test when none is typed here.

@@ -1,5 +1,5 @@
 // The diagram's newest simulation run, on a Calculator with no answer yet: a run started here and
-// finished while its reader was elsewhere had no trace on this page (SYS-SIM-01).
+// finished while its reader was elsewhere had no trace on this page.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { listRbdRuns } from "../../../api.js";

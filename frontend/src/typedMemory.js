@@ -1,5 +1,5 @@
 // What was last typed in a tool, kept for this browser tab so that Back, a reload or another tab of the
-// page doesn't empty the form (persona runs, Dec 2026). ``key`` names the tool and what it's for
+// page doesn't empty the form (Dec 2026). ``key`` names the tool and what it's for
 // ("overhaul:<model id>"); ``value`` is a plain object. Never sent anywhere; the newest 30.
 const KEY = "reliafy.tools.typed";
 const MOST = 30;

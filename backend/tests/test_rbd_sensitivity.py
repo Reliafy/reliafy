@@ -205,7 +205,7 @@ def test_ranked_by_benefit_with_plain_words():
 
 def test_a_shape_or_spread_step_says_how_it_moves_the_mean():
     """The model's other parameters are held: a lognormal's mean is exp(mu + sigma²/2), so sigma from 1
-    to 0.9 takes a 48 h mean repair to 48 e^((0.81 - 1)/2) = 43.65 h (SYS-SIM-01 read it as a gain from
+    to 0.9 takes a 48 h mean repair to 48 e^((0.81 - 1)/2) = 43.65 h (it was read as a gain from
     steadier repairs alone)."""
     mu = math.log(48) - 0.5
     repair = {"source": "params", "distribution_id": "lognormal",

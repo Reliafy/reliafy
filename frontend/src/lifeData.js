@@ -684,7 +684,7 @@ export function dataStepIssues(mapping, facts, nRows, unit = undefined, { kind =
   }
   numericCol(mapping.xl, "numbers");
   numericCol(mapping.xr, "numbers");
-  // Rows with neither end of the range and no time of their own: at least this many (ANL-J01: 586 of 606).
+  // Rows with neither end of the range and no time of their own: at least this many (586 of 606).
   const neither = !mapping.x && mapping.xl && mapping.xr ? (f(mapping.xl).blanks || 0) + (f(mapping.xr).blanks || 0) - nRows : 0;
   if (nRows && neither > 0) {
     add(mapping.xl, `At least ${rows(neither)} neither “${mapping.xl}” nor “${mapping.xr}”. Pick ${neither === 1 ? "its" : "their"} time under ${name("x")}: a row is read from it where the range is blank.`);
@@ -726,7 +726,7 @@ export function dataStepIssues(mapping, facts, nRows, unit = undefined, { kind =
       col: mapping.e, kind: "mode-exact",
       text: `A fit by failure mode needs one exact value per unit, and this reading also has ${roleNames(what, kind)}. To fit every failure as one, `
         + `set the failure mode to none for this fit; to fit by failure mode, ${rangeOnly
-          // Setting the range to none would leave these rows with no time at all (ANL-J01: sent round in a circle).
+          // Setting the range to none would leave these rows with no time at all (sent round in a circle).
           ? `give ${rangeOnly === 1 ? "the row" : `the ${formatCount(rangeOnly)} rows`} known only to a range one time each in the file (the middle of the range, say).`
           : "set those to none instead."}`,
     });
@@ -780,7 +780,7 @@ export function readCounts(rows, mapping) {
     else other += v.rows;
   }
   if (!failed && !running && !other && !open) return null;
-  // With a count column a row stands for many units, so the line says it counts rows (REL-03).
+  // With a count column a row stands for many units, so the line says it counts rows.
   const n = (k) => (mapping?.n ? plural(k, "row", "rows") : formatCount(k));
   return [`Read as ${n(failed)} failed`, `${n(running)} still running`,
     other ? `${n(other)} found failed or between two times` : null,
@@ -998,7 +998,7 @@ export function parsePastedValues(text) {
   return { csv: `time\n${out.join("\n")}\n`, rows: out.length, cols: 1, unit };
 }
 
-// The lines of a paste that weren't values, said once it's read (NEW-J20: were the heading and the
+// The lines of a paste that weren't values, said once it's read (were the heading and the
 // gaps counted?), or null when every line was.
 export function pasteLeftOut(text) {
   const { header } = pastedTable(text);

@@ -1,6 +1,6 @@
 """Forecasts from a two-group (mixture) life; which models a forecast refuses, in words; how much of an answer
 lies past the model's data; the usage a life in calendar time starts with; a warranty table's shipments by name
-(ANL-J01: the only forecast on offer came from the model just shown not to fit; REL-03)."""
+(the only forecast on offer came from the model just shown not to fit)."""
 
 import numpy as np
 import pytest

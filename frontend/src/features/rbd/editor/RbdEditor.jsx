@@ -276,7 +276,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
                 placeholder={rbdUnit || "Choose a unit"}
                 options={TIME_UNITS} searchable={false}
                 onChange={setRbdUnit} />
-        {/* Repairs decide what the diagram answers, and only Diagram settings said so (SYS-SIM-01). */}
+        {/* Repairs decide what the diagram answers, and only Diagram settings said so. */}
         {network ? (
           <>
             <span>A network: its connections work both ways.</span>

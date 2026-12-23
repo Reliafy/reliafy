@@ -312,7 +312,7 @@ export default function NewDatasetModal({
       ? suspectReadings(checkText, { noHeader: checkNoHeader, i: reading.i || "", m: reading.m || "" }) : null),
     [checkText, checkNoHeader, reading?.i, reading?.m, reading?.x, reading?.xl],
   );
-  // Rows with a blank time and a blank range (ANL-J01: a running unit with no age, never mentioned).
+  // Rows with a blank time and a blank range (a running unit with no age, never mentioned).
   const noTime = useMemo(() => {
     const cols = reading?.x && reading.xl && reading.xr ? [reading.x, reading.xl, reading.xr] : null;
     const rows = cols && checkText ? emptyRows(checkText, cols, checkNoHeader) : [];
@@ -331,7 +331,7 @@ export default function NewDatasetModal({
     setFixed(kind === "inches" ? `Converted ${n === 1 ? "1 reading" : `${formatCount(n)} readings`} from inches (× 25.4).`
       : `Left out ${n === 1 ? "1 row" : `${formatCount(n)} rows`}. The dataset is saved without ${n === 1 ? "it" : "them"}.`);
   };
-  // Dates or calendar years and no lengths of time (NEW-J18): the ages are worked out here and added as a column.
+  // Dates or calendar years and no lengths of time: the ages are worked out here and added as a column.
   const wantsDays = reading && !reading.xl && (!reading.x || holdsDates(up.facts[reading.x]));
   const ofReadings = readings || !!reading?.m;
   const dateCols = useMemo(() => (wantsDays && checkText ? dateColumns(checkText, checkNoHeader) : []), [wantsDays, checkText, checkNoHeader]);
@@ -355,7 +355,7 @@ export default function NewDatasetModal({
       + `${out.half ? `. ${out.half === 1 ? "1 that came and went in one year counts" : `${formatCount(out.half)} that came and went in one year count`} half a year` : ""}`
       + `${out.left ? `. ${out.left === 1 ? "1 row with nothing" : `${formatCount(out.left)} rows with nothing`} to count from ${out.left === 1 ? "is" : "are"} left out` : ""}.`);
   };
-  // Failures heaped on a few whole months (REL-03): exact ages, or "during that month"? Asked, not assumed.
+  // Failures heaped on a few whole months: exact ages, or "during that month"? Asked, not assumed.
   const heaped = useMemo(() => (!readings && checkText && reading ? wholeAges(checkText, reading, checkNoHeader) : null),
     [readings, checkText, reading, checkNoHeader]);
   const onRanges = (out) => {

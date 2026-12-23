@@ -6,7 +6,7 @@ import Callout from "./ui/Callout.jsx";
 
 // A life model fitted to several rows of the same item (the server's same_items: a compressor's 23
 // gaps): each row counts as a unit of its own. Said before the fit, and kept on the result, the
-// saved model and a replacement interval, so a model of one machine isn't taken for a fleet's (NEW-J18).
+// saved model and a replacement interval, so a model of one machine isn't taken for a fleet's.
 //   dataset    the dataset as read (useModelData), or datasetId to read it here
 //   after      on a result: one item only (several items with a few lives each is ordinary)
 export default function SameItemsNote({ dataset = null, datasetId = null, after = false }) {

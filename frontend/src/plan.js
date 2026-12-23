@@ -98,8 +98,8 @@ export function whenProEnds(data = {}) {
   ].filter(Boolean);
 }
 
-// Said before a save that takes the last place the Free plan has, not only once it's gone
-// (SYS-SIM-01); null otherwise.
+// Said before a save that takes the last place the Free plan has, not only once it's gone;
+// null otherwise.
 export function lastPlaceNote(billing, kind) {
   if (!billing?.billing_enabled || billing.admin) return null;
   const cap = billing.plan_caps?.[kind];
@@ -109,7 +109,7 @@ export function lastPlaceNote(billing, kind) {
 }
 
 // On the sub-system picker of an account whose plan keeps one diagram, the one being edited: none of
-// its own can be saved to use here (SYS-DSN-01). Null otherwise. ``own``: its other saved diagrams.
+// its own can be saved to use here. Null otherwise. ``own``: its other saved diagrams.
 export function noSubsystemNote(billing, own) {
   if (!billing?.billing_enabled || billing.admin || own > 0 || billing.plan_caps?.rbds !== 1) return null;
   return `The Free plan keeps ${capPhrase("rbds", billing.plan_caps)}, this one, so only the samples can go in it as a sub-system. Go Pro to save another of your own.`;

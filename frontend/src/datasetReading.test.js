@@ -437,7 +437,7 @@ test("the status says which of its values counted as failed", () => {
   assert.equal(failedValues(undefined), "");
 });
 
-// ANL-J01: 586 of 606 rows had an age and no inspection window; the window was read as every row's time.
+// 586 of 606 rows had an age and no inspection window; the window was read as every row's time.
 test("a time column beside a mostly blank inspection range is the time, and the range fills its gaps", () => {
   const facts = {
     serial: { dtype: "str", blanks: 0, nUnique: 600, values: null },

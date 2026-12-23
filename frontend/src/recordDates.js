@@ -1,5 +1,5 @@
 // A repairable fit counts its times from a start, and people know when a record ended as a date
-// (NEW-J18: "I have dates, not days"). When the data keeps its dates beside the days counted from
+// ("I have dates, not days"). When the data keeps its dates beside the days counted from
 // them, the day the count started is found here, so the end can be given as a date.
 import { dayNumber, dayOrder } from "./datesToDays.js";
 import { looksLikeDate } from "./datasetGuess.js";

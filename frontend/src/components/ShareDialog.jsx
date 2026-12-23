@@ -343,7 +343,7 @@ export default function ShareDialog({ collection, artifactId, name, notice, onCl
       }
     >
       {notice && <Callout tone="info">{notice}</Callout>}
-      {/* The link first: it needs no account, and is what most people come for (NEW-J19). */}
+      {/* The link first: it needs no account, and is what most people come for. */}
       {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
       {linkable && <PublicLinks collection={collection} artifactId={artifactId} onError={setError} />}
       <div className="pl-section">

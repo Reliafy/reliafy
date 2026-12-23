@@ -15,7 +15,7 @@ import { InlineError } from "./ui/Callout.jsx";
 
 const FROM_COLUMN = "col:";
 
-// New dataset, a file with dates and no lengths of time (NEW-J18): works out the days between them and
+// New dataset, a file with dates and no lengths of time: works out the days between them and
 // adds them as a column (datesToDays.js), rather than sending the person back to the spreadsheet.
 //   text, noHeader   the file or paste as CSV
 //   dates            its columns of dates (dateColumns)

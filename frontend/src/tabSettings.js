@@ -1,6 +1,6 @@
 // What was typed on an RBD's Design and Targets tabs (prices, most copies, goal, target, mission
 // time, weights), kept with the diagram as graph.tab_settings {design, targets}: it was all gone
-// after a save and a reload (SYS-DSN-01, SYS-ALC-01). It changes no result, so it isn't part of what
+// after a save and a reload. It changes no result, so it isn't part of what
 // makes one out of date, nor a step for Undo. Tested in tabSettings.test.js.
 const freeze = (o) => Object.freeze(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v && typeof v === "object" ? Object.freeze(v) : v])));
 

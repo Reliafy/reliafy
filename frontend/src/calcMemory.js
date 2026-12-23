@@ -1,5 +1,5 @@
 // The question last asked in a saved model's Calculator (the time, the age, the function), kept in this
-// browser so the page opens on it again (persona runs, Dec 2026: an answer quoted to someone at 2,000
+// browser so the page opens on it again (Dec 2026: an answer quoted to someone at 2,000
 // hours read 2,200 the next time the page was opened). Never sent anywhere; the newest 50 models.
 import { checkTime } from "./lifeResults.js";
 

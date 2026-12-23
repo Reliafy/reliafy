@@ -106,7 +106,7 @@ def test_wear_out_redundancy_says_why_only_the_simulation_gives_it():
 
 
 def test_the_reason_names_the_block_that_is_not_exponential_even_in_series():
-    """SYS-SIM-01: with a wear-out crusher in series with an exponential pair the reason blamed "a
+    """With a wear-out crusher in series with an exponential pair the reason blamed "a
     redundant part"; it's the crusher's life."""
     graph = _pair()
     crusher = _node("crusher", model=_w(5000, 2.0), repair=_mean(48))

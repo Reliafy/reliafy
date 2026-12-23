@@ -383,7 +383,7 @@ def test_mcp_fit_counts_status_words_the_fit_reads_itself(env):
 
 
 def test_a_reading_for_one_fit_never_becomes_the_datasets(web):
-    """REL-04: a sample read another way "for this fit only" went from 50 failed to 15 once that fit was saved."""
+    """A sample read another way "for this fit only" went from 50 failed to 15 once that fit was saved."""
     client, db = web
     d = _upload(client, {"name": "Pumps"}).json()
     db.datasets.update_one({"_id": d["id"]}, {"$unset": {"reading": ""}})

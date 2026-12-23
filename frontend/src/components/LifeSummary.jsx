@@ -135,7 +135,7 @@ function lifeFigureText(result, friendly) {
 }
 
 // The B10 life with its lower bound as a row of the panel: the figure most people come for, beside
-// the parameters rather than only in the line above the tabs (persona runs, Dec 2026).
+// the parameters rather than only in the line above the tabs (Dec 2026).
 export function b10Fact(result) {
   const life = result.life;
   const b = (life?.b_lives || []).find((x) => x.label === "B10");

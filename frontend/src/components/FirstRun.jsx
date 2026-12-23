@@ -53,7 +53,7 @@ function starts({ sampleModelId }, { upload = false } = {}) {
   list.push({
     key: "rbd",
     // A blank diagram, as the title says: the worked sample took people who wanted their own to one they
-    // couldn't change (persona runs, Dec 2026). It's the tour under the cards.
+    // couldn't change (Dec 2026). It's the tour under the cards.
     to: "/systems/b",
     onClick: () => trackEvent("first_run_rbd"),
     icon: <RbdIcon />,

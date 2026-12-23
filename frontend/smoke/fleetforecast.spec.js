@@ -94,7 +94,7 @@ test("forecast: a model typed from parameters has no running units and logs no e
   await expectHealthy(page, problems, { label: "fleet forecast, typed model" });
 });
 
-// ANL-J01: returns where a few hidden failures are known only between two inspections, and two failure modes
+// Returns where a few hidden failures are known only between two inspections, and two failure modes
 // in one population. The file's ages are read as the time without being asked, a two-group life drives the
 // forecast, and the warranty limit is on the form (not under Advanced) and on the shared copy.
 test("forecast: warranty returns from a two-group life, and what its shared copy says", async ({ page, request, problems }) => {

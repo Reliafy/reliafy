@@ -77,7 +77,7 @@ test("the repairable calculator's Reliability view gives the time to the first f
   await request.delete(`/api/rbds/${id}`);
 });
 
-// SYS-SIM-01: a quick run was started, its reader went Home, and coming back there was nothing: the
+// A quick run was started, its reader went Home, and coming back there was nothing: the
 // horizon was on Long run, Home's row opened the Builder, the run's page led with the long run, and
 // "only the simulation gives it" was never given. Two feeders, a wear-out crusher with a lognormal
 // repair, a conveyor.

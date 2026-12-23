@@ -406,7 +406,7 @@ test("a saved model's calculator opens on the time last asked about", async ({ p
   await expectHealthy(page, problems, { label: "the calculator reopened", chart: true });
 });
 
-// REL-03: 158 returns at six whole-month ages were read as exact ages and forecast 747, where the same
+// 158 returns at six whole-month ages were read as exact ages and forecast 747, where the same
 // returns as "during that month" forecast 454. The form sees the heap and asks; the ranges are what's fitted.
 for (const width of [1440, 400]) {
   test(`failures counted by the month: the form asks what an age means, at ${width} px`, async ({ page, request, problems }) => {

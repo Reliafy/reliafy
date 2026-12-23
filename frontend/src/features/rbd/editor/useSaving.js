@@ -64,7 +64,7 @@ export default function useSaving({
       setSavedRbdEdited(editedOf(saved));
       setSavedRbdReadOnly(false);
       if (!auto) setModal(null);
-      // The first save: where the answer is (persona runs, Dec 2026).
+      // The first save: where the answer is (Dec 2026).
       if (!auto && !savedRbdId && !embedded) setConnectHint("Saved. Its reliability is on the Calculator tab.");
       if (!auto) setAutosaveHeld(false);
       onSaved?.(saved.id, { auto });

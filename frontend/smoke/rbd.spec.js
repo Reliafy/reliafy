@@ -745,7 +745,7 @@ test("a standby block as plants run it: words, units that differ, refusal and si
 });
 
 // A new diagram never saved: the box takes a figure as quoted, the first save says where the answer
-// is, and the importance table has the block to improve first on top (persona runs, Dec 2026).
+// is, and the importance table has the block to improve first on top (Dec 2026).
 test("a new diagram: figures as quoted, Save from the leaving question, the weakest block first", async ({ page, problems }) => {
   await open(page, "/systems/b");
   for (const [name, life] of [["Steady", "12 years"], ["Weak", "35 per million hours"]]) {
@@ -776,7 +776,7 @@ test("a new diagram: figures as quoted, Save from the leaving question, the weak
 });
 
 // A target split before any block has a life: Equal runs at once, and the methods that need lives
-// say which blocks have none (SYS-ALC-01).
+// say which blocks have none.
 test("targets for a diagram with no block data", async ({ page, problems }) => {
   await open(page, "/systems/b");
   for (let i = 0; i < 2; i += 1) {
@@ -801,7 +801,7 @@ test("targets for a diagram with no block data", async ({ page, problems }) => {
   await expectHealthy(page, problems, { label: "targets with no block data" });
 });
 
-// One-shot blocks alone (SYS-DSN-01): no running time is asked for or shown, and a design's target
+// One-shot blocks alone: no running time is asked for or shown, and a design's target
 // is a percentage. Changing the target takes the old answer, and its Apply, away.
 test("a diagram of one-shot blocks: no time asked, a target typed as 98", async ({ page, problems }) => {
   await open(page, "/systems/b");
@@ -843,7 +843,7 @@ test("a diagram of one-shot blocks: no time asked, a target typed as 98", async 
   await expectHealthy(page, problems, { label: "a diagram of one-shot blocks" });
 });
 
-// What was typed on the Design and Targets tabs stays with the diagram (SYS-DSN-01, SYS-ALC-01: prices
+// What was typed on the Design and Targets tabs stays with the diagram (prices
 // and targets were gone after a reload, and the mission time came back as another). Undo on the canvas
 // passes over it. Both tabs wait for a mission time rather than fill one in.
 test("the Design and Targets tabs' settings are saved with the diagram", async ({ page, request, problems }) => {
@@ -894,7 +894,7 @@ test("the Design and Targets tabs' settings are saved with the diagram", async (
   await request.delete(`/api/rbds/${made.id}`);
 });
 
-// "2 of 3" in one step (SYS-FTV-01): the count and how many must work, then one name and one model for
+// "2 of 3" in one step: the count and how many must work, then one name and one model for
 // all three, typed as the chance they fail, as safety data gives it.
 test("two of three added in one step, with a chance of failing", async ({ page, problems }) => {
   await open(page, "/systems/b");
@@ -933,7 +933,7 @@ test("two of three added in one step, with a chance of failing", async ({ page, 
 });
 
 // A new diagram asks whether its blocks are repaired, and an availability says how it was found and
-// what the other blocks do while one is down (SYS-SIM-01).
+// what the other blocks do while one is down.
 test("a new diagram with repairs: asked at the start, exact said beside the figure", async ({ page, problems }) => {
   await open(page, "/systems/b");
   await page.getByRole("radio", { name: "Is repaired" }).click();

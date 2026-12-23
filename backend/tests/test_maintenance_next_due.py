@@ -130,7 +130,7 @@ def test_a_calendar_package_has_its_next_visit(monkeypatch):
 
 
 def test_a_plan_saved_after_the_only_reading_keeps_the_hours_in_between(monkeypatch):
-    # PLN-J17: CD-201's hours counter read once, 31,250 h on 16 Nov, when the
+    # CD-201's hours counter read once, 31,250 h on 16 Nov, when the
     # diaphragms were changed (every 2,860 h); the plan "All the time" saved from 12 Dec. Before the
     # plan the counter runs all the time too, so: 31,250 + 2,860 = 34,110 h, reached 2,860 / 24 =
     # 119.2 days after 16 Nov = 15 Mar 2027 (was 10 Apr: the 26 days to 12 Dec, 624 h, were dropped).

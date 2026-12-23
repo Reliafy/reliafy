@@ -102,7 +102,7 @@ test("isCapRefusal and errorText", () => {
   assert.equal(errorText(null), "");
 });
 
-test("the sub-system picker says when the plan keeps only the diagram being edited (SYS-DSN-01)", () => {
+test("the sub-system picker says when the plan keeps only the diagram being edited", () => {
   const free = { billing_enabled: true, plan_caps: { rbds: 1 } };
   assert.match(noSubsystemNote(free, 0), /^The Free plan keeps 1 RBD, this one, so only the samples/);
   assert.equal(noSubsystemNote(free, 1), null);

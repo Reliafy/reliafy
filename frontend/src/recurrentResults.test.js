@@ -378,7 +378,7 @@ test("the growth projection labels the demonstrated MTBF by its basis and marks 
   assert.equal(plain[0].hint, "Test time ÷ failures");
 });
 
-test("the Duane plot names both slopes, the data's and the model's (ANL-J03: −0.24 beside β 1.4)", () => {
+test("the Duane plot names both slopes, the data's and the model's (−0.24 beside β 1.4)", () => {
   const x = [100, 200, 400, 800, 1600];
   const r = { model: { id: "crow_amsaa" }, mcf: { observed: { x, mcf: x.map((t) => (t / 100) ** 1.2) }, fitted: { x, mcf: x.map((t) => (t / 100) ** 1.4) } } };
   assert.equal(growingCheck(r).words, "Slope of this plot: −0.2 through the data, −0.4 on the model's line (1 − β).");

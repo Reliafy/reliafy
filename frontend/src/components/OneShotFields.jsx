@@ -23,7 +23,7 @@ export default function OneShotFields({ value, onChange, unit = "" }) {
   const [saved, setSaved] = useState(initial?.source === "saved"
     ? { modelId: initial.modelId, name: initial.name, reliability: initial.reliability, bound: initial.bound } : null);
   // Typed as a chance of failing, it opens as one: 10 read back as "Works 90", and the next 20 typed
-  // there meant 80% failing (SYS-FTV-01).
+  // there meant 80% failing.
   const startsFails = initial?.typed_as === "fails" && initial.reliability < 1;
   // A chance of 1% or less keeps its % sign on reopening, so it isn't asked about as a fraction.
   const [chance, setChance] = useState(() => {

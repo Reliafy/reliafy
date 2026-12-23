@@ -589,7 +589,7 @@ export function growingCheck(r) {
   const slope = logSlope(d.observed);
   const line = logSlope(d.fitted);
   const minus = (v) => formatNumber(Math.abs(v) < 1e-9 ? 0 : v, { sig: 2 }).replace(/^-/, "−"); // a flat line's rounding error
-  // Both slopes, so the straight line through the points isn't taken for the model's (ANL-J03: −0.24 beside β 1.4).
+  // Both slopes, so the straight line through the points isn't taken for the model's (−0.24 beside β 1.4).
   const slopeWords = slope == null ? ""
     : `Slope of this plot: ${minus(slope)} through the data${line == null ? "" : `, ${minus(line)} on the model's line${[r?.model?.id, r?.baseline?.id].includes("crow_amsaa") ? " (1 − β)" : ""}`}.`;
   const shape = growthReading(r)?.text;

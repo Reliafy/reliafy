@@ -808,7 +808,7 @@ test("Maintenance at 400 px: a long task name wraps in its row, nothing scrolls 
 });
 
 // "Saved" belongs to the inputs it was saved with: calculated again with another cost, the answer isn't
-// saved yet (it kept the old tick, MGR-J03).
+// saved yet (it kept the old tick).
 test("a replacement interval calculated again offers to be saved again", async ({ page, request, problems }) => {
   await open(page, "/strategy/replacement");
   await page.getByRole("radio", { name: "Type parameters" }).click();

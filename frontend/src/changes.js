@@ -147,7 +147,7 @@ export function changeRows(data) {
       detail: forecastDetail(f), at: null });
   }
   for (const s of (data.simulations || []).filter((x) => !x.moved)) {
-    // The run itself: its diagram opened on the Builder, with nothing of the run in sight (SYS-SIM-01).
+    // The run itself: its diagram opened on the Builder, with nothing of the run in sight.
     rows.push({ key: `sim-${s.id}`, kind: "Simulated", tone: null, name: s.name, url: s.run_id ? `/systems/runs/${s.run_id}` : s.url,
       detail: simulationDetail(s), at: s.at });
   }

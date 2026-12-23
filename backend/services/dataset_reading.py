@@ -701,7 +701,7 @@ def last_model_mapping(models: list, columns, owner_id: str | None = None) -> di
     reading only. A reading used for one fit only never becomes the dataset's:
     a model saved with one says so (``spec.reading_once``), and on a dataset
     that is someone else's (``owner_id``, the dataset's: a sample, a view-only
-    share) only its owner's models count (REL-04: a seal-leak fit turned a
+    share) only its owner's models count (a seal-leak fit turned a
     sample's "50 failed" into "15 failed")."""
     names = set(_names(columns))
     for m in models:

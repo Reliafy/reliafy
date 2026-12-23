@@ -116,7 +116,7 @@ export default function RbdCalculator({
   const [checking, setChecking] = useState(false); // validating before a calculation
   const [customWindow, setCustomWindow] = useState(false); // "Custom" chosen: its number input shows
   // The horizon a saved repairable diagram was last calculated over, kept in this browser
-  // (calcMemory.js): the page came back on Long run after a year was asked for (SYS-SIM-01).
+  // (calcMemory.js): the page came back on Long run after a year was asked for.
   const keptAs = rbdId && graph.repairable ? `rbd:${rbdId}` : null;
   const horizonFor = useRef(null);
   useEffect(() => {

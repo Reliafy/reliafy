@@ -56,7 +56,7 @@ export default function OptimalReplacement({ modelId = null, planned = null, unp
   const pickModel = (m) => setModel(m);
 
   const isRegression = model?.kind === "regression";
-  // The rows behind a saved model, when a repairable fit can take them (one compressor's gaps, NEW-J18).
+  // The rows behind a saved model, when a repairable fit can take them (one compressor's gaps).
   const data = useModelData({ modelId: model?.source === "saved" && !String(model.modelId).includes(":") ? model.modelId : null });
   const repairData = data && usableFor("repairable", data) ? data : null;
   // Why Compute is greyed out, said beside it (null when ready).

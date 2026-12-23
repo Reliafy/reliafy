@@ -1,4 +1,4 @@
-"""Roster plans and set runs carried into a later plan (Dec 2026 persona review).
+"""Roster plans and set runs carried into a later plan (Dec 2026).
 
 * A roster's "hours a week" is averaged over whole cycles, so it doesn't depend on the anchor:
   4 on, 4 off, 07:00 to 19:00 is 12 h x 4 / 8 days x 7 = 42 h (was 39 with the first day on

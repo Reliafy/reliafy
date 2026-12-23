@@ -285,7 +285,7 @@ def own_lives(prep: dict) -> list[dict]:
     """Each mode's own life: a Weibull fitted to its failures, with every other mode's failures counted
     as still running at the time they failed. The life if it were the only mode: its scale and shape
     (each with its 90% two-sided interval) and its B10 with the 90% one-sided lower bound, or a plain
-    reason when it can't be fitted (ANL-J01: the page said "Parameters: None")."""
+    reason when it can't be fitted (the page said "Parameters: None")."""
     out = []
     for cause in prep["causes"]:
         row = {"cause": cause, "failures": prep["failures"][cause], "distribution": "Weibull", "b": ELIMINATED_B}

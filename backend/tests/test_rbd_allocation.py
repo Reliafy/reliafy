@@ -139,7 +139,7 @@ def _bare(*ids, graph=None):
 
 
 def test_equal_and_simple_need_no_block_data():
-    """SYS-ALC-01: the first budget of a design, before any block has a life (or a mission time)."""
+    """The first budget of a design, before any block has a life (or a mission time)."""
     out = ra.allocate(_bare("a", "b", "c", "d"), 0.99, "equal")
     assert [b["required"] for b in out["blocks"]] == pytest.approx([0.99 ** 0.25] * 4)
     assert out["t"] is None and out["system"] == {"current": None, "allocated": pytest.approx(0.99)}

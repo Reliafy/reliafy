@@ -32,7 +32,7 @@ export function typedModel(value) {
 }
 
 // A block with no model yet starts on the form the diagram's last filled block used: a diagram of
-// one-shot chances asked for the same choice again on every block (SYS-DSN-01). null where no other
+// one-shot chances asked for the same choice again on every block. null where no other
 // block says. ``nodes``: the diagram's, ``id``: the block being filled.
 export function sourceLikeOthers(nodes, id, meanEntry = null) {
   const block = (nodes || []).find((n) => n.id === id);
@@ -54,8 +54,8 @@ export function exponentialMean(value) {
 }
 
 // A number box's text as a number in ``unit``, with what was converted. The boxes are plain text: a
-// number box let "12e" (half of "12 years") stand while the model kept 12, and Save stayed on
-// (NEW-J22). A supplier's figure goes in as quoted: "105,120", "12 years", and where a rate or its
+// number box let "12e" (half of "12 years") stand while the model kept 12, and Save stayed on.
+// A supplier's figure goes in as quoted: "105,120", "12 years", and where a rate or its
 // mean is asked for, "35 per million hours" (or FPMH, or FIT).
 //   kind: "time" (a life in the unit), "mean" (a mean life: a time, or the rate it's 1 over),
 //         "rate" (per unit of time), null (a plain number)
@@ -130,7 +130,7 @@ export function typicalLife(model) {
 }
 
 // A mean life a thousand times shorter than any other block's: likely a rate per million hours typed
-// into the mean's box (35 for a drive beside 60,000-hour parts, NEW-J22). A mean under a hundredth of
+// into the mean's box (35 for a drive beside 60,000-hour parts). A mean under a hundredth of
 // the unit (5e-4) is a rate per unit instead, whatever the other blocks are: "5e-4 per million hours"
 // would be a million times too long. Asked, never changed.
 // { text, use } (use: the text to enter instead), or null.

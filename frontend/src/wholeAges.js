@@ -1,4 +1,4 @@
-// New dataset, failures heaped on a few whole ages (REL-03: 158 returns at ages 1 to 6 months). A count
+// New dataset, failures heaped on a few whole ages (158 returns at ages 1 to 6 months). A count
 // "in month 3" is a failure somewhere between 2 and 3 months, but an age of 3 is read as exactly 3: the
 // same returns forecast 747 instead of 454. The dialog (components/WholeAges.jsx) says what it sees and
 // asks what a whole age means; the failures are then read as ranges, from two added columns. Pure:

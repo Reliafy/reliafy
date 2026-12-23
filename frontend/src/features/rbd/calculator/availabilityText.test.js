@@ -77,7 +77,7 @@ test("the headline says how it was found: exact, numerical or simulated", () => 
   assert.equal(headlineMethod({ long_run_method: { route: "exact" }, exact: { method: { mission_availability: "numerical" } } }, { horizonOn: true }), "numerical");
 });
 
-test("a short window keeps its number and a small downtime its unit (SYS-SIM-01: \"6.25e-4 hours down\")", () => {
+test("a short window keeps its number and a small downtime its unit (\"6.25e-4 hours down\")", () => {
   assert.equal(windowWords(1, "Hours", "1 hour"), "hour");
   assert.equal(windowWords(8760, "Hours"), "year");
   assert.equal(windowWords(17520, "Hours"), "2 years");

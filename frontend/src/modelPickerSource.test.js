@@ -42,7 +42,7 @@ test("a typed exponential reopens as its mean where Mean is offered (NET-J07)", 
   assert.equal(exponentialMean({ source: "params", distribution_id: "exponential", params: [{ name: "failure_rate", value: 0 }] }), null);
 });
 
-test("a half-typed number is refused, never read as the last number (NEW-J22)", () => {
+test("a half-typed number is refused, never read as the last number", () => {
   // "12 years" typed into the Mean box: "12e" stood there while the model kept 12 hours.
   for (const bad of ["12e", "12e+", "abc", "12 y ears", "1,00"]) {
     assert.equal(readEntry(bad, "hours", "mean"), null, bad);
@@ -113,7 +113,7 @@ test("a small failure rate under the mean reads as a datasheet gives it, never 2
   assert.equal(smallRateText({ name: "beta", value: 0.01 }, "Hours"), null);
 });
 
-test("a new block starts on the form the diagram's last one used (SYS-DSN-01)", () => {
+test("a new block starts on the form the diagram's last one used", () => {
   const block = (id, model, type = "component") => ({ id, type, data: model ? { model } : {} });
   const shot = { kind: "per_demand", source: "params", reliability: 0.95 };
   const weibull = { source: "params", distribution_id: "weibull", params: [{ name: "alpha", value: 100 }, { name: "beta", value: 2 }] };
