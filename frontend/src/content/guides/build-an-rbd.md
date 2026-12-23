@@ -411,7 +411,7 @@ the box holds the automatic time), a note above the table says so, with a
 A saved diagram's shared pages and report sections show it at one time, kept
 with the diagram. The first time you calculate at a typed **Running time**
 sets it, and a line under the result says which time that is and who kept it
-("Shared pages and reports show this diagram at 2,000 hours").
+("If you share this diagram or put it in a report, it shows at 2,000 hours").
 
 Once the diagram has a public link, or is in a report, somebody may already be
 reading it, so calculating or saving never changes that time. A note beside

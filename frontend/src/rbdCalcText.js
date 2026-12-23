@@ -434,6 +434,12 @@ export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 
 // (``evaluated_at`` from the server), else the middle of the computed axis, as the builder
 // prefills. Either way the figure is labelled with its time; one nobody chose is under Details.
 export const timeWasChosen = (evaluatedAt) => Number.isFinite(evaluatedAt) && evaluatedAt > 0;
+// A report's section (as its readers get it) whose key figures are its lives alone, because no time was
+// chosen for its reliability here or on the diagram.
+export function noTimeChosen({ collection, artifact: a }) {
+  return collection === "rbds" && !!a?.analysis?.system?.sf && a.analysis.kind !== "repairable" && !a.analysis.any_time
+    && !timeWasChosen(a.evaluated_at);
+}
 export function publicEvalTime(evaluatedAt, time) {
   if (timeWasChosen(evaluatedAt)) return evaluatedAt;
   if (!time?.length) return null;

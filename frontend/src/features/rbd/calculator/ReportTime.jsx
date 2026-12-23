@@ -6,7 +6,7 @@ import { onSharedChanged } from "../../../sharedChanged.js";
 import { unitInText } from "../../../components/unitText.js";
 import Button from "../../../components/ui/Button.jsx";
 import Callout from "../../../components/ui/Callout.jsx";
-import { isShown, reportTimeText, shownOn } from "./calcInputs.js";
+import { isShown, reportTimeText, shownOn, unsharedTimeText } from "./calcInputs.js";
 
 // The time a saved non-repairable diagram's shared pages and report sections show it at. Read again after
 // every calculation: the first one at a typed time keeps it, unless somebody may already be reading the
@@ -52,7 +52,7 @@ export default function ReportTime({ rbdId, unit, result, kept, onKept, before =
       setBusy(false);
     }
   };
-  const said = reportTimeText(kept, unit, (iso) => formatDate(new Date(iso)));
+  const said = (before ? reportTimeText : unsharedTimeText)(kept, unit, (iso) => formatDate(new Date(iso)));
   const button = offer && (
     <Button variant={before ? "secondary" : "link"} size="sm" onClick={use} disabled={busy}>
       Show {formatNumber(t, { sig: 4 })}{u ? ` ${u}` : ""} on shared pages

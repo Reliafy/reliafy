@@ -131,6 +131,8 @@ html.print-layout :is(.public-page, .rc-view) .card { box-shadow: none; }
   :is(.public-page, .rc-view) .report-head,
   :is(.public-page, .rc-view) .report-section-head { break-inside: avoid; page-break-inside: avoid; }
   :is(.public-page, .rc-view) thead { display: table-header-group; }
+  /* The key figures keep to one row on paper too. */
+  :is(.public-page, .rc-view) .report .stats { grid-template-columns: repeat(auto-fit, minmax(150px, 170px)); }
   /* A totals row prints once, after the last row: repeated at the foot of each page, a table cut after its
      first part read as if that part were the whole. A table that fits a page isn't cut at all. */
   :is(.public-page, .rc-view) tfoot { display: table-row-group; }

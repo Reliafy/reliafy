@@ -2,7 +2,7 @@
 // the horizon's presets and words.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { autoWindowText, covNodesOf, currentStatePayload, exactAt, isShown, reportTimeText, shownOn, presetAt, stateBlocksOf, windowLabelOf, WINDOW_PRESETS, presetChip } from "./calcInputs.js";
+import { autoWindowText, covNodesOf, currentStatePayload, exactAt, isShown, reportTimeText, shownOn, unsharedTimeText, presetAt, stateBlocksOf, windowLabelOf, WINDOW_PRESETS, presetChip } from "./calcInputs.js";
 
 const life = { kind: "life", distribution: "Weibull" };
 const node = (id, data = {}, type = "component") => ({ id, type, data: { label: id.toUpperCase(), ...data } });
@@ -81,8 +81,14 @@ test("the time shared pages and reports show a diagram at, and who kept it (MGR-
   assert.equal(reportTimeText({ evaluate_at: 2000, set_by: "Dana", set_at: "2026-12-12" }, "Hours", (d) => `on-${d}`),
     "Shared pages and reports show this diagram at 2,000 hours (kept by Dana on on-2026-12-12).");
   assert.equal(reportTimeText({ evaluate_at: 4000 }, "Hours"), "Shared pages and reports show this diagram at 4,000 hours.");
-  assert.match(reportTimeText({ evaluate_at: null }, "Hours"), /half its time axis: no time is kept/);
+  assert.match(reportTimeText({ evaluate_at: null }, "Hours"), /lead with this diagram's lives: no time is kept/);
   assert.match(reportTimeText({ evaluate_at: null }, "Years", undefined, true), /about 90% likely to be connected/);
+});
+
+test("a diagram nobody has been sent says what sharing it would show, not what somebody sees now", () => {
+  assert.equal(unsharedTimeText({ evaluate_at: 2000, set_by: "Dana", set_at: "2026-12-12" }, "Hours"),
+    "If you share this diagram or put it in a report, it shows at 2,000 hours (kept by Dana on 2026-12-12).");
+  assert.match(unsharedTimeText({ evaluate_at: null }, "Hours"), /it leads with its lives: no time is kept/);
 });
 
 test("a horizon preset says its length in the diagram's own unit", () => {

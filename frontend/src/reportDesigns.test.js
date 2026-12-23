@@ -17,6 +17,13 @@ test("a report's diagrams side by side: the figures their sections lead with, a 
   assert.deepEqual(rows[1].cells.map((c) => c.value), ["10,620 hours", "8,594 hours"]);
 });
 
+test("the reliabilities in a row have the same decimals, and one very near 1 keeps its own", () => {
+  const values = (...r) => designRows(reportDesigns(r.map((x, i) => skid(`Rev ${i}`, x, 10000, 1000, 7000))))[0].cells.map((c) => c.value);
+  assert.deepEqual(values(0.8283358, 0.8920234, 0.9070198), ["82.834%", "89.202%", "90.702%"]);
+  assert.deepEqual(values(0.8283358, 0.8802), ["82.83%", "88.02%"]);
+  assert.deepEqual(values(0.9, 0.9999994), ["90.000%", "99.99994%"]);
+});
+
 test("designs read at different times say which each one is", () => {
   const later = skid("Later", 0.7, 9000, 1500, 7000, { artifact: { evaluated_at: 50000 } });
   const [reliability] = designRows(reportDesigns([handbook, later]));

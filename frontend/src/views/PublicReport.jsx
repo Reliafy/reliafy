@@ -8,7 +8,7 @@ import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { formatDate } from "../dates.js";
 import { figuresDateText } from "../sharedRows.js";
-import { timeWasChosen } from "../rbdCalcText.js";
+import { noTimeChosen } from "../rbdCalcText.js";
 
 import Card from "../components/ui/Card.jsx";
 import ReportDesigns from "../components/ReportDesigns.jsx";
@@ -29,8 +29,7 @@ export function Paragraphs({ text, className }) {
 // Read in the app, a diagram with no time set here and none of its own says so, and where to set it:
 // its reader's key figures are the lives alone.
 function ReadAt({ s }) {
-  const a = s.artifact;
-  if (s.collection !== "rbds" || timeWasChosen(a?.evaluated_at) || !a?.analysis?.system?.sf || a.analysis.kind === "repairable" || a.analysis.any_time) return null;
+  if (!noTimeChosen(s)) return null;
   return (
     <p className="text-muted sm mt-2 mb-0 report-open">
       No time was chosen for its reliability, so its key figures are its lives. Set the time your reader needs under Edit.

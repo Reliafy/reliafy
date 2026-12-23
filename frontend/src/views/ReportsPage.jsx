@@ -271,7 +271,7 @@ function OneReport({ reports, openId, editing, add, inTeam, onBack, onChanged })
             {!editing && <button type="button" className="secondary sm" onClick={() => window.print()}>Print</button>}
           </div>
         )}
-        {report && <p className="rc-bar-saved text-muted sm">{lastEditedText(report.updated_at, report.updated_by)}</p>}
+        {report && <p className="rc-bar-saved text-muted sm">{lastEditedText(report.updated_at, report.updated_by, "Report last edited")}</p>}
       </div>
       <Suspense fallback={<Loading card />}>
         {openId && !editing ? (

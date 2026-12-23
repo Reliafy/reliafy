@@ -28,7 +28,9 @@ after you make the link.
 A link shows the result as it is now, not as it was when you sent it: refit the
 model and the page shows the new numbers. So a shared model gives the date at the
 top too, *Figures last changed 22 Dec 2026*. A new name doesn't move it. A model
-saved before Reliafy kept that date shows the day it was saved.
+saved before Reliafy kept that date shows the day it was saved. A block diagram
+gives when it was last edited, to the minute, on its own page and in a report: a
+report's own date doesn't move when a diagram in it does.
 
 ![The Share dialog: create a public link, or share with a colleague by email](/guides/img/share-01-dialog.png)
 

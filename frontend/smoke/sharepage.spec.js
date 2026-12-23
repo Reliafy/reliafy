@@ -18,7 +18,7 @@ const exp = (hours) => ({ source: "params", distribution: "Exponential", distrib
 const pumpAndMotor = (pump) => ({ unit: "Hours",
   nodes: [
     { id: "input", type: "input", position: { x: 0, y: 0 }, data: {} },
-    { id: "a", type: "component", position: { x: 240, y: 0 }, data: { label: "Pump", model: exp(pump), model_source: "Maker's datasheet, p. 4" } },
+    { id: "a", type: "component", position: { x: 240, y: 0 }, data: { label: "Pump", model: typeof pump === "number" ? exp(pump) : pump, model_source: "Maker's datasheet, p. 4" } },
     { id: "b", type: "component", position: { x: 480, y: 0 }, data: { label: "Motor", model: exp(25000) } },
     { id: "output", type: "output", position: { x: 720, y: 0 }, data: {} },
   ],
@@ -237,7 +237,9 @@ test("the guides open with sign-in off", async ({ page, problems }) => {
 test("a report of two designs puts their figures and changed blocks side by side, and a short diagram takes a short box", async ({ page, problems, request }) => {
   const stamp = `${process.pid}-${Date.now()}`;
   const ids = [];
-  for (const [name, life] of [["Handbook pump", 20000], ["Field pump", 60000]]) {
+  // The same life as a mean of 60,000 h, in the longer words a fitted model has.
+  const weibull = { source: "params", distribution: "Weibull", distribution_id: "weibull", params: [{ name: "alpha", value: 60000 }, { name: "beta", value: 1 }] };
+  for (const [name, life] of [["Handbook pump", 20000], ["Field pump", weibull]]) {
     const made = await request.post("/api/rbds", { data: { name: `${name} ${stamp}`, graph: pumpAndMotor(life) } });
     ids.push((await made.json()).id);
     expect((await request.put(`/api/rbds/${ids.at(-1)}/calc`, { data: { evaluate_at: 2000 } })).ok()).toBeTruthy();
@@ -252,8 +254,12 @@ test("a report of two designs puts their figures and changed blocks side by side
       const card = page.locator(".report-designs");
       await expect(card.getByRole("row", { name: /Reliability over the first 2,000 hours/ }).getByRole("cell")).toHaveText([/83\.53%/, /89\.29%/]);
       await expect(card.getByRole("link", { name: `Field pump ${stamp}` })).toHaveAttribute("href", "#report-s1");
-      await expect(card.getByRole("row", { name: /^Pump/ }).getByRole("cell")).toHaveText([/MTTF 20,000\sh/, /MTTF 60,000\sh/]);
+      await expect(card.getByRole("row", { name: /^Pump/ }).getByRole("cell")).toHaveText([/MTTF 20,000\sh/, /Weibull · η 60,000\sh · β 1/]);
       await expect(page.getByRole("row", { name: /Maker's datasheet, p\. 4/ })).toHaveCount(2);
+      // Both designs' answers are on the screen, a phone's too, not one of them off the table's edge.
+      const cut = await card.locator(".table-scroll").evaluate((e) => e.scrollWidth - e.clientWidth);
+      expect(cut, `the two designs' table at ${width}`).toBeLessThanOrEqual(1);
+      await expect(page.locator(".report-section-kind").first()).toHaveText(/^Block diagram · Last edited \d+ \w+ \d{4}, \d\d:\d\d$/);
       await expect(card.locator(".js-plotly-plot")).toBeVisible();
       await expect.poll(() => page.locator(".public-rbd-canvas").first().evaluate((e) => e.offsetHeight)).toBeLessThan(200);
       await expectHealthy(page, problems, { label: `/p/<report> of two designs at ${width}`, root: "#root", chart: true });
@@ -266,7 +272,8 @@ test("a report of two designs puts their figures and changed blocks side by side
 });
 
 test("a shared report leads with the lives when nobody chose a time, and prints without cut tables or empty boxes", async ({ page, request }) => {
-  const rbd = await (await request.post("/api/rbds", { data: { name: `Printed ${Date.now()}`, graph: pumpAndMotor(60000) } })).json();
+  const rbdName = `Printed ${Date.now()}`;
+  const rbd = await (await request.post("/api/rbds", { data: { name: rbdName, graph: pumpAndMotor(60000) } })).json();
   const { items } = await (await request.get("/api/reports/items")).json();
   const joint = items.find((i) => /condition and life/i.test(i.name));
   const fit = items.find((i) => /Pump life — Weibull/i.test(i.name));
@@ -281,6 +288,14 @@ test("a shared report leads with the lives when nobody chose a time, and prints 
     await expect(page.locator(".rbd-calc .stat", { hasText: "Reliability over the first" })).toHaveCount(0);
     await page.locator(".rbd-calc").getByRole("button", { name: "Details" }).click();
     await expect(page.locator(".rbd-calc .rs-dl", { hasText: "Reliability over the first" })).toContainText("no time was chosen: this is the middle of the chart");
+    await expect(page.locator(".plot-fill .js-plotly-plot").first()).toBeVisible();
+
+    // Its Share, inside the app, names the diagram whose readers get no reliability.
+    await page.goto(`/reports?open=${report.id}`);
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    const share = page.getByRole("dialog", { name: "Share — Printed" });
+    await expect(share.locator(".callout", { hasText: "No reliability among the key figures" })).toContainText(rbdName);
+    await page.goto(link.path);
     await expect(page.locator(".plot-fill .js-plotly-plot").first()).toBeVisible();
 
     await page.emulateMedia({ media: "print" });

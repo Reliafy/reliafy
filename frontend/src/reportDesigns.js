@@ -2,7 +2,7 @@
 // beside others on its Calculator tab. The figures each one's own result leads with, a design a column.
 // Nothing is worked out here: every number is the result's own, so the table and the results can't disagree.
 import { publicRbdFigures } from "./rbdCalcText.js";
-import { formatNumber, formatPercent } from "./format.js";
+import { formatNumber, formatPercent, formatPercentDecimals } from "./format.js";
 import { normalizeUnit } from "./unitConvert.js";
 
 const ROWS = [["answer", "Reliability"], ["mttf", "Mean life (MTTF)"], ["b10", "B10 life"], ["b50", "B50 life"]];
@@ -28,15 +28,24 @@ export function reportDesigns(sections) {
 // the same ("Reliability over the first 2,000 hours") is headed by those words; else by the plain name, and
 // each cell says its own ("over the first 500 hours").
 export function designRows(designs) {
+  const alike = sameDecimals(designs);
   return ROWS.map(([key, plain]) => {
     const found = designs.map((d) => d.figures.find((f) => f.key === key) || null);
     const labels = new Set(found.filter(Boolean).map((f) => f.label));
     const same = labels.size === 1 ? [...labels][0] : null;
-    return { key, label: same || plain, cells: found.map((f) => (f ? {
-      value: f.value,
+    return { key, label: same || plain, cells: found.map((f, i) => (f ? {
+      value: key === "answer" ? alike(f.value, designs[i].r) : f.value,
       hint: [same || !f.label.startsWith(plain) ? "" : f.label.slice(plain.length).replace(/^[\s,]+/, ""), f.hint].filter(Boolean).join(" · "),
     } : { value: "—", hint: "" })) };
   }).filter((row) => row.cells.some((c) => c.value !== "—"));
+}
+
+// Reliabilities in one row, to as many decimals as the longest needs, three at most: 89.202% beside 90.702%,
+// not 89.2%. One that needs more (99.99994%) keeps its own.
+function sameDecimals(designs) {
+  const places = (text) => /^\d+(?:\.(\d+))?%$/.exec(text)?.[1]?.length || 0;
+  const most = Math.min(3, Math.max(0, ...designs.map((d) => places(d.figures.find((f) => f.key === "answer")?.value || ""))));
+  return (text, r) => (r == null || places(text) > most || !/%$/.test(text) ? text : formatPercentDecimals(r, { decimals: most }));
 }
 
 export const targetName = (target) => `Target ${formatPercent(target, { sig: 6 })}`;

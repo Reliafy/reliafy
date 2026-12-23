@@ -16,7 +16,7 @@ export default function DesignsSideBySide({ designs, extra = [], target = null, 
   const times = axis ? [...new Set(designs.map((d) => d.t).filter((t) => t > 0 && t <= axis.to))] : [];
   return (
     <>
-      <ScrollCue className="table-scroll">
+      <ScrollCue className="table-scroll designs-box">
         <table className="table table-numbers">
           <thead>
             <tr>
@@ -54,15 +54,16 @@ export default function DesignsSideBySide({ designs, extra = [], target = null, 
             const color = COLORWAY[i % COLORWAY.length];
             const point = pointMarker(color);
             return [
-              fitLine({ x: d.time, y: d.sf, name: d.name, legendgroup: `d${i}`, line: { color, width: 2, dash: lineDash(i) } }),
+              fitLine({ x: d.time, y: d.sf, name: d.name, legendgroup: `d${i}`, hovertemplate: "%{y:.2%}", line: { color, width: 2, dash: lineDash(i) } }),
               ...(d.t > 0 && d.r != null ? [{ ...point, marker: { ...point.marker, symbol: seriesSymbol(i) }, x: [d.t], y: [d.r],
-                name: d.name, legendgroup: `d${i}`, showlegend: false }] : []),
+                name: d.name, legendgroup: `d${i}`, showlegend: false, hoverinfo: "skip" }] : []),
             ];
           })}
           layout={{
             height: 320,
             showlegend: true,
-            xaxis: { title: { text: `t${axis.unit ? ` (${unitInText(axis.unit)})` : ""}` }, range: [0, axis.to] },
+            hovermode: "x unified",
+            xaxis: { hoverformat: ",.4~r", title: { text: `t${axis.unit ? ` (${unitInText(axis.unit)})` : ""}` }, range: [0, axis.to] },
             yaxis: { title: { text: "Reliability, R(t)" }, range: [0, 1.02] },
             shapes: [...times.map((x) => referenceShape({ x, line: { dash: "dot" } })), ...(target ? [referenceShape({ y: target })] : [])],
             annotations: target ? [{ xref: "paper", x: 1, xanchor: "right", y: target, yanchor: "bottom", showarrow: false,

@@ -107,10 +107,11 @@ export function rbdSaveStatus({ savedId, readOnly, dirty, autosave = false, save
 export const editedOf = (saved) => ({ at: saved?.edited_at || saved?.updated_at || null,
   by: (saved?.edited_at ? saved.edited_by : saved?.updated_by) || null });
 
-// The diagram's page header, and a report's: "Last edited 11 Dec 2026, 09:30 by Sam", as fleets
-// and RCM studies say who edited them last. "" for a diagram not saved yet.
-export function lastEditedText(updatedAt, updatedBy = null) {
+// The diagram's page header: "Last edited 11 Dec 2026, 09:30 by Sam", as fleets and RCM studies say who
+// edited them last. "" for a diagram not saved yet. ``lead``: a report says "Report last edited", as each
+// diagram in it has a date of its own.
+export function lastEditedText(updatedAt, updatedBy = null, lead = "Last edited") {
   const when = updatedAt ? formatDateTime(updatedAt) : "";
   if (!when && !updatedBy) return "";
-  return ["Last edited", when, updatedBy ? `by ${updatedBy}` : ""].filter(Boolean).join(" ");
+  return [lead, when, updatedBy ? `by ${updatedBy}` : ""].filter(Boolean).join(" ");
 }

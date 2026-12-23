@@ -124,7 +124,18 @@ export function reportTimeText(kept, unit, when = (iso) => iso, network = false)
   const u = unitInText(unit || "");
   const t = kept?.evaluate_at;
   if (network && !(Number(t) > 0)) return "Shared pages and reports show this network where its points are about 90% likely to be connected: no time is kept for it yet.";
-  if (!(Number(t) > 0)) return "Shared pages and reports show this diagram at half its time axis: no time is kept for them yet.";
+  if (!(Number(t) > 0)) return "Shared pages and reports lead with this diagram's lives: no time is kept for its reliability yet.";
+  return `Shared pages and reports show this diagram at ${keptAt(kept, u, when)}.`;
+}
+function keptAt(kept, u, when) {
   const who = [kept.set_by ? `by ${kept.set_by}` : null, kept.set_at ? `on ${when(kept.set_at)}` : null].filter(Boolean);
-  return `Shared pages and reports show this diagram at ${formatNumber(Number(t), { sig: 4 })}${u ? ` ${u}` : ""}${who.length ? ` (kept ${who.join(" ")})` : ""}.`;
+  return `${formatNumber(Number(kept.evaluate_at), { sig: 4 })}${u ? ` ${u}` : ""}${who.length ? ` (kept ${who.join(" ")})` : ""}`;
+}
+
+// The same for a diagram nobody has been sent: "shared pages show it at…" read there as if a customer
+// already had one, and as if calculating again would change it.
+export function unsharedTimeText(kept, unit, when = (iso) => iso) {
+  const lead = "If you share this diagram or put it in a report, it";
+  if (!(Number(kept?.evaluate_at) > 0)) return `${lead} leads with its lives: no time is kept for its reliability yet.`;
+  return `${lead} shows at ${keptAt(kept, unitInText(unit || ""), when)}.`;
 }

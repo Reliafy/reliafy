@@ -6,11 +6,12 @@ import Button from "./ui/Button.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import {
   createShare, listShares, revokeShare,
-  createPublicLink, listPublicLinks, updatePublicLink, revokePublicLink, getRbd, getRbdCalc, setRbdCalc,
+  createPublicLink, listPublicLinks, updatePublicLink, revokePublicLink, getRbd, getRbdCalc, setRbdCalc, viewReport,
 } from "../api.js";
 import Chip from "./ui/Chip.jsx";
 import { reportTimeText } from "../features/rbd/calculator/calcInputs.js";
 import { sharedChanged } from "../sharedChanged.js";
+import { noTimeChosen } from "../rbdCalcText.js";
 import { unitInText } from "./unitText.js";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { formatDate } from "../dates.js";
@@ -438,10 +439,23 @@ export default function ShareDialog({ collection, artifactId, name, notice, onCl
 // and in its row's ⋯ on Reports.
 export function ReportShareDialog({ reportId, title, unsaved = false, onClose }) {
   const [error, setError] = useState(null);
+  // The diagrams whose readers see no reliability, said before the link is made. Without an answer, nothing is.
+  const [noTime, setNoTime] = useState([]);
+  useEffect(() => {
+    let live = true;
+    viewReport(reportId).then((r) => { if (live) setNoTime((r.sections || []).filter(noTimeChosen).map((s) => s.name)); }).catch(() => {});
+    return () => { live = false; };
+  }, [reportId]);
   return (
     <Modal title={`Share — ${title || "Untitled report"}`} className="modal-sm share-modal" onClose={onClose}
            footer={<><span /><Button variant="secondary" onClick={onClose}>Done</Button></>}>
       {unsaved && <Callout tone="warning">Your last changes aren't saved, so a link doesn't show them yet.</Callout>}
+      {noTime.length > 0 && (
+        <Callout title="No reliability among the key figures" className="mt-2">
+          <p>No running time is chosen for {noTime.join(" or ")}, so the report leads with its lives there. To show its
+            reliability, set the time your reader needs under Edit.</p>
+        </Callout>
+      )}
       {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
       <PublicLinks collection="reports" artifactId={reportId} onError={setError} openable />
     </Modal>
