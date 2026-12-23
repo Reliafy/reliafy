@@ -18,9 +18,11 @@ It reads the visit itself and draws nothing where there's none to move (a correc
 
 What it shows, in order: what moved the visit in one sentence, with the original date, how many times, why, who and when; then **Defer…**, **Skip…** and, once moved, **Undo** (`Button` secondary, secondary, ghost, all `sm`). On a closed job only the sentence stays, with whether it was done inside its original window.
 
+- Off a non-working day, the sentence gives both days with their weekday. Where the law is why it went to the working day before instead of after, it says so: "Due Sat 2 Jan 2027, which isn't a working day. It's required by law, a regulation or a standard, so it's on Thu 31 Dec 2026."
 - The original date is never replaced: the new date shows with "moved from 23 Jan 2027" (`movedFrom`) under it in a table.
 - Why one is greyed is a `Reason` beside the buttons (a job that has been started, a view-only member).
 - From a row's ⋯ menu, "Defer…" and "Skip…" open the same dialog through `MoveVisitDialog`, which reads the visit first and says why when there's none to move.
+- **Edit work order** shows a planned visit's date as text with **Defer…** (`Button` secondary, `sm`) beside it, never a date box: a later date is a deferral. The dialog opens over the form, which stays open with what was typed. Other work keeps its date box.
 
 ## The dialog
 
@@ -34,6 +36,8 @@ A `FormModal`, titled with the act and the task or package ("Defer Check the sea
 6. What a deferral does to the record.
 
 The button says **Defer it** or **Skip it**. What's missing is the footer's note.
+
+The dialog behind **Change…** (notice, and what it does on a non-working day) has an info `Callout` when a law, a regulation or a standard requires the task, or one in the package: which, and that it never moves later.
 
 ## ServiceReturnDialog
 

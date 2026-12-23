@@ -92,7 +92,7 @@ function WorkingDaysDialog({ view, locationId, onClose, onDone }) {
           <Field label="Working days" as="fieldset">
             <Cluster gap={3}>{WEEK.map((d) => <Checkbox key={d} checked={f.days.includes(d)} onChange={() => flip(d)} label={d} />)}</Cluster>
           </Field>
-          <Field label="A visit on another day" help="A task or a package can say otherwise for itself.">
+          <Field label="A visit on another day" help="A task or a package can say otherwise for itself. One required by law, a regulation or a standard never moves later.">
             <ChoiceChips label="A visit on another day" value={f.moves} options={NON_WORKING} onChange={(moves) => setF({ ...f, moves })} />
           </Field>
           <Section title="Holidays" count={f.holidays.length || null}>

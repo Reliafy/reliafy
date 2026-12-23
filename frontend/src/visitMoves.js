@@ -5,6 +5,7 @@ import { formatDate } from "./dates.js";
 import { formatDecimals } from "./format.js";
 
 const day = (iso) => formatDate(iso) || "";
+const weekday = (iso) => formatDate(iso, { weekday: true }) || "";
 const reading = (value, unit) => `${formatDecimals(value)} ${unit === "hours" ? "h" : unit}`;
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const sentence = (text) => (/[.!?]$/.test(text) ? text : `${text}.`);
@@ -17,6 +18,13 @@ export const whoWhen = (e) => [e?.by_name, e?.on && day(e.on)].filter(Boolean).j
 const reasonBy = (e) => {
   const why = String(e?.reason || "").trim();
   return sentence(whoWhen(e) ? `${why.replace(/\.$/, "")} (${whoWhen(e)})` : why);
+};
+
+// Why one that would go to the working day after went to the one before: the task itself is required by law
+// (`by_law` "task"), or one on the package's visit is ("package").
+const LAW_WHY = {
+  task: "It's required by law, a regulation or a standard",
+  package: "A task on it is required by law, a regulation or a standard",
 };
 
 // What moved a visit, in one or two sentences, or "" when nothing did. `v`: a visit as its job, its task
@@ -34,7 +42,8 @@ export function movedText(v) {
     out.push(n === 1 ? `Deferred from ${from} to ${to}: ${reasonBy(last)}`
       : `Deferred ${n} times, from ${from} to ${to}. The last time: ${reasonBy(last)}`);
   } else if (v.moved === "non_working") {
-    out.push(`Due ${day(v.original_due)}, which isn't a working day, so it's on ${day(v.due)}.`);
+    const own = `Due ${weekday(v.original_due)}, which isn't a working day`;
+    out.push(LAW_WHY[v.by_law] ? `${own}. ${LAW_WHY[v.by_law]}, so it's on ${weekday(v.due)}.` : `${own}, so it's on ${weekday(v.due)}.`);
   } else if (v.moved === "returned") {
     out.push(`Due ${day(v.original_due)} before it was out of service, now ${day(v.due)}.`);
   }
@@ -155,10 +164,26 @@ export const movesText = (moves) => MOVE_WORDS[moves] || MOVE_WORDS.stay;
 const noticeWords = (n) => (n === 0 ? "on the day it's due" : `${plural(n, "day")} before it's due`);
 
 // "Its job is raised 14 days before it's due. On a non-working day it moves to the working day after."
+// One required by law never moves later: it says the working day before.
 export function settingsText(s) {
   if (!s) return "";
   const notice = `Its job is raised ${noticeWords(s.notice_days ?? s.notice_default)}.`;
-  return s.working_days_set ? `${notice} On a non-working day it ${movesText(s.non_working || s.non_working_there)}.` : notice;
+  if (!s.working_days_set) return notice;
+  const moves = s.non_working || s.non_working_there;
+  const law = moves === "after" && s.law?.length > 0;
+  if (law && s.kind === "task") return `${notice} On a non-working day it ${movesText("before")}: it's required by law, a regulation or a standard.`;
+  const but = law ? ", or before when a task required by law, a regulation or a standard is on it" : "";
+  return `${notice} On a non-working day it ${movesText(moves)}${but}.`;
+}
+
+// In the dialog, what the law does to the choice: {title, text}, or null with nothing required on it.
+export function settingsLaw(s) {
+  if (!s?.law?.length) return null;
+  const task = s.kind === "task";
+  return {
+    title: task ? "Required by law, a regulation or a standard" : "A task on it is required by law, a regulation or a standard",
+    text: `${lawTasks(s).join("; ")}. ${task ? "It never moves later" : "A visit with it on never moves later"}: with "Working day after" it goes to the working day before, or stays on its day if that has gone.`,
+  };
 }
 
 export const settingsForm = (s) => ({ notice: s.notice_days == null ? "" : String(s.notice_days), moves: s.non_working || "" });

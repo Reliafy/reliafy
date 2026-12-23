@@ -103,3 +103,67 @@ test("a place sets its own working days", async ({ page, request, problems }) =>
   await expect(page.getByText("Monday to Friday, 1 holiday. A visit on another day moves to the working day after.")).toBeVisible();
   await expectHealthy(page, problems, { label: "a place's working days" });
 });
+
+for (const width of [1440, 400]) {
+  test(`editing a planned visit's work order defers it, and a repair keeps its date box, at ${width} px`, async ({ page, request, problems }) => {
+    const { tag, position, task } = await pump(request);
+    const wo = await postOk(request, `${M}/work-orders`, { position_id: position.id, title: `Seal check ${tag}`, type: "preventive", task_id: task.id, due: day(10) });
+    const fix = await postOk(request, `${M}/work-orders`, { position_id: position.id, title: `Fix the leak ${tag}`, due: day(10) });
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, `/maintenance/work-orders/${wo.id}`);
+    await page.getByRole("button", { name: "Change", exact: true }).click();
+    const form = page.getByRole("dialog", { name: "Edit work order" });
+    const due = form.getByRole("group", { name: "Due" });
+    await expect(due.getByRole("textbox")).toHaveCount(0);
+    await form.getByLabel("Assigned to").fill("Jo");
+    await due.getByRole("button", { name: "Defer…" }).click();
+    const move = page.getByRole("dialog", { name: /^Defer / });
+    await move.getByLabel("New date").first().fill(typed(day(15)));
+    await move.getByLabel("New date").first().blur();
+    await move.getByLabel("Why").fill("Waiting for the seal kit");
+    await move.getByRole("button", { name: "Defer it" }).click();
+    await expect(move).toHaveCount(0);
+    // The form is still there, with what was typed and the new date; nothing of it is saved until Save.
+    await expect(due.getByText(/, deferred$/)).toBeVisible();
+    await expect(form.getByLabel("Assigned to")).toHaveValue("Jo");
+    let seen = await (await request.get(`${M}/work-orders/${wo.id}`)).json();
+    expect([seen.due, seen.assignee, seen.visit.original_due]).toEqual([day(15), "", day(10)]);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(form).toHaveCount(0);
+    seen = await (await request.get(`${M}/work-orders/${wo.id}`)).json();
+    expect([seen.due, seen.assignee]).toEqual([day(15), "Jo"]);
+
+    await open(page, `/maintenance/work-orders/${fix.id}`);
+    await page.getByRole("button", { name: "Change", exact: true }).click();
+    await expect(form.getByRole("button", { name: "Defer…" })).toHaveCount(0);
+    await form.getByLabel("Due").first().fill(typed(day(40)));
+    await form.getByLabel("Due").first().blur();
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(form).toHaveCount(0);
+    expect((await (await request.get(`${M}/work-orders/${fix.id}`)).json()).due).toBe(day(40));
+    await expectHealthy(page, problems, { label: `editing a visit's work order at ${width} px` });
+    for (const job of [wo, fix]) await postOk(request, `${M}/work-orders/${job.id}/cancel`, { reason: "smoke test" });
+    await postOk(request, `${M}/positions/${position.id}/retire`, { reason: "smoke test" });
+  });
+}
+
+test("one required by law goes to the working day before, and says why", async ({ page, request, problems }) => {
+  const { tag, position } = await pump(request);
+  // Every day is worked but the one it falls on, so its date doesn't depend on the day this runs.
+  const place = await postOk(request, `${M}/locations`, { name: `Visit site ${tag}` });
+  await request.put(`${M}/working-days`, { data: { location_id: place.id, moves: "after", holidays: [{ from: day(20) }],
+    days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] } });
+  await request.patch(`${M}/positions/${position.id}`, { data: { location_id: place.id } });
+  const task = await postOk(request, `${M}/positions/${position.id}/tasks`, {
+    name: `Pressure test ${tag}`, interval: 30, unit: "days", last_done: day(-10), source: "statutory", reference: "AS/NZS 3788" });
+  const seen = await (await request.get(`${M}/visits/${task.id}`)).json();
+  expect([seen.due, seen.on_time_until, seen.by_law]).toEqual([day(19), day(20), "task"]);
+  await open(page, `/asset-register/explorer?arrange=positions&root=${position.id}&sel=${position.id}&tab=maintenance&mtask=${task.id}`);
+  await expect(page.getByText(/^Due .*, which isn't a working day\. It's required by law, a regulation or a standard, so it's on /)).toBeVisible();
+  await page.getByRole("button", { name: /^Change when/ }).click();
+  await expect(page.getByRole("dialog").getByText(/^Pressure test .* \(AS\/NZS 3788\)\. It never moves later/)).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await expectHealthy(page, problems, { label: "one required by law" });
+  await postOk(request, `${M}/positions/${position.id}/retire`, { reason: "smoke test" });
+});

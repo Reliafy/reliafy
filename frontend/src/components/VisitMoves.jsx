@@ -8,7 +8,7 @@ import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { viewOnlyReason } from "../treeRowMenu.js";
 import {
   NON_WORKING, deferBody, deferEffect, deferMissing, deferralRows, deferredText, dueText, lastSkipText, lawTasks,
-  moveRange, movedText, movesText, newMove, settingsBody, settingsForm, settingsProblem, settingsText, skipBlocked, skipBody,
+  moveRange, movedText, movesText, newMove, settingsBody, settingsForm, settingsLaw, settingsProblem, settingsText, skipBlocked, skipBody,
   skipEffect, skipMissing, skippedText, undoLabel,
 } from "../visitMoves.js";
 import { today as workspaceToday } from "./MaintenanceParts.jsx";
@@ -109,7 +109,8 @@ export default function VisitActions({ targetId, stamp = "", settings = false, t
   );
 }
 
-// The same dialog opened from a row's menu: it reads the visit first, and says why when there's none to move.
+// The same dialog opened from a row's menu, or from the Edit form of a planned visit's job: it reads the visit
+// first, and says why when there's none to move. onDone(text, visit): what was done, and the visit now.
 export function MoveVisitDialog({ targetId, name, what, onClose, onDone }) {
   const [read, setRead] = useState({ visit: null, error: null });
   const load = useCallback(() => {
@@ -144,7 +145,7 @@ export function VisitDialog({ visit: v, what, onClose, onDone }) {
                canSubmit={!missing} missing={missing} onClose={onClose}
                onSubmit={async () => {
                  const after = await (skip ? skipVisit(v.id, skipBody(v, f)) : deferVisit(v.id, deferBody(v, f)));
-                 onDone(skip ? skippedText(v, after) : deferredText(v, after));
+                 onDone(skip ? skippedText(v, after) : deferredText(v, after), after);
                }}>
       <p className="m-0">{skip ? skipEffect(v) : dueText(v)}</p>
       {rows.length > 0 && (
@@ -192,6 +193,7 @@ export function VisitDialog({ visit: v, what, onClose, onDone }) {
 function VisitSettingsDialog({ settings: s, onClose, onDone }) {
   const [f, setF] = useState(() => settingsForm(s));
   const problem = settingsProblem(f);
+  const law = settingsLaw(s);
   return (
     <FormModal title={`When ${s.name} is raised`} submitLabel="Save" canSubmit={!problem} missing={problem} onClose={onClose}
                onSubmit={async () => { await setVisitSettings(s.id, settingsBody(f)); onDone("Saved."); }}>
@@ -204,6 +206,7 @@ function VisitSettingsDialog({ settings: s, onClose, onDone }) {
         <ChoiceChips label="On a non-working day" value={f.moves || "place"} onChange={(moves) => setF({ ...f, moves: moves === "place" ? "" : moves })}
                      options={[{ value: "place", label: s.working_days_set ? `As its place: ${movesText(s.non_working_there)}` : "As its place says" }, ...NON_WORKING]} />
       </Field>
+      {law && <Callout tone="info" role={null} title={law.title}><p className="m-0">{law.text}</p></Callout>}
     </FormModal>
   );
 }

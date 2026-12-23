@@ -81,6 +81,10 @@ If a law, a regulation or a standard requires the task, the dialog says so, and
 you tick that you've checked it may be deferred or skipped. **Undo** takes the
 last one back.
 
+**Edit work order…** shows a planned visit's date with **Defer…** beside it, so a
+later date always keeps the original one and says why. Other work, like a repair,
+has a plain due date to change.
+
 ## Notice, working days and holidays
 
 A task's or a package's work order is raised **14 days** before it's due. For
@@ -93,6 +97,12 @@ Year's Day set as a holiday, one due Friday 1 Jan 2027 moves to Monday 4 Jan.
 Moving isn't late, and the next one counts from the original date. **Change…**
 on a task or a package gives it its own rule. Until working days are set,
 nothing moves. A task that goes by use never does.
+
+A visit required by law, a regulation or a standard never moves later. Where
+others move to the working day after, it goes to the working day before: a
+pressure test due Saturday 2 Jan 2027 is on Thursday 31 Dec. If that day has
+already gone, it stays on its own date. A package's visit does the same when one
+of these tasks is on it.
 
 ## Before you start: what the job needs
 

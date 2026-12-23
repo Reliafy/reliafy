@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   NON_WORKING, deferBody, deferEffect, deferMissing, deferralRows, deferredText, dueText, lastSkipText, lawTasks, moveRange,
-  movedFrom, movedText, newMove, settingsBody, settingsForm, settingsProblem, settingsText, skipBlocked, skipBody,
+  movedFrom, movedText, newMove, settingsBody, settingsForm, settingsLaw, settingsProblem, settingsText, skipBlocked, skipBody,
   skipEffect, skipMissing, skippedText, undoLabel, visitHeldOn,
 } from "./visitMoves.js";
 
@@ -43,7 +43,11 @@ test("by use, a deferral is in readings", () => {
 
 test("off a non-working day, and after a time out of service", () => {
   assert.equal(movedText({ moved: "non_working", original_due: "2027-01-01", due: "2027-01-04", deferrals: [] }),
-    "Due 1 Jan 2027, which isn't a working day, so it's on 4 Jan 2027.");
+    "Due Fri 1 Jan 2027, which isn't a working day, so it's on Mon 4 Jan 2027.");
+  const law = { moved: "non_working", original_due: "2027-01-02", due: "2026-12-31", deferrals: [], by_law: "task" };
+  assert.equal(movedText(law), "Due Sat 2 Jan 2027, which isn't a working day. It's required by law, a regulation or a standard, so it's on Thu 31 Dec 2026.");
+  assert.equal(movedText({ ...law, by_law: "package" }),
+    "Due Sat 2 Jan 2027, which isn't a working day. A task on it is required by law, a regulation or a standard, so it's on Thu 31 Dec 2026.");
   assert.equal(movedText({ moved: "returned", original_due: "2027-01-23", due: "2027-06-19", deferrals: [] }),
     "Due 23 Jan 2027 before it was out of service, now 19 Jun 2027.");
 });
@@ -123,6 +127,15 @@ test("notice and non-working days", () => {
     "Its job is raised on the day it's due. On a non-working day it moves to the working day after.");
   assert.equal(settingsText({ ...s, notice_days: 1, working_days_set: true, non_working: "stay", non_working_there: "after" }),
     "Its job is raised 1 day before it's due. On a non-working day it stays on its day.");
+  const law = { ...s, working_days_set: true, non_working_there: "after", law: [{ id: "t1", name: "Pressure test", reference: "AS/NZS 3788" }] };
+  assert.equal(settingsText({ ...law, kind: "task" }),
+    "Its job is raised 14 days before it's due. On a non-working day it moves to the working day before: it's required by law, a regulation or a standard.");
+  assert.equal(settingsText({ ...law, kind: "package" }),
+    "Its job is raised 14 days before it's due. On a non-working day it moves to the working day after, or before when a task required by law, a regulation or a standard is on it.");
+  assert.match(settingsText({ ...law, kind: "task", non_working: "stay" }), /it stays on its day\.$/);
+  assert.equal(settingsLaw({ ...law, law: [] }), null);
+  assert.match(settingsLaw({ ...law, kind: "task" }).text, /^Pressure test \(AS\/NZS 3788\)\. It never moves later: /);
+  assert.match(settingsLaw({ ...law, kind: "package" }).title, /^A task on it is required by law/);
   assert.deepEqual(settingsForm({ ...s, notice_days: 30, non_working: "before" }), { notice: "30", moves: "before" });
   assert.deepEqual(settingsBody({ notice: "", moves: "" }), { notice_days: null, non_working: null });
   assert.equal(settingsProblem({ notice: "2.5" }), "Notice is a whole number of days, 0 to 366.");
