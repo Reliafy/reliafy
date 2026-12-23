@@ -40,6 +40,9 @@ export function counterOfferWords(unit, where) {
   return { why: `No ${u} counter on ${where || "this position"}, so it has no due date and won't come up by itself.`, add: `Add ${aCounter(unit)}…` };
 }
 
+// Whether an interval in this unit is counted by use (hours, cycles, km), not by the calendar.
+export const byUse = (unit) => !!unitKey(unit) && !CALENDAR.has(unitKey(unit));
+
 // The unit a saved task is counted in that nothing here counts yet (its limits say so), or null.
 export const needsCounter = (task) => (task?.next_due ? null : (task?.limits || []).find((l) => l.needs_counter)?.needs_counter || null);
 

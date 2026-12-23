@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { urlAsk } from "../urlAsks.js";
 import { Link, useLocation } from "react-router-dom";
+import CounterCheck from "./CounterCheck.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { saveErrorText } from "../confirm.js";
 import { DEFAULT_OUTCOMES, INTERVAL_UNITS, TASK_ORDER, allowedChoices, modeAnswers, startUnit, worthLine } from "../decisionCheck.js";
@@ -751,6 +752,7 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
           Set when it's first due…
         </button>
       ))}
+      {scheduled && use === "new" && !calcOpen && <CounterCheck positionId={here} unit={unit} />}
       {(hint || (use === "existing" && scheduled) || failed || (tried && why && !busy)) && (
         <div className="rim-r3">
           {hint && <p className="rw-fhelp text-muted xs">{hint}</p>}

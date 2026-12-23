@@ -44,6 +44,10 @@ export function logPositionEvent(positionId, body) {
 export function getTaskMeasurement(id, positionId = null) {
   return request(`/api/maintenance/tasks/${id}/measurement${positionId ? `?position_id=${encodeURIComponent(positionId)}` : ""}`);
 }
+// Whether an interval in `unit` on a position would have nothing to count it: {position, unit, needs_counter}.
+export function getCounterNeed(positionId, unit) {
+  return request(`/api/maintenance/positions/${positionId}/counter-need?unit=${encodeURIComponent(unit)}`);
+}
 export function createMaintenanceTask(positionId, body) {
   return postJson(`/api/maintenance/positions/${positionId}/tasks`, body);
 }

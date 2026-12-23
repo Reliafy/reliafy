@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import CounterCheck from "./CounterCheck.jsx";
 import Modal from "./Modal.jsx";
 import Button from "./ui/Button.jsx";
 import "./IntervalCalculator.css";
@@ -312,6 +313,7 @@ export default function IntervalCalculator({ r, task, kind, onClose, onUse, inli
         <div ref={answer}>
           <Result k={calc.key} out={result.out} task={task} use={use} leftOut={result.leftOut} meter={meter}
                   acts={inline && (use || cheapest) ? <>{use && useIt}{useCheapest}</> : null} />
+          {use && <CounterCheck positionId={task?.position_id || r.ref.position_id} unit={use.unit} className="mt-2" />}
         </div>
       )}
       <form className="stack" onSubmit={(e) => { e.preventDefault(); work(); }}>

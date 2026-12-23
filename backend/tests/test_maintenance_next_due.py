@@ -183,12 +183,16 @@ def test_a_task_nothing_counts_says_which_counter_it_needs(monkeypatch):
     assert [(lim["note"], lim["needs_counter"]) for lim in limits()] == [("needs an hours counter on the position", "hours")]
     assert m.task_measurement(t)["needs_counter"] == "hours"
     assert m.task_measurement(weekly)["needs_counter"] is None
+    # The same, asked of a position before there's a task: while the interval is being set.
+    assert m.counter_need(pump, "Hours") == {"position": {**m._subject_brief(m._get(pump, "Position"))}, "unit": "hours", "needs_counter": "hours"}
+    assert [m.counter_need(pump, u)["needs_counter"] for u in ("weeks", "", "cycles")] == [None, None, "cycles"]
     # A design's task is counted on what's built from it, not on the design.
     motor = m.create_position("Motor", parent_id=m.create_product("Drone", "D-1")["id"])["id"]
+    assert m.counter_need(motor, "hours")["needs_counter"] is None
     assert m.task_measurement(m.create_task(motor, "Change the bearing", 500, "hours")["id"])["needs_counter"] is None
     # With a counter there but not read, it's the reading that's missing.
     meter = m.add_point(pump, "Hours", kind="counter", unit="hours")["id"]
-    assert m.task_measurement(t)["needs_counter"] is None
+    assert m.task_measurement(t)["needs_counter"] is None and m.counter_need(pump, "hours")["needs_counter"] is None
     assert [(lim["note"], lim.get("needs_counter")) for lim in limits()] == [("needs counter readings", None)]
     m.record_reading(meter, 0, on="2026-11-30")
     assert limits()[0]["next_due"]

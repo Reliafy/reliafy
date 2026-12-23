@@ -42,6 +42,13 @@ def task_measurement(task_id: str, position_id: str | None = None,
     return _run(m.task_measurement, task_id, position_id)
 
 
+@router.get("/positions/{position_id}/counter-need")
+def counter_need(position_id: str, unit: str, m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """Whether a task here every N ``unit`` would have nothing to count it, so no due date
+    (needs_counter: the unit): asked while its interval is being set."""
+    return _run(m.counter_need, position_id, unit)
+
+
 @router.post("/import")
 async def import_sheet(file: UploadFile = File(...), dry_run: bool = Form(False),
                        m: Maintenance = Depends(maintenance_write)) -> JSONResponse:

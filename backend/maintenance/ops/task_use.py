@@ -170,6 +170,16 @@ class TaskUseOps:
                 raise Invalid("There's no position with that id in this workspace: pick one from the asset tree.")
         return self._measurement_view(task, at)
 
+    def counter_need(self, position_id: str, unit: str) -> dict:
+        """Whether an interval in ``unit`` here would get a due date: {position, unit, needs_counter},
+        needs_counter the unit when it's one of use and nothing here, above or below counts it. Asked
+        while an interval is being set, before there is a task to read."""
+        position = self._get(position_id, "Position")
+        unit = _norm_unit(unit)
+        counted = not unit or _is_calendar(unit) or position["id"] in self._design_ids() \
+            or _counter_on(self.s, self.org, position["id"], unit) or self._measurement_choices(position, unit, None)
+        return {"position": self._subject_brief(position), "unit": unit, "needs_counter": None if counted else unit}
+
     def _reading_then(self, task: dict, day: str) -> tuple[float | None, bool]:
         """The reading a task by use (as ``task`` says: its point_id and unit) would
         have had on ``day``, worked out from the date, and whether it's an estimate."""

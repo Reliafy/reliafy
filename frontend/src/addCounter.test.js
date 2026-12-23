@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aCounter, agedBy, agesLine, counterName, counterOfferWords, needsCounter, notAged, notAgedLine, startUnit, unitKey } from "./addCounter.js";
+import { aCounter, agedBy, agesLine, byUse, counterName, counterOfferWords, needsCounter, notAged, notAgedLine, startUnit, unitKey } from "./addCounter.js";
 
 const rows = new Map([
   ["set", { type: "pos", kids: ["eng", "st", "pump"], ref: { name: "Gen set" } }],
@@ -109,4 +109,9 @@ test("a task by use with nothing to count it: the words, and the button that add
   assert.equal(needsCounter({ next_due: "2027-01-13", limits: [...limits, { next_due: "2027-01-13" }] }), null);
   assert.equal(needsCounter({ next_due: null, limits: [{ next_due: null, note: "needs counter readings" }] }), null);
   assert.equal(needsCounter(null), null);
+});
+
+test("an interval by use needs something to count it; a calendar one doesn't", () => {
+  assert.ok(["hours", "Hours", "flight hours", "cycles", "km"].every(byUse));
+  assert.ok(![ "days", "weeks", "Months", "years", "", null].some(byUse));
 });
