@@ -74,7 +74,7 @@ class HourCadence:
 
     MAX_MARKS = 2000
 
-    def __init__(self, m, pkg: dict):
+    def __init__(self, m, pkg: dict, made_on: dict | None = None):
         info = pkg.get("hours") or {}
         self.every = float(pkg["every"])
         self.anchor = date.fromisoformat(pkg["anchor"][:10])
@@ -83,7 +83,7 @@ class HourCadence:
         self.counter = m.s.node(m.org, info["counter_id"]) if info.get("counter_id") else None
         self.readings = _readings(m.s, m.org, self.counter, m.tz) if self.counter else []
         # The hours counter's own position (where the package was made): its usage map.
-        subject = m._package_made_on(pkg)
+        subject = made_on or m._package_made_on(pkg)  # made_on: a package not made yet
         self.mapped = (m._usage_map(subject["id"], self.counter, self.readings)
                        if subject is not None and self.counter and self.readings else None)
         self._due_from = m._due_from
