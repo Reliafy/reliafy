@@ -1271,7 +1271,7 @@ new item's fitting when it's read, with no event).
 | `restart.links_set` | id, links [{kind: task or package, id}], everything, on_problem, on_not_done, on | the task's `restarts_on_done` (none: null) |
 | `schedule.restarted` | kind (task, package), id, from, reading?, step?, reason, cause, on, by, choice?, package_id?, packages?, after_number? | `restart` and `restarts` on the task or top package; a package's and its layers' anchors; the job's `restarted` |
 | `task.credited` | id, work_order_id, on, reading?, by, cause, package_id?, choice? | the task done that day, a `credits` entry, `CREDITED` from the job; the job's `credited` |
-| `work_order.line_taken_off` | id, task_id, name, reason, on | `FOR` removed and the line gone, `taken_off` on the job; the task isn't owed |
+| `work_order.line_taken_off` | id, task_id, name, reason, on, by | `FOR` removed and the line gone, `taken_off` on the job; the task isn't owed |
 
 ## A counter's meter replaced
 

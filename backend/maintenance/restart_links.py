@@ -31,8 +31,8 @@ New events (older logs replay unchanged; no projection changes shape):
   task_name?, position_id?, position_name?};
 * ``task.credited {id, work_order_id, on, reading?, by, cause, package_id?, choice?}``: a planned task
   recorded as done by a job that wasn't raised for it;
-* ``work_order.line_taken_off {id, task_id, name, reason, on}``: a task's line taken off an open work
-  package's work order (not "not done": it isn't owed).
+* ``work_order.line_taken_off {id, task_id, name, reason, on, by}``: a task's line taken off an open
+  work package's work order (not "not done": it isn't owed).
 
 The projectors read only the payload and write through the store.
 """
@@ -113,14 +113,15 @@ def _task_credited(s: GraphStore, org: str, p: dict) -> None:
     _on_job(s, org, p, "credited", {"kind": "task", "id": p["id"]})
 
 
+# This one goes when job_lines.py is in: the same event, written and projected the same way there.
 def _line_taken_off(s: GraphStore, org: str, p: dict) -> None:
     wo = s.node(org, p["id"])
     s.delete_edge(org, "FOR", p["id"], p["task_id"])
     s.patch_node(org, p["id"], {
-        "checklist": [c for c in wo.get("checklist") or [] if c.get("task_id") != p["task_id"]],
-        "lines": [x for x in wo.get("lines") or [] if x.get("task_id") != p["task_id"]],
+        "checklist": [dict(c) for c in wo.get("checklist") or [] if c.get("task_id") != p["task_id"]],
+        "lines": [dict(x) for x in wo.get("lines") or [] if x.get("task_id") != p["task_id"]],
         "taken_off": list(wo.get("taken_off") or []) + [
-            {k: p.get(k) for k in ("task_id", "name", "reason", "on")}]})
+            {k: p.get(k) for k in ("task_id", "name", "reason", "on", "by")}]})
 
 
 PROJECTORS = {"restart.links_set": _links_set, "schedule.restarted": _schedule_restarted,
@@ -595,7 +596,8 @@ class RestartLinkOps:
                 self.cancel_work_order(found["work_order_id"], why)
             else:
                 self._emit("work_order.line_taken_off", {"id": found["work_order_id"], "task_id": found["task_id"],
-                                                         "name": found["tasks"][0], "reason": why, "on": self.today()})
+                                                         "name": found["tasks"][0], "reason": why, "on": self.today(),
+                                                         "by": self.actor})
                 self.update_work_order(found["work_order_id"], append_note=f"{found['tasks'][0]} taken off: {why}")
             done.append(found)
         return done

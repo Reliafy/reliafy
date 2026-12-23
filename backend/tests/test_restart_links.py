@@ -505,7 +505,11 @@ def test_its_line_is_taken_off_a_visit_with_other_work(m, today):
     m.close_work_order(wo["id"], [action], restarts={"cancel": [{"work_order_id": visit["id"], "task_id": x["change"]}]})
     left = m.work_order(visit["id"])
     assert [line["name"] for line in left["lines"]] == ["Check pump"] and len(left["checklist"]) == 1
-    assert left["taken_off"][0]["name"] == "Replace seal" and "Seal leaking" in left["notes"]
+    why = f"Restarted by job {wo['number']}, Seal leaking"
+    assert left["taken_off"] == [{"task_id": x["change"], "name": "Replace seal", "reason": why, "on": "2027-11-23",
+                                  "by": "tester"}]
+    assert "Seal leaking" in left["notes"]
+    assert _events(m, "work_order.line_taken_off") == [{"id": visit["id"], **left["taken_off"][0]}]
     view = _view(m, x["change"])
     assert view["next_due"] == "2028-11-23" and not m._owed(m._get(x["change"], "Task"))  # not owed: it was replaced
     m.check_item(visit["id"], 0, True)
