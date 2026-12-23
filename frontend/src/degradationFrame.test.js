@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   processBLife, processLabel,
-  bLives, bandLevel, bandWords, degradationAnswer, degradationTabs, hasResiduals, itemsWords, lowerBoundWords, meanAnswer,
+  bLives, bandLevel, bandWords, crossingCsvRows, degradationAnswer, degradationTabs, hasResiduals, itemsWords, leftOutWords, lowerBoundWords, meanAnswer,
   lifeBoundLevel, oneSidedLevel,
   pathParams, pathRanking, reliabilityAt, resolveDegradationTab, routesCheck, scatterCheck, timeAtReliability, crossingRows, notHeading, pathChosenText
 } from "./degradationFrame.js";
@@ -263,4 +263,17 @@ test("each item's time to the threshold, soonest first, with its lower bound; on
   // Two readings an item: no range, so its own line orders them.
   assert.deepEqual(crossingRows({ units: [unit("A", 22, null), unit("C", 17, null)] }).map((x) => x.id), ["C", "A"]);
   assert.match(pathChosenText({ path_choice: { too_few: 2 }, path_selection: null }), /^the only shape two readings an item can settle/);
+});
+
+test("the items' times as CSV, soonest first, and the readings left out in words", () => {
+  const r = { unit: "Years", measurement_unit: "mm", left_out: [{ item: "S1", time: 8, value: 12.28 }], units: [
+    { id: "S1", scatter: { x: [4, 12] }, pseudo_failure_time: 20.1, ahead: { time: 19.2, lower: 18.6, level: 0.9 } },
+    { id: "S2", scatter: { x: [4, 8, 12] }, censored: true },
+    { id: "S3", scatter: { x: [4, 8, 12] }, pseudo_failure_time: 17.5, ahead: { time: 17.49, lower: 17.01, level: 0.9 } }] };
+  assert.deepEqual(crossingCsvRows(r), [
+    ["Item", "Best estimate (years)", "At least (90% one-sided) (years)", "Its own line (years)", "Last read at (years)", "Readings"],
+    ["S3", 17.49, 17.01, 17.5, 12, 3], ["S1", 19.2, 18.6, 20.1, 12, 2], ["S2", "", "", "never reaches it", 12, 3]]);
+  assert.equal(leftOutWords(r), "S1 at 8 years (12.28 mm)");
+  assert.equal(leftOutWords({}), "");
+  assert.match(itemsWords({ ...r, n_measurements: 8 }), /^3 items, 8 readings, 1 left out, 1 not heading/);
 });

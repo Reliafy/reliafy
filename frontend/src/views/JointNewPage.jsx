@@ -14,7 +14,7 @@ import {
 import { CANCELLED_TEXT, createRunGuard } from "../jobCancel.js";
 import { columnFacts } from "../lifeData.js";
 import {
-  JOINT_LINKS, exposureLevel, exposureUnit, jointIssues, jointMappingsFromReading, jointRequest, linkIssue, timeWord,
+  JOINT_LINKS, elapsedWords, exposureLevel, exposureUnit, fitTimeWords, jointIssues, jointMappingsFromReading, jointRequest, linkIssue, timeWord,
 } from "../joint.js";
 import ChoiceChips from "../components/ui/ChoiceChips.jsx";
 import Field from "../components/ui/Field.jsx";
@@ -62,6 +62,29 @@ function describe(part) {
   const facts = columnFacts({ columns: part.columns, dtypes: part.dtypes, blanks: part.blanks, values: part.values,
                               n_unique: part.n_unique, whole: part.whole, years: part.years, preview: part.preview });
   return { ...part, facts, described: part.columns.map((c) => ({ name: c, ...facts[c] })) };
+}
+
+// While a fit runs: where it is, how long one of this size takes, and how long this one has been going (a
+// minute with nothing moving reads as stuck). The clock is outside the status, so it isn't read out each second.
+function FitWait({ job, readings }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const began = Date.now();
+    const timer = setInterval(() => setSeconds((Date.now() - began) / 1000), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const usual = fitTimeWords(readings);
+  const where = !job ? "Fitting… " : job.status === "running" ? "Fitting on the calculation service… " : "Queued for the calculation service… ";
+  return (
+    <div className="stack gap-1">
+      <p className="text-muted m-0" role="status">
+        {where}{job?.queue_position ? `${job.queue_position} ahead. ` : ""}
+        {usual && `${formatCount(readings)} readings usually take ${usual}, and longer where the risk follows the rate of change or the path is quadratic. `}
+        The model opens when it's ready.
+      </p>
+      <p className="text-muted m-0">{job && job.status !== "running" ? "Waiting" : "Still working"}: {elapsedWords(seconds)} so far.</p>
+    </div>
+  );
 }
 
 // A new condition and life model: one dataset (its life data with its
@@ -483,11 +506,7 @@ export default function JointNewPage() {
             </Card>
           )}
           {busy === "fit" && (
-            <p className="text-muted" role="status">
-              {job && (job.status === "running" ? "Fitting on the calculation service… " : "Queued for the calculation service… ")}
-              {job?.queue_position ? `${job.queue_position} ahead. ` : ""}A fleet takes from a few seconds to about a
-              minute; the model opens when it's ready.
-            </p>
+            <FitWait job={job} readings={check?.n_readings ?? dataset?.reads?.n_rows} />
           )}
           {needsPro && (
             <ProPrompt>{needsPro}</ProPrompt>

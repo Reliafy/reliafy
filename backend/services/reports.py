@@ -57,6 +57,16 @@ ITEM_KINDS = {
     "datasets": "Dataset",
 }
 
+
+
+def kind_of(collection: str, doc: dict | None = None) -> str:
+    """What a section's item is called: its collection's kind, and a condition and life model by its own
+    name (it's kept with the life models)."""
+    if collection == "models" and (doc or {}).get("kind") == "joint":
+        return "Condition and life model"
+    return ITEM_KINDS.get(collection, "")
+
+
 MAX_SECTIONS = 12
 MAX_TITLE = 160
 MAX_AUTHOR = 160
@@ -185,14 +195,14 @@ def list_reports(db, owner: str) -> list[dict]:
 
 
 def _names(db, sections: list[dict]) -> dict:
-    """(collection, id) -> item name, one query per collection."""
+    """(collection, id) -> the item's name and kind, one query per collection."""
     by_coll: dict[str, list[str]] = {}
     for s in sections:
         by_coll.setdefault(s["collection"], []).append(s["artifact_id"])
     names = {}
     for coll, ids in by_coll.items():
-        for doc in db[coll].find({"_id": {"$in": ids}}, {"name": 1}):
-            names[(coll, doc["_id"])] = doc.get("name")
+        for doc in db[coll].find({"_id": {"$in": ids}}, {"name": 1, "kind": 1}):
+            names[(coll, doc["_id"])] = doc
     return names
 
 
@@ -214,8 +224,8 @@ def public(db, doc: dict) -> dict:
             {
                 "collection": s["collection"],
                 "artifact_id": s["artifact_id"],
-                "kind": ITEM_KINDS.get(s["collection"], ""),
-                "name": names.get((s["collection"], s["artifact_id"])),
+                "kind": kind_of(s["collection"], names.get((s["collection"], s["artifact_id"]))),
+                "name": (names.get((s["collection"], s["artifact_id"])) or {}).get("name"),
                 "note": s.get("note") or "",
                 **({"at": s["at"]} if s.get("at") else {}),
             }
@@ -233,10 +243,10 @@ def pickable_items(db, owner: str, hidden: set | None = None) -> list[dict]:
     apart."""
     hidden = hidden or set()
     own, samples = [], []
-    for coll, kind in ITEM_KINDS.items():
+    for coll in ITEM_KINDS:
         cursor = db[coll].find(
             {"owner_id": {"$in": [owner, SAMPLE_OWNER]}},
-            {"name": 1, "owner_id": 1, "updated_at": 1, "created_at": 1,
+            {"name": 1, "kind": 1, "owner_id": 1, "updated_at": 1, "created_at": 1,
              **({"graph.unit": 1, "graph.repairable": 1, "graph.network": 1, "graph.tab_settings.network": 1,
                  "calc": 1} if coll == "rbds" else {})},
         )
@@ -247,7 +257,7 @@ def pickable_items(db, owner: str, hidden: set | None = None) -> list[dict]:
             row = {
                 "collection": coll,
                 "artifact_id": doc["_id"],
-                "kind": kind,
+                "kind": kind_of(coll, doc),
                 "name": doc.get("name") or "Untitled",
                 "is_sample": sample,
                 "updated_at": _iso(doc.get("updated_at") or doc.get("created_at")),

@@ -100,7 +100,7 @@ export function RiskTable({
   const cols = labels.map((_, i) => i).filter((i) => only == null || i === only);
   const columns = lead || [
     { id: "unit", label: "Unit", cell: (r) => r.id },
-    { id: "age", label: `Age${unit ? ` (${unit})` : ""}`, num: true, cell: (r) => n3(r.age) },
+    { id: "age", label: `Age${unit ? ` (${unitInText(unit)})` : ""}`, num: true, cell: (r) => n3(r.age) },
   ];
   return (
     <table className="table">
@@ -108,7 +108,7 @@ export function RiskTable({
         <tr>
           {columns.map((c) => <th key={c.id} className={`col-${c.id}${c.num ? " num" : ""}`}>{c.label}</th>)}
           {cols.map((i) => <th key={i} className="num joint-risk-h">Fails in next {labels[i]}</th>)}
-          <th className="num">Median life left</th>
+          <th className="num joint-life-h">Median life left{unit ? ` (${unitInText(unit)})` : ""}</th>
           <th><span className="sr-only">View</span></th>
         </tr>
       </thead>
@@ -123,9 +123,9 @@ export function RiskTable({
                 <>
                   <RiskCells row={r} cols={cols} />
                   <td className="num">
-                    {medianText({ ...r, life_level: null }, unit)}
-                    {medianLowerText(r, unit) && (
-                      <span className="joint-risk-up text-muted xs" title="90% lower bound: at least this">{medianLowerText(r, unit)}</span>
+                    {medianText({ ...r, life_level: null })}
+                    {medianLowerText(r) && (
+                      <span className="joint-risk-up text-muted xs" title="90% lower bound: at least this">{medianLowerText(r)}</span>
                     )}
                   </td>
                 </>

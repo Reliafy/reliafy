@@ -1,5 +1,6 @@
 // Condition and life: a fleet's two files uploaded together, and its running units ranked over a stretch of
 // the reader's own.
+import { readFileSync } from "node:fs";
 import { expect, expectHealthy, open, test } from "./health.js";
 
 const FEED = "/models/joint/sample-joint-feed-pumps";
@@ -42,8 +43,15 @@ test("running units ranked over a stretch of your own, and a unit looked at the 
   await expect(card.getByRole("columnheader", { name: /^Fails in next/ })).toHaveCount(3);
   // The ranking has the height: more units than two in view.
   expect((await card.boundingBox()).height).toBeGreaterThan(350);
+  // Every stretch in the download, whatever the page shows.
+  const [file] = await Promise.all([page.waitForEvent("download"), card.getByRole("button", { name: /running units as CSV/ }).click()]);
+  expect((readFileSync(await file.path(), "utf8").split("\n")[0].match(/Chance of failing in the next/g) || []).length).toBe(3);
   await page.setViewportSize({ width: 400, height: 850 });
   await expect(card.getByRole("columnheader", { name: /^Fails in next/ })).toHaveCount(1);
+  // The life left is in view too, its unit in the heading.
+  const left = await card.getByRole("columnheader", { name: "Median life left (days)" }).boundingBox();
+  const frame = await card.boundingBox();
+  expect(left.x + left.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await expectHealthy(page, problems);
 });

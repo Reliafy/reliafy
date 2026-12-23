@@ -8,6 +8,7 @@
 // mean, the path comparison (AICc) and each reading's residual about its
 // item's fitted path. Nothing is resampled or refitted.
 import { formatBound, formatCount, formatNumber, formatPercent, formatRange } from "./format.js";
+import { LEVEL_TEXT } from "./levels.js";
 import { TAB_LABELS, resolveTab } from "./modelFrame.js";
 import { bestFitSentence, compareRows, timeAtValue } from "./lifeResults.js";
 import { meanLifeAnswer } from "./meanLife.js";
@@ -186,6 +187,15 @@ export function crossingRows(r) {
   }));
   const when = (x) => x.time ?? x.own ?? Infinity;
   return rows.sort((a, b) => (when(a) === when(b) ? 0 : when(a) - when(b)));
+}
+
+// The items' times to the threshold as CSV, soonest first, as the Data tab lists them.
+export function crossingCsvRows(r) {
+  const u = r?.unit ? ` (${unitInText(r.unit)})` : "";
+  return [
+    ["Item", `Best estimate${u}`, `At least (${LEVEL_TEXT} one-sided)${u}`, `Its own line${u}`, `Last read at${u}`, "Readings"],
+    ...crossingRows(r).map((x) => [x.id, x.time ?? "", x.lower ?? "", x.own ?? "never reaches it", x.last ?? "", x.readings ?? ""]),
+  ];
 }
 
 // "SP-03, SP-05 and 4 more" for a list of items.

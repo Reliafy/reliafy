@@ -4,7 +4,7 @@
 // lower bound at 1 - alpha_ci / 2: an 80% interval's lower end is the 90% bound.
 import { formatBound, formatWithUnit } from "./format.js";
 
-import { levelPct } from "./levels.js";
+import { LEVEL, LEVEL_TEXT, levelPct } from "./levels.js";
 
 // The one-sided level a stored two-sided interval's lower end has: 0.2 → 0.9.
 export function oneSidedLevel(alpha, fallback = 0.05) {
@@ -43,6 +43,23 @@ export function crossingBound(pred) {
   const lo = (pred?.failure_time_interval || [])[0];
   if (lo == null) return null;
   return { level: levelText(oneSidedLevel(pred.alpha_ci)), lower: lo };
+}
+
+// A tracked fleet as CSV: each item's life left after its last reading and its crossing, each with the 90%
+// one-sided lower bound (blank where the prediction has none at 90%).
+export function trackedCsvRows(items, unit = "", health = () => "") {
+  const u = unit ? ` (${unit})` : "";
+  const low = (pred, key) => (atLevel(pred, LEVEL) ? pred[key]?.[0] ?? "" : "");
+  return [
+    ["Item", "Health", `Life left after the last reading${u}`, `Life left, at least (${LEVEL_TEXT} one-sided)${u}`,
+      `Predicted crossing${u}`, `Crossing, not before (${LEVEL_TEXT} one-sided)${u}`, `Last read at${u}`, "Readings"],
+    ...(items || []).map((it) => {
+      const pred = it.prediction && it.prediction.method !== "error" ? it.prediction : {};
+      const left = low(pred, "rul_interval");
+      return [it.name, health(it.prediction), pred.rul ?? "", left === "" ? "" : Math.max(0, left), pred.failure_time ?? "",
+        low(pred, "failure_time_interval"), pred.last_t ?? it.measurements?.at(-1)?.t ?? "", it.n_measurements ?? ""];
+    }),
+  ];
 }
 
 // Tracked items by the life they have left, the least first: who needs attention is at the top, not whoever

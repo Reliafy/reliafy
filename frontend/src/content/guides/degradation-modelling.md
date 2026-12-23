@@ -166,7 +166,7 @@ The population model is useful, but the real payoff is per-asset.
 
 Under **Decisions → Risk →** [Condition monitoring](/risk) (or **Track items** on the model's page, which opens the model's fleet, or a new one on that model),
 **Track the model's items** brings in every item the model was fitted to, with its
-readings; **Register item** adds another one — Truck 07's front-left pad, specifically. Record measurements against
+readings, and **CSV** downloads the list; **Register item** adds another one — Truck 07's front-left pad, specifically. Record measurements against
 them as you take them; the items with the least life left are at the top. Each new reading updates that asset's own projection: its
 current trajectory, when it's forecast to cross the threshold, and how much
 confidence to place in that. Each asset's life left, counted from its last reading

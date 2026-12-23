@@ -197,6 +197,7 @@ export default function StrategyTracking() {
         <TrackedItemsPanel
           model={panelModel}
           fleetId={fleet.id}
+          name={fleet.name}
           items={items}
           selectedId={selectedId}
           onSelect={setSelectedId}

@@ -100,7 +100,7 @@ def draft_notes(
     for s in cleaned:
         payload = report_view.item_payload(session, s["collection"], s["artifact_id"], ctx.write_owner, at=s.get("at"))
         items.append({
-            "kind": reports_service.ITEM_KINDS.get(s["collection"]),
+            "kind": reports_service.kind_of(s["collection"], payload),
             "name": (payload or {}).get("name"),
             "facts": report_facts.facts(s["collection"], payload),
         })

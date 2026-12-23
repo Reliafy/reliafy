@@ -9,12 +9,14 @@ import { formatBound, formatCount, formatDecimals, formatNumber, formatPercent, 
 import { ModelTabs } from "./model/ModelFrame.jsx";
 import { CheckCard, ChecksGrid, NumbersSheet, PlotCard, PlotPanel, ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
 import ChartPair from "./model/ChartPair.jsx";
+import CsvButton from "./CsvButton.jsx";
+import { csvFileName } from "../csv.js";
 import Panel from "./Panel.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { InducedLifeCard, InducedLifeCheck, useInducedLife } from "./DegradationInducedLife.jsx";
 import {
-  PATH_FORMULAS, POPULATION_METHODS, bLives, pathChosenText, bandLevel, degradationTabs, crossingRows, itemList, leftOutWords, lifeBoundLevel, meanAnswer, notHeading, pathParams, pathRanking,
+  PATH_FORMULAS, POPULATION_METHODS, bLives, pathChosenText, bandLevel, degradationTabs, crossingCsvRows, crossingRows, itemList, leftOutWords, lifeBoundLevel, meanAnswer, notHeading, pathParams, pathRanking,
   reliabilityAt, resolveDegradationTab, scatterCheck, thresholdText, timeAtReliability,
 } from "../degradationFrame.js";
 import WearProcessView from "./WearProcessView.jsx";
@@ -505,7 +507,7 @@ function DiagTab({ r, name, modelId }) {
 
 // ---- Data ---------------------------------------------------------------------
 
-function DataTab({ r, datasetId }) {
+function DataTab({ r, name, datasetId }) {
   const units = r.units || [];
   const never = notHeading(r);
   const rows = crossingRows(r);
@@ -533,7 +535,9 @@ function DataTab({ r, datasetId }) {
                    r.unit && { key: "unit", label: "Time unit", value: unitInText(r.unit) },
                    r.measurement_unit && { key: "munit", label: "Measurement unit", value: r.measurement_unit },
                  ]} />
-          <ScrollCard className="deg-crossings" title={r.unit ? `When each item reaches the threshold, in ${unitInText(r.unit)}` : "When each item reaches the threshold"} sub={ranged ? CROSSING_BASIS : NO_RANGE}>
+          <ScrollCard className="deg-crossings" title={r.unit ? `When each item reaches the threshold, in ${unitInText(r.unit)}` : "When each item reaches the threshold"} sub={ranged ? CROSSING_BASIS : NO_RANGE}
+                      actions={rows.length > 0 && <CsvButton rows={() => crossingCsvRows(r)} filename={csvFileName(name || "Degradation model", "items")}
+                                                             what="the items' times" />}>
             <table className="table table-compact">
               <thead><tr><th>Item</th>
                 {ranged && <><th className="mf-num">Best estimate</th><th className="mf-num">At least (90%)</th></>}
@@ -668,7 +672,7 @@ function PathModelView({ results, modelId = null, name = null, datasetId = null,
   } else if (tab === "diag") {
     body = <DiagTab r={r} name={name} modelId={modelId} />;
   } else if (tab === "data") {
-    body = <DataTab r={r} datasetId={datasetId} />;
+    body = <DataTab r={r} name={name} datasetId={datasetId} />;
   }
   return <ModelTabs tabs={tabs} value={tab} onChange={setTab}>{body}</ModelTabs>;
 }

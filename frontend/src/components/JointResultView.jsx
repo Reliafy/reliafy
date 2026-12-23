@@ -5,11 +5,13 @@ import { getJointRisk, getJointUnit, predictJointUnit } from "../api.js";
 import { formatCount, formatNumber } from "../format.js";
 import { jointParamLabel } from "../paramLabels.js";
 import { INK, bandPair, fitLine, withAlpha } from "../plotTheme.js";
-import { jointFitSentence, medianText, paramGroups, parseReadings, readingsText, riskBoundNote, sortRiskRows } from "../joint.js";
+import { jointFitSentence, riskCsvRows, medianText, paramGroups, parseReadings, readingsText, riskBoundNote, sortRiskRows } from "../joint.js";
 import { ModelTabs } from "./model/ModelFrame.jsx";
 import { PlotCard, ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
 import { RiskTable, SurvivalChart, UnitCharts, UnitSummary, rankColumn } from "./model/RiskTable.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
+import CsvButton from "./CsvButton.jsx";
+import { csvFileName } from "../csv.js";
 import { JointEffects } from "./model/Effects.jsx";
 import { JointDiagnostics } from "./model/Diagnostics.jsx";
 import { modelTabs, resolveTab } from "../modelFrame.js";
@@ -147,7 +149,11 @@ function RiskNow({ modelId, results, name, unitId, onUnitId, onEnter }) {
   return (
     <div className={"detail-panel mf-joint-risk" + (shown ? "" : " mf-joint-risk-table")}>
       <ScrollCard title="Running units' risk"
-                  sub={`highest chance of failing in the next ${cols[col] || "stretch"} first; ties, shortest median life left first`}>
+                  sub={`highest chance of failing in the next ${cols[col] || "stretch"} first; ties, shortest median life left first`}
+                  actions={rows?.length > 0 && (
+                    <CsvButton rows={() => riskCsvRows(sortRiskRows(rows.filter((x) => x.risk), col), cols, unit)}
+                               filename={csvFileName(name || "Condition and life", "running units")} what="the running units" />
+                  )}>
         <div className="mf-pad cluster items-end">
           {labels.length > 1 && (
             <SegmentedControl size="sm" label="Chance of failing in the next" showLabel value={own ? "" : String(col)}
