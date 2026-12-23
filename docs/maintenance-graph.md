@@ -1151,7 +1151,7 @@ Nodes and edges:
 
 - `WorkPackage` {name, timing (`fixed` or `from_last_visit`), every, unit,
   pattern ({weekday}, {weekday, nth} or {day}; or none), anchor, tolerance
-  ({amount, unit}: days, or hours kept but not yet enforced), trade, notes,
+  ({amount, unit}: days, or hours on a package by operating hours), trade, notes,
   created, members ([{task_id, visit_rule, every_nth?, suppresses?}]),
   paused, retired}.
 - `WorkPackage PLANNED_FOR Position` or `WorkPackage PLANNED_AT Location`: what
@@ -1164,8 +1164,9 @@ Nodes and edges:
   the position it was made on. A package on a location holds the tasks at it
   (positions located there, or the location itself).
 - `WorkPackage BUNDLES Task`, one per member. A task has at most one home
-  package that isn't retired. Items' tasks (they follow the serial number),
-  tasks by use and rounds (`include_positions`) stay on their own.
+  package that isn't retired. Items' tasks (they follow the serial number) and
+  rounds (`include_positions`) stay on their own; tasks by operating hours go
+  in a package by operating hours, calendar tasks in one by the calendar.
 - `WorkPackage LAYERED_ON WorkPackage`: a layer. It has no position or
   location of its own and visits on some of its parent's visits (the first
   Saturday of the month on a package every Saturday); its tasks go on the top
@@ -1193,10 +1194,18 @@ When things are due, worked out on read (nothing about visits is projected):
 
 - A fixed package visits on its cadence (`schedule.Cadence`: every N days,
   weeks, months or years from the anchor; a weekday every N weeks; the nth
-  weekday or a day of every N months). After its work order closes, the next
-  visit is the next date after the close; missed visits aren't made up, and a
-  visit already past its tolerance before anything was raised for it is
-  skipped. A `from_last_visit` package's next visit is the close date plus the
+  weekday or a day of every N months). The next visit is the first one after
+  the last dealt with, not the first from today on (`visits_owed.py`). Dealt
+  with: raised on a work order that's closed (with the visits that passed while
+  it was open), or every task due on it done since. So a visit nobody raised
+  (the daily run was down, a reading typed in days late) stays owed, late by
+  the package's window, and is raised as one work order that also covers any
+  passed since. Never owed: a visit before the package was made or restored or
+  its timing last changed, in a pause, out of season, or while its equipment
+  was out of service. By operating hours a visit is known by its reading: a job
+  done within a tenth of the interval before it has dealt with it. With work
+  orders switched off a visit past its tolerance is skipped, as nobody can deal
+  with it. A `from_last_visit` package's next visit is the close date plus the
   interval.
 - A member task is due on its package's visits by its visit rule (`every`, or
   `nth`: the first visit and every Nth after), not on its own interval, which
@@ -1226,14 +1235,17 @@ When things are due, worked out on read (nothing about visits is projected):
   close's checks still run before anything is written, and a replacement is
   dated the day the work order closes.
 
-Events (all new; no existing event changed meaning or shape, and
-`PROJECTION_VERSION` stays):
+Events (all new; no existing event changed meaning or shape;
+`PROJECTION_VERSION` 7 is the package's `timing_changed` and `joined`, kept from
+events that always carried them):
 
 | Event | Payload | Projects |
 |---|---|---|
 | `package.created` | id, name, timing, every, unit, pattern, anchor, tolerance?, season?, trade, notes, tasks, on; position_id, subject {kind: location, id} or parent_id | the node, its `PLANNED_FOR` / `PLANNED_AT` or `LAYERED_ON` edge, a `BUNDLES` per task |
-| `package.updated` | id, changes, on | a plain patch (members' visit rules as the whole `members` list) |
-| `package.task_added` / `package.task_removed` | id, task_id, visit_rule?, every_nth?, suppresses?, on | `BUNDLES` and `members` |
+| `package.updated` | id, changes, on | a plain patch (members' visit rules as the whole `members` list); `timing_changed` when its cadence, anchor, hours or season changed |
+| `package.task_added` / `package.task_removed` | id, task_id, visit_rule?, every_nth?, suppresses?, on | `BUNDLES` and `members`; `joined` {task_id: on} |
+| `package.task_limit_accepted` | id, task_id, reason, basis, on, by? | the task's `limit_accepted` {package_id, reason, basis, on, by?} |
+| `package.task_limit_reopened` | id, task_id, on, by? | the task's `limit_accepted` cleared |
 | `package.paused` | id, on, reason, until?, full_visit, by? | `paused`, `paused_until`, a `pauses` entry |
 | `package.resumed` | id, on, full_visit?, by? | `paused` false, the last pause's `ended` |
 | `package.retired` / `package.restored` | id, on, reason? | `retired` (retiring a top package retires its layers) |
@@ -1259,7 +1271,7 @@ clock: each is worked out on read from its dates and the workspace's today):
   held: not raised on their own and not overdue. An open work order from it is
   frozen: still open, shown `paused`, and not late. Its late clock counts only
   days outside pauses (and seasons), so it carries on from the return.
-  Missed visits aren't made up. With `full_visit` (the default), the first work
+  Visits during it are never owed. With `full_visit` (the default), the first work
   order raised after the pause also carries every task due on a visit during
   it (a layer's day and an every-Nth task's turn included); without it the
   package carries on from its next visit.
@@ -1276,6 +1288,28 @@ clock: each is worked out on read from its dates and the workspace's today):
   off its visits and raises the rest. An item's mark covers the item's own
   tasks and positions inside the item, not the position it's fitted to.
 
+Lateness by the meter and of lines left off (`visit_lateness.py`; worked out on read,
+no event of their own):
+
+- **A tolerance in hours** on a package by operating hours is counted from its
+  counter's readings: the visit due at 500 h with 50 h is late once a reading is
+  past 550 h, whatever the date (hours run while it was paused aside). While no
+  reading or operating plan says where the meter is, it isn't called late:
+  `by_meter.known` is false and its `text` says to record the hours.
+- **A line not done** when its visit's work order closed keeps that visit as
+  its due date (`left_off`: the visit, the work order, the reason) and is
+  overdue once that visit's tolerance has passed. It still goes on the next
+  visit, and once that's raised it's counted as that work order, not again as a
+  task.
+
+A task's own limits against its package (`package_limits.py`): the package's
+dates are never moved. A read compares the task's interval and second limit with
+its visits, both how far apart they are and the next one, and gives `own_limit`
+when one comes later than the limit allows (10% past the limit is let go, and a
+few days for a weekday pattern). Accepting one is an event; `basis` is the
+task's and the package's intervals at the time, so the acceptance stops standing
+when either changes. `visited_often` is the other way round.
+
 Generating: `generate` first gives every active top package its turn (one work
 order for the next visit inside the horizon, with a line per task due that day,
 or lines added to the open one), then raises the other tasks one by one as
@@ -1288,7 +1322,11 @@ locations in no package, grouped by cadence bucket (within 10%: weekly,
 fortnightly, monthly, quarterly, 6-monthly, yearly, multi-year), area (the
 location, else the top of the position tree) and trade, each with a ready
 `create` and warnings (intervals mixed in one bucket, a task with its own open
-work order).
+work order, a first visit later than a task's own limit). A task on a calendar
+rule or with a season is grouped only with tasks that share it and keeps its
+dates; tasks by operating hours are grouped by their hours counter, the shortest
+interval setting the visits (`package_drafts.py`). What a package can't keep is
+in `left_out` with the reason.
 With `weekday`, the drafts visit on that day: in each area and trade the
 shortest cadence is a top package, and each longer one whose dates fall on its
 visits is a layer on it (checked with the same rule as a layer being made); one
@@ -1322,7 +1360,10 @@ new item's fitting when it's read, with no event).
   `wait` (the next visit after), `visit` (the last one before) or `own_job`, a
   job raised on its limit, which is also what happens when nobody chose.
 - **A package** restarts from a day (or an hours reading) at a step of its
-  rhythm, and its layers with it.
+  rhythm, and its layers with it. A visit from before then isn't owed, nor a
+  task left off one, and its tasks' own limits are checked from the restart. A
+  task required by law keeps both: it's still to do, and its limit still counts
+  from when it was last done.
 - **A task required by law** (`source: "statutory"`) isn't pushed later by work
   that didn't do it. "Everything" on an asset or a position leaves it out, and
   the whole package it's in, layers included; the answer lists both under
@@ -1344,7 +1385,6 @@ new item's fitting when it's read, with no event).
 | `restart.links_set` | id, links [{kind: task or package, id}], everything, on_problem, on_not_done, on | the task's `restarts_on_done` (none: null) |
 | `schedule.restarted` | kind (task, package), id, from, reading?, step?, reason, cause, on, by, choice?, package_id?, packages?, after_number? | `restart` and `restarts` on the task or top package; a package's and its layers' anchors; the job's `restarted` |
 | `task.credited` | id, work_order_id, on, reading?, by, cause, package_id?, choice? | the task done that day, a `credits` entry, `CREDITED` from the job; the job's `credited` |
-| `work_order.line_taken_off` | id, task_id, name, reason, on, by | `FOR` removed and the line gone, `taken_off` on the job; the task isn't owed |
 
 ## A counter's meter replaced
 

@@ -24,6 +24,7 @@ def access(ctx: AccessCtx = Depends(get_access)) -> dict:
 @router.get("/overview")
 def overview(tree: bool = True, horizon_days: int = 30, m: Maintenance = Depends(maintenance)) -> JSONResponse:
     """late: the late work in the counts Home, Orders and Assets share (Maintenance.late_counts).
+    package_limits: tasks their work package visits later than their own limits allow, not accepted.
     tree=false leaves the asset tree out (Home shows none of it: on a large workspace it is
     most of the answer). horizon_days: how far ahead due looks (default 30, at most 366)."""
     return _run(overview_payload, m, tree, horizon_days)
@@ -64,7 +65,7 @@ def _overview(m: Maintenance, tree: bool, on: bool, days: int = 30) -> dict:
             # How many are marked critical at all: none short out of none marked isn't an all-clear.
             "proposals": m.proposals("pending"), "critical_spares": [v for v in critical if v["short"]],
             "critical_marked": len(critical),
-            "alarms": m.readings_past_alarm(), "work_management": on}
+            "alarms": m.readings_past_alarm(), "package_limits": m.package_limit_alerts(), "work_management": on}
 
 
 @router.get("/tree")

@@ -100,6 +100,11 @@ from backend.maintenance import job_needs as _job_needs
 from backend.maintenance import part_returns as _part_returns
 from backend.maintenance import follow_ups as _follow_ups
 from backend.maintenance import workspace_settings as _workspace_settings
+from backend.maintenance import visit_lateness as _visit_lateness
+from backend.maintenance import visits_owed as _visits_owed
+from backend.maintenance import package_limits as _package_limits
+from backend.maintenance import firm_limits as _firm_limits
+from backend.maintenance import package_drafts as _package_drafts
 from backend.maintenance import operations as _operations
 from backend.maintenance import purge as _purge  # noqa: F401
 from backend.maintenance.core import errors as _errors
@@ -258,8 +263,10 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   PositionModelOps, CaptureOps,
                   AssetSearchOps, _restoration.RestorationOps, _supporting.SupportOps, _shutdowns.ShutdownOps,
                   _operations.OperationsOps, _failure_costs.FailureCostOps, _visit_costs.VisitCostOps, _package_overlap.PackageOverlapOps,
-                  _responses.ResponseOps, _restart.RestartOps, _restart_links.RestartLinkOps, _restart_visits.RestartVisitOps, _meter_swap.MeterSwapOps,
-                  _support_fit.SupportFitOps, BulkSetupOps,
+                  _visit_lateness.VisitLatenessOps, _visits_owed.VisitsOwedOps, _package_limits.PackageLimitOps,
+                  _firm_limits.FirmLimitOps, _package_drafts.PackageDraftOps,
+                  _responses.ResponseOps, _restart.RestartOps, _restart_links.RestartLinkOps,
+                  _restart_visits.RestartVisitOps, _meter_swap.MeterSwapOps, _support_fit.SupportFitOps, BulkSetupOps,
                   _task_season.TaskSeasonOps, _job_needs.JobNeedsOps, _part_returns.PartReturnOps,
                   _follow_ups.FollowUpOps, _workspace_settings.WorkspaceSettingsOps, ImportProfileOps,
                   _decision_timing.DecisionTimingOps, _job_lines.JobLineOps, _task_impact.TaskImpactOps,
@@ -406,5 +413,7 @@ def summary(m: Maintenance) -> dict:
 #    carry them and are read as before
 # 6: a failure report's corrective actions keep who marked them done or dropped, and
 #    when (ended), from the events they already had
+# 7: a work package keeps the day its timing last changed (timing_changed) and when each task
+#    joined it (joined), from the events it already had: which passed visits are owed
 
-PROJECTION_VERSION = 6
+PROJECTION_VERSION = 7

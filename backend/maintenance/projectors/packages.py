@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from backend.maintenance.store import GraphStore
-from backend.maintenance.projectors.notes import _note_entry
+from backend.maintenance.projectors.notes import _note_entry, _patch
 from backend.maintenance.projectors.tasks import _subject_id
 
 
@@ -39,11 +39,23 @@ def _package_created(s: GraphStore, org: str, p: dict) -> None:
         s.put_edge(org, "BUNDLES", p["id"], t["task_id"])
 
 
+#: What sets a package's visits: a change to any of it starts them again from that day.
+TIMING = {"timing", "every", "unit", "pattern", "anchor", "hours", "season"}
+
+
+def _package_updated(s: GraphStore, org: str, p: dict) -> None:
+    """Plain field changes; timing_changed: the day its visits were last set again."""
+    _patch(s, org, p)
+    if p.get("on") and TIMING & set(p["changes"]):
+        s.patch_node(org, p["id"], {"timing_changed": p["on"]})
+
+
 def _package_task_added(s: GraphStore, org: str, p: dict) -> None:
     pkg = s.node(org, p["id"])
     member = {k: p[k] for k in ("task_id", "visit_rule", "every_nth", "suppresses") if k in p}
     members = [m for m in pkg.get("members") or [] if m["task_id"] != p["task_id"]] + [member]
-    s.patch_node(org, p["id"], {"members": members})
+    # joined: when a task went in after the package was made (visits before then aren't owed for it).
+    s.patch_node(org, p["id"], {"members": members, "joined": {**(pkg.get("joined") or {}), p["task_id"]: p.get("on")}})
     s.put_edge(org, "BUNDLES", p["id"], p["task_id"])
 
 

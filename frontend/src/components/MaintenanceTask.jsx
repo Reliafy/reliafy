@@ -37,6 +37,9 @@ import { explorerHere } from "../products.js";
 import { workspaceCurrency } from "../money.js";
 import TaskTwins from "./TaskTwins.jsx";
 import TaskRestarts from "./TaskRestarts.jsx";
+import PackageLimits from "./PackageLimits.jsx";
+import { leftOffText } from "../packageLimits.js";
+import { stillToDoText } from "../visitLate.js";
 import NeedsBody, { LabourRows, SparesRows, needsTotals, useNeeds } from "./TaskNeeds.jsx";
 import { every } from "../taskOptimise.js";
 import { restorationBody, restorationForm, restorationProblem, RESTORE_CHOICES } from "../taskRestoration.js";
@@ -152,6 +155,8 @@ function DueBasis({ task, positionId = null, root = null }) {
       {n.on && n.at_reading == null && byUse ? `, or sooner if ${["hours", "h"].includes(byUse.counter?.unit || task.unit) ? "the hours get" : "the meter gets"} there first` : ""}
       {!n.on && n.why ? ` (${n.why.charAt(0).toLowerCase()}${n.why.slice(1)})` : ""}.
       {noDuty ? <> <Link to={dutyHref(positionId, root)}>Set a duty</Link>.</> : null}
+      {task.left_off ? ` ${leftOffText(task)}` : null}
+      {stillToDoText(task) ? ` ${stillToDoText(task)}` : null}
     </p>
   );
 }
@@ -160,7 +165,7 @@ function DueBasis({ task, positionId = null, root = null }) {
 const counterUnits = (pos) => (pos?.measurements || []).filter((p) => p.kind === "counter").map((p) => p.unit);
 
 export default function MaintenanceTask({ row, taskId = null, taskName = "", head = null, headingRef = null, uses = null, onBack, onDone,
-  onOptimise = null, needsOpen = false, section = null, respond = null, dirtyRef = null }) {
+  onChanged = null, onOptimise = null, needsOpen = false, section = null, respond = null, dirtyRef = null }) {
   const location = useLocation();
   const change = useTaskChange(); // a new timing, or retiring it, asks about its package and open work orders
   // Reliafy Maintenance's operators (the roles' check): "All dates in a window" is theirs (SUP-SCH-01).
@@ -342,7 +347,15 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   const [twinCheck, setTwinCheck] = useState(null);
 
   // The task as it is now, what's typed in the form kept.
-  const freshTask = () => getTaskLsa(task.id).then((d) => setLoaded((x) => (x.key === key ? { ...x, task: d.task } : x))).catch(() => {});
+  const freshTask = (failed) => getTaskLsa(task.id)
+    .then((d) => setLoaded((x) => (x.key === key ? { ...x, task: d.task } : x))).catch(() => failed?.());
+  // Its package's visits against its own limits, answered here (PackageLimits.jsx).
+  const [limitSaid, setLimitSaid] = useState(null);
+  const limitsSaved = (_pkg, said) => {
+    setLimitSaid(said);
+    onChanged?.();
+    freshTask(() => setAttempt((n) => n + 1));
+  };
 
   const retire = async () => {
     const ask = {
@@ -491,13 +504,15 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
             )}
             {task && <DueBasis task={task} positionId={task.subject?.kind === "position" ? task.subject.id : null}
                                root={new URLSearchParams(location.search).get("root")} />}
+            {task?.package && <PackageLimits own pkg={task.package} tasks={[{ ...task, task_id: task.id }]} onChanged={limitsSaved} />}
+            {limitSaid && <p className="text-muted sm m-0" role="status">{limitSaid}</p>}
             {task && rcm && firstMode && !eventOnly && <RcmBasis modeId={firstMode.id} task={task} to={rcmPath} />}
             {task && <RestsOn taskId={task.id} onOptimise={onOptimise} />}
             {f.outcome === "fixed_interval" && <More summary="How replace at age is counted">{AGE_NOTE}</More>}
           </Section>
         )}
         {/* What finishing it restarts, and Restart… by hand: each saved on its own, not with Save below. */}
-        {task && !resp && <TaskRestarts task={task} disabled={send.busy} onChanged={freshTask} onRestarted={() => { freshTask(); onDone(`Restarted ${task.name}.`, task.id); }} />}
+        {task && !resp && <TaskRestarts task={task} disabled={send.busy} onChanged={() => freshTask()} onRestarted={() => { freshTask(); onDone(`Restarted ${task.name}.`, task.id); }} />}
         {supportable && (
           <SupportFields f={f} setF={setF} task={task} problem={supportIssue}
                          modes={rcm ? (task.failure_modes || []) : modes.filter((m) => f.modes.has(m.id))} />

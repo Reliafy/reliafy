@@ -195,9 +195,9 @@ def test_weekly_package_raises_one_work_order_and_layers_join_it(m, today):
 
 
 def test_missed_visit_keeps_one_work_order_and_adds_lines(m, today):
+    today.set("2026-12-14")  # Monday after the first Saturday
     plant = _plant(m)
     weekly, monthly, _ = _packages(m, plant)
-    today.set("2026-12-14")  # Monday after the first Saturday
     [wo] = _package_wos(m.generate(14))
     assert wo["visit_on"] == "2026-12-19"
     today.set("2026-12-19")
@@ -249,10 +249,15 @@ def test_missed_visit_keeps_one_work_order_and_adds_lines(m, today):
     done = m._task_view(m.s.node(m.org, plant["monthly"][0]))
     assert done["last_done"] == "2027-01-03"
     owed = m._task_view(m.s.node(m.org, skipped_monthly))
-    assert owed["last_done"] is None and owed["next_due"] == "2027-01-09"
+    # Each stays due from its own visit, though it goes on the next one (9 Jan): the monthly line from
+    # Sat 2 Jan, with Sunday still fine; the weekly one from 26 Dec, late since.
+    assert owed["last_done"] is None and owed["next_due"] == "2027-01-02" and owed["overdue"] is False
+    assert owed["scheduled_due"] == "2027-01-09"
+    weekly_owed = m._task_view(m.s.node(m.org, skipped_weekly))
+    assert weekly_owed["next_due"] == "2026-12-26" and weekly_owed["overdue"] is True
     _same_after_rebuild(m)
 
-    # The next visit is the next Saturday after the close (the missed one isn't made up).
+    # The next visit is the next Saturday after the close: the one that came while it was open is done.
     [nxt] = _package_wos(m.generate(14))
     assert nxt["visit_on"] == "2027-01-09"
     on = {line["task_id"] for line in nxt["lines"]}
@@ -544,6 +549,10 @@ def test_a_season_raises_only_in_season_and_is_never_late_outside_it(m, today):
     assert view["next_due"] == "2026-12-05" and not view["overdue"]
     _same_after_rebuild(m)
     today.set("2027-02-22")
+    [wo] = _package_wos(m.generate(14))
+    assert wo["visit_on"] == "2026-12-05"  # nothing was raised since: still to do, once for them all
+    _tick_all(m, wo["id"])
+    m.close_work_order(wo["id"])
     [wo] = _package_wos(m.generate(14))
     assert wo["visit_on"] == "2027-02-27"
     today.set("2027-03-10")

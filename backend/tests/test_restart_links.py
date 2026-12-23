@@ -281,10 +281,10 @@ def test_a_window_of_30_days_lets_the_seal_wait(m, today):
     m.close_work_order(wo["id"], [action])
     assert _due(m, x["change"]) == "2028-12-23"
     assert _visits(m, x) == [("2027-12-23", False), ("2028-12-23", True)]
+    _visit_done(m, today, x, "2027-12-23")
     today.set("2028-11-24")
     assert not _view(m, x["change"])["overdue"] and m.generate(10)["work_orders"] == []
     # Done on that visit, it's back on every visit.
-    _visit_done(m, today, x, "2027-12-23")
     visit = _visit_done(m, today, x, "2028-12-23")
     assert {line["name"] for line in visit["lines"]} == {"Check pump", "Replace seal"}
     assert _due(m, x["change"]) == "2029-12-23" and _view(m, x["change"])["restart"] is None
@@ -865,10 +865,7 @@ def test_restarts_that_are_refused(m, today):
         m.restart_schedule("package", x2["pkg"], "x", on="2026-12-01")
 
 
-def test_the_projection_version_is_unchanged_and_old_graphs_carry_nothing_new(m, today):
-    from backend.maintenance.service import PROJECTION_VERSION
-
-    assert PROJECTION_VERSION == 6
+def test_old_graphs_carry_nothing_new(m, today):
     x = _seal(m)
     _visit_done(m, today, x, "2026-12-23")
     for nid in (x["change"], x["pkg"]):

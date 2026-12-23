@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+from backend.maintenance.firm_limits import BY_LAW
 from backend.maintenance.rcm_decisions import norm_unit as _norm_unit
-from backend.maintenance.restart_visits import restarted_cadence
+from backend.maintenance.restart_visits import in_force, restarted_cadence
 from backend.maintenance.schedule import Cadence, Season
 from backend.maintenance.store import new_id
 from backend.maintenance.core.cadence import HourCadence
@@ -23,9 +24,9 @@ class PackageOps:
     # ---- work packages ----------------------------------------------------------------
     # A work package bundles tasks done together on one visit, on a position or a
     # location, and raises one work order per visit. Its visits are on fixed dates
-    # (its cadence from its anchor: every Saturday, the first Saturday of the month; a
-    # missed visit isn't made up) or counted from the last visit (the close date plus
-    # the interval). A member task is due on the package's visits by its visit rule
+    # (its cadence from its anchor: every Saturday, the first Saturday of the month) or
+    # counted from the last visit (the close date plus the interval). A visit that passes
+    # stays owed until it's dealt with (visits_owed.py). A member task is due on the package's visits by its visit rule
     # (every visit, or the first and every Nth after), not on its own interval: that
     # stays for tasks outside a package. A layer (a package on another) visits on some
     # of its parent's visits and its tasks join the same work order. A task on a visit
@@ -33,7 +34,8 @@ class PackageOps:
     # overdue because of it. A task not done at close is owed from that visit: it goes
     # on the next work order. Only one work order is open per package: tasks coming due
     # on later visits while it's open are added to it as lines. Tolerance: a visit is on
-    # time until its date plus the tolerance in days (hours are kept, not yet enforced).
+    # time until its date plus the tolerance in days, or (by operating hours) until a
+    # reading is past its hours plus the tolerance (visit_lateness.py).
 
     PACKAGE_TIMINGS = ("fixed", "from_last_visit")
     VISIT_RULES = ("every", "nth")
@@ -219,8 +221,8 @@ class PackageOps:
 
     @staticmethod
     def _tolerance_days(pkg: dict) -> int:
-        """The days after a visit's date it's still on time (a tolerance in hours isn't
-        enforced yet: none)."""
+        """The days after a visit's date it's still on time (none for a tolerance in hours:
+        a package by operating hours goes by its readings, visit_lateness.py)."""
         tol = pkg.get("tolerance") or {}
         return int(tol.get("amount") or 0) if tol.get("unit", "days") == "days" else 0
 
@@ -242,11 +244,19 @@ class PackageOps:
         self._memo["package_index"] = out
         return out
 
-    @staticmethod
-    def _owed(task: dict) -> bool:
+    def _owed(self, task: dict) -> bool:
         """Not done on a visit it was on (released at close), and not done since."""
         owed = task.get("owed_from")
-        return bool(owed) and not (task.get("last_done") and task["last_done"] >= owed)
+        return bool(owed) and owed > self._owed_since(task)
+
+    def _owed_since(self, task: dict) -> str:
+        """The day after which a visit a packaged task was left off is still owed: when it was last done, or
+        it or its package restarted since. A task required by law stays owed when its package restarts: that
+        doesn't record it as done."""
+        done = self.restarted(task).get("last_done") or ""
+        entry = self._package_index().get(task["id"]) if task.get("source") != BY_LAW else None
+        again = entry and in_force(entry["root"])
+        return max(done, again["from"]) if again else done
 
     def _step(self, pkg: dict, day: str | None) -> str | None:
         """``day`` plus the package's interval: calendar units, or (by operating hours) the day
@@ -321,7 +331,8 @@ class PackageOps:
     def _package_state(self, root: dict) -> dict:
         """A top package's work orders and visits now: open (its open work order, with
         on_open: the tasks on it, and lateness), last (the last closed), raised (how many,
-        cancelled aside), next_visit (when none is open), tolerance_days."""
+        cancelled aside), next_visit (when none is open), owed (that visit's lateness, once its day has
+        passed), tolerance_days."""
         today = self.today()
         memo = self._memo.setdefault("package_state", {})
         if (root["id"], today) in memo:
@@ -334,21 +345,22 @@ class PackageOps:
         open_wo = next((w for w in wos if w["status"] in OPEN_STATUSES), None) if work_management_on(self) else None
         last = max((w for w in wos if w["status"] == "closed"), key=lambda w: (w.get("closed") or "", w["number"]),
                    default=None)
-        state = {"open": open_wo, "last": last, "raised": self._raised_since(root, wos), "tolerance_days": tol, "next_visit": None,
-                 "on_open": set()}
+        state = {"open": open_wo, "last": last, "raised": self._raised_since(root, wos), "tolerance_days": tol,
+                 "next_visit": None, "owed": None, "on_open": set()}
         if open_wo:
             state["on_open"] = {t["id"] for t in self.s.out(self.org, open_wo["id"], "FOR")}
-            state |= self._lateness(root, open_wo["visit_on"], tol, today)
+            state |= self._lateness(root, open_wo["visit_on"], tol, today, open_wo.get("visit_hours"))
         else:
             state["next_visit"] = self._first_visit(root, last, tol, today)
+            state["owed"] = self._owed_visit(root, state["next_visit"], today)
         memo[(root["id"], today)] = state
         return state
 
     def _first_visit(self, root: dict, last: dict | None, tol: int, today: str) -> str | None:
-        """The next visit when no work order is open: after the last one closed (the next
-        fixed date after it, or its close date plus the interval), else the first from
-        the anchor. A fixed visit already past its tolerance before anything was raised
-        for it isn't made up."""
+        """The next visit when no work order is open: on fixed dates the first one owed, passed or to
+        come (visits_owed.py); counted from the last visit, its close date plus the interval, else
+        the first from the anchor. With work orders switched off, a fixed visit past its
+        tolerance is passed over."""
         start = max(root["anchor"], root.get("created") or root["anchor"])
         again = self._restarted_first(root, last)
         if again:
@@ -358,6 +370,8 @@ class PackageOps:
                 found = self._cadence(root).on_or_after(start)
                 return found and found.isoformat()
             return self._into_season(root, start if last is None else self._step(root, last["closed"]))
+        if work_management_on(self):
+            return self._first_visit_owed(root, last, today)
         cad = self._cadence(root)
         if last is not None:
             found = cad.after(max(last["closed"], last.get("visit_on") or last["closed"]))
@@ -365,18 +379,23 @@ class PackageOps:
             found = cad.on_or_after(start)
         floor = (date.fromisoformat(today) - timedelta(days=tol)).isoformat()
         if found is not None and found.isoformat() < floor:
-            found = cad.on_or_after(floor)
+            found = self._meter_visit(root, found, floor) or cad.on_or_after(floor)
         day = found and found.isoformat()
         if day and not self._in_season(root, day):
             day = self._next_root_visit(root, day)
         return day
 
-    def _lateness(self, root: dict, visit_on: str, tol: int, today: str) -> dict:
+    def _lateness(self, root: dict, visit_on: str, tol: int, today: str, hours: float | None = None) -> dict:
         """How late an open work order is: late once today is past its visit's date plus
         the tolerance, counting only days its package was neither paused nor out of season
         (the clock stops then, and carries on from the day it's back). While paused, or out
         of season today, it isn't late at all. visits_missed counts the visits (its own
-        included), not in a pause, whose on-time days have passed while it's been open."""
+        included), not in a pause or out of service, whose on-time days have passed while it's been open.
+        With a tolerance in hours it goes by the counter's readings instead, from the
+        visit's ``hours`` (visit_lateness.py)."""
+        by_meter = self._meter_lateness(root, visit_on, hours, today)
+        if by_meter is not None:
+            return by_meter
         spans = self._pause_spans(root)
         season = self._season(root)
 
@@ -399,7 +418,7 @@ class PackageOps:
         while late and visit and missed < 1000:
             if (date.fromisoformat(visit) + timedelta(days=tol)).isoformat() >= today:
                 break
-            missed += not stopped(visit)
+            missed += not stopped(visit) and not self._was_out(root, visit)
             visit = self._next_root_visit(root, visit)
         return {"late": late, "on_time_until": on_time_until, "visits_missed": missed if late else 0,
                 "days_late": days if late else 0, "paused": paused, "out_of_season": out_of_season}
@@ -423,7 +442,8 @@ class PackageOps:
         out: list[tuple[str, set]] = []
         while day and day <= until and len(out) < self._LOOKAHEAD_VISITS and wanted:
             number = self._visit_number(root, day, state["raised"] + len(out))
-            ids = {t["id"] for t, _, _ in self._visit_tasks(root, tree, day, number, skip=state["on_open"])}
+            due = self._visit_tasks if state["open"] else self._visit_lines
+            ids = {t["id"] for t, _, _ in due(root, tree, day, number, skip=state["on_open"])}
             out.append((day, ids))
             wanted -= ids
             day = self._next_root_visit(root, day)
@@ -462,10 +482,23 @@ class PackageOps:
             day = state["next_visit"]
         until = (date.fromisoformat(self.today()) + timedelta(days=self._LOOKAHEAD_DAYS)).isoformat()
         coming = 0
-        while day and day <= until and coming < count:
+        owed = state["owed"]
+        if owed and root["timing"] == "fixed":
+            # Passed with no work order: one job is still to do, for it and the visits passed since.
+            lines = self._visit_lines(root, tree, day, 0)
+            on = {t["id"] for t, _, _ in lines}
+            ids = on | {t["id"] for t, _, _ in self._lines_since(root, tree, day, on, frozenset())[0]}
+            out.append({"on": day, "task_ids": sorted(ids), "owed": True, "late": owed["late"],
+                        "visits_missed": owed["visits_missed"]}
+                       | ({"hours": owed["hours"]} if root["unit"] == "hours" else {}))
+            coming, day = 1, self._after_visit(root, day)
+        # The first is listed however far off it is (every 5 years; 500 h at an hour a day).
+        while day and (day <= until or (coming == 0 and not wo)) and coming < count:
             number = self._visit_number(root, day, state["raised"] + coming)
             ids = {t["id"] for t, _, _ in self._visit_tasks(root, tree, day, number, owed=not wo and coming == 0)}
             out.append({"on": day, "task_ids": sorted(ids)}
+                       | ({"owed": True, "late": owed["late"], "visits_missed": owed["visits_missed"]}
+                          if owed and coming == 0 else {})
                        | ({"hours": self._cadence(root).hours_on(day)} if root["unit"] == "hours" else {}))
             coming += 1
             day = self._next_root_visit(root, day)
@@ -490,6 +523,23 @@ class PackageOps:
                 return None
             if self._own_turn(task, entry, member, cad and cad.number(day), day):
                 return day
+        return None
+
+    def _far_visit(self, root: dict, state: dict, task: dict) -> str | None:
+        """A member's next visit when the package has none within the look-ahead (every 5
+        years; 500 h at an hour a day): the first of its visits to come that it's due on."""
+        if state["open"]:
+            day = self._next_root_visit(root, state["open"].get("covers_to") or state["open"]["visit_on"])
+        else:
+            day = state["next_visit"]
+        tree = self._package_tree(root, active_only=True)
+        for i in range(100):
+            if day is None:
+                return None
+            number = self._visit_number(root, day, state["raised"] + i)
+            if any(t["id"] == task["id"] for t, _, _ in self._visit_tasks(root, tree, day, number)):
+                return day
+            day = self._next_root_visit(root, day)
         return None
 
     def _package_due(self, task: dict, entry: dict) -> dict:
@@ -521,16 +571,19 @@ class PackageOps:
             nxt = next((d for d, ids in upcoming if task["id"] in ids), None)
             if nxt is None and upcoming:
                 nxt = self._later_visit(root, pkg, entry["member"], upcoming[-1][0])
-        overdue = bool(nxt) and (date.fromisoformat(nxt) + timedelta(days=state["tolerance_days"])).isoformat() \
-            < self.today()
-        out = {"package": brief, "next_due": nxt, "overdue": overdue, "due_by": "package"}
+            elif nxt is None:
+                nxt = self._far_visit(root, state, task)
+        late = self._owed_visit(root, nxt, self.today())
+        out = {"package": brief, "next_due": nxt, "overdue": bool(late and late["late"]), "due_by": "package"}
+        if late:
+            brief["owed_visit"] = late
         if root.get("unit") == "hours" and nxt is None:
             # No date to put it on (no duty, no counter rate): due at a reading instead.
             due = next((v for v in self._hours_due_at(root, 100) if task["id"] in v["task_ids"]), None)
             if due:
                 out |= {"due_at_reading": due["hours"], "due_at": due["due_at"]}
         elif root.get("unit") == "hours" and nxt:
-            out["due_at_reading"] = self._cadence(root).hours_on(nxt)
+            out["due_at_reading"] = self._visit_hours(root, nxt)
         return out
 
     # -- making and changing packages --
@@ -924,7 +977,7 @@ class PackageOps:
         until is open-ended (allowed, and flagged). An open work order from it is frozen:
         it stays open and isn't late while paused. full_visit (default true): its first
         visit back carries every task that fell due while it was paused; false: it carries
-        on from its next visit. Missed visits aren't made up either way."""
+        on from its next visit. A visit during it is never owed."""
         pkg = self._live_package(package_id)
         if self._pause_now(pkg):
             raise Invalid(f"{pkg['name']} is paused already" + (f" until {pkg['paused_until']}" if
