@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assumes24hText, byPeriodCsv, cells, countText, headline, holdAt, holdRows, holdSpan, hourColumns, metaLine, notCountedLines, percentText, planCompareRows, RANGE_NOTE, spanToDay, tableRows, windowLastDay, windowNote, windowProblem, hoursCount, countedColumns, countedText } from "./forecastLines.js";
+import { assumes24hText, byPeriodCsv, cells, countText, headline, holdAt, holdCurve, holdRows, holdSpan, hourColumns, metaLine, notCountedLines, percentText, planCompareRows, RANGE_NOTE, spanToDay, tableRows, windowLastDay, windowNote, windowProblem, hoursCount, countedColumns, countedText } from "./forecastLines.js";
 
 // The conveyor gearbox (planning values): one shift as now against two shifts from 1 March.
 test("an unsaved what-if plan beside the plan as it is: hours, failures, the chance of none, costs, services", () => {
@@ -288,6 +288,10 @@ test("how many to hold: per part at a service level, read off its count distribu
   const two = { ...sp, parts: [...sp.parts, { name: "Seal leaks", positions: 1, expected: 0.2, cdf: [0.82, 0.98, 0.99999] }] };
   assert.deepEqual(holdRows(two, 0.95).map((r) => [r.name, r.hold]), [["Hydraulic pump fails", 5], ["Seal leaks", 1], ["All like items", 5]]);
   assert.equal(holdAt([], 0.95), null);
+  // The picture of it: every number held from a 1% chance of enough to a 99.9% one, with the one to hold.
+  assert.deepEqual(holdCurve(cdf, 0.95), { x: [0, 1, 2, 3, 4, 5, 6, 7], y: cdf, hold: 5, enough: 0.979 });
+  assert.deepEqual(holdCurve([0.001, 0.002, 0.5, 0.96, 0.9995, 1], 0.95).x, [2, 3, 4]);
+  assert.deepEqual(holdCurve([], 0.95).x, []);
 });
 
 test("the stock to hold says the time it covers", () => {
@@ -328,6 +332,8 @@ test("the window's last day, and a window to a last day (a campaign of 14 to 24 
 // window is set; a refusal says why instead, in its own box.
 test("the line under the window: offers operating hours, says an hours window's sum, quiet on a refusal", () => {
   assert.match(windowNote({ value: "12", unit: "months" }, {}, null), /operating hours/);
+  // Doors that wear by the km, with no task or life by hours: nothing about hours.
+  assert.equal(windowNote({ value: "12", unit: "months" }, { use_only: true, tasks: [] }, null), "");
   const conv = "2,000 h ≈ 547 days at 3.66 h a day, so the window runs to the end of Tue 30 May 2028";
   assert.equal(windowNote({ value: "2000", unit: "operating hours" }, { of: { window: { conversion: conv } } }, null), conv);
   assert.match(windowNote({ value: "2000", unit: "operating hours" }, null, null), /operating plan/);

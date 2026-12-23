@@ -177,8 +177,13 @@ for (const width of [1440, 400]) {
     await hold.getByLabel("Hold for", { exact: true }).fill("14");
     await choose(hold.getByRole("combobox", { name: "Unit of the time to hold for" }), "weeks");
     await expect(hold).toContainText("For 12 months");
+    // The figure for the time before is dimmed and said to be the old one, so it isn't read as the new time's.
+    await expect(hold.getByRole("status")).toHaveText("Inputs changed: Calculate again to update this answer.");
+    await expect(hold.locator(".is-stale")).toContainText("For 12 months");
     await hold.getByRole("button", { name: "Calculate" }).click();
     await expect(hold).toContainText("For 14 weeks", { timeout: 30_000 });
+    await expect(hold.locator(".is-stale")).toHaveCount(0);
+    await expect(hold.getByRole("img", { name: /^The chance of enough over 14 weeks for each number held/ })).toBeVisible();
     await expect(page.getByLabel("Next", { exact: true })).toHaveValue("12");
     await hold.getByRole("button", { name: "Use the page's window" }).click();
     await expect(hold).toContainText("For 12 months");

@@ -190,10 +190,11 @@ found**, on the Maintenance tab). The same
 
 On **Spares**, **Spares: how many to hold** takes the time to **Hold for**
 and a **Service level** (the chance of not running out in that time). It opens
-on the page's window: for a part's lead time, type it (14 weeks, say) and press
+on the page's window: for a part's lead time, type it (11 weeks, say) and press
 **Calculate**, and the months above stay as they are. It
 gives, for each part, the stock that reaches it, through each position's
-own plan. For example, four drill rigs' hydraulic pumps, each rig on its own
+own plan. For one part a chart under it has the chance of enough for each
+number held, so you can see what one more or one fewer buys. For example, four drill rigs' hydraulic pumps, each rig on its own
 plan, 2.65 failures expected in the year: hold 5 for 95% (97.9% chance of
 enough; 4 gives 91.7%).
 
@@ -244,7 +245,7 @@ on weekday shifts with a fortnight's campaign of 20-hour runs reads 488 h in
 December (64 h of shifts, 280 h of campaign, 144 h of shifts) and 336 h in
 January. Opened on something with no plan of its own, such as a fleet whose
 rigs each have their own, it shows each position's hours instead (up to four
-columns on screen). Where the lives go by distance or a count (door engines on
+columns on screen). Where the lives go by distance or a count (taxi clutches on
 a life in km, with the km a week in the operating plan), the table leads with
 the failures and gives each one's **Distance** in the month instead of hours
 nothing goes by. On **Spares** a chart above it shows the failures month by
@@ -256,8 +257,8 @@ is written back to the Explorer.
 changing the real plan: pick the position (the one opened, or one inside it),
 set how it would run with the same **It runs** fields as Operations (a
 every week, a roster, a rate, runs only, all the time, with set runs
-first if you like), the distance or count it does under **Other use** (4,000 km
-a week in place of 3,220), and **What-if from** when it would take over, then
+first if you like), the distance or count it does under **Other use** (3,000 km
+a week in place of 2,400), and **What-if from** when it would take over, then
 **Compare**.
 A position with no plan of its own (a gearbox that runs as its conveyor) runs
 as the position above it until that day, then to the what-if.

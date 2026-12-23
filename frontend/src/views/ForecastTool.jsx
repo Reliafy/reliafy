@@ -18,6 +18,7 @@ import ResultSummary, { ResultDetails } from "../components/ui/ResultSummary.jsx
 import LoadFailed from "../components/LoadFailed.jsx";
 import ModelPicker from "../components/ModelPicker.jsx";
 import FleetSparesCard from "../components/FleetSparesCard.jsx";
+import HoldCurve from "../components/HoldCurve.jsx";
 import Plot from "../components/Plot.jsx";
 import { ACCENT, INK } from "../plotTheme.js";
 import { costLabel, formatCost, workspaceCurrency } from "../money.js";
@@ -245,12 +246,13 @@ function WhenNext({ fc }) {
 }
 
 // The tool page (ToolPage.md) with the Spares · Hours · Costs switch under its header. The purpose
-// line says it's a quick forecast, not saved: no chip repeating it.
-function ToolFrame({ view, children }) {
+// line says it's a quick forecast, not saved: no chip repeating it. One opened from the Explorer (`records`) says
+// it's from the records: there's nothing typed in it to lose.
+function ToolFrame({ view, records = false, children }) {
   const location = useLocation();
   const navigate = useNavigate();
   return (
-    <ToolPage className="ft" section="forecasts" title={view.title} purpose={view.purpose} help={HELP}>
+    <ToolPage className="ft" section="forecasts" title={view.title} purpose={records ? view.ofRecords : view.purpose} help={HELP}>
       <SegmentedControl label="Show" value={view.value}
                         onChange={(v) => navigate(`${VIEWS.find((x) => x.value === v).path}${location.search}`, { replace: true })}
                         options={VIEWS.map((v) => ({ value: v.value, label: v.label }))} />
@@ -353,7 +355,7 @@ function FromRecords({ view, from, root }) {
   const none = emptyColumns(rows, out, view.value, money);
   const altTotal = alt ? (altKey === "times" ? null : alt.lines.totals[altKey]?.expected) : null;
   return (
-    <ToolFrame view={view}>
+    <ToolFrame view={view} records>
       {/* A refusal or failure shows once, in the error box: the note is only for where it came from. */}
       {!out && !got.error && <Loading inline as="p" label={slow ? "Reading the records… Several hundred lives can take up to a minute." : "Reading the records…"} />}
       {out && (!got.error || refused) && <p className="ft-from text-muted sm" role="note">
@@ -505,7 +507,7 @@ function RecordsHold({ out: page, level, setLevel, span, lead, setLead, firstDay
   return (
     <Section title="Spares: how many to hold" className="ft-hold">
       <div className="ft-hold-level ft-fields">
-        <Field label="Hold for" error={wrong} help="A part's lead time, such as 14 weeks. The months above stay as they are.">
+        <Field label="Hold for" error={wrong} help="A part's lead time, such as 11 weeks. The months above stay as they are.">
           <QuantityInput type="text" label="Hold for" value={shown.value} chars={5} invalid={!!wrong}
                          units={[...CALENDAR_WINDOW.filter((u) => u !== "years"), HOURS_WINDOW]} unit={shown.unit} unitLabel="Unit of the time to hold for"
                          onChange={(value) => put({ value })} onUnitChange={(unit) => put({ unit })}
@@ -526,14 +528,19 @@ function RecordsHold({ out: page, level, setLevel, span, lead, setLead, firstDay
         : hold.error ? <LoadFailed what="Couldn't work out the stock for that time." error={hold.error} />
           : !rows.length ? <EmptyState inline>No part here has a count of failures worked out, so there&apos;s nothing to hold for yet.</EmptyState> : (
             <>
+              {draft && <p className="mt-0 mb-2" role="status">Inputs changed: Calculate again to update this answer.</p>}
+              <div className={draft ? "is-stale" : undefined}>
               <p className="mt-0 mb-2">For <b>{length}</b>{one ? <>: {one.name}{one.where && one.where !== one.name ? <span className="text-muted"> · {one.where}</span> : null}</> : null}</p>
               {one ? (
+                <>
                 <ResultSummary stats={[
                   { label: "Hold", value: String(one.hold), hint: `${levelText(level)} service level` },
                   { label: "Chance of enough", value: percentText(one.enough) },
                   { label: "With one fewer", value: one.hold > 0 ? percentText(one.oneLess) : "\u2014" },
                   { label: "Failures expected", value: countText(one.expected) },
                 ]} />
+                <HoldCurve part={sp.parts.find((p) => p.cdf?.length)} level={level} length={length} />
+                </>
               ) : (
                 <ScrollCue className="maint-scroll ft-scroll">
                   <table className="table">
@@ -551,6 +558,7 @@ function RecordsHold({ out: page, level, setLevel, span, lead, setLead, firstDay
                 </ScrollCue>
               )}
               <p className="text-muted sm mt-1 mb-0">{sp.hold_note}</p>
+              </div>
             </>
           )}
     </Section>

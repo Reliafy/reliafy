@@ -419,6 +419,17 @@ export function holdAt(cdf, level) {
   return { hold: at, enough: cdf[at], oneLess: at > 0 ? cdf[at - 1] : 0 };
 }
 
+// The chance of enough for each number held around the one that reaches the level: {x, y, hold, enough}, from
+// where there's any chance to speak of (1%) to where one more adds nothing you'd see (99.9%).
+export function holdCurve(cdf, level) {
+  const at = holdAt(cdf, level);
+  if (!at) return { x: [], y: [] };
+  const from = Math.max(0, Math.min(at.hold - 1, cdf.findIndex((c) => c >= 0.01)));
+  const sure = cdf.findIndex((c) => c >= 0.999);
+  const y = cdf.slice(from, Math.max(at.hold + 1, sure < 0 ? cdf.length - 1 : sure) + 1);
+  return { x: y.map((_, i) => from + i), y, hold: at.hold, enough: at.enough };
+}
+
 // The time the stock to hold covers, for its column: "12 months", "10 weeks", "14 Dec 2026 to 24 Dec 2026".
 export function holdSpan(of) {
   if (of?.starts_later && of.span_text) return of.span_text;
@@ -487,11 +498,13 @@ export function spanToDay(first, last) {
 
 // The line under the Explorer forecast's window: an hours window's sum ("2,000 h ≈ 547 days at 3.66 h a
 // day, ..."), said where the window is set; otherwise that the window can be in operating hours, so it's
-// found without opening the unit list. Nothing while a refusal says why instead.
+// found without opening the unit list. Nothing while a refusal says why instead, or where nothing here goes by
+// hours (doors that wear by the km).
 export function windowNote(span, out, refused) {
   if (refused) return "";
   const conv = out?.of?.window?.conversion;
   if (span.unit === "operating hours") return conv || "Operating hours go on dates by this position's operating plan, else its hours readings' rate.";
+  if (out && !hoursCount(out)) return "";
   return "The window can also be in operating hours: pick it beside the number.";
 }
 
