@@ -330,3 +330,26 @@ def test_every_action_a_batch_or_a_draft_carries_is_held(web, grease, stands_in)
         assert [t for t, _ in web.events()[len(before):]] == ["plan_draft.opened"], action
         before = web.events()
     assert json.dumps(before)  # what was kept is plain JSON
+
+
+def test_with_no_rule_on_plans_every_change_is_just_made(web, grease, stands_in, monkeypatch):
+    """No copy to try it on, and one event: what it writes itself."""
+    from backend.maintenance import store
+
+    stands_in.keep_real("save_approval_rule")
+    [rule] = web.m().approval_settings()["rules"]
+    r = web.call("PUT", f"/api/maintenance/approvals/rules/{rule['id']}", "dana", {
+        "rev": rule["rev"], "rule": {"what": ["close_job"], "steps": [{"people": ["eli", "fay"]}]}})
+    assert r.status_code == 200, r.text
+    monkeypatch.setattr(store, "scratch_copy", lambda *a: pytest.fail("a copy was made"))
+    token, at = web.token("alex"), len(web.events())
+    calls = [(name, lambda route=route: _send(web, route, "alex")) for name, route in _writing_routes().items()
+             if wc.ROUTES[name] == wc.PLAN]
+    calls += [(action, lambda action=action, args=args: web.call("POST", f"/api/v1/maintenance/{action}", "alex", args,
+                                                                  bearer=token))
+              for action, args in _writing_actions() if wc.class_of_action(action, args) == wc.PLAN]
+    for name, make in calls:
+        r = make()
+        assert r.status_code == 200, (name, r.text)
+        assert [t for t, _ in web.events()[at:]] == ["task.updated"], name
+        at += 1

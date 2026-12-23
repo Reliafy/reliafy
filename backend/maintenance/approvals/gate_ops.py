@@ -50,7 +50,7 @@ class GateOps:
         facts.py takes it, with ``still``: what has to be the same then as it is now, by name. ``past``: why
         it goes past a limit, when it does: refused unless a rule allows that."""
         if past:
-            context = {**context, "past_limit": True, "past_why": past}
+            context = {**context, "past_limit": True, "past_why": past, "says": [*(context.get("says") or []), past]}
 
         def go(approval):
             self.settled |= {kind, "past_limit"}

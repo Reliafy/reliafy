@@ -210,7 +210,7 @@ class ApprovalOps(GateOps, ApprovalSetupOps):
         given = subject if isinstance(subject, dict) else {"id": subject}
         id = str(given.get("id") or "")
         node = self.s.node(self.org, id) if id else None
-        name = given.get("name") or (node and (node.get("name") or node.get("title") or node.get("part_number")))
+        name = given.get("name") or next((node[k] for k in ("name", "title", "text", "part_number") if node and node.get(k)), None)
         if not id or not name:
             raise Invalid("Say what the approval is for: its id, and a name if it isn't a record of its own.")
         return {"id": id, "name": str(name)[:200], "label": node["label"] if node else given.get("label")}
