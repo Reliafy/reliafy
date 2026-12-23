@@ -257,6 +257,9 @@ test("formatPercentDecimals: a set number of decimals, never rounding a chance t
   assert.equal(formatPercentDecimals(0.99999, { decimals: 4, trim: true }), "99.999%");
   assert.equal(formatPercentDecimals(0.000004, { decimals: 2 }), "0.0004%");
   assert.equal(formatPercentDecimals(1, { decimals: 2 }), "100.00%");
+  // A share summed to a hair under 1 read "100.000000000000%" and ran out of its column.
+  assert.equal(formatPercentDecimals(1 - 2 ** -52, { decimals: 1 }), "100.0%");
+  assert.equal(formatPercentDecimals(1e-18, { decimals: 1 }), "0.0%");
   assert.equal(formatPercentDecimals(0, { decimals: 1 }), "0.0%");
   // A difference: signed, kept at its decimals.
   assert.equal(formatPercentDecimals(0.0123, { decimals: 1, signed: true }), "+1.2%");
