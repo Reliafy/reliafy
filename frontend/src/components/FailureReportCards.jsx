@@ -2,57 +2,125 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { listFailureReports, listMaintenanceWorkOrders } from "../api.js";
 import { workOrderPath } from "../maintenanceOrders.js";
+import { shortened } from "../changes.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import {
-  ACTION_STATUSES, MAX_WHYS, RESULTS, ROOT_CAUSES, actionWhoText, closeBlock, fmtWhen, investigationBody, repeatSentence, resultLabel, rootCauseLabel,
+  ACTION_STATUSES, MAX_WHYS, RESULTS, ROOT_CAUSES, actionWhoText, closeBlock, consequenceLabel, fmtWhen, investigationBody, itemText, repeatSentence,
+  reportLink, resultLabel, rootCauseLabel,
 } from "../failureReports.js";
-import { LINK_LABELS, checkPlanText, leavesApp, ownPart, sinceDays, whoDidWhat } from "../reportHandover.js";
+import { LINK_LABELS, checkPlanText, leavesApp, ownPart, positionPath, sinceDays, whoDidWhat } from "../reportHandover.js";
+import { formatCount } from "../format.js";
 import { SHORT_TEXT, tooLong } from "../maintenanceText.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { explorerCmms } from "../explorerTabs.js";
+import usePhone from "../usePhone.js";
 import { Field, fmtDate } from "./MaintenanceParts.jsx";
 import { LONG_TEXT, PersonField } from "./FailureReportForms.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import Button from "./ui/Button.jsx";
+import Callout from "./ui/Callout.jsx";
+import ClampLines from "./ui/ClampLines.jsx";
 import MoreMenu from "./ui/MoreMenu.jsx";
+import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { Radio, Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import Section from "./ui/Section.jsx";
 
-// The cards of one failure report (FailureReportDetail.jsx), in the loop's order: notes, the investigation and
-// the analyses behind it, the corrective actions, the verification, and how it ends (closed, no fault found,
-// rejected). What's recorded reads as text; a form opens when it's asked for.
+// The cards of one failure report (FailureReportDetail.jsx, FailureReportPrint.jsx), in order: where it stands,
+// the facts, notes and questions, the investigation and the analyses behind it, the corrective actions, the
+// verification, and how it ends (signed off, no fault found, rejected). What's recorded reads as text; a form
+// opens when it's asked for.
 
 // What a save did, or why it failed: in the panel's head, or beside the button that was pressed.
 export function Said({ message }) {
   return <span className={`fr-msg ${message.tone}`} role="status">{message.text}</span>;
 }
 
-// Dated notes, oldest first, each with who wrote it: nobody edits anyone else's words.
-export function Notes({ report, canAdd, busy, said, onAdd }) {
+// Where it stands: the loop's five steps, each with what's recorded at it, who by and when
+// (reportHandover.js standing). A step opens its card; on paper it's only read.
+export function Standing({ steps, onGo = null }) {
+  return (
+    <ol className="fr-standing" aria-label="Where it stands">
+      {steps.map((x) => {
+        const body = (
+          <>
+            <span className="fr-stand-k">{x.done && <span aria-hidden="true">✓ </span>}{x.label}</span>
+            <span className="fr-stand-v">{x.value}</span>
+            {x.bound && <span className={x.late ? "fr-stand-b maint-overdue" : "fr-stand-b"}>{x.bound}</span>}
+          </>
+        );
+        return (
+          <li key={x.label} className={x.now ? "now" : undefined} aria-current={x.now ? "step" : undefined}>
+            {onGo && x.key ? <button type="button" className="plain fr-stand" onClick={() => onGo(x.key)}>{body}</button> : <div className="fr-stand">{body}</div>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+// What it's about, across: when, who found it, the item, how it failed.
+export function ReportFacts({ report, position = false }) {
+  const fm = report.failure_mode;
+  const item = itemText(report.item);
+  const earlier = report.earlier_here;
+  return (
+    <Panel.Facts className="fr-facts" facts={[
+      { key: "when", label: "Happened", value: fmtDate(report.occurred_on), bound: report.filed_on !== report.occurred_on ? `reported ${fmtDate(report.filed_on)}` : null },
+      { key: "who", label: "Found by", value: report.found_by || "Not said" },
+      position && { key: "position", label: "Position", value: positionPath(report.position) || "—" },
+      { key: "item", label: "Item", value: item || "None", bound: item ? null : "nothing was fitted here at the time" },
+      report.fitted_since && { key: "since", label: "Fitted since", value: itemText({ ...report.fitted_since.item, exists: true }), bound: `from ${fmtDate(report.fitted_since.from)}${report.fitted_since.recorded_by ? `, recorded by ${report.fitted_since.recorded_by}` : ""}` },
+      { key: "mode", label: "Failure mode", value: fm ? fm.text : "Not known",
+        bound: fm ? [fm.on && `analysed on ${fm.on.name}`, fm.ad_hoc && "not in the RCM"].filter(Boolean).join(" · ") || null : null },
+      { key: "consequence", label: "Consequence", value: consequenceLabel(report.consequence) },
+      // The same position's failures before this one: only the old reports said there had been a repeat.
+      earlier?.count > 0 && { key: "earlier", label: "Earlier failures here", value: formatCount(earlier.count), bound: earlier.latest.map((d, i) => (
+        <span key={d.id}>{i > 0 && " · "}<span className="fr-nowrap"><Link to={reportLink(d)} title={d.title}>{d.label}</Link> {fmtDate(d.occurred_on)}</span></span>)) },
+      report.duplicates?.length > 0 && { key: "also", label: "Also reported as", value: report.duplicates.map((d, i) => (
+        <span key={d.id}>{i > 0 && ", "}<Link to={reportLink(d)}>{d.label} {d.title}</Link>{d.found_by ? ` (${d.found_by})` : ""}</span>)) },
+    ].filter(Boolean)} />
+  );
+}
+
+// Dated notes and what each person was asked, oldest first, each with who wrote it: nobody edits anyone
+// else's words. The latest few, the earlier ones a click away (`all`: every one, on paper).
+const LATEST = 2;
+export function Notes({ notes, canAdd, busy, said, onAdd, all = false }) {
   const [text, setText] = useState("");
-  const notes = report.notes || [];
-  const add = async () => { if (await onAdd(text.trim())) setText(""); };
+  const [writing, setWriting] = useState(false);
+  const [earlier, setEarlier] = useState(all);
+  const hidden = earlier || notes.length <= LATEST + 1 ? 0 : notes.length - LATEST;
+  const add = async () => { if (await onAdd(text.trim())) { setText(""); setWriting(false); } };
   return (
     <>
+      {hidden > 0 && <div><Button variant="link" size="sm" onClick={() => setEarlier(true)}>Show {hidden} earlier</Button></div>}
       {notes.length ? (
         <ul className="fr-notes">
-          {notes.map((n) => (
+          {notes.slice(hidden).map((n) => (
             <li key={n.id}>
-              <span className="text-muted sm">{n.by || "Somebody"} · {fmtWhen(n.at)}</span>
-              <p className="fr-pre">{n.text}</p>
+              <span className="text-muted sm"><strong>{n.by || "Somebody"}</strong>{n.to ? <> asked <strong>{n.to}</strong></> : ""} · {fmtWhen(n.at)}</span>
+              {all ? <p className="fr-pre">{n.text}</p> : <ClampLines text={n.text} lines={6} what="the note" textClassName="fr-note" />}
             </li>
           ))}
         </ul>
-      ) : <EmptyState inline>No notes yet.</EmptyState>}
-      {canAdd && (
+      ) : <EmptyState inline>None yet.</EmptyState>}
+      {canAdd && !writing && (
+        <div className="actions justify-end">
+          {said && <Said message={said} />}
+          <Button variant="secondary" onClick={() => setWriting(true)} disabled={busy}>Add a note</Button>
+        </div>
+      )}
+      {canAdd && writing && (
         <div className="fr-form stack gap-2">
-          <Field label="Add a note" text={text} max={LONG_TEXT} help="Dated, with your name on it.">
-            <TextArea rows={2} value={text} onChange={(e) => setText(e.target.value)} />
+          <Field label="Note" text={text} max={LONG_TEXT} help="Dated, with your name on it.">
+            <TextArea autoFocus rows={3} value={text} onChange={(e) => setText(e.target.value)} />
           </Field>
           <div className="actions justify-end">
             {said && <Said message={said} />}
-            <Button variant="secondary" onClick={add} disabled={busy || !text.trim() || tooLong(text, LONG_TEXT)}>{busy ? "Saving…" : "Add note"}</Button>
+            <Button variant="ghost" onClick={() => setWriting(false)} disabled={busy}>Cancel</Button>
+            <Button onClick={add} disabled={busy || !text.trim() || tooLong(text, LONG_TEXT)}>{busy ? "Saving…" : "Save note"}</Button>
           </div>
         </div>
       )}
@@ -67,9 +135,13 @@ export function Attached({ report, editable, busy, said, onAttach, onDetach }) {
   const off = async (x) => {
     if (await confirm({ title: `Take off “${x.title}”?`, body: "The analysis itself isn't touched.", confirmLabel: "Take it off" })) onDetach(x.id);
   };
+  if (!links.length && !editable) return null;
   return (
-    <>
-      {links.length ? (
+    <Section headingLevel={4} title="Analyses behind it" className="fr-attached"
+             action={editable ? { label: "Attach an analysis…", onClick: onAttach, disabled: busy } : null}>
+      {!links.length && <EmptyState inline>None attached.</EmptyState>}
+      {said && <Said message={said} />}
+      {links.length > 0 && (
         <ul className="fr-links">
           {links.map((x) => (
             <li key={x.id} className="cluster flex-nowrap items-baseline justify-between gap-3">
@@ -81,14 +153,8 @@ export function Attached({ report, editable, busy, said, onAttach, onDetach }) {
             </li>
           ))}
         </ul>
-      ) : <EmptyState inline>No analysis attached.</EmptyState>}
-      {editable && (
-        <div className="actions justify-end">
-          {said && <Said message={said} />}
-          <Button variant="secondary" onClick={onAttach} disabled={busy}>Attach an analysis…</Button>
-        </div>
       )}
-    </>
+    </Section>
   );
 }
 
@@ -236,60 +302,47 @@ export function Actions({ report, editable, today, members, onAdd, onUpdate, onR
   return (
     <>
       {actions.length ? (
-        <div className="maint-scroll fr-actions">
-          <table className="table">
-            <thead>
-              <tr><th>What</th><th>Owner</th><th>Due</th>{workOrders && <th>Work order</th>}<th>Status</th>{editable && <th><span className="sr-only">Change</span></th>}</tr>
-            </thead>
-            <tbody>
-              {actions.map((a) => {
-                const late = a.due && a.status === "open" && a.due < today;
-                return (
-                  <tr key={a.id} className={a.status !== "open" ? "fr-action-done" : undefined}>
-                    <td className="fr-action-what">
-                      <div className="fr-pre">{a.what}</div>
-                      {a.done_note && <div className="fr-pre text-muted sm">{a.status === "dropped" ? "Dropped" : "Done"}: {a.done_note}</div>}
-                      {a.work_order_ref && <div className="text-muted sm">Reference: <Reference text={a.work_order_ref} /></div>}
-                    </td>
-                    <td data-label="Owner">{a.owner || <span className="text-muted sm">—</span>}</td>
-                    <td data-label="Due" className={late ? "maint-overdue" : "text-muted sm"}>
-                      {a.due ? `${fmtDate(a.due)}${late ? " (overdue)" : ""}` : "—"}
-                    </td>
-                    {workOrders && (
-                      <td data-label="Work order">
-                        {a.work_order ? <Link to={workOrderPath(a.work_order.id)}>{woText(a.work_order)}</Link>
-                          : editable && a.status === "open" && !a.work_order_ref ? (
-                            <button type="button" className="secondary sm" disabled={busy} onClick={() => onRaise(a.id)}>Raise work order</button>
-                          ) : <span className="text-muted sm">—</span>}
-                      </td>
+        <ul className="fr-actions" aria-label="Corrective actions">
+          {actions.map((a) => {
+            const late = a.due && a.status === "open" && a.due < today;
+            return (
+              <li key={a.id} className={a.status !== "open" ? "fr-action-done" : undefined}>
+                <div className="fr-action-main">
+                  <p className="fr-pre">{a.what}</p>
+                  {a.done_note && <p className="fr-pre text-muted sm"><strong>{a.status === "dropped" ? "Dropped" : "Done"}:</strong> {a.done_note}</p>}
+                  <p className="fr-action-meta text-muted sm">
+                    <span className={`td-pill act-${a.status}`}>{ACTION_STATUSES[a.status] || a.status}</span>
+                    <span>{a.owner || "Nobody named"}</span>
+                    {a.due && <span className={late ? "maint-overdue" : undefined}>due {fmtDate(a.due)}{late ? " (overdue)" : ""}</span>}
+                    {actionWhoText(a, fmtDate) && <span>{actionWhoText(a, fmtDate)}</span>}
+                    {a.work_order_ref && <span>reference <Reference text={a.work_order_ref} /></span>}
+                    {workOrders && a.work_order && <Link to={workOrderPath(a.work_order.id)}>{woText(a.work_order)}</Link>}
+                  </p>
+                </div>
+                {editable && (
+                  <div className="fr-action-btns">
+                    {workOrders && !a.work_order && a.status === "open" && !a.work_order_ref && (
+                      <Button variant="secondary" size="sm" disabled={busy} onClick={() => onRaise(a.id)}>Raise work order</Button>
                     )}
-                    <td data-label="Status">
-                      <span className={`td-pill act-${a.status}`}>{ACTION_STATUSES[a.status] || a.status}</span>
-                      {actionWhoText(a, fmtDate) && <div className="text-muted sm">{actionWhoText(a, fmtDate)}</div>}
-                    </td>
-                    {editable && (
-                      <td className="fr-action-btns">
-                        {a.status === "open" ? (
-                          <>
-                            <button type="button" className="secondary sm" disabled={busy} onClick={() => onDone(a)}>Done…</button>
-                            <MoreMenu label={`More for: ${a.what.slice(0, 60)}`} items={menu(a)} disabled={busy} />
-                          </>
-                        ) : (
-                          <button type="button" className="secondary sm" disabled={busy} onClick={() => onUpdate(a.id, { status: "open", done_on: null }, "Open again.")}>Reopen</button>
-                        )}
-                      </td>
+                    {a.status === "open" ? (
+                      <>
+                        <Button variant="secondary" size="sm" disabled={busy} onClick={() => onDone(a)}>Done…</Button>
+                        <MoreMenu label={`More for: ${a.what.slice(0, 60)}`} items={menu(a)} disabled={busy} />
+                      </>
+                    ) : (
+                      <Button variant="secondary" size="sm" disabled={busy} onClick={() => onUpdate(a.id, { status: "open", done_on: null }, "Open again.")}>Reopen</Button>
                     )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       ) : <EmptyState inline>No corrective action yet. What will stop this failure happening again?</EmptyState>}
       {editable && !form && (
         <div className="actions justify-end">
           {said && <Said message={said} />}
-          {next && <Button variant="secondary" onClick={next} disabled={busy}>Move to corrective action</Button>}
+          {next && <Button variant="secondary" onClick={next.go} disabled={busy}>Move to {next.name}</Button>}
           <Button variant="secondary" onClick={() => setAdding(true)} disabled={busy}>Add another action</Button>
         </div>
       )}
@@ -313,11 +366,14 @@ export function Actions({ report, editable, today, members, onAdd, onUpdate, onR
             )}
           </div>
           <Field label={workOrders ? "Or a reference kept elsewhere" : "A reference kept elsewhere"} optional text={ref} max={SHORT_TEXT}
-                 help="A number or link in another system. An analysis goes under Analyses, above.">
+                 help="A number or link in another system. An analysis goes under Investigation, above.">
             <TextInput value={ref} onChange={(e) => setRef(e.target.value)} />
           </Field>
           <div className="actions justify-end">
             {said && <Said message={said} />}
+            {(owner.uid || (owner.name.trim() && !members?.length)) && (
+              <span className="text-muted sm">{owner.uid ? "It goes" : "If they use this workspace, it goes"} on their Home page until it's done. Reliafy doesn't send an email.</span>
+            )}
             {adding && <Button variant="ghost" onClick={() => setAdding(false)} disabled={busy}>Cancel</Button>}
             <button type="button" onClick={add} disabled={busy || !what.trim() || tooLong(what, LONG_TEXT) || tooLong(owner.name) || tooLong(ref)}>
               {busy ? "Adding…" : "Add action"}
@@ -344,37 +400,42 @@ function CheckFacts({ v, label = "Verification" }) {
 export function Verification({ report, editable, today, onSave, onPlan, busy, said }) {
   const v = report.verification;
   const plan = checkPlanText(report.check, fmtDate);
+  const words = report.check?.text;
+  const dates = checkPlanText({ ...report.check, text: "" }, fmtDate);
   const check = report.repeat_check;
   const repeat = repeatSentence(check, fmtDate, today);
-  const running = !!check?.since && !(today && check.since > today);
   const days = sinceDays(check, today);
+  // The form opens when it's asked for; straight away only while the report is at this stage.
   const [again, setAgain] = useState(false);
   const [on, setOn] = useState(today || "");
   const [result, setResult] = useState("");
   const [notes, setNotes] = useState("");
-  const form = editable && (again || !v);
+  const now = report.status === "verifying" && !v;
+  const form = editable && (again || now);
   const save = async () => {
     if (!await onSave({ result, notes: notes.trim(), verified_on: on })) return;
     setAgain(false); setResult(""); setNotes(""); setOn(today || "");
   };
   return (
     <>
-      <Panel.Facts label="What will show it worked" facts={[
-        { key: "plan", label: "What will show it worked", text: true, value: plan || "Not said", bound: plan && report.check.by ? `said by ${report.check.by}, ${fmtDate(report.check.on)}` : null },
-      ]} />
-      {editable && (
-        <div className="actions justify-end">
-          <Button variant="secondary" size="sm" onClick={onPlan} disabled={busy}>{plan ? "Change it…" : "Say what will show it worked…"}</Button>
-        </div>
+      <div className="cluster items-start justify-between gap-3">
+        <Panel.Facts label="What will show it worked" facts={[
+          { key: "plan", label: "What will show it worked", text: true, value: words ? <span className="fr-pre">{words}</span> : dates || "Not said",
+            bound: [words && dates, plan && report.check.by && `said by ${report.check.by}, ${fmtDate(report.check.on)}`].filter(Boolean).join(" · ") || null },
+        ]} />
+        {editable && <Button variant="secondary" size="sm" onClick={onPlan} disabled={busy}>{plan ? "Change it…" : "Say what will show it worked…"}</Button>}
+      </div>
+      {editable && !plan && (
+        <p className="text-muted sm m-0"><Link to="/strategy/test-planning">Test planning</Link> works out how long it must run without another failure.</p>
       )}
-      {repeat && <p className={`fr-repeat${check?.repeats ? " maint-overdue" : check?.waiting || !running ? "" : " td-ok"}`}>{repeat}{days && !check.repeats ? ` ${days} so far.` : ""}</p>}
+      {repeat && <p className="fr-repeat">{repeat}{days && !check.repeats ? ` ${days} so far.` : ""}</p>}
       {(report.earlier_checks || []).map((c, i) => <CheckFacts key={i} v={c} label={`Check ${i + 1}`} />)}
       {v && <CheckFacts v={v} />}
       {!v && !editable && <EmptyState inline>Not verified.</EmptyState>}
       {editable && !form && (
         <div className="actions justify-end">
           {said && <Said message={said} />}
-          <Button variant="secondary" onClick={() => setAgain(true)} disabled={busy}>Check again</Button>
+          <Button variant="secondary" onClick={() => setAgain(true)} disabled={busy}>{v ? "Check again" : "Record whether it worked…"}</Button>
         </div>
       )}
       {form && (
@@ -394,7 +455,7 @@ export function Verification({ report, editable, today, onSave, onPlan, busy, sa
           </Field>
           <div className="actions justify-end">
             {said && <Said message={said} />}
-            {again && <Button variant="ghost" onClick={() => setAgain(false)} disabled={busy}>Cancel</Button>}
+            {again && !now && <Button variant="ghost" onClick={() => setAgain(false)} disabled={busy}>Cancel</Button>}
             <button type="button" disabled={busy || !result || !on || tooLong(notes, LONG_TEXT)} onClick={save}>{busy ? "Saving…" : "Save verification"}</button>
           </div>
         </div>
@@ -404,14 +465,37 @@ export function Verification({ report, editable, today, onSave, onPlan, busy, sa
 }
 
 // Who did what and when, as one table: what a person signing it off reads first (and the printed page's).
-export function WhoDidWhat({ report }) {
+// On a phone what was done goes under who did it: as a fourth column it was off the edge. `brief`: each step on a
+// line or so, for the printed page, which holds the cause, the actions and the checks in full below; the
+// sign-off's own words are nowhere else, so they stay whole.
+export function WhoDidWhat({ report, today, brief = false }) {
+  const phone = usePhone();
+  const rows = whoDidWhat(report, today).map((r) => (brief && !/^(Signed off|No fault found|Rejected) by/.test(r.step) ? { ...r, what: shortened(r.what.replace(/\n+/g, " · "), 120) } : r));
+  const when = (r) => (
+    <td className="fr-nowrap">
+      {r.on ? fmtDate(r.on) : r.due ? <span className={r.late ? "maint-overdue" : undefined}>due {fmtDate(r.due)}{r.late ? (phone ? <div>overdue</div> : " (overdue)") : ""}</span> : "—"}
+      {r.recorded && <div className="text-muted sm">recorded {fmtDate(r.recorded)}</div>}
+    </td>
+  );
+  if (phone) {
+    return (
+      <div className="fr-who"><table className="table table-compact">
+        <thead><tr><th>Who did what</th><th>When</th></tr></thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i}><td><span className="text-muted sm">{r.step}</span> {r.who}{r.what && <div className="fr-pre">{r.what}</div>}</td>{when(r)}</tr>
+          ))}
+        </tbody>
+      </table></div>
+    );
+  }
   return (
-    <div className="maint-scroll">
+    <div className="maint-scroll fr-who">
       <table className="table table-compact">
         <thead><tr><th>Step</th><th>Who</th><th>When</th><th>What</th></tr></thead>
         <tbody>
-          {whoDidWhat(report).map((r, i) => (
-            <tr key={i}><td>{r.step}</td><td>{r.who}</td><td>{r.on ? fmtDate(r.on) : "—"}{r.recorded && <div className="text-muted sm">recorded {fmtDate(r.recorded)}</div>}</td><td className="fr-action-what"><div className="fr-pre">{r.what || "—"}</div></td></tr>
+          {rows.map((r, i) => (
+            <tr key={i}><td className="fr-nowrap">{r.step}</td><td className="fr-nowrap">{r.who}</td>{when(r)}<td className="fr-action-what"><div className="fr-pre">{r.what || "—"}</div></td></tr>
           ))}
         </tbody>
       </table>
@@ -419,7 +503,25 @@ export function WhoDidWhat({ report }) {
   );
 }
 
-export function Close({ report, user, today, onClose, onGive, busy }) {
+// How it ends: one card for the three ways out, since only one of them is ever used. Ended, it says who did what.
+const WAYS = [
+  { value: "close", label: "Sign it off" },
+  { value: "nff", label: "No fault found" },
+  { value: "reject", label: "Reject" },
+];
+export function Finish({ report, user, today, onClose, onNoFault, onReject, onGive, busy }) {
+  const [way, setWay] = useState("close");
+  return (
+    <>
+      <SegmentedControl options={report.to_look_at ? [{ value: "close", label: "Nothing wrong, close it" }, ...WAYS.slice(1)] : WAYS} value={way} onChange={setWay} label="How it ends" size="sm" />
+      {way === "close" && <Close report={report} user={user} today={today} busy={busy} onGive={onGive} onClose={onClose} />}
+      {way === "nff" && <NoFaultFound busy={busy} onSave={onNoFault} />}
+      {way === "reject" && <Reject report={report} busy={busy} onReject={onReject} />}
+    </>
+  );
+}
+
+function Close({ report, user, today, onClose, onGive, busy }) {
   const [note, setNote] = useState("");
   const block = closeBlock(report);
   const who = user?.displayName || user?.email || "you";
@@ -427,13 +529,15 @@ export function Close({ report, user, today, onClose, onGive, busy }) {
   const look = report.to_look_at;
   return (
     <div className="rcm-form fr-form">
-      {!look && <WhoDidWhat report={report} />}
-      {block && <p className="fr-block" role="note">{block}</p>}
-      <Field label={look ? "What was found or done" : "Sign-off note"} optional={!look} text={note} max={LONG_TEXT}>
-        <TextArea rows={2} value={note} placeholder={look ? "e.g. One loose bolt on the guard, tightened" : "e.g. Coupling replaced and aligned; no leak in 60 days"}
-                  onChange={(e) => setNote(e.target.value)} />
-      </Field>
-      <p className="text-muted m-0">Closing it signs it off as <strong>{who}</strong>, {fmtDate(today)}.{own && !look ? ` You also ${own}.` : ""}</p>
+      {block && <Callout tone="warning">{block}</Callout>}
+      {!look && !block && <WhoDidWhat report={report} today={today} />}
+      {!block && (
+        <Field label={look ? "What was found or done" : "Sign-off note"} optional={!look} text={note} max={LONG_TEXT}>
+          <TextArea rows={2} value={note} placeholder={look ? "e.g. A blown lamp in the panel, changed" : "e.g. Belt and pulleys changed; no stop in 60 days"}
+                    onChange={(e) => setNote(e.target.value)} />
+        </Field>
+      )}
+      {!block && <p className="text-muted m-0">Closing it signs it off as <strong>{who}</strong>, {fmtDate(today)}.{own && !look ? ` You also ${own}.` : ""}</p>}
       <div className="actions flex-nowrap items-stretch justify-end">
         {onGive && <Button variant="secondary" onClick={onGive} disabled={busy}>Give it back to someone…</Button>}
         <button type="button" disabled={busy || !!block || tooLong(note, LONG_TEXT) || (look && !note.trim())} onClick={() => onClose(note.trim())}>{busy ? "Closing…" : "Close report"}</button>
@@ -442,7 +546,7 @@ export function Close({ report, user, today, onClose, onGive, busy }) {
   );
 }
 
-export function Reject({ report, onReject, busy }) {
+function Reject({ report, onReject, busy }) {
   const [reason, setReason] = useState("");
   const [duplicateOf, setDuplicateOf] = useState("");
   const [others, setOthers] = useState(null);
@@ -474,7 +578,7 @@ export function Reject({ report, onReject, busy }) {
 
 // No fault found: the removal was tested and nothing was wrong. The report ends
 // here but is kept as a removal (it used a spare and labour), never a failure.
-export function NoFaultFound({ onSave, busy }) {
+function NoFaultFound({ onSave, busy }) {
   const [finding, setFinding] = useState("");
   const [tested, setTested] = useState("");
   return (

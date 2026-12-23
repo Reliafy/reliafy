@@ -66,7 +66,7 @@ export function MeanEcho({ model, unit, label = "Mean", rate = false }) {
 // The block's name, at the top of each block dialog (#289): what every result
 // calls it. Blank keeps the name it had. ``autoFocus``: a block just added, its stand-in name
 // ("Component 2") selected, so typing replaces it.
-export function BlockNameField({ value, onChange, placeholder = "e.g. Feed pump A", autoFocus = false }) {
+export function BlockNameField({ value, onChange, placeholder = "e.g. Supply fan A", autoFocus = false }) {
   return (
     <Field label="Name" size="compact" className="rbd-dlg-name">
       <TextInput
