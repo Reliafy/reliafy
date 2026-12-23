@@ -466,7 +466,7 @@ function Uncertainty({ data, unit }) {
           </ScrollCue>
         )}
         <p className="text-muted">
-          {formatCount(data.n_draws || 0)} draws of the fitted models' parameters (each fit's covariance); blocks
+          {formatCount(data.n_draws || 0)} draws of the fitted models' parameters (each fit's covariance; a constant rate's exact bounds); blocks
           sharing a saved model are drawn together. Shares: {sobol
             ? `Sobol indices from ${formatCount(data.n_draws_sobol || 0)} draws a set (the total counts interactions)`
             : "the delta method (each input's slopes against its covariance)"}.

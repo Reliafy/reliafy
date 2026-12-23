@@ -46,6 +46,7 @@ from typing import Any, Optional
 
 import numpy as np
 
+from backend import exact_exponential
 from backend.services import model_units
 from backend.services import rbd_analysis as ra
 from backend.method_labels import route_reason
@@ -604,7 +605,11 @@ def _fit_of(model_id: str, resolve_model):
     k = len(params) + sum(1 for share in ("lfp_p", "f0") if _has_share(live, share))
     if cov.shape != (k, k) or not np.all(np.isfinite(cov)):
         return "its fit's parameter covariance doesn't match its parameters"
-    return {"live": live, "fit": {"params": [float(v) for v in params], "covariance": cov.tolist()}}
+    fit = {"params": [float(v) for v in params], "covariance": cov.tolist()}
+    exact = exact_exponential.life_data(live)
+    if exact:
+        fit["exact"] = exact  # a constant rate: its spread is its page's exact bounds
+    return {"live": live, "fit": fit}
 
 
 def _has_share(model, share: str) -> bool:
@@ -620,7 +625,8 @@ def _with_fits(rbd, graph: dict, fits: dict, labels: dict) -> tuple[Any, list, l
     the blocks sharing it are one population, on the diagram's clock as
     the block is — and the inputs:
     ``(rbd, uncertainty, inputs)``, ``uncertainty`` RePyability's
-    ``{node or tuple: {role: "fit"}}`` and ``inputs`` their plain names."""
+    ``{node or tuple: {role: "fit"}}`` (a constant rate's exact spread in place of "fit") and
+    ``inputs`` their plain names."""
     from repyability import RepairableRBD
     from repyability.rbd.uncertainty import is_fit
 
@@ -628,6 +634,7 @@ def _with_fits(rbd, graph: dict, fits: dict, labels: dict) -> tuple[Any, list, l
 
     components = dict(rbd._init_args["components"])
     objects: dict = {}
+    spreads: dict = {}  # a constant rate's exact spread (``exact_exponential``), in place of "fit"
     users: dict = {}  # (role, model id) -> [node]
     names: dict = {}
     for node in graph.get("nodes") or []:
@@ -668,6 +675,10 @@ def _with_fits(rbd, graph: dict, fits: dict, labels: dict) -> tuple[Any, list, l
                 obj = entry["dist"].from_params(values, **surpyval_extras(model.get("extras")))
                 obj._covariance = np.asarray(cov, dtype=float)
                 objects[shared] = obj if is_fit(obj) else None
+                exact = fits[mid].get("exact")
+                if exact:  # on the diagram's clock: the same failures, the time in its unit
+                    spreads[shared] = {"failure_rate": exact_exponential.RateSpread(
+                        {**exact, "T": exact["r"] / float(values[0])})}
             if objects[shared] is None:
                 continue
             components[nid] = {**spec, **(components[nid] if isinstance(components[nid], dict) else {}),
@@ -684,10 +695,10 @@ def _with_fits(rbd, graph: dict, fits: dict, labels: dict) -> tuple[Any, list, l
     for (role, mid), nodes in users.items():
         key = nodes[0] if len(nodes) == 1 else tuple(nodes)
         if key in uncertainty:
-            uncertainty[key][role] = "fit"
+            uncertainty[key][role] = spreads.get(mid, "fit")
             by_key[key]["roles"].append(role)
             continue
-        uncertainty[key] = {role: "fit"}
+        uncertainty[key] = {role: spreads.get(mid, "fit")}
         entry = {"key": key, "id": "+".join(map(str, nodes)), "label": _name(key, labels), "roles": [role],
                  "model": names[mid]}
         by_key[key] = entry

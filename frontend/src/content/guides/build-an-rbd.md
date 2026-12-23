@@ -436,7 +436,9 @@ one-sided lower bound too (at least this likely to survive).
 
 The values themselves are exact. Each bound is read off 1,000 draws of the
 fitted models' parameters, each draw worked out exactly, so a bound can move a
-little from run to run with another seed. Like the band, it's free. The band starts on
+little from run to run with another seed. A block on a constant rate
+(exponential) fit is drawn from the exact bounds its model page gives, so on its
+own it has the same bounds in the diagram as there. Like the band, it's free. The band starts on
 when every block uses a saved model (a fit, a Bayesian update or a library
 record) and the diagram has 20 blocks or fewer; otherwise it starts off. Either
 way, every result says in one line under the answer which bounds it has, or why

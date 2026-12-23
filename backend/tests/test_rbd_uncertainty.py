@@ -517,3 +517,40 @@ def test_a_condition_and_life_block_stays_fixed_and_is_named():
     rbd_uncertainty._draw_graph(graph, rbd, collector, 10, None, _resolver({"m1": FIT}), None)
     assert collector.fixed == [{"id": "j", "label": "J", "reason": reason}]
     assert "condition-and-life" in reason and "too long" in reason
+
+
+def test_a_constant_rate_block_alone_gets_its_models_exact_bounds():
+    """Four failures in 120 yearly proof tests: the model's page bounds the rate exactly (chi-square)
+    and the diagram's band has to agree with it, not with the narrower covariance one."""
+    from backend import exact_exponential
+    from backend.services import rbd_measures
+
+    fit = surv.Exponential.fit([365.0] * 120, [0] * 4 + [1] * 116)
+    info = exact_exponential.life_data(fit)
+    low, high = exact_exponential.rate_interval(info, 0.10)
+    rate = float(fit.params[0])
+    assert (low / rate, high / rate) == (pytest.approx(0.3416, abs=1e-3), pytest.approx(2.2884, abs=1e-3))
+    saved = {"source": "saved", "kind": "distribution", "modelId": "v", "name": "Valve", "distribution_id": "exponential",
+             "distribution": "Exponential", "params": [{"name": "failure_rate", "value": rate}]}
+    graph = _graph([_node("valve", saved)], _edges(("input", "valve"), ("valve", "output")))
+    band = analyze(graph, resolve_model=_resolver({"v": fit}), band={"level": 0.9})["band"]
+    assert band["kind"] == "confidence"
+    assert band["mttf"]["lower"] == pytest.approx(1 / high, rel=0.005)
+    assert band["mttf"]["upper"] == pytest.approx(1 / low, rel=0.005)
+
+    # The same rate in a proof-tested safety function: its PFDavg's ends are the rate's, for a fit
+    # in days on a diagram in hours.
+    hours = {**saved, "params": [{"name": "failure_rate", "value": rate / 24}], "converted": {"factor": 24.0, "params": saved["params"]}}
+    tested = _graph([_node("valve", hours, instant_repair=True, inspection={"interval": 8760})],
+                    graph["edges"])
+    tested.update(unit="hours", repairable=True, safety_function=True)
+    out = rbd_measures.analyze_measure(tested, _resolver({"v": fit}), measure="uncertainty")
+
+    def pfd(r):  # tested every T, perfect tests and restoration: 1 - (1 - e^{-rT}) / rT
+        a = r * 365
+        return 1 + np.expm1(-a) / a
+
+    assert out["pfd"]["nominal"] == pytest.approx(pfd(rate), rel=1e-6)
+    assert out["pfd"]["lower"] == pytest.approx(pfd(low), rel=0.01)
+    assert out["pfd"]["upper"] == pytest.approx(pfd(high), rel=0.01)
+    assert out["shares"][0]["first_order"] == pytest.approx(1.0, abs=0.01)

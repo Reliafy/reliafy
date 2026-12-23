@@ -131,6 +131,31 @@ def rate_interval(info: dict, alpha: float) -> list:
     return [rate_lower(info, alpha / 2), rate_upper(info, alpha / 2)]
 
 
+class RateSpread:
+    """The rates a fit's failures and time on test leave open, as a distribution to draw from: whatever
+    is worked out from one drawn rate alone gets that rate's exact bounds, at every level. The lower half
+    is the lower bounds and the upper half the upper ones (``χ²(u; 2r) / 2T``, then with the upper
+    degrees of freedom), so they are read off one set of draws. For a system of such blocks, whose rates
+    are each drawn from theirs."""
+
+    def __init__(self, info: dict):
+        self.info = info
+
+    def ppf(self, u):
+        u = np.asarray(u, dtype=float)
+        df = np.where(u < 0.5, 2 * self.info["r"], _upper_df(self.info))
+        return chi2.ppf(u, df) / (2 * self.info["T"])
+
+    def var(self) -> float:
+        """The estimate's own variance (``λ² / r``), for shares of a spread worked out from variances."""
+        return self.info["r"] / self.info["T"] ** 2
+
+    def draws(self, n: int, rng) -> np.ndarray:
+        """``n`` rates in a random order, one from each nth of the distribution, so a percentile over
+        them is the bound itself and not one draw's luck away from it."""
+        return self.ppf((rng.permutation(n) + rng.random(n)) / n)
+
+
 def life_bounds(info: dict, probs, alpha: float, bound: str):
     """``(lower, upper)`` arrays of the B-lives at failure fractions ``probs`` (None for a side not asked
     for), as :func:`backend.life_bounds._quantile_bounds` returns them."""
