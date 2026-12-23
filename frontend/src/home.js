@@ -121,6 +121,12 @@ export function attentionRows({ changes = null, tracked = [], maintenance = null
     .map(({ r }) => r);
 }
 
+// A line of text on one line, cut at `max`.
+const shortened = (text, max) => {
+  const t = String(text).replace(/\s+/g, " ").trim();
+  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
+};
+
 // Open failure reports (GET /api/home/summary open_reports), in warning colours once one is past its
 // date. One that waits on the person reading (`mine`: given to them, or an action of theirs is open)
 // says so first, with what they're asked and by when (Home lists it on its own, first); any
@@ -132,8 +138,9 @@ export function reportRows(reports) {
     const by = (d) => d && `${d.late ? "was due" : "due"} ${dayText(d.on)}`;
     // Given to them, and actions of theirs in it too: each says its own date.
     const own = r.given && (r.own_actions || []).map((a) => [`Your action: ${a.what}`, by(a.due)].filter(Boolean).join(", "));
+    // Theirs to do first: a long question before it buried it. The question's whole text is on the report.
     const detail = r.mine
-      ? [r.asked ? `For you: ${r.asked}` : "With you", r.given && r.own_actions ? by(r.given_due) : due, ...(own || []), r.position, statusLabel(r.status),
+      ? [...(own || []), r.asked ? `For you: ${shortened(r.asked, 160)}` : "With you", r.given && r.own_actions ? by(r.given_due) : due, r.position, statusLabel(r.status),
         r.given && r.actions > 0 && `${plural(r.actions, "open action")}${r.actions_late ? `, ${r.actions_late} past ${r.actions_late === 1 ? "its date" : "their dates"}` : ""}`]
       : [r.position, r.to_look_at ? "Something to look at" : statusLabel(r.status), r.with ? `with ${r.with}` : r.status === "reported" && "with nobody yet",
         r.actions > 0 && plural(r.actions, "open action"),
