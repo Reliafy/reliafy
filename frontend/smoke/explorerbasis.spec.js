@@ -5,6 +5,7 @@
 // inside the notes, and nothing scrolling sideways on a phone. Makes its own
 // plant through the API. With SMOKE_SHOTS_DIR set, screenshots are saved there.
 import { test, expect, open, expectHealthy, postOk } from "./health.js";
+import { choose } from "./select.js";
 
 const M = "/api/maintenance";
 const SHOTS = process.env.SMOKE_SHOTS_DIR || "";
@@ -160,6 +161,7 @@ test("a changed decision names the evidence it no longer rests on; a calculation
   await panel.getByRole("radio", { name: "On condition" }).click();
   await panel.getByRole("textbox", { name: "Task", exact: true }).fill(`Listen to it ${tag}`);
   await panel.getByRole("button", { name: "Calculate…" }).click();
+  await choose(panel.getByRole("combobox", { name: "P-F interval unit" }), "days"); // where it starts waits for the life's unit
   await panel.getByRole("spinbutton", { name: "P-F interval" }).fill("8");
   await panel.getByRole("button", { name: "Calculate", exact: true }).click();
   await panel.getByRole("button", { name: "Use 4 days" }).click();
