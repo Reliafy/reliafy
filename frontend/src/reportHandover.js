@@ -64,7 +64,12 @@ export function whoDidWhat(report) {
   const inv = report.investigation;
   if (inv) add("Cause found by", [rootCauseLabel(inv.root_cause_category), inv.root_cause].filter(Boolean).join(": "), inv.by, inv.on);
   for (const a of report.actions || []) {
-    if (a.status === "done") add("Done by", a.what, a.ended?.by || a.owner, a.done_on || a.ended?.on);
+    // What was asked, then what was done: they can differ. Entered on a later day: that day too.
+    if (a.status === "done") {
+      const on = a.done_on || a.ended?.on;
+      add("Done by", [a.what, a.done_note && `Done: ${a.done_note}`].filter(Boolean).join("\n"), a.ended?.by || a.owner, on);
+      if (a.ended?.on && on && a.ended.on > on) rows.at(-1).recorded = a.ended.on;
+    }
     else if (a.status === "dropped") add("Dropped by", a.what, a.ended?.by, a.ended?.on);
     else add("Still to do", a.what, a.owner || "Nobody named", null);
   }
@@ -73,6 +78,10 @@ export function whoDidWhat(report) {
   if (v) add("Checked by", RESULT_SHORT[v.result], v.by, v.verified_on);
   const end = report.closed || report.rejected || report.no_fault_found;
   if (end && !isOpen(report.status)) add(report.status === "closed" ? "Signed off by" : `${statusLabel(report.status)} by`, end.note, end.by, end.on);
+  if (isOpen(report.status) && !report.to_look_at) {
+    const n = (report.actions || []).filter((a) => a.status === "open").length;
+    rows.push({ step: "Signed off by", what: n ? `${formatCount(n)} ${n === 1 ? "action" : "actions"} still open` : "", who: "Nobody yet", on: null });
+  }
   return rows;
 }
 
@@ -96,6 +105,7 @@ export function ownPart(report, user) {
 export function closingText(closing) {
   if (!closing?.closed) return "";
   const days = (n) => `${formatCount(n)} ${n === 1 ? "day" : "days"}`;
+  if (!closing.longest_days) return `${formatCount(closing.closed)} closed, ${closing.closed === 1 ? "" : "each "}on the day it was reported`;
   if (closing.closed === 1) return `1 closed, ${days(closing.longest_days)} from report to sign-off`;
   return `${formatCount(closing.closed)} closed, ${days(closing.median_days)} from report to sign-off (median; longest ${days(closing.longest_days)})`;
 }

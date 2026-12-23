@@ -366,7 +366,8 @@ def test_the_reports_list_on_a_design_position_rolls_up_the_built_items(m):
     # A product with nothing built: an empty list, not an error.
     other = m.create_product("Rover", rev="A")
     assert m.failure_reports(position_id=other["id"]) | {"scope": None} == {
-        "reports": [], "total": 0, "counts": {s: 0 for s in service_mod.REPORT_STATUSES} | {"open": 0}, "scope": None}
+        "reports": [], "total": 0, "counts": {s: 0 for s in service_mod.REPORT_STATUSES} | {"open": 0}, "scope": None,
+        "closing": {"closed": 0, "median_days": None, "longest_days": None}, "not_failures": 0}
     assert m.failure_reports(position_id=other["id"])["scope"]["items"] == 0
 
 

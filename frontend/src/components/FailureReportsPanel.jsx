@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { getDesignRollup, getMaintenanceTree, listFailureReports, listUnreportedFailures } from "../api.js";
 import {
   ALL_STATUSES, CONSEQUENCES, DEFAULT_FILTERS, DESIGN_FILTERS, SORTS, STATUS_CHIPS, builtItemChoices, builtItemPlace, consequenceShort,
-  countsSentence, filtering, isOpen, levelText, positionsInScope, positionsWithin, queryParams, scopeOf, statusLabel,
+  countsSentence, filtering, isOpen, levelText, positionsInScope, positionsWithin, queryParams, reportsCsv, scopeOf, statusLabel,
 } from "../failureReports.js";
 import { closingText, positionPath, shortPath } from "../reportHandover.js";
 import { isDesignRow } from "../explorerTabs.js";
@@ -16,6 +17,7 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { Field, PositionPicker, fmtDate } from "./MaintenanceParts.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import { usePanelMenu } from "../panelMenu.js";
+import { csvFileName, downloadCsv } from "../csv.js";
 import "./FailureReports.css";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import Loading from "./ui/Loading.jsx";
@@ -25,6 +27,7 @@ import ListSearch from "./ListSearch.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import LoadFailed from "./LoadFailed.jsx";
 import { InlineError } from "./ui/Callout.jsx";
+import Button from "./ui/Button.jsx";
 
 // The Explorer's Failure reports tab: every report at the row picked and
 // below it (a position and everything inside it; a location's positions; the
@@ -174,6 +177,8 @@ export default function FailureReportsPanel({ row, display, today, version, repo
   const [modes, setModes] = useState(new Map());
   const seq = useRef(0);
   // Reports (the list) or Ranking (FRACAS: the failures below, ranked), on a position's row.
+  const navigate = useNavigate();
+  const location = useLocation();
   const [view, setView] = useState(() => viewAsked(typeof window !== "undefined" ? window.location.search : ""));
   const [partLabel, setPartLabel] = useState("");
   const canRank = row?.type === "pos";
@@ -248,6 +253,36 @@ export default function FailureReportsPanel({ row, display, today, version, repo
   }, [around, filters.since, filters.until, version]);
 
   const set = (k, v) => setFilters((f) => ({ ...f, [k]: v }));
+  // Reports or Ranking is in the address, as a link asks for it (urlAsks.js), so Back comes to it.
+  const showView = (v) => {
+    setView(v);
+    const q = new URLSearchParams(window.location.search);
+    if (v === "ranking") q.set("fview", v); else for (const k of ["fview", "group", "rank", "window", "since", "until"]) q.delete(k);
+    navigate({ pathname: location.pathname, search: `?${q}`, hash: location.hash }, { replace: true, state: location.state });
+  };
+  // Every report the filters leave, not just the page shown, then the failures nobody reported.
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(null);
+  const saveList = async () => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const all = [];
+      for (;;) {
+        const d = await listFailureReports(queryParams(filters, scope, { limit: 500, offset: all.length }));
+        all.push(...d.reports);
+        if (!d.reports.length || all.length >= d.total) break;
+      }
+      // A failure with no report has no stage, words or consequence to match.
+      const every = filters.status === "all" && !filters.consequence && !filters.failure_mode_id && !filters.part_id && !filters.q.trim();
+      const alone = every ? unreported?.failures : [];
+      downloadCsv(reportsCsv(all, alone, today), csvFileName(row.ref?.name || "Failures", ["failure reports", filters.since && `from ${filters.since}`, filters.until && `to ${filters.until}`].filter(Boolean).join(" ")));
+    } catch (e) {
+      setSaveError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
   const positions = useMemo(() => positionsInScope(display, row), [display, row]);
   const fileOn = (choice) => reports.onNew(choice.id, builtItemPlace(choice));
   const addHere = () => {
@@ -272,7 +307,7 @@ export default function FailureReportsPanel({ row, display, today, version, repo
     setView("reports");
   };
   const switcher = canRank && (
-    <SegmentedControl options={VIEWS} value={view} onChange={setView} label="Failure reports or ranking" size="sm" />
+    <SegmentedControl options={VIEWS} value={view} onChange={showView} label="Failure reports or ranking" size="sm" />
   );
 
   if (reports.id) {
@@ -372,7 +407,7 @@ export default function FailureReportsPanel({ row, display, today, version, repo
     <div className="fr-panel stack">
       {switcher && <div className="cluster justify-between">{switcher}</div>}
       <div className="cluster justify-between">
-        <p className="fr-counts text-muted sm">{data ? [countsSentence(counts, data.scope, { kind: row.type }), closingText(data.closing)].filter(Boolean).join(" · ") : " "}</p>
+        <p className="fr-counts text-muted sm">{data ? [countsSentence(counts, data.scope, { kind: row.type, notFailures: data.not_failures }), closingText(data.closing)].filter(Boolean).join(" · ") : " "}</p>
         {designAdd}
       </div>
       {!none && (
@@ -407,7 +442,9 @@ export default function FailureReportsPanel({ row, display, today, version, repo
           <Select value={filters.sort} aria-label="Order" onChange={(e) => set("sort", e.target.value)}>
             {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
           </Select>
+          <Button variant="secondary" size="sm" disabled={saving || !list.length} onClick={saveList}>{saving ? "Saving…" : "Export CSV"}</Button>
         </div>
+        {saveError && <InlineError error={saveError} />}
       </div>
       )}
       {body}

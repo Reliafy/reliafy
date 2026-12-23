@@ -6,6 +6,7 @@
 // Each test makes its own small plant through the API.
 //
 // With SMOKE_SHOTS_DIR set, it also saves screenshots there (for the pull request).
+import { readFileSync } from "node:fs";
 import { test, expect, open, expectHealthy, postOk } from "./health.js";
 
 const M = "/api/maintenance";
@@ -239,4 +240,33 @@ test("something to look at isn't a failure until it's confirmed; at 400 px nothi
   await expect(page.getByRole("button", { name: "‹ Explorer" })).toHaveCount(0);
   await open(page, `/asset-register/failure-reports/${fr.id}/print`);
   await fits(page, 400);
+});
+
+test("the list saves as a sheet, nobody-reported failures and all; the ranking's dates stay on coming back", async ({ page, request, problems }) => {
+  const { pump, seal } = await plant(request, `s${Date.now()}`);
+  await report(request, seal, { occurred_on: daysAgo(40) });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${pump.id}&tab=reports&status=all`);
+  await expect(page.locator(".fr-panel")).toContainText("Seal leaking at the drive end");
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export CSV" }).click()]);
+  expect(file.suggestedFilename()).toMatch(/failure reports\.csv$/);
+  const rows = readFileSync(await file.path(), "utf8").split("\n");
+  expect(rows[0]).toContain("Counts as a failure");
+  expect(rows.some((r) => r.includes("Seal leaking at the drive end") && r.includes("Reported"))).toBeTruthy();
+  // The ranking, between two dates: in the address, and there after a reload.
+  await page.getByRole("radio", { name: "Ranking" }).click();
+  await page.getByRole("combobox", { name: "Time window" }).selectOption("range").catch(async () => {
+    await page.getByRole("combobox", { name: "Time window" }).click();
+    await page.getByRole("option", { name: "Dates" }).click();
+  });
+  await expect(page).toHaveURL(/fview=ranking/);
+  await expect(page).toHaveURL(/window=range/);
+  await page.goto(page.url().replace(/#.*$/, "") + `&since=${daysAgo(60)}&until=${daysAgo(30)}`);
+  await expect(page.getByText(/^1 failure( ·|$)/).first()).toBeVisible();
+  await page.reload();
+  await expect(page).toHaveURL(new RegExp(`since=${daysAgo(60)}`));
+  await expect(page.getByText(/^1 failure( ·|$)/).first()).toBeVisible();
+  await page.getByRole("radio", { name: "Reports" }).click();
+  await expect(page).not.toHaveURL(/fview|window=/);
+  await expectHealthy(page, problems, { label: "failure list and ranking" });
 });

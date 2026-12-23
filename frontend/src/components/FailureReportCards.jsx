@@ -411,7 +411,7 @@ export function WhoDidWhat({ report }) {
         <thead><tr><th>Step</th><th>Who</th><th>When</th><th>What</th></tr></thead>
         <tbody>
           {whoDidWhat(report).map((r, i) => (
-            <tr key={i}><td>{r.step}</td><td>{r.who}</td><td>{r.on ? fmtDate(r.on) : "—"}</td><td className="fr-action-what">{r.what || "—"}</td></tr>
+            <tr key={i}><td>{r.step}</td><td>{r.who}</td><td>{r.on ? fmtDate(r.on) : "—"}{r.recorded && <div className="text-muted sm">recorded {fmtDate(r.recorded)}</div>}</td><td className="fr-action-what"><div className="fr-pre">{r.what || "—"}</div></td></tr>
           ))}
         </tbody>
       </table>

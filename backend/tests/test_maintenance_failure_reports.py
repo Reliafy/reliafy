@@ -273,7 +273,7 @@ def test_filters_sort_pagination_and_counts(m):
     brief = every["reports"][0]
     assert set(brief) == {"id", "number", "label", "title", "status", "consequence", "occurred_on", "found_by",
                           "position", "level", "failure_mode", "item", "part", "open_actions", "last_change",
-                          "to_look_at", "filed_on", "with", "duplicate_of"}
+                          "to_look_at", "filed_on", "failure", "closed_on", "with", "duplicate_of"}
     assert brief["last_change"]["change"] == "Investigating" and brief["failure_mode"] == {
         "id": b["failure_mode"]["id"], "text": "Bearing worn"}
 

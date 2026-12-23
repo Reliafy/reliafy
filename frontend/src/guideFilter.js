@@ -44,13 +44,13 @@ export function filterGuideGroups(groups = [], query = "") {
 // address too), the lowest `order` first on a tie (`guides` comes sorted that way). Null when
 // no guide is about this page: the drawer then opens on the list.
 // The Explorer is one address with many tabs, each about something else: the open tab's guide.
-const EXPLORER_GUIDES = { history: "failure-reports-on-your-asset-tree", rcm: "rcm-on-your-asset-tree", fmea: "fmea-on-your-asset-tree" };
+const EXPLORER_GUIDES = { reports: "failure-reports-on-your-asset-tree", rcm: "rcm-on-your-asset-tree", fmea: "fmea-on-your-asset-tree" };
 
 export function guideForPath(guides = [], pathname = "", search = "", pageSlug = null) {
   if (pageSlug && guides.some((g) => g.slug === pageSlug)) return pageSlug;
   const here = new URLSearchParams(search || "");
   const tab = /^\/asset-register(\/|$)/.test(pathname)
-    && (pathname.includes("/failure-reports/") ? EXPLORER_GUIDES.history : EXPLORER_GUIDES[here.get("tab")]);
+    && (pathname.includes("/failure-reports/") ? EXPLORER_GUIDES.reports : EXPLORER_GUIDES[here.get("tab")]);
   if (tab && guides.some((g) => g.slug === tab)) return tab;
   let best = null;
   let bestLen = 0;

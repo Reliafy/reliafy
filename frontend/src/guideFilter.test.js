@@ -102,12 +102,12 @@ test("the Explorer's help is about the tab you're on", async () => {
   const slugs = ["failure-reports-on-your-asset-tree", "rcm-on-your-asset-tree", "fmea-on-your-asset-tree"];
   const guides = [{ slug: "tree", related: { href: "/asset-register" } }, ...slugs.map((slug) => ({ slug }))];
   for (const slug of slugs) assert.ok(existsSync(new URL(`./content/guides/${slug}.md`, import.meta.url)), slug);
-  assert.equal(guideForPath(guides, "/asset-register", "?sel=p1&tab=history&report=r1"), slugs[0]);
+  assert.equal(guideForPath(guides, "/asset-register", "?sel=p1&tab=reports&report=r1"), slugs[0]);
   assert.equal(guideForPath(guides, "/asset-register/failure-reports/r1/print", ""), slugs[0]);
   assert.equal(guideForPath(guides, "/asset-register", "?tab=rcm"), slugs[1]);
   assert.equal(guideForPath(guides, "/asset-register", "?tab=fmea"), slugs[2]);
   assert.equal(guideForPath(guides, "/asset-register", "?tab=summary"), "tree");
-  assert.equal(guideForPath(guides, "/asset-registers", "?tab=history"), null);
+  assert.equal(guideForPath(guides, "/asset-registers", "?tab=reports"), null);
 });
 
 test("the guide with the words together comes before those that only have both somewhere", () => {

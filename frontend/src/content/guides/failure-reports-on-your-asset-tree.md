@@ -179,6 +179,11 @@ recent rate of its hours readings, else running all the time (24 h a day); the
 fold **How this is counted** says which. Downtime and cost are each failure's
 figures from its failure mode (or its position's class), where they're set.
 
+For a year's figures, pick **All** on the **Reports** list, set **Since** and
+**Until**, and press **Export CSV**: every report in those dates with its stage,
+whether it counts as a failure, who has it, its open actions, and how many days it
+took to sign off or has been open; then the failures nobody reported.
+
 The Pareto chart shows the groups by the measure you ranked by, with the
 cumulative share as a line. **Export CSV** saves the table; a row's **⋯ › Open
 in › Failure reports** shows the reports behind it, and a position's name picks

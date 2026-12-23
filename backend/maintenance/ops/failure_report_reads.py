@@ -220,6 +220,7 @@ class FailureReportReadOps:
             "part": {"id": r["part_id"], "part_number": r.get("part_number") or ""} if r.get("part_id") else None,
             "open_actions": self._open_actions(r), "last_change": history[-1] if history else None,
             "to_look_at": bool(r.get("to_look_at")), "filed_on": r.get("filed_on"),
+            "failure": counts_as_failure(r), "closed_on": (r.get("closed") or {}).get("on"),
             "with": r.get("with") and {k: r["with"].get(k) for k in ("name", "uid", "due")},
             "duplicate_of": self._report_ref((r.get("rejected") or {}).get("duplicate_of")),
         }
@@ -326,7 +327,8 @@ class FailureReportReadOps:
         for r in reports:
             counts[r["status"]] += 1
             counts["open"] += r["status"] in OPEN_REPORT_STATUSES
-        closing = self._closing(reports)
+        closing = self._closing([r for r in reports if counts_as_failure(r)])
+        not_failures = sum(1 for r in reports if not counts_as_failure(r))  # so the count can be squared with the ranking's
         if status == "open":
             reports = [r for r in reports if r["status"] in OPEN_REPORT_STATUSES]
         elif status not in (None, "all"):
@@ -346,7 +348,7 @@ class FailureReportReadOps:
             reports.sort(key=lambda r: " › ".join(n for n in brief(r)["level"] if n).lower())
         page = reports[offset:offset + limit]
         return {"reports": [brief(r) for r in page], "total": len(reports),
-                "counts": counts, "scope": scope, "closing": closing}
+                "counts": counts, "scope": scope, "closing": closing, "not_failures": not_failures}
 
     @staticmethod
     def _closing(reports: list[dict]) -> dict:

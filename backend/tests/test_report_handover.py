@@ -155,6 +155,19 @@ def test_how_long_reports_take_to_close(m):  # noqa: F811
     assert m.failure_reports(since="2026-02-15")["closing"] == {"closed": 0, "median_days": None, "longest_days": None}
 
 
+def test_the_list_says_how_many_arent_failures_and_times_only_the_failures(m):  # noqa: F811
+    ids = _plant(m)
+    failed = _file(m, ids["pump"], "Seal leaking", occurred_on="2026-01-01")["id"]
+    m.set_failure_report_status(_file(m, ids["fan"], "Rattle")["id"], "no_fault_found", "Ran it for an hour: quiet")
+    m.verify_failure_report(failed, "worked", verified_on="2026-02-01")
+    m.set_failure_report_status(failed, "closed", "")
+    got = m.failure_reports(status="all")
+    assert got["not_failures"] == 1 and got["closing"]["closed"] == 1
+    by = {r["title"]: r for r in got["reports"]}
+    assert by["Seal leaking"]["failure"] is True and by["Seal leaking"]["closed_on"] == m.today()
+    assert by["Rattle"]["failure"] is False and by["Rattle"]["closed_on"] is None
+
+
 def test_what_changed_says_whose_reports_moved_on(api):  # noqa: F811
     M = "/api/maintenance"
     top = api.post(f"{M}/positions", json={"name": "Pump"}).json()["id"]

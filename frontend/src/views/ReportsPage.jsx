@@ -67,7 +67,7 @@ function YourReports({ rows, error, onRetry, onNew, onShare, team }) {
   if (rows.length === 0) {
     return (
       <EmptyState level={2} title="No reports yet"
-                  body={`A report puts several models, diagrams, forecasts or analyses on one page, with your notes, ${team ? "for the team to read and print." : "to print or share as one link."}`}
+                  body={`A report puts several models, diagrams, forecasts or analyses on one page, with your notes, ${team ? "for the team to read and print." : "to print or share as one link."} A failure report stays with its asset, on the History tab.`}
                   action={<button type="button" onClick={onNew}><PlusIcon /> New report</button>} help={HELP} />
     );
   }

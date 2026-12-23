@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   CONSEQUENCES, DEFAULT_FILTERS, DESIGN_FILTERS, OPEN_STATUSES, STATUSES, STATUS_CHIPS, canMoveTo, closeBlock, consequenceLabel,
   consequenceShort, countsSentence, defaultFoundBy, filtering, fmtWhen, historyRows, isOpen, itemText, levelText, nextStatus,
-  builtItemChoices, builtItemPlace, lifeDataText, positionsInScope, positionsWithin, ALL_STATUSES, queryParams, repeatSentence, reportLink, scopeOf, signOffText, statusLabel, actionWhoText,
+  builtItemChoices, builtItemPlace, reportsCsv, lifeDataText, positionsInScope, positionsWithin, ALL_STATUSES, queryParams, repeatSentence, reportLink, scopeOf, signOffText, statusLabel, actionWhoText,
 } from "./failureReports.js";
 import { buildDisplay } from "./assetTree.js";
 
@@ -239,4 +239,27 @@ test("who added an action and who finished it", () => {
   assert.equal(actionWhoText({ status: "done", done_on: "2026-12-12", added: { by: "" } }), "done, 2026-12-12");
   assert.equal(actionWhoText({ status: "open" }), "");
   assert.equal(actionWhoText(null), "");
+});
+
+test("the list's count says how many aren't failures", () => {
+  const counts = { open: 2, investigating: 2, closed: 3 };
+  assert.equal(countsSentence(counts, { positions: 1 }, { notFailures: 1 }), "2 open · 5 in all (1 not a failure), at this position");
+  assert.equal(countsSentence(counts, { positions: 1 }, { notFailures: 2 }), "2 open · 5 in all (2 not failures), at this position");
+});
+
+test("the list as a sheet: how long each took, and the failures nobody reported under it", () => {
+  const base = { title: "Seal leaking", level: ["Line 2", "P-302"], position: { name: "P-302" }, item: { name: "Seal", serial: "S-1" }, occurred_on: "2026-01-02",
+    filed_on: "2026-01-03", failure: true, failure_mode: null, consequence: null, with: null, open_actions: 0 };
+  const [head, closed, open, look, none] = reportsCsv([
+    { ...base, label: "FR-1", status: "closed", closed_on: "2026-01-13" }, { ...base, label: "FR-2", status: "investigating", with: { name: "Alex Reid" }, open_actions: 2 },
+    { ...base, label: "FR-3", status: "closed", closed_on: "2026-01-03", failure: false }],
+  [{ position: { name: "P-304", path: [{ name: "Line 2" }] }, on: "2026-03-01", item: "Seal", serial: "S-9", failure_mode: "Leaks", how: "removed for a failure" }], "2026-02-02");
+  const of = (row) => Object.fromEntries(head.map((h, i) => [h, row[i]]));
+  assert.equal(of(closed)["Days from report to sign-off"], 10);
+  assert.equal(of(closed)["Days open so far"], "");
+  assert.deepEqual([of(open)["Days open so far"], of(open).With, of(open)["Open actions"], of(open).Position], [30, "Alex Reid", 2, "Line 2 › P-302"]);
+  assert.equal(of(look)["Counts as a failure"], "No");
+  assert.deepEqual([of(none).Report, of(none).Position, of(none).Serial, of(none).Happened, of(none)["Counts as a failure"], of(none)["What happened"]],
+    ["No report", "Line 2 › P-304", "S-9", "2026-03-01", "Yes", "Removed for a failure"]);
+  assert.ok([closed, open, look, none].every((r) => r.length === head.length));
 });

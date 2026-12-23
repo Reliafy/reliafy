@@ -40,13 +40,28 @@ export function rankingAsked(query) {
   const pick = (list, v) => (list.some((x) => x.value === v) ? v : null);
   const group = pick(GROUP_BY, q.get("group") === "mode" ? "failure_mode" : q.get("group"));
   const rank = pick(RANK_BY, q.get("rank"));
-  const win = pick(WINDOWS.filter((w) => w.value !== "range"), q.get("window"));
+  const day = (k) => (/^\d{4}-\d{2}-\d{2}$/.test(q.get(k) || "") ? q.get(k) : "");
+  const dates = { since: day("since"), until: day("until") };
+  const win = pick(WINDOWS.filter((w) => w.value !== "range" || dates.since || dates.until), q.get("window"));
   return {
     ...DEFAULT_RANKING,
     ...(group ? { group_by: group } : {}),
     ...(rank ? { rank_by: rank } : {}),
     ...(win ? { window: win } : {}),
+    ...(win === "range" ? dates : {}),
   };
+}
+
+// The same address with these choices in it (the usual ones left out), so coming back, or a link, opens on them.
+export function rankingAddress(query, opts) {
+  const q = new URLSearchParams(query || "");
+  const put = (name, v, usual) => (v && v !== usual ? q.set(name, v) : q.delete(name));
+  put("group", opts.group_by, DEFAULT_RANKING.group_by);
+  put("rank", opts.rank_by, DEFAULT_RANKING.rank_by);
+  put("window", opts.window, DEFAULT_RANKING.window);
+  put("since", opts.window === "range" ? opts.since : "", "");
+  put("until", opts.window === "range" ? opts.until : "", "");
+  return q;
 }
 
 // The query the server takes.
@@ -142,7 +157,9 @@ export const METRIC_AXIS = {
 // "12 failures · 1 no fault found · 3,120 operating hours".
 export function totalsLine(t) {
   if (!t) return "";
-  const bits = [`${n0(t.failures)} ${t.failures === 1 ? "failure" : "failures"}`];
+  // Some logged without a report: say so, or the count can't be squared with the reports' own.
+  const how = t.reports && t.logged ? ` (${n0(t.reports)} reported, ${n0(t.logged)} with no report)` : "";
+  const bits = [`${n0(t.failures)} ${t.failures === 1 ? "failure" : "failures"}${how}`];
   if (t.no_fault_found) bits.push(`${n0(t.no_fault_found)} no fault found`);
   if (t.hours) bits.push(`${formatNumber(t.hours)} operating hours`);
   if (t.rate_per_1000h) {

@@ -76,8 +76,12 @@ test("who did what, in the order it's done, with the day the work was done and n
     ["Checked by", "Alex Reid", "2027-08-09"],
     ["Signed off by", "Lee Carter", "2027-08-10"],
   ]);
-  // Still open: nobody is named as having signed it, even a report closed once and opened again.
-  assert.ok(!whoDidWhat({ ...REPORT, status: "verifying" }).some((r) => r.step === "Signed off by"));
+  // Still open: it says nobody has signed it, even a report closed once and opened again.
+  assert.deepEqual(whoDidWhat({ ...REPORT, status: "verifying" }).at(-1), { step: "Signed off by", what: "1 action still open", who: "Nobody yet", on: null });
+  // What was asked and what was done, and the day it was entered when that was later.
+  const late = { ...REPORT, actions: [{ what: "Rewrite the procedure", status: "done", done_on: "2027-02-10", done_note: "Issue C is out", ended: { on: "2027-08-09", by: "Alex Reid" } }] };
+  const row = whoDidWhat(late).find((r) => r.step === "Done by");
+  assert.deepEqual([row.what, row.on, row.recorded], ["Rewrite the procedure\nDone: Issue C is out", "2027-02-10", "2027-08-09"]);
   assert.deepEqual(whoDidWhat(null), []);
 });
 
@@ -92,6 +96,8 @@ test("the person signing off is told what of it they did themselves", () => {
 test("how long the closed ones took", () => {
   assert.equal(closingText(null), "");
   assert.equal(closingText({ closed: 0 }), "");
+  assert.equal(closingText({ closed: 3, median_days: 0, longest_days: 0 }), "3 closed, each on the day it was reported");
+  assert.equal(closingText({ closed: 1, median_days: 0, longest_days: 0 }), "1 closed, on the day it was reported");
   assert.equal(closingText({ closed: 1, median_days: 1, longest_days: 1 }), "1 closed, 1 day from report to sign-off");
   assert.equal(closingText({ closed: 3, median_days: 41, longest_days: 205 }), "3 closed, 41 days from report to sign-off (median; longest 205 days)");
 });
