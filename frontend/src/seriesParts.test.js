@@ -7,7 +7,7 @@ const RESULT = {
   nodes: ["a", "b", "c", "d1", "d2", "d3"].map((id) => ({ id, label: id.toUpperCase() })),
   parts: [
     { blocks: ["a"], name: "", sf: [1, 0.904837, 0.818731] },
-    { blocks: ["b", "c"], name: "", need: 1, of: 2, sf: [1, 0.845182, 0.6] },
+    { blocks: ["b", "c"], name: "", need: 1, of: 2, sf: [1, 0.845182, 0.6], unit_sf: [1, 0.606531, 0.367879] },
     { blocks: ["d1", "d2", "d3"], name: "Sensors", need: 2, of: 3, sf: [1, 0.913337, 0.7] },
   ],
 };
@@ -15,6 +15,8 @@ const RESULT = {
 test("each part at the time asked: its blocks or its vote's name, how many must work, its reliability", () => {
   assert.deepEqual(seriesPartRows(RESULT, 1000).map(({ name, need, r }) => [name, need, r]), [
     ["A", "1 of 1", 0.904837], ["B, C", "1 of 2", 0.845182], ["Sensors", "2 of 3", 0.913337]]);
+  // What one of two alike would do alone, where the answer has it.
+  assert.deepEqual(seriesPartRows(RESULT, 1000).map((r) => r.unit), [null, 0.606531, null]);
 });
 
 test("nothing at a time the answer wasn't worked out at, or for a diagram with no parts", () => {

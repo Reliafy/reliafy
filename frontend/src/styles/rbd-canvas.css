@@ -318,7 +318,10 @@
   max-width: 100%;
 }
 
-/* A standby block's four lines (name, kind, life, repair) fit its box. */
+/* A standby block's four lines (name, kind, life, repair) fit its box, as do a stack's (name, life, how many
+   must work). */
+.rbd-parallel.is-stack .rbd-block-sub,
+.rbd-parallel.is-stack .rbd-block-model,
 .rbd-standby .rbd-block-sub,
 .rbd-standby .rbd-block-model {
   font-size: calc(var(--fs-12) * var(--node-scale));

@@ -322,6 +322,9 @@ export function reliabilityPct(v) {
 
 const KEY_FIGURES = 4;
 const NO_REPAIRS = "with no repairs";
+// A non-repairable diagram's answer assumes this, and it moves the number most: a line of its own under the figures.
+export const NO_REPAIRS_NOTE = "Nothing is repaired: a block that fails stays failed.";
+export const REPAIRS_WHERE = "For a system that's mended, set A block that fails to Is repaired on the Builder tab.";
 
 // A non-repairable diagram's key figures (docs/design-system/components/StatTile.md): labelled
 // numbers only, at most four tiles; the figures past the fourth, and the secondary ones, go to
@@ -469,7 +472,7 @@ export function publicRbdAnswer(a) {
 // on the card as other results say it (EDU-J05). Exact R(t) from each block's exact reliability, with
 // the MTTF and B-lives read numerically off that curve; a standby block with no exact answer is
 // simulated (Pro), and named. ``{ method, text }``, or null where the result says it its own way
-// (a repairable diagram's first failure).
+// (a repairable diagram's first failure). That nothing is repaired is its own line (NO_REPAIRS_NOTE).
 export function reliabilityMethod(result) {
   if (!result || result.first_failure) return null;
   if (result.any_time) {
@@ -486,7 +489,7 @@ export function reliabilityMethod(result) {
     };
   }
   return { method: "exact", text: "R(t) from each block's exact reliability; MTTF and B-lives worked out from that "
-    + "curve. No simulation. Free. Nothing is repaired: for a system that's mended, set the diagram's kind to repairable." };
+    + "curve. No simulation. Free." };
 }
 
 // "106 h", "17.3 min": a downtime per year (or a gain in it) to three

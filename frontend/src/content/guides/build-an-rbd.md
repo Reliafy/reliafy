@@ -466,8 +466,9 @@ and the note under the chart says so.
 
 **Parts in series**, under the chart, is the working behind the answer: each
 block every path goes through, or group of blocks side by side, with how many of
-it must work and its reliability at your **Running time**. They multiply to the
-system's: 90.48% × 84.52% × 91.33% = 69.85%. It isn't shown where they wouldn't: a
+it must work and its reliability at your **Running time**. Where the group's units are alike,
+**One unit alone** is the reliability of one of them by itself, so you can see what the
+redundancy adds. The parts multiply to the system's: 90.48% × 84.52% × 91.33% = 69.85%. It isn't shown where they wouldn't: a
 block drawn in two of the parts, or a common-cause group across them.
 
 **Compare with other designs**, under the results, puts this diagram beside

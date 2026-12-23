@@ -14,6 +14,7 @@ test("two pumps in parallel: added, given a life, calculated with Enter and shar
   await dialog.getByLabel("Block name").fill("Pump");
   await dialog.getByLabel(/^Mean life/).first().fill("5000");
   await dialog.getByRole("button", { name: "Save block" }).click();
+  await expect(page.locator(".react-flow__node", { hasText: "Pump" })).toContainText("either is enough");
   // The next part from the keyboard alone: its stand-in name typed over, Enter to save.
   await page.getByRole("button", { name: "Add block" }).click();
   await page.locator(".ovm-item", { hasText: /^Component/ }).click();
@@ -39,8 +40,11 @@ test("two pumps in parallel: added, given a life, calculated with Enter and shar
   // 1 − (1 − e^(−0.2))² = 96.71%
   const answer = page.locator(".rbd-key-figures").first();
   await expect(answer).toContainText("Reliability over the first 1,000", { timeout: 30_000 });
-  await expect(answer).toContainText("96.71%");
+  await expect(answer).toContainText("96.71");
   await expect(answer).toContainText("with no repairs");
+  await expect(page.getByText("Nothing is repaired: a block that fails stays failed.")).toBeVisible();
+  // One pump alone, e^(−0.2), beside the pair: where the answer comes from.
+  await expect(page.getByRole("region", { name: "Parts in series" }).getByRole("row", { name: /^Pump/ })).toContainText(/1 of 2\s*81\.87%\s*96\.71%/);
   await page.getByRole("button", { name: "Share", exact: true }).click();
   await expect(dialog).toContainText("Save the RBD to share it");
   await dialog.getByLabel("Name").fill("Two pumps, shared from new");

@@ -11,7 +11,7 @@ import { unitInText } from "../../../components/unitText.js";
 import SegmentedControl from "../../../components/ui/SegmentedControl.jsx";
 import ResultSummary, { ResultDetails } from "../../../components/ui/ResultSummary.jsx";
 import { formatBound, formatChanceSig, formatCount, formatNumber, roundSig } from "../../../format.js";
-import { blockCounts, boundsStatement, importanceHeading, importanceOrder, importanceOutOfDate, rbdKeyFigures, reliabilityBoundOf, reliabilityMethod, reliabilityPct, timeInWords } from "../../../rbdCalcText.js";
+import { NO_REPAIRS_NOTE, REPAIRS_WHERE, blockCounts, boundsStatement, importanceHeading, importanceOrder, importanceOutOfDate, rbdKeyFigures, reliabilityBoundOf, reliabilityMethod, reliabilityPct, timeInWords } from "../../../rbdCalcText.js";
 import { VoteFix } from "../../../components/RbdValidation.jsx";
 import ScrollCue from "../../../components/ui/ScrollCue.jsx";
 import CovariateMethod from "../../../components/CovariateMethod.jsx";
@@ -302,6 +302,8 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
       {figures.tiles.some((f) => f.key === "answer") && (
         <CovariateMethod as="p" schedules={result.covariate_schedules} className="rbd-covariate-method text-muted sm" />
       )}
+      {/* onRankAt: the live Calculator, where it can be changed; a shared page only says it. */}
+      {figureMethod && !anyTime && <p className="mt-2 mb-2">{NO_REPAIRS_NOTE}{onRankAt ? ` ${REPAIRS_WHERE}` : ""}</p>}
       {covUsed && <CovariatesUsed used={covUsed} />}
       {bounds && <p className={"rbd-bounds-note text-muted sm" + (bounds.bounds ? "" : " is-none")} role="note">{bounds.text}</p>}
       {figureMethod && (

@@ -47,6 +47,9 @@ def test_the_parts_multiply_to_the_systems_reliability():
         (["a"], None, None), (["b", "c"], 1, 2), (D, 2, 3)]
     a, q, r = math.exp(-0.1), 1 - math.exp(-0.5), math.exp(-0.2)
     by_hand = [a, 1 - q * q, 3 * r * r - 2 * r ** 3]
+    # What one of them would do alone, where they're alike: 0.607 and 0.819. Nothing for a part of one block.
+    assert "unit_sf" not in parts[0]
+    assert [p["unit_sf"][i] for p in parts[1:]] == pytest.approx([1 - q, r], abs=1e-9)
     assert [p["sf"][i] for p in parts] == pytest.approx(by_hand, abs=1e-9)
     assert math.prod(by_hand) == pytest.approx(res["system"]["sf"][i], abs=1e-9)
 
@@ -56,6 +59,12 @@ def test_blocks_side_by_side_without_a_junction_are_one_part():
                [("in", "b"), ("in", "c"), ("b", "a"), ("c", "a"), ("a", "out")])
     parts = rbd_analysis.analyze(g, None, evaluate_at=1000)["parts"]
     assert [(p["blocks"], p.get("need")) for p in parts] == [(["b", "c"], 1), (["a"], None)]
+
+
+def test_no_one_units_figure_where_the_blocks_differ():
+    g = _graph([_block("b", "B", 5e-4), _block("c", "C", 2e-4), _block("a", "A", 1e-4)],
+               [("in", "b"), ("in", "c"), ("b", "a"), ("c", "a"), ("a", "out")])
+    assert "unit_sf" not in rbd_analysis.analyze(g, None, evaluate_at=1000)["parts"][0]
 
 
 def test_a_bridge_is_a_part_of_its_own_with_no_number_needed():
@@ -71,6 +80,7 @@ def test_a_block_of_two_units_says_one_of_two_and_a_votes_name_is_kept():
                [("in", "p"), *[("p", n) for n in "xyz"], *[(n, "v") for n in "xyz"], ("v", "out")])
     parts = rbd_analysis.analyze(g, None, evaluate_at=1000)["parts"]
     assert (parts[0]["need"], parts[0]["of"]) == (1, 2)
+    assert parts[0]["unit_sf"][_at(rbd_analysis.analyze(g, None, evaluate_at=1000), 1000)] == pytest.approx(math.exp(-0.5), abs=1e-9)
     assert parts[1]["name"] == "Sensors" and (parts[1]["need"], parts[1]["of"]) == (2, 3)
 
 

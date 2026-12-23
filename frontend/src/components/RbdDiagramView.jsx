@@ -5,6 +5,7 @@ import { chipValue } from "../ccfModels.js";
 import { RBD_NODE_TYPES, RbdCcfContext, RbdCountedContext, RbdRepairableContext, RbdSafetyContext, RbdUnitContext } from "./RbdNodes.jsx";
 import { RBD_EDGE_TYPES } from "./NetworkLink.jsx";
 import { normalizeRbdGraph } from "../rbdGraph.js";
+import { closeColumns } from "../rbdNarrow.js";
 import { countedUnits, isNetwork, undirectedEdges } from "../rbdMission.js";
 import { normalizeUnit } from "../unitConvert.js";
 import { readableStart } from "../rbdFit.js";
@@ -22,10 +23,13 @@ import { readableStart } from "../rbdFit.js";
 // paper the block text was under 4 px. A small diagram isn't blown up past its own size.
 const FIT = { padding: 0.04, minZoom: 0.1, maxZoom: 1 };
 
+const PHONE = "(max-width: 720px)";
+
 const hasPosition = (n) => n.position && Number.isFinite(n.position.x) && Number.isFinite(n.position.y);
 
 // The persisted graph already carries the owner's layout; keep it when every node is placed,
-// otherwise fall back to the shared auto-layout.
+// otherwise fall back to the shared auto-layout. On a phone the empty columns between blocks are closed up
+// (rbdNarrow.js), so the block text is a size to read.
 export function canvasGraph(graph) {
   const norm = normalizeRbdGraph(graph);
   const raw = graph.nodes || [];
@@ -38,6 +42,7 @@ export function canvasGraph(graph) {
     const wired = new Set(norm.edges.flatMap((e) => [e.source, e.target]));
     norm.nodes = norm.nodes.filter((n) => (n.type !== "input" && n.type !== "output") || wired.has(n.id));
   }
+  if (window.matchMedia?.(PHONE).matches) norm.nodes = closeColumns(norm.nodes);
   return norm;
 }
 

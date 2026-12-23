@@ -401,6 +401,9 @@ export const BLOCK_TYPES = {
   subsystem: { label: "Sub-system", sub: "nested RBD", cls: "rbd-subsystem" },
 };
 
+// A parallel block of n works while any one of its units does.
+const enoughWords = (n) => (n === 2 ? "either is enough" : "any one is enough");
+
 export const BLOCK_HAS_MODEL = (kind) => kind === "series" || kind === "parallel";
 
 export function StructureNode({ id, data: nodeData, type }) {
@@ -428,8 +431,11 @@ export function StructureNode({ id, data: nodeData, type }) {
         {rep ? <div className="rbd-block-model one-line">{rep}</div> : <div className="rbd-comp-empty warn">No repair time — double-click</div>}
       </>
     ) : data.model ? (
-      // The life is one unit's, not the group's: "MTTF 2,000 h each".
-      <div className="rbd-block-model">{lifeLine(data.model, lineUnit(data.model, rbdUnit))}{count > 1 && " each"}</div>
+      // The life is one unit's, not the group's: "MTTF 2,000 h each". Units side by side say how many must work.
+      <>
+        <div className="rbd-block-model">{lifeLine(data.model, lineUnit(data.model, rbdUnit))}{count > 1 && " each"}</div>
+        {data.kind === "parallel" && count > 1 && <div className="rbd-block-sub one-line">{enoughWords(count)}</div>}
+      </>
     ) : data.state === "working" ? (
       <div className="rbd-block-sub">Never fails</div>
     ) : (
