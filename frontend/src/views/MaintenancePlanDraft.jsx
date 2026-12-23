@@ -188,7 +188,7 @@ function Conflicts({ rows, canTake, busy, onTake }) {
       <div className="maint-scroll"><table className="table table-compact">
         <thead><tr><th>What</th><th>Field</th><th>When this was saved</th><th className="maint-nowrap">Now</th><th>With this draft</th></tr></thead>
         <tbody>{rows.map((r) => (
-          <tr key={`${r.id}-${r.field}`}><td>{r.name}</td><td>{r.field || "—"}</td><td>{r.then || "—"}</td><td>{r.now}</td><td>{r.draft || "—"}</td></tr>
+          <tr key={`${r.id}-${r.field}`}><td className="plan-name">{r.name}</td><td className="maint-nowrap">{r.field || "—"}</td><td>{r.then || "—"}</td><td>{r.now}</td><td>{r.draft || "—"}</td></tr>
         ))}</tbody>
       </table></div>
     </Callout>
@@ -248,7 +248,7 @@ function Year({ year, workOrders }) {
               <th className="num">Cost<span className="th-unit">a year</span></th></tr></thead>
             <tbody>{tasks.map((t) => (
               <tr key={t.id}>
-                <td>{t.name}{t.state && <> <Chip tone={t.tone}>{t.state}</Chip></>}<div className="text-muted sm">{t.on}</div></td>
+                <td className="plan-name">{t.name}{t.state && <> <Chip tone={t.tone}>{t.state}</Chip></>}<div className="text-muted sm">{t.on}</div></td>
                 <td className="maint-nowrap"><Moved pair={t.next} /></td><td className="num"><Moved pair={t.times} /></td>
                 <td className="num"><Moved pair={t.hours} /></td><td className="num"><Moved pair={t.cost} /></td>
               </tr>
@@ -279,11 +279,11 @@ function Jobs({ jobs, canChoose, onChoose }) {
         <thead><tr><th>Work order</th><th>Due</th><th>What changes on it</th><th>When this is issued</th></tr></thead>
         <tbody>{jobs.map((j) => (
           <tr key={j.id}>
-            <td><Link className="lib-name" to={workOrderPath(j.id)}>#{j.number} {j.title}</Link>
+            <td className="plan-name"><Link className="lib-name" to={workOrderPath(j.id)}>#{j.number} {j.title}</Link>
               <div className="text-muted sm">{[j.started ? `Started: ${j.started}` : "Not started", j.assignee].filter(Boolean).join(" · ")}</div></td>
             <td className="maint-nowrap">{fmtDate(j.due) || "—"}</td>
             <td className="plan-why">{jobLines(j).map((l) => <div key={l}>{l}</div>)}</td>
-            <td className="maint-nowrap"><SegmentedControl size="sm" label={`Work order ${j.number}`} options={JOB_CHOICES} value={j.choice} onChange={(c) => onChoose(j, c)} disabled={!canChoose} /></td>
+            <td className="plan-choice"><SegmentedControl size="sm" label={`Work order ${j.number}`} options={JOB_CHOICES} value={j.choice} onChange={(c) => onChoose(j, c)} disabled={!canChoose} /></td>
           </tr>
         ))}</tbody>
       </table></div>

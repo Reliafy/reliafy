@@ -41,7 +41,7 @@ for (const width of [1280, 400]) {
     await fits();
     await page.getByRole("button", { name: "Issue…" }).click();
     dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Note (optional)").fill("Agreed on the smoke test");
+    await dialog.getByLabel(/^Note/).fill("Agreed on the smoke test");
     await dialog.getByRole("button", { name: "Issue", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Issued" })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("link", { name: "Version 1" })).toBeVisible();

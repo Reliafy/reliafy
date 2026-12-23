@@ -37,7 +37,7 @@ export default function PlanVersions({ page, onMark, onSetUp }) {
         </tr></thead>
         <tbody>{versions.map((v) => (
           <tr key={v.version}>
-            <td>Version {v.version}</td><td className="maint-nowrap">{fmtDate(v.on)}</td><td>{v.by_name || "—"}</td>
+            <td className="maint-nowrap">Version {v.version}</td><td className="maint-nowrap">{fmtDate(v.on)}</td><td className="maint-nowrap">{v.by_name || "—"}</td>
             <td className="plan-why">{v.note || "—"}</td>
             <td>{v.draft ? <Link className="link quiet" to={planDraftPath(v.draft.id)}>Draft {v.draft.number}: {v.draft.title}</Link> : "Marked by hand"}</td>
             <td className="num">{v.year?.visits ?? "—"}</td><td className="num">{planHours(v.year?.labour_hours)}</td><td className="num">{planMoney(v.year?.cost)}</td>
@@ -109,7 +109,7 @@ function Differences({ what, rows }) {
       <thead><tr><th>{what}</th><th>What changed</th><th>Was</th><th>Now</th></tr></thead>
       <tbody>{rows.map((r, i) => (
         <tr key={`${r.id}-${r.what}`}>
-          <td>{rows[i - 1]?.id === r.id ? <span className="sr-only">{r.name}</span> : <>{r.name}{r.on && <div className="text-muted sm">{r.on}</div>}</>}</td>
+          <td className="plan-name">{rows[i - 1]?.id === r.id ? <span className="sr-only">{r.name}</span> : <>{r.name}{r.on && <div className="text-muted sm">{r.on}</div>}</>}</td>
           <td>{r.what}</td><td className="plan-words">{r.was || "—"}</td><td className="plan-words">{r.now || "—"}</td>
         </tr>
       ))}</tbody>

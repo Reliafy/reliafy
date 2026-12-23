@@ -235,7 +235,7 @@ function TasksTab({ page, adding, onEdit }) {
           <tbody>
             {rows.map((t) => (
               <tr key={t.id}>
-                <td><Link className="lib-name" to={tasksAt(t.subject)}>{t.name}</Link>
+                <td className="plan-name"><Link className="lib-name" to={tasksAt(t.subject)}>{t.name}</Link>
                   <div className="text-muted sm">{[t.subject.id === page.subject.id ? null : t.subject.name, t.trade && `needs: ${t.trade}`].filter(Boolean).join(" · ")}</div></td>
                 <td className="plan-why"><Why task={t} /></td>
                 <td>{t.every}</td>
@@ -286,7 +286,7 @@ function PackagesTab({ page, adding, onEdit, workOrders }) {
           <tbody>
             {page.packages.map((p) => (
               <tr key={p.id}>
-                <td><Link className="lib-name" to={packagePath(p.id)}>{p.name}</Link>
+                <td className="plan-name"><Link className="lib-name" to={packagePath(p.id)}>{p.name}</Link>
                   {p.status !== "active" && <> <Chip>{p.status === "paused" ? "Paused" : p.status}</Chip></>}{p.shutdown && <> <Chip>Shutdown</Chip></>}
                   {(p.parent || p.trade) && <div className="text-muted sm">{[p.parent && `a layer on ${p.parent.name}`, p.trade && `needs: ${p.trade}`].filter(Boolean).join(" · ")}</div>}</td>
                 <td><SubjectCell subject={p.subject} link={false} /></td>
@@ -353,7 +353,7 @@ function GapTasks({ title, empty, rows, adding, onEdit }) {
           <thead><tr><th>Task</th><th>On</th><th>How often</th><th>Where it comes from</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{rows.map((t) => (
             <tr key={t.id}>
-              <td><Link className="lib-name" to={tasksAt(t.subject)}>{t.name}</Link></td><td><SubjectCell subject={t.subject} link={false} /></td><td>{t.every}</td>
+              <td className="plan-name"><Link className="lib-name" to={tasksAt(t.subject)}>{t.name}</Link></td><td><SubjectCell subject={t.subject} link={false} /></td><td>{t.every}</td>
               <td>{[TASK_SOURCES[t.source], t.reference].filter(Boolean).join(", ")}</td>
               <RowActions name={t.name} to={tasksAt(t.subject)} actions={rowMenu(t, adding, onEdit)} />
             </tr>
