@@ -313,6 +313,16 @@ closed POST /api/maintenance/packages/{package_id}/tasks
 closed DELETE /api/maintenance/packages/{package_id}/tasks/{task_id}
 closed POST /api/maintenance/packages/{package_id}/tasks/{task_id}/accept-limit
 closed POST /api/maintenance/packages/{package_id}/{change}
+closed GET /api/maintenance/visits/{target_id}
+closed GET /api/maintenance/visits/{target_id}/history
+closed POST /api/maintenance/visits/{target_id}/defer
+closed POST /api/maintenance/visits/{target_id}/skip
+closed POST /api/maintenance/visits/{target_id}/put-back
+closed PUT /api/maintenance/visits/{target_id}/settings
+closed POST /api/maintenance/first-dates/spread
+closed GET /api/maintenance/working-days
+closed PUT /api/maintenance/working-days
+closed GET /api/maintenance/{kind}/{target_id}/service-return
 closed POST /api/maintenance/photos
 closed GET /api/maintenance/photos/{photo_id}
 closed DELETE /api/maintenance/photos/{photo_id}
