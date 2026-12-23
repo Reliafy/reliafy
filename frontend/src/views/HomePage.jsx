@@ -84,13 +84,13 @@ function HomeWaiting() {
 function AttentionNote({ rows, all, onAll }) {
   const pages = attentionRest(rows);
   if (all) {
-    return <button type="button" className="link" onClick={() => onAll(false)}>Show fewer</button>;
+    return <button type="button" className="link quiet" onClick={() => onAll(false)}>Show fewer</button>;
   }
   return (
     <>
       {ATTENTION_ROWS} of {rows.length}
       {" · "}
-      <button type="button" className="link" onClick={() => onAll(true)}>Show all {rows.length}</button>
+      <button type="button" className="link quiet" onClick={() => onAll(true)}>Show all {rows.length}</button>
       {pages.length > 0 && " · the rest are also in "}
       {pages.map((p, i) => (
         <Fragment key={p.to}>
