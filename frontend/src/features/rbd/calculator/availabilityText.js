@@ -39,7 +39,6 @@ export function downText(hours, unit) {
 // criticality, exact at the long-run availabilities) — the one "weakest link"
 // view kept (#313).
 // ``groups``: the diagram's alike blocks (rbdAlike.js). A simulation ranks those by chance, so their mean is given.
-// Null where every block is in the one group: there is no weakest among them.
 export function weakestLink(result, groups = null) {
   let best = null;
   const shares = new Map(); // a block's units counted once
@@ -57,9 +56,6 @@ export function weakestLink(result, groups = null) {
   if (best) {
     const alike = [...shares.values()].filter((x) => Math.abs(x.share - best.share) <= 1e-6 * best.share);
     if (alike.length < 2) return best;
-    // Every block in one group: each one's share says nothing of which to look at (32 of them, 10% each).
-    // A shared page has no diagram to tell a pair of alike blocks from two that happen to share alike: those are named.
-    if (alike.length === shares.size && (alike.length > 3 || groups?.get(String(best.id))?.ids.length === shares.size)) return null;
     return { id: null, share: best.share, alike: alike.length,
              label: alike.length <= 3 ? alike.map((x) => x.label).join(", ") : `${formatCount(alike.length)} blocks alike` };
   }
@@ -73,7 +69,6 @@ export function weakestLink(result, groups = null) {
   }
   const group = best && groups?.get(String(best.id));
   if (!group) return best;
-  if (group.ids.length === (result.per_node || []).length) return null;
   const share = (result.per_node || []).filter((n) => group.ids.includes(String(n.id))).reduce((a, n) => a + (n.share || 0), 0) / group.ids.length;
   return { id: null, share, simulated: true, alike: group.ids.length, label: alikeWords(group).replace(/^a/, "A") };
 }

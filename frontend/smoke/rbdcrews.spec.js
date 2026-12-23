@@ -32,7 +32,7 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
       await expect(run).toBeVisible({ timeout: 30_000 });
       await run.click();
       await expect(answer).toContainText(over, { timeout: 90_000 });
-      await expect(answer).not.toContainText("Weakest link"); // all 32 are alike: none of them is
+      await expect(answer).toContainText(/Weakest link\s*Any one of the 32 .* downtime each/); // none of them named alone
     }
     await expect(answer).toContainText(/1\.\d+%.*days down in that time/);
     await expect(answer).not.toContainText("down per year");

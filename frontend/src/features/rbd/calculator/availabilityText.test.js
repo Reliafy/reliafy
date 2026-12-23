@@ -153,16 +153,16 @@ test("units drawn one by one, all alike, aren't told apart by name", () => {
   assert.equal(weakestLink({ importance: { ...units(32), ctrl: { label: "Controller", unavailability_criticality: 0.2 } } }).label, "Controller");
 });
 
-test("where every block is in the one group none of them is the weakest", () => {
+test("where every block is alike they are named together, with the share each has", () => {
   const importance = Object.fromEntries(Array.from({ length: 32 }, (_, i) => [`u${i + 1}`, { label: `Unit ${i + 1}`, unavailability_criticality: 0.1 }]));
   const group = { ids: Object.keys(importance), labels: Object.values(importance).map((i) => i.label) };
   const groups = new Map(group.ids.map((id) => [id, group]));
-  assert.equal(weakestLink({ importance }, groups), null); // 32 blocks, 10% each: 320% said nothing
-  assert.equal(weakestLink({ importance }), null); // on a shared page too, which has no diagram beside the result
+  assert.equal(weakestLink({ importance }, groups).label, "32 blocks alike");
+  assert.equal(weakestLink({ importance }).label, "32 blocks alike"); // a shared page has no diagram beside the result
   assert.equal(weakestLink({ importance: { ...importance, ctrl: { label: "Controller", unavailability_criticality: 0.02 } } }, groups).alike, 32);
   // Simulated shares differ by chance; the blocks don't.
   const per_node = group.ids.map((id, i) => ({ id, label: group.labels[i], share: 0.1 + i / 1000 }));
-  assert.equal(weakestLink({ importance: {}, per_node }, groups), null);
+  assert.equal(weakestLink({ importance: {}, per_node }, groups).label, "Any one of the 32 (Unit 1 to Unit 32)");
   assert.equal(weakestLink({ importance: {}, per_node: [...per_node, { id: "ctrl", share: 0.01 }] }, groups).alike, 32);
 });
 
