@@ -11,7 +11,7 @@ from typing import Optional
 import numpy as np
 
 from backend.fitting.common import _join_names
-from backend.fitting.censoring import CENSOR_CONVENTION, failure_count
+from backend.fitting.censoring import CENSOR_CONVENTION, failure_count, few_failures_ways
 from backend.optional import left_out
 
 
@@ -347,8 +347,9 @@ def no_maximum_reason(notice: dict) -> str:
 
 
 def _fit_failure_hint(exc: Exception, kwargs: dict, distribution_name: str,
-                      support=(0.0, np.inf), offset: bool = False) -> str:
-    """Turn a fitter blow-up into something a user can act on."""
+                      support=(0.0, np.inf), offset: bool = False, codes: bool = True) -> str:
+    """Turn a fitter blow-up into something a user can act on. ``codes``: the status is a column of
+    0s and 1s, so it may be the wrong way round (``censoring.uses_codes``)."""
     support_msg = outside_support_message(
         exc, kwargs.get("x"), kwargs.get("c"), distribution_name, support, offset,
         zero_inflated=bool(kwargs.get("zi")) if float(support[0]) == 0 else None)
@@ -359,9 +360,10 @@ def _fit_failure_hint(exc: Exception, kwargs: dict, distribution_name: str,
     raw = re.split(r"\n\s*x:\s*\n", str(exc))[0].strip() or type(exc).__name__
     if total and failures <= 1:
         return (
-            f"Only {failures} of the {total} rows is marked as a failure — too "
+            f"Only {failures} of the {total} rows is {'marked as ' if codes else ''}a failure: too "
             f"few for {distribution_name}, which needs at least two observed "
-            f"failures to estimate its parameters. " + CENSOR_CONVENTION
+            f"failures to estimate its parameters. " + (CENSOR_CONVENTION + " " if codes else "")
+            + few_failures_ways(kwargs, failures, total)
         )
     if isinstance(exc, IndexError):
         return (

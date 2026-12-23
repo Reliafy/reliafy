@@ -59,6 +59,7 @@ import { datasetReading, detailColumns, fitFromReading, knownUnit, otherLives, p
 
 import { formatDecimals } from "../format.js";
 import { InlineError } from "./ui/Callout.jsx";
+import FewFailures from "./FewFailures.jsx";
 import SameItemsNote from "./SameItemsNote.jsx";
 import Reason from "./ui/Reason.jsx";
 import Card from "./ui/Card.jsx";
@@ -1060,6 +1061,9 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
           {/* No failures at all: nothing to fit, so the zero-failure bound is offered instead. */}
           {summary && summary.failed === 0 && summary.running > 0 && summary.left === 0 && summary.interval === 0 && (
             <ZeroFailureBound file={file} datasetId={datasetId} mapping={fitMapping} unit={unit} />
+          )}
+          {!bayes && !hasCovariates && !byMode && (
+            <FewFailures split={summary} onPrior={priorBlock ? null : () => setMethod("bayes")} onPerDemand={onPerDemand || null} />
           )}
           <div className="fit-method cluster gap-3" role="group" aria-label="Method">
             <span className="fit-method-l">Method</span>

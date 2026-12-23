@@ -167,6 +167,27 @@ test("fit a new model with a prior and save it with its prior", async ({ page, p
   }
 });
 
+// One failure among many: the Model step offers what the same rows can still answer, and the chance
+// per check opens with their counts already in it.
+test("one failure in the data: the Model step offers a prior and the chance per check", async ({ page, problems }) => {
+  const rows = Array.from({ length: 12 }, (_, i) => `${500 + 10 * i},${i ? 1 : 0}`).join("\n");
+  const made = await (await page.request.post("/api/datasets/paste", { data: { name: "Smoke one failure", content: `hours,status\n${rows}`,
+    reading: { x: "hours", c: "status", unit: "hours" } } })).json();
+  try {
+    await open(page, `/models/new?dataset=${made.id}`);
+    const offers = page.getByRole("group", { name: "One failure or none" });
+    await expect(offers).toContainText("One failure in 12 rows");
+    await expect(offers.getByRole("button", { name: "Fit with a prior" })).toBeVisible();
+    await offers.getByRole("button", { name: "Chance per check (1 in 12)" }).click();
+    await expect(page.getByRole("heading", { name: "Per check or demand" })).toBeVisible();
+    await expect(page.getByLabel("Checks or demands")).toHaveValue("12");
+    await expect(page.getByLabel("Failures or findings")).toHaveValue("1");
+    await expectHealthy(page, problems, { label: "chance per check from one failure" });
+  } finally {
+    await page.request.delete(`/api/datasets/${made.id}`);
+  }
+});
+
 // Every new-model flow picks its data from the one shared list (DatasetPicker): the datasets
 // that kind of model takes first, the rest greyed with what to fit them with instead.
 test("repairable, accelerated, degradation and condition-and-life flows share the saved-data list", async ({ page, problems }) => {

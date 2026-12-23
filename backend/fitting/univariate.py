@@ -17,7 +17,7 @@ from backend.warn_capture import collect_warnings
 from backend.fitting.common import FitError
 from backend.fitting.distributions import DISCRETE, DISTRIBUTIONS, NONPARAMETRIC
 from backend.fitting.store import _store_model, surpyval_unit
-from backend.fitting.censoring import check_fittable
+from backend.fitting.censoring import check_fittable, uses_codes
 from backend.fitting.messages import (
     NO_FINITE_MAXIMUM, _fit_failure_hint, _short_reason, below_zero_warning, data_warnings, no_maximum_notice,
     nonparametric_range_message, reissue_deprecations, without_intervals,
@@ -45,7 +45,7 @@ def _fit_distribution(
 
     try:
         kwargs = build_fit_inputs(df, mapping)
-        check_fittable(kwargs, entry["name"])
+        check_fittable(kwargs, entry["name"], uses_codes(df, mapping))
         for key in ("offset", "zi", "lfp", "fixed", "how", "heuristic", "rr"):
             if options.get(key):
                 kwargs[key] = options[key]
@@ -91,7 +91,7 @@ def _fit_distribution(
     except Exception as exc:
         raise FitError(_fit_failure_hint(
             exc, kwargs, entry["name"], getattr(dist, "support", (0.0, np.inf)),
-            bool(options.get("offset")))) from exc
+            bool(options.get("offset")), uses_codes(df, mapping))) from exc
 
     param_names = (
         getattr(model, "parameter_names", None)
