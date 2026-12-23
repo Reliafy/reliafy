@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState } from "react";
 import { urlAsk } from "../urlAsks.js";
 import { Link, useLocation } from "react-router-dom";
 import { useConfirm } from "./ConfirmProvider.jsx";
-import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { saveErrorText } from "../confirm.js";
 import { DEFAULT_OUTCOMES, INTERVAL_UNITS, TASK_ORDER, allowedChoices, modeAnswers, startUnit, worthLine } from "../decisionCheck.js";
 import {
@@ -15,7 +14,7 @@ import { appendNotes, calculatorFor } from "../rcmIntervals.js";
 import IntervalCalculator from "./IntervalCalculator.jsx";
 import { asksInterval, triggerBody, triggerState, triggerWhy } from "../taskTrigger.js";
 import TriggerFields from "./TriggerFields.jsx";
-import { dueText, madeTask, startBody, startWhy, takesStart } from "../taskStart.js";
+import { madeTask, startBody, startWhy, takesStart } from "../taskStart.js";
 import { modeTaskRows, secondTaskHint, taskKey } from "../explorerRcm.js";
 import { explorerPath } from "../assetTree.js";
 import { explorerHere } from "../products.js";
@@ -31,6 +30,7 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import { PlusIcon } from "./icons.jsx";
 import { RowMore } from "./LibRows.jsx";
+import RcmTaskDue from "./RcmTaskDue.jsx";
 import TaskTwins from "./TaskTwins.jsx";
 import { tabPlace } from "../explorerTabs.js";
 import { modeRestorationBody, modeRestorationForm, modeRestorationProblem, restorationWords } from "../taskRestoration.js";
@@ -1057,7 +1057,7 @@ export function RcmTaskSections({ r, mode, ops, readOnly = false, onSaid, basis 
             ) : <span className="rim-tevery">{every(t) || "No interval yet"}</span>}
           </div>
           {!eventOnly && takesStart(t) && (
-            <DueLine key={`${t.id}:${t.first_due || ""}:${t.next_due || ""}`} task={t} can={can} busy={busy}
+            <RcmTaskDue key={`${t.id}:${t.interval}:${t.unit}:${t.first_due || ""}:${t.next_due || ""}`} task={t} can={can} busy={busy}
                      onSave={(value) => save(startBody(value), value ? "Saved when it's first due." : "Back to one interval from when it was last done.", "interval")} />
           )}
           {/* What raises it besides its interval (a reading past a limit, an event someone logs) is
@@ -1327,52 +1327,6 @@ function ModeRestoration({ task, modeId, can, busy, onSave }) {
       {changed && <button type="submit" className="sm" disabled={busy}>{busy ? "Saving…" : "Save"}</button>}
       {tried && problem && <InlineError className="rim-why">{problem}</InlineError>}
       <p className="rw-fhelp text-muted xs">For this failure mode only. The task serves others too? Each can say its own; an RBD takes the least restoring.</p>
-    </form>
-  );
-}
-
-// "First due 1 Oct 2027 · Change…" (a date set for it) or "Next due 9 Nov 2027 · Change…": when
-// a calendar task falls due. Change… puts a date box in place (Save, Cancel; a date set can go
-// back to one interval from when it was last done). A summer task made in November can first
-// fall due in October, then every interval after.
-function DueLine({ task, can, busy, onSave }) {
-  const [open, setOpen] = useState(false);
-  const [value, setValue] = useState(task.first_due || task.next_due || "");
-  const [tried, setTried] = useState(false);
-  const why = startWhy(value);
-  // Work management off (workManagement.js): the plan's planned date, not a due date.
-  const plan = !useWorkManagementOn();
-  const text = dueText(task, { plan });
-  if (!open) {
-    if (!text && !can) return null;
-    return (
-      <p className="text-muted sm rim-tdue wrap-anywhere">
-        {text ? text.charAt(0).toUpperCase() + text.slice(1) : plan ? "No planned date yet" : "No due date yet"}
-        {can && <> · <button type="button" className="link" disabled={busy} onClick={() => setOpen(true)}>Change…</button></>}
-      </p>
-    );
-  }
-  const submit = (e) => {
-    e?.preventDefault();
-    setTried(true);
-    if (why || !value || busy) return;
-    onSave(value).then((ok) => { if (ok) setOpen(false); });
-  };
-  return (
-    <form className="rim-tdue rim-tdueform" aria-label="When it's first due" onSubmit={submit}
-          onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setOpen(false); } }}>
-      <label className="rim-trole" htmlFor={`due-${task.id}`}>First due</label>
-      <TextInput id={`due-${task.id}`} type="date" value={value} readOnly={busy} autoFocus
-                 aria-invalid={tried && why ? "true" : undefined} onChange={(e) => setValue(e.target.value)} />
-      <button type="submit" className="sm" disabled={busy || !value}>{busy ? "Saving…" : "Save"}</button>
-      <button type="button" className="secondary sm" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
-      {task.first_due && (
-        <button type="button" className="link" disabled={busy}
-                onClick={() => onSave("").then((ok) => { if (ok) setOpen(false); })}>
-          Count from last done instead
-        </button>
-      )}
-      {tried && why && <InlineError as="span" className="rim-why">{why}</InlineError>}
     </form>
   );
 }

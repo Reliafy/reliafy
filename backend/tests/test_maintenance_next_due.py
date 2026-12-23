@@ -37,6 +37,11 @@ def test_a_calendar_task_with_no_record_is_blank_not_a_year_from_today(monkeypat
     row = _row(m, pool, t["id"])
     assert row["next"]["on"] is None and row["next"]["why"] == "No record of when this was last done"
     assert row["next"]["overdue"] is False
+    assert row["next"]["counted"] == "2027-12-01"  # the date Orders lists it on, said beside the blank
+    # Once it has a record, it's known, and nothing is counted from the day it was added.
+    m.set_last_done(t["id"], "2026-11-01")
+    known = _row(m, pool, t["id"])["next"]
+    assert known["on"] == "2027-11-01" and "counted" not in known
 
 
 def test_last_done_start_or_a_pattern_give_a_date(monkeypatch):

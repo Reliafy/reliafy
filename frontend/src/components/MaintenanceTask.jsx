@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { CardHeader } from "./ui/Card.jsx";
 import { Link, useLocation } from "react-router-dom";
 import { noDutyBasis, dutyHref } from "../explorerOperations.js";
-import { dueCell, nextOf, readingWords } from "../explorerTasks.js";
+import { dayWords, dueCell, nextOf, readingWords } from "../explorerTasks.js";
 import {
   createSubjectTask, getFailureModeCosts, getFailureModeIntervalInputs, getStrategyAnalysis, getMaintenancePosition, getSupportFit, getTaskIntervalBasis, getTaskLsa, linkTaskFailureMode, listTradeRates,
   retireMaintenanceTask, setModeResponse, setTaskLastDone, setTradeRate, unlinkTaskFailureMode, updateFailureMode, updateMaintenanceTask,
@@ -141,7 +141,7 @@ function DueBasis({ task, positionId = null, root = null }) {
     <p className="field-help mt-due-line" role="note">
       <strong>Next due:</strong>{" "}
       {n.on ? <span className={n.overdue ? "pk-overdue" : undefined}>{c.words}{n.overdue ? " · overdue" : ""}</span>
-        : n.at_reading != null ? c.words : "not known"}
+        : n.at_reading != null ? c.words : n.counted ? `${dayWords(n.counted)}, counted from the day it was added` : "not known"}
       {n.on && n.at_reading != null ? ` (${readingWords(n)})` : ""}
       {n.on && n.at_reading == null && byUse ? `, or sooner if ${["hours", "h"].includes(byUse.counter?.unit || task.unit) ? "the hours get" : "the meter gets"} there first` : ""}
       {!n.on && n.why ? ` (${n.why.charAt(0).toLowerCase()}${n.why.slice(1)})` : ""}.

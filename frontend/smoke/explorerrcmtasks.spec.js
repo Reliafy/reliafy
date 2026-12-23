@@ -483,6 +483,33 @@ test("Interval based on, in an on-condition task's details: the calculation in p
   await expectHealthy(page, problems, { label: "rcm interval calculator" });
 });
 
+test("a task's due date in the RCM is the one Maintenance has: counted from the item fitted, or from the day it was added", async ({ page, request, problems }) => {
+  const off = (await (await request.get("/api/config")).json()).work_management === false;
+  const tag = `r${Date.now()}`;
+  const pump = await postOk(request, `${M}/positions`, { name: `Due pump ${tag}` });
+  const due = async (text, outcome, task) => {
+    const fm = await postOk(request, `${M}/positions/${pump.id}/failure-modes`, { text: `${text} ${tag}` });
+    const res = await request.put(`${M}/failure-modes/${fm.id}/decision`, {
+      data: { hidden: false, consequence: "operational", decision: { outcome, task: `${task} ${tag}`, interval: 30, interval_unit: "days" } } });
+    expect(res.ok()).toBeTruthy();
+  };
+  const ago = new Date(Date.now() - 100 * 864e5).toISOString().slice(0, 10);
+  await postOk(request, `${M}/positions/${pump.id}/fit`, { new_item: { name: `Seal ${tag}` }, on: ago });
+  await due("Seal worn", "fixed_interval", "Replace the seal");
+  await due("Bearing worn", "on_condition", "Listen to the bearing");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${pump.id}&tab=rcm`);
+  const at = section(page, "Interval").locator(".rim-tdue");
+  for (const [mode, task, says] of [
+    ["Seal worn", "Replace the seal", off ? /30 days after the item there was fitted/ : /\(overdue\), 30 days after the item there was fitted/],
+    ["Bearing worn", "Listen to the bearing", /counted from the day it was added/]]) {
+    await trow(page, `^Failure mode: ${mode} ${tag}`).locator(".tp-nm").dblclick();
+    await goTask(tasksOf(page), `${task} ${tag}`).click();
+    await expect(at).toContainText(says);
+  }
+  await expectHealthy(page, problems, { label: "RCM due dates" });
+});
+
 test("a task's first due date: set on Add a task (behind a link), shown and changed in its Interval row, cleared", async ({ page, request, problems }) => {
   // Work management off (SMOKE_WORK_MANAGEMENT=off): a hypothetical plan says "planned", not "due".
   const off = (await (await request.get("/api/config")).json()).work_management === false;
