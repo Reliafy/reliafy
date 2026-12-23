@@ -11,6 +11,7 @@ import {
 } from "../api.js";
 import { Field, PositionPicker, flatten } from "./MaintenanceParts.jsx";
 import FormModal from "./ui/FormModal.jsx";
+import { partsShown } from "../redirects.js";
 import { useSpreadsheet } from "./ExcelSheetPicker.jsx";
 import {
   bomFormatText, bomImportSummary, bomIsIndented, levelsIn, positionsPlanSummary, qtyNumber, qtyText,
@@ -225,7 +226,7 @@ export function LevelModal({ part, onClose, onDone }) {
         </Select>
       </Field>
       <p className="text-muted">Where it sits in a structure: a system, an assembly, a line-replaceable unit… The list is the
-        workspace's own: change it from the Parts page.</p>
+        workspace's own{partsShown() ? ": change it from the Parts page" : ""}.</p>
     </FormModal>
   );
 }

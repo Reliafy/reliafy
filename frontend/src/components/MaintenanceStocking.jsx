@@ -4,22 +4,18 @@
 // part's own settings (lead time, service level, repairable with a turnaround).
 import { CardHeader } from "./ui/Card.jsx";
 import { useState } from "react";
-import { updateMaintenancePart } from "../api.js";
 import { Field } from "./MaintenanceParts.jsx";
-import FormModal from "./ui/FormModal.jsx";
+import { PartStockingModal } from "./PartForms.jsx";
 import SparesWhatIf from "./SparesWhatIf.jsx";
 import { formatNumber } from "../format.js";
 import { money, periodLabels } from "../maintenanceForecast.js";
 import { SERVICE_LEVELS, levelText, overText, riskText, saveText, stockingCsv, windowText } from "../sparesPlan.js";
 import { orderLines, splitText } from "../sparesYear.js";
-import { Checkbox, Select } from "./ui/Controls.jsx";
+import { Select } from "./ui/Controls.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
-import { workspaceCurrency } from "../money.js";
 import Fold from "./ui/Fold.jsx";
 import Callout from "./ui/Callout.jsx";
 import ResultSummary from "./ui/ResultSummary.jsx";
-
-const blank = (v) => v === null || v === undefined || v === "";
 
 // The chosen part's figures as labelled tiles (the table row's numbers, for the part the
 // what-if and the plan by period are about): never the server's sentence.
@@ -35,53 +31,7 @@ function stockTiles(s) {
                                   hint: `over ${windowText(st)}` },
   ].filter(Boolean);
 }
-const num = (v) => (blank(v) ? null : Number(v));
 const fileName = (name) => `${String(name).replace(/[^\w\- ]+/g, "").trim() || "spares"} — stocking plan.csv`;
-
-// One part's stock-level settings, kept on the part.
-function PartStockingModal({ spare, onClose, onDone }) {
-  const own = spare.stocking?.part_settings || {};
-  const [f, setF] = useState({
-    lead_time_days: own.lead_time_days ?? "", service_level: own.service_level ?? "",
-    repairable: !!own.repairable, turnaround_days: own.turnaround_days ?? "", unit_cost: spare.part.unit_cost ?? "",
-  });
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  return (
-    <FormModal title={`Stock levels: ${spare.part.part_number}`} submitLabel="Save" onClose={onClose}
-               onSubmit={async () => onDone(await updateMaintenancePart(spare.part.id, {
-                 lead_time_days: num(f.lead_time_days), service_level: num(f.service_level),
-                 repairable: f.repairable, turnaround_days: f.repairable ? num(f.turnaround_days) : null,
-                 unit_cost: num(f.unit_cost),
-               }))}>
-      <Field label="Lead time to replenish">
-        <QuantityInput label="Lead time to replenish" autoFocus min="0" value={f.lead_time_days} placeholder="30 assumed" chars={8}
-                       suffix="days" onChange={(v) => setF({ ...f, lead_time_days: v })} />
-      </Field>
-      <Field label="Service level (chance of no stock-out)">
-        <Select value={f.service_level} onChange={set("service_level")}>
-          <option value="">Default (95%)</option>
-          {SERVICE_LEVELS.map((l) => <option key={l} value={l}>{levelText(l)}</option>)}
-        </Select>
-      </Field>
-      <Checkbox checked={f.repairable} onChange={(e) => setF({ ...f, repairable: e.target.checked })}
-                label="Repairable: failed ones are repaired and come back" />
-      {f.repairable && (
-        <Field label="Repair turnaround">
-          <QuantityInput label="Repair turnaround" min="0" value={f.turnaround_days} suffix="days"
-                         onChange={(v) => setF({ ...f, turnaround_days: v })} />
-        </Field>
-      )}
-      <Field label="Cost each" optional>
-        <QuantityInput label="Cost each" min="0" value={f.unit_cost} suffix={workspaceCurrency()} chars={8}
-                       onChange={(v) => setF({ ...f, unit_cost: v })} />
-      </Field>
-      <p className="text-muted">
-        Hold covers the lead time (plus the review period). A repairable part’s pool covers its repair turnaround
-        instead: one site, every unit sent comes back.
-      </p>
-    </FormModal>
-  );
-}
 
 // The class forecast's stock levels: a table of the parts, a what-if, the plan
 // by period for one part, and the CSV of the whole plan.
@@ -177,7 +127,7 @@ export function ClassStocking({ data, name, serviceLevel, reviewDays, onOptions,
           fileName(data.position_class || name))}>Export stocking plan (CSV)</button>
       </div>
       {meta.note && <p className="text-muted">{meta.note}</p>}
-      {editing && <PartStockingModal spare={editing} onClose={() => setEditing(null)}
+      {editing && <PartStockingModal part={{ ...editing.part, ...(editing.stocking?.part_settings || {}) }} onClose={() => setEditing(null)}
                                      onDone={() => { setEditing(null); onChanged(); }} />}
     </div>
   );

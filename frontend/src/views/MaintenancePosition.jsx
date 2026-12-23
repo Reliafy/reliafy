@@ -561,7 +561,10 @@ function FixModal({ row, onClose, onDone }) {
 // The position's parts list (its bill of materials): the part that replaces
 // what's fitted, and the components and consumables its maintenance uses, each
 // with the stock on hand, what to use if it's been superseded, and alternatives.
+// A part's own page holds its stock (Stock…) and lead time.
+const partPath = (id) => `/asset-register/parts/${id}`;
 function PartsListCard({ p, onChanged }) {
+  const navigate = useNavigate();
   const [modal, setModal] = useState(null); // {} to add, or the entry to change
   const [error, setError] = useState(null);
   const list = p.parts_list || [];
@@ -584,7 +587,7 @@ function PartsListCard({ p, onChanged }) {
           <tbody>
             {list.map((e) => (
               <tr key={e.id} {...rowOpenProps(() => setModal(e))}>
-                <td>{e.part.part_number}: {e.part.name}
+                <td><Link to={partPath(e.part.id)}>{e.part.part_number}</Link>: {e.part.name}
                   {e.use_instead && <div className="text-muted sm"><strong>Superseded: use {e.use_instead.part_number}</strong>
                     {` · ${stockText(e.use_instead)}`}</div>}
                   {e.alternatives.length > 0 && (
@@ -598,7 +601,8 @@ function PartsListCard({ p, onChanged }) {
                     {e.critical_text || `Critical spare · keep ${e.min_on_hand} · usable ${e.usable_on_hand}`}</div>}</td>
                 <td className="text-muted sm" style={{ whiteSpace: "pre-wrap" }}>{e.notes || "—"}</td>
                 <RowActions name={`${e.part.part_number}: ${e.part.name}`} deleteLabel="Remove from parts list…" onDelete={() => remove(e)}
-                            actions={[{ id: "edit", label: "Edit…", onSelect: () => setModal(e) }]} />
+                            actions={[{ id: "edit", label: "Edit…", onSelect: () => setModal(e) },
+                              { id: "part", label: "Stock and lead time", onSelect: () => navigate(partPath(e.part.id)) }]} />
               </tr>
             ))}
           </tbody>
