@@ -161,9 +161,11 @@ export default function OverhaulReplace({ modelId = null, lockModel = false, pre
             </Field>
           </div>
         )}
-        <SegmentedControl size="sm" label="Between replacements" value={none ? "repair" : "overhaul"}
-          onChange={(v) => setF((x) => ({ ...x, replace_only: v === "repair" }))}
-          options={[{ value: "overhaul", label: "Repaired and overhauled" }, { value: "repair", label: "Repaired only" }]} />
+        <Field label="Between replacements" as="fieldset">
+          <SegmentedControl size="sm" label="Between replacements" value={none ? "repair" : "overhaul"}
+            onChange={(v) => setF((x) => ({ ...x, replace_only: v === "repair" }))}
+            options={[{ value: "overhaul", label: "Repaired and overhauled" }, { value: "repair", label: "Repaired only" }]} />
+        </Field>
         <div className="strategy-costs items-start">
           {money("cost_repair", "Repair cost, per failure")}
           {!none && money("cost_overhaul", "Overhaul cost")}

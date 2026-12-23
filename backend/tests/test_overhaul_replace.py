@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from backend.fitting import FitError
-from backend.services.overhaul_replace import optimal_overhaul_replace
+from backend.services.overhaul_replace import headline, optimal_overhaul_replace
 from backend.tests.test_mcp import _ok
 from backend.tests.test_mcp_plans import FREE, PRO, _call, env  # noqa: F401
 
@@ -282,3 +282,11 @@ def test_a_constant_rate_unit_runs_to_failure_at_the_repair_rate():
     assert rtf["id"] == "run_to_failure" and "never replace" in rtf["label"]
     assert rtf["cost_rate"] == pytest.approx(1200 / 25000, rel=1e-9)
     assert "failure_count" not in rtf
+
+
+def test_the_saved_list_gives_the_interval_as_the_page_rounds_it():
+    # Crow-AMSAA 4,000 / 1.9, a repair at 5,000 and a replacement at 60,000: X* = 4,000 (12 / 0.9)^(1 / 1.9).
+    r = optimal_overhaul_replace({"model_id": "crow_amsaa", "params": [4000.0, 1.9]}, cost_repair=5000,
+                                 cost_replace=60000, unit="Hours")
+    assert r["best"]["interval"] == pytest.approx(4000 * (12 / 0.9) ** (1 / 1.9), rel=1e-4)
+    assert headline(r) == "Optimal replacement interval: 15,600 hours"

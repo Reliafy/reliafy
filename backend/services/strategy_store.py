@@ -228,13 +228,6 @@ def delete_analysis(db, analysis_id: str, owner_id: str) -> None:
         raise AnalysisNotFound(analysis_id)
 
 
-def _about(value) -> str:
-    """An interval for a list row, rounded as the result page shows it (3
-    significant figures) before it is written: "2,000 hours", not the
-    "1,999" that 1,999.4 gave beside the page's "2,000"."""
-    return strategy_service.fmt_num(float(f"{float(value):.3g}"))
-
-
 def headline(doc: StrategyAnalysis) -> str:
     """One line for list rows: the key figure as a label and its value ("Optimal replacement
     age: 580 hours"), or a factual state ("Minimum cost rate: Run to failure"). Never advice."""
@@ -243,14 +236,14 @@ def headline(doc: StrategyAnalysis) -> str:
         if r.get("beneficial"):
             unit = f" {unit_in_text(r['unit'])}" if r.get("unit") else ""
             t = r.get("optimal_time")
-            return f"Optimal replacement age: {_about(t)}{unit}" if t is not None else "Optimal replacement age"
+            return f"Optimal replacement age: {strategy_service.fmt_about(t)}{unit}" if t is not None else "Optimal replacement age"
         return "Minimum cost rate: Run to failure"
     if doc.kind == "compare_two":
         return strategy_service.compare_headline(r) or "Comparison"
     if doc.kind == "failure_finding":
         unit = f" {unit_in_text(r['unit'])}" if r.get("unit") else ""
         i = r.get("interval")
-        return f"Check interval: {_about(i)}{unit}" if i is not None else "Failure finding"
+        return f"Check interval: {strategy_service.fmt_about(i)}{unit}" if i is not None else "Failure finding"
     if doc.kind == "demonstration_test":
         return demonstration_headline(r)
     if doc.kind == "sequential_test":
@@ -267,8 +260,8 @@ def headline(doc: StrategyAnalysis) -> str:
     if doc.kind == "release_time":
         unit = f" {unit_in_text(r['unit'])}" if r.get("unit") else ""
         if r.get("reached"):
-            return f"Least-cost release time: before the {_about(r['data_end'])}{unit} tested"
-        return f"Release time: {_about(r['time'])}{unit}" if r.get("time") is not None else "Release time"
+            return f"Least-cost release time: before the {strategy_service.fmt_about(r['data_end'])}{unit} tested"
+        return f"Release time: {strategy_service.fmt_about(r['time'])}{unit}" if r.get("time") is not None else "Release time"
     if doc.kind in ("on_condition_interval", "failure_finding_interval"):
         rec = r.get("recommended")
         what = "Check interval" if doc.kind == "on_condition_interval" else "Test interval"

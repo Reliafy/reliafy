@@ -29,7 +29,7 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
           stats={[
             { label: "Minimum cost rate", value: "Run to failure" },
             (result?.comparisons || [])[0]?.cost_rate != null
-              && { label: "Run-to-failure cost rate", value: rate(result.comparisons[0].cost_rate) },
+              && { label: "Run-to-failure cost rate", value: rate(result.comparisons[0].cost_rate), hint: "Long-run average, not discounted" },
           ]}
         />
         {actions && <div className="rs-actions">{actions}</div>}
@@ -67,7 +67,7 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
           !only && { label: "Overhaul every", value: best.overhauls ? formatWithUnit(best.interval, ut) : "None" },
           only ? { label: "Replace every", value: formatWithUnit(best.interval, ut) } : { label: "Replace after", value: best.overhauls ? `${best.overhauls} overhaul${best.overhauls === 1 ? "" : "s"}` : formatWithUnit(best.interval, ut),
             hint: `every ${formatWithUnit(best.replace_every, ut)}` },
-          { label: "Cost rate", value: rate(best.cost_rate) },
+          { label: "Cost rate", value: rate(best.cost_rate), hint: "Long-run average, not discounted" },
           { label: "Repairs per replacement cycle", value: `≈ ${formatNumber(best.repairs_per_cycle)}` },
         ]}
       >

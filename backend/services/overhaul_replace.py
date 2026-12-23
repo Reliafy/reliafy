@@ -361,6 +361,12 @@ def _run_to_failure(model, cr: float, cp: float) -> dict[str, Any]:
     return out
 
 
+def _about(v: float) -> str:
+    from backend.services.strategy import fmt_about
+
+    return fmt_about(v)
+
+
 def _fmt(v: float) -> str:
     from backend.services.strategy import fmt_num
 
@@ -413,7 +419,7 @@ def headline(results: dict) -> str:
         return "Minimum cost rate: Repair on failure"
     u = f" {unit_in_text(results.get('unit'))}" if results.get("unit") else ""
     if best["overhauls"] == 0:
-        return f"Optimal replacement interval: {_fmt(best['interval'])}{u}"
+        return f"Optimal replacement interval: {_about(best['interval'])}{u}"
     n = best["overhauls"]
-    return (f"Optimal overhaul interval: {_fmt(best['interval'])}{u} · "
+    return (f"Optimal overhaul interval: {_about(best['interval'])}{u} · "
             f"Overhauls before replacement: {n}")
