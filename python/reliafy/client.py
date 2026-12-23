@@ -37,12 +37,14 @@ _FINISHED = ("done", "failed", "error", "cancelled", "canceled", "expired")
 
 class ReliafyError(RuntimeError):
     """A refused or failed call. ``status`` is the HTTP status (None when the
-    server couldn't be reached); ``detail`` is the server's message."""
+    server couldn't be reached); ``detail`` is the server's message, and
+    ``body`` its whole answer (``push_history``'s ``problems``, row by row)."""
 
-    def __init__(self, message: str, status: int | None = None, detail: Any = None):
+    def __init__(self, message: str, status: int | None = None, detail: Any = None, body: dict | None = None):
         super().__init__(message)
         self.status = status
         self.detail = detail if detail is not None else message
+        self.body = body or {}
 
 
 class ServerTooOld(ReliafyError):
@@ -123,13 +125,14 @@ class Client:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                 raw = resp.read()
         except urllib.error.HTTPError as exc:
-            body = exc.read()
+            answer: dict = {}
             try:
-                detail = json.loads(body).get("detail", exc.reason)
+                answer = json.loads(exc.read())
+                detail = answer.get("detail", exc.reason)
             except Exception:  # noqa: BLE001
-                detail = exc.reason
+                answer, detail = {}, exc.reason
             where = self._auth_context() if exc.code == 401 and auth else ""
-            raise ReliafyError(f"Reliafy returned {exc.code}: {detail}{where}", exc.code, detail) from None
+            raise ReliafyError(f"Reliafy returned {exc.code}: {detail}{where}", exc.code, detail, answer) from None
         except urllib.error.URLError as exc:
             raise ReliafyError(f"Couldn't reach Reliafy at {target}: {exc.reason}") from None
         if not raw:
@@ -532,6 +535,23 @@ class Client:
         """Readings for Reliafy Maintenance's measurement points: rows of
         ``{tag, value, time?}``, CSV text or a CSV file."""
         return self._ingest("/api/ingest/maintenance/readings", rows, csv, file, "readings")
+
+    def push_history(self, rows: Iterable[dict] | None = None, *, csv: str | None = None, file: str | None = None,
+                     profile: str | dict | None = None, dry_run: bool = False) -> dict:
+        """History for Reliafy Maintenance from another system: rows of ``{position, external_id,
+        item?, serial?, fitted, removed?, failed?, failure_mode?}``, CSV text or a CSV file. Each
+        needs its ``external_id`` (the item's own id there): a row sent again adds nothing, so a
+        batch can be sent twice. ``profile``: a mapping saved in the app, by name, for a file with
+        its own headings and codes. All of it goes in or none: a refusal's ``body["problems"]``
+        lists what's wrong by row. ``dry_run`` only says what would be made."""
+        path = "/api/ingest/maintenance/history"
+        if file is None and csv is None:
+            return self.request("POST", path, {"rows": list(rows or []), "dry_run": dry_run,
+                                               **({"profile": profile} if profile else {})})
+        asked = {"dry_run": "true"} if dry_run else {}
+        if profile:
+            asked["profile"] = profile if isinstance(profile, str) else json.dumps(profile)
+        return self._ingest(path + (f"?{urllib.parse.urlencode(asked)}" if asked else ""), None, csv, file)
 
     def push_snapshot(self, snapshot: dict | None = None, *, file: str | None = None,
                       snapshots: Iterable[dict] | None = None) -> dict:

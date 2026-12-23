@@ -16,6 +16,7 @@
     reliafy document get DOCUMENT_ID -o manual.pdf
     reliafy ingest usage fleet.csv --fleet FLEET_ID
     reliafy ingest readings readings.csv
+    reliafy ingest history history.csv --profile "Plant system" --dry-run    # items fitted, removed, failed
     reliafy ingest snapshot burst.json
     reliafy mission create --position POSITION_ID --name "10 flight-hour sortie" --length 10 \
         --hours-called "flight hours" --phase Take-off:0.2 --phase Transit:2 ...   # made once, re-runs change it
@@ -644,6 +645,19 @@ def cmd_capture(client: Client, ns) -> int:
     return 0
 
 
+def _push_history(client: Client, ns) -> dict:
+    """A CSV file, or a JSON one: a list of rows, or {"rows": [...], "profile"?: ...}."""
+    if not ns.file.lower().endswith(".json"):
+        return client.push_history(file=ns.file, profile=ns.profile, dry_run=ns.dry_run)
+    with open(ns.file, encoding="utf-8") as fh:
+        body = json.load(fh)
+    rows = body.get("rows") if isinstance(body, dict) else body
+    if not isinstance(rows, list):
+        raise ReliafyError(f"{ns.file} should hold a list of rows, or " + '{"rows": [...]}.')
+    saved = body.get("profile") if isinstance(body, dict) else None
+    return client.push_history(rows, profile=ns.profile or saved, dry_run=ns.dry_run)
+
+
 def cmd_ingest(client: Client, ns) -> int:
     if ns.what == "usage":
         if not ns.fleet:
@@ -651,6 +665,8 @@ def cmd_ingest(client: Client, ns) -> int:
         result = client.push_usage(ns.fleet, file=ns.file)
     elif ns.what == "readings":
         result = client.push_readings(file=ns.file)
+    elif ns.what == "history":
+        result = _push_history(client, ns)
     elif ns.what == "snapshot":
         result = client.push_snapshot(file=ns.file)
     elif ns.what == "measurements":
@@ -882,12 +898,16 @@ def builtin_parser() -> argparse.ArgumentParser:
     sp.add_argument("--mine", action="store_true", help="list: only reports you made.")
     sp.add_argument("--limit", type=int)
     sp.add_argument("-o", "--output", help="download: where to save it.")
-    sp = add("ingest", cmd_ingest, "Push usage, readings, measurements or life data from a CSV file, or a signal snapshot from a JSON file.")
-    sp.add_argument("what", choices=["usage", "readings", "snapshot", "measurements", "lives"])
+    sp = add("ingest", cmd_ingest, "Push usage, readings, maintenance history, measurements or life data from a CSV file, "
+                                   "or a signal snapshot from a JSON file.")
+    sp.add_argument("what", choices=["usage", "readings", "history", "snapshot", "measurements", "lives"])
     sp.add_argument("file")
     sp.add_argument("--fleet")
     sp.add_argument("--dataset")
     sp.add_argument("--no-refit", action="store_true")
+    sp.add_argument("--profile", help="history: the name of a mapping saved in the app, which says how to read the file.")
+    sp.add_argument("--dry-run", action="store_true", dest="dry_run", help="history: check every row and say what would "
+                                                                           "be made, without writing it.")
     sp = add("mission", cmd_mission, "Missions on a maintenance position: make or change one (a re-run with the "
                                      "same --ref or name changes it), list them, or read its answers.")
     sp.add_argument("verb", choices=["create", "list", "get"])

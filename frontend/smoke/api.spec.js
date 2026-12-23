@@ -127,6 +127,7 @@ const SIGNED_IN = [
   ["GET", "/api/maintenance/work-orders"],
   ["POST", "/api/maintenance/import/columns"], // a sheet from another system: its headings and codes, and what they suggest
   ["GET", "/api/maintenance/import/profiles"], // how to read one, kept by name
+  ["POST", "/api/ingest/maintenance/history"], // the same history, sent by a script
   ["GET", "/api/maintenance/due"], // Maintenance › Orders › Due soon, by window
   ["GET", "/api/maintenance/packages"], // work packages: tasks done on one visit
   ["GET", "/api/maintenance/packages/propose"],

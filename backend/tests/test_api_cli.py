@@ -243,6 +243,36 @@ def test_cli_fit_upload_import_push_ingest(server, capsys):
     assert code == 0 and json.loads(out)["duplicates"] == 1
 
 
+def test_cli_and_client_push_history(server, capsys):
+    tmp = server["tmp"]
+    sheet = tmp / "history.csv"
+    sheet.write_text("Position,External id,Item,Fitted,Removed,Failed\n"
+                     "Mill > Fan,00021,Howden 21,2020-01-02,2024-05-06,yes\nMill > Fan,00022,Howden 22,2024-05-07,,\n")
+    code, out, _ = run(capsys, "ingest", "history", str(sheet), "--dry-run", "--json")
+    assert code == 0 and json.loads(out)["dry_run"] and json.loads(out)["new"] == 2, out
+    code, out, _ = run(capsys, "ingest", "history", str(sheet), "--json")
+    assert code == 0 and json.loads(out)["new"] == 2 and json.loads(out)["failures"] == 1, out
+    code, out, _ = run(capsys, "ingest", "history", str(sheet), "--json")
+    assert code == 0 and json.loads(out)["already_there"] == 2 and json.loads(out)["new"] == 0
+
+    rows = [{"position": "Mill > Pump", "external_id": "31", "item": "KSB 80", "fitted": "2021-03-01"}]
+    as_json = tmp / "history.json"
+    as_json.write_text(json.dumps({"rows": rows}))
+    code, out, _ = run(capsys, "ingest", "history", str(as_json), "--dry-run", "--json")
+    assert code == 0 and json.loads(out)["new"] == 1 and json.loads(out)["dry_run"]
+    rf = Client()
+    assert rf.push_history(rows)["new"] == 1 and rf.push_history(rows)["already_there"] == 1
+    mapping = {"columns": {"position": "Where", "external_id": "Number", "item": "What", "fitted": "When"},
+               "date_format": "day_first"}
+    ours = "Where,Number,What,When\nMill > Pump,31,KSB 80,01/03/2021\n"
+    assert rf.push_history(csv=ours, profile=mapping)["already_there"] == 1
+    with pytest.raises(Exception) as err:
+        rf.push_history([{**rows[0], "external_id": ""}])
+    assert err.value.status == 422 and err.value.body["problems"][0]["column"] == "external_id"
+    code, _, err = run(capsys, "ingest", "history", str(sheet), "--profile", "Nope")
+    assert code == 1 and "Nope" in err
+
+
 def _jpeg() -> bytes:
     img = Image.new("RGB", (64, 48), (200, 30, 30))
     exif = Image.Exif()

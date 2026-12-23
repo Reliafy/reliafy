@@ -31,6 +31,8 @@ Grouped by area:
     # ingest
     reliafy.push_usage(fleet_id, [{"name": "Truck 07", "current_use": 12500}])
     reliafy.push_readings([{"tag": "PT-101", "value": 4.2}])
+    reliafy.push_history([{"position": "Plant 1 > Feed pump", "external_id": "10004711",
+                           "item": "KSB Etanorm 80", "fitted": "2026-11-03"}])
     reliafy.push_snapshot({"tag": "pump.vib", "time": "2026-11-03T10:00:00Z",
                            "sample_rate": 3200, "axes": {"X": [0.01, -0.03]}})
 
@@ -50,8 +52,8 @@ from reliafy import config as _saved
 
 __version__ = "0.12.7"
 __all__ = ["configure", "default_client", "call", "Client", "models", "data", "strategy", "fleet", "ReliafyError",
-           "ServerTooOld", "push", "push_params", "push_usage", "push_readings", "push_snapshot", "push_lives",
-           "push_measurements"]
+           "ServerTooOld", "push", "push_params", "push_usage", "push_readings", "push_history",
+           "push_snapshot", "push_lives", "push_measurements"]
 
 _DEFAULT_BASE = "https://reliafy.com"
 
@@ -152,6 +154,12 @@ def push_usage(fleet_id: str, rows=None, *, csv: str | None = None, file: str | 
 def push_readings(rows=None, *, csv: str | None = None, file: str | None = None) -> dict:
     """Readings for Reliafy Maintenance's measurement points: rows of {tag, value, time?}."""
     return default_client().push_readings(rows, csv=csv, file=file)
+
+
+def push_history(rows=None, *, csv: str | None = None, file: str | None = None, profile=None,
+                 dry_run: bool = False) -> dict:
+    """History for Reliafy Maintenance from another system: see Client.push_history."""
+    return default_client().push_history(rows, csv=csv, file=file, profile=profile, dry_run=dry_run)
 
 
 def push_snapshot(snapshot=None, *, file: str | None = None, snapshots=None) -> dict:

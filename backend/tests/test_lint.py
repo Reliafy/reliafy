@@ -45,6 +45,7 @@ MYPY_MODULES = [
     "backend/maintenance/report_requests.py",
     "backend/maintenance/imports/cells.py",
     "backend/maintenance/imports/events.py",
+    "backend/maintenance/imports/feed.py",
     "backend/maintenance/imports/fields.py",
     "backend/maintenance/imports/history.py",
     "backend/maintenance/imports/kinds.py",

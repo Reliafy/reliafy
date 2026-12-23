@@ -1247,6 +1247,7 @@ reliafy document add manual.pdf --to ITEM_ID --kind manual
 reliafy document get DOCUMENT_ID -o manual.pdf
 reliafy ingest usage meters.csv --fleet FLEET_ID
 reliafy ingest readings readings.csv
+reliafy ingest history changes.csv --profile "Plant system" --dry-run   # items fitted, removed and failed (Maintenance)
 reliafy ingest snapshot burst.json     # a signal channel's snapshot (Maintenance): see signal-snapshots.md
 reliafy maintenance progression.time_to_limit --point-id BAND_POINT_ID   # when a watched band reaches its limit, with the uncertainty
 reliafy maintenance progression.series --point-id BAND_POINT_ID --json   # the band as unit, age_days, value rows (and CSV)
@@ -1375,6 +1376,27 @@ Raw request (JSON body): `name`, `distribution` (SurPyval name or Reliafy id),
 optional `unit`, then either `data` (`{"x": [...], "c": [...], "n": [...]}`)
 or `params` (`[{"name": ..., "value": ...}]`) with optional `options`
 (offset/zi/lfp) or `extras` (gamma/p/f0). Returns `{id, name, url, ...}`.
+
+### 5. Maintenance history — what another system did
+
+`POST /api/ingest/maintenance/history`
+
+For Reliafy Maintenance: items fitted, removed and failed, as rows of the
+history import ([the fields](#maintenance-records-from-another-system)), in
+JSON (`{"rows": [...], "profile": "Plant system", "dry_run": true}`) or CSV
+(`?profile=…&dry_run=true`). At most 5,000 rows a request.
+
+```json
+{"rows": [{"position": "Plant 1 > Unit 2 > Feed pump", "external_id": "10004711",
+           "item": "KSB Etanorm 80", "fitted": "2018-04-03", "removed": "2026-11-09",
+           "failed": true, "failure_mode": "Bearing seized"}]}
+```
+
+**Idempotent**: every row needs its `external_id`, and one already taken in
+changes nothing (`already_there`). An item that was still fitted and now has a
+`removed` date is taken out. All of it goes in or none: a 422 lists `problems`
+by row and field, with how many rows were `refused`. More, and the readings
+feed: [maintenance-feeds.md](maintenance-feeds.md).
 
 ### Python example (scheduled job)
 
