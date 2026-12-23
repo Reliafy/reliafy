@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  lateWorkText, createDetail, createLabel, createPlan, dueSearchText, inArea, daysLate, doneText, dueDays, dueHorizon, dueHorizonParams, dueWithinText, groupDue, lateText, linesText,
+  cancelNote, isOpenOrder, lateWorkText, createDetail, createLabel, createPlan, dueSearchText, inArea, daysLate, doneText, dueDays, dueHorizon, dueHorizonParams, dueWithinText, groupDue, lateText, linesText,
   orderCardMeta, orderKind, orderTab, ordersPath, ordersSummary, packageMatches, packageNextVisit, packagePath, pauseRangeText, packageStatusText, packageStatusTone, packageTasksOn, splitOpen,
 } from "./maintenanceOrders.js";
 
@@ -210,4 +210,18 @@ test("a paused package's next visit in the list is its first visit back, as its 
   assert.equal(pauseRangeText(paused.pause, fmt), "[2026-11-09] – [2026-12-01]");
   assert.equal(pauseRangeText({ on: "2026-11-09", until: null }, fmt), "from [2026-11-09], no return date");
   assert.equal(pauseRangeText(null, fmt), "");
+});
+
+test("a work order can be edited or cancelled until it's closed or cancelled", () => {
+  assert.deepEqual(["open", "planned", "in_progress", "waiting", "closed", "cancelled", undefined].map((status) => isOpenOrder({ status })),
+    [true, true, true, true, false, false, false]);
+  assert.equal(isOpenOrder(null), false);
+});
+
+test("cancelling says what it leaves: answered lines, and parts taken from stock", () => {
+  assert.equal(cancelNote({ status: "in_progress" }), "");
+  assert.equal(cancelNote({ lines: [{ state: "todo" }, {}] }), "");
+  assert.match(cancelNote({ lines_answered: 1 }), /^1 line is already answered: cancelling records no work done on it\.$/);
+  assert.match(cancelNote({ lines: [{ state: "done" }, { state: "problem" }, { state: "todo" }] }), /^2 lines are already answered/);
+  assert.match(cancelNote({ parts: [{ stock: { returns: true } }, { stock: null }] }), /^Parts taken from stock stay out.*remove their line under/);
 });

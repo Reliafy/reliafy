@@ -12,15 +12,16 @@ import FormModal from "../components/ui/FormModal.jsx";
 import MaintenancePhotos from "../components/MaintenancePhotos.jsx";
 import WorkOrderReadings from "../components/WorkOrderReadings.jsx";
 import PackageLines from "../components/PackageLines.jsx";
+import { JobNeeds, JobSafety } from "../components/JobNeeds.jsx";
 import { mergeValues, progressText, readingRows, readingsToSend } from "../workOrderReadings.js";
 import { partChoices } from "../maintenanceSpares.js";
-import { followUps, itemAtText, subjectPath } from "../maintenanceSubjects.js";
+import { followUpText, followUps, itemAtText, subjectPath } from "../maintenanceSubjects.js";
 import WorkDoneForm, { KINDS, StockPicker, mostStock, partLabel } from "../components/WorkDoneForm.jsx";
 import "./Maintenance.css";
 import { tooLong } from "../maintenanceText.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import { ORDERS_LABEL, ORDERS_PATH } from "../navigation.js";
-import { workOrderPath } from "../maintenanceOrders.js";
+import { cancelNote, isOpenOrder, workOrderPath } from "../maintenanceOrders.js";
 import { reportLink } from "../failureReports.js";
 import { DateInput } from "../components/ui/DateTimeInput.jsx";
 import Loading from "../components/ui/Loading.jsx";
@@ -74,10 +75,10 @@ export default function MaintenanceWorkOrder() {
           wo.closed && `closed ${fmtDate(wo.closed)}`, wo.trade && `needs: ${wo.trade}`,
           wo.location && `at ${wo.location.display}`].filter(Boolean).join(" · ")}
         id={wo.id}
-        menu={wo.status === "open" ? (
+        menu={isOpenOrder(wo) ? (
           <>
-            <button className="ovm-item" onClick={() => setModal("edit")}>Edit work order</button>
-            <button className="ovm-item" onClick={() => setModal("cancel")}>Cancel work order</button>
+            <button className="ovm-item" onClick={() => setModal("edit")}>Edit work order…</button>
+            <button className="ovm-item" onClick={() => setModal("cancel")}>Cancel work order…</button>
           </>
         ) : null}
       />
@@ -86,6 +87,8 @@ export default function MaintenanceWorkOrder() {
       <Panel mode="inline" bare className="maint-record" ariaLabel={`Work order ${wo.number}`}>
       {modal === "edit" && <EditWorkOrder wo={wo} onClose={() => setModal(null)} onDone={(d) => { setWo(d); setModal(null); }} />}
       {modal === "cancel" && <CancelWorkOrder wo={wo} onClose={() => setModal(null)} onDone={(d) => { setWo(d); setModal(null); }} />}
+      {/* First: what must be in place before the work starts. */}
+      <JobSafety wo={wo} />
       {wo.subject?.kind === "item" && (
         <p className="text-muted">On the item <Link to={subjectPath(wo.subject)}>{wo.subject.name}</Link>, which goes with it:
           {" "}{itemAtText(wo.item_at) || "not fitted or placed anywhere"}.</p>
@@ -109,7 +112,7 @@ export default function MaintenanceWorkOrder() {
           {wo.warranty.terms && <p className="m-0" style={{ whiteSpace: "pre-wrap" }}>{wo.warranty.terms}</p>}
         </Callout>
       )}
-      {!["closed", "cancelled"].includes(wo.status) && (
+      {isOpenOrder(wo) && (
         <Panel.Section label="Status">
           <div className="maint-row mt-0">
             <label className="maint-row mt-0 gap-1-5">Status
@@ -140,9 +143,10 @@ export default function MaintenanceWorkOrder() {
           ))}
         </Panel.Section>
       )}
+      <JobNeeds wo={wo} />
       <NotesCard notes={wo.notes} history={wo.note_history}
                  onAppend={async (text) => setWo(await updateWorkOrder(wo.id, { append_note: text }))} />
-      {wo.status !== "cancelled" && <CostsCard wo={wo} onChanged={setWo} />}
+      <CostsCard wo={wo} onChanged={setWo} />
 
       <MaintenancePhotos title="Photos (before, after, damage)" targetId={wo.id} targetKind="WorkOrder" targetName={wo.subject?.name || wo.position?.name}
                          photos={wo.photos || []} onChanged={refresh}
@@ -182,12 +186,13 @@ export default function MaintenanceWorkOrder() {
   );
 }
 
-// A check that found something failed and nothing was fixed on this order: the
-// corrective work order to raise next, one click, on the position where it was found.
+// What was found failed, degraded or wrong and not fixed on this order: the corrective work order
+// to raise next, one click, where it was found.
 function FollowUps({ wo }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(null);
   const [failed, setFailed] = useState(null);
+  const [raised, setRaised] = useState({}); // the work orders raised here, by finding
   const todo = followUps(wo);
   if (!todo.length) return null;
   const raise = async (f) => {
@@ -195,20 +200,27 @@ function FollowUps({ wo }) {
     setFailed(null);
     try {
       const made = await openWorkOrder(f.body);
-      navigate(workOrderPath(made.id));
+      // One finding: on to its work order. Several (a visit's lines): stay, so the rest can be raised too.
+      if (todo.length === 1) return navigate(workOrderPath(made.id));
+      setRaised((r) => ({ ...r, [f.key]: made }));
     } catch (e) {
       setFailed(e.message);
-      setBusy(null);
     }
+    setBusy(null);
+    return undefined;
   };
   return (
     <div className="maint-followups" role="group" aria-label="Follow-up work">
       {todo.map((f) => (
         <p key={f.key} className="maint-row" style={{ flexWrap: "wrap", gap: "0.5rem" }}>
-          <span>{f.finding === "found_failed" ? "Found failed" : "Found degraded"}{f.position.name ? ` on ${f.position.name}` : ""}, and nothing was fixed here.</span>
-          <button type="button" className="sm" disabled={busy != null} onClick={() => raise(f)}>
-            {busy === f.key ? "Raising…" : "Raise a corrective work order"}
-          </button>
+          <span className="wrap-anywhere">{followUpText(f)}</span>
+          {raised[f.key] ? (
+            <span role="status">Raised: <Link to={workOrderPath(raised[f.key].id)}>#{raised[f.key].number}</Link></span>
+          ) : (
+            <button type="button" className="sm" disabled={busy != null} onClick={() => raise(f)}>
+              {busy === f.key ? "Raising…" : "Raise a corrective work order"}
+            </button>
+          )}
         </p>
       ))}
       {failed && <p className="field-error" role="alert">{failed}</p>}
@@ -226,12 +238,14 @@ export function CancelWorkOrder({ wo, onClose, onDone }) {
                onSubmit={async () => onDone(await cancelWorkOrder(wo.id, reason))}>
       <p>For work that won't be done (a duplicate, raised by mistake). Work that was done is closed instead.
         The notes stay as they are.</p>
+      {cancelNote(wo) && <Callout tone="warning" role={null}>{cancelNote(wo)}</Callout>}
       <Field label="Why (optional)"><TextInput value={reason} placeholder="e.g. duplicate of #12" onChange={(e) => setReason(e.target.value)} /></Field>
     </FormModal>
   );
 }
 
-function EditWorkOrder({ wo, onClose, onDone }) {
+// Edit a work order still to be done: from the same two menus.
+export function EditWorkOrder({ wo, onClose, onDone }) {
   const [title, setTitle] = useState(wo.title);
   const [due, setDue] = useState(wo.due || "");
   const [assignee, setAssignee] = useState(wo.assignee || "");
@@ -257,7 +271,8 @@ function money(v) {
   return formatDecimals(v || 0, { min: 2, max: 2 });
 }
 
-// Labour, parts and other costs, with totals. Entries can be added after closing.
+// Labour, parts and other costs, with totals. Entries can be added after closing. A cancelled work
+// order takes no more, but a line on it can come off (its parts go back to their store).
 function CostsCard({ wo, onChanged }) {
   const [form, setForm] = useState(null); // "labour" | "part" | "cost"
   const [f, setF] = useState({});
@@ -292,17 +307,25 @@ function CostsCard({ wo, onChanged }) {
   };
   const confirm = useConfirm();
   const remove = async (r) => {
-    if (!(await confirm({ title: "Remove this line?", body: `“${r.what}” (${money(r.cost)}) comes off this work order's costs.`, confirmLabel: "Remove line" }))) return;
-    onChanged(await removeWorkEntry(r.id));
+    if (!(await confirm({
+      title: "Remove this line?", confirmLabel: "Remove line",
+      body: [`“${r.what}” (${money(r.cost)}) comes off this work order's costs.`, r.stock?.text].filter(Boolean).join(" "),
+    }))) return;
+    setError(null);
+    try {
+      onChanged(await removeWorkEntry(r.id));
+    } catch (e) { setError(e.message); }
   };
   const t = wo.totals;
   const rows = [
     ...wo.labour.map((e) => ({ id: e.id, what: `Labour${e.who ? `: ${e.who}` : ""}`, detail: `${e.hours} h${e.rate ? ` at ${money(e.rate)}` : ""}`, cost: (e.rate || 0) * e.hours })),
-    ...wo.parts.map((e) => ({ id: e.id, what: e.part, detail: `${e.quantity}${e.unit_cost ? ` at ${money(e.unit_cost)}` : ""}`, cost: (e.unit_cost || 0) * e.quantity })),
+    ...wo.parts.map((e) => ({ id: e.id, what: e.part, detail: `${e.quantity}${e.unit_cost ? ` at ${money(e.unit_cost)}` : ""}`, cost: (e.unit_cost || 0) * e.quantity, stock: e.stock })),
     ...wo.other_costs.map((e) => ({ id: e.id, what: e.description, detail: "", cost: e.amount })),
   ];
+  const cancelled = wo.status === "cancelled";
+  if (cancelled && !rows.length) return null;
   return (
-    <Panel.Section title="Labour, parts and costs" headingLevel={2} page aside={<><div className="maint-row mt-0">
+    <Panel.Section title="Labour, parts and costs" headingLevel={2} page aside={cancelled ? null : <><div className="maint-row mt-0">
           <button className="secondary" onClick={() => { setForm("labour"); setF({}); }}>Log labour</button>
           <button className="secondary" onClick={openPart}>Part used</button>
           <button className="secondary" onClick={() => { setForm("cost"); setF({}); }}>Other cost</button>

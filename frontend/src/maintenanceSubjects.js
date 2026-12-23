@@ -160,32 +160,66 @@ export function foundFailedText(target) {
     "finding. Life fits count it as a failure in that interval.";
 }
 
-// A closed work order's findings that still need work: each inspection that found
-// something failed (or degraded) at a position where nothing was replaced or repaired on
-// the same order. Each gives the corrective work order to raise: on that position, its
-// title from the failure mode, the notes saying where it came from. [] when none.
+// A closed work order's findings that still need work, each with the corrective work order to raise
+// (its title from what was found, the notes saying where it came from). [] when none.
+//   - each line of a package's work order marked as a problem (found failed, degraded, or something
+//     else), unless the line's own answer or an action given at the close replaced or repaired it;
+//   - each inspection that found something failed or degraded at a position where nothing was
+//     replaced or repaired on the same order.
 export function followUps(wo) {
   if (!wo || wo.status !== "closed") return [];
-  const acts = wo.actions || [];
+  const acts = [...(wo.actions || [])];
+  const problems = (wo.lines || []).filter((l) => l.state === "problem" && l.finding);
+  // Closing records each problem as an action too: leave the actions the person gave at the close.
+  for (const l of problems) {
+    const at = acts.findIndex((a) => a.kind === l.finding.kind && (a.finding || null) === (l.finding.finding || null)
+      && (a.position?.id || null) === (l.position_id || null) && (a.notes || "") === (l.finding.notes || ""));
+    if (at >= 0) acts.splice(at, 1);
+  }
   const posOf = (a) => a.position?.id || wo.position?.id || null;
-  const fixed = new Set(acts.filter((a) => a.kind === "replace" || a.kind === "repair").map(posOf));
+  const fixed = new Set(acts.filter(isFix).map(posOf));
+  const from = `Raised from work order #${wo.number}, closed ${wo.closed || ""}`;
   const out = [];
   const seen = new Set();
+  for (const l of problems) {
+    if (isFix(l.finding) || !l.subject || fixed.has(l.position_id)) continue;
+    const found = l.finding.kind === "inspect" && FOUND[l.finding.finding] ? l.finding.finding : "problem";
+    const notes = l.finding.notes || "";
+    const mode = l.finding.failure_mode_text || (wo.actions || []).find((a) => a.failure_mode?.id === l.finding.failure_mode_id)?.failure_mode?.text;
+    if (l.position_id) seen.add(l.position_id);
+    out.push({
+      key: `line:${l.task_id}`, position: { id: l.subject.id, name: l.subject.name }, finding: found, line: l.name, notes,
+      body: {
+        ...(l.position_id ? { position_id: l.position_id } : { location_id: l.subject.id }), type: "corrective",
+        title: `Fix ${l.subject.name}: ${mode || notes || l.name}`.slice(0, 200),
+        notes: `${from}: ${FOUND[found] || "a problem"} on “${l.name}”${notes ? `. ${notes}` : "."}`,
+      },
+    });
+  }
   for (const a of acts) {
-    if (a.kind !== "inspect" || !["found_failed", "degraded"].includes(a.finding)) continue;
+    if (a.kind !== "inspect" || !FOUND[a.finding]) continue;
     const pid = posOf(a);
     if (!pid || fixed.has(pid) || seen.has(pid)) continue;
     seen.add(pid);
-    const what = a.failure_mode?.text || (a.finding === "found_failed" ? "found failed" : "found degraded");
     const name = a.position?.name || wo.position?.name || "";
     out.push({
       key: pid, position: { id: pid, name }, finding: a.finding,
       body: {
         position_id: pid, type: "corrective",
-        title: `Fix ${name ? `${name}: ` : ""}${what}`.slice(0, 200),
-        notes: `Raised from work order #${wo.number}, closed ${wo.closed || ""}: ${a.finding === "found_failed" ? "found failed" : "found degraded"}${a.notes ? `. ${a.notes}` : "."}`,
+        title: `Fix ${name ? `${name}: ` : ""}${a.failure_mode?.text || FOUND[a.finding]}`.slice(0, 200),
+        notes: `${from}: ${FOUND[a.finding]}${a.notes ? `. ${a.notes}` : "."}`,
       },
     });
   }
   return out;
+}
+const FOUND = { found_failed: "found failed", degraded: "found degraded" };
+const isFix = (a) => a.kind === "replace" || a.kind === "repair";
+
+// What a follow-up says beside its button: "Found failed on Pump 1, and nothing was fixed here.",
+// "Problem on Pump 1 (Check the gauge: Cracked glass), and nothing was fixed here."
+export function followUpText(f) {
+  const what = f.finding === "found_failed" ? "Found failed" : f.finding === "degraded" ? "Found degraded" : "Problem";
+  const about = f.line ? ` (${[f.line, f.notes].filter(Boolean).join(": ")})` : "";
+  return `${what}${f.position.name ? ` on ${f.position.name}` : ""}${about}, and nothing was fixed here.`;
 }
