@@ -5,7 +5,7 @@ import { ACCENT, COLORWAY, DATA_INK, INK, NEUTRAL_BAND_FILL, band, dataLine, dat
 import { growthAhead } from "../otherGrowth.js";
 import { pct } from "../recurrentResults.js";
 import { formatBound, formatNumber } from "../format.js";
-import { ciText, familyOf, observedSteps, ratioText } from "../recurrentResults.js";
+import { ciText, familyOf, hasSpreadBand, observedSteps, ratioText } from "../recurrentResults.js";
 import { ForestChart } from "./model/Effects.jsx";
 import { PlotCard, PlotPanel, ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
 import { ciLevelOf, ciPct } from "../levels.js";
@@ -63,7 +63,7 @@ export function McfPlot({ r, name, share = 0.95 }) {
   const fam = familyOf(r);
   const traces = [];
   // One system has no spread between systems to draw a band from (its bounds sit on the step).
-  if (r.n_systems !== 1 && obs.lower?.length && obs.upper?.length) traces.push(bandTrace(obs, { name: `${ciPct(r)} band` }));
+  if (hasSpreadBand(r, obs)) traces.push(bandTrace(obs, { name: `${ciPct(r)} band` }));
   if (obs.x?.length) {
     const steps = observedSteps(r);
     traces.push(dataPoints({
@@ -104,7 +104,7 @@ export function CausesPlot({ r, name, chosen }) {
   const traces = [];
   causes.forEach((c, k) => {
     const color = COLORWAY[k % COLORWAY.length];
-    if (c.label === pick && c.mcf.lower?.length && c.mcf.upper?.length) {
+    if (c.label === pick && hasSpreadBand(r, c.mcf)) {
       traces.push(bandTrace(c.mcf, { name: `${c.label}: ${ciPct(r)} band`, fillcolor: hexA(color, 0.12) }));
     }
     traces.push(dataLine({

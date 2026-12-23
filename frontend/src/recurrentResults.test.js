@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   rateWords, trialsRange, trialsReliability, trialsShare,
   constantRateCheck, observedSteps, cvmCheck, duanePoints, fittedToData, growingCheck, logSlope, mtbfWords, planViews, recurrentAnswer, recurrentTabs,
-  lastStep, resolveRecurrentTab, systemsCheck, trendCheck, poissonUpperTail, scaledParam,
+  hasSpreadBand, lastStep, resolveRecurrentTab, systemsCheck, trendCheck, poissonUpperTail, scaledParam,
   beyondDataWords, boundsWords, restoresRange, clippedPct, signedPct, dataText, fitSystemsHref, ratioCiText, familyOf, growthReading, orderedParams, paramLabel, pct, perUnit, ratioText, terminationText,
 } from "./recurrentResults.js";
 
@@ -410,4 +410,11 @@ test("on success or failure trials the rate is said as the reliability of a tria
   assert.equal(trialsReliability("trials", null), null);
   assert.equal(mtbfWords({ unit: "Trials", mtbf: 8.37, rocof: 0.11942, rocof_ci: [0.0668, 0.214], ci_level: 0.9 }),
     "reliability now 88.1% a trial (78.6% to 93.3%, 90% two-sided)");
+});
+
+test("one system has no spread between systems, so no band is drawn or named", () => {
+  const mcf = { x: [1, 2], mcf: [1, 2], lower: [1, 2], upper: [1, 2] };
+  assert.equal(hasSpreadBand({ n_systems: 1 }, mcf), false);
+  assert.equal(hasSpreadBand({ n_systems: 5 }, mcf), true);
+  assert.equal(hasSpreadBand({ n_systems: 5 }, { x: [1], mcf: [1] }), false);
 });
