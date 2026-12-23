@@ -11,6 +11,7 @@ import { subjectPath, taskUnits, whileStoredText } from "../maintenanceSubjects.
 import { AGE_NOTE, TASK_HINT, tooLong } from "../maintenanceText.js";
 import { TaskMeasurementField } from "./TaskMeasurement.jsx";
 import HowOften from "./HowOften.jsx";
+import { MoveVisitDialog } from "./VisitMoves.jsx";
 import { LAST_DONE_NOTE, planWords } from "../workManagement.js";
 import { formFromTask, howOftenProblem, newTaskHow, previewFor, previewStart, taskAnchor, taskBody } from "../howOften.js";
 import { Checkbox, Select, TextArea, TextInput } from "./ui/Controls.jsx";
@@ -93,6 +94,8 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
         { id: "edit", label: "Edit…", onSelect: () => setModal({ task: t }) },
         { id: "last-done", label: "Set last done…", onSelect: () => setModal({ lastDone: t }) },
         workOrders && !t.open_work_order && { id: "work-order", label: "Create work order", onSelect: () => workOrderFor(t) },
+        workOrders && t.next_due && { id: "defer", label: "Defer…", onSelect: () => setModal({ move: t, what: "defer" }) },
+        workOrders && t.next_due && { id: "skip", label: "Skip…", onSelect: () => setModal({ move: t, what: "skip" }) },
       ]} />
     </tr>
   ));
@@ -111,6 +114,7 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
       {!workOrders && (tasks.length > 0 || itemTasks.length > 0) && <p className="text-muted">{LAST_DONE_NOTE}</p>}
       {modal === "add" && <AddTaskModal subject={subject} modes={modes} counters={counters} onClose={() => setModal(null)} onDone={done} />}
       {modal?.task && <TaskModal task={modal.task} modes={modes} onClose={() => setModal(null)} onDone={done} />}
+      {modal?.move && <MoveVisitDialog targetId={modal.move.id} name={modal.move.name} what={modal.what} onClose={() => setModal(null)} onDone={done} />}
       {modal?.lastDone && <LastDoneModal task={modal.lastDone} onClose={() => setModal(null)} onDone={done} />}
     </Panel.Section>
   );

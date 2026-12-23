@@ -18,6 +18,7 @@ import { formatDate } from "../dates.js";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
 import TaskSchedule from "./TaskSchedule.jsx";
+import VisitActions from "./VisitMoves.jsx";
 import { useRoles } from "../RolesProvider.jsx";
 import TaskExtras from "./TaskExtras.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
@@ -156,7 +157,7 @@ function DueBasis({ task, positionId = null, root = null }) {
 // The counters on a position, by unit ("hours", "km"): which units of use its tasks can count.
 const counterUnits = (pos) => (pos?.measurements || []).filter((p) => p.kind === "counter").map((p) => p.unit);
 
-export default function MaintenanceTask({ row, taskId = null, taskName = "", head = null, headingRef = null, uses = null, onBack, onDone,
+export default function MaintenanceTask({ row, taskId = null, taskName = "", head = null, headingRef = null, uses = null, onBack, onDone, onChanged = null,
   onOptimise = null, needsOpen = false, section = null, respond = null, dirtyRef = null }) {
   const location = useLocation();
   const confirm = useConfirm();
@@ -258,6 +259,13 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
     || Object.values(rates).some((v) => v !== "") || (!adding && Object.keys(needs.body()).length > 0));
   useEffect(() => { if (dirtyRef) dirtyRef.current = changed; }, [dirtyRef, changed]);
   useEffect(() => () => { if (dirtyRef) dirtyRef.current = false; }, [dirtyRef]);
+
+  // Its visit deferred, skipped or put back: the task's own dates read again, what's typed kept.
+  const refreshDue = async () => {
+    onChanged?.();
+    const { task: fresh } = await getTaskLsa(task.id);
+    setLoaded((x) => (x.key === key ? { ...x, task: fresh } : x));
+  };
 
   const send = useSendOnce(async () => {
     for (const [trade, rate] of Object.entries(rates)) if (rate !== "") await setTradeRate(trade, Number(rate));
@@ -480,6 +488,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
             )}
             {task && <DueBasis task={task} positionId={task.subject?.kind === "position" ? task.subject.id : null}
                                root={new URLSearchParams(location.search).get("root")} />}
+            {task && <VisitActions targetId={task.id} settings stamp={task.next_due} onChanged={refreshDue} />}
             {task && rcm && firstMode && !eventOnly && <RcmBasis modeId={firstMode.id} task={task} to={rcmPath} />}
             {task && <RestsOn taskId={task.id} onOptimise={onOptimise} />}
             {f.outcome === "fixed_interval" && <More summary="How replace at age is counted">{AGE_NOTE}</More>}

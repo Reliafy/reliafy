@@ -16,6 +16,7 @@ import {
 import TeamInvites from "../components/TeamInvites.jsx";
 import TimeZonePicker from "../components/TimeZonePicker.jsx";
 import CurrencyPicker from "../components/CurrencyPicker.jsx";
+import { WorkingDaysCard } from "../components/WorkingDays.jsx";
 import { CreateTeamModal } from "../components/NavBar.jsx";
 import Button from "../components/ui/Button.jsx";
 import Chip from "../components/ui/Chip.jsx";
@@ -312,6 +313,8 @@ export default function TeamSettingsPage() {
           onSave={(sym) => setTeamCurrency(team.id, sym).then(() => { refresh(); refreshTeams(); })}
         />
       </Card>
+
+      <WorkingDaysCard team={team.id} />
 
     </div>
   );

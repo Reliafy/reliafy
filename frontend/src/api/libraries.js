@@ -68,12 +68,13 @@ export function getOperatingPlan(kind, id, root = null) {
 export function getOperations(root = null) {
   return request(`/api/maintenance/operations${root ? `?root=${encodeURIComponent(root)}` : ""}`);
 }
-// A planned outage on a position: {start?, until?, reason}. Back in service ends it.
+// A planned outage on a position: {start?, until?, reason}. Back in service ends it; `body` says what
+// its tasks' dates do for the time it was out: {choice: keep | carry_on | restart, tasks: {id: choice}}.
 export function takeOutOfService(positionId, body) {
   return postJson(`/api/maintenance/positions/${positionId}/out-of-service`, body);
 }
-export function backInService(positionId) {
-  return postJson(`/api/maintenance/positions/${positionId}/back-in-service`, {});
+export function backInService(positionId, body = {}) {
+  return postJson(`/api/maintenance/positions/${positionId}/back-in-service`, body);
 }
 // The forecast for a position and everything inside it (inside `root`, the asset opened): tasks on
 // dates, work per period, expected failures and cost with a 90% range, and what each rests on.

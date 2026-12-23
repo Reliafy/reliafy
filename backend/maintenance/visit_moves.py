@@ -812,10 +812,13 @@ class VisitMoveOps:
 
     def _not_moving(self, target_id: str) -> dict:
         """What there is to say of a target with no visit to move: a job's record of what moved it, and a
-        task's or package's settings."""
+        task's or package's settings (a design's own have no jobs to raise)."""
         node = self.s.node(self.org, target_id) or {}
         if node.get("label") == "WorkOrder":
             return {"record": self.wo_visit(node)}
+        on = _subject(self.s, self.org, node) if node.get("label") == "Task" else None
+        if on and on["id"] in self._design_ids():
+            return {}
         try:
             return {"settings": self.visit_settings(target_id)}
         except Invalid:  # retired, or done on its package's visits

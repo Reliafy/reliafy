@@ -154,7 +154,7 @@ export function TaskSide({ holder, taskId = null, taskName = "", rates = false, 
       ) : holder && (
         <MaintenanceTask key={`${holder.key}:${taskId || (respond ? `resp:${respond.kind}:${respond.mode || ""}` : "new")}`} row={holder} taskId={taskId} taskName={taskName}
                          section={section} respond={respond} dirtyRef={dirtyRef}
-                         head={head} headingRef={headingRef} onBack={onClose} onDone={onDone} onOptimise={taskId ? onOptimise : null} needsOpen={needs}
+                         head={head} headingRef={headingRef} onBack={onClose} onDone={onDone} onChanged={onChanged} onOptimise={taskId ? onOptimise : null} needsOpen={needs}
                          uses={taskId ? <RbdTaskUses taskIds={[taskId]} /> : null} />
       )}
     </Panel>

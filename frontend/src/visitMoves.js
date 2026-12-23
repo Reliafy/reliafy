@@ -1,0 +1,169 @@
+// Deferring and skipping a visit (backend/maintenance/visit_moves.py): the words for one that has moved,
+// and the Defer and Skip dialog's checks and request bodies. A visit is the next time a task on its own,
+// or a work package, is due, its job raised or not. Pure functions, tested in visitMoves.test.js.
+import { formatDate } from "./dates.js";
+import { formatDecimals } from "./format.js";
+
+const day = (iso) => formatDate(iso) || "";
+const reading = (value, unit) => `${formatDecimals(value)} ${unit === "hours" ? "h" : unit}`;
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const sentence = (text) => (/[.!?]$/.test(text) ? text : `${text}.`);
+
+// The day an open visit is held: where it moved to, or its own date.
+export const visitHeldOn = (wo) => wo?.moved_to || wo?.visit_on || wo?.due || null;
+
+// "Sam, 3 Jan 2027": who moved it, and when (just when, for somebody no longer here).
+export const whoWhen = (e) => [e?.by_name, e?.on && day(e.on)].filter(Boolean).join(", ");
+const reasonBy = (e) => {
+  const why = String(e?.reason || "").trim();
+  return sentence(whoWhen(e) ? `${why.replace(/\.$/, "")} (${whoWhen(e)})` : why);
+};
+
+// What moved a visit, in one or two sentences, or "" when nothing did. `v`: a visit as its job, its task
+// or its package shows it, or the visit read on its own (which has its readings too).
+export function movedText(v) {
+  if (!v) return "";
+  const out = [];
+  const last = (v.deferrals || []).at(-1);
+  if (v.skipped && !v.moved) return `The one due ${day(v.skipped.original_due || v.original_due)} was skipped: ${reasonBy(v.skipped)}`;
+  if (v.moved === "deferred" && last) {
+    const byUse = last.to_reading != null && v.original_reading != null;
+    const from = byUse ? reading(v.original_reading, v.unit) : day(v.original_due);
+    const to = byUse ? reading(last.to_reading, v.unit) : day(v.due);
+    const n = v.deferrals.length;
+    out.push(n === 1 ? `Deferred from ${from} to ${to}: ${reasonBy(last)}`
+      : `Deferred ${n} times, from ${from} to ${to}. The last time: ${reasonBy(last)}`);
+  } else if (v.moved === "non_working") {
+    out.push(`Due ${day(v.original_due)}, which isn't a working day, so it's on ${day(v.due)}.`);
+  } else if (v.moved === "returned") {
+    out.push(`Due ${day(v.original_due)} before it was out of service, now ${day(v.due)}.`);
+  }
+  if (v.skipped) out.push(`Skipped: ${reasonBy(v.skipped)}`);
+  if (v.in_window === true) out.push("Done inside its original window.");
+  if (v.in_window === false) out.push(`Done after its original window, which ended ${day(v.on_time_until)}.`);
+  return out.join(" ");
+}
+
+// The line under a date in a list: "moved from 1 Jan 2027", or "".
+export const movedFrom = (v) => (v?.moved && v.original_due && v.original_due !== v.due ? `moved from ${day(v.original_due)}` : "");
+
+// The visit before this one, when it was skipped, or "".
+export function lastSkipText(v) {
+  const s = v?.last_skipped;
+  if (!s) return "";
+  return `The one due ${day(s.original_due)} was skipped${s.missed ? `, with the ${s.missed} after it` : ""}: ${reasonBy(s)}`;
+}
+
+// What Undo takes back: the last deferral, else the last skip while the next visit's job isn't raised; or null.
+export function undoLabel(v) {
+  if (v?.deferrals?.length) return v.deferrals.length > 1 ? "Undo the last deferral" : "Undo the deferral";
+  return v?.last_skipped && !v.work_order ? "Undo the skip" : null;
+}
+
+// Why it can't be skipped, or null: a job with something recorded on it is closed instead.
+export const skipBlocked = (v) => (v?.started ? `Job #${v.work_order.number} has been started: close it with what was done` : null);
+
+// "Each deferral so far", oldest first: [{key, text, why}].
+export const deferralRows = (v) => (v?.deferrals || []).map((e, i) => ({
+  key: `${e.on}:${i}`,
+  text: e.to_reading != null && v.unit ? `To ${reading(e.to_reading, v.unit)}` : `${day(e.from)} to ${day(e.to)}`,
+  why: reasonBy(e),
+}));
+
+// ---- the dialog
+
+export const newMove = () => ({ how: "date", to: "", reading: "", reason: "", ok: false });
+
+const plusDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+// The first and last days it can move to: after its date now, not in the past, before the next one.
+export const moveRange = (v, today) => ({
+  min: v.due >= today ? plusDays(v.due, 1) : today, max: v.before ? plusDays(v.before, -1) : undefined,
+});
+
+const lawMissing = (v, form, verb) => (v.law?.length && !form.ok ? `Tick that it may be ${verb} first.` : null);
+
+// Why Defer is greyed, in words, or null.
+export function deferMissing(v, form, today) {
+  if (form.how === "reading") {
+    const to = Number(form.reading);
+    if (form.reading === "" || !Number.isFinite(to)) return "Enter the new reading.";
+    if (to <= v.reading) return `Enter a reading after ${reading(v.reading, v.unit)}.`;
+  } else {
+    if (!form.to) return "Pick the new date.";
+    if (form.to < today) return "Pick today or a later date.";
+    if (form.to <= v.due) return `Pick a date after ${day(v.due)}.`;
+    if (v.before && form.to >= v.before) return `Pick a date before ${day(v.before)}, when the next one is due.`;
+  }
+  return form.reason.trim() ? lawMissing(v, form, "deferred") : "Say why.";
+}
+
+export const skipMissing = (v, form) => (form.reason.trim() ? lawMissing(v, form, "skipped") : "Say why.");
+
+const base = (v, form) => ({ reason: form.reason.trim(), ...(v.law?.length ? { legal_ok: form.ok === true } : {}) });
+export const deferBody = (v, form) => ({
+  ...(form.how === "reading" ? { to_reading: Number(form.reading) } : { to: form.to }), ...base(v, form),
+});
+export const skipBody = base;
+
+// When it's due, as the dialog opens: "Due 5 Jan 2027 (at 4,000 h)."
+export function dueText(v) {
+  const at = v.reading != null ? ` (at ${reading(v.reading, v.unit)})` : "";
+  const was = v.due !== v.original_due ? `, and ${day(v.original_due)} to begin with` : "";
+  return `Due ${day(v.due)}${at}${was}.`;
+}
+
+// What a deferral does, said before it's saved.
+export function deferEffect(v) {
+  return [
+    v.work_order ? `Job #${v.work_order.number} moves with it.` : null,
+    `Lists and counts go by the new date. On the record it's on time only if it's done by ${day(v.on_time_until)}.`,
+  ].filter(Boolean).join(" ");
+}
+
+// What a skip does.
+export function skipEffect(v) {
+  return [
+    `The one due ${day(v.due)} isn't held, and counts as missed.`,
+    v.skip_misses ? `${plural(v.skip_misses, "more has", "more have")} gone by since and ${v.skip_misses === 1 ? "is" : "are"} missed with it.` : null,
+    v.after_skip ? `The next one is due ${day(v.after_skip)}.` : "The next one has no date yet.",
+    v.work_order ? `Job #${v.work_order.number} is cancelled.` : null,
+  ].filter(Boolean).join(" ");
+}
+
+// The tasks a law requires, for the dialog's warning: "Pressure vessel inspection (AS/NZS 3788)", up to
+// five and how many more.
+export function lawTasks(v) {
+  const names = (v.law || []).map((t) => t.name + (t.reference ? ` (${t.reference})` : ""));
+  return names.length > 5 ? [...names.slice(0, 5), `and ${names.length - 5} more`] : names;
+}
+
+// What's said once it's done.
+export const deferredText = (before, after) => `${before.name} is deferred to ${
+  after.reading != null && after.deferrals?.at(-1)?.to_reading != null ? reading(after.reading, after.unit) : day(after.due)}.`;
+export const skippedText = (before, after) => `Skipped the one due ${day(before.due)}.${after.due ? ` The next is due ${day(after.due)}.` : ""}`;
+
+// ---- notice and non-working days
+
+export const NON_WORKING = [
+  { value: "stay", label: "Stays on its day" },
+  { value: "before", label: "Working day before" },
+  { value: "after", label: "Working day after" },
+];
+const MOVE_WORDS = { stay: "stays on its day", before: "moves to the working day before", after: "moves to the working day after" };
+export const movesText = (moves) => MOVE_WORDS[moves] || MOVE_WORDS.stay;
+
+const noticeWords = (n) => (n === 0 ? "on the day it's due" : `${plural(n, "day")} before it's due`);
+
+// "Its job is raised 14 days before it's due. On a non-working day it moves to the working day after."
+export function settingsText(s) {
+  if (!s) return "";
+  const notice = `Its job is raised ${noticeWords(s.notice_days ?? s.notice_default)}.`;
+  return s.working_days_set ? `${notice} On a non-working day it ${movesText(s.non_working || s.non_working_there)}.` : notice;
+}
+
+export const settingsForm = (s) => ({ notice: s.notice_days == null ? "" : String(s.notice_days), moves: s.non_working || "" });
+export const settingsProblem = (form) => {
+  const n = Number(form.notice);
+  return form.notice !== "" && !(Number.isInteger(n) && n >= 0 && n <= 366) ? "Notice is a whole number of days, 0 to 366." : null;
+};
+export const settingsBody = (form) => ({ notice_days: form.notice === "" ? null : Number(form.notice), non_working: form.moves || null });

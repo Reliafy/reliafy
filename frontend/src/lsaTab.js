@@ -56,7 +56,9 @@ export function daysLate(pkg, today) {
   if (wo) return wo.late ? Math.max(1, wo.days_late || 0) : 0;
   if (!pkg?.next_visit || !today || pkg.pause) return 0;
   const tol = pkg.tolerance?.enforced ? pkg.tolerance.amount || 0 : 0;
-  const over = Math.round((toDay(today) - toDay(pkg.next_visit)) / DAY) - tol;
+  // A visit that moved is on time to its new day, or to the end of its own window when that's later.
+  const until = Math.max(toDay(pkg.next_visit) + (pkg.visit ? 0 : tol * DAY), pkg.visit ? toDay(pkg.visit.original_due) + tol * DAY : 0);
+  const over = Math.round((toDay(today) - until) / DAY);
   return over > 0 ? over : 0;
 }
 

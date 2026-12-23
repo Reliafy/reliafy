@@ -6,6 +6,8 @@ import LoadFailed from "../components/LoadFailed.jsx";
 import TablePane from "../components/TablePane.jsx";
 import PackageParts from "../components/PackageParts.jsx";
 import PackageOverlap from "../components/PackageOverlap.jsx";
+import VisitActions from "../components/VisitMoves.jsx";
+import { movedFrom, visitHeldOn } from "../visitMoves.js";
 import Chip from "../components/ui/Chip.jsx";
 import { PageTitle } from "../components/usePageTitle.js";
 import { RowLink, rowOpen } from "../components/LibRows.jsx";
@@ -135,7 +137,8 @@ export default function MaintenancePackage() {
           <PackageOverlap pkg={pkg} onChanged={(fresh) => fresh?.id === pkg.id && setPkg(fresh)}
                           onEditWindow={() => setEditing(true)} />
           {pkg.status !== "retired" && pkg.tasks?.length > 0 && <PackageParts packageId={pkg.id} className={cardClass()} />}
-          <NextVisits pkg={pkg} today={today} canRaiseAny={workOrders} onRaise={async () => {
+          <NextVisits pkg={pkg} today={today} canRaiseAny={workOrders} onMoved={async (text) => { setPkg(await getPackage(pkg.id)); setSaid(text); }}
+                      onRaise={async () => {
             try {
               const out = await raisePackageVisit(pkg.id);
               setPkg(await getPackage(pkg.id));
@@ -194,7 +197,7 @@ function Details({ pkg }) {
         )}
         {wo && (
           <><dt>Open visit</dt><dd>
-            <Link to={workOrderPath(wo.id)}>#{wo.number}</Link> for {fmtDate(wo.visit_on)}
+            <Link to={workOrderPath(wo.id)}>#{wo.number}</Link> for {fmtDate(visitHeldOn(wo))}
             {wo.late && <> <Chip tone="danger">late</Chip></>}
           </dd></>
         )}
@@ -228,7 +231,7 @@ function Details({ pkg }) {
   );
 }
 
-function NextVisits({ pkg, today, onRaise, canRaiseAny = true }) {
+function NextVisits({ pkg, today, onRaise, onMoved, canRaiseAny = true }) {
   const visits = pkg.next_visits || [];
   const [busy, setBusy] = useState(false);
   // Raise the next visit's work order now, on its own (nothing else that's due).
@@ -240,6 +243,9 @@ function NextVisits({ pkg, today, onRaise, canRaiseAny = true }) {
             {busy ? "Raising…" : `Raise the ${fmtDate(visits[0].on)} visit now`}
           </button>
         )}</>}>
+      {pkg.status === "active" && !pkg.parent && (
+        <VisitActions targetId={pkg.id} settings onChanged={onMoved} stamp={`${pkg.next_visit}:${pkg.open_work_order?.id}:${pkg.open_work_order?.moved_to}`} />
+      )}
       {visits.length === 0 ? (
         <p className="text-muted">
           {pkg.status === "paused" ? (pkg.after_pause && pkg.pause?.until
@@ -259,6 +265,7 @@ function NextVisits({ pkg, today, onRaise, canRaiseAny = true }) {
                   {/* No duty and no meter rate: an hours visit is due at a reading, with no date. */}
                   {v.on ? visitDay(v.on, today) : v.due_at}
                   {v.on && v.hours != null && <div className="text-muted sm">at {formatDecimals(v.hours)} h</div>}
+                  {movedFrom(v.visit) && <div className="text-muted sm">{movedFrom(v.visit)}</div>}
                   {v.open_work_order && (
                     <div>
                       <Link to={workOrderPath(v.open_work_order.id)}>#{v.open_work_order.number} open</Link>

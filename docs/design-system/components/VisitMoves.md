@@ -1,0 +1,53 @@
+# VisitMoves
+
+Deferring and skipping a visit, wherever one shows: a job's page, a package's next visit, a task. One pair of buttons and one dialog, so the same act looks and reads the same everywhere. A visit is the next time a task on its own, or a work package, is due, its job raised or not.
+
+Three pieces share this page: `VisitMoves` (defer and skip, notice), `ServiceReturnDialog` (back in service) and `WorkingDays` (working days and holidays).
+
+## VisitActions
+
+`<VisitActions targetId={wo.id} stamp={wo.due} title="When it's due" onChanged={refresh} />`
+
+It reads the visit itself and draws nothing where there's none to move (a corrective job, a task done on its package's visits), so a page adds one line and no condition.
+
+- `targetId`: the task, the package or the open job.
+- `stamp`: anything that changes when the visit may have (the job's status and due date): it's read again.
+- `settings`: also how early its job is raised and what it does on a non-working day, in one line with **Change…**.
+- `title`: drawn as a page's section with this heading; without it, a stack for a panel or a section that's there already.
+- `onChanged(text)`: after a change, read the page again; `text` says what was done.
+
+What it shows, in order: what moved the visit in one sentence, with the original date, how many times, why, who and when; then **Defer…**, **Skip…** and, once moved, **Undo** (`Button` secondary, secondary, ghost, all `sm`). On a closed job only the sentence stays, with whether it was done inside its original window.
+
+- The original date is never replaced: the new date shows with "moved from 23 Jan 2027" (`movedFrom`) under it in a table.
+- Why one is greyed is a `Reason` beside the buttons (a job that has been started, a view-only member).
+- From a row's ⋯ menu, "Defer…" and "Skip…" open the same dialog through `MoveVisitDialog`, which reads the visit first and says why when there's none to move.
+
+## The dialog
+
+A `FormModal`, titled with the act and the task or package ("Defer Check the seal").
+
+1. When it's due (Defer), or what a skip does: not held, counts as missed, when the next one is, the job that's cancelled.
+2. Every deferral so far, oldest first.
+3. For a task a law, a regulation or a standard requires: a warning `Callout` naming it and its reference, and a `Checkbox` to tick before the button works.
+4. The new date (or, by use, a date or a reading), limited to after its date now and before the next one.
+5. Why. Always needed.
+6. What a deferral does to the record.
+
+The button says **Defer it** or **Skip it**. What's missing is the footer's note.
+
+## ServiceReturnDialog
+
+`<ServiceReturnDialog id={position.id} name={position.name} onClose={…} onDone={(text) => …} />`
+
+One `ChoiceTile` for all the tasks, **Keep the dates** first and chosen: keep, carry on, start again, each saying what it would do here. Under it the tasks, what came due while it was out first, each with its own `Select` naming the date each choice gives. A task that has no choice (a law requires it, it goes by use, it's done on a package's visits) says so instead of showing one.
+
+## WorkingDays
+
+The working days and holidays in force in one sentence, with **Change…** (or **Set its own…** at a place that takes the workspace's). `WorkingDaysCard` is the card on Settings and a team's page. A visit on another day stays, or moves to the working day before or after.
+
+## Words
+
+- "Defer" and "skip", never "postpone", "suppress" or "cancel the visit". "Window" for the days it's on time within.
+- "The one due 23 Jan 2027", not "the occurrence".
+
+Source: `frontend/src/components/VisitMoves.jsx`, `ServiceReturnDialog.jsx` and `WorkingDays.jsx`; the words and checks are in `frontend/src/visitMoves.js`, `serviceReturn.js` and `workingDays.js`, each tested beside it.

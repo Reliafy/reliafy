@@ -16,6 +16,7 @@ import {
   lateText, packageMatches, packageNextVisit, packagePath, packageStatusText, packageStatusTone, packageTasksOn, workOrderPath,
 } from "../maintenanceOrders.js";
 import { PACKAGES_LABEL } from "../navigation.js";
+import { visitHeldOn } from "../visitMoves.js";
 import { tabPlace } from "../explorerTabs.js";
 import "./Maintenance.css";
 import LoadFailed from "../components/LoadFailed.jsx";
@@ -161,7 +162,7 @@ function PackageRow({ p, navigate, actions }) {
       <td className="maint-nowrap">
         {wo ? (
           <>
-            <span className="text-muted sm">#{wo.number} · {fmtDate(wo.visit_on)}</span>
+            <span className="text-muted sm">#{wo.number} · {fmtDate(visitHeldOn(wo))}</span>
             {wo.late && <> <span className="chip chip-danger">{lateText(wo.days_late) || "late"}</span></>}
           </>
         ) : next?.afterPause ? (

@@ -26,6 +26,7 @@ import {
 } from "../api.js";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import MaintenancePhotos from "../components/MaintenancePhotos.jsx";
+import WorkingDays from "../components/WorkingDays.jsx";
 import { PlusIcon, RowLink, rowOpen } from "../components/LibRows.jsx";
 import { DocumentsCard, Field, LifeTable, Proposals, fmtDate, today as workspaceToday } from "../components/MaintenanceParts.jsx";
 import FormModal from "../components/ui/FormModal.jsx";
@@ -259,6 +260,7 @@ export function MaintenanceLocation() {
                  emptyText={"No tasks on this place. Add a round or walkdown, an Ex (hazardous-area) inspection, or a "
                    + (workOrders ? "building or area check: it raises one work order here, and can list every position here to check."
                      : "building or area check, in the plan for this place.")} />}
+      {canHoldPositions && workOrders && <Panel.Section title="Working days" headingLevel={2} page><WorkingDays locationId={loc.id} /></Panel.Section>}
       {cmms && (loc.work_orders || []).length > 0 && <WorkOrdersCard workOrders={loc.work_orders} />}
       {cmms && <ConditionsCard target={{ id: loc.id, name: loc.name, kind: "Location" }} view={loc} onChanged={refresh} />}
       {cmms && <MaintenancePhotos targetId={loc.id} targetKind="Location" targetName={loc.name} photos={loc.photos} onChanged={refresh} />}

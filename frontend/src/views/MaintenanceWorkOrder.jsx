@@ -10,6 +10,7 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import { Field, NotesCard, fmtDate } from "../components/MaintenanceParts.jsx";
 import FormModal from "../components/ui/FormModal.jsx";
 import MaintenancePhotos from "../components/MaintenancePhotos.jsx";
+import VisitActions from "../components/VisitMoves.jsx";
 import WorkOrderReadings from "../components/WorkOrderReadings.jsx";
 import PackageLines from "../components/PackageLines.jsx";
 import { mergeValues, progressText, readingRows, readingsToSend } from "../workOrderReadings.js";
@@ -124,6 +125,7 @@ export default function MaintenanceWorkOrder() {
           </div>
         </Panel.Section>
       )}
+      <VisitActions targetId={wo.id} stamp={`${wo.status}:${wo.due}`} title="When it's due" onChanged={refresh} />
       {wo.package ? <PackageLines wo={wo} onChanged={setWo} /> : (wo.instructions || wo.checklist.length > 0) && (
         <Panel.Section title="Instructions" headingLevel={2} page>
           {wo.instructions && <p style={{ whiteSpace: "pre-wrap" }}>{wo.instructions}</p>}

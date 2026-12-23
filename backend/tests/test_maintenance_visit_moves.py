@@ -412,3 +412,10 @@ def test_older_logs_have_nothing_new(m, clock):
     assert "visit" not in m.package(pid) and "visit" not in m._task_view(m._get(tid, "Task"))
     types = {e["type"] for e in m.s.events(m.org, 500)}
     assert not {t for t in types if t.startswith(("visit.", "workspace.", "service.")) or "visit_set" in t}
+
+
+def test_a_products_own_task_has_no_visit_to_move(m):
+    root = m.create_product("P-200 pump", part_number="P-200", rev="B")["id"]
+    task = m.create_task(root, "Service", 3, "months")["id"]
+    seen = m.visit(task)
+    assert seen["can"] is False and "settings" not in seen

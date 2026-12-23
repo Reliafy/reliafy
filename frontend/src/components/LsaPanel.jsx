@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PackageLayers from "./PackageLayers.jsx";
 import PackageOverlap from "./PackageOverlap.jsx";
+import VisitActions from "./VisitMoves.jsx";
+import { visitHeldOn } from "../visitMoves.js";
 import Section from "./ui/Section.jsx";
 import { CardHeader } from "./ui/Card.jsx";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -143,8 +145,8 @@ function WhenCell({ pkg }) {
     <span className="pk-when">
       {wo ? (
         <Link to={`/maintenance/work-orders/${wo.id}`} onClick={(e) => e.stopPropagation()}
-              title={`Work order #${wo.number} is open for the visit on ${fmtDate(wo.visit_on)}`}>
-          #{wo.number} · {fmtDate(wo.visit_on)}
+              title={`Work order #${wo.number} is open for the visit on ${fmtDate(visitHeldOn(wo))}`}>
+          #{wo.number} · {fmtDate(visitHeldOn(wo))}
         </Link>
       ) : pkg.next_visit ? (
         <span title="The next visit">Next {fmtDate(pkg.next_visit)}</span>
@@ -631,6 +633,10 @@ export function PackageView({ id, today, onBack = null, onOpen, onChanged, onTas
       <Rollup rollup={pkg.rollup} title="Each visit needs"
               empty={pkg.tasks.length ? <EmptyState inline>No labour, tools or spares set on its tasks yet: open a task on the table to add them.</EmptyState> : null} />
       {live && pkg.tasks.length > 0 && <PackageParts packageId={pkg.id} />}
+      {pkg.status === "active" && !pkg.parent && (
+        <VisitActions targetId={pkg.id} settings stamp={`${pkg.next_visit}:${pkg.open_work_order?.id}:${pkg.open_work_order?.moved_to}`}
+                      onChanged={(text) => done(null, text)} />
+      )}
       {pkg.next_visits?.length > 0 && (
         <p className="text-muted">Next visits: {pkg.next_visits.map((v) => `${fmtDate(v.on)} (${plural(v.tasks, "task")})`).join(", ")}</p>
       )}

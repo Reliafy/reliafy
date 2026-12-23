@@ -5,6 +5,7 @@ import { saveErrorText } from "../confirm.js";
 import { dutyHeadline, opsById, opsCellText, opsPhoneLine, windowText } from "../explorerOperations.js";
 import { latestOnly } from "../explorerMissions.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
+import ServiceReturnDialog from "./ServiceReturnDialog.jsx";
 import Chip from "./ui/Chip.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
@@ -93,15 +94,16 @@ export function OperationsShutdowns({ op, position, readOnly = null, onChanged, 
       setSaving(false);
     }
   };
+  // Out already: what its tasks' dates do is chosen in the dialog. Not begun: nothing to choose.
+  const [returning, setReturning] = useState(false);
   const back = async () => {
+    if (!planned) { setReturning(true); return; }
     const ok = await confirm({
-      title: planned ? "Cancel the outage?" : "Back in service?",
-      body: planned ? `${position.name}'s planned outage is taken off; its tasks stay due as usual.`
-        : `${position.name}'s outage ends today, and its tasks fall due again from today.`,
-      confirmLabel: planned ? "Cancel the outage" : "Back in service", pendingLabel: "Saving…", failedWhat: "end it",
+      title: "Cancel the outage?", body: `${position.name}'s planned outage is taken off; its tasks stay due as usual.`,
+      confirmLabel: "Cancel the outage", pendingLabel: "Saving…", failedWhat: "end it",
       run: () => backInService(position.id).then(() => true),
     });
-    if (ok) onChanged?.(planned ? `${position.name}'s planned outage is cancelled.` : `${position.name} is back in service.`);
+    if (ok) onChanged?.(`${position.name}'s planned outage is cancelled.`);
   };
   return (
     <section className="op-history ops-shut" aria-label="Shutdowns and outages">
@@ -125,6 +127,8 @@ export function OperationsShutdowns({ op, position, readOnly = null, onChanged, 
       ) : (
         <EmptyState inline>None planned here or above it. A shutdown is a work package (Maintenance tab) that takes its position off-line; an outage is set here.</EmptyState>
       )}
+      {returning && <ServiceReturnDialog id={position.id} name={position.name} onClose={() => setReturning(false)}
+                                         onDone={(text) => { setReturning(false); onChanged?.(text); }} />}
       {failed && <p className="field-error" role="alert">{failed}</p>}
       {!readOnly && !form && (
         <div className="op-actions">
