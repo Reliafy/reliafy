@@ -244,9 +244,9 @@ function TurnOn({ webhook, onClose, onDone }) {
       <fieldset className="token-scopes">
         <legend>What happened while it was {webhook.status === "off" ? "off" : "paused"}</legend>
         <Radio className="token-scope" name="wh-from" checked={from === "last"} onChange={() => setFrom("last")}
-               label={<><b>Send it now</b> — carry on from where it stopped, in order</>} />
+               label={<><b>Send it now</b>: carry on from where it stopped, in order</>} />
         <Radio className="token-scope" name="wh-from" checked={from === "now"} onChange={() => setFrom("now")}
-               label={<><b>Pass over it</b> — send only what happens from now</>} />
+               label={<><b>Pass over it</b>: send only what happens from now</>} />
       </fieldset>
     </FormModal>
   );
@@ -341,7 +341,7 @@ function HowToCheck() {
           <li>Each event is a JSON <code>POST</code> with its <code>id</code>, <code>type</code>, <code>created_at</code>, the workspace, and the record in <code>data</code>.</li>
           <li>Answer with a 2xx status within 5 seconds, then do the work. Events come in order, one at a time.</li>
           <li>An event can arrive more than once. Keep the ids you've handled and ignore a repeat.</li>
-          <li>What isn't answered is tried again for about 22 hours. After 8 tries the webhook goes off and whoever set it up is emailed.</li>
+          <li>What isn't answered is tried again for about 22 hours. After 8 tries the webhook goes off and the workspace's owner is emailed.</li>
           <li>Check the signature on the body exactly as it arrived, before reading it:</li>
         </ul>
         <pre className="token-curl"><code>{CHECK}</code></pre>
