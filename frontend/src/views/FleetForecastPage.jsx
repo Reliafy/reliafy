@@ -38,6 +38,8 @@ import Reason from "../components/ui/Reason.jsx";
 import ColumnTip from "../components/ui/ColumnTip.jsx";
 import { formatDate } from "../dates.js";
 import { modelChangedText } from "../modelChanged.js";
+import { capReason } from "../plan.js";
+import { usePlaces } from "../components/StorageCap.jsx";
 import { forecastAssumptions } from "../fleetAssumptions.js";
 import { workspaceToday } from "../workspaceDate.js";
 import { laterStart } from "../fleetUsage.js";
@@ -116,6 +118,7 @@ export default function FleetForecastPage() {
   // reloading the tab with them unsaved ask first.
   useLeaveGuard(() => dirty, () => confirm(leaveConfirm("forecast")));
   const askText = useAskText();
+  const full = usePlaces("fleets").hit; // the Free plan's places: a duplicate needs one
   // The assumptions line opens into its form (#311); a new forecast starts open.
   const [editing, setEditing] = useState(false);
   // Adding items in bulk: "paste", "file" or "model" (the model's running units).
@@ -450,10 +453,10 @@ export default function FleetForecastPage() {
           <>
             {!readOnly && <button className="ovm-item" onClick={onRename}>Rename</button>}
             {(!readOnly || fleet.is_sample) && (
-              <button className="ovm-item" onClick={onDuplicate} disabled={dirty}
-                      title={dirty ? undefined : "A copy to change for another scenario"}>
+              <button className="ovm-item" onClick={onDuplicate} disabled={dirty || !!full}
+                      title={dirty || full ? undefined : "A copy to change for another scenario"}>
                 Duplicate
-                {dirty && <span className="ovm-why">Save first: the copy is of the saved forecast</span>}
+                {(dirty || full) && <span className="ovm-why">{full ? capReason("fleets", full) : "Save first: the copy is of the saved forecast"}</span>}
               </button>
             )}
             <button className="ovm-item danger" onClick={onDelete}>

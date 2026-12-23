@@ -365,7 +365,9 @@ function AddedToLibraryDialog({ done, name, onClose }) {
       {/* The way to a copy in a team's workspace: your libraries are listed in each of your teams. */}
       {others.length > 0 && (
         <p className="text-muted mb-0">
-          For a copy in {others.length === 1 ? others[0].name : "one of your teams"}, switch to it in the workspace menu, open
+          {/* Named only from Personal: inside one client's team, the next client's name is no help. */}
+          For a copy in {workspace === "personal" ? (others.length === 1 ? others[0].name : "one of your teams") : "another of your workspaces"},
+          {" "}switch to it in the workspace menu, open
           this library under Libraries and choose Use this {done.entry?.type === "data" ? "data" : "model"}.
         </p>
       )}

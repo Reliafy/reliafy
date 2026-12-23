@@ -148,3 +148,11 @@ def test_billing_says_what_each_plan_runs_and_keeps():
     assert out["free_sims_per_day"] == config.FREE_SIMS_PER_DAY
     assert out["run_days"] == {"free": rbd_runs.ttl_days(), "pro": rbd_runs.pro_ttl_days()}
     assert out["run_days"]["free"] <= out["run_days"]["pro"]
+
+
+def test_over_the_limit_the_message_says_how_many_to_delete():
+    """An account that was on Pro keeps what it saved: "delete one" wasn't enough to save another."""
+    from backend.services import billing
+
+    assert billing.delete_to_add(3, 3) == "delete one you no longer need"
+    assert billing.delete_to_add(5, 3) == "delete 3 you no longer need to save another. You have 5, and they all stay"

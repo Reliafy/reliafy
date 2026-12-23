@@ -15,8 +15,8 @@ import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
 import { RBDS_TITLE } from "../navigation.js";
-import { ErrorNotice, StorageCapNotice } from "../components/StorageCap.jsx";
-import { isCapRefusal } from "../plan.js";
+import { ErrorNotice, StorageCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import { capReason, isCapRefusal } from "../plan.js";
 import { formatCount } from "../format.js";
 
 import Card from "../components/ui/Card.jsx";
@@ -36,6 +36,7 @@ export default function RbdHome() {
   const [error, setError] = useState(null);
   const [sharing, setSharing] = useState(null); // rbd being shared
   const { workspace } = useWorkspace();
+  const full = usePlaces("rbds", rbds).hit; // the Free plan's places: a duplicate needs one
   const fileRef = useRef(null);
   const [importing, setImporting] = useState(false);
   const [imported, setImported] = useState(null); // {file, diagrams} when a file holds several
@@ -247,7 +248,7 @@ export default function RbdHome() {
             <td className="lib-n lib-opt">{formatCount(r.n_edges ?? 0)}</td>
             <td className="text-muted sm lib-opt">{relativeTime(r.updated_at || r.created_at)}</td>
             <RowActions item={r} to={pathOf(r.id)} onDelete={() => onDelete(r)} actions={[
-              { id: "duplicate", label: "Duplicate", disabled: duplicating === r.id, onSelect: () => onDuplicate(r) },
+              { id: "duplicate", label: "Duplicate", disabled: !!full || duplicating === r.id, reason: capReason("rbds", full) || undefined, onSelect: () => onDuplicate(r) },
               !r.read_only && { id: "rename", label: "Rename…", onSelect: () => onRename(r) },
               !r.read_only && workspace === "personal" && { id: "share", label: "Share…", onSelect: () => setSharing(r) },
             ]} />

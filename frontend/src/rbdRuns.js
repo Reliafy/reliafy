@@ -140,7 +140,11 @@ export function lastRunText(run, window = null) {
 // server's words, with an upgrade link on the free plan. Null until loaded.
 export function keptLine(data) {
   const r = data?.retention;
-  if (r?.text) return { text: r.text, upgrade: r.plan !== "pro" };
+  // A run made on Pro keeps its own days when Pro ends: "7 days" under a list of those alone read as
+  // though they were about to go.
+  const own = r?.days && r.plan !== "pro" && (data.runs || []).some((x) => x.kept_until
+    && new Date(x.kept_until) - new Date(x.created_at) > (r.days + 1) * 86_400_000);
+  if (r?.text) return { text: own ? `${r.text} Runs made on Pro keep the date shown.` : r.text, upgrade: r.plan !== "pro" };
   if (data?.kept_days) return { text: `Runs are kept for ${data.kept_days} days.`, upgrade: false };
   return null;
 }

@@ -66,6 +66,15 @@ export function groupLibraries(cards = []) {
   return out;
 }
 
+// Which of your other workspaces a library was made in ("Client A pumps", "Personal"), or null for this
+// one's own and for someone else's. ``madeIn``: a card's made_in; ``workspace``: the active one's id.
+export function otherWorkspaceOf(madeIn, { workspace = "personal", teams = [] } = {}) {
+  if (!madeIn) return null;
+  const team = teams.find((t) => String(t.id) === String(madeIn));
+  if (team) return String(team.id) === String(workspace) ? null : team.name;
+  return workspace === "personal" ? null : "Personal";
+}
+
 const norm = (s) => String(s ?? "").toLowerCase();
 
 // A card matches a search by its name, purpose, source or citation.

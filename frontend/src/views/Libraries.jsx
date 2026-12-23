@@ -20,7 +20,7 @@ import { EntryList, LibraryAbout, LibraryCard, LibraryChips, useRobots } from ".
 import { PageTitle } from "../components/usePageTitle.js";
 import { LibrarySource } from "./LibraryPages.jsx";
 import {
-  LIBRARIES_PATH, VISIBILITY_WORDS, addWorkspaceId, countsText, groupLibraries, namedWorkspaces, libraryMatches, libraryPath, sharingProblems,
+  LIBRARIES_PATH, VISIBILITY_WORDS, addWorkspaceId, countsText, groupLibraries, namedWorkspaces, libraryMatches, otherWorkspaceOf, libraryPath, sharingProblems,
   visibilityBody,
 } from "../libraries.js";
 import "./LibraryPages.css";
@@ -29,6 +29,7 @@ import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import Section from "../components/ui/Section.jsx";
 import Button from "../components/ui/Button.jsx";
+import Chip from "../components/ui/Chip.jsx";
 import Card, { CardHeader } from "../components/ui/Card.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 
@@ -68,6 +69,7 @@ function WorkspaceIdLine({ id, children }) {
 
 // /libraries: one card per library you can see, in three sections, with a search.
 export default function LibrariesHome() {
+  const here = useWorkspace();
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
   const [q, setQ] = useState("");
@@ -114,7 +116,7 @@ export default function LibrariesHome() {
             return (
               <Section key={key} id={`lib-${key}`} className="libs-section" headingLevel={2} title={title}>
                 <div className="lib-sources">
-                  {cards.map((l) => <LibraryCard key={l.id} lib={l} to={l.url || libraryPath(l.id)} />)}
+                  {cards.map((l) => <LibraryCard key={l.id} lib={l} to={l.url || libraryPath(l.id)} from={otherWorkspaceOf(l.made_in, here)} />)}
                 </div>
               </Section>
             );
@@ -351,6 +353,7 @@ export function LibraryPage() {
     });
     return () => { live = false; };
   }, [id, tick, attempt]);
+  const here = useWorkspace();
   useEffect(() => setAdded(null), [id]);
   useEffect(() => {
     if (!added) return undefined;
@@ -359,6 +362,7 @@ export function LibraryPage() {
     return () => document.removeEventListener("click", next);
   }, [added]);
   useRobots(!!lib?.indexable);
+  const from = otherWorkspaceOf(lib?.made_in, here);
   if (lib?.builtin) return <LibrarySource sourceId={lib.id} />;
   if (missing) {
     return (
@@ -404,7 +408,7 @@ export function LibraryPage() {
   return (
     <div className="app">
       <PageTitle name={lib?.name} />
-      <PageHeader crumbs={CRUMBS} title={lib?.name || "Library"} badges={<LibraryChips lib={lib} />}
+      <PageHeader crumbs={CRUMBS} title={lib?.name || "Library"} badges={<><LibraryChips lib={lib} />{from && <Chip>In {from}</Chip>}</>}
                   meta={lib && [lib.description, countsText(lib)].filter(Boolean).join(" · ")}
                   primary={canEdit && <AddMenu onOpen={clearAdded} onUpload={() => setUploading(true)} />}
                   actions={lib && (

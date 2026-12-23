@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   addWorkspaceId, countsText, dataLine, datasetModelsForLibrary, entryAnchor, entryPath, entryTags, filterEntries, groupLibraries, libraryMatches,
-  libraryPath, modelBasis, modelHeadline, namedWorkspaces, previewRowsText, publicLibraryId, sharingProblems, showsPublicLibrary, usedLinks, visibilityBody,
+  libraryPath, modelBasis, modelHeadline, namedWorkspaces, otherWorkspaceOf, previewRowsText, publicLibraryId, sharingProblems, showsPublicLibrary, usedLinks, visibilityBody,
 } from "./libraries.js";
 
 test("a library's address, and which addresses the public page answers", () => {
@@ -22,6 +22,15 @@ test("signed out, or Preview as public, shows the standalone page; signed in sho
   assert.equal(showsPublicLibrary("/libraries/abc", "?as=public", true), true);
   assert.equal(showsPublicLibrary("/libraries/data", "?as=public", false), false);
   assert.equal(showsPublicLibrary("/models/m/1", "", false), false);
+});
+
+test("a library says which of your other workspaces it was made in", () => {
+  const teams = [{ id: "a1", name: "Client A" }, { id: "b2", name: "Client B" }];
+  assert.equal(otherWorkspaceOf("a1", { workspace: "b2", teams }), "Client A");
+  assert.equal(otherWorkspaceOf("me-uid", { workspace: "b2", teams }), "Personal");
+  assert.equal(otherWorkspaceOf("b2", { workspace: "b2", teams }), null);
+  assert.equal(otherWorkspaceOf("me-uid", { workspace: "personal", teams }), null);
+  assert.equal(otherWorkspaceOf(null, { workspace: "b2", teams }), null);
 });
 
 test("the cards' counts and the three sections", () => {

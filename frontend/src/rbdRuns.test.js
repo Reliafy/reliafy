@@ -114,6 +114,11 @@ test("how long runs are kept: free with an upgrade link, Pro plainly", () => {
   );
   assert.deepEqual(keptLine({ retention: { plan: "pro", text: "Runs are kept for 90 days." } }),
     { text: "Runs are kept for 90 days.", upgrade: false });
+  // Pro ended: its runs keep their own date, which the list shows.
+  const free = { plan: "free", days: 7, text: "Runs are kept for 7 days on the free plan. Pro keeps them for 90 days." };
+  const run = (until) => ({ created_at: "2026-12-23T00:00:00Z", kept_until: until });
+  assert.equal(keptLine({ retention: free, runs: [run("2027-03-23T00:00:00Z")] }).text, `${free.text} Runs made on Pro keep the date shown.`);
+  assert.equal(keptLine({ retention: free, runs: [run("2026-12-30T00:00:00Z")] }).text, free.text);
   // An older server: the days alone.
   assert.deepEqual(keptLine({ kept_days: 7 }), { text: "Runs are kept for 7 days.", upgrade: false });
 });

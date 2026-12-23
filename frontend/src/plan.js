@@ -77,11 +77,10 @@ export function capReason(kind, hit) {
 // What to delete to save another, where the limit is said: one at the limit, more when an account that
 // was on Pro is over it ("delete 2 you no longer need to save another. You have 4, and they all stay").
 export function overCapText(hit) {
-  const over = hit.used - hit.cap;
-  return over > 0
-    ? `delete ${over + 1} you no longer need to save another. You have ${hit.used}, and they all stay`
-    : "delete one you no longer need to save another";
+  return `delete ${deleteCount(hit)} you no longer need to save another`
+    + (hit.used > hit.cap ? `. You have ${hit.used}, and they all stay` : "");
 }
+export const deleteCount = (hit) => (hit.used > hit.cap ? String(hit.used - hit.cap + 1) : "one");
 
 // What someone keeps when their Pro plan ends, for Billing: before they pay and while they're on Pro.
 // ``data``: GET /api/billing. Each line is what the server does (billing.py, access.py, rbd_runs.py,

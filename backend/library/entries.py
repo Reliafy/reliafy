@@ -105,6 +105,12 @@ def relation(lib: dict, write_owner: Optional[str], principals) -> str:
     return "public"
 
 
+def made_in(lib: dict, principals) -> Optional[str]:
+    """The workspace that has the library, when it's one of the reader's own; None for someone else's.
+    One made in a client's team was listed in the next client's under "Yours" with nothing to say so."""
+    return display_workspace(lib["owner_id"]) if lib.get("owner_id") in list(principals or []) else None
+
+
 def get_visible(db, library_id: str, principals) -> Optional[dict]:
     q = visible_query(principals)
     return db[COLLECTION].find_one({"$and": [{"_id": str(library_id or "")}, q]})
@@ -173,7 +179,8 @@ def list_cards(db, principals, write_owner: Optional[str], can_write=None, hidde
     rows = []
     for d in docs:
         rel = relation(d, write_owner, principals)
-        rows.append(card(d, counts.get(d["_id"]), rel, bool(can_write and can_write(d.get("owner_id")))))
+        rows.append({**card(d, counts.get(d["_id"]), rel, bool(can_write and can_write(d.get("owner_id")))),
+                     "made_in": made_in(d, principals)})
     rows.sort(key=lambda r: order[r["relation"]])
     return rows + builtin_cards()
 

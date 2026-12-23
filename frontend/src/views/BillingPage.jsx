@@ -114,7 +114,7 @@ export default function BillingPage() {
         : "—",
       pro: "Unlimited",
     },
-    { label: "Programmatic API & data ingestion", free: "—", pro: "Included" },
+    { label: "Programmatic API & data ingestion", free: "—", pro: "Included, for your personal workspace" },
     { label: "Team workspaces", free: "Join teams (view-only)", pro: "Create teams and edit together" },
     { label: "Libraries", free: "Browse public libraries and copy from them", pro: "Make your own, share and publish them" },
   ].filter(Boolean);
@@ -143,6 +143,9 @@ export default function BillingPage() {
               </span>
             }
           />
+          <p className="m-0">
+            What you save stays yours if you stop paying. <a href="#pro-ends">What stays, and what stops</a>
+          </p>
           <ScrollCue className="bill-compare-wrap">
             <table className="table">
               <thead>
@@ -251,7 +254,7 @@ export default function BillingPage() {
 
         {/* Said before paying and while on Pro, not found out by opening each thing after it ends. */}
         {data.billing_enabled && !isAdmin && !isAgent && (
-          <Card className="stack gap-3">
+          <Card className="stack gap-3" id="pro-ends">
             <CardHeader title={isPro ? "If your Pro plan ends" : "If you take Pro and it ends"} />
             <ul className="stack gap-2 m-0">
               {whenProEnds(data).map((line) => <li key={line}>{line}</li>)}

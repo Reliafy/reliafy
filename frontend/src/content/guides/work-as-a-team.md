@@ -118,10 +118,26 @@ Your personal items don't move into a team, but you can copy them there:
   JSON**. Switch to the team and
   [import the file](/guides/import-a-diagram).
 
+## Work that will belong to someone else
+
+A team can't be passed to another owner, and its owner can't leave it. So when
+the work will belong to someone else in the end, such as a client you're
+advising, start in a team of theirs:
+
+1. They create the team, on their own Pro plan, and invite you.
+2. You work in it as a member. Editing needs your own Pro plan.
+3. When you're done, choose **Leave team**. The team and everything in it stay
+   with them, and your personal workspace and libraries stay with you.
+
+If you've already made the team yourself, ask them to create one and invite
+you, then copy the items across as above.
+
 ## Leave, remove or delete
 
 - **Leave a team:** in its settings, open the **⋯** menu and choose **Leave
-  team**. You lose access to its workspace; nothing in it is deleted.
+  team**. You lose access to its workspace; nothing in it is deleted. The
+  owner can't leave: there's no transfer of ownership (see
+  [work that will belong to someone else](#work-that-will-belong-to-someone-else)).
 - **Remove a member:** the owner opens the **⋯** menu on their row and chooses
   **Remove from team…**.
 - **Delete the team:** the owner opens the **⋯** menu, chooses **Delete team**,

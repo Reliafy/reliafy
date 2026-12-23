@@ -189,9 +189,15 @@ export default function TeamSettingsPage() {
         meta={`${team.members.length} member${team.members.length === 1 ? "" : "s"} · everyone sees everything in this workspace; editing needs a Pro plan`}
         actions={isOwner && <Button variant="secondary" onClick={onRename}>Rename</Button>}
         menu={isOwner ? (
-          <button className="ovm-item danger" onClick={onDelete}>
-            Delete team
-          </button>
+          <>
+            <button className="ovm-item" disabled>
+              Leave team
+              <span className="ovm-why">An owner can't leave or pass a team on. The guide says how to work for a client</span>
+            </button>
+            <button className="ovm-item danger" onClick={onDelete}>
+              Delete team
+            </button>
+          </>
         ) : (
           <button className="ovm-item danger" onClick={onLeave}>Leave team</button>
         )}

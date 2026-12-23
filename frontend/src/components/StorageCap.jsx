@@ -8,7 +8,7 @@ import Button from "./ui/Button.jsx";
 import { isRetryable, plainLoadError } from "./loadFailed.js";
 import { viewOnlyReason } from "../treeRowMenu.js";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
-import { CAPPED_KINDS, capPhrase, capReason, errorText, isCapRefusal, lastPlaceNote, overCapText, storageCapReached } from "../plan.js";
+import { CAPPED_KINDS, capPhrase, capReason, deleteCount, errorText, isCapRefusal, lastPlaceNote, overCapText, storageCapReached } from "../plan.js";
 
 // The Free plan's places for ``kind``: ``hit`` ({used, cap}) when they're all taken, and ``last``, the
 // words to say beside the save that takes the last one (plan.js lastPlaceNote). Both null on Pro,
@@ -53,7 +53,7 @@ export function TreeCapNotice({ hit = undefined, refreshKey = 0 }) {
   return hit === undefined ? <ReadTreeCap refreshKey={refreshKey} /> : hit ? (
     <ProPrompt>
       The Free plan keeps {hit.cap} lines in the asset tree (positions, items and locations together), and you have{" "}
-      {hit.used}. Pro has no limit on them, or delete one you no longer need to add another.
+      {hit.used}. Pro has no limit on them, or delete {deleteCount(hit)} you no longer need to add another.
     </ProPrompt>
   ) : null;
 }
@@ -64,7 +64,7 @@ function ReadTreeCap({ refreshKey }) {
 // A list page's note when the Free plan's storage limit for ``kind`` is used
 // up: what the limit is, that Pro removes it, and the Pro link (ProPrompt). ``one`` and
 // ``many`` name the item ("saved reliability prediction"). ``refreshKey``
-// re-reads the count (after a delete). ``children``: what to do about it here, in place of the usual
+// re-reads the count (after a delete). ``children(hit)``: what to do about it here, in place of the usual
 // "Pro has unlimited…, or delete one". Shows nothing on Pro or self-hosted.
 export function StorageCapNotice({ kind, one, many, refreshKey = 0, children = null }) {
   const hit = useCapReached(kind, refreshKey);
@@ -72,7 +72,7 @@ export function StorageCapNotice({ kind, one, many, refreshKey = 0, children = n
   return (
     <ProPrompt>
       You've reached the free-plan limit of {hit.cap} {hit.cap === 1 ? one : many}.{" "}
-      {children || <>
+      {children ? children(hit) : <>
         Pro has unlimited {many.replace(/^saved /, "")}, or {overCapText(hit)}. Shared samples don't count.
       </>}
     </ProPrompt>
@@ -125,10 +125,12 @@ export function UploadCapNotice({ fit = false, onNavigate = null }) {
   }
   return (
     <StorageCapNotice kind="datasets" one="saved dataset" many="saved datasets">
-      {fit ? "A file or pasted values are saved as a dataset first, so a new one can't be added now. You can still fit "
-        + "a dataset under Saved data. To add a new one, delete one you no longer need in "
-        : "To add a new one, delete one you no longer need in "}
-      <Link to="/data" data-new-tab="" onClick={onNavigate || undefined}>your datasets</Link>, or see Pro, which has no limit on them.
+      {(hit) => <>
+        {fit && "A file or pasted values are saved as a dataset first, so a new one can't be added now. You can still fit "
+          + "a dataset under Saved data. "}
+        To add a new one, delete {deleteCount(hit)} you no longer need in{" "}
+        <Link to="/data" data-new-tab="" onClick={onNavigate || undefined}>your datasets</Link>, or see Pro, which has no limit on them.
+      </>}
     </StorageCapNotice>
   );
 }

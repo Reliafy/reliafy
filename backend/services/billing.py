@@ -512,8 +512,16 @@ def cap_message(db, uid: str, kind: str) -> str:
     which = "Agent plan" if plan == "agent" else "free-plan"
     return (
         f"You've reached the {which} limit of {cap} {one if cap == 1 else many}. "
-        f"Pro has unlimited {many.removeprefix('saved ')}, or delete one you no longer need."
+        f"Pro has unlimited {many.removeprefix('saved ')}, or {delete_to_add(owned_count(db, uid, kind), cap)}."
     )
+
+
+def delete_to_add(used: int, cap: int) -> str:
+    """What to delete to save another: one at the limit, more when an account that was on Pro is over
+    it. The page says the same (``overCapText`` in plan.js)."""
+    if used <= cap:
+        return "delete one you no longer need"
+    return f"delete {used - cap + 1} you no longer need to save another. You have {used}, and they all stay"
 
 
 def would_exceed_cap(db, uid: str, kind: str) -> bool:

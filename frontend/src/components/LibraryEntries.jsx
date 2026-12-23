@@ -39,7 +39,8 @@ export function LibraryChips({ lib }) {
 }
 
 // A library's card on the lists: name, purpose, counts, visibility and licence.
-export function LibraryCard({ lib, to }) {
+// ``from``: which of your other workspaces it was made in (otherWorkspaceOf).
+export function LibraryCard({ lib, to, from = null }) {
   return (
     <Card as={Link} to={to} className="lib-source">
       <CardHeader level={3} title={lib.name} />
@@ -47,6 +48,7 @@ export function LibraryCard({ lib, to }) {
       <p className="lib-facts">
         <Chip>{countsText(lib)}</Chip>
         <LibraryChips lib={lib} />
+        {from && <Chip>In {from}</Chip>}
       </p>
     </Card>
   );
