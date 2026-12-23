@@ -73,6 +73,8 @@ html.print-layout :is(.public-page, .rc-view) .plot-frame { padding-top: 0 !impo
 html.print-layout :is(.public-page, .rc-view) .plot-fill > .plot-fill-inner { top: 0 !important; }
 /* A diagram whose text needs the room has a landscape page, with its heading (printFit.js). */
 html.print-layout .print-wide { width: 255mm; }
+/* The diagram drawn round its own blocks, whatever its canvas does meanwhile (printFit.js sets it). */
+html.print-layout .public-rbd-canvas .react-flow__viewport { transform: var(--print-view) !important; }
 
 /* Named, so they reach no other page's print; the page's number is in the foot's margin. */
 @page report { margin: 14mm 12mm; @bottom-center { content: counter(page) " of " counter(pages); font: 9pt "IBM Plex Sans", sans-serif; } }

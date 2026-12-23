@@ -337,6 +337,9 @@ test("a shared report leads with the lives when nobody chose a time, and prints 
       return out;
     });
     await expect.poll(over).toEqual([]);
+    // A canvas still fitting itself as the page prints (it was printed as it opened) moves nothing on paper.
+    await page.locator(".react-flow__viewport").evaluateAll((els) => els.forEach((v) => { v.style.transform = "translate(900px, 600px) scale(1)"; }));
+    expect(await over()).toEqual([]);
     // The line's section has a landscape page: its heading and its diagram, nothing else.
     await expect(page.locator(".print-wide")).toHaveCount(2);
     await expect(page.locator(".report-section", { hasText: "Printed line" }).locator(".print-wide")).toHaveCount(2);

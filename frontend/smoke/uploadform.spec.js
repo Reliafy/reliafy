@@ -295,7 +295,7 @@ test("the save that takes the Free plan's last place says so first in its dialog
     ["/systems/b", /^Save/, "Save RBD", "The Free plan keeps 1 RBD"],
     ["/systems/fault-trees/new", "Save", "Save fault tree", "The Free plan keeps 1 fault tree"],
     ["/forecasts", "New forecast", "New fleet forecast", "The Free plan keeps 1 fleet forecast"],
-    ["/data", "New dataset", "New dataset", "The Free plan keeps 3 datasets"],
+    ["/data", "New dataset", "New dataset", "the last of the 3 datasets the Free plan keeps"],
   ]) {
     await open(page, path);
     await page.getByRole("button", { name: button }).first().click();

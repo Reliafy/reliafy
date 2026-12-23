@@ -71,7 +71,7 @@ function readDiagram(el) {
   const texts = [...view.querySelectorAll(".react-flow__node *")]
     .filter((n) => [...n.childNodes].some((c) => c.nodeType === 3 && c.data.trim()))
     .map((n) => parseFloat(getComputedStyle(n).fontSize)).filter((px) => px > 0);
-  return { view, size, textPx: texts.length ? Math.min(...texts) : 16 };
+  return { size, textPx: texts.length ? Math.min(...texts) : 16 };
 }
 
 // Only a browser that draws page numbers in the margin (@page margin boxes) can turn one page alone.
@@ -102,12 +102,12 @@ function fitDiagram(el, d, root, keep) {
       keep(() => n.classList.remove("print-wide"));
     }
   }
-  const was = [el.style.cssText, d.view.style.transform];
-  el.style.width = `${width}px`;
-  el.style.height = `${Math.ceil((d.size.height + 2 * PAD) * scale)}px`;
-  el.style.minHeight = "0";
-  d.view.style.transform = `translate(${(width - d.size.width * scale) / 2 - d.size.left * scale}px, ${(PAD - d.size.top) * scale}px) scale(${scale})`;
-  keep(() => { [el.style.cssText, d.view.style.transform] = was; });
+  // The drawing's place is a rule in PublicPage.css that reads --print-view, not the drawing's own style: the
+  // canvas may still be fitting itself (a page printed as it opens), and would write over that.
+  const set = { width: `${width}px`, height: `${Math.ceil((d.size.height + 2 * PAD) * scale)}px`, "min-height": "0", "max-height": "none",
+    "--print-view": `translate(${(width - d.size.width * scale) / 2 - d.size.left * scale}px, ${(PAD - d.size.top) * scale}px) scale(${scale})` };
+  for (const [k, v] of Object.entries(set)) el.style.setProperty(k, v);
+  keep(() => { for (const k of Object.keys(set)) el.style.removeProperty(k); });
 }
 
 function fitChart(el, size, draw, keep) {
