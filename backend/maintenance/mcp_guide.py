@@ -574,6 +574,11 @@ the point's changes then say "60 from 45, WO #123". update with readings records
 maintenance get.work_order first for the failure-mode ids. Never record a failure as planned: it corrupts the life data. Nothing is saved if any action is \
 invalid. A location's work order (a round) takes only repair, inspect and other: open a work order on the \
 position for anything to replace.
+- After the close: maintenance get.work_order's follow_ups lists each finding (found failed, degraded, or a \
+visit's problem) nobody fixed on it, with work_order, the repair job already raised for it (null: none, or it was \
+cancelled). Raise one with maintenance action work_orders.raise_follow_up (work_order_id: the closed one, key: the \
+finding's), not work_orders.open: it links the two (raised_from on the repair job) and is made once. already_raised \
+true: that's the job someone raised before; tell the user its number, as message says.
 - Mistakes: cancel (it won't be done), remove_entry (a labour, part or cost line; parts issued from stock go back \
 to their store, and removed.stock says when they couldn't), maintenance fitments.void or \
 correct (a wrong fitment, or its dates), maintenance measurements.void or correct (a wrong reading).

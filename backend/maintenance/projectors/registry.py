@@ -7,7 +7,7 @@ from backend.maintenance import (
     failure_costs as _failure_costs, purge as _purge, restart as _restart, restoration as _restoration,
     shutdowns as _shutdowns, supporting as _supporting, task_costs as _task_costs, task_season as _task_season,
     visit_costs as _visit_costs, package_overlap as _package_overlap, job_needs as _job_needs,
-    part_returns as _part_returns,
+    part_returns as _part_returns, follow_ups as _follow_ups,
 )
 from backend.maintenance.captures import PROJECTORS as _CAPTURE_PROJECTORS
 from backend.maintenance.position_models import PROJECTORS as _POSITION_MODEL_PROJECTORS
@@ -338,6 +338,8 @@ PROJECTORS.update(_package_overlap.PROJECTORS)
 # stock on a job going back when their line is removed (part_returns.py).
 PROJECTORS.update(_job_needs.PROJECTORS)
 PROJECTORS.update(_part_returns.PROJECTORS)
+# The repair job raised for a closed job's finding, once (Dec 2026, follow_ups.py).
+PROJECTORS.update(_follow_ups.PROJECTORS)
 
 # Records the walkthroughs found wrong (Nov 2026): an inspection's found-failed finding on
 # the fitment it found (its life-data row is interval censored from the last good check),

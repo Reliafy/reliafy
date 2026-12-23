@@ -153,7 +153,8 @@ from backend.routers.maintenance.spares import (
     position_parts, add_position_part, update_position_part, remove_position_part, spares_cover,
 )
 from backend.routers.maintenance.work_order_lines import (
-    add_cost, check_item, remove_entry, cancel_work_order, get_work_order, close_work_order, mark_line,
+    add_cost, check_item, remove_entry, cancel_work_order, get_work_order, close_work_order, raise_follow_up,
+    mark_line,
 )
 from backend.routers.maintenance.packages import (
     list_packages, task_table, propose_packages, create_packages, get_package, _PACKAGE_FIELDS,

@@ -25,7 +25,9 @@ GUIDE_ONLY = frozenset({"products.changes", "products.apply", "products.undo", "
                         "products.follow_design", "packages.set_overlap", "get.package_strategy",
                         # topic failures
                         "failure_reports.give", "failure_reports.add_note", "failure_reports.attach", "failure_reports.detach",
-                        "failure_reports.plan_check"})
+                        "failure_reports.plan_check",
+                        # topic run
+                        "work_orders.raise_follow_up"})
 # The one tool's table, as the REST layer and guide(action=...) read it: {"maintenance": (selector, table)}.
 TOOL_TABLES: dict = {}
 # Each area function (maintenance positions.…, ...): (function, selector or None, table or None, read?).

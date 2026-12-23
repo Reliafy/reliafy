@@ -1037,4 +1037,5 @@ class ReadingOps:
             out["task"] = None
             out["tasks"] = [{"id": t["id"], "name": t["name"], "outcome": t.get("outcome")} for t in task]
             out["can_replace"] = bool(position_id or out["line_positions"])
-        return out
+        # Findings that still need a repair job, with the one raised, and what this one was raised from.
+        return out | self._follow_up_view(out)
