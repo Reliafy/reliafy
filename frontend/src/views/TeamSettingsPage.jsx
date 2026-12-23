@@ -192,7 +192,7 @@ export default function TeamSettingsPage() {
           <>
             <button className="ovm-item" disabled>
               Leave team
-              <span className="ovm-why">An owner can't leave or pass a team on. The guide says what to do for work somebody else will own</span>
+              <span className="ovm-why">An owner can't leave or pass a team on. The guide says how to work for a client</span>
             </button>
             <button className="ovm-item danger" onClick={onDelete}>
               Delete team

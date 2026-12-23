@@ -128,7 +128,7 @@ copies can be of different types.
 Press **Apply to diagram** to draw the design on the canvas. Review it on the
 Builder tab; nothing is saved yet, and autosave waits. **Save** keeps the design
 in this diagram; **Save as new…** (in the ⋯ menu) keeps it as a copy and leaves
-this diagram as it was, so you have both to compare. **Undo**
+this diagram as it was, so you can keep rev A and rev B side by side. **Undo**
 (`Ctrl+Z`) takes it back. The Design tab keeps what you typed while the diagram
 is open.
 

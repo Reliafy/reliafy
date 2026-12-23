@@ -70,9 +70,9 @@ export function CreateTeamModal({ onClose, onCreated }) {
           </p>
           <p className="text-muted m-0">
             You&rsquo;ll be its owner. An owner can&rsquo;t leave a team or pass it on, and if your Pro plan
-            lapses the team is read-only for everyone. For work somebody else will own, ask them to create the
+            lapses the team is read-only for everyone. For a client&rsquo;s work, ask the client to create the
             team and invite you.{" "}
-            <button type="button" className="link" onClick={() => openGuide("work-as-a-team", "work-that-will-belong-to-someone-else")}>Work that will belong to someone else</button>
+            <button type="button" className="link" onClick={() => openGuide("work-as-a-team", "work-that-will-belong-to-someone-else")}>Working for a client</button>
           </p>
         </>
       )}
