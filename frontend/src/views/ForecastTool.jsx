@@ -280,7 +280,10 @@ function FromRecords({ view, from, root }) {
   const [firstDay, setFirstDay] = useState(kept.firstDay > today() ? kept.firstDay : today());
   // Later: every item in place today taken to be working then instead, if ticked.
   const [workingThen, setWorkingThen] = useState(!!kept.workingThen);
-  useEffect(() => keepTyped(windowKey, { span, firstDay, workingThen }), [windowKey, span, firstDay, workingThen]);
+  // The time to hold stock for (a part's lead time), when it isn't the page's window: its own forecast from the
+  // same first day, so the months on the page stay as they are. null: the window's.
+  const [lead, setLead] = useState(kept.lead || null);
+  useEffect(() => keepTyped(windowKey, { span, firstDay, workingThen, lead }), [windowKey, span, firstDay, workingThen, lead]);
   const [level, setLevel] = useState(0.95); // the service level of the stock to hold
   const [got, setGot] = useState({ key: "", out: null, error: null });
   // Supporting tasks changed for a what-if (step 7): {task_id: {mode: "" | "stretch" | "drop", every}}.
@@ -289,8 +292,8 @@ function FromRecords({ view, from, root }) {
   // An unsaved what-if operating plan ({plan, from, position_id}), asked for by Compare: its forecast
   // comes back beside the plans as they are (out.plan_whatif). Nothing is saved.
   const [planAsk, setPlanAsk] = useState(null);
-  const ask = { ...recordsWindow(span, firstDay), ...(firstDay && firstDay > today() ? { start: firstDay, workingAtStart: workingThen } : {}),
-    ...(planAsk ? { planWhatif: planAsk } : {}) };
+  const starts = firstDay && firstDay > today() ? { start: firstDay, workingAtStart: workingThen } : {};
+  const ask = { ...recordsWindow(span, firstDay), ...starts, ...(planAsk ? { planWhatif: planAsk } : {}) };
   const key = `${from.kind}:${from.id}:${root || ""}:${JSON.stringify(ask)}:${JSON.stringify(whatif)}`;
   useEffect(() => {
     if (ask.invalid) return undefined;
@@ -346,6 +349,8 @@ function FromRecords({ view, from, root }) {
                    onChange={(x) => setSpan((w) => ({ ...w, value: x }))}
                    onUnitChange={(u) => setSpan((w) => ({ ...w, unit: u }))} />
   );
+  const holdFor = useHoldFor({ from, root, starts, lead: view.value === "spares" && out ? lead : null, firstDay, span });
+  const none = emptyColumns(rows, out, view.value, money);
   const altTotal = alt ? (altKey === "times" ? null : alt.lines.totals[altKey]?.expected) : null;
   return (
     <ToolFrame view={view}>
@@ -389,16 +394,16 @@ function FromRecords({ view, from, root }) {
           {h.more?.length > 0 && <ResultDetails summary="More figures" rows={h.more} />}
           {assumed && <Callout tone="warning" role="note">{assumed} <Link to={out.assumes_24h.link}>Set a duty in Operations</Link></Callout>}
           {view.value === "spares" && <FailuresByPeriod out={out} />}
-          {view.value === "spares" && <RecordsHold out={out} level={level} setLevel={setLevel} window={windowField("Hold for")} />}
+          {view.value === "spares" && <RecordsHold out={out} level={level} setLevel={setLevel} span={span} lead={lead} setLead={setLead} firstDay={firstDay} hold={holdFor} />}
           {(out.lines.worth || []).length > 0 && (
             <SupportWhatIf worth={out.lines.worth} changes={changes} setChanges={setChanges} alt={alt} busy={busy} money={money} />
           )}
           <ScrollCue className="maint-scroll ft-scroll ft-lines">
             <table className="table">
               <caption className="sr-only">The forecast by task and failure</caption>
-              <thead><tr><th scope="col">Task or failure</th><th scope="col" className="num">Times</th><th scope="col" className="num">Hours</th>
-                <th scope="col" className="num">Cost</th>{alt && <th scope="col" className="num">With your changes</th>}
-                <th scope="col">Spares</th><th scope="col">How it&apos;s counted</th></tr></thead>
+              <thead><tr><th scope="col">Task or failure</th><th scope="col" className="num">Times</th>{!none.hours && <th scope="col" className="num">Hours</th>}
+                {!none.cost && <th scope="col" className="num">Cost</th>}{alt && <th scope="col" className="num">With your changes</th>}
+                {!none.spares && <th scope="col">Spares</th>}<th scope="col">How it&apos;s counted</th></tr></thead>
               <tbody>{rows.map((r) => {
                 const c = cells(r.line, money);
                 const amount = (a) => (a.text != null ? a.text : <span className="ft-gap" title={a.gap || ""}>{a.gap ? "not known" : "—"}</span>);
@@ -409,16 +414,16 @@ function FromRecords({ view, from, root }) {
                       {r.meta && <span className="ft-owner-meta text-muted xs">{r.meta}</span>}
                       {r.marker?.assumed && <Chip tone="warning" className="ft-assumed" title={r.marker.title}>Assumed</Chip>}
                     </th>
-                    <td className="num">{c.times}</td><td className="num">{amount(c.hours)}</td><td className="num">{amount(c.cost)}</td>
+                    <td className="num">{c.times}</td>{!none.hours && <td className="num">{amount(c.hours)}</td>}{!none.cost && <td className="num">{amount(c.cost)}</td>}
                     {alt && <td className="num ft-alt">{r.group ? "" : altOf(r.id)}</td>}
-                    <td className="ft-spares">{c.spares}</td><td><span className="ft-kind text-muted xs">{c.number}</span></td>
+                    {!none.spares && <td className="ft-spares">{c.spares}</td>}<td><span className="ft-kind text-muted xs">{c.number}</span></td>
                   </tr>
                 );
               })}</tbody>
-              <tfoot><tr><th scope="row">{total.cost.known && total.hours.known ? "Total" : "Total (known)"}</th><td />
-                <td className="num">{total.hours.known === false && !(Number(total.hours.expected) > 0) ? "not known" : `${sig3(total.hours.expected || 0)} h`}</td>
-                <td className="num">{total.cost.known === false && !(Number(total.cost.expected) > 0) ? "not known" : money(total.cost.expected || 0)}</td>
-                {alt && <td className="num ft-alt">{altTotal == null ? "" : altFmt(altTotal)}</td>}<td /><td /></tr></tfoot>
+              {!(none.hours && none.cost) && <tfoot><tr><th scope="row">{total.cost.known && total.hours.known ? "Total" : "Total (known)"}</th><td />
+                {!none.hours && <td className="num">{total.hours.known === false && !(Number(total.hours.expected) > 0) ? "not known" : `${sig3(total.hours.expected || 0)} h`}</td>}
+                {!none.cost && <td className="num">{total.cost.known === false && !(Number(total.cost.expected) > 0) ? "not known" : money(total.cost.expected || 0)}</td>}
+                {alt && <td className="num ft-alt">{altTotal == null ? "" : altFmt(altTotal)}</td>}{!none.spares && <td />}<td /></tr></tfoot>}
             </table>
           </ScrollCue>
           {(out.lines.not_counted || []).length > 0 && (
@@ -438,7 +443,7 @@ function FromRecords({ view, from, root }) {
           {/* Kept on a refusal: an unsaved plan that was refused is changed or cleared here. */}
           <div hidden={away}>
             <PlanWhatIf out={out} root={root} money={money} asked={planAsk} onAsk={setPlanAsk} busy={busy} />
-            {!refused && <ByPeriodRecords out={out} money={money} hoursView={view.value === "hours"} />}
+            {!refused && <ByPeriodRecords out={out} money={money} hoursView={view.value === "hours"} costsView={view.value === "costs"} />}
           </div>
         </Card>
       )}
@@ -446,43 +451,108 @@ function FromRecords({ view, from, root }) {
   );
 }
 
-// Spares: how many to hold, on a forecast opened from the Explorer: the time to hold for (the forecast's window,
-// `window` its field: a part's lead time goes there), a service level (the chance of not running out in it) and, per part,
-// the stock that reaches it, read off each part's count distribution through each position's own plan.
-// The same service levels as the quick tool's spares card (sparesPlan.js). Changing the level needs no
-// new forecast: the distribution is already here.
-function RecordsHold({ out, level, setLevel, window }) {
+// The columns of the lines table with nothing in any row, left out so what is known fits (a register with lives
+// and no tasks has no hours and no costs). The view's own column always stays: a gap there is worth seeing.
+function emptyColumns(rows, out, view, money) {
+  const all = rows.map((r) => cells(r.line, money));
+  const none = (pick) => !all.some((c) => pick(c));
+  return {
+    hours: view !== "hours" && none((c) => c.hours.text) && !(Number(out?.lines?.totals?.hours?.expected) > 0),
+    cost: view !== "costs" && none((c) => c.cost.text) && !(Number(out?.lines?.totals?.cost?.expected) > 0),
+    spares: none((c) => c.spares && c.spares !== "\u2014"),
+  };
+}
+
+// The forecast over a time to hold for that isn't the page's window (`lead` {value, unit}), read from the same
+// records and the same first day: {busy, out, error}. Idle while there is none.
+function useHoldFor({ from, root, starts, lead, firstDay, span }) {
+  const [got, setGot] = useState({ key: "", out: null, error: null });
+  const asked = lead ? recordsWindow(lead, firstDay) : null;
+  const wanted = !!asked && !asked.invalid && JSON.stringify(asked) !== JSON.stringify(recordsWindow(span, firstDay));
+  const key = wanted ? JSON.stringify([from.kind, from.id, root, asked, starts]) : "";
+  useEffect(() => {
+    if (!key) return undefined;
+    let live = true;
+    getForecastLines({ kind: from.kind, id: from.id, root, ...asked, ...starts })
+      .then((out) => live && setGot({ key, out, error: null }), (e) => live && setGot({ key, out: null, error: e.message }));
+    return () => { live = false; };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!key) return { busy: false, out: null, error: null };
+  return got.key === key ? { ...got, busy: false } : { busy: true, out: null, error: null };
+}
+
+// Spares: how many to hold, on a forecast opened from the Explorer: the time to hold for (the forecast's window
+// until you give another: a part's lead time goes there, its number and unit chosen before Calculate), a service
+// level (the chance of not running out in it) and, per part, the stock that reaches it, read off each part's
+// count distribution through each position's own plan. One part is said as figures, several as a table. Changing
+// the level needs no new forecast: the distribution is already here.
+function RecordsHold({ out: page, level, setLevel, span, lead, setLead, firstDay, hold }) {
+  const [draft, setDraft] = useState(null); // {value, unit} typed and not calculated yet
+  const shown = draft || lead || span;
+  const wrong = draft ? recordsWindow(draft, firstDay).invalid : null;
+  const calculate = () => {
+    if (!draft || wrong) return;
+    const same = JSON.stringify(recordsWindow(draft, firstDay)) === JSON.stringify(recordsWindow(span, firstDay));
+    setLead(same ? null : draft);
+    setDraft(null);
+  };
+  const out = hold.out || page;
   const sp = out.lines?.totals?.spares;
   const rows = holdRows(sp, level);
-  const span = holdSpan(out.of);
+  const length = holdSpan(out.of);
+  const put = (patch) => setDraft({ ...shown, ...patch });
+  const one = rows.length === 1 ? rows[0] : null;
   return (
     <Section title="Spares: how many to hold" className="ft-hold">
       <div className="ft-hold-level ft-fields">
-        <Field label="Hold for" help="Put a part's lead time here, such as 10 weeks. It's this page's window, so every figure follows.">{window}</Field>
+        <Field label="Hold for" error={wrong} help="A part's lead time, such as 14 weeks. The months above stay as they are.">
+          <QuantityInput type="text" label="Hold for" value={shown.value} chars={5} invalid={!!wrong}
+                         units={[...CALENDAR_WINDOW.filter((u) => u !== "years"), HOURS_WINDOW]} unit={shown.unit} unitLabel="Unit of the time to hold for"
+                         onChange={(value) => put({ value })} onUnitChange={(unit) => put({ unit })}
+                         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); calculate(); } }} />
+        </Field>
         <Field label="Service level" help="The chance of not running out in that time.">
           <Select value={String(level)} ariaLabel="Service level" onChange={(v) => setLevel(Number(v))}
                   options={SERVICE_LEVELS.map((l) => ({ value: String(l), label: levelText(l) }))} />
         </Field>
       </div>
-      {!rows.length ? <EmptyState inline>No part here has a count of failures worked out, so there&apos;s nothing to hold for yet.</EmptyState> : (
-        <>
-          <ScrollCue className="maint-scroll ft-scroll">
-            <table className="table">
-              <caption className="sr-only">How many to hold for {span} at {levelText(level)}</caption>
-              <thead><tr><th scope="col">Part</th><th scope="col" className="num">Hold for {span}</th><th scope="col" className="num">Chance of enough</th>
-                <th scope="col" className="num">With one fewer</th><th scope="col" className="num">Failures expected</th></tr></thead>
-              <tbody>{rows.map((r) => (
-                <tr key={r.key} className={r.total ? "ft-group" : undefined}>
-                  <th scope="row"><span className="ft-owner">{r.name}</span>{r.where && <span className="ft-owner-meta text-muted xs">{r.where}</span>}</th>
-                  <td className="num"><b>{r.hold}</b></td><td className="num">{percentText(r.enough)}</td>
-                  <td className="num">{r.hold > 0 ? percentText(r.oneLess) : "\u2014"}</td><td className="num">{countText(r.expected)}</td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </ScrollCue>
-          <p className="text-muted sm mt-1 mb-0">{sp.hold_note}</p>
-        </>
+      {(draft || lead) && (
+        <div className="actions mb-2">
+          {draft && <Button type="button" variant="secondary" onClick={calculate} disabled={!!wrong}>Calculate</Button>}
+          {(lead || draft) && <button type="button" className="link sm" onClick={() => { setDraft(null); setLead(null); }}>Use the page&apos;s window</button>}
+        </div>
       )}
+      {hold.busy ? <Loading inline as="p" label={`Working out the stock for ${shown.value} ${shown.unit}\u2026`} />
+        : hold.error ? <LoadFailed what="Couldn't work out the stock for that time." error={hold.error} />
+          : !rows.length ? <EmptyState inline>No part here has a count of failures worked out, so there&apos;s nothing to hold for yet.</EmptyState> : (
+            <>
+              <p className="mt-0 mb-2">For <b>{length}</b>{one ? <>: {one.name}{one.where && one.where !== one.name ? <span className="text-muted"> · {one.where}</span> : null}</> : null}</p>
+              {one ? (
+                <ResultSummary stats={[
+                  { label: "Hold", value: String(one.hold), hint: `${levelText(level)} service level` },
+                  { label: "Chance of enough", value: percentText(one.enough) },
+                  { label: "With one fewer", value: one.hold > 0 ? percentText(one.oneLess) : "\u2014" },
+                  { label: "Failures expected", value: countText(one.expected) },
+                ]} />
+              ) : (
+                <ScrollCue className="maint-scroll ft-scroll">
+                  <table className="table">
+                    <caption className="sr-only">How many to hold for {length} at {levelText(level)}</caption>
+                    <thead><tr><th scope="col">Part</th><th scope="col" className="num">Hold</th><th scope="col" className="num">Chance of enough</th>
+                      <th scope="col" className="num">With one fewer</th><th scope="col" className="num">Failures expected</th></tr></thead>
+                    <tbody>{rows.map((r) => (
+                      <tr key={r.key} className={r.total ? "ft-group" : undefined}>
+                        <th scope="row"><span className="ft-owner">{r.name}</span>{r.where && <span className="ft-owner-meta text-muted xs">{r.where}</span>}</th>
+                        <td className="num"><b>{r.hold}</b></td><td className="num">{percentText(r.enough)}</td>
+                        <td className="num">{r.hold > 0 ? percentText(r.oneLess) : "\u2014"}</td><td className="num">{countText(r.expected)}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </ScrollCue>
+              )}
+              <p className="text-muted sm mt-1 mb-0">{sp.hold_note}</p>
+            </>
+          )}
     </Section>
   );
 }
@@ -623,7 +693,7 @@ function barTicks(labels) {
 // (its plan, or its hours counter), else each position's below it that has its own (at most four shown,
 // all in the CSV). A total row, and Export CSV. On the Hours forecast with no labour hours recorded,
 // open: the operating hours are then the hours there are to read (`hoursView`).
-function ByPeriodRecords({ out, money, hoursView = false }) {
+function ByPeriodRecords({ out, money, hoursView = false, costsView = false }) {
   const word = out.of?.period === "week" ? "week" : "month";
   // A life in km shows its km, and the hours only where something here goes by them.
   const all = hoursCount(out) ? hourColumns(out) : [];
@@ -633,6 +703,11 @@ function ByPeriodRecords({ out, money, hoursView = false }) {
   const sum = (key) => rows.reduce((a, r) => a + Number(r[key] || 0), 0);
   const failures = rows.some((r) => r.failures != null);
   const unplanned = rows.some((r) => r.unplanned_cost != null);
+  // What has nothing in any month is left out of the table (the CSV has every column): tasks, labour hours and
+  // costs on a register that has lives and no tasks yet. The view's own column stays.
+  const some = (key) => rows.some((r) => Number(r[key]) > 0);
+  const has = { tasks: some("tasks"), labour: some("labour_hours") || hoursView, planned: some("planned_cost") || costsView,
+    unplanned: some("unplanned_cost") || costsView };
   // A month reads "Dec 2026", the first one "Dec 2026 (from 2 Dec)" when the window starts part way
   // through it; a week "Week of 7 Dec 2026".
   const label = (r, k) => periodLabel(r, word, k === 0);
@@ -650,23 +725,23 @@ function ByPeriodRecords({ out, money, hoursView = false }) {
           <caption className="sr-only">By {word}</caption>
           <thead><tr><th scope="col">{word === "month" ? "Month" : "Week"}</th>
             {failures && <th scope="col" className="num">Failures</th>}{use.map((u) => <th key={u.key} scope="col" className="num">{u.label}</th>)}{cols.map((c) => <th key={c.key} scope="col" className="num">{c.label}</th>)}
-            <th scope="col" className="num">Tasks</th><th scope="col" className="num">Labour hours</th>
-            <th scope="col" className="num">Planned</th><th scope="col" className="num">Unplanned</th></tr></thead>
+            {has.tasks && <th scope="col" className="num">Tasks</th>}{has.labour && <th scope="col" className="num">Labour hours</th>}
+            {has.planned && <th scope="col" className="num">Planned</th>}{has.unplanned && <th scope="col" className="num">Unplanned</th>}</tr></thead>
           <tbody>{rows.map((r, k) => (
             <tr key={r.start}><td>{label(r, k)}</td>
               {failures && <td className="num">{r.failures == null ? "—" : countText(r.failures)}</td>}
               {use.map((u) => <td key={u.key} className="num">{countedText(u.amounts[k], u.unit)}</td>)}
               {cols.map((c) => <td key={c.key} className="num">{c.hours[k] == null ? "—" : `${sig3(c.hours[k])} h`}</td>)}
-              <td className="num">{sig3(r.tasks)}</td><td className="num">{sig3(r.labour_hours || 0)} h</td>
-              <td className="num">{money(r.planned_cost || 0)}</td>
-              <td className="num">{r.unplanned_cost == null ? "—" : money(r.unplanned_cost)}</td></tr>
+              {has.tasks && <td className="num">{sig3(r.tasks)}</td>}{has.labour && <td className="num">{sig3(r.labour_hours || 0)} h</td>}
+              {has.planned && <td className="num">{money(r.planned_cost || 0)}</td>}
+              {has.unplanned && <td className="num">{r.unplanned_cost == null ? "—" : money(r.unplanned_cost)}</td>}</tr>
           ))}</tbody>
           <tfoot><tr><th scope="row">Total</th>{failures && <td className="num">{countText(sum("failures"))}</td>}
             {use.map((u) => <td key={u.key} className="num">{countedText(u.total, u.unit)}</td>)}
             {cols.map((c) => <td key={c.key} className="num">{c.total == null ? "—" : `${formatNumber(c.total, { sig: 5 })} h`}</td>)}
-            <td className="num">{sig3(sum("tasks"))}</td><td className="num">{sig3(sum("labour_hours"))} h</td>
-            <td className="num">{money(sum("planned_cost"))}</td>
-            <td className="num">{unplanned ? money(sum("unplanned_cost")) : "—"}</td></tr></tfoot>
+            {has.tasks && <td className="num">{sig3(sum("tasks"))}</td>}{has.labour && <td className="num">{sig3(sum("labour_hours"))} h</td>}
+            {has.planned && <td className="num">{money(sum("planned_cost"))}</td>}
+            {has.unplanned && <td className="num">{unplanned ? money(sum("unplanned_cost")) : "—"}</td>}</tr></tfoot>
         </table>
       </ScrollCue>
     </ResultDetails>

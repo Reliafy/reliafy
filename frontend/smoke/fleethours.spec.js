@@ -3,6 +3,7 @@
 // answer is worked out again. And a life in km is laid on dates by the duty's km: the Spares forecast
 // counts it, and lives with no km a day are one line, not one each.
 import { test, expect, open, expectHealthy, postOk } from "./health.js";
+import { choose } from "./select.js";
 
 const M = "/api/maintenance";
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -40,6 +41,11 @@ for (const width of [1440, 400]) {
     await expect(card).toContainText("96.4", { timeout: 30_000 });
     await expect(card).not.toContainText("No ages recorded");
     await expect(page.getByText("8,000 hours, from its Hour meter").first()).toBeVisible();
+    // Which part it comes from, as bars, and how it's worked out folded to a line.
+    await expect(page.getByRole("img", { name: /^Each part's share of the chance of not completing/ })).toBeVisible();
+    const how = page.getByRole("button", { name: "How it's worked out" });
+    await expect(how).toContainText("1 phase, from today's ages");
+    await how.click();
     // The answers come over the set-up they're from, the wiring said once under them, and every phase fits.
     const y = async (name) => (await page.getByRole("heading", { name, exact: true }).first().boundingBox()).y;
     expect(await y("Answers")).toBeLessThan(await y("Set-up"));
@@ -59,9 +65,14 @@ for (const width of [1440, 400]) {
     await expect(rows.nth(1)).toContainText("HT-01", { timeout: 30_000 });
     await expect(rows.nth(1)).toContainText("96.4");
     await expect(rows.nth(2)).toContainText("The design");
+    // Back in the list, its items' own figure, not the design's from-new one.
+    await page.locator(".mission-pane").getByRole("button", { name: width === 400 ? /Back/ : /^Close/ }).first().click();
+    await expect(page.locator(".tp-table, .tp").getByText("96.4", { exact: false }).first()).toBeVisible();
+    await page.getByText("Next week", { exact: true }).first().click();
     await expect(page.locator(".mission-answers.is-quiet")).toBeVisible();
     await page.getByRole("button", { name: /^New mission on/ }).first().click();
     await expect(page.locator(".mission-new").getByRole("radio", { name: "As today" })).toBeChecked({ timeout: 15_000 });
+    await expect(page.locator(".mission-new")).toContainText("The item built from it, HT-01, gets this mission too, from its own ages.");
     await expectHealthy(page, problems);
   });
 }
@@ -110,7 +121,7 @@ test("a life in km: spares by the duty's km a week, and one line where nothing s
   await expect(page.getByRole("img", { name: /Failures expected each month/ })).toBeVisible();
   await page.getByText("By month", { exact: true }).click();
   const months = page.locator("table", { has: page.getByRole("columnheader", { name: "Distance, each" }) });
-  await expect(months.getByRole("columnheader")).toHaveText(["Month", "Failures", "Distance, each", "Tasks", "Labour hours", "Planned", "Unplanned"]);
+  await expect(months.getByRole("columnheader")).toHaveText(["Month", "Failures", "Distance, each"]);
   await expect(months.locator("tfoot")).toContainText("km");
   // A window from later on: cut out of the forecast from today, the old answer put away while it's worked out.
   const like = page.locator(".ft-result .stat", { hasText: "Like items to replace failures" });
@@ -145,12 +156,47 @@ test("a use a week with nothing said of when it runs: why Save is greyed, beside
   const row = page.locator(".op-actions", { has: page.getByRole("button", { name: "Save" }) });
   await expect(row).toContainText("Pick how it runs, at the top, to save.", { timeout: 30_000 });
   await expect(row.getByRole("button", { name: "It runs all the time" })).toHaveCount(0);
+  // A fleet that counts in km: that's one of the ways it runs, with what the rate comes to and each month's km.
+  await page.getByRole("radio", { name: "Km or cycles" }).click();
+  await expect(row).toContainText("Say about how many km, cycles or landings it does");
+  await expect(page.getByText("Other use", { exact: false }).first()).toBeVisible();
+  await page.getByLabel("How much").fill("3220");
+  await choose(page.getByRole("combobox", { name: "Per", exact: true }), "week");
+  await expect(page.getByText("460 km a day · 3,220 km a week · 14,000 km a month · 168,000 km a year")).toBeVisible();
+  await expect(page.getByRole("img", { name: "km in each of the next 12 months" })).toBeVisible();
+  await expect(page.locator(".op-strip")).toHaveCount(0);
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await page.reload();
   await page.getByLabel("How much").fill("3220");
   await page.getByLabel("Unit, such as km or cycles").fill("km");
   await expect(row.getByRole("button", { name: "Save" })).toBeDisabled();
   await row.getByRole("button", { name: "It runs all the time" }).click();
   await row.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("About 3,220 km a day").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("img", { name: "km in each of the next 12 months" })).toBeVisible();
   expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await expectHealthy(page, problems);
+});
+
+test("a saved model put on positions from its own page, by name", async ({ page, request, problems }) => {
+  const tag = `po${Date.now()}`;
+  const fleet = await postOk(request, `${M}/positions`, { name: `Units ${tag}` });
+  for (const n of [1, 2]) await postOk(request, `${M}/positions`, { name: `Door ${n} ${tag}`, parent_id: fleet.id });
+  const model = await life(request, `Door engine life ${tag}`, "Kilometres", 900000, 2.2);
+  await page.setViewportSize({ width: 400, height: 900 });
+  await open(page, `/models/m/${model}`);
+  await page.getByRole("button", { name: "Use this model" }).first().click();
+  await page.getByRole("button", { name: /Put it on positions/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Put it on positions" });
+  await dialog.getByLabel("Names like").fill(`Door * ${tag}`);
+  await dialog.getByRole("checkbox", { name: "Every position matching (2)" }).check();
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await dialog.getByRole("button", { name: "Attach to 2 positions" }).click();
+  await expect(dialog).toContainText(`Attached Door engine life ${tag} to 2 positions.`);
+  await expect(dialog.getByRole("link", { name: "Open Assets" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toHaveCount(0);
+  const links = await (await request.get(`${M}/position-models?model_id=${model}`)).json();
+  expect(links.links.map((l) => l.position_id).length).toBe(2);
   await expectHealthy(page, problems);
 });

@@ -447,8 +447,8 @@ mean life and the data. Under it are five tabs, each fitting on the screen:
 **Probability plot**, **Calculator**, **Model characteristics**,
 **Diagnostics** and **Data**. **Use this model**, top right, opens a list of the
 tools that take this model: a replacement interval, a fleet forecast, a
-demonstration test and a block in an RBD, each with a line on what you get
-there. **Used in**, under the figures, links everything that uses the model: the
+demonstration test, a block in an RBD and, with the asset register, the
+positions it goes on, each with a line on what you get there. **Used in**, under the figures, links everything that uses the model: the
 RBDs (and which blocks), the positions it's on, the fleet forecasts and the
 saved analyses. They're found by the model itself, so a renamed model keeps
 them.

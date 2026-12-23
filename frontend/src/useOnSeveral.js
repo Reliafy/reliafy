@@ -34,6 +34,16 @@ export function placesFor(rows, top, link, links = []) {
   return out;
 }
 
+// The same from the register's flat list of positions ({id, name, parent_id, design}), for a page with no tree on
+// it: each asset's under it, in the order given; a design's say so, as what's built from it copies its models.
+export function placesFromTree(positions, link, links = []) {
+  const rows = new Map();
+  for (const p of positions || []) rows.set(p.id, { key: p.id, type: "pos", ref: { name: p.design ? `${p.name} (design)` : p.name }, kids: [] });
+  const top = [];
+  for (const p of positions || []) (rows.has(p.parent_id) ? rows.get(p.parent_id).kids : top).push(p.id);
+  return placesFor(rows, top, link, links);
+}
+
 // "Attached Motor life to 8 positions." / "… to Motor 3."
 export function attachedText(names, model) {
   if (names.length === 1) return `Attached ${model} to ${names[0]}.`;

@@ -104,7 +104,7 @@ card's header. Then:
   With no duty and no hours counter, a life in hours is taken to run 24 h a
   day (since it was fitted and through the forecast), and the figure says so:
   set a duty in Operations, or record an hours reading, for a truer number. A life
-  in km or cycles goes by the km a day in the duty (**Other use**), else its
+  in km or cycles goes by the km a day in the duty (**Km or cycles**, or **Other use** beside its hours), else its
   counter's readings; with neither it's under **Not counted**, never assumed.
   When the labour hours or costs aren't recorded, **Failures expected** leads
   and the line under the tiles says what isn't counted. A certain line has none; in a total it's added to both ends of the
@@ -188,9 +188,11 @@ found**, on the Maintenance tab). The same
   through with no failure 90.5% of the time. With a check counted, it's the
   chance every failure there would have been is found in time.
 
-On **Spares**, **Spares: how many to hold** takes a **Service level** (the
-chance of not running out over the window, the window being the lead time)
-and gives, for each part, the stock that reaches it, through each position's
+On **Spares**, **Spares: how many to hold** takes the time to **Hold for**
+and a **Service level** (the chance of not running out in that time). It opens
+on the page's window: for a part's lead time, type it (14 weeks, say) and press
+**Calculate**, and the months above stay as they are. It
+gives, for each part, the stock that reaches it, through each position's
 own plan. For example, four drill rigs' hydraulic pumps, each rig on its own
 plan, 2.65 failures expected in the year: hold 5 for 95% (97.9% chance of
 enough; 4 gives 91.7%).
@@ -246,7 +248,8 @@ columns on screen). Where the lives go by distance or a count (door engines on
 a life in km, with the km a week in the operating plan), the table leads with
 the failures and gives each one's **Distance** in the month instead of hours
 nothing goes by. On **Spares** a chart above it shows the failures month by
-month. **Export CSV** saves the table with every column. Nothing
+month. A column with nothing in it (no tasks, no labour hours, no costs) is
+left out; **Export CSV** saves the table with every column. Nothing
 is written back to the Explorer.
 
 **Operating plan: what if** tries a different way of running without

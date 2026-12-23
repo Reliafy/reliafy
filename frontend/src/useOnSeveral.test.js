@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { attachLabel, attachedText, nameMatcher, placesFor } from "./useOnSeveral.js";
+import { attachLabel, attachedText, nameMatcher, placesFor, placesFromTree } from "./useOnSeveral.js";
 
 test("a name pattern: * is any text over the whole name; plain words are contained (#1011)", () => {
   const motor = nameMatcher("Motor *");
@@ -25,6 +25,17 @@ test("the positions a model can go on, in tree order, with where each sits and w
     { position_id: "m2", model_id: "other", model_type: "model" }]);
   assert.deepEqual(got.map((p) => [p.name, p.path, p.has]), [
     ["Drone", "", false], ["Motor 1", "Drone", true], ["Motor 2", "Drone", false], ["Bearing", "Drone › Motor 2", false]]);
+});
+
+test("the same from the register's flat list, on a page with no tree: assets in order, a design's marked", () => {
+  const got = placesFromTree([
+    { id: "u1", name: "U01", parent_id: "f" }, { id: "f", name: "Fleet", parent_id: null },
+    { id: "d1", name: "Door 1", parent_id: "u1" }, { id: "t", name: "TR-90", parent_id: null, design: { rev: "A" } },
+    { id: "e", name: "Engine", parent_id: "t" },
+  ], { model_id: "mod", model_type: "model" }, [{ position_id: "d1", model_id: "mod", model_type: "model" }]);
+  assert.deepEqual(got.map((p) => [p.name, p.path, p.has]), [
+    ["Fleet", "", false], ["U01", "Fleet", false], ["Door 1", "Fleet › U01", true], ["TR-90 (design)", "", false], ["Engine", "TR-90 (design)", false]]);
+  assert.deepEqual(placesFromTree([], { model_id: "mod", model_type: "model" }), []);
 });
 
 test("the words: attach to one by name, to several by count", () => {

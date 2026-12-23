@@ -5,19 +5,26 @@ import {
   degradationLifeRef, latestOnly, savedModelRef, stepsFor,
 } from "./modelNext.js";
 
+test("a life goes on positions only where the account has the asset register's models", () => {
+  const weibull = { kind: "distribution", distribution_id: "weibull", params: [{ name: "alpha", value: 1 }] };
+  assert.ok(!stepsFor(weibull).includes("positions"));
+  assert.ok(stepsFor(weibull, [], { register: true }).includes("positions"));
+  assert.ok(!stepsFor({ kind: "nonparametric" }, [], { register: true }).includes("positions"));
+});
+
 test("nextStepsFor: which tools take which kind of model", () => {
   const weibull = { kind: "distribution", distribution_id: "weibull", params: [{ name: "alpha", value: 1 }] };
   assert.deepEqual(nextStepsFor(weibull),
-                   { replacement: true, failureFinding: true, fleet: true, test: true, rbd: true, adjust: true });
+                   { replacement: true, failureFinding: true, fleet: true, test: true, rbd: true, positions: true, adjust: true });
   // What can't have a factor put on it (modelAdjust.js adjustableWhy) isn't offered one.
   assert.equal(nextStepsFor({ ...weibull, method: "bayesian_update" }).adjust, false);
   assert.equal(nextStepsFor({ ...weibull, no_finite_maximum: { note: "x" } }).adjust, false);
   // A mixture has no single distribution for the replacement tool.
   assert.equal(nextStepsFor({ kind: "distribution", distribution_id: "mixture" }).replacement, false);
   assert.deepEqual(nextStepsFor({ kind: "regression", distribution_id: "weibull_ph" }),
-                   { replacement: false, failureFinding: false, fleet: true, test: false, rbd: true, adjust: false });
+                   { replacement: false, failureFinding: false, fleet: true, test: false, rbd: true, positions: true, adjust: false });
   assert.deepEqual(nextStepsFor({ kind: "nonparametric" }),
-                   { replacement: false, failureFinding: false, fleet: false, test: true, rbd: false, adjust: false });
+                   { replacement: false, failureFinding: false, fleet: false, test: true, rbd: false, positions: false, adjust: false });
   // Covariates over time: no fleet or block takes the item paths.
   assert.equal(nextStepsFor({ kind: "regression", tvc: {} }).fleet, false);
 });
