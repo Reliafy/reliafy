@@ -82,14 +82,15 @@ export function StorageCapNotice({ kind, one, many, refreshKey = 0, children = n
 // Where something new is started (New model, New diagram, New forecast): the limit said before the
 // work, not at the save. ``can``: what still works without saving ("fit one and see its results
 // here"); left out where saving is the whole of it. ``hit``: useCapReached, when the caller has it (a
-// dialog that greys its submit with capReason).
-export function NewCapNotice({ kind, can = null, hit = undefined }) {
-  return hit === undefined ? <ReadNewCap kind={kind} can={can} /> : <NewCapText kind={kind} can={can} hit={hit} />;
+// dialog that greys its submit with capReason). ``sayLast``: with one place left, that this takes it.
+export function NewCapNotice({ kind, can = null, hit = undefined, sayLast = false }) {
+  return hit === undefined ? <ReadNewCap kind={kind} can={can} sayLast={sayLast} /> : <NewCapText kind={kind} can={can} hit={hit} />;
 }
-function ReadNewCap({ kind, can }) {
-  return <NewCapText kind={kind} can={can} hit={useCapReached(kind)} />;
+function ReadNewCap({ kind, can, sayLast }) {
+  const { hit, last } = usePlaces(kind);
+  return <NewCapText kind={kind} can={can} hit={hit} last={sayLast ? last : null} />;
 }
-function NewCapText({ kind, can, hit }) {
+function NewCapText({ kind, can, hit, last = null }) {
   // The same moment in a team's workspace this person can only view (no limits there, but no saves).
   const viewOnly = viewOnlyReason(useWorkspace().activeTeam);
   if (viewOnly) {
@@ -99,7 +100,7 @@ function NewCapText({ kind, can, hit }) {
       </Callout>
     );
   }
-  if (!hit) return null;
+  if (!hit) return last && <p className="text-muted sm mt-0">{last}</p>;
   return (
     <ProPrompt>
       You've reached the free-plan limit of {capPhrase(kind, { [kind]: hit.cap })}, so a new one can't be saved.{" "}

@@ -321,6 +321,7 @@ export function reliabilityPct(v) {
 }
 
 const KEY_FIGURES = 4;
+const NO_REPAIRS = "with no repairs";
 
 // A non-repairable diagram's key figures (docs/design-system/components/StatTile.md): labelled
 // numbers only, at most four tiles; the figures past the fourth, and the secondary ones, go to
@@ -365,7 +366,10 @@ export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 
     return { tiles, rows: [{ label: "Failure probability", value: formatChanceSig(1 - r) }] };
   }
   if (a) {
-    cands.push({ key: "answer", label: `${chance} over ${a.over}${ccfAtT ? ", with common cause" : ""}`, value: reliabilityPct(r), hint: relBound(bound) });
+    // No repairs, said with the number: a pump that's put back within the day is available far more of the
+    // time than this. (A first stoppage has its repairs in it.)
+    cands.push({ key: "answer", label: `${chance} over ${a.over}${ccfAtT ? ", with common cause" : ""}`, value: reliabilityPct(r),
+      hint: [relBound(bound), kind === "first_failure" ? null : NO_REPAIRS].filter(Boolean).join(" · ") || null });
   }
   if (hasCcf) {
     if (!ccfAtT) cands.push({ key: "ccf-with", label: `${chance} over ${ccfOver}, with common cause`, value: reliabilityPct(ccf.reliability_with) });
@@ -482,7 +486,7 @@ export function reliabilityMethod(result) {
     };
   }
   return { method: "exact", text: "R(t) from each block's exact reliability; MTTF and B-lives worked out from that "
-    + "curve. No simulation. Free. Nothing is repaired: a failed block stays failed." };
+    + "curve. No simulation. Free. Nothing is repaired: for a system that's mended, set the diagram's kind to repairable." };
 }
 
 // "106 h", "17.3 min": a downtime per year (or a gain in it) to three

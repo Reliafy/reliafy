@@ -61,14 +61,17 @@ export function MeanEcho({ model, unit, label = "Mean", rate = false }) {
 }
 
 // The block's name, at the top of each block dialog (#289): what every result
-// calls it. Blank keeps the name it had.
-export function BlockNameField({ value, onChange, placeholder = "e.g. Feed pump A" }) {
+// calls it. Blank keeps the name it had. ``autoFocus``: a block just added, its stand-in name
+// ("Component 2") selected, so typing replaces it.
+export function BlockNameField({ value, onChange, placeholder = "e.g. Feed pump A", autoFocus = false }) {
   return (
     <Field label="Name" size="compact" className="rbd-dlg-name">
       <TextInput
         value={value}
         placeholder={placeholder}
         maxLength={80}
+        autoFocus={autoFocus}
+        onFocus={autoFocus ? (e) => e.target.select() : undefined}
         onChange={(e) => onChange(e.target.value)}
         aria-label="Block name"
       />
@@ -79,12 +82,13 @@ export function BlockNameField({ value, onChange, placeholder = "e.g. Feed pump 
 // Edit a block (#314): its sections are Failure · Repair · Maintenance (or
 // Proof test) · Costs. A non-repairable block has only its non-repairable model. In a
 // safety function the proof test comes straight after Failure, open, and the
-// costs stay folded. Pre-filled with the node's current models.
+// costs stay folded. Pre-filled with the node's current models. ``fresh``: the block was just added, so
+// the name is ready to type over and Enter saves, for several in a row from the keyboard.
 export default function LifeModelModal({ initial, onClose, onSubmit, repairable = false, crews = 0,
                                          safety = false, capacity = false, jointBlock = false, conditions = [],
                                          nodeId = null, onEditPlan = null, onCrews = null, tree = null, onTreeLink = null,
                                          canNeverFail = false, countKind = null, otherLives = null, units = null, together = null,
-                                         startSource = null }) {
+                                         startSource = null, fresh = false }) {
   // A Series or Parallel (n identical) block: its count is here as well as on its menu.
   const [count, setCount] = useState(String(initial?.n ?? 2));
   const countOk = !countKind || !countError(count);
@@ -271,7 +275,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   );
 
   return (
-    <FormModal title={together ? `Edit ${together} blocks together` : units ? `The ${units} units` : initial?.label || "Block"} onClose={close} className="rbd-block-dlg" submitLabel={together ? `Save ${together} blocks` : "Save block"} pendingLabel="Checking the rate…"
+    <FormModal title={together ? `Edit ${together} blocks together` : units ? `The ${units} units` : initial?.label || "Block"} onClose={close} className="rbd-block-dlg" submitOnEnter={fresh} submitLabel={together ? `Save ${together} blocks` : "Save block"} pendingLabel="Checking the rate…"
                canSubmit={valid} missing={why} onSubmit={submit}>
       {/* The guide, always at hand (the footer's note place says why Save is greyed). */}
       {repairable && (
@@ -282,7 +286,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
         </p>
       )}
       {/* A block on the canvas has a name; a design alternative's model doesn't. */}
-      {initial?.label != null && <BlockNameField value={name} onChange={setName} />}
+      {initial?.label != null && <BlockNameField value={name} onChange={setName} autoFocus={fresh} />}
       {/* Units added together ("2 of 3"): one name and one model, on each of them. */}
       {together && <p className="text-muted sm m-0">These settings go on each of the {together} blocks, in place of its own. Each keeps its name.</p>}
       {units && <p className="text-muted sm m-0">Each of the {units} blocks gets this model, named {name.trim() || "Unit"} 1 to {name.trim() || "Unit"} {units}. Open one later to change it on its own.</p>}
