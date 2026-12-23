@@ -98,11 +98,102 @@ test("a vote over identical units is set by both its numbers, in one step of Und
   await expect(dialog).toContainText("Adds 2 copies of Unit 1, wired the same way.");
   await dialog.getByLabel("M — units needed").fill("30");
   await dialog.getByRole("button", { name: "Update" }).click();
-  await expect(vote).toContainText("30 of 34 must work");
+  await expect(vote).toContainText("30oo34 voting");
   await expect.poll(saved, { timeout: 20_000 }).toEqual([30, 34, 34, 34]);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
-  await expect(vote).toContainText("28 of 32 must work");
+  await expect(vote).toContainText("28oo32 voting");
   await expect.poll(saved, { timeout: 20_000 }).toEqual([28, 32, 32, 32]);
   await expectHealthy(page, problems, { label: "units in all" });
+  await request.delete(`/api/rbds/${id}`);
+});
+
+// The diagram as it's kept: blocks and connections, without the sizes the canvas measured.
+const plain = (g) => ({ nodes: g.nodes.map(({ id, type, position, data }) => ({ id, type, position, data })),
+  edges: g.edges.map(({ source, target }) => [source, target]) });
+
+test("identical units are drawn as one box, and every one of them is still saved and calculated", async ({ page, request, problems }) => {
+  test.setTimeout(120_000);
+  const { id } = await (await request.post("/api/rbds", { data: { name: "Smoke units as one", graph: fleet(0) } })).json();
+  const saved = async () => plain((await (await request.get(`/api/rbds/${id}`)).json()).graph);
+  const asSent = page.waitForRequest((r) => r.url().endsWith("/api/rbds/validate"));
+  await open(page, `/systems/b/${id}?tab=builder`);
+  const before = plain(fleet(0));
+  expect(plain((await asSent).postDataJSON().graph)).toEqual(before);
+  const box = page.locator(".react-flow__node-units");
+  const each = page.locator(".react-flow__node-component");
+  const inBox = { position: { x: 30, y: 14 } };
+  await expect(box).toHaveText(/Unit 1 to Unit 32× 32MTBF 23\sdMTTR 2\sd/);
+  await expect(each).toHaveCount(0);
+  await expect(page.locator(".react-flow__edge")).toHaveCount(3);
+  await expect(page.locator(".rbd-knode")).toContainText("28oo32 voting");
+
+  // Dragged: each unit moves as far, and nothing else changes.
+  const from = await box.boundingBox();
+  await page.mouse.move(from.x + 30, from.y + 14);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 60, from.y + 70, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => (await saved()).nodes[1].position.y, { timeout: 20_000 }).not.toBe(0);
+  const moved = await saved();
+  const by = { x: moved.nodes[1].position.x - 240, y: moved.nodes[1].position.y };
+  moved.nodes.forEach((n, i) => {
+    const was = before.nodes[i].position;
+    const unit = n.type === "component";
+    expect(n.position.x).toBeCloseTo(was.x + (unit ? by.x : 0), 3);
+    expect(n.position.y).toBeCloseTo(was.y + (unit ? by.y : 0), 3);
+  });
+  expect(moved.edges).toEqual(before.edges);
+
+  // Deleted, they all go; Undo brings them all back, as one, and then where they were.
+  await box.click(inBox);
+  await page.keyboard.press("Delete");
+  await expect(box).toHaveCount(0);
+  await expect(each).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(box).toHaveCount(1);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(saved, { timeout: 20_000 }).toEqual(before);
+
+  await box.dblclick(inBox);
+  await expect(page.getByRole("dialog", { name: "Edit 32 blocks together" })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  // One more, one fewer.
+  await box.click({ button: "right", ...inBox });
+  await page.getByRole("menuitem", { name: "Copy of it beside it (one more into the vote: 28 of 33)" }).click();
+  await expect(box).toContainText("× 33");
+  await box.click({ button: "right", ...inBox });
+  await page.getByRole("menuitem", { name: "One fewer (28 of 32)" }).click();
+  await expect(box).toContainText("× 32");
+
+  // Shown one by one, for as long as the tab is open, and as one again.
+  await box.click({ button: "right", ...inBox });
+  await page.getByRole("menuitem", { name: "Show all 32" }).click();
+  await expect(each).toHaveCount(32);
+  await expect(box).toHaveCount(0);
+  await expect(page.locator(".rbd-save-status")).toContainText("Saved", { timeout: 20_000 });
+  expect(await saved()).toEqual(before); // one more and one fewer, and shown one by one: the same diagram
+  await page.reload();
+  await expect(each).toHaveCount(32);
+  await page.locator(".rbd-toolbar").getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "Show the 32 as one" }).click();
+  await expect(box).toHaveCount(1);
+  await expect(each).toHaveCount(0);
+  await expectHealthy(page, problems, { label: "identical units as one" });
+  await request.delete(`/api/rbds/${id}`);
+});
+
+test("a problem that names one of the units drawn as one shows them all, and opens it", async ({ page, request, problems }) => {
+  const blank = { ...fleet(0), repairable: false };
+  blank.nodes.filter((n) => n.type === "component").forEach((n) => { n.data = { label: n.data.label }; });
+  const { id } = await (await request.post("/api/rbds", { data: { name: "Smoke unit with a problem", graph: blank } })).json();
+  await page.setViewportSize({ width: 400, height: 860 });
+  await open(page, `/systems/b/${id}?tab=builder`);
+  await expect(page.locator(".react-flow__node-units")).toBeInViewport();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("button", { name: "32 models to add" }).click();
+  await page.getByRole("button", { name: "Unit 5: add a model" }).click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Unit 5" })).toBeVisible();
+  await expect(page.locator(".react-flow__node-component")).toHaveCount(32);
+  await expectHealthy(page, problems, { label: "one of the units drawn as one" });
   await request.delete(`/api/rbds/${id}`);
 });

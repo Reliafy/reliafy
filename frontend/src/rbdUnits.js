@@ -8,20 +8,22 @@ import { STEP_Y, boxOf, copyForAlongside, link, overlap, place } from "./rbdBuil
 import { inputCounts } from "./rbdVotes.js";
 
 const NAMES = new Set(["label", "name"]);
-const own = (data) => JSON.stringify(Object.entries(data || {}).filter(([k]) => !NAMES.has(k)).sort(([a], [b]) => (a < b ? -1 : 1)));
+// A block's settings, but for its name, as text to compare.
+export const own = (data) => JSON.stringify(Object.entries(data || {}).filter(([k]) => !NAMES.has(k)).sort(([a], [b]) => (a < b ? -1 : 1)));
 
 // The groups of blocks that differ in nothing but their names: [{ ids, labels }], in the diagram's order.
 // Stricter than "alike" (rbdAlike.js): a pinned state, a position, a serial number or a note of its own
 // makes a block one to tell apart. A common cause that couples them all leaves them the same. One drawn
-// again elsewhere (a repeated block) or wired to nothing yet isn't one of a group.
-export function unitGroups({ nodes = [], edges = [], ccf_groups: ccf, ...settings } = {}) {
+// again elsewhere (a repeated block) or wired to nothing yet isn't one of a group; ``loose``: ids that are,
+// whatever their lines.
+export function unitGroups({ nodes = [], edges = [], ccf_groups: ccf, ...settings } = {}, loose = new Set()) {
   const alike = alikeGroups({ nodes, edges, ...settings });
   const drawnTwice = new Set(nodes.flatMap((n) => (n.data?.repeat_of ? [n.id, n.data.repeat_of] : [])));
   const wired = new Set(edges.flatMap((e) => [e.source, e.target]));
   const groups = new Map();
   for (const n of nodes) {
     const like = alike.get(String(n.id));
-    if (!like || drawnTwice.has(n.id) || !wired.has(n.id)) continue;
+    if (!like || drawnTwice.has(n.id) || !(wired.has(n.id) || loose.has(n.id))) continue;
     const coupled = (ccf || []).flatMap((g, i) => ((g.members || []).includes(n.id) ? [i] : []));
     const key = JSON.stringify([like.ids[0], own(n.data), coupled, n.parentId ?? n.parentNode ?? null]);
     if (!groups.has(key)) groups.set(key, { ids: [], labels: [] });
@@ -33,6 +35,7 @@ export function unitGroups({ nodes = [], edges = [], ccf_groups: ccf, ...setting
 
 // "Unit 1 to Unit 32"; two are named.
 export function unitNames(labels) {
+  if (labels.every((l) => l === labels[0])) return labels[0];
   return labels.length <= 2 ? labels.join(" and ") : `${labels[0]} to ${labels[labels.length - 1]}`;
 }
 

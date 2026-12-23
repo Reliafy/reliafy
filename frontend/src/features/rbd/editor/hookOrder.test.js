@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 // waiting is set up before the route's diagram is loaded. A hook moved up or down this list
 // changes that order, so a new hook is added here where it is called.
 const ORDER = [
-  "useCanvasView", "useDiagramState", "useUnits", "useBlockOps", "useBlockDialogs", "useTreePlan", "useDiagramHistory",
+  "useCanvasView", "useDiagramState", "useUnits", "useFoldedUnits", "useBlockOps", "useBlockDialogs", "useTreePlan", "useDiagramHistory",
   "useValidation", "useConnectBlocks", "useExport", "useSaving", "useOpenDiagram", "useCanvasMenu", "useEditorKeys",
   "useAddBlock", "useCcfGroups",
 ];

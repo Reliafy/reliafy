@@ -130,6 +130,12 @@ on a Mac, for all) and press **Edit … together**. Right-click one block and
 choose **Edit all … like it together** for every block with the same model.
 Each block keeps its name.
 
+Six or more identical blocks wired the same way are drawn as one box ("Unit 1 to Unit 32, × 32"), so 28 of 32
+reads as a small diagram. What you do to the box is done to all of them, and right-click adds one more or takes
+one out. **Show all 32**, on its right-click menu or in **⋯**, draws each block again, to give one its own model
+or settings; **Show the 32 as one** goes back. Only the drawing changes: every block is still in the diagram,
+saved and calculated on its own.
+
 ## Saving and undoing
 
 Press **Save…** once to name a new diagram. From then on it **saves itself** a

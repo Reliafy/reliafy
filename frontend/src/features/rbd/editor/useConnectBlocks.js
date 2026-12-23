@@ -5,10 +5,18 @@ import { addEdge } from "reactflow";
 import { blockName, chainPairs, trackSelection } from "../../../rbdBuilderOps.js";
 import { COL_GAP, EDGE_OPTIONS } from "./constants.js";
 
-export default function useConnectBlocks({ nodes, setEdges, setConnectHint, tab, modal, menu, ownsKey }) {
+// ``nodes``: the blocks as they're drawn; ``unitsOf``: the blocks one of them stands for (useFoldedUnits), so a line
+// to identical units drawn as one is a line to each.
+export default function useConnectBlocks({ nodes, unitsOf, setEdges, setConnectHint, tab, modal, menu, ownsKey }) {
+  const join = useCallback((eds, line) => {
+    const from = unitsOf(line.source);
+    const to = unitsOf(line.target);
+    if (line.source === line.target && from.length > 1) return eds;
+    return from.reduce((all, source) => to.reduce((acc, target) => addEdge({ ...line, ...EDGE_OPTIONS, source, target }, acc), all), eds);
+  }, [unitsOf]);
   const onConnect = useCallback(
-    (params) => setEdges((eds) => addEdge({ ...params, ...EDGE_OPTIONS }, eds)),
-    [setEdges]
+    (params) => setEdges((eds) => join(eds, params)),
+    [setEdges, join]
   );
   // Connect to › on a block's menu: one line from it to the block picked.
   const connectTo = useCallback((source, target) => {
@@ -43,7 +51,7 @@ export default function useConnectBlocks({ nodes, setEdges, setConnectHint, tab,
       let added = 0;
       setEdges((eds) => {
         const next = chainPairs(order.ids).reduce(
-          (acc, [source, target]) => addEdge({ source, target, ...EDGE_OPTIONS }, acc),
+          (acc, [source, target]) => join(acc, { source, target }),
           eds
         );
         added = next.length - eds.length;
@@ -75,7 +83,7 @@ export default function useConnectBlocks({ nodes, setEdges, setConnectHint, tab,
     let added = 0;
     setEdges((eds) => {
       const next = pairs.reduce(
-        (acc, [source, target]) => addEdge({ source, target, ...EDGE_OPTIONS }, acc),
+        (acc, [source, target]) => join(acc, { source, target }),
         eds
       );
       added = next.length - eds.length;
@@ -86,7 +94,7 @@ export default function useConnectBlocks({ nodes, setEdges, setConnectHint, tab,
         ? `Connected ${added} link${added === 1 ? "" : "s"}.`
         : "Those blocks are already connected."
     );
-  }, [nodes, setEdges, setConnectHint]);
+  }, [nodes, join, setEdges, setConnectHint]);
 
   // C connects the selection. Ignored while typing, while a menu or modal is
   // open, and whenever a modifier is down so Cmd/Ctrl+C still copies.

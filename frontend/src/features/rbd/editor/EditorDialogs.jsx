@@ -22,7 +22,7 @@ import { SAMPLE_SUFFIX, crewLimit, policyFields } from "./constants.js";
 export default function EditorDialogs({
   modal, setModal, nodes, edges, rbdUnit, repairable, policies, setPolicies, setRepairable, conditions, groupNames,
   treePlan, pane, modalNodeId, setModalNodeId, setNodeModel, openPlanFor, ccfCtx, setCcfCtx, labelFor, submitCcf,
-  unitIds = null, setUnitIds, togetherIds = null, setTogetherIds, knodeCtx, setKnodeCtx, submitKnode, voteUnits = null, countCtx, setCountCtx, submitCount, loadshareCtx, setLoadshareCtx,
+  unitIds = null, setUnitIds, togetherIds = null, setTogetherIds, knodeCtx, setKnodeCtx, submitKnode, voteUnits = null, drawnList, countCtx, setCountCtx, submitCount, loadshareCtx, setLoadshareCtx,
   submitLoadshare, standbyCtx, setStandbyCtx, submitStandby, connectFrom, setConnectFrom, connectTo,
   setSubsystemNodeId, pickSubsystem, diagramCosts, setDiagramCosts, savedRbdId, savedRbdName, saveError, onSaveRbd,
 }) {
@@ -113,7 +113,7 @@ export default function EditorDialogs({
       {connectFrom && (
         <ConnectToModal
           from={blockName(nodes.find((n) => n.id === connectFrom) || { id: connectFrom })}
-          targets={connectTargets(nodes, edges, connectFrom)}
+          targets={drawnList(connectTargets(nodes, edges, connectFrom))}
           onClose={() => setConnectFrom(null)}
           onConnect={(target) => { connectTo(connectFrom, target); setConnectFrom(null); }}
         />

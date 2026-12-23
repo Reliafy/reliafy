@@ -44,6 +44,15 @@ With one block selected, the menu opens with a quiet line naming it ("Next to Pu
 
 A block whose model counts in a measure of use (cycles, landings, starts) on a diagram in time takes a **usage rate** in its dialog (`UsageRateField`, a `Field` with a `TextInput`: "Cycles per hour"), which puts its life on the diagram's clock. Until it has one, the block carries the "! set cycles per hour" tag, the check is "✕ Not calculated yet" with a link to the block, and nothing is worked out.
 
+## Identical units, drawn as one
+
+Six or more blocks alike in everything but their names, and wired alike, are drawn as one box (`rbdFold.js`, `RbdUnitsNode.jsx`): a unit's own card on a small stack, "Unit 1 to Unit 32", "× 32", and the life and repair they share. It's a view of the builder's canvas alone: the diagram keeps every block, and what's saved, checked and calculated never changes with it.
+
+- What's done to the box is done to all of its units: a drag, a line drawn to it, Delete, a double-click (Edit 32 blocks together). Its right-click menu has only what can be: **Edit all 32 like it together**, one more, **One fewer** (greyed with the reason when the vote needs them all), **Show all 32**, Delete….
+- **Show all 32** and **Show the 32 as one** are also in ⋯ and on the canvas's own menu. The choice is kept for the browser tab, by diagram.
+- Anything that names one of the blocks (a problem in the check, its row in the plan) shows them all first, then opens that one.
+- A unit given a setting of its own is no longer one of them, and is drawn as its own block.
+
 ## Saving
 
 - **Autosave** (the default): a diagram the user can write, once named, saves itself 1.2 s after the last change, one save at a time (`rbdAutosave.js`). The status reads **Saving…**, **Saved**, or **Couldn't save** with a **Retry** link (or **Save a copy…** when someone else saved it meanwhile). Closing the pane or the page saves what's waiting. Until the diagram is saved and named, ⋯ › Autosave reads **Autosave ✓ (starts after the first save)**, so the tick never sits beside **Not saved yet** unexplained.
