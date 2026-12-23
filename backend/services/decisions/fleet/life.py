@@ -227,6 +227,7 @@ def _exact_constant_rate(out: dict, dist, uses, rates, periods: int, failure_cos
     out["per_period"] = [per_period_mean] * periods
     for row, u in zip(out.get("per_item") or [], uses):
         row["expected"] = float(u) / mtbf
+        row["prob_any"] = float(-np.expm1(-u / mtbf))  # a simulation's from a later start, else this already
     out["interval_method"] = "exact"
     st = out.get("strategy")
     if st:
@@ -244,6 +245,8 @@ _EXACT_ITEM_GROUPS = 60
 _EXACT_ITEM_RENEWALS = 100.0
 # The same for its months: distinct items × periods × the lives each may use up (about two seconds).
 _EXACT_PERIOD_CELLS = 700.0
+# And from a later start or with planned replacement, where each period takes about twice as long.
+_EXACT_WINDOW_CELLS = 300.0
 
 
 def _item_expected(out: dict, dist, ages, uses, settings: dict, rates=None, limits=None) -> None:
@@ -253,19 +256,24 @@ def _item_expected(out: dict, dist, ages, uses, settings: dict, rates=None, limi
     distribution, about 1e-6).
     A simulation's per-item mean could read below the same item's exact
     chance of failing (0.095 against 0.108 for a drive a month old), which
-    can't be when replacements are counted. Otherwise (age replacement, a
-    later start, too many distinct items) the figures stay simulated, are
-    marked so with their run count, and never read below the item's chance
-    of at least one failure. Sets ``per_item_method`` ("exact" or
-    "simulated") and, when simulated, ``per_item_sims``. With ``rates`` (use a
-    period) and ``limits`` (each item's periods of warranty left, or None),
-    the periods are counted exactly too where that's quick (:func:`_periods_expected`)."""
+    can't be when replacements are counted. A later start or replacement at an
+    age is exact the same way (:func:`_count_windows`), the item's chance of
+    failing with it. Otherwise (too many distinct items, a life with no closed
+    form) the figures stay simulated, are marked so with their run count, and
+    never read below the item's chance of at least one failure. Sets
+    ``per_item_method`` ("exact" or "simulated") and, when simulated,
+    ``per_item_sims``, and ``prob_any_method`` where the chance is a
+    simulation's too. With ``rates`` (use a period) and ``limits`` (each
+    item's periods of warranty left, or None), the periods are counted exactly
+    too where that's quick (:func:`_periods_expected`)."""
     rows = out.get("per_item") or []
     if out.get("interval_method") == "exact":  # a constant rate: already exact (_exact_constant_rate)
         out["per_item_method"] = "exact"
         return
     st = out.get("strategy") or {}
     plain = (st.get("kind") or "run_to_failure") == "run_to_failure" and not float(settings.get("_lead") or 0.0) > 0
+    if not plain and rates is not None and _count_windows(out, dist, ages, rates, _lead(settings)):
+        return
     keys = sorted({(float(a), float(u)) for a, u in zip(ages, uses) if u > 0})
     means = None
     if plain and len(keys) <= _EXACT_ITEM_GROUPS:
@@ -296,12 +304,110 @@ def _item_expected(out: dict, dist, ages, uses, settings: dict, rates=None, limi
             _set_periods(out, months, settings.get("failure_cost"))
         return
     out["per_item_method"] = "simulated"
+    if not plain:
+        out["prob_any_method"] = "simulated"
     if out.get("sims"):
         out["per_item_sims"] = int(out["sims"])
     for row in rows:
         p = row.get("prob_any")
         if p is not None and row.get("expected") is not None and row["expected"] < p:
             row["expected"] = float(p)
+
+
+def _count_windows(out: dict, dist, ages, rates, lead: float) -> bool:
+    """A renewals forecast from a later start (``lead`` periods from today) or with planned replacement,
+    counted exactly from each item's age now (RePyability's ``cost_by_window``, about 1e-6): its chance of
+    failing, its expected failures and its planned replacements between the start and the end of the
+    horizon, and the fleet's totals, periods and cost from them. A 10-year-old pump's chance of failing in a
+    year read 1.7% from the simulation's 2,000 runs, for an exact 2.0%. The ranges stay the simulation's own.
+    False, with nothing changed, when it can't be done, or not quickly."""
+    from repyability import NonRepairable
+
+    st = out.get("strategy") or {}
+    every = float(st["replace_at"]) if st.get("kind") == "age" and st.get("replace_at") else None
+    periods = len(out.get("per_period") or [])
+    ages, rates = np.asarray(ages, dtype=float), np.asarray(rates, dtype=float)
+    same = Counter((float(a), float(r)) for a, r in zip(ages, rates) if r > 0)
+    if periods < 1 or len(same) > _EXACT_ITEM_GROUPS:
+        return False
+    try:
+        mean_life = float(np.atleast_1d(dist.mean())[0])
+    except Exception:  # noqa: BLE001 - no finite mean: simulate
+        left_out("fleet._count_windows")
+        return False
+    if not np.isfinite(mean_life) or mean_life <= 0:
+        return False
+    cycle = mean_life if every is None else min(mean_life, every)
+    if sum(r * (lead + periods) / cycle + 1.0 for _a, r in same) > _EXACT_ITEM_RENEWALS:
+        return False
+    policy = {} if every is None else {"every": every, "resets": True}
+    months = sum(periods * (1.0 + r * (lead + periods) / cycle) for _a, r in same) <= _EXACT_WINDOW_CELLS
+    each: dict = {}
+    failures, planned = np.zeros(periods), np.zeros(periods)
+
+    def windows(age: float, rate: float, stops) -> list:
+        with np.errstate(all="ignore"), ignore_warnings():
+            found = part.cost_by_window([rate * k for k in stops if k > 0], age=age, **policy).windows
+        return found[1:] if lead > 0 else found  # what happens before the start isn't counted
+
+    try:
+        part = NonRepairable(dist, unplanned_cost=1.0, planned_cost=0.0)
+        for (age, rate), n in same.items():
+            whole = windows(age, rate, [lead, lead + periods])[0]
+            each[(age, rate)] = (1.0 - float(whole.probabilities[0].sum()), float(whole.expected_failures),
+                                 float(whole.expected_planned))
+            if months and periods > 1:
+                counted = windows(age, rate, [lead + k for k in range(periods + 1)])
+                failures += n * np.array([float(w.expected_failures) for w in counted])
+                planned += n * np.array([float(w.expected_planned) for w in counted])
+    except (ValueError, TypeError, NotImplementedError, ArithmeticError, AttributeError):
+        return False
+    if not all(np.isfinite(v) and v >= -1e-9 for got in each.values() for v in got):
+        return False
+    rows = out.get("per_item") or []
+    for row, a, r in zip(rows, ages, rates):
+        chance, fails, plans = each.get((float(a), float(r)), (0.0, 0.0, 0.0))
+        row["prob_any"], row["expected"] = min(max(chance, 0.0), 1.0), max(fails, 0.0)
+        if "planned" in row:
+            row["planned"] = max(plans, 0.0)
+    total = (sum(row["expected"] for row in rows), sum(row.get("planned") or 0.0 for row in rows))
+    if periods == 1:
+        by_period, exact = [total], True
+    elif months:
+        by_period, exact = list(zip(failures.tolist(), planned.tolist())), True
+    else:  # each period's share as the simulation has it, brought to the exact totals
+        ran = [(b["failures"]["expected"], b["planned"]["expected"]) for b in st.get("per_period") or []]
+        f, g = (t / sum(v) if sum(v) > 0 else 0.0 for t, v in zip(total, zip(*ran)))
+        by_period, exact = [(a * f, b * g) for a, b in ran], False
+    _set_counts(out, total, by_period)
+    out["per_item_method"] = out["expected_method"] = "exact"
+    if exact:
+        out["per_period_method"] = "exact"
+    return True
+
+
+def _set_counts(out: dict, total, by_period) -> None:
+    """The fleet's total, periods and years set to these expected ``(failures, planned)`` counts, with the
+    parts and the cost they come to. The ranges stay as they are."""
+    st = out.get("strategy") or {}
+    failure_cost, planned_cost = float(st.get("failure_cost") or 0.0), float(st.get("planned_cost") or 0.0)
+
+    def to(block: dict, fails: float, plans: float) -> None:
+        for key, value in (("failures", fails), ("planned", plans), ("parts", fails + plans),
+                           ("cost", fails * failure_cost + plans * planned_cost)):
+            if isinstance(block.get(key), dict):
+                block[key] = {**block[key], "expected": float(value)}
+
+    out["expected"] = float(total[0])
+    out["per_period"] = [float(f) for f, _p in by_period]
+    if isinstance(out.get("planned"), dict):
+        out["planned"] = {**out["planned"], "expected": float(total[1]), "per_period": [float(p) for _f, p in by_period]}
+    to(st.get("total") or {}, *total)
+    for block, (fails, plans) in zip(st.get("per_period") or [], by_period):
+        to(block, fails, plans)
+    for year in st.get("yearly") or []:
+        inside = by_period[int(year["from_period"]) - 1:int(year["to_period"])]
+        to(year, sum(f for f, _p in inside), sum(p for _f, p in inside))
 
 
 def _periods_expected(part, mean_life: float, ages, rates, limits, periods: int) -> list[float] | None:

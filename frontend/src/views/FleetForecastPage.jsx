@@ -40,7 +40,7 @@ import { formatDate } from "../dates.js";
 import { modelChangedText } from "../modelChanged.js";
 import { capReason } from "../plan.js";
 import { usePlaces } from "../components/StorageCap.jsx";
-import { forecastAssumptions, warrantyLeftOutText } from "../fleetAssumptions.js";
+import { forecastAssumptions, itemChanceText, warrantyLeftOutText } from "../fleetAssumptions.js";
 import { periodBands } from "../fleetStrategy.js";
 import ForecastPeriods from "../components/ForecastPeriods.jsx";
 import { workspaceToday } from "../workspaceDate.js";
@@ -407,6 +407,7 @@ export default function FleetForecastPage() {
       ? "Exact, given the model: each item's chance of failing within the horizon (it fails at most once)."
       : "Exact, given the model: the expected failures of the item and its replacements over its use in the horizon.")
     : `Simulated${itemSims ? ` (${formatCount(itemSims)} runs)` : ""}, to 2 significant figures: items with the same inputs can still differ slightly. Never shown below the item's P(failure).`;
+  const itemChanceTip = itemChanceText(forecast, today);
   // Figures the user typed, shown as text on a read-only forecast: exact, with separators.
   const asText = (v) => (blank(v) ? "—" : formatNumber(v, { sig: 6 }));
 
@@ -794,7 +795,11 @@ export default function FleetForecastPage() {
                   <th className="num" style={{ width: 90 }}>
                     Expected failures
                   <ColumnTip about="Expected failures">{itemExpectedTip}</ColumnTip></th>
-                  {!hideProb && <th className="num" style={{ width: 100 }}>{repairable ? "P(≥1 failure)" : "P(failure)"}</th>}
+                  {!hideProb && (
+                    <th className="num" style={{ width: 100 }}>
+                      {repairable ? "P(≥1 failure)" : "P(failure)"}
+                    <ColumnTip about="P(failure)">{itemChanceTip}</ColumnTip></th>
+                  )}
                   <th className="num" style={{ width: 130 }}>
                     Current use{unit ? ` (${unit})` : ""}
                     {/* Entered for a start date that has passed: the day it's as at (the forecast carries it to today). */}
@@ -940,7 +945,7 @@ export default function FleetForecastPage() {
         )}
         {showAnswer && !itemFiguresStale && !repairable && forecast.per_item_method === "simulated" && items.length > 0 && (
           <p className="text-muted sm mt-1 mb-0" data-testid="fleet-items-simulated">
-            Expected failures per item: simulated{itemSims ? `, ${formatCount(itemSims)} runs` : ""}.
+            {forecast.prob_any_method === "simulated" ? "Each item’s chance of failing and expected failures" : "Expected failures per item"}: simulated{itemSims ? `, ${formatCount(itemSims)} runs` : ""}.
           </p>
         )}
         {hideProb && (

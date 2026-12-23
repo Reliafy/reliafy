@@ -53,12 +53,12 @@ month's dates, its expected failures, its likely range and the running total. A
 shared link shows the table too.
 
 **Items** lists each truck's expected failures over the horizon with its
-current use. Run to failure from today, each item's figure is exact, given the
-model: the expected failures of the item and its replacements over its use in the
-horizon. With planned replacement, a later start, or more distinct ages than can
-be worked out one by one, they're simulated, and a line under the table says so
-with the number of runs; an item's expected failures are never shown below its
-**P(failure)**. Where the items are exact, the fleet's total, its months and
+current use. Each item's figures are exact, given the model: its chance of
+failing at least once, and the expected failures of the item and its
+replacements over its use in the horizon, with planned replacement and a later
+start too. With more distinct ages than can be worked out one by one, they're
+simulated, and a line under the table says so with the number of runs; an item's
+expected failures are never shown below its **P(failure)**. Where the items are exact, the fleet's total, its months and
 their cost add up to them; the likely ranges come from the simulation. Truck 01, the oldest, expects 5.24 failures; Truck 08, at 350
 hours, 4.56. With 500 hours a month and a 1,440-hour characteristic life every
 item is nearly certain to fail at least once, and the page says so instead of

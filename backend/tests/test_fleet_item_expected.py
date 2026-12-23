@@ -1,6 +1,7 @@
 """Each item's expected failures in a renewals forecast: exact where
-it can be (run to failure from today), never below the item's own chance of
-failing, and labelled simulated with its run count otherwise."""
+it can be (run to failure or replacement at an age, from today or a later
+start), never below the item's own chance of failing, and labelled simulated
+with its run count otherwise."""
 
 import numpy as np
 import pytest
@@ -109,9 +110,10 @@ def test_exact_matches_a_long_simulation():
     assert exact == pytest.approx(count.mean(), abs=4 * count.std() / np.sqrt(n))
 
 
-def test_age_replacement_stays_simulated_labelled_and_floored():
+def test_too_many_items_for_age_replacement_stay_simulated_labelled_and_floored(monkeypatch):
+    monkeypatch.setattr(life, "_EXACT_ITEM_GROUPS", 5)
     out = _run({**SETTINGS, "strategy": "age", "replace_at": 30.0})
-    assert out["per_item_method"] == "simulated"
+    assert out["per_item_method"] == out["prob_any_method"] == "simulated"
     for r in out["per_item"]:
         assert r["expected"] >= r["prob_any"]
 
@@ -120,6 +122,7 @@ def test_simulated_items_floor_at_their_chance(monkeypatch):
     monkeypatch.setattr(life, "_EXACT_ITEM_GROUPS", 0)  # force the simulated path
     out = _run()
     assert out["per_item_method"] == "simulated"
+    assert "prob_any_method" not in out  # run to failure from today, the chance itself is the model's own
     assert out["per_item_sims"] == out["sims"] > 0
     for r in out["per_item"]:
         assert r["expected"] >= r["prob_any"]
@@ -170,3 +173,84 @@ def test_a_part_period_horizon_says_whole_periods_only():
     assert fs._clean_settings({**SETTINGS, "periods": 10.0})["periods"] == 10
     with pytest.raises(fs.FleetValidationError, match="usage rate must be a number"):
         fs._clean_settings({**SETTINGS, "default_rate": "fast"})
+
+
+# ---- From a later start, and with planned replacement ---------------------------------
+
+LATER = {**SETTINGS, "_lead": 6.5}
+
+
+def _window_by_hand(age, lead, use, replace_at=None, n=400_000, seed=3):
+    """A long simulation of one item: (chance of failing, failures, planned replacements) between ``lead``
+    and ``lead + use`` from now, each with its standard error."""
+    d = surv.Weibull.from_params([60.0, 1.4])
+    rng = np.random.default_rng(seed)
+    end = lead + use
+    left = d.qf(d.ff(age) + rng.uniform(size=n) * d.sf(age)) - age
+    limit = np.inf if replace_at is None else max(replace_at - age, 0.0)
+    fails, plans, t = np.zeros(n), np.zeros(n), np.zeros(n)
+    live = np.ones(n, dtype=bool)
+    while live.any():
+        planned = left >= limit
+        t = np.where(live, t + np.minimum(left, limit), t)
+        live &= t < end
+        hit = live & (t >= lead)
+        fails += hit & ~planned
+        plans += hit & planned
+        left = d.qf(rng.uniform(size=n))
+        limit = np.inf if replace_at is None else replace_at
+    return [(v.mean(), v.std() / np.sqrt(n)) for v in ((fails > 0).astype(float), fails, plans)]
+
+
+@pytest.mark.parametrize("replace_at, lead", [(None, 6.5), (30.0, 6.5), (30.0, 0.0), (14.0, 0.0)])
+def test_a_later_start_and_planned_replacement_are_counted_exactly(replace_at, lead):
+    strategy = {} if replace_at is None else {"strategy": "age", "replace_at": replace_at}
+    out = _run({**SETTINGS, **strategy, "_lead": lead})
+    assert out["per_item_method"] == out["expected_method"] == out["per_period_method"] == "exact"
+    assert "prob_any_method" not in out
+    for name in ("b2", "b12"):
+        row = next(r for r in out["per_item"] if r["id"] == name)
+        chance, fails, plans = _window_by_hand(float(name[1:]), lead, 12.0, replace_at)
+        assert row["prob_any"] == pytest.approx(chance[0], abs=4 * chance[1])
+        assert row["expected"] == pytest.approx(fails[0], abs=4 * fails[1])
+        if replace_at is not None:
+            assert row["planned"] == pytest.approx(plans[0], abs=4 * plans[1] + 1e-9)
+
+
+def test_the_chance_from_a_later_start_is_the_models_own():
+    # Too soon for a second failure to matter: an item 1 month old, over the 12 months from 6.5 months ahead,
+    # fails first in the window with the model's own conditional chance (R(7.5) - R(19.5)) / R(1), and the
+    # little more is a replacement's own failure.
+    d = surv.Weibull.from_params([60.0, 1.4])
+    row = next(r for r in _run(LATER)["per_item"] if r["id"] == "b1")
+    first = float((d.sf(7.5) - d.sf(19.5)) / d.sf(1.0))
+    assert first < row["prob_any"] < first * 1.05
+    assert row["expected"] >= row["prob_any"]
+
+
+def test_the_totals_periods_and_cost_add_up_with_planned_replacement():
+    out = _run({**LATER, "strategy": "age", "replace_at": 14.0, "failure_cost": 100.0, "planned_cost": 40.0})
+    st, rows = out["strategy"], out["per_item"]
+    fails, plans = sum(r["expected"] for r in rows), sum(r["planned"] for r in rows)
+    assert out["expected"] == pytest.approx(fails, rel=1e-12) and out["planned"]["expected"] == pytest.approx(plans, rel=1e-12)
+    for blocks in ([st["total"]], st["per_period"], st["yearly"]):
+        assert sum(b["failures"]["expected"] for b in blocks) == pytest.approx(fails, rel=1e-5)
+        assert sum(b["planned"]["expected"] for b in blocks) == pytest.approx(plans, rel=1e-5)
+        assert sum(b["parts"]["expected"] for b in blocks) == pytest.approx(fails + plans, rel=1e-5)
+        assert sum(b["cost"]["expected"] for b in blocks) == pytest.approx(100 * fails + 40 * plans, rel=1e-5)
+
+
+def test_periods_too_many_to_count_keep_their_shares_of_the_exact_total(monkeypatch):
+    monkeypatch.setattr(life, "_EXACT_WINDOW_CELLS", 1.0)
+    out = _run({**LATER, "strategy": "age", "replace_at": 14.0, "planned_cost": 40.0})
+    assert out["expected_method"] == "exact" and "per_period_method" not in out
+    assert sum(out["per_period"]) == pytest.approx(out["expected"], rel=1e-9)
+    assert sum(out["planned"]["per_period"]) == pytest.approx(out["planned"]["expected"], rel=1e-9)
+
+
+def test_a_constant_rates_chance_is_exact_from_a_later_start():
+    results = {"params": [{"name": "failure_rate", "value": 0.02}], "distribution_id": "exponential",
+               "extras": None, "unit": "months"}
+    out = life._compute_life(fs._LifeInputs("m", "Lamps", results, LATER, ITEMS[:2], False, None))
+    for row in out["per_item"]:
+        assert row["prob_any"] == pytest.approx(1 - np.exp(-0.24), abs=1e-12)

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { countingText, forecastAssumptions, notListedText, warrantyLeftOutText, warrantyText } from "./fleetAssumptions.js";
+import { countingText, forecastAssumptions, itemChanceText, notListedText, warrantyLeftOutText, warrantyText } from "./fleetAssumptions.js";
 
 const today = "2026-12-22";
 const settings = { periods: 12, period_label: "months", default_rate: 1, method: "single", warranty_periods: 12, warranty_use: 20000 };
@@ -36,4 +36,16 @@ test("what a warranty limit leaves out is said, nothing included", () => {
   assert.equal(warrantyLeftOutText({ out_of_warranty: 1, warranty_ends: 1200 }),
     "Already out of warranty: 1 unit. Warranty ends during the forecast: 1,200 units.");
   assert.equal(warrantyLeftOutText({}), null);
+});
+
+test("an item's chance says the window it covers and how it's worked out", () => {
+  const f = { periods: 12, period_label: "months", start_date: today, method: "renewals" };
+  assert.equal(itemChanceText(f, today),
+    "The chance a unit fails at least once in the next 12 months, from its use today. Exact, given the model.");
+  assert.equal(itemChanceText({ ...f, start_date: "2027-07-01" }, today),
+    "The chance a unit fails at least once in the 12 months from 1 Jul 2027, from its use today."
+    + " An item that fails before then is replaced, and its replacement is counted. Exact, given the model.");
+  assert.match(itemChanceText({ ...f, method: "single", start_date: "2027-07-01" }, today), /before then isn’t counted\./);
+  assert.match(itemChanceText({ ...f, model_kind: "recurrent" }, today), /from its use today\.$/);
+  assert.match(itemChanceText({ ...f, prob_any_method: "simulated", per_item_sims: 2000 }, today), /Simulated \(2,000 runs\)\.$/);
 });

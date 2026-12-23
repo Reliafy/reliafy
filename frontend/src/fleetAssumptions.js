@@ -4,6 +4,7 @@
 import { formatDate } from "./dates.js";
 import { formatCount, formatNumber } from "./format.js";
 import { itemsWithoutUsage, laterStart, periodsText } from "./fleetUsage.js";
+import { horizonWords } from "./fleetPeriods.js";
 import { unitInText } from "./components/unitText.js";
 
 const blank = (v) => v === null || v === undefined || v === "";
@@ -41,6 +42,18 @@ export function warrantyLeftOutText(forecast = {}) {
   if (out == null) return null;
   const units = (n) => `${formatCount(n)} ${n === 1 ? "unit" : "units"}`;
   return `Already out of warranty: ${units(out)}.${ends == null ? "" : ` Warranty ends during the forecast: ${units(ends)}.`}`;
+}
+
+// What an item's chance of failing covers and how it's worked out, for its column: the same chance asked of the
+// model's Calculator starts at the age typed there, not at the forecast's start.
+export function itemChanceText(forecast = {}, today) {
+  const runs = Number(forecast.per_item_sims) > 0 ? ` (${formatCount(forecast.per_item_sims)} runs)` : "";
+  const later = laterStart(forecast.start_date, today);
+  const before = !later || forecast.model_kind === "recurrent" ? ""
+    : forecast.method === "single" ? " An item that fails before then isn’t counted."
+    : " An item that fails before then is replaced, and its replacement is counted.";
+  const how = forecast.model_kind === "recurrent" ? "" : forecast.prob_any_method === "simulated" ? ` Simulated${runs}.` : " Exact, given the model.";
+  return `The chance a unit fails at least once in the ${horizonWords(forecast, today)}, from its use today.${before}${how}`;
 }
 
 export function forecastAssumptions({ settings = {}, items = [], repairable = false, unit = "", today }) {
