@@ -19,6 +19,7 @@ import LoadFailed from "../components/LoadFailed.jsx";
 import ModelPicker from "../components/ModelPicker.jsx";
 import { SparesOut } from "../components/FleetSparesCard.jsx";
 import SparesField from "../components/SparesField.jsx";
+import SparesParts from "../components/SparesParts.jsx";
 import SparesRiskChart from "../components/SparesRiskChart.jsx";
 import Plot from "../components/Plot.jsx";
 import { ACCENT, INK } from "../plotTheme.js";
@@ -35,6 +36,7 @@ import { formatDate, formatMonth } from "../dates.js";
 import { periodLabel } from "../positionForecast.js";
 import { assumes24hText, byPeriodCsv, cells, countText, headline, holdRows, holdSpan, hourColumns, hoursText, metaLine, notCountedLines, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay, windowNote, RANGE_NOTE, windowProblem, hoursCount, countedColumns, countedText } from "../forecastLines.js";
 import { SERVICE_LEVELS, levelText } from "../sparesPlan.js";
+import { PARTS_KEY, keepPart, partRow } from "../sparesParts.js";
 import { formFromPlan, planFromForm } from "../operatingPlan.js";
 import { OtherUse, PlanKind, SetRunsFirst } from "../components/OperatingPlanPane.jsx";
 import "./ForecastTool.css";
@@ -772,10 +774,13 @@ function SentenceTool({ view }) {
   const [form, setForm] = useState(() => (kept.form ? { ...BLANK, ...kept.form }
     : view.value === "spares" ? { ...BLANK, part: true } : { ...BLANK, work: { ...BLANK_WORK } }));
   const [model, setModel] = useState(() => typedLife(kept.model));
-  // The life picker starts from a kept life.
-  const [picker] = useState({ savedId: savedLife(kept.model), source: kept.typing ? "params" : null });
+  // The life picker starts from a kept life, and starts again when a row below is opened or a new part begun.
+  const [picker, setPicker] = useState({ n: 0, savedId: savedLife(kept.model), source: kept.typing ? "params" : null });
   useEffect(() => keepTyped(typedKey, { form, model }), [typedKey, form, model]);
   const [source, setSource] = useState("saved"); // the life picker's source: saved | params
+  // Each part's stock answer, one row a part (sparesParts.js), for this tab.
+  const [parts, setParts] = useState(() => lastTyped(PARTS_KEY).rows || []);
+  useEffect(() => keepTyped(PARTS_KEY, { rows: parts }), [parts]);
   const [run, setRun] = useState({ busy: false, out: null, error: null, sent: null });
   // The problems shown after Calculate was pressed: each stays beside its field until it's fixed.
   const [asked, setAsked] = useState(new Set());
@@ -805,9 +810,27 @@ function SentenceTool({ view }) {
     const sent = JSON.stringify(body);
     setRun((r) => ({ ...r, busy: true, error: null }));
     quickForecast(body)
-      .then((out) => setRun({ busy: false, out, error: null, sent, typed: { form, model } }))
+      .then((out) => {
+        setRun({ busy: false, out, error: null, sent, typed: { form, model } });
+        if (view.value === "spares") setParts((rows) => keepPart(rows, partRow(out, { form, model })));
+      })
       .catch((err) => setRun((r) => ({ ...r, busy: false, error: err.message, sent })));
   };
+
+  // A row's inputs back in the form, or the form cleared for the next part (how it runs and the service level stay).
+  const restart = (nextForm, nextModel) => {
+    setForm(nextForm);
+    setModel(typedLife(nextModel));
+    setPicker((p) => ({ n: p.n + 1, savedId: savedLife(nextModel), source: nextModel ? null : source,
+      // The next part starts on the last one's distribution, its numbers blank.
+      like: nextModel || !typedLife(model) ? null : { source: "params", distribution_id: model.distribution_id, params: [] } }));
+    setAsked(new Set());
+    setRun({ busy: false, out: null, error: null, sent: null });
+    document.getElementById("ft-partName")?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const nextPart = () => restart({ ...BLANK, part: true, runPer: form.runPer, runHours: form.runHours, horizon: form.horizon, horizonUnit: form.horizonUnit,
+    partUnit: form.partUnit, spares: form.spares?.service_level ? { service_level: form.spares.service_level } : {} }, null);
 
   const out = run.out?.status === "ok" ? run.out : null;
   const spares = view.value === "spares";
@@ -891,7 +914,7 @@ function SentenceTool({ view }) {
       {!form.part ? <p className="ft-quiet text-muted sm">Not included. Add a part with a life model to forecast its failures.</p> : (
         <>
           <div id="ft-life" className="ft-life">
-            <ModelPicker layout="grid" value={model} onChange={setModel} preferSaved unit={unit}
+            <ModelPicker key={picker.n} layout="grid" value={model || picker.like} onChange={setModel} preferSaved unit={unit}
                          initialSavedId={picker.savedId} initialSource={picker.source || null} onSource={setSource}>
               {source !== "params" ? (model?.unit && (
                 <Field label="Unit">
@@ -1045,6 +1068,8 @@ function SentenceTool({ view }) {
           <SparesOut forecast={out.part} name={run.typed.form.partName.trim() || "Spares forecast"} overall={false} />
         </Card>
       )}
+      {spares && <SparesParts rows={parts} current={held ? run.typed.form.partName.trim() : null} onNext={nextPart} onOpen={(r) => restart(r.typed.form, r.typed.model)}
+                              onRemove={(r) => setParts((rows) => rows.filter((x) => x !== r))} />}
       {out && (
         <Card ref={held ? undefined : answerRef} className={"ft-result" + (run.busy || stale ? " is-busy" : "")} aria-busy={run.busy || undefined}>
           <CardHeader title={held ? `Spares used over ${windowWords(out)}` : view.title}

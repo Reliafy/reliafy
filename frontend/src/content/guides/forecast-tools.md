@@ -103,6 +103,12 @@ The lead time keeps the time you typed: 26 weeks stays 26 weeks when a longer
 window counts in quarters. At a constant failure rate (an exponential life) the
 age makes no difference, so it's optional.
 
+**Parts worked out here** keeps a row for each part you name and work out:
+hold, in stock, short by, and the chance of running out with what's in stock,
+the highest first. **+ Another part** clears the form for the next one, a part's
+name opens it again, and **Export CSV** saves the table. It's kept until the
+browser tab is closed, not saved to the workspace.
+
 This is one part at a time. To see what the spares of several parts do for one
 system's availability, draw them as standby groups: see
 [Spares on the shelf](/guides/repairable-availability).

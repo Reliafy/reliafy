@@ -160,3 +160,47 @@ test("a lead time keeps its own unit when the window's changes", async ({ page, 
   await expect(page.getByText(/must be from 0 to/)).toHaveCount(0);
   await expectHealthy(page, problems, { label: "lead time unit" });
 });
+
+test("parts worked out one after another sit in one table, and the form comes back after a reload", async ({ page, problems }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await open(page, "/forecasts/spares");
+  const life = page.locator("#ft-life");
+  await life.getByRole("radio", { name: "Type parameters" }).click();
+  await life.getByRole("button", { name: "Only have an MTBF?" }).click();
+  const table = page.getByTestId("spares-parts");
+  const work = async (part, units, mtbf, lead, stock) => {
+    await page.locator("#ft-partName").fill(part);
+    await label(page, "Units").fill(units);
+    await life.getByRole("textbox").first().fill(mtbf);
+    await label(page, "Lead time").fill(lead);
+    await label(page, "In stock now").fill(stock);
+    await page.getByRole("button", { name: /^Calculate/ }).click();
+    await expect(page.getByTestId("fleet-spares")).toContainText(`${part}: how many to hold`, { timeout: 30_000 });
+  };
+  await work("Bearing A", "24", "30000", "8", "2");
+  await page.getByRole("button", { name: "+ Another part" }).click();
+  // The next part starts blank on the same distribution, the cursor in its name.
+  await expect(page.locator("#ft-partName")).toBeFocused();
+  await expect(life.getByRole("combobox", { name: "Distribution" })).toHaveAttribute("data-value", "exponential");
+  await work("Motor B", "6", "90000", "26", "0");
+  // Highest chance of running out first: 0.29 expected with none held, then 1.1 expected with 2.
+  const rows = table.locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText(/Motor B\s*1\s*0\s*1\s*25%/);
+  await expect(rows.nth(1)).toContainText(/Bearing A\s*3\s*2\s*1\s*9\.5%/);
+  // Worked out again, a part keeps its one row.
+  await work("Motor B", "6", "90000", "26", "1");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(1)).toContainText(/Motor B\s*1\s*1\s*0/);
+  await page.reload();
+  await expect(label(page, "Units")).toHaveValue("6");
+  await expect(life.getByRole("textbox").first()).toHaveValue("90000");
+  await expect(rows).toHaveCount(2);
+  // A row opens with what was typed for it.
+  await table.getByRole("button", { name: "Bearing A", exact: true }).click();
+  await expect(label(page, "Units")).toHaveValue("24");
+  await expect(label(page, "Lead time")).toHaveValue("8");
+  await table.getByRole("button", { name: "Remove Motor B" }).click();
+  await expect(rows).toHaveCount(1);
+  await expectHealthy(page, problems, { label: "parts worked out here" });
+});

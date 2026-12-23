@@ -69,3 +69,6 @@
 .ft-hold .table th[scope="row"] { white-space: normal; min-width: 7em; }
 .ft-hold-level { max-width: 34rem; margin-bottom: var(--space-3); }
 .ft-hold .table thead th.num { white-space: normal; }
+/* Parts worked out here: a part's name opens it, and wraps from the left on a phone. */
+.spares-parts th[scope="row"] { white-space: normal; min-width: 8em; }
+.spares-parts th[scope="row"] button { text-align: left; }
