@@ -279,7 +279,7 @@ function FromRecords({ view, from, root }) {
   // An unsaved what-if operating plan ({plan, from, position_id}), asked for by Compare: its forecast
   // comes back beside the plans as they are (out.plan_whatif). Nothing is saved.
   const [planAsk, setPlanAsk] = useState(null);
-  const ask = { ...recordsWindow(span), ...(firstDay && firstDay > today() ? { start: firstDay } : {}),
+  const ask = { ...recordsWindow(span, firstDay), ...(firstDay && firstDay > today() ? { start: firstDay } : {}),
     ...(planAsk ? { planWhatif: planAsk } : {}) };
   const key = `${from.kind}:${from.id}:${root || ""}:${JSON.stringify(ask)}:${JSON.stringify(whatif)}`;
   useEffect(() => {
@@ -326,10 +326,10 @@ function FromRecords({ view, from, root }) {
                       actions={(
                         <div className="cluster" role="group" aria-label="The forecast's window">
                           <span className="text-muted sm">From</span>
-                          <DateInput aria-label="The window's first day" value={firstDay} min={today()}
+                          <DateInput aria-label="The window's first day" value={firstDay} min={today()} aria-invalid={firstDay < today() ? "true" : undefined}
                                      onChange={(e) => setFirstDay(e.target.value || today())} />
                           <span className="text-muted sm">for</span>
-                          <QuantityInput type="text" label="Next" value={span.value} chars={5} invalid={!!ask.invalid}
+                          <QuantityInput type="text" label="Next" value={span.value} chars={5} invalid={!!ask.invalid && firstDay >= today()}
                                          units={[...CALENDAR_WINDOW.filter((u) => u !== "years"), HOURS_WINDOW]} unit={span.unit} unitLabel="Unit of the window"
                                          onChange={(x) => setSpan((w) => ({ ...w, value: x }))}
                                          onUnitChange={(u) => setSpan((w) => ({ ...w, unit: u }))} />
@@ -588,8 +588,8 @@ function ByPeriodRecords({ out, money, hoursView = false }) {
 
 // The Explorer forecast's window as the server takes it: {months} for 12, 24, 36 or 60 months, else
 // {window, windowUnit}; {invalid: what's wrong} for one that can't be asked (nothing is asked).
-function recordsWindow(span) {
-  const wrong = windowProblem(span);
+function recordsWindow(span, firstDay) {
+  const wrong = windowProblem(span, { firstDay, today: today() });
   if (wrong) return { invalid: wrong };
   const v = typedNumber(span.value);
   if (span.unit === "months" && [12, 24, 36, 60].includes(v)) return { months: v };

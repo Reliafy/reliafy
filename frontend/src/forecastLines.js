@@ -7,7 +7,7 @@
 
 import { formatBound, formatDecimals, formatNumber, roundSig } from "./format.js";
 import { LEVEL_TEXT } from "./levels.js";
-import { formatDate, formatDateTime } from "./dates.js";
+import { formatDate, formatDateTime, formatDay } from "./dates.js";
 import { typedNumber } from "./typedNumber.js";
 
 // A number to n significant figures through the shared formatter (never a long float).
@@ -410,10 +410,15 @@ export function windowNote(span, out, refused) {
 
 // What's wrong with the window as typed, in words, or null when it can be asked (#992): checked as you
 // type, so a date typed into the length ("29 Dec") is refused there instead of the last good answer
-// standing in for it. The server checks the same again.
+// standing in for it. The server checks the same again. `firstDay` and `today` (ISO days): a window that starts
+// before today can't be forecast (its records are read as they stand now), so its dates never sit over another
+// window's figures.
 const MONTH_WORD = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i;
 const MOST = { days: 3653, weeks: 521, months: 120 };
-export function windowProblem(span) {
+export function windowProblem(span, { firstDay = "", today = "" } = {}) {
+  if (firstDay && today && firstDay < today) {
+    return `A forecast starts today (${formatDay(today)}) or later: ${formatDay(firstDay)} has passed. Change From.`;
+  }
   const raw = String(span?.value ?? "").trim();
   if (!raw) return "Type how long the window is: a number of days, weeks, months or operating hours.";
   if (MONTH_WORD.test(raw) || /^\d{1,4}[/-]\d{1,2}([/-]\d{1,4})?$/.test(raw)) {

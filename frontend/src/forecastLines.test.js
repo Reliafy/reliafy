@@ -299,6 +299,14 @@ test("the window as typed: a date, a word, nothing or a part month is said; a nu
   }
 });
 
+test("a window that starts before today is refused, so its dates never sit over another window's figures", () => {
+  const year = { value: "12", unit: "months" };
+  assert.equal(windowProblem(year, { firstDay: "2026-12-01", today: "2026-12-23" }),
+    "A forecast starts today (23 Dec 2026) or later: 1 Dec 2026 has passed. Change From.");
+  assert.equal(windowProblem(year, { firstDay: "2026-12-23", today: "2026-12-23" }), null);
+  assert.equal(windowProblem(year, { firstDay: "2027-02-01", today: "2026-12-23" }), null);
+});
+
 test("the range note says what a count's whole-number range means (#993)", () => {
   assert.match(RANGE_NOTE, /90% two-sided/);
   assert.match(RANGE_NOTE, /whole numbers/);
