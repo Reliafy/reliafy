@@ -29,10 +29,28 @@ export function needsCells(task) {
   const hours = labour.length === 1 && people(labour[0]) === 1 ? labour[0].hours
     : labour.map((x) => `${people(x) === 1 ? "" : `${people(x)} × `}${plain(x.hours || 0)}`).join("; ");
   const trades = labour.map((x) => nameOf(x.trade || task.trade));
+  // A check's point, listed among its tools by its own name, is in the Measuring point column.
+  const point = nameOf(task.reads?.name);
+  const tools = (r.tools || []).filter((x) => !(point && x.point_id && nameOf(x.name) === point));
   const used = (r.consumables || []).map((x) => `${nameOf(x.name)} × ${plain(x.qty || 0)}${x.unit ? ` ${x.unit}` : ""}${x.cost != null ? ` @ ${plain(x.cost)}` : ""}`);
   return [
     hours ?? "", new Set(trades).size > 1 ? trades.join("; ") : trades[0] || task.trade || "",
-    (r.tools || []).map(counted).join("; "), (r.spares || []).map(counted).join("; "), used.join("; "),
+    tools.map(counted).join("; "), (r.spares || []).map(counted).join("; "), used.join("; "),
     (r.access?.permits || []).map(nameOf).join("; "), r.access?.downtime_hours ?? "", task.cost?.source === "typed" ? task.cost.amount ?? "" : "",
   ];
+}
+
+// What a check reads and what its interval was worked out from, after those cells: for the record.
+// An import makes no measuring point (it says which it left) and puts the P-F figures in the
+// failure mode's notes (backend/services/task_needs.py CHECK_COLUMNS, write_check).
+export const CHECK_HEADER = ["Measuring point", "Measuring unit", "Alarm above", "Alarm below", "P-F interval", "Time to act"];
+
+const amount = (v, unit) => (v == null || v === "" || Number(v) === 0 ? ""
+  : `${plain(v)} ${plain(v) === "1" ? String(unit || "").replace(/s$/, "") : unit || ""}`.trim());
+
+// reads: {name, unit, alarm_above?, alarm_below?}; from: {pf_interval, pf_unit, act_time?} or null.
+export function checkCells(task, from) {
+  const reads = task?.reads || {};
+  return [nameOf(reads.name), reads.unit || "", reads.alarm_above ?? "", reads.alarm_below ?? "",
+    amount(from?.pf_interval, from?.pf_unit), amount(from?.act_time, from?.pf_unit)];
 }

@@ -775,9 +775,12 @@ class TaskUseOps:
             costs[t["id"]] = {"amount": cost["amount"], "source": cost["source"],
                               "complete": cost["source"] in ("typed", "class") or cost["lsa"]["complete"],
                               **({"class": cost["class"]} if cost["source"] == "class" else {})}
+        reads = {t["id"]: self._task_reads(t) for t in tasks if t.get("resources")}
         for row in [*brief, *((decision or {}).get("tasks") or [])]:
             if row.get("id") in costs:
                 row["cost"] = dict(costs[row["id"]])
+            if reads.get(row.get("id")):
+                row["reads"] = dict(reads[row["id"]])
         # A task raised by an event: the worksheet shows "on event: …" in place of its interval.
         triggers = {t["id"]: self._trigger_view(t.get("trigger")) for t in tasks if t.get("trigger")}
         if triggers:

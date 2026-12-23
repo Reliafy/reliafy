@@ -8,7 +8,7 @@ import { toCsv } from "./csv.js";
 import { OUTCOME_LABEL, checkLabel, consequenceText, onEventOnly, triggerText } from "./rcmWorksheet.js";
 import { AP_LABEL, CLASS_LABEL, SOURCE_LABEL, cmOf, rpnOf, statusText } from "./fmea.js";
 import { formatCount, roundSig } from "./format.js";
-import { NEEDS_HEADER, NO_NEEDS, needsCells } from "./taskNeedsCells.js";
+import { CHECK_HEADER, NEEDS_HEADER, checkCells, needsCells } from "./taskNeedsCells.js";
 
 // The files the import takes: an Excel workbook or a CSV file.
 export const WORKSHEET_ACCEPT = ".xlsx,.xlsm,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv";
@@ -114,7 +114,10 @@ export const EXPORT_HEADER = [
   "Evidence", "What the evidence shows",
   // How the row's task is done, so a like position given the file gets that too.
   ...NEEDS_HEADER,
+  // What a check reads and what its interval was worked out from.
+  ...CHECK_HEADER,
 ];
+const taskCells = (task, from) => [...needsCells(task), ...checkCells(task, from)];
 const BLANK_FMEA = FMEA_HEADER.map(() => "");
 
 // The export's columns the import never reads: worked out, or what the evidence says.
@@ -203,7 +206,8 @@ export function positionRcmRows(worksheet) {
         (Array.isArray(d.outcomes) && d.outcomes.length ? d.outcomes[0].on_found : d.on_found) || "",
         checkLabel(d), m?.notes || "",
         // What's linked to the decision and what it shows, as the RCM tab's columns say them.
-        d.artifact_name || "", d.summary || d.reason || "", ...needsCells(taskOf(m, d.task_id)),
+        d.artifact_name || "", d.summary || d.reason || "",
+        ...taskCells(taskOf(m, d.task_id), (d.outcomes?.[0] || d).check_from),
       ];
     };
     const standardRows = (fn) => {
@@ -211,14 +215,14 @@ export function positionRcmRows(worksheet) {
       const first = firstRow(fn);
       for (const [i, st] of fn.standards.entries()) {
         rows.push([where, fn.text || "", (first && i === 0 && fn.notes) || "", st.text || "", st.notes || "",
-          "", "", "", "", "", "", "", ...BLANK_FMEA, "", "", "", "", "", "", "", "", "", "", ...NO_NEEDS]);
+          "", "", "", "", "", "", "", ...BLANK_FMEA, "", "", "", "", "", "", "", "", "", "", ...taskCells(null)]);
       }
     };
     const taskRow = (fn, fail, m, t) => [
       where, fn?.text || "", "", standardCell(fn, fail), "", "", fail?.text || "", "", causedBy(fail), m.text || "", "",
       "", ...BLANK_FMEA, OUTCOME_LABEL[t.outcome] || OUTCOME_LABEL[m.decision?.outcome] || "", "", t.text || t.name || "",
       onEventOnly(t) ? triggerText(t.trigger) : t.interval ?? "", t.interval && !onEventOnly(t) ? t.unit || "" : "",
-      t.on_found || "", "", "", "", "", ...needsCells(t.id ? t : taskOf(m, t.task_id)),
+      t.on_found || "", "", "", "", "", ...taskCells(t.id ? t : taskOf(m, t.task_id), t.check_from),
     ];
     // A combination of tasks: a row per further member, in its order (a redesign
     // with no task too), so the import builds the same combination; then any
@@ -227,7 +231,8 @@ export function positionRcmRows(worksheet) {
       rows.push(modeRow(fn, fail, m));
       const members = m?.decision?.outcomes || [];
       for (const o of members.slice(1)) {
-        rows.push(taskRow(fn, fail, m, { outcome: o.outcome, text: o.task || "", interval: o.interval, unit: o.interval_unit, on_found: o.on_found, task_id: o.task_id }));
+        rows.push(taskRow(fn, fail, m, { outcome: o.outcome, text: o.task || "", interval: o.interval, unit: o.interval_unit,
+          on_found: o.on_found, task_id: o.task_id, check_from: o.check_from }));
       }
       const inMembers = new Set(members.map((o) => o.task_id).filter(Boolean));
       for (const t of (m?.decision?.tasks || []).slice(1)) if (!inMembers.has(t.id)) rows.push(taskRow(fn, fail, m, t));
@@ -262,7 +267,7 @@ export const positionRcmCsv = (worksheet) => toCsv(worksheetRows(worksheet));
 // The export's columns that are the RCM's (backend fmea_sheet.py RCM_COLUMNS).
 const RCM_HEADER = new Set(["Function notes", "Performance standard", "Standard notes", "Standard working", "Functional failure notes",
   "Caused by (below)", "Consequence", "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found", "Evidence check",
-  "Failure mode notes", "Evidence", "What the evidence shows", ...NEEDS_HEADER]);
+  "Failure mode notes", "Evidence", "What the evidence shows", ...NEEDS_HEADER, ...CHECK_HEADER]);
 
 // "Conveyor C-2 RCM.csv": the position's name, without characters a file name
 // can't have; the FME(C)A tab's file is "… FMECA.csv" (or .xlsx). rev: a product's revision, said in

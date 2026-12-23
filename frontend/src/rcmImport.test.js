@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EXPORT_HEADER, FMEA_HEADER, PLAN_FIELDS, causedBy, columnsAllMatched, exportFilename, fmeaCells, importSummary, isCsvFile, planFields, planImportedText, planMapping, planSummary, positionRcmCsv, positionRcmRows } from "./rcmImport.js";
-import { NEEDS_HEADER, needsCells } from "./taskNeedsCells.js";
+import { CHECK_HEADER, NEEDS_HEADER, needsCells } from "./taskNeedsCells.js";
 
 const F = FMEA_HEADER.length;
 // A row's cells by column name.
@@ -273,7 +273,7 @@ test("a plan's preview and result say tasks only", () => {
 });
 
 test("how each task is done goes in the last columns, on its own row", () => {
-  assert.deepEqual(EXPORT_HEADER.slice(-NEEDS_HEADER.length), NEEDS_HEADER);
+  assert.deepEqual(EXPORT_HEADER.slice(-NEEDS_HEADER.length - CHECK_HEADER.length), [...NEEDS_HEADER, ...CHECK_HEADER]);
   const check = { id: "t1", name: "Seal check", text: "Seal check", interval: 2, unit: "weeks", outcome: "on_condition", trade: "Operator",
     cost: { amount: 6, source: "lsa" }, resources: { labour: [{ trade: "Operator", people: 1, hours: 0.1 }] } };
   const change = { id: "t2", name: "Change the seal", text: "Change the seal", interval: 24, unit: "months", outcome: "fixed_interval", cost: { amount: 1800, source: "typed" },
@@ -291,6 +291,26 @@ test("how each task is done goes in the last columns, on its own row", () => {
   assert.equal(needsCells({ resources: { tools: [{ name: "Shim × 2" }] } })[2], "Shim × 2 × 1"); // its own quantity after it
   // An account with the FME(C)A alone has no tasks: none of these columns.
   assert.ok(!positionRcmCsv({ fmea_only: true, positions: [] }).includes("Labour hours"));
+});
+
+test("a check's measuring point and what its interval was worked out from are the last columns", () => {
+  const reads = { id: "p", name: "P-1-VIB", unit: "mm/s", alarm_above: 7.1 };
+  const check = { id: "t1", name: "Vibration check", text: "Vibration check", interval: 4, unit: "weeks", outcome: "on_condition", reads,
+    resources: { tools: [{ name: "Analyser", qty: 1 }, { name: "P-1-VIB", qty: 1, point_id: "p" }] } };
+  const sample = { id: "t2", name: "Oil sample", text: "Oil sample", interval: 12, unit: "weeks", outcome: "on_condition" };
+  const one = { outcome: "on_condition", task: "Vibration check", interval: 4, interval_unit: "weeks", task_id: "t1", tasks: [check, sample] };
+  const from = { pf_interval: 8, pf_unit: "weeks", act_time: 1 };
+  const members = [{ outcome: "on_condition", task: "Vibration check", task_id: "t1", interval: 4, interval_unit: "weeks", check_from: from },
+    { outcome: "on_condition", task: "Oil sample", task_id: "t2", interval: 12, interval_unit: "weeks", check_from: { pf_interval: 24, pf_unit: "weeks" } }];
+  const rows = positionRcmRows({ positions: [{ id: "p", name: "Pump", depth: 0, functions: [], unassigned: [
+    { id: "m", text: "Bearing wears", decision: { ...one, check_from: from } }, { id: "n", text: "Oil fouls", decision: { ...one, outcomes: members } }] }] });
+  const point = ["P-1-VIB", "mm/s", 7.1, "", "8 weeks", "1 week"];
+  // The same cells as the Excel file's: backend/tests/test_task_needs.py.
+  assert.deepEqual(cells(rows[1], ...CHECK_HEADER), point);
+  assert.deepEqual(cells(rows[1], "Tools"), ["Analyser × 1"]); // the point isn't a tool a like position would get
+  assert.deepEqual(cells(rows[3], ...CHECK_HEADER), point);
+  assert.deepEqual(cells(rows[4], ...CHECK_HEADER), ["", "", "", "", "24 weeks", ""]);
+  assert.ok(!positionRcmCsv({ fmea_only: true, positions: [] }).includes("P-F interval"));
 });
 
 test("a file whose columns all matched needs no looking over: the app's own export, or a plain one", () => {

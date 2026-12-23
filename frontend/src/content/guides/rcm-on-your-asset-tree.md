@@ -735,8 +735,16 @@ consumables, permits, downtime and cost).
 
 **What doesn't:** the evidence linked to a decision, life models, the measuring
 point a check reads, counters and readings, when each task was last done, and
-work packages. Link or add each pump's own: a task counted in hours needs an
-hours counter on the pump it's on.
+work packages. The preview lists the measuring points and the evidence under
+**Not brought**. Once the rows are in, it offers this pump's own measuring
+points, each with a name, unit and alarm limits filled in from the file: change
+what differs and press **Add**, or **Not now**. Link the rest yourself: a task
+counted in hours needs an hours counter on the pump it's on.
+
+The file's last columns say what each check reads (**Measuring point**,
+**Measuring unit**, **Alarm above**, **Alarm below**) and what its interval was
+worked out from (**P-F interval**, **Time to act**). On the copy, **Interval
+based on** says the same from the notes until you work it out there.
 
 Each pump then has its own copy. Changing one later doesn't change the others.
 

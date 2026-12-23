@@ -1268,7 +1268,7 @@ export function IntervalBasis({ mode, task, kind, ops, can, status = null, saved
     if (analysisId) getStrategyAnalysis(analysisId).then((a) => on && setHeadline(a?.headline || null), () => {});
     return () => { on = false; };
   }, [analysisId]);
-  const line = basisLine(task, got, evidence ? { ...evidence, headline } : null);
+  const line = basisLine(task, got, evidence ? { ...evidence, headline } : null, kind);
   const calc = calculatorFor(kind);
   const action = !can ? null : calc && ops?.editTask && ops?.set ? (
     <button type="button" className="link rw-basis-go" aria-expanded={open} onClick={() => setOpen((o) => !o)}

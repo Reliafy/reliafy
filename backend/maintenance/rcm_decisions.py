@@ -1109,6 +1109,10 @@ def _resolve_decision_core(decision: dict, fetch) -> dict:
 
     if outcome == "on_condition" and evidence["type"] == "strategy_analysis":
         base = {"artifact_name": artifact.name, "artifact_link_path": _link_path(evidence["type"], artifact.id)}
+        given = getattr(artifact, "inputs", None) or {}
+        if artifact.kind == "on_condition_interval" and given.get("pf_interval") not in (None, ""):
+            # What the interval was worked out from, as typed: the worksheet's own columns.
+            base["check_from"] = {k: given[k] for k in ("pf_interval", "pf_unit", "act_time") if given.get(k) not in (None, "")}
         return {**base, **_check_on_condition_interval(decision, artifact)}
 
     if evidence["type"] == "model" and expected == "strategy_analysis":

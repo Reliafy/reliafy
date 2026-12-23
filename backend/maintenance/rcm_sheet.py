@@ -242,6 +242,19 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None, coming: 
     def needs(mode: dict) -> dict | None:
         return _checked_needs(m, mode.get("task_lsa"), mode["row"], parts, errors)
 
+    left: list[dict] = []  # what the rows say and an import leaves: the point a check reads, the evidence linked
+
+    def leave(planned: dict, mode: dict, task: str | None, shared: bool) -> None:
+        """Notes how a further row's interval was worked out on the mode it adds to, and lists what stays behind."""
+        said = mode.get("left") or {}
+        # (A failure mode here with notes of its own keeps them as they are.)
+        worked = said.get("worked")
+        if worked and not planned.get("own_notes") and not rcm_import.says_working(planned["notes"], worked):
+            planned["notes"] = shortened(f"{planned['notes']}\n{worked}".strip(), LONG_TEXT)[0]
+        kept = {k: said[k] for k in ("point", "evidence") if said.get(k) and (k != "point" or (task and not shared))}
+        if kept:
+            left.append({"position": {"id": position_id, "name": position["name"]}, "task": task, "row": mode["row"]} | kept)
+
     placing: dict[str, int] = {}  # modes here under nothing yet -> the row that says where they go
 
     def waiting(modes: list[dict]) -> list[str]:
@@ -279,6 +292,8 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None, coming: 
             if member is not None and mode.get("task_lsa") and member.get("task"):
                 member["task_lsa"] = needs(mode)
             if member is not None:
+                leave(seen[key], mode, member.get("task"), member["shared"])
+            if member is not None:
                 counts["combinations"] += not seen[key]["members"]
                 seen[key]["members"].append(member)
                 if member.get("task"):
@@ -290,6 +305,7 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None, coming: 
             else:
                 if mode.get("task_lsa"):
                     extra["task_lsa"] = needs(mode)
+                leave(seen[key], mode, extra["name"], extra["shared"])
                 seen[key]["extra_tasks"].append(extra)
                 counts["tasks_linked" if extra["shared"] else "tasks"] += 1
             return None
@@ -319,12 +335,14 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None, coming: 
             # Its task's Task ID and what it takes (put on the task after it's made).
             "task_lsa": needs(mode) if task else None,
         }
+        leave(planned, mode, decision.get("task") if task else None, shared)
         seen[key] = planned
         if there is not None:
             # On the position with nothing decided: it takes the row's decision, where it is, and
             # only what it has none of (its own effects, notes, consequence and scores stay).
+            own_notes = bool(mode_notes(there.get("notes"), there.get("decision_notes")))
             fills.append(planned | {"id": there["id"], "scores": {}, "effects": "" if there.get("effects") else planned["effects"],
-                                    "notes": "" if mode_notes(there.get("notes"), there.get("decision_notes")) else planned["notes"],
+                                    "notes": "" if own_notes else planned["notes"], "own_notes": own_notes,
                                     "consequence": there.get("consequence") or planned["consequence"],
                                     "hidden": planned["hidden"] if there.get("hidden") is None else there["hidden"]})
             seen[key] = fills[-1]
@@ -464,7 +482,7 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None, coming: 
                         "wasn't added to them (add it there by hand if it belongs).")
 
     return {"position": {"id": position_id, "name": name}, "functions": functions, "counts": counts, "plain": plain,
-            "fills": fills, "built": built, "errors": errors, "warnings": warnings}
+            "fills": fills, "built": built, "errors": errors, "warnings": warnings, "left": left}
 
 
 def _within_limits(m: Maintenance, counts: dict) -> None:
@@ -669,11 +687,15 @@ def _put_task_lsa(m: Maintenance, task_id: str | None, lsa: dict | None) -> None
         m.set_task_cost(task_id, lsa["cost"])
 
 
+def _task_on(m: Maintenance, position_id: str, name) -> str | None:
+    """A live task on the position with that name (one the sheet made just now too)."""
+    key = _norm(name)
+    return next((t["id"] for t in m._tasks_on(position_id) if _norm(t["name"]) == key), None) if key else None
+
+
 def _write(m: Maintenance, position_id: str, functions: list[dict], fills: list[dict]) -> None:
     def task_named(name) -> str | None:
-        """A live task on the position with that name (one the sheet made just now too)."""
-        key = _norm(name)
-        return next((t["id"] for t in m._tasks_on(position_id) if _norm(t["name"]) == key), None) if key else None
+        return _task_on(m, position_id, name)
 
     def write_mode(mode: dict, mode_id: str) -> None:
         """What a planned mode carries beyond its text: effects and notes, its
@@ -806,6 +828,7 @@ def _plan_places(m: Maintenance, position_id: str, table, options: dict | None) 
     return ordered, {
         "position": {"id": position_id, "name": top["name"]}, "counts": counts, "errors": errors, "warnings": warnings,
         "values": {k: list(v.values()) for k, v in values.items()},
+        "left": [x for p in ordered for x in p["left"]],
         "skipped_rows": sum(p["built"]["counts"]["skipped_rows"] for p in ordered),
         "outcome_source": ordered[0]["built"]["outcome_source"] if ordered else None}
 
@@ -844,6 +867,12 @@ def run(m: Maintenance, position_id: str, table, options: dict | None, dry_run: 
                   for p in plans for t in p["plain"]][:SHOWN],
         "errors": total["errors"][:SHOWN], "warnings": total["warnings"], "notes": table.notes,
         "values": total["values"], "outcome_source": total["outcome_source"],
+        # What the sheet says and an import leaves: each check's measuring point (task_id once it's added, so this
+        # position's own can be made for it), and the evidence its decisions had.
+        "left": {"points": [{**x["point"], "task": x["task"], "position": x["position"], "row": x["row"]}
+                            | ({"task_id": _task_on(m, x["position"]["id"], x["task"])} if write else {})
+                            for x in total["left"] if x.get("point")],
+                 "evidence": list(dict.fromkeys(x["evidence"] for x in total["left"] if x.get("evidence")))},
     }
     if several:
         out["positions"] = [{**p["position"], "modes": p["counts"]["modes"], "decisions": p["counts"]["decisions"]

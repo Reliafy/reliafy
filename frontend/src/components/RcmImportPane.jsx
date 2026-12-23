@@ -10,6 +10,8 @@ import { formatCount, formatDecimals } from "../format.js";
 import Loading from "./ui/Loading.jsx";
 import Callout from "./ui/Callout.jsx";
 import Fold from "./ui/Fold.jsx";
+import ImportOwnPoints, { NotBrought, addOwnPoint } from "./ImportOwnPoints.jsx";
+import { pointRows } from "../importPoints.js";
 
 const CONSEQUENCES = [
   ["safety", "Safety"],
@@ -47,7 +49,7 @@ export default function RcmImportPane({ position, onClose, onImported, mode = "r
   const plan = mode === "plan";
   const fileRef = useRef(null);
   const [file, setFile] = useState(null);
-  const [step, setStep] = useState("file"); // file | sheet | map
+  const [step, setStep] = useState("file"); // file | sheet | map | points
   const csv = isCsvFile(file);
   const { inspection, error: inspectError, loading } = useExcelInspection(csv ? null : file);
   const [sel, setSel] = useState(null);
@@ -64,11 +66,14 @@ export default function RcmImportPane({ position, onClose, onImported, mode = "r
   // A CSV read straight after it's picked (no sheet to choose): its wait and any failure show
   // in the file step. The steps' own sends (Next, Add) are ImportPane's.
   const [reading, setReading] = useState(false);
+  // Imported: its answer, and the measuring points its checks read, as this position's own to add.
+  const [added, setAdded] = useState(null);
+  const [points, setPoints] = useState([]);
   const [readError, setReadError] = useState(null);
 
   useEffect(() => {
-    if (dirtyRef) dirtyRef.current = !!file;
-  }, [file, dirtyRef]);
+    if (dirtyRef) dirtyRef.current = !!file && step !== "points";
+  }, [file, step, dirtyRef]);
   useEffect(() => () => { if (dirtyRef) dirtyRef.current = false; }, [dirtyRef]);
 
   useEffect(() => {
@@ -137,7 +142,24 @@ export default function RcmImportPane({ position, onClose, onImported, mode = "r
       setPreview(done);
       throw new Error("Nothing was added: fix the rows listed and try again.");
     }
-    onImported(done);
+    // The checks it added read points on the position the file came from: this one's own are offered next.
+    const at = done.left?.points?.length ? table.columns.indexOf(mapping.position) : -1;
+    const from = at < 0 ? "" : String(table.rows[0]?.[at] || "").split(" › ")[0];
+    const rows = pointRows((done.left?.points || []).filter((p) => p.task_id), from, position.name);
+    if (!rows.length) { onImported(done); return; }
+    setAdded(done);
+    setPoints(rows);
+    setStep("points");
+  };
+
+  // Each ticked point in turn; one that's refused stays, with the ones after it, and says why.
+  const addPoints = async () => {
+    for (const row of points) {
+      if (!row.on || row.done) continue;
+      await addOwnPoint(row);
+      setPoints((all) => all.map((r) => (r.key === row.key ? { ...r, done: true } : r)));
+    }
+    onImported(added);
   };
 
   const summary = preview ? (plan ? planSummary(preview.counts) : importSummary(preview.counts)) : null;
@@ -173,6 +195,14 @@ export default function RcmImportPane({ position, onClose, onImported, mode = "r
       onSubmit: doImport,
       onBack: () => (csv ? (setFile(null), setStep("file")) : setStep("sheet")),
     },
+    points: {
+      submitLabel: `Add ${countText(points.filter((r) => r.on).length, "measuring point") || "measuring points"}`,
+      pendingLabel: "Adding…",
+      cancelLabel: "Not now",
+      canSubmit: points.some((r) => r.on) && points.every((r) => !r.on || r.name.trim()),
+      missing: points.some((r) => r.on) ? "Name each point ticked." : "Tick a measuring point to add it.",
+      onSubmit: addPoints,
+    },
   };
   const at = steps[step];
   const folded = matched.all > 0 && ready;
@@ -183,7 +213,8 @@ export default function RcmImportPane({ position, onClose, onImported, mode = "r
 
   return (
     <ImportPane title={plan ? "Import a maintenance plan" : "Import a worksheet"} subject={position.name}
-                phone={phone} dirty={!!file} step={step} className="rcm-import" onClose={onClose} {...at}>
+                phone={phone} dirty={!!file && !added} step={step} className="rcm-import"
+                onClose={() => (added ? onImported(added) : onClose())} {...at}>
       {step === "file" && (
         <div className="fit-step">
           {plan ? (
@@ -240,6 +271,8 @@ export default function RcmImportPane({ position, onClose, onImported, mode = "r
           {inspection && sel && <ExcelSheetPicker inspection={inspection} value={sel} onChange={setSel} />}
         </div>
       )}
+
+      {step === "points" && <ImportOwnPoints rows={points} name={clip(position.name)} onChange={setPoints} />}
 
       {step === "map" && table && (
         <div className="fit-step">
@@ -387,6 +420,7 @@ function PositionResult({ preview, summary, name, plan = false }) {
           </ul>
         </>
       )}
+      {!plan && <NotBrought left={preview.left} name={clip(name)} />}
       {preview.errors?.length > 0 && (
         <Callout tone="danger">
           <p>

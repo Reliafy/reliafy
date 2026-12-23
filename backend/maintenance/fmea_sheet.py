@@ -17,7 +17,8 @@ on-condition or failure-finding check finds it. A function's notes hold the
 working behind its standard, so the Standard working column stays blank (it
 is kept so older files and this one line up). The last columns say how each task is
 done (backend.services.task_needs): labour, trade, tools, spares, consumables, permits,
-downtime and its cost each time.
+downtime and its cost each time; then the measuring point a check reads, with its alarm limits, and the
+P-F interval and time to act its interval was worked out from.
 """
 
 from __future__ import annotations
@@ -37,7 +38,7 @@ HEADER = [
     "Time unit", "Rate source", "Mode ratio", "Loss probability", "Operating time", "Mode criticality",
     "Severity class",
     "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found", "Evidence check",
-    "Failure mode notes", "Evidence", "What the evidence shows", *task_needs.COLUMNS,
+    "Failure mode notes", "Evidence", "What the evidence shows", *task_needs.COLUMNS, *task_needs.CHECK_COLUMNS,
 ]
 SHEET = "FMECA"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -101,11 +102,18 @@ def _interval_cells(x: dict, unit) -> list:
     return [x.get("interval") if x.get("interval") is not None else "", (unit or "") if x.get("interval") else ""]
 
 
+def _task_cells(task: dict | None, holder: dict | None) -> list:
+    """How a row's task is done, what it reads, and what its interval was worked out from (``holder``: the
+    decision, or its member)."""
+    return [*task_needs.write(task), *task_needs.write_check(task, (holder or {}).get("check_from"))]
+
+
 # The columns that are the RCM's, left out for an account with the FME(C)A alone (fmea_read.py).
 RCM_COLUMNS = frozenset((
     "Function notes", "Performance standard", "Standard notes", "Standard working", "Functional failure notes",
     "Caused by (below)", "Consequence", "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit",
     "On found", "Evidence check", "Failure mode notes", "Evidence", "What the evidence shows", *task_needs.COLUMNS,
+    *task_needs.CHECK_COLUMNS,
 ))
 
 
@@ -161,7 +169,7 @@ def _rows(worksheet: dict) -> list[list]:
                 (m or {}).get("notes") or "",
                 # What's linked to the decision and what it shows, as the RCM tab's columns say them.
                 d.get("artifact_name") or "", d.get("summary") or d.get("reason") or "",
-                *task_needs.write(task_of(m or {}, d.get("task_id"))),
+                *_task_cells(task_of(m or {}, d.get("task_id")), (d.get("outcomes") or [d])[0]),
             ]
 
         def task_row(fn, fail, m, t) -> list:
@@ -170,7 +178,7 @@ def _rows(worksheet: dict) -> list[list]:
                 (fail or {}).get("text") or "", "", _caused_by(fail or {}), m.get("text") or "", "", "", *blank_scores,
                 _OUTCOME.get(t.get("outcome") or (m.get("decision") or {}).get("outcome") or "", ""), "",
                 t.get("text") or t.get("name") or "", *_interval_cells(t, t.get("unit")), t.get("on_found") or "",
-                "", "", "", "", *task_needs.write(t if t.get("id") else task_of(m, t.get("task_id"))),
+                "", "", "", "", *_task_cells(t if t.get("id") else task_of(m, t.get("task_id")), t),
             ]
 
         def mode_rows(fn, fail, m) -> None:
@@ -183,7 +191,8 @@ def _rows(worksheet: dict) -> list[list]:
             for o in members[1:]:
                 out.append(task_row(fn, fail, m, {"outcome": o["outcome"], "text": o.get("task") or "",
                                                   "interval": o.get("interval"), "unit": o.get("interval_unit"),
-                                                  "on_found": o.get("on_found"), "task_id": o.get("task_id")}))
+                                                  "on_found": o.get("on_found"), "task_id": o.get("task_id"),
+                                                  "check_from": o.get("check_from")}))
             in_members = {o.get("task_id") for o in members}
             for t in (d.get("tasks") or [])[1:]:
                 if t.get("id") not in in_members:
@@ -198,7 +207,7 @@ def _rows(worksheet: dict) -> list[list]:
                     out.append([where, fn.get("text") or "", (first and i == 0 and fn.get("notes")) or "",
                                 st.get("text") or "", st.get("notes") or "",
                                 "", "", "", "", "", "", "",
-                                *blank_scores, "", "", "", "", "", "", "", "", "", "", *task_needs.write(None)])
+                                *blank_scores, "", "", "", "", "", "", "", "", "", "", *_task_cells(None, None)])
             for m in fn.get("modes") or []:  # directly under the function: no functional failure yet
                 mode_rows(fn, None, m)
             if not fn.get("failures") and not fn.get("modes") and not fn.get("standards"):

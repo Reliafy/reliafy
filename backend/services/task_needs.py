@@ -168,12 +168,76 @@ def write(task: dict | None) -> list:
         asks = x.get("qty") is not None or _QTY.fullmatch(_name(x.get("name")))
         return _name(x.get("name")) + (f" × {_plain(x['qty'] if x.get('qty') is not None else 1)}" if asks else "")
 
+    # A check's point, listed among its tools by its own name, is in the Measuring point column.
+    point = _name((task.get("reads") or {}).get("name"))
+    tools = [x for x in r.get("tools") or [] if not (point and x.get("point_id") and _name(x.get("name")) == point)]
     used = [f"{_name(x.get('name'))} × {_plain(x.get('qty') or 0)}{' ' + x['unit'] if x.get('unit') else ''}"
             + (f" @ {_plain(x['cost'])}" if x.get("cost") is not None else "") for x in r.get("consumables") or []]
     return [
-        hours if hours is not None else "", trade, "; ".join(counted(x) for x in r.get("tools") or []),
+        hours if hours is not None else "", trade, "; ".join(counted(x) for x in tools),
         "; ".join(counted(x) for x in r.get("spares") or []), "; ".join(used),
         "; ".join(_name(x) for x in access.get("permits") or []),
         access.get("downtime_hours") if access.get("downtime_hours") is not None else "",
         cost if cost is not None else "",
     ]
+
+
+# ---- what a check reads, and what its interval was worked out from ---------------------------
+
+# For the record: the point belongs to the position it's on, so an import never makes one (it says
+# which it left), and the P-F figures go in the failure mode's notes, where a calculation writes them.
+CHECK_COLUMNS = ["Measuring point", "Measuring unit", "Alarm above", "Alarm below", "P-F interval", "Time to act"]
+CHECK_FIELDS = [
+    {"id": "measuring_point", "label": "Measuring point",
+     "help": "Optional: the measuring point a check reads. It isn't made here: the import says which it left, so you can "
+             "add this position's own.",
+     "synonyms": ["measuring point", "measurement point", "point read"]},
+    {"id": "measuring_unit", "label": "Measuring unit", "help": "Optional: the unit it's read in (“mm/s”).",
+     "synonyms": ["measuring unit", "measurement unit", "point unit"]},
+    {"id": "alarm_above", "label": "Alarm above", "help": "Optional: a reading above this raises an alarm.",
+     "synonyms": ["alarm above", "high alarm", "upper alarm limit"]},
+    {"id": "alarm_below", "label": "Alarm below", "help": "Optional: a reading below this raises an alarm.",
+     "synonyms": ["alarm below", "low alarm", "lower alarm limit"]},
+    {"id": "pf_interval", "label": "P-F interval",
+     "help": "Optional: how long from the first sign to the failure, with its unit (“8 weeks”). It goes in the failure "
+             "mode's notes, beside the interval it gave.",
+     "synonyms": ["p-f interval", "pf interval", "p f interval", "warning interval"]},
+    {"id": "act_time", "label": "Time to act",
+     "help": "Optional: the time needed to act on what a check finds, with its unit (“7 days”).",
+     "synonyms": ["time to act", "time needed to act", "days to act"]},
+]
+CHECK_IDS = [f["id"] for f in CHECK_FIELDS]
+
+
+def amount_words(value, unit) -> str:
+    """"8 weeks", "1 week"."""
+    text, unit = _plain(value), str(unit or "").strip()
+    return f"{text} {unit[:-1] if text == '1' and unit.endswith('s') else unit}".strip()
+
+
+def write_check(task: dict | None, worked_from: dict | None) -> list:
+    """A task's cells of ``CHECK_COLUMNS``: the point it ``reads`` ({name, unit, alarm_above?,
+    alarm_below?}) and what its interval was worked out from ({pf_interval, pf_unit, act_time?})."""
+    reads, given = (task or {}).get("reads") or {}, worked_from or {}
+    return [
+        _name(reads.get("name")), reads.get("unit") or "",
+        *("" if reads.get(k) is None else reads[k] for k in ("alarm_above", "alarm_below")),
+        *(amount_words(given[k], given.get("pf_unit")) if given.get(k) not in (None, "", 0) else ""
+          for k in ("pf_interval", "act_time")),
+    ]
+
+
+def read_point(cell, clip) -> dict | None:
+    """The measuring point a row's check reads: {name, unit, alarm_above?, alarm_below?}, or None."""
+    if not cell("measuring_point"):
+        return None
+    alarms = {k: _signed(cell(k)) for k in ("alarm_above", "alarm_below")}
+    return {"name": clip(cell("measuring_point")), "unit": clip(cell("measuring_unit"))} | {
+        k: v for k, v in alarms.items() if v is not None}
+
+
+def _signed(text: str) -> float | None:
+    try:
+        return float(text.replace(",", "").replace("−", "-"))
+    except ValueError:
+        return None

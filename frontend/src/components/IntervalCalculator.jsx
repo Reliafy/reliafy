@@ -18,6 +18,7 @@ import { tabPlace } from "../explorerTabs.js";
 import {
   ANALYSIS_KIND, TASK_COST_FIELD, TIME_UNITS, analysisName, taskCostWords, answerUnitWords, calculatorFor, foundPct, currentOf, isUseUnit, leftToActLabel, meterUnit, money, num, pct, pfStartUnit, pfUnits, rationale, roundDown, roundedWords, taskUnit, withUnit,
 } from "../rcmIntervals.js";
+import { notesPf } from "../intervalBasis.js";
 import { roundSig } from "../format.js";
 import Loading from "./ui/Loading.jsx";
 import Fold from "./ui/Fold.jsx";
@@ -142,6 +143,12 @@ export default function IntervalCalculator({ r, task, kind, onClose, onUse, inli
         if (calc.key === "pf" && prev.pf_unit) { next.pf_unit = prev.pf_unit; unitChosen.current = true; }
         if (calc.key === "pf" && !blank(prev.detection_probability)) next.detection_probability = String(Number(prev.detection_probability) * 100);
         if (inline) runSaved.current = true;
+      }
+      const noted = calc.key === "pf" && !prev && blank(f.pf_interval) ? notesPf(got.notes) : null;
+      if (noted) {
+        Object.assign(next, noted, { act_time: blank(f.act_time) ? noted.act_time : f.act_time });
+        unitChosen.current = true;
+        said.pf_interval = "From the failure mode's notes.";
       }
       return next;
     });

@@ -176,6 +176,7 @@ FIELDS = [
      "synonyms": ["task id", "task no", "task number", "task ref", "task reference", "task code", "pm id",
                   "pm number", "pm no", "job id", "job number", "maintenance task id"]},
     *task_needs.FIELDS,  # labour hours, trade, tools, spares, consumables, permits, downtime, cost each time
+    *task_needs.CHECK_FIELDS,  # the measuring point a check reads, its P-F interval and time to act
     {"id": "on_found", "label": "On found",
      "help": "What's done when an on-condition or failure-finding check finds it (“Then, if found”).",
      "synonyms": ["on found", "then if found", "if found", "then if failed", "action if found", "when found",
@@ -396,6 +397,21 @@ def _needs(cell, mapping: dict, clip, rnum: int, errors: list[str]) -> dict:
     return ({"reference": clip(cell("task_ref"))} if cell("task_ref") else {}) | found
 
 
+def _worked_words(cell, interval, unit: str) -> str:
+    """How a check's interval was worked out, from the row's P-F interval and Time to act, as a calculation
+    writes it in the notes (frontend/src/rcmIntervals.js rationale); "" when the row doesn't say."""
+    pf, act = cell("pf_interval"), cell("act_time")
+    return (f"Interval from the worksheet: P-F {pf}{f', time to act {act}' if act else ''} "
+            f"→ {task_needs.amount_words(interval, unit or 'days')}.") if pf else ""
+
+
+def says_working(notes: str, worked: str) -> bool:
+    """Whether notes hold a check's working already: the same P-F interval and time to act, from a
+    calculation or an earlier import."""
+    given = worked.removeprefix("Interval from the worksheet: ").split(" → ")[0]
+    return any(p.startswith("Interval from the ") and given in p for p in notes.splitlines())
+
+
 def _needs_words(cell, mapping: dict) -> str:
     """Those cells as written, for the notes when there's no task to put them on."""
     named = ["task_ref", "trade", "labour_hours", *(f for f in task_needs.IDS if f not in ("trade", "labour_hours"))]
@@ -498,6 +514,8 @@ def build_tree(header: list[str], rows: list[list], options: dict,
     outcome_source = "outcome" if col["outcome"] is not None else "task" if col["task"] is not None else None
     outcome_col = col["outcome"] if col["outcome"] is not None else col["task"]
     numbers = row_numbers or list(range(2, len(rows) + 2))
+    # The export's Evidence column names what's linked; an import links nothing (it says what it left).
+    evidence_col = next((i for i, h in enumerate(header) if norm(h) == "evidence" and h not in mapping.values()), None)
 
     def cell(r, f):
         c = col[f]
@@ -696,6 +714,14 @@ def build_tree(header: list[str], rows: list[list], options: dict,
                 notes.append(f"On found: {found}")
             mode["decision"] = decision
             n_decisions += 1
+            check = decision["outcome"] == "on_condition" and interval is not None
+            worked = _worked_words(lambda f: cell(r, f), interval, unit) if check else ""
+            if worked and not says_working(cell(r, "notes"), worked):
+                notes.append(worked)
+            # What the row says and the import leaves: the point its check reads, and its evidence.
+            mode["left"] = {k: v for k, v in (
+                ("worked", worked), ("point", task_needs.read_point(lambda f: cell(r, f), clip)),
+                ("evidence", _text(r[evidence_col]) if evidence_col is not None else "")) if v}
             if task_lsa and decision["outcome"] in SCHEDULED and decision.get("task"):
                 mode["task_lsa"] = task_lsa
             elif task_lsa:  # no task to put them on: kept in the notes, as a task with no decision type is
@@ -800,15 +826,13 @@ def build_tree(header: list[str], rows: list[list], options: dict,
                 cfn["standard_basis"] = fn["standard_basis"]
             for mode, cmode in zip(fn.get("modes") or [], cfn.get("modes") or []):
                 cmode["row"] = mode["_row"]
-                if mode.get("task_lsa"):  # its task's Task ID, trade and labour hours
-                    cmode["task_lsa"] = mode["task_lsa"]
+                cmode |= {k: mode[k] for k in ("task_lsa", "left") if mode.get(k)}  # what its task takes, and what's left
             for failure, cfailure in zip(fn["failures"], cfn["failures"]):
                 if failure.get("causes"):  # the lower failures named in "Caused by (below)", by row
                     cfailure["causes"] = failure["causes"]
                 for mode, cmode in zip(failure["modes"], cfailure["modes"]):
                     cmode["row"] = mode["_row"]
-                    if mode.get("task_lsa"):
-                        cmode["task_lsa"] = mode["task_lsa"]
+                    cmode |= {k: mode[k] for k in ("task_lsa", "left") if mode.get(k)}
 
     values = {
         "consequence": _values(rows, col["consequence"], guess_consequence, CONSEQUENCE_CHOICES),
