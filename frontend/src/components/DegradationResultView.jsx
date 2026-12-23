@@ -469,7 +469,7 @@ function PathRankingCheck({ r }) {
   );
 }
 
-function DiagTab({ r, name, modelId }) {
+function DiagTab({ r, name, modelId, curves }) {
   const induced = useInducedLife(modelId);
   const s = scatterCheck(r);
   const ranking = pathRanking(r);
@@ -498,7 +498,7 @@ function DiagTab({ r, name, modelId }) {
       side={
         <>
           {ranking && <PathRankingCheck r={r} />}
-          {modelId && <InducedLifeCard induced={induced} unit={r.unit} />}
+          {modelId && <InducedLifeCard induced={induced} unit={r.unit} curves={curves} />}
           {notes.length > 0 && (
             <Panel mode="inline" compact className="mf-flex-none" title="About these checks">
               {notes.map((n) => <p className="text-muted sm mf-pad" key={n}>{n}</p>)}
@@ -652,7 +652,7 @@ function PathModelView({ results, modelId = null, name = null, datasetId = null,
   } else if (tab === "chars") {
     body = <CharsTab r={r} curves={band.curves} band={band} onCalc={toCalc} />;
   } else if (tab === "diag") {
-    body = <DiagTab r={r} name={name} modelId={modelId} />;
+    body = <DiagTab r={r} name={name} modelId={modelId} curves={band.curves} />;
   } else if (tab === "data") {
     body = <DataTab r={r} name={name} datasetId={datasetId} dates={dates} reached={reached} />;
   }

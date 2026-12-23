@@ -7,7 +7,7 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 import { fitLine, referenceLine, legendBg } from "../plotTheme.js";
 import { degradationInducedLife } from "../api.js";
 import { formatCount, formatNumber, formatPercent, roundSig } from "../format.js";
-import { routesCheck } from "../degradationFrame.js";
+import { reliabilityAt, routesCheck, timeAtReliability } from "../degradationFrame.js";
 import { unitInText } from "./unitText.js";
 import Loading from "./ui/Loading.jsx";
 import { InlineError } from "./ui/Callout.jsx";
@@ -117,8 +117,10 @@ export function InducedLifeCheck({ induced, unit, name }) {
   );
 }
 
-// The induced life's figures, and a time or reliability to read it at.
-export function InducedLifeCard({ induced, unit }) {
+// The induced life's figures, and a time or reliability to read it at. Each has the other route's figure under it
+// (``curves``: the life fitted to the crossing times, which the Calculator reads), so the two don't pass for one
+// question answered twice.
+export function InducedLifeCard({ induced, unit, curves = null }) {
   const { data, error, busy, ask } = induced;
   const [t, setT] = useState(() => (data?.at_times?.[0]?.t != null ? String(data.at_times[0].t) : ""));
   const [relPct, setRelPct] = useState(90);
@@ -132,8 +134,11 @@ export function InducedLifeCard({ induced, unit }) {
   const atT = data.at_times?.[0];
   const atR = data.at_reliability?.[0];
   const commit = () => ask(t, relPct);
+  const crossing = (words) => (words ? `by the crossing times, as the Calculator: ${words}` : undefined);
+  const calcR = atT && reliabilityAt(curves, atT.t)?.value;
+  const calcT = atR && timeAtReliability(curves, atR.reliability)?.value;
   return (
-    <Panel mode="inline" compact className="mf-flex-none deg-induced" title="Induced life" sub="by the path model">
+    <Panel mode="inline" compact className="mf-flex-none deg-induced" title="Induced life" sub="a new item's, by the path model">
       <div className="calc-eval-body deg-induced-inputs">
         <Field size="compact" label="Time">
           <QuantityInput min="0" suffix={unit ? unitInText(unit) : null} chars={8} value={t}
@@ -149,11 +154,13 @@ export function InducedLifeCard({ induced, unit }) {
       {/* The figures under the time and reliability they're read at: the Panel's ruled rows. */}
       <Panel.Facts className="deg-induced-facts" facts={[
         atT && { key: "at-t", label: `Reliability at ${formatNumber(atT.t)}${u}`,
-                 value: atT.reliability != null ? formatPercent(atT.reliability, { sig: 3 }) : "—" },
+                 value: atT.reliability != null ? formatPercent(atT.reliability, { sig: 3 }) : "—",
+                 bound: crossing(calcR != null && formatPercent(calcR, { sig: 3 })) },
         atR && { key: "at-r", label: `Time to ${formatNumber(atR.reliability * 100)}% reliability`,
-                 value: atR.t != null ? `${formatNumber(atR.t)}${u}` : "never reached" },
-        { key: "median", label: "Median life", value: `${formatNumber(data.median)}${u}` },
-        data.life_median != null && { key: "crossing", label: "By the crossing times", value: `${formatNumber(data.life_median)}${u}` },
+                 value: atR.t != null ? `${formatNumber(atR.t)}${u}` : "never reached",
+                 bound: crossing(calcT != null && `${formatNumber(calcT)}${u}`) },
+        { key: "median", label: "Median life", value: `${formatNumber(data.median)}${u}`,
+          bound: crossing(data.life_median != null && `${formatNumber(data.life_median)}${u}`) },
         // Some paths never reaching the threshold make the mean infinite.
         data.mean != null && !(data.prob_never_fails > 0) && { key: "mean", label: "Mean life", value: `${formatNumber(data.mean)}${u}` },
         data.prob_never_fails > 0 && { key: "never", label: "Never reach the threshold", value: formatPercent(data.prob_never_fails) },
