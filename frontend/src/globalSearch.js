@@ -231,7 +231,7 @@ export function featureList({ live = [], has = {}, billing = false, team = false
   if (has.maintenance) {
     out.push({
       kind: "feature", id: "export:support", saysWhy: true, label: "Tasks, their needs and support equipment as files", path: "/products",
-      context: "CSV from the Maintenance tab of a product or an asset, or the API. No S3000L or GEIA-STD-0007 file",
+      context: "CSV, or one Excel workbook, from Export on the Maintenance tab of a product or an asset, or the API. No S3000L or GEIA-STD-0007 file",
       words: ["s3000l", "geia-std-0007", "geia std 0007", "mil-std-1388", "lsar", "lsa data", "lsa export", "exchange format",
         "data exchange", "structured export", "support equipment list", "task analysis records"],
     });

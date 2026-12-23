@@ -223,7 +223,7 @@ test("a support-data standard finds what can be taken out, and says it isn't tha
   for (const q of ["S3000L", "GEIA-STD-0007", "LSAR", "exchange format"]) {
     const [r] = searchFeatures(features, q).results;
     assert.equal(r.id, "export:support", q);
-    assert.match(contextLine(r), /CSV .* or the API\. No S3000L or GEIA-STD-0007 file/, q);
+    assert.match(contextLine(r), /CSV.* or the API\. No S3000L or GEIA-STD-0007 file/, q);
   }
   assert.deepEqual(searchFeatures(features, "LSA").results.slice(0, 2).map((r) => r.id), ["tab:maintenance", "export:support"]);
   assert.ok(!searchFeatures(featureList({ live: liveEntries({}), has: {} }), "S3000L").results.length);

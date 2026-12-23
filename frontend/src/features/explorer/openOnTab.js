@@ -12,8 +12,11 @@ import { levelSet } from "../../assetTree.js";
 export function useOpenOnTab(scope) {
   const {
     root, tab, byHand, rcmOn, measOn, modelsOn, missionsOn, tasksOn, mode, openBy, setOpenBy, selected, rcm, meas, pmodels, strategyList, pmissions, ptasks, whole,
-    display, defaultOpen,
+    display, defaultOpen, selPos, pending,
   } = scope;
+  // The row the page shows picked: a product's page, or an asset just opened, shows its first row picked
+  // before anything has been. A row the address asks for is waited for instead: it's picked in a moment.
+  const at = display.rows.has(selected[mode]) || pending.current != null ? selected[mode] : selPos;
 
   // Seen for the first time: remembered on this device where the open rows are (the whole Explorer's), and
   // for as long as the page is open where they aren't (one asset's or a product's tree, tabSwitch.js). Never
@@ -37,13 +40,13 @@ export function useOpenOnTab(scope) {
       openedRcm.current = false;
       return;
     }
-    if (!rcm || openedRcm.current || !display.rows.has(selected.positions)) return;
+    if (!rcm || openedRcm.current || !display.rows.has(at)) return;
     openedRcm.current = true;
     // Seen for the first time and with few rows below: open all the way down (explorerOpenDown.js).
-    const down = openDown(display, selected.positions, "modes");
-    const more = down && first(selected.positions) ? [...openFor(display, selected.positions), ...down] : openFor(display, selected.positions);
+    const down = openDown(display, at, "modes");
+    const more = down && first(at) ? [...openFor(display, at), ...down] : openFor(display, at);
     setOpenBy((o) => ({ ...o, positions: new Set([...(o.positions || levelSet(whole, 2)), ...more]) }));
-  }, [rcmOn, rcm, display, whole, selected.positions, setOpenBy, tab, root]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rcmOn, rcm, display, whole, at, setOpenBy, tab, root]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A standard row (or a "No standard" row) that arrives with a read under a
   // function that is open opens too, so the functional failures on show stay
@@ -112,10 +115,10 @@ export function useOpenOnTab(scope) {
   const openedTasks = useRef(false);
   useLayoutEffect(() => {
     if (!tasksOn) { openedTasks.current = false; return; }
-    if (!ptasks.tasks || openedTasks.current || !display.rows.has(selected[mode])) return;
+    if (!ptasks.tasks || openedTasks.current || !display.rows.has(at)) return;
     openedTasks.current = true;
-    const down = openDown(display, selected[mode], "tasks");
-    const more = down && first(selected[mode]) ? [...openForTasks(display, selected[mode]), ...down] : openForTasks(display, selected[mode]);
+    const down = openDown(display, at, "tasks");
+    const more = down && first(at) ? [...openForTasks(display, at), ...down] : openForTasks(display, at);
     setOpenBy((o) => ({ ...o, [mode]: new Set([...(o[mode] || levelSet(whole, 2)), ...more]) }));
-  }, [tasksOn, ptasks.tasks, display, whole, selected, mode, setOpenBy, tab, root]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tasksOn, ptasks.tasks, display, whole, at, mode, setOpenBy, tab, root]); // eslint-disable-line react-hooks/exhaustive-deps
 }

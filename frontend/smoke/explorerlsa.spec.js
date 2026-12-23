@@ -366,3 +366,19 @@ test("the first time a tab opens on a small asset, the tree opens down to its ta
   await expect(task).toHaveCount(0);
   await expectHealthy(page, problems, { label: "Maintenance opened down" });
 });
+
+test("a product's page opens down to its tasks and failure modes too, with no row picked yet", async ({ page, request, problems }) => {
+  const tag = `d${Date.now()}`;
+  const product = await postOk(request, `${M}/products`, { name: `Skid ${tag}`, part_number: `SD-${tag}`, rev: "A" });
+  const pump = await postOk(request, `${M}/positions`, { name: `Pump ${tag}`, parent_id: product.id });
+  const motor = await postOk(request, `${M}/positions`, { name: `Motor ${tag}`, parent_id: pump.id });
+  await postOk(request, `${M}/positions/${motor.id}/tasks`, { name: `Grease ${tag}`, interval: 1, unit: "months" });
+  await postOk(request, `${M}/positions/${motor.id}/failure-modes`, { text: `Bearing seizes ${tag}` });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/products/${product.id}`);
+  await page.getByRole("tab", { name: "Maintenance", exact: true }).click();
+  await expect(page.getByRole("row", { name: new RegExp(`Grease ${tag}`) })).toBeVisible();
+  await page.getByRole("tab", { name: "RCM", exact: true }).click();
+  await expect(page.getByRole("row", { name: new RegExp(`Bearing seizes ${tag}`) }).first()).toBeVisible();
+  await expectHealthy(page, problems, { label: "A product opened down" });
+});
