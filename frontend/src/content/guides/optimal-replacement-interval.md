@@ -145,7 +145,11 @@ switch the **Replacement mode** from **Age replacement** to
 - **Replacing between shuts costs** — what a planned change on an ordinary day
   costs. Leave it blank if you'd never do that.
 
-Today is time 0, and the dates follow from it.
+Today is time 0, and the dates follow from it. A model in hours is taken to run 24
+hours a day here. For a unit that runs fewer (an aircraft flying 1,393 hours a
+year), give its life in years instead: **Type parameters**, with the life in hours
+divided by its hours a year (9,790 ÷ 1,393 = 7.03; the shape stays as it is), and
+**Years** as the **Model time unit**.
 
 ### A worked example
 
