@@ -75,6 +75,14 @@ export function otherWorkspaceOf(madeIn, { workspace = "personal", teams = [] } 
   return workspace === "personal" ? null : "Personal";
 }
 
+// The libraries that aren't "yours", split: made in another of your workspaces, and shared with you by
+// somebody else. A client's library, its name and figures, isn't put on another client's page unasked.
+// ``madeIn``: where a card keeps it (an entry: on its library).
+export function splitShared(cards = [], here, madeIn = (c) => c.made_in) {
+  const elsewhere = cards.filter((c) => otherWorkspaceOf(madeIn(c), here));
+  return { elsewhere, shared: cards.filter((c) => !elsewhere.includes(c)) };
+}
+
 const norm = (s) => String(s ?? "").toLowerCase();
 
 // A card matches a search by its name, purpose, source or citation.
@@ -143,6 +151,9 @@ export function modelBasis(model) {
   if (model.fitted_on?.entry_id) return { fittedOn: model.fitted_on };
   return model.basis_text ? { text: model.basis_text } : null;
 }
+
+// Whether a copy of an entry brings failure times with it: a model fitted to data keeps them.
+export const carriesTimes = (entry) => entry?.type === "model" && (!!entry.model?.fitted_on?.entry_id || /^Fitted to/.test(entry.model?.basis_text || ""));
 
 // What its owner said it came from, unless the line above (modelBasis) says it already.
 export function entrySource(entry) {

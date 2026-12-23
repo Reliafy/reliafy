@@ -244,7 +244,7 @@ export function inPlaceItems(nodes, edges, { repeats = true } = {}) {
         { key: "after", label: "New block after it (in series)", reason: end },
         { key: "beside", label: "New block beside it (in parallel)", reason: beside },
         { key: "alongside", label: copyBesideLabel(voteFedBy(nodes, edges, n.id)), reason: beside,
-          title: "Another unit like it, with its own failures: two pumps where either is enough" },
+          title: "Another unit like it, with its own failures: a second lamp, say, where one lights the room" },
         { key: "repeat", label: "Repeat it elsewhere (the same unit)",
           reason: end || (n.type !== "component" ? "Only a component can be repeated."
             : !repeats ? "A repairable or network diagram can't draw one unit twice: each block is its own unit." : null),
@@ -810,4 +810,20 @@ export function togetherWith(nodes, id) {
   const key = (n) => JSON.stringify([n.data?.model ?? null, n.data?.repair ?? null, !!n.data?.instant_repair]);
   const like = me.data?.model ? blocks.filter((n) => key(n) === key(me)) : [];
   return { ids: like.length > 1 ? like.map((n) => n.id) : [], selected: false };
+}
+
+// How many different failure models these blocks have: an edit together puts one on all of them.
+export function modelsAmong(nodes, ids) {
+  const what = (m) => JSON.stringify(m?.modelId ? m.modelId : [m?.distribution_id ?? null, m?.params ?? null, m?.kind ?? null]);
+  return new Set(nodes.filter((n) => ids.includes(n.id)).map((n) => what(n.data?.model))).size;
+}
+
+// A new block's own name while it isn't given one: "Standby", then "Standby 2" and on, so two unnamed groups can
+// be told apart on the canvas and in the results.
+export function nextLabel(nodes, base) {
+  const taken = new Set((nodes || []).map((n) => n.data?.label));
+  if (!taken.has(base)) return base;
+  let k = 2;
+  while (taken.has(`${base} ${k}`)) k += 1;
+  return `${base} ${k}`;
 }

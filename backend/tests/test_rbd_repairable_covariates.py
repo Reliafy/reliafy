@@ -80,6 +80,7 @@ def test_route_passes_the_calculator_values(monkeypatch, entry):
     """POST /api/rbds/analyze with a repairable graph hands the availability the values set."""
     from fastapi.testclient import TestClient
 
+    from backend.auth import get_current_user
     from backend.main import app
     from backend.routers import rbds as rbds_router
 
@@ -91,6 +92,8 @@ def test_route_passes_the_calculator_values(monkeypatch, entry):
         return JSONResponse(content={"ok": True})
 
     monkeypatch.setattr(rbds_router, "_availability", fake)
+    monkeypatch.setitem(app.dependency_overrides, get_current_user,
+                        lambda: {"uid": "u1", "email": "u1@example.org", "name": "U"})
     res = TestClient(app).post("/api/rbds/analyze", json={"graph": _graph(), "covariates": {"c1": {"load": 2}}})
     assert res.status_code == 200
     node = next(n for n in seen["graph"]["nodes"] if n["id"] == "c1")

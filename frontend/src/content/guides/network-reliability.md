@@ -63,7 +63,7 @@ take four connections, not one between every pair. Right-click a junction and
 choose **Rename…** (or select it and press F2) to name it ("A", "Substation 2"):
 the name shows under its dot. An unnamed junction is listed in **Connect to**,
 **From** and **To** by its number and the blocks wired to it ("Junction 1,
-joining S-A, A-B, A-C"), so you can tell them apart. **Voting node** isn't
+joining Line 1, Line 3, Tie line"), so you can tell them apart. **Voting node** isn't
 offered in a network: any working path joins the terminals, so a vote has no
 meaning there. The two ends, **In** and **Out**, can be renamed the same way ("Plant", "Town").
 
@@ -97,12 +97,12 @@ simulated) under them:
   connected then. For Plant and Town at 10 years, **93.2%**.
 - **Mean time until they part**: the expected time until no working path joins
   them, here **32.2 years**.
+- **Most to gain**: the block that would add the most if it never failed, and how many percentage points. It
+  can differ from the most important one below, because a block that rarely fails has little left to improve. It's the block to
+  spend on first.
 - **Most important block(s)**: the blocks with the highest Birnbaum importance: the largest difference in the
   connection's reliability between that block working and that block failed, in percentage points. It's the
   block you can least afford to have out.
-- **Most to gain**: the block that would add the most if it never failed, and how many percentage points. It
-  can be a different block, because a block that rarely fails has little left to improve. It's the block to
-  spend on first.
 
 The curve shows the chance of staying connected over time.
 

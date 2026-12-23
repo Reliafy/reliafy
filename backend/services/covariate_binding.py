@@ -201,7 +201,10 @@ TEMPERATURE_UNITS = ("°C", "K", "°F")
 _ABSOLUTE_ZERO = {"K": 0.0, "°C": -273.15, "°F": -459.67}
 #: A temperature given with no unit below this many kelvin is colder than −73 °C: almost surely °C.
 _KELVIN_FLOOR = 200.0
-_WITH_UNIT = re.compile(r"^\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)\s*(\S.*?)?\s*$", re.I)
+#: A number then whatever follows it, read on stripped text: each character is looked at once.
+_WITH_UNIT = re.compile(r"([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?)\s*(\S.*)?", re.I | re.S)
+#: Longer than any temperature with its unit.
+_MAX_TEMPERATURE_TEXT = 100
 
 
 def temperature_kelvin(inp: dict, value: Any) -> float:
@@ -216,7 +219,8 @@ def temperature_kelvin(inp: dict, value: Any) -> float:
     if isinstance(value, dict):
         value, unit = value.get("value"), str(value.get("unit") or "")
     elif isinstance(value, str):
-        m = _WITH_UNIT.match(value)
+        text = value.strip()
+        m = _WITH_UNIT.fullmatch(text) if len(text) <= _MAX_TEMPERATURE_TEXT else None
         if not m:
             raise BindingError(f"{label} must be a temperature, e.g. 40 °C, 313.15 K or 104 °F.")
         value, unit = m.group(1), m.group(2) or ""

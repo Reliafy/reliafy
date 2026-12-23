@@ -193,7 +193,7 @@ async function seedTwoValveSif() {
     unit: "Hours", repairable: true, safety_function: true, target_sil: 3, nodes,
     edges: links.map(([source, target]) => ({ id: `e-${source}-${target}`, source, target, ...EDGE })),
     ccf_groups: [{ id: "ccf-transmitters", members: ["c1", "c2"], beta: 0.05 },
-                 { id: "ccf-valves", members: ["c4", "c5"], beta: 0.1 }],
+                 { id: "ccf-valves", members: ["c4", "c5"], beta: 0.08 }],
   };
   return (await api("/rbds", { name: "Safety function — two shutdown valves", graph })).id;
 }
@@ -1029,10 +1029,10 @@ async function main() {
     { file: "targets-03-design.png", url: `/systems/b/${fx.design?.train}`, settle: 1600,
       async act(page) {
         await rbdTab(page, "Design");
-        await page.getByLabel("Mission time (hours)").fill("500");
+        await page.getByRole("spinbutton", { name: "Mission time (hours)" }).fill("500"); // the Targets tab's, hidden, has the same name
         await press(page, "Cheapest to reach a target"); await wait(300);
         const costs = page.locator(".rbd-design-grid tbody tr input.rbd-design-num:not(.sm)");
-        for (const [i, v] of ["4000", "6000", "15000"].entries()) await costs.nth(i).fill(v);
+        for (const [i, v] of ["3200", "8500", "21000"].entries()) await costs.nth(i).fill(v);
         await page.getByRole("button", { name: /^Find design$/ }).click();
         await page.locator(".rbd-design-result").waitFor({ timeout: 60000 }); await wait(1500);
         await scrollTo(page.locator(".rbd-design-result"), 120);

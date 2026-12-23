@@ -101,6 +101,31 @@ partner already wired in (or **New block beside it** for a different one).
 
 ![A controller in series with two redundant pumps](/guides/img/availability-05-wired.png)
 
+## Spares on the shelf
+
+A spare in the store is a standby unit: it does nothing until a running one
+fails, and the failed one comes back after its repair. So each part with spares
+is one **Standby group** (**+ Add block → Standby group**):
+
+- **Units running**: how many the plant needs working at once.
+- **Spares**: how many you hold, on standby or on the shelf.
+- **Mean repair time**: the repair turnaround, from failing to back on the
+  shelf. For a part that's bought new instead, its lead time.
+
+Put one group for each part in a line, and **Calculate**. The availability is
+the plant's with those spares. **Which change gains most?** gives what one more
+spare of each part adds, the largest first, so you can add spares one at a time
+and see what each is worth. With **Add costs to change…** and a price for each,
+**Benefit per cost** orders them by gain for the money.
+
+For example, a cooling plant that needs three fans (MTBF 9,000 hours, 14 days to
+repair) and two compressors (12,000 hours, 21 days), with one spare of each, is
+available 99.10% of the time. One more fan takes it to 99.65%, one more
+compressor to 99.42%.
+
+For one part and its lead time alone, the
+[Spares forecast](/forecasts/spares) is quicker.
+
 ## A unit that gets worse with each repair
 
 Some units don't come back as good as new: each repair patches them up, and the
@@ -176,10 +201,10 @@ needs no simulation wherever it can be worked out exactly:
   can fail and be repaired while its partner keeps the system up.
 
 It works from new, or from **As of now** (the blocks' ages and any block in repair).
-A worn conveyor shows why the ages matter: a gearbox at 15,000 h (Weibull, scale
-20,000 h, shape 2.5) in series with a belt at 6,500 h (Weibull, scale 8,000 h, shape
-1.8) has a **54.55%** chance of no stoppage over the next 2,000 h. From new it would
-be 91.79%. A block that's down now in a series diagram makes it 0.
+A worn lathe shows why the ages matter: a spindle at 9,000 h (Weibull, scale
+14,000 h, shape 2.2) in series with a chuck at 5,000 h (Weibull, scale 7,000 h, shape
+1.7) has a **62.50%** chance of no stoppage over the next 1,500 h. From new it would
+be 92.29%. A block that's down now in a series diagram makes it 0.
 
 Wear-out lives or other repair-time models in a redundant arrangement, standby
 groups, planned work and common-cause groups have no exact answer. The answer then

@@ -144,7 +144,7 @@ function fromReport(r) {
   };
 }
 
-// `initial`: the item it was opened from (Share › Add to a report…); `openId`:
+// `initial`: the item it was opened from (Share › Send it with a note, in a report…); `openId`:
 // a report of the workspace's to edit. `onClose` goes back (asking first if
 // there are unsaved changes), `onSaved(id)` hears each save and `onDeleted`
 // the delete.

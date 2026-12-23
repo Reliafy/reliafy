@@ -27,7 +27,7 @@ export default function ExponentialLifeField({ value = "", as = "mtbf", onChange
   const flip = as === "rate" ? "mtbf" : "rate";
   return (
     <div className="exp-life">
-      <Field label={exponentialLabel(as, unit)} help={other || (as === "rate" && !value ? "Its own words are read too: 40 per million hours, 412 FIT." : null)}>
+      <Field label={exponentialLabel(as, unit)} help={other || (as === "rate" && !value ? "Its own words are read too: 40 per million hours, 250 FIT." : null)}>
         <TextInput inputMode="decimal" value={value} onChange={(e) => onChange({ value: e.target.value, as })} />
       </Field>
       <Button variant="link" size="sm" className="exp-life-switch" onClick={() => onChange({ value: "", as: flip })}>
@@ -60,9 +60,9 @@ function Counts({ counts, unit, onChange }) {
       <Field label="Failures" error={Number(counts.failures) === 0 && failuresProblem(counts)
         ? <>{failuresProblem(counts)} <Link to="/strategy/test-planning">Test planning</Link> › Read a finished test gives the MTBF that time shows.</>
         : failuresProblem(counts)}>
-        <TextInput inputMode="numeric" value={counts.failures} onChange={(e) => set({ failures: e.target.value })} />
+        <QuantityInput type="text" inputMode="numeric" chars={6} value={counts.failures} onChange={(v) => set({ failures: v })} />
       </Field>
-      <Field label="Total running time" help={countsReading(counts, unit) || "Every unit's running time added up. Type 9,100,000 or 9.1 million."}>
+      <Field label="Total running time" help={countsReading(counts, unit) || "Every unit's running time added up. Type 4,200,000, 4.2 million or 480 years."}>
         <QuantityInput type="text" chars={12} suffix={unit || "time units"} value={counts.time} onChange={(v) => set({ time: v })} />
       </Field>
       <Checkbox checked={!!counts.stopped} onChange={(e) => set({ stopped: e.target.checked })}

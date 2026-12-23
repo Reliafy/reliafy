@@ -541,7 +541,7 @@ function Result({ k, out, task, use, leftOut = null, meter = null }) {
   return (
     <Card size="inner" pad="sm" className="ivc-result" role="status">
       {/* Labelled figures, not the server's recommendation sentence. */}
-      {!out.beneficial && <p className="ivc-answer">Minimum cost rate: run to failure</p>}
+      {!out.beneficial && <p className="ivc-answer">Lowest-cost plan: run to failure</p>}
       {out.beneficial && (
         <dl className="ivc-facts">
           <dt>Best age</dt><dd>{roundedWords(out.optimal_time, unit, use)}</dd>

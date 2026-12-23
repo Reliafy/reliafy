@@ -948,7 +948,7 @@ a group a "bad actor". No fault found is counted apart; a logged failure within 
 position and mode is the same one.
 - Photos go on a report like on a work order (maintenance attachments, target_id = the report's id)."""),
     "products": ("Products: design trees, building items from them by serial, and the design roll-up.", """\
-Products: for a user who designs and builds things (a drone, a pump skid) rather than only running a plant.
+Products: for a user who designs and builds things (a packing machine, a gearbox) rather than only running a plant.
 - A product is a design: a top-level position tree (its functional hierarchy: Airframe > Propulsion > Motor 1) \
 flagged as a design, with the catalogue part it is (its bill of materials: topic structure). It's a template: \
 nothing is fitted to a design's positions and no failure is reported there.

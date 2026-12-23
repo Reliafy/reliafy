@@ -4,6 +4,7 @@ description: "B10 life is the time by which 10% of a population has failed. Here
 cta_text: "Reliafy reports B10 (and any B-life) with confidence bounds on every fitted model — from your own failure data, suspensions included."
 cta_label: "Calculate your B10 from real data"
 cta_href: "/weibull-analysis-software"
+cta_start: "/models/new?mode=paste"
 ---
 
 **B10 life is the time by which 10% of a population is expected to have
@@ -35,7 +36,7 @@ Bq = η · (−ln(1 − q))^(1/β)
 
 ## Worked example
 
-A fitted Weibull for a population of conveyor bearings: **η = 6,000 hours,
+A fitted Weibull for a population of door rollers: **η = 6,000 hours,
 β = 2.5** (wear-out).
 
 ```

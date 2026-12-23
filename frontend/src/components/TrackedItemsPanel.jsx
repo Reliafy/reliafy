@@ -94,7 +94,7 @@ export default function TrackedItemsPanel({ model, fleetId, items, selectedId, o
       {items.length === 0 ? (
         <EmptyState title="No tracked items yet" body={fitted.length > 0 ? "Track the ones the model was fitted to, with their readings, or register another." : "Register one to get its first prediction."} />
       ) : (
-        <ScrollCue className="table-scroll">
+        <ScrollCue className="table-scroll trk-scroll">
           <table className="table">
             <thead>
               <tr>

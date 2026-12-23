@@ -50,7 +50,8 @@ function initialRows(modes, settings, defaultFef) {
 // quick; saved with the model when the viewer can edit it. Laid out for the
 // model frame's Plan ahead tab: the inputs and the modes on the left (the
 // table scrolls inside its card), the answer on the right.
-export default function RecurrentProjection({ modelId, unit: rawUnit }) {
+// ``fitted``: the model's own MTBF now (the page's heading), when it is a Crow-AMSAA fit.
+export default function RecurrentProjection({ modelId, unit: rawUnit, fitted = null }) {
   const unit = rawUnit ? String(rawUnit).toLowerCase() : rawUnit;
   const [view, setView] = useState(null);
   const [modeColumn, setModeColumn] = useState("");
@@ -213,7 +214,7 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
               {result.limit?.text && <Callout tone="warning" role={null}>{result.limit.text}</Callout>}
               <ResultSummary
                 tone={result.basis_note || view.basis_note || result.limit ? "caveat" : "neutral"}
-                stats={projectionStats(result, u ? unit : "", fmt)}
+                stats={projectionStats(result, u ? unit : "", fmt, fitted)}
               >
                 {[result.basis_note || view.basis_note, result.common_end?.text].filter(Boolean).join(" ") || null}
               </ResultSummary>

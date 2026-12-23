@@ -39,7 +39,10 @@ for (const width of [1440, 400]) {
     const answer = page.locator(".ft-result .result-summary").first();
     // Labelled: "Expected spares 99 · 91–107 · 90% two-sided", no auto-name.
     await expect(answer.locator(".stat", { hasText: "Expected spares" })).toContainText(/99\d+–\d+ · 90% two-sided/, { timeout: 30_000 });
+    // One line would only say the tiles again: it's folded.
+    await page.getByRole("button", { name: "How it's counted" }).click();
     await expect(page.locator(".ft-lines")).toContainText("The part: failures");
+    await expect(page.locator(".ft-result")).toContainText("Enter a lead time above for how many to hold.");
     // When next is folded like By month; at about 8 a month it's said per month, not spare by spare.
     const next = page.locator(".rs-details", { hasText: "When next" });
     const nextFold = next.getByRole("button", { name: "When next" });
@@ -108,18 +111,23 @@ for (const width of [1440, 400]) {
     await label(page, "Units").fill("4");
     const life = page.locator("#ft-life");
     await life.getByRole("radio", { name: "Type parameters" }).click();
-    await life.getByRole("combobox", { name: "Distribution" }).click();
-    await page.getByRole("option", { name: /^Exponential/ }).first().click();
+    // A plain MTBF is one press from the distribution.
+    await life.getByRole("button", { name: "Only have an MTBF?" }).click();
+    await expect(life.getByRole("combobox", { name: "Distribution" })).toHaveAttribute("data-value", "exponential");
     await life.getByRole("textbox").first().fill("6000");
     await expect(page.locator(".field", { hasText: "Age now" })).toContainText("Makes no difference at a constant failure rate.");
+    // The stock question is on the form, and Calculate says what it's missing.
+    await page.getByRole("checkbox", { name: /Repairable/ }).check();
+    await expect(label(page, "Lead time")).toHaveCount(0);
+    await page.getByRole("button", { name: "Calculate", exact: true }).click();
+    await expect(page.locator(".field.has-error", { hasText: "Repair turnaround" })).toContainText("Enter how long a repair takes.");
+    await label(page, "Repair turnaround").fill("30");
     await page.getByRole("button", { name: "Calculate", exact: true }).click();
     const card = page.getByTestId("fleet-spares");
-    await expect(card).toContainText("Set the replacement part’s lead time", { timeout: 30_000 });
-    await card.getByRole("checkbox", { name: /Repairable/ }).check();
-    await expect(card.getByLabel("Lead time", { exact: true })).toHaveAttribute("placeholder", "not used");
-    await card.getByLabel("Repair turnaround", { exact: true }).fill("30");
-    await page.getByRole("button", { name: "Calculate again", exact: true }).click();
     await expect(card.locator(".stat", { hasText: "Pool" })).toContainText("2", { timeout: 30_000 });
+    // The answer is brought into view under the form, with the chance at each stock drawn.
+    await expect(card.locator(".stat", { hasText: "Pool" })).toBeInViewport();
+    await expect(card.locator(".js-plotly-plot")).toBeVisible({ timeout: 30_000 });
     // Small chances are shown, so one more spare can be told from the next.
     await expect(card).toContainText(/running out over the repair turnaround is\s*1\.\d%/);
     await shot(page, `after-constant-rate-${width}`);
@@ -135,22 +143,64 @@ test("a lead time keeps its own unit when the window's changes", async ({ page, 
   await life.getByRole("combobox", { name: "Distribution" }).click();
   await page.getByRole("option", { name: /^Exponential/ }).first().click();
   await life.getByRole("textbox").first().fill("6000");
+  await label(page, "Lead time").fill("20");
+  await expect(page.getByRole("combobox", { name: "Lead time unit" })).toHaveAttribute("data-value", "weeks");
   await page.getByRole("button", { name: "Calculate", exact: true }).click();
   const card = page.getByTestId("fleet-spares");
-  await expect(card).toContainText("Set the replacement part’s lead time", { timeout: 30_000 });
-  await label(card, "Lead time").fill("20");
-  await expect(card.getByRole("combobox", { name: "Lead time unit" })).toHaveAttribute("data-value", "weeks");
   const again = page.getByRole("button", { name: "Calculate again", exact: true });
-  await again.click();
   // 20 weeks at 24 h a day is 3,360 h: 0.56 failures expected, so 2 held (98% enough), in either window.
   const hold = card.locator(".stat", { hasText: "Hold" }).first();
   await expect(hold).toContainText("2", { timeout: 30_000 });
   await choose(page.getByRole("combobox", { name: "Unit of the window" }), "days");
   await again.click();
   await expect(again).toHaveCount(0, { timeout: 30_000 });
-  await expect(label(card, "Lead time")).toHaveValue("20");
-  await expect(card.getByRole("combobox", { name: "Lead time unit" })).toHaveAttribute("data-value", "weeks");
+  await expect(label(page, "Lead time")).toHaveValue("20");
+  await expect(page.getByRole("combobox", { name: "Lead time unit" })).toHaveAttribute("data-value", "weeks");
   await expect(hold).toContainText("2");
   await expect(page.getByText(/must be from 0 to/)).toHaveCount(0);
   await expectHealthy(page, problems, { label: "lead time unit" });
+});
+
+test("parts worked out one after another sit in one table, and the form comes back after a reload", async ({ page, problems }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await open(page, "/forecasts/spares");
+  const life = page.locator("#ft-life");
+  await life.getByRole("radio", { name: "Type parameters" }).click();
+  await life.getByRole("button", { name: "Only have an MTBF?" }).click();
+  const table = page.getByTestId("spares-parts");
+  const work = async (part, units, mtbf, lead, stock) => {
+    await page.locator("#ft-partName").fill(part);
+    await label(page, "Units").fill(units);
+    await life.getByRole("textbox").first().fill(mtbf);
+    await label(page, "Lead time").fill(lead);
+    await label(page, "In stock now").fill(stock);
+    await page.getByRole("button", { name: /^Calculate/ }).click();
+    await expect(page.getByTestId("fleet-spares")).toContainText(`${part}: how many to hold`, { timeout: 30_000 });
+  };
+  await work("Bearing A", "24", "30000", "8", "2");
+  await page.getByRole("button", { name: "+ Another part" }).click();
+  // The next part starts blank on the same distribution, the cursor in its name.
+  await expect(page.locator("#ft-partName")).toBeFocused();
+  await expect(life.getByRole("combobox", { name: "Distribution" })).toHaveAttribute("data-value", "exponential");
+  await work("Motor B", "6", "90000", "26", "0");
+  // Highest chance of running out first: 0.29 expected with none held, then 1.1 expected with 2.
+  const rows = table.locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText(/Motor B\s*1\s*0\s*1\s*25%/);
+  await expect(rows.nth(1)).toContainText(/Bearing A\s*3\s*2\s*1\s*9\.5%/);
+  // Worked out again, a part keeps its one row.
+  await work("Motor B", "6", "90000", "26", "1");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(1)).toContainText(/Motor B\s*1\s*1\s*0/);
+  await page.reload();
+  await expect(label(page, "Units")).toHaveValue("6");
+  await expect(life.getByRole("textbox").first()).toHaveValue("90000");
+  await expect(rows).toHaveCount(2);
+  // A row opens with what was typed for it.
+  await table.getByRole("button", { name: "Bearing A", exact: true }).click();
+  await expect(label(page, "Units")).toHaveValue("24");
+  await expect(label(page, "Lead time")).toHaveValue("8");
+  await table.getByRole("button", { name: "Remove Motor B" }).click();
+  await expect(rows).toHaveCount(1);
+  await expectHealthy(page, problems, { label: "parts worked out here" });
 });

@@ -147,7 +147,9 @@ def test_owner_composes_saves_and_edits_a_report(client):
     r = client.put(f"/api/reports/{rep['id']}", json={
         "title": "Renamed", "sections": [{"collection": "models", "artifact_id": model_id}]})
     assert r.status_code == 200 and r.json()["title"] == "Renamed" and len(r.json()["sections"]) == 1
-    assert [x["id"] for x in client.get("/api/reports").json()["reports"]] == [rep["id"]]
+    (row,) = client.get("/api/reports").json()["reports"]
+    assert row["id"] == rep["id"] and row["updated_by"] == rep["updated_by"] == "Alice"  # who saved it last
+    assert client.get(f"/api/reports/{rep['id']}/view").json()["updated_by"] == "Alice"
 
 
 def test_composer_validates_its_input(client):
@@ -249,7 +251,7 @@ def test_public_report_page_and_revoked_link(client):
     first, second = page["sections"]
     assert first["note"] == "Fitted to 40 failures." and first["artifact"]["results"]["distribution"] == "Weibull"
     assert second["artifact"]["kind"] == "optimal_replacement"
-    assert "owner_id" not in set(_strings(page))
+    assert "owner_id" not in set(_strings(page)) and "updated_by" not in page
 
     # The owner revokes it: gone at once.
     client.act_as(A)

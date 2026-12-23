@@ -53,13 +53,17 @@ export default function CountModal({ initial, onClose, onSubmit }) {
   const problem = countError(n) || (voting && (!need.trim() ? "need" : badNeed));
   const split = voting && !problem && Number(need) > 1;
   const kindName = initial?.kind === "series" ? "Series" : "Parallel";
+  // What the block's own dialog asks next: units that are each enough share the output, so each has its own capacity.
+  const next = !adding ? "Change it later in the block's dialog."
+    : voting && !split ? "Next: each unit's life, and its share of the output (Capacity)."
+    : "Next: their life, typed once for all of them.";
 
   return (
     <FormModal title={adding ? `Add a ${kindName.toLowerCase()} block (n identical units)` : `${initial?.label || kindName} — count`}
                submitLabel={adding ? "Add block" : "Set count"} className="rbd-block-dlg" submitOnEnter
                canSubmit={!problem} missing={problem ? (countError(n) ? `${n.trim() ? "Fix" : "Enter"} the number of identical units to ${adding ? "add the block" : "set the count"}.`
                  : `${need.trim() ? "Fix" : "Enter"} how many must work to add the block.`) : null}
-               note={split ? "Next: their model, typed once for all of them." : "Next, in the block's dialog: each unit's model, and its share of the output (Capacity)."}
+               note={next}
                onClose={onClose} onSubmit={() => { onSubmit({ n: Number(n), ...(voting ? { need: Number(need) } : {}) }); }}>
       <Panel.Section>
         <CountField kind={initial?.kind} value={n} onChange={setN} autoFocus help={voting ? "" : null} />

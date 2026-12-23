@@ -24,6 +24,7 @@ from typing import Any, Optional
 
 import numpy as np
 
+from backend.errors import log_internal, user_facing
 from backend.warn_capture import ignore_warnings
 
 LEVEL = 0.90
@@ -82,6 +83,9 @@ def contour(model: Any) -> dict[str, Any]:
         with ignore_warnings():
             region = model.likelihood_contour(alpha_ci=ALPHA, n_points=RAYS)
     except (ValueError, TypeError, AttributeError, NotImplementedError) as exc:
+        if not user_facing(exc):  # a fault of ours, not a refusal: its text is for the log
+            log_internal(exc, "likelihood contour")
+            return _refusal(NOT_TWO)
         return _refusal(f"{NOT_TWO} {exc}".strip())
     pts = np.asarray(region.points, dtype=float)
     bounds = np.asarray(region.bounds, dtype=float)

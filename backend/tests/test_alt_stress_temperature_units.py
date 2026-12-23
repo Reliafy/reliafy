@@ -84,3 +84,15 @@ def test_a_missions_phase_takes_celsius_too(m, db):  # noqa: F811
     celsius = rm.analyze(db, OWNERS, g, [{"name": "Hot", "duration": 300, "values": {temp["name"]: "40 °C"}}])
     assert celsius["reliability"] == pytest.approx(kelvin["reliability"], rel=1e-9)
     assert 0 < kelvin["reliability"] < 1
+
+
+@pytest.mark.parametrize("value, kelvin", [
+    ("40 °C", 313.15), (" 313.15 K ", 313.15), ("104F", 313.15), ("4e1 °C", 313.15), ("+.5e3 K", 500.0), ("300.", 300.0)])
+def test_a_temperature_typed_with_its_unit_is_read(value, kelvin):
+    assert cb.temperature_kelvin({"label": "Temperature"}, value) == pytest.approx(kelvin)
+
+
+@pytest.mark.parametrize("value", ["", "hot", "40 °C\nx", "1" + " " * 200_000 + "\nx", "9" * 200_000])
+def test_a_temperature_that_is_not_one_is_refused(value):
+    with pytest.raises(cb.BindingError):
+        cb.temperature_kelvin({"label": "Temperature"}, value)

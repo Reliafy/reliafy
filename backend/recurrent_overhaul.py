@@ -12,7 +12,7 @@ from backend.recurrent import (
 )
 
 
-def _at_end(rep, data_end, best: float) -> dict | None:
+def renewed_at_end(rep, data_end, best: float) -> dict | None:
     """Renewed at the age its record ends at (its age now, when it's still running): the cost rate, and
     how much above the lowest it is (%)."""
     if data_end is None or not np.isfinite(float(data_end)) or float(data_end) <= 0:
@@ -20,6 +20,32 @@ def _at_end(rep, data_end, best: float) -> dict | None:
     with np.errstate(all="ignore"):
         g = float(rep.cost_rate(float(data_end)))
     return {"t": float(data_end), "cost_rate": g, "above_pct": (g - best) / best * 100.0} if np.isfinite(g) else None
+
+
+def repairs_only(model, cost_repair: float, horizon: float, best: float) -> dict:
+    """Never renewed: the repairs' cost rate over ``horizon`` (it has no long-run value when the failures keep
+    coming faster), and how much of it renewing at the best interval takes off (%)."""
+    with np.errstate(all="ignore"):
+        g = cost_repair * _cif_at(model, horizon) / horizon
+    return {"horizon": horizon, "cost_rate": g, "saving_pct": (g - best) / g * 100.0 if g > 0 else None}
+
+
+def failure_limit(rep) -> dict:
+    """The best plan that counts failures instead of time: repair, then renew at the n-th failure (the best n),
+    with its cost rate and when that failure comes, on average (RePyability's failure-limit policy)."""
+    p = rep.optimal_failure_limit_policy()
+    n = int(p.failure_count)
+    at = float(rep.expected_time_to_nth_failure(n))
+    return {"failure_count": n, "cost_rate": float(p.cost_rate), "expected_time": at if np.isfinite(at) else None}
+
+
+def _limit_or_none(rep) -> dict | None:
+    """``failure_limit``, or None where it can't be worked out: the best interval stands without it."""
+    try:
+        with np.errstate(all="ignore"):
+            return failure_limit(rep)
+    except (ValueError, ArithmeticError):
+        return None
 
 
 def optimal_overhaul(model_or_params, cost_repair, cost_overhaul, t_max=None, horizon=None,
@@ -108,9 +134,7 @@ def optimal_overhaul(model_or_params, cost_repair, cost_overhaul, t_max=None, ho
         curve = np.asarray(rep.cost_rate(grid), dtype=float)
 
     h = horizon if horizon is not None else t_hi
-    with np.errstate(all="ignore"):
-        none_rate = cr * _cif_at(model, h) / h
-    saving = (none_rate - g_star) / none_rate * 100.0 if none_rate > 0 else None
+    never = repairs_only(model, cr, h, g_star)
 
     try:  # the optimum's 90% range from the fit's uncertainty (a fit to data only)
         from backend.recurrent_forecast import overhaul_range
@@ -124,14 +148,15 @@ def optimal_overhaul(model_or_params, cost_repair, cost_overhaul, t_max=None, ho
         **base,
         "interval_range": spread,
         "beyond_data": beyond_data(t_star, data_end),
-        "at_end": _at_end(rep, data_end, g_star),
+        "at_end": renewed_at_end(rep, data_end, g_star),
+        "failure_limit": _limit_or_none(rep),
         "optimal": {
             "interval": t_star,
             "cost_rate": g_star,
             "expected_failures_per_cycle": _cif_at(model, t_star),
         },
-        "never_overhaul": {"horizon": h, "cost_rate": none_rate, "limit_cost_rate": None},  # unbounded as T → ∞
-        "saving_pct": saving,
+        "never_overhaul": {"horizon": h, "cost_rate": never["cost_rate"], "limit_cost_rate": None},  # unbounded as T → ∞
+        "saving_pct": never["saving_pct"],
         "curve": {"t": grid.tolist(), "cost_rate": curve.tolist()},
     })
 

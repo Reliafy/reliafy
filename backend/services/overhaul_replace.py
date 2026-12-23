@@ -39,10 +39,11 @@ import math
 from typing import Any
 
 import numpy as np
-from scipy.optimize import minimize_scalar
+from scipy.optimize import brentq, minimize_scalar
 
 from backend.fitting import FitError, _json_safe
 from backend.optional import left_out
+from backend.recurrent import failure_limit, renewed_at_end, repairs_only
 
 #: The most overhauls before a replacement searched by default (RePyability's own default is
 #: 20 periods; N overhauls is N + 1 periods).
@@ -51,6 +52,8 @@ MAX_OVERHAULS = 60
 #: Lines drawn on the chart: N = 0 up to this many overhauls (plus the best N if it's beyond).
 _CHART_LINES = 5
 _GRID = 400
+#: How near the lowest cost rate an interval must be to count in ``near_best``, in %.
+_NEAR_PCT = 1.0
 
 
 def _number(value, label: str, *, minimum: float = 0.0, strict: bool = False, required: bool = True):
@@ -118,6 +121,28 @@ def best_interval(rep, cycles: int, factor: float, cp: float, scale: float) -> t
     return float(grid[i]), float(rates[i])
 
 
+def near_best(rep, cycles: int, factor: float, cp: float, best: float, lowest: float) -> dict[str, Any]:
+    """The intervals either side of ``best`` whose cost rate stays within ``_NEAR_PCT`` % of the lowest: how
+    far the replacement can move for next to nothing. An end that is never reached is None."""
+    limit = lowest * (1 + _NEAR_PCT / 100.0)
+
+    def over(x: float) -> float:
+        return float(_rate(rep, x, cycles, factor, cp)[0]) - limit
+
+    def end(step: float) -> float | None:
+        near, far = best, best * step
+        for _ in range(80):
+            v = over(far)
+            if not math.isfinite(v):
+                return None
+            if v > 0:
+                return float(brentq(over, min(near, far), max(near, far), xtol=1e-9 * best))
+            near, far = far, far * step
+        return None
+
+    return {"pct": _NEAR_PCT, "from": end(0.8), "to": end(1.25)}
+
+
 def _repairs_per_cycle(rep, x: float, cycles: int, factor: float, cp: float, rate: float) -> float:
     """Expected repairs over one replacement cycle, read back from the cost rate."""
     return max(0.0, (rate * cycles * x - (cycles - 1) * rep.co - cp) / rep.cr)
@@ -145,13 +170,14 @@ def _blank(value) -> bool:
 def optimal_overhaul_replace(model_or_params, *, cost_repair, cost_replace, cost_overhaul=None, overhaul_restores=None,
                              unit: str | None = "", downtime_repair=None, downtime_overhaul=None,
                              downtime_replace=None, downtime_cost=None, max_overhauls=None,
-                             current_interval=None) -> dict[str, Any]:
+                             current_interval=None, use_per_year=None) -> dict[str, Any]:
     """The best "overhaul every X, replace after N overhauls" rule, with the comparisons, the
     best X for each N and the cost-rate curves. ``overhaul_restores`` is the share of its age an
     overhaul takes off (0–100 %: 100 is as good as new). Downtimes are hours; ``downtime_cost``
     the cost of an hour down. With neither an overhaul cost nor what it takes off, the unit isn't
     overhauled: the best interval to replace it at. ``current_interval``: how often it's replaced
-    now, priced beside the others. Raises FitError with what to do for inputs it can't use."""
+    now, priced beside the others. ``use_per_year``: the model's units a unit runs a year, kept with the
+    answer so its cost rates can be said a year. Raises FitError with what to do for inputs it can't use."""
     # No overhauls: the same sums with one period a cycle (an overhaul that is a replacement never comes).
     replace_only = _blank(cost_overhaul) and _blank(overhaul_restores)
     if replace_only:
@@ -161,6 +187,7 @@ def optimal_overhaul_replace(model_or_params, *, cost_repair, cost_replace, cost
     co0 = _number(cost_overhaul, "overhaul cost", strict=True)
     restores = _number(overhaul_restores, "share of its age an overhaul takes off (%)")
     interval_now = _number(current_interval, "interval it's replaced at now", strict=True, required=False)
+    a_year = _number(use_per_year, "use a year", strict=True, required=False)
     if restores > 100:
         raise FitError("The share of its age an overhaul takes off is a percentage, 0 to 100 (100: as good as new).")
     factor = 1.0 - restores / 100.0
@@ -208,13 +235,14 @@ def optimal_overhaul_replace(model_or_params, *, cost_repair, cost_replace, cost
                   "downtime_hours": {"repair": hours["a repair"], "overhaul": 0.0 if replace_only else hours["an overhaul"],
                                      "replace": hours["a replacement"]}},
         "replace_only": replace_only,
+        "use_per_year": a_year,
         "overhaul_restores": None if replace_only else restores,
         "overhaul_factor": None if replace_only else factor,
         "max_overhauls": kmax,
         "assumptions": [
             "Each failure is repaired back to how it was just before (minimal repair): the model's failure "
             "rate keeps rising with the unit's age.",
-            "A replacement makes it new; it isn't overhauled." if replace_only
+            _RENEWED if replace_only
             else f"An overhaul takes off {restores:g}% of the unit's age; a replacement makes it new.",
             f"Repairs{'' if replace_only else ', overhauls'} and replacements are counted at their cost; the model's clock stops while the "
             "unit is down, so downtime adds cost, not time.",
@@ -281,6 +309,16 @@ def optimal_overhaul_replace(model_or_params, *, cost_repair, cost_replace, cost
         c["saving_pct"] = _saving(c.get("cost_rate"), g_best)
         c["vs_best_pct"] = _vs_best(c.get("cost_rate"), g_best)
 
+    # Replaced sooner or later than the best: what an age twice as long, or half, costs, so the saving
+    # can be read without an interval of one's own to compare.
+    either_side = []
+    if replace_only:
+        for key, label, x in (("half", "Replace at half the best interval", x_best / 2),
+                              ("twice", "Replace at twice the best interval", x_best * 2)):
+            g = float(_rate(rep, x, 1, factor, cp)[0])
+            either_side.append({"id": key, "label": label, "interval": x, "cost_rate": g if math.isfinite(g) else None,
+                                "saving_pct": _saving(g, g_best), "vs_best_pct": _vs_best(g, g_best)})
+
     repairs = _repairs_per_cycle(rep, x_best, k_best, factor, cp, g_best)
     best = {"interval": x_best, "overhauls": k_best - 1, "cycles": k_best, "replace_every": k_best * x_best,
             "cost_rate": g_best, "repairs_per_cycle": repairs}
@@ -312,6 +350,7 @@ def optimal_overhaul_replace(model_or_params, *, cost_repair, cost_replace, cost
 
     return _json_safe({
         **base, "pays": True, "best": best, "comparisons": comparisons, "by_overhauls": rows,
+        "either_side": either_side, "near_best": near_best(rep, k_best, factor, cp, x_best, g_best),
         "runner_up": runner["id"] if runner else None,
         "cheaper": cheaper["id"] if cheaper else None,
         "curve": {"t": t.tolist(), "series": series},
@@ -351,12 +390,7 @@ def _run_to_failure(model, cr: float, cp: float) -> dict[str, Any]:
                 out.update(failure_count=1, cost_rate=cp / t1 if t1 > 0 else None,
                            expected_time=t1 if t1 > 0 and math.isfinite(t1) else None)
             else:
-                rep = _unit(model, cr, cp)
-                p = rep.optimal_failure_limit_policy()
-                n = int(p.failure_count)
-                at = float(rep.expected_time_to_nth_failure(n))
-                out.update(failure_count=n, cost_rate=float(p.cost_rate),
-                           expected_time=at if math.isfinite(at) else None)
+                out.update(failure_limit(_unit(model, cr, cp)))
     except (ValueError, ArithmeticError) as exc:
         out.update(cost_rate=None, reason=f"No long-run cost: {exc}")
     return out
@@ -393,15 +427,25 @@ def _sentence(best: dict, unit: str, runner: dict | None, replace_only: bool = F
     return f"{plan}."
 
 
+_RENEWED = "A replacement makes it new; it isn't overhauled."
+_RENEWED_EITHER = "An overhaul or a replacement makes it as good as new."
+
 #: The inputs a call, and a saved analysis, takes (besides the model).
 INPUTS = ("cost_repair", "cost_overhaul", "cost_replace", "overhaul_restores", "unit", "downtime_repair",
-          "downtime_overhaul", "downtime_replace", "downtime_cost", "max_overhauls", "current_interval")
+          "downtime_overhaul", "downtime_replace", "downtime_cost", "max_overhauls", "current_interval", "use_per_year")
 
 
-def _from_the_fit(out: dict, fit, data_end) -> dict[str, Any]:
+def one_systems_failures(results: dict | None) -> int | None:
+    """The failures in the record of a fit of one system (``one_system``), or None for a fleet's."""
+    r = results or {}
+    return int(r["n_events"]) if r.get("n_systems") == 1 and r.get("n_events") else None
+
+
+def _from_the_fit(out: dict, fit, data_end, one_system: int | None = None) -> dict[str, Any]:
     """What the fit says about the answer, as Plan ahead › Overhaul interval gives it: how far the
     replacement is past the longest record (``beyond_data``) and, for a unit that's only replaced, the
-    interval's 90% range from the fit's uncertainty (``interval_range``)."""
+    interval's 90% range from the fit's uncertainty (``interval_range``) and, when the fit is of one
+    system (``one_system``: the failures in its record), where its record ends against the interval (``at_end``)."""
     from backend.recurrent import beyond_data
     from backend.recurrent_forecast import overhaul_range
 
@@ -414,6 +458,10 @@ def _from_the_fit(out: dict, fit, data_end) -> dict[str, Any]:
         except Exception:  # noqa: BLE001 - the interval stands without its range
             left_out("overhaul_replace._from_the_fit")
             more["interval_range"] = {"ci": None, "reason": "No range could be worked out for this fit."}
+        if one_system:
+            rep = _unit(_model(fit), out["costs"]["repair"], out["costs"]["replace"])
+            end = renewed_at_end(rep, data_end, out["best"]["cost_rate"])
+            more["at_end"] = end and {**end, "failures": one_system}
     return {**out, **more}
 
 
@@ -427,11 +475,14 @@ def _same_model(params_or_model, fit) -> bool:
     return bool(np.allclose(got, own, rtol=1e-4, atol=0.0))
 
 
-def from_inputs(inputs: dict, live=None, *, fit=None, data_end=None) -> dict[str, Any]:
+def from_inputs(inputs: dict, live=None, *, fit=None, data_end=None, one_system: int | None = None) -> dict[str, Any]:
     """Run it from an endpoint body or a saved analysis's inputs: the model is ``live`` (a saved
     repairable model, read by the caller) or ``form`` + ``params`` (crow_amsaa, duane, hpp,
     cox_lewis; params as numbers or ``{name, value}``). ``fit``: the fitted model those parameters came
-    from (``live`` is its own), for the interval's range; ``data_end`` where its record stops."""
+    from (``live`` is its own), for the interval's range; ``data_end`` where its record stops, ``one_system`` when it's one
+    system's: the failures in it. ``either`` in the inputs: the renewal is an overhaul or a replacement (Plan
+    ahead › Overhaul interval, the same sums), kept with the answer so it's worded as it was, with what
+    repairs alone cost (``repairs_only``) as that page gives it."""
     if live is not None:
         fit = live
     else:
@@ -443,7 +494,13 @@ def from_inputs(inputs: dict, live=None, *, fit=None, data_end=None) -> dict[str
         if fit is not None and not _same_model(live, fit):
             fit = None
     out = optimal_overhaul_replace(live, **{k: inputs.get(k) for k in INPUTS})
-    return out if fit is None else _from_the_fit(out, fit, data_end)
+    if inputs.get("either") and out.get("replace_only"):
+        out["either"] = True
+        out["assumptions"] = [_RENEWED_EITHER if a == _RENEWED else a for a in out["assumptions"]]
+        if out["pays"]:
+            out["repairs_only"] = _json_safe(repairs_only(
+                _model(live), out["costs"]["repair"], 3.0 * out["best"]["interval"], out["best"]["cost_rate"]))
+    return out if fit is None else _from_the_fit(out, fit, data_end, one_system)
 
 
 def headline(results: dict) -> str:
@@ -452,7 +509,7 @@ def headline(results: dict) -> str:
 
     best = (results or {}).get("best")
     if not best:
-        return "Minimum cost rate: Repair on failure"
+        return "Lowest-cost plan: Repair on failure"
     u = f" {unit_in_text(results.get('unit'))}" if results.get("unit") else ""
     if best["overhauls"] == 0:
         return f"Optimal replacement interval: {_about(best['interval'])}{u}"

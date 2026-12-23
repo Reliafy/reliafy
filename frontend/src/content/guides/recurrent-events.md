@@ -11,7 +11,7 @@ order: 16
 Life-data analysis models **time to a single failure** — an item is born, it
 lives, it dies, and that's the end of its story. That's the wrong frame for a
 repairable system, which fails, gets fixed, goes back into service, and fails
-again. A compressor that's been repaired eleven times doesn't have "a life"; it
+again. A forklift truck that's been repaired eleven times doesn't have "a life"; it
 has a *history*.
 
 The questions change too. Not "how long will it last?" but: **is it getting
@@ -26,10 +26,10 @@ repairable equipment.
 Long format: one row per event, saying which system failed and when.
 
 ```
-compressor,hours,test_end
-CMP-1,1150,5000
-CMP-1,2050,5000
-CMP-2,1400,5000
+truck,hours,test_end
+FT-1,1150,5000
+FT-1,2050,5000
+FT-2,1400,5000
 ```
 
 Each dataset keeps how its columns are read, set when it is saved, so the fit
@@ -57,9 +57,9 @@ dataset's reading (under **Item (i)**), so the dataset itself carries it,
 for example 216,000 fleet hours, and says so on its page. Every fit then
 starts from it; **When did the record end?** on the Model step (as a number, or as a date where the data keeps its dates beside the days) can still give
 another end for one fit. Either way it is one value for every system (a growth
-test on one prototype that ran to 1,000 hours, say). Leave it empty only if
+test on one prototype that ran to 750 hours, say). Leave it empty only if
 the test stopped at the last failure. The
-result says which it is: *time-terminated at 1,000 hours*, or
+result says which it is: *time-terminated at 750 hours*, or
 *record ends at the last failure: failure-terminated*. A dataset
 saved before it kept a reading starts from the columns and unit its last
 repairable model used. With no **Item (i)** in the reading, the Model step says so and
@@ -103,7 +103,17 @@ since the one before. When that column is named like gaps (gap, interval, betwee
 TBF) and its values fall within a system, the Model step asks whether it holds
 the times between failures. **Sum the gaps** saves a new dataset with the gaps
 added up within each system, in row order, and fits from it; the dataset you
-uploaded stays as it is. A fit on such a column also carries a warning.
+uploaded stays as it is. A column Reliafy made itself from the file's dates (*Days
+since the failure before*) is added up without asking, and the step says so. Those times count from the first
+failure on file, which is day 0. The step gives its date, and nine dates are fitted as
+eight failures after the first. A fit on such a column also carries a warning.
+
+### A test in phases
+
+When a phase's clock starts again at 0, add the hours of the phases before it to each of its
+times: after a first phase of 640 hours, a failure 75 hours into the second is at 715. Put
+every phase's rows in one file, and set **Where the record ends** to the hours of all the
+phases together.
 
 ### Counts at inspections
 
@@ -133,26 +143,36 @@ resampling the systems.
 
 #### Success or failure trials
 
-Firings, launches or starts that either work or don't are counts too: the clock is
-the number of trials. Give each block of trials one row, with the trials so far
-and the failures in that block. Columns named trials and failures are read that
-way, as counts at inspections with trials as the unit. Five versions of an igniter,
-each fired 20 times:
+Firings, launches or starts that either work or don't have their own way in: on
+**Models > Repairable > New model**, choose [Success or failure trials](/models/recurrent/new?start=trials).
+Each row is one block of trials (a version of the design, a lot, a day): its name, how many trials it
+had and how many failed, or how many worked. Type the rows, paste them from a spreadsheet or
+choose a CSV file. Six versions of a toaster's latch, each pushed down 25 to 50 times, with a failure
+counted when it didn't hold:
 
 ```
-item,trials,failures
-igniter,20,8
-igniter,40,5
-igniter,60,4
-igniter,80,2
-igniter,100,2
+version,trials,failures
+1,25,9
+2,25,6
+3,40,7
+4,40,5
+5,50,4
+6,50,3
 ```
 
-Crow-AMSAA gives a shape β of 0.569 and a **Reliability, each trial** of 88.0% at
-the end of the data (78.6% to 93.3%, 90% two-sided): 1 less the failure rate per trial. In the
-calculator, **Over a window** from 140 to 160 gives 2.0 expected failures in 20:
-90.0% for the eighth version, if the fixes keep coming at the same pace. This model lets the failure rate keep falling, so it doesn't give a
-reliability the design is levelling off at.
+The model opens on **Reliability by block**: the reliability seen in each block beside the
+model's, with its range, and the same for the next five blocks if the design keeps improving
+at the same pace. Crow-AMSAA gives a shape β of 0.552, 91.4% for the sixth version and
+92.2% (89.0% to 95.4%, 90% two-sided) for the seventh. **Reliability, each trial** is where the
+curve is at the end of the data: 91.8% (87.4% to 94.7%).
+
+**Growth models on this data** sets the same blocks under the other growth models beside it,
+with each one's AIC. On these data Crow-AMSAA and three others give the seventh version 92.2% to 96.8% with AICs
+within 2 of each other, which is too close to choose by, and a constant rate gives 85.2%. None of them has a limit below 100%, so
+none gives a reliability the design is levelling off at.
+
+A file with the running count of trials and the failures in each block is read as counts at
+inspections with trials as the unit, and gives the same figures.
 
 Three optional columns add more:
 
@@ -252,8 +272,10 @@ data can't support says why instead, with no Try again.
 
 You can also build one **from parameters**, with no data: type α and β, or
 choose **MTBF and growth rate** to enter a growth plan the way it's usually
-written. A first phase of 200 hours averaging 120 hours between failures, growing
-at 0.35, is α 91.15 and β 0.65: an MTBF of 324 hours at 1,000 hours of test.
+written. A first phase of 150 hours averaging 30 hours between failures, growing
+at 0.4, is α 10.26 and β 0.6: an MTBF of 74 hours at 400 hours of test.
+[Test planning › Reliability growth](/strategy/test-planning/growth) writes the same plan
+from a target MTBF: the test time it takes, drawn as it is typed, and saved as a model.
 
 ![Mapping a repair history and choosing a growth model](/guides/img/recurrent-01-new.png)
 
@@ -433,8 +455,17 @@ same as the `analyse next_failure` tool's, and Download as Python prints them.
 **Plan ahead** holds the decisions, each where it applies. On a fit that isn't
 saved yet, Plan ahead is there too: its tools work on the saved model, so each
 asks you to **Save to plan ahead**, which saves the fit under its name and opens
-the model at that tool.
+the model at that tool. On a saved model, **Use this model**, top right, lists the
+same tools with a line on what each gives.
 
+- **MTBF and target** (minimal repair, a failure rate that changes with time): the
+  MTBF against time with its 90% range. Type an **MTBF to reach** for the time it gets
+  there, its range, and how much more test time that is than the data. In the growth plan
+  above, 100 hours is reached at 849 hours of test. The range has no upper end when more
+  than 5% of the curves the fit allows never get there. **Beside another model** draws another saved
+  repairable model on the same chart, so a growth test sits beside its plan, with
+  both MTBFs at the end of the data and both times to the target. For success or
+  failure trials the target is a reliability in %, and the answer a number of trials.
 - **Next failure** (imperfect repair): each system's chance of running a further
   time without failing, from where its own history leaves it.
 - **Growth projection**: for a growth test, the MTBF the system reaches once the
@@ -442,7 +473,9 @@ the model at that tool.
   column naming each failure's mode, and you mark each mode as not fixed (A),
   fixed after the test (BD) or fixed during it (BC). A field trial whose units
   ended at different times is cut to a common end of test (the earliest, or the
-  one you type), and it says what was left out.
+  one you type), and it says what was left out. With no **End of test** typed it uses the
+  one the model was fitted to. With modes fixed during the test, the demonstrated MTBF uses a
+  shape corrected for bias, so it differs a little from the **MTBF now** in the heading.
 - **Release time** (Goel-Okumoto, the S-shaped models, Musa-Okumoto): the
   cheapest time to stop testing and release (Okumoto and Goel). Enter the
   cost of a unit of testing time, of a fault fixed in testing and of a fault
@@ -467,7 +500,10 @@ the model at that tool.
   **Repair cost per failure** and the **Overhaul or replacement cost** (either
   leaves the system as good as new), with its 90% range. **Cost rate change
   against repairs only** is the percentage the optimum's cost rate differs from
-  repairing alone, with repairs only costed over the horizon shown under it. A software growth model's rate
+  repairing alone, with repairs only costed over the horizon shown under it (three intervals). For one
+  system, the curve also marks where its record ends. **Against the other plans**, under the curve, puts the
+  best interval beside the best number of failures to renew at, renewing where the record ends, and
+  repairs only, each with its cost rate. A software growth model's rate
   falls, so overhauls never pay: it has no Overhaul interval or Overhaul and
   replace, and it can't be a block in a repairable RBD.
 

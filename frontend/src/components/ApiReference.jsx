@@ -1251,7 +1251,7 @@ function McpDocs({ tokenNote }) {
         <p className="text-muted">
           Then run <code>/mcp</code> in Claude Code, pick <b>reliafy</b> and sign in — a browser
           window opens for you to approve access. After that, ask something like “fit a Weibull to
-          these bearing lives” or “build an RBD of my pump skid and tell me its MTTF”.{" "}
+          these bearing lives” or “build an RBD of my packing line and tell me its MTTF”.{" "}
           <code>claude mcp list</code> shows the connection.
         </p>
         <p className="text-muted">

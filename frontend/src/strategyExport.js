@@ -43,6 +43,15 @@ export function currentInterval(current, unit = "", currency = undefined) {
   return { stat, row: { label: `Cost rate now, at ${planned}`, value: formatCostRate(current.cost_rate, currency, unit, { sig: 4 }) } };
 }
 
+// The saving a year of replacing at the best age: against run to failure as the answer gives it and, with the
+// interval in use now, against that too, for ``units`` of them (1 for one unit). { rtf, now }, null where unknown.
+export function savingsAYear(result, units = 1) {
+  const y = result?.yearly;
+  const now = result?.current?.cost_per_year;
+  if (y?.saving_per_year == null) return { rtf: null, now: null };
+  return { rtf: y.saving_per_year * units, now: now == null || y.cost_per_year == null ? null : (now - y.cost_per_year) * units };
+}
+
 const n = (v) => (v == null || !Number.isFinite(Number(v)) ? "" : Number(v));
 
 // Optimal replacement: the curve drawn, age by age, with run to failure beside it.

@@ -92,17 +92,24 @@ _TICKS = (0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9, 0
 
 
 def plot_data(model, heuristic: str) -> dict:
-    """SurPyval's plot data, with the band at the 90% rule. Where every failure is at one time (each
-    found at the same proof test) its axis has no width and neither line nor band can be seen, so the
-    curve is drawn from nought to twice that time instead."""
+    """SurPyval's plot data, with the band at the 90% rule. Where every failure is at one time (each found
+    at the same proof test, the others run no further or hardly) its axis has next to no width and the line
+    can't be read, so the curve is drawn from nought (a quarter of that time on a log axis) to twice it."""
     try:  # a mixture's plot data takes no level and has no band
         data = model.get_plot_data(heuristic=heuristic, alpha_ci=levels.ALPHA)
     except TypeError:
         data = model.get_plot_data(heuristic=heuristic)
-    at = float(data["x_scale_max"])
-    if float(data["x_scale_min"]) < at or not at > 0:
+    at, low = float(data["x_scale_max"]), float(data["x_scale_min"])
+    failed = data.get("failed")
+    times = np.unique(np.asarray(data["x_"], dtype=float)[np.asarray(failed, dtype=bool)]) if failed is not None else []
+    one = len(times) == 1 and at - low < 0.05 * at
+    if not at > 0 or (low < at and not one):
         return data
-    grid = np.linspace(0.0, 2 * at, 101)[1:]
+    if one:
+        at = float(times[0])
+    log = str(data.get("x_scale")) == "log"
+    start = at / 4 if log else 0.0
+    grid = np.linspace(start, 2 * at, 101)[0 if log else 1:]
     ff = np.asarray(model.ff(grid), dtype=float)
     top = float(ff[-1])
     band = None
@@ -110,14 +117,18 @@ def plot_data(model, heuristic: str) -> dict:
         band = np.asarray(model.cb(grid, on="ff", alpha_ci=levels.ALPHA), dtype=float)
         top = max(top, float(np.nanmax(band)))
     top = min(max(top, float(np.nanmax(data["F"]))) * 1.1, 0.999)
-    # The four highest that fit: on this paper the low ones crowd together at the foot.
-    ticks = [p for p in _TICKS if p <= top][-4:]
-    marks = [at / 2, at, 1.5 * at, 2 * at]
+    if getattr(getattr(model, "dist", None), "name", "") == "Exponential":
+        # The four highest that fit: on this paper the low ones crowd together at the foot.
+        foot, ticks = 0.0, [p for p in _TICKS if p <= top][-4:]
+    else:  # nought is off the foot of any other paper
+        foot = max(min(float(ff[0]), float(np.nanmin(data["F"]))) / 3, 1e-4)
+        ticks = [p for p in _TICKS if foot <= p <= top]
+    marks = [at / 4, at / 2, at, 2 * at] if log else [at / 2, at, 1.5 * at, 2 * at]
     return {
         **data, "x_model": grid, "cdf": ff, "cbs": band,
-        "x_scale_min": 0.0, "x_scale_max": 2 * at,
-        "x_ticks": marks, "x_ticks_labels": [f"{m:.4g}" for m in marks],
-        "y_scale_min": 0.0, "y_scale_max": top,
+        "x_scale_min": start, "x_scale_max": 2 * at,
+        "x_ticks": marks, "x_ticks_labels": [f"{float(f'{m:.4g}'):.12g}" for m in marks],
+        "y_scale_min": foot, "y_scale_max": top,
         "y_ticks": ticks, "y_ticks_labels": [f"{100 * p:.3g}%" for p in ticks],
     }
 

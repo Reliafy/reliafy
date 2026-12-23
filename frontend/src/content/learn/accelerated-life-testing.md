@@ -4,6 +4,7 @@ description: "ALT tests units at elevated stress to fail them faster, then extra
 cta_text: "Reliafy fits accelerated-life models — pick a distribution and a life-stress relationship, and extrapolate to your use-level stress with the acceleration factor and a use-level reliability calculator."
 cta_label: "Fit an accelerated life model"
 cta_href: "/reliability-analysis-software"
+cta_start: "/models/alt/new"
 ---
 
 **Accelerated life testing runs units at higher-than-normal stress so they fail

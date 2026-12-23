@@ -42,7 +42,9 @@ Then enter:
   takes off half its age. There's no default: ask whoever does the overhaul.
 - **Most overhauls to search** (19 if left blank).
 - **Replaced now at** (optional): the interval you work to today, priced beside
-  the best one.
+  the best one and marked on the chart.
+- **Use a year** (optional): what the unit runs a year, in the model's unit. The
+  costs are then given a year as well.
 
 **Downtime (optional)** takes the hours a repair, an overhaul and a replacement
 keep the unit down, and the cost of an hour down. Each event's cost then
@@ -57,16 +59,18 @@ The result is four figures for the cheapest plan searched: **Overhaul every**
 (the interval X), **Replace after** (the number of overhauls N, with the
 replacement interval), the **Cost rate** per unit of time (a long-run average, not discounted) and the **Repairs per
 replacement cycle**. For a gearbox modelled as a power law with alpha 500 and
-beta 2.2 flight hours, a repair at 2,000, an overhaul at 15,000 that takes off
-60% of its age, and a replacement at 60,000: **Overhaul every 805 flight hours**
+beta 2.2 flight hours, a repair at 3,000, an overhaul at 22,500 that takes off
+60% of its age, and a replacement at 90,000: **Overhaul every 805 flight hours**
 and **Replace after 19 overhauls**. **Overhaul every: None** means the cheapest
 plan has no overhauls (replace only). When the failures don't get more frequent
-with age, the result is **Minimum cost rate: Run to failure**, with its cost
+with age, the result is **Lowest-cost plan: Run to failure**, with its cost
 rate.
 
 On a saved model fitted to data, a **Repaired only** answer also gives the
 interval's 90% two-sided range from the fit, and any plan says when its replacement
-is past the longest record in the data. A saved analysis keeps both.
+is past the longest record in the data. A saved analysis keeps both. One saved from
+a model's **Overhaul interval** also keeps the cost of repairs only that the interval was
+compared with there.
 
 The chart shows the cost rate against the overhaul interval for no overhauls
 (replace only) and for a few numbers of overhauls, with the best plan marked.
@@ -83,15 +87,20 @@ each at its own best:
 Its last column says how much more or less each plan costs than the best one,
 as a share of the best plan's cost. The cheapest plan of another kind can beat
 the best overhaul-and-replace plan, and when it does, a note under the figures
-says so. In the gearbox example, overhauling every 737 flight
+says so. In the gearbox example, overhauling every 736 flight
 hours and never replacing costs 5.0% less, because each overhaul takes off so much age that the unit
 never gets old enough for a replacement to pay. A best plan at the most
 overhauls searched points the same way: search more and compare.
 
-**Repaired only** gives **Replace every** instead. For a pump modelled as a
-power law with alpha 1,000 and beta 2 hours, a repair at 100 and a replacement at
-1,000: **Replace every 3,160 hours**, at a cost rate of 0.6325 an hour with about
-10 repairs on the way. Replaced at 5,000 hours it costs 11% more.
+**Repaired only** gives **Replace every** instead. For a compressor modelled as a
+power law with alpha 1,500 and beta 2.4 hours, a repair at 900 and a replacement at
+25,000: **Replace every 5,210 hours**, at a cost rate of 8.228 an hour with about
+20 repairs on the way. Replaced at 8,000 hours it costs 14% more. The table also
+prices half and twice the best interval, 32% and 39% more here.
+
+Under **Replace every**, and shaded on the chart, are the intervals **within 1% of
+the lowest cost**: 4,620 to 5,860 hours here. Anywhere between them costs nearly
+the same, so a replacement can move to suit a budget or a shutdown.
 
 **The best X for each number of overhauls** lists every N with its own best
 interval and cost rate, and **How it's worked out** gives the method and its
@@ -105,7 +114,9 @@ from the inputs, so it can be evidence for an RCM decision.
 On a repairable model's own page the same tool is under **Plan ahead →
 Overhaul and replace**, and **Overhaul interval** beside it answers from the two
 costs alone, with the range the fit allows and, for one unit, how far it is from
-the end of its record to the interval. On the Explorer's **Models** tab, a model's ⋯ menu
+the end of its record to the interval, marked on the curve too. **Use this model**,
+top right of the page, opens either. An answer saved from **Overhaul interval** keeps
+those labels: **Overhaul or replace every**. On the Explorer's **Models** tab, a model's ⋯ menu
 has **Add a strategy…**: the strategy tools for that kind of model open beside
 the tree, the position's class costs filled in where they're set. Once you save
 one there, the model has a **Strategy** row under it.

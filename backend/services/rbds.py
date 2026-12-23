@@ -25,8 +25,25 @@ class RbdNotFound(KeyError):
 
 
 def _drawn(graph: dict | None) -> str:
-    """A diagram without what was typed on its Design and Targets tabs, to compare two."""
-    return json.dumps({k: v for k, v in (graph or {}).items() if k != "tab_settings"}, sort_keys=True, default=str)
+    """What makes a diagram the one it is, to compare two: its blocks with their place and settings, its
+    connections and its own settings, as the builder's own check does (``rbdSaveSnapshot``). Not what was
+    typed on its Design and Targets tabs, nor what the canvas adds on a save (a block's size on screen,
+    which one is selected), which made the first of those saves look like an edit."""
+    graph = graph or {}
+
+    def place(v):
+        return round(v * 2) / 2 if isinstance(v, (int, float)) and math.isfinite(v) else v
+
+    def rows(key, read):
+        return [read(x) for x in graph.get(key) or [] if isinstance(x, dict)]
+
+    nodes = rows("nodes", lambda n: [n.get("id"), n.get("type"), place((n.get("position") or {}).get("x")),
+                                     place((n.get("position") or {}).get("y")), n.get("parentNode") or n.get("parentId"),
+                                     n.get("data") or None])
+    edges = rows("edges", lambda e: [e.get("source"), e.get("target"), e.get("sourceHandle"), e.get("targetHandle"),
+                                     e.get("data") or None])
+    settings = {k: v for k, v in graph.items() if k not in ("nodes", "edges", "tab_settings") and v}
+    return json.dumps([nodes, edges, settings], sort_keys=True, default=str)
 
 
 def last_edited(doc) -> tuple:
@@ -142,7 +159,7 @@ def get_rbd(db, rbd_id: str, owner_id: str | list[str]) -> Rbd | None:
     model come back on the model's current fit (:mod:`backend.services.rbd_live_models`)."""
     from backend.services import rbd_live_models
 
-    doc = db.rbds.find_one({"_id": rbd_id, "owner_id": {"$in": access.owner_in(owner_id)}})
+    doc = db.rbds.find_one({"_id": {"$eq": str(rbd_id)}, "owner_id": {"$in": access.owner_in(owner_id)}})
     return from_doc(Rbd, rbd_live_models.refresh_doc(db, doc, access.owner_in(owner_id)))
 
 
@@ -1042,8 +1059,8 @@ def remember_calc(db, doc: dict, evaluate_at, band, by: str | None = None, only_
     """Keep the time (and band) shared pages and reports show the saved diagram at, when it changed;
     True when it was written. A time is needed: one with no time (the page's own Calculate on
     opening, or a plain Calculate with "Running time" left automatic) keeps what was kept.
-    ``only_if_none``: only when no time is kept yet (a Calculate: a later one never moves the time a
-    shared report already shows; a save or "Use for shared pages and reports" does, and says who)."""
+    ``only_if_none``: only when no time is kept yet (a Calculate: a later one never moves it; a save or
+    "Show … on shared pages" does, and says who)."""
     t = (float(evaluate_at) if isinstance(evaluate_at, (int, float)) and not isinstance(evaluate_at, bool)
          and math.isfinite(evaluate_at) and evaluate_at > 0 else None)
     if t is None:

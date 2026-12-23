@@ -85,6 +85,20 @@ export function riskAt(curve, stock) {
   return p;
 }
 
+// The risk curve as a chart shows it: [{stock, risk}] from the last stock that's all but sure to run out (0 for
+// a small part) to the first with under a 0.1% chance, one level past the stock to hold where there is one,
+// and always the stock in hand.
+export function riskBars(curve, { hold = null, stock = null } = {}) {
+  const at = (curve || []).filter(([s]) => Number.isInteger(s)).map(([s, risk]) => ({ stock: s, risk }));
+  if (!at.length) return [];
+  const sure = at.filter((b) => b.risk > 0.995).length;
+  const first = at.length <= 14 ? 0 : Math.max(0, sure - 1);
+  const small = at.findIndex((b) => b.risk < 0.001);
+  const held = at.findIndex((b) => b.stock >= (hold ?? 0));
+  const last = Math.max(small < 0 ? at.length - 1 : small, Math.min(at.length - 1, held + 1));
+  return at.filter((b, i) => (i >= first && i <= last) || b.stock === stock);
+}
+
 // "60 days", "30 days (assumed)", "1 day".
 export function daysText(days, basis) {
   if (days == null) return "—";

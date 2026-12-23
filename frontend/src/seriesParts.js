@@ -16,7 +16,7 @@ export function partNeed(part) {
   return part.blocks.length === 1 ? "1 of 1" : "One path through";
 }
 
-// [{ key, name, need, r }] at the grid's point for ``t`` (its first point where the time doesn't
+// [{ key, name, need, r, unit }] (`unit`: one unit's own, where the part is several alike) at the grid's point for ``t`` (its first point where the time doesn't
 // matter), or null: no parts, or a time the result wasn't worked out at.
 export function seriesPartRows(result, t, { anyTime = false } = {}) {
   const parts = result?.parts;
@@ -24,5 +24,5 @@ export function seriesPartRows(result, t, { anyTime = false } = {}) {
   const i = anyTime ? 0 : (result.time || []).findIndex((x) => Math.abs(x - Number(t)) <= 1e-9 * Math.max(1, Math.abs(x)));
   if (i < 0 || t == null && !anyTime) return null;
   const labels = Object.fromEntries((result.nodes || []).map((n) => [n.id, n.label]));
-  return parts.map((p) => ({ key: p.blocks.join("|"), name: partName(p, labels), need: partNeed(p), r: p.sf[i] }));
+  return parts.map((p) => ({ key: p.blocks.join("|"), name: partName(p, labels), need: partNeed(p), r: p.sf[i], unit: p.unit_sf?.[i] ?? null }));
 }

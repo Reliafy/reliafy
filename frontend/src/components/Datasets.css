@@ -109,16 +109,20 @@
 .cg-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
 .cg-run { width: 100%; justify-content: center; margin-top: var(--space-1); }
 .cg-before { margin-top: 0; }
-.cg-result > .result-summary:first-child { margin-top: 0; }
+.cg-asked { margin: 0 0 var(--space-4); }
+/* Two or three groups side by side: the figures' names keep to one side, so the groups' columns are as wide as each other. */
+.cg-across .table { min-width: 0; }
+.cg-across td, .cg-across thead th:not(:first-child) { width: 26%; }
+.cg-across .th-unit { white-space: normal; }
+/* Two groups: what was seen and each one's fit, beside each other where there's room. */
+.cg-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 384px), 1fr)); column-gap: var(--space-6); align-items: start; }
 /* "vs [group ▾] (95% CI)": the reference group is chosen in the column head. */
 .cg-ref .sel-trigger { padding: var(--space-0-5) var(--space-2); font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 600; }
 
 @media (max-width: 900px) {
-  /* Settings, then the answer, on a narrow screen. */
+  /* The settings over the curves and tables, on a narrow screen: the key figures are above both. */
   .cg-panel { flex-direction: column; align-items: stretch; }
   .cg-aside { flex-basis: auto; order: -1; }
-  /* …and once there is an answer, the answer first. */
-  .cg-panel.has-result .cg-aside { order: 0; }
 }
 @media (max-width: 720px) {
   .cg-run { min-height: var(--control-touch); }

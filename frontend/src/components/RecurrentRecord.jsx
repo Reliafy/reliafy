@@ -14,7 +14,7 @@ import "./RecurrentAside.css";
 
 const MAX_OWN = 30; // past this many systems, their ends belong in a column of the data
 
-// ``end``: { value, set, issue, dataset (the dataset's own end), countsFrom (the day the times count from) };
+// ``end``: { value, set, issue, dataset (the dataset's own end), countsFrom (the day the times count from), countsSaid (the page has said that day) };
 // ``own``: { on, set, values ({ system: text }), setValues, systems (the ids, null while they load), count };
 // ``free``: { value, set } or null where a number of them can't be added.
 export default function RecurrentRecord({ unit, end, own, free }) {
@@ -61,7 +61,7 @@ export default function RecurrentRecord({ unit, end, own, free }) {
         </div>
       </Field>
       {!own.on && end.countsFrom != null && (
-        <Field label="Or the date it ended" optional help={`Counted from ${formatDate(dayOfTime(0, end.countsFrom))}, as the times are.`}>
+        <Field label="Or the date it ended" optional help={end.countsSaid ? null : `Counted from ${formatDate(dayOfTime(0, end.countsFrom))}, as the times are.`}>
           <DateInput value={dayOfTime(end.value, end.countsFrom)} onChange={(e) => end.set(timeOfDay(e.target.value, end.countsFrom))} />
         </Field>
       )}

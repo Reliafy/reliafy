@@ -45,6 +45,7 @@ import LibraryRecordPicker from "./LibraryRecordPicker.jsx";
 import { useRecordCovariates } from "./LibraryParts.jsx";
 import { FitOutcome, PriorFields } from "./PriorFit.jsx";
 import { fitAsks } from "../fitMethods.js";
+import { priorNames } from "../bayesUpdate.js";
 import { METHOD_CHOICES, METHOD_LINE, initialFit, refusalWords, showsTrust } from "../fitDialog.js";
 import {
   DATASET_PRIOR_CHOICES, priorAsksDistribution, priorBlocked, priorProblem, priorRequest,
@@ -186,7 +187,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   const [pickingRecord, setPickingRecord] = useState(false);
   const pickArea = useRef(null);
   const [priorResult, setPriorResult] = useState(null);
-  const [chart, setChart] = useState("sf");
+  const [chart, setChart] = useState(null);
   const libCov = useRecordCovariates(method === "bayes" ? prior.recordId : null);
   const libSig = JSON.stringify([libCov.toSave, libCov.missing.map((i) => i.label)]);
   useEffect(() => {
@@ -539,8 +540,13 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   useEffect(() => {
     if (priorBlock && method === "bayes") setMethod("mle");
   }, [priorBlock, method]);
-  // The other method is a new question: a refusal of the last one doesn't stay under it.
-  const pickMethod = (m) => { setMethod(m); setError(null); };
+  // The other method is a new question: a refusal of the last one doesn't stay under it. A prior starts on the
+  // distribution chosen for the plain fit, when one can be typed for it.
+  const pickMethod = (m) => {
+    if (m === "bayes" && method !== "bayes" && priorNames(distribution).length) setP("distribution", distribution);
+    setMethod(m);
+    setError(null);
+  };
   const priorSource = async () => (datasetId ? { datasetId } : { content: await file.text() });
   const askPrior = async (extra = {}) =>
     fitDatasetWithPrior(priorRequest(prior, mapping, unit, await priorSource(), extra));
@@ -790,7 +796,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
           </>
         ) : (
           <span className="text-muted m-0">
-            {dataFull ? "Choose Saved data to continue" : source === "paste" ? "Paste your values to continue" : "Upload a CSV or Excel file to continue"}
+            {dataFull ? "Choose Saved data to continue" : source === "paste" ? (pasted.trim() ? "Use these values, above, to continue" : "Paste your values to continue") : "Upload a CSV or Excel file to continue"}
           </span>
         )}
       </>
@@ -1144,7 +1150,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
               ? "Covariates change over time — choose a covariate model. Each item's covariates follow its rows."
               : hasCovariates
               ? "Covariates detected — choose a regression model (proportional-hazards or accelerated-failure-time)."
-              : "Choose a parametric distribution or a non-parametric estimator."}
+              : "Choose the model to fit. Weibull is the most common; Best fit tries them all."}
           </p>
           {byMode ? (
             <CompetingRisksStep

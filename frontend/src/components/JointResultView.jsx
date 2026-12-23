@@ -104,7 +104,7 @@ export function PathChart({ results, name, fill = false }) {
 }
 
 // Risk now: the ranking down the left, the chosen unit in words with its charts on the right.
-function RiskNow({ modelId, results, name, unitId, onUnitId, onEnter }) {
+function RiskNow({ modelId, results, name, unitId, onUnitId, onEnter, onRanked = null }) {
   const [view, setView] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -145,6 +145,11 @@ function RiskNow({ modelId, results, name, unitId, onUnitId, onEnter }) {
   const col = own ? 0 : picked != null && picked < labels.length ? picked : rankColumn(results.risk, labels);
   const rows = own ? own.risk : results.risk;
   const cols = own ? own.horizons.labels : labels;
+  // The page's line under the name follows the table while it's up.
+  useEffect(() => {
+    onRanked?.({ rows, labels: cols, col });
+    return () => onRanked?.(null);
+  }, [own, col]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (v) => { setPicked(Number(v)); setTyped(""); setWithin(null); };
   return (
     <div className={"detail-panel mf-joint-risk" + (shown ? "" : " mf-joint-risk-table")}>
@@ -312,7 +317,7 @@ function JointData({ results }) {
 // `onPositions` (the model's own page, where positions on the asset tree use the
 // model): a line above the tabs links to the Explorer, where those positions are
 // scored too. Risk now for the model's own running units stays either way.
-export default function JointResultView({ results, modelId, name, tab: wanted = undefined, onTab = null, onPositions = false }) {
+export default function JointResultView({ results, modelId, name, tab: wanted = undefined, onTab = null, onPositions = false, onRanked = null }) {
   const r = results || {};
   const tabs = modelTabs({ ...r, kind: "joint" });
   const [own, setOwn] = useState(() => resolveTab(tabs, wanted));
@@ -327,7 +332,7 @@ export default function JointResultView({ results, modelId, name, tab: wanted = 
   let body = null;
   if (tab === "risk") {
     body = (
-      <RiskNow modelId={modelId} results={r} name={name} unitId={unitId} onUnitId={setUnitId}
+      <RiskNow onRanked={onRanked} modelId={modelId} results={r} name={name} unitId={unitId} onUnitId={setUnitId}
                onEnter={(view) => {
                  setEntered({ ...entered, age: String(view.age), readings: readingsText(view.markers),
                    covariates: Object.fromEntries(covNames.map((c) => [c, String(view.covariates?.[c] ?? "")])) });
