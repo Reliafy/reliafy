@@ -305,3 +305,20 @@ test("dates read as text are called dates", () => {
   assert.equal(columnTypeLabel({ dtype: "str", sample: "P-102" }), "text");
   assert.equal(columnTypeLabel({ dtype: "int64", sample: 20240314 }), "integer");
 });
+
+test("still in service, in use and returned are flags; months in service is a time", () => {
+  const cols = [
+    { name: "months_in_service", dtype: "float64", values: null },
+    { name: "still_in_service", dtype: "int64", values: { 0: 101, 1: 699 } },
+  ];
+  assert.deepEqual(guessLifeColumns(cols), { x: "months_in_service", c: "still_in_service", n: "", unit: "Months" });
+  assert.equal(censorInverted("still_in_service"), false);
+  assert.equal(censorInverted("returned"), true);
+  assert.equal(guessLifeColumns([cols[0], { name: "Returned", dtype: "int64", values: { 0: 699, 1: 101 } }]).c, "Returned");
+  // Two whole values of a time aren't a flag.
+  assert.equal(guessLifeColumns([{ name: "years_in_service", dtype: "int64", values: { 1: 5, 2: 9 } }]).c, "");
+  assert.equal(guessLifeColumns([{ name: "In service (years)", dtype: "int64", values: { 1: 5, 2: 9 } }]).c, "");
+  const g = guessCompareColumns(cols, { distinct: { months_in_service: 590, still_in_service: 2 } });
+  assert.equal(g.censor, "still_in_service");
+  assert.equal(g.invert, false);
+});

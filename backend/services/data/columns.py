@@ -203,12 +203,20 @@ _FAILED_NAME_RE = re.compile(
 # "Running (1=yes)", "yes=1"): the same reading as the fit's Data step
 # (``flagHeaderMeaning`` in frontend/src/datasetGuess.js), so the Data list
 # counts failures the way the fit reads them.
-_SUBJECT_FAILED = re.compile(r"\b(fail|failed|fails|failure|failures|event|events|dead|death|died|broken|broke|tripped)\b")
+_SUBJECT_FAILED = re.compile(r"\b(fail|failed|fails|failure|failures|event|events|dead|death|died|broken|broke|tripped"
+                             r"|returned|claim|claimed)\b")
 _SUBJECT_RUNNING = re.compile(r"\b(c|cens|censor|censored|censoring|suspend|suspended|suspension|running|survived"
-                              r"|survives|alive|working|ok|in service)\b")
+                              r"|survives|alive|working|ok|in service|in use|still)\b")
 _WORD_FAILED = re.compile(r"^(failed|fail|failure|f|broken|dead|event|down)$")
 _WORD_RUNNING = re.compile(r"^(running|run|r|censored|cens|suspended|s|survived|alive|ok|working|in service"
                            r"|still running)$")
+
+
+# A flag asked as a question of the unit now, or of a warranty record: "still_in_service", "In use?", "returned".
+# "Months in service" and "In service (days)" are times, so those words don't count beside a time's.
+_NOW_STATUS = (r"\bstill\b|^(?:is )?in (?:service|use)\b(?!.*\b(?:hours?|days?|weeks?|months?|years?|cycles?|km|miles?"
+               r"|since|from)\b)|\breturned\b(?! to\b)|\bclaim(?:ed)?\b")
+NOW_STATUS_RE = re.compile(_NOW_STATUS, re.IGNORECASE)  # the frontend's NOW_FLAG (datasetGuess.js)
 
 
 def flag_header_meaning(name) -> str | None:
@@ -453,7 +461,7 @@ def _id_column(df: pd.DataFrame, unit: str | None) -> str | None:
 # for yes / no, by the column's name.
 _STATUS_NAME_RE = re.compile(
     r"\b(status|state|fail|failed|failure|failures|censor|censored|censoring|cens|event|events|suspend|suspended"
-    r"|suspension|suspensions|running|outcome|results?|survived|alive|dead)\b", re.IGNORECASE)
+    r"|suspension|suspensions|running|outcome|results?|survived|alive|dead)\b|" + _NOW_STATUS, re.IGNORECASE)
 _NOT_STATUS_RE = re.compile(
     r"\b(mode|modes|cause|causes|type|code|description|desc|reason|date|time|hours?|comment|comments|notes?)\b",
     re.IGNORECASE)
@@ -466,8 +474,8 @@ _RUNNING_VALUE_RE = re.compile(
     r"|preventive|pass|passed)", re.IGNORECASE)
 _YES_RE = re.compile(r"(y|yes|true|t)", re.IGNORECASE)
 _NO_RE = re.compile(r"(n|no|false)", re.IGNORECASE)
-_RUNNING_NAME_RE = re.compile(r"\b(censor|censored|censoring|cens|suspend|suspended|suspension|running|survived|alive)\b",
-                              re.IGNORECASE)
+_RUNNING_NAME_RE = re.compile(r"\b(censor|censored|censoring|cens|suspend|suspended|suspension|running|survived|alive"
+                              r"|still|in service|in use)\b", re.IGNORECASE)
 # A failure-mode column: a blank mode is a unit that hasn't failed.
 _MODE_NAME_RE = re.compile(r"\b(mode|modes|cause|causes)\b", re.IGNORECASE)
 _COUNT_NAME_RE = re.compile(r"(n|count|counts|qty|quantity|units|number of units)", re.IGNORECASE)
@@ -528,7 +536,7 @@ def status_column(df: pd.DataFrame, skip: set | None = None) -> str | None:
     failures by default."""
     skip = skip or set()
     flag = _censor_column(df)
-    if flag and flag not in skip and _CENSOR_NAME_RE.search(flag):
+    if flag and flag not in skip and (_CENSOR_NAME_RE.search(flag) or NOW_STATUS_RE.search(_name_words(flag))):
         return flag
     for col in df.columns:
         if str(col) in skip or pd.api.types.is_numeric_dtype(df[col]):

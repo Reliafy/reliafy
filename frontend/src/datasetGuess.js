@@ -10,6 +10,11 @@ const CENSOR_RE = /^(c|cens|censor|censored|censoring|status|fail|failed|failure
 const FAILED_RE = /^(is_?)?(fail|failed|failure|failures|event|dead|death|broken)(_?flag)?$/i;
 const UNIT_RE = /^(hours?|hrs?|h|minutes?|mins?|days?|weeks?|months?|years?|cycles?|km|miles?|starts?)$/i;
 
+// A flag asked of the unit now, or of a warranty record: "still_in_service", "In use?", "returned". "Months
+// in service" and "In service (days)" are times. The server's NOW_STATUS_RE (backend/services/data/columns.py).
+const NOW_FLAG = /\bstill\b|^(?:is )?in (?:service|use)\b(?!.*\b(?:hours?|days?|weeks?|months?|years?|cycles?|km|miles?|since|from)\b)|\breturned\b(?! to\b)|\bclaim(?:ed)?\b/i;
+const either = (...res) => new RegExp(res.map((r) => r.source).join("|"), "i");
+
 export const isNumeric = (dtype) => /int|float/.test(String(dtype));
 
 // Is a censor column with this name 1 = failed (so it needs inverting)?
@@ -31,8 +36,8 @@ export function censorInverted(name) {
 //     (with or without "?", "(y/n)", "is_", "_flag") is 1 = failed; censored /
 //     suspended / running / survived / alive, and SurPyval's "c", are 1 = still
 //     running.
-const SUBJECT_FAILED = /\b(fail|failed|fails|failure|failures|event|events|dead|death|died|broken|broke|tripped)\b/;
-const SUBJECT_RUNNING = /\b(c|cens|censor|censored|censoring|suspend|suspended|suspension|running|survived|survives|alive|working|ok|in service)\b/;
+const SUBJECT_FAILED = /\b(fail|failed|fails|failure|failures|event|events|dead|death|died|broken|broke|tripped|returned|claim|claimed)\b/;
+const SUBJECT_RUNNING = /\b(c|cens|censor|censored|censoring|suspend|suspended|suspension|running|survived|survives|alive|working|ok|in service|in use|still)\b/;
 const WORD_FAILED = /^(failed|fail|failure|f|broken|dead|event|down)$/;
 const WORD_RUNNING = /^(running|run|r|censored|cens|suspended|s|survived|alive|ok|working|in service)$/;
 const WORD_YES = /^(yes|y|true|t)$/;
@@ -93,7 +98,9 @@ export function guessSplit(columns, { distinct = {}, exclude = [], splitBy = nul
 // and the failure mode, which say what happened to a unit, not which group it is in).
 export function guessCompareColumns(columns, { distinct = {}, splitBy = null, x = "", exclude = [] } = {}) {
   const names = columns.map((c) => c.name);
-  const censor = columns.find((c) => CENSOR_RE.test(c.name) && isNumeric(c.dtype))?.name || "";
+  // "still_in_service", as 0/1: a flag, not the time it sounds like ("months_in_service").
+  const flag = (c) => /\bstill\b/i.test(words(c.name)) || (distinct[c.name] === 2 && NOW_FLAG.test(words(c.name)));
+  const censor = columns.find((c) => isNumeric(c.dtype) && (CENSOR_RE.test(c.name) || flag(c)))?.name || "";
   const candidates = columns.filter((c) => isNumeric(c.dtype) && c.name !== censor && c.name !== splitBy
     && !exclude.includes(c.name));
   const named = (c) => (UNIT_RE.test(c.name) || TIME_WORDS.test(words(c.name)) || !!guessUnit(c.name))
@@ -122,14 +129,14 @@ const TIME_WORDS = /\b(hours?|hrs?|hr|time|times|age|cycles?|km|kms|kilomet(?:re
 export const unitlessTimeName = (name) => TIME_WORDS.test(words(name)) && !guessUnit(name);
 
 // A failed / still-running flag: status, failed, censor, event, suspended…
-const STATUS_WORDS = /\b(status|state|fail|failed|failure|failures|censor|censored|censoring|cens|event|events|suspend|suspended|suspension|suspensions|running|outcome|results?|survived|alive|dead)\b/i;
+const STATUS_WORDS = either(NOW_FLAG, /\b(status|state|fail|failed|failure|failures|censor|censored|censoring|cens|event|events|suspend|suspended|suspension|suspensions|running|outcome|results?|survived|alive|dead)\b/i);
 // …but not a failure *mode*, cause or date.
 const NOT_STATUS = /\b(mode|modes|cause|causes|type|code|description|desc|reason|date|time|hours?|comment|comments|notes?|detection|detected|classification|severity|criticality|quality)\b/i;
 // A header that plainly names a failed / still-running flag. Any other name
 // ("Equipment state", "Operating condition") is a status column only when its
 // values say both failed and still running: a column that reads every row one
 // way ("Operating" on every failure) is a state, not a flag.
-const PLAIN_STATUS = /\b(status|fail|failed|failure|failures|censor|censored|censoring|cens|event|events|suspend|suspended|suspension|suspensions|running|outcome|survived|alive|dead)\b/i;
+const PLAIN_STATUS = either(NOW_FLAG, /\b(status|fail|failed|failure|failures|censor|censored|censoring|cens|event|events|suspend|suspended|suspension|suspensions|running|outcome|survived|alive|dead)\b/i);
 // An identifier: never the time, however numeric.
 const ID_WORDS = /\b(id|ids|no|number|serial|sn|s n|tag|asset|unit|item|equipment|code|row|index)\b/i;
 // A row counter ("trial", "run", "seq", "obs"): the order the rows were taken in, never the time or the
@@ -150,7 +157,7 @@ const FAILED_VALUES = /^(f|fail|failed|failure|failures|fault|faulty|broken|brok
 const RUNNING_VALUES = /^(s|r|run|running|still running|suspended|suspension|susp|censored|survived|survivor|alive|ok|okay|working|operating|operational|in service|in-service|active|serviceable|good|healthy|removed|retired|planned|preventive|pass|passed)$/i;
 const YES = /^(y|yes|true|t)$/i;
 const NO = /^(n|no|false)$/i;
-const RUNNING_NAME = /\b(censor|censored|censoring|cens|suspend|suspended|suspension|running|survived|alive)\b/i;
+const RUNNING_NAME = /\b(censor|censored|censoring|cens|suspend|suspended|suspension|running|survived|alive|still|in service|in use)\b/i;
 export function guessStatusMeaning(value, columnName = "") {
   const v = String(value ?? "").trim();
   const num = v === "" ? NaN : Number(v);

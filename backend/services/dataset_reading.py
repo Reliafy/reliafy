@@ -220,7 +220,8 @@ _TIME_WORDS = re.compile(
     re.IGNORECASE)
 _STATUS_WORDS = re.compile(
     r"\b(status|state|fail|failed|failure|failures|censor|censored|censoring|cens|event|events|suspend|suspended"
-    r"|suspension|suspensions|running|outcome|results?|survived|alive|dead)\b", re.IGNORECASE)
+    r"|suspension|suspensions|running|outcome|results?|survived|alive|dead)\b|" + datasets_service.NOW_STATUS_RE.pattern,
+    re.IGNORECASE)
 _NOT_STATUS = re.compile(
     r"\b(mode|modes|cause|causes|type|code|description|desc|reason|date|time|hours?|comment|comments|notes?"
     r"|detection|detected|classification|severity|criticality|quality)\b",
@@ -231,7 +232,7 @@ _NOT_STATUS = re.compile(
 # way ("Operating" on every failure) is a state, not a flag.
 _PLAIN_STATUS = re.compile(
     r"\b(status|fail|failed|failure|failures|censor|censored|censoring|cens|event|events|suspend|suspended"
-    r"|suspension|suspensions|running|outcome|survived|alive|dead)\b", re.IGNORECASE)
+    r"|suspension|suspensions|running|outcome|survived|alive|dead)\b|" + datasets_service.NOW_STATUS_RE.pattern, re.IGNORECASE)
 _ID_WORDS = re.compile(r"\b(id|ids|no|number|serial|sn|s n|tag|asset|unit|item|equipment|code|row|index)\b",
                        re.IGNORECASE)
 # A row counter ("trial", "run", "seq"): never the time or the measure (frontend INDEX_WORDS).

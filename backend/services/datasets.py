@@ -56,6 +56,7 @@ from backend.services.data.columns import (  # noqa: F401
     _start_stop_columns,
     TAGS,
     _CENSOR_NAME_RE,
+    NOW_STATUS_RE,
     _FAILED_NAME_RE,
     _SUBJECT_FAILED,
     _SUBJECT_RUNNING,
