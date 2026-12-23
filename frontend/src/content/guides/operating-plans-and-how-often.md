@@ -2,7 +2,7 @@
 title: "Say how equipment runs, so tasks by hours land on dates (Explorer › Operations)"
 task: "How do I tell Reliafy when a pump or a vehicle runs, so a task every 2,000 running hours, a pattern like the first Saturday of the month, or a task at the next shutdown falls due on the right date, in my time zone?"
 category: "Maintenance strategy"
-prerequisites: "A position in your asset tree with a task on it. An hours counter helps, but isn't needed."
+prerequisites: "A position in your asset tree with a task on it. Tasks counted in hours also need an hours counter there or above; forecasts and a part's life don't."
 order: 29
 # Reliafy Maintenance is operators-only for now: this guide is linked from the
 # Operations pane itself and stays out of the index until Maintenance opens.

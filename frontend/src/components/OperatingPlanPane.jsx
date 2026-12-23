@@ -411,7 +411,7 @@ export default function OperatingPlanPane({ position, root = null, phone = false
                   <>
                     <StripHead days={savedDays} today={now} onFrom={setStripFrom} />
                     <Strip days={savedDays} />
-                    <p className="text-muted">Real hours in {plan.time_zone || "the site's"} time{data.hours_basis ? `: ${data.hours_basis}` : ""}. Usage tasks go on dates from these hours.{plan.plan.meters?.length ? ` A life in ${plan.plan.meters.map((m) => m.meter).join(" or ")} goes on dates by that rate instead.` : ""}</p>
+                    <p className="text-muted">Real hours in {plan.time_zone || "the site's"} time{data.hours_basis ? `: ${data.hours_basis}` : ""}. Tasks counted in hours go on dates from these, with an hours counter there or above.{plan.plan.meters?.length ? ` A life in ${plan.plan.meters.map((m) => m.meter).join(" or ")} goes on dates by that rate instead.` : ""}</p>
                   </>
                 )}
                 {data.against_actual && (
@@ -453,7 +453,7 @@ export default function OperatingPlanPane({ position, root = null, phone = false
               {!plan && (
                 <>
                   <p className="op-answer op-text"><strong>No operating plan here or above it.</strong></p>
-                  <p className="text-muted op-text">Say how {position.name} runs. Tasks that fall due by operating hours go on dates from it. Nothing is saved until you press Save.</p>
+                  <p className="text-muted op-text">Say how {position.name} runs. Forecasts and lives in hours go on dates from it, and tasks counted in hours that have an hours counter. Nothing is saved until you press Save.</p>
                 </>
               )}
               {plan && data.inherited_from && <p className="text-muted op-text">Starting from {data.inherited_from.name}&apos;s plan: change what differs here.</p>}
