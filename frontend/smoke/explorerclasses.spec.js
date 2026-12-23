@@ -397,11 +397,28 @@ test("a class whose positions carry their own models: its Spares tab and its add
   await expect(own).toContainText("2 of 2 positions", { timeout: 20_000 });
   await expect(own.getByRole("link", { name: "Failures and spares" })).toHaveAttribute("href", `/forecasts/spares?from=position:${top.id}&root=${top.id}`);
   await page.goto(`/asset-register/explorer?arrange=classes&root=${top.id}&sel=cls%3A${cls.id}&tab=spares`);
-  await page.getByRole("link", { name: `Spares forecast of Conveyor ${tag}` }).click();
+  // Its positions have lives, so it leads with their forecast: no refusal, and no form to type a life into again.
+  const lives = page.getByRole("region", { name: `Bearing duty ${tag}: spares` });
+  await expect(lives).toContainText("2 of 2 positions", { timeout: 20_000 });
+  await expect(page.getByRole("link", { name: `Spares forecast for Bearing duty ${tag}` })).toHaveCount(0);
+  await lives.getByRole("link", { name: `Spares forecast of Conveyor ${tag}` }).click();
   await expect(page.locator(".ft-hold")).toContainText("2 positions · ", { timeout: 30_000 });
+  // The hours the answer rests on are beside it, with where to change them.
+  await expect(page.locator(".ft-hold")).toContainText("All the time, 24 h a day (no duty set)");
+  await expect(page.locator(".ft-hold").getByRole("link", { name: "Set a duty in Operations" })).toHaveAttribute("href", new RegExp(`plan=${top.id}`));
   expect(await sideways(page)).toBeLessThanOrEqual(0);
-  // With only an MTBF, the quick Spares forecast opens with the part's name and how many are fitted.
-  await page.goBack();
+});
+
+test("a class with no life model: its Spares tab opens the quick Spares forecast with the part's name and how many are fitted", async ({ page, request }) => {
+  const tag = `n${Date.now()}`;
+  const cls = await postOk(request, `${M}/item-classes`, { name: `Drive bearing ${tag}` });
+  const top = await postOk(request, `${M}/positions`, { name: `Conveyor ${tag}` });
+  for (const k of [1, 2]) {
+    const p = await postOk(request, `${M}/positions`, { name: `Bearing ${k} ${tag}`, parent_id: top.id, position_class: `Bearing duty ${tag}` });
+    const fit = await postOk(request, `${M}/positions/${p.id}/fit`, { new_item: { name: `Unit ${k} ${tag}` }, on: "2026-06-02" });
+    await postOk(request, `${M}/item-classes/assign`, { target_id: fit.fitted.item.id, item_class_id: cls.id });
+  }
+  await page.goto(`/asset-register/explorer?arrange=classes&root=${top.id}&sel=cls%3A${cls.id}&tab=spares`);
   await page.getByRole("link", { name: `Spares forecast for Bearing duty ${tag}` }).click();
   await expect(page.locator("#ft-partName")).toHaveValue(`Bearing duty ${tag}`);
   await expect(page.getByLabel("Units", { exact: true })).toHaveValue("2");

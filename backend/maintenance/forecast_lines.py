@@ -993,6 +993,14 @@ def node_forecast(m, fetch, kind: str, node_id: str, root: str | None = None, mo
     assumed = sum(1 for x in models if x.get("assumes_24h"))
     out["assumes_24h"] = ({"lives": assumed, "of": len(models),
                            "link": _plan_link(position_id, root)} if assumed else None)
+    # How the lives here run, the most common first: said beside the stock to hold, with where to change it.
+    ways: dict[str, dict] = {}
+    for x in models:
+        if x.get("runs"):
+            way = ways.setdefault(x["runs"]["text"], {**x["runs"], "lives": 0})
+            way["lives"] += 1
+    out["running"] = ({"ways": sorted(ways.values(), key=lambda w: -w["lives"]), "of": len(models),
+                       "link": _plan_link(position_id, root)} if ways else None)
     out["from"] = {"kind": kind, "name": name, "path": _path(m, position_id, root),
                    "link": link_to(position_id, root, sel=sel)}
     return out

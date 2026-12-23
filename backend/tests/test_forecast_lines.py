@@ -506,9 +506,13 @@ def test_the_hold_names_its_positions_and_says_what_rests_on_24_h_a_day(setting)
     assert hold["GX-90 life"]["where"] == "2 positions: Gearbox"
     assert hold["PB-220 life"]["expected"] == pytest.approx(4 * 365 * 24 / 30000, rel=2e-3)
     assert (out["assumes_24h"]["lives"], out["assumes_24h"]["of"]) == (6, 6) and f"plan={line}" in out["assumes_24h"]["link"]
+    # How they run is said as a fact beside the answer, with where to change it.
+    assert [(w["text"], w["lives"]) for w in out["running"]["ways"]] == [("All the time, 24 h a day (no duty set)", 6)]
+    assert out["running"]["of"] == 6 and out["running"]["link"] == out["assumes_24h"]["link"]
     m.set_operating_plan(line, {"background": {"kind": "rate", "amount": 8, "per": "day"}})
     out = fl.node_forecast(m, fetch, "position", line, line, 12)
     assert out["assumes_24h"] is None
+    assert [(w["kind"], w["text"], w["lives"]) for w in out["running"]["ways"]] == [("plan", "About 8 hours a day", 6)]
     hold = {x["name"]: x for x in out["lines"]["totals"]["spares"]["parts"]}
     assert hold["PB-220 life"]["expected"] == pytest.approx(4 * 365 * 8 / 30000, rel=2e-3)
     # Three names or fewer are said; more with no class in common, the first three.
@@ -517,3 +521,30 @@ def test_the_hold_names_its_positions_and_says_what_rests_on_24_h_a_day(setting)
     assert fl.positions_words(m, three) == "3 positions: Pulley bearing 1, Pulley bearing 2, Pulley bearing 3"
     assert fl.positions_words(m, [*three, {"id": gears[0], "name": "Gearbox"}]) \
         == "4 positions: Pulley bearing 1, Pulley bearing 2, Pulley bearing 3 and 1 more"
+
+
+def test_how_the_lives_run_is_said_each_way_it_differs(setting):
+    """The hours an answer rests on: a duty as it was typed, an hours counter's own rate, all the time where nothing
+    says; the most common first. A life on the calendar has none."""
+    m, db, fetch = setting
+    _life(db, "belt", "Belt life", 20000, 1.0)
+    _life(db, "cal", "Hose life", 900, 2.0)
+    db.models.update_one({"_id": "cal"}, {"$set": {"spec": {"unit": "days"}, "results.unit": "days"}})
+    hall = m.create_position("Bottling hall")["id"]
+    fans = [m.create_position(f"Fan {i}", parent_id=hall)["id"] for i in range(1, 5)]
+    for pid in fans:
+        m.fit(pid, new_item={"name": f"Belt {pid[:4]}"}, on=TODAY)
+        pm.link_saved(m, db, [ORG], set(), pid, "model", "belt", [])
+    m.set_operating_plan(fans[0], {"background": {"kind": "rate", "amount": 5200, "per": "year"}})
+    out = fl.node_forecast(m, fetch, "position", hall, hall, 12)
+    assert [(w["text"], w["lives"]) for w in out["running"]["ways"]] == [
+        ("All the time, 24 h a day (no duty set)", 3), ("About 5,200 hours a year", 1)]
+    assert out["assumes_24h"]["lives"] == 3
+    # The answer is worked out on what it says: 5,200 hours against 8,760.
+    by = {r["position"]["id"]: r["expected_failures"] for r in out["models"]}
+    assert by[fans[0]] == pytest.approx(5200 / 20000, rel=0.01) and by[fans[1]] == pytest.approx(8760 / 20000, rel=0.01)
+    hose = m.create_position("Hose", parent_id=hall)["id"]
+    m.fit(hose, new_item={"name": "Hose 1"}, on=TODAY)
+    pm.link_saved(m, db, [ORG], set(), hose, "model", "cal", [])
+    alone = fl.node_forecast(m, fetch, "position", hose, hose, 12)
+    assert alone["running"] is None and len(alone["models"]) == 1

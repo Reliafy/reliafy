@@ -460,6 +460,15 @@ export function assumes24hText(a) {
   return `${who} ${a.lives === 1 ? "is" : "are"} counted at 24 h a day: no duty is set, and no hours counter has the two readings a rate needs.`;
 }
 
+// How the lives here run, a fact beside the stock to hold: [text], the most common first (three at most, then how many
+// more ways); each with its lives where they differ. [] where none is counted by its hours or use.
+export function runningWords(running) {
+  const ways = running?.ways || [];
+  if (ways.length <= 1) return ways.map((w) => w.text);
+  const said = ways.slice(0, 3).map((w) => `${w.lives === 1 ? "1 life" : `${formatCount(w.lives)} lives`}: ${w.text[0].toLowerCase()}${w.text.slice(1)}`);
+  return ways.length > 3 ? [...said, `and ${countWord(ways.length - 3, "other way")} of running`] : said;
+}
+
 // The window's last day ("2026-12-24") from its first day and {value, unit} (days, weeks, months), as the
 // server counts it (forecast_lines.window_end): 11 days from 14 Dec ends 24 Dec; a month from 1 Dec ends
 // 31 Dec. Null for operating hours (only the server can put those on dates) or a value that isn't a number.

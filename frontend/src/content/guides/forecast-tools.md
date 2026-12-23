@@ -103,13 +103,25 @@ The lead time keeps the time you typed: 16 weeks stays 16 weeks when a longer
 window counts in quarters. At a constant failure rate (an exponential life) the
 age makes no difference, so it's optional.
 
-**Parts worked out here** keeps a row for each part you name and work out:
-hold, in stock, short by, and the chance of running out with what's in stock,
-the highest first. **+ Another part** clears the form for the next one, a part's
-name opens it again, and **Export CSV** saves the table. It's kept until the
-browser tab is closed, not saved to the workspace.
+### A list of parts at once
 
-This is one part at a time. To see what the spares of several parts do for one
+A list of critical spares goes in whole. **Paste a list of parts**, at the top,
+takes rows copied from Excel: each part's name, its units, its MTBF or failure
+rate, its lead time and the stock on hand. The columns are found by their
+headings (**How the columns were read** changes one), and a row that can't be
+read is named with why. **Calculate** then works them all out. Every part in the
+list runs as **Running** in the form says, at the form's service level. An MTBF
+on its own is a constant failure rate, so no ages are asked for.
+
+**Parts worked out here** has a row for each part, pasted or worked out in the
+form under it: the chance of running out with what's in stock, the highest
+first, then how many to hold, how many are in stock and how many short. Above
+it, **Short: 2 of 4 parts** counts the parts with fewer in stock than the hold.
+**+ Another part** clears the form for the next one, a part's name opens it
+again, and **Export CSV** saves the table. It's kept until the browser tab is
+closed, not saved to the workspace.
+
+Each part here is on its own. To see what the spares of several parts do for one
 system's availability, draw them as standby groups: see
 [Spares on the shelf](/guides/repairable-availability).
 
@@ -217,7 +229,10 @@ found**, on the Maintenance tab). The same
 
 On **Spares**, **Spares: how many to hold** comes first. Put the part's lead time
 in **Hold for** (it's the forecast's window) and pick a **Service level** (the
-chance of not running out in it). It gives, for each part, the stock that reaches
+chance of not running out in it). **Running** beside them says the hours it rests
+on: the duty as you set it, the rate of the hours readings, or all the time
+where nothing says, with the link to change it. Fewer hours a year can mean one
+fewer to hold. It gives, for each part, the stock that reaches
 it, through each position's own plan. A part goes by its positions' name, with
 the part number of the items fitted, and the life model it's forecast from under
 it. With one part, a chart draws the chance of running out at each stock.

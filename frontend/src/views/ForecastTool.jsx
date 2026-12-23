@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { getForecastLines, getOperatingPlan, quickForecast } from "../api.js";
 import ToolPage, { RunButton } from "../components/ToolPage.jsx";
@@ -34,7 +34,7 @@ import {
 import { formatCount, formatDecimals, formatNumber, formatRange, roundSig } from "../format.js";
 import { formatDate, formatMonth } from "../dates.js";
 import { periodLabel } from "../positionForecast.js";
-import { assumes24hText, byPeriodCsv, cells, countText, headline, holdRows, holdSpan, hourColumns, hoursText, metaLine, notCountedLines, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay, windowNote, RANGE_NOTE, windowProblem, hoursCount, countedColumns, countedText } from "../forecastLines.js";
+import { assumes24hText, byPeriodCsv, cells, countText, headline, holdRows, holdSpan, hourColumns, hoursText, metaLine, notCountedLines, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, runningWords, windowLastDay, windowNote, RANGE_NOTE, windowProblem, hoursCount, countedColumns, countedText } from "../forecastLines.js";
 import { SERVICE_LEVELS, levelText } from "../sparesPlan.js";
 import { PARTS_KEY, keepPart, partRow } from "../sparesParts.js";
 import { formFromPlan, planFromForm } from "../operatingPlan.js";
@@ -465,6 +465,8 @@ function RecordsHold({ out, level, setLevel, window }) {
   const sp = out.lines?.totals?.spares;
   const rows = holdRows(sp, level);
   const span = holdSpan(out.of);
+  // The hours the answer rests on, whether a duty gives them or nothing does: beside it, with where to change them.
+  const runs = runningWords(out.running);
   return (
     <Section title="Spares: how many to hold" className="ft-hold">
       <div className="ft-hold-level ft-fields">
@@ -473,6 +475,11 @@ function RecordsHold({ out, level, setLevel, window }) {
           <Select value={String(level)} ariaLabel="Service level" onChange={(v) => setLevel(Number(v))}
                   options={SERVICE_LEVELS.map((l) => ({ value: String(l), label: levelText(l) }))} />
         </Field>
+        {runs.length > 0 && (
+          <Field label="Running" help={<Link to={out.running.link}>{out.assumes_24h ? "Set a duty in Operations" : "Operations"}</Link>}>
+            <span className="ft-fixed ft-runs">{runs.map((t) => <span key={t}>{t}</span>)}</span>
+          </Field>
+        )}
       </div>
       {!rows.length ? <EmptyState inline>No part here has a count of failures worked out, so there&apos;s nothing to hold for yet.</EmptyState> : (
         <>
@@ -818,6 +825,7 @@ function SentenceTool({ view }) {
   };
 
   // A row's inputs back in the form, or the form cleared for the next part (how it runs and the service level stay).
+  const formRef = useRef(null);
   const restart = (nextForm, nextModel) => {
     setForm(nextForm);
     setModel(typedLife(nextModel));
@@ -827,7 +835,9 @@ function SentenceTool({ view }) {
     setAsked(new Set());
     setRun({ busy: false, out: null, error: null, sent: null });
     document.getElementById("ft-partName")?.focus({ preventScroll: true });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    // To the form, under the page's bar: the list above it can be long.
+    const top = formRef.current?.getBoundingClientRect().top;
+    if (top != null) window.scrollBy({ top: top - 76, behavior: "smooth" });
   };
   const nextPart = () => restart({ ...BLANK, part: true, runPer: form.runPer, runHours: form.runHours, horizon: form.horizon, horizonUnit: form.horizonUnit,
     partUnit: form.partUnit, spares: form.spares?.service_level ? { service_level: form.spares.service_level } : {} }, null);
@@ -978,8 +988,13 @@ function SentenceTool({ view }) {
 
   return (
     <ToolFrame view={view}>
-      <form className="ft-form" onSubmit={calculate} noValidate aria-label="What to forecast">
+      {spares && <SparesParts rows={parts} current={held ? run.typed.form.partName.trim() : null} like={form} start={today()}
+                              onAdd={(rows) => setParts((list) => rows.reduce(keepPart, list))}
+                              onNext={nextPart} onOpen={(r) => restart(r.typed.form, r.typed.model)}
+                              onRemove={(r) => setParts((rows) => rows.filter((x) => x !== r))} />}
+      <form ref={formRef} className="ft-form" onSubmit={calculate} noValidate aria-label="What to forecast">
         <Card className="ft-inputs">
+          {spares && <CardHeader title="One part" />}
           <div className="ft-fields">
             {spares && (
               <Field label="Part" id="ft-partName" optional>
@@ -1064,12 +1079,11 @@ function SentenceTool({ view }) {
       {held && (
         <Card ref={answerRef} className={"ft-result" + (run.busy || stale ? " is-busy" : "")} aria-busy={run.busy || undefined} data-testid="fleet-spares">
           <CardHeader title={`${run.typed.form.partName.trim() || "Spares"}: ${out.part.spares.repairable ? "the pool to hold" : "how many to hold"}`}
-                      subtitle={stale ? "Inputs changed: Calculate again to update this answer." : heldFor(run.typed.form.spares, out.units)} />
+                      subtitle={stale ? "Inputs changed: Calculate again to update this answer." : `${heldFor(run.typed.form.spares, out.units)} · added to Parts worked out here`}
+                      actions={<Button size="sm" variant="secondary" onClick={nextPart}>+ Another part</Button>} />
           <SparesOut forecast={out.part} name={run.typed.form.partName.trim() || "Spares forecast"} overall={false} />
         </Card>
       )}
-      {spares && <SparesParts rows={parts} current={held ? run.typed.form.partName.trim() : null} onNext={nextPart} onOpen={(r) => restart(r.typed.form, r.typed.model)}
-                              onRemove={(r) => setParts((rows) => rows.filter((x) => x !== r))} />}
       {out && (
         <Card ref={held ? undefined : answerRef} className={"ft-result" + (run.busy || stale ? " is-busy" : "")} aria-busy={run.busy || undefined}>
           <CardHeader title={held ? `Spares used over ${windowWords(out)}` : view.title}
