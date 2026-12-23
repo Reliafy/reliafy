@@ -760,12 +760,20 @@ const savedLife = (m) => (m?.source === "saved" ? m.modelId || "" : "");
 function SentenceTool({ view }) {
   // What's typed is kept for the tab: Back, a reload or another page doesn't empty the form.
   const typedKey = `forecast-quick:${view.value}`;
-  const [kept] = useState(() => lastTyped(typedKey));
+  // Opened for a part (?part= and ?units=, from an item class's Spares tab): its name and how many, unless
+  // it's the part the form was already on.
+  const [params] = useSearchParams();
+  const [kept] = useState(() => {
+    const last = lastTyped(typedKey);
+    const partName = params.get("part");
+    if (!partName || last.form?.partName === partName) return last;
+    return { form: { part: true, partName, units: params.get("units") || "1" }, typing: true };
+  });
   const [form, setForm] = useState(() => (kept.form ? { ...BLANK, ...kept.form }
     : view.value === "spares" ? { ...BLANK, part: true } : { ...BLANK, work: { ...BLANK_WORK } }));
   const [model, setModel] = useState(() => typedLife(kept.model));
   // The life picker starts from a kept life.
-  const [picker] = useState({ savedId: savedLife(kept.model) });
+  const [picker] = useState({ savedId: savedLife(kept.model), source: kept.typing ? "params" : null });
   useEffect(() => keepTyped(typedKey, { form, model }), [typedKey, form, model]);
   const [source, setSource] = useState("saved"); // the life picker's source: saved | params
   const [run, setRun] = useState({ busy: false, out: null, error: null, sent: null });
@@ -884,7 +892,7 @@ function SentenceTool({ view }) {
         <>
           <div id="ft-life" className="ft-life">
             <ModelPicker layout="grid" value={model} onChange={setModel} preferSaved unit={unit}
-                         initialSavedId={picker.savedId} onSource={setSource}>
+                         initialSavedId={picker.savedId} initialSource={picker.source || null} onSource={setSource}>
               {source !== "params" ? (model?.unit && (
                 <Field label="Unit">
                   <span className="ft-fixed" title="A saved model brings its own unit">{unitInText(model.unit)} (the model&apos;s)</span>

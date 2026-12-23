@@ -105,7 +105,7 @@ export const SYNONYMS = {
   "/predictions": ["parts count", "handbook", "217f", "failure rate prediction", "mtbf"],
   "/maintainability": ["mttr", "repair time", "availability"],
   "/systems/rbds": ["rbd", "reliability block diagram", "availability", "system reliability", "redundancy", "missions", "phases",
-    "standby", "k of n", "k-out-of-n", "2oo3", "common cause", "beta factor", "safety function", "sil", "pfd", "pfdavg", "pfdavg formula",
+    "standby", "standby spares", "shelf spares", "spares on the shelf", "system availability with spares", "k of n", "k-out-of-n", "2oo3", "common cause", "beta factor", "safety function", "sil", "pfd", "pfdavg", "pfdavg formula",
     "probability of failure on demand", "sif", "sis", "hipps", "iec 61508", "iec 61511", "risk reduction factor", "rrf", "block diagram",
     "production availability", "energy availability", "availability guarantee", "energy guarantee", "guaranteed energy",
     "guaranteed output", "output guarantee", "output", "capacity", "derated",
@@ -221,7 +221,7 @@ export function featureList({ live = [], has = {}, billing = false, team = false
         // A tab only an item class has (Forecast, Spares) says so: on an asset's positions there's no such tab
         // (SPC-J07 looked for Spares there).
         context: t.kinds.includes("pos") ? "Tab in the Explorer, on an asset"
-          : "Tab in the Explorer, on an item class (an asset arranged by Classes)",
+          : "Tab in the Explorer, on an item class (an asset arranged by Classes) whose positions have a position class",
         words: [...(SYNONYMS[`tab:${t.id}`] || [])], about: t.title,
       });
     }

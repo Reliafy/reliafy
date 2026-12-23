@@ -236,6 +236,10 @@ export function maintenanceRedirect(params, { tabKey = "tab" } = {}) {
 
 // The quick spares forecast in the left menu (Decisions › Forecasts › Spares forecast), started
 // from a position (and one of its tasks) in the asset opened (`root`): it fills in what's recorded.
+// The quick Spares forecast with a part's name and how many are fitted filled in: its life, lead time and stock
+// are typed there.
+export const partForecastLink = (part, units) => `/forecasts/spares?${new URLSearchParams({ part, units: String(units) })}`;
+
 export function sparesForecastLink({ position = null, task = null, root = null } = {}) {
   const q = new URLSearchParams();
   if (task) q.set("from", `task:${task}`);

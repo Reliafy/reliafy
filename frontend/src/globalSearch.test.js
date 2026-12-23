@@ -179,7 +179,7 @@ import { featureList as featuresFor } from "./globalSearch.js";
 test("a tab only an item class has says so in its context line", () => {
   const tabs = featuresFor({ has: { maintenance: true } }).filter((f) => f.tab);
   const spares = tabs.find((f) => f.tab === "spares");
-  assert.equal(spares.context, "Tab in the Explorer, on an item class (an asset arranged by Classes)");
+  assert.equal(spares.context, "Tab in the Explorer, on an item class (an asset arranged by Classes) whose positions have a position class");
   assert.equal(tabs.find((f) => f.tab === "rcm").context, "Tab in the Explorer, on an asset");
   // Tabs switched off (Parts and stock, Classes) aren't offered at all.
   assert.ok(!tabs.some((f) => f.tab === "parts" || f.tab === "classes"));
