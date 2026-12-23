@@ -11,6 +11,8 @@ import { subjectPath, taskUnits, whileStoredText } from "../maintenanceSubjects.
 import { AGE_NOTE, TASK_HINT, tooLong } from "../maintenanceText.js";
 import { TaskMeasurementField } from "./TaskMeasurement.jsx";
 import HowOften from "./HowOften.jsx";
+import { useTaskChange } from "./TaskChange.jsx";
+import { timingChange } from "../taskImpact.js";
 import { LAST_DONE_NOTE, planWords } from "../workManagement.js";
 import { formFromTask, howOftenProblem, newTaskHow, previewFor, previewStart, taskAnchor, taskBody } from "../howOften.js";
 import { Checkbox, Select, TextArea, TextInput } from "./ui/Controls.jsx";
@@ -215,9 +217,12 @@ function TaskModal({ task, modes = [], onClose, onDone }) {
   const [includePositions, setIncludePositions] = useState(!!task.include_positions);
   const [meas, setMeas] = useState({ body: null, error: null });
   const [busy, setBusy] = useState(false);
+  // A new timing, or retiring it, asks first where it touches a package or an open work order.
+  const change = useTaskChange();
+  const save = (body) => change({ change: timingChange(task.id, body, task), run: () => updateMaintenanceTask(task.id, body) });
   return (
     <FormModal title="Edit task" submitLabel="Save" canSubmit={!!name.trim() && !tooLong(name) && !howOftenProblem(how) && !meas.error} onClose={onClose}
-               onSubmit={async () => onDone(await updateMaintenanceTask(task.id, {
+               onSubmit={async () => onDone(await save({
                  ...(meas.body || {}),
                  name, ...taskBody(how, taskAnchor(task, today())),
                  instructions, checklist: checklist.split("\n").map((x) => x.trim()).filter(Boolean), trade,
@@ -273,7 +278,11 @@ function TaskModal({ task, modes = [], onClose, onDone }) {
         )}
       </>}
       <button className="secondary" disabled={busy} onClick={async () => {
-        setBusy(true); await retireMaintenanceTask(task.id, ""); onDone();
+        setBusy(true);
+        try {
+          await change({ change: { task_id: task.id, retire: true }, run: () => retireMaintenanceTask(task.id, "") });
+        } catch (e) { setBusy(false); if (e.cancelled) return; throw e; }
+        onDone();
       }}>Retire this task</button>
     </FormModal>
   );

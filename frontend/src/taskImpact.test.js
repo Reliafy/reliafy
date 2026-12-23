@@ -1,0 +1,108 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  Cancelled, askWords, decisionTouches, fixBody, fixChoices, settleBodies, startFix, takesOff, taskFacts, timingChange, toAsk, totalFacts, totalsNote, withFixes,
+} from "./taskImpact.js";
+import { saveErrorText } from "./confirm.js";
+import { sendErrorText } from "./components/ui/useSendOnce.js";
+
+const PKG = { id: "p1", name: "500 hour service", every_nth: 1, visits: "every visit", visited: "every 500 hours" };
+const JOB = { id: "w1", number: 12, started: false, needed: false, can_take_off: true, taken_off: false, alone: false, text: "Work order #12 hasn't started." };
+// Oil made 1,000 h in a 500 h package, on an open work order.
+const OIL = {
+  task: { id: "oil", name: "Change the oil" }, what: "changed",
+  before: { how_often: "every 500 hours", unit: "hours", next_due: "2026-12-28", times: 8, package: PKG },
+  after: { how_often: "every 1,000 hours", unit: "hours", next_due: "2026-12-28", times: 8, package: PKG },
+  fit: { kind: "more_often", text: "It's wanted every 1,000 hours…" },
+  fixes: [{ do: "every_nth", every_nth: 2, text: "Do it on every 2nd visit", gives: "every 1,000 hours" },
+    { do: "move", package_id: "p2", every_nth: 1, text: "Move it to 1,000 hour service", gives: "every 1,000 hours" },
+    { do: "own", text: "Take it out of the package", gives: "every 1,000 hours", next_due: "2027-02-11" }],
+  jobs: [JOB], modes: [],
+};
+
+test("only a change to a task's timing is asked about", () => {
+  const task = { interval: 500, unit: "hours", rule: null };
+  assert.equal(timingChange("t", { name: "Change the oil", outcome: "fixed_interval" }), null);
+  assert.deepEqual(timingChange("t", { name: "x", interval: 1000, unit: "hours" }, task), { task_id: "t", interval: 1000, unit: "hours" });
+  // A form that sends every field back, unchanged, asks nothing.
+  assert.equal(timingChange("t", { name: "New name", interval: 500, unit: "hours", also_interval: 0, also_unit: null, rule: null, start: "", season: null, excluding: null }, task), null);
+  const ruled = { interval: 1, unit: "years", rule: { nth: 1, kind: "yearly", every: 1, month: 9, weekday: "Monday" } };
+  assert.equal(timingChange("t", { interval: 1, unit: "years", rule: { kind: "yearly", every: 1, month: 9, weekday: "Monday", nth: 1 } }, ruled), null);
+  assert.ok(timingChange("t", { interval: 500, unit: "hours", trigger: null }, task)); // sent only when it changed
+  assert.ok(timingChange("t", { start: "2027-01-04" }, task));
+});
+
+test("a decision is asked about when it changes or drops a task it has", () => {
+  const oil = { id: "oil", interval: 500, unit: "hours" };
+  const ref = { tasks: [oil], decision: { outcome: "fixed_interval", interval: 500, interval_unit: "hours", task_id: "oil" } };
+  const same = { outcome: "fixed_interval", task: "Change the oil", interval: 500, interval_unit: "hours", evidence: { type: "report", id: "r" } };
+  assert.equal(decisionTouches(ref, same), false);
+  assert.equal(decisionTouches(ref, { ...same, interval: 1000 }), true);
+  assert.equal(decisionTouches(ref, { ...same, rule: { kind: "yearly" } }), true);
+  assert.equal(decisionTouches(ref, { outcome: "rtf", rtf_basis: "uneconomic" }), true);
+  assert.equal(decisionTouches(ref, null), true);
+  assert.equal(decisionTouches(ref, undefined), false); // only the consequence
+  // Another task beside it, by its task: nothing it has changes.
+  assert.equal(decisionTouches(ref, { outcomes: [{ outcome: "fixed_interval", task_id: "oil" }, { outcome: "on_condition", task: "Look", interval: 1, interval_unit: "weeks" }] }), false);
+  // One of two taken off.
+  const two = { tasks: [oil, { id: "look", interval: 1, unit: "weeks" }], decision: { outcomes: [{ outcome: "fixed_interval", task_id: "oil" }, { outcome: "on_condition", task_id: "look" }] } };
+  assert.equal(decisionTouches(two, { outcomes: [{ outcome: "fixed_interval", task_id: "oil" }] }), true);
+  assert.equal(decisionTouches({ tasks: [] }, { outcome: "rtf" }), false);
+});
+
+test("nothing is asked where the package still suits it and its work orders still want it", () => {
+  assert.deepEqual(toAsk(null), []);
+  assert.deepEqual(toAsk({ tasks: [{ ...OIL, fit: null, fixes: [], jobs: [{ ...JOB, needed: true }] }] }), []);
+  assert.equal(toAsk({ tasks: [OIL] }).length, 1);
+  // A started work order keeps the line, and says so.
+  assert.equal(toAsk({ tasks: [{ ...OIL, fit: null, fixes: [], jobs: [{ ...JOB, started: true, can_take_off: false }] }] }).length, 1);
+});
+
+test("the fixes offered: every 2nd visit is picked, moving it or taking it out never is", () => {
+  assert.deepEqual(fixChoices(OIL).map((c) => c.label),
+    ["Do it on every 2nd visit", "Move it to 1,000 hour service", "Take it out of the package", "Leave it as it is in 500 hour service"]);
+  assert.equal(fixChoices(OIL)[2].hint, "every 1,000 hours, next due 11 Feb 2027");
+  assert.equal(startFix(OIL), "0");
+  assert.equal(startFix({ ...OIL, fixes: OIL.fixes.slice(1) }), "");
+  assert.deepEqual(fixBody(OIL, "0"), { do: "every_nth", every_nth: 2 });
+  assert.deepEqual(fixBody(OIL, "1"), { do: "move", every_nth: 1, package_id: "p2" });
+  assert.equal(fixBody(OIL, ""), null);
+  assert.deepEqual(withFixes({ task_id: "oil", interval: 1000 }, [OIL], { oil: "0" }),
+    [{ task_id: "oil", interval: 1000 }, { task_id: "oil", package: { do: "every_nth", every_nth: 2 } }]);
+  assert.equal(withFixes([{ task_id: "a" }, { task_id: "b" }], [OIL], { oil: "" }).length, 2);
+});
+
+test("a line comes off a work order that doesn't want it, unless the person says otherwise", () => {
+  assert.equal(takesOff(JOB), true);
+  assert.equal(takesOff({ ...JOB, needed: true }), false);
+  assert.equal(takesOff({ ...JOB, needed: true }, { w1: true }), true);
+  assert.equal(takesOff({ ...JOB, can_take_off: false }, { w1: true }), false);
+  assert.deepEqual(settleBodies([OIL], { oil: "0" }, {}), [{ task_id: "oil", package: { do: "every_nth", every_nth: 2 }, take_off: ["w1"] }]);
+  assert.deepEqual(settleBodies([OIL], { oil: "" }, { w1: false }), []);
+});
+
+test("a task before and after, in rows", () => {
+  const halved = { ...OIL, after: { ...OIL.after, times: 4, package: { ...PKG, visits: "every 2nd visit" } } };
+  assert.deepEqual(taskFacts(halved, 12).map((r) => [r.label, r.now, r.after]), [
+    ["How often", "every 500 hours", "every 1,000 hours"],
+    ["Done on", "500 hour service, every visit", "500 hour service, every 2nd visit"],
+    ["Next due", "28 Dec 2026", "28 Dec 2026"],
+    ["In the next 12 months", "8 times", "4 times"],
+  ]);
+  const gone = taskFacts({ ...OIL, what: "retired", after: null }, 12);
+  assert.deepEqual(gone.map((r) => r.after), ["Retired", "–", "None"]);
+});
+
+test("the work before and after, with what it leaves out", () => {
+  const out = { totals: { before: { hours: 16, cost: 1920, no_dates: [], no_cost: [] }, after: { hours: 8, cost: 1200, no_dates: [], no_cost: ["Look"] } }, counts: { same_visits: 1 } };
+  assert.deepEqual(totalFacts(out, (v) => `$${v}`), [{ label: "Labour", now: "16 h", after: "8 h" }, { label: "Cost", now: "$1920", after: "$1200" }]);
+  assert.equal(totalsNote(out), "Labour and cost count the other task on the same visits. No cost set: Look.");
+  assert.deepEqual(totalFacts(null, String), []);
+});
+
+test("the dialog names the task, and closing it says nothing", () => {
+  assert.equal(askWords([OIL]).title, "Change how often “Change the oil” is done?");
+  assert.equal(askWords([OIL, OIL]).title, "Change 2 tasks?");
+  assert.equal(saveErrorText(new Cancelled()), "");
+  assert.equal(sendErrorText(new Cancelled()), null);
+});

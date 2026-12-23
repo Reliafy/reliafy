@@ -15,13 +15,14 @@ import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
 import { listDegradationModels, listModels, optimiseTask, applyTaskOptimise } from "../api.js";
 import { saveErrorText } from "../confirm.js";
+import { useTaskChange } from "./TaskChange.jsx";
 import { explorerHere } from "../products.js";
 import { workspaceCurrency } from "../money.js";
 import { pct } from "../rcmIntervals.js";
 import { bodyFor, breakEvenTiles, every, modelSource, modelWords, scratchOptimise, startText, usageLabel, usedText } from "../taskOptimise.js";
 import Chip from "./ui/Chip.jsx";
 import "./TaskOptimisePane.css";
-import { roundSig } from "../format.js";
+import { formatCount, roundSig } from "../format.js";
 import EmptyState from "./ui/EmptyState.jsx";
 import Reason from "./ui/Reason.jsx";
 
@@ -103,6 +104,7 @@ function ModeOptimise({ task, start, many, onUsed }) {
   const [failed, setFailed] = useState(null);
   const [library, setLibrary] = useState(null);
   const alive = useRef(true);
+  const change = useTaskChange();
   useEffect(() => () => { alive.current = false; }, []);
   useEffect(() => { setRow(start); }, [start]);
   const dirty = JSON.stringify(edits) !== workedOn;
@@ -126,7 +128,9 @@ function ModeOptimise({ task, start, many, onUsed }) {
     setBusy("use");
     setFailed(null);
     try {
-      const out = await applyTaskOptimise(task.id, body());
+      // The new interval, asked about first where it touches the task's package or an open work order.
+      const out = await change({ change: row.use ? { task_id: task.id, interval: row.use.value, unit: row.use.unit } : null,
+        run: () => applyTaskOptimise(task.id, body()) });
       if (!alive.current) return;
       const text = usedText(out);
       setSaid(text);
@@ -282,7 +286,7 @@ function Answer({ row }) {
     { label: "Test every", value: every(row.use?.value, row.use?.unit) },
     r.at_recommended && { label: "Failed when needed", value: pct(r.at_recommended.mean_unavailability), hint: "of the time, on average" },
     r.current && { label: "At the current interval", value: pct(r.current.mean_unavailability), hint: `failed when needed, on average · ${r.current.meets_target === false ? "target not met" : "target met"}` },
-    r.since_last_test && { label: "Failed today", value: pct(r.since_last_test.chance_failed), hint: `chance, ${r.since_last_test.days.toLocaleString()} days since the last test (${r.since_last_test.last_done})` },
+    r.since_last_test && { label: "Failed today", value: pct(r.since_last_test.chance_failed), hint: `chance, ${formatCount(r.since_last_test.days)} days since the last test (${r.since_last_test.last_done})` },
   ];
   return (
     <div className="to-answer">

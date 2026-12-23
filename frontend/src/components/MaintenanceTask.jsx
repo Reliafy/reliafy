@@ -28,7 +28,8 @@ import { costWords, labourWords, partWords } from "../taskExtras.js";
 import { basisLine } from "../intervalBasis.js";
 import { triggerBody, triggerState, triggerWhy } from "../taskTrigger.js";
 import { taskKey as rcmTaskKey } from "../explorerRcm.js";
-import { useConfirm } from "./ConfirmProvider.jsx";
+import { useTaskChange } from "./TaskChange.jsx";
+import { timingChange } from "../taskImpact.js";
 import { costWhere, fromRcm, fromText, money, SOURCE_WORDS, typedLabour } from "../lsaTab.js";
 import { taskUnits } from "../maintenanceSubjects.js";
 import { AGE_NOTE, lengthNote, tooLong } from "../maintenanceText.js";
@@ -156,7 +157,7 @@ const counterUnits = (pos) => (pos?.measurements || []).filter((p) => p.kind ===
 export default function MaintenanceTask({ row, taskId = null, taskName = "", head = null, headingRef = null, uses = null, onBack, onDone,
   onOptimise = null, needsOpen = false, section = null, respond = null }) {
   const location = useLocation();
-  const confirm = useConfirm();
+  const change = useTaskChange(); // a new timing, or retiring it, asks about its package and open work orders
   // Reliafy Maintenance's operators (the roles' check): "All dates in a window" is theirs (SUP-SCH-01).
   const operator = !!useRoles()?.has?.maintenance;
   const adding = !taskId;
@@ -287,12 +288,13 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
       onDone(`Added ${made.name}.`, made.id);
       return;
     }
-    await updateMaintenanceTask(task.id, {
+    const edit = {
       ...fields, ...needed, ...(rcm || resp ? {} : { source: f.source, reference: f.docRef }),
       ...(trigChanged ? { trigger: trigNow } : {}),
       ...((task.cost?.typed ?? null) !== num(f.cost) ? { cost: num(f.cost) } : {}),
       ...(!task.package && (task.visit_cost ?? null) !== num(f.visitCost) ? { visit_cost: num(f.visitCost) } : {}),
-    });
+    };
+    await change({ change: timingChange(task.id, edit, task), run: () => updateMaintenanceTask(task.id, edit) });
     if (resp === "failure") await saveFailCost(task.trigger.failure_mode_id);
     // Last done, when changed (PLN-HND-01): the next due date and the forecasts count from it.
     const lastDone = resp ? null : lastDoneChange(task, f.lastDone);
@@ -325,12 +327,14 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   const [twinCheck, setTwinCheck] = useState(null);
 
   const retire = async () => {
-    const ok = await confirm({
+    const ask = {
       title: "Retire this task?", body: `“${task.name}” stops falling due and raising work orders. It stays in the history.`,
       confirmLabel: "Retire the task", pendingLabel: "Retiring…", failedWhat: "retire it",
-      run: () => retireMaintenanceTask(task.id, "").then(() => true),
-    });
-    if (ok) onDone(`Retired ${task.name}.`, null);
+    };
+    try {
+      await change({ change: { task_id: task.id, retire: true }, ask, run: () => retireMaintenanceTask(task.id, "") });
+    } catch (e) { if (e.cancelled) return; throw e; }
+    onDone(`Retired ${task.name}.`, null);
   };
 
   // The panel's title: the task's name (as saved), or what's being added; under it, where it's from.

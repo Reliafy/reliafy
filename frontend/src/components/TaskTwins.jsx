@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getTaskTwins, updateMaintenanceTask } from "../api.js";
 import { saveErrorText } from "../confirm.js";
+import { useTaskChange } from "./TaskChange.jsx";
 import { twinApplyLabel, twinLabel, twinOfferText, twinWrites, twinsToOffer } from "../taskTwins.js";
 
 import Card from "./ui/Card.jsx";
@@ -15,6 +16,7 @@ export default function TaskTwins({ taskId, name, interval, unit, onDone }) {
   const [twins, setTwins] = useState(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(null);
+  const change = useTaskChange();
   useEffect(() => {
     let on = true;
     getTaskTwins(taskId).then((out) => {
@@ -30,7 +32,9 @@ export default function TaskTwins({ taskId, name, interval, unit, onDone }) {
     setBusy(true);
     setFailed(null);
     try {
-      for (const w of twinWrites(twins, interval, unit)) await updateMaintenanceTask(w.id, w.body);
+      const writes = twinWrites(twins, interval, unit);
+      await change({ change: writes.map((w) => ({ task_id: w.id, ...w.body })),
+        run: async () => { for (const w of writes) await updateMaintenanceTask(w.id, w.body); } });
     } catch (e) {
       setBusy(false);
       setFailed(saveErrorText(e, { offline: navigator.onLine === false }));

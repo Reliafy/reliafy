@@ -25,7 +25,7 @@ import { RESPONSE_KINDS } from "./pieces.js";
 // What the Maintenance tab's menus do: add a task, package tasks, open a task or a package, retire.
 export function taskActions(scope) {
   const {
-    tabKey, navigate, location, params, phone, mode, setQuery_, setSelected, headingRef, detailsHeading, setPaneSeed, paneHeading, confirm,
+    tabKey, navigate, location, params, phone, mode, setQuery_, setSelected, headingRef, detailsHeading, setPaneSeed, paneHeading, confirm, taskChange,
     setRcmFocus, setPanel, setExpanded, say, tpicked, setPkgPane, setDraftAt, ptasks, whole, display, focus, reveal, pick, openPane, leavePane,
     viewOnly, designScope, openMeas, openModel, openMissionRow,
   } = scope;
@@ -168,15 +168,16 @@ export function taskActions(scope) {
   };
   const retireTaskRow = async (r) => {
     const task = r.ref.task;
-    const ok = await confirm({
+    // One question, with what to do about an open work order it's on (TaskChange.jsx).
+    const ask = {
       title: "Retire this task?", body: `“${task.name}” stops falling due and raising work orders. It stays in the history.`,
       confirmLabel: "Retire the task", pendingLabel: "Retiring…", failedWhat: "retire it",
-      run: () => retireMaintenanceTask(task.id, "").then(() => true),
-    });
-    if (ok) {
-      say(`Retired ${task.name}.`);
-      ptasks.load();
-    }
+    };
+    try {
+      await taskChange({ change: { task_id: task.id, retire: true }, ask, run: () => retireMaintenanceTask(task.id, "") });
+    } catch (e) { if (e.cancelled) return; throw e; }
+    say(`Retired ${task.name}.`);
+    ptasks.load();
   };
   // A package's Retire…: its tasks go back to being raised on their own (it stays in the history).
   const retirePackageRow = async (r) => {

@@ -159,6 +159,7 @@ const OFFLINE = /^(failed to fetch|load failed)$|networkerror|network request fa
 // that reason; else to try again in a moment. Never the raw "Failed to
 // fetch", "Request failed (500)" or "[object Object]".
 export function saveErrorText(err, { what = "save", offline = false } = {}) {
+  if (err?.cancelled) return ""; // the person closed the question themselves (taskImpact.js Cancelled)
   const msg = String((typeof err === "string" ? err : err?.message) || "").trim();
   if (offline || !msg || OFFLINE.test(msg)) return `Couldn't ${what}. Check your connection and try again.`;
   // FastAPI's own refusals list what's wrong ([{msg, loc}]).

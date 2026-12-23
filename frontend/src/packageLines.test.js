@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { closeBlocker, closePayload, groupLines, lineChoice, lineText, markBody, unanswered } from "./packageLines.js";
+import { closeBlocker, closePayload, groupLines, lineChoice, lineText, markBody, takenOffText, unanswered } from "./packageLines.js";
 
 const P1 = { kind: "position", id: "p1", name: "Pump 1" };
 const P2 = { kind: "position", id: "p2", name: "Pump 2" };
@@ -46,4 +46,9 @@ test("the close payload lists each line not done with its reason", () => {
   });
   // Not a package's work order: no not_done.
   assert.equal("not_done" in closePayload({ actions: [{ kind: "repair" }], on: "2026-11-10" }), false);
+});
+
+test("a line taken off says when and why", () => {
+  assert.equal(takenOffText({ name: "Change the oil", on: "2026-12-23", reason: "The plan changed" }), "Change the oil was taken off on 23 Dec 2026: the plan changed.");
+  assert.equal(takenOffText({ name: "Change the oil", on: "2026-12-23", reason: "" }), "Change the oil was taken off on 23 Dec 2026.");
 });

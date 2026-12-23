@@ -15,6 +15,7 @@ import { locationOptions } from "../maintenanceLocations.js";
 import { SHORT_TEXT, lengthNote } from "../maintenanceText.js";
 import Modal from "./Modal.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
+import { useTaskChange } from "./TaskChange.jsx";
 import Select from "./Select.jsx";
 import { positionOptions } from "../positionPicker.js";
 import { DateInput } from "./ui/DateTimeInput.jsx";
@@ -356,15 +357,17 @@ export function proposalWhere(position) {
 export function Proposals({ proposals, onDecided, showPosition = true }) {
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
+  const change = useTaskChange();
   if (!proposals?.length) return null;
   const decide = async (p, accept) => {
     setBusy(p.id);
     setError(null);
     try {
-      await decideProposal(p.id, accept);
+      // Accepted, it changes the task: its package and open work orders are asked about first.
+      await change({ change: accept ? { proposal_id: p.id } : null, run: () => decideProposal(p.id, accept) });
       onDecided?.();
     } catch (e) {
-      setError(e.message);
+      setError(e.cancelled ? null : e.message);
     } finally {
       setBusy(null);
     }
@@ -379,7 +382,7 @@ export function Proposals({ proposals, onDecided, showPosition = true }) {
             {showPosition && p.position && <> on <Link to={`/asset-register/positions/${p.position.id}`} title={p.position.path || p.position.name}>{proposalWhere(p.position)}</Link></>}
             {": "}
             {p.kind === "interval"
-              ? <>every {p.current.interval} {p.current.unit} → <strong>every {p.proposed.interval} {p.proposed.unit}</strong></>
+              ? <>{p.task?.how_often || `every ${p.current.interval} ${p.current.unit}`} → <strong>every {p.proposed.interval} {p.proposed.unit}</strong></>
               : <strong>stop scheduling it (run to failure)</strong>}
           </p>
           <p className="text-muted">{p.reason}</p>

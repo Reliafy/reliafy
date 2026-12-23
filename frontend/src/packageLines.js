@@ -1,6 +1,7 @@
 // A work package's work order: its lines (one per task), each answered Done,
 // Done with a problem or Not done, saved at once (PUT …/lines/:task_id), and
 // what closing it sends. Pure functions, tested in packageLines.test.js.
+import { dayText } from "./measuringPoint.js";
 
 export const LINE_CHOICES = [
   { value: "done", label: "Done" },
@@ -63,4 +64,10 @@ export function closePayload({ actions = [], on, notes = "", readings = [], line
       .map((l) => ({ task_id: l.task_id, reason: l.reason || "" }));
   }
   return body;
+}
+
+// A line taken off before the work started, as the plan changed: "Change the oil was taken off on 23 Dec 2026: the plan changed."
+export function takenOffText(x) {
+  const why = (x.reason || "").trim().replace(/\.$/, "");
+  return `${x.name} was taken off on ${dayText(x.on)}${why ? `: ${why[0].toLowerCase()}${why.slice(1)}` : ""}.`;
 }
