@@ -15,7 +15,8 @@ import { costLabel, formatCost, workspaceCurrency } from "../money.js";
 import { unitInText } from "./unitText.js";
 import { rangeLevelText } from "../levels.js";
 import { firstPeriodsParts, rangeText } from "../fleetStrategy.js";
-import { horizonWords, periodRange, yearDetail } from "../fleetPeriods.js";
+import { horizonWords, periodRange, shortYear, yearDetail } from "../fleetPeriods.js";
+import usePhone from "../usePhone.js";
 import { workspaceToday } from "../workspaceDate.js";
 
 const blank = (v) => v === null || v === undefined || v === "";
@@ -77,9 +78,30 @@ export function FailureCostField({ settings, readOnly, onSetting }) {
   );
 }
 
+// A year's cell: "Year 1 (Jul 2027 – Jun 2028)". On a phone the short name, "2027–28" with its months in
+// the heading, or "Year 1" over its first day when it isn't twelve whole months.
+const rangeOf = (forecast, y) => periodRange(forecast.start_date, forecast.period_label, y.from_period, y.to_period);
+
+function YearHead({ forecast, years, phone }) {
+  const months = phone && shortYear(rangeOf(forecast, years[0]))?.months;
+  return <th>Year{months && <span className="th-unit">{months}</span>}</th>;
+}
+
+function YearCell({ forecast, year, phone }) {
+  if (!phone) return <td>Year {year.year}<span className="text-muted"> ({yearDetail(forecast, year)})</span></td>;
+  const range = rangeOf(forecast, year);
+  const short = shortYear(range);
+  if (short) return <td>{short.name}</td>;
+  return <td>Year {year.year}<span className="text-muted sm cell-range">{range ? `from ${range.split(" – ")[0]}` : yearDetail(forecast, year)}</span></td>;
+}
+
+// What a phone puts under a figure (its range, the planned ones) in place of a column of its own, which was off the edge.
+const Under = ({ text }) => (text ? <span className="text-muted sm cell-range">{text}</span> : null);
+
 // A forecast that counts failures only (first failures, or every failure of
 // repairable items): its years and, with the cost of a failure, the cost.
 function CountsByYear({ forecast, st }) {
+  const phone = usePhone();
   const currency = workspaceCurrency();
   const priced = !!st.total.cost;
   const years = (st.yearly || []).filter((y) => y);
@@ -107,24 +129,21 @@ function CountsByYear({ forecast, st }) {
           <table className="table table-compact" data-testid="fleet-strategy-years">
             <thead>
               <tr>
-                <th>Year</th>
-                <th className="num">Failures</th>
-                <th className="num">Likely range ({level} two-sided)</th>
-                {priced && <th className="num">Cost</th>}
-                {priced && <th className="num">Cost range</th>}
+                <YearHead forecast={forecast} years={years} phone={phone} />
+                <th className="num">Failures{phone && <span className="th-unit">and {level} range</span>}</th>
+                {!phone && <th className="num">Likely range ({level} two-sided)</th>}
+                {priced && <th className="num">Cost{phone && <span className="th-unit">and {level} range</span>}</th>}
+                {priced && !phone && <th className="num">Cost range</th>}
               </tr>
             </thead>
             <tbody>
               {years.map((y) => (
                 <tr key={y.year}>
-                  <td>
-                    Year {y.year}
-                    <span className="text-muted"> ({yearDetail(forecast, y)})</span>
-                  </td>
-                  <td className="num">{count(y.failures)}</td>
-                  <td className="num">{countRange(y.failures)}</td>
-                  {priced && <td className="num">{cost(y.cost)}</td>}
-                  {priced && <td className="num">{costRange(y.cost)}</td>}
+                  <YearCell forecast={forecast} year={y} phone={phone} />
+                  <td className="num">{count(y.failures)}{phone && <Under text={countRange(y.failures)} />}</td>
+                  {!phone && <td className="num">{countRange(y.failures)}</td>}
+                  {priced && <td className="num">{cost(y.cost)}{phone && <Under text={costRange(y.cost)} />}</td>}
+                  {priced && !phone && <td className="num">{costRange(y.cost)}</td>}
                 </tr>
               ))}
             </tbody>
@@ -143,6 +162,7 @@ function CountsByYear({ forecast, st }) {
 
 // The strategy's answer: failures, planned replacements, parts and cost, by year.
 export default function FleetStrategyCard({ forecast }) {
+  const phone = usePhone();
   const st = forecast?.strategy;
   if (!st || !st.total) return null;
   if (st.kind === "first_failures" || st.kind === "repairable") return <CountsByYear forecast={forecast} st={st} />;
@@ -192,26 +212,26 @@ export default function FleetStrategyCard({ forecast }) {
           <table className="table table-compact" data-testid="fleet-strategy-years">
             <thead>
               <tr>
-                <th>Year</th>
-                <th className="num">Failures</th>
-                {age && <th className="num">Planned</th>}
-                {age && <th className="num">Parts</th>}
-                {priced && <th className="num">Cost</th>}
-                {priced && <th className="num">Likely range ({level} two-sided)</th>}
+                <YearHead forecast={forecast} years={years} phone={phone} />
+                <th className="num">Failures{phone && age && <span className="th-unit">+ planned</span>}</th>
+                {age && !phone && <th className="num">Planned</th>}
+                {/* Not on a phone: failures and planned added up, and the horizon's total is above. */}
+                {age && !phone && <th className="num">Parts</th>}
+                {priced && <th className="num">Cost{phone && <span className="th-unit">and {level} range</span>}</th>}
+                {priced && !phone && <th className="num">Likely range ({level} two-sided)</th>}
               </tr>
             </thead>
             <tbody>
               {years.map((y) => (
                 <tr key={y.year}>
-                  <td>
-                    Year {y.year}
-                    <span className="text-muted"> ({yearDetail(forecast, y)})</span>
+                  <YearCell forecast={forecast} year={y} phone={phone} />
+                  <td className="num">
+                    {count(y.failures)}{phone && age && <Under text={`+ ${count(y.planned)}`} />}
                   </td>
-                  <td className="num">{count(y.failures)}</td>
-                  {age && <td className="num">{count(y.planned)}</td>}
-                  {age && <td className="num">{count(y.parts)}</td>}
-                  {priced && <td className="num">{cost(y.cost)}</td>}
-                  {priced && <td className="num">{costRange(y.cost)}</td>}
+                  {age && !phone && <td className="num">{count(y.planned)}</td>}
+                  {age && !phone && <td className="num">{count(y.parts)}</td>}
+                  {priced && <td className="num">{cost(y.cost)}{phone && <Under text={costRange(y.cost)} />}</td>}
+                  {priced && !phone && <td className="num">{costRange(y.cost)}</td>}
                 </tr>
               ))}
             </tbody>

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { themedLayout } from "./plotTheme.js";
-import { periodAxis, periodLabels, periodRange, periodStart, periodStep } from "./fleetPeriods.js";
+import { periodAxis, periodLabels, periodRange, periodStart, periodStep, shortYear } from "./fleetPeriods.js";
 
 test("a forecast from 1 Jul 2027 names its months, quarters and years", () => {
   assert.deepEqual(periodStep("months"), { months: 1 });
@@ -65,4 +65,19 @@ test("the months' axis names about a dozen of them, and four on a phone", () => 
   const phone = themedLayout({ xaxis: periodAxis(months, "Months") }, { narrow: true });
   assert.deepEqual(phone.xaxis.tickvals, [months[0], months[3], months[6], months[9]]);
   assert.deepEqual(phone.xaxis.ticktext, ["22 Dec<br>2026", "22 Mar", "22 Jun", "22 Sep"]);
+});
+
+test("whole years and quarters are short on the axis, their months in its title", () => {
+  const axis = (start, period, n) => periodAxis(periodLabels(start, period, n), "Years");
+  const financial = axis("2027-07-01", "years", 10);
+  assert.deepEqual(financial.ticktext.slice(0, 3), ["2027–28", "2028–29", "2029–30"]);
+  assert.equal(financial.title.text, "Years, Jul to Jun");
+  assert.equal(financial.tickvals[0], "Jul 2027 – Jun 2028"); // the bars keep their full names
+  const calendar = axis("2027-01-01", "years", 2);
+  assert.deepEqual([calendar.ticktext, calendar.title.text], [["2027", "2028"], "Years"]);
+  assert.deepEqual(axis("2027-08-01", "quarters", 2).ticktext, ["Aug–Oct<br>2027", "Nov 2027 –<br>Jan 2028"]);
+  assert.deepEqual(shortYear("Jul 2027 – Jun 2028"), { name: "2027–28", months: "Jul to Jun" });
+  assert.deepEqual(shortYear("Jan 2027 – Dec 2027"), { name: "2027", months: null });
+  assert.equal(shortYear("6 Dec 2026 – 5 Dec 2027"), null);
+  assert.equal(shortYear("Jul 2027 – Sep 2027"), null);
 });
