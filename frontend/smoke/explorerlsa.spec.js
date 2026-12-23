@@ -228,4 +228,9 @@ test("What it needs at 400 px: the task's LSA fits, nothing scrolls sideways", a
   await side(page).getByRole("region", { name: "Tools and instruments" }).getByRole("button", { name: "+ Add a tool" }).click();
   await shot(page, "lsa-task-phone");
   expect(await sideways(page)).toBeLessThanOrEqual(0);
+  // A phone has no panel heading to say it in, so a save is said at the foot of the screen.
+  await side(page).getByRole("textbox", { name: "What's done" }).fill(`Skim well ${tag}`);
+  await side(page).getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: `Saved Skim well ${tag}.` })).toBeVisible();
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
 });

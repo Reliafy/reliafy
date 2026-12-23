@@ -34,7 +34,7 @@ export function explorerLayout(scope) {
     mode, title, heading, treeLabel, error, onWidth, collapsed, setCollapsed, query, setQuery, chips, setChips, rpnRaw, setRpnRaw, setLevelBy,
     scrollTo, modal, setModal, newParent, newAt, rowModal, setRowModal, reportFor, setReportFor, eventFor, setEventFor, buildFor, setBuildFor,
     headingRef, detailsHeading, frame, measModal, setMeasModal, modelModal, setModelModal, full, load, ops, rcm, setRcmFocus, setPanel, deciding,
-    setDeciding, linking, setLinking, options, assigning, setAssigning, say, setToast, toast, moving, setMoving, measuring, spoken, meas, pmodels,
+    setDeciding, linking, setLinking, options, assigning, setAssigning, say, message, setMessage, setToast, toast, moving, setMoving, measuring, spoken, meas, pmodels,
     pops, pmissions, reloadModels, ptasks, whole, pinKey, display, pinNote, fmeaChipCount, rpnMin, filter, open, index, list, shownWidth, focus,
     selPos, setOpenSet, detailKey, pick, paneKind, openSheet, openBind, openRbd, pickRow, unpin, focusOn, dropFocus, clearFocus, checkMove, applyMove,
     undoMove, drag, designScope, openMeas, openModel, openMissionRow, openTaskRow, rowMenu, saveDecision, loadDecisionTasks, toggle, setLevel, onMode,
@@ -181,6 +181,12 @@ export function explorerLayout(scope) {
                action={(toast.undo?.length > 0 || (toast.restore && !toast.undo) || toast.undoFn)
                  ? { label: "Undo", busyLabel: "Undoing…", busy: toast.busy, onSelect: undoMove, title: "Undo (Ctrl+Z or Cmd+Z)" }
                  : null} />
+      )}
+      {phone && message && !toast && (
+        // A phone has no panel heading, where a wide screen says what was done ("Saved.") or what wasn't: here instead.
+        <Toast key={message.at} message={message.text} onClose={() => setMessage(null)}
+               tone={message.tone === "error" ? "danger" : null} duration={message.tone === "error" ? null : message.action ? 12000 : 5000}
+               action={message.action ? { label: message.action.label, onSelect: () => { setMessage(null); message.action.onSelect(); } } : null} />
       )}
       {modelModal?.kind === "library" && (
         <LibraryAttachModal position={modelModal.position} onClose={() => setModelModal(null)}
