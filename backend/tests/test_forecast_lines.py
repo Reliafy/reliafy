@@ -253,7 +253,8 @@ def test_gaps_are_listed_with_their_fix(setting):
     out = fl.node_forecast(m, fetch, "position", deck, deck, 12)
     texts = [x["text"] for x in out["lines"]["not_counted"]]
     assert "Deck belt: no life model, so its failures are not forecast" in texts
-    assert any("no response if it fails, so the hours, spares and cost to put a failure right are unknown" in t
+    assert any("no response if it fails, so the hours and cost to put a failure right are unknown; its "
+               "spares count a like item for each failure" in t
                for t in texts)
     no_cost = [x for x in out["lines"]["lines"] if x["kind"] == "corrective" and x["cost"] is None]
     assert no_cost and no_cost[0]["times"]["expected"] > 0

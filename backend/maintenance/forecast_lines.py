@@ -32,6 +32,8 @@ import numpy as np
 LEVELS = (0.05, 0.95)
 MAX_SUPPORT = 20_000  # amounts in a sum worked out exactly; past this it is sampled (seeded)
 SAMPLES = 20_000
+#: Said where a failure mode has no response: its spares are still counted, one like item a failure.
+LIKE_ITEM = "; its spares count a like item for each failure"
 
 
 def _r(v, digits: int = 9):
@@ -398,8 +400,9 @@ def build(m, fc: dict, model_rows: list[dict], tree, root) -> dict:
                                                                 "failure right are unknown"})
             gaps["hours"].append(f"{owner} on {on} (no response if it fails)")
             not_counted.append({"kind": "no_response", "position": where,
-                                "text": f"{owner}: no response if it fails, so the hours and spares to put a failure "
-                                        "right are unknown", "fix": "Add", "link": respond_link})
+                                # Its spares are counted (a like item, above): only the hours are left out.
+                                "text": f"{owner}: no response if it fails, so the hours to put a failure right are "
+                                        f"unknown{LIKE_ITEM}", "fix": "Add", "link": respond_link})
         else:
             if response.get("hours_each") is not None:
                 corrective["hours"] = {"expected": _r(missed_n * response["hours_each"]), "interval": None,
@@ -525,8 +528,8 @@ def build(m, fc: dict, model_rows: list[dict], tree, root) -> dict:
             what = x["mode"]["text"] if x.get("mode") else x.get("life") or "A life"
             same = next((y for y in not_counted if y["kind"] == "no_response" and y["text"].startswith(f"{what}:")), None)
             if same is not None:
-                same["text"] = f"{what}: no response if it fails, so the hours, spares and cost to put a failure right " \
-                               "are unknown"
+                same["text"] = f"{what}: no response if it fails, so the hours and cost to put a failure right are " \
+                               f"unknown{LIKE_ITEM}"
                 continue
             not_counted.append({"kind": "no_failure_cost", "position": x["position"],
                                 "text": f"{what}: no response if it fails, so its failure cost is unknown",
