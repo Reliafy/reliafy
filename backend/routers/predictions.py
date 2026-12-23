@@ -14,6 +14,7 @@ import logging
 from fastapi import APIRouter, Body, Depends
 from fastapi.responses import JSONResponse
 
+from backend import exact_exponential, levels
 from backend.db import get_session
 from backend.schema import ReliabilityPrediction
 from backend.services import access as access_service
@@ -68,6 +69,23 @@ def prediction_environments() -> JSONResponse:
         "default_quality_factor": prediction_service.DEFAULT_QUALITY_FACTOR,
         "handbook_source": prediction_service.HANDBOOK_SOURCE,
     })
+
+
+@router.get("/field-rate")
+def field_rate(failures: float, hours: float, stopped: bool = False,
+               ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
+    """What the field shows, to set beside a prediction: the constant rate of ``failures`` in ``hours`` of running
+    time per million hours, with its exact 90% two-sided interval (chi-square; ``stopped``: the test ended at its
+    last failure). Nothing saved."""
+    try:
+        info = exact_exponential.experience(failures, hours, exact_exponential.FAILURE if stopped and failures else
+                                            exact_exponential.TIME, none_ok=True)
+    except ValueError as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+    lower, upper = exact_exponential.rate_interval(info, 1 - levels.LEVEL)
+    return JSONResponse(content={
+        "failures": int(info["r"]), "hours": info["T"], "terminated": info["terminated"], "level": levels.LEVEL,
+        "rate_per_million_hours": info["r"] / info["T"] * 1e6, "lower": lower * 1e6, "upper": upper * 1e6})
 
 
 @router.get("/from-product/{product_id}")

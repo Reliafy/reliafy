@@ -7,6 +7,10 @@
 // and 888 px wide) get the same overflow check, as the desktop layout starts there with less
 // room than it has at 1280 (design-system README, Layout).
 //
+// A swipe scrolls the page wherever it starts: nothing on a phone's page keeps the finger. A box that
+// contains its scrolling (overscroll-behavior) but has nothing to scroll stopped the page moving under
+// it, and a chart zoomed instead (Plot.jsx).
+//
 // Controls below 40 px that were there when the check came in are allowed by their
 // signature (tag, role, classes) in phonewidth.allow.json, per page. A new one fails; the
 // list may only shrink (take a signature out when it's fixed: the test notes allowed ones it
@@ -53,7 +57,17 @@ function measure(min) {
     }
     if (!inside) over.push(`${sig(el)} right=${Math.round(r.right)}`);
   }
-  return { small, over: over.slice(0, 10), sideways: document.documentElement.scrollWidth - vw };
+  // Boxes that hold a swipe with nothing of their own to scroll (a pane over the page may: it's fixed).
+  const holds = [];
+  for (const el of document.querySelectorAll("main *")) {
+    const s = getComputedStyle(el);
+    if (s.overscrollBehaviorY === "auto" || !/(auto|scroll)/.test(s.overflowY) || !shown(el)) continue;
+    if (el.scrollHeight > el.clientHeight + 1 || el.clientHeight < 100) continue;
+    let p = el;
+    while (p && getComputedStyle(p).position !== "fixed") p = p.parentElement;
+    if (!p) holds.push(`${sig(el)} ${el.clientHeight}px high`);
+  }
+  return { small, over: over.slice(0, 10), sideways: document.documentElement.scrollWidth - vw, holds };
 }
 
 test.use({ viewport: { width: 400, height: 800 } });
@@ -63,6 +77,7 @@ test("phone width: controls at least 40px, nothing overflows outside a scroller"
   const pages = await mainPages(request);
   const added = [];
   const overflow = [];
+  const held = [];
   const fixed = [];
   const seen = {};
   for (const [name, url] of Object.entries(pages)) {
@@ -74,6 +89,7 @@ test("phone width: controls at least 40px, nothing overflows outside a scroller"
     for (const [s, h] of Object.entries(m.small)) if (!allowed.has(s)) added.push(`${name} (${url}): ${s} is ${h}px`);
     for (const s of allowed) if (!(s in m.small)) fixed.push(`${name}: ${s}`);
     if (m.sideways > 0 || m.over.length) overflow.push(`${name} (${url}): the page scrolls ${m.sideways}px sideways; ${m.over.join(", ")}`);
+    if (m.holds.length) held.push(`${name} (${url}): ${m.holds.join(", ")}`);
   }
   if (process.env.PHONE_WIDTH_WRITE) {
     const { writeFileSync } = await import("node:fs");
@@ -83,6 +99,44 @@ test("phone width: controls at least 40px, nothing overflows outside a scroller"
   if (fixed.length) test.info().annotations.push({ type: "fixed", description: `Allowed but no longer seen (take them out of phonewidth.allow.json): ${fixed.join("; ")}` });
   expect(overflow, "nothing sticks out past the screen at 400px outside a scroller").toEqual([]);
   expect(added, "a control on a phone is at least 40px tall (control-lg): docs/design-system/README.md, touch rule").toEqual([]);
+  expect(held, "a swipe that starts on a box with nothing to scroll scrolls the page").toEqual([]);
+});
+
+test.describe("by touch", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test("a swipe that starts on a chart scrolls the page, and a tap reads a point", async ({ page }) => {
+    await open(page, "/models/m/sample-model-bearings-weibull?tab=calculator");
+    const chart = page.locator(".plot-frame .nsewdrag").first();
+    await expect(chart).toBeVisible();
+    await chart.scrollIntoViewIfNeeded();
+    const at = () => page.evaluate(() => window.scrollY);
+    const box = await chart.boundingBox();
+    const [x, y] = [box.x + box.width * 0.6, box.y + box.height * 0.6];
+    const before = await at();
+    // Up or down, whichever way the page has room to go.
+    const room = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight - window.scrollY);
+    const way = room > 150 ? -1 : 1;
+    const touch = await page.context().newCDPSession(page);
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 12; i += 1) {
+      await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - 2 * i, y: y + way * 10 * i }] });
+      await page.waitForTimeout(20);
+    }
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect.poll(async () => Math.abs((await at()) - before)).toBeGreaterThan(60);
+    await expect(page.locator(".plot-reset"), "the swipe zoomed the chart").toHaveCount(0);
+
+    // A tap on the curve shows its figures, as pointing at it with a mouse does.
+    const line = await chart.boundingBox();
+    const label = page.locator(".hoverlayer .hovertext");
+    await page.mouse.move(line.x + 5, line.y + 5);
+    for (let f = 0.1; f < 0.95 && !(await label.count()); f += 0.04) {
+      await page.touchscreen.tap(line.x + line.width * 0.4, line.y + line.height * f);
+      await page.waitForTimeout(120);
+    }
+    await expect(label.first()).toBeVisible();
+  });
 });
 
 // Tablet and small-laptop widths: nothing sticks out past the window outside a scroller.

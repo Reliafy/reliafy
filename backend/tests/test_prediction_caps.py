@@ -86,7 +86,7 @@ def test_the_web_save_refuses_past_the_free_cap(web, kind):
     assert over.status_code == 402
     assert over.json() == {
         "detail": f"You've reached the free-plan limit of 1 saved {noun}. "
-                  f"Upgrade to Pro for unlimited {noun}s.",
+                  f"Pro has unlimited {noun}s, or delete one you no longer need.",
         "code": "cap", "upgrade": True}
     assert web.db[kind].count_documents({"owner_id": FREE}) == 1
     # Editing the one you have is still allowed.

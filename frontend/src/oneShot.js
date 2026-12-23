@@ -9,6 +9,16 @@ export const ONE_SHOT = "per_demand";
 
 export const isOneShot = (model) => model?.kind === ONE_SHOT;
 
+// Every block works or doesn't, however long the mission (one-shot, over a number of demands): no
+// time changes the diagram's figures, so none is asked for. A block still to be filled in says nothing
+// about time either way.
+export function sameAtAnyTime(nodes) {
+  const blocks = (nodes || []).filter((n) => !["input", "output", "knode"].includes(n.type) && !n.data?.repeat_of
+    && (n.data?.model || n.data?.rbd));
+  return blocks.length > 0 && blocks.every((n) => isOneShot(n.data?.model)
+    && (n.data.model.demand_rate == null || n.data.model.demand_rate === ""));
+}
+
 // The measures a phase counts that a one-shot block can be called on once per ("once per landing").
 export const PER_MEASURES = ["Landings", "Starts", "Cycles"];
 
@@ -26,6 +36,13 @@ export function parseChance(text) {
   return r > 0 && r <= 1 ? r : null;
 }
 
+// A typed percentage said the other way round: a chance of failing of "2" is a chance of working of
+// "98%". "" for what isn't a percentage above 0 and below 100.
+export function otherChance(text) {
+  const v = Number(String(text ?? "").trim().replace(/%$/, "").trim() || NaN);
+  return v > 0 && v < 100 ? `${roundSig(100 - v, 12)}%` : "";
+}
+
 // The words for a chance: 0.9995 → "99.95%" (up to six decimals, no trailing zeros).
 export function chanceText(r) {
   if (r == null || !Number.isFinite(r)) return "";
@@ -41,14 +58,15 @@ export function parseCount(text) {
 }
 
 // The model for typed settings, or null when they aren't complete. ``how``: "once" | "count" | "rate" |
-// "per" (once per landing, start or cycle a mission's phase counts: ``per``).
-export function oneShotModel({ chance, how, count, rate, rateUnit, per, saved = null }) {
+// "per" (once per landing, start or cycle a mission's phase counts: ``per``). ``fails``: the figure was
+// typed as a chance of failing (``chance`` is the other way round by now), so it reopens as one.
+export function oneShotModel({ chance, how, count, rate, rateUnit, per, saved = null, fails = false }) {
   const r = saved ? saved.reliability : parseChance(chance);
   if (r == null) return null;
   const base = saved
     ? { kind: ONE_SHOT, source: "saved", modelId: saved.modelId, name: saved.name, reliability: r,
         ...(saved.bound ? { bound: saved.bound } : {}) }
-    : { kind: ONE_SHOT, source: "params", reliability: r };
+    : { kind: ONE_SHOT, source: "params", reliability: r, ...(fails ? { typed_as: "fails" } : {}) };
   if (how === "count") {
     const n = parseCount(count);
     return n == null ? null : { ...base, demands: n };

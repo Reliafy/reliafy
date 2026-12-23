@@ -116,6 +116,8 @@ def repeated_units(df: pd.DataFrame) -> dict | None:
         if not (_UNIT_NAME_RE.search(str(g)) or digits >= 0.8):
             continue
         periods = _start_stop_columns(df.loc[col.index], col, numeric)
+        if periods and _overlapping(df.loc[col.index], col, *periods):
+            continue  # units watched at the same time: the column is their group (a make, a site), not one unit's id
         if periods:
             return {"column": str(g), "kind": "time_varying", "start": periods[0], "stop": periods[1]}
         for t in numeric:
@@ -185,6 +187,15 @@ def _start_stop_columns(df: pd.DataFrame, unit: pd.Series, numeric: list) -> tup
     return None
 
 
+def _overlapping(df: pd.DataFrame, unit: pd.Series, start: str, stop: str) -> bool:
+    """Whether the stretches under one value of ``unit`` run at the same time, as many units' do. One unit's own
+    stretches follow each other, so few start before the last has ended (allowing for a slip in the data)."""
+    rows = df[[start, stop]].assign(_g=unit).sort_values(["_g", start], kind="stable")
+    ended = rows.groupby("_g")[stop].cummax().groupby(rows["_g"]).shift(1)
+    follows = ended.notna()
+    return bool(follows.any()) and float((rows[start][follows] < ended[follows]).mean()) > 0.2
+
+
 # What a dataset holds, as tags on the Data list. Detected
 # from the columns; the "use for" line says which analyses take it.
 TAGS = ("Non-repairable", "Repairable", "Covariates", "Time-varying covariates", "Measurements")
@@ -203,12 +214,20 @@ _FAILED_NAME_RE = re.compile(
 # "Running (1=yes)", "yes=1"): the same reading as the fit's Data step
 # (``flagHeaderMeaning`` in frontend/src/datasetGuess.js), so the Data list
 # counts failures the way the fit reads them.
-_SUBJECT_FAILED = re.compile(r"\b(fail|failed|fails|failure|failures|event|events|dead|death|died|broken|broke|tripped)\b")
+_SUBJECT_FAILED = re.compile(r"\b(fail|failed|fails|failure|failures|event|events|dead|death|died|broken|broke|tripped"
+                             r"|returned|claim|claimed)\b")
 _SUBJECT_RUNNING = re.compile(r"\b(c|cens|censor|censored|censoring|suspend|suspended|suspension|running|survived"
-                              r"|survives|alive|working|ok|in service)\b")
+                              r"|survives|alive|working|ok|in service|in use|still)\b")
 _WORD_FAILED = re.compile(r"^(failed|fail|failure|f|broken|dead|event|down)$")
 _WORD_RUNNING = re.compile(r"^(running|run|r|censored|cens|suspended|s|survived|alive|ok|working|in service"
                            r"|still running)$")
+
+
+# A flag asked as a question of the unit now, or of a warranty record: "still_in_service", "In use?", "returned".
+# "Months in service" and "In service (days)" are times, so those words don't count beside a time's.
+_NOW_STATUS = (r"\bstill\b|^(?:is )?in (?:service|use)\b(?!.*\b(?:hours?|days?|weeks?|months?|years?|cycles?|km|miles?"
+               r"|since|from)\b)|\breturned\b(?! to\b)|\bclaim(?:ed)?\b")
+NOW_STATUS_RE = re.compile(_NOW_STATUS, re.IGNORECASE)  # the frontend's NOW_FLAG (datasetGuess.js)
 
 
 def flag_header_meaning(name) -> str | None:
@@ -453,7 +472,7 @@ def _id_column(df: pd.DataFrame, unit: str | None) -> str | None:
 # for yes / no, by the column's name.
 _STATUS_NAME_RE = re.compile(
     r"\b(status|state|fail|failed|failure|failures|censor|censored|censoring|cens|event|events|suspend|suspended"
-    r"|suspension|suspensions|running|outcome|survived|alive|dead)\b", re.IGNORECASE)
+    r"|suspension|suspensions|running|outcome|results?|survived|alive|dead)\b|" + _NOW_STATUS, re.IGNORECASE)
 _NOT_STATUS_RE = re.compile(
     r"\b(mode|modes|cause|causes|type|code|description|desc|reason|date|time|hours?|comment|comments|notes?)\b",
     re.IGNORECASE)
@@ -463,11 +482,11 @@ _FAILED_VALUE_RE = re.compile(
 _RUNNING_VALUE_RE = re.compile(
     r"(s|r|run|running|still running|suspended|suspension|susp|censored|survived|survivor|alive|ok|okay|working"
     r"|operating|operational|in service|in-service|active|serviceable|good|healthy|removed|retired|planned"
-    r"|preventive)", re.IGNORECASE)
+    r"|preventive|pass|passed)", re.IGNORECASE)
 _YES_RE = re.compile(r"(y|yes|true|t)", re.IGNORECASE)
 _NO_RE = re.compile(r"(n|no|false)", re.IGNORECASE)
-_RUNNING_NAME_RE = re.compile(r"\b(censor|censored|censoring|cens|suspend|suspended|suspension|running|survived|alive)\b",
-                              re.IGNORECASE)
+_RUNNING_NAME_RE = re.compile(r"\b(censor|censored|censoring|cens|suspend|suspended|suspension|running|survived|alive"
+                              r"|still|in service|in use)\b", re.IGNORECASE)
 # A failure-mode column: a blank mode is a unit that hasn't failed.
 _MODE_NAME_RE = re.compile(r"\b(mode|modes|cause|causes)\b", re.IGNORECASE)
 _COUNT_NAME_RE = re.compile(r"(n|count|counts|qty|quantity|units|number of units)", re.IGNORECASE)
@@ -489,8 +508,16 @@ _PHRASE_FAILED = frozenset({"fail", "failed", "failure", "fault", "faulty", "bro
                             "leaked", "cracked", "worn"})
 _PHRASE_RUNNING = frozenset({"ok", "okay", "running", "suspended", "suspension", "censored", "survived", "alive",
                              "working", "operating", "operational", "serviceable", "good", "healthy", "removed",
-                             "retired", "planned", "preventive", "still", "active", "unfailed"})
+                             "retired", "planned", "preventive", "still", "active", "unfailed", "pass", "passed"})
 _PHRASE_NEGATION = frozenset({"not", "no", "non", "never", "without", "un", "nil"})
+
+
+def says_outcome(values) -> bool:
+    """Do a text column's values say what happened to each unit ("failed", "not failed at end of test")?
+    Every one is about failing or not, and some say failed. Frontend datasetGuess.js ``saysOutcome``."""
+    tokens = [set(re.findall(r"[a-z]+", str(v).lower())) for v in values]
+    return bool(tokens) and all(t & (_PHRASE_FAILED | _PHRASE_RUNNING) for t in tokens) and any(
+        t & _PHRASE_FAILED for t in tokens)
 
 
 def status_code(value, column: str = "") -> int | None:
@@ -528,7 +555,7 @@ def status_column(df: pd.DataFrame, skip: set | None = None) -> str | None:
     failures by default."""
     skip = skip or set()
     flag = _censor_column(df)
-    if flag and flag not in skip and _CENSOR_NAME_RE.search(flag):
+    if flag and flag not in skip and (_CENSOR_NAME_RE.search(flag) or NOW_STATUS_RE.search(_name_words(flag))):
         return flag
     for col in df.columns:
         if str(col) in skip or pd.api.types.is_numeric_dtype(df[col]):

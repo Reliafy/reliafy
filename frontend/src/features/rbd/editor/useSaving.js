@@ -3,12 +3,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { renameRbd, saveRbd } from "../../../api.js";
+import { copyAsked } from "../../../calcMemory.js";
 import { useConfirm } from "../../../components/ConfirmProvider.jsx";
 import { saveEditorPrefs, useEditorPrefs } from "../../../editorPrefs.js";
 import { createAutosaver, leaveLosesChanges, savePending, unloadAction } from "../../../rbdAutosave.js";
 import { RBD_CALCULATED_EVENT } from "../../../rbdBuilderOps.js";
-import { autosaveActive, rbdSaveSnapshot, rbdSaveStatus } from "../../../rbdSaveState.js";
+import { autosaveActive, editedOf, rbdSaveSnapshot, rbdSaveStatus } from "../../../rbdSaveState.js";
+import { leaveConfirm } from "../../../confirm.js";
+import { askOnce, opensBeside, useBackGuard } from "../../../useLeaveGuard.js";
 import { useUnsavedSignal } from "../../../useUnsavedSignal.js";
+import { viewOnlyReason } from "../../../treeRowMenu.js";
+import { useWorkspace } from "../../../WorkspaceProvider.jsx";
 
 const NO_OP = () => {};
 
@@ -16,7 +21,7 @@ const NO_OP = () => {};
 // (useDiagramHistory, useDiagramState). ``autosaveHeld``: a design was applied and not saved yet.
 export default function useSaving({
   embedded, saveGraphRef, snapNow, dirty, savedRbdId, savedRbdName, savedRbdUpdatedAt, savedRbdReadOnly,
-  savedRbdUpdatedBy = null, setSavedRbdUpdatedBy = NO_OP,
+  savedRbdEdited = null, setSavedRbdEdited = NO_OP, savedCalcTime = null, saveFromTab = null, repairable = false,
   setSavedRbdId, setSavedRbdName, setSavedRbdUpdatedAt, setSavedRbdReadOnly, setSavedSnap, setModal, setTab,
   setConnectHint, autosaveHeld, setAutosaveHeld, onSaved, onMeta, onDirty,
 }) {
@@ -48,20 +53,23 @@ export default function useSaving({
     async (name, asNew = false, { auto = false } = {}) => {
       const graph = saveGraphRef.current;
       const saved = await saveRbd(name, graph, asNew ? null : savedRbdId, asNew ? null : updatedAtRef.current,
-        { auto, calc: calcFor(savedRbdId) });
+        { auto, calc: calcFor(savedRbdId) || (asNew && savedCalcTime ? { evaluate_at: savedCalcTime } : null) });
+      if (asNew && savedRbdId) copyAsked(`rbd:${savedRbdId}`, `rbd:${saved.id}`);
       loadedRef.current = saved.id;
       updatedAtRef.current = saved.updated_at || null;
       setSavedSnap(rbdSaveSnapshot(graph));
       setSavedRbdId(saved.id);
       setSavedRbdName(name);
       setSavedRbdUpdatedAt(saved.updated_at || null);
-      setSavedRbdUpdatedBy(saved.updated_by || null);
+      setSavedRbdEdited(editedOf(saved));
       setSavedRbdReadOnly(false);
       if (!auto) setModal(null);
+      // The first save: where the answer is (Dec 2026).
+      if (!auto && !savedRbdId && !embedded) setConnectHint("Saved. Its reliability is on the Calculator tab.");
       if (!auto) setAutosaveHeld(false);
       onSaved?.(saved.id, { auto });
     },
-    [savedRbdId, onSaved, saveGraphRef, setSavedSnap, setSavedRbdId, setSavedRbdName, setSavedRbdUpdatedAt, setSavedRbdUpdatedBy, setSavedRbdReadOnly, setModal, setAutosaveHeld]
+    [savedRbdId, savedCalcTime, onSaved, saveGraphRef, setSavedSnap, setSavedRbdId, setSavedRbdName, setSavedRbdUpdatedAt, setSavedRbdEdited, setSavedRbdReadOnly, setModal, setAutosaveHeld, embedded, setConnectHint]
   );
 
   // Rename… in the page's ⋯ menu (DES-J10): the name alone, as the RBDs list's Rename… does; the
@@ -71,14 +79,14 @@ export default function useSaving({
     const saved = await renameRbd(savedRbdId, name);
     updatedAtRef.current = saved.updated_at || updatedAtRef.current;
     setSavedRbdUpdatedAt(updatedAtRef.current);
-    if (saved.updated_by) setSavedRbdUpdatedBy(saved.updated_by);
+    setSavedRbdEdited(editedOf(saved));
     setSavedRbdName(saved.name || name);
-  }, [savedRbdId, setSavedRbdUpdatedAt, setSavedRbdUpdatedBy, setSavedRbdName]);
+  }, [savedRbdId, setSavedRbdUpdatedAt, setSavedRbdEdited, setSavedRbdName]);
   // The page header shows the diagram's name and holds Rename…, Share and Copy ID.
   useEffect(() => {
     onMeta?.({ id: savedRbdId, name: savedRbdName, readOnly: savedRbdReadOnly, rename: renameSaved,
-      updatedAt: savedRbdUpdatedAt, updatedBy: savedRbdUpdatedBy });
-  }, [onMeta, savedRbdId, savedRbdName, savedRbdReadOnly, renameSaved, savedRbdUpdatedAt, savedRbdUpdatedBy]);
+      saveAsNew: saveFromTab ? () => saveFromTab("saveasnew") : null, edited: savedRbdEdited, repairable });
+  }, [onMeta, savedRbdId, savedRbdName, savedRbdReadOnly, renameSaved, saveFromTab, savedRbdEdited, repairable]);
 
   // Save (#303): a diagram the user has named and can write saves straight
   // away; an unsaved one, or a shared sample (saved as a copy), asks for a
@@ -89,17 +97,22 @@ export default function useSaving({
     if (!savedRbdId || savedRbdReadOnly || !savedRbdName.trim()) {
       setTab("builder");
       setModal("saverbd");
-      return;
+      return false;
     }
     try {
       await onSaveRbd(savedRbdName);
       setConnectHint("Saved.");
+      return true;
     } catch (e) {
       setSaveError(e);
       setTab("builder");
       setModal("saverbd");
+      return false;
     }
   }, [savedRbdId, savedRbdReadOnly, savedRbdName, onSaveRbd, setTab, setModal, setConnectHint]);
+  // What the question asked on leaving saves with: true once it's saved.
+  const saveNow = useRef(null);
+  saveNow.current = { save: quickSave, named: !!savedRbdId && !savedRbdReadOnly && !!savedRbdName.trim() };
 
   // Autosave (rbdAutosave.js): a diagram the user can write, once it has a name, saves itself a
   // moment after each change, unless they turned autosave off (Settings, or ⋯ here). A sample,
@@ -129,14 +142,16 @@ export default function useSaving({
     saver.flush();
     saver.dispose();
   }, []);
+  // A team's workspace this person can only view: nothing here can be saved, so that's said at once.
+  const viewOnly = viewOnlyReason(useWorkspace().activeTeam);
   const saveStatus = useMemo(
     () => rbdSaveStatus({ savedId: savedRbdId, readOnly: savedRbdReadOnly, dirty, autosave, saveState: saveState.state,
-      error: saveState.error, held: autosaveHeld }),
-    [savedRbdId, savedRbdReadOnly, dirty, autosave, saveState, autosaveHeld]
+      error: saveState.error, held: autosaveHeld, viewOnly }),
+    [savedRbdId, savedRbdReadOnly, dirty, autosave, saveState, autosaveHeld, viewOnly]
   );
   // Leaving would lose changes (autosave off, or its save failed): the Explorer's pane asks
   // before closing, and the page asks before a link takes it away.
-  const losesChanges = leaveLosesChanges({ dirty, autosave, saveState: saveState.state });
+  const losesChanges = !viewOnly && leaveLosesChanges({ dirty, autosave, saveState: saveState.state });
   useEffect(() => { onDirty?.(losesChanges); }, [onDirty, losesChanges]);
   // Also the update bar's unsaved signal: a new release doesn't reload the tab over changes
   // or a save still going.
@@ -170,6 +185,16 @@ export default function useSaving({
   }, [watchUnload]);
   const confirm = useConfirm();
   const navigate = useNavigate();
+  // Whether to leave: yes, or saved first ("save": one with a name saves and goes; one without asks for
+  // its name, and stays until it has one).
+  const askLeave = () => confirm({
+    ...leaveConfirm("diagram"),
+    other: { label: saveNow.current.named ? "Save and leave" : "Save…", value: "save" },
+  }).then((ok) => (ok === "save" ? saveNow.current.save() : ok));
+  const askRef = useRef(null);
+  askRef.current = askLeave;
+  // The browser's Back too, only when changes would be lost: a save that's waiting goes out as the page goes.
+  useBackGuard(() => !embedded && losesChanges, askLeave);
   useEffect(() => {
     // In the Explorer the pane asks itself (onDirty).
     if (embedded || !watchUnload) return undefined;
@@ -178,16 +203,12 @@ export default function useSaving({
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = e.target?.closest?.("a[href]");
       if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download")) return;
+      if (opensBeside(a, e)) return;
       const url = new URL(a.href, window.location.href);
       if (url.origin !== window.location.origin || url.pathname === window.location.pathname) return;
       e.preventDefault();
       e.stopPropagation();
-      const ask = () => confirm({
-        title: "Leave without saving?",
-        body: "Your changes to this diagram aren't saved. Leave and lose them, or stay and Save.",
-        confirmLabel: "Leave without saving",
-        cancelLabel: "Stay",
-      }).then((ok) => { if (ok) leave(url); });
+      const ask = () => askOnce(askRef.current).then((ok) => { if (ok) leave(url); });
       // Autosave on: save what waits first, then go; ask only if that save fails.
       if (losesChanges) { ask(); return; }
       const saver = saverRef.current;
@@ -195,7 +216,7 @@ export default function useSaving({
     };
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
-  }, [embedded, watchUnload, losesChanges, confirm, navigate]);
+  }, [embedded, watchUnload, losesChanges, navigate]);
   const toggleAutosave = useCallback(() => {
     saveEditorPrefs({ autosave: !autosavePref }).catch(() => setConnectHint("Couldn't change autosave. Try again in a moment."));
   }, [autosavePref, setConnectHint]);

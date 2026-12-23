@@ -10,7 +10,7 @@ import json
 import numpy as np
 import pandas as pd
 
-from backend.fitting import FitError
+from backend.fitting import FitError, _few_values, _value_totals, _whole_column
 from backend.fitting import read_dataframe
 from backend.schema import Dataset, DatasetPart
 from backend.services.data import tables as _tables
@@ -138,6 +138,7 @@ def _detect_with_reading(df: pd.DataFrame, reading: dict, roles: dict) -> dict:
         # are still repeat failures of that unit: the time never goes back.
         repeat = bool(len(steps)) and bool((steps >= 0).all()) and float((steps > 0).mean()) >= 0.8
     repeat = repeat or stream  # said on purpose, in whatever order the rows are
+    same = None if repeat or not unit or interval or roles["m"] or start_stop else _same_items(df[unit])
     if repeat:
         tags.add("Repairable")
     elif roles["c"] or reading.get("all_failed") or not roles["m"]:
@@ -169,7 +170,20 @@ def _detect_with_reading(df: pd.DataFrame, reading: dict, roles: dict) -> dict:
     summary = _periods_summary(df, reading, roles) if start_stop and unit and not repeat else None
     return {"tags": out_tags, "use_for": use_for,
             "summary": summary or _reading_summary(df, reading, roles, out_tags),
-            "time_unit": _time_unit(times)}
+            "time_unit": _time_unit(times),
+            **({"same_items": same} if same else {})}
+
+
+def _same_items(items: pd.Series) -> dict | None:
+    """Several rows about each item, whose times don't run on along its rows (time since the failure
+    before, a compressor's 23 gaps): ``{"column", "items", "rows", "item"}`` (``item`` the only one's
+    name). Read as lives they're one unit each; the page says so, and a repairable fit can add them up."""
+    named = items.dropna().astype(str).str.strip()
+    named = named[named != ""]
+    n = int(named.nunique())
+    if not n or len(named) < 2 * n:
+        return None
+    return {"column": str(items.name), "items": n, "rows": int(len(named)), "item": named.iloc[0] if n == 1 else None}
 
 
 def _periods_summary(df: pd.DataFrame, reading: dict, roles: dict) -> str | None:
@@ -438,12 +452,15 @@ def profile(dataset: Dataset) -> dict:
     holds life data and readings together — how it would ``split``."""
     df = _tables.load_dataframe(dataset)
     distinct = {str(c): int(df[c].nunique(dropna=True)) for c in df.columns}
+    totals = _value_totals(df, [_few_values(df[c]) for c in df.columns], [_whole_column(df[c]) for c in df.columns])
     return {
         "distinct": distinct,
         # A few-valued column's values and their rows ({"Failed": 35, ...}), so
         # Compare groups can say what each status value means, as the fit does.
         "values": {str(c): {_value_label(v): int(k) for v, k in df[c].value_counts(dropna=True).items()}
                    for c in df.columns if 0 < distinct[str(c)] <= 12},
+        # A status's units by each count column, as the upload preview gives them ({"units": {"Failed": 3396}}).
+        "value_totals": {str(c): t for c, t in zip(df.columns, totals) if t},
         "status_column": status_column(df),
         "repeated_units": repeated_units(df),
         "split": None if dataset.measurements is not None else split_plan(df),

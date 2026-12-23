@@ -1,6 +1,9 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import ToolPage, { RunButton } from "../components/ToolPage.jsx";
+import { NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import { capReason } from "../plan.js";
+import Button from "../components/ui/Button.jsx";
 import Card from "../components/ui/Card.jsx";
 import Field from "../components/ui/Field.jsx";
 import InputGroup, { Addon } from "../components/ui/InputGroup.jsx";
@@ -18,6 +21,9 @@ import {
   ELEMENTS, MAINTAINABILITY_GUIDE, MAINTAINABILITY_PATH, RATE_UNITS, UNITS, emptyForm, emptyLine, formProblem,
   fromInputs, hasElements, isBlank, lineColumns, lineMttr, mttrIsSum, linesFromProduct, parsePartsList, rateUnitText, toInputs,
 } from "../maintainability.js";
+import { useConfirm } from "../components/ConfirmProvider.jsx";
+import { leaveConfirm } from "../confirm.js";
+import { useTypedLeaveGuard } from "../useLeaveGuard.js";
 import "./Maintainability.css";
 import Callout from "../components/ui/Callout.jsx";
 import Reason from "../components/ui/Reason.jsx";
@@ -39,8 +45,12 @@ export default function MaintainabilityNewPage() {
   const [paste, setPaste] = useState(null); // the pasted text while the dialog is open
   const [products, setProducts] = useState(null);
   const [productNote, setProductNote] = useState(null);
+  const [levels, setLevels] = useState(null); // the product's indenture levels, and the one its lines stop at
   const [saving, setSaving] = useState(null); // { name } while the save dialog is open
   const [savedId, setSavedId] = useState(null);
+  const room = usePlaces("maintainability_predictions", savedId); // the Free plan's places
+  const confirm = useConfirm();
+  const typed = useTypedLeaveGuard(".mp-new", () => confirm(leaveConfirm("prediction"))); // lines typed and not saved
   // The five element columns show only when asked for (or when a line has
   // them): the common case is one repair time per line, in a short table.
   const [split, setSplit] = useState(() => (state?.inputs?.lines || []).some((l) => l.elements && Object.keys(l.elements).length));
@@ -73,16 +83,21 @@ export default function MaintainabilityNewPage() {
   });
   const replaceLines = (lines) => setForm((f) => ({ ...f, lines: [...lines, emptyLine()] }));
 
-  const pickProduct = async (id) => {
+  // level: which of its parts are the lines, an indenture level ("LRU") or "" for the lowest.
+  const pickProduct = async (id, level = "") => {
     const product = (products || []).find((p) => p.id === id) || null;
     setProductNote(null);
+    setLevels(null);
     if (!product) {
       set({ product: null });
       return;
     }
     try {
-      const data = await getProductMaintainabilityLines(id);
-      const lines = linesFromProduct(data);
+      const data = await getProductMaintainabilityLines(id, level);
+      // At another level, a part listed before keeps what was typed for it.
+      const typedFor = new Map((id === form.product?.id ? form.lines : []).filter((l) => l.ref).map((l) => [l.ref, l]));
+      const lines = linesFromProduct(data).map((l) => typedFor.get(l.ref) || l);
+      if (data.levels?.length > 1) setLevels({ options: data.levels, value: level });
       set({ product: { id: product.id, name: product.name }, lines: [...lines, emptyLine()] });
       if (data.note) setProductNote(data.note);
       else if (data.rates?.source === "reliability_prediction") {
@@ -113,6 +128,7 @@ export default function MaintainabilityNewPage() {
   const onSave = async () => {
     const doc = await saveMaintainabilityPrediction(saving.name.trim(), ranWith);
     setSavedId(doc.id);
+    typed.current = false;
     setSaving(null);
   };
 
@@ -177,15 +193,21 @@ export default function MaintainabilityNewPage() {
   return (
     <ToolPage
       section="maintainability"
+      className="mp-new"
       title="New maintainability prediction"
       purpose="List what can fail and how long each repair takes; Reliafy works out the mean repair time, the time most repairs are done by, availability and what drives them."
       help={HELP}
     >
+      <NewCapNotice kind="maintainability_predictions" can="work one out here" hit={room.hit} />
 
       <Card>
         <div className="mp-start cluster gap-3">
           {maintenance && products && products.length > 0 && (
-            <Select ariaLabel="Start from a product" value={form.product?.id || ""} onChange={pickProduct} options={productOptions} />
+            <Select ariaLabel="Start from a product" value={form.product?.id || ""} onChange={(id) => pickProduct(id)} options={productOptions} />
+          )}
+          {levels && (
+            <Select ariaLabel="Which parts are the lines" value={levels.value} onChange={(v) => pickProduct(form.product.id, v)}
+                    options={[{ value: "", label: "Lowest-level parts" }, ...levels.options.map((l) => ({ value: l, label: `Parts at ${l} level` }))]} />
           )}
           <button type="button" className="secondary" onClick={() => setPaste("")}>Paste a parts list</button>
           {!form.lines.some((l) => !isBlank(l)) && <span className="text-muted">…or type the lines below.</span>}
@@ -254,7 +276,8 @@ export default function MaintainabilityNewPage() {
                 <Link to={`${MAINTAINABILITY_PATH}/${savedId}`}>Open prediction</Link>
               </span>
             ) : (
-              <button className="secondary" onClick={() => setSaving({ name: defaultName })}>Save prediction</button>
+              <Button variant="secondary" onClick={() => setSaving({ name: defaultName })} disabled={!!room.hit}
+                      reason={capReason("maintainability_predictions", room.hit) || null}>Save prediction</Button>
             )}
           />
         )}
@@ -264,7 +287,7 @@ export default function MaintainabilityNewPage() {
         <FormModal title="Paste a parts list" submitLabel="Use these lines" onClose={() => setPaste(null)}
                    canSubmit={parsePartsList(paste).length > 0}
                    missing={parsePartsList(paste).length ? null : "Paste or type at least one line."}
-                   onSubmit={() => { replaceLines(parsePartsList(paste)); setPaste(null); }}>
+                   onSubmit={() => { replaceLines(parsePartsList(paste)); setPaste(null); setProductNote(null); setLevels(null); }}>
           <div className="mp-paste">
             <p className="text-muted">
               One line per row, from a spreadsheet or typed: <code>part number, name, quantity</code> (or just the
@@ -280,7 +303,7 @@ export default function MaintainabilityNewPage() {
 
       {saving && (
         <FormModal title="Save this prediction" className="modal-sm" submitLabel="Save" submitOnEnter
-                   canSubmit={!!saving.name.trim()} missing={saving.name.trim() ? null : "Give the prediction a name to save it."}
+                   canSubmit={!!saving.name.trim()} missing={saving.name.trim() ? null : "Give the prediction a name to save it."} note={room.last}
                    onClose={() => setSaving(null)} onSubmit={onSave}>
           <Field label="Name">
             <TextInput value={saving.name} autoFocus onChange={(e) => setSaving({ name: e.target.value })} />

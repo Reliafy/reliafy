@@ -21,7 +21,7 @@ import { pct } from "../rcmIntervals.js";
 import { bodyFor, breakEvenTiles, every, modelSource, modelWords, scratchOptimise, startText, usageLabel, usedText } from "../taskOptimise.js";
 import Chip from "./ui/Chip.jsx";
 import "./TaskOptimisePane.css";
-import { roundSig } from "../format.js";
+import { formatCount, roundSig } from "../format.js";
 import EmptyState from "./ui/EmptyState.jsx";
 import Reason from "./ui/Reason.jsx";
 
@@ -143,8 +143,8 @@ function ModeOptimise({ task, start, many, onUsed }) {
     let live = true;
     Promise.all([listModels().catch(() => ({ models: [] })), listDegradationModels().catch(() => [])]).then(([a, b]) => {
       if (!live) return;
-      const life = (a.models || []).filter((m) => m.kind === "distribution").map((m) => ({ type: "model", id: m.id, name: m.name, unit: m.unit }));
-      const deg = (Array.isArray(b) ? b : b.models || []).map((m) => ({ type: "degradation_model", id: m.id, name: m.name, unit: m.unit }));
+      const life = (a.models || []).filter((m) => m.kind === "distribution").map((m) => ({ type: "model", id: m.id, name: m.name, unit: m.unit, savedAt: m.created_at }));
+      const deg = (Array.isArray(b) ? b : b.models || []).map((m) => ({ type: "degradation_model", id: m.id, name: m.name, unit: m.unit, savedAt: m.created_at }));
       setLibrary([...life, ...deg]);
     });
     return () => { live = false; };
@@ -282,7 +282,7 @@ function Answer({ row }) {
     { label: "Test every", value: every(row.use?.value, row.use?.unit) },
     r.at_recommended && { label: "Failed when needed", value: pct(r.at_recommended.mean_unavailability), hint: "of the time, on average" },
     r.current && { label: "At the current interval", value: pct(r.current.mean_unavailability), hint: `failed when needed, on average · ${r.current.meets_target === false ? "target not met" : "target met"}` },
-    r.since_last_test && { label: "Failed today", value: pct(r.since_last_test.chance_failed), hint: `chance, ${r.since_last_test.days.toLocaleString()} days since the last test (${r.since_last_test.last_done})` },
+    r.since_last_test && { label: "Failed today", value: pct(r.since_last_test.chance_failed), hint: `chance, ${formatCount(r.since_last_test.days)} days since the last test (${r.since_last_test.last_done})` },
   ];
   return (
     <div className="to-answer">
@@ -308,7 +308,7 @@ function modelOptions(row, library) {
   const mine = (library || []).filter((x) => !seen.has(x.id));
   if (mine.length) {
     out.push({ heading: "Your models" });
-    for (const x of mine) out.push({ value: `${x.type}:${x.id}`, label: x.name, hint: [x.type === "degradation_model" ? "Degradation, time to the limit" : "Non-repairable", x.unit].filter(Boolean).join(" · ") });
+    for (const x of mine) out.push({ value: `${x.type}:${x.id}`, label: x.name, hint: [x.type === "degradation_model" ? "Degradation, time to the limit" : "Non-repairable", x.unit].filter(Boolean).join(" · "), savedAt: x.savedAt });
   }
   if (row.model?.id && !seen.has(row.model.id) && !mine.some((x) => x.id === row.model.id)) {
     out.unshift({ value: `${row.model.type}:${row.model.id}`, label: row.model.name });

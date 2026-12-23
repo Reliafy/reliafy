@@ -182,7 +182,7 @@ over to a rate, the rate fills only the time they leave), and against_actual: ov
 the position's hours counter ran as a share of the plan, with a proposal {utilisation} when they differ. Offer \
 it to the user; never save it unasked. meter: the hours counter its ages and dates by use count on (its own, \
 else the nearest above it: meter.on) with its latest reading, read_on and rate_per_day. An item has no plan of its own: it runs as the position it's fitted to.
-- maintenance get.operations (root: the asset opened; id: one position) reads every position's operations at once: duty.source own / inherited (duty.from: the position above it whose plan it runs to) / none (it runs all the time), parent_duty (what end_operating_plan would leave it on), other_use, windows (shutdowns and outages that take it off-line over the next year, own and inherited, each with source) and time_zone.
+- maintenance get.operations (root: the asset opened; id: one position) reads every position's operations at once: duty.source own / inherited (duty.from: the position above it whose plan it runs to) / none (it runs all the time, or at duty.meter's rate_per_day, from its hour meter's readings), parent_duty (what end_operating_plan would leave it on), other_use, windows (shutdowns and outages that take it off-line over the next year, own and inherited, each with source) and time_zone.
 - Tasks by use in operating hours fall due through the plan: the moment the hours counter (from its latest \
 reading) crosses the task's next reading, and the stop after it (limits[].due_moment, stop_after, basis). With \
 no plan here or above, from the counter's recent rate (basis kind rate), as before.
@@ -228,8 +228,8 @@ name (grease, clean, adjust...): restores none, shown as assumed.
 keeps its dates; a date set by hand comes first; overdue shows at the start) and rests_on: on the calendar, or \
 the hours map it went by. hours_basis says where the position's hours come from: its operating plan (own or \
 inherited, anchored on the hours counter's latest reading) or the counter's recent rate.
-- models: the life model in use on each position with an item fitted (non-repairable, in operating hours or \
-calendar time), its age, cost per failure (the position class's failure cost, else replacement cost) and \
+- models: the life model in use on each position with an item fitted (non-repairable, in operating hours, \
+calendar time, or a unit of use (km, landings) at the rate its plan.meters or its counter's readings give: use_basis), its age, cost per failure (the position class's failure cost, else replacement cost) and \
 rests_on; placeholder true when its parameters were typed in, not fitted from data; assumes_24h true (and on \
 totals) when no duty and no hours counter, so it runs 24 h a day: say so with the number. not_forecast and \
 not_on_dates say what was left out and why; states say what to do (no plan and no readings; an ended plan; a \
@@ -243,7 +243,7 @@ out). lines.totals: hours, cost (by_kind planned / follow_on / corrective, 90% t
 leaves_out when a figure is missing), spares. lines.not_counted: every gap with its fix and link. id a task or a \
 work package, or months (12, 24, 36, 60: whole months from today), forecasts that node as Open in › does; window \
 {value, unit: days|weeks|months|hours} in place of months (hours go on dates by the position's duty or hours rate, \
-said in of.window.conversion; refused with neither, never assumed). start (a later ISO date) begins the window then: each item aged to it through its plan and taken to be working then (of.starts_later, models[].age_today).
+said in of.window.conversion; refused with neither, never assumed). start (a later ISO date) begins the window then and counts what falls inside it of the forecast from today, so an item that fails before it is replaced then (of.starts_later, of.starts_text, models[].age_today); working_at_start true: every item in place today is taken to be working at the start instead (the chance of getting through the window given it starts working).
 - lines.totals.spares.parts (and .like_items): per part, expected failures, cdf (chance of n or fewer over the window) \
 and hold {level 0.95, hold, enough, one_less}: how many to hold; read another service level off cdf.
 - totals.no_failure: the chance of no failure at all across every life here over the window (each life's chance of none multiplied, so independent lives: said in its text; with a check counted, every failure found in time). hours_by_position: each position with operating hours of its own (its plan or counter), by period.
@@ -394,8 +394,10 @@ position_id=… with csv (the text) or an upload_id (change upload_create, purpo
 unmapped_values: consequence or decision words it didn't recognise). Fix those with mapping {consequence_map, \
 outcome_map} (the column mapping guessed from the header stays unless mapping.mapping is given) and preview again; \
 show the user, then the same call with dry_run false. It only adds (same-text functions and functional failures \
-are reused, modes already there are left alone), so importing again adds nothing and changes nothing already \
-there (decide those modes instead); with errors nothing is written.
+are reused; a mode already there with no decision takes the sheet's, and a decided one is left alone), so \
+importing again adds nothing; with errors nothing is written. A Position column (name, tag or path: 'HLP-02 › \
+Pump › Mechanical seal') puts each row on that position inside position_id; a like position's sheet (HLP-01's, \
+imported onto HLP-02) goes on the same places there.
 - RCM put on the wrong position or under the wrong thing: maintenance failure_modes.move_function (the function \
 with its standards, functional failures, modes and their tasks), move_functional_failure (under another \
 function, on the same position or another, with its modes and their tasks; the standard it breached stays with \
@@ -895,6 +897,14 @@ Failure reports: the loop from a failure to its closure (so the same failure doe
 happened; description, occurred_on (default today), found_by, consequence, failure_mode_id or \
 failure_mode_text, item_id). It's numbered FR-n and starts as reported. The item fitted there that day is kept \
 as a snapshot (name, serial, part, item class), so the report still says what was there after a replacement.
+- Something noticed that may not be a failure (a rattle, a smell): file with to_look_at true. It ends no life and \
+is in no ranking until update with to_look_at false; set_status closed with a note is enough to finish it.
+- Passing it between people: failure_reports.give (report_id, to = a team member's name or email, note = what they're asked, \
+due) puts it on their Home page, first; no email is sent, so tell the user that. It replaces whoever had it. \
+failure_reports.add_note (report_id, note) keeps a dated note with who wrote it, in any status: use it rather than adding to somebody's \
+description. failure_reports.attach (report_id, url, title) puts the analysis behind it on the report (url = the page's path, e.g. \
+'/data/…?compare=cleaned'); it opens for everyone in the workspace; failure_reports.detach (report_id, link_id) takes it off. update with \
+position_id moves a report filed at the wrong position to where it belongs, with the item fitted there that day.
 - consequence uses the RCM vocabulary, so a report compares with its failure mode's decision: safety, \
 environmental, operational, non_operational, hidden, or none when not sure.
 - The failure mode: one of the position's by id (maintenance get.position lists them), one analysed on a \
@@ -911,12 +921,17 @@ rejected or no_fault_found the only move is back to an open status (a reopen).
 - Investigate: failure_reports.investigate (notes, root_cause_category: design, material, installation, \
 operation, maintenance, wear, environment, unknown, other; root_cause in words; whys, up to 7 lines).
 - Corrective actions: add_action (what, owner, due; work_order_id links a work order here, work_order_ref is a \
-number or link kept elsewhere: text only, no integration); update_action marks one done (done_on) or dropped. \
+number or link kept elsewhere: text only, no integration); update_action marks one done (done_on; note = what \
+was done and how it was checked) or dropped. \
 Each action says who added it (added: on, by) and who marked it done or dropped (ended: on, by, status; none \
 while open).
-- Verify: failure_reports.verify (result worked, not_worked or unclear, notes, verified_on). The report's \
+- Before checking, say what will show the fix worked: failure_reports.plan_check (report_id, what, e.g. '3,500 hours on line \
+2 without a leak'; due, the day to look; since, the day the fix was all in, which repeat_check then counts from).
+- Verify: failure_reports.verify (result worked, not_worked or unclear, notes, verified_on). Checking again keeps \
+the earlier check in earlier_checks. The report's \
 repeat_check then says how many failures at the same position occurred after the fix (since the latest action \
-done, else the verification, else the report), and how many of the same failure mode.
+done, else the verification, else the report), and how many of the same failure mode; waiting is how many actions \
+are still open, so no repeat yet isn't the whole fix's doing.
 - Close: set_status closed, note = the sign-off. Refused without a verification, after one that didn't \
 work (add another action and verify again, or reject the report), or while any corrective action is still open \
 (mark each done or dropped first). Rejecting and no_fault_found don't need the actions finished.
@@ -931,7 +946,7 @@ occurred_on (required), reported_on (default occurred_on), description, found_by
 searchable with q), status (default closed when closed_on is given, else reported), root_cause_category, \
 root_cause, investigation_notes, action_1_what … action_5_what with _owner, _due, _status (open, done, \
 dropped) and _done_on, verification_result, verified_on, closed_on (needed for closed, rejected, \
-no_fault_found), closed_by, note (the sign-off, reason or finding). Every row is checked first and each \
+no_fault_found), closed_by, note (the sign-off, reason or finding), to_look_at (yes: noticed, counted as no failure). Every row is checked first and each \
 problem names its row and column; with any, nothing is written. dry_run (default true) shows the counts. A \
 closed row needs no verification (history is history). Reports take the next FR numbers in the order they \
 occurred, keep their own dates in the history and say who imported them. A row whose reference (or id) is \
@@ -988,7 +1003,7 @@ products.build copies them: the item carries its own copy (list.locations produc
 position), its positions placed the same way, wherever the item is kept. Deleting a design location (retire \
 cascade) keeps the positions placed there, with no place.
 - Reading: maintenance list.products (part, rev, items built, open reports); list.product_items (product_id: \
-each item's serial, rev, built_on, hours when an hours counter is on the item or its tree's top, open reports); \
+each item's serial, rev, built_on, built (its date and precision: unknown when nobody knows), hours when an hours counter is on the item or its tree's top, open reports); \
 get.design_rollup (id = a design position or the product: the items implementing it, what's fitted there on \
 each, the life data of everything fitted there pooled (x days, c 0 failed / 1 censored / 2 interval, as \
 class_life_data), and the failure reports there and below with the item's serial); list.items_overview (every \

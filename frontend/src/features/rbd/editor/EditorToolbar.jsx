@@ -8,6 +8,7 @@ import { groupSummary } from "../../../ccfModels.js";
 import { unitInText } from "../../../components/unitText.js";
 import Chip from "../../../components/ui/Chip.jsx";
 import Toast from "../../../components/ui/Toast.jsx";
+import { readingTime } from "../../../components/ui/toast.js";
 import FullScreenButton from "../../../components/FullScreenButton.jsx";
 import IconButton from "../../../components/ui/IconButton.jsx";
 import { formatPercent } from "../../../format.js";
@@ -20,7 +21,7 @@ import ValidationStatus from "./ValidationStatus.jsx";
 // ``addMenu`` and ``moreMenu``: the + Add block and ⋯ menus (AddBlockMenu.jsx, MoreMenu.jsx).
 export default function EditorToolbar({
   addMenu, moreMenu, history, undo, redo, dirtySinceStep, rbdUnit, setRbdUnit, repairable, network, setMode, policies,
-  setSafety, setModal, planOpen, togglePlan, ccfGroups, ccfListOpen, setCcfListOpen, labelFor, editCcf, removeCcf,
+  setSafety, setModal, diagramCosts, planOpen, togglePlan, ccfGroups, ccfListOpen, setCcfListOpen, labelFor, editCcf, removeCcf,
   connectHint, setConnectHint, full, savedRbdName, savedRbdId, savedRbdReadOnly, saveStatus, saverRef, validation,
   validationStale, validating, runValidate, openBlockModel, makeRepeatOf, keepSeparate, keepAllNeeded, autosave,
   quickSave, fullBtnRef, toggleFull, pane,
@@ -48,6 +49,8 @@ export default function EditorToolbar({
         repairable={repairable}
         planOpen={planOpen}
         onPlan={togglePlan}
+        downtimeRate={diagramCosts?.downtime_rate ?? null}
+        onCosts={() => setModal("costs")}
       />
         {/* Common-cause groups: a chip that drops the list beneath it. */}
         {ccfGroups.length > 0 && (
@@ -82,7 +85,7 @@ export default function EditorToolbar({
         ))}
       </datalist>
       {/* What an action just did: the toolbar's Toast, gone after a moment. */}
-      <Toast placement="toolbar" message={connectHint} duration={2600} onClose={() => setConnectHint("")} />
+      <Toast placement="toolbar" message={connectHint} duration={readingTime(connectHint, connectHint.startsWith("Saved. ") ? 8000 : 2600)} onClose={() => setConnectHint("")} />
       <div className="rbd-toolbar-actions">
         {/* In full screen the page's title is out of sight: the diagram's name shows here. */}
         {full && <span className="rbd-full-name">{(savedRbdName || "").replace(SAMPLE_SUFFIX, "") || "Untitled RBD"}</span>}
@@ -107,7 +110,7 @@ export default function EditorToolbar({
           onAllNeeded={savedRbdReadOnly || network ? null : keepAllNeeded}
         />
         {/* The explicit Save: a diagram not saved yet, a sample (a copy), or autosave turned off. */}
-        {!autosave && (
+        {!autosave && saveStatus.action !== "view" && (
           <button type="button" className="secondary sm rbd-save-main" onClick={quickSave}>
             {savedRbdId && !savedRbdReadOnly && savedRbdName.trim() ? "Save" : savedRbdReadOnly ? "Save a copy…" : "Save…"}
           </button>

@@ -21,8 +21,8 @@ RBD = {"name": "R", "stages": [{"label": "S", "components": [
 
 def _msg(n, kind):
     many = kind if n != 1 else kind + "s"
-    return (f"You've reached the free-plan limit of {n} {kind}. Upgrade to Pro for unlimited "
-            f"{many.removeprefix('saved ')}.")
+    return (f"You've reached the free-plan limit of {n} {kind}. Pro has unlimited "
+            f"{many.removeprefix('saved ')}, or delete one you no longer need.")
 
 
 @pytest.fixture()

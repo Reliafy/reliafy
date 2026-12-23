@@ -5,23 +5,25 @@ import { InlineError } from "./ui/Callout.jsx";
 
 import Card from "./ui/Card.jsx";
 // A fit flow's one line for a saved dataset's reading, in place of the column
-// questions: "x = Age (hours) · c = Status · i = Tag · failure mode = Mode ·
-// Z: Load, Site", with Change (edit the dataset's reading). A reading the app
+// questions: "Time to failure (x) = Age (hours) · Failed or still running (c) = Status · Item (i) = Tag ·
+// Failure mode = Mode · Covariates (Z): Load, Site", with Change (edit the dataset's reading). A reading the app
 // guessed (a dataset saved before readings) says "guessed — check it" with
 // "Looks right", which keeps it (the user's own action), until it's confirmed.
 //
 // ``use``: what this model takes from it, [role] (e.g. ["x", "c", "z"]): the
 // other roles are shown quieter. ``note``: a line under it (what this model
 // does with the reading, e.g. one life per item). ``readOnly``: a sample or a
-// view-only share — Change then edits a copy used for this fit only.
+// view-only share — Change then edits a copy used for this fit only. ``kind``: what the rows hold
+// (datasetReading.valueKind), so the time is called what it is.
 export default function ReadingSummary({
   name, reading, source = "saved", use = null, note = null, onChange, onConfirm, confirming = false, readOnly = false,
+  kind = undefined,
 }) {
-  const parts = readingParts(reading);
+  const parts = readingParts(reading, kind);
   // "once": changed for this fit only (the dataset keeps its own reading).
   const once = source === "once";
   const guessed = source !== "saved" && !once;
-  const used = (key) => !use || use.includes(key) || (key === "range" && use.includes("x"));
+  const used = (key) => !use || use.includes(key) || ((key === "xl" || key === "xr") && use.includes("x"));
   return (
     <Card size="inner" pad="sm" className={"reading-summary" + (guessed ? " guessed" : "")} data-wt="reading-summary">
       <div className="reading-summary-line">
@@ -30,8 +32,8 @@ export default function ReadingSummary({
           {parts.map((p, i) => (
             <span key={p.key} className={"reading-part" + (used(p.key) ? "" : " unused")}>
               {i > 0 && <span className="reading-sep" aria-hidden="true"> · </span>}
-              {/* A role's letter (x, c, i, Z) in mono; a word ("failure mode", "range") as plain text. */}
-              {/^[A-Za-z]{1,2}$/.test(p.label) ? <code>{p.label}</code> : <span className="reading-word">{p.label}</span>}
+              <span className="reading-word">{p.label}</span>
+              {p.letter && <> <code className="text-muted">({p.letter})</code></>}
               {p.list ? ": " : " = "}{p.value}
             </span>
           ))}
@@ -61,10 +63,10 @@ export default function ReadingSummary({
 // the dataset (later fits use it; models already made keep the reading they
 // were fitted with). ``rd``: useDatasetReading. A sample or view-only share
 // can't keep one: the change is used for this fit only, and says so.
-// ``fit``: false on the dataset's own page (no fit to use it for only).
-export function ReadingChange({ name, rd, onDone, fit = true, need = [] }) {
+// ``fit``: false on the dataset's own page (no fit to use it for only). ``events``: for a repairable fit.
+export function ReadingChange({ name, rd, onDone, fit = true, need = [], events = false }) {
   if (!rd.editing) return null;
-  const waiting = readingWaiting(rd.draft, rd.facts, rd.nRows, { need });
+  const waiting = readingWaiting(rd.draft, rd.facts, rd.nRows, { need, events });
   const save = async () => {
     if (await rd.keep(rd.draft)) onDone?.();
   };
@@ -77,7 +79,7 @@ export function ReadingChange({ name, rd, onDone, fit = true, need = [] }) {
           : `Save keeps it with the dataset: later models use it (models already made keep the reading they were fitted with). The rows themselves never change.${fit ? " Use for this fit only leaves the dataset as it is." : ""}`}
       </p>
       <ReadingEditor columns={rd.cols.columns} facts={rd.facts} nRows={rd.nRows} reading={rd.draft}
-                     onChange={rd.setDraft} disabled={rd.saving} need={need} />
+                     onChange={rd.setDraft} disabled={rd.saving} need={need} events={events} />
       <ErrorNotice error={rd.error} />
       <div className="row reading-change-foot m-0">
         <button type="button" className="secondary" onClick={rd.cancelChange} disabled={rd.saving}>Cancel</button>

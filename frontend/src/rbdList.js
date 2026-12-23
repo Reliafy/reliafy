@@ -45,3 +45,8 @@ export function subsystemRows(rows, { query = "", sort = "updated", exclude = nu
     ? (a, b) => String(a.name || "").localeCompare(String(b.name || ""), "en", { sensitivity: "base" })
     : (a, b) => when(b) - when(a));
 }
+
+// A diagram's blocks: its nodes without Input, Output and its junctions and votes, as the server
+// counts them (routers/rbds.py block_count). Three blocks read as 5 in the list of diagrams.
+export const blocksIn = (graph) =>
+  (graph?.nodes || []).filter((n) => !["input", "output", "knode"].includes(n?.type)).length;

@@ -14,6 +14,7 @@ import { handbookCovariates } from "./predictions.js";
 import { isCovariateId, lineConditions } from "./covariate.js";
 import { strategiesFor, strategyKey } from "./positionStrategy.js";
 import { LEVEL_TEXT, levelPct } from "./levels.js";
+import { readEntry } from "./modelPickerSource.js";
 
 export const MODEL_TYPE = "pmodel";
 export const isModelRow = (r) => r?.type === MODEL_TYPE;
@@ -492,10 +493,13 @@ export function exponentialLabel(expAs, unit) {
 }
 
 // The parameters saved, by name (SurPyval's): an exponential's MTBF turned into its failure rate.
-export function enteredParams(distribution, names, values, expAs = "mtbf") {
+export function enteredParams(distribution, names, values, expAs = "mtbf", unit = "") {
   return names.map(([k]) => {
+    if (distribution === "exponential" && k === "failure_rate") {
+      const rate = exponentialRate(expAs, values[k], unit);
+      return { name: k, value: Number.isFinite(rate) ? rate : Number(values[k]) };
+    }
     const v = Number(values[k]);
-    if (distribution === "exponential" && k === "failure_rate" && expAs !== "rate") return { name: k, value: v > 0 ? 1 / v : v };
     return { name: k, value: v };
   });
 }
@@ -503,7 +507,7 @@ export function enteredParams(distribution, names, values, expAs = "mtbf") {
 // The other figure, shown under the one typed (#1005): an MTBF's failure rate ("Failure rate 0.000125
 // per hour"), or a rate's MTBF ("MTBF 8,000 hours"); "" until a number above 0 is typed.
 export function exponentialOther(expAs, value, unit) {
-  const v = Number(value);
+  const v = typedFigure(expAs, value, unit);
   if (!(v > 0) || !Number.isFinite(v)) return "";
   const sig = (x) => formatPlain(x, { sig: 4 });
   return expAs === "rate" ? `MTBF ${sig(1 / v)}${unit ? ` ${unit}` : ""}` : `Failure rate ${sig(1 / v)} per ${unitOne(unit)}`;
@@ -519,18 +523,22 @@ export function hoursIn(unit) {
   return HOURS_IN[String(unit || "").trim().toLowerCase()] ?? null;
 }
 
+// The figure as typed, in the unit: a number, or one with its own words ("412 FIT", "35 per million hours",
+// "12 years"); NaN while it isn't one.
+const typedFigure = (expAs, value, unit) => readEntry(value, unit, expAs === "rate" ? "rate" : "mean")?.value ?? NaN;
+
 // The failure rate an exponential's typed figure means: 1 ÷ an MTBF, or the rate as typed; NaN until
 // a number above 0 is typed.
-export function exponentialRate(expAs, value) {
-  const v = Number(value);
-  if (String(value ?? "").trim() === "" || !(v > 0) || !Number.isFinite(v)) return NaN;
+export function exponentialRate(expAs, value, unit = "") {
+  const v = typedFigure(expAs, value, unit);
+  if (!(v > 0) || !Number.isFinite(v)) return NaN;
   return expAs === "rate" ? v : 1 / v;
 }
 
 // A typed-in exponential that can't be what was meant (#1010): an MTBF under about an hour (a 2,500
 // typed as a rate is a failure every 1.4 s), or under one unit for a unit of use. Words, or null.
 export function implausibleExponential(expAs, value, unit) {
-  const v = Number(value);
+  const v = typedFigure(expAs, value, unit);
   if (!(v > 0) || !Number.isFinite(v)) return null;
   const mtbf = expAs === "rate" ? 1 / v : v;
   const h = hoursIn(unit);

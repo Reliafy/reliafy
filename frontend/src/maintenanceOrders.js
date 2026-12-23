@@ -156,6 +156,17 @@ export function ordersSummary({ open = [], due = null, horizon = DUE_DEFAULT, to
   return text;
 }
 
+// The tasks Due soon can't list, for want of a record to date them by (the overview's `undated`), at a
+// place when one is picked: [{id, name, where: "Chemical dosing › CD-201", why, position}]. The why as
+// people say it: "an hours counter on the position", "counter readings".
+export function undatedRows(undated = [], locationId = null) {
+  return (undated || []).filter((t) => inArea(t, locationId)).map((t) => ({
+    id: t.id, name: t.name, where: [t.subject?.within, t.subject?.name].filter(Boolean).join(" › "),
+    why: String(t.why || "").replace(/^needs /, "").replace(/^a (?=[aeiou]|hour)/i, "an "),
+    position: t.subject?.kind === "position" ? t.subject.id : null,
+  }));
+}
+
 // Due soon, grouped: each package's tasks under it (by name), then the tasks in
 // none. Each group keeps the server's order (soonest first).
 export function groupDue(rows = []) {

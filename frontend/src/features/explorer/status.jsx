@@ -13,6 +13,7 @@ import { classFields } from "../../positionClass.js";
 import Loading from "../../components/ui/Loading.jsx";
 import { formatCount } from "../../format.js";
 import { iconButtonClass } from "../../components/ui/IconButton.jsx";
+import { explorerCmms } from "../../explorerTabs.js";
 import { HELP, HELP_FMEA, HELP_TREE } from "./pieces.js";
 
 // What the pane says when there's nothing to show, its status line, the row picked, and the Full screen button.
@@ -50,8 +51,7 @@ export function useExplorerStatus(scope) {
                 )}
                 more={<>
                   <ShowMe help={HELP_TREE}>How to build your asset tree</ShowMe>
-                  {" · "}
-                  <ShowMe help={HELP}>How to build RCM on your asset tree</ShowMe>
+                  {explorerCmms() && <>{" · "}<ShowMe help={HELP}>How to build RCM on your asset tree</ShowMe></>}
                   {" · "}
                   <ShowMe help={HELP_FMEA}>How to score an FME(C)A on your asset tree</ShowMe>
                 </>} />

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   ATTENTION_ROWS, LITTLE_WORK, NEAR_EMPTY, RECENT_ROWS, attentionFailed, attentionReady, attentionRest, attentionRows, dayText,
   recentRows, maintenanceRecent, dueRows, fleetRows, lateFigures, lateSummary, maintenanceRows, otherRecent, recentFor, sparesRows, startersPlace,
-  waitingFigures, workTodayRows, planFigures, shortSparesPath,
+  waitingFigures, workTodayRows, planFigures, reportRows, shortSparesPath, sparesFigure, sparesNoneShort,
 } from "./home.js";
 import { lateWorkText, ordersSummary } from "./maintenanceOrders.js";
 import { dueText } from "./maintenanceAssets.js";
@@ -37,6 +37,10 @@ test("needs attention: worst first, samples left out, only contradicted evidence
   assert.equal(rows.find((r) => r.name === "Pads").detail, "2 items past the replace threshold");
   assert.equal(rows.find((r) => r.name === "Grease").url, "/maintenance/work-orders?tab=due");
   assert.match(rows.find((r) => r.name === "Grease").detail, /^Due 20 Oct 2026 · no work order yet$/);
+  // Four like pumps have the same check: each row says whose.
+  const [check] = maintenanceRows({ due: [{ id: "t9", name: "Vibration check", next_due: "2027-01-20",
+    subject: { name: "Drive-end bearing", within: "HLP-02 › Pump" } }] });
+  assert.equal(check.detail, "HLP-02 › Pump › Drive-end bearing · Due 20 Jan 2027 · no work order yet");
 });
 
 test("needs attention is empty with nothing to go on", () => {
@@ -127,6 +131,19 @@ const RECENT = recentRows({
   datasets: [{ id: "d1", name: "Lives", n_rows: 3, created_at: "2026-10-04" }],
   rbds: [{ id: "r1", name: "Pump train", n_nodes: 4, created_at: "2026-10-05" }],
   forecasts: [{ id: "f1", name: "Trucks", n_items: 40, created_at: "2026-10-06" }],
+});
+
+test("a prediction or a report alone is work of your own: Home lists it", () => {
+  const rows = recentRows({
+    predictions: [{ id: "p1", name: "PSU board", created_at: "2026-10-03" }],
+    maintainability: [{ id: "q1", name: "Pump repairs", updated_at: "2026-10-04" }],
+    reports: [{ id: "x1", title: "Design review", sections: [{}, {}], updated_at: "2026-10-05" }],
+  });
+  assert.deepEqual(rows.map((r) => [r.kind, r.name, r.url, r.detail]), [
+    ["Report", "Design review", "/reports?open=x1", "2 sections"],
+    ["Maintainability prediction", "Pump repairs", "/maintainability/q1", null],
+    ["Reliability prediction", "PSU board", "/predictions/p1", null],
+  ]);
 });
 
 test("role cards: each recent card shows its kind, and the rest stays in Recent", () => {
@@ -259,6 +276,18 @@ test("work management off: the plan card's figures, and no late or open work wai
   for (const f of planFigures(m)) assert.doesNotMatch(f.label, /work order|overdue|late|due/);
 });
 
+test("no critical spare marked is said apart from none short", () => {
+  assert.equal(sparesNoneShort({ critical_spares: [], critical_marked: 0 }),
+    "No critical spares marked yet, so there's no stock to check. Mark one on a position's Parts list.");
+  assert.equal(sparesNoneShort({ critical_spares: [], critical_marked: 1 }), "0 of 1 critical spare short.");
+  assert.equal(sparesNoneShort({ critical_spares: [], critical_marked: 5 }), "0 of 5 critical spares short.");
+  assert.equal(sparesNoneShort({ critical_spares: [] }), "No critical spare is short."); // how many isn't said
+  assert.deepEqual(sparesFigure({ critical_spares: [], critical_marked: 0 }, "/x"),
+    { label: "critical spares marked", n: 0, to: null });
+  assert.deepEqual(sparesFigure({ critical_spares: [{ id: "a" }], critical_marked: 5 }, "/x"),
+    { label: "critical spares short", n: 1, to: "/x", alert: true });
+});
+
 test("critical spares short links where they can be seen, never the Assets list", () => {
   const one = { critical_spares: [{ id: "c1", part: { id: "pt" } }] };
   const two = { critical_spares: [{ id: "c1", part: { id: "pt" } }, { id: "c2", part: { id: "pu" } }] };
@@ -332,4 +361,46 @@ test("Recent lists maintenance packages and tasks changed or opened, newest firs
   const broken = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } };
   noteOpened("t1", { kind: "package", id: "x", name: "X", path: "/x" }, undefined, broken);
   assert.deepEqual(openedRecently("t1", broken), []);
+});
+
+test("Recent puts a record opened since at the top, and What changed leaves out one's own new items it lists", async () => {
+  const { forgetPages, forgetRecord, notePage, pagesOpened } = await import("./recentOpened.js");
+  const { changeRows, homeChangeRows } = await import("./changes.js");
+  const { recentGroup } = await import("./globalSearch.js");
+  // As localStorage: its keys are its own properties.
+  const storage = Object.create({ getItem(k) { return this[k] ?? null; }, setItem(k, v) { this[k] = v; }, removeItem(k) { delete this[k]; } });
+  notePage("personal", "/data/d1", "Pump lives", "2026-12-20T10:00:00.000Z", storage);
+  notePage("personal", "/systems/b/r1", "Skid", "2026-12-20T09:00:00.000Z", storage);
+  notePage("personal", "/libraries/generic", "Generic", undefined, storage); // no record's id
+  const items = {
+    datasets: [{ id: "d1", name: "Pump lives", n_rows: 9, created_at: "2026-12-01T00:00:00+00:00" }],
+    rbds: [{ id: "r1", name: "Skid rev B", n_blocks: 3, updated_at: "2026-12-19T00:00:00+00:00" }, { id: "r2", name: "Loop", updated_at: "2026-12-20T09:30:00+00:00" }],
+  };
+  assert.deepEqual(recentRows(items).map((r) => r.name), ["Loop", "Skid rev B", "Pump lives"]);
+  const rows = recentRows({ ...items, opened: pagesOpened("personal", storage) });
+  assert.deepEqual(rows.map((r) => r.name), ["Pump lives", "Loop", "Skid rev B"]);
+
+  const news = changeRows({ new: [{ collection: "rbds", id: "r2", type: "RBD", name: "Loop", url: "/systems/b/r2" },
+    { collection: "rbds", id: "r1", type: "RBD", name: "Skid rev B", url: "/systems/b/r1", by: "Ana" }] });
+  assert.deepEqual(homeChangeRows(news, rows.map((r) => r.url)).map((r) => r.name), ["Skid rev B"]);
+  assert.equal(homeChangeRows(news).length, 2);
+
+  // The search box, before anything is typed: not the page on screen.
+  const [group] = recentGroup(pagesOpened("personal", storage), "/data/d1", () => "RBDs");
+  assert.deepEqual(group.results.map((r) => [r.name, r.path, r.context]), [["Skid", "/systems/b/r1", "RBDs"]]);
+  forgetRecord("personal", "/api/rbds/r1?x=1", storage);
+  assert.deepEqual(pagesOpened("personal", storage).map((r) => r.name), ["Pump lives"]);
+  forgetPages(storage);
+  assert.deepEqual(pagesOpened("personal", storage), []);
+  assert.deepEqual(recentGroup([]), []);
+});
+
+test("a report you have says what you're asked, then your own actions, each with its own date", () => {
+  const [row] = reportRows([{ id: "r1", name: "FR-4 · Seal leaking", path: "/asset-register?report=r1", position: "Mechanical seal", status: "corrective_action", mine: true, given: true,
+    asked: "Is it rewritten?", overdue: 1, next_due: "2027-01-20", given_due: { on: "2027-08-11", late: false },
+    own_actions: [{ what: "Tell the night shift", due: { on: "2027-01-20", late: true } }, { what: "Rewrite the procedure", due: null }], actions: 4, actions_late: 2 }]);
+  const day = (d) => dayText(d);
+  assert.equal(row.detail, `For you: Is it rewritten? · due ${day("2027-08-11")} · Your action: Tell the night shift, was due ${day("2027-01-20")}`
+    + " · Your action: Rewrite the procedure · Mechanical seal · Corrective action · 4 open actions, 2 past their dates");
+  assert.equal(row.tone, "warning");
 });

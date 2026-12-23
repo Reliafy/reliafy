@@ -9,7 +9,7 @@ import { analyzeRbd, cancelRbdJob } from "../../../api.js";
 import { missionOnly } from "../../../rbdMission.js";
 import { CANCELLED_TEXT, createRunGuard } from "../../../jobCancel.js";
 import ValidationPanel from "../../../components/RbdValidation.jsx";
-import { graphSignature, resultIsStale } from "../../../rbdSignature.js";
+import { calculatedFor, resultForTarget, resultIsStale } from "../../../rbdSignature.js";
 import RbdEmptyState from "../../../components/RbdEmptyState.jsx";
 import { diagramGap } from "../../../rbdReadiness.js";
 import CovariatesModal from "../../../components/CovariatesModal.jsx";
@@ -33,11 +33,14 @@ import Callout from "../../../components/ui/Callout.jsx";
 import { ProLink } from "../../../components/ui/ProPrompt.jsx";
 import { savedOn } from "./availabilityText.js";
 import ReportTime from "./ReportTime.jsx";
+import { sameAtAnyTime } from "../../../oneShot.js";
 import { AvailabilityUpgrade } from "./SimulationActions.jsx";
 import { AvailabilityView } from "./AvailabilityView.jsx";
 import { CovariatesUsed, Results } from "./Results.jsx";
 import { AsOfToggle, AsOfPanel, CalculateAction, ReliabilityInputs, WindowControl } from "./Inputs.jsx";
 import { autoWindowText, covNodesOf, currentStatePayload, presetAt, stateBlocksOf, windowLabelOf } from "./calcInputs.js";
+import LastRun from "./LastRun.jsx";
+import { askedOf, keepAsked } from "../../../calcMemory.js";
 import { useBoundNeeds, usePlaceholderNote, useSimulationJob, useTreeAges } from "./hooks.js";
 
 // A repairable diagram's two answers (inner views of the Calculator tab): the availability, and the
@@ -49,16 +52,20 @@ const VIEWS = [
 
 export default function RbdCalculator({
   graph, validation, stale: checkStale, onValidate = null, rbdId = null, name = null, onBuild, onProduction = null,
-  onNodeData = null, onConditions = null, onCurrentState = null, onTime = null, onOpenBlock = null,
-  onFixVote = null,
+  onNodeData = null, onConditions = null, onCurrentState = null, onTime = null, savedTime = null, onOpenBlock = null,
+  onFixVote = null, onCosts = null,
 }) {
-  const [result, setResult] = useState(null);
+  const [calculated, setResult] = useState(null);
   // The diagram the shown result is for. A result is never shown as current
   // for a diagram that has changed since, even once the change passes the
   // check: a Valid check doesn't mean the new diagram was calculated.
-  const graphSig = graphSignature(graph);
-  const [resultSig, setResultSig] = useState(null);
-  const stale = resultIsStale({ result, resultSig, graphSig, checkStale });
+  const graphFor = calculatedFor(graph);
+  const graphSig = graphFor.all;
+  const [resultFor, setResultFor] = useState(null);
+  // A new target changes only the count of the simulated periods, so what's calculated stays, checked or not.
+  const targetOnly = !!calculated && resultFor?.answer === graphFor.answer && resultFor.all !== graphFor.all;
+  const result = useMemo(() => (targetOnly ? resultForTarget(calculated) : calculated), [calculated, targetOnly]);
+  const stale = !targetOnly && resultIsStale({ result, resultSig: resultFor?.all, graphSig, checkStale });
   const [phase, setPhase] = useState("idle"); // idle | calculating | error
   const [error, setError] = useState(null);
   const [needsPro, setNeedsPro] = useState(false); // 402 pro_required (availability)
@@ -73,7 +80,7 @@ export default function RbdCalculator({
   const [tMax, setTMax] = useState(""); // x-axis 'to' limit (blank = auto)
   const [atT, setAtT] = useState(""); // repairable: the time A(t) is read at ("Availability at")
   const [evalT, setEvalT] = useState(""); // time at which R(t)/F(t) is read off
-  // Whether "To" / "Evaluate at" hold the values a calculation filled in
+  // Whether "To" / "Running time" hold the values a calculation filled in
   // (auto) rather than ones the user typed. An auto "To" isn't sent back, so
   // the next calculation sizes its own axis — as of now, to the remaining
   // life rather than the from-new range. A typed value always wins.
@@ -82,8 +89,8 @@ export default function RbdCalculator({
   // The time the answer is read at, told to the editor so the fault tree opens at it too.
   useEffect(() => {
     const t = Number(evalT);
-    onTime?.(evalT !== "" && Number.isFinite(t) && t > 0 ? t : null);
-  }, [evalT]); // eslint-disable-line react-hooks/exhaustive-deps
+    onTime?.(evalT !== "" && Number.isFinite(t) && t > 0 ? t : null, !evalTAuto);
+  }, [evalT, evalTAuto]); // eslint-disable-line react-hooks/exhaustive-deps
   const [condAge, setCondAge] = useState(""); // conditional survival age s
   const [covValues, setCovValues] = useState({}); // {nodeId: {covName: value}}
   // The covariate values the shown result was calculated with (ANA-UNC-03).
@@ -108,6 +115,29 @@ export default function RbdCalculator({
   const [busy, setBusy] = useState(null); // null | "exact" | "simulate": what the running request adds
   const [checking, setChecking] = useState(false); // validating before a calculation
   const [customWindow, setCustomWindow] = useState(false); // "Custom" chosen: its number input shows
+  // The horizon a saved repairable diagram was last calculated over, kept in this browser
+  // (calcMemory.js): the page came back on Long run after a year was asked for.
+  const keptAs = rbdId && graph.repairable ? `rbd:${rbdId}` : null;
+  const horizonFor = useRef(null);
+  useEffect(() => {
+    if (!keptAs || horizonFor.current === keptAs) return;
+    horizonFor.current = keptAs;
+    const kept = askedOf(keptAs, graph.unit).t;
+    if (!kept || tMax !== "") return;
+    setTMax(kept);
+    setTMaxAuto(false);
+  }, [keptAs]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A non-repairable diagram opens at the time it was last calculated at (kept with it, and what
+  // its shared page is read at): 2,000 hours was typed again on every visit.
+  const timeFor = useRef(null);
+  useEffect(() => {
+    if (!rbdId || !savedTime || graph.repairable || timeFor.current === rbdId) return;
+    timeFor.current = rbdId;
+    if (evalT !== "") return;
+    setEvalT(String(savedTime));
+    setEvalTAuto(false);
+  }, [rbdId, savedTime]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [output, setOutput] = useState(null); // the production figures of a diagram with capacities, for the answer card
   const [top, setTop] = useState({ pending: true }); // What to improve's top lever, for the answer card
   // A repairable diagram's view: its availability, or its reliability (the time to the first system
   // failure). A non-repairable diagram has the reliability only. Each view keeps its own result.
@@ -181,7 +211,7 @@ export default function RbdCalculator({
   const bandSig = bandOn ? JSON.stringify([band.level, band.b_lives, band.times]) : null;
   const tSent = tMax === "" || tMaxAuto ? null : Number(tMax); // null: the backend sizes the axis
   // The importance measures are ranked at the time the user typed in
-  // "Evaluate at t" (non-repairable); none typed, the backend's default (the
+  // "Running time" (non-repairable); none typed, the backend's default (the
   // 90%-reliability time). An automatic value filled in by a calculation isn't sent.
   const atSent = relView && !evalTAuto && evalT !== "" && Number(evalT) > 0 ? Number(evalT) : null;
   // Download as Python (in the builder's ⋯ menu) uses the same time.
@@ -231,7 +261,7 @@ export default function RbdCalculator({
     setCapMessage(null);
     setJob(null);
     setCancelNote(null);
-    const sentSig = graphSig;
+    const sentFor = graphFor;
     // A simulation can take a while: a token lets Cancel stop it even while
     // it computes in the request itself.
     const token = graph.repairable && (simulate || force || quick) ? runGuard.current.start() : null;
@@ -284,7 +314,7 @@ export default function RbdCalculator({
       if (!graph.repairable && relView && atUsed != null && !now && s == null) {
         window.dispatchEvent(new CustomEvent(RBD_CALCULATED_EVENT, { detail: { rbdId, evaluate_at: atUsed, band: bandSent } }));
       }
-      setResultSig(sentSig);
+      setResultFor(sentFor);
       // The blocks' states the figures are from, for the phased mission beside them.
       if (onCurrentState) onCurrentState(res.current_state || null);
       if (res.free_sims) setQuickOffer(res.free_sims);
@@ -310,6 +340,7 @@ export default function RbdCalculator({
         }
       }
       setCovUsed(covariatesInUse(covNodes, covValues));
+      if (keptAs) keepAsked(keptAs, graph.unit, { t: tSent == null ? "" : String(tSent) });
       setCalcSig(JSON.stringify({ t: tSent, ts: atTimeSent, s: sInput, cov, band: relView ? bandSig : null, now, target, at: atUsed, ff: firstFailure }));
       if (!res.job) {
         setPhase("idle");
@@ -342,7 +373,7 @@ export default function RbdCalculator({
       if (err.status === 503) setRetryable({ force, simulate, exact, quick });
       // A result for another version of the diagram isn't this one's answer:
       // the error stands alone, not above a result it contradicts.
-      if (resultSig !== sentSig) setResult(null);
+      if (resultFor?.answer !== sentFor.answer) setResult(null);
       setError(err.message);
       setPhase("error");
     }
@@ -395,6 +426,7 @@ export default function RbdCalculator({
   const autoCalc = useRef(urlAsk("calc") === "1" || !!urlAsk("compare"));
   useEffect(() => {
     if (!autoCalc.current || !graph?.nodes?.length || diagramGap(graph)) return;
+    if (savedTime && !graph.repairable && evalT === "") return; // its kept time first (above)
     autoCalc.current = false;
     calculate(false);
   }); // eslint-disable-line react-hooks/exhaustive-deps
@@ -402,10 +434,10 @@ export default function RbdCalculator({
   // Open the other view of a repairable diagram: each keeps its own result, so going back shows it again.
   const switchView = (v) => {
     if (v === view) return;
-    stash.current[view] = { result, resultSig, calcSig, runBand };
+    stash.current[view] = { result: calculated, resultFor, calcSig, runBand };
     const back = stash.current[v] || {};
     setResult(back.result ?? null);
-    setResultSig(back.resultSig ?? null);
+    setResultFor(back.resultFor ?? null);
     setCalcSig(back.calcSig ?? null);
     setRunBand(back.runBand ?? null);
     setError(null);
@@ -413,6 +445,11 @@ export default function RbdCalculator({
     setNeedsPro(false);
     setCapMessage(null);
     if (phase === "calculating" && !job) setPhase("idle");
+    // The Reliability answer is read at the horizon shown, one set in the other view or kept from last time included.
+    if (v === "reliability" && evalTAuto && tMax !== "" && !tMaxAuto) {
+      setEvalT(tMax);
+      setEvalTAuto(false);
+    }
     setView(v);
   };
 
@@ -444,11 +481,12 @@ export default function RbdCalculator({
     />
   );
 
-  // The horizon of a non-repairable diagram: the x-axis limit.
+  // How far a non-repairable diagram's chart runs. After the questions: first in the row, it was
+  // taken for the time asked about.
   const toInput = (
-    <Field label="To — x-axis limit">
+    <Field label="Chart runs to">
       <QuantityInput
-        label={`To${unitLabel} — x-axis limit`} unit={unitWords} chars={8}
+        label={`Chart runs to${unitLabel}`} unit={unitWords} chars={8}
         min="0"
         placeholder="auto"
         value={tMax}
@@ -460,7 +498,7 @@ export default function RbdCalculator({
     </Field>
   );
   // A horizon typed or picked in the Reliability view is also the time the answer is read at
-  // ("the chance it runs 1 year without a stoppage"); Evaluate at t can still be changed.
+  // ("the chance it runs 1 year without a stoppage"); Running time can still be changed.
   const answerAtHorizon = (value) => {
     if (!relView) return;
     setEvalT(value);
@@ -515,7 +553,8 @@ export default function RbdCalculator({
 
       {relView && (
         <ReliabilityInputs
-          horizon={graph.repairable ? windowControl : toInput}
+          horizon={graph.repairable ? windowControl : null}
+          chartTo={graph.repairable ? null : toInput}
           className={graph.repairable ? "rbd-window" : ""}
           unitLabel={unitLabel}
           unitWords={unitWords}
@@ -524,12 +563,13 @@ export default function RbdCalculator({
             setEvalT(v);
             setEvalTAuto(v === "");
           }}
-          evalLabel={!asOf && Number(condAge) > 0 ? "Further time" : "Evaluate at t"}
+          evalLabel={!asOf && Number(condAge) > 0 ? "Further time" : "Running time"}
           tMax={tMax}
           ageNow={!asOf && !graph.repairable ? { value: condAge, onChange: setCondAge } : null}
           targetPct={targetPct}
           onTargetPct={setTargetPct}
           targetCheck={targetCheck}
+          anyTime={!graph.repairable && !asOf && sameAtAnyTime(graph.nodes)}
           band={{ ...band, on: bandOn }}
           onBand={setBand}
           asOf={asOf}
@@ -599,6 +639,8 @@ export default function RbdCalculator({
       {validation && !checkStale && (!validation.can_calculate || validation.warnings?.length > 0) && (
         <ValidationPanel validation={validation} stale={false} onOpenBlock={onOpenBlock} onFixVote={onFixVote} />
       )}
+
+      {!result && !relView && rbdId && phase === "idle" && !checking && !job && <LastRun rbdId={rbdId} />}
 
       {result && stale && phase !== "calculating" && !checking && (
         <p className="text-muted">The diagram has changed since these results: recalculate to update them.</p>
@@ -670,6 +712,7 @@ export default function RbdCalculator({
           onCancel={cancelSimulation}
           voteNodes={validation?.vote_nodes}
           onFixVote={onFixVote}
+          onCosts={onCosts}
           windowLabel={sentWindowLabel}
           top={top}
           improve={<WhatToImprove graph={graph} rbdId={rbdId} result={result} onTop={setTop} />}
@@ -678,8 +721,10 @@ export default function RbdCalculator({
           rbdId={rbdId}
           more={<AvailabilityCompare graph={graph} rbdId={rbdId} result={result} tMax={sentT} windowLabel={sentWindowLabel} />}
           production={
-            <RbdProduction graph={graph} t={result.exact?.window ?? result.t_simulation ?? null} onProduction={onProduction} />
+            <RbdProduction graph={graph} t={result.exact?.window ?? result.t_simulation ?? null} onProduction={onProduction}
+                           onResult={setOutput} />
           }
+          output={output}
         />
       )}
       {result && !stale && result.kind === "repairable" && result.quick && !result.can_recompute && (
@@ -711,14 +756,14 @@ export default function RbdCalculator({
           ranking={phase === "calculating"}
         />
       )}
-      {result && !stale && result.kind !== "repairable" && !graph.repairable && rbdId && (
+      {result && !stale && result.kind !== "repairable" && !graph.repairable && rbdId && !result.any_time && (
         <ReportTime rbdId={rbdId} unit={graph.unit} result={result} />
       )}
       {result && !stale && result.kind !== "repairable" && !graph.repairable && (
         <RbdProduction graph={graph} t={evalT === "" ? null : Number(evalT)} onProduction={onProduction} />
       )}
       {result && !stale && result.kind !== "repairable" && result.kind !== "network" && !graph.repairable && (
-        <RbdCompareDesigns graph={graph} rbdId={rbdId} t={evalT === "" ? null : Number(evalT)}
+        <RbdCompareDesigns graph={graph} rbdId={rbdId} anyTime={!!result.any_time} t={evalT === "" ? null : Number(evalT)}
                            covariates={covNodes.length ? covPayload() : null}
                            covariatesText={covNodes.length
                              ? covariatesInUse(covNodes, covValues).text.replace(/^Covariates used: /, "") : null} />

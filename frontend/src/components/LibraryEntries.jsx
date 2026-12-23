@@ -9,7 +9,7 @@ import { ErrorNotice } from "./StorageCap.jsx";
 import { isCapRefusal } from "../plan.js";
 import { sig } from "../libraryModels.js";
 import {
-  VISIBILITY_LABEL, countsText, dataLine, entryAnchor, entryTags, filterEntries, modelBasis, modelHeadline, previewRowsText,
+  VISIBILITY_LABEL, countsText, dataLine, entryAnchor, entryTags, filterEntries, entrySource, modelBasis, modelHeadline, previewRowsText,
   usedLinks,
 } from "../libraries.js";
 import "../views/LibraryPages.css";
@@ -39,7 +39,8 @@ export function LibraryChips({ lib }) {
 }
 
 // A library's card on the lists: name, purpose, counts, visibility and licence.
-export function LibraryCard({ lib, to }) {
+// ``from``: which of your other workspaces it was made in (otherWorkspaceOf).
+export function LibraryCard({ lib, to, from = null }) {
   return (
     <Card as={Link} to={to} className="lib-source">
       <CardHeader level={3} title={lib.name} />
@@ -47,6 +48,7 @@ export function LibraryCard({ lib, to }) {
       <p className="lib-facts">
         <Chip>{countsText(lib)}</Chip>
         <LibraryChips lib={lib} />
+        {from && <Chip>In {from}</Chip>}
       </p>
     </Card>
   );
@@ -266,6 +268,7 @@ function EntryRow({ libraryId, entry, open, onToggle, onJump, signedIn, canEdit,
       ) : (
         <p className="lib-entry-line">{dataLine(entry.data)}</p>
       )}
+      {entrySource(entry) && <p className="lib-entry-line text-muted sm">From: {entrySource(entry)}</p>}
       <div className="lib-entry-actions">
         <UseEntry libraryId={entry.library_id || libraryId} entry={entry} signedIn={signedIn} />
       </div>

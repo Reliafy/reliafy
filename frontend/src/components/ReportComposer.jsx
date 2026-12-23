@@ -1,25 +1,25 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Chip from "./ui/Chip.jsx";
-import { PublicLinks } from "./ShareDialog.jsx";
 import { useAskText, useConfirm } from "./ConfirmProvider.jsx";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import {
   createReport, deleteReport, draftReportNotes, listReportItems, listReports, renameAltModel, renameDataset,
-  renameDegradationModel, renameFaultTree, renameFleet, renameModel, renameRbd, renameRecurrentModel,
-  renameStrategyAnalysis, updatePrediction, updateReport,
+  renameDegradationModel, renameFaultTree, renameFleet, renameMaintainabilityPrediction, renameModel, renameRbd,
+  renameRecurrentModel, renameStrategyAnalysis, updatePrediction, updateReport,
 } from "../api.js";
 import { changedText, renamePrompt } from "../confirm.js";
 import { formatDate, formatDateTime } from "../dates.js";
 import { relativeTime } from "../instrument.js";
 import {
   MAX_SECTIONS, RENAMABLE, addSection, applyDraft, duplicateNames, isDuplicate, moveSection, pickerKinds,
-  pickerRows, removeSection, renameItem, reportBody, setNote,
+  pickerRows, readAtHint, removeSection, renameItem, reportBody, setAt, setNote,
 } from "../reportComposer.js";
 import "./ReportComposer.css";
 import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import Loading from "./ui/Loading.jsx";
 import ListSearch from "./ListSearch.jsx";
 import Callout from "./ui/Callout.jsx";
@@ -36,6 +36,7 @@ const RENAME = {
   rbds: renameRbd,
   fault_trees: renameFaultTree,
   reliability_predictions: (id, name) => updatePrediction(id, { name }),
+  maintainability_predictions: renameMaintainabilityPrediction,
   strategy_analyses: renameStrategyAnalysis,
   fleets: renameFleet,
   datasets: renameDataset,
@@ -111,10 +112,11 @@ function ItemPicker({ items, sections, full, onAdd, onRename, disabled }) {
 // The report composer (#30): a section of the Reports page (not a dialog),
 // opened by New report, a report's Edit, or an item's Share › "Add to a
 // report…": pick saved items, give the report a title, an author line and
-// notes, save it, then publish it with a public link like any other share.
+// notes, save it, then publish it with a public link: Share, beside Print on
+// the report's page (ReportsPage), which hears of unsaved changes by `onDirty`.
 // "Draft notes" (#41) asks the assistant to word the items' saved figures;
 // the draft only fills the boxes, for the owner to edit. Saving publishes
-// nothing: the link is a separate step below the form.
+// nothing: the link is a separate step.
 
 const ArrowIcon = ({ up }) => (
   <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6"
@@ -128,6 +130,8 @@ const CloseIcon = () => (
     <path d="M4 4l8 8M12 4l-8 8" />
   </svg>
 );
+
+const unitWords = (item) => (item.reads_at?.unit || "time units").toLowerCase();
 
 const EMPTY = { title: "", author: "", introduction: "", sections: [] };
 
@@ -144,7 +148,7 @@ function fromReport(r) {
 // a report of the workspace's to edit. `onClose` goes back (asking first if
 // there are unsaved changes), `onSaved(id)` hears each save and `onDeleted`
 // the delete.
-export default function ReportComposer({ initial = null, openId = "", onClose, onSaved = null, onDeleted = null }) {
+export default function ReportComposer({ initial = null, openId = "", onClose, onSaved = null, onDeleted = null, onDirty = null }) {
   const { ai } = useAppConfig();
   const { workspace, activeTeam } = useWorkspace() || {};
   const inTeam = Boolean(workspace && workspace !== "personal");
@@ -164,6 +168,8 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
     listReports().then((d) => setReports(d.reports || [])).catch(() => setReports([]));
     listReportItems().then((d) => setItems(d.items || [])).catch((e) => setError(e.message));
   }, []);
+
+  useEffect(() => { onDirty?.(Boolean(reportId) && dirty); }, [onDirty, reportId, dirty]);
 
   const change = (patch) => {
     setForm((f) => ({ ...f, ...patch }));
@@ -310,6 +316,9 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
         </>
   );
 
+  // Editing a report: nothing to type into until it's in, or its own words would replace what was typed.
+  if (openId && !reportId && (reports === null || reports.some((r) => r.id === openId))) return <Loading card />;
+
   return (
     <Card as="section" className="report-composer" aria-labelledby="rc-heading">
       <h2 id="rc-heading" className="sr-only">{reportId ? "Edit the report" : "New report"}</h2>
@@ -385,34 +394,41 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
         <ol>
           {form.sections.map((s, i) => {
             const known = byKey.get(`${s.collection}:${s.artifact_id}`);
+            const title = s.name || known?.name || "this item";
             return (
               <li key={`${s.collection}:${s.artifact_id}`} className="rc-section">
                 <div className="rc-section-head cluster flex-nowrap justify-between">
                   <span className="rc-section-name">
-                    {s.name || known?.name}
+                    {title}
                     <span className="text-muted xs">{s.kind || known?.kind}</span>
                   </span>
                   <span className="rc-section-acts">
-                    <button type="button" className="ghost sm" aria-label={`Move ${s.name} up`}
+                    <button type="button" className="ghost sm" aria-label={`Move ${title} up`}
                       disabled={i === 0} onClick={() => setSections((x) => moveSection(x, i, -1))}>
                       <ArrowIcon up />
                     </button>
-                    <button type="button" className="ghost sm" aria-label={`Move ${s.name} down`}
+                    <button type="button" className="ghost sm" aria-label={`Move ${title} down`}
                       disabled={i === form.sections.length - 1}
                       onClick={() => setSections((x) => moveSection(x, i, 1))}>
                       <ArrowIcon />
                     </button>
-                    <button type="button" className="ghost sm" aria-label={`Remove ${s.name}`}
+                    <button type="button" className="ghost sm" aria-label={`Remove ${title}`}
                       onClick={() => setSections((x) => removeSection(x, i))}>
                       <CloseIcon />
                     </button>
                   </span>
                 </div>
-                <Field label={`Note for ${s.name}`} labelHidden>
+                <Field label={`Note for ${title}`} labelHidden>
                   <TextArea rows={2} value={s.note} maxLength={3000}
                     placeholder="Note (optional)"
                     onChange={(e) => setSections((x) => setNote(x, i, e.target.value))} />
                 </Field>
+                {known?.reads_at && (
+                  <Field label="Show its reliability at" optional={!!known.reads_at.t} help={readAtHint(known.reads_at, unitWords(known))}>
+                    <QuantityInput label={`Time ${title} is shown at`} unit={unitWords(known)} min="0" chars={8} value={s.at ?? ""}
+                      onChange={(v) => setSections((x) => setAt(x, i, v))} disabled={readOnly} />
+                  </Field>
+                )}
               </li>
             );
           })}
@@ -435,10 +451,9 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
       )}
 
       {reportId && !inTeam && (
-        <div className="rc-publish">
-          {dirty && <p className="text-muted sm rc-hint">Save your changes to update the published page.</p>}
-          <PublicLinks collection="reports" artifactId={reportId} onError={setError} openable />
-        </div>
+        <p className="text-muted sm rc-hint">
+          {dirty ? "Save your changes to update the shared page." : "Saved. Use Share above to make a link anyone can open."}
+        </p>
       )}
       {reportId && inTeam && (
         <p className="text-muted sm rc-hint">

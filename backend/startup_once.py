@@ -9,7 +9,10 @@ done. A lone process (Cloud Run, a plain ``uvicorn``) always takes the lock.
 The lock is an advisory ``flock`` on a file in the temporary directory, named
 for the database, so two installs on one machine with their own databases
 don't wait for each other. It is released when the work ends or the process
-dies. Where ``fcntl`` doesn't exist (Windows) the work just runs.
+dies. Where ``fcntl`` doesn't exist (Windows) the work just runs, and so it
+does with no database configured: the in-memory one belongs to its process, so
+what another process wrote to its own isn't here (two installs started at the
+same moment, and one came up with no samples).
 """
 
 from __future__ import annotations
@@ -35,6 +38,11 @@ def _lock_path(name: str) -> str:
 def once(name: str):
     """``with once("seed") as first:`` -- ``first`` is True in the process that
     should do the work; the others block until it is done, then get False."""
+    from backend import config
+
+    if not getattr(config, "MONGODB_URI", None):
+        yield True
+        return
     try:
         import fcntl
     except ImportError:  # pragma: no cover - Windows: no other workers to share with

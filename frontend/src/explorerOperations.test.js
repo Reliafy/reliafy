@@ -19,6 +19,8 @@ test("each row says its duty and where it comes from", () => {
   assert.equal(sourceText(own), "Own");
   assert.equal(sourceText(below), "From Site A");
   assert.equal(dutyText(none), "All the time (no duty set)");
+  // Its hour meter's rate, which its dates and forecasts run at: the Summary's words.
+  assert.equal(dutyText({ duty: { source: "none", plan: null, meter: { rate_per_day: 9.526 } } }), "About 9.53 h a day by its hour meter (no duty set)");
   assert.equal(sourceText(none), "None here or above");
 });
 

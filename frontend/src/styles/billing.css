@@ -33,6 +33,11 @@
 .bill-compare-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 /* The comparison is the shared table (src/table.css): the feature, then Free (quiet) and Pro. */
 .bill-compare-wrap table { min-width: 520px; }
+@media (max-width: 720px) {
+  /* Free and Pro both on the screen: what Pro adds is why someone opened this page. */
+  .bill-compare-wrap table { min-width: 0; table-layout: fixed; }
+  .bill-compare-wrap th, .bill-compare-wrap td { padding-left: var(--space-2); padding-right: var(--space-2); overflow-wrap: anywhere; }
+}
 .bill-compare-wrap thead th .chip { margin-left: var(--space-1-5); }
 .bill-compare-wrap tbody th { width: 36%; }
 .bill-compare-wrap td { color: var(--text-secondary); width: 32%; }

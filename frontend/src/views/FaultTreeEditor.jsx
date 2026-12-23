@@ -19,7 +19,8 @@ import { PageTitle } from "../components/usePageTitle.js";
 import { CutSetTable, ImportanceTable, TreeCanvas } from "../components/RbdFaultTree.jsx";
 import { methodText, topEventAnswer, UnitConversions } from "../components/FaultTreeResult.jsx";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
-import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
+import { changedText, deleteOrRemoveConfirm, leaveConfirm, renamePrompt } from "../confirm.js";
+import { useLeaveGuard } from "../useLeaveGuard.js";
 import RowMenu from "../components/RowMenu.jsx";
 import { buildMenu } from "../menuStandard.js";
 import { bandPair, fitLine } from "../plotTheme.js";
@@ -28,11 +29,13 @@ import { LEVEL_TEXT } from "../levels.js";
 import { itemName } from "../components/LibRows.jsx";
 import { FAULT_TREES_PATH, FAULT_TREES_TITLE, RBDS_PATH, SYSTEM_MODELS_LABEL } from "../navigation.js";
 import {
-  DYNAMIC_GATES, GATE_LABELS, GATE_WORDS, STATIC_GATES, addChild, emptyTree, eventSummary, gateSummary, indentRow, perMillionRates,
+  DYNAMIC_GATES, GATE_LABELS, GATE_WORDS, STATIC_GATES, addChild, addRepeat, emptyTree, gatesOver, mergeEvents, reusableEvents, sharedNames, eventSummary, gateSummary, indentRow, perMillionRates,
   moveRow, nodeOf, outdentRow, outlineRows, plainUnit, removeRow, rename, setDormancy, setEventData, setGate,
   rbdBlocker, treeIssues, voteWarnings, withEvaluateAt,
 } from "../faultTree.js";
-import { ErrorNotice } from "../components/StorageCap.jsx";
+import { ErrorNotice, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import { capReason, isCapRefusal } from "../plan.js";
+import Button from "../components/ui/Button.jsx";
 import "../components/RbdFaultTree.css";
 import "./FaultTree.css";
 import Loading from "../components/ui/Loading.jsx";
@@ -55,13 +58,15 @@ const UNTITLED = "Untitled fault tree";
 // A row's menu, to the standard (menuStandard.js): Open and Rename… on top, the adds and moves in
 // the middle, Delete… last after a line. Drawn by the shared RowMenu at the pointer (a right-click)
 // or under its ⋯ button; the focus goes back to the button after.
-export function outlineMenu(row) {
+export function outlineMenu(row, canReuse = false) {
   const { node } = row;
   const gate = node.type === "gate";
   const top = !row.parent;
   return buildMenu({
     general: { open: { id: "ft-open" }, rename: { id: "ft-rename" } },
-    adds: gate ? [{ id: "ft-add-gate", label: "Add gate" }, { id: "ft-add-event", label: "Add basic event" }] : [],
+    adds: gate ? [{ id: "ft-add-gate", label: "Add gate" }, { id: "ft-add-event", label: "Add basic event" },
+      { id: "ft-reuse", label: "Add an event already in the tree…",
+        ...(canReuse ? {} : { disabled: true, reason: "No event elsewhere in the tree yet" }) }] : [],
     actions: [
       // The static gates and NOT; a dynamic gate is picked in the panel's Gate type.
       ...(gate ? STATIC_GATES.filter((g) => g !== node.gate).map((g) => ({ id: `ft-gate-${g}`, label: `Change to ${GATE_LABELS[g]}` })) : []),
@@ -76,8 +81,8 @@ export function outlineMenu(row) {
   });
 }
 
-function OutlineMenu({ at, row, onClose, onChoose }) {
-  return <RowMenu items={outlineMenu(row)} at={at} label={`Actions for ${row.node.label}`} anchorId={`ft-row-${row.key}`} onClose={onClose} onChoose={onChoose} />;
+function OutlineMenu({ at, row, canReuse, onClose, onChoose }) {
+  return <RowMenu items={outlineMenu(row, canReuse)} at={at} label={`Actions for ${row.node.label}`} anchorId={`ft-row-${row.key}`} onClose={onClose} onChoose={onChoose} />;
 }
 
 function GateMark({ node }) {
@@ -95,6 +100,7 @@ function OutlineRow({ row, selected, issue, menuAt, onSelect, onMenu, onCloseMen
     if (id === "ft-rename") return actions.rename(row);
     if (id === "ft-add-gate") return actions.add(row, "gate");
     if (id === "ft-add-event") return actions.add(row, "event");
+    if (id === "ft-reuse") return actions.reuse(row);
     if (id.startsWith("ft-gate-")) return actions.gate(row, id.slice(8));
     if (id === "ft-up" || id === "ft-down") return actions.move(row, id === "ft-up" ? -1 : 1);
     if (id === "ft-indent") return actions.indent(row);
@@ -135,7 +141,7 @@ function OutlineRow({ row, selected, issue, menuAt, onSelect, onMenu, onCloseMen
           </button>
         </div>
       )}
-      {menuAt && <OutlineMenu at={menuAt} row={row} onChoose={choose}
+      {menuAt && <OutlineMenu at={menuAt} row={row} canReuse={gate && actions.canReuse(row)} onChoose={choose}
                               onClose={() => { onCloseMenu(); dots.current?.focus({ preventScroll: true }); }} />}
     </li>
   );
@@ -185,10 +191,24 @@ function Dormancy({ node, readOnly, onDormancy }) {
   );
 }
 
+// Two or more basic events with one name: they count as separate events, which is wrong for one thing
+// drawn twice (a shared supply), and right for two that happen to be called the same.
+function SharedName({ twin, readOnly, onMerge }) {
+  const n = twin.ids.length;
+  return (
+    <Callout tone="warning" role={null}
+             actions={!readOnly && twin.canMerge && <Button variant="secondary" size="sm" onClick={onMerge}>Make them one event</Button>}>
+      “{twin.label}” is the name of {n} separate events, each counted on its own.
+      {twin.canMerge ? " If they're the same thing, make them one." : " Two are under one gate, so give each its own name if they differ."}
+    </Callout>
+  );
+}
+
 // The selected gate's or basic event's own fields (isTop: the top event, which
 // gets a hint on what to call it), in the shared Panel beside the outline: the kind line and the
 // name, its summary as the answer, the fields in sections, the adds in the footer.
 function NodePanel({ tree, node, unit, onChange, onAdd, readOnly, isTop = false, className }) {
+  const reusable = useMemo(() => (node.type === "gate" ? reusableEvents(tree, node.id) : []), [tree, node]);
   const [source, setSource] = useState(node.type === "event" ? (node.probability != null ? "fixed" : node.model ? "model" : "none") : null);
   useEffect(() => {
     if (node.type === "event") setSource(node.probability != null ? "fixed" : node.model ? "model" : "none");
@@ -242,10 +262,22 @@ function NodePanel({ tree, node, unit, onChange, onAdd, readOnly, isTop = false,
           <InlineError key={w.id} warning>{w.msg.charAt(0).toUpperCase() + w.msg.slice(1)}.</InlineError>
         ))}
         </Panel.Section>
+        {!readOnly && reusable.length > 0 && (
+          <Panel.Section title="A shared event" fold={false} bodyClassName="ft-panel">
+            <Field label="Add an event already in the tree" size="compact"
+                   help="The same event, such as a power supply two pumps share: counted once, however many gates it's under.">
+              <Select id="ft-reuse" value="" placeholder="Pick a basic event…"
+                      options={reusable.map((e) => ({ value: e.id, label: e.label || "(no name yet)", hint: gatesOver(tree, e.id).map((x) => x.label).join(", ") }))}
+                      onChange={(id) => onChange(addRepeat(tree, node.id, id))} />
+            </Field>
+          </Panel.Section>
+        )}
       </Panel>
     );
   }
 
+  const over = gatesOver(tree, node.id);
+  const twin = sharedNames(tree).find((s) => s.ids.includes(node.id));
   const setData = (data) => onChange(setEventData(tree, node.id, { placeholder: node.placeholder, ...data }));
   return (
     <Panel mode="side" className={className} ariaLabel="Selected" legacyClass=""
@@ -257,6 +289,8 @@ function NodePanel({ tree, node, unit, onChange, onAdd, readOnly, isTop = false,
         <TextInput value={node.label} disabled={readOnly} maxLength={120}
                    onChange={(e) => onChange(rename(tree, node.id, e.target.value))} />
       </Field>
+      {over.length > 1 && <p className="text-muted">Under {over.length} gates ({over.map((x) => x.label).join(", ")}): one event, counted once.</p>}
+      {twin && <SharedName twin={twin} readOnly={readOnly} onMerge={() => onChange(mergeEvents(tree, twin.ids))} />}
       </Panel.Section>
       <Panel.Section title="Failure data" fold={false} bodyClassName="ft-panel">
       <div>
@@ -342,6 +376,7 @@ export default function FaultTreeEditor() {
   const [tree, setTree] = useState(() => imported?.tree || emptyTree());
   const [notes, setNotes] = useState(imported?.notes || []);
   const [dirty, setDirty] = useState(!!imported);
+  useLeaveGuard(() => dirty, () => confirm(leaveConfirm("fault tree")));
   const [loadError, setLoadError] = useState(null);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -369,6 +404,8 @@ export default function FaultTreeEditor() {
   }, [routeId, isNew, attempt]);
 
   const readOnly = !!doc?.read_only; // a sample: edits are kept by "Save a copy"
+  const room = usePlaces("fault_trees", doc?.id); // the Free plan's places
+  const full = !doc || doc.read_only ? room.hit : null; // a save that makes a new one
   const rows = useMemo(() => outlineRows(tree), [tree]);
   const issues = useMemo(() => treeIssues(tree), [tree]);
   // Open as RBD greyed with its reason when the tree has gates a block diagram can't draw (DES-J11).
@@ -415,6 +452,12 @@ export default function FaultTreeEditor() {
       edit(next);
       setSelected(`${row.key}/${id}`);
     },
+    canReuse: (row) => reusableEvents(tree, row.id).length > 0,
+    // The panel's list of them, open to type in.
+    reuse: (row) => {
+      setSelected(row.key);
+      setTimeout(() => document.getElementById("ft-reuse")?.click(), 60);
+    },
     gate: (row, g) => edit(setGate(tree, row.id, g)),
     rename: async (row) => {
       const label = changedText(await askText({ title: "Rename", label: "Name", value: row.node.label, confirmLabel: "Rename" }), row.node.label);
@@ -456,11 +499,12 @@ export default function FaultTreeEditor() {
       // The first save asks for the tree's name, starting from the top event's.
       const top = nodeOf(tree, tree.top)?.label?.trim();
       const answer = await askText({
-        title: "Save this fault tree", label: "Fault tree name", confirmLabel: "Save",
+        title: "Save this fault tree", body: room.last || undefined, label: "Fault tree name", confirmLabel: "Save",
         value: name === UNTITLED && top && top !== "Top event" ? top : name,
       });
       if (answer == null || !String(answer).trim()) return;
       saveName = String(answer).trim().slice(0, 200);
+      setName(saveName); // kept if the save is refused
     }
     setSaving(true);
     setError(null);
@@ -546,9 +590,9 @@ export default function FaultTreeEditor() {
         </>}
         meta={`${nGates} gate${nGates === 1 ? "" : "s"} · ${nEvents} basic event${nEvents === 1 ? "" : "s"}${tree.unit ? ` · ${tree.unit}` : ""}`}
         primary={
-          <button onClick={save} disabled={saving || (!dirty && !!doc && !readOnly)}>
+          <Button onClick={save} disabled={saving || !!full || (!dirty && !!doc && !readOnly)} reason={capReason("fault_trees", full) || null}>
             {saving ? "Saving…" : readOnly ? "Save a copy" : "Save"}
-          </button>
+          </Button>
         }
         actions={doc && (
           <>
@@ -560,7 +604,7 @@ export default function FaultTreeEditor() {
           </>
         )}
         menu={<>
-          {!readOnly && <button className="ovm-item" onClick={onRename}>Rename</button>}
+          {!readOnly && <button className="ovm-item" onClick={onRename}>Rename…</button>}
           <button className="ovm-item" disabled={!!issues.length}
                   onClick={() => downloadFaultTreeOpenPsa(name, tree, result?.t ?? null).catch((e) => setError(e.message))}>
             Export Open-PSA XML
@@ -580,6 +624,7 @@ export default function FaultTreeEditor() {
       {doc?.rbd_id && (
         <p className="text-muted">An RBD was made from this tree: <a href={`/systems/b/${doc.rbd_id}`} onClick={(e) => { e.preventDefault(); navigate(`/systems/b/${doc.rbd_id}`); }}>open it</a>. It doesn't follow later edits to the tree.</p>
       )}
+      {isNew && !doc && !isCapRefusal(error) && <NewCapNotice kind="fault_trees" can="build one and see its results here" hit={room.hit} />}
       <ErrorNotice error={error} />
 
       <div className="ft-layout">
@@ -622,6 +667,9 @@ export default function FaultTreeEditor() {
                 <ul>{warnings.map((w) => <li key={w.id}>{w.text}</li>)}</ul>
               </Card>
             )}
+            {sharedNames(tree).map((s) => (
+              <SharedName key={s.ids.join()} twin={s} readOnly={false} onMerge={() => { edit(mergeEvents(tree, s.ids)); setSelected(null); }} />
+            ))}
             {analysis.error?.code === "pro_required" && (
               // Dynamic gates sharing basic events: only a simulation works it out, and that's Pro.
               <ProPrompt title="This tree needs a simulation">
@@ -642,7 +690,7 @@ export default function FaultTreeEditor() {
               <div className={stale ? "ft-stale" : undefined}>
                 {timed && (
                   <form className="ft-controls" onSubmit={(e) => { e.preventDefault(); runAnalysis(tInput); }}>
-                    <Field label="Evaluate at t">
+                    <Field label="Running time">
                       <QuantityInput unit={result.unit || null} min="0" chars={8} value={tInput}
                                      placeholder={result.t_default != null ? String(roundSig(result.t_default, 4)) : "auto"}
                                      onChange={(v) => { setTInput(v); edit(withEvaluateAt(tree, v)); }} />
@@ -670,7 +718,7 @@ export default function FaultTreeEditor() {
                     <TreeCanvas key={analysis.sig} result={result} name={name} active />
                   </ReactFlowProvider>
                 </div>
-                <CutSetTable result={result} />
+                <CutSetTable result={result} name={name} />
                 <ImportanceTable result={result} />
               </div>
             )}

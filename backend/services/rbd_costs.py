@@ -450,10 +450,14 @@ def cheapest_design(graph: dict, resolve_model=None, horizon=None, min_availabil
     (``allocate_redundancy`` again) against the design as drawn
     (``total_cost`` over them all in one call)."""
     from backend.services import rbd_repairable_expand
+    saved = graph
     graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks
     ra.require_blocks(graph)
     if not (graph or {}).get("repairable"):
         raise AnalysisError("The cheapest design is for repairable (availability) diagrams.")
+    abreast = _abreast(graph)
+    if blocks:  # a block of n in parallel by its own id: its units
+        blocks = [u for b in blocks for u in ([u for u, of in abreast.items() if of["id"] == b] or [b])]
     diagram = rm.diagram_costs(graph)
     horizon = rm._number(horizon, "ownership horizon", "Diagram", positive=True) or diagram["horizon"]
     if not horizon:
@@ -556,11 +560,11 @@ def cheapest_design(graph: dict, resolve_model=None, horizon=None, min_availabil
 
     current["meets_floor"] = None if floor is None else current["availability"] >= floor
     units = {str(k): int(v) for k, v in alloc.units.items()}
-    rows = [
+    rows = _as_blocks([
         {"id": str(n), "label": labels.get(n, str(n)), "copies": units.get(str(n), 1),
          "price": rbd.acquisition_costs.get(n, 0.0)}
         for n in chosen
-    ]
+    ], abreast)
     # A train's copies are under its key in RePyability's units (#227).
     train_rows = [
         {"name": t["name"], "copies": units.pop(t["key"], 1),
@@ -594,15 +598,66 @@ def cheapest_design(graph: dict, resolve_model=None, horizon=None, min_availabil
         "changed": changed,
         "note": note,
         "common_cause": _common_cause_out(common_cause),
-        # Trains first, so a block's copies are wired to the trains' copies too.
-        "graph": apply_copies(apply_train_copies(graph, train_rows), units) if changed else None,
-        "by_horizon": _design_by_horizon(rbd, drawn, float(horizon), disc, given, allocate_kw, trained, labels),
+        "graph": _with_design(saved, graph, train_rows, units, abreast) if changed else None,
+        "by_horizon": _design_by_horizon(rbd, drawn, float(horizon), disc, given, allocate_kw, trained, labels,
+                                         abreast),
         "repyability_version": ra._repyability_version(),
     }
 
 
+def _abreast(graph: dict) -> dict:
+    """``{unit id: {id, label, n}}`` of the units of each Parallel (n identical) block, drawn out for
+    the calculation: a copy of one is one more unit of the block."""
+    votes = {n["id"] for n in graph.get("nodes") or [] if n.get("type") == "knode"}
+    return {n["id"]: n["data"]["unit_of"] for n in graph.get("nodes") or []
+            if isinstance((n.get("data") or {}).get("unit_of"), dict)
+            and f"{n['data']['unit_of']['id']}/any" in votes}
+
+
+def _as_blocks(rows: list[dict], abreast: dict) -> list[dict]:
+    """The rows with a Parallel (n identical) block's units as the one block that's drawn: its
+    ``copies`` are the units it has in the design, ``now`` the units it has."""
+    out: list[dict] = []
+    seen: dict[str, dict] = {}
+    for row in rows:
+        of = abreast.get(row["id"])
+        if of is None:
+            out.append(row)
+        elif of["id"] in seen:
+            seen[of["id"]]["copies"] += row["copies"] - 1
+        else:
+            seen[of["id"]] = {**row, "id": of["id"], "label": of["label"], "now": of["n"],
+                              "copies": of["n"] - 1 + row["copies"]}
+            out.append(seen[of["id"]])
+    return out
+
+
+def _with_design(saved: dict, drawn_out: dict, trains: list, units: dict, abreast: dict) -> dict:
+    """The diagram with the cheapest design on it. A Parallel (n identical) block takes its copies
+    as more units; the rest is copied beside itself. Where the copies are inside a sub-system, or
+    of one unit of a Series block, the diagram is drawn out and laid out afresh."""
+    out = copy.deepcopy(saved)
+    more: dict[str, int] = {}
+    for uid, of in abreast.items():
+        more[of["id"]] = more.get(of["id"], 0) + units.get(uid, 1) - 1
+    for node in out.get("nodes") or []:
+        if more.get(node.get("id")):
+            node["data"] = {**(node.get("data") or {}), "n": abreast[f"{node['id']}/1"]["n"] + more[node["id"]]}
+    singles = {k: v for k, v in units.items() if k not in abreast}
+    there = {n.get("id") for n in out.get("nodes") or []}
+    copied = {k for k, v in singles.items() if v != 1} | {
+        b["id"] for t in trains if t["copies"] != 1 for b in t["blocks"]} | {b for b, n in more.items() if n}
+    if copied <= there:
+        # Trains first, so a block's copies are wired to the trains' copies too.
+        return apply_copies(apply_train_copies(out, trains), singles)
+    from backend.services import rbd_graph
+
+    full = apply_copies(apply_train_copies(drawn_out, trains), units)
+    return {**full, "nodes": rbd_graph.layout_graph(full["nodes"], full["edges"])}
+
+
 def _design_by_horizon(rbd, graph: dict, horizon: float, disc: Optional[dict], given: Optional[list],
-                       allocate_kw: dict, trained: list, labels: dict) -> dict:
+                       allocate_kw: dict, trained: list, labels: dict, abreast: dict) -> dict:
     """The cheapest design over each horizon compared (#319): the design as
     drawn priced over them all by ``total_cost`` (an array, and endless when
     discounted), and ``allocate_redundancy`` at each — its copies, total and
@@ -622,11 +677,11 @@ def _design_by_horizon(rbd, graph: dict, horizon: float, disc: Optional[dict], g
                          error=ra.plain_reason(_friendly(str(exc), labels)))
             out.append(entry)
             continue
-        copies = [{"id": str(k), "label": names.get(k, labels.get(k, str(k))), "train": k in names, "copies": int(v)}
-                  for k, v in alloc.units.items()]
+        copies = _as_blocks([{"id": str(k), "label": names.get(k, labels.get(k, str(k))), "train": k in names,
+                              "copies": int(v)} for k, v in alloc.units.items()], abreast)
         entry.update(design_total=ra._f(alloc.total_cost), availability=ra._f(alloc.availability),
                      saving=ra._f(now - alloc.total_cost), copies=copies,
-                     changed=any(c["copies"] != 1 for c in copies))
+                     changed=any(c["copies"] != c.get("now", 1) for c in copies))
         out.append(entry)
     return {"rows": out, "discount_rate": disc["annual"] if disc else None}
 

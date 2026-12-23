@@ -55,10 +55,10 @@ test("degradation: the measurements part's reading is used when the dataset has 
 
 test("degradation: what the reading lacks is said plainly", () => {
   const none = degradationMappingFromReading({ ...emptyReading(), x: "hours", c: "status" });
-  assert.match(none.missing, /needs i \(which item each reading belongs to\) and m \(the measured value\)/);
+  assert.match(none.missing, /needs Item \(i\) and Reading \(m\)\. .* read without them/);
   assert.match(none.missing, /change the reading to pick them/);
   const part = degradationMappingFromReading({ ...emptyReading(), measurements: { i: "pad", x: "", m: "wear" } });
-  assert.match(part.missing, /needs x \(when each reading was taken\)\. The dataset's measurements are read without it/);
+  assert.match(part.missing, /needs When it was read \(x\)\. The dataset's measurements are read without it/);
 });
 
 // What the joint page sent before, for a sheet pair: its own guesses.

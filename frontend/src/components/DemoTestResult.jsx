@@ -7,6 +7,7 @@ import { ACCENT, COLORWAY, DANGER, INK, SUCCESS, SURFACE, fitLine, optimumMarker
 import { bLabel } from "../requirement.js";
 import "./Requirement.css";
 import { CardHeader } from "./ui/Card.jsx";
+import FinishedTestResult from "./FinishedTestResult.jsx";
 
 // Series colours by allowed failures: the theme's order, never cycled (there
 // are at most five columns).
@@ -131,14 +132,47 @@ export const REQUIRED = { sig: 4, round: "up" };
 // The plan as tiles, with what it demonstrates and its risks in one muted line
 // of labelled figures (#313: said once), the trade-off chart, then the
 // trade-off table, operating characteristic and assumptions under Details.
-// ``actions`` (the live tool's Save) sits with the answer.
-export default function DemoTestResult({ result, actions = null }) {
+// ``actions`` (the live tool's Save) sits with the answer. ``timeNote``: each unit's time at an adjusted model's original conditions.
+export default function DemoTestResult(props) {
+  return props.result?.finished ? <FinishedTestResult {...props} /> : <DemoTestPlan {...props} />;
+}
+
+// The plan if the true shape is a quarter lower or higher than assumed.
+function OtherShapes({ rows, unit, timeUnit }) {
+  const units = rows[0].units != null;
+  return (
+    <>
+      <CardHeader level={3} spaced title="If the shape is different" />
+      <div className="demo-table-wrap mt-4">
+        <table className="table table-numbers">
+          <thead>
+            <tr><th>Weibull shape β</th><th>Reliability this plan shows</th><th>{units ? "Units needed" : "Test time per unit needed"}</th></tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.shape} className={r.assumed ? "is-selected" : undefined}>
+                <td>{formatNumber(r.shape)}{r.assumed ? " (assumed)" : ""}</td>
+                <td>{pct(r.demonstrated)}</td>
+                <td>{units ? formatNumber(r.units, { sig: 7 }) : timeUnit ? formatWithUnit(r.test_time, unit, REQUIRED) : `${formatNumber(r.test_time, REQUIRED)} missions`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+function DemoTestPlan({ result, actions = null, timeNote = null }) {
   const unit = result.unit ? unitInText(result.unit) : "";
   const t = result.tradeoff || { failures: [], rows: [] };
   const isMtbf = result.method === "mtbf";
   const isUnitsCell = t.solve_for === "units";
   // A required test length is never shown below the exact value: rounded up (TQE-J09).
   const cell = (v) => (v == null ? "—" : formatNumber(v, isUnitsCell ? { sig: 7 } : REQUIRED));
+  // Units × the time each runs (a row's x, in the mission's unit): the oven or rig time.
+  const total = (n, x) => (!isMtbf && isUnitsCell && n != null && x != null && result.mission_time != null
+    ? formatWithUnit(n * x, unit, REQUIRED) : null);
   const planCol = t.failures.indexOf(result.failures);
 
   // Chart: one line per allowed-failures count against test length (or
@@ -237,6 +271,7 @@ export default function DemoTestResult({ result, actions = null }) {
     <>
       <ResultSummary tone={shapeWarning ? "caveat" : "neutral"} stats={stats}>
         {planNote(result, unit)}
+        {timeNote && <span className="demo-time-note">{timeNote}</span>}
         {shapeWarning && <span className="demo-shape-warn">{shapeWarning}</span>}
       </ResultSummary>
       {actions && <div className="rs-actions">{actions}</div>}
@@ -262,6 +297,7 @@ export default function DemoTestResult({ result, actions = null }) {
                   {r.values.map((v, j) => (
                     <td key={j} className={r.selected && j === planCol ? "strategy-best" : ""}>
                       {cell(v)}
+                      {total(v, r.x) && <span className="text-muted xs"> · {total(v, r.x)}</span>}
                     </td>
                   ))}
                 </tr>
@@ -271,9 +307,14 @@ export default function DemoTestResult({ result, actions = null }) {
         </div>
         {t.row_label && (
           <p className="text-muted sm mt-1 mb-0">
-            Cells: {t.value_label.charAt(0).toLowerCase() + t.value_label.slice(1)}. The highlighted
+            Cells: {t.value_label.charAt(0).toLowerCase() + t.value_label.slice(1)}
+            {t.rows.some((r) => total(1, r.x)) ? ", and the test time of them all" : ""}. The highlighted
             cell is this plan.
           </p>
+        )}
+
+        {result.at_other_shapes?.length > 0 && (
+          <OtherShapes rows={result.at_other_shapes} unit={unit} timeUnit={result.mission_time != null} />
         )}
 
         <OcCurve result={result} />

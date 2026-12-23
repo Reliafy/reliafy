@@ -9,7 +9,8 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
-  STEP_X, STEP_Y, chainOf, downstreamOf, inPlaceItems, insertAfter, insertAlongside, insertFirst, insertOnEdge,
+  STEP_X, STEP_Y, chainOf, copyBesideLabel, downstreamOf, inPlaceItems, insertAfter, insertAlongside, insertFirst,
+  insertOnEdge, voteFedBy,
 } from "./rbdBuilderOps.js";
 
 const EXP = { source: "params", distribution: "Exponential", distribution_id: "exponential",
@@ -94,6 +95,24 @@ test("add alongside a block feeding a vote: the pair is still one vote", () => {
   assert.deepEqual(pairs(out.edges).filter((p) => p.includes("k9") || p.includes("n>") || p.endsWith(">n")),
     ["a>k9", "input>n", "k9>vote", "n>k9"]);
   assert.equal(out.edges.filter((x) => x.target === "vote").length, 3);
+});
+
+// 28 of 32 inverters and a spare: the copy is a 33rd into the vote. Paired with the one it copies, the vote would
+// stay 28 of 32 and the spare would back up that one alone.
+test("a copy beside a block that feeds a vote is one more into the vote", () => {
+  const g = voting();
+  assert.deepEqual(voteFedBy(g.nodes, g.edges, "a"), { id: "vote", need: 2, of: 3 });
+  const out = insertAlongside(g, ["a"], N(), { junctionId: "k9", joinVote: true });
+  assert.deepEqual(pairs(out.edges).filter((p) => p.startsWith("n>") || p.endsWith(">n")), ["input>n", "n>vote"]);
+  assert.deepEqual(out.nodes.find((x) => x.id === "vote").data, { n: 2, k: 4 });
+  assert.ok(!out.nodes.some((x) => x.id === "k9"));
+  const items = inPlaceItems(g.nodes.map((x) => ({ ...x, selected: x.id === "a" })), g.edges).items;
+  assert.equal(items.find((i) => i.key === "alongside").label, "Copy of it beside it (one more into the vote: 2 of 4)");
+  // A junction isn't a vote (either is enough already), nor is a block that also feeds something else a branch of one.
+  const j = { nodes: g.nodes.map((x) => (x.id === "vote" ? { ...x, data: { n: 1, k: 3 } } : x)), edges: g.edges };
+  assert.equal(voteFedBy(j.nodes, j.edges, "a"), null);
+  assert.equal(voteFedBy(g.nodes, [...g.edges, { id: "x", source: "a", target: "b" }], "a"), null);
+  assert.equal(copyBesideLabel(null), "Copy of it beside it (a separate unit, in parallel)");
 });
 
 test("add alongside in a network: the same connections, no junction", () => {

@@ -9,7 +9,7 @@ import { formatCost, formatCostRate } from "../money.js";
 import FriendlyUnitSwitch, { useFriendlyUnit } from "./FriendlyUnit.jsx";
 import { dutyBasis, friendlyRange, friendlyText } from "../friendlyTime.js";
 import { csvFileName } from "../csv.js";
-import { optimumInterval, replacementCsvRows, sensitivityRange } from "../strategyExport.js";
+import { currentInterval, optimumInterval, replacementCsvRows, sensitivityRange } from "../strategyExport.js";
 import { StrategyPythonButton } from "./StrategyExport.jsx";
 
 // Presentational renderer for an optimal-replacement result — used by the live
@@ -18,7 +18,8 @@ import { StrategyPythonButton } from "./StrategyExport.jsx";
 // curve, then the cost rates and MTTF under Details. ``actions`` (the live
 // tool's Save) sits with the answer. The best age's 90% two-sided interval (from the fit's parameter
 // uncertainty, gap 1.5) is the tile's hint; without one, the one-at-a-time check sits under Details, named
-// for what it is, never beside the answer. ``inputs`` (the calculator's) adds Download as Python; the
+// for what it is, never beside the answer. With the interval in use now (``result.current``), its cost rate
+// and how far that is above the lowest sit beside the answer, and the curve marks it. ``inputs`` (the calculator's) adds Download as Python; the
 // chart's CSV button saves the curve.
 export default function ReplacementResult({ result, name = null, actions = null, wt, inputs = null }) {
   const unit = result?.unit || "";
@@ -28,7 +29,12 @@ export default function ReplacementResult({ result, name = null, actions = null,
   const c = result.curve;
   // The answers also in a friendlier calendar unit ("9,730 days (≈ 26.6 years)").
   const friendly = useFriendlyUnit(unit, result.optimal_time ?? result.mttf);
-  const traces = [fitLine({ x: c.t, y: c.cost_rate, name: "Age replacement", connectgaps: false })];
+  const words = unitInText(unit);
+  const rateText = (v) => formatCostRate(v, currency, words);
+  // Each point's own words when pointed at or tapped: the policy, the age and the cost rate, with their units.
+  const at = (name) => ({ hovertemplate: `<b>${name}</b><br>at %{customdata[0]}: %{customdata[1]}<extra></extra>` });
+  const traces = [fitLine({ x: c.t, y: c.cost_rate, name: "Age replacement", connectgaps: false, ...at("Age replacement"),
+    customdata: c.t.map((t, i) => [formatWithUnit(t, words), rateText(c.cost_rate[i])]) })];
   if (result.run_to_failure_cost_rate != null) {
     traces.push(referenceLine({
       x: [c.t[0], c.t[c.t.length - 1]],
@@ -42,10 +48,26 @@ export default function ReplacementResult({ result, name = null, actions = null,
       y: [result.optimal_cost_rate],
       name: "Optimum",
       text: [`Optimum ${formatNumber(result.optimal_time)}`],
+      ...at("Optimum"),
+      customdata: [[formatWithUnit(result.optimal_time, words), rateText(result.optimal_cost_rate)]],
+    }));
+  }
+  // The interval in use now, under the curve so its label never sits on the optimum's.
+  const now = currentInterval(result.current, words, currency);
+  if (now) {
+    traces.push(optimumMarker({
+      x: [result.current.interval],
+      y: [result.current.cost_rate],
+      name: "Now",
+      marker: { symbol: "diamond" },
+      text: [`Now ${formatNumber(result.current.interval)}`],
+      textposition: "bottom center",
+      ...at("Now"),
+      customdata: [[formatWithUnit(result.current.interval, words), rateText(result.current.cost_rate)]],
     }));
   }
   const yMax = result.run_to_failure_cost_rate
-    ? result.run_to_failure_cost_rate * 2.5
+    ? Math.max(result.run_to_failure_cost_rate * 2.5, (result.current?.cost_rate || 0) * 1.1)
     : undefined;
   const layout = {
     height: 400,
@@ -77,6 +99,7 @@ export default function ReplacementResult({ result, name = null, actions = null,
   const ageAlso = pays ? withBasis(friendlyText(result.optimal_time, unit, friendly, undefined, perYear)) : "";
   const rangeAlso = ci && ci.lower != null && ci.upper != null
     ? withBasis(friendlyRange(ci.lower, ci.upper, unit, friendly, undefined, perYear)) : "";
+  const savingInDetails = !!now && yearly?.saving_per_year != null && yearly?.fleet_saving_per_year != null;
   const money = (v) => formatCost(v, currency, { sig: 3 });
 
   return (
@@ -89,7 +112,9 @@ export default function ReplacementResult({ result, name = null, actions = null,
               value: <>{age}{ageAlso && <span className="friendly-unit text-muted xs">{ageAlso}</span>}</>,
               hint: interval ? `${interval}${rangeAlso ? ` (${rangeAlso})` : ""}` : undefined },
             { label: "Cost rate vs run to failure", value: `−${saving}` },
-            yearly?.saving_per_year != null && {
+            now?.stat,
+            // Four tiles at most: with the interval now and a fleet, the saving per unit is a row under Details.
+            !savingInDetails && yearly?.saving_per_year != null && {
               label: "Saving a year, per unit", value: money(yearly.saving_per_year),
               hint: `at ${formatWithUnit(yearly.use_per_year, unitInText(unit))} a year`,
             },
@@ -102,8 +127,9 @@ export default function ReplacementResult({ result, name = null, actions = null,
         <ResultSummary
           wt={wt}
           stats={[
-            { label: "Minimum cost rate", value: "Run to failure", hint: interval ? `Best age: ${interval}` : undefined },
+            { label: "Minimum cost rate", value: "Run to failure", hint: interval ? `Range of the best age: ${interval}` : undefined },
             { label: "Run-to-failure cost rate", value: formatCostRate(result.run_to_failure_cost_rate, currency, unit, { sig: 4 }) },
+            now?.stat,
           ]}
         />
       )}
@@ -122,9 +148,12 @@ export default function ReplacementResult({ result, name = null, actions = null,
       <ResultDetails
         rows={[
           pays && { label: "Cost rate at the optimum", value: formatCostRate(result.optimal_cost_rate, currency, unit, { sig: 4 }) },
+          now?.row,
           { label: "Run-to-failure cost rate", value: formatCostRate(result.run_to_failure_cost_rate, currency, unit, { sig: 4 }) },
           { label: `MTTF${u}`, value: formatNumber(result.mttf, { sig: 4 }) },
           sensitivity && { label: "Optimum with each parameter at its 90% bounds, one at a time", value: sensitivity },
+          savingInDetails && { label: "Saving a year, per unit", value: money(yearly.saving_per_year) },
+          result.current?.cost_per_year != null && { label: "Cost a year now, per unit", value: money(result.current.cost_per_year) },
           yearly?.cost_per_year != null && { label: "Cost a year, per unit", value: money(yearly.cost_per_year) },
           yearly?.run_to_failure_per_year != null && { label: "Run to failure a year, per unit", value: money(yearly.run_to_failure_per_year) },
         ]}

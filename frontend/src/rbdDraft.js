@@ -46,3 +46,10 @@ export function clearDraft(key, storage) {
     // nothing kept
   }
 }
+
+// What an import noted, as it stands now: a note that held only while the diagram was non-repairable
+// (`non_repairable_notes`) goes once it's switched to Repairable.
+export function importNotes(imported, repairable) {
+  const lapsed = new Set(repairable ? imported?.non_repairable_notes || [] : []);
+  return (imported?.warnings || []).filter((w) => !lapsed.has(w));
+}

@@ -1,12 +1,16 @@
 import { useState } from "react";
 import Select from "./Select.jsx";
 import Field from "./ui/Field.jsx";
+import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import { createRecurrentFromParams } from "../api.js";
 import { ErrorNotice } from "./StorageCap.jsx";
 import Units from "./Units.jsx";
 import { unitSettled } from "../lifeData.js";
 import { whyCantCreate } from "../newModelWhy.js";
+import { growthPlanMissing, growthPlanParams, mtbfAt } from "../growthPlan.js";
+import { formatNumber, formatWithUnit } from "../format.js";
+import { unitInText } from "./unitText.js";
 import { InlineError } from "./ui/Callout.jsx";
 
 import Card from "./ui/Card.jsx";
@@ -27,21 +31,31 @@ export default function RecurrentParamsPanel({ onCreated, onBack }) {
   const [model, setModel] = useState("crow_amsaa");
   const [alpha, setAlpha] = useState("");
   const [beta, setBeta] = useState("");
+  // A growth plan is written as an MTBF and a growth rate, not as α and β (growthPlan.js turns one into the other).
+  const [known, setKnown] = useState("params");
+  const [hours, setHours] = useState("");
+  const [mtbf, setMtbf] = useState("");
+  const [rate, setRate] = useState("");
   const [horizon, setHorizon] = useState("");
   const [unit, setUnit] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
-  const na = Number(alpha), nb = Number(beta), nh = Number(horizon);
+  const plan = known === "plan" ? growthPlanParams({ hours, mtbf, rate }) : null;
+  const na = plan ? plan.alpha : Number(alpha), nb = plan ? plan.beta : Number(beta), nh = Number(horizon);
   const ok = (s, v) => s !== "" && !Number.isNaN(v) && v > 0;
   // The time unit is one required choice: a unit, or "No unit" ticked.
-  const valid = name.trim() && ok(alpha, na) && ok(beta, nb) && ok(horizon, nh) && unitSettled(unit) && !busy;
-  const missing = [[alpha, na, "α (alpha)"], [beta, nb, "β (beta)"], [horizon, nh, "the horizon"]]
-    .filter(([raw, v]) => !ok(raw, v)).map(([, , label]) => label);
+  const settled = known === "plan" ? !!plan : ok(alpha, na) && ok(beta, nb);
+  const valid = name.trim() && settled && ok(horizon, nh) && unitSettled(unit) && !busy;
+  const missing = [
+    ...(known === "plan" ? growthPlanMissing({ hours, mtbf, rate })
+      : [!ok(alpha, na) && "α (alpha)", !ok(beta, nb) && "β (beta)"]),
+    !ok(horizon, nh) && (known === "plan" ? "the planned test time" : "the horizon"),
+  ].filter(Boolean);
   const why = busy ? null : whyCantCreate({ name, missing, unit });
   // Known parameters have no interval: β itself against 1 decides (as the server does).
-  const growth = ok(beta, nb)
+  const growth = known === "params" && ok(beta, nb)
     ? (nb < 1 ? "failures come slower as time goes on" : nb > 1 ? "failures come faster as time goes on" : "a constant failure rate")
     : null;
 
@@ -49,46 +63,47 @@ export default function RecurrentParamsPanel({ onCreated, onBack }) {
     setBusy(true);
     setError(null);
     try {
-      onCreated(await createRecurrentFromParams(name.trim(), model, { alpha: na, beta: nb, horizon: nh, unit }));
+      onCreated(await createRecurrentFromParams(name.trim(), plan ? "crow_amsaa" : model, { alpha: na, beta: nb, horizon: nh, unit }));
     } catch (err) {
       setError(err);
       setBusy(false);
     }
   };
 
+  const number = (label, value, set, props = {}) => (
+    <Field label={label}>
+      <TextInput type="number" step="any" value={value} onChange={(e) => set(e.target.value)} {...props} />
+    </Field>
+  );
+  const ut = unitInText(unit);
+
   return (
     <Card>
-      <p className="text-muted mt-0">
-        Build a simple repairable-system model from known parameters — no data. Use it for
-        reliability-growth planning and repair-vs-replace decisions, like the optimal number of
-        repairs before replacement.
-      </p>
-
       <Field label="Model name">
         <TextInput autoFocus value={name} placeholder="e.g. Fleet growth target"
                    onChange={(e) => setName(e.target.value)} />
       </Field>
 
-      <div className="row" style={{ gap: "0.7rem", flexWrap: "wrap", marginTop: "0.8rem", alignItems: "flex-end" }}>
-        <div style={{ width: 200 }}>
-          <Field label="Model">
-            <Select value={model} onChange={setModel} options={MODELS} />
-          </Field>
-        </div>
-        <div style={{ width: 120 }}>
-          <Field label="α (alpha)">
-            <TextInput type="number" step="any" value={alpha} placeholder="scale" onChange={(e) => setAlpha(e.target.value)} />
-          </Field>
-        </div>
-        <div style={{ width: 120 }}>
-          <Field label="β (beta)">
-            <TextInput type="number" step="any" value={beta} placeholder="shape" onChange={(e) => setBeta(e.target.value)} />
-          </Field>
-        </div>
-        <div style={{ width: 150 }}>
-          <Field label="Horizon (max time)">
-            <TextInput type="number" step="any" value={horizon} placeholder="e.g. 5000" onChange={(e) => setHorizon(e.target.value)} />
-          </Field>
+      <div className="stack gap-3 mt-4">
+        <SegmentedControl label="What you know" showLabel value={known} onChange={setKnown}
+                          options={[{ value: "params", label: "α and β" }, { value: "plan", label: "MTBF and growth rate" }]} />
+        <div className="strategy-costs">
+          {known === "params" ? (
+            <>
+              <Field label="Model">
+                <Select value={model} onChange={setModel} options={MODELS} />
+              </Field>
+              {number("α (alpha)", alpha, setAlpha, { placeholder: "scale" })}
+              {number("β (beta)", beta, setBeta, { placeholder: "shape" })}
+            </>
+          ) : (
+            <>
+              {number("First phase, test time", hours, setHours, { placeholder: "e.g. 200" })}
+              {number("Average MTBF in it", mtbf, setMtbf, { placeholder: "e.g. 120" })}
+              {number("Growth rate", rate, setRate, { placeholder: "e.g. 0.35" })}
+            </>
+          )}
+          {number(known === "plan" ? "Planned test time, in all" : "Horizon (max time)", horizon, setHorizon, { placeholder: "e.g. 5000" })}
         </div>
       </div>
 
@@ -96,8 +111,14 @@ export default function RecurrentParamsPanel({ onCreated, onBack }) {
         <Units value={unit} onChange={setUnit} listId="recurrent-units" />
       </div>
 
-      {MODEL_DESC[model] && <p className="text-muted" style={{ margin: "0.6rem 0 0" }}>{MODEL_DESC[model]}</p>}
-      {growth && <p className="text-muted" style={{ margin: "0.3rem 0 0" }}>β = {nb} → <b>{growth}</b>.</p>}
+      {known === "params" && MODEL_DESC[model] && <p className="text-muted mt-2 mb-0">{MODEL_DESC[model]}</p>}
+      {growth && <p className="text-muted mt-1 mb-0">β = {nb} → <b>{growth}</b>.</p>}
+      {plan && (
+        <p className="text-muted mt-2 mb-0">
+          Crow-AMSAA · α {formatNumber(plan.alpha, { sig: 4 })} · β {formatNumber(plan.beta, { sig: 4 })}
+          {ok(horizon, nh) ? ` · MTBF at ${formatWithUnit(nh, ut)}: ${formatWithUnit(mtbfAt(plan, nh), ut, { sig: 4 })}` : ""}
+        </p>
+      )}
       <ErrorNotice error={error} />
 
       <div className="fit-flow-foot">

@@ -34,7 +34,7 @@ export function explorerLayout(scope) {
     mode, title, heading, treeLabel, error, onWidth, collapsed, setCollapsed, query, setQuery, chips, setChips, rpnRaw, setRpnRaw, setLevelBy,
     scrollTo, modal, setModal, newParent, newAt, rowModal, setRowModal, reportFor, setReportFor, eventFor, setEventFor, buildFor, setBuildFor,
     headingRef, detailsHeading, frame, measModal, setMeasModal, modelModal, setModelModal, full, load, ops, rcm, setRcmFocus, setPanel, deciding,
-    setDeciding, linking, setLinking, options, assigning, setAssigning, say, setToast, toast, moving, setMoving, measuring, spoken, meas, pmodels,
+    setDeciding, linking, setLinking, options, assigning, setAssigning, say, message, setMessage, setToast, toast, moving, setMoving, measuring, spoken, meas, pmodels,
     pops, pmissions, reloadModels, ptasks, whole, pinKey, display, pinNote, fmeaChipCount, rpnMin, filter, open, index, list, shownWidth, focus,
     selPos, setOpenSet, detailKey, pick, paneKind, openSheet, openBind, openRbd, pickRow, unpin, focusOn, dropFocus, clearFocus, checkMove, applyMove,
     undoMove, drag, designScope, openMeas, openModel, openMissionRow, openTaskRow, rowMenu, saveDecision, loadDecisionTasks, toggle, setLevel, onMode,
@@ -122,7 +122,7 @@ export function explorerLayout(scope) {
           // Excel in and out: the asset opened (never a product's design). An asset that's a
           // position exports as its branch; one that's a place exports a branch from a row's ⋯ menu.
           menuActions: [...(data && (!root || assetTree) && mode !== "locations" ? [
-            { id: "tree-import", label: "Import from Excel…", onSelect: () => openSheet("import") },
+            { id: "tree-import", label: fmeaOn ? "Import assets from Excel…" : "Import from Excel…", onSelect: () => openSheet("import") },
             ...(!root || unitBranch ? [{ id: "tree-export", label: "Export to Excel…", onSelect: () => openSheet("export", unitBranch) }] : []),
             { id: "import", label: "Import a fitment history…", onSelect: () => setModal("import") },
           ] : []), ],
@@ -182,6 +182,12 @@ export function explorerLayout(scope) {
                  ? { label: "Undo", busyLabel: "Undoing…", busy: toast.busy, onSelect: undoMove, title: "Undo (Ctrl+Z or Cmd+Z)" }
                  : null} />
       )}
+      {phone && message && !toast && (
+        // A phone has no panel heading, where a wide screen says what was done ("Saved.") or what wasn't: here instead.
+        <Toast key={message.at} message={message.text} onClose={() => setMessage(null)}
+               tone={message.tone === "error" ? "danger" : null} duration={message.tone === "error" ? null : message.action ? 12000 : 5000}
+               action={message.action ? { label: message.action.label, onSelect: () => { setMessage(null); message.action.onSelect(); } } : null} />
+      )}
       {modelModal?.kind === "library" && (
         <LibraryAttachModal position={modelModal.position} onClose={() => setModelModal(null)}
                             onDone={(made, text) => { const at = made?.position_id || modelModal?.position?.id; setModelModal(null); say(text); reloadModels(at); }}
@@ -228,7 +234,13 @@ export function explorerLayout(scope) {
                      }} />
       )}
       <ModelDialogs modal={["rbd-link", "rbd-new", "params", "library", "to-library"].includes(modelModal?.kind) ? null : modelModal} onClose={() => setModelModal(null)}
-                    onDone={(made, text) => { const at = made?.position_id || modelModal?.position?.id; setModelModal(null); say(text); reloadModels(at); }} />
+                    onDone={(made, text) => {
+                      const { position, link, kind } = modelModal || {};
+                      setModelModal(null);
+                      // A saved life put on one position: the others are offered at once, as when it's typed in.
+                      if (position && !link && kind === "assign" && made?.model_type !== "rbd") savedLife(made, text, position); else say(text);
+                      reloadModels(made?.position_id || position?.id);
+                    }} />
       <MeasDialogs modal={measModal} onClose={() => setMeasModal(null)} onSaid={(text) => say(text)}
                    onDone={() => { setMeasModal(null); meas.load(); }} />
       {moving && (moving.src || moving.taskFrom) && (
@@ -266,7 +278,7 @@ export function explorerLayout(scope) {
                    onDone={(to) => rowChanged(rowModal.row, { text: to ? `Moved it inside “${to}”.` : "Moved it to the top level." })} />
       )}
       {reportFor && (
-        <NewFailureReportModal positionId={reportFor.id} positionName={reportFor.name} today={data?.today || ""}
+        <NewFailureReportModal positionId={reportFor.id} positionName={reportFor.name} today={data?.today || ""} on={reportFor.on}
                                onClose={() => setReportFor(null)} onDone={reportFiled} />
       )}
       {eventFor && (

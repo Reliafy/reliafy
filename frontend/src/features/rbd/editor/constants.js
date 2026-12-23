@@ -97,6 +97,6 @@ export const REPAIRABLE_GREYED = "Not on repairable diagrams yet: its units can'
 // How to connect blocks, in words (the hint under the canvas names the same ways).
 export const WIRING_HINT = "To connect it, drag from its dot to another block's dot, select two blocks and press C, or right-click it › Connect to.";
 // How to put blocks side by side (#898): said after a block lands in series, and under the canvas.
-export const BESIDE_HINT = "For a block beside it instead, select it and choose + Add block › New block beside it.";
+export const BESIDE_HINT = "For one beside it instead: + Add block › New block beside it.";
 export const PARALLEL_HINT = "Side by side: select a block, then + Add block › New block beside it; select several, then + Add block › Voting node";
 export const unwiredText = (n) => `${n} block${n === 1 ? " isn't" : "s aren't"} connected`;

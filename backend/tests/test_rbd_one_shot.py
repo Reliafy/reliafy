@@ -83,9 +83,11 @@ def test_no_mean_life_when_the_system_can_work_for_ever():
     out = ra.analyze(series([shot(0.98)], "Years"))
     assert out["mttf"] is None
     assert ra.ONE_SHOT_MTTF_NOTE in out["warnings"]
+    assert out["any_time"] is True  # one chance, whatever the running time
     # In series with a life it is the life's mean times the chance.
     out = ra.analyze(series([shot(0.98), weib(30, 2.5)], "Years"))
     assert out["mttf"] == pytest.approx(0.98 * 30 * math.gamma(1 + 1 / 2.5), rel=1e-3)
+    assert "any_time" not in out
 
 
 def test_per_demand_fit_bound_carried_into_the_system():

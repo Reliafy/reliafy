@@ -30,6 +30,17 @@ export function timeUnit(unit) {
   return ALIASES[key] || "";
 }
 
+// How the shut dates become model time, said before Calculate. A model in hours is taken to run all day: that is
+// wrong for a unit that runs part of the year, so it says how to give the life of one.
+export function calendarClock(unit, onPosition = false) {
+  if (timeUnit(unit) !== "Hours") {
+    return "Dates become model time at 24 hours, 7 days, an average month (365.25/12 days) or 365.25 days per unit.";
+  }
+  if (onPosition) return "Dates become hours at this position's duty (24 hours a day where it has none).";
+  return "Dates become hours at 24 a day (8,766 a year). For a unit that runs fewer, give its life in years: Type "
+    + "parameters, with the life in hours divided by its hours a year, and Years as the model time unit.";
+}
+
 const pad = (n) => String(n).padStart(2, "0");
 
 // Today in the viewer's own time zone, as YYYY-MM-DD.

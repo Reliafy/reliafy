@@ -24,6 +24,8 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 from backend.maintenance.core import errors as _errors
+from backend.maintenance.core.measurements import _use_counter_at
+from backend.maintenance.rcm_decisions import norm_unit as _norm_unit
 
 #: How far ahead windows are listed by default (days from today).
 HORIZON_DAYS = 365
@@ -130,6 +132,28 @@ class OperationsOps:
             memo[record["id"]] = {k: brief[k] for k in ("id", "name", "text", "hours_per_week", "time_zone", "from",
                                                        "until")} | {"plan": record["plan"]}
         return memo[record["id"]]
+
+    def _ops_meter(self, position_id: str) -> dict | None:
+        """With no duty, what its dates and forecasts run at instead: its hour meter's recent rate
+        ({id, name, rate_per_day}); None with no rate, when it's taken to run all the time. Each
+        meter is read once."""
+        hours = self._memo.get("ops_hour_meters")
+        if hours is None:
+            hours = self._memo["ops_hour_meters"] = {
+                p["id"] for p in self.s.nodes(self.org, "MeasurementPoint")
+                if p.get("kind") == "counter" and not p.get("retired") and _norm_unit(p.get("unit")) == "hours"}
+        if not hours:
+            return None
+        counter = _use_counter_at(self.s, self.org, position_id, "hours")
+        if counter is None:
+            return None
+        briefs = self._memo.setdefault("ops_meter_brief", {})
+        if counter["id"] not in briefs:
+            briefs[counter["id"]] = self._meter_brief(position_id)
+        brief = briefs[counter["id"]]
+        if not brief or not brief["rate_per_day"]:
+            return None
+        return {"id": brief["id"], "name": brief["name"], "rate_per_day": brief["rate_per_day"]}
 
     @staticmethod
     def _other_use(plan: dict | None) -> list[dict]:
@@ -266,7 +290,8 @@ class OperationsOps:
         asset), or one position's (``position_id``), in one read: {today, time_zone (the
         workspace's), horizon {from, to}, positions: [{id, name, parent_id, duty {source "own" |
         "inherited" | "none", from {id, name} (inherited), plan {id, name, text, hours_per_week,
-        time_zone, from, until, plan}}, own_plan (its own plan in force today, or None), parent_duty
+        time_zone, from, until, plan}, meter (none only: {id, name, rate_per_day}, the hour meter's
+        rate its dates and forecasts run at)}, own_plan (its own plan in force today, or None), parent_duty
         (what Clear would leave it on: {source, from, text} or None), other_use [{meter, amount,
         per, text}], windows (operation_windows: own and inherited), time_zone {zone, source}}]}."""
         live, parent = self._ops_parents()
@@ -290,7 +315,7 @@ class OperationsOps:
             holder, record = duty[pid]
             plan = self._ops_plan(record) if record else None
             if record is None:
-                d = {"source": "none", "from": None, "plan": None}
+                d = {"source": "none", "from": None, "plan": None, "meter": self._ops_meter(pid)}
             elif holder == pid:
                 d = {"source": "own", "from": None, "plan": plan}
             else:

@@ -11,12 +11,14 @@ import OptimalReplacement from "../components/OptimalReplacement.jsx";
 import CalendarReplacement from "../components/CalendarReplacement.jsx";
 import NextReplacement from "../components/NextReplacement.jsx";
 import { nextReplacementPrefill } from "../strategyTools.js";
+import usePhone from "../usePhone.js";
 
 // Strategy › Optimal replacement: by age (one planned price on any day), over a shutdown calendar
 // (?mode=calendar: replacing costs less at the shuts), or one unit's next planned replacement (?mode=next:
 // as planned, now, later or skipped).
 export default function StrategyReplacement() {
   const [params, setParams] = useSearchParams();
+  const phone = usePhone(); // three long options: one a row, whole
   // Opened from the Explorer (Open in › Optimise, ?from=task:<id>): the task's model in use, its cost
   // each time as the planned cost and a failure's cost there, filled in once; its interval now said.
   // A scratch version: to change the task's interval, use Optimise… on the task.
@@ -51,6 +53,9 @@ export default function StrategyReplacement() {
     </p>
   );
   const mode = ["calendar", "next"].includes(params.get("mode")) ? params.get("mode") : "age";
+  // A tool once opened stays, out of sight: a look at the calendar wiped the costs typed for the age and the answer.
+  const [opened, setOpened] = useState([mode]);
+  useEffect(() => { setOpened((o) => (o.includes(mode) ? o : [...o, mode])); }, [mode]);
   const pick = (m) => {
     const next = new URLSearchParams(params);
     if (m === "age") next.delete("mode");
@@ -61,7 +66,8 @@ export default function StrategyReplacement() {
   const PURPOSE = {
     calendar: "The best replacement rule when replacing at a shutdown costs less than between shuts, against running to failure and plain age replacement.",
     next: "One unit's next planned replacement on a fixed plan: as planned, now, later or skipped, each option's expected cost.",
-    age: "The age-based preventive-replacement interval that minimises the long-run cost rate, versus running to failure.",
+    age: <>The age-based preventive-replacement interval that minimises the long-run cost rate, versus running to failure. For a unit
+      that&apos;s repaired and goes on, use <Link to="/strategy/overhaul-replace">Overhaul and replace</Link>.</>,
   };
   return (
     <ToolPage
@@ -73,6 +79,7 @@ export default function StrategyReplacement() {
       {fromLine}
       <SegmentedControl
         label="Replacement mode"
+        stack={phone}
         value={mode}
         onChange={pick}
         options={[
@@ -84,9 +91,13 @@ export default function StrategyReplacement() {
       <Card>
         {/* "Take the tour" started here sets ?model=&planned=&unplanned= on this
             page: a new key starts the tool again from them, so the tour's costs fill in. */}
-        {mode === "calendar" ? <CalendarReplacement />
-          : mode === "next" ? <NextReplacement key={["model", "planned", "unplanned", "age", "every", "due"].map((k) => params.get(k) || "").join("|")} />
-            : <OptimalReplacement key={["model", "planned", "unplanned"].map((k) => params.get(k) || "").join("|")} />}
+        {["age", "calendar", "next"].filter((m) => m === mode || opened.includes(m)).map((m) => (
+          <div key={m} hidden={m !== mode}>
+            {m === "calendar" ? <CalendarReplacement />
+              : m === "next" ? <NextReplacement key={["model", "planned", "unplanned", "age", "every", "due"].map((k) => params.get(k) || "").join("|")} />
+                : <OptimalReplacement key={["model", "planned", "unplanned"].map((k) => params.get(k) || "").join("|")} />}
+          </div>
+        ))}
       </Card>
       {mode !== "next" && <SavedOfKind kind={tool.kind} noun={tool.noun} />}
     </ToolPage>

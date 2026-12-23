@@ -83,6 +83,7 @@
 .mission-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); }
 .mission-figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); margin: 0; }
 .mission-figure b { font-size: var(--fs-24); line-height: var(--lh-24); font-weight: 600; font-variant-numeric: tabular-nums; }
+.mission-answers.is-quiet .mission-figure b { font-size: var(--fs-16); line-height: var(--lh-16); }
 /* How a block's changing covariate is applied (CovariateMethod), under the chance. */
 .mission-method { margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text); }
 .mission-assumed { margin: var(--space-3) 0 0; padding-left: var(--space-4); }
@@ -93,6 +94,16 @@
    the phase's crumb back to its mission, its result and Previous / Next. */
 .mission-phase-scroll thead th { white-space: nowrap; }
 .mission-phase-scroll td.mission-phase-tools { white-space: nowrap; text-align: right; }
+@media (max-width: 720px) {
+  /* A phase is a card on a phone, not a table cut off at its third column: its place and name, then a labelled
+     line each, then its buttons. */
+  .mission-phase-scroll thead { display: none; }
+  .mission-phase-scroll :is(table, tbody, tr, td) { display: block; }
+  .mission-phase-scroll tr { padding: var(--space-2) 0; border-bottom: 1px solid var(--border); }
+  .mission-phase-scroll .table td { padding: var(--space-0-5) 0; border: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .mission-phase-scroll td[data-label]::before { content: attr(data-label) ": "; }
+  .mission-phase-scroll td.mission-phase-at { float: left; padding-right: var(--space-2); }
+}
 .mission-sec > button.sm { align-self: flex-start; }
 .mission-back { font-size: var(--fs-13); line-height: var(--lh-13); white-space: nowrap; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .mission-pane .table-pane-head .rw-panel-btns { min-width: 0; flex: 0 1 auto; }

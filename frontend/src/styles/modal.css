@@ -127,6 +127,7 @@
     flex: 1 1 100%;
   }
   .modal-foot > .row.confirm-actions > button {
+    justify-content: center;
     flex: 1 1 0;
     min-height: var(--control-touch);
   }

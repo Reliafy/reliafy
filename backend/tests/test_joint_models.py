@@ -803,3 +803,45 @@ def test_an_hours_model_says_its_horizons_in_hours():
     assert h["values"] == [720.0, 2160.0, 8760.0]
     assert h["labels"] == ["720 hours (30 days)", "2,160 hours (90 days)", "8,760 hours (365 days)"]
     assert joint.horizons("Days")["labels"] == ["30 days", "90 days", "365 days"]
+
+
+def test_every_unit_with_a_reading_out_of_place_is_named():
+    L, R = fleet(n=12)
+    last = R.groupby("unit")["age"].max()
+    a, b = [u for u in last.index if last[u] > 0][:2]
+    late = pd.concat([R, pd.DataFrame({"unit": [a, b], "age": [9e4, 9e4], "value": [3.0, 3.0]})])
+    first = R[R["unit"] == b].iloc[0]
+    late = pd.concat([late, pd.DataFrame([first])])
+    with pytest.raises(joint.FitError) as e:
+        joint.build_items(L, late, LIFE_MAP, READ_MAP, ["load"])
+    text = str(e.value)
+    assert f"{a} (a reading at 90000" in text and f"{b} (a reading at 90000" in text
+    assert f"several readings at one age: {b} (2 at {first['age']:g})." in text
+    # On its own a repeated age is averaged, and the note names the unit.
+    _, summary = joint.build_items(L, pd.concat([R, pd.DataFrame([first])]), LIFE_MAP, READ_MAP, ["load"])
+    assert any(n.endswith(f"averaged with it: {b} (2 at {first['age']:g}).") for n in summary["notes"])
+
+
+def test_the_risk_over_a_stretch_of_your_own(client):
+    client.act_as(PRO)
+    mid = client.post("/api/joint/models", json=_body(client)).json()["model_id"]
+    saved = client.get(f"/api/joint/models/{mid}").json()["results"]
+    out = client.get(f"/api/joint/models/{mid}/risk", params={"within": 45}).json()
+    assert out["horizons"]["values"] == [45.0] and out["horizons"]["labels"] == ["45 days"]
+    assert len(out["risk"]) == len(saved["risk"])
+    chances = [r["risk"][0] for r in out["risk"]]
+    assert chances == sorted(chances, reverse=True)
+    # Between the same unit's chances over 30 and 90 days, and the unit's own view leads with it.
+    top = out["risk"][0]
+    usual = next(r for r in saved["risk"] if r["id"] == top["id"])
+    assert usual["risk"][0] < top["risk"][0] < usual["risk"][1]
+    unit = client.get(f"/api/joint/models/{mid}/units/{top['id']}", params={"within": 45}).json()
+    assert unit["horizons"]["labels"][0] == "45 days" and len(unit["risk"]) == 4
+    assert unit["risk"][0] == pytest.approx(top["risk"][0])
+    body = {"age": 50, "markers": [[0, 2.0], [40, 3.1]], "covariates": {"load": 1}}
+    assert len(client.post(f"/api/joint/models/{mid}/predict", json=body).json()["risk"]) == 3
+    own = client.post(f"/api/joint/models/{mid}/predict", json={**body, "within": 45}).json()
+    assert own["horizons"]["labels"][0] == "45 days" and len(own["risk_upper"]) == 4
+    assert client.get(f"/api/joint/models/{mid}/risk", params={"within": 0}).status_code == 422
+    client.act_as(FREE)
+    assert client.get(f"/api/joint/models/{mid}/risk", params={"within": 45}).status_code == 404

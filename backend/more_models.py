@@ -591,7 +591,7 @@ def fit_flexible(distribution: str, df: pd.DataFrame, mapping: dict) -> dict:
     entry = FLEXIBLE[distribution]
     try:
         kwargs = fitting.build_fit_inputs(df, mapping)
-        fitting.check_fittable(kwargs, entry["name"])
+        fitting.check_fittable(kwargs, entry["name"], fitting.uses_codes(df, mapping))
         with collect_warnings() as caught:
             model = note_fit(entry["fitter"].fit(**kwargs))
         fitting.reissue_deprecations(caught)

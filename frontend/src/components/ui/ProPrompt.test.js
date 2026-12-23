@@ -47,7 +47,7 @@ test("an info callout with the Pro mark, the sentence and the secondary link", a
   assert.doesNotMatch(html, /warning/);
   assert.match(html, /role="status"/);
   assert.match(html, /<p><span class="pro-tag" title="Part of Pro">Pro<\/span>Comparing designs is part of Pro\.<\/p>/);
-  assert.match(html, /<a class="pro-link-btn" href="\/billing">See what Pro adds<\/a>/);
+  assert.match(html, /<a class="pro-link-btn" data-new-tab="" href="\/billing">See what Pro adds<\/a>/);
 });
 
 test("a title goes first with the mark; other actions sit before the link; link={false} hides it", async () => {
@@ -62,7 +62,7 @@ test("a title goes first with the mark; other actions sit before the link; link=
 
 test("ProLink: a text link by default, or drawn as a button; its own words when given", async () => {
   const { link } = await load();
-  assert.equal(link({}), '<a class="pro-link" href="/billing">See what Pro adds</a>');
-  assert.equal(link({ look: "primary" }), '<a class="pro-link-btn primary" href="/billing">See what Pro adds</a>');
-  assert.equal(link({}, "Pro runs the full simulation"), '<a class="pro-link" href="/billing">Pro runs the full simulation</a>');
+  assert.equal(link({}), '<a class="pro-link" data-new-tab="" href="/billing">See what Pro adds</a>');
+  assert.equal(link({ look: "primary" }), '<a class="pro-link-btn primary" data-new-tab="" href="/billing">See what Pro adds</a>');
+  assert.equal(link({}, "Pro runs the full simulation"), '<a class="pro-link" data-new-tab="" href="/billing">Pro runs the full simulation</a>');
 });

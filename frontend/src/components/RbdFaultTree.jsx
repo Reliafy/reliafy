@@ -13,12 +13,21 @@ import RbdEmptyState from "./RbdEmptyState.jsx";
 import { diagramGap } from "../rbdReadiness.js";
 import { formatCount, formatPercent, formatPlain, formatProbability, roundSig } from "../format.js";
 import { shareText } from "../faultTree.js";
+import {
+  AND_PATH, NODE_H, NODE_W, OR_PATH, allGateKeys, buildTree, gateText, initialCollapsed, layout, treeShape,
+} from "../faultTreeLayout.js";
+import { faultTreeSvg, savePicture } from "../faultTreePicture.js";
 import "./RbdFaultTree.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import Callout from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
+import CsvButton from "./CsvButton.jsx";
+import { DownloadIcon } from "./Plot.jsx";
+import { csvFileName, csvNumber } from "../csv.js";
+import { sameAtAnyTime } from "../oneShot.js";
+import { unitInText } from "./unitText.js";
 
 // The RBD builder's "Fault tree" tab (#101): a read-only view of the diagram's
 // failure logic. The server converts the diagram with RePyability's
@@ -28,16 +37,6 @@ import ColumnTip from "./ui/ColumnTip.jsx";
 // event's importance. Drawn top-down on its own React Flow canvas; deep or
 // wide trees start collapsed and expand gate by gate.
 
-const NODE_W = 184;
-// A gate's drawn height: its box, stem and symbol (an event's is less).
-const NODE_H = 150;
-const GAP_X = 22;
-const LEVEL_H = 158;
-// Nodes shown before the rest of the tree starts collapsed.
-const INITIAL_BUDGET = 48;
-// A gate with more inputs than this shows its likeliest few, then "+N more".
-const WIDE = 8;
-const WIDE_SHOWN = 6;
 // The tree is framed no smaller than this: a wide tree is panned, not shrunk
 // to specks (its text is drawn large enough to read at this zoom).
 const MIN_FRAME_ZOOM = 0.5;
@@ -69,8 +68,6 @@ const FT_HOW_REPAIRABLE = "Each basic event is a block's long-run unavailability
 // AND a flat-bottomed dome, OR a curved shield, VOTE the shield with k/n; NOT the shield with an
 // inverting circle at its output; PAND the AND dome with a bar across it; SPARE a box with the
 // spare's smaller box inside; SEQ a box with an arrow (the order).
-const AND_PATH = "M5 34 L5 18 A18 16 0 0 1 41 18 L41 34 Z";
-const OR_PATH = "M5 34 Q23 24 41 34 Q40 13 23 2 Q6 13 5 34 Z";
 function GateSymbol({ kind, k, n }) {
   let body;
   if (kind === "and") body = <path d={AND_PATH} />;
@@ -114,7 +111,7 @@ function GateNode({ data }) {
 }
 
 function EventNode({ data }) {
-  const { event } = data;
+  const { event, timeless } = data;
   const ccf = event.node_type === "ccf";
   return (
     <div className={"ft-event" + (event.pinned ? " pinned" : "")} title={data.tip}>
@@ -126,7 +123,7 @@ function EventNode({ data }) {
         </div>
         {event.pinned && <span className="ft-tag ft-tag-pin">pinned {event.pinned}</span>}
         {!event.pinned && event.repeated && <span className="ft-tag">{ccf ? "shared" : "repeated"}</span>}
-        {!event.pinned && event.one_shot && (
+        {!event.pinned && event.one_shot && !timeless && (
           <span className="ft-tag" title={event.one_shot}>{event.fixed_probability ? "fixed probability" : "per demand"}</span>
         )}
       </div>
@@ -156,136 +153,15 @@ function BusEdge({ id, sourceX, sourceY, targetX, targetY }) {
 
 const EDGE_TYPES = { bus: BusEdge };
 
-// What a gate means, in words: its own name for the top event, a sub-system
-// or a common-cause member; otherwise read off its inputs.
-function gateText(gate, events, gates, name) {
-  const n = gate.inputs.length;
-  if (gate.role === "top") {
-    // A fault tree built by hand names its own top event (and gates, below).
-    if (gate.label) return { title: gate.label, sub: "Top event" };
-    return { title: name ? `${name} fails` : "System fails", sub: "Top event" };
-  }
-  if (gate.role === "gate" && gate.label) return { title: gate.label, sub: null };
-  if (gate.role === "subsystem") return { title: `${gate.label} fails`, sub: "Sub-system" };
-  // A Series / Parallel (n identical) block, shown as its units. Their failures are independent:
-  // for a shared cause, split the block into separate blocks and group them in the builder.
-  if (gate.role === "n_identical") {
-    return gate.arrangement === "series"
-      ? { title: `${gate.label} fails`, sub: `Any of its ${n} identical units fails` }
-      : { title: `${gate.label} fails`, sub: `All ${n} identical units fail (independently)` };
-  }
-  if (gate.role === "ccf_member") {
-    return { title: `${gate.label} fails`, sub: `Independently or by common cause (β = ${formatPercent(gate.beta)})` };
-  }
-  const names = gate.inputs.map((i) => (i.kind === "event" ? events[i.id]?.label : null));
-  if (n === 2 && names.every(Boolean) && (gate.kind === "or" || gate.kind === "and")) {
-    return gate.kind === "or"
-      ? { title: `${names[0]} or ${names[1]} fails`, sub: null }
-      : { title: `${names[0]} and ${names[1]} fail`, sub: null };
-  }
-  if (gate.kind === "or") return { title: `Any of ${n} inputs fails`, sub: null };
-  if (gate.kind === "and") return { title: `All ${n} inputs fail`, sub: null };
-  if (gate.kind === "not") return { title: names[0] ? `${names[0]} has not failed` : "Its input has not failed", sub: null };
-  if (gate.kind === "pand") return { title: `All ${n} inputs fail, in order`, sub: null };
-  if (gate.kind === "seq") return { title: `${n} inputs fail in order`, sub: null };
-  if (gate.kind === "spare") return { title: `Primary and ${n - 1} spare${n === 2 ? "" : "s"} fail`, sub: null };
-  return { title: `${gate.k} of ${n} inputs fail`, sub: null };
-}
+// Every basic event is a chance per demand: no running time changes the tree's figures.
+const noTime = (result) => result.events.length > 0 && result.events.every((e) => e.fixed_probability);
 
-// The drawn tree: gates expand in place (a repeated gate or event is drawn at
-// each use), so node keys are paths from the top.
-function buildTree(result, collapsed, showAll) {
-  const gates = Object.fromEntries(result.gates.map((g) => [g.id, g]));
-  const events = Object.fromEntries(result.events.map((e) => [e.id, e]));
-  const prob = (i) => (i.kind === "gate" ? gates[i.id]?.probability : events[i.id]?.probability) ?? 0;
-  const countBelow = (id, seen = new Set()) => {
-    // Distinct gates + events below a gate (for the "+N below" badge).
-    for (const i of gates[id].inputs) {
-      const key = `${i.kind}:${i.id}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      if (i.kind === "gate") countBelow(i.id, seen);
-    }
-    return seen.size;
-  };
-  const build = (input, key) => {
-    if (input.kind === "event") return { key, kind: "event", event: events[input.id], children: [] };
-    const gate = gates[input.id];
-    const node = { key, kind: "gate", gate, children: [], collapsed: collapsed.has(key) };
-    if (node.collapsed) {
-      node.hidden = countBelow(gate.id);
-      return node;
-    }
-    let inputs = gate.inputs;
-    let more = 0;
-    if (inputs.length > WIDE && !showAll.has(key)) {
-      inputs = [...inputs].sort((a, b) => prob(b) - prob(a)).slice(0, WIDE_SHOWN);
-      more = gate.inputs.length - inputs.length;
-    }
-    node.children = inputs.map((i) => build(i, `${key}/${i.kind}:${i.id}`));
-    if (more) node.children.push({ key: `${key}/+more`, kind: "more", count: more, gateKey: key, children: [] });
-    return node;
-  };
-  return { root: build({ kind: "gate", id: result.top }, "TOP"), gates, events };
-}
-
-// A tidy layered layout: each subtree gets the width of its leaves, and a
-// parent sits centred over its children.
-function layout(root) {
-  const width = (n) => {
-    n.w = n.children.length
-      ? Math.max(NODE_W, n.children.reduce((s, c) => s + width(c), 0) + GAP_X * (n.children.length - 1))
-      : NODE_W;
-    return n.w;
-  };
-  width(root);
-  const placed = [];
-  const place = (n, x0, depth) => {
-    placed.push({ n, x: x0 + n.w / 2 - NODE_W / 2, y: depth * LEVEL_H });
-    const total = n.children.reduce((s, c) => s + c.w, 0) + GAP_X * Math.max(n.children.length - 1, 0);
-    let x = x0 + (n.w - total) / 2;
-    for (const c of n.children) {
-      place(c, x, depth + 1);
-      x += c.w + GAP_X;
-    }
-  };
-  place(root, 0, 0);
-  return placed;
-}
-
-// Start with as much of the tree as fits a readable budget, breadth first;
-// the gates beyond it start collapsed.
-function initialCollapsed(result) {
-  const gates = Object.fromEntries(result.gates.map((g) => [g.id, g]));
-  const collapsed = new Set();
-  let shown = 1;
-  const queue = [{ id: result.top, key: "TOP" }];
-  while (queue.length) {
-    const { id, key } = queue.shift();
-    const inputs = gates[id].inputs;
-    const n = Math.min(inputs.length, inputs.length > WIDE ? WIDE_SHOWN + 1 : inputs.length);
-    if (key !== "TOP" && shown + n > INITIAL_BUDGET) {
-      collapsed.add(key);
-      continue;
-    }
-    shown += n;
-    for (const i of inputs) {
-      if (i.kind === "gate") queue.push({ id: i.id, key: `${key}/gate:${i.id}` });
-    }
-  }
-  return collapsed;
-}
-
-function allGateKeys(result) {
-  const gates = Object.fromEntries(result.gates.map((g) => [g.id, g]));
-  const keys = [];
-  const walk = (id, key) => {
-    keys.push(key);
-    if (keys.length > 5000) return; // a pathological tree: stop listing
-    for (const i of gates[id].inputs) if (i.kind === "gate") walk(i.id, `${key}/gate:${i.id}`);
-  };
-  walk(result.top, "TOP");
-  return keys;
+// The top event's figure in a line, above the downloaded picture.
+function topEventLine(result) {
+  const p = fmtP(result.top_event_probability);
+  if (result.kind === "availability") return `Top event: unavailability ${p}`;
+  const at = result.t == null || noTime(result) ? "" : ` over ${timeText(result.t)}${result.unit ? ` ${unitInText(result.unit)}` : ""}`;
+  return `Top event: probability ${p}${at}`;
 }
 
 export function TreeCanvas({ result, name, active }) {
@@ -294,15 +170,22 @@ export function TreeCanvas({ result, name, active }) {
   const [ready, setReady] = useState(false);
   const [frameRequest, setFrameRequest] = useState(1);
   const [height, setHeight] = useState(null);
-  const framed = useRef(0);
+  const framed = useRef(null);
+  // A gate or an event added or taken away in the editor frames the tree again (its drawing used to
+  // keep the first frame, and a tree that grew was cut off at the bottom). Folding a gate doesn't.
+  const shape = useMemo(() => treeShape(result), [result]);
+  const frame = `${frameRequest}|${shape}`;
   const box = useRef(null);
   const { setViewport } = useReactFlow();
 
+  const tree = useMemo(() => buildTree(result, collapsed, showAll), [result, collapsed, showAll]);
   const { nodes, edges } = useMemo(() => {
-    const { root, gates, events } = buildTree(result, collapsed, showAll);
+    const { root, gates, events } = tree;
+    // Every event a chance that no running time changes: nothing to tell apart with a tag.
+    const timeless = noTime(result);
     const nodes = [];
     const edges = [];
-    for (const { n, x, y } of layout(root)) {
+    for (const { n, x, y } of layout(root, (g) => gateText(g, events, gates, name))) {
       if (n.kind === "gate") {
         const { title, sub } = gateText(n.gate, events, gates, name);
         nodes.push({
@@ -318,6 +201,7 @@ export function TreeCanvas({ result, name, active }) {
           id: n.key, type: "event", position: { x, y },
           data: {
             event: n.event,
+            timeless,
             tip: `${fullLabel(n.event)}\nP = ${fmtP(n.event.probability)} · criticality ${fmtPct(imp.criticality)} · Birnbaum ${fmtX(imp.birnbaum)}`,
           },
         });
@@ -329,7 +213,7 @@ export function TreeCanvas({ result, name, active }) {
       }
     }
     return { nodes, edges };
-  }, [result, collapsed, showAll, name]);
+  }, [tree, result, name]);
 
   // Frame the tree with the top event at the top: the whole width when it
   // fits at a readable zoom, else centred on the top event (pan to see the
@@ -337,7 +221,7 @@ export function TreeCanvas({ result, name, active }) {
   // tree leaves no empty area under it.
   useEffect(() => {
     const el = box.current;
-    if (!ready || !active || framed.current === frameRequest || !el?.clientWidth) return;
+    if (!ready || !active || framed.current === frame || !el?.clientWidth) return;
     const W = el.clientWidth;
     let minX = Infinity;
     let maxX = -Infinity;
@@ -353,8 +237,14 @@ export function TreeCanvas({ result, name, active }) {
     const cx = fit >= MIN_FRAME_ZOOM ? (minX + maxX) / 2 : top.position.x + NODE_W / 2;
     setHeight(Math.round(Math.min(CANVAS_MAX, Math.max(CANVAS_MIN, maxY * zoom + 2 * CANVAS_MARGIN))));
     setViewport({ x: W / 2 - cx * zoom, y: CANVAS_MARGIN, zoom });
-    framed.current = frameRequest;
-  }, [ready, active, frameRequest, nodes, setViewport]);
+    framed.current = frame;
+  }, [ready, active, frame, nodes, setViewport]);
+
+  // The tree as it's drawn now (folded gates stay folded), as a picture. Nothing needs saving first.
+  const title = `${name || "System"} fault tree`;
+  const textOf = (gate) => gateText(gate, tree.events, tree.gates, name);
+  const picture = (format) =>
+    savePicture(faultTreeSvg(layout(tree.root, textOf), { heading: title, answer: topEventLine(result), textOf }), title, format);
 
   const onNodeClick = (_, node) => {
     if (node.type === "gate" && node.id !== "TOP") {
@@ -393,6 +283,16 @@ export function TreeCanvas({ result, name, active }) {
           Collapse all
         </button>
         <span className="text-muted sm">Click a gate to fold it; drag to pan.</span>
+        <span className="ft-dl text-muted cluster gap-1" role="group" aria-label={`Download the ${title}`}>
+          <DownloadIcon />
+          {["png", "svg"].map((format) => (
+            <button key={format} type="button" className="plot-dl-btn" onClick={() => picture(format)}
+                    title={`Download the tree as drawn (${format.toUpperCase()})`}
+                    aria-label={`Download the ${title} as ${format.toUpperCase()}`}>
+              {format.toUpperCase()}
+            </button>
+          ))}
+        </span>
       </div>
       <div className="ft-canvas" ref={box} style={height ? { height } : undefined}>
         <ReactFlow
@@ -419,7 +319,7 @@ export function TreeCanvas({ result, name, active }) {
   );
 }
 
-export function CutSetTable({ result }) {
+export function CutSetTable({ result, name = null }) {
   const [all, setAll] = useState(false);
   const cuts = result.cut_sets;
   const events = useMemo(() => Object.fromEntries(result.events.map((e) => [e.id, e])), [result.events]);
@@ -428,6 +328,12 @@ export function CutSetTable({ result }) {
   if (cuts.basis === "prime_implicants") return <PrimeImplicantTable result={result} events={events} all={all} setAll={setAll} />;
   const rows = all ? cuts.listed : cuts.listed.slice(0, TABLE_ROWS);
   const count = cuts.count;
+  // Every cut set listed: their sum, which people add up by hand to check the top event.
+  const sum = cuts.basis === "all" && count > 1 ? cuts.probability_sum : null;
+  const csv = () => [
+    ["Cut set", "Order", "Probability", "Share of top event"],
+    ...cuts.listed.map((c) => [c.events.map((id) => fullLabel(events[id] || { label: id })).join(" + "), c.order, csvNumber(c.probability, 10), csvNumber(c.share, 10)]),
+  ];
   // The count is on the tiles above: the heading says only what's listed.
   const heading =
     cuts.basis === "all"
@@ -437,7 +343,10 @@ export function CutSetTable({ result }) {
       : `Minimal cut sets of up to ${cuts.max_order} events (${count != null ? formatCount(count) : "too many"} in all — too many to list)`;
   return (
     <div className="ft-section">
-      <div className="rbd-section-head">Cut sets, {heading}</div>
+      <div className="cluster justify-between gap-2">
+        <div className="rbd-section-head">Cut sets, {heading}</div>
+        {cuts.listed.length > 0 && <CsvButton rows={csv} filename={csvFileName(name, "cut sets")} what="the cut sets" />}
+      </div>
       {cuts.listed.length === 0 ? (
         <p className="text-muted">No cut sets of up to {cuts.max_order} events.</p>
       ) : (
@@ -488,7 +397,9 @@ export function CutSetTable({ result }) {
       )}
       {/* One line; the reasoning is on the "?". */}
       <p className="text-muted sm ft-note">
-        Cut sets overlap, so their shares can add to more than 100%.
+        {sum != null
+          ? `Added up, the cut sets come to ${fmtP(sum)}; the top event is ${fmtP(result.top_event_probability)}. Two can happen together, and adding counts that twice.`
+          : "Cut sets overlap, so their shares can add to more than 100%."}
         <span
           className="ref-link"
           tabIndex={0}
@@ -499,7 +410,7 @@ export function CutSetTable({ result }) {
             "the top event's. Cut sets overlap (they share events and can happen together), so the shares don't add " +
             "up to 100%." +
             (cuts.basis === "all"
-              ? ` Their probabilities' sum (${fmtP(cuts.probability_sum)}) is the rare-event approximation: an upper bound that can exceed the exact top event probability.`
+              ? " Their probabilities' sum is the rare-event approximation: an upper bound that can exceed the exact top event probability."
               : "")
           }
         >
@@ -676,7 +587,7 @@ export function ImportanceTable({ result }) {
   );
 }
 
-// `calcTime`: the Calculator's "Evaluate at t" (null until it has one). With nothing typed here the
+// `calcTime`: the Calculator's "Running time" (null until it has one). With nothing typed here the
 // tree is worked out at that time, the one the user is working at; with neither, at the design point
 // (system reliability about 90%), and it says so.
 export default function RbdFaultTree({ graph, validation, stale, active, name, onBuild, calcTime = null }) {
@@ -701,6 +612,7 @@ export default function RbdFaultTree({ graph, validation, stale, active, name, o
   );
 
   // The time a blank box stands for: the Calculator's, else none (the server's design point).
+  const timeless = !graph.repairable && sameAtAnyTime(graph.nodes);
   const fallbackT = !graph.repairable && calcTime != null && calcTime > 0 ? calcTime : null;
   const load = async (t) => {
     setPhase("loading");
@@ -745,7 +657,7 @@ export default function RbdFaultTree({ graph, validation, stale, active, name, o
 
       {canCalculate && (
         <div className="ft-head">
-          {!graph.repairable && (
+          {!graph.repairable && !timeless && (
             <form
               className="ft-controls"
               onSubmit={(e) => {
@@ -753,7 +665,7 @@ export default function RbdFaultTree({ graph, validation, stale, active, name, o
                 load(tInput);
               }}
             >
-              <Field label="Evaluate at t">
+              <Field label="Running time">
                 <QuantityInput
                   unit={unit || null} min="0" chars={8}
                   placeholder={fallbackT != null ? timeText(fallbackT) : result?.t_default != null ? timeText(result.t_default) : "auto"}
@@ -783,12 +695,12 @@ export default function RbdFaultTree({ graph, validation, stale, active, name, o
             <div className="stats ft-stats">
               <div className="stat">
                 <div className="k">
-                  {availability ? "Unavailability (top event)" : `Top event F(${timeText(result.t)}${u})`}
+                  {availability ? "Unavailability (top event)" : timeless ? "Top event probability" : `Top event F(${timeText(result.t)}${u})`}
                 </div>
                 <div className="v">{fmtP(result.top_event_probability)}</div>
               </div>
               <div className="stat">
-                <div className="k">{availability ? "Availability" : "Reliability R(t)"}</div>
+                <div className="k">{availability ? "Availability" : timeless ? "Reliability" : "Reliability R(t)"}</div>
                 <div className="v">
                   {fmtP(result.top_event_probability == null ? null : 1 - result.top_event_probability)}
                 </div>
@@ -814,6 +726,8 @@ export default function RbdFaultTree({ graph, validation, stale, active, name, o
             {result.n_events === 1 ? "" : "s"}
             {availability
               ? ", each a block's long-run unavailability"
+              : timeless
+              ? ", each a one-shot block's chance of failing"
               : fallbackT != null && result.t === fallbackT
               ? ", at the Calculator's time"
               : result.t === result.t_default
@@ -837,7 +751,7 @@ export default function RbdFaultTree({ graph, validation, stale, active, name, o
           </ReactFlowProvider>
 
           <CommonCause result={result} />
-          <CutSetTable result={result} />
+          <CutSetTable result={result} name={name} />
           <ImportanceTable result={result} />
         </>
       )}

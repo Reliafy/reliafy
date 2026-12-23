@@ -369,6 +369,21 @@ def draw_in_unit(model: dict, dist_id: str, values, extras: Optional[dict]):
     return (scaled if scaled is not None else values), scale_extras(extras, c)
 
 
+def scale_covariance(dist_id: str, covariance, c: float) -> Optional[list]:
+    """The covariance of parameters :func:`scale_values` converted (its shares after them unchanged);
+    None without a rule. A scale's variance grows by ``c`` squared, a log's doesn't change."""
+    from backend.fitting import DISTRIBUTIONS
+
+    entry = DISTRIBUTIONS.get(dist_id)
+    if entry is None or dist_id not in _RULES:
+        return None
+    cov = np.asarray(covariance, dtype=float)
+    rules = _RULES[dist_id]
+    steps = [{"mul": c, "div": 1.0 / c}.get(rules.get(n), 1.0) for n in entry["dist"].parameter_names]
+    j = np.array(steps + [1.0] * (len(cov) - len(steps)))
+    return (cov * np.outer(j, j)).tolist()
+
+
 # -- a diagram -----------------------------------------------------------------------------
 
 def _slots(node: dict) -> list[tuple]:

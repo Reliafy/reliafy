@@ -68,3 +68,12 @@ test("a bound a shared page can't fetch says why, in words", () => {
   assert.equal(boundUnavailable(other, 0.9), "Couldn't work out the mean life: Bad horizon.");
   assert.equal(boundUnavailable(null, 0.9), null);
 });
+
+test("a mean past the data's oldest age says so, with the age", () => {
+  const r = { kind: "distribution", unit: "Days", data_range: { first_failure: 12, last_seen: 2592 } };
+  const a = meanLifeAnswer(r, { value: 24160, lower: 19000 });
+  assert.equal(a.pastData, "2,590 days");
+  assert.match(a.caveat, /oldest age is 2,590 days/);
+  assert.equal(meanLifeAnswer(r, { value: 1200, lower: 1100 }).caveat, null);
+  assert.equal(meanLifeAnswer({ ...r, data_range: undefined }, { value: 24160 }).caveat, null);
+});

@@ -10,6 +10,7 @@
 
 import { formatDateTime } from "./dates.js";
 import { formatCount } from "./format.js";
+import { lastedText } from "./maintenanceFields.js";
 
 // The loop in flow order, then the one outside it.
 export const STATUSES = ["reported", "investigating", "corrective_action", "verifying", "closed"];
@@ -89,7 +90,7 @@ export const RESULTS = [
   { id: "not_worked", label: "It didn't work: the failure came back" },
   { id: "unclear", label: "Too early to say" },
 ];
-export const resultLabel = (r) => ({ worked: "Worked", not_worked: "Didn't work", unclear: "Unclear" })[r] || "";
+export const resultLabel = (r) => ({ worked: "Worked", not_worked: "Didn't work", unclear: "Too early to say" })[r] || "";
 
 export const ACTION_STATUSES = { open: "Open", done: "Done", dropped: "Dropped" };
 export const MAX_WHYS = 7;
@@ -122,11 +123,12 @@ export const stageOf = (report) => report?.status || "reported";
 // server's ({kind, positions: n}; a design's: {kind: "design", items: n}); `counts` its totals ({open, ...} over the
 // scope with the filters but status applied). `total` is what the status
 // filter left. A location or item: "at this location" / "on this item".
-export function countsSentence(counts, scope, { kind = "pos" } = {}) {
+// `notFailures`: how many of them don't count as a failure (no fault found, rejected, only looked at).
+export function countsSentence(counts, scope, { kind = "pos", notFailures = 0 } = {}) {
   const c = counts || {};
   const all = ALL_STATUSES.reduce((t, k) => t + (c[k] || 0), 0);
   const n = (x, one, many = `${one}s`) => `${formatCount(x || 0)} ${x === 1 ? one : many}`;
-  const head = `${formatCount(c.open || 0)} open · ${formatCount(all)} in all`;
+  const head = `${formatCount(c.open || 0)} open · ${formatCount(all)} in all${notFailures ? ` (${formatCount(notFailures)} not ${notFailures === 1 ? "a failure" : "failures"})` : ""}`;
   const positions = Math.max(0, (scope?.positions ?? 1) - (kind === "pos" ? 1 : 0));
   let where;
   // A product's design position: the reports on the items built from the product.
@@ -161,16 +163,20 @@ export function itemText(item) {
 
 // The repeat check, in a sentence: "No repeat failure at this position since
 // 12 Oct 2026", or "2 repeat failures since 12 Oct 2026, 1 of the same
-// failure mode". `fmt` formats a date.
-export function repeatSentence(check, fmt = (d) => d) {
+// failure mode". With actions still open it says how many, so a clean record isn't read as the
+// whole fix's doing. `fmt` formats a date.
+export function repeatSentence(check, fmt = (d) => d, today = null) {
   if (!check) return "";
-  const since = check.since ? ` since ${fmt(check.since)}` : "";
+  // Counted from a day that hasn't come (a pump due back on its line): nothing to say yet.
+  if (check.since && today && check.since > today) return `Repeat failures are counted from ${fmt(check.since)}.`;
+  const since = check.since ? ` since ${fmt(check.since)}${check.set ? " (the day set for the check)" : ""}` : "";
   const n = check.repeats || 0;
-  if (!n) return `No repeat failure at this position${since}.`;
+  const open = check.waiting ? ` ${check.waiting} ${check.waiting === 1 ? "action is" : "actions are"} still open.` : "";
+  if (!n) return `No repeat failure at this position${since}.${open}`;
   const same = check.same_mode_repeats || 0;
   const head = `${n} repeat ${n === 1 ? "failure" : "failures"} at this position${since}`;
-  if (!same) return `${head}, none of the same failure mode.`;
-  return `${head}, ${same} of the same failure mode.`;
+  if (!same) return `${head}, none of the same failure mode.${open}`;
+  return `${head}, ${same} of the same failure mode.${open}`;
 }
 
 // Why the report can't be closed now, in words (null: it can). The server's
@@ -314,14 +320,17 @@ export function actionWhoText(action, fmt = (d) => d) {
   if (action.status === "done" || action.status === "dropped") {
     const ended = action.ended || {};
     const on = action.status === "done" ? action.done_on || ended.on : ended.on;
-    parts.push(`${action.status}${ended.by ? ` by ${ended.by}` : ""}${on ? `, ${fmt(on)}` : ""}`);
+    // Entered on a later day than it was done: both, so nobody reads it as said at the time.
+    const late = on && ended.on && ended.on > on ? `, recorded ${fmt(ended.on)}` : "";
+    parts.push(`${action.status}${ended.by ? ` by ${ended.by}` : ""}${on ? `, ${fmt(on)}` : ""}${late}`);
   }
   return parts.join(" · ");
 }
 
-// History, newest first.
+// History, newest first, in the page's words (the log says "unclear" for "Too early to say").
 export function historyRows(history) {
-  return [...(history || [])].reverse();
+  return [...(history || [])].reverse()
+    .map((h) => (h.change === "Verified: unclear" ? { ...h, change: "Checked: too early to say" } : h));
 }
 
 // A history line's time, for the page: "1 Nov 2026, 14:05" in the viewer's time zone.
@@ -370,7 +379,23 @@ export function lifeDataText(life, fmt = (d) => d) {
   if (!life) return "";
   if (!life.counts) return life.why ? `Not in the life data: ${life.why}.` : "";
   const item = life.item?.name ? `${life.item.name}${life.item.serial ? ` (${life.item.serial})` : ""}` : "The item";
-  return `In the life data: ${item} counts as failed on ${fmt(life.on)}` +
-    (life.replaced ? ", the day this report gives (its replacement ends the same life: not a second failure)."
+  const lasted = lastedText(life.life);
+  return `In the life data: ${item} counts as failed on ${fmt(life.on)}${lasted ? `, ${lasted} fitted here` : ""}` +
+    (life.replaced ? ". Its replacement ends the same life: not a second failure."
       : ". If it's replaced later for this failure, that ends the same life: not a second failure.");
+}
+
+// The list as a sheet, with the failures nobody reported under it: what a yearly summary is made from.
+// `unreported`: GET /failure-reports/unreported's failures.
+export function reportsCsv(list, unreported, today) {
+  const days = (from, to) => (from && to ? Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000) : "");
+  const head = ["Report", "What happened", "Position", "Item", "Serial", "Happened", "Reported", "Status", "Counts as a failure", "Failure mode",
+    "Consequence", "With", "Open actions", "Signed off", "Days from report to sign-off", "Days open so far"];
+  const rows = (list || []).map((r) => [r.label, r.title, (r.level?.length ? levelText(r.level) : r.position?.name) || "", r.item?.name || "", r.item?.serial || "",
+    r.occurred_on || "", r.filed_on || "", statusLabel(r.status), r.failure ? "Yes" : r.to_look_at ? "Not confirmed" : "No", r.failure_mode?.text || "",
+    r.consequence ? consequenceLabel(r.consequence) : "", r.with?.name || "", r.open_actions || 0, r.status === "closed" ? r.closed_on || "" : "",
+    r.status === "closed" ? days(r.filed_on, r.closed_on) : "", isOpen(r.status) ? days(r.filed_on, today) : ""]);
+  const others = (unreported || []).map((x) => ["No report", x.how ? x.how[0].toUpperCase() + x.how.slice(1) : "", [...(x.position?.path || []).map((p) => p.name), x.position?.name].filter(Boolean).join(" › "),
+    x.item || "", x.serial || "", x.on || "", "", "", "Yes", x.failure_mode || "", "", "", "", "", "", ""]);
+  return [head, ...rows, ...others];
 }

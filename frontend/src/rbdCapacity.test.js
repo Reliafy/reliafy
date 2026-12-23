@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  capacityFromRows, capacityRows, capacitySummary, hasCapacity, pctNear1,
+  capacityFromRows, capacityRows, capacitySummary, hasCapacity, outputAnswer, pctNear1,
 } from "./rbdCapacity.js";
 
 test("rows round-trip a number and levels", () => {
@@ -38,3 +38,17 @@ test("percentages near 1 keep the figures that matter", () => {
   assert.equal(pctNear1(null), "—");
 });
 
+test("the answer card's production rows: of the demand, or of the full output with none set", () => {
+  const p = { kind: "repairable", demand: 100, capacity_unit: "MW", production_availability: 0.9830, full_output: 100, share_of_full: 0.9830,
+    period: { length: 8760, production_availability: 0.9841 }, lost_by: [{ id: "a", label: "Inverters", gain: 0.015, share: 0.88 }] };
+  assert.deepEqual(outputAnswer(p, { windowed: true, over: "over the first year" }),
+    { value: "98.4%", of: "of the 100 MW demand delivered", over: "over the first year", worst: p.lost_by[0] });
+  assert.equal(outputAnswer(p).over, "in the long run");
+  assert.equal(outputAnswer(p).value, "98.3%");
+  // Production counted over a period of its own isn't the card's stretch.
+  assert.equal(outputAnswer({ ...p, period: { ...p.period, from_settings: true } }, { windowed: true, over: "over the first year" }).over, "in the long run");
+  const { demand, production_availability, ...free } = p;
+  assert.equal(outputAnswer(free).of, "of its 100 MW full output delivered");
+  assert.equal(outputAnswer(null), null);
+  assert.equal(outputAnswer({ ...p, kind: "reliability" }), null);
+});

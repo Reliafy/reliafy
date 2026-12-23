@@ -174,7 +174,7 @@ def _exact_summary(exact: dict | None) -> dict | None:
 def _availability_summary(result: dict) -> dict:
     keys = ("unit", "steady_state_availability", "unavailability", "mean_up_time", "mean_down_time",
             "failure_frequency", "figures_basis", "has_simulation", "n_simulations", "t_simulation", "quick",
-            "precision",
+            "precision", "simulated_long_run",
             "per_node", "importance", "criticality", "cached", "computed_at", "can_recompute", "current_state",
             # How the long-run values were found, the repair crews, a safety
             # function's PFDavg and SIL band (#156, #157).

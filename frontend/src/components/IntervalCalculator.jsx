@@ -16,7 +16,7 @@ import { modeAnswers } from "../decisionCheck.js";
 import { formatCost } from "../money.js";
 import { tabPlace } from "../explorerTabs.js";
 import {
-  ANALYSIS_KIND, TASK_COST_FIELD, TIME_UNITS, analysisName, taskCostWords, answerUnitWords, calculatorFor, foundPct, currentOf, isUseUnit, meterUnit, money, num, pct, pfStartUnit, pfUnits, rationale, roundDown, taskUnit, withUnit,
+  ANALYSIS_KIND, TASK_COST_FIELD, TIME_UNITS, analysisName, taskCostWords, answerUnitWords, calculatorFor, foundPct, currentOf, isUseUnit, meterUnit, money, num, pct, pfStartUnit, pfUnits, rationale, roundDown, roundedWords, taskUnit, withUnit,
 } from "../rcmIntervals.js";
 import { roundSig } from "../format.js";
 import Loading from "./ui/Loading.jsx";
@@ -495,7 +495,7 @@ function Result({ k, out, task, use, leftOut = null, meter = null }) {
         <p className="ivc-answer">{out.summary}</p>
         <dl className="ivc-facts">
           <dt>{out.basis === "net_pf" ? "Net P-F interval" : "Half the P-F interval"}</dt>
-          <dd>{withUnit(out.interval, out.unit)} (rounded down to {withUnit(use.value, use.unit)})</dd>
+          <dd>{roundedWords(out.interval, out.unit, use)}</dd>
           {partial && <><dt>Warnings found in time</dt><dd>{foundPct(at.detection_probability)} at {withUnit(use.value, use.unit)}{out.current?.detection_probability != null ? `; ${foundPct(out.current.detection_probability)} at ${now}, the task's now` : ""}</dd></>}
           {priced && <><dt>Cost a year there</dt><dd>{money(at.cost_rate)}, against {money(out.run_to_failure_cost_rate)} letting it fail</dd></>}
           {c && <><dt>Cheapest interval</dt><dd>{withUnit(c.interval, c.unit)}: {money(c.at_recommended.cost_rate)} a year at {withUnit(c.recommended.value, c.recommended.unit)}</dd></>}
@@ -523,7 +523,7 @@ function Result({ k, out, task, use, leftOut = null, meter = null }) {
             </dd></>
           )}
           <dt>{out.basis === "target" ? `Longest that meets ${pct(out.target_unavailability)}` : "Cheapest interval"}</dt>
-          <dd>{withUnit(out.interval, out.unit)} (rounded down to {withUnit(use.value, use.unit)})</dd>
+          <dd>{roundedWords(out.interval, out.unit, use)}</dd>
           <dt>Failed when needed</dt><dd>{pct(at.mean_unavailability)} of the time at {withUnit(use.value, use.unit)}</dd>
           {at.cost_rate != null && <><dt>Cost a year</dt><dd>{money(at.cost_rate)}</dd></>}
           {out.cost_optimal && (
@@ -544,7 +544,7 @@ function Result({ k, out, task, use, leftOut = null, meter = null }) {
       {!out.beneficial && <p className="ivc-answer">Minimum cost rate: run to failure</p>}
       {out.beneficial && (
         <dl className="ivc-facts">
-          <dt>Best age</dt><dd>{withUnit(out.optimal_time, unit)} (rounded down to {withUnit(use.value, use.unit)})</dd>
+          <dt>Best age</dt><dd>{roundedWords(out.optimal_time, unit, use)}</dd>
           <dt>Cost rate</dt><dd>{money(out.optimal_cost_rate)} {perOne(unit)}, against {money(out.run_to_failure_cost_rate)} running to failure</dd>
           {yours && <><dt>Yours now</dt><dd>{yours}</dd></>}
         </dl>

@@ -78,3 +78,21 @@ export function hasCapacity(graph) {
   });
 }
 
+// The answer card's production rows for a diagram with capacities: the share of the demand (or, with
+// none set, of the most it can deliver) that it gives, over the same stretch as the availability where
+// that was worked out, and the block that loses the most output. ``p``: the server's production result;
+// ``windowed``, ``over``: the card's own stretch ("over the first year").
+export function outputAnswer(p, { windowed = false, over = "in the long run" } = {}) {
+  if (!p || p.kind !== "repairable") return null;
+  const span = windowed && p.period && !p.period.from_settings ? p.period : null;
+  const share = (span || p)[p.demand != null ? "production_availability" : "share_of_full"];
+  if (share == null) return null;
+  const unit = p.capacity_unit ? ` ${p.capacity_unit}` : "";
+  return {
+    value: pctNear1(share),
+    of: p.demand != null ? `of the ${formatNumber(p.demand)}${unit} demand delivered`
+      : `of its ${formatNumber(p.full_output)}${unit} full output delivered`,
+    over: span ? over : "in the long run",
+    worst: p.lost_by?.[0]?.gain > 0 ? p.lost_by[0] : null,
+  };
+}

@@ -292,6 +292,7 @@ def repairable_data(df: pd.DataFrame, reading: dict):
     from backend import recurrent
 
     mapping = {k: reading.get(k) for k in ("x", "c", "n", "tl", "tr", "i") if reading.get(k)}
+    mapping.update({k: reading[k] for k in ("c_map", "c_invert") if reading.get(k) and mapping.get("c")})
     mapping["one_stream"] = bool(reading.get("one_stream"))
     df, mapping = recurrent.one_stream(df, mapping)
     try:

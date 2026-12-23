@@ -7,10 +7,12 @@
 // line, actions), one row of tabs and the tab's body filling the height left.
 // The same tab name means the same thing on every kind of model, and a tab
 // that doesn't apply is left out, never greyed.
-import { formatBound, formatCount, formatNumber, formatPercent } from "./format.js";
+import { formatBound, formatChanceSig, formatCount, formatNumber, formatPercent } from "./format.js";
 import { hasMeanLife, meanLifeAnswer } from "./meanLife.js";
 import { unitInText } from "./components/unitText.js";
 import { anyAt } from "./competingRisks.js";
+import { extraParamView } from "./paramLabels.js";
+import { evidenceWords, modelRateReadings } from "./constantRate.js";
 import { rankColumn, riskText, sortRiskRows } from "./joint.js";
 import { LEVEL_TEXT, ciLevelOf, ciPct, levelPct } from "./levels.js";
 
@@ -19,6 +21,7 @@ export const TAB_LABELS = {
   survival: "Survival curve",
   chance: "Chance by count",
   modes: "Failure modes",
+  lives: "Life by mode",
   rate: "Life at a rate",
   together: "Joint reliability",
   effects: "Effects",
@@ -87,8 +90,9 @@ export function modelTabs(result) {
       return [];
     case "competing_risks":
       // Life data by failure mode: the curves, the regression by mode (with
-      // covariates), the calculator on the stored curves, the checks, the data.
-      ids = ["modes", r.regression?.coefficients?.length && "effects", r.curves?.x?.length && "calc", "diag", "data"];
+      // covariates), each mode's own life, the calculator on the stored curves, the checks, the data.
+      ids = ["modes", r.regression?.coefficients?.length && "effects", r.eliminated?.length && r.own_lives?.length && "lives",
+        r.curves?.x?.length && "calc", "diag", "data"];
       break;
     case "joint":
       ids = ["risk", "calc", "effects", "diag", "data"];
@@ -175,13 +179,17 @@ function bLifeWords(result, label = "B10") {
   const b = (life?.b_lives || []).find((x) => x.label === label);
   // Inspection data: the interval it falls in, never one end as the value.
   if (b?.between) return `${label} ${formatNumber(b.between[0])}–${withUnit(b.between[1], result.unit)} (between inspections)`;
+  // A curve that never gets there (only a share of the units can ever fail): said, not a dash.
+  if (b && b.value == null) return `${label} never reached`;
   if (!b || !Number.isFinite(Number(b.value))) return null;
   // No bound (a fit method without one): said, so its absence isn't read as certainty.
   if (b.lower == null && life.bounds_note) return `${label} ${withUnit(b.value, result.unit)} (no bound with this fit)`;
   if (!(b.lower != null && Number.isFinite(Number(b.lower)) && life.confidence)) return `${label} ${withUnit(b.value, result.unit)}`;
   // A credible interval says so after its level: "(at least 467, 90% one-sided credible)".
-  const text = formatBound(b.value, { lower: b.lower }, { side: "lower", level: life.confidence, unit: unitInText(result.unit), form: "sentence", credible: intervalLevel(result).credible });
-  return `${label} ${text}`;
+  const credible = intervalLevel(result).credible;
+  const text = formatBound(b.value, { lower: b.lower }, { side: "lower", level: life.confidence, unit: unitInText(result.unit), form: "sentence", credible });
+  // Which figure of a posterior it is: the Calculator's curve, the average over it, reaches 90% a little earlier.
+  return `${credible ? "posterior median " : ""}${label} ${text}`;
 }
 
 function meanWords(result) {
@@ -191,12 +199,23 @@ function meanWords(result) {
   if (answer.kind !== "mean") return null;
   // From a handful of failures the mean is the curve's shape talking: say so beside it.
   if (answer.fewFailures) return `mean ${withUnit(answer.value, result.unit)} (from ${answer.fewFailures} failure${answer.fewFailures === 1 ? "" : "s"}: extrapolated)`;
-  return `mean ${withUnit(answer.value, result.unit)}`;
+  const level = result.life?.confidence;
+  // Most units still running: a mean of 24,200 days from data that stop at 2,592 is the curve's shape past them.
+  const past = answer.pastData ? `, past the data's oldest age of ${answer.pastData}` : "";
+  if (answer.lower == null || !level) return `mean ${withUnit(answer.value, result.unit)}${past}`;
+  // Its bound, as the B10 before it has (a mean of 33,600 h quoted bare, from six failures).
+  return `mean ${formatBound(answer.value, { lower: answer.lower }, { side: "lower", level, unit: unitInText(result.unit), form: "sentence", credible: intervalLevel(result).credible })}${past}`;
 }
 
 // A Weibull shape keeps three figures ("2.50", not "2.5"): which side of 1 it
 // falls matters to the analyst.
 const shape3 = (v) => formatNumber(v, { sig: 3, keepZeros: true });
+
+// "3% can ever fail": without it a limited failure population reads as every unit having its life.
+function shareWords(result) {
+  const p = (result.extra_params || []).find((x) => String(x.name).split(" ")[0] === "p");
+  return p && p.value != null ? `${extraParamView(p.name, p.value, result.unit, formatNumber).value} can ever fail` : null;
+}
 
 function shapeWords(result) {
   const beta = (result.params || []).find((p) => p.name === "beta");
@@ -205,11 +224,22 @@ function shapeWords(result) {
   return `β ${formatBound(beta.value, { lower: beta.ci?.[0], upper: beta.ci?.[1] }, { level: lv.pct, form: "sentence", fmt: shape3, credible: lv.credible })}`;
 }
 
+// A constant rate as the trade quotes it, with its interval: "1,209 FIT (677.9 to 2,001, 90% two-sided)", or per
+// million hours where FIT would be a huge number. Only for a unit of time.
+function rateWords(result) {
+  const r = modelRateReadings(result).at(-1);
+  if (!r) return null;
+  const lv = intervalLevel(result);
+  return formatBound(r.short, { lower: r.lower, upper: r.upper }, { level: lv.pct, form: "sentence", credible: lv.credible });
+}
+
 // The covariate with the largest effect, in a few words: "temp_C: ×1.15 per °C".
 function strongestEffect(result) {
   const rows = forestRows(result).filter((r) => r.ratio != null);
   if (!rows.length) return null;
   const top = rows.reduce((a, b) => (Math.abs(Math.log(b.ratio)) > Math.abs(Math.log(a.ratio)) ? b : a));
+  // Two groups: from each side, so the way round the reader wants is in the line.
+  if (top.twoWay) return effectText(top, top.ratioLabel || result.ratio_label);
   const per = top.unit ? ` per ${top.unit}` : "";
   const value = formatBound(`${formatNumber(top.ratio)}${per}`, { lower: top.lo, upper: top.hi }, { level: ciLevelOf(result), form: "sentence" });
   return `${top.label || top.name}: ${top.ratioLabel || result.ratio_label || "ratio"} ${value}`;
@@ -242,10 +272,10 @@ export function answerParts(result, { split = null, saved = null } = {}) {
   switch (r.kind) {
     case "per_demand": {
       const d = r.per_demand || {};
-      add(d.p != null && `failure probability per demand ${formatBound(formatPercent(d.p, { sig: 3 }), { lower: d.ci?.[0], upper: d.ci?.[1] },
-        { level: d.method === "exact" ? (d.confidence ?? 0.95) : 0.95, form: "sentence", fmt: (n) => formatPercent(n, { sig: 2 }) })}`);
-      // Near 100%, four figures: "99.25%", not "99%".
-      add(d.reliability != null && `reliability ${formatNumber(d.reliability * 100, { sig: 4 })}%`);
+      // Rounded as the page's own cards are (ResultView.jsx): one figure, said one way.
+      add(d.p != null && `failure probability per demand ${formatBound(formatChanceSig(d.p), { lower: d.ci?.[0], upper: d.ci?.[1] },
+        { level: d.method === "exact" ? (d.confidence ?? 0.95) : 0.95, form: "sentence", fmt: (v) => formatChanceSig(v) })}`);
+      add(d.reliability != null && `reliability ${formatChanceSig(d.reliability)}`);
       add(d.demands != null && `${d.failures} failed in ${formatCount(Number(d.demands))} demands`);
       break;
     }
@@ -316,10 +346,12 @@ export function answerParts(result, { split = null, saved = null } = {}) {
       else if (r.kind === "nonparametric") add(r.distribution);
       else if (r.kind === "flexible") add(`flexible spline, ${r.spline?.n_terms ?? 3} terms`);
       else add(r.distribution);
+      add(shareWords(r));
       add(shapeWords(r));
+      add(rateWords(r));
       add(bLifeWords(r) || (r.metrics?.b10 != null && `B10 ${withUnit(r.metrics.b10, r.unit)}`));
       add(meanWords(r));
-      add(r.params_only ? "made from parameters" : dataWords(r, split));
+      add(r.params_only ? evidenceWords(r) || "made from parameters" : dataWords(r, split));
     }
   }
   add(saved);
@@ -387,6 +419,9 @@ export function forestRows(result) {
   const bases = baseLevels(r);
   const sign = ratioSign(r);
   const fields = Object.fromEntries((r.functions?.covariates || []).map((f) => [f.name, f]));
+  // A category of two groups has one row: which of them it is measured from is only their order.
+  const groups = (r.coefficients || []).map((c) => termName(c.name)).filter((t) => t.categorical).map((t) => t.variable);
+  const twoWay = (variable) => groups.filter((g) => g === variable).length === 1;
   return (r.coefficients || []).map((c) => {
     const ci = c.ci || table[c.name]?.ci || null;
     const p = table[c.name]?.p ?? c.p ?? null;
@@ -410,7 +445,21 @@ export function forestRows(result) {
     const f = fields[c.name];
     const range = f && f.type === "number" && !f.flag && f.min != null && f.max != null && f.max > f.min
       ? [f.min, f.max] : null;
-    return { name: c.name, label, ratio, lo: ends[0], hi: ends[1], unit, p, level, base, range };
+    return { name: c.name, label, ratio, lo: ends[0], hi: ends[1], unit, p, level, base, range,
+             ...(base != null && twoWay(term.variable) ? { twoWay: true } : {}) };
+  });
+}
+
+// The rows with a category of two groups given from each side, so the way round the reader wants is there at the
+// same size: "inland vs coastal 0.575" and "coastal vs inland 1.74" (which one the fit starts from is A–Z order).
+export function bothWaysRows(rows) {
+  return (rows || []).flatMap((row) => {
+    if (!row.twoWay || !(row.ratio > 0)) return [row];
+    const { twoWay: _both, ...one } = row;
+    const term = termName(row.name);
+    const ends = row.lo > 0 && row.hi > 0 ? [1 / row.hi, 1 / row.lo] : [null, null];
+    return [one, { ...one, name: `${term.variable}[T.${row.base}]`, label: `${termName(`${term.variable}[T.${row.base}]`).label} vs ${term.level}`,
+                   base: term.level, ratio: 1 / row.ratio, lo: ends[0], hi: ends[1] }];
   });
 }
 
@@ -442,7 +491,8 @@ export function chartRow(row) {
 // One effect as a labelled figure: "temp_C, per +1 °C: hazard ratio 1.15 (1.10 to 1.20, 90% two-sided)".
 // For a small effect per unit it also gives the ratio per +10 (a size people think in); where
 // per +1 misleads (the data spans 0.5 to 0.9, or 0 to 5,000), the ratio across the data's range.
-// A category names its base level. Numbers only: what a ratio means is in the guide.
+// A category names its base level; one of two groups is given from each side, so nobody divides 1 by it.
+// Numbers only: what a ratio means is in the guide.
 export function effectText(row, ratioLabel = "hazard ratio") {
   const name = termName(row.name);
   const unit = row.unit ? ` ${row.unit}` : "";
@@ -460,6 +510,9 @@ export function effectText(row, ratioLabel = "hazard ratio") {
     const ok = row.lo != null && row.hi != null && row.lo > 0;
     text += `; across ${formatNumber(row.range[0])} to ${formatNumber(row.range[1])}${unit}: `
       + bound(r ** span, ok ? row.lo ** span : null, ok ? row.hi ** span : null);
+  } else if (row.twoWay && r > 0) {
+    const turned = row.lo > 0 && row.hi > 0 ? [1 / row.hi, 1 / row.lo] : [null, null];
+    text += `; ${row.base} vs ${name.level}: ${bound(1 / r, ...turned)}`;
   } else if (!name.categorical && r > 0.95 && r < 1.05 && r !== 1) {
     text += `; per +10${unit}: ${formatNumber(r ** 10)}`;
   }
@@ -560,4 +613,12 @@ export function pmfFromCurves(curves) {
     prev = at.get(k);
   }
   return out;
+}
+
+// The Parameters card's row for a model whose life was scaled for its conditions (modelAdjust.js): "Life
+// factor ×8, assumed", and where the factor comes from. On a shared page and in a report too.
+export function lifeFactorFact(results) {
+  const a = results?.adjusted;
+  if (a?.total_life_scale == null) return null;
+  return { key: "life-factor", label: "Life factor", value: `×${formatNumber(a.total_life_scale, { sig: 4 })}, assumed`, bound: a.reason || null };
 }

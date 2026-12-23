@@ -1,8 +1,9 @@
 // RBDs: every tab of every sample diagram, a calculation, and the importers
 // (BlockSim, Open-PSA, Galileo, Excel) through the RBDs page's Import button.
+import { autoLayoutNodes } from "../src/features/rbd/editor/autoLayout.js";
 import { existsSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { test, expect, open, expectHealthy } from "./health.js";
+import { test, expect, open, expectHealthy, postOk } from "./health.js";
 import { choose, expectChosen } from "./select.js";
 
 const fixture = (name) => fileURLToPath(new URL(`fixtures/${name}`, import.meta.url));
@@ -73,6 +74,23 @@ for (const { format, file, blocks } of IMPORTS) {
   });
 }
 
+test("import a line of standby groups: the repair times given are kept, and the note goes once it's Repairable", async ({ page }) => {
+  await open(page, "/systems/rbds");
+  await page.locator('input[type="file"]').setInputFiles(fixture("standby-line.xlsx"));
+  await page.waitForURL(/\/systems\/b$/, { timeout: 30_000 });
+  const note = page.locator(".rbd-import-note");
+  await expect(note).toContainText("not every block has a repair time (missing: “Gearboxes”). The times given are kept");
+  const pumps = page.locator(".react-flow__node").filter({ hasText: "Pumps" });
+  // The counts are what's changed from run to run: they aren't cut off by the block's width.
+  await expect(pumps).toContainText("4 running + 3 cold spares");
+  await page.getByRole("button", { name: /Non-repairable/ }).click();
+  await page.getByRole("radio", { name: "Repairable", exact: true }).click();
+  await expect(pumps).toContainText("MTTR 720 h");
+  await expect(page.locator(".react-flow__node").filter({ hasText: "Gearboxes" })).toContainText("No repair time");
+  await expect(note).toContainText("Imported from Excel");
+  await expect(note).not.toContainText("Imported as non-repairable");
+});
+
 // Full screen: the toolbar and canvas cover the screen, and every dialog,
 // list and menu opened there shows inside it (they render in a portal, which
 // would otherwise be hidden behind the full-screen part).
@@ -92,12 +110,13 @@ const noFullscreenApi = () => {
 };
 const addComponent = async (page) => {
   await page.getByRole("button", { name: "Add block" }).click();
-  await page.locator(".ovm-item", { hasText: /^Component$/ }).click();
+  await page.locator(".ovm-item").and(page.getByRole("button", { name: "Component", exact: true })).click();
 };
 
 test("full screen: edit, open dialogs and save without leaving it", async ({ page, problems }) => {
   await open(page, "/systems/b");
   const nodes = page.locator(".react-flow__node");
+  await expect(nodes.first()).toBeVisible(); // counted once drawn
   const before = await nodes.count();
   await addComponent(page); // made before entering: still there after
   await expect(nodes).toHaveCount(before + 1);
@@ -205,7 +224,8 @@ test("autosave keeps each change, Undo takes it back, and off it asks before lea
   await expect.poll(blocksSaved, { timeout: 10_000 }).toBe(opened + 1);
 
   // Off: Save is back, the status says what's unsaved, and a link away asks first.
-  await page.getByRole("button", { name: "More", exact: true }).click();
+  // (The diagram's own menu: the side menu has a More too.)
+  await page.getByRole("main").getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("menuitemcheckbox", { name: /Autosave/ }).click();
   try {
     await addComponent(page);
@@ -220,6 +240,13 @@ test("autosave keeps each change, Undo takes it back, and off it asks before lea
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(status).toContainText("Saved");
     expect(await blocksSaved()).toBe(opened + 2);
+    // Saved from the question itself, then on to the page asked for.
+    await addComponent(page);
+    await expect(status).toContainText("Unsaved changes");
+    await page.getByRole("link", { name: "Home" }).first().click();
+    await ask.getByRole("button", { name: "Save and leave" }).click();
+    await expect(page).toHaveURL(/\/home$/);
+    expect(await blocksSaved()).toBe(opened + 3);
   } finally {
     // The preference is the account's: put it back for the other tests.
     await request.put("/api/me/editor-preferences", { data: { autosave: true } });
@@ -326,6 +353,153 @@ test("a sample diagram fits a phone's canvas", async ({ page }) => {
   }
 });
 
+// Five substations on a ring with a tie line: two of them connected, all of them, and three of them.
+test("a network asks whether two points, every point or some of them stay connected", async ({ page, request, problems }) => {
+  const at = [[200, 40], [520, 0], [760, 140], [620, 320], [300, 320]];
+  const nodes = [
+    { id: "input", type: "input", position: { x: 0, y: 150 }, data: { label: "Input" } },
+    { id: "output", type: "output", position: { x: 900, y: 150 }, data: { label: "Output" } },
+    ...at.map(([x, y], i) => ({ id: `j${i + 1}`, type: "knode", position: { x, y }, data: { n: 1, k: 2, label: `Z${i + 1}` } })),
+  ];
+  const edges = [];
+  for (const [a, b, rate] of [[1, 2, 0.05], [2, 3, 0.05], [3, 4, 0.05], [4, 5, 0.05], [5, 1, 0.05], [1, 3, 0.08]]) {
+    const id = `line${a}${b}`;
+    nodes.push({ id, type: "component", position: { x: 100 * a, y: 60 * b }, data: { label: `Z${a}-Z${b}`,
+      model: { source: "params", distribution: "Exponential", distribution_id: "exponential", params: [{ name: "failure_rate", value: rate }] } } });
+    edges.push({ id: `${id}a`, source: `j${a}`, target: id }, { id: `${id}b`, source: id, target: `j${b}` });
+  }
+  const graph = { nodes, edges, unit: "Years", repairable: false, network: { source: "j1", target: "j4" } };
+  const saved = await (await request.post("/api/rbds", { data: { name: `Ring ${Date.now()}`, graph } })).json();
+  // Autosave on for this page, whatever the test beside it has just set for the shared user.
+  await page.route("**/api/me/editor-preferences", (route) => (route.request().method() === "GET"
+    ? route.fulfill({ json: { autosave: true } }) : route.continue()));
+  await open(page, `/systems/b/${saved.id}?tab=calc`);
+  const panel = page.locator(".rbd-network");
+  await panel.getByLabel("At t").fill("1");
+  await expect(panel).toContainText("99.47%");
+  await expect(panel).toContainText("Z1 to Z4 connected");
+  await choose(panel.getByRole("combobox", { name: "Stay connected" }), "all");
+  await expect(panel).toContainText("98.98%");
+  await expect(panel).toContainText("Z1, Z2, Z3, Z4 and Z5 all connected");
+  await choose(panel.getByRole("combobox", { name: "Stay connected" }), "some");
+  // Input and Output aren't wired in, so they aren't offered.
+  await expect(page.getByRole("checkbox", { name: "Input" })).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "Z3", exact: true }).uncheck();
+  await page.getByRole("checkbox", { name: "Z5", exact: true }).uncheck();
+  await expect(panel).toContainText("99.22%");
+  // What each line would add, and the groups that part them: the most to gain first.
+  await page.getByText("Importance and details").click();
+  await expect(panel.locator("tbody tr").first()).toContainText("Z");
+  await expect(panel.getByRole("columnheader", { name: /Points gained/ })).toBeVisible();
+  await expect(panel).toContainText("What parts them");
+  await expect(panel).toContainText("One block alone (N-1): none"); // a ring: any one line can go
+  await expect(panel).toContainText("Nothing is repaired");
+  // The question and its time come back with the diagram, and the list says it's a network.
+  await expect.poll(async () => (await (await request.get(`/api/rbds/${saved.id}`)).json()).graph.tab_settings?.network?.t).toBe("1");
+  await open(page, `/systems/b/${saved.id}?tab=calc`);
+  await expect(panel.getByLabel("At t")).toHaveValue("1");
+  await expect(panel).toContainText("99.22%");
+  await page.setViewportSize({ width: 400, height: 860 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
+  await expectHealthy(page, problems, { label: "a network's points", chart: true });
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await open(page, "/systems");
+  await expect(page.getByRole("row", { name: new RegExp(saved.name) }).getByText("Network", { exact: true })).toBeVisible();
+  // Its shared page shows the same answer, at the same time.
+  const link = await (await request.post("/api/public-links", { data: { collection: "rbds", artifact_id: saved.id } })).json();
+  await open(page, `/p/${link.token}`);
+  await expect(page.getByText("Reliability at 1 year 99.22%")).toBeVisible();
+  await expect(panel).toContainText("Z1, Z2 and Z4 all connected");
+  await expect(page.locator(".react-flow__node-input")).toHaveCount(0); // never wired in: nothing to show
+  await page.getByText("Importance and details").click();
+  await expect(panel.getByRole("row", { name: /Z2 to Z4/ })).toContainText("99.25%");
+  // On a phone both columns of the pairs are in view.
+  await page.setViewportSize({ width: 400, height: 860 });
+  const chance = await panel.getByRole("row", { name: /Z2 to Z4/ }).getByRole("cell").nth(1).boundingBox();
+  expect(chance.x + chance.width).toBeLessThanOrEqual(400);
+  await expectHealthy(page, problems, { label: "a network's shared page", chart: true });
+});
+
+test("New network on the RBDs page starts one, and its two ends can be named", async ({ page }) => {
+  await open(page, "/systems/rbds");
+  await page.getByRole("button", { name: "More actions" }).first().click();
+  await page.locator(".ovm-item", { hasText: "New network" }).click();
+  await expect(page.getByRole("button", { name: /Diagram settings/ })).toContainText("Network");
+  const end = page.locator(".react-flow__node-input");
+  await end.click();
+  await page.keyboard.press("F2");
+  await page.getByLabel("Block name").fill("Plant");
+  await page.keyboard.press("Enter");
+  await expect(end).toContainText("Plant");
+  await end.click({ button: "right" });
+  await page.getByText("Rename…").click();
+  await page.getByLabel("Block name").fill("Works");
+  await page.keyboard.press("Enter");
+  await expect(end).toContainText("Works");
+});
+
+// An empty network canvas says how to bring in a list of lines, and a file chosen there opens at once. In and
+// Out, which a network made of its own points doesn't use, aren't drawn beside it.
+test("a network starts from a list of its lines", async ({ page, request, problems }) => {
+  const res = await request.get("/api/rbds/import/template.xlsx");
+  await open(page, "/systems/b?kind=network");
+  await expect(page.getByText("one row per line: Name, From, To")).toBeVisible();
+  await page.getByLabel("A list of lines in Excel").setInputFiles({ name: "lines.xlsx", mimeType: "application/octet-stream", buffer: await res.body() });
+  await expect(page.getByText("Imported from Excel")).toBeVisible();
+  await expect(page.locator(".react-flow__node-component").first()).toBeVisible();
+
+  const line = (id) => ({ id, type: "component", position: { x: 200, y: 60 }, data: { label: id, model: { source: "params", distribution: "Exponential", distribution_id: "exponential", params: [{ name: "failure_rate", value: 0.05 }] } } });
+  const graph = {
+    unit: "Years", network: { source: "S", target: "H" },
+    nodes: [{ id: "input", type: "input", position: { x: 0, y: 200 }, data: {} }, { id: "output", type: "output", position: { x: 600, y: 200 }, data: {} },
+      { id: "S", type: "knode", position: { x: 60, y: 80 }, data: { n: 1, label: "S" } }, { id: "H", type: "knode", position: { x: 480, y: 80 }, data: { n: 1, label: "H" } }, line("S-H")],
+    edges: [{ id: "e1", source: "S", target: "S-H" }, { id: "e2", source: "S-H", target: "H" }],
+  };
+  const saved = await postOk(request, "/api/rbds", { name: `One line ${Date.now()}`, graph });
+  await open(page, `/systems/b/${saved.id}`);
+  await expect(page.locator('.react-flow__node[data-id="S-H"]')).toBeVisible();
+  await expect(page.locator(".react-flow__node-input, .react-flow__node-output")).toHaveCount(0);
+  await expect(page.getByText(/connected ·/)).toHaveCount(0); // "2 blocks aren't connected": S and H are the ends
+  await page.getByRole("tab", { name: "Outage history" }).click();
+  await expect(page.getByText("An outage history is for block diagrams")).toBeVisible();
+  await expectHealthy(page, problems, { label: "a network from a list" });
+});
+
+// Lines that work both ways are drawn straight between what they join; a diagram still in the columns an
+// import gave it is placed as a network when it's made one, and its points keep the sheet's names.
+test("an imported diagram made a network is drawn by what joins what", async ({ page, request }) => {
+  const line = (id, a, b) => [{ id, type: "component", data: { label: id, model: { source: "params", distribution: "Exponential", distribution_id: "exponential", params: [{ name: "failure_rate", value: 0.05 }] } } },
+    [{ source: a, target: id }, { source: id, target: b }]];
+  const lines = [["Z1-Z2", "Z1", "Z2"], ["Z2-Z3", "Z2", "Z3"], ["Z3-Z4", "Z3", "Z4"], ["Z4-Z1", "Z4", "Z1"]].map((l) => line(...l));
+  const graph = {
+    unit: "Years",
+    nodes: [{ id: "input", type: "input", data: { label: "Input" } }, { id: "output", type: "output", data: { label: "Output" } },
+      ...["Z1", "Z2", "Z3", "Z4"].map((id) => ({ id, type: "knode", data: { label: id, n: 1 } })), ...lines.map((l) => l[0])],
+    edges: [...lines.flatMap((l) => l[1]), { source: "input", target: "Z1" }, { source: "Z3", target: "output" }]
+      .map((e) => ({ ...e, id: `${e.source}>${e.target}` })),
+  };
+  graph.nodes = autoLayoutNodes(graph.nodes, graph.edges);
+  const saved = await (await request.post("/api/rbds", { data: { name: `Loop ${Date.now()}`, graph } })).json();
+  await open(page, `/systems/b/${saved.id}`);
+  await expect(page.locator(".rbd-junction-name", { hasText: "Z2" })).toBeVisible();
+  const at = (id) => page.locator(`.react-flow__node[data-id="${id}"]`).evaluate((n) => {
+    const [x, y] = n.style.transform.match(/-?[\d.]+/g).map(Number);
+    return [x + n.offsetWidth / 2, y + n.offsetHeight / 2];
+  });
+  const middle = async (id, a, b) => {
+    const [m, p, q] = [await at(id), await at(a), await at(b)];
+    return Math.hypot(m[0] - (p[0] + q[0]) / 2, m[1] - (p[1] + q[1]) / 2);
+  };
+  await page.getByRole("button", { name: /Diagram settings/ }).click();
+  await page.getByRole("radio", { name: "Network", exact: true }).click();
+  for (const [id, a, b] of [["Z1-Z2", "Z1", "Z2"], ["Z2-Z3", "Z2", "Z3"], ["Z3-Z4", "Z3", "Z4"], ["Z4-Z1", "Z4", "Z1"]]) {
+    await expect.poll(() => middle(id, a, b)).toBeLessThan(8);
+  }
+  const [ends, z1, m] = [await page.locator(".react-flow__edge.rbd-link path").first().getAttribute("d"), await at("Z1"), await at("Z1-Z2")];
+  expect(ends).toMatch(/^M [-\d.]+,[-\d.]+ L [-\d.]+,[-\d.]+$/);
+  expect(z1).not.toEqual(m);
+});
+
 // A new diagram built from the Add block menu alone is connected: the first
 // block goes between Input and Output, "add after" keeps Output ahead of the
 // chain, and "new block beside it" merges the pair through a junction into Output.
@@ -334,7 +508,7 @@ test("a new diagram built with Add block is connected from Input to Output", asy
   const nodes = page.locator(".react-flow__node");
   const menuItem = async (name) => {
     await page.getByRole("button", { name: "Add block" }).click();
-    await page.locator(".ovm-item", { hasText: name }).click();
+    await page.locator(".ovm-item").and(page.getByRole("button", { name })).click();
   };
   await menuItem(/^Component$/);
   await expect(nodes.filter({ hasText: "Component 1" })).toHaveCount(1);
@@ -355,7 +529,7 @@ test("a new diagram built with Add block is connected from Input to Output", asy
 
   // The check runs by itself: the blocks have no models yet, but nothing is left unconnected.
   const status = page.locator(".rbd-valid-menu .rbd-valid-toggle");
-  await expect(status).toContainText(/Valid|problem|warning/, { timeout: 15_000 });
+  await expect(status).toContainText("3 models to add", { timeout: 15_000 });
   await expect(status).not.toContainText("Nothing to check");
   await status.click();
   const check = page.locator(".rbd-check").first();
@@ -370,7 +544,7 @@ test("a new diagram built with Add block is connected from Input to Output", asy
 test("the maintenance plan edits planned work and duty in place", async ({ page, problems }) => {
   await open(page, "/systems/b");
   await page.getByRole("button", { name: "Add block" }).click();
-  await page.locator(".ovm-item", { hasText: /^Component$/ }).click();
+  await page.locator(".ovm-item").and(page.getByRole("button", { name: "Component", exact: true })).click();
   await page.getByRole("button", { name: /^Diagram settings/ }).click();
   const settings = page.getByRole("dialog", { name: "Diagram settings" });
   await settings.getByRole("radio", { name: /^Repairable/ }).click();
@@ -400,6 +574,29 @@ test("the maintenance plan edits planned work and duty in place", async ({ page,
 
 // A repairable model as a block (#367): its "Repairs and replacement" section says whether the model
 // wears out, pre-fills the suggested rule and says how the long-run availability is worked out.
+test("a block written by a script opens on its own numbers", async ({ page, request, problems }) => {
+  const block = (id, x, params) => ({ id, type: "component", position: { x, y: 0 }, data: { label: id, model: { kind: "parametric", distribution_id: "weibull", params } } });
+  const saved = await (await request.post("/api/rbds", { data: { name: "From a script", graph: { unit: "hours",
+    nodes: [{ id: "in", type: "input", position: { x: 0, y: 0 }, data: {} },
+            block("Seal", 200, [{ name: "alpha", value: 3200 }, { name: "beta", value: 2 }]),
+            block("Motor", 400, { alpha: 30000, beta: 1.2 }), // a mapping, which the page once couldn't open
+            { id: "out", type: "output", position: { x: 600, y: 0 }, data: {} }],
+    edges: [["in", "Seal"], ["Seal", "Motor"], ["Motor", "out"]].map(([source, target]) => ({ id: `${source}-${target}`, source, target })) } } })).json();
+  try {
+    for (const [name, eta, beta] of [["Seal", "3200", "2"], ["Motor", "30000", "1.2"]]) {
+      await open(page, `/systems/b/${saved.id}`);
+      await page.locator(".react-flow__node-component").filter({ hasText: name }).dblclick();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("radio", { name: "Type parameters" })).toBeChecked();
+      await expect(dialog.getByRole("textbox", { name: /η/ })).toHaveValue(eta);
+      await expect(dialog.getByRole("textbox", { name: /β/ })).toHaveValue(beta);
+    }
+    await expectHealthy(page, problems, { label: "a script's diagram" });
+  } finally {
+    await request.delete(`/api/rbds/${saved.id}`);
+  }
+});
+
 test("a repairable model's block: repairs and replacement", async ({ page, request, problems }) => {
   const doc = await (await request.get("/api/recurrent/models/sample-rec-compressors")).json();
   const model = {
@@ -545,4 +742,250 @@ test("a standby block as plants run it: words, units that differ, refusal and si
   await expect(page.locator(".react-flow__node", { hasText: "simulated" })).toBeVisible();
   await expectHealthy(page, problems, { label: "standby as plants run it" });
   await request.delete(`/api/rbds/${id}`);
+});
+
+// A new diagram never saved: the box takes a figure as quoted, the first save says where the answer
+// is, and the importance table has the block to improve first on top (Dec 2026).
+test("a new diagram: figures as quoted, Save from the leaving question, the weakest block first", async ({ page, problems }) => {
+  await open(page, "/systems/b");
+  for (const [name, life] of [["Steady", "12 years"], ["Weak", "35 per million hours"]]) {
+    await page.getByRole("button", { name: "Add block" }).click();
+    await page.locator(".ovm-item", { hasText: /^Component/ }).click();
+    await page.locator(".react-flow__node", { hasText: /Component \d/ }).dblclick();
+    const dlg = page.getByRole("dialog");
+    await expect(dlg.getByText("As quoted: 60,000, 12 years, 5e-4 per hour or 35 per million hours.")).toBeVisible();
+    await dlg.getByLabel("Block name").fill(name);
+    // A failure rate typed bare, on the first block of an empty diagram too: asked about, as a rate per hour.
+    await dlg.getByLabel(/^Mean life/).fill("5e-4");
+    await expect(dlg.getByTestId("mean-looks-like-rate")).toContainText("5e-4 per hour = a mean life of 2,000 hours");
+    await dlg.getByLabel(/^Mean life/).fill(life);
+    await dlg.getByRole("button", { name: "Save block" }).click();
+    await expect(dlg).toHaveCount(0);
+  }
+  await page.getByRole("tab", { name: "Calculator" }).click();
+  await page.getByRole("spinbutton", { name: /^Running time/ }).first().fill("8760");
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  await expect(page.locator(".rbd-importance tbody tr").first()).toContainText("Weak");
+  await page.getByRole("link", { name: "Home" }).first().click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Save…" }).click();
+  const save = page.getByRole("dialog");
+  await save.getByRole("textbox").first().fill("Smoke quoted figures");
+  await save.getByRole("button", { name: /^Save/ }).click();
+  await expect(page.getByText("Saved. Its reliability is on the Calculator tab.")).toBeVisible();
+  await expectHealthy(page, problems, { label: "a new diagram from quoted figures" });
+});
+
+// A target split before any block has a life: Equal runs at once, and the methods that need lives
+// say which blocks have none.
+test("targets for a diagram with no block data", async ({ page, problems }) => {
+  await open(page, "/systems/b");
+  for (let i = 0; i < 2; i += 1) {
+    await page.getByRole("button", { name: "Add block" }).click();
+    await page.locator(".ovm-item", { hasText: /^Component/ }).click();
+  }
+  await expect(page.getByRole("button", { name: "2 models to add" })).toBeVisible();
+  await page.getByRole("tab", { name: "Targets" }).click();
+  await page.getByRole("button", { name: "Allocate" }).click();
+  await expect(page.locator(".rbd-targets-result tbody tr")).toHaveText([/Component 1\s*99\.5\d*%/, /Component 2\s*99\.5\d*%/]);
+  await page.getByRole("spinbutton", { name: /^Mission time/ }).fill("500");
+  await page.getByRole("button", { name: "Allocate" }).click();
+  await expect(page.locator(".rbd-targets-result")).toContainText("As a mean life (h)");
+  const [csv] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download the targets as CSV" }).click()]);
+  expect(csv.suggestedFilename()).toBe("reliability targets.csv");
+  await page.getByRole("combobox", { name: "Method" }).click();
+  await page.getByRole("option", { name: "Cost-based" }).click();
+  await expect(page.getByRole("button", { name: "Allocate" })).toBeDisabled();
+  await expect(page.getByText(/these have no life yet: Component 1, Component 2\./)).toBeVisible();
+  // The table on show was the other method's.
+  await expect(page.locator(".rbd-targets-result")).toContainText("The settings have changed since: allocate again to update.");
+  await expectHealthy(page, problems, { label: "targets with no block data" });
+});
+
+// One-shot blocks alone: no running time is asked for or shown, and a design's target
+// is a percentage. Changing the target takes the old answer, and its Apply, away.
+test("a diagram of one-shot blocks: no time asked, a target typed as 98", async ({ page, problems }) => {
+  await open(page, "/systems/b");
+  for (const chance of ["95%", "90%"]) {
+    await page.getByRole("button", { name: "Add block" }).click();
+    await page.locator(".ovm-item", { hasText: /^Component/ }).click();
+    await page.locator(".react-flow__node-component").last().dblclick();
+    // The second block opens on the form the first one used.
+    if (chance === "95%") await page.getByRole("dialog").getByText("Fixed reliability", { exact: true }).click();
+    await page.getByRole("textbox", { name: /^Chance it works/ }).fill(chance);
+    await page.getByRole("dialog").getByRole("button", { name: "Save block" }).click();
+  }
+  await page.getByRole("tab", { name: "Calculator" }).click();
+  await expect(page.getByRole("spinbutton", { name: /^Running time/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  const calculator = page.locator(".rbd-calc-panel").first();
+  await expect(calculator).toContainText("85.5%");
+  await expect(calculator).not.toContainText("No mean life");
+  await expect(calculator).toContainText("each one’s reliability, MTTF and B-lives"); // it named 0.15 hours, a time nobody typed
+  await page.getByRole("tab", { name: "Design" }).click();
+  const design = page.locator(".rbd-design");
+  await expect(design.getByLabel(/^Mission time/)).toHaveCount(0);
+  await design.getByText("Cheapest to reach a target").click();
+  await design.getByLabel("Target reliability").fill("98");
+  await design.getByRole("button", { name: "Find design" }).click();
+  await expect(design).toContainText("Cheapest design reaching 98");
+  await expect(design.getByRole("button", { name: "Apply to diagram" })).toBeVisible();
+  await design.getByLabel("Target reliability").fill("0.97");
+  await expect(design).toContainText("Did you mean 97%?");
+  await expect(design.getByRole("button", { name: "Apply to diagram" })).toHaveCount(0);
+  // The fault tree says the same thing, and leaves the page as a picture and a table with nothing saved.
+  await page.getByRole("tab", { name: "Fault tree" }).click();
+  const tree = page.locator(".rbd-fault-tree");
+  await expect(tree).toContainText("Added up, the cut sets come to 0.15; the top event is 0.145.");
+  for (const [button, file] of [[/fault tree as PNG$/, /fault-tree\.png$/], [/fault tree as SVG$/, /fault-tree\.svg$/], [/cut sets as CSV$/, /cut sets\.csv$/]]) {
+    const [saved] = await Promise.all([page.waitForEvent("download"), tree.getByRole("button", { name: button }).click()]);
+    expect(saved.suggestedFilename()).toMatch(file);
+  }
+  await expectHealthy(page, problems, { label: "a diagram of one-shot blocks" });
+});
+
+// What was typed on the Design and Targets tabs stays with the diagram (prices
+// and targets were gone after a reload, and the mission time came back as another). Undo on the canvas
+// passes over it. Both tabs wait for a mission time rather than fill one in.
+test("the Design and Targets tabs' settings are saved with the diagram", async ({ page, request, problems }) => {
+  const block = (id, x) => ({ id, type: "component", position: { x, y: 100 }, data: { label: id,
+    model: { source: "params", distribution_id: "weibull", params: [{ name: "alpha", value: 10000 }, { name: "beta", value: 2 }] } } });
+  const graph = { unit: "Hours",
+    nodes: [{ id: "input", type: "input", position: { x: 0, y: 100 }, data: { label: "In" } }, block("Pump", 200), block("Motor", 400),
+      { id: "output", type: "output", position: { x: 600, y: 100 }, data: { label: "Out" } }],
+    edges: [["input", "Pump"], ["Pump", "Motor"], ["Motor", "output"]].map(([source, target]) => ({ id: `${source}-${target}`, source, target })) };
+  const made = await (await request.post("/api/rbds", { data: { name: `Kept settings ${Date.now()}`, graph } })).json();
+  await open(page, `/systems/b/${made.id}`);
+  await page.getByRole("tab", { name: "Design" }).click();
+  const design = page.locator(".rbd-design");
+  await expect(design.getByRole("button", { name: "Find design" })).toBeDisabled();
+  await expect(design.getByText("Type a mission time first")).toBeVisible();
+  await design.getByLabel(/^Mission time/).fill("1000");
+  await design.getByLabel("Pump: unit cost").fill("6000");
+  await design.getByLabel("Motor: unit cost").fill("2000");
+  await design.getByText("Cheapest to reach a target").click();
+  await design.getByLabel("Target reliability").fill("99.9999999");
+  await design.getByRole("button", { name: "Find design" }).click();
+  await expect(design.locator(".callout, [role=alert]").first()).toBeVisible({ timeout: 20_000 });
+  // The refusal goes with the question it was about.
+  await design.getByLabel("Target reliability").fill("99.9");
+  await expect(design.locator(".callout, [role=alert]")).toHaveCount(0);
+  await design.getByRole("button", { name: "Find design" }).click();
+  await expect(design.locator(".rbd-design-result")).toContainText("(target 0.999)", { timeout: 20_000 });
+  await page.getByRole("tab", { name: "Targets" }).click();
+  const targets = page.locator(".rbd-targets");
+  await targets.getByLabel(/^Mission time/).fill("800");
+  await targets.getByLabel("Target reliability").fill("99.5");
+  await targets.getByRole("button", { name: "Allocate" }).click();
+  await expect(targets.locator(".rbd-targets-result")).toContainText("Cost-based", { timeout: 20_000 });
+  await page.getByRole("tab", { name: "Builder" }).click();
+  await expect(page.getByRole("button", { name: /^Undo/ }).first()).toBeDisabled();
+  await expect.poll(async () => (await (await request.get(`/api/rbds/${made.id}`)).json()).graph.tab_settings?.targets?.target,
+                    { timeout: 20_000 }).toBe("99.5");
+  await page.reload();
+  await page.getByRole("tab", { name: "Design" }).click();
+  await expect(design.getByLabel("Pump: unit cost")).toHaveValue("6000");
+  await expect(design.getByLabel(/^Mission time/)).toHaveValue("1000");
+  await expect(design.getByLabel("Target reliability")).toHaveValue("99.9");
+  await page.getByRole("tab", { name: "Targets" }).click();
+  await expect(targets.getByLabel(/^Mission time/)).toHaveValue("800");
+  // The refusal asked for above was the answer (a 422): the browser logs it.
+  problems.splice(0, problems.length, ...problems.filter((x) => !/status of 422 .*\/rbds\/design/.test(x)));
+  await expectHealthy(page, problems, { label: "the tabs' settings after a reload" });
+  await request.delete(`/api/rbds/${made.id}`);
+});
+
+// "2 of 3" in one step: the count and how many must work, then one name and one model for
+// all three, typed as the chance they fail, as safety data gives it.
+test("two of three added in one step, with a chance of failing", async ({ page, problems }) => {
+  await open(page, "/systems/b");
+  await page.getByRole("button", { name: "Add block" }).click();
+  await page.locator(".ovm-item", { hasText: /^Parallel \(n/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Identical units (n)").fill("3");
+  await dialog.getByLabel("How many must work").fill("3");
+  await expect(dialog.getByRole("button", { name: "Add block" })).toBeDisabled();
+  await dialog.getByLabel("How many must work").fill("2");
+  await dialog.getByRole("button", { name: "Add block" }).click();
+  await dialog.getByLabel("Block name").fill("Sensor");
+  await dialog.getByText("Fixed reliability", { exact: true }).click();
+  await dialog.getByText("Fails", { exact: true }).click();
+  await dialog.getByRole("textbox", { name: /^Chance it fails/ }).fill("5");
+  await dialog.getByRole("button", { name: "Save block" }).click();
+  await expect(page.locator(".react-flow__node-component")).toHaveText([/Sensor 1.*95%/, /Sensor 2.*95%/, /Sensor 3.*95%/]);
+  await expect(page.locator(".rbd-knode")).toHaveText(/2oo3.*2 of 3 must work/);
+  // The right-click menu stays at the block when the canvas is drawn again under it (here the
+  // toolbar's note going): it used to jump to the page's top left corner.
+  await page.locator(".react-flow__node-component").first().click({ button: "right" });
+  const menu = page.getByRole("menu", { name: "Actions for the block" });
+  const opened = await menu.boundingBox();
+  await expect(page.getByText("Added 3 blocks side by side, 2 of 3 needed")).toHaveCount(0, { timeout: 15_000 });
+  expect(await menu.boundingBox()).toEqual(opened);
+  expect(opened.x).toBeGreaterThan(200);
+  await page.keyboard.press("Escape");
+  // A figure typed as a chance of failing opens as one: it read back as "Works 95".
+  await page.locator(".react-flow__node-component").first().dblclick();
+  await expect(dialog.getByRole("textbox", { name: /^Chance it fails/ })).toHaveValue("5");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  // 1 − (3 × 0.95² × 0.05 + 0.95³) = 0.00725
+  await page.getByRole("tab", { name: "Fault tree" }).click();
+  await expect(page.locator(".rbd-fault-tree")).toContainText("0.00725");
+  await expectHealthy(page, problems, { label: "two of three in one step" });
+});
+
+// A new diagram asks whether its blocks are repaired, and an availability says how it was found and
+// what the other blocks do while one is down.
+test("a new diagram with repairs: asked at the start, exact said beside the figure", async ({ page, problems }) => {
+  await open(page, "/systems/b");
+  await page.getByRole("radio", { name: "Is repaired" }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Diagram settings: Hours · Repairable/ })).toBeVisible();
+  for (const [name, life, repair] of [["Feeder", "2000", "24"], ["Crusher", "5000", "48"]]) {
+    await page.getByRole("button", { name: "Add block" }).click();
+    await page.locator(".ovm-item", { hasText: /^Component/ }).click();
+    await page.locator(".react-flow__node-component").last().dblclick();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Block name").fill(name);
+    await dialog.getByLabel(/^Mean life/).first().fill(life);
+    await dialog.getByLabel(/^Mean repair time/).first().fill(repair);
+    await dialog.getByRole("button", { name: "Save block" }).click();
+  }
+  await page.getByRole("tab", { name: "Calculator" }).click();
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  // 2000/2024 × 5000/5048 = 97.87%
+  const answer = page.locator(".rbd-answer").first();
+  await expect(answer).toContainText("97.87%");
+  await expect(answer).toContainText("Exact");
+  await expect(answer).toContainText("While one block is down the others keep running");
+  await expectHealthy(page, problems, { label: "a new repairable diagram" });
+});
+
+test("a block says where its figures came from", async ({ page, request, problems }) => {
+  const model = { kind: "parametric", distribution: "Weibull", distribution_id: "weibull", params: [{ name: "alpha", value: 900 }, { name: "beta", value: 2 }] };
+  const graph = { mode: "non-repairable", unit: "hours",
+    nodes: [{ id: "input", type: "input", position: { x: 0, y: 0 }, data: {} },
+      { id: "a", type: "component", position: { x: 200, y: 0 }, data: { label: "Seal", model } },
+      { id: "output", type: "output", position: { x: 400, y: 0 }, data: {} }],
+    edges: [{ id: "e1", source: "input", target: "a" }, { id: "e2", source: "a", target: "output" }] };
+  const made = await request.post("/api/rbds", { data: { name: `Source smoke ${Date.now()}`, graph } });
+  expect(made.ok()).toBeTruthy();
+  const { id } = await made.json();
+  try {
+    await open(page, `/systems/b/${id}`);
+    const seal = page.locator(".react-flow__node-component");
+    await seal.dblclick();
+    await page.getByLabel("Where the figures came from").fill("Maker's datasheet, p. 4");
+    await page.getByRole("button", { name: "Save block" }).click();
+    await expect(seal.locator("[title*=\"From: Maker's datasheet, p. 4\"]").first()).toBeAttached();
+    const saved = async () => (await (await request.get(`/api/rbds/${id}`)).json()).graph.nodes.find((n) => n.id === "a").data;
+    await expect.poll(async () => (await saved()).model_source).toBe("Maker's datasheet, p. 4");
+    expect((await saved()).model.params).toEqual(model.params);
+    // Emptied, it goes; the life stays.
+    await seal.dblclick();
+    await page.getByLabel("Where the figures came from").fill("");
+    await page.getByRole("button", { name: "Save block" }).click();
+    await expect.poll(async () => (await saved()).model_source ?? null).toBe(null);
+    await expectHealthy(page, problems, { label: "a block's source" });
+  } finally {
+    await request.delete(`/api/rbds/${id}`);
+  }
 });

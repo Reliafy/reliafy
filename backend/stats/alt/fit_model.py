@@ -49,6 +49,16 @@ from backend.stats.alt.stress import clean_stress_units, stress_display_label, s
 from backend.stats.alt.wording import _plain_warning
 
 
+#: A Celsius or Fahrenheit unit in brackets, in a column's label.
+_BRACKETED_UNIT = re.compile(r"[(\[]\s*(?:°\s*[CF]|deg\s*[CF]|[CF]|℃|℉)\s*[)\]]", re.I)
+
+
+def _without_unit(label: str) -> str:
+    """The label without its bracketed unit and the space before it: "Temperature (°C)" → "Temperature"."""
+    *before, last = _BRACKETED_UNIT.split(label)
+    return ("".join(part.rstrip() for part in before) + last).strip()
+
+
 @hides_solver_names
 def fit(
     df: pd.DataFrame,
@@ -99,8 +109,7 @@ def fit(
                 labels[j] = "Temperature"  # "temp_C (K)" would read as Celsius
             else:
                 # "Temperature (°C)" beside a value in kelvin would read as Celsius too: drop the old unit.
-                labels[j] = re.sub(r"\s*[(\[]\s*(°\s*[CF]|deg\s*[CF]|[CF]|℃|℉)\s*[)\]]", "", labels[j],
-                                   flags=re.I).strip() or "Temperature"
+                labels[j] = _without_unit(labels[j]) or "Temperature"
 
     from backend.fitting import x_and_range_rows  # the Data step's warning, on the result too
 

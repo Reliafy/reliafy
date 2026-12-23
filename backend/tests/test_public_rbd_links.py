@@ -3,6 +3,7 @@ computed server-side in the grantor's scope, and the same ownership rules as
 every other public link apply."""
 
 import matplotlib
+import pytest
 
 matplotlib.use("Agg")
 
@@ -111,6 +112,7 @@ def test_rbd_public_payload_has_no_identities_or_saved_ids(client):
     r = client.get(f"/api/public/{token}")
     body = r.text
     assert "owner_id" not in body and "updated_by" not in body and "read_only" not in body
+    assert "edited_by" not in body and "Ann" not in body
     assert A not in body and "a@x.com" not in body
     # Saved-model references are the owner's artifact ids — not shared.
     assert "modelId" not in body and "model-ctrl" not in body
@@ -134,7 +136,7 @@ def test_rbd_repairable_public_read_reports_availability(client, monkeypatch):
     client.act_as(None)
     a = client.get(f"/api/public/{token}").json()["artifact"]
     assert a["analysis"] is None
-    assert "hasn't run the availability simulation" in a["analysis_note"]
+    assert "hasn't calculated this diagram's availability" in a["analysis_note"]
     # The owner (entitled: billing is off) runs it once; the link serves that.
     client.act_as(A)
     r = client.get(f"/api/rbds/{rbd_id}/analyze")
@@ -147,6 +149,31 @@ def test_rbd_repairable_public_read_reports_availability(client, monkeypatch):
     assert an["kind"] == "repairable" and an["cached"] is True
     assert 0 < an["steady_state_availability"] <= 1
     assert an["mean_up_time"] > 0 and an["mean_down_time"] > 0
+
+
+def test_a_plants_shared_page_says_what_it_delivers(client, monkeypatch):
+    """Capacities on the blocks: the link carries the production figures too, in step with the owner's."""
+    from backend.services import rbd_analysis
+
+    monkeypatch.setattr(rbd_analysis.limits, "_AVAIL_SIMS", 50)
+    monkeypatch.setattr(rbd_analysis, "_AVAIL_SIMS", 50)
+    client.act_as(A)
+    graph = _rbd_graph(repairable=True)
+    for node in graph["nodes"]:
+        if node["id"] in ("pumpA", "pumpB"):
+            node["data"]["capacity"] = 50
+    graph["production"] = {"demand": 100, "unit": "m3/h"}
+    rbd_id = _save_rbd(client, name="Pumping station", graph=graph)
+    token = _link_rbd(client, rbd_id)
+    assert client.get(f"/api/rbds/{rbd_id}/analyze").status_code == 200
+    mine = client.post("/api/rbds/production", json={"graph": graph}).json()["production"]
+    client.act_as(None)
+    an = client.get(f"/api/public/{token}").json()["artifact"]["analysis"]
+    made = an["production"]
+    assert made["production_availability"] == pytest.approx(mine["production_availability"], rel=1e-9)
+    # A pump down halves the output, though the station is still up.
+    assert made["production_availability"] < an["steady_state_availability"]
+    assert made["capacity_unit"] == "m3/h"
 
 
 def test_rbd_subsystem_resolves_in_grantor_scope_and_hides_its_id(client):
@@ -224,8 +251,11 @@ def test_rbd_link_reads_r_at_the_owners_calculated_time(client):
     assert client.get(f"/api/public/{token}").json()["artifact"]["evaluated_at"] is None  # none kept yet
 
     client.act_as(A)
+    assert client.get(f"/api/rbds/{rbd_id}").json()["calc_time"] is None
     r = client.post("/api/rbds/analyze", json={"graph": _rbd_graph(), "rbd_id": rbd_id, "evaluate_at": 400})
     assert r.status_code == 200, r.text
+    # The owner's own page opens at it too.
+    assert client.get(f"/api/rbds/{rbd_id}").json()["calc_time"] == 400
     # A changed, unsaved diagram calculated at another time doesn't replace it.
     other = _rbd_graph()
     other["nodes"][2]["data"]["model"]["params"][0]["value"] = 5000
@@ -240,7 +270,7 @@ def test_rbd_link_reads_r_at_the_owners_calculated_time(client):
 
 def test_rbd_link_keeps_the_typed_time_when_reopened_and_calculated_with_no_time(client):
     # Calculated at 4,000 h with its band, then reopened: the page's own Calculate (and a plain one
-    # with "Evaluate at t" left automatic) sends no time. The shared page stays at 4,000 h, band and all.
+    # with "Running time" left automatic) sends no time. The shared page stays at 4,000 h, band and all.
     client.act_as(A)
     rbd_id = _save_rbd(client)
     token = _link_rbd(client, rbd_id)
@@ -365,3 +395,52 @@ def test_rbd_repairable_link_reads_a_simulation_run_over_a_chosen_window(client,
     an = a["analysis"]
     assert an["has_simulation"] is True and an["t_simulation"] == 5000
     assert 0 < an["steady_state_availability"] <= 1
+
+
+def _ring_graph(t=None):
+    """Five points on a ring of lines failing 0.05 a year, with a tie Z1-Z3 failing 0.08."""
+    lines = [("Z1", "Z2", 0.05), ("Z2", "Z3", 0.05), ("Z3", "Z4", 0.05), ("Z4", "Z5", 0.05), ("Z5", "Z1", 0.05), ("Z1", "Z3", 0.08)]
+    points = [{"id": z, "type": "knode", "position": {"x": i * 100, "y": 0}, "data": {"label": z, "n": 1}}
+              for i, z in enumerate(("Z1", "Z2", "Z3", "Z4", "Z5"))]
+    blocks = [{"id": a + b, "type": "component", "position": {"x": 0, "y": 100}, "data": {"label": f"{a}-{b}", "model": {
+        "source": "params", "distribution_id": "exponential", "unit": "Years",
+        "params": [{"name": "failure_rate", "value": rate}]}}} for a, b, rate in lines]
+    return {
+        "unit": "Years", "repairable": False, "ccf_groups": [], "network": {"source": "input", "target": "output", "terminals": "all"},
+        "nodes": [{"id": "input", "type": "input", "data": {"label": "Input"}, "position": {"x": 0, "y": 0}},
+                  {"id": "output", "type": "output", "data": {"label": "Output"}, "position": {"x": 600, "y": 0}}, *points, *blocks],
+        "edges": [{"id": f"{a}{b}{i}", "source": s, "target": d} for a, b, _r in lines
+                  for i, (s, d) in enumerate(((a, a + b), (a + b, b)))],
+        **({"tab_settings": {"network": {"t": t}}} if t else {}),
+    }
+
+
+def test_a_networks_shared_page_and_report_show_whether_its_points_stay_connected(client):
+    client.act_as(A)
+    rbd_id = _save_rbd(client, "Ring", _ring_graph("1"))
+    token = _link_rbd(client, rbd_id)
+    assert client.get(f"/api/rbds/{rbd_id}/calc").json()["evaluate_at"] == 1.0
+    pick = next(r for r in client.get("/api/reports/items").json()["items"] if r["artifact_id"] == rbd_id)
+    assert pick["reads_at"] == {"unit": "Years", "t": 1.0, "network": True}
+    reports = [client.post("/api/reports", json={"title": "Grid", "sections": [
+        {"collection": "rbds", "artifact_id": rbd_id, **at}]}).json() for at in ({}, {"at": 2})]
+    client.act_as(None)
+    a = client.get(f"/api/public/{token}").json()["artifact"]
+    assert a["analysis_error"] is None and a["evaluated_at"] == 1.0
+    out = a["analysis"]
+    assert out["kind"] == "network" and out["t"] == 1.0
+    assert out["reliability"] == pytest.approx(0.98979, abs=5e-6)
+    assert [p["label"] for p in out["terminals"]] == ["Z1", "Z2", "Z3", "Z4", "Z5"]
+    assert len(out["pairs"]) == 10 and out["pairs"][0]["reliability"] <= out["pairs"][-1]["reliability"]
+    client.act_as(A)
+    first, second = (client.get(f"/api/reports/{r['id']}/view").json()["sections"][0]["artifact"]["analysis"] for r in reports)
+    assert first["t"] == 1.0 and second["t"] == 2.0 and second["reliability"] < first["reliability"]
+
+
+def test_a_network_with_no_time_kept_is_read_where_its_about_90_percent(client):
+    client.act_as(A)
+    token = _link_rbd(client, _save_rbd(client, "Ring", _ring_graph()))
+    client.act_as(None)
+    a = client.get(f"/api/public/{token}").json()["artifact"]
+    assert a["evaluated_at"] is None and a["analysis"]["t_given"] is False
+    assert a["analysis"]["reliability"] == pytest.approx(0.9, abs=0.02)

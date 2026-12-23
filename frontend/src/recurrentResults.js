@@ -1,7 +1,7 @@
 // Plain-words helpers for a fitted recurrent-event model (#65): parameter
 // names in full, the growth shape with its range, a rate with its unit, and
 // the model's family. Labelled numbers only: no reading of the outcome. Pure functions, so `node --test` covers them.
-import { formatBound, formatCount, formatNumber, formatRange, roundSig } from "./format.js";
+import { formatBound, formatCount, formatNumber, formatPercentDecimals, formatRange, formatWithUnit, roundSig } from "./format.js";
 import { ciLevelOf, ciPct, levelPct } from "./levels.js";
 import { checkFigure } from "./modelChecks.js";
 
@@ -215,6 +215,7 @@ export function boundsWords(r) {
   if (params.some((p) => p.ci)) {
     out.push(r.bounds_method === "lr"
       ? `Parameter, failure rate and faults intervals are ${lv} two-sided, by the likelihood ratio; the number of faults is a whole number, and an interval with no upper limit says the data don't rule out any number.`
+      : r.bounds_method === "chi_square" ? `The rate's interval is ${lv} two-sided, exact (chi-square).`
       : `Parameter intervals are ${lv} two-sided, from the fit's information (Wald; a positive parameter's on the log scale).`);
     const q = params.find((p) => p.ci && p.ci_method === "lr");
     if (q) {
@@ -237,8 +238,17 @@ export function boundsWords(r) {
 export function beyondDataWords(beyond, unit = "") {
   if (!beyond?.data_end) return null;
   const end = `${formatNumber(beyond.data_end)}${unit ? ` ${unit}` : ""}`;
-  return `This is ${formatNumber(beyond.times, { sig: 2 })}× the longest record in the data (${end}). The data stop `
+  // Not "1×": an answer a little past the end is said to be just that.
+  const past = beyond.times < 1.05 ? "just past" : `${formatNumber(beyond.times, { sig: 2 })}×`;
+  return `This is ${past} the longest record in the data (${end}). The data stop `
     + "there, so the answer assumes the fitted trend carries on unchanged past them.";
+}
+
+// An optimal interval's 90% range from the fit: "18,500 hours to no upper limit"; null without one.
+export function intervalRangeText(range, unit = "") {
+  const [lo, hi] = range?.ci || [];
+  if (lo == null) return null;
+  return `${formatWithUnit(lo, unit)} to ${hi != null ? formatWithUnit(hi, unit) : "no upper limit"}`;
 }
 
 // What the data are: "4 systems, 30 failures".
@@ -287,8 +297,8 @@ export const endNumber = (v) => formatNumber(v, { sig: 10 });
 export const endWords = (v, r) => `${endNumber(v)}${unitWord(r) ? ` ${unitWord(r)}` : ""}`;
 
 // How the record ends, said on every fit to data: "time-terminated at 1,000
-// hours" (an end of test or end of record was given) or "failure-terminated:
-// ended at the last failure (940 hours)". A fit saved before this was said
+// hours" (an end of test or end of record was given) or "record ends at the
+// last failure (940 hours): failure-terminated". A fit saved before this was said
 // shows it only when its warning tells (null otherwise).
 export function terminationText(r) {
   if (!r || r.from_params) return null;
@@ -306,8 +316,8 @@ export function terminationText(r) {
     if (!at) return "time-terminated";
     return one ? `time-terminated at ${at}` : `time-terminated: each system to its end of record (the latest ${at})`;
   }
-  if (one) return `failure-terminated: ended at the last failure${at ? ` (${at})` : ""}`;
-  return "failure-terminated: each system ends at its last failure";
+  if (one) return `record ends at the last failure${at ? ` (${at})` : ""}: failure-terminated`;
+  return "each system's record ends at its last failure: failure-terminated";
 }
 
 // ---- The model frame (components/model/) ------------------------------------
@@ -341,8 +351,8 @@ export const fittedToData = (r) => !r?.from_params && !!r?.mcf?.observed?.x?.len
 // ``unsaved``: a fit not saved yet (the wizard's result), offered the saved
 // model's views too, each asking for the save first (SWR-J03: Plan ahead only
 // appeared after saving, with no hint it would).
-// A deteriorating fleet's question is when to overhaul, so that comes first;
-// a growth test's is the projection.
+// A fleet whose failures come more often with age asks when to overhaul, so that comes first, even when its
+// record is too short to be sure of the trend (a shape of 1.83 on eight failures); a growth test's is the projection.
 export function planViews(r, { modelId: savedId = null, paramsOnly = false, unsaved = false } = {}) {
   const modelId = savedId || (unsaved ? "unsaved" : null);
   const projection = modelId && !paramsOnly && !r?.from_params && "projection";
@@ -355,7 +365,7 @@ export function planViews(r, { modelId: savedId = null, paramsOnly = false, unsa
   const ids = [
     familyOf(r) === "renewal" && (r?.next_failure?.units || []).length > 0 && "next",
     release,
-    ...(r?.growth === "deteriorating" ? [overhaul, replace, projection] : [projection, overhaul, replace]),
+    ...(r?.growth === "deteriorating" || (r?.growth === "stable" && r?.growth_basis?.estimate > r?.growth_basis?.no_trend) ? [overhaul, replace, projection] : [projection, overhaul, replace]),
   ].filter(Boolean);
   return ids.map((value) => ({ value, label: PLAN_LABELS[value] }));
 }
@@ -398,10 +408,28 @@ const sig3 = (v) => formatNumber(v, { sig: 3 });
 const unitWord = (r) => String(r?.unit || "").trim().toLowerCase();
 const withUnitR = (v, r) => `${sig3(v)}${unitWord(r) ? ` ${unitWord(r)}` : ""}`;
 
+// Success or failure trials (the clock counts trials): the failures a trial are its chance of failing,
+// so the reliability is what's left of 1. { value, ci } as fractions, or null for any other clock, or a
+// rate that isn't a chance. ``failures`` over ``trials``; ``ci`` the two-sided range of the failures.
+export function trialsReliability(unit, failures, trials = 1, ci = null) {
+  const p = Number(failures) / Number(trials);
+  if (String(unit || "").trim().toLowerCase() !== "trials" || failures == null || !(p >= 0 && p <= 1)) return null;
+  const ok = ci && Number.isFinite(ci[0]) && Number.isFinite(ci[1]);
+  return { value: 1 - p, ci: ok ? [Math.max(0, 1 - ci[1] / trials), Math.max(0, 1 - ci[0] / trials)] : null };
+}
+const share = (v) => formatPercentDecimals(v, { decimals: 1 });
+export const trialsRange = (t) => (t?.ci ? `${share(t.ci[0])}–${share(t.ci[1])}` : null);
+export const trialsShare = (t) => (t ? share(t.value) : null);
+
 // "MTBF now 323 hours (at least 230, 90% one-sided)": the instantaneous MTBF at the end of
 // the data, with the demonstrated lower bound (or the interval, 90% two-sided).
 export function mtbfWords(r) {
   if (r?.mtbf == null || !Number.isFinite(r.mtbf)) return null;
+  const trial = (r.rates_by_group || []).length ? null : trialsReliability(r.unit, r.rocof, 1, r.rocof_ci);
+  if (trial) {
+    const range = trial.ci ? ` (${share(trial.ci[0])} to ${share(trial.ci[1])}, ${ciPct(r)} two-sided)` : "";
+    return `reliability ${r.from_params ? "at the horizon" : "now"} ${share(trial.value)} a trial${range}`;
+  }
   const dm = r.demonstrated_mtbf;
   const mtbfText = dm?.lower != null
     ? formatBound(withUnitR(r.mtbf, r), { lower: dm.lower }, { side: "lower", level: dm.confidence || 0.9, form: "sentence", fmt: sig3 })
@@ -425,12 +453,13 @@ function shapeWords(r) {
   return `${growthSymbol(r)} ${withCi(`${formatNumber(d.value, { sig: 3 })}${per}`, ciText(d.ci) ? d.ci : null, ciLevelOf(r))}`;
 }
 
-// The covariate with the largest effect: "site Inland: failures ×2.2 (1.37–3.40)".
+// The covariate with the largest effect: "site Inland: failures ×2.2 (1.37 to 3.4, 90% two-sided)", its
+// range rounded as on the Effects tab.
 function strongestCoefficient(r) {
   const rows = (r?.coefficients || []).filter((c) => c.ratio != null && c.ratio > 0);
   if (!rows.length) return null;
   const top = rows.reduce((a, b) => (Math.abs(Math.log(b.ratio)) > Math.abs(Math.log(a.ratio)) ? b : a));
-  return `${top.name.replace(": ", " ")}: failures ${ratioText(top.ratio)}${top.ratio_ci ? ` (${ratioCiText(top.ratio_ci)})` : ""}`;
+  return `${top.name.replace(": ", " ")}: failures ${withCi(ratioText(top.ratio), top.ratio_ci, ciLevelOf(r))}`;
 }
 
 // The answer line under the model's name: the model, the shape, the rate
@@ -480,18 +509,42 @@ const pText = (p) => (p < 0.001 ? "p < 0.001" : `p = ${formatNumber(p, { sig: 2 
 
 // "Is the failure rate changing?" from the Laplace and MIL-HDBK-189C trend
 // tests (null hypothesis: a constant rate): each test's statistic and p-value.
-// No verdict, no tone. { words } or null.
+// No verdict, no tone: the failures in each half of the record show which way. { words } or null.
 const TREND_STAT = { laplace: "U", mil_hdbk_189c: "χ²" };
 export function trendCheck(r) {
   const tests = (r?.trend_tests || []).filter((t) => t.p_value != null);
   if (!tests.length) return null;
   const rows = tests.map((t) => {
-    const stat = Number.isFinite(t.statistic) ? `${TREND_STAT[t.id] || "statistic"} = ${formatNumber(t.statistic, { sig: 3 })}, ` : "";
+    const stat = Number.isFinite(t.statistic) ? `${TREND_STAT[t.id] || "statistic"} = ${formatNumber(t.statistic, { sig: 3 }).replace(/^-/, "−")}, ` : "";
     return `${t.test} trend test: ${stat}${pText(t.p_value)}`;
   });
+  const halves = tests.find((t) => t.halves)?.halves;
+  const split = halves
+    ? ` Failures in the first half of ${r.n_systems > 1 ? "each record" : "the record"}: ${formatCount(halves[0])}; in the second half: ${formatCount(halves[1])}.` : "";
   return {
-    words: `${rows.join("; ")}. Null hypothesis: a constant failure rate.`,
+    words: `${rows.join("; ")}. Null hypothesis: a constant failure rate.${split}`,
   };
+}
+
+// The data's step, carried on flat to the end of the record: hours with no failure are data too, and a line that
+// stops at the last failure reads as if they weren't there. The added end has no marker. { x, y, sizes }.
+export function observedSteps(r, size = 5) {
+  const obs = r?.mcf?.observed || {};
+  const x = [...(obs.x || [])];
+  const y = [...(obs.mcf || [])];
+  const sizes = x.map(() => size);
+  if (x.length && Number(r.end_of_observation) > x[x.length - 1]) {
+    x.push(Number(r.end_of_observation));
+    y.push(y[y.length - 1]);
+    sizes.push(0);
+  }
+  return { x, y, sizes };
+}
+
+// A constant-rate model's own check, for its side card: the Laplace trend test's p, or null.
+export function constantRateCheck(r) {
+  const t = r?.model?.id === "hpp" ? (r.trend_tests || []).find((x) => x.id === "laplace" && x.p_value != null) : null;
+  return t ? pText(t.p_value) : null;
 }
 
 // The Duane plot's points: the cumulative MTBF (time ÷ failures per system so
@@ -532,10 +585,13 @@ export function logSlope({ x, y }) {
 // range where it has one, and the slope of the data's Duane plot. No verdict:
 // the analyst decides.
 export function growingCheck(r) {
-  const slope = logSlope(duanePoints(r).observed);
-  const minus = (v) => formatNumber(v, { sig: 2 }).replace(/^-/, "−");
+  const d = duanePoints(r);
+  const slope = logSlope(d.observed);
+  const line = logSlope(d.fitted);
+  const minus = (v) => formatNumber(Math.abs(v) < 1e-9 ? 0 : v, { sig: 2 }).replace(/^-/, "−"); // a flat line's rounding error
+  // Both slopes, so the straight line through the points isn't taken for the model's (−0.24 beside β 1.4).
   const slopeWords = slope == null ? ""
-    : `Duane slope: ${minus(slope)}.`;
+    : `Slope of this plot: ${minus(slope)} through the data${line == null ? "" : `, ${minus(line)} on the model's line${[r?.model?.id, r?.baseline?.id].includes("crow_amsaa") ? " (1 − β)" : ""}`}.`;
   const shape = growthReading(r)?.text;
   const words = [shape && `${shape}.`, slopeWords].filter(Boolean).join(" ");
   return words ? { words } : null;
@@ -605,8 +661,11 @@ export function faultsReading(r) {
 export function growthCurve(r) {
   // (Jelinski-Moranda and Littlewood-Verrall aren't Poisson processes: no Calculator curve.)
   if (!isSoftwareGrowth(r) || r.fault_count) return null;
-  const p = Object.fromEntries((r.params || []).map((q) => [q.name, Number(q.value)]));
-  const id = r.model.id;
+  return growthForm(r.model.id, Object.fromEntries((r.params || []).map((q) => [q.name, Number(q.value)])));
+}
+
+// One model's N(t) and λ(t) from its parameters by name.
+export function growthForm(id, p) {
   if (id === "goel_okumoto" && p.a > 0 && p.b > 0) {
     return { mcf: (t) => -p.a * Math.expm1(-p.b * t), rocof: (t) => p.a * p.b * Math.exp(-p.b * t) };
   }
@@ -633,10 +692,27 @@ export function predictionRows(p) {
   if (!p?.rows?.length) return null;
   return p.rows.map((row) => ({
     id: row.id, name: row.name, predicted: row.predicted, steps: p.steps, failedReason: row.failed_reason,
-    delta: row.delta,
+    // A result kept before models were left out of the score has no "scored": its delta says.
+    delta: row.delta, scored: row.scored ?? row.delta != null,
     u: row.u_distance == null ? null : { d: row.u_distance, crit: row.u_critical, beyond: row.u_beyond, side: row.u_side },
     y: row.y_distance == null ? null : { d: row.y_distance, crit: row.y_critical, beyond: row.y_beyond },
   }));
+}
+
+// What the check found, as labelled facts: { finding, steps }. ``finding`` names the highest likelihood only
+// where models were scored: with no step they shared, the first row is only the first listed.
+export function predictionWords(p) {
+  const rows = predictionRows(p);
+  if (!rows) return null;
+  const top = rows.find((r) => r.scored && r.delta === 0);
+  const out = rows.filter((r) => !r.scored).map((r) => r.name);
+  const steps = `Predictions from failure ${p.start + 1} of ${p.failures}.`;
+  return {
+    finding: top ? `Highest prequential likelihood: ${top.name}` : "No likelihood to compare: too few predictions the models share",
+    steps: top
+      ? `${steps} Likelihoods compared over the ${formatNumber(p.common)} steps ${out.length ? "the models scored all" : "every model"} predicted.${out.length ? ` Not scored, too few predictions: ${out.join(", ")}.` : ""}`
+      : steps,
+  };
 }
 
 // Whether the prediction check applies: a saved fit to one stream of failure
@@ -675,4 +751,16 @@ export function projectionStats(result, unit, fmt) {
     { label: `Projected MTBF${most("projected")}${u}`, value: fmt(result?.projected?.mtbf) },
     { label: `Growth potential${most("growth_potential")}${u}`, value: fmt(result?.growth_potential?.mtbf) },
   ];
+}
+
+// The time of the last step of a mean cumulative function (the last failure it counts), or null. The curve may run
+// on flat to the end of the record.
+// A band around a step is the spread between systems: one system has none (its bounds sit on the step).
+export const hasSpreadBand = (r, mcf) => r?.n_systems !== 1 && !!mcf?.lower?.length && !!mcf?.upper?.length;
+
+export function lastStep(mcf) {
+  const x = mcf?.x || [];
+  const y = mcf?.mcf || [];
+  for (let i = y.length - 1; i >= 0; i -= 1) if (y[i] > (i ? y[i - 1] : 0)) return x[i];
+  return null;
 }

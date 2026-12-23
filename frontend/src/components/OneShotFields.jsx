@@ -6,7 +6,7 @@ import { checkPercent } from "../percent.js";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import Select from "./Select.jsx";
 import { getModel, listModels } from "../api.js";
-import { PER_MEASURES, RATE_UNITS, chanceText, demandsHow, oneShotEcho, oneShotModel, savedOneShot } from "../oneShot.js";
+import { PER_MEASURES, RATE_UNITS, chanceText, demandsHow, oneShotEcho, oneShotModel, otherChance, savedOneShot } from "../oneShot.js";
 import { formatBound } from "../format.js";
 
 const TYPED = "";
@@ -22,12 +22,17 @@ export default function OneShotFields({ value, onChange, unit = "" }) {
   const [savedId, setSavedId] = useState(initial?.source === "saved" ? initial.modelId : TYPED);
   const [saved, setSaved] = useState(initial?.source === "saved"
     ? { modelId: initial.modelId, name: initial.name, reliability: initial.reliability, bound: initial.bound } : null);
+  // Typed as a chance of failing, it opens as one: 10 read back as "Works 90", and the next 20 typed
+  // there meant 80% failing.
+  const startsFails = initial?.typed_as === "fails" && initial.reliability < 1;
   // A chance of 1% or less keeps its % sign on reopening, so it isn't asked about as a fraction.
   const [chance, setChance] = useState(() => {
     if (!initial || initial.source === "saved") return "";
-    const t = chanceText(initial.reliability);
-    return initial.reliability > 0.01 ? t.replace("%", "") : t;
+    const r = startsFails ? otherChance(chanceText(initial.reliability)) : chanceText(initial.reliability);
+    return Number.parseFloat(r) > 1 ? r.replace("%", "") : r;
   });
+  // Safety data gives a chance of failing (a PFD), a test a chance of working: either can be typed.
+  const [fails, setFails] = useState(startsFails);
   const [how, setHow] = useState(demandsHow(initial));
   const [count, setCount] = useState(initial?.demands != null ? String(initial.demands) : "");
   const [rate, setRate] = useState(initial?.demand_rate != null ? String(initial.demand_rate) : "");
@@ -40,10 +45,20 @@ export default function OneShotFields({ value, onChange, unit = "" }) {
 
   // The chance is a percentage (99.5 for 99.5%). A value of 1 or less asks "Did you mean 99.5%?"
   // and holds the block until answered (NET-J06: a 0–1 number was read silently).
-  const usable = (text) => (checkPercent(text, { allowMax: true }).state === "ok" ? text : "");
+  const usable = (text, asFails = fails) => (checkPercent(text, { allowMax: !asFails }).state !== "ok" ? "" : asFails ? otherChance(text) : text);
   const emit = (next) => {
-    const s = { chance, how, count, rate, rateUnit, per, saved, ...next };
-    onChange(oneShotModel({ ...s, chance: usable(s.chance) }));
+    const s = { chance, fails, how, count, rate, rateUnit, per, saved, ...next };
+    onChange(oneShotModel({ ...s, chance: usable(s.chance, s.fails) }));
+  };
+  // The other way round, the figure typed turns with it (98 works is 2 fails).
+  const turn = (v) => {
+    const f = v === "fails";
+    if (f === fails) return;
+    const text = checkPercent(chance).state === "ok" ? otherChance(chance) : "";
+    const next = Number.parseFloat(text) > 1 ? text.replace("%", "") : text;
+    setFails(f);
+    setChance(next);
+    emit({ chance: next, fails: f });
   };
   const pickSaved = async (id) => {
     setSavedId(id);
@@ -62,7 +77,7 @@ export default function OneShotFields({ value, onChange, unit = "" }) {
     }
   };
 
-  const model = oneShotModel({ chance: usable(chance), how, count, rate, rateUnit, per, saved });
+  const model = oneShotModel({ chance: usable(chance), fails, how, count, rate, rateUnit, per, saved });
   const perOptions = PER_MEASURES.includes(per) ? PER_MEASURES : [per, ...PER_MEASURES];
 
   const units = RATE_UNITS.includes(unit) || !unit ? RATE_UNITS : [unit, ...RATE_UNITS];
@@ -75,13 +90,20 @@ export default function OneShotFields({ value, onChange, unit = "" }) {
           + "carried into the system's answer." : "Type it, or pick a per-demand model fitted from test counts."}>
           <Select value={savedId} onChange={pickSaved} ariaLabel="Chance from"
                   options={[{ value: TYPED, label: "Typed here" },
-                    ...savedList.map((m) => ({ value: m.id, label: m.name, hint: "Per demand" }))]} />
+                    ...savedList.map((m) => ({ value: m.id, label: m.name, hint: "Per demand", savedAt: m.created_at }))]} />
         </Field>
       )}
       {!saved && (
-        <PercentField size="compact" label="Chance it works per demand" allowMax value={chance} placeholder="e.g. 99.95"
-                      hint="Each time it is called on, it works or it doesn't, however long the mission."
-                      onChange={(v) => { setChance(v); emit({ chance: v }); }} />
+        <>
+          <Field size="compact" label="Your figure is the chance it" as="fieldset">
+            <ChoiceChips label="Your figure is the chance it" value={fails ? "fails" : "works"} onChange={turn}
+                         options={[{ value: "works", label: "Works" }, { value: "fails", label: "Fails" }]} />
+          </Field>
+          <PercentField size="compact" label={fails ? "Chance it fails per demand" : "Chance it works per demand"} allowMax={!fails}
+                        value={chance} placeholder={fails ? "e.g. 0.05" : "e.g. 99.95"}
+                        hint="Each time it is called on, it works or it doesn't, however long the mission."
+                        onChange={(v) => { setChance(v); emit({ chance: v }); }} />
+        </>
       )}
       <Field size="compact" label="Called on" as="fieldset">
         <ChoiceChips label="Called on" value={how}

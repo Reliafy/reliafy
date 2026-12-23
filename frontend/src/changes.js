@@ -91,6 +91,13 @@ export function simulationDetail(s) {
   return `${runs}; ${move}${s.diagram_changed ? " (the diagram was edited too)" : ""}`;
 }
 
+// "P-302 · 3 changes by Lee Carter and Alex Reid · last: Action added: …" for a failure report.
+export function reportDetail(r) {
+  const by = r.by || [];
+  const who = by.length > 1 ? `${by.slice(0, -1).join(", ")} and ${by.at(-1)}` : by[0] || "";
+  return [r.position, `${r.changes} ${r.changes === 1 ? "change" : "changes"}${who ? ` by ${who}` : ""}`, r.last && `last: ${r.last}`].filter(Boolean).join(" · ");
+}
+
 // Every fact as one row, most important first:
 // { key, kind, tone, name, url, detail, at }. tone, a chip's colour where it
 // means something: "warning" (an alert fired), "danger" (evidence now
@@ -120,9 +127,12 @@ export function changeRows(data) {
       url: s.before?.run_id ? `/systems/runs/compare?ids=${s.before.run_id},${s.run_id}` : `/systems/runs/${s.run_id}`,
       detail: simulationDetail(s), at: s.at });
   }
+  for (const r of data.failure_reports || []) {
+    rows.push({ key: `report-${r.id}`, kind: "Failure report", tone: null, name: r.name, url: r.url, detail: reportDetail(r), at: r.at });
+  }
   for (const n of data.new || []) {
     rows.push({ key: `new-${n.collection}-${n.id}`, kind: `New ${kindInText(n.type)}`, tone: null,
-      name: n.name, url: n.url, detail: null, at: n.at });
+      name: n.name, url: n.url, detail: n.by ? `${n.saved_again ? "last saved " : ""}by ${n.by}` : null, at: n.at });
   }
   for (const c of data.changed || []) {
     rows.push({ key: `changed-${c.collection}-${c.id}`, kind: `${c.type} changed`, tone: null, name: c.name,
@@ -137,7 +147,8 @@ export function changeRows(data) {
       detail: forecastDetail(f), at: null });
   }
   for (const s of (data.simulations || []).filter((x) => !x.moved)) {
-    rows.push({ key: `sim-${s.id}`, kind: "Simulated", tone: null, name: s.name, url: s.url,
+    // The run itself: its diagram opened on the Builder, with nothing of the run in sight.
+    rows.push({ key: `sim-${s.id}`, kind: "Simulated", tone: null, name: s.name, url: s.run_id ? `/systems/runs/${s.run_id}` : s.url,
       detail: simulationDetail(s), at: s.at });
   }
   return rows;
@@ -145,6 +156,13 @@ export function changeRows(data) {
 
 // The tool result the in-app assistant words its answer from: the computed
 // sentence, the counts, the rows (capped) and what couldn't be compared.
+// Home's rows: without the new items of one's own that its Recent list shows (`listed`, their
+// addresses): the same rows twice on one page. One saved by someone else is news, and stays.
+export function homeChangeRows(rows, listed = []) {
+  const shown = new Set(listed);
+  return rows.filter((r) => !(r.key.startsWith("new-") && !r.detail && shown.has(r.url)));
+}
+
 export function changesForAssistant(data, limit = 25) {
   const rows = changeRows(data);
   return {

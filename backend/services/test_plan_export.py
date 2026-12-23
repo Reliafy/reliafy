@@ -87,7 +87,38 @@ def _u(result: dict) -> str:
 # Demonstration test
 # ---------------------------------------------------------------------------
 
+def _finished(result: dict) -> tuple[list[str], list[str]]:
+    """A finished test read back: what its units (or total time) and failures show."""
+    alpha = 1.0 - float(result["confidence"])
+    mtbf = result["method"] == "mtbf"
+    target = result["mtbf"] if mtbf else result["reliability"]
+    lines = [*px.comment("The finished test."), f"failures = {int(result['failures'])}"]
+    if mtbf:
+        ext = ", failure_terminated=True" if result.get("failure_terminated") else ""
+        lines += [f"total = {px.num(result['total_test_time'])}  # total test time, every unit's added up",
+                  f"ALPHA = {px.num(alpha)}  # 1 - confidence", f"UNIT = {_u(result)}", "",
+                  f"print_value('MTBF shown', tp.demonstrated_mtbf(total, failures, alpha_ci=ALPHA{ext}), UNIT)"]
+        if result["best_estimate"] is not None:
+            lines.append("print_value('Best estimate', total / failures, UNIT)")
+        passes = f"tp.mtbf_pass_probability(TARGET, total, failures{ext})"
+    else:
+        k, beta = float(result["test_multiple"]), result.get("shape")
+        ext = f", test_multiple={px.num(k)}, shape={px.num(beta)}" if k != 1.0 else ""
+        lines += [f"units = {int(result['units'])}", f"ALPHA = {px.num(alpha)}  # 1 - confidence", "",
+                  f"print_value('Reliability shown', tp.demonstrated_reliability(units, failures, alpha_ci=ALPHA{ext}))",
+                  "print_value('Best estimate', (1 - failures / units)"
+                  + (f" ** (1 / {px.num(k)} ** {px.num(beta)})" if k != 1.0 else "") + ")"]
+        passes = f"tp.demonstration_pass_probability(TARGET, units, failures{ext})"
+    if target is not None:
+        lines += [f"TARGET = {px.num(target)}",
+                  "# One minus the chance a design only at the target does this well.",
+                  f"print_value('Confidence in the target', 1 - {passes})"]
+    return ["It reads a test that is over: the failures seen, not the failures allowed."], lines
+
+
 def _demonstration(body: dict, result: dict) -> tuple[list[str], list[str]]:
+    if result.get("finished"):
+        return _finished(result)
     c = float(result["confidence"])
     alpha = 1.0 - c  # the demonstration engine's significance level
     r = int(result["failures"])

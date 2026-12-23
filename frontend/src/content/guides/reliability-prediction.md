@@ -112,6 +112,23 @@ times over. So read a parts count as it's meant to be read:
   handbook's models date from 1995 and are known to be pessimistic for modern
   parts; a prediction is often several times the failure rate seen in service.
 
+## Set it beside the field
+
+Once units are running, the question is whether the prediction holds. On a saved prediction, under
+**Against the field**, type the **Failures seen** and the **Total running time** (every unit's hours added up;
+*9.1 million* is fine) and press **Compare**. The chart draws both rates on one scale, the field's with its 90%
+interval. The table gives the failures the prediction would have led to in that time beside those seen, and puts the predicted and the field failure rates in the same
+units: per million hours, in **FIT** (failures per billion hours), as failures a year per 100 units running all the
+time, and as an MTBF, with the field's exact 90% interval and how many times the prediction it is. A board predicted
+at 412 FIT that failed 11 times in 9.1 million hours shows 1,209 FIT (678 to 2,001), or 1.06% a year against 0.361%:
+2.93 times the prediction (1.65 to 4.86).
+
+**Enter it as a model**, under the table, carries the failures and the hours over to a constant-rate model, for a
+block diagram or a forecast.
+
+The interval is what chance alone allows. A field rate is an average over the ages your units have reached: if
+you have each unit's age, [fit a model](/guides/fit-your-first-model) to see whether it changes with age.
+
 ## Size spares from a prediction
 
 Before there are failures, a prediction's rate can size the spares. On a saved

@@ -129,7 +129,7 @@ for (const width of [1440, 400]) {
     await open(page, "/asset-register/explorer?arrange=positions&tab=rcm");
     await expect(page).toHaveURL(/\/asset-register$/);
     await expect(page.getByRole("heading", { name: "Assets", level: 1 })).toBeVisible();
-    await expect(page.getByText("Pick an asset to open it in the Explorer.")).toBeVisible();
+    await expect(page.getByText("Pick an asset to open it in the Explorer, on its RCM tab.")).toBeVisible();
     await shot(page, `one-asset-landing-${width}`);
     expect(await sideways(page)).toBeLessThanOrEqual(1);
     await page.getByRole("link", { name: `Farm ${tag}` }).click();

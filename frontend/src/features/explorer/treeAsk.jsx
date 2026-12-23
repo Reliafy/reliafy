@@ -8,6 +8,7 @@ import { createRedundancyGroup } from "../../api.js";
 import { requestFitting } from "../../fittingRequest.js";
 import { saveErrorText } from "../../confirm.js";
 import { showsAddRow } from "../../treeRowMenu.js";
+import { explorerCmms } from "../../explorerTabs.js";
 import { TOP } from "./pieces.js";
 
 // The question under a position just added (treeAsk.js), and the tree's add row.
@@ -24,7 +25,8 @@ export function useTreeAsk(scope) {
   // item's tree), it goes inside that branch's top instead.
   // Look-alike positions just added (record SYS-J02): the newest one with a sibling that looks alike,
   // neither in a redundancy set, is asked about in a line under its row ("Backs up Controller?"),
-  // and the answer saved as a set (treeAsk.js). The Summary tab's plain tree only; never view only.
+  // and the answer saved as a set (treeAsk.js). The Summary tab's plain tree only; never view only,
+  // nor with the tree and failure reports alone (explorerTabs.js): the sets are the rest of Maintenance's.
   const posById = useMemo(() => new Map((data?.positions || []).map((p) => [p.id, p])), [data]);
   const posInfo = (id) => {
     const p = posById.get(id);
@@ -32,7 +34,7 @@ export function useTreeAsk(scope) {
       parent: p.parent_id || null } : null;
   };
   const siblingsOf = (row) => (data?.positions || []).filter((p) => p.parent_id === row.parent).map((p) => posInfo(p.id));
-  const askNow = !tableOn && tab === "summary" && !viewOnly && !filter ? treeAsk(fresh, askDismissed, posInfo, siblingsOf) : null;
+  const askNow = explorerCmms() && !tableOn && tab === "summary" && !viewOnly && !filter ? treeAsk(fresh, askDismissed, posInfo, siblingsOf) : null;
   const answerAsk = async (how) => {
     if (!askNow || askBusy) return;
     const ids = [...askNow.others.map((o) => o.id), askNow.key]; // the older first: "Controller / Controller 2"

@@ -55,8 +55,8 @@ rate: a rate on the block only fills in a phase that counts none. With no
 rate, every phase needs its count (type 0 for a phase with no starts), and the
 mission asks for any that's missing. From today, give such a block its
 hours and its starts so far: **As of now** on the Calculator takes one age per
-block, so the starts go in through `analyse rbd_mission` (`current_state`
-`{age, count}`).
+block, and no page asks for the starts. An assistant or a script can give both:
+`current_state` `{age, count}` for that block, in `analyse rbd_mission`.
 
 ## Fly it from today, and what one renewal would do
 

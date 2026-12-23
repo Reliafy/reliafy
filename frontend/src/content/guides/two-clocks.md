@@ -40,9 +40,9 @@ every unit has the same rate, the fit says so and stops.
 ## Fit it
 
 1. Open **Models → Non-repairable** and choose **New model**, then **Fit to data**.
-2. Pick the dataset. In its reading, give the first clock's column the role
-   **x**. Open **More columns** and give the second clock's column the role
-   **second clock**. Its **unit** fills in from the column's name ("Landings"
+2. Pick the dataset. In its reading, pick the first clock's column as **Time to
+   failure (x)**. Open **More columns** and pick the second clock's column as
+   **Second clock**. Its **unit** fills in from the column's name ("Landings"
    gives landings); type your own if it's wrong. To fit on the first clock
    alone without changing the dataset, press **Change**, set the second clock
    to none and press **Use for this fit only**: the dataset keeps both clocks.

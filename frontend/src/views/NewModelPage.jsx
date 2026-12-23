@@ -8,6 +8,7 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import ChoiceTile from "../components/ui/ChoiceTile.jsx";
 import { formatCount } from "../format.js";
 import Loading from "../components/ui/Loading.jsx";
+import { NewCapNotice } from "../components/StorageCap.jsx";
 
 import Card from "../components/ui/Card.jsx";
 // Built-in sample datasets worth putting in front of a first-time visitor,
@@ -23,8 +24,8 @@ const N_SAMPLES = 3;
 // Dedicated page for building a new model. First question: where does the
 // model come from — data (a saved dataset, values pasted in or a file: one
 // choice, the fit flow's source step), known parameters, or one of the
-// built-in sample datasets. Per-demand (Binomial) is reachable from the
-// parameters panel and from the fit-to-data source step.
+// built-in sample datasets, or counts of checks or demands (Per-demand,
+// Binomial; also reached from the parameters panel and the fit flow).
 //
 // ?mode=: saved (the fit flow on the saved-data list), paste, upload (also
 // "data", the older name for it), params, perdemand.
@@ -43,7 +44,7 @@ export default function NewModelPage() {
   ); // null | "saved" | "paste" | "upload" | "data" | "params" | "perdemand"
   // Dataset the fit flow should open on (a sample picked here, or the deep link).
   const [datasetId, setDatasetId] = useState(queryDatasetId);
-  const [samples, setSamples] = useState([]);
+  const [samples, setSamples] = useState(null); // null: not read yet; none in a team's workspace, or hidden
   // A later link to this page with another ?dataset= (a walkthrough's start)
   // doesn't remount it: open the fit flow on that dataset.
   useEffect(() => {
@@ -69,9 +70,21 @@ export default function NewModelPage() {
       .catch(() => setSamples([]));
   }, []);
 
-  const openModel = (model) => navigate(`/models/m/${model.id}`);
+  // ?then=forecast&fleet=<name> (a new forecast's "Enter its parameters"): back to that forecast with the model chosen.
+  // &life=rate (its "a failure rate"): a constant failure rate's box, not a Weibull's two.
+  const forFleet = query.get("then") === "forecast" ? query.get("fleet") || "" : null;
+  const openModel = (model) => navigate(forFleet === null ? `/models/m/${model.id}`
+    : `/forecasts?${new URLSearchParams({ new: "1", model: model.id, ...(forFleet ? { name: forFleet } : {}) })}`);
+
+  // The counts a fit with one failure or none sends to the per-check form (FewFailures.jsx).
+  const [counts, setCounts] = useState(null);
+  const perDemand = (c = null) => {
+    setCounts(c);
+    setMode("perdemand");
+  };
 
   const start = (next, dsId = null) => {
+    setCounts(null);
     setDatasetId(dsId);
     setMode(next);
   };
@@ -79,14 +92,16 @@ export default function NewModelPage() {
   const fitting = !!FIT_SOURCE[mode];
   const heading =
     mode === "params" ? "From parameters"
-    : mode === "perdemand" ? "Per-demand"
+    : mode === "perdemand" ? "Per check or demand"
     : fitting ? "Fit to data"
     : "New model";
   const sub =
     mode === "params" ? "Enter known parameters to build the model."
-    : mode === "perdemand" ? "Reliability per demand, from a demands/failures count."
+    : mode === "perdemand" ? "The chance of a finding at a check, or of failing on demand, from how many there were and how many failed."
     : fitting ? "Pick the data, choose a model and fit, then review and save."
     : "Where does the model come from?";
+
+  const limitNote = <NewCapNotice kind="models" can="make one and see its results here" />;
 
   return (
     <div className="app">
@@ -95,12 +110,13 @@ export default function NewModelPage() {
         title={heading}
         meta={sub}
       />
+      {!fitting && limitNote}
 
       {/* First question: choose how to build the model. Three equal entry
           points — none of them needs a file. */}
       {mode === null && (
         <Card>
-          <ChoiceTile label="How do you want to build the model?" columns={2} moveOnly value={null}
+          <ChoiceTile label="How do you want to build the model?" columns={3} moveOnly value={null}
                       onChange={(v) => start(v)}
                       options={[
                         { value: "saved", title: "Fit to data",
@@ -109,15 +125,18 @@ export default function NewModelPage() {
                         { value: "params", title: "Enter parameters",
                           body: "Already know the shape and scale — a handbook or report value, or a fit done elsewhere? "
                             + "Enter them for the reliability functions and life metrics." },
+                        { value: "perdemand", title: "Count checks or demands",
+                          body: "Each check finds something or doesn't; each demand works or fails. From how many, and how "
+                            + "many failed, the chance per check with exact bounds." },
                       ]} />
-          <div className="new-model-sample">
+          {samples?.length !== 0 && <div className="new-model-sample">
             <h3 className="new-model-sample-h">Try a sample dataset</h3>
             <p className="new-model-sample-b text-muted sm">
               Just looking? Fit one of the built-in datasets to see what a
               finished model looks like.
             </p>
             <div className="sample-picks">
-              {samples.length === 0 ? (
+              {samples === null ? (
                 <Loading inline label="Loading samples…" />
               ) : (
                 samples.map((d) => (
@@ -141,7 +160,7 @@ export default function NewModelPage() {
                 ))
               )}
             </div>
-          </div>
+          </div>}
         </Card>
       )}
 
@@ -150,23 +169,26 @@ export default function NewModelPage() {
           key={`${mode}-${datasetId || ""}`}
           onSaved={openModel}
           onCancel={() => start(null)}
-          onPerDemand={() => start("perdemand")}
+          onPerDemand={perDemand}
           initialDatasetId={datasetId}
           autoFit={autoFit}
           initialSource={FIT_SOURCE[mode]}
+          limitNote={limitNote}
         />
       )}
 
       {mode === "params" && (
         <ParamsPanel
+          initialName={forFleet ? `${forFleet}: life` : query.get("name") || ""}
+          asRate={query.get("life") === "rate"}
           onCreated={openModel}
           onCancel={() => start(null)}
-          onPerDemand={() => start("perdemand")}
+          onPerDemand={perDemand}
         />
       )}
 
       {mode === "perdemand" && (
-        <PerDemandPanel onCreated={openModel} onBack={() => start(null)} />
+        <PerDemandPanel initial={counts} onCreated={openModel} onBack={() => start(null)} />
       )}
     </div>
   );

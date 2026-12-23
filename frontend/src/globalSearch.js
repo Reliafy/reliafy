@@ -13,7 +13,7 @@
 // Pure functions (no React), tested in globalSearch.test.js.
 import { filterGuideGroups } from "./guideFilter.js";
 import { flatEntries } from "./navigation.js";
-import { OFFERED_TABS } from "./explorerTabs.js";
+import { OFFERED_TABS, TREE_ONLY_TABS } from "./explorerTabs.js";
 import { explorerPath } from "./assetTree.js";
 import { TEST_PLAN_TABS, TEST_PLANNING_PATH } from "./testPlanning.js";
 import { formatDate } from "./dates.js";
@@ -78,35 +78,62 @@ const byTier = (a, b) => a.tier - b.tier;
 // tab), beyond its own name.
 export const SYNONYMS = {
   "/home": ["dashboard", "start"],
-  "/products": ["designs", "bom", "bom import", "import a bom", "bill of materials", "parts list", "parts"],
+  "/products": ["designs", "bom", "bom import", "import a bom", "bill of materials", "parts list", "parts",
+    "parts and stock", "part number", "serial numbers", "build items", "revision"],
   "/asset-register": ["asset register", "sites", "equipment", "hierarchy", "register", "explorer"],
   "/maintenance/work-orders": ["work orders", "jobs", "due work", "overdue"],
   "/maintenance/packages": ["work packages", "maintenance plan", "planned maintenance", "pm"],
   "/maintenance/plans": ["maintenance plan", "plan versions", "plan drafts", "plan review"],
   "/maintenance/rcm": ["rcm", "reliability centred maintenance", "reliability centered maintenance", "maintenance strategy"],
-  "/data": ["datasets", "upload", "csv", "excel", "import data", "life data"],
+  "/data": ["datasets", "upload", "csv", "excel", "import data", "life data", "import readings", "warranty table", "nevada chart",
+    "censored data", "suspensions"],
   "/models": ["all models", "fit"],
-  "/models/life": ["non-repairable models", "life models", "weibull", "fit a distribution", "b10", "b-life"],
-  "/models/recurrent": ["repairable models", "recurrent", "crow-amsaa", "reliability growth", "mcf", "repeat failures"],
+  "/models/life": ["non-repairable models", "life models", "weibull", "fit a distribution", "b10", "b-life",
+    "lognormal", "exponential", "best fit", "kaplan-meier", "survival curve", "regression", "covariates", "cox", "proportional hazards",
+    "proof test results", "failure rate from proof tests",
+    "chance per check", "check findings", "probability of failure per demand", "per demand", "one-shot",
+    "competing risks", "stress-strength", "adjust for conditions", "acceleration factor", "shelf life", "accelerated ageing", "accelerated aging", "q10", "time to failure", "warranty",
+    "prior", "bayesian", "few failures", "no failures"],
+  "/models/recurrent": ["repairable models", "recurrent", "crow-amsaa", "reliability growth", "mcf", "repeat failures",
+    "success/fail trials", "go/no-go trials", "trials", "lloyd-lipow", "growth plan", "duane",
+    "mtbf", "mean time between failures", "failure rate", "keeps failing", "failure log", "breakdowns",
+    "removal rate", "removals", "unscheduled removals", "unscheduled removal rate", "mtbur", "mean time between unscheduled removals",
+    "mtbr", "mean time between removals", "alert level", "alert limit", "removal alert", "expected removals",
+    "software reliability", "software defects", "bugs", "defects left", "faults left", "release time", "when to release", "goel-okumoto"],
   "/models/alt": ["accelerated life testing", "alt", "stress", "arrhenius"],
   "/models/degradation": ["degradation", "wear", "p-f"],
   "/models/joint": ["condition and life", "joint model", "condition monitoring", "readings and failures"],
   "/predictions": ["parts count", "handbook", "217f", "failure rate prediction", "mtbf"],
   "/maintainability": ["mttr", "repair time", "availability"],
-  "/systems/rbds": ["rbd", "reliability block diagram", "availability", "system reliability", "redundancy", "missions", "phases"],
+  "/systems/rbds": ["rbd", "reliability block diagram", "availability", "system reliability", "redundancy", "missions", "phases",
+    "standby", "k of n", "k-out-of-n", "2oo3", "common cause", "beta factor", "safety function", "sil", "pfd", "pfdavg", "pfdavg formula",
+    "probability of failure on demand", "sif", "sis", "hipps", "iec 61508", "iec 61511", "risk reduction factor", "rrf", "block diagram",
+    "production availability", "energy availability", "availability guarantee", "energy guarantee", "guaranteed energy",
+    "guaranteed output", "output guarantee", "output", "capacity", "derated",
+    "requirement", "target", "allocation", "apportionment", "design to a target", "design review"],
   "/systems/fault-trees": ["fault tree", "fta", "top event", "cut sets"],
   "/systems/runs": ["simulation", "monte carlo", "simulation runs"],
   "/libraries": ["library", "handbooks", "generic failure rates", "published rates"],
   "/strategy": ["saved analyses", "decisions"],
-  "/strategy/replacement": ["preventive replacement", "replacement interval", "age replacement", "pm interval"],
-  "/strategy/compare": ["compare models"],
+  "/strategy/replacement": ["preventive replacement", "replacement interval", "age replacement", "block replacement", "pm interval",
+    "when to replace", "cost of failure", "soft life", "soft time", "opportunity", "opportunistic replacement",
+    "opportunistic maintenance", "shop visit", "shutdown", "turnaround"],
+  "/strategy/compare": ["compare models", "a or b"],
+  "/data?compare=1": ["compare suppliers", "which supplier", "compare sites", "compare designs", "before and after", "log-rank",
+    "supplier comparison", "difference between groups"],
   "/strategy/failure-finding": ["hidden failures", "proof test", "test interval"],
   "/strategy/overhaul-replace": ["overhaul"],
   [TEST_PLANNING_PATH]: ["test planning", "test plan", "demonstration test", "zero-failure test", "success run",
-    "sample size", "reliability test"],
-  "/forecasts": ["fleet forecast", "forecast", "spares", "spare parts", "demand", "how many failures"],
+    "sample size", "reliability test", "test result", "finished test", "test failed", "units failed", "demonstrated reliability",
+    "demonstrated mtbf"],
+  "/forecasts": ["fleet forecast", "forecast", "spares", "spare parts", "demand", "how many failures", "warranty returns", "financial year", "budget",
+    "provisioning", "initial provisioning list", "initial spares", "recommended spares", "stock level",
+    "rotable pool", "repair pool", "depot", "deliveries", "fleet entering service"],
+  "/forecasts/spares": ["critical spares", "spares to hold", "how many to hold", "stock to hold", "stock on hand", "lead time",
+    "repair turnaround", "spares availability", "minimum stock"],
   "/risk": ["condition monitoring", "remaining life", "rul", "alarms", "tracked items"],
-  "/reports": ["report", "share", "export"],
+  "/reports": ["report", "share", "export", "evidence", "evidence pack", "design review", "gate review", "sign off", "approve", "approval",
+    "customer", "print"],
   "/agent": ["ai", "assistant", "chat"],
   "/settings?tab=api": ["api keys", "api key", "tokens", "access token"],
   "/settings?tab=apps": ["oauth", "claude", "mcp connection"],
@@ -114,9 +141,11 @@ export const SYNONYMS = {
   "/api-docs/cli": ["cli", "command line"],
   "/api-docs/mcp": ["mcp", "claude", "agent tools"],
   "/changes": ["history", "activity", "audit"],
+  "/billing": ["upgrade", "price", "pricing", "plan", "pro", "invoice", "subscription", "cancel", "downgrade", "free plan"],
   "tab:rcm": ["rcm", "failure modes", "functions", "decisions"],
   "tab:fmea": ["fmea", "fmeca", "criticality", "rpn", "failure modes"],
-  "tab:maintenance": ["maintenance tasks", "tasks", "pm", "work packages", "packages", "lsa", "logistic support analysis", "consumables", "spares for the year", "maintenance forecast"],
+  "tab:maintenance": ["maintenance tasks", "tasks", "pm", "work packages", "packages", "lsa", "logistic support analysis", "consumables", "spares for the year", "maintenance forecast",
+    "support equipment", "tools", "task analysis", "lsa record", "trade rates", "labour hours", "what it needs"],
   "tab:reports": ["failures", "defects", "failure reports"],
   "tab:models": ["life models", "modelling"],
   "tab:missions": ["missions", "mission", "phases", "sortie", "what if"],
@@ -131,6 +160,7 @@ export const SYNONYMS = {
 
 // The account and help pages the router has beyond the menu, with the condition each needs.
 const OTHER_PAGES = [
+  { label: "Compare groups", path: "/data?compare=1", context: "Data" },
   { label: "Settings", path: "/settings" },
   { label: "API access", path: "/settings?tab=api", context: "Settings" },
   { label: "Connected apps", path: "/settings?tab=apps", context: "Settings" },
@@ -178,11 +208,14 @@ export function featureList({ live = [], has = {}, billing = false, team = false
       add({ label: t.label, path: t.path, context: "Strategy › Test planning", words: ["test planning", "test plan"] });
     }
   }
+  // Home's "Critical spares short" card is there with Maintenance alone.
+  if (has.maintenance) seen.get("/home")?.words.push("critical spares short", "spares short", "short spares", "spares below minimum");
   const ok = { billing, team, dataModel: !!(has.graph && has.preview) };
   for (const p of OTHER_PAGES) if (!p.needs || ok[p.needs]) add({ ...p, context: p.context ? `Page in ${p.context}` : "Page" });
-  if (has.maintenance) {
+  // With the asset tree alone: its own tabs (explorerTabs.js TREE_ONLY_TABS).
+  if (has.maintenance || has.tree) {
     for (const t of OFFERED_TABS) {
-      if (t.id === "summary") continue;
+      if (t.id === "summary" || (!has.maintenance && !TREE_ONLY_TABS.has(t.id))) continue;
       const arrange = t.kinds.includes("pos") ? "positions" : "classes";
       out.push({
         kind: "feature", id: `tab:${t.id}`, label: t.label, tab: t.id, path: explorerPath(arrange, { tab: t.id }),
@@ -222,7 +255,8 @@ export function featureHref(feature, pathname = "", search = "") {
 // ---- the guides -----------------------------------------------------------------------------
 
 // The how-to guides matching `q` (guideFilter.js's match: every word in the title, task or
-// text), plus near spellings of a title's words; those named in their title first.
+// text), plus near spellings of a title's words; those named in their title first, then those that say
+// most about it.
 export function searchGuides(guides, q, limit = 4) {
   const matched = filterGuideGroups([{ category: "", items: guides }], q)[0]?.items || [];
   const inFilter = new Set(matched.map((g) => g.slug));
@@ -231,11 +265,18 @@ export function searchGuides(guides, q, limit = 4) {
     let tier = matchTier(q, [g.title], [g.task]);
     if (tier == null && inFilter.has(g.slug)) tier = 3;
     if (tier != null) {
-      hits.push({ kind: "guide", id: g.slug, slug: g.slug, name: g.title, context: g.task || "Guide", tier, i,
+      // Among guides that only mention it, the one that says most about it.
+      const said = queryWords(q).length ? Math.min(...queryWords(q).map((w) => norm(g.body).split(w).length - 1)) : 0;
+      const words = norm([g.title, g.task, g.body].join(" ")).split(/[^\p{L}\p{N}-]+/u);
+      const whole = queryWords(q).length ? Math.min(...queryWords(q).map((w) => words.filter((t) => t === w).length)) : 0;
+      hits.push({ said, whole, kind: "guide", id: g.slug, slug: g.slug, name: g.title, context: g.task || "Guide", tier, i,
         body: !inFilter.has(g.slug) || matchTier(q, [g.title], [g.task]) == null });
     }
   });
-  hits.sort((a, b) => a.tier - b.tier || Number(a.body) - Number(b.body) || a.i - b.i);
+  // A guide with the word itself comes before one whose title or task only has a longer word that starts with it
+  // ("prior" isn't "priority"). With no guide saying the word, it's one still being typed.
+  if (hits.some((h) => h.whole)) hits.filter((h) => !h.whole && h.tier === 2).forEach((h) => Object.assign(h, { tier: 3, body: true }));
+  hits.sort((a, b) => a.tier - b.tier || Number(a.body) - Number(b.body) || (a.body ? b.whole - a.whole || b.said - a.said : 0) || a.i - b.i);
   return { kind: "guide", label: "Guides", total: hits.length, results: hits.slice(0, limit) };
 }
 
@@ -257,6 +298,22 @@ export function mergeGroups(server = [], features = null, guides = null) {
     .map((g, i) => ({ g, i, best: Math.min(...g.results.map((r) => r.tier ?? 9)) }))
     .sort((a, b) => a.best - b.best || a.i - b.i)
     .map(({ g }) => ({ ...g, results: [...g.results].sort(byTier) }));
+}
+
+// Before anything is typed: the records opened lately (recentOpened.js pagesOpened), newest first,
+// without the one on screen. ``place(path)``: where a record sits ("RBDs"), its second line.
+export function recentGroup(opened = [], pathname = "", place = () => "", limit = 6) {
+  const results = opened.filter((r) => r.path !== pathname).slice(0, limit)
+    .map((r) => ({ kind: "recent", id: r.path, name: r.name, path: r.path, context: place(r.path) }));
+  return results.length ? [{ kind: "recent", label: "Opened lately", results, total: results.length }] : [];
+}
+
+// Said over pages and guides when none of the workspace's own records match: without it, a search for
+// another client's name shows guides and never says that nothing saved here has it. "" when some do,
+// or when nothing at all matches (that has its own line).
+export function noRecordsLine(server = [], groups = [], q = "", workspace = "") {
+  if (!q || !groups.length || server.some((g) => g.results?.length)) return "";
+  return `Nothing saved in ${workspace || "this workspace"} matches “${q}”.`;
 }
 
 // Every result in panel order, each with its group's index ({group, result, index}).
@@ -288,7 +345,9 @@ export function moveActive(groups, active, key, shift = false) {
 // `text` cut where the words typed are, for highlighting: [{text, hit}].
 export function highlight(text, q) {
   const s = String(text ?? "");
-  const words = queryWords(q).sort((a, b) => b.length - a.length);
+  const typed = queryWords(q).sort((a, b) => b.length - a.length);
+  // "Client A": the "a" of every word would be marked, so a single letter is only when it's all there is.
+  const words = typed.some((w) => w.length > 1) ? typed.filter((w) => w.length > 1) : typed;
   if (!words.length || !s) return [{ text: s, hit: false }];
   const low = s.toLowerCase();
   const marks = new Array(s.length).fill(false);

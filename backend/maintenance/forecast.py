@@ -395,9 +395,7 @@ def _no_class_model(m: Maintenance, name: str) -> str:
     class, the one fitted to its pooled history; a saved model typed in (a data sheet's) and attached
     position by position isn't the class's (SPC-J01), so the message names the routes that take it."""
     label = m._class_label(name)
-    text = (f"{label} has no fitted life model yet, so there's nothing to forecast from. "
-            "Fit one from the class's pooled history: on any of its positions, open the Models tab "
-            "and choose Fit a life model.")
+    fit = "on any of its positions, open the Models tab and choose Fit a life model."
     positions = _class_positions(m, name)
     typed = 0
     for p in positions:
@@ -405,14 +403,15 @@ def _no_class_model(m: Maintenance, name: str) -> str:
         if link and link.get("model_type") == "model" and link.get("role") != "class":
             typed += 1
     if typed:
-        text += (f" {typed} of its {len(positions)} positions {'carries' if typed == 1 else 'carry'} a saved model of their own, which the class "
-                 "forecast doesn't use. With no history to fit, forecast from that model instead: Fleet forecasts "
-                 "(each item's age, with a lead time for the spares), or Spares forecast with a different age for "
-                 "each unit under More options.")
-    else:
-        text += (" With no history to fit, a data-sheet model works in Fleet forecasts or the Spares forecast, "
-                 "with each unit's age.")
-    return text
+        # They are forecast, position by position, from the asset: said first.
+        whose = "carries a saved model of its own: its" if typed == 1 else "carry a saved model of their own: their"
+        return (f"{label} has no fitted life model yet, so there's no forecast for the class. "
+                f"{typed} of its {len(positions)} positions {whose} failures, and how many spares to hold for them, are "
+                "on the Spares forecast opened from the asset (Forecast: Spares, above its tabs). To forecast the "
+                f"whole class, fit its pooled history: {fit}")
+    return (f"{label} has no fitted life model yet, so there's nothing to forecast from. "
+            f"Fit one from the class's pooled history: {fit} With no history to fit, a data-sheet model works in "
+            "Fleet forecasts or the Spares forecast, with each unit's age.")
 
 
 def _forecast(m: Maintenance, name: str, period: str, periods: int, days: float, opts: dict | None = None) -> dict:

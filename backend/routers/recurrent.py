@@ -25,6 +25,7 @@ from backend.schema import RecurrentModelDoc
 from backend.errors import client_message
 from backend.services.save_requests import creation_denied as _creation_denied
 from backend.services.save_requests import resolve_dataset as _resolve_dataset
+from backend.services.save_requests import status_meanings
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
@@ -32,7 +33,8 @@ router = APIRouter(prefix="/api")
 
 def _spec_from_form(i, x, model, unit, *, c=None, n=None, tl=None, tr=None, t=None, mode=None,
                     z=None, ws=None, we=None, windows=None, baseline=None, m=None, dist=None, record_end=None,
-                    systems=None, downtime=None, cost=None, one_stream=None, panel=None) -> dict:
+                    systems=None, downtime=None, cost=None, one_stream=None, panel=None,
+                    c_map=None, c_invert=None) -> dict:
     mapping = {"i": i or "", "x": x}
     # No item column: every row is one stream of events (one system).
     if not i:
@@ -51,6 +53,8 @@ def _spec_from_form(i, x, model, unit, *, c=None, n=None, tl=None, tr=None, t=No
                      ("downtime", downtime), ("cost", cost)):
         if val:
             mapping[key] = val
+    if c:  # what the status column's values mean, as the dataset's reading keeps them
+        mapping.update(status_meanings(c_map, c_invert))
     cols = [col for item in (z or []) for col in str(item).split(",") if col.strip()]
     if cols:
         mapping["z"] = [col.strip() for col in cols]
@@ -105,6 +109,7 @@ def _model_summary(doc, ctx: AccessCtx) -> dict:
         "updated_by": (doc.updated_by or {}).get("name"),
         "created_at": doc.created_at.isoformat(),
         "updated_at": doc.updated_at.isoformat(),
+        "figures_changed_at": doc.figures_changed_at.isoformat() if doc.figures_changed_at else None,
     }
 
 
@@ -146,6 +151,8 @@ def fit_preview(
     m: str | None = Form(default=None),
     model: str = Form(default="crow_amsaa"),
     unit: str | None = Form(default=None),
+    c_map: str | None = Form(default=None),
+    c_invert: str | None = Form(default=None),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
@@ -157,7 +164,7 @@ def fit_preview(
         spec = _spec_from_form(i, x, model, unit, c=c, n=n, tl=tl, tr=tr, t=t, mode=mode, z=z, ws=ws, we=we,
                                windows=windows, baseline=baseline, m=m, dist=dist, record_end=record_end,
                                systems=systems, downtime=downtime, cost=cost, one_stream=one_stream,
-                               panel=panel)
+                               panel=panel, c_map=c_map, c_invert=c_invert)
         spec = with_dataset_end(session, ctx, dataset_id, spec)
         payload, _ = recurrent_fit.fit_spec(df, spec)
     except FitError as exc:
@@ -198,6 +205,8 @@ def save_model(
     m: str | None = Form(default=None),
     model: str = Form(default="crow_amsaa"),
     unit: str | None = Form(default=None),
+    c_map: str | None = Form(default=None),
+    c_invert: str | None = Form(default=None),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
@@ -213,7 +222,7 @@ def save_model(
         spec = _spec_from_form(i, x, model, unit, c=c, n=n, tl=tl, tr=tr, t=t, mode=mode, z=z, ws=ws, we=we,
                                windows=windows, baseline=baseline, m=m, dist=dist, record_end=record_end,
                                systems=systems, downtime=downtime, cost=cost, one_stream=one_stream,
-                               panel=panel)
+                               panel=panel, c_map=c_map, c_invert=c_invert)
         spec = with_dataset_end(session, ctx, dataset.id, spec)
         doc = recurrent_service.save_model(session, name, dataset, spec, ctx.write_owner)
         access_service.stamp_editor(session, "recurrent_models", doc.id, ctx)
@@ -425,7 +434,7 @@ def release_time(
 ) -> JSONResponse:
     """The best time to stop testing and release (Okumoto and Goel) from a
     saved software growth model. JSON ``{test_cost, fix_cost, field_cost,
-    life?, reliability?, mission?}``. Read-only, like the overhaul interval."""
+    life?, reliability?, mission?, per_week?}``. Read-only, like the overhaul interval."""
     from backend import recurrent_software as software
 
     doc, _ = access_service.fetch_readable(session, "recurrent_models", RecurrentModelDoc, model_id, ctx)
@@ -436,7 +445,8 @@ def release_time(
         return JSONResponse(content=software.release_plan(
             live, body.get("test_cost"), body.get("fix_cost"), body.get("field_cost"), life=body.get("life"),
             reliability=body.get("reliability"), mission=body.get("mission"),
-            data_end=(doc.results or {}).get("end_of_observation")))
+            data_end=(doc.results or {}).get("end_of_observation"), per_week=body.get("per_week"),
+            others=((doc.results or {}).get("faults") or {}).get("others")))
     except recurrent_service.ModelNotFound:
         return JSONResponse(status_code=404, content={"detail": "Model not found."})
     except (FitError, ValueError, TypeError) as exc:
@@ -538,7 +548,7 @@ def from_now(
         return JSONResponse(status_code=404, content={"detail": "Model not found."})
     try:
         live = recurrent_service.get_live_model(session, model_id, [*ctx.read_owners, doc.owner_id])
-        return JSONResponse(content=recurrent_forecast.from_now(live, horizon, service_level))
+        return JSONResponse(content=recurrent_forecast.from_now(live, horizon, service_level, doc.results or {}))
     except recurrent_service.ModelNotFound:
         return JSONResponse(status_code=404, content={"detail": "Model not found."})
     except (FitError, ValueError, TypeError) as exc:
