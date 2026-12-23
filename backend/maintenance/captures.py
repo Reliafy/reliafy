@@ -877,17 +877,20 @@ class Captures:
 
 def retention_run(store, files, photos, db) -> dict:
     """The daily run's step: in every workspace with field reports, delete the
-    content of those past their keep-until day."""
+    content of those past their keep-until day. One whose plan ended is passed over
+    (access.active): nobody there could choose to keep a report."""
     import logging
 
+    from backend.maintenance.access import active
     from backend.maintenance.service import Maintenance
     from backend.services import time_zones
 
     result = {"orgs": 0, "expired": 0}
     for org in store.orgs_with("Capture"):
         try:
-            zone = None if org.startswith("team:") else time_zones.of_owner(db, org)
-            m = Maintenance(store, org, None, limited=False, time_zone=zone)
+            if not active(db, org):
+                continue
+            m = Maintenance(store, org, None, limited=False, time_zone=time_zones.of_owner(db, org))
             result["expired"] += Captures(m, files, photos, db).expire_due()
             result["orgs"] += 1
         except Exception:  # noqa: BLE001 - one workspace's trouble mustn't stop the others
