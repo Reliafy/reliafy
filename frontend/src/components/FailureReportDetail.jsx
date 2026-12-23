@@ -17,6 +17,7 @@ import MaintenancePhotos from "./MaintenancePhotos.jsx";
 import { explorerCmms } from "../explorerTabs.js";
 import { Field, fmtDate } from "./MaintenanceParts.jsx";
 import NewFailureReportModal from "./NewFailureReportModal.jsx";
+import ReportPlanChanges from "./ReportPlanChanges.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Radio, Select, TextArea, TextInput } from "./ui/Controls.jsx";
@@ -542,6 +543,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
                  onUpdate={(aid, body, text) => run(() => updateCorrectiveAction(report.id, aid, body), text)}
                  onRaise={(aid) => run(() => raiseActionWorkOrder(report.id, aid),
                    (view) => `Raised work order #${view.actions.find((x) => x.id === aid)?.work_order?.number ?? ""}, linked to this action.`)} />
+        <ReportPlanChanges report={report} editable={editable} busy={busy} onSaved={(view, text) => run(async () => view, text)} />
       </Fold>
       <Fold id="verification" title="Verification" summary={verSummary} open={!isFolded("verification")} onToggle={toggle}>
         <Verification report={report} editable={editable} today={today} busy={busy}

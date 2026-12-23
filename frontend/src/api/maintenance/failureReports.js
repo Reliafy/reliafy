@@ -60,3 +60,15 @@ export function updateCorrectiveAction(id, aid, body) {
 export function verifyFailureReport(id, body) {
   return jsonMethod("PUT", `/api/maintenance/failure-reports/${id}/verification`, body);
 }
+
+// A change to the plan proposed as a corrective action: {change, action_id?, what?, owner?, due?} (change as
+// planImpact takes one). Made, the action says what came of it; taken back, the action stays. Each answers the report.
+export function proposeReportPlanChange(id, body) {
+  return postJson(`/api/maintenance/failure-reports/${id}/plan-changes`, body);
+}
+export function makeReportPlanChange(id, aid) {
+  return postJson(`/api/maintenance/failure-reports/${id}/plan-changes/${aid}/make`, {});
+}
+export function withdrawReportPlanChange(id, aid) {
+  return jsonMethod("DELETE", `/api/maintenance/failure-reports/${id}/plan-changes/${aid}`);
+}

@@ -110,6 +110,18 @@ under the facts, and the card for the current stage is open.
 A closed, rejected or no-fault-found report can be reopened at any stage; its sign-off stays in
 the history.
 
+## Change the maintenance plan from a report
+
+The fix is often not a job but a change to the plan. Under **Corrective
+actions**, **Propose a change…** offers three: how often a task is done, a new
+task, or a new decision for the failure mode (the last two need the report's
+failure mode). The proposal is a corrective action like any other, with an
+owner and a date, and nothing in the plan changes yet.
+
+**Make the change…** does it. If it touches a work package or an open work
+order, Reliafy says how first. The report then says who made the change and
+when, how often the task is done now, and whether it's been done since.
+
 ## Rank what fails most
 
 On a position's **History** tab, switch **Reports · Ranking** to **Ranking**. It
