@@ -127,7 +127,8 @@ export function StartHere({ info, sampleModelId = null }) {
         <Link to="/models/joint/new">Condition and life</Link>
       </p>
       <p className="first-run-more text-muted sm">Sizing spares? <Link to="/forecasts">Forecasts</Link> gives the failures of a fleet from a life or a supplier's rate, and how many to hold.</p>
-      <p className="first-run-more text-muted sm">Planning a test? <Link to="/strategy/test-planning">Test planning</Link> works out how many units to test, and for how long.</p>
+      <p className="first-run-more text-muted sm">Planning a test? <Link to="/strategy/test-planning">Test planning</Link> works out how many units to test, and for how long.
+        A design tried version by version? <Link to="/models/recurrent/new?start=trials">Success or failure trials</Link> give its reliability as it grows.</p>
       {first && (
         <p className="first-run-more text-muted sm">
           Take a tour, on a sample:{" "}
