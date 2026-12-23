@@ -1161,13 +1161,14 @@ button.rw-cklink {
 .tp-row.tt.tt-cause .tp-nm { font-weight: 400; }
 .tt-cause .tp-ic { color: var(--accent-text); }
 .tp-on {
-  flex: 0 1 auto;
+  flex: 0 1000 auto; /* gives way before the name it follows is cut at all; a tag does not */
   min-width: 0;
   margin-left: var(--space-1-5);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.tp-tag { flex-shrink: 1; }
 .tp-mini.up { background: transparent; color: var(--text-secondary); border-color: var(--border); font-weight: 500; }
 .tp-mini.up.go { cursor: pointer; }
 .tp-mini.up.go:hover { color: var(--accent-text); border-color: var(--accent-border); }
