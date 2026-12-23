@@ -64,11 +64,15 @@ test("no reminder, no second group", () => {
 });
 
 test("a made-up change says what a real one would", () => {
-  const form = { ...blankTry(["defer_visit"]), place: { id: "n", name: "North", kind: "location" }, byLaw: true, deferred: "21", pastLimit: true, cost: "9" };
+  const form = { ...blankTry({ ...blankRule(), what: ["defer_visit"] }), place: { id: "n", name: "North", kind: "location" }, byLaw: true, deferred: "21", pastLimit: true, cost: "9" };
   assert.deepEqual(trySent(form, KINDS), { kind: "defer_visit", author: undefined,
     context: { location_ids: ["n"], sources: ["statutory"], deferred_days: 21, past_limit: true } });
   assert.deepEqual(trySent({ ...blankTry(), safety: true, cost: "50", author: "sam", pastLimit: true }, KINDS), { kind: "plan_change",
     author: "sam", context: { consequences: ["safety"], cost: 50 } });
+  // Beside a rule being written, it starts as a change that rule covers.
+  const rule = { ...blankRule(), what: ["close_job"], places: [{ id: "k", name: "Pump skid", kind: "position" }], cost: "5000", jobTypes: ["corrective"], byLaw: true };
+  assert.deepEqual(trySent(blankTry(rule), KINDS), { kind: "close_job", author: undefined,
+    context: { position_ids: ["k"], sources: ["statutory"], cost: 5000, job_type: "corrective" } });
 });
 
 test("places and assets are found by name, with the way down to each", () => {
@@ -85,6 +89,7 @@ test("places and assets are found by name, with the way down to each", () => {
 test("a request in one line: waiting, answered, and approved but not made", () => {
   const r = { status: "waiting", waiting_for: "Operations supervisors", on: "2027-01-03", asked_by: { name: "Alex" }, status_label: "Waiting" };
   assert.equal(requestLine(r), "Waiting for Operations supervisors, sent 3 Jan 2027 by Alex");
+  assert.equal(requestLine(r, { sent: false }), "Waiting for Operations supervisors");
   assert.equal(requestLine({ ...r, after: true }), "Done already, waiting for Operations supervisors, sent 3 Jan 2027 by Alex");
   const done = { ...r, status: "approved", status_label: "Approved", decided: { by: { name: "Eli" }, on: "2027-01-05" } };
   assert.equal(requestLine(done), "Approved by Eli, 5 Jan 2027");

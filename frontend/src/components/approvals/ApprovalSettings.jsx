@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { approvalsApi } from "../../api.js";
 import { groupLabel, placeOptions, standInText } from "../../approvals.js";
+import { sentence } from "../../plotTheme.js";
 import { useRoles } from "../../RolesProvider.jsx";
 import usePhone from "../../usePhone.js";
 import { useConfirm } from "../ConfirmProvider.jsx";
@@ -119,55 +120,57 @@ function Approvals({ workspace = null }) {
         </>
       )} />
       {error && <Callout tone="danger">{error}</Callout>}
-      {data.rules.length === 0 ? (
-        <EmptyState card={false} title="No rules yet, so nothing waits"
-                    body={can ? "A rule says which changes wait, and who has to say yes. Make a group first if a team approves together."
-                      : "The team's owner or an administrator can add one."} />
-      ) : (
-        <ul className="appr-rules">
-          {data.rules.map((r) => (
-            <li key={r.id} className="appr-rule">
-              <div className="appr-rule-text">
-                {can ? <Button variant="link" className="quiet lib-name" onClick={() => open({ kind: "rule", rule: r })}>{r.title}</Button>
-                  : <span className="lib-name">{r.title}</span>}
-                {r.covers && <span className="text-muted sm">{r.covers}</span>}
-                <span className="appr-who">{r.who.join("  →  ")}</span>
-                <span className="text-muted sm">{r.options.join(" · ")}</span>
-                {r.problems.map((p) => <InlineError key={p}>{p}</InlineError>)}
-              </div>
-              {can && <RowMore name={r.title} actions={[{ id: "edit", label: "Edit…", onSelect: () => open({ kind: "rule", rule: r }) }]}
-                               onDelete={() => removeRule(r)} deleteLabel="Remove…" />}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <Section title="Groups" className="ruled" action={can ? { label: "Add a group", plus: true, onClick: () => setModal({ kind: "group" }) } : null}>
-        {data.groups.length === 0 ? <EmptyState inline>No groups yet. A rule can also ask people by name.</EmptyState> : (
-          <div className="cluster gap-2">
-            {data.groups.map((g) => (
-              <Chip key={g.id} tone={g.empty ? "warning" : "neutral"} onClick={() => setModal({ kind: "group", group: g })}>
-                {groupLabel(g)}{g.empty ? ", nobody can answer" : ""}</Chip>
-            ))}
-          </div>
-        )}
-      </Section>
-
-      <Section title="While someone is away" className="ruled"
-               action={{ label: "Name a stand-in", plus: true, onClick: () => setModal({ kind: "standin" }) }}>
-        {data.stand_ins.length === 0 ? <EmptyState inline>Nobody has a stand-in. Someone can answer for you between two dates.</EmptyState> : (
+      <div className="stack gap-4">
+        {data.rules.length === 0 ? (
+          <EmptyState card={false} title="No rules yet, so nothing waits"
+                      body={can ? "A rule says which changes wait, and who has to say yes. Make a group first if a team approves together."
+                        : "The team's owner or an administrator can add one."} />
+        ) : (
           <ul className="appr-rules">
-            {data.stand_ins.map((x) => (
-              <li key={x.id} className="appr-rule">
-                <div className="appr-rule-text"><span>{standInText(x)}{x.now && <> <Chip tone="accent">Now</Chip></>}</span></div>
-                {x.mine && <RowMore name={standInText(x)} deleteLabel="Remove…" onDelete={() => removeStandIn(x)} />}
+            {data.rules.map((r) => (
+              <li key={r.id} className="appr-rule">
+                <div className="appr-rule-text">
+                  {can ? <Button variant="link" className="quiet lib-name" onClick={() => open({ kind: "rule", rule: r })}>{r.title}</Button>
+                    : <span className="lib-name">{r.title}</span>}
+                  {r.covers && <span className="text-muted sm">{r.covers}</span>}
+                  <span className="appr-who">{r.who.join("  →  ")}</span>
+                  <span className="text-muted sm">{sentence(r.options.join(" · "))}</span>
+                  {r.problems.map((p) => <InlineError key={p}>{p}</InlineError>)}
+                </div>
+                {can && <RowMore name={r.title} actions={[{ id: "edit", label: "Edit…", onSelect: () => open({ kind: "rule", rule: r }) }]}
+                                 onDelete={() => removeRule(r)} deleteLabel="Remove…" />}
               </li>
             ))}
           </ul>
         )}
-      </Section>
 
-      <Fold title="Who changed the rules"><ApprovalHistory api={api} at={data} /></Fold>
+        <Section title="Groups" className="ruled" action={can ? { label: "Add a group", plus: true, onClick: () => setModal({ kind: "group" }) } : null}>
+          {data.groups.length === 0 ? <EmptyState inline>No groups yet. A rule can also ask people by name.</EmptyState> : (
+            <div className="cluster gap-2">
+              {data.groups.map((g) => (
+                <Chip key={g.id} tone={g.empty ? "warning" : "neutral"} onClick={() => setModal({ kind: "group", group: g })}>
+                  {groupLabel(g)}{g.empty ? ", nobody can answer" : ""}</Chip>
+              ))}
+            </div>
+          )}
+        </Section>
+
+        <Section title="While someone is away" className="ruled"
+                 action={{ label: "Name a stand-in", plus: true, onClick: () => setModal({ kind: "standin" }) }}>
+          {data.stand_ins.length === 0 ? <EmptyState inline>Nobody has a stand-in. Someone can answer for you between two dates.</EmptyState> : (
+            <ul className="appr-rules">
+              {data.stand_ins.map((x) => (
+                <li key={x.id} className="appr-rule">
+                  <div className="appr-rule-text"><span>{standInText(x)}{x.now && <> <Chip tone="accent">Now</Chip></>}</span></div>
+                  {x.mine && <RowMore name={standInText(x)} deleteLabel="Remove…" onDelete={() => removeStandIn(x)} />}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+
+        <Fold title="Who changed the rules"><ApprovalHistory api={api} at={data} /></Fold>
+      </div>
 
       {modal?.kind === "group" && !can && <MembersModal group={modal.group} onClose={() => setModal(null)} />}
       {modal?.kind === "group" && can && <GroupModal api={api} settings={data} group={modal.group} onSaved={saved} onClose={() => setModal(null)}

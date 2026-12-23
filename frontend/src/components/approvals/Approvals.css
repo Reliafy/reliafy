@@ -13,7 +13,10 @@
 
 /* The rule form: sections down the pane, fields side by side where there's room. */
 .appr-form { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4); }
-.appr-pane { background: var(--bg-surface); }
+/* The pane takes the room of the settings card (TablePane.css); on a phone, the screen. */
+.rw-panel.appr-pane { padding: 0; }
+.rw-panel.appr-pane:not(.table-pane-phone) { width: auto; margin: var(--space-4) 0; max-height: none; overflow: visible; }
+.rw-panel.appr-pane.table-pane-phone { width: auto; }
 .appr-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: var(--space-3) var(--space-4); align-items: start; margin-bottom: var(--space-3); }
 .appr-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 0 var(--space-4); }
 .appr-form-steps { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: flex; flex-direction: column; gap: var(--space-3); max-width: 640px; }

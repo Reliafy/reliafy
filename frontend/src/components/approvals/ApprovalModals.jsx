@@ -51,14 +51,16 @@ export function StandInModal({ api, settings, onSaved, onClose }) {
   const [from, setFrom] = useState(settings.today);
   const [to, setTo] = useState("");
   const named = (p) => ({ value: p.uid, label: p.uid === settings.me ? `${p.name} (you)` : p.name });
+  const mine = person === settings.me;
   const missing = !standIn ? "Choose who stands in." : !from || !to ? "Enter the first and last day away." : null;
   return (
     <FormModal title="Name a stand-in" submitLabel="Save" canSubmit={!missing} missing={missing} onClose={onClose}
-               onSubmit={async () => onSaved(await api.setStandIn({ standIn, from, to, person: person === settings.me ? undefined : person }))}>
+               onSubmit={async () => onSaved(await api.setStandIn({ standIn, from, to, person: mine ? undefined : person }))}>
       {settings.can_change && (
         <Field label="Who is away"><Select value={person} options={settings.people.map(named)} onChange={setPerson} /></Field>
       )}
-      <Field label="Who answers for them" help="They approve in the other person's name, and the request shows both.">
+      <Field label={mine ? "Who answers for you" : "Who answers for them"}
+             help={`They answer in ${mine ? "your" : "the other person's"} name, and the request shows both.`}>
         <Select value={standIn} placeholder="Choose someone…" onChange={setStandIn}
                 options={settings.people.filter((p) => p.can_answer && p.uid !== person).map(named)} />
       </Field>

@@ -338,6 +338,7 @@ def test_rejecting_needs_a_reason_and_ends_it(crew, plant, asked, drafts):
         crew.on("eli").answer_approval(asked, "reject")
     r = crew.on("eli").answer_approval(asked, "reject", "The grease line is new.")
     assert r["status"] == "rejected" and r["answers"][0]["text"] == "The grease line is new."
+    assert [x["state"] for x in r["steps"]] == ["rejected", "stopped"]
     with pytest.raises(Changed, match="answered already: rejected by Eli"):
         crew.on("fay").answer_approval(asked, "approve")
     assert drafts.issued == [] and crew.task(plant["grease"])["interval"] == 1

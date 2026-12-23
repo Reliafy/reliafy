@@ -93,15 +93,16 @@ function RequestTable({ rows, asked = false, why = null }) {
   return (
     <div className="lib list-rows maint-scroll">
       <table className="table">
-        <thead><tr><th>Change</th><th className="lib-opt">Sent</th><th>{asked ? "Step" : "Where it stands"}</th></tr></thead>
+        <thead><tr><th>Change</th><th>Sent</th>{!asked && <th>Where it stands</th>}</tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.id}>
-              <td><RowLink to={approvalPath(r.id)}>{r.subject.name}</RowLink><div className="text-muted sm">{r.kind_label}</div></td>
-              <td className="lib-opt text-muted sm">{dayText(r.on)} by {r.asked_by.name}</td>
-              <td>{asked ? <span className="text-muted sm">{stepText(r) || `Sent ${dayText(r.on)} by ${r.asked_by.name}`}</span>
-                : <><Chip tone={STATUS_TONES[r.status] || "neutral"}>{r.status_label}</Chip>
-                  <div className="text-muted sm">{why ? why(r) : requestLine(r)}</div></>}</td>
+              <td><RowLink to={approvalPath(r.id)}>{r.subject.name}</RowLink><div className="text-muted sm">{r.kind_label}{asked && stepText(r) ? ` · ${stepText(r).toLowerCase()}` : ""}</div></td>
+              <td className="text-muted sm" data-label="Sent">{dayText(r.on)} by {r.asked_by.name}</td>
+              {!asked && (
+                <td><Chip tone={STATUS_TONES[r.status] || "neutral"}>{r.status_label}</Chip>
+                  <div className="text-muted sm">{why ? why(r) : requestLine(r, { sent: false })}</div></td>
+              )}
             </tr>
           ))}
         </tbody>

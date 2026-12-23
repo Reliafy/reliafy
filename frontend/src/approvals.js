@@ -119,9 +119,10 @@ export function placeOptions(tree) {
 
 // ---- "Try it" -------------------------------------------------------------------
 
-export function blankTry(what = []) {
-  return { kind: what[0] || "plan_change", place: null, byLaw: false, safety: false, cost: "", deferred: "", pastLimit: false,
-    jobType: "", author: "" };
+// With a rule's form, it starts as one that rule covers.
+export function blankTry(rule = null) {
+  return { kind: rule?.what[0] || "plan_change", place: rule?.places[0] || null, byLaw: !!rule?.byLaw, safety: !!rule?.safety, cost: rule?.cost || "",
+    deferred: rule?.deferred || "", pastLimit: false, jobType: rule?.jobTypes[0] || "", author: "" };
 }
 
 // The made-up change it sends: what a real one would say of itself. `place`: {id, name, kind},
@@ -144,10 +145,12 @@ export function trySent(form, kinds) {
 export const STATUS_TONES = { approved: "success", rejected: "danger", sent_back: "warning" };
 
 // "Waiting for Operations supervisors, sent 3 Jan 2027 by Alex", or how it ended.
-export function requestLine(r) {
+// `sent: false` leaves out who sent it and when, beside something that says so.
+export function requestLine(r, { sent = true } = {}) {
   const by = r.asked_by?.name || "someone";
   if (r.status === "waiting") {
-    return `${r.after ? "Done already, waiting for" : "Waiting for"} ${r.waiting_for}, sent ${dayText(r.on)} by ${by}`;
+    const waiting = `${r.after ? "Done already, waiting for" : "Waiting for"} ${r.waiting_for}`;
+    return sent ? `${waiting}, sent ${dayText(r.on)} by ${by}` : waiting;
   }
   const end = r.decided ? `${r.status_label} by ${r.decided.by.name}, ${dayText(r.decided.on)}` : r.status_label;
   return r.why_not_done ? `${end}, and not done yet: ${r.why_not_done}` : end;

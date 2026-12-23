@@ -139,14 +139,16 @@ class ApprovalOps(ApprovalSetupOps):
                 "done": carried.get("ok"), "why_not_done": carried.get("why") or None}
 
     def _steps_view(self, r: dict, groups: dict, team: Team) -> list[dict]:
-        """Each step of a request: who is asked, how many are needed, and how each person stands."""
+        """Each step of a request: who is asked, how many are needed, and how each person stands. ``state``:
+        "done", "now", "later"; once it ended without a yes, how it ended for the step it was at
+        ("rejected", "sent_back", "withdrawn") and "stopped" for those never asked."""
         out = []
         standing = Standing(r, groups, team, self._stand_ins(), self.today())
         for i, step in enumerate(r["steps"]):
-            now = i == r["step"] and r["status"] == WAITING
+            at = r["status"] if i == r["step"] else None
             given = [a for a in r["answers"] if a["step"] == i and not a.get("late")]
-            out.append({"step": i + 1, "state": "done" if step.get("done") else "now" if now else
-                        "later" if r["status"] == WAITING else "stopped",
+            out.append({"step": i + 1, "state": "done" if step.get("done") else "now" if at == WAITING else at or
+                        ("later" if r["status"] == WAITING else "stopped"),
                         "since": step.get("since"), "done": step.get("done"),
                         "asks": [self._ask_view(a, given, standing, groups, team) for a in step["asks"]]})
         return out

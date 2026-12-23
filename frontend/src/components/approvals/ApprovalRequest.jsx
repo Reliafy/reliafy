@@ -4,6 +4,7 @@ import { approvals } from "../../api.js";
 import { APPROVALS_PATH, STATUS_TONES, answerAs, approvalPath, requestLine, stepText, subjectLink } from "../../approvals.js";
 import { dayText } from "../../dates.js";
 import { APPROVALS_LABEL } from "../../navigation.js";
+import { sentence } from "../../plotTheme.js";
 import { useNavCrumbs } from "../../RolesProvider.jsx";
 import { approvalsChanged } from "../../useApprovalCount.js";
 import { useAskText, useConfirm } from "../ConfirmProvider.jsx";
@@ -42,7 +43,7 @@ export default function ApprovalRequest({ id }) {
       <PageHeader crumbs={[...crumbs, { label: APPROVALS_LABEL, to: APPROVALS_PATH }]} title={r.subject.name}
                   badges={<Chip tone={STATUS_TONES[r.status] || "neutral"}>{r.status_label}</Chip>}
                   meta={`${r.kind_label} · sent ${dayText(r.on)} by ${r.asked_by.name}`} />
-      <p className="maint-answer">{requestLine(r)}</p>
+      <p className="maint-answer">{requestLine(r, { sent: false })}</p>
       {r.why_not_done && <Callout tone="warning" title="Approved, but the change isn't made yet">{r.why_not_done}</Callout>}
       {r.stuck.length > 0 && <Callout tone="warning" title="This waits for someone who can't answer">{r.stuck.join(" ")}</Callout>}
 
@@ -54,7 +55,7 @@ export default function ApprovalRequest({ id }) {
             <dt>To</dt><dd>{to ? <Link className="link quiet" to={to}>{r.subject.name}</Link> : r.subject.name}</dd>
             {r.says.length > 0 && <><dt>What changes</dt><dd>{r.says.map((x, i) => <div key={i} className="appr-said">{x}</div>)}</dd></>}
             {r.reason && <><dt>Reason</dt><dd className="appr-said">{r.reason}</dd></>}
-            {r.facts.length > 0 && <><dt>About it</dt><dd>{r.facts.join(" · ")}</dd></>}
+            {r.facts.length > 0 && <><dt>About it</dt><dd>{sentence(r.facts.join(" · "))}</dd></>}
             <dt>Rules it met</dt><dd>{r.rules.map((x) => x.title).join(" · ")}</dd>
           </dl>
         </Card>

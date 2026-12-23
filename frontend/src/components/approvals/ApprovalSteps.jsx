@@ -2,7 +2,8 @@ import { needText, personText } from "../../approvals.js";
 import { dayText } from "../../dates.js";
 import Chip from "../ui/Chip.jsx";
 
-const STATES = { done: ["Approved", "success"], now: ["Waiting", "neutral"], stopped: ["Not asked", "neutral"] };
+const STATES = { done: ["Approved", "success"], now: ["Waiting", "neutral"], rejected: ["Rejected", "danger"], sent_back: ["Sent back", "warning"],
+  withdrawn: ["Withdrawn", "neutral"], stopped: ["Not asked", "neutral"] };
 
 // The steps of a request (or of a made-up one, "Try it"), in order: who each
 // asks, how many must approve, and how each person stands.
@@ -14,9 +15,13 @@ export default function ApprovalSteps({ steps, preview = false }) {
       {steps.map((s) => {
         const [word, tone] = STATES[s.state] || [];
         return (
-          <li key={s.step} className="appr-step">
-            {!preview && word && <Chip tone={tone} className="appr-step-state">{word}</Chip>}
-            {!preview && s.state === "now" && s.since && <span className="text-muted sm"> since {dayText(s.since)}</span>}
+          <li key={s.step}>
+            {!preview && word && (
+              <span className="cluster gap-2">
+                <Chip tone={tone}>{word}</Chip>
+                {s.state === "now" && s.since && <span className="text-muted sm">since {dayText(s.since)}</span>}
+              </span>
+            )}
             {s.asks.map((a) => (
               <div key={a.name} className="appr-ask">
                 <p className="appr-ask-name"><strong>{a.name}</strong>

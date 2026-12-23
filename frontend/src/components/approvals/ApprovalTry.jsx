@@ -19,23 +19,26 @@ import ApprovalSteps from "./ApprovalSteps.jsx";
 //   missing                what the rule's form still needs ("" when it can be tried)
 export default function ApprovalTry({ api, settings, places, rule = null, ruleId = null, missing = "" }) {
   const currency = useCurrency();
-  const [form, setForm] = useState(() => blankTry(rule?.what));
+  const [edits, setEdits] = useState({});
+  const form = { ...blankTry(rule), ...edits }; // follows the rule being written until it's changed here
   const [out, setOut] = useState(null); // {of, result} of what was last tried
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
-  const set = (fields) => setForm((f) => ({ ...f, ...fields }));
+  const set = (fields) => setEdits((e) => ({ ...e, ...fields }));
   const kinds = settings.kinds.filter((k) => !rule?.what.length || rule.what.includes(k.id));
   const kind = kinds.some((k) => k.id === form.kind) ? form.kind : kinds[0].id;
   const has = conditionsOf([kind], settings.kinds);
+  const at = form.place && (places || []).find((o) => o.value === form.place.id);
+  const place = at ? { id: at.value, name: at.name, kind: at.kind } : null;
   // An answer only stands for what it was asked about.
-  const of = JSON.stringify([form, kind, rule]);
+  const of = JSON.stringify([form, place, kind, rule]);
   const result = out?.of === of ? out.result : null;
 
   const run = async () => {
     setBusy(true);
     setError(null);
     try {
-      const body = { ...trySent({ ...form, kind }, settings.kinds) };
+      const body = { ...trySent({ ...form, kind, place }, settings.kinds) };
       if (rule) Object.assign(body, { rule: ruleSent(rule, settings.kinds), rule_id: ruleId || undefined });
       setOut({ of, result: await api.tryIt(body) });
     } catch (e) {
@@ -52,9 +55,9 @@ export default function ApprovalTry({ api, settings, places, rule = null, ruleId
           <Select value={kind} options={kinds.map((k) => ({ value: k.id, label: k.label }))} onChange={(v) => set({ kind: v })} />
         </Field>
         <Field label="On">
-          <Select value={form.place?.id || ""} searchable placeholder={places == null ? "Loading…" : "Any asset or place"}
+          <Select value={place?.id || ""} searchable placeholder={places == null ? "Loading…" : "Any asset or place"}
                   options={[{ value: "", label: "Any asset or place" }, ...(places || [])]}
-                  onChange={(id) => { const o = (places || []).find((x) => x.value === id); set({ place: o ? { id, name: o.name, kind: o.kind } : null }); }} />
+                  onChange={(id) => set({ place: id ? { id } : null })} />
         </Field>
         <Field label="Made by">
           <Select value={form.author || settings.me} options={settings.people.map((p) => ({ value: p.uid, label: p.uid === settings.me ? `${p.name} (you)` : p.name }))}
@@ -78,7 +81,7 @@ export default function ApprovalTry({ api, settings, places, rule = null, ruleId
           </Field>
         )}
       </div>
-      <div className="cluster gap-4">
+      <div className="appr-checks">
         <Checkbox checked={form.byLaw} label="Its task is required by law" onChange={(e) => set({ byLaw: e.target.checked })} />
         <Checkbox checked={form.safety} label="Safety or environmental consequence" onChange={(e) => set({ safety: e.target.checked })} />
         {["defer_visit", "skip_visit"].includes(kind) && (
