@@ -51,6 +51,16 @@ function TypedLife({ part, units, which = "fitted" }) {
   return <p>From an MTBF or a data-sheet life: <Link to={partForecastLink(part, units)}>Spares forecast for {part}</Link> ({formatNumber(units)} {which})</p>;
 }
 
+// Where the parts' stock is kept, for a class the forecast has no stock figures for: a part's stock, lead time and
+// least to keep are its own, opened from the Parts list of a position that uses it.
+function StockPlace({ positions }) {
+  const at = positions[0];
+  if (!at) return null;
+  return <p>Stock, lead time and how many to keep are set on the part, from a position&apos;s Parts list:{" "}
+    <Link to={`/asset-register/positions/${at.id}#parts`}>Parts of {at.name || "this position"}</Link>
+    {positions.length > 1 && ` (the first of ${formatNumber(positions.length)} positions)`}</p>;
+}
+
 function useGroups(display, row) {
   return useMemo(() => classForecastGroups(display, row), [display, row]);
 }
@@ -161,6 +171,7 @@ export function ClassSparesTab({ row, display, within = null }) {
         <p className="text-muted">None of these positions has a position class, and the forecast here comes from a position class&apos;s life model. Set one
           with a position&apos;s Edit, or in an import&apos;s Position class column.</p>
         <TypedLife part={name} units={none.length} />
+        <StockPlace positions={none} />
       </>
     );
   }
@@ -177,6 +188,7 @@ export function ClassSparesTab({ row, display, within = null }) {
         return (
           <ClassOwnLives key={g.key} cls={cls} label={g.label} spares at={asset}>
             {bare > 0 && <TypedLife part={g.label} units={bare} which="with no life model" />}
+            <StockPlace positions={g.positions} />
           </ClassOwnLives>
         );
       })}
@@ -185,7 +197,7 @@ export function ClassSparesTab({ row, display, within = null }) {
         or a data-sheet life instead, use the <Link to="/forecasts/spares">Spares forecast</Link>: it takes one, with your lead time.</p>}
       <Suspense fallback={loading}>
         {rest.map((g) => (
-          <ForecastCard key={g.key} name={g.key} label={g.label} show="spares" refused={<TypedLife part={g.label} units={g.positions.length} />}
+          <ForecastCard key={g.key} name={g.key} label={g.label} show="spares" refused={<><TypedLife part={g.label} units={g.positions.length} /><StockPlace positions={g.positions} /></>}
                         note={`Stock is shared across the register, so the demand counts every “${g.label}” position, not only the ${formatNumber(g.positions.length)} here.`} />
         ))}
       </Suspense>
