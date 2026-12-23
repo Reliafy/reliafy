@@ -163,7 +163,7 @@ says if anything doesn't line up. A reading taken after its unit's own age stops
 the fit, as one of the two is wrong: put it right in the dataset, or press
 **Leave those readings out** to fit without them (the dataset keeps them). Several
 readings of a unit at one age are averaged, and the check names the unit; where all
-its ages are rounder than the other units' (every one a multiple of 1,000), it says
+its ages are rounder than the other units' (all in whole hundreds, say), it says
 that too. Then press **Fit model**. A small fleet takes
 a few seconds and one with 500 readings can take minutes: the page says how long
 one of your size usually takes, and how long this one has been going.
@@ -237,7 +237,7 @@ survival with typical covariates.
 A unit entered at an age before the last one in the data says **Fitted to data
 up to** that last age. For a younger unit that is what you want: the model has
 seen where such units go. Looking back, to check what you would have said at
-5,000 hours, it isn't: the model already knows what happened next. Make a copy
+the time, it isn't: the model already knows what happened next. Make a copy
 of the data that stops at that age (units that ran past it are still running
 at it, and later readings go), and fit that.
 
@@ -254,16 +254,16 @@ replacement unit has none of the old unit's readings. Judge the unit in service
 now by its condition instead: in the Calculator tick **As of now**, set the
 block's **State now** to **By condition**, then pick the model and the unit
 below it. The unit in service now then runs on from its readings, and each unit
-that replaces it follows the block's own life model. For example, a gearbox
-replaced at once on failure: today's unit judged on its oil readings, the next
-ones by the gearboxes' age alone. The result lists the readings it was judged on.
+that replaces it follows the block's own life model. For example, a fan
+replaced at once on failure: today's unit judged on its bearing temperatures, the next
+ones by the fans' age alone. The result lists the readings it was judged on.
 
 ![A block that is one unit of a condition and life model](/guides/img/cbr-04-rbd.png)
 
 The block's reliability runs from the unit's age now, given its readings, and
 the results say so: *Pump P8 (runs from age 120 days)*. They also say what it
 was judged on: its readings up to its age now, or, when the latest reading is
-older than the unit (samples stopped at 20 months on a gearbox now 28 months
+older than the unit (readings stopped at 20 months on a fan now 28 months
 old), how old that reading is. Its condition since then is projected from the
 readings' trend by the model, not measured, so take a new reading to judge it
 on today's condition. Two worn pumps in

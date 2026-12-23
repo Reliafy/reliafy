@@ -74,7 +74,7 @@ first readings and checked against the threshold; the fit itself reads each
 item's path. The
 default, **Best (auto-select by AICc)**, tries all nine paths and keeps the one
 with the lowest AICc whose paths keep heading to the threshold: a shape whose
-path for some item turns back before it gets there (a quadratic wall loss that
+path for some item turns back before it gets there (a quadratic tread loss that
 curves up again) is left out, and Diagnostics names it and the items. Shapes
 with no AICc (Power, Logarithmic, Lloyd-Lipow and Michaelis-Menten aren't
 defined at time 0, so readings at 0 leave them out) are listed as not fitted,
@@ -94,8 +94,8 @@ of pads reach the limit), with **≥ 3,670 at 90%** beside it: we're 90% sure at
 least 90% of pads last 3,670 hours. That one-sided lower bound is the design
 life to plan with; the shaded band on the reliability curve is two-sided 90%.
 
-A reading can move away from the threshold: a wall that reads thicker at a later
-survey. The form lists those readings under **Readings to check**, each with the
+A reading can move away from the threshold: a tyre whose tread reads deeper at a
+later check. The form lists those readings under **Readings to check**, each with the
 one it goes against. Tick one to leave it out of this fit. The model says how many
 were left out, and which; the dataset keeps them all. An item needs readings at two
 times for a path, so with only two of them neither can be left out.
@@ -164,7 +164,7 @@ The page has five tabs:
   is given.
 
 **Work to your shutdown dates.** Where every item's time counts from the same day
-(a line that started in 2012), give that day in **Time 0 is** on the **Data** tab,
+(belts all fitted in March 2023), give that day in **Time 0 is** on the **Data** tab,
 and every time has its date beside it, there and on the **Paths** chart. Ages the
 app worked out from one start fill it in for you. Then put the shutdown in
 **Reached by**: each item's chance of having reached the threshold by then, the
