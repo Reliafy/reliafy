@@ -3,7 +3,7 @@
 
 import { formatRange } from "./format.js";
 import { formatDate } from "./dates.js";
-import { periodAxis, periodBounds, periodLabels, periodRange, periodStep, shortYear } from "./fleetPeriods.js";
+import { periodAxis, periodBounds, periodLabels, periodRange, periodStep, shortYear, yearDetail } from "./fleetPeriods.js";
 
 const PERIODS_A_QUARTER = { month: 3, months: 3, quarter: 1, quarters: 1, week: 13, weeks: 13 };
 
@@ -12,6 +12,17 @@ export function rangeText(block, fmt = String) {
   const [lo, hi] = block?.interval || [];
   if (lo == null || hi == null) return null;
   return formatRange(lo, hi, fmt);
+}
+
+// The forecast's first year as a budget reads it: { when: "2027–28 (Jul to Jun)", failures, cost } (each a block
+// with its range; cost null without one), or null where the horizon is a year or less.
+export function firstYear(forecast) {
+  const years = (forecast?.strategy?.yearly || []).filter(Boolean);
+  if (years.length < 2) return null;
+  const [y] = years;
+  const short = shortYear(periodRange(forecast.start_date, forecast.period_label, y.from_period, y.to_period));
+  return { when: short ? `${short.name}${short.months ? ` (${short.months})` : ""}` : `year 1 (${yearDetail(forecast, y)})`,
+           failures: y.failures || null, cost: y.cost || null };
 }
 
 // Each period's 90% range: the forecast's own, else the one its strategy's failures carry. Null without.

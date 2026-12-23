@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chartBars, firstPeriodsParts, periodBands, periodRows, rangeText } from "./fleetStrategy.js";
+import { chartBars, firstPeriodsParts, periodBands, periodRows, rangeText, firstYear } from "./fleetStrategy.js";
 import { fleetForecastCsv } from "./fleetCsv.js";
 
 const st = { per_period: [9, 8, 10, 7].map((p) => ({ parts: { expected: p } })) };
@@ -69,4 +69,15 @@ test("a long horizon's chart is drawn by year, a short one by period", () => {
   assert.deepEqual([two.byYear, two.word, two.x[0], two.xaxis.title.text], [false, "month", "Jul 2027", "Months"]);
   const cycles = chartBars({ period_label: "cycles", per_period: Array(50).fill(1) });
   assert.deepEqual([cycles.byYear, cycles.x[0], cycles.xaxis.title.text], [false, 1, "Cycles"]);
+});
+
+test("the first year, as a budget reads it: only where the horizon has more than one", () => {
+  const cost = { expected: 307000, interval: [0, 714000] };
+  const yearly = [{ year: 1, from_period: 1, to_period: 12, complete: true, failures: { expected: 3.01 }, cost },
+    { year: 2, from_period: 13, to_period: 24, complete: true, failures: { expected: 3 }, cost }];
+  const f = { period_label: "months", start_date: "2027-07-01", strategy: { kind: "run_to_failure", yearly } };
+  assert.deepEqual(firstYear(f), { when: "2027–28 (Jul to Jun)", failures: { expected: 3.01 }, cost });
+  assert.equal(firstYear({ ...f, start_date: null }).when, "year 1 (months 1–12)");
+  assert.equal(firstYear({ ...f, strategy: { yearly: yearly.slice(0, 1) } }), null);
+  assert.equal(firstYear({}), null);
 });

@@ -266,6 +266,9 @@ test("forecast: a report read in the app has the cost by year, and its shared li
   await open(page, `/reports?open=${rid}`);
   await expect(page.getByTestId("fleet-strategy")).toContainText("Cost");
   await expect(page.getByTestId("fleet-strategy")).toContainText("shared link leaves this table out");
+  // Next year's budget leads, before the whole horizon.
+  const lead = page.getByRole("region", { name: "Result" }).first();
+  await expect(lead).toContainText(/Failures, \d{4}–\d{2} \(Jul to Jun\).*Cost, \d{4}–\d{2} \(Jul to Jun\)≈ \$/s);
   const link = await request.post("/api/public-links", { data: { collection: "reports", artifact_id: rid } });
   expect(link.ok(), await link.text()).toBeTruthy();
   await open(page, `/p/${(await link.json()).token}`);
