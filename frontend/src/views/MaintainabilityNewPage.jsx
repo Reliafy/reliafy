@@ -30,6 +30,8 @@ import Reason from "../components/ui/Reason.jsx";
 import ColumnTip from "../components/ui/ColumnTip.jsx";
 
 const HELP = { guide: MAINTAINABILITY_GUIDE };
+// "6 lines": the product's still listed, so removing one is counted.
+const linesText = (n) => `${n} line${n === 1 ? "" : "s"}`;
 
 // Modelling › Maintainability prediction › New: a parts list (a product's,
 // pasted, or typed), each line's repair time by element and its failure
@@ -103,10 +105,11 @@ export default function MaintainabilityNewPage() {
       const lines = linesFromProduct(data).map((l) => typedFor.get(l.ref) || l);
       if (data.levels?.length > 1 || at) setLevels({ options: data.levels, value: at });
       set({ product: { id: product.id, name: product.name }, rated: new Set(Object.keys(data.rates?.by_ref || {})), lines: [...lines, emptyLine()] });
-      if (data.note) setProductNote(data.note);
+      const refs = new Set(lines.map((l) => l.ref));
+      if (data.note) setProductNote({ text: data.note });
       else if (data.rates?.source === "reliability_prediction") {
-        setProductNote(`${lines.length} lines from ${product.name}'s parts list; the parts count “${data.rates.prediction?.name}” has a failure rate for ${data.rates.matched} of them, matched by part number. Leave a line's rate blank to take it from the parts count, or type your own.`);
-      } else setProductNote(`${lines.length} lines from ${product.name}'s parts list. Type each line's repair times; add failure rates to weight them.`);
+        setProductNote({ refs, text: ` from ${product.name}'s parts list; the parts count “${data.rates.prediction?.name}” has a failure rate for ${data.rates.matched} of them, matched by part number. Leave a line's rate blank to take it from the parts count, or type your own.` });
+      } else setProductNote({ refs, text: ` from ${product.name}'s parts list. Type each line's repair times; add failure rates to weight them.` });
     } catch (e) {
       setError(e.message);
     }
@@ -167,7 +170,7 @@ export default function MaintainabilityNewPage() {
         </td>
       );
     }
-    if (col === "ref") return <td className="mp-cell"><TextInput size="compact" aria-label={`Line ${i + 1} ref`} value={l.ref} onChange={(ev) => setLine(i, { ref: ev.target.value })} placeholder="Part no." /></td>;
+    if (col === "ref") return <td className="mp-ref"><TextInput size="compact" aria-label={`Line ${i + 1} ref`} value={l.ref} onChange={(ev) => setLine(i, { ref: ev.target.value })} placeholder="Part no." /></td>;
     if (col === "name") return <td className="mp-text"><TextInput size="compact" aria-label={`Line ${i + 1} name`} value={l.name} onChange={(ev) => setLine(i, { name: ev.target.value })} placeholder="What can fail" /></td>;
     if (col === "assembly") return <td className="mp-text"><TextInput size="compact" aria-label={`Line ${i + 1} assembly`} value={l.assembly} onChange={(ev) => setLine(i, { assembly: ev.target.value })} placeholder="Propulsion › Arm 1" /></td>;
     if (col === "quantity") return <td className="mp-cell mp-qty"><TextInput size="compact" inputMode="decimal" aria-label={`Line ${i + 1} quantity`} value={l.quantity} onChange={(ev) => setLine(i, { quantity: ev.target.value })} /></td>;
@@ -217,7 +220,7 @@ export default function MaintainabilityNewPage() {
           {!form.lines.some((l) => !isBlank(l)) && <span className="text-muted">…or type the lines below.</span>}
           {form.product && <span className="text-muted">Product: <Link to={`/products/${encodeURIComponent(form.product.id)}`}>{form.product.name}</Link></span>}
         </div>
-        {productNote && <p className="text-muted">{productNote}</p>}
+        {productNote && <p className="text-muted">{productNote.refs ? linesText(form.lines.filter((l) => l.ref && productNote.refs.has(l.ref)).length) : ""}{productNote.text}</p>}
 
         <div className="mp-settings">
           <Field label="Repair times in" help="Every time below, and the results.">

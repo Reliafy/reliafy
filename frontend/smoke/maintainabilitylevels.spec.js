@@ -35,6 +35,12 @@ test("a product's lines stop at LRU level, and keep the times already typed", as
   await expect(page.getByText(`Left out, with no repair time or failure rate: Pump ${tag}.`)).toBeVisible();
   await page.getByRole("button", { name: "Calculate", exact: true }).click();
   await expect(page.locator(".mp-result")).toContainText("Mean repair time (Mct)3 minutes");
+  // A part number reads whole, and a line taken out isn't counted.
+  const ref = page.getByRole("textbox", { name: "Line 1 ref" });
+  expect(await ref.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await expect(page.getByText(`2 lines from Skid ${tag}'s parts list.`)).toBeVisible();
+  await page.getByRole("button", { name: "Remove line 1" }).click();
+  await expect(page.getByText(`1 line from Skid ${tag}'s parts list.`)).toBeVisible();
   await expectHealthy(page, problems, { label: "maintainability from a product" });
 });
 

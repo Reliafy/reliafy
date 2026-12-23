@@ -35,6 +35,8 @@
 /* The cell editors are compact TextInputs. */
 .mp-lines td .ctl { width: 100%; }
 .mp-lines td.mp-text .ctl { min-width: 150px; }
+/* A part number reads whole: its start alone is often the same on every line. */
+.mp-lines td.mp-ref .ctl { min-width: 11rem; }
 .mp-lines td.mp-cell .ctl { width: 74px; text-align: right; font-variant-numeric: tabular-nums; }
 .mp-lines td.mp-cell.mp-qty .ctl { width: 54px; }
 .mp-lines td.mp-sum { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
