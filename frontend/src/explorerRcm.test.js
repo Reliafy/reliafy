@@ -331,6 +331,27 @@ test("the Decision and Task cells say what is below, and the panel and phone lin
   assert.equal(COLUMN.decision.text(ref), "2 to decide");
 });
 
+test("a position isn't All decided while a functional failure in it has nothing under it", () => {
+  // The pump's failure comes from the seal's, whose failure mode sits outside it: both say so.
+  const done = mode("mb", "Bearing spalls", { outcome: "on_condition" });
+  const at = (seal) => ({ positions: [
+    { id: "plant", functions: [{ id: "pf", text: "Pump water", failures: [
+      { id: "px", text: "Delivers less", modes: [], effects: [], below: roll(1, 0, 1), explained_below: false,
+        causes: [cause("x1", "Runs rough", "pump", "Pump"), cause("x2", "Leaks", "pump", "Pump", { covered: !!seal.modes.length, chain: roll(0, 0, 0) })] }] }], unassigned: [] },
+    { id: "pump", functions: [{ id: "f1", text: "Turn", failures: [{ id: "x1", text: "Runs rough", modes: [done], causes: [], effects: [] },
+      { id: "x2", text: "Leaks", modes: seal.modes, causes: [], effects: [] }] }], unassigned: seal.loose },
+  ] });
+  const worn = mode("ms", "Faces worn", { outcome: "on_condition" });
+  const says = (d, key) => COLUMN.decision.text(cellRow(d.rows.get(key)));
+  const loose = graftRcm(buildDisplay(DATA, "positions"), at({ modes: [], loose: [worn] }));
+  assert.equal(says(loose, "px"), "Explained below · not finished");
+  assert.deepEqual([says(loose, "plant"), says(loose, "pump"), says(loose, "f1")], ["1 not finished", "1 not finished", "1 not finished"]);
+  assert.match(failureStatusWords(loose.rows.get("px")), /some of them have no failure mode yet/);
+  // Under its failure, every row says it's done.
+  const whole = graftRcm(buildDisplay(DATA, "positions"), at({ modes: [worn], loose: [] }));
+  assert.deepEqual(["px", "plant", "pump", "f1"].map((k) => says(whole, k)), ["Explained below", "All decided", "All decided", "All decided"]);
+});
+
 test("a failure shows ↑ n for the failures above it that it causes (and only there)", () => {
   const d = graftRcm(buildDisplay(DATA, "positions"), LINKED);
   const m = markersOf(d.rows.get("x1"));

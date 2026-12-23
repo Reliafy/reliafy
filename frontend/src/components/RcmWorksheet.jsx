@@ -16,7 +16,7 @@ import { Highlight } from "./OutlineBits.jsx";
 import { ancestorsOf } from "../outlineTree.js";
 import {
   CATEGORY_LABEL, COLUMN, COLUMNS, CONSEQUENCE_LABEL, DEFAULT_COLUMNS, EVIDENT_LABEL, consequenceText, FUNCTION_MAX, FUNCTION_NUDGE, LEVEL_OF, NAME_COLUMN, functionCount,
-  belowDecisionText, belowOf, decisionBody, belowPending, phoneLine, consequenceWords, checkCounts, decisionText, insideWords,
+  belowDecisionText, belowOf, decidedWords, decisionBody, belowPending, phoneLine, consequenceWords, checkCounts, decisionText, insideWords,
   intervalText, isCombination, memberEvidenceLine, moreTasks, nameOf, shownStatus, tasksOf, tasksTip, taskSumTip, checkValue,
   decisionWithMemberEvidence, everyText, taskKindText, taskServesTip, taskSharedText,
 } from "../rcmWorksheet.js";
@@ -137,6 +137,8 @@ export function Cell({ col, r, query, onDecision, readOnly, linkChecks, onWorkin
           ? <span className="rw-sum text-muted xs rw-todo" title={`${n(r.sum.undecided, "failure mode")} inside with no decision yet`}>{formatCount(r.sum.undecided)} to decide</span>
           : r.sum.review
           ? <span className="rw-sum text-muted xs rw-todo" title={`${n(r.sum.review, "decision")} inside that break${r.sum.review === 1 ? "s" : ""} the decision rules: look again`}>{formatCount(r.sum.review)} to review</span>
+          : r.sum.open
+          ? <span className="rw-sum text-muted xs rw-todo" title={`${n(r.sum.open, "functional failure")} inside with no failure mode yet, or explained by one that has none`}>{decidedWords(r.sum)}</span>
           : <span className="rw-sum text-muted xs rw-done">All decided</span>) : null;
         // A functional failure caused by lower ones (the Explorer): what's decided
         // below, beside its own, never added into it. Short beside its own (the

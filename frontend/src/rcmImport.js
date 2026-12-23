@@ -30,6 +30,8 @@ export function importSummary(counts) {
     c.modes || c.plain_tasks ? n(c.modes || 0, "failure mode") : null,
     // A failure mode already there with nothing decided takes the sheet's decision.
     c.modes_decided ? n(c.modes_decided, "decision on a failure mode already there", "decisions on failure modes already there") : null,
+    // One there under nothing yet (from the failure history) goes under the failure its row names.
+    c.modes_placed ? `${n(c.modes_placed, "failure mode")} already there put under ${c.modes_placed === 1 ? "its" : "their"} functional failure` : null,
     c.tasks || c.plain_tasks ? n((c.tasks || 0) + (c.plain_tasks || 0), "task") : null,
     c.combinations ? n(c.combinations, "combination of tasks", "combinations of tasks") : null,
     c.links ? n(c.links, "link between functional failures", "links between functional failures") : null,
@@ -41,7 +43,7 @@ export function importSummary(counts) {
     c.plain_tasks_existing ? n(c.plain_tasks_existing, "task") : null,
     c.links_existing ? n(c.links_existing, "link between functional failures", "links between functional failures") : null,
   ].filter(Boolean);
-  return { adds, there, nothing: !c.functions && !c.failures && !c.modes && !c.modes_decided && !c.links && !c.plain_tasks };
+  return { adds, there, nothing: !c.functions && !c.failures && !c.modes && !c.modes_decided && !c.modes_placed && !c.links && !c.plain_tasks };
 }
 
 // The Maintenance tab's Import maintenance plan…: the same import, reading only a

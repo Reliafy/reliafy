@@ -20,6 +20,8 @@ test("the preview's counts in words: what it adds, and what's there already", ()
   assert.deepEqual(importSummary({ modes: 1, modes_existing: 2, modes_decided: 1, tasks: 2 }), {
     adds: ["1 failure mode", "1 decision on a failure mode already there", "2 tasks"], there: ["1 failure mode"], nothing: false });
   assert.equal(importSummary({ modes: 0, modes_existing: 1, modes_decided: 1 }).nothing, false);
+  assert.deepEqual(importSummary({ modes_existing: 1, modes_placed: 1 }), {
+    adds: ["1 failure mode already there put under its functional failure"], there: ["1 failure mode"], nothing: false });
   // A plain plan: tasks with no failure mode.
   const plain = importSummary({ functions: 0, modes: 0, tasks: 0, plain_tasks: 6 });
   assert.deepEqual(plain.adds, ["0 failure modes", "6 tasks"]);

@@ -148,6 +148,14 @@ export function graftRcm(display, rcm) {
           }, ff.id, depth + 1);
           if (row) row.rsum = chainCounts(c.chain, modeById);
         }
+        // Not finished though every failure mode is decided: nothing under it, or a failure below it that
+        // isn't covered. Said on the rows above it; the position counts only those with nothing under them,
+        // as the lower one is on a position inside it and rolls up from there (each once).
+        const empty = !(ff.modes || []).length && !(ff.causes || []).length;
+        if (empty) rsum.open += 1;
+        if (empty || (ff.causes || []).some((c) => c.inside !== false && !c.covered)) {
+          for (let up = parent; up != null && up !== r.key; up = rows.get(up).parent) rows.get(up).rsum.open += 1;
+        }
         if (under?.type === "std") under.ref.failures_here = (under.ref.failures_here || 0) + 1;
       };
       const loose = [];
@@ -208,7 +216,7 @@ export function rollUpPositions(rows) {
   for (const r of pos) if (r.tk) { const tk = blankTasks(); addTasks(tk, r.tk); r.tk = tk; }
   for (const r of pos) {
     const own = r.ownSum;
-    if (!own.modes) continue;
+    if (!own.modes && !own.open) continue;
     const seen = new Set([r.key]);
     for (let up = rows.get(r.parent); up && up.type === "pos" && !seen.has(up.key); up = rows.get(up.parent)) {
       seen.add(up.key);
@@ -831,7 +839,7 @@ export function failureStatusWords(r) {
   if (causes.length) {
     return r.ref.explained_below
       ? "Covered: it is explained by the failures linked below, and their failure modes are decided there."
-      : "Not finished: it is linked to failures below, but some of their failure modes still need a decision.";
+      : `Not finished: it is linked to failures below, but some of ${r.ref.below?.undecided ? "their failure modes still need a decision" : "them have no failure mode yet"}.`;
   }
   return "Not analysed yet: it has no failure modes and nothing linked below.";
 }

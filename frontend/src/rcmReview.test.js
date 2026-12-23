@@ -61,6 +61,7 @@ test("a decision against the rules needs review: the mode says so and its parent
   // Words: undecided first, then to review, then all decided.
   assert.equal(decidedWords({ undecided: 2, review: 1 }), "2 to decide");
   assert.equal(decidedWords({ undecided: 0, review: 1 }), "1 to review");
+  assert.equal(decidedWords({ undecided: 0, review: 0, open: 2 }, { cap: true }), "2 not finished");
   assert.equal(decidedWords({ undecided: 0, review: 0 }, { cap: true }), "All decided");
   assert.equal(failureSummary({ rsum: { modes: 3, undecided: 0, review: 2 }, ref: {} }), "3 failure modes · 2 to review");
 });

@@ -148,14 +148,18 @@ export const INTERVAL_OUTCOMES = new Set(["on_condition", "fixed_interval", "fai
 export const blank = () => ({
   modes: 0, undecided: 0, review: 0, tasks: 0, hidden: 0, safety: 0,
   supported: 0, contradicted: 0, unsure: 0, differs: 0, stale: 0, unlinked: 0,
+  // Functional failures with nothing under them, or explained by one that has nothing (explorerRcm.js graftRcm).
+  open: 0,
 });
 
 // Whether what's inside a row is decided, in words: "2 to decide", then (all decided, some
-// against the decision rules: the server's needs_review) "1 to review", else "all decided"
+// against the decision rules: the server's needs_review) "1 to review", then (every failure
+// mode decided, but a functional failure with none) "1 not finished", else "all decided"
 // ("All decided" with `cap`).
 export function decidedWords(s, { cap = false } = {}) {
   if (s.undecided) return `${formatCount(s.undecided)} to decide`;
   if (s.review) return `${formatCount(s.review)} to review`;
+  if (s.open) return `${formatCount(s.open)} not finished`;
   return cap ? "All decided" : "all decided";
 }
 

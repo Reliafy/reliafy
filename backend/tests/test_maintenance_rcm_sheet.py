@@ -166,12 +166,14 @@ def test_it_only_adds_reusing_what_matches_and_changing_nothing(m):
     assert [x["text"] for x in move["failures"][0]["modes"]] == ["Belt torn", "Head pulley bearing seizes"]
     kept = move["failures"][0]["modes"][0]
     assert kept["consequence"] == "safety" and kept["decision"]["outcome"] == "redesign"
-    assert [mo["id"] for mo in p["unassigned"]] == [loose["id"]]  # not moved under the sheet's failure
-    # With nothing decided on it, it takes the sheet's decision; a decided one (the belt) keeps its own.
-    assert out["counts"]["modes_decided"] == 1 and p["unassigned"][0]["decision"]["outcome"] == "failure_finding"
-    assert any("has no decision, so it takes the sheet's (row 6)" in w for w in out["warnings"])
+    # The one that was under nothing goes under the failure its row names: the same mode, not a second one.
     stop = p["functions"][1]
-    assert stop["failures"][0]["text"] == "Doesn't stop the belt" and stop["failures"][0]["modes"] == []
+    assert stop["failures"][0]["text"] == "Doesn't stop the belt" and p["unassigned"] == []
+    assert [mo["id"] for mo in stop["failures"][0]["modes"]] == [loose["id"]] and out["counts"]["modes_placed"] == 1
+    assert any("is under nothing yet, so it goes where the sheet puts it (row 6)" in w for w in out["warnings"])
+    # With nothing decided on it, it takes the sheet's decision; a decided one (the belt) keeps its own.
+    assert out["counts"]["modes_decided"] == 1 and stop["failures"][0]["modes"][0]["decision"]["outcome"] == "failure_finding"
+    assert any("has no decision, so it takes the sheet's (row 6)" in w for w in out["warnings"])
     _rebuilds_the_same(m)
 
 
@@ -953,3 +955,43 @@ def test_a_position_column_that_names_nothing_here_is_left_out_and_said(m):
     out = rcm_sheet.run(m, pid, t, rcm_sheet.default_options(t), dry_run=False)
     assert out["ok"] and "positions" not in out and out["counts"]["modes"] == 2
     assert any("The Position column names no position in Conveyor C-9, so it isn't used" in w for w in out["warnings"])
+
+
+def test_a_like_positions_sheet_puts_a_waiting_mode_under_the_failure_it_names(m):
+    """The seal's mode came from its history, under nothing. The like pump's sheet has it under a functional
+    failure, which the pump's own failure is caused by: it goes there, and the pump's analysis is whole."""
+    _, pumps = _pumps(m)
+    two = pumps[2]
+    sheet = (b"Position,Function,Functional failure,Caused by (below),Failure mode,Consequence,Decision,Task,Interval,Interval unit\n"
+             b"Pump set P-1,Pump water,Delivers less,Mechanical seal \xe2\x80\xba Leaks at the shaft,,,,,,\n"
+             b"Pump set P-1 \xe2\x80\xba Pump \xe2\x80\xba Mechanical seal,Hold the water in,Leaks at the shaft,,Seal faces worn,Operational,"
+             b"On condition,Check the seal,2,weeks\n")
+    t = excel.read_csv(sheet, "P RCM.csv")
+    opts = rcm_sheet.default_options(t)
+    dry = rcm_sheet.run(m, two["top"], t, opts)
+    assert dry["ok"] and dry["counts"]["modes_placed"] == 1 and _rcm(m, two["seal"])["functions"] == []
+    out = rcm_sheet.run(m, two["top"], t, opts, dry_run=False)
+    assert out["ok"], out
+    seal = _rcm(m, two["seal"])
+    assert seal["unassigned"] == [] and seal["functions"][0]["failures"][0]["modes"][0]["id"] == two["worn"]
+    assert seal["functions"][0]["failures"][0]["modes"][0]["decision"]["task"] == "Check the seal"
+    # Where someone has put it since, it stays; and the same sheet again adds nothing.
+    events = m.s.event_count(ORG)
+    again = rcm_sheet.run(m, two["top"], t, opts, dry_run=False)
+    assert again["ok"] and again["counts"]["modes_placed"] == 0 and m.s.event_count(ORG) == events
+    _rebuilds_the_same(m)
+
+
+def test_a_mode_under_a_function_alone_in_the_sheet_goes_under_it_and_a_stand_in_takes_none(m):
+    pid = m.create_position("Conveyor C-9")["id"]
+    torn = m.add_failure_mode(pid, "Belt torn")["id"]
+    m.decide_failure_mode(torn, "operational", {"outcome": "rtf", "rtf_basis": "random"})
+    t = excel.read_csv(b"Failure mode,Decision,Consequence\nBelt torn,Run to failure,Operational\n", "x.csv")
+    out = rcm_sheet.run(m, pid, t, rcm_sheet.default_options(t), dry_run=False)
+    assert out["counts"]["modes_placed"] == 0 and _rcm(m, pid)["unassigned"][0]["id"] == torn
+    t = excel.read_csv(b"Function,Failure mode\nMove grain,Belt torn\n", "x.csv")
+    out = rcm_sheet.run(m, pid, t, rcm_sheet.default_options(t), dry_run=False)
+    assert out["ok"] and out["counts"]["modes_placed"] == 1 and not any("left as it is" in w for w in out["warnings"])
+    p = _rcm(m, pid)
+    assert p["unassigned"] == [] and [x["id"] for x in p["functions"][0]["modes"]] == [torn]
+    _rebuilds_the_same(m)

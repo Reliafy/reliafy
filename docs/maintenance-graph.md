@@ -767,7 +767,9 @@ ordinary events and no new event type.
 
 It only adds. A function with the same text (case and spacing aside) is used
 as it is, and so is a functional failure with the same text under it; a
-failure mode already on the position is left as it is, wherever it is. So the
+failure mode already on the position is left as it is, wherever it is, except
+that one with no decision takes the sheet's, and one under nothing yet (from the
+failure history) goes under the functional failure its row names. So the
 same sheet imported twice adds nothing the second time, and the RCM tab's
 Export CSV (named as the import reads it) imports back adding nothing. Every
 row is checked first; a row in error (an interval over the task limits) means

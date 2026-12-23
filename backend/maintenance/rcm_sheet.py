@@ -21,7 +21,8 @@ position afterwards: one already there with the same text (case and spacing
 aside; a functional failure under the same function) is used as it is. A
 failure mode already on the position is left as it is, wherever it is (a
 position's failure modes are unique by text), except that one with no
-decision yet takes the sheet's. Nothing decided or written on the position is
+decision yet takes the sheet's, and one under nothing yet (from the failure
+history) goes under the functional failure, or function, its row names. Nothing decided or written on the position is
 changed or removed, so importing the same sheet again adds nothing. The
 one exception is notes: a function, performance standard or functional
 failure already there with no notes takes the sheet's (Function notes,
@@ -234,8 +235,20 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None, coming: 
     functions: list[dict] = []
     counts = {"functions": 0, "failures": 0, "modes": 0, "decisions": 0, "scored": 0, "tasks": 0, "tasks_linked": 0,
               "standards": 0, "functions_existing": 0, "failures_existing": 0, "modes_existing": 0, "links": 0,
-              "links_existing": 0, "modes_direct": 0, "combinations": 0, "modes_decided": 0}
+              "links_existing": 0, "modes_direct": 0, "combinations": 0, "modes_decided": 0, "modes_placed": 0}
     places = _Places(m, position_id)
+    placing: dict[str, int] = {}  # modes here under nothing yet -> the row that says where they go
+
+    def waiting(modes: list[dict]) -> list[str]:
+        """The failure modes here already, under no functional failure or function (from the history,
+        say), that these rows put under one: their ids. One that's under something stays there."""
+        out = []
+        for mode in modes:
+            there = here.get(_norm(shortened(mode["text"], SHORT_TEXT)[0]))
+            if there and there["id"] not in placing and not m._on_spine(there["id"]) and not m._direct_under(there["id"]):
+                placing[there["id"]] = mode["row"]
+                out.append(there["id"])
+        return out
 
     def plan_mode(mode: dict) -> dict | None:
         """One sheet row's failure mode as the import adds it, or None when it's
@@ -366,7 +379,8 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None, coming: 
                    # Every standard the sheet lists (to name the one a failure breaches).
                    "standards_listed": listed,
                    # Modes with no functional failure in the sheet: directly under the function.
-                   "modes": []}
+                   "modes": [],
+                   "waiting": waiting(fn.get("modes") or []) if fn["text"] != rcm_import.IMPORTED else []}
         for mode in fn.get("modes") or []:
             planned = plan_mode(mode)
             if planned is not None:
@@ -377,6 +391,7 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None, coming: 
             ff_match = next((f for f in existing_ffs if _same_text(f["text"], ff["text"])), None)
             ff_plan = {"text": ff["text"], "id": ff_match and ff_match["id"], "modes": [], "links": [],
                        "breaches": ff.get("breaches") or "",
+                       "waiting": waiting(ff["modes"]) if ff["text"] != rcm_import.IMPORTED else [],
                        "notes": notes_for(ff_match, ff.get("notes") or "", f"“{shortened(ff['text'], 60)[0]}”")}
             if ff.get("causes"):
                 ff_plan["links"] = _resolve_causes(m, places, ff_match, ff["causes"], errors, coming)
@@ -398,6 +413,7 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None, coming: 
         counts["functions_existing" if match else "functions"] += 1
         functions.append(fn_plan)
     counts["modes_existing"] = len(already) + len(fills)  # modes_decided of them take the sheet's decision
+    counts["modes_placed"] = len(placing)  # ... and these go under the functional failure (or function) it names
     if coming is not None:
         coming[position_id] = [ff["text"] for fn in functions for ff in fn["failures"]]
     plain = _plan_plain_tasks(m, position_id, built.get("tasks") or [], live_tasks, sheet_tasks, errors, no_unit)
@@ -407,6 +423,12 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None, coming: 
     # A row whose failure mode is here already goes under nothing the sheet makes.
     placed = {f"Row {n}: no function above this failure mode" for n in already + [x["row"] for x in fills]}
     warnings = [w for w in warnings if w.partition(" — ")[0] not in placed]
+    already = [n for n in already if n not in placing.values()]
+    if placing:
+        one = len(placing) == 1
+        warnings.append(f"{_plural(len(placing), 'failure mode', 'failure modes')} on {name} already "
+                        f"{'is' if one else 'are'} under nothing yet, so {'it goes' if one else 'they go'} where the sheet "
+                        f"puts {'it' if one else 'them'} ({_rows(sorted(placing.values()))}).")
     if already:
         warnings.append(f"{_plural(len(already), 'failure mode is', 'failure modes are')} on {name} already, so "
                         f"{'it was' if len(already) == 1 else 'they were'} left as {'it is' if len(already) == 1 else 'they are'} "
@@ -450,7 +472,7 @@ def _within_limits(m: Maintenance, counts: dict) -> None:
                       f"at most {MAX_LINKS:,}. Split the sheet and import each part.")
     if m.limited:
         events = counts["functions"] + counts["failures"] + 4 * counts["modes"] + counts["tasks"] + counts["links"] \
-            + counts["standards"] + counts["scored"] + 3 * counts["plain_tasks"] + 3 * counts["modes_decided"]
+            + counts["standards"] + counts["scored"] + 3 * counts["plain_tasks"] + 3 * counts["modes_decided"] + counts["modes_placed"]
         if m.s.event_count(m.org) + events > MAX_EVENTS:
             raise LimitReached(f"This maintenance workspace can't take {events:,} more recorded changes "
                                f"(its limit is {MAX_EVENTS:,}).")
@@ -673,6 +695,8 @@ def _write(m: Maintenance, position_id: str, functions: list[dict], fills: list[
         by_text = {_norm(st["text"]): st["id"] for st in m._standards_of(fn_id)}
         for mode in fn.get("modes") or []:  # directly under the function: no functional failure in the sheet
             write_mode(mode, m.add_failure_mode(position_id, mode["text"], function_id=fn_id)["id"])
+        for mode_id in fn.get("waiting") or []:
+            m.assign_failure_mode(mode_id, None, function_id=fn_id)
         for ff in fn["failures"]:
             breach = by_text.get(_norm(ff.get("breaches")))
             if ff["id"]:
@@ -685,6 +709,8 @@ def _write(m: Maintenance, position_id: str, functions: list[dict], fills: list[
                 ff_id = m.add_functional_failure(fn_id, ff["text"], standard_id=breach, notes=ff.get("notes") or None)["id"]
             for mode in ff["modes"]:
                 write_mode(mode, m.add_failure_mode(position_id, mode["text"], functional_failure_id=ff_id)["id"])
+            for mode_id in ff["waiting"]:
+                m.assign_failure_mode(mode_id, ff_id)
             for link in ff["links"]:
                 if link["existing"]:
                     continue
