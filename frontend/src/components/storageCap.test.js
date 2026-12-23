@@ -32,6 +32,14 @@ test("every form that saves something new knows when there's no place left, and 
   }
 });
 
+test("a fit's pasted values and its file need a place for a dataset, which is asked before they're read", () => {
+  const src = read("components/FitFlow.jsx");
+  assert.ok(src.includes('usePlaces("datasets")'));
+  assert.match(src, /disabled=\{!!dataFull \|\| loading/);
+  assert.match(src, /source === "upload" && !dataFull/);
+  assert.match(src, /source !== "saved" && dataFull\) && limitNote/, "one limit's note at a time");
+});
+
 test("a dialog that adds to the asset tree is greyed when the tree is full", () => {
   for (const file of TREE) {
     const src = read(file);

@@ -20,6 +20,7 @@ import { PageTitle } from "../components/usePageTitle.js";
 import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import ProPrompt from "../components/ui/ProPrompt.jsx";
+import ProTag from "../components/ProTag.jsx";
 import { errorText } from "../plan.js";
 
 import Card from "../components/ui/Card.jsx";
@@ -146,7 +147,7 @@ export default function RbdRunsDetail() {
         primary={
           <button type="button" onClick={rerun} disabled={busy}
                   title="Run the same inputs again: the diagram as it was then, its window and seed">
-            {busy ? "Starting…" : "Re-run"}
+            {busy ? "Starting…" : <>Re-run{run.method.key !== "quick" && <ProTag />}</>}
           </button>
         }
         actions={run.rbd_id ? (

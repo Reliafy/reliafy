@@ -81,6 +81,7 @@ export { parsePastedValues };
 // (+ unit, covariates), (3) pick a model and fit, (4) review the fit, then
 // name it beside Save and save — with Back to change anything and re-fit before saving. Calls
 // ``onSaved`` with the saved model; ``onCancel`` backs out to the list.
+// ``limitNote``: the page's note that a new model can't be saved, shown above while it's the limit in the way.
 // ``initialSource`` opens the source step on "saved" (default: the user's
 // datasets and the samples), "paste" or "upload".
 // Non-parametric estimators that need exact failure times: inspection data
@@ -95,7 +96,7 @@ function zWords(z) {
   return `It has ${z.length} covariate${z.length === 1 ? "" : "s"} (${list})`;
 }
 
-export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDatasetId, autoFit, initialSource }) {
+export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDatasetId, autoFit, initialSource, limitNote = null }) {
   const [step, setStep] = useState(1);
   // Source step: "saved" (a saved dataset), "paste" (values typed / pasted in) or "upload" (a file).
   const [source, setSource] = useState(SOURCES.some((o) => o.value === initialSource) ? initialSource : "saved");
@@ -164,6 +165,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   const askText = useAskText();
   const [saving, setSaving] = useState(false);
   const room = usePlaces("models"); // the Free plan's places
+  const dataFull = usePlaces("datasets").hit; // a file or pasted values are saved as a dataset first
   const [fitMethods, setFitMethods] = useState([]);
   const [mppChoices, setMppChoices] = useState({ positions: [], directions: [] });
 
@@ -769,7 +771,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
           </>
         ) : (
           <span className="text-muted m-0">
-            {source === "paste" ? "Paste your values to continue" : "Upload a CSV or Excel file to continue"}
+            {dataFull ? "Choose Saved data to continue" : source === "paste" ? "Paste your values to continue" : "Upload a CSV or Excel file to continue"}
           </span>
         )}
       </>
@@ -799,6 +801,9 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   }
 
   return (
+    <>
+    {/* One limit at a time: with no room for new data there's nothing to fit, and that note is below. */}
+    {!(step === 1 && source !== "saved" && dataFull) && limitNote}
     <Card className="fit-flow">
       <div className="fit-flow-head">{stepper}</div>
       {step === 1 && (
@@ -865,9 +870,10 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
                 <b>running</b>, or 0 and 1 (<b>0 = failed</b>, <b>1 = still running</b>).
               </p>
               <div className="row m-0">
-                <button type="button" onClick={usePasted} disabled={loading || !pasted.trim()}>
+                <Button onClick={usePasted} disabled={!!dataFull || loading || !pasted.trim()}
+                        reason={capReason("datasets", dataFull) || null}>
                   {loading ? "Reading values…" : "Use these values"}
-                </button>
+                </Button>
               </div>
               {/* Beside the button, not at the foot of the page, where it was below the fold. */}
               <ErrorNotice error={error} />
@@ -886,7 +892,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
             </div>
           )}
 
-          {source === "upload" && (
+          {source === "upload" && !dataFull && (
           <div
             className={`dropzone${dragging ? " dragging" : ""}`}
             onClick={() => inputRef.current?.click()}
@@ -1226,5 +1232,6 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
         <div className="row m-0">{nav}</div>
       </div>
     </Card>
+    </>
   );
 }

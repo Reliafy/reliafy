@@ -89,6 +89,8 @@ export default function NewModelPage() {
     : fitting ? "Pick the data, choose a model and fit, then review and save."
     : "Where does the model come from?";
 
+  const limitNote = <NewCapNotice kind="models" can="make one and see its results here" />;
+
   return (
     <div className="app">
       <PageHeader
@@ -96,7 +98,7 @@ export default function NewModelPage() {
         title={heading}
         meta={sub}
       />
-      <NewCapNotice kind="models" can="make one and see its results here" />
+      {!fitting && limitNote}
 
       {/* First question: choose how to build the model. Three equal entry
           points — none of them needs a file. */}
@@ -156,6 +158,7 @@ export default function NewModelPage() {
           initialDatasetId={datasetId}
           autoFit={autoFit}
           initialSource={FIT_SOURCE[mode]}
+          limitNote={limitNote}
         />
       )}
 
