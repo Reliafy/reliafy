@@ -1131,9 +1131,17 @@ class _Plan:
             self.note(HIERARCHY, None, f"{column} is left out ({_n(rows, 'row')}): this account's asset tree has "
                                        f"no {'item classes' if column == 'Item class' else 'counters'}.")
         if defaulted:
+            # A reading is the age, counted from the counter's 0 (forecast._use_age): said, so nobody works
+            # dates back from their meters.
+            metered = sum(1 for r in good if r.item.get("defaulted") and r.item.get("action")
+                          and r.counter and r.counter.get("value") is not None)
+            ages = ": its age counts" if defaulted == 1 else ": their ages count"
+            if metered:
+                which = "" if metered == defaulted else f"{metered} of them {'has' if metered == 1 else 'have'} a Reading. "
+                ages = (f". {which}In the counter's unit the reading is the age, counted from the counter's 0. "
+                        f"In days{'' if metered == defaulted else ', and without a reading'}, {ages[2:]}")
             self.note(HIERARCHY, None, f"{defaulted} item{'s' if defaulted != 1 else ''} with Installed on unknown "
-                                       f"go in as fitted on or before today ({m.today()}): "
-                                       f"{'its age counts' if defaulted == 1 else 'their ages count'} from today, "
+                                       f"{'goes' if defaulted == 1 else 'go'} in as fitted on or before today ({m.today()}){ages} from today, "
                                        "the least it can be, and results say the date is unknown.")
         counts = {
             "rows": len(self.rows),
