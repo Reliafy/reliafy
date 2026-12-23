@@ -1,5 +1,5 @@
 // What happens to a fit that's left: its set-up is there on the way back, by dataset, with a way to start
-// again, and the dialog that asks says so.
+// again, and the dialog that asks says so; the paste box's one-click fix goes on by itself.
 import { test, expect, open, expectHealthy, postOk } from "./health.js";
 
 const LIVES = ["hours,censored", ...[312, 420, 506, 618, 702, 845, 910, 1120].map((x) => `${x},0`), "1200,1", "1200,1"].join("\n");
@@ -53,4 +53,17 @@ test("leaving a fit that isn't saved says the browser keeps it, and Models has i
   } finally {
     await request.delete(`/api/datasets/${ds.id}`);
   }
+});
+
+test("pasted times where only some lines have a flag: the fix goes on to the model by itself", async ({ page, request, problems }) => {
+  await open(page, "/models/new?mode=data");
+  await page.getByText("Paste or type", { exact: true }).first().click();
+  await expect(page.getByText("give every line a second value")).toBeVisible();
+  await page.getByRole("textbox").last().fill("120\n340\n560\n800 1\n900 1");
+  await page.getByRole("button", { name: /^Use these values/ }).click();
+  await page.getByRole("button", { name: "Add 0 (failed) to the 3 lines without a flag" }).click();
+  await expect(page.getByRole("button", { name: /^Fit Weibull/ })).toBeVisible({ timeout: 20_000 });
+  await expectHealthy(page, problems, { label: "a pasted list mended" });
+  const sets = await (await request.get("/api/datasets")).json();
+  for (const d of (sets.datasets || sets).filter((x) => /^Pasted/i.test(x.name))) await request.delete(`/api/datasets/${d.id}`);
 });

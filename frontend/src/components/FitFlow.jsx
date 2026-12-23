@@ -462,11 +462,11 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   // the paste already says which column is which (a time, and a 0/1 flag if
   // given), so there is nothing to ask before the Model step, which asks the
   // unit. The dataset's reading can still be changed there.
-  const usePasted = async () => {
+  const readPasted = async (text = pasted) => {
     let parsed;
     setPasteFix(null);
     try {
-      parsed = parsePastedValues(pasted);
+      parsed = parsePastedValues(text);
     } catch (err) {
       setError(err.message);
       if (err.fix === "add-flags") {
@@ -484,7 +484,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
       const file = new File([parsed.csv], PASTED, { type: "text/csv" });
       const ds = await uploadDataset(file, dataName({ fileName: PASTED }), null, null, pastedReading(parsed));
       pastedId.current = ds.id;
-      setPasteNote({ id: ds.id, name: ds.name, text: pasteLeftOut(pasted) });
+      setPasteNote({ id: ds.id, name: ds.name, text: pasteLeftOut(text) });
       onDatasetSaved(ds);
     } catch (err) {
       setError(err);
@@ -935,12 +935,12 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
               </Field>
               <p className="text-muted m-0">
                 Times to failure, one per line, or copied from a spreadsheet.
-                Add a second column for units that haven't failed: <b>failed</b> or{" "}
-                <b>running</b>, or 0 and 1 (<b>0 = failed</b>, <b>1 = still running</b>). Or mark the time:{" "}
+                If some haven't failed, give every line a second value: <b>failed</b> or{" "}
+                <b>running</b>, or 0 and 1 (<b>0 = failed</b>, <b>1 = still running</b>). Or mark only those times:{" "}
                 <b>1000+</b> still running at 1000, <b>&lt;50</b> failed before 50, <b>3*200</b> three units.
               </p>
               <div className="row m-0">
-                <Button onClick={usePasted} disabled={!!dataFull || loading || !pasted.trim()}
+                <Button onClick={() => readPasted()} disabled={!!dataFull || loading || !pasted.trim()}
                         reason={capReason("datasets", dataFull) || null}>
                   {loading ? "Reading values…" : "Use these values"}
                 </Button>
@@ -952,7 +952,13 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
                   <button type="button" className="secondary"
                           onClick={() => {
                             if (pasteFix.open) pickFile(new File([pastedAsCsv(pasted)], PASTED, { type: "text/csv" }));
-                            else setPasted(pasteFix.apply(pasted));
+                            else {
+                              // The fix, then on with the values, as pressing the button again did.
+                              const fixed = pasteFix.apply(pasted);
+                              setPasted(fixed);
+                              readPasted(fixed);
+                              return;
+                            }
                             setPasteFix(null); setError(null);
                           }}>
                     {pasteFix.label}
