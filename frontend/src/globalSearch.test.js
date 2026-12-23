@@ -181,3 +181,9 @@ test("a single letter isn't marked in every word, and nothing saved here is said
   assert.equal(noRecordsLine([{ kind: "data", results: [{ id: "d" }] }], guides, "Client A", "Client B"), "");
   assert.equal(noRecordsLine([], [], "zzz", "Client B"), ""); // "Nothing matches" has its own line
 });
+
+test("a guaranteed output or energy finds the block diagrams, whose Targets hold it", () => {
+  for (const q of ["energy guarantee", "guaranteed energy", "output guarantee", "guaranteed output"]) {
+    assert.equal(searchFeatures(featureList({ live: liveEntries(ALL), has: ALL }), q).results[0]?.path, "/systems/rbds", q);
+  }
+});

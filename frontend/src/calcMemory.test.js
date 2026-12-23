@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { askedOf, askedTimes, keepAsked, keepHeld } from "./calcMemory.js";
+import { askedOf, askedTimes, keepAsked, keepHeld, copyAsked } from "./calcMemory.js";
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 const start = { mode: "value", active: "sf", t: 2200, condAge: "", rTarget: 90 };
@@ -32,6 +32,16 @@ test("the time asked of a fit before it's saved is kept with the saved model", (
   assert.equal(askedOf("new", "hours", s).t, "2000");
   keepHeld("other", s); // only once
   assert.deepEqual(askedOf("other", "hours", s), {});
+});
+
+test("a copy opens on what its original was asked, and an original asked nothing leaves it alone", () => {
+  const s = store();
+  keepAsked("rbd:a", "Hours", { t: "8760" }, {}, s);
+  copyAsked("rbd:a", "rbd:b", s);
+  assert.equal(askedOf("rbd:b", "Hours", s).t, "8760");
+  assert.equal(askedOf("rbd:a", "Hours", s).t, "8760");
+  copyAsked("rbd:never", "rbd:c", s);
+  assert.deepEqual(askedOf("rbd:c", "Hours", s), {});
 });
 
 test("the newest 50 models are kept", () => {

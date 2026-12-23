@@ -54,3 +54,14 @@ export function keepAsked(modelId, unit, state, start = {}, store = local()) {
   const next = same ? rest : [{ id, unit: String(unit || ""), ...Object.fromEntries(FIELDS.map((f) => [f, state[f]])) }, ...rest];
   try { store.setItem(KEY, JSON.stringify(next.slice(0, MOST))); } catch { /* a private window: not kept */ }
 }
+
+// A copy opens on the question its original was last asked (a diagram's copy came back on Long run after
+// a year was asked for).
+export function copyAsked(fromId, toId, store = local()) {
+  if (!fromId || !toId || !store) return;
+  const all = read(store);
+  const hit = all.find((e) => e?.id === String(fromId));
+  if (!hit) return;
+  const next = [{ ...hit, id: String(toId) }, ...all.filter((e) => e?.id !== String(toId))];
+  try { store.setItem(KEY, JSON.stringify(next.slice(0, MOST))); } catch { /* a private window: not kept */ }
+}
