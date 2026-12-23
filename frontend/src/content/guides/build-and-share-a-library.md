@@ -74,9 +74,10 @@ see, each with its library.
 On your library's page, choose **Sharing…** and pick one of three choices:
 
 - **Private**: your workspace only. This is where every library starts.
-- **Shared with workspaces**: add each workspace's ID. They can view the
-  library and copy from it; only you can change it. Each person finds their own
-  workspace ID, with a **Copy** button, on their All libraries page.
+- **Shared with workspaces**: add your own teams by name, and any other
+  workspace by its ID. They can view the library and copy from it; only you can
+  change it. Each person finds their own workspace ID, with a **Copy** button,
+  on their All libraries page.
 - **Public**: anyone can view it, even without an account, and anyone signed in
   can copy from it.
 
@@ -91,7 +92,7 @@ it.
 
 ## Use an entry
 
-**Use this data** or **Use this model** copies the entry into your workspace,
+**Use this data** or **Use this model** copies the entry into the workspace you're in,
 and the page links to the copy. A model fitted on a dataset in the same library
 offers **Also copy the dataset it was fitted on**. A copy remembers where it
 came from: its page says *From the library … (version n)*, with a link back.

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   addWorkspaceId, countsText, dataLine, datasetModelsForLibrary, entryAnchor, entryPath, entryTags, filterEntries, groupLibraries, libraryMatches,
-  libraryPath, modelBasis, modelHeadline, previewRowsText, publicLibraryId, sharingProblems, showsPublicLibrary, usedLinks, visibilityBody,
+  libraryPath, modelBasis, modelHeadline, namedWorkspaces, previewRowsText, publicLibraryId, sharingProblems, showsPublicLibrary, usedLinks, visibilityBody,
 } from "./libraries.js";
 
 test("a library's address, and which addresses the public page answers", () => {
@@ -156,4 +156,12 @@ test("a dataset's Add to library offers the models fitted to it that a library c
     { id: "r", name: "Crow-AMSAA", collection: "recurrent_models" },
   ]);
   assert.deepEqual(datasetModelsForLibrary(null), []);
+});
+
+test("your own teams are named, and offered until they're on the list", () => {
+  const teams = [{ id: "a1", name: "Client A" }, { id: "b2", name: "Client B" }];
+  const out = namedWorkspaces(["a1", "zz9"], teams);
+  assert.deepEqual(out.shared, [{ id: "a1", name: "Client A" }, { id: "zz9", name: null }]);
+  assert.deepEqual(out.teams, [teams[1]]);
+  assert.deepEqual(namedWorkspaces(), { shared: [], teams: [] });
 });

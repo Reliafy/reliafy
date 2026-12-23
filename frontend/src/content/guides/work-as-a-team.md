@@ -44,8 +44,9 @@ address under **Invite by email** and press **Invite**.
 
 The invitation shows as **Pending** until they accept it. They get an email,
 and a **Team invitation** chip appears at the top of Reliafy when they sign in
-with that address. They accept or decline under **Settings**. If they don't
-have an account yet, the invitation waits for one made with that address.
+with that address. It opens Home, where they accept or decline (**Settings**
+has the invitation too). If they don't have an account yet, the invitation
+waits for one made with that address.
 
 Nobody joins a team without accepting. An invitation only works for the address
 it was sent to, and that address must be verified. To withdraw an invitation
@@ -105,8 +106,17 @@ Things a team does differently from your personal workspace:
 - **Time zone.** The owner sets the team's **Time zone** in its settings, so
   "today" means the same day for everyone in the team. Not set, it's UTC.
 
-Your personal items don't move into a team. To use one there, rebuild it in the
-team workspace; for a model, fit it again from its dataset.
+Your personal items don't move into a team, but you can copy them there:
+
+- **A dataset or a model:** in your personal workspace, open its **⋯** menu and
+  choose **Add to library…**. Switch to the team, open that
+  [library](/guides/build-and-share-a-library) under **[Libraries](/libraries)**
+  and choose **Use this data** or **Use this model** on it. Your own
+  libraries are listed for you in every team you're in. Your teammates see one
+  only if you share it.
+- **A block diagram:** open its **⋯** menu and choose **Download as RePyability
+  JSON**. Switch to the team and
+  [import the file](/guides/import-a-diagram).
 
 ## Leave, remove or delete
 

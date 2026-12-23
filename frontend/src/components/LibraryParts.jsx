@@ -19,6 +19,7 @@ import {
   familyName, isComponentId, isLife, lifeWords, rangeText, sig,
 } from "../libraryModels.js";
 import Loading from "./ui/Loading.jsx";
+import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { ProLink } from "./ui/ProPrompt.jsx";
 
 // The library's shared pieces: the two actions a handbook record has on its pages (Use as a model…
@@ -350,6 +351,8 @@ function AddToLibrary({ modelId = null, modelName = "", collection = "models", d
 
 // What went in, once it's added: a link to the library and to the entry, and Done.
 function AddedToLibraryDialog({ done, name, onClose }) {
+  const { teams, workspace } = useWorkspace();
+  const others = teams.filter((t) => t.id !== workspace);
   return (
     <Modal title="Add to library" onClose={onClose} footer={<Button onClick={onClose}>Done</Button>}>
       <p role="status" className="m-0">
@@ -359,6 +362,13 @@ function AddedToLibraryDialog({ done, name, onClose }) {
         {done.entry?.id && <>{" "}<Link to={entryPath(done.library.id, done.entry.id)} onClick={onClose}>Open the entry</Link>.</>}
         {done.notAdded?.length > 0 && <span className="field-error"> Not added: {done.notAdded.join("; ")}</span>}
       </p>
+      {/* The way to a copy in a team's workspace: your libraries are listed in each of your teams. */}
+      {others.length > 0 && (
+        <p className="text-muted mb-0">
+          For a copy in {others.length === 1 ? others[0].name : "one of your teams"}, switch to it in the workspace menu, open
+          this library under Libraries and choose Use this {done.entry?.type === "data" ? "data" : "model"}.
+        </p>
+      )}
     </Modal>
   );
 }

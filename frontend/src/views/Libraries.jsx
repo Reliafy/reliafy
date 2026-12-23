@@ -20,7 +20,7 @@ import { EntryList, LibraryAbout, LibraryCard, LibraryChips, useRobots } from ".
 import { PageTitle } from "../components/usePageTitle.js";
 import { LibrarySource } from "./LibraryPages.jsx";
 import {
-  LIBRARIES_PATH, VISIBILITY_WORDS, addWorkspaceId, countsText, groupLibraries, libraryMatches, libraryPath, sharingProblems,
+  LIBRARIES_PATH, VISIBILITY_WORDS, addWorkspaceId, countsText, groupLibraries, namedWorkspaces, libraryMatches, libraryPath, sharingProblems,
   visibilityBody,
 } from "../libraries.js";
 import "./LibraryPages.css";
@@ -28,7 +28,9 @@ import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import Section from "../components/ui/Section.jsx";
+import Button from "../components/ui/Button.jsx";
 import Card, { CardHeader } from "../components/ui/Card.jsx";
+import { useWorkspace } from "../WorkspaceProvider.jsx";
 
 // Libraries (Derryn, 13 Nov 2026): your own libraries of datasets and models (copies, kept as they
 // were when added), shared with other workspaces by their IDs or published, beside the built-in
@@ -39,7 +41,7 @@ const HELP = { guide: "build-and-share-a-library" };
 const CRUMBS = [{ label: "Libraries", to: LIBRARIES_PATH }];
 const SECTIONS = [
   { key: "yours", title: "Yours" },
-  { key: "shared", title: "Shared with you" },
+  { key: "shared", title: "From your other workspaces or shared with you" },
   { key: "public", title: "Public" },
 ];
 
@@ -177,6 +179,7 @@ export function LibraryEntriesPage({ type }) {
 // The owner's Sharing panel, in the page: Private, Shared with workspaces (their IDs), or Public
 // (a licence, a citation and the right to publish).
 function SharingPanel({ lib, onSaved, onClose }) {
+  const { teams } = useWorkspace();
   const [meta, setMeta] = useState(null);
   const [visibility, setVisibility] = useState(lib.visibility || "private");
   const [workspaces, setWorkspaces] = useState(lib.shared_with || []);
@@ -196,6 +199,7 @@ function SharingPanel({ lib, onSaved, onClose }) {
   const state = { visibility, workspaces, licence, source, citation, rights };
   const problems = sharingProblems(state);
   const add = () => { setWorkspaces((w) => addWorkspaceId(w, adding)); setAdding(""); };
+  const named = namedWorkspaces(workspaces, teams);
   const save = async () => {
     setTried(true);
     if (problems.length) return;
@@ -225,7 +229,15 @@ function SharingPanel({ lib, onSaved, onClose }) {
       {visibility === "workspaces" && <WorkspaceIdLine id={meta?.workspace_id}>Others find theirs on their All libraries page.</WorkspaceIdLine>}
       {visibility === "workspaces" && (
         <div className="lib-share stack">
-          <p className="lib-preview-note">Ask each workspace for its ID: it shows on their All libraries page.</p>
+          {named.teams.length > 0 && (
+            <div className="libs-row cluster">
+              <span>Your teams:</span>
+              {named.teams.map((t) => (
+                <Button key={t.id} variant="secondary" size="sm" onClick={() => setWorkspaces((w) => addWorkspaceId(w, t.id))}>Add {t.name}</Button>
+              ))}
+            </div>
+          )}
+          <p className="lib-preview-note">Ask any other workspace for its ID: it shows on their All libraries page.</p>
           <div className="libs-row cluster">
             <TextInput value={adding} onChange={(e) => setAdding(e.target.value)} placeholder="A workspace ID" aria-label="Workspace ID to add"
                        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
@@ -233,10 +245,10 @@ function SharingPanel({ lib, onSaved, onClose }) {
           </div>
           {workspaces.length > 0 ? (
             <ul className="lib-ws" aria-label="Shared with">
-              {workspaces.map((w) => (
+              {named.shared.map(({ id: w, name }) => (
                 <li key={w}>
-                  <code>{w}</code>
-                  <button type="button" className="ghost sm" title="Remove" aria-label={`Remove ${w}`} onClick={() => setWorkspaces((xs) => xs.filter((x) => x !== w))}>×</button>
+                  {name ? <span>{name}</span> : <code>{w}</code>}
+                  <button type="button" className="ghost sm" title="Remove" aria-label={`Remove ${name || w}`} onClick={() => setWorkspaces((xs) => xs.filter((x) => x !== w))}>×</button>
                 </li>
               ))}
             </ul>

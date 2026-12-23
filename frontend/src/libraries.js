@@ -161,6 +161,16 @@ export function addWorkspaceId(list = [], id = "") {
   return [...list, t];
 }
 
+// A library's workspaces with the names of the ones that are the person's own teams, and those teams
+// not yet on the list (offered by name: nobody has to look up their own team's ID).
+export function namedWorkspaces(ids = [], teams = []) {
+  const names = new Map(teams.map((t) => [String(t.id), t.name]));
+  return {
+    shared: ids.map((id) => ({ id, name: names.get(String(id)) || null })),
+    teams: teams.filter((t) => !ids.includes(String(t.id))),
+  };
+}
+
 // The body PUT /api/libraries/:id/visibility takes for the panel's choice.
 export function visibilityBody({ visibility, workspaces = [], licence = "", source = "", citation = "", rights = false }) {
   if (visibility === "workspaces") return { visibility, workspaces };
