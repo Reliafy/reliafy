@@ -91,13 +91,13 @@ export default function MaintenancePart() {
           {part.critical_text && <><dt>Critical spare</dt>
             <dd className={part.critical_short ? "maint-overdue" : undefined}>{part.critical_text.replace(/^Critical spare · /, "")}</dd></>}
           {/* What its stock levels rest on: a repairable part's turnaround, else its lead time (assumed when
-              left out, so it's said here). A repairable part's lead time isn't used: only one that was given shows. */}
+              left out, so it's said here, where Parts and stock works the levels out). A repairable part's lead time isn't used: only one that was given shows. */}
           {part.repairable && <><dt>Repair turnaround</dt><dd>{part.turnaround_days != null
             ? <>{days(part.turnaround_days)}<span className="text-muted"> · failed ones are repaired and come back</span></>
             : <span className="text-muted">not set</span>}</dd></>}
           {(!stockedOnTurnaround || part.lead_time_days != null) && <><dt>Lead time</dt><dd>
-            {part.lead_time_days != null ? days(part.lead_time_days) : <span className="text-muted">not set · stock levels assume 30 days</span>}
-            {stockedOnTurnaround && <span className="text-muted"> · stock levels use the repair turnaround</span>}</dd></>}
+            {part.lead_time_days != null ? days(part.lead_time_days) : <span className="text-muted">not set{partsShown() && " · stock levels assume 30 days"}</span>}
+            {partsShown() && stockedOnTurnaround && <span className="text-muted"> · stock levels use the repair turnaround</span>}</dd></>}
           <dt>Items of it</dt><dd>{part.items}</dd>
           {part.superseded_by && <><dt>Superseded by</dt><dd><Link to={`/asset-register/parts/${part.superseded_by.id}`}>{part.superseded_by.part_number}</Link></dd></>}
           {part.notes && <><dt>Notes</dt><dd>{part.notes}</dd></>}

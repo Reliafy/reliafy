@@ -31,7 +31,8 @@ for (const width of [1280, 400]) {
     await form.getByRole("button", { name: "Add", exact: true }).click();
     await page.getByRole("link", { name: pn, exact: true }).click();
 
-    await expect(page.getByText("not set · stock levels assume 30 days")).toBeVisible();
+    // No stock level is worked out here while Parts and stock is off, so none is spoken of.
+    await expect(page.locator("dt", { hasText: "Lead time" }).locator("+ dd")).toHaveText("not set");
     await page.getByRole("button", { name: "Lead time…" }).click();
     await form.getByLabel("Lead time to replenish").fill("140");
     await form.getByRole("button", { name: "Save" }).click();
