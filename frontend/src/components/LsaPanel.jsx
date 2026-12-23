@@ -232,7 +232,7 @@ export function PackageTasks({ scope, where, onBack, onDone }) {
       )}
       {leftOut.length > 0 && (
         <details className="pk-left-out">
-          <summary>{plural(leftOut.length, "task")} stay on their own</summary>
+          <summary>{plural(leftOut.length, "task")} {leftOut.length === 1 ? "stays on its own" : "stay on their own"}</summary>
           <ul>{leftOut.map((t) => <li key={t.id}>{t.name} ({t.subject?.name}): {t.why}</li>)}</ul>
         </details>
       )}
