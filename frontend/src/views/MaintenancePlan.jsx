@@ -309,7 +309,7 @@ function PackagesTab({ page, adding, onEdit, workOrders }) {
             <thead><tr><th>Date</th><th>What</th><th className="num">Tasks</th></tr></thead>
             <tbody>{page.next_visits.map((v) => (
               <tr key={`${v.on}-${v.id}`}>
-                <td className="maint-nowrap">{fmtDate(v.on)}</td>
+                <td className="maint-nowrap"><DueChip task={{ next_due: v.on, overdue: v.overdue }} /></td>
                 <td>{v.kind === "package" ? <Link className="link quiet" to={packagePath(v.id)}>{v.name}</Link> : v.name}
                   {v.kind === "task" && <span className="text-muted sm"> on {v.position.name}, on its own</span>}</td>
                 <td className="num">{v.tasks}</td>

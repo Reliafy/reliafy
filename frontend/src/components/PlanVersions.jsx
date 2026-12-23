@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { comparePlan } from "../api.js";
-import { PACKAGE_STATES, compareRows, hasHiddenWording, planDraftPath, planHours, planMoney } from "../maintenancePlans.js";
+import { PACKAGE_STATES, compareRows, hasHiddenWording, planDraftPath, planHours, planMoney, wordsNotKept } from "../maintenancePlans.js";
 import LoadFailed from "./LoadFailed.jsx";
 import { Field, TASK_SOURCES, fmtDate } from "./MaintenanceParts.jsx";
 import Panel from "./Panel.jsx";
@@ -10,9 +10,8 @@ import EmptyState from "./ui/EmptyState.jsx";
 import Loading from "./ui/Loading.jsx";
 
 // A plan's versions (views/MaintenancePlan.jsx, its Versions tab): who issued each, when and why, and what
-// changed between any two, or since one of them. A version keeps a summary of the plan as it was, so a
-// comparison is quick; the words of long texts (instructions, steps, what a task needs) aren't in it, and
-// are fetched when asked for.
+// changed between any two, or since one of them. The words of long texts (instructions, steps, what a task
+// needs) are fetched when asked for; a version whose words weren't kept with it says so.
 export default function PlanVersions({ page, onMark, onSetUp }) {
   const { plan, versions, can_edit: canEdit } = page;
   if (!plan) {
@@ -81,7 +80,7 @@ function Compare({ plan, versions }) {
         </Field>
       </div>
       {error ? <LoadFailed what="Couldn't compare them." error={error} onRetry={() => setTries((n) => n + 1)} />
-        : !found ? <Loading label={wording ? "Reading each version from the history…" : "Comparing…"} />
+        : !found ? <Loading label="Comparing…" />
           : <Found found={found} wording={wording} onWording={() => setWording(true)} />}
     </Panel.Section>
   );
@@ -96,9 +95,9 @@ function Found({ found, wording, onWording }) {
       {tasks.length > 0 && <Differences what="Task" rows={tasks} />}
       {packages.length > 0 && <Differences what="Package" rows={packages} />}
       {!wording && hasHiddenWording(found) && (
-        <p className="m-0"><button type="button" className="secondary sm" onClick={onWording}>Show the changed wording</button>{" "}
-          <span className="text-muted sm">Reads both versions from the history, which can take a little while.</span></p>
+        <p className="m-0"><button type="button" className="secondary sm" onClick={onWording}>Show the changed wording</button></p>
       )}
+      {wordsNotKept(found) && <p className="text-muted sm m-0">{wordsNotKept(found)}</p>}
     </div>
   );
 }

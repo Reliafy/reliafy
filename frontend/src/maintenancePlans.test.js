@@ -6,7 +6,7 @@ import {
   PACKAGE_STATES,
   beforeAfterRows, changeWords, changedYearRows, compareRows, conflictRows, draftMeta, draftStatus, hasHiddenWording, jobLines, listedDrafts,
   leavesOut, packageEditOps, planChangeNotes, planChoices, planDraftPath, planGaps, planMeta, planMoney, planPath, shownPlans, shownTasks, taskAddOps, taskEditOps,
-  taskPackageOps, taskRetireOps, valueText, yearTiles,
+  taskPackageOps, taskRetireOps, valueText, wordsNotKept, yearTiles,
 } from "./maintenancePlans.js";
 
 const year = (over = {}) => ({ tasks: 30, visits: 12, jobs: 16, labour_hours: 42.5, cost: 12345.4, materials_cost: 900, visit_cost: 0,
@@ -60,6 +60,9 @@ test("the tasks whose year changes: new, taken out, or moved", () => {
   assert.deepEqual(a.times, { was: "12", now: "6", same: false });
   assert.ok(a.next.same && a.cost.same && a.cost.now === "—");
   assert.equal(b.state, "New");
+  // One that stops falling on dates is still in the plan; it may be owed on a work order already raised.
+  const [c] = changedYearRows([{ id: "3", name: "Trip test", before: { next: "2027-01-10", count: 12, hours: 6, cost: 90 }, after: { next: "2027-01-10", count: null, hours: null, cost: null } }]);
+  assert.deepEqual([c.state, c.next.same, c.times.now, c.cost.now], ["", true, "—", "—"]);
   assert.deepEqual([b.times.was, b.next.now, b.cost.now], ["—", "1 Feb 2027", "$200"]);
   assert.equal(changedYearRows([{ id: "k", name: "Monthly", before: { next: "2027-01-10", count: 12 }, after: null }], PACKAGE_STATES)[0].state, "Out of this plan");
 });
@@ -193,6 +196,10 @@ test("two versions side by side", () => {
   assert.deepEqual(rows.map((r) => [r.what, r.was, r.now]), [["Added", "", "every month"], ["How often", "every 3 months", "every 6 months"],
     ["Cost each time", "$120", "None"], ["Where it comes from", "Own practice", "Maker"], ["Instructions", "", "Changed"]]);
   assert.ok(hasHiddenWording(cmp));
+  // Asked for, and one of the versions hasn't got them.
+  assert.equal(wordsNotKept({ ...cmp, no_words: [1, 2] }), "The wording wasn't kept with version 1 and version 2, so it can't be shown.");
+  assert.equal(wordsNotKept({ ...cmp, no_words: [] }), "");
+  assert.equal(wordsNotKept({ tasks: { changed: [] }, no_words: [1] }), "");
   const told = compareRows({ added: [], removed: [], changed: [{ id: "t", name: "G", fields: [{ field: "steps", wording: true, was: ["a"], now: ["a", "b"] }] }] });
   assert.deepEqual([told[0].was, told[0].now], ["a", "a\nb"]);
 });
