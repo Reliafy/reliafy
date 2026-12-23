@@ -44,6 +44,11 @@ export default function CloseRestarts({ wo, body, value, onChange }) {
   const notes = restNotes(shown);
   return (
     <>
+      {error && (
+        <p className="text-muted sm" role="status">
+          Couldn&apos;t check this again: {error.message} <button type="button" className="link" onClick={retry}>Try again</button>
+        </p>
+      )}
       {rows.length > 0 && (
         <Fold title="This also did" summary={alsoDidSummary(rows, ticked)} defaultOpen={alsoDidOpen(wo, rows)}>
           <div className="stack gap-1">
