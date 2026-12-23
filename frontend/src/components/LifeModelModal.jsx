@@ -415,7 +415,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
       {initial?.label != null && (
         <Panel.Section title="Source" fold={false}>
           <Field label="Where the figures came from" size="compact" optional
-                 help="A datasheet, a handbook or a person. It shows when you point at the block, here and on a page you share.">
+                 help="A datasheet, a handbook or a person. It shows when you point at the block, and in a table on a page you share or a report.">
             <TextInput value={source} maxLength={200} placeholder="e.g. Maker’s datasheet, p. 4" onChange={(e) => setSource(e.target.value)} />
           </Field>
         </Panel.Section>

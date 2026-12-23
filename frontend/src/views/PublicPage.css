@@ -38,6 +38,10 @@
 .report-intro { margin-bottom: var(--space-8); }
 .report-section + .report-section { margin-top: var(--space-12); }
 .report-section-head { margin-bottom: var(--space-4); }
+/* Four key figures fit one row of a report's column (StatTile.md, Width and layout). */
+@media (min-width: 721px) {
+  .report .stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 208px)); }
+}
 .report-section-kind {
   margin-bottom: var(--space-1);
 }
@@ -127,6 +131,10 @@ html.print-layout :is(.public-page, .rc-view) .card { box-shadow: none; }
   :is(.public-page, .rc-view) .report-head,
   :is(.public-page, .rc-view) .report-section-head { break-inside: avoid; page-break-inside: avoid; }
   :is(.public-page, .rc-view) thead { display: table-header-group; }
+  /* A totals row prints once, after the last row: repeated at the foot of each page, a table cut after its
+     first part read as if that part were the whole. A table that fits a page isn't cut at all. */
+  :is(.public-page, .rc-view) tfoot { display: table-row-group; }
+  :is(.public-page, .rc-view) table:not(:has(tbody > tr:nth-child(20))) { break-inside: avoid; page-break-inside: avoid; }
   /* Drawn as one piece: a diagram pushed to the next page otherwise has its blocks cut at the
      height the break was. */
   :is(.public-page, .rc-view) .public-rbd-canvas { contain: size layout paint; }

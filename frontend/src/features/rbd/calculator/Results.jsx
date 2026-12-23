@@ -204,8 +204,11 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
     [result.nodes]
   );
 
+  const target = cond || now || !timeChosen ? null : typedTarget(kept, t);
   const sysY = active === "sf" ? result.system.sf : result.system.ff;
-  const sysAtT = t == null ? null : interp(x, sysY, Number(t));
+  // A time nobody chose isn't marked on the chart.
+  const markAt = timeChosen ? t : null;
+  const sysAtT = markAt == null ? null : interp(x, sysY, Number(markAt));
   // Confidence band (#103), when asked for: shaded under the system curve.
   const band = result.band || null;
 
@@ -240,7 +243,12 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
       range: [0, tMax != null ? Number(tMax) : x[x.length - 1]],
     },
     yaxis: { title: { text: activeLabel }, range: [0, 1.02] },
-    shapes: t == null ? [] : [referenceShape({ x: Number(t), line: { dash: "dot" } })],
+    shapes: [
+      ...(markAt == null ? [] : [referenceShape({ x: Number(t), line: { dash: "dot" } })]),
+      ...(target ? [referenceShape({ y: active === "sf" ? target : 1 - target })] : []),
+    ],
+    annotations: target ? [{ xref: "paper", x: 1, xanchor: "right", y: active === "sf" ? target : 1 - target, yanchor: "bottom",
+      showarrow: false, text: targetName(target), bgcolor: legendBg(0.9) }] : [],
   };
 
   const importance = result.importance || {};
