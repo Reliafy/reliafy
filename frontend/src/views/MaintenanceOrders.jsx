@@ -27,6 +27,7 @@ import {
 } from "../maintenanceOrders.js";
 import { horizonText, rememberHorizon, rememberedHorizon } from "../horizon.js";
 import DueHorizon from "../components/DueHorizon.jsx";
+import OrdersExport from "../components/OrdersExport.jsx";
 import usePhone from "../usePhone.js";
 import { ORDERS_LABEL } from "../navigation.js";
 import { subjectPath } from "../maintenanceSubjects.js";
@@ -209,6 +210,7 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onC
           </label>
         )}
         <ListFilter label="Kind" value={kind} onChange={setKind} options={KINDS} />
+        <OrdersExport tab="open" locationId={locationId} kind={kind} query={query} disabled={!shown.length} />
       </SectionToolbar>
       {rows == null ? null : rows.length === 0 ? (
         <EmptyState inline>{locationId ? "None open there." : "None open."}</EmptyState>
@@ -492,7 +494,9 @@ function ClosedTab({ navigate }) {
         count={rows == null ? (failed ? "" : "Loading…") : found.total > rows.length
           ? `The newest ${rows.length} of ${found.total}` : `${found.total} ${found.total === 1 ? "work order" : "work orders"}`}
         search={{ value: query, onChange: setQuery, placeholder: "Search closed orders…" }}
-      />
+      >
+        <OrdersExport tab="done" query={query} disabled={!rows?.length} />
+      </SectionToolbar>
       {failed && <LoadFailed what="Couldn't load the closed work orders." error={failed} onRetry={() => setAttempt((n) => n + 1)} />}
       {rows == null ? null : rows.length === 0 ? (
         <EmptyState inline>{query ? "Nothing closed matches." : "None closed yet."}</EmptyState>

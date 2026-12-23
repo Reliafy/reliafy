@@ -1,0 +1,3 @@
+/* Settings > Export maintenance data: a line for each kind of file, its words left, its buttons right. */
+.mx-list { list-style: none; margin: 0; padding: 0; }
+.mx-what { min-width: 0; flex: 1 1 14rem; }

@@ -27,6 +27,9 @@ Pick a location to see only the work there and in the places inside it, or a
 kind to see only the work raised by tasks, by packages or added by hand. Type
 in the search box to find one by its number, title or what it's on.
 
+**Export to Excel** downloads the list as it's filtered, with each work order's
+hours, costs and id.
+
 ## What's due
 
 **Due soon** lists every scheduled task coming due within the horizon you
@@ -102,7 +105,11 @@ lower than its last reading is flagged as you type it.
 
 The **Closed** tab holds every closed and cancelled work order, newest first,
 with what was done on each. Search it by number, title, notes or what it was
-on.
+on. **Export to Excel** here downloads every one that matches, not only the ones
+shown.
+
+To take everything out at once (assets, tasks, readings and the rest as well),
+use **Export maintenance data** in [Settings](/settings).
 
 ## Packages
 

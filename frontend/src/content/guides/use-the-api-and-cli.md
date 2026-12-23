@@ -241,6 +241,8 @@ from the app instead, see [import a diagram](/guides/import-a-diagram).
 
 - The [tools API](/api-docs/tools) lists every tool and action, live, with the
   OpenAPI spec for generating your own client.
+- To have another system told when maintenance work changes, instead of asking,
+  add a [webhook](/settings?tab=webhooks).
 - To work through the same tools in conversation, connect
   [Claude (MCP)](/api-docs/mcp).
 - To pass a model to a colleague rather than a script, see

@@ -5,6 +5,7 @@ import { useAuth } from "../AuthProvider.jsx";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import ApiAccessPanel from "../components/ApiAccessPanel.jsx";
 import ConnectedAppsPanel from "../components/ConnectedAppsPanel.jsx";
+import MaintenanceExport from "../components/MaintenanceExport.jsx";
 import WebhooksPanel from "../components/WebhooksPanel.jsx";
 import McpOnRequest from "../components/McpOnRequest.jsx";
 import TeamInvites from "../components/TeamInvites.jsx";
@@ -282,6 +283,7 @@ export default function SettingsPage() {
             </div>
           </Card>
 
+          {has.tree && <MaintenanceExport />}
 
           <EditingPreferences />
 
