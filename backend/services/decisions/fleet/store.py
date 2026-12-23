@@ -253,8 +253,9 @@ def model_stamp(db, fleet: Fleet, owners=None) -> dict | None:
 
 
 def models_changed_at(db, fleets) -> dict:
-    """{model id: when it last changed (aware UTC; None when unknown)} for the fleets' models that
-    still exist, one read per kind of model."""
+    """{model id: when its figures last changed (aware UTC; None when unknown)} for the fleets' models that
+    still exist, one read per kind of model. A model saved before that was kept gives its last change of any
+    kind, a rename included."""
     from backend.services.workspace_changes import aware
 
     by_collection: dict = {}
@@ -263,8 +264,8 @@ def models_changed_at(db, fleets) -> dict:
     out = {}
     for collection, ids in by_collection.items():
         for doc in db[collection].find({"_id": {"$in": sorted(i for i in ids if isinstance(i, str))}},
-                                       {"updated_at": 1}):
-            out[doc["_id"]] = aware(doc.get("updated_at"))
+                                       {"updated_at": 1, "figures_changed_at": 1}):
+            out[doc["_id"]] = aware(doc.get("figures_changed_at") or doc.get("updated_at"))
     return out
 
 

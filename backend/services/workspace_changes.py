@@ -211,6 +211,8 @@ def note_forecast(db, fleet, forecast: dict | None, now=None, stamp=None) -> Non
             same = abs(float(last.get("expected") or 0.0) - expected) <= 1e-9 * max(1.0, abs(expected))
             same_model = not stamp or last.get("model_key") == stamp["key"]
             if same and same_model and now - _aware(last["at"]) < FORECAST_LOG_EVERY:
+                # The same figure again (its spares saved, say): no new row, but it's as new as this.
+                db.fleet_forecasts.update_one({"_id": last["_id"]}, {"$set": {"seen_at": now}})
                 return
         settings = fleet.settings or {}
         row = {
@@ -249,6 +251,27 @@ def last_forecasts(db, fleet_ids) -> dict:
     except Exception:  # noqa: BLE001 - the list shows no figures rather than failing
         logger.warning("last forecasts read failed", exc_info=True)
         return {}
+
+
+def keep_forecast(db, fleet_id: str, was, now) -> None:
+    """A change that leaves the figure as it was (the forecast renamed, ``was`` its stamp before and ``now``
+    after): a figure worked out since the change before it still holds. Best-effort."""
+    try:
+        last = last_forecasts(db, [fleet_id]).get(fleet_id)
+        if last is not None and was is not None and figure_holds_to(last) >= _aware(was):
+            db.fleet_forecasts.update_one({"_id": last["_id"]}, {"$set": {"holds_to": now}})
+    except Exception:  # noqa: BLE001
+        logger.warning("forecast figure not kept fleet=%s", fleet_id, exc_info=True)
+
+
+def figure_at(row: dict):
+    """When a logged figure was last worked out."""
+    return max(t for t in (_aware(row.get("at")), _aware(row.get("seen_at"))) if t)
+
+
+def figure_holds_to(row: dict):
+    """The latest change a logged figure still answers for."""
+    return max(t for t in (figure_at(row), _aware(row.get("holds_to"))) if t)
 
 
 def model_change(db, fleet, last: dict | None, stamp: dict | None) -> dict | None:

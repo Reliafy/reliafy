@@ -126,9 +126,10 @@ def _last_figure(fleet, logged: dict | None, models: dict) -> dict:
     logged since the fleet or its model last changed (opening it works it out)."""
     if fleet.model_id not in models:
         return {"forecast_status": "stale", "headline": fleet_service.headline(fleet, {"status": "stale"})}
-    at = workspace_changes.aware(logged.get("at")) if logged else None
+    at = workspace_changes.figure_at(logged) if logged else None
+    holds_to = workspace_changes.figure_holds_to(logged) if logged else None
     changed = [t for t in (workspace_changes.aware(fleet.updated_at), models.get(fleet.model_id)) if t]
-    if at is None or any(t > at for t in changed) or logged.get("periods") != (fleet.settings or {}).get("periods"):
+    if at is None or any(t > holds_to for t in changed) or logged.get("periods") != (fleet.settings or {}).get("periods"):
         return {"forecast_status": "pending", "headline": "Not worked out since its last change: open it to work it out."}
     figure = {"status": "ok", "expected": logged.get("expected"), "periods": logged.get("periods"),
               "period_label": logged.get("period_label")}
@@ -166,8 +167,10 @@ def rename_fleet(
         if denial:
             status, payload = denial
             return JSONResponse(status_code=status, content=payload)
+    was = existing.updated_at if existing is not None else None
     try:
         fleet = fleet_service.rename_fleet(session, fleet_id, name, ctx.write_owner)
+        workspace_changes.keep_forecast(session, fleet.id, was, fleet.updated_at)
         access_service.stamp_editor(session, "fleets", fleet.id, ctx)
     except fleet_service.FleetNotFound:
         return JSONResponse(status_code=404, content={"detail": "Fleet not found."})
