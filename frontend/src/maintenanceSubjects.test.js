@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionKinds, closeActionBlocker, closeActionKind, closeTarget, defaultCloseKind, defaultFailed, followUpText, followUps, foundFailedText, itemAtText, newItemBody, replaceReason, replaceRecordText, subjectApiPath, subjectBadge, subjectPath, taskUnits, whileStoredText,
+  actionKinds, closeActionBlocker, closeActionKind, closeTarget, defaultCloseKind, defaultFailed, followUpText, foundFailedText, itemAtText, newItemBody, replaceReason, replaceRecordText, subjectApiPath, subjectBadge, subjectPath, taskUnits, whileStoredText,
 } from "./maintenanceSubjects.js";
 
 test("each subject has its own page and API path", () => {
@@ -132,67 +132,19 @@ test("an action inside the work order's position uses that position's fitted ite
   assert.match(foundFailedText(seal), /Seal 17 at Mechanical seal as failed some time between its last good check/);
 });
 
-test("followUps: a found-failed check with nothing fixed offers a corrective work order there", () => {
-  const wo = {
-    number: 12, status: "closed", closed: "2026-11-09", position: { id: "P", name: "Pump 3" },
-    actions: [
-      { kind: "inspect", finding: "found_failed", position: { id: "S", name: "Seal" }, failure_mode: { text: "Seal leaks" } },
-      { kind: "inspect", finding: "ok" },
-    ],
-  };
-  const out = followUps(wo);
-  assert.equal(out.length, 1);
-  assert.equal(out[0].body.position_id, "S");
-  assert.equal(out[0].body.type, "corrective");
-  assert.equal(out[0].body.title, "Fix Seal: Seal leaks");
-  assert.match(out[0].body.notes, /#12/);
-  // Replaced on the same order: nothing to follow up.
-  assert.deepEqual(followUps({ ...wo, actions: [...wo.actions, { kind: "replace", position: { id: "S" } }] }), []);
-  // Open orders and OK findings: none.
-  assert.deepEqual(followUps({ ...wo, status: "open" }), []);
-  assert.deepEqual(followUps({ ...wo, actions: [{ kind: "inspect", finding: "ok" }] }), []);
-});
-
-test("followUps: each problem on a package's lines offers a repair job of its own", () => {
-  const pump = { kind: "position", id: "P", name: "Pump" }, valve = { kind: "position", id: "V", name: "Valve" };
-  const yard = { kind: "location", id: "L", name: "Yard" };
-  const lines = [
-    { task_id: "a", name: "Check the seal", position_id: "P", subject: pump, state: "problem",
-      finding: { kind: "inspect", finding: "found_failed", failure_mode_id: "m", notes: "Dripping" } },
-    { task_id: "b", name: "Check the gauge", position_id: "P", subject: pump, state: "problem", finding: { kind: "other", notes: "Cracked glass" } },
-    { task_id: "c", name: "Work the valve", position_id: "V", subject: valve, state: "problem", finding: { kind: "inspect", finding: "degraded", notes: "" } },
-    { task_id: "d", name: "Walk the yard", position_id: null, subject: yard, state: "problem", finding: { kind: "other", notes: "Gate off its hinge" } },
-    { task_id: "e", name: "Grease it", position_id: "P", subject: pump, state: "done" },
-    { task_id: "f", name: "Patch it", position_id: "V", subject: valve, state: "problem", finding: { kind: "repair", notes: "Patched" } },
-  ];
-  // What closing records for them: the same findings, as actions at each line's position.
-  const actions = [
-    { kind: "inspect", finding: "found_failed", position: { id: "P", name: "Pump" }, failure_mode: { id: "m", text: "Seal leaks" }, notes: "Dripping" },
-    { kind: "other", finding: null, position: { id: "P", name: "Pump" }, notes: "Cracked glass" },
-    { kind: "inspect", finding: "degraded", position: { id: "V", name: "Valve" }, notes: "" },
-    { kind: "other", finding: null, position: null, notes: "Gate off its hinge" },
-    { kind: "repair", finding: null, position: { id: "V", name: "Valve" }, notes: "Patched" },
-  ];
-  const wo = { number: 7, status: "closed", closed: "2026-11-21", package: { id: "W" }, lines, actions };
-  const out = followUps(wo);
-  assert.deepEqual(out.map((f) => f.body), [
-    { position_id: "P", type: "corrective", title: "Fix Pump: Seal leaks", notes: "Raised from work order #7, closed 2026-11-21: found failed on “Check the seal”. Dripping" },
-    { position_id: "P", type: "corrective", title: "Fix Pump: Cracked glass", notes: "Raised from work order #7, closed 2026-11-21: a problem on “Check the gauge”. Cracked glass" },
-    { position_id: "V", type: "corrective", title: "Fix Valve: Work the valve", notes: "Raised from work order #7, closed 2026-11-21: found degraded on “Work the valve”." },
-    { location_id: "L", type: "corrective", title: "Fix Yard: Gate off its hinge", notes: "Raised from work order #7, closed 2026-11-21: a problem on “Walk the yard”. Gate off its hinge" },
-  ]);
-  assert.equal(new Set(out.map((f) => f.key)).size, 4);
-  assert.deepEqual(out.map(followUpText), [
+test("followUpText: what was found and where, beside the button", () => {
+  const pump = { kind: "position", id: "P", name: "Pump" };
+  assert.deepEqual([
+    { finding: "found_failed", subject: pump, line: null, notes: "Dripping" },
+    { finding: "found_failed", subject: pump, line: "Check the seal", notes: "Dripping" },
+    { finding: "problem", subject: pump, line: "Check the gauge", notes: "Cracked glass" },
+    { finding: "degraded", subject: { ...pump, name: "Valve" }, line: "Work the valve", notes: "" },
+    { finding: "degraded", subject: { ...pump, name: "" }, line: null, notes: "" },
+  ].map(followUpText), [
+    "Found failed on Pump, and nothing was fixed here.",
     "Found failed on Pump (Check the seal: Dripping), and nothing was fixed here.",
     "Problem on Pump (Check the gauge: Cracked glass), and nothing was fixed here.",
     "Found degraded on Valve (Work the valve), and nothing was fixed here.",
-    "Problem on Yard (Walk the yard: Gate off its hinge), and nothing was fixed here.",
+    "Found degraded, and nothing was fixed here.",
   ]);
-  // The pump repaired at the close, as an action of its own: nothing left to do there.
-  assert.deepEqual(followUps({ ...wo, actions: [...actions, { kind: "repair", position: { id: "P" } }] }).map((f) => f.position.id), ["V", "L"]);
-  // An inspection given at the close still offers its own, once a position.
-  const more = { kind: "inspect", finding: "found_failed", position: { id: "Q", name: "Fan" }, notes: "Seized" };
-  assert.deepEqual(followUps({ ...wo, actions: [...actions, more, more] }).map((f) => f.key).slice(4), ["Q"]);
-  // A visit with every line done: none.
-  assert.deepEqual(followUps({ ...wo, lines: [lines[4]], actions: [] }), []);
 });

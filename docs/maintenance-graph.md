@@ -1317,6 +1317,30 @@ moves, which name the work order, leave no doubt. Otherwise nothing is guessed:
 the line comes off, stock stays as it is, and `parts[].stock.text` on the work
 order says so. The same for a store or a part that has been retired.
 
+## The repair job a finding still needs, raised once
+
+A closed work order can hold a finding nobody fixed on it: an inspection that
+found something failed or degraded, or a problem on a package visit's line. Its
+read lists them as `follow_ups`, each with the repair job raised for it
+(`backend/maintenance/follow_ups.py`, Dec 2026).
+
+- **One new event**: `work_order.follow_up_raised {id, key, work_order_id,
+  replaces, on}`. `id` is the closed work order, `key` the finding (a line's
+  task, `line:<task id>`, or the position inspected), `work_order_id` the repair
+  job and `replaces` the job the finding had before (cancelled since, or never
+  opened), or null. It projects `follow_ups {key: {work_order_id, on}}` on the
+  closed work order and `WorkOrder FOLLOWS_UP WorkOrder`, from the repair job.
+- **It comes before the job's own `work_order.opened`, and claims the finding.**
+  The projector takes it only while the finding still has the job `replaces`
+  names. Every server applies the log in the same order, so when two people
+  raise one finding at once the first event wins everywhere, and only its job is
+  opened: the other gets that job back, and no number is used up.
+- **A claim whose job never opened** (the server stopped between the two events)
+  is passed over after a few seconds, by the next person to raise the finding.
+- **A cancelled repair job** doesn't count: the finding is offered again.
+- **Older repair jobs** have no such event, so nothing says which finding they
+  were for: the finding is still offered.
+
 ## Work order numbers
 
 A work order's number comes from the event log's counter

@@ -146,7 +146,10 @@ Answer each line as you go: **Done**, **Done with a problem** or **Not done**
   missing label. It's kept as a note.
 
 Once the visit is closed, each problem that wasn't fixed on it offers **Raise a
-corrective work order**, on the position it was found at.
+corrective work order**, on the position it was found at. Once it's raised, the
+visit shows its number instead (**Raised: #4**), and the new work order links
+back to the visit. Each problem gets one: if someone else has just raised it, you
+get theirs. If that one is cancelled, the button comes back.
 
 ## Look back: closed work orders
 

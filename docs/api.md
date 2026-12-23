@@ -604,6 +604,17 @@ copy: `copied` is false and it shows the task as it is now. `task_now` on an
 open one says the task's permits or isolation have changed since. `together`
 adds up a package's lines. `null`: raised from no task.
 
+A closed work order's findings that nobody fixed on it (found failed, degraded,
+or a visit's problem) are its `follow_ups`: `[{key, finding, subject, line,
+notes, job: {title, notes}, work_order}]`. `work_order` is the repair job raised
+for it, or `null` when there is none or it was cancelled.
+`work_orders.raise_follow_up` (`work_order_id`, `key`; `POST
+/api/maintenance/work-orders/{id}/follow-ups` with `{key}`) raises that job and
+returns it. Each finding gets one: asked again, or by two people at once, you
+get the first job back with `already_raised: true` and a `message` saying so. The
+repair job's own `raised_from` `{id, number, title}` is the work order it came
+from.
+
 `work_orders.remove_entry` takes a labour, part or cost line off a work order.
 Parts that came from stock go back to their store: `parts[].stock` on the work
 order says beforehand what will happen, and `removed.stock` in the answer what

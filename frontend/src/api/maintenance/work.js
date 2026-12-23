@@ -20,6 +20,11 @@ export function checkWorkItem(id, index, done) {
 export function markWorkOrderLine(id, taskId, body) {
   return putJson(`/api/maintenance/work-orders/${id}/lines/${encodeURIComponent(taskId)}`, body);
 }
+// The repair job one finding of a closed work order still needs (key: from its follow_ups). Raised
+// once: asked again, the job already raised, with already_raised and a message.
+export function raiseFollowUp(id, key) {
+  return postJson(`/api/maintenance/work-orders/${id}/follow-ups`, { key });
+}
 export function removeWorkEntry(id) {
   return postJson(`/api/maintenance/work-entries/${id}/remove`, {});
 }

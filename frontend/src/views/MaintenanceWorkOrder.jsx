@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import LoadFailed from "../components/LoadFailed.jsx";
 import {
   addPartUsed, addWorkCost, cancelWorkOrder, checkWorkItem, closeWorkOrder, getWorkOrder, listMaintenanceLocations,
-  listMaintenanceParts, logLabour, openWorkOrder, removeWorkEntry,
+  listMaintenanceParts, logLabour, raiseFollowUp, removeWorkEntry,
   setWorkStatus, updateWorkOrder,
 } from "../api.js";
 import PageHeader from "../components/ui/PageHeader.jsx";
@@ -15,7 +15,7 @@ import PackageLines from "../components/PackageLines.jsx";
 import { JobNeeds, JobSafety } from "../components/JobNeeds.jsx";
 import { mergeValues, progressText, readingRows, readingsToSend } from "../workOrderReadings.js";
 import { partChoices } from "../maintenanceSpares.js";
-import { followUpText, followUps, itemAtText, subjectPath } from "../maintenanceSubjects.js";
+import { followUpText, itemAtText, subjectPath } from "../maintenanceSubjects.js";
 import WorkDoneForm, { KINDS, StockPicker, mostStock, partLabel } from "../components/WorkDoneForm.jsx";
 import "./Maintenance.css";
 import { tooLong } from "../maintenanceText.js";
@@ -98,6 +98,10 @@ export default function MaintenanceWorkOrder() {
           inspection. A replacement is recorded on a position's own work order.</p>
       )}
       {wo.task && <p className="text-muted">From the task “{wo.task.name}”.</p>}
+      {wo.raised_from && (
+        <p className="text-muted">Raised from <Link to={workOrderPath(wo.raised_from.id)}>#{wo.raised_from.number} {wo.raised_from.title}</Link>,
+          for what was found there.</p>
+      )}
       {(wo.failure_reports || []).map((r) => (
         <p key={`${r.id}-${r.action.id}`} className="text-muted">
           Corrective action on <Link to={reportLink(r)}>{r.label}</Link> {r.title ? `(${r.title})` : ""}: {r.action.what}
@@ -175,7 +179,7 @@ export default function MaintenanceWorkOrder() {
             </ul>
           )}
           {wo.close_notes && <p className="maint-notes">{wo.close_notes}</p>}
-          <FollowUps wo={wo} />
+          <FollowUps wo={wo} onChanged={setWo} />
         </Panel.Section>
       ) : (
         <WorkDoneForm wo={wo} onDone={setWo} readings={readingsToSend(readingRows(wo), values)}
@@ -187,22 +191,24 @@ export default function MaintenanceWorkOrder() {
 }
 
 // What was found failed, degraded or wrong and not fixed on this order: the corrective work order
-// to raise next, one click, where it was found.
-function FollowUps({ wo }) {
+// to raise next, one click, where it was found, or the one already raised.
+function FollowUps({ wo, onChanged }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(null);
   const [failed, setFailed] = useState(null);
-  const [raised, setRaised] = useState({}); // the work orders raised here, by finding
-  const todo = followUps(wo);
-  if (!todo.length) return null;
+  const [said, setSaid] = useState(null); // someone else had raised it: the server's words
+  const found = wo.follow_ups || [];
+  if (!found.length) return null;
   const raise = async (f) => {
     setBusy(f.key);
     setFailed(null);
+    setSaid(null);
     try {
-      const made = await openWorkOrder(f.body);
-      // One finding: on to its work order. Several (a visit's lines): stay, so the rest can be raised too.
-      if (todo.length === 1) return navigate(workOrderPath(made.id));
-      setRaised((r) => ({ ...r, [f.key]: made }));
+      const job = await raiseFollowUp(wo.id, f.key);
+      // One finding: on to its new work order. Several (a visit's lines): stay, so the rest can be raised too.
+      if (found.length === 1 && !job.already_raised) return navigate(workOrderPath(job.id));
+      setSaid(job.message || null);
+      onChanged(await getWorkOrder(wo.id));
     } catch (e) {
       setFailed(e.message);
     }
@@ -211,11 +217,11 @@ function FollowUps({ wo }) {
   };
   return (
     <div className="maint-followups" role="group" aria-label="Follow-up work">
-      {todo.map((f) => (
+      {found.map((f) => (
         <p key={f.key} className="maint-row" style={{ flexWrap: "wrap", gap: "0.5rem" }}>
           <span className="wrap-anywhere">{followUpText(f)}</span>
-          {raised[f.key] ? (
-            <span role="status">Raised: <Link to={workOrderPath(raised[f.key].id)}>#{raised[f.key].number}</Link></span>
+          {f.work_order ? (
+            <span role="status">Raised: <Link to={workOrderPath(f.work_order.id)}>#{f.work_order.number}</Link></span>
           ) : (
             <button type="button" className="sm" disabled={busy != null} onClick={() => raise(f)}>
               {busy === f.key ? "Raising…" : "Raise a corrective work order"}
@@ -223,6 +229,7 @@ function FollowUps({ wo }) {
           )}
         </p>
       ))}
+      {said && <p className="text-muted" role="status">{said}</p>}
       {failed && <p className="field-error" role="alert">{failed}</p>}
     </div>
   );
@@ -234,7 +241,7 @@ function FollowUps({ wo }) {
 export function CancelWorkOrder({ wo, onClose, onDone }) {
   const [reason, setReason] = useState("");
   return (
-    <FormModal title={`Cancel #${wo.number}`} submitLabel="Cancel work order" onClose={onClose}
+    <FormModal title={`Cancel #${wo.number}`} submitLabel="Cancel work order" cancelLabel="Keep it" onClose={onClose}
                onSubmit={async () => onDone(await cancelWorkOrder(wo.id, reason))}>
       <p>For work that won't be done (a duplicate, raised by mistake). Work that was done is closed instead.
         The notes stay as they are.</p>
