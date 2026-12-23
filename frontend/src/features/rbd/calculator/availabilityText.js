@@ -172,27 +172,54 @@ export function savedOn(iso) {
   return `Saved result from ${formatDate(d)}`;
 }
 
-// The hours down a year (#1139), from the long-run availability: a short window's availability
-// (from now, or the first weeks from new) isn't a year's. With no long-run value (a
-// simulation-only diagram) the simulated window from new stands in, and from now there's none.
-// Null when the unit isn't a time.
 // The running cost in the answer: per unit of time and a year of it, and whether an hour of the
 // system down is in it. Null when nothing is priced.
-export function runningCost(costs, hpu) {
+// A rate only the simulation gives is its window's own mean, the start in it: ``over`` is that window, and it has no year.
+export function runningCost(costs, hpu, window = null) {
   if (!costs?.priced || costs.cost_rate == null) return null;
+  const over = costs.cost_rate_basis === "simulation" && window > 0 ? window : null;
   return {
     rate: costs.cost_rate,
-    year: hpu && hpu !== 8760 ? (costs.cost_rate * 8760) / hpu : null,
+    ...(over ? { over } : {}),
+    year: over ? null : hpu && hpu !== 8760 ? (costs.cost_rate * 8760) / hpu : null,
     lost: costs.downtime_cost_rate > 0 ? costs.downtime_cost_rate : null,
   };
 }
 
-export function downPerYear({ steady, windowAvailability = null, simulatedOnly = false, fromNow = false, hpu }) {
-  if (!hpu) return null;
-  let a = steady;
-  if (a == null && simulatedOnly && !fromNow) a = windowAvailability;
-  if (a == null || !Number.isFinite(a)) return null;
-  return Math.max(0, 1 - a) * 8760;
+// The hours down a year (#1139), from the long-run availability only: the first weeks from new, or from now,
+// aren't a year's, so a window's availability is never scaled to one (downInWindow says its own hours).
+export function downPerYear({ steady, hpu }) {
+  if (!hpu || steady == null || !Number.isFinite(steady)) return null;
+  return Math.max(0, 1 - steady) * 8760;
+}
+
+// The hours down in a window itself, from its availability. Null when the unit isn't a time.
+export function downInWindow({ availability, window, hpu }) {
+  if (!hpu || availability == null || !Number.isFinite(availability) || !(window > 0)) return null;
+  return Math.max(0, 1 - availability) * window * hpu;
+}
+
+// The answer of a diagram only the simulation can give (busy repair crews over many blocks, say).
+// With no window chosen the long run is asked for: the mean once the start has worn off (``from`` to ``to`` of
+// the run, rbd_analysis/settled.py), its first weeks never standing in for it. Returns { a, over, range,
+// longRun, window, missing }: ``longRun`` true for that figure; ``missing`` why there's none, when the long run
+// was asked for and the figure given is the window's own.
+export function simulatedAnswer(result, unit, windowLabel = null) {
+  const p = result.has_simulation === false ? null : result.precision;
+  const long = windowLabel ? null : result.simulated_long_run;
+  const u = unit ? ` ${unitInText(unit)}` : "";
+  const n = (v) => formatNumber(v, { sig: 3 });
+  const rangeOf = (r) => (r?.lower != null && r.upper != null
+    ? formatBound(null, { lower: r.lower, upper: r.upper }, { level: r.confidence || 0.9, fmt: availabilityPct }) || null : null);
+  if (long?.settled) {
+    return { a: long.availability, over: `in the long run, from ${n(long.from)} to ${n(long.to)}${u} of the simulation`,
+             range: rangeOf(long), longRun: true, window: null, missing: null };
+  }
+  const missing = windowLabel || !p ? null : long
+    ? `No figure: it was still changing, ${pctOf(long.earlier)} from ${n(long.from)} to ${n((long.from + long.to) / 2)}${u} of the simulation and ${pctOf(long.later)} from there to ${n(long.to)}${u}`
+    : "No figure from this simulation, which covers the start only";
+  return { a: p?.window_availability ?? null, over: `over the first ${windowWords(result.t_simulation, unit, windowLabel)}`,
+           range: rangeOf(p), longRun: false, window: result.t_simulation, missing };
 }
 
 // "How each figure is computed": each figure by the name the page gives it, how it was worked out, and

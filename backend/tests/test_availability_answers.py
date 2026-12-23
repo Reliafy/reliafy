@@ -163,10 +163,10 @@ def test_simulated_answer_is_compact_and_in_reliafys_words(env):
     assert out["importance"] == {} and "criticality" in out["importance_note"]
     # Structural importance needs no long run (#68): it stands, by block.
     assert out["structural_importance"] and "structural_importance" in out["importance_note"]
-    # The headline: the simulated window's mean, with its interval.
+    # The headline: the simulated long run (past the start), with its interval.
     head = out["availability"]
-    p = out["precision"]
-    assert head["basis"] == "simulation" and head["value"] == p["window_availability"]
+    assert head["basis"] == "simulation" and head["value"] == out["simulated_long_run"]["availability"]
+    assert "long-run" in head["what"] and out["precision"]["window_availability"] is not None
     assert head["lower"] <= head["value"] <= head["upper"]
     # One block count: the standby group is one block.
     assert exact["n_blocks"] == out["repair_crews"]["blocks"] == 4

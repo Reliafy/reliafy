@@ -6,12 +6,12 @@ import { Link } from "react-router-dom";
 import AvailabilityCosts, { ContractResult, DowntimeRisk, DowntimeSplit, PlanEffect, fmtMoney, per } from "../../../components/AvailabilityCosts.jsx";
 import AvailabilityPolicies, { SafetyNotes } from "../../../components/AvailabilityPolicies.jsx";
 import RbdSafetyShares from "../../../components/RbdSafetyShares.jsx";
-import { availabilityPct, precisionNote } from "../../../components/availabilityPrecision.js";
+import { precisionNote } from "../../../components/availabilityPrecision.js";
 import RbdNextFailure, { meanResidualLife } from "../../../components/RbdNextFailure.jsx";
 import { runsPath } from "../../../rbdRuns.js";
 import { unitInText } from "../../../components/unitText.js";
 import { ResultDetails } from "../../../components/ui/ResultSummary.jsx";
-import { expectedTitle, formatBound, formatChanceSig, formatCount, formatExpected, formatNumber } from "../../../format.js";
+import { expectedTitle, formatChanceSig, formatCount, formatExpected, formatNumber } from "../../../format.js";
 import { peakPfdText } from "../../../rbdAtTime.js";
 import { hoursPerUnit } from "../../../components/rbdModelText.js";
 import { failureFrequencyText } from "../../../rbdCalcText.js";
@@ -23,7 +23,7 @@ import ColumnTip from "../../../components/ui/ColumnTip.jsx";
 import Card from "../../../components/ui/Card.jsx";
 import Button from "../../../components/ui/Button.jsx";
 import MethodTag from "../../../components/MethodTag.jsx";
-import { pctOf, headlineMethod, hoursText, weakestLink, methodLine, noDowntimeText, simulatedWindow, windowDownUp, windowWords, startChanceText, downPerYear, plainWhy, crewWork, routeLine, runningCost } from "./availabilityText.js";
+import { pctOf, headlineMethod, hoursText, weakestLink, methodLine, noDowntimeText, simulatedWindow, windowDownUp, windowWords, startChanceText, downInWindow, downPerYear, plainWhy, crewWork, routeLine, runningCost, simulatedAnswer } from "./availabilityText.js";
 import { DowntimeBars, AvailabilityChart, SimulatedChart } from "./AvailabilityCharts.jsx";
 import { AnswerCard, SifAnswer, AtTimeAnswer } from "./AvailabilityAnswers.jsx";
 import { SimulationActions, QuickTag } from "./SimulationActions.jsx";
@@ -124,9 +124,10 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
   // The headline availability and what it's over.
   let a = null;
   let over = "";
-  if (simulatedOnly) {
-    a = hasSim ? result.precision?.window_availability ?? null : null;
-    over = `over the simulated ${windowWords(result.t_simulation, unit)}`;
+  const played = simulatedOnly ? simulatedAnswer(result, unit, windowLabel) : null;
+  if (played) {
+    ({ a, over } = played);
+    if (fromNow && !played.longRun) over = over.replace("the first", "the next");
   } else if (windowLabel && exactOk && exact.mission_availability != null) {
     a = exact.mission_availability;
     over = `${fromNow ? "over the next" : "over the first"} ${windowWords(exact.window, unit, windowLabel)}`;
@@ -135,19 +136,18 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
     over = "in the long run";
   }
   // Down per year from the long-run availability, never a short window's (#1139).
-  const downHours = downPerYear({ steady, windowAvailability: a, simulatedOnly, fromNow, hpu });
+  const downHours = downPerYear({ steady: played?.longRun ? a : steady, hpu });
   const downYear = downHours != null ? hoursText(downHours) : null;
   const downYearWords = steady != null && over !== "in the long run" ? " in the long run" : "";
+  // A simulated window says its own hours down, never a year's.
+  const inWindow = played?.window ? downInWindow({ availability: a, window: played.window, hpu }) : null;
   // A horizon was asked for and its figures are exact: failures, downtime and uptime go in the answer.
   const horizonOn = !simulatedOnly && !!windowLabel && exactOk && exact.mission_availability != null;
   const noStop = exact?.no_stoppage || null;
   // Blocks that may not start when the window starts (a generator 98% to start): counted once, at its start.
   const starts = startChanceText(exact?.start_chance || result.start_chance);
   // A simulated headline carries its range (the simulation's own interval), beside it, not only in Details.
-  const prec = simulatedOnly && hasSim ? result.precision : null;
-  const simRange = prec && prec.lower != null && prec.upper != null
-    ? formatBound(null, { lower: prec.lower, upper: prec.upper }, { level: prec.confidence || 0.9, fmt: availabilityPct }) || null
-    : null;
+  const simRange = played?.range || null;
 
   // The simulation's own estimate, a row of its own beside an exact headline: never its tag on that figure.
   const simRow = simulatedOnly ? null : simulatedWindow(result);
@@ -157,7 +157,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
   const weakest = weakestLink(result);
   // Blocks with capacities: what's delivered is the answer, and the hours with any output at all come second.
   const made = safety ? null : outputAnswer(output, { windowed: !!windowLabel && !simulatedOnly, over });
-  const spend = runningCost(result.costs, hpu);
+  const spend = runningCost(result.costs, hpu, result.t_simulation);
   // A guaranteed availability in each period (graph.costs.contract): its answer here once
   // simulated; until then why the simulation is needed, or the way to set one.
   const guarantee = Number(graph?.costs?.contract?.target) || null;
@@ -251,10 +251,15 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
               {!(result.quick && simulatedOnly) && <MethodTag method={headlineMethod(result, { simulatedOnly, horizonOn })} />}
               <span className="text-muted sm">
                 {over}{simRange && <> · {simRange}</>}{downYear && <> · ≈ {downYear} down per year{downYearWords}</>}
+                {inWindow != null && <> · ≈ {hoursText(inWindow)} down in that time</>}
               </span>
               {result.quick && simulatedOnly && <QuickTag />}
             </span>
           ),
+        },
+        played?.missing && {
+          label: "In the long run",
+          value: <span className="text-muted">{played.missing}</span>,
         },
         simRow && {
           label: `Simulated ${simOver}`,
@@ -315,7 +320,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
             <>
               <b>{fmtMoney(spend.rate)}{per(unit)}</b>
               <span className="text-muted sm">
-                {spend.year != null && ` · ≈ ${fmtMoney(spend.year)} a year`}
+                {spend.over ? ` · mean over the simulated ${windowWords(spend.over, unit)}` : spend.year != null && ` · ≈ ${fmtMoney(spend.year)} a year`}
                 {spend.lost != null
                   ? ` · lost production at ${fmtMoney(spend.lost)}${per(unit)} down`
                   : " · lost production not priced"}
@@ -365,7 +370,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
   const pct3 = (v) => pctOf(v);
   const kpis = [
     !safety && !simulatedOnly && steady != null && windowLabel && { label: "Long-run availability", value: pctOf(steady) },
-    safety && { label: simulatedOnly ? "Availability (window)" : "Long-run availability", value: pctOf(simulatedOnly ? a : steady) },
+    safety && { label: played && !played.longRun ? "Availability (window)" : "Long-run availability", value: pctOf(simulatedOnly ? a : steady) },
     { label: "Unavailability", value: pct3(simulatedOnly ? (a == null ? null : 1 - a) : result.unavailability), raw: simulatedOnly ? a : result.unavailability },
     { label: "Mean up time", value: `${formatNumber(result.mean_up_time)}${u}`, raw: result.mean_up_time, title: basisNote("mean_up_time") },
     { label: "Mean down time", value: `${formatNumber(result.mean_down_time)}${u}`, raw: result.mean_down_time, title: basisNote("mean_down_time") },
@@ -413,7 +418,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
       {/* No exact figures over time: said once, by the answer card or the
           simulated chart, unless the exact ones are there to be asked for (with the crews' queue too
           large to solve, asking gives none). */}
-      {exact && !(needsSim && result.repair_crews?.limited && result.long_run_method?.route === "refused") && (exact.status === "on_request" || (exact.status !== "ok" && exact.status !== "simulation_only" && !needsSim && exact.message)) && (
+      {exact && !(simulatedOnly && result.repair_crews?.limited && result.long_run_method?.route === "refused") && (exact.status === "on_request" || (exact.status !== "ok" && exact.status !== "simulation_only" && !needsSim && exact.message)) && (
         <Card className="note rbd-exact-note" role="status">
           <p className="m-0">{exact.message}</p>
           {exact.status === "on_request" && onCompute && (

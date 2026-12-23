@@ -1,19 +1,40 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { costBasis, downPerYear, runningCost, firstFailureStartsText, headlineMethod, noDowntimeText, routeLine, simulatedWindow, startChanceText, weakestLink, crewWork, windowDownUp, windowWords } from "./availabilityText.js";
+import { costBasis, downInWindow, downPerYear, runningCost, firstFailureStartsText, headlineMethod, noDowntimeText, routeLine, simulatedAnswer, simulatedWindow, startChanceText, weakestLink, crewWork, windowDownUp, windowWords } from "./availabilityText.js";
 
 test("down per year comes from the long-run availability, not a short window (#1139)", () => {
   // ANA-CVR-08: a from-now week at 99.8676% read "≈ 11.6 h down per year"; the long run is
   // 99.94600%, so (1 − 0.99946) × 8,760 = 4.73 h a year.
-  const hours = downPerYear({ steady: 0.99946, windowAvailability: 0.998676, fromNow: true, hpu: 1 });
+  const hours = downPerYear({ steady: 0.99946, hpu: 1 });
   assert.ok(Math.abs(hours - 4.7304) < 1e-9);
   assert.ok(Math.abs((1 - 0.998676) * 8760 - 11.6) < 0.01); // the old figure, for the record
 });
 
-test("with no long-run value, a window from new stands in and a window from now gives none", () => {
-  assert.ok(Math.abs(downPerYear({ steady: null, windowAvailability: 0.999, simulatedOnly: true, hpu: 1 }) - 8.76) < 1e-9);
-  assert.equal(downPerYear({ steady: null, windowAvailability: 0.999, simulatedOnly: true, fromNow: true, hpu: 1 }), null);
+test("with no long-run value there's no year: a window says its own hours down", () => {
+  assert.equal(downPerYear({ steady: null, hpu: 1 }), null);
   assert.equal(downPerYear({ steady: 0.99, hpu: null }), null);
+  // 32.16% of 20 days: 325.6 h down in them, never 5,940 h a year.
+  assert.ok(Math.abs(downInWindow({ availability: 0.3216, window: 20, hpu: 24 }) - 325.632) < 1e-9);
+  assert.equal(downInWindow({ availability: 0.3216, window: 20, hpu: null }), null);
+});
+
+test("a simulated long run is the mean past its start, or there's no long-run figure", () => {
+  const precision = { window_availability: 0.026, lower: 0.02, upper: 0.03, confidence: 0.9 };
+  const run = { t_simulation: 250, precision };
+  const settled = { settled: true, availability: 0.6424, lower: 0.6162, upper: 0.6687, confidence: 0.9, from: 125, to: 250 };
+  const long = simulatedAnswer({ ...run, simulated_long_run: settled }, "Days");
+  assert.deepEqual([long.a, long.over, long.longRun, long.window, long.missing],
+    [0.6424, "in the long run, from 125 to 250 days of the simulation", true, null, null]);
+  assert.match(long.range, /61\.62%.*66\.87%/);
+  // Not settled, or a run from before it was worked out: the window's own figure, and why there's no other.
+  const moving = simulatedAnswer({ ...run, simulated_long_run: { settled: false, earlier: 0.41, later: 0.35, from: 125, to: 250 } }, "Days");
+  assert.deepEqual([moving.a, moving.over, moving.longRun, moving.window], [0.026, "over the first 250 days", false, 250]);
+  assert.equal(moving.missing, "No figure: it was still changing, 41.00% from 125 to 188 days of the simulation and 35.00% from there to 250 days");
+  assert.equal(simulatedAnswer(run, "Days").missing, "No figure from this simulation, which covers the start only");
+  // A window asked for is answered by itself.
+  const year = simulatedAnswer({ ...run, t_simulation: 365, simulated_long_run: settled }, "Days", "1 year");
+  assert.deepEqual([year.a, year.over, year.missing], [0.026, "over the first year", null]);
+  assert.equal(simulatedAnswer({ ...run, has_simulation: false }, "Days").a, null);
 });
 
 test("the weakest link counts a block of identical units as the block (#1137)", () => {
@@ -90,6 +111,8 @@ test("runningCost: per unit and a year of it, with what an hour down costs", () 
   assert.equal(runningCost({ priced: true, cost_rate: 5.96, downtime_cost_rate: 0 }, 1).lost, null);
   assert.equal(runningCost({ priced: true, cost_rate: 100 }, 8760).year, null); // already per year
   assert.equal(runningCost({ priced: true, cost_rate: 100 }, null).year, null); // cycles
+  // Only simulated: the window's own mean, start included, with no year made of it.
+  assert.deepEqual(runningCost({ priced: true, cost_rate: 100, cost_rate_basis: "simulation" }, 24, 250), { rate: 100, over: 250, year: null, lost: null });
   assert.equal(runningCost({ priced: false, cost_rate: 0 }, 1), null);
   assert.equal(runningCost(null, 1), null);
 });

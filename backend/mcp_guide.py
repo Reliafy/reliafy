@@ -417,7 +417,9 @@ the system is up; with capacities, hours with any output, and contract.output ha
 output: the share of the demand, or of full output, delivered. Say which one you quote) and is Pro; it runs \
 only where a figure needs it unless simulate=true. A saved result is served when one matches. When a response \
 says figures are simulation-only (e.g. one crew for wear-out lives), say so; offer rbd_export_python to run it \
-locally. summary_only gives the headline figures.
+locally. With no window asked for, simulated_long_run is that run's long-run availability, the mean past its start \
+(from, to); settled false means there is no long-run figure. A window's mean is that window's: never scale it to a \
+year. summary_only gives the headline figures.
 - rbd first_failure=true, repairable: the reliability instead of the availability: the time to the first system \
 failure (a redundant block can fail and be repaired before it while its partner runs, so it lasts longer than \
 the same diagram without repairs; a series equals the non-repairable answer). Same shape and options as \

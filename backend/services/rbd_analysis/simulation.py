@@ -550,11 +550,14 @@ def _availability_horizon(graph: dict, state: Optional[dict] = None) -> float:
     downtime weight (Birnbaum importance × unavailability). A reliable block
     off in a redundant corner, or an exponential block that rarely fails, no
     longer stretches the simulation for every other block. Fallback 1000.
+    Where busy repair crews let a queue build, the blocks settle over their
+    lives instead (:func:`~backend.services.rbd_analysis.settled.crew_settling`).
 
     With a current state (As of now, #155) each block's settling time runs
     from its state now (:func:`_settling_time`), so the window is sized to
     the blocks' remaining life rather than the from-new range.
     """
+    from backend.services.rbd_analysis.settled import crew_settling
     from backend.services.rbd_maintenance import horizon_floor
 
     # Maintenance cycles (#100): cover a few of the longest interval.
@@ -570,10 +573,12 @@ def _availability_horizon(graph: dict, state: Optional[dict] = None) -> float:
     if not settle:
         return max(1000.0, floor)
     keep = set(settle)
+    queue = None
     try:
         # Graph only (no model resolver), so the exported script computes the
         # very same horizon; saved non-repairable models carry their parameters inline.
-        rbd, _, _, working, broken = _build_repairable_rbd(graph)
+        rbd, _, gates, working, broken = _build_repairable_rbd(graph)
+        queue = crew_settling(rbd, gates)
         probs = rbd._probabilities_with_overrides(
             rbd.node_availability(), working, broken)
         birnbaum = rbd._birnbaum_importance(probs)
@@ -588,4 +593,5 @@ def _availability_horizon(graph: dict, state: Optional[dict] = None) -> float:
         left_out("rbd_analysis.simulation._availability_horizon")
         pass
     hi = max((settle[nid] for nid in keep), default=0.0)
+    hi = max(hi, queue or 0.0)
     return max((hi * 10.0) if hi > 0 else 1000.0, floor)

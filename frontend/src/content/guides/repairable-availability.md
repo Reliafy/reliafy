@@ -188,6 +188,12 @@ free a few times a day; the full one is Pro). Once it has run, the answer gives 
 share of simulated windows with **no downtime at all**, which counts planned work
 too, and the simulated availability on a line of its own beside the exact one.
 
+Many blocks sharing busy repair crews have no exact long-run answer either. With
+**Long run** chosen, the simulation runs past its start: failed blocks queue, and the
+first weeks from new say little about later. The answer is the mean over the second half
+of the run, with the times it covers beside it. If that half was still changing, there is
+no long-run figure and the answer gives the window's own, with the hours down in it.
+
 ### A block that may not start
 
 Some blocks have to start when the window begins: a standby generator when the
