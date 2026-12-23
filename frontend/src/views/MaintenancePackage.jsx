@@ -295,7 +295,7 @@ function Tasks({ pkg, workOrders = true }) {
                   {t.name}
                   {t.owed && <> <Chip tone="warning">Owed</Chip></>}
                   {t.retired && <> <Chip>Retired</Chip></>}
-                  {t.left_off && <div className="text-muted sm">{leftOffText(t)}</div>}
+                  {t.left_off && <div className="text-muted sm pkg-left-off">{leftOffText(t)}</div>}
                   {t.suppresses?.length > 0 && <div className="text-muted sm">covers {t.suppresses.map((s) => s.name).join(", ")}</div>}
                 </td>
                 <td><SubjectCell subject={t.subject} /></td>

@@ -44,7 +44,7 @@ export default function PackageLimits({ pkg, tasks, live = true, own = false, on
   });
   const name = (t) => (own ? null : <strong>{t.name}. </strong>);
   return (
-    <div className="stack gap-3">
+    <div className="stack gap-3 pk-limits-box">
       {rows.ask.length > 0 && (
         <Callout tone="warning" role={null} className="m-0"
                  title={own ? "Its package visits it too late" : askTitle(rows.ask.length)}>
