@@ -9,7 +9,7 @@ import { fillUnits } from "../../../rbdBuilderOps.js";
 
 // ``liveRef``: the canvas as it is now (useDiagramState). The block makers are useBlockOps'.
 export default function useBlockDialogs({
-  liveRef, setTab, setNodes, getEdges, makeKNode, addKNode, makeBlock, dropBlock,
+  liveRef, setTab, setNodes, getEdges, makeKNode, addKNode, makeBlock, dropBlock, setUnits = null,
 }) {
   const [menu, setMenu] = useState(null); // { kind, x, y, flow?, id? }
   const [modal, setModal] = useState(null); // 'lifemodel'|'knode'|'count'|...|null
@@ -46,8 +46,9 @@ export default function useBlockDialogs({
   const placeNewRef = useRef(null);
   const placeVoteRef = useRef(null);
   const submitKnode = useCallback(
-    ({ n, k, label }) => {
+    ({ n, k, label, units = null }) => {
       if (knodeCtx?.mode === "edit") {
+        if (units != null) setUnits?.(knodeCtx.nodeId, units);
         setNodes((nds) =>
           nds.map((node) => {
             if (node.id !== knodeCtx.nodeId) return node;
@@ -63,7 +64,7 @@ export default function useBlockDialogs({
       setModal(null);
       setKnodeCtx(null);
     },
-    [knodeCtx, setNodes, addKNode, makeKNode]
+    [knodeCtx, setNodes, addKNode, makeKNode, setUnits]
   );
 
   // Set the count n on a series/parallel block; or, for a new one, add it with that n:

@@ -314,7 +314,9 @@ has block types for the common cases:
 
   For a 2-of-3 of identical units from the start, add **Parallel (n identical)** and set **How many
   must work** to 2. The three units go in as blocks of their own, joined at a vote, and you type
-  their name and model once for all three.
+  their name and model once for all three. Double-click the vote to change either number later:
+  **units needed**, and **units in all**. More units go in as copies wired the same way; with
+  fewer, the last ones come out.
 - **Sub-system** — embeds another saved RBD as a single block, so you can build
   a diagram of pumping stations where each station is its own diagram. On a repairable
   diagram the sub-system must be repairable too ([how it's worked out](/guides/repairable-availability)). **Select a saved RBD**

@@ -43,6 +43,7 @@ import { pictureWords } from "../../../diagramPicture.js";
 import useOpenDiagram from "./useOpenDiagram.js";
 import useSaving from "./useSaving.js";
 import useTreePlan from "./useTreePlan.js";
+import useUnits from "./useUnits.js";
 import useValidation from "./useValidation.js";
 
 export { CCF_TIP, SAMPLE_SUFFIX } from "./constants.js";
@@ -104,6 +105,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     loadGraph, applyGraph, restoreGraph, applyDesign,
   } = useDiagramState({ startsNew, startsNetwork: startsNew && !embedded && choiceAsk("kind", ["network"]) === "network",
     fitWhenMeasured, setAutosaveHeld });
+  const { unitsAt, setUnits } = useUnits({ nodes, setNodes, edges, setEdges, ccfGroups, setCcfGroups, costsField, newId, fitWhenMeasured, setConnectHint });
   const {
     onEdgesChangeVotes, makeRepeatOf, keepSeparate, keepAllNeeded, fixVote, autoLayout, changeKind, setNodeState, addComponent,
     makeKNode, makeBlock, dropBlock, addKNode, addBlock, cloneNode, repeatNode, handleNodesChange, deleteNode,
@@ -117,7 +119,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     knodeCtx, setKnodeCtx, countCtx, setCountCtx, standbyCtx, setStandbyCtx, loadshareCtx, setLoadshareCtx,
     setSubsystemNodeId, saveFromTab, openBlockModel, unitIds, setUnitIds, togetherIds, setTogetherIds, editTogether, placeNewRef, placeVoteRef, submitKnode, submitCount,
     askCount, submitStandby, submitLoadshare, pickSubsystem, setNodeModel, onNodeDoubleClick,
-  } = useBlockDialogs({ liveRef, setTab, setNodes, getEdges, makeKNode, addKNode, makeBlock, dropBlock });
+  } = useBlockDialogs({ liveRef, setTab, setNodes, getEdges, makeKNode, addKNode, makeBlock, dropBlock, setUnits });
   const { treePlan, calcNodes } = useTreePlan({ savedRbdId, nodes, rbdUnit, repairable, liveRef });
   // Tree-linked blocks' chips show the plan they're calculated with, not their own unused one.
   const calcData = useMemo(() => calcDataById(nodes, calcNodes), [nodes, calcNodes]);
@@ -315,7 +317,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         groupNames={groupNames} treePlan={treePlan} pane={pane} modalNodeId={modalNodeId}
         setModalNodeId={setModalNodeId} setNodeModel={setNodeModel} openPlanFor={openPlanFor} ccfCtx={ccfCtx}
         setCcfCtx={setCcfCtx} labelFor={labelFor} submitCcf={submitCcf} knodeCtx={knodeCtx} setKnodeCtx={setKnodeCtx}
-        submitKnode={submitKnode} unitIds={unitIds} setUnitIds={setUnitIds} togetherIds={togetherIds} setTogetherIds={setTogetherIds} countCtx={countCtx} setCountCtx={setCountCtx} submitCount={submitCount}
+        submitKnode={submitKnode} voteUnits={knodeCtx?.mode === "edit" ? unitsAt(knodeCtx.nodeId) : null} unitIds={unitIds} setUnitIds={setUnitIds} togetherIds={togetherIds} setTogetherIds={setTogetherIds} countCtx={countCtx} setCountCtx={setCountCtx} submitCount={submitCount}
         loadshareCtx={loadshareCtx} setLoadshareCtx={setLoadshareCtx} submitLoadshare={submitLoadshare}
         standbyCtx={standbyCtx} setStandbyCtx={setStandbyCtx} submitStandby={submitStandby} connectFrom={connectFrom}
         setConnectFrom={setConnectFrom} connectTo={connectTo} setSubsystemNodeId={setSubsystemNodeId}

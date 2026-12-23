@@ -80,3 +80,29 @@ test("the repair crews are set from the block's repair time, and the diagram's s
   await expectHealthy(page, problems, { label: "crews from a block" });
   await request.delete(`/api/rbds/${id}`);
 });
+
+test("a vote over identical units is set by both its numbers, in one step of Undo", async ({ page, request, problems }) => {
+  const { id } = await (await request.post("/api/rbds", { data: { name: "Smoke units in all", graph: fleet(0) } })).json();
+  await open(page, `/systems/b/${id}?tab=builder`);
+  const vote = page.locator(".rbd-knode");
+  const dialog = page.getByRole("dialog", { name: "Voting node (MooN)" });
+  const saved = async () => {
+    const { graph } = await (await request.get(`/api/rbds/${id}`)).json();
+    const at = graph.nodes.find((n) => n.id === "vote");
+    return [at.data.n, at.data.k, graph.nodes.filter((n) => n.type === "component").length, graph.edges.filter((e) => e.target === "vote").length];
+  };
+  await vote.dblclick();
+  await dialog.getByLabel("N — units in all").fill("27");
+  await expect(dialog).toContainText("There are 27 units in all, so it can need at most 27.");
+  await dialog.getByLabel("N — units in all").fill("34");
+  await expect(dialog).toContainText("Adds 2 copies of Unit 1, wired the same way.");
+  await dialog.getByLabel("M — units needed").fill("30");
+  await dialog.getByRole("button", { name: "Update" }).click();
+  await expect(vote).toContainText("30 of 34 must work");
+  await expect.poll(saved, { timeout: 20_000 }).toEqual([30, 34, 34, 34]);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(vote).toContainText("28 of 32 must work");
+  await expect.poll(saved, { timeout: 20_000 }).toEqual([28, 32, 32, 32]);
+  await expectHealthy(page, problems, { label: "units in all" });
+  await request.delete(`/api/rbds/${id}`);
+});
