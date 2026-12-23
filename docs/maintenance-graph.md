@@ -926,7 +926,9 @@ their agent acts on it with the ordinary tools and marks it `parsed`, then
   days after it was marked done if sooner; none while `keep`. The daily run
   emits `capture.expired` and deletes the content. A photo that also shows
   somewhere else is taken off the report (`photo.unlinked`) and stays; the
-  rest are removed (`photo.removed`).
+  rest are removed (`photo.removed`). The day holds in every workspace, whether
+  or not its plan still runs; after a person's own plan ends they can still keep
+  a report or delete it.
 
 Events: `capture.created`, `capture.media_added`, `capture.status`,
 `capture.kept`, `capture.expired`.
@@ -974,7 +976,10 @@ batch, an import, a device's queued changes, a draft being issued.
 - A plan change is made on a throwaway copy first; what it touched there is
   what the rules are matched on. A match raises `Held` and writes nothing.
 - Deferring, skipping and closing know what they touch, so the method that
-  does it asks (`decide_one` in `approvals/gate_ops.py`), with no copy.
+  does it asks (`decide_one` in `approvals/gate_ops.py`), with no copy. A job raised
+  by hand for a date after its visit is a deferral: neither is written until the yes.
+- What an action is can depend on what it's given (`PLAN_WHEN`, `ROUTE_PLAN_WHEN` in
+  `write_classes.py`): closing a job is work, and with `count_from_done` a plan change.
 - **Sent, a plan change is a draft** (`plan_draft.opened`, `.sent`) holding the
   change as it was made: `{do, args}` of an action, or `{do: "app.<route
   function>", args}` from a screen. The last yes issues it, as its author, in
@@ -993,6 +998,16 @@ batch, an import, a device's queued changes, a draft being issued.
 - Underneath, `_emit` on a workspace with rules refuses a covered event that
   nobody looked at (`gate.check`): it is there to catch a way in added later.
   The daily run, projections and imports of history aren't held.
+
+## A workspace's own settings: work orders on or off
+
+`workspace_settings.set {work_orders, on}` keeps one `WorkspaceSettings` node per
+workspace (`backend/maintenance/workspace_settings.py`); a workspace with none uses work
+orders. The deployment's `WORK_MANAGEMENT` is the ceiling: off there, no workspace has
+them. `work_management_on(m)` answers for the workspace of a `Maintenance`, read from
+its graph each time, so two requests, or two workspaces of one daily run, never share an
+answer. Off hides work orders and raises none; nothing is retired or cancelled, so
+turning them on again shows them as they were, and the next daily run raises what is due.
 
 ## Products: design trees and the items built from them
 

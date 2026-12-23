@@ -275,7 +275,7 @@ class VisitMoveOps:
         elif visit["skipped"] and (nxt["on"] or _is_calendar(out["unit"])):
             nxt = {**nxt, "on": visit["due"], "why": None if visit["due"] else nxt["why"],
                    "basis": f"The one after {_long(visit['skipped']['original_due'])}, which was skipped"}
-        out["next"] = {**nxt, "overdue": bool(nxt["on"] and nxt["on"] < self.today()) and work_management_on()}
+        out["next"] = {**nxt, "overdue": bool(nxt["on"] and nxt["on"] < self.today()) and work_management_on(self)}
 
     # -- a package's schedule with its visits' changes in it
 
@@ -367,14 +367,14 @@ class VisitMoveOps:
         knows the ones skipped; put off, it stays owed by its new date."""
         skip, _ = _in_force(root.get("visit_changes"), _package_basis(root, last))
         counted = last
-        if skip and (root["timing"] != "fixed" or not work_management_on()):
+        if skip and (root["timing"] != "fixed" or not work_management_on(self)):
             through = self._mark_day(root, skip.get("through_reading"), skip["through"])
             counted = {"closed": max(through, (last or {}).get("closed") or ""), "visit_on": through}
         deferral = self.package_deferral(root)
         if deferral:
             original = deferral["original_due"]
             if root["timing"] != "fixed" or original >= today or (
-                    self._still_owed(root, original) if work_management_on() else
+                    self._still_owed(root, original) if work_management_on(self) else
                     max(deferral["to"], (date.fromisoformat(original) + timedelta(days=tol)).isoformat()) >= today):
                 return {"next_visit": original, "skip": skip, "deferral": deferral}
         if skip and root["timing"] == "from_last_visit" and root["unit"] == "hours":
@@ -893,7 +893,7 @@ class VisitMoveOps:
         """The visit that raising a task's job by hand for ``due`` would put off, or None: it's due no earlier,
         has its job already, or isn't on dates. A task in a package goes no later than its package's visit."""
         task = self.s.node(self.org, str(task_id or ""), "Task")
-        if task is None or due in (None, "") or not work_management_on():
+        if task is None or due in (None, "") or not work_management_on(self):
             return None
         day, entry = _day(due, "due date"), self._package_index().get(task["id"])
         if entry:
@@ -1041,7 +1041,7 @@ class VisitMoveOps:
         since and are missed with it), passed (a package's that have passed since and stay owed unless they're
         skipped too: {count, first, last, after: the next one then}), law: [{id, name, reference}],
         work_order, started, settings (visit_settings)}."""
-        if not work_management_on():
+        if not work_management_on(self):
             return {"can": False, "why": "Work orders are off in this workspace, so there are no visits to move."}
         try:
             visit = self._visit_at(target_id)

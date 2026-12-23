@@ -175,7 +175,7 @@ def jobs_touched(live, copy, touched, choices: dict | None = None) -> list[dict]
     ``_change``: what to write on it. ``touched``: the records the change writes to. ``choices``: {work
     order id: {choice, started}}, as the author left them; one made before the job was started no longer
     counts, so work begun since isn't changed under anybody."""
-    if not work_management_on():
+    if not work_management_on(live):
         return []
     touched, found = set(touched), []
     for wo in live.s.nodes(live.org, "WorkOrder"):

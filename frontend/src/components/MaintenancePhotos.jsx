@@ -29,6 +29,7 @@ import Panel from "./Panel.jsx";
 import { formatDecimals } from "../format.js";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 // What the picker can choose from, loaded once per kind when it's first asked for.
 const LOADERS = {
   Position: () => getMaintenanceOverview().then((d) => ({ positions: flatten(d.tree) })),
@@ -152,6 +153,7 @@ function AuthImage({ photoId, size = "thumb", alt, className, onClick }) {
 // related: places to suggest ({id, kind, name}).
 export default function MaintenancePhotos({ title = "Photos", targetId, targetName, targetKind, photos, onChanged,
   related }) {
+  const viewOnly = useViewOnly();
   const hereLabel = targetKind ? `this ${placeKindWord(targetKind)}` : "this page";
   const input = useRef(null);
   const [busy, setBusy] = useState(null);
@@ -248,8 +250,8 @@ export default function MaintenancePhotos({ title = "Photos", targetId, targetNa
 
   return (
     <Panel.Section title={title} headingLevel={2} page aside={<><div className="maint-row mt-0">
-          <button className="secondary" onClick={phoneLink}>Link for a phone</button>
-          <button onClick={() => input.current?.click()} disabled={!!busy}>{busy || "Add photos"}</button>
+          <button disabled={!!viewOnly} className="secondary" onClick={phoneLink}>Link for a phone</button>
+          <button onClick={() => input.current?.click()} disabled={!!viewOnly || !!busy}>{busy || "Add photos"}</button>
         </div>
         <input ref={input} type="file" accept="image/*,.heic,.heif" multiple hidden
                onChange={(e) => { onFiles([...e.target.files]); e.target.value = ""; }} /></>}>
@@ -292,8 +294,8 @@ export default function MaintenancePhotos({ title = "Photos", targetId, targetNa
                    <button className="secondary" onClick={() => step("ArrowLeft")} aria-label="Previous photo">←</button>
                    <button className="secondary" onClick={() => step("ArrowRight")} aria-label="Next photo">→</button>
                  </>}
-                 <button className="secondary" onClick={() => remove(open)}>Remove</button>
-                 <button className="secondary" onClick={() => setPlacing(open)}>Link or move…</button>
+                 <button disabled={!!viewOnly} className="secondary" onClick={() => remove(open)}>Remove</button>
+                 <button disabled={!!viewOnly} className="secondary" onClick={() => setPlacing(open)}>Link or move…</button>
                  <button onClick={close} autoFocus>Close</button>
                </>}>
           <AuthImage photoId={open.id} size="full" className="maint-photo-full" alt={open.caption || "Photo"} />
@@ -306,7 +308,7 @@ export default function MaintenancePhotos({ title = "Photos", targetId, targetNa
               <ul>
                 <li>
                   <span>{hereLabel.replace(/^./, (c) => c.toUpperCase())}</span>
-                  <button className="secondary maint-chip-small" onClick={() => unlink(open, { id: targetId, name: hereLabel })}>
+                  <button disabled={!!viewOnly} className="secondary maint-chip-small" onClick={() => unlink(open, { id: targetId, name: hereLabel })}>
                     Take off
                   </button>
                 </li>
@@ -314,7 +316,7 @@ export default function MaintenancePhotos({ title = "Photos", targetId, targetNa
                   <li key={x.id}>
                     {placePath(x) ? <Link to={placePath(x)} onClick={() => setOpen(null)}>{x.name}</Link> : x.name}
                     <span className="text-muted"> · {placeKindWord(x.kind)}</span>
-                    <button className="secondary maint-chip-small" onClick={() => unlink(open, x)}>Take off</button>
+                    <button disabled={!!viewOnly} className="secondary maint-chip-small" onClick={() => unlink(open, x)}>Take off</button>
                   </li>
                 ))}
               </ul>

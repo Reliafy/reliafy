@@ -16,6 +16,7 @@ import { MEAS_COLUMNS, checkValue, rowMenu, savedText, whenText } from "../measu
 import { recentValues, withUnit } from "../measurementsTab.js";
 import { readingValueText as numberText } from "../measuringPoint.js";
 import "./MeasurementTable.css";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 
 // The Explorer's Measurements tab is the tree with each position's measurement
 // rows in it (explorerMeasurements.js), like the RCM tab. This file has what
@@ -92,12 +93,14 @@ export function Trend({ point, values = null }) {
 // much was added, today). "✓ Saved" ("✓ Set to 28 °C", "✓ Added 20 kg") for a
 // few seconds; a refusal stays under it.
 export function RecordBox({ row, onSaved }) {
+  const viewOnly = useViewOnly();
   const p = row.item;
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState(null); // {ok, text}
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
+  if (viewOnly) return <span className="text-muted sm ms-rec-none" aria-label="View only">—</span>;
   if (!row.canRecord) {
     return <span className="text-muted sm ms-rec-none" title={row.type === "channel" ? "Its sensor sends the values" : "Read by a feed"}>—</span>;
   }

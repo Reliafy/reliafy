@@ -173,20 +173,15 @@ def search_everything(
     starts with, then whole words, then inside, then a near spelling); each with its id, a context line and
     its url in the app."""
     from backend.maintenance.access import allowed
+    from backend.maintenance.core.errors import work_management_on
+    from backend.maintenance.runtime import own_maintenance
     from backend.services import global_search
 
     user, db = _auth._caller(ctx), _db()
     reader = _reader(user)
-    make, orders = None, False
-    if allowed(user):
-        from backend.maintenance.service import Maintenance, work_management_on
-        from backend.maintenance.runtime import get_store
-
-        def make():
-            return Maintenance(get_store(), reader.write_owner, reader.uid)
-        orders = work_management_on()
+    make = (lambda: own_maintenance(user)) if allowed(user) else None
     try:
-        out = global_search.search(db, reader, q, kinds, limit, make, orders)
+        out = global_search.search(db, reader, q, kinds, limit, make, work_management_on())
     except ValueError as err:
         raise ToolError(str(err)) from None
     for g in out["groups"]:

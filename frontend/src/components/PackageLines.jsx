@@ -14,12 +14,14 @@ import ClampLines from "./ui/ClampLines.jsx";
 import { FailureModePicker, Field } from "./MaintenanceParts.jsx";
 import { LineNeeds } from "./JobNeeds.jsx";
 import Panel from "./Panel.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 
 // A work package's work order: its lines grouped by position, each with its permits and isolation,
 // its instructions and what it needs, and answered Done, Done with a problem (what was found, and a
 // note) or Not done (a reason), saved at once.
 export default function PackageLines({ wo, onChanged }) {
-  const open = !["closed", "cancelled"].includes(wo.status);
+  const viewOnly = useViewOnly();
+  const open = !viewOnly && !["closed", "cancelled"].includes(wo.status);
   const lines = wo.lines || [];
   return (
     <Panel.Section title="Lines" headingLevel={2} page aside={<><span className="text-muted sm">{lines.filter(lineChoice).length} of {lines.length} answered</span></>}>

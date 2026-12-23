@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   CONSEQUENCES, DEFAULT_FILTERS, DESIGN_FILTERS, OPEN_STATUSES, STATUSES, STATUS_CHIPS, canMoveTo, closeBlock, consequenceLabel,
-  consequenceShort, countsSentence, defaultFoundBy, filtering, fmtWhen, historyRows, isOpen, itemText, levelText, nextStatus,
+  consequenceShort, countsSentence, defaultFoundBy, filtering, fmtWhen, historyRows, isOpen, itemOn, itemText, levelText, nextStatus,
   builtItemChoices, builtItemPlace, reportsCsv, lifeDataText, positionsInScope, positionsWithin, ALL_STATUSES, queryParams, repeatSentence, reportLink, scopeOf, signOffText, statusLabel, actionWhoText,
 } from "./failureReports.js";
 import { buildDisplay } from "./assetTree.js";
@@ -262,4 +262,21 @@ test("the list as a sheet: how long each took, and the failures nobody reported 
   assert.deepEqual([of(none).Report, of(none).Position, of(none).Serial, of(none).Happened, of(none)["Counts as a failure"], of(none)["What happened"]],
     ["No report", "Line 2 › P-304", "S-9", "2026-03-01", "Yes", "Removed for a failure"]);
   assert.ok([closed, open, look, none].every((r) => r.length === head.length));
+});
+
+test("the item a failure was on is the one there that day, not the one fitted since", () => {
+  const fits = [
+    { from: "2027-01-14", to: null, item: { serial: "C" } },
+    { from: "2026-06-16", to: "2027-01-14", end_reason: "failure", item: { serial: "B" } },
+    { from: "2025-05-29", to: "2026-06-16", end_reason: "failure", item: { serial: "A" } },
+  ];
+  assert.equal(itemOn(fits, "2026-01-01").serial, "A");
+  assert.equal(itemOn(fits, "2026-06-16").serial, "A"); // swapped that day for the failure: the one that came out
+  assert.equal(itemOn(fits, "2027-01-14").serial, "B");
+  assert.equal(itemOn(fits, "2027-01-15").serial, "C");
+  assert.equal(itemOn(fits, "2024-01-01"), null);
+  assert.equal(itemOn(fits, "").serial, "C"); // no day given: what's there now
+  // Swapped on a planned visit that day: the new one is what's there when something fails.
+  assert.equal(itemOn([{ ...fits[0] }, { ...fits[1], end_reason: "planned" }], "2027-01-14").serial, "C");
+  assert.equal(itemOn(undefined, "2027-01-14"), null);
 });

@@ -47,6 +47,7 @@ def answering(ctx: AccessCtx = Depends(get_access), m: Maintenance = Depends(mai
     denied = access_service.workspace_write_denial(ctx) if ctx.frozen else None
     if denied is not None:
         raise WriteDenied(*denied)
+    m.read_only = None  # what they answer is theirs to write, and the last yes makes what was asked for
     return _signed_in(m, ctx)
 
 

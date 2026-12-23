@@ -61,8 +61,13 @@ changed at that point.
   away, and a rejection is recorded without undoing it.
 
 While a deferral waits, the visit stays due on its first date, so the work goes
-on. While a plan change waits, the plan stays as it was. One change to a task
+on. Raising a task's job yourself for a date after its visit is a deferral too:
+the job is raised once it's approved. While a plan change waits, the plan stays as it was. One change to a task
 waits at a time: withdraw the request to send a different one.
+
+Closing a job can also change what the next one counts from. That part is a plan
+change, so with a rule on plan changes the close waits with it. Leave it as it
+is to close the job now, and change it on the task.
 
 A draft of plan changes works the same way. **Issue** it, and if a rule covers
 anything in it, the whole draft is sent.

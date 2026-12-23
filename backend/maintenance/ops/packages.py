@@ -333,7 +333,7 @@ class PackageOps:
                       if w["label"] == "WorkOrder" and w.get("status") != "cancelled"),
                      key=lambda w: (w.get("visit_on") or "", w["number"]))
         # Work orders off: one left open from before is hidden, and the visits go on as planned.
-        open_wo = next((w for w in wos if w["status"] in OPEN_STATUSES), None) if work_management_on() else None
+        open_wo = next((w for w in wos if w["status"] in OPEN_STATUSES), None) if work_management_on(self) else None
         last = max((w for w in wos if w["status"] == "closed"), key=lambda w: (w.get("closed") or "", w["number"]),
                    default=None)
         state = {"open": open_wo, "last": last, "raised": len(wos) + self.visits_skipped(root), "tolerance_days": tol,
@@ -358,7 +358,7 @@ class PackageOps:
                 found = self._cadence(root).on_or_after(start)
                 return found and found.isoformat()
             return self._into_season(root, start if last is None else self._step(root, last["closed"]))
-        if work_management_on():
+        if work_management_on(self):
             return self._first_visit_owed(root, last, today)
         cad = self._cadence(root)
         if last is not None:
@@ -471,7 +471,7 @@ class PackageOps:
         until = (date.fromisoformat(self.today()) + timedelta(days=self._LOOKAHEAD_DAYS)).isoformat()
         coming = 0
         owed = state["owed"]
-        if day and not wo and day < self.today() and root["timing"] == "fixed" and work_management_on():
+        if day and not wo and day < self.today() and root["timing"] == "fixed" and work_management_on(self):
             # Passed with no work order: one job is still to do, for it and the visits passed since (on the day
             # it was put off to, when that's still to come).
             lines = self._visit_lines(root, tree, day, 0)

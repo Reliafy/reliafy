@@ -263,7 +263,7 @@ class VisitsOwedOps:
     def _visit_hours(self, root: dict, day: str) -> float | None:
         """The reading a visit by operating hours is for: once its day has come, the first it stands for
         that hasn't been dealt with."""
-        if not work_management_on() or root["timing"] != "fixed" or day > self.today():
+        if not work_management_on(self) or root["timing"] != "fixed" or day > self.today():
             return self._cadence(root).hours_on(day)
         dealt = self._visits_dealt_with(root, self._last_closed(root))
         return next((h for h in self._visit_marks(root, day) if h is not None and not dealt.covers(day, h)),
@@ -288,7 +288,7 @@ class VisitsOwedOps:
                      owed: bool = True) -> list[tuple[dict, dict, dict]]:
         """The tasks a visit's work order is for, as ``_visit_tasks``. For one that has passed, only those
         still owed on it: there to be done then and now, and not done since."""
-        if root["timing"] != "fixed" or day > self.today() or not work_management_on():
+        if root["timing"] != "fixed" or day > self.today() or not work_management_on(self):
             return self._visit_tasks(root, tree, day, number, skip=skip, owed=owed)
         members = self._owing_members(root)
         held = self.held_to(root, day)
@@ -325,7 +325,7 @@ class VisitsOwedOps:
 
     def _after_visit(self, root: dict, day: str) -> str | None:
         """The visit after the next one: a passed one's job also covers those that have passed since."""
-        passed = root["timing"] == "fixed" and work_management_on() and day < self.today()
+        passed = root["timing"] == "fixed" and work_management_on(self) and day < self.today()
         return self._next_root_visit(root, self.today() if passed else day)
 
     # -- how late it is --
@@ -334,7 +334,7 @@ class VisitsOwedOps:
         """A visit that has passed with no work order for it: {visit_on, hours, late, days_late,
         visits_missed, on_time_until, by_meter, moved_to (held on another day than its own)}, late as its
         work order would be. None: none has (one put off passes on the day it was put off to)."""
-        if day is None or day >= today or not work_management_on():
+        if day is None or day >= today or not work_management_on(self):
             return None
         moved = self._package_visit(root, day)
         if moved and moved["due"] >= today:
@@ -349,7 +349,7 @@ class VisitsOwedOps:
     def _hours_owed_from(self, root: dict, cad, hours: float) -> float:
         """The first reading a job for ``hours`` stands for: its own, or an earlier visit's nobody dealt with
         (raised for 1,500 h on an assumed date, it's also the 500 h service the counter has just reached)."""
-        if root["timing"] != "fixed" or not work_management_on():
+        if root["timing"] != "fixed" or not work_management_on(self):
             return hours
         dealt = self._visits_dealt_with(root, self._last_closed(root))
         start = self._counted_from(root)

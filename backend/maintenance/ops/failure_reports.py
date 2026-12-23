@@ -38,7 +38,7 @@ def one_at_a_time(fn):
     events (GraphStore.exclusive). Without it, two people filing at once read the same
     "next number" and both reports got it; two closing at once both signed off."""
     @functools.wraps(fn)
-    def alone(self, *args, **kwargs):
+    def alone(self, /, *args, **kwargs):
         with self.s.exclusive():
             self._memo.clear()  # anything read before the wait may be out of date
             return fn(self, *args, **kwargs)
@@ -97,12 +97,15 @@ class FailureReportOps:
         return value
 
     def _item_fitted_on(self, position_id: str, day: str) -> str | None:
-        """The item fitted at a position on a day (the fitment covering it), if any."""
-        covering = [f for f in self._fitments_at(position_id)
-                    if f["from"] <= day and (f.get("to") is None or f["to"] >= day)]
+        """The item in a position on the day something failed there, if any. On a day it was swapped
+        for a failure, the one that came out: a report filed after the swap is about it, not the new one, and the
+        life data ends that one's life (failure_report_reads._reports_by_fitment)."""
+        covering = sorted((f for f in self._fitments_at(position_id)
+                           if f["from"] <= day and (f.get("to") is None or f["to"] >= day)), key=lambda f: f["from"])
         if not covering:
             return None
-        item = self.s.inn(self.org, max(covering, key=lambda f: f["from"])["id"], "IN")
+        there = next((f for f in covering if f.get("to") == day and f.get("end_reason") == "failure"), covering[-1])
+        item = self.s.inn(self.org, there["id"], "IN")
         return item[0]["id"] if item else None
 
     def _report_item_snapshot(self, item_id) -> dict:
@@ -181,7 +184,7 @@ class FailureReportOps:
         return self.failure_report(rid)
 
     @one_at_a_time
-    def update_failure_report(self, report_id: str, by=None, **changes) -> dict:
+    def update_failure_report(self, report_id: str, /, by=None, **changes) -> dict:
         """Change a report's own fields while it's open: title, description, occurred_on,
         found_by, consequence, failure_mode_id or failure_mode_text (none clears the
         mode), item_id (none clears the item; the snapshot is taken again)."""
@@ -388,7 +391,7 @@ class FailureReportOps:
         return self.failure_report(report_id)
 
     @one_at_a_time
-    def update_corrective_action(self, report_id: str, action_id: str, by=None, **changes) -> dict:
+    def update_corrective_action(self, report_id: str, action_id: str, /, by=None, **changes) -> dict:
         """Change one corrective action: what, owner, due, status (open, done or
         dropped), done_on (default today when marked done), done_note (what was done and
         how it was checked, or why it was dropped), work_order_id, work_order_ref."""

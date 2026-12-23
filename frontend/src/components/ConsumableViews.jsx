@@ -26,6 +26,7 @@ import { formatDecimals } from "../format.js";
 import LoadFailed from "./LoadFailed.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import Button from "./ui/Button.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 // Consumables (salt added to the pool; acid; a stabiliser): the Measurements
 // tab's monthly bars, the dialogs to record a use (Record use…: another date,
 // the cost, a note) and to add a consumable at a position (Add a consumable…:
@@ -151,7 +152,8 @@ export function ConsumablePane({ id, today = workspaceToday(), onBack, onMenu = 
     .catch((e) => setState({ row: null, error: e.message, loaded: true })), [id, positionId]);
   useEffect(() => { load(); }, [load]);
   const c = state.row;
-  usePanelMenu(onMenu, c ? [
+  const viewOnly = useViewOnly();
+  usePanelMenu(onMenu, c && !viewOnly ? [
     { id: "use", label: "Record use…", onSelect: () => setModal("use") },
     c.listing_id ? { id: "retire", label: "Retire…", onSelect: () => confirm({
       title: `Retire ${c.name} here?`, body: `It comes off ${c.position.name}'s parts list. What was added stays in its history.`,

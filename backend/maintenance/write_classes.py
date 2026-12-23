@@ -94,7 +94,7 @@ ACTIONS: dict[str, str] = {"apply": EACH} | _by_name({
     "manufacturers": {SETUP: "create update merge retire restore link link_names"},
     "attachments": {RECORD: "set_coords remove_photo link_photo unlink_photo move_photo add_document "
                             "remove_document update_doc restore_doc update_photo clear_coords", FREE: "photo_link"},
-    "workspace": {SETUP: "time_zone", RECORD: "import_history"},
+    "workspace": {SETUP: "time_zone work_orders", RECORD: "import_history"},
 })
 
 #: Actions of an area that only reads, and the argument that makes one write: a task then takes the
@@ -269,6 +269,7 @@ EVENTS: dict[str, str] = _by_name({
                          "needs_copied opened package_lines_added package_opened part_issued part_returned part_used "
                          "plan_changed status task_released uncancelled updated visit_set"},
     "workspace": {PLAN: "working_days_cleared working_days_set"},
+    "workspace_settings": {SETUP: "set"},
 })
 
 

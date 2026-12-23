@@ -18,7 +18,7 @@ from types import SimpleNamespace
 from backend.maintenance import apply as apply_mod
 from backend.maintenance import write_classes
 from backend.maintenance.approvals import gate
-from backend.maintenance.core.errors import Invalid, WorkManagementOff, work_management_on
+from backend.maintenance.core.errors import Invalid, work_management_on, work_orders_off
 
 
 @functools.lru_cache(maxsize=1)
@@ -79,8 +79,8 @@ def _call(m):
                 raise Invalid("This change can't be made any more. Make it again.")
             return again(m, args)
         fn, table, meta, asks = _areas()[area]
-        if area == "work_orders" and not work_management_on():
-            raise WorkManagementOff()
+        if area == "work_orders" and not work_management_on(m):
+            raise work_orders_off(m)
         try:
             check("action", action, table, args)
             kwargs = meta.validate_arguments({**args, "action": action})

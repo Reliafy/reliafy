@@ -10,12 +10,11 @@ from starlette.concurrency import run_in_threadpool
 
 from backend import config
 from backend.db import get_db
-from backend.maintenance.access import allowed
+from backend.maintenance.access import access_of
 from backend.maintenance import documents as documents_mod
 from backend.maintenance import photos as photos_mod
 from backend.maintenance import runtime as _runtime
 from backend.maintenance.service import Invalid, LimitReached, Maintenance, NotFound
-from backend.services import access as access_service
 from backend.services import time_zones
 from backend.errors import client_message
 from backend.routers.maintenance._base import (
@@ -54,22 +53,9 @@ def _creator_may_write(doc: dict) -> bool:
     """Whether the person who made the link may still add to its workspace:
     still allowed Maintenance, and for a team, still a member who may edit in
     a team that isn't frozen."""
-    from backend.services import billing as billing_service
-
-    db = get_db()
     uid = doc["uid"]
-    user = {**(db.users.find_one({"_id": uid}) or {}), "uid": uid}
-    if not allowed(user):
-        return False
-    org = doc["org"]
-    if org == uid:
-        return True
-    if not access_service.is_team_owner(org):
-        return False
-    team = next((t for t in access_service.user_teams(db, uid)
-                 if access_service.team_principal(t["_id"]) == org), None)
-    return (team is not None and not access_service.team_frozen(db, team, billing_service)
-            and access_service.member_can_edit(db, user, billing_service))
+    user = {**(get_db().users.find_one({"_id": uid}) or {}), "uid": uid}
+    return access_of(user, doc["org"]).edit
 
 
 def _open_link(link_id: str, t: str) -> tuple[dict | None, JSONResponse | None]:

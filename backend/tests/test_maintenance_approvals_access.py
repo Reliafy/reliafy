@@ -110,6 +110,51 @@ def test_someone_on_a_free_account_can_only_view_and_still_answers(web, waiting)
     assert web.call("POST", f"{BASE}/rules", "fay", {"rule": {}}).status_code == 402
 
 
+@pytest.mark.parametrize("for_pro", [False, True])
+def test_the_last_yes_of_someone_who_can_only_view_makes_what_was_asked_for(web, monkeypatch, for_pro):
+    from backend import config
+
+    monkeypatch.setattr(config, "MAINTENANCE_FOR_PRO", for_pro)
+    pump = web.m().create_position("Feed pump")["id"]
+    task = web.m().create_task(pump, "Grease the bearings", 1, "months")["id"]
+    web.rule("plan_change", ("eli", "fay"))
+    path, change = f"/api/maintenance/tasks/{task}", {"interval": 2}
+    held = web.call("PATCH", path, "alex", change)
+    assert held.status_code == 409 and held.json()["needs_approval"]["who"] == "Eli or Fay", held.text
+    sent = web.call("PATCH", path, "alex", change, headers={"X-Approval": "send"})
+    assert sent.status_code == 202, sent.text
+    # Fay may change nothing herself, nor ask for it: only answer.
+    for headers in ({}, {"X-Approval": "send"}):
+        assert web.call("PATCH", path, "fay", change, headers=headers).status_code in (402, 403)
+    r = web.call("POST", f"{BASE}/{sent.json()['sent_for_approval']['id']}/answer", "fay", {"answer": "approve"})
+    assert r.status_code == 200 and r.json()["done"] is True, r.text
+    assert web.m().s.node(web.org, task)["interval"] == 2
+    who = {e["type"]: e["actor"] for e in web.m().s.events(web.org, 20)}
+    assert (who["approval.answered"], who["plan_draft.issued"]) == ("fay", "alex")
+
+
+@pytest.mark.parametrize("for_pro", [False, True])
+def test_who_is_counted_on_is_whoever_may_open_the_teams_maintenance(monkeypatch, for_pro):
+    from backend.maintenance import access
+    from backend.maintenance.approvals import people
+    from backend.tests import maintenance_people as mp
+
+    world = mp.deployment(monkeypatch, for_pro)
+    for team, held in (("t-live", False), ("t-frozen", False), ("t-frozen", True)):
+        org = f"team:{team}"
+        if held:
+            m = Maintenance(world["store"], org, mp.LAPSED, limited=False)
+            m.create_task(m.create_position("Feed pump")["id"], "Grease the bearings", 1, "months")
+        doc = world["db"].teams.find_one({"_id": team})
+        doc["members"] += [{"uid": mp.LISTED, "email": mp.user_of(mp.LISTED)["email"], "role": "member"}]
+        world["db"].teams.replace_one({"_id": team}, doc)
+        found = people.team_of(org).people
+        assert {uid: p["can_answer"] for uid, p in found.items()} == {
+            uid: access.allowed(mp.user_of(uid), org) for uid in found}
+        assert found[mp.LISTED]["can_answer"] and found[mp.MEMBER_FREE]["can_answer"] is (
+            for_pro and (team == "t-live" or held))
+
+
 def test_a_frozen_team_changes_nothing(web, waiting):
     web.db.users.update_one({"_id": "dana"}, {"$set": {"plan": "free"}})
     r = web.call("POST", f"{BASE}/{waiting}/answer", "eli", {"answer": "approve"})

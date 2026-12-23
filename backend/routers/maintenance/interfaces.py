@@ -6,21 +6,54 @@ from fastapi import Body, Depends
 from fastapi.responses import JSONResponse
 
 from backend.db import get_session
+from backend.maintenance.access import access_of
 from backend.maintenance.service import Maintenance
 from backend.services.access import AccessCtx, get_access
-from backend.routers.maintenance._base import maintenance, maintenance_write, router, _run
+from backend.routers.maintenance._base import WriteDenied, maintenance, maintenance_write, router, _run
 
 
 @router.get("/settings")
 def get_settings(session=Depends(get_session), ctx: AccessCtx = Depends(get_access),
                  m: Maintenance = Depends(maintenance)) -> dict:
+    """digest: whether this person's daily email is on; digest_available: whether it could reach them
+    for this workspace at all (not a team's, nor where email isn't set up). work_orders: whether the
+    workspace uses work orders; work_orders_available: whether the deployment has them;
+    can_set_work_orders: whether this person may turn them on or off; open_work_orders: how many are
+    open now, shown or hidden."""
+    from backend.maintenance.daily import digest_for
+
     doc = session.users.find_one({"_id": ctx.uid}) or {}
-    return {"digest": not doc.get("maintenance_digest_off")}
+    chosen = m.workspace_settings()
+    return {"digest": not doc.get("maintenance_digest_off"),
+            "digest_available": digest_for(ctx.write_owner, {**doc, "uid": ctx.uid}),
+            "work_orders": chosen["work_orders"], "work_orders_available": chosen["available"],
+            "open_work_orders": chosen["open_work_orders"],
+            "can_set_work_orders": chosen["available"] and m.read_only is None and _runs_workspace(session, ctx)}
+
+
+def _runs_workspace(session, ctx: AccessCtx) -> bool:
+    """Whether this person sets the workspace's own choices: anyone in their own, and a team's owner
+    in the team's, as with its name and time zone."""
+    if ctx.is_personal:
+        return True
+    return ((session.teams.find_one({"_id": ctx.workspace}) or {}).get("owner_uid")) == ctx.uid
 
 
 @router.patch("/settings")
 def set_settings(body: dict = Body(...), session=Depends(get_session), ctx: AccessCtx = Depends(get_access),
-                 m: Maintenance = Depends(maintenance)) -> dict:
+                 m: Maintenance = Depends(maintenance)):
+    """{digest?, work_orders?}. digest is this person's own, so a member who may only view sets it;
+    work_orders is the workspace's: someone who may change it, and in a team its owner."""
+    if "work_orders" in body:
+        denied = access_of(ctx).refusal()
+        if denied is not None:
+            raise WriteDenied(*denied)
+        if not _runs_workspace(session, ctx):
+            return JSONResponse(status_code=403, content={
+                "detail": "Only the team's owner can turn work orders on or off."})
+        done = _run(m.set_work_orders, body["work_orders"])
+        if done.status_code != 200:
+            return done
     if "digest" in body:
         session.users.update_one({"_id": ctx.uid}, {"$set": {"maintenance_digest_off": not bool(body["digest"])}})
     return get_settings(session, ctx, m)

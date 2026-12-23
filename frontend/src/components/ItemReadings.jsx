@@ -8,6 +8,7 @@ import { unitWordsOf } from "../lifeUnits.js";
 import { workspaceToday } from "../workspaceDate.js";
 import { TextInput } from "./ui/Controls.jsx";
 import DesignMeters from "./DesignMeters.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 import Button from "./ui/Button.jsx";
@@ -24,6 +25,7 @@ const ROWS = 100; // items drawn at first; a paste reaches them all
 // the design's own meters (DesignMeters): what each item built from it gets.
 //   productId   version (read again when it changes)   onSaved()
 export default function ItemReadings({ productId, version = 0, onSaved }) {
+  const viewOnly = useViewOnly();
   const [table, setTable] = useState(null);
   const [failed, setFailed] = useState(null);
   const [values, setValues] = useState({});
@@ -90,8 +92,10 @@ export default function ItemReadings({ productId, version = 0, onSaved }) {
     <Section title="Readings" id="item-readings"
              tip="What each meter reads: the use since it was new. The whole item's meter ages every part with no counter of its own; a part changed since it was built takes its own.">
       <form className="stack gap-3" onSubmit={submit} aria-label="Readings of the built items">
-        <p className="text-muted sm m-0">Type each meter&apos;s reading, or paste a block from a spreadsheet: it fills right and down from the box, or goes
-          by serial when the first column has them. Boxes left blank stay as they are.</p>
+        {!viewOnly && (
+          <p className="text-muted sm m-0">Type each meter&apos;s reading, or paste a block from a spreadsheet: it goes by serial when the first column has
+            them and by part when the first row has them, else right and down from the box. Boxes left blank stay as they are.</p>
+        )}
         <div className="maint-scroll item-readings">
           <table className="table">
             <thead>
@@ -111,7 +115,7 @@ export default function ItemReadings({ productId, version = 0, onSaved }) {
                     const problem = bad.has(key) ? "Type a number, 0 or more." : wrong[key];
                     return (
                       <td key={mt.key} className="num">
-                        {!cell.fed && (
+                        {!cell.fed && !viewOnly && (
                           <TextInput size="compact" className="cell-input" type="text" inputMode="decimal" value={values[key] ?? ""} disabled={busy}
                                      aria-label={`${it.serial || it.name}, ${nameOf(mt)}, ${unitWordsOf(mt.unit)}`} aria-invalid={problem ? true : undefined}
                                      onChange={(e) => type({ [key]: e.target.value })} onPaste={paste(i, j)} />
@@ -132,16 +136,20 @@ export default function ItemReadings({ productId, version = 0, onSaved }) {
           <p className="text-muted sm m-0">{formatCount(table.left_out)} more meters aren&apos;t shown: parts with a life and no counter on any item yet. They&apos;re on
             the Built items sheet of the tree&apos;s Excel export.</p>
         )}
-        <Field label="Read on">
-          <DateInput value={on} max={table.today} onChange={(e) => setOn(e.target.value)} disabled={busy} />
-        </Field>
+        {!viewOnly && (
+          <Field label="Read on">
+            <DateInput value={on} max={table.today} onChange={(e) => setOn(e.target.value)} disabled={busy} />
+          </Field>
+        )}
         {error && <InlineError>{error}</InlineError>}
         {said && <p className="m-0" role="status">{said}</p>}
-        <div className="cluster">
-          <Button type="submit" variant="primary" size="sm" disabled={!ready.length || bad.size > 0 || !on || busy}>
-            {busy ? "Saving…" : ready.length > 1 ? `Save ${formatCount(ready.length)} readings` : "Save readings"}</Button>
-          {!busy && !ready.length && !bad.size && <Reason>Type or paste a reading to save.</Reason>}
-        </div>
+        {!viewOnly && (
+          <div className="cluster">
+            <Button type="submit" variant="primary" size="sm" disabled={!ready.length || bad.size > 0 || !on || busy}>
+              {busy ? "Saving…" : ready.length > 1 ? `Save ${formatCount(ready.length)} readings` : "Save readings"}</Button>
+            {!busy && !ready.length && !bad.size && <Reason>Type or paste a reading to save.</Reason>}
+          </div>
+        )}
       </form>
     </Section>
     </>

@@ -11,6 +11,7 @@ from backend.maintenance import (
     working_days as _working_days, service_return as _service_return, job_needs as _job_needs,
     part_returns as _part_returns, follow_ups as _follow_ups,
     package_limits as _package_limits,
+    workspace_settings as _workspace_settings,
 )
 from backend.maintenance.approvals import PROJECTORS as _APPROVAL_PROJECTORS
 from backend.maintenance.captures import PROJECTORS as _CAPTURE_PROJECTORS
@@ -338,6 +339,8 @@ PROJECTORS.update(_visit_costs.PROJECTORS)
 PROJECTORS.update(_shutdowns.PROJECTORS)
 # How a top package's visits relate to others on its asset (Dec 2026, package_overlap.py).
 PROJECTORS.update(_package_overlap.PROJECTORS)
+# Whether the workspace uses work orders (Dec 2026, workspace_settings.py).
+PROJECTORS.update(_workspace_settings.PROJECTORS)
 # What the next one counts from (Dec 2026, plan_dates.py).
 PROJECTORS.update(_plan_dates.PROJECTORS)
 # Visits put off and skipped, and working days and notice (Dec 2026, visit_moves.py, working_days.py).

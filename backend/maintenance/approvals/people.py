@@ -55,6 +55,7 @@ def is_team(org: str) -> bool:
 def team_of(org: str) -> Team | None:
     """The team a workspace belongs to, or None for a personal workspace."""
     from backend.db import get_db
+    from backend.maintenance.access import opens_in
     from backend.services import access, currency
 
     if not access.is_team_owner(org):
@@ -67,10 +68,10 @@ def team_of(org: str) -> Team | None:
     members = doc.get("members") or []
     profiles = {u["_id"]: u for u in db.users.find({"_id": {"$in": [m["uid"] for m in members]}})}
     accounts = {a["_id"]: a for a in db.local_accounts.find({}, {"disabled": 1, "role": 1})} if config.LOCAL_AUTH else {}
-    people = {}
+    people, opens = {}, opens_in(db, doc)
     for m in members:
         account = accounts.get(m["uid"]) or {}
-        why = _why_not(db, m, profiles.get(m["uid"]), bool(account.get("disabled")))
+        why = _why_not(db, m, profiles.get(m["uid"]), bool(account.get("disabled")), opens)
         people[m["uid"]] = {"uid": m["uid"], "name": m.get("name") or m.get("email") or "Someone",
                             "email": m.get("email"), "role": m.get("role") or "member",
                             # Someone who can only view never makes a change, so is never its author.
@@ -79,9 +80,8 @@ def team_of(org: str) -> Team | None:
     return Team(team_id, doc.get("name") or "", people, currency.symbol(doc.get("currency_symbol")))
 
 
-def _why_not(db, member: dict, profile: dict | None, off: bool) -> str | None:
+def _why_not(db, member: dict, profile: dict | None, off: bool, opens) -> str | None:
     """Why this member couldn't answer if asked, or None: their account is off, or they can't open Maintenance."""
-    from backend.maintenance.access import allowed
     from backend.services import email_trust
 
     if off:
@@ -90,4 +90,4 @@ def _why_not(db, member: dict, profile: dict | None, off: bool) -> str | None:
         return None
     user = {"uid": member["uid"], "email": member.get("email"),
             "email_verified": config.LOCAL_AUTH or email_trust.profile_flag(db, member["uid"], profile or {})}
-    return None if allowed(user) else "They can't open Maintenance."
+    return None if opens(user) else "They can't open Maintenance."

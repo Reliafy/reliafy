@@ -571,16 +571,13 @@ def test_a_phones_queued_close_waits_and_the_phone_says_how_to_go_on(web, wired)
 
 
 def test_a_worksheet_imported_over_mcp_waits_with_the_file_it_came_from(web, wired, monkeypatch):
-    from backend.maintenance import service
+    from backend.maintenance import runtime
     from backend.mcp.actions.imports import _excel_rcm_position
     from backend.tests.test_maintenance_gate_changes import _sheet
 
     # The import acts on the caller's own workspace, which has no rules: have it act on the team's.
-    class Teams(service.Maintenance):
-        def __init__(self, store, org, actor=None, **more):
-            super().__init__(store, web.org, actor, **more)
-
-    monkeypatch.setattr(service, "Maintenance", Teams)
+    opened = runtime.workspace_of
+    monkeypatch.setattr(runtime, "workspace_of", lambda org, *more: opened(web.org, *more))
     name, data, _ = _sheet()["file"]
     user = {"uid": "alex", "email": "alex@example.org", "email_verified": True}
 
