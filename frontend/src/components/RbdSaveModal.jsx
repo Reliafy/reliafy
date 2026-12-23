@@ -44,7 +44,7 @@ export default function RbdSaveModal({ initialName, onClose, onSubmit, asNew = f
     );
   }
   return (
-    <FormModal title={title} submitLabel={asNew ? "Save as new" : "Save RBD"} submitOnEnter
+    <FormModal title={title} className="modal-sm" submitLabel={asNew ? "Save as new" : "Save RBD"} submitOnEnter
                canSubmit={!!name.trim()} missing={name.trim() ? null : "Give the RBD a name to save it."}
                note={asNew ? "A separate copy: this diagram stays as it was last saved." : "Saved RBDs can be embedded as sub-systems."}
                onClose={onClose} onSubmit={submit}>
