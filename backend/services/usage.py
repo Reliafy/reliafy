@@ -501,13 +501,13 @@ _AREAS = {
 # no path value ever becomes part of a feature name.
 _MAINTENANCE_AREAS = frozenset({
     "captures", "classes", "conditions", "coordinates", "design-applies", "documents",
-    "failure-modes", "failure-reports", "fitments", "follow-design", "functional-failures",
+    "failure-modes", "failure-reports", "first-dates", "fitments", "follow-design", "functional-failures",
     "functions", "graph", "groups", "hierarchy", "import", "interfaces", "item-classes",
     "items", "locations", "manufacturers", "packages", "parts", "photo-links", "photos",
     "points", "position-models", "position-parts", "positions", "products", "proposals",
     "rbd-ages-now", "rbd-tree-plan", "rcm", "readings", "schedule", "settings", "setup",
-    "signals", "standards", "stock-counts", "tasks", "trade-rates", "work-entries",
-    "work-orders",
+    "signals", "standards", "stock-counts", "tasks", "trade-rates", "visits",
+    "work-entries", "work-orders", "working-days",
 })
 # A last path segment that says what a maintenance write does (in place of the
 # method's create/update/delete): /positions/{id}/retire -> maintenance_positions_retire.
