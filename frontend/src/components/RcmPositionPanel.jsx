@@ -3,6 +3,7 @@ import Panel from "./Panel.jsx";
 import { panelMode } from "./panel.js";
 import { NO_FUNCTIONS } from "./TreePane.jsx";
 import "./RcmPositionPanel.css";
+import { functionModesText } from "../explorerRcm.js";
 import { formatCount } from "../format.js";
 
 const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
@@ -35,7 +36,7 @@ export default function RcmPositionPanel({
                     <span className="rp-fn-meta text-muted sm">
                       {plural(f.standards, "performance standard")}
                       {" · "}{plural(f.failures, "functional failure")}
-                      {" · "}{f.modes ? `${plural(f.modes, "failure mode")}, ${f.decided} decided` : "no failure modes yet"}
+                      {" · "}{functionModesText(f)}
                     </span>
                     {f.standardTexts.length > 0 && <span className="rp-fn-std text-muted sm">{f.standardTexts.join("; ")}</span>}
                   </button>

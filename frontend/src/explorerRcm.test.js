@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildDisplay, computeFilter, flatten, levelSet, markersOf } from "./assetTree.js";
 import {
-  NARROW_TABLE, TASK_WITH_INTERVAL, functionSummary, causeKey, cellRow, failureRows, failureStatusWords, itemWrites, legacyKey, newStandardRows, noStdKey, opensItem, opensPanel, filterChoices, fitWidths, graftRcm, linkChoices, linkSectionTitle, unlinkEmptiesFailure, hasLinkedEvidence, isRcmRow, openFor, positionOf, rowActions, secondTaskHint, newFailureAt, standardKeys, tableCols,
+  NARROW_TABLE, TASK_WITH_INTERVAL, functionSummary, causeKey, cellRow, functionModesText, failureRows, failureStatusWords, itemWrites, legacyKey, newStandardRows, noStdKey, opensItem, opensPanel, filterChoices, fitWidths, graftRcm, linkChoices, linkSectionTitle, unlinkEmptiesFailure, hasLinkedEvidence, isRcmRow, openFor, positionOf, rowActions, secondTaskHint, newFailureAt, standardKeys, tableCols,
   taskWithInterval, treeBeside, usualCols, withTableCols, modeTaskRows, taskKey, taskServes,
 } from "./explorerRcm.js";
 import { isolateOpen, levelsBelow } from "./treeIsolate.js";
@@ -746,6 +746,31 @@ test("functionSummary: a position's functions with standards, failures and decid
   assert.deepEqual([s[0].standards, s[0].standardTexts, s[0].failures, s[0].modes, s[0].decided], [2, ["50 L/s"], 1, 2, 1]);
   assert.deepEqual([s[1].text, s[1].standards, s[1].modes], ["(no text yet)", 1, 0]);
   assert.deepEqual(functionSummary(display, null), []);
+});
+
+// A pump whose failure is explained by its motor's (on the position inside it).
+const EXPLAINED = (motorModes) => ({
+  positions: [
+    { id: "pump", functions: [{ id: "f1", text: "Pump water", failures: [
+      { id: "x1", text: "No flow", modes: [], causes: [{ id: "y1", text: "Doesn't turn", position: { id: "motor", name: "Motor" }, inside: true, covered: false, chain: [] }],
+        below: { modes: motorModes.length, undecided: 0, tasks: 0, mode_ids: motorModes.map((m) => m.id) } },
+    ] }] },
+    { id: "motor", functions: [{ id: "g1", text: "Turn the pump", failures: [{ id: "y1", text: "Doesn't turn", modes: motorModes }] }] },
+  ],
+});
+
+test("a function explained by linked failures below says their failure modes, not that it has none yet", () => {
+  const of = (modes) => {
+    const d = graftRcm(buildDisplay(DATA, "positions"), EXPLAINED(modes));
+    return functionSummary(d, d.rows.get("pump"))[0];
+  };
+  const two = of([mode("m1", "Winding burns out", { outcome: "rtf" }), mode("m2", "Bearing seizes")]);
+  assert.deepEqual([two.modes, two.below], [0, { modes: 2, decided: 1 }]);
+  assert.equal(functionModesText(two), "explained by 2 failure modes below, 1 decided");
+  assert.equal(functionModesText(of([])), "explained below, no failure modes there yet");
+  assert.equal(functionModesText({ modes: 1, decided: 1, below: { modes: 1, decided: 0 } }), "1 failure mode, 1 decided · explained by 1 failure mode below, 0 decided");
+  assert.equal(functionModesText({ modes: 0, decided: 0, below: null }), "no failure modes yet");
+  assert.equal(functionModesText({ modes: 2, decided: 1, below: null }), "2 failure modes, 1 decided");
 });
 
 // ---- tasks: the tree's fifth level -------------------------------------------------------

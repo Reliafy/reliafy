@@ -879,7 +879,9 @@ export function failureStatusWords(r) {
 // A position's functions for its panel on the RCM tab: one entry per function
 // row below it, in table order, with what the table's row would say (its
 // performance standards, functional failures and failure modes, how many of
-// those are decided).
+// those are decided). `below`: the failure modes of the lower failures linked
+// as causes of its own (each once), or null with none linked: a pump explained
+// by its bearing and its seal has been analysed.
 export function functionSummary(display, posRow) {
   const out = [];
   for (const k of posRow?.kids || []) {
@@ -895,9 +897,27 @@ export function functionSummary(display, posRow) {
       failures: (r.ref.failures || []).length,
       modes: s.modes,
       decided: Math.max(0, s.modes - s.undecided),
+      below: explainedBelow(display, r.ref.failures),
     });
   }
   return out;
+}
+
+function explainedBelow(display, failures) {
+  const linked = (failures || []).filter((f) => (f.causes || []).some((c) => c.inside !== false));
+  if (!linked.length) return null;
+  const ids = [...new Set(linked.flatMap((f) => f.below?.mode_ids || []))];
+  return { modes: ids.length, decided: ids.filter((id) => display.rows.get(id)?.ref.decision).length };
+}
+
+// What a function's line on its position's card says of its failure modes: its own, and the ones
+// below that explain it.
+export function functionModesText({ modes, decided, below }) {
+  const count = (n) => `${formatCount(n)} failure mode${n === 1 ? "" : "s"}`;
+  const own = modes ? `${count(modes)}, ${formatCount(decided)} decided` : "";
+  if (!below) return own || "no failure modes yet";
+  const under = below.modes ? `explained by ${count(below.modes)} below, ${formatCount(below.decided)} decided` : "explained below, no failure modes there yet";
+  return own ? `${own} · ${under}` : under;
 }
 
 // A failure mode's failure reports in its panel (ModeFailureReports.jsx): the words and
