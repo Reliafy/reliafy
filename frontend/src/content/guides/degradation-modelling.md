@@ -125,9 +125,9 @@ reading that falls to its limit (a pad's thickness) is fitted as wear lost.
 The model's page shows **Wear** (the readings, the mean wear line and the
 limit, beside the two numbers with their 90% two-sided ranges), **Time to
 limit** (the reliability curve with its 90% two-sided band, and B50, B10 and B1
-with 90% one-sided lower bounds) and **Data**. Eight brake pads read every 500
-landings, new at 0 mm with a 6 mm limit, give a gamma process wearing about
-0.00084 mm a landing: 10% of pads reach 6 mm by about 6,650 landings.
+with 90% one-sided lower bounds) and **Data**. Twelve boot soles read every
+50 km, new at 0 mm with a 5 mm limit, give a gamma process wearing about
+0.0055 mm a km: 10% of soles reach 5 mm by about 740 km.
 
 A saved process plugs straight into a block diagram: a **Wear** block's **From a
 saved model** takes it (see [build an RBD](/guides/build-an-rbd)), and the

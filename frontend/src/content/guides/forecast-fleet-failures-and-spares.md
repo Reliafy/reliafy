@@ -133,9 +133,9 @@ which is what a budget needs:
   (the 95th percentile) in place of the expected use, and is never less than
   the base case.
 
-For example, four bearings 844 days old (Weibull 1,173 days, shape 1.96), a
-5-day lead time and 2 in stock: about 1.7 needed over 12 months (0–3 · 90% two-sided),
-hold 0, order none now and buy none over the year (high case 1). Reliafy gives
+For example, six dishwashers 1,100 days old (Weibull 1,900 days, shape 2.4), a
+10-day lead time and 1 in stock: about 1.4 needed over 12 months (0–3 · 90% two-sided),
+hold 0, order none now and buy 1 over the year (high case 2). Reliafy gives
 the quantities. Turn them into money with your own prices: the CSV columns are
 plain numbers, ready for a spreadsheet.
 
