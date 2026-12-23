@@ -733,6 +733,13 @@ class MeasurementOps:
         """Tasks falling due within the horizon (overdue ones too), soonest first, each
         with its subject; a position's also as position, and an item's with where the
         item is now (at: the position it's fitted to, and its location)."""
+        return self.due_and_undated(horizon_days)[0]
+
+    def due_and_undated(self, horizon_days: int = 30) -> tuple[list[dict], list[dict]]:
+        """:meth:`due_tasks`, and the tasks no date can be put on for want of a record: ([...],
+        [{id, name, subject {.., within}, location, why: "needs an hours counter on the position"}]),
+        so a list of what's due can say what it leaves out."""
+        undated = []
         until = (date.fromisoformat(self.today()) + timedelta(days=horizon_days)).isoformat()
         out = []
         for task in self.s.nodes(self.org, "Task"):
@@ -742,6 +749,11 @@ class MeasurementOps:
             if not subject or subject.get("retired"):
                 continue
             view = self._task_view(task)
+            needs = next((lim["note"] for lim in view["limits"] if str(lim.get("note") or "").startswith("needs ")), None)
+            if not view["next_due"] and needs and not view["on_event"] and not view["open_work_order"]:
+                within = {"within": self._within(subject["id"])} if subject["label"] == "Position" else {}
+                undated.append({"id": view["id"], "name": view["name"], "subject": {**view["subject"], **within},
+                                "location": self._wo_area(subject), "why": needs})
             if view["next_due"] and view["next_due"] <= until:
                 if subject["label"] == "Position":
                     view["position"] = {"id": subject["id"], "name": subject["name"]}
@@ -752,7 +764,7 @@ class MeasurementOps:
                 # now; or the place itself), so Due soon can be narrowed to one site.
                 view["location"] = self._wo_area(subject)
                 out.append(view)
-        return sorted(out, key=lambda t: t["next_due"])
+        return sorted(out, key=lambda t: t["next_due"]), sorted(undated, key=lambda t: (t["name"].lower(), t["id"]))
 
     def _within(self, position_id: str, depth: int = 2) -> str:
         """What a position sits in, briefly: its nearest ``depth`` parents, top first

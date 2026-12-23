@@ -6,7 +6,7 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { PickedRecord } from "./LibraryRecordPicker.jsx";
 import { RecordCovariatesField } from "./LibraryParts.jsx";
 import { ACCENT, BAND_FILL, MUTED } from "../plotTheme.js";
-import { TRUST_CHOICES } from "../bayesUpdate.js";
+import { TRUST_CHOICES, priorEntry, trustMeans } from "../bayesUpdate.js";
 import { AROUND_PARAMS, countsWords, libraryPriorWords } from "../fitDialog.js";
 import { fmt, rangeBound } from "../explorerModels.js";
 import "./RcmWorksheet.css";
@@ -25,6 +25,8 @@ export const PARAM_NAMES = { weibull: ["alpha", "beta"], exponential: ["failure_
 // Their labels: a Weibull's alpha is its scale (η), beta its shape (β).
 export const PARAM_WORDS = { alpha: paramLabel("weibull", "alpha"), beta: paramLabel("weibull", "beta"),
   failure_rate: paramLabel("exponential", "failure_rate"), mu: paramLabel("lognormal", "mu"), sigma: paramLabel("lognormal", "sigma") };
+// How two typed bounds are taken (the server's bayes_life.about and SurPyval's between), said where they're typed.
+const RANGE_READ = "The two bounds are read as a 90% range: a 5% chance of less, and 5% of more.";
 const UNITS = ["hours", "days", "weeks", "months", "years"];
 
 export function Range({ p }) {
@@ -62,6 +64,9 @@ export function PriorFields({ state, set, kind, kinds = null, onKind, trust = tr
         <ChoiceChips label="How much to trust the prior" className="sm" value={state.trust} onChange={(v) => v && set("trust", v)}
                      options={TRUST_CHOICES.map((t) => ({ value: t.value, label: t.label }))} />
       )}
+      {trust && trustMeans(state.trust, kind, dist) && (
+        <p className="fit2-sum text-muted xs">{trustMeans(state.trust, kind, dist)}</p>
+      )}
       {kind === "library" && (
         <>
           <div ref={pickArea} className="fit2-pick">
@@ -96,6 +101,7 @@ export function PriorFields({ state, set, kind, kinds = null, onKind, trust = tr
               ))}
             </div>
           ))}
+          <p className="fit2-sum text-muted xs">{RANGE_READ}</p>
           {unitField}
         </div>
       )}
@@ -116,6 +122,10 @@ export function PriorFields({ state, set, kind, kinds = null, onKind, trust = tr
             <TextInput key={k} inputMode="decimal" aria-label={PARAM_WORDS[k]} placeholder={PARAM_WORDS[k]} value={state.params[k] || ""}
                        onChange={(e) => set("params", { ...state.params, [k]: e.target.value })} />
           ))}
+          {/* A number typed with its own unit, read back in the data's. */}
+          {PARAM_NAMES[dist].map((k) => priorEntry(k, state.params[k], (unit || state.unit || "").toLowerCase())?.note).filter(Boolean).map((note) => (
+            <p key={note} className="fit2-sum text-muted xs">{note}</p>
+          ))}
         </div>
       )}
       {kind === "b10" && (
@@ -124,6 +134,7 @@ export function PriorFields({ state, set, kind, kinds = null, onKind, trust = tr
           {unitField}
           <TextInput inputMode="decimal" aria-label="Surprised under" placeholder="Surprised under" value={state.b10.low || ""} onChange={(e) => set("b10", { ...state.b10, low: e.target.value })} />
           <TextInput inputMode="decimal" aria-label="Surprised over" placeholder="Surprised over" value={state.b10.high || ""} onChange={(e) => set("b10", { ...state.b10, high: e.target.value })} />
+          <p className="fit2-sum text-muted xs">{RANGE_READ.replace("two bounds", "two “surprised” values")}</p>
           {/* A datasheet's shape range goes with its B10; left empty, a wide 1.2 to 4 is assumed and said. */}
           <TextInput inputMode="decimal" aria-label="Shape from (optional)" placeholder="Shape from (optional)" value={state.shape?.low || ""} onChange={(e) => set("shape", { ...(state.shape || {}), low: e.target.value })} />
           <TextInput inputMode="decimal" aria-label="Shape to (optional)" placeholder="Shape to (optional)" value={state.shape?.high || ""} onChange={(e) => set("shape", { ...(state.shape || {}), high: e.target.value })} />
@@ -195,19 +206,20 @@ export function FitOutcome({ d, priorKind, unit: u = "", chart, onChart, downloa
       )}
       <div className="maint-scroll fit2-numbers">
         <table className="table">
-          {/* A Bayesian fit names each point's kind: the parameters and the B10 are posterior medians,
-              the mean life is the posterior mean (SurPyval's mean() and quantile_cri(point=True)). */}
-          <thead><tr><th />{bayes && <th className="num">Prior median</th>}<th className="num">{bayes ? "Fitted" : "Value"} ({d.interval_label})</th></tr></thead>
+          {/* A Bayesian fit names each point's kind over its column: medians, before the data and after. The
+              mean life alone is the posterior's mean (SurPyval's mean() and quantile_cri(point=True)), said beside it. */}
+          <thead><tr><th />{bayes && <th className="num">Prior: median</th>}<th className="num">{bayes ? "Fitted: posterior median" : "Value"} ({d.interval_label})</th></tr></thead>
           <tbody>
             {d.posterior.map((p) => (
               <tr key={p.name}>
-                <td>{PARAM_WORDS[p.name] || p.label}{bayes ? ", posterior median" : ""}</td>
+                <td>{PARAM_WORDS[p.name] || p.label}</td>
                 {bayes && <td className="num">{priorOf(p.name)}</td>}
                 <td className="num"><Range p={p} /></td>
               </tr>
             ))}
-            {d.b10 && <tr><td>{bayes ? "Posterior median B10 life" : "B10 life"}{u ? ` (${u})` : ""}</td>{bayes && <td className="num">{priorOf("B10")}</td>}<td className="num"><Range p={d.b10} /></td></tr>}
-            {d.mean && <tr><td>{bayes ? "Posterior mean life" : "Mean life"}{u ? ` (${u})` : ""}</td>{bayes && <td className="num">{priorOf("mean")}</td>}<td className="num"><Range p={d.mean} /></td></tr>}
+            {d.b10 && <tr><td>B10 life{u ? ` (${u})` : ""}</td>{bayes && <td className="num">{priorOf("B10")}</td>}<td className="num"><Range p={d.b10} /></td></tr>}
+            {d.mean && <tr><td>Mean life{u ? ` (${u})` : ""}</td>{bayes && <td className="num">{priorOf("mean")}</td>}
+              <td className="num"><Range p={d.mean} />{bayes && <span className="rw-sum text-muted xs"> posterior mean</span>}</td></tr>}
           </tbody>
         </table>
       </div>

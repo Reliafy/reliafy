@@ -23,6 +23,7 @@ POST /api/maintenance/locations/{location_id}/tasks
 POST /api/maintenance/positions/{position_id}/failure-modes
 PATCH /api/maintenance/failure-modes/{mode_id}
 GET /api/maintenance/failure-reports
+GET /api/maintenance/failure-reports/unreported
 GET /api/maintenance/failure-ranking
 POST /api/maintenance/failure-reports
 GET /api/maintenance/failure-reports/{report_id}
@@ -33,6 +34,13 @@ POST /api/maintenance/failure-reports/{report_id}/actions
 PATCH /api/maintenance/failure-reports/{report_id}/actions/{action_id}
 POST /api/maintenance/failure-reports/{report_id}/actions/{action_id}/work-order
 PUT /api/maintenance/failure-reports/{report_id}/verification
+PUT /api/maintenance/failure-reports/{report_id}/with
+POST /api/maintenance/failure-reports/{report_id}/notes
+POST /api/maintenance/failure-reports/{report_id}/links
+DELETE /api/maintenance/failure-reports/{report_id}/links/{link_id}
+PUT /api/maintenance/failure-reports/{report_id}/check
+POST /api/maintenance/failure-reports/{report_id}/confirm
+POST /api/maintenance/failure-reports/{report_id}/move
 GET /api/maintenance/rcm
 GET /api/maintenance/positions/{position_id}/rcm
 GET /api/maintenance/positions/{position_id}/fmea.xlsx
@@ -178,6 +186,10 @@ GET /api/maintenance/products
 POST /api/maintenance/products
 GET /api/maintenance/products/{product_id}
 GET /api/maintenance/products/{product_id}/items
+GET /api/maintenance/products/{product_id}/readings
+POST /api/maintenance/products/{product_id}/readings
+POST /api/maintenance/products/{product_id}/meters
+DELETE /api/maintenance/products/{product_id}/meters/{meter_id}
 POST /api/maintenance/products/{product_id}/build
 GET /api/maintenance/products/{product_id}/design-changes
 POST /api/maintenance/products/{product_id}/apply

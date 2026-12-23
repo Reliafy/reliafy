@@ -7,10 +7,12 @@ import { Link } from "react-router-dom";
 import { createMaintenancePosition, setTeamTimeZone } from "../api.js";
 import { Field, PositionPicker } from "../components/MaintenanceParts.jsx";
 import FormModal from "../components/ui/FormModal.jsx";
+import { TreeCapNotice, useTreeFull } from "../components/StorageCap.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { browserTimeZone, shouldSuggestTimeZone } from "../workspaceDate.js";
 import { itemAtText, subjectBadge, subjectPath } from "../maintenanceSubjects.js";
 import "./Maintenance.css";
+import { explorerCmms } from "../explorerTabs.js";
 import { DESCRIPTION_HINT, nameMissing } from "../maintenanceText.js";
 import { locationChoices } from "../maintenanceAssets.js";
 import { Select, TextInput } from "../components/ui/Controls.jsx";
@@ -84,18 +86,20 @@ export function NewPositionModal({ positions, parentId = null, parentName = "", 
   const [parent, setParent] = useState(parentId);
   const [location, setLocation] = useState(locationId || "");
   const places = locations ? locationChoices(locations) : [];
+  const full = useTreeFull();
   return (
     <FormModal
       title="New position"
       submitLabel="Create position"
       pendingLabel="Adding…"
-      canSubmit={!nameMissing(name)}
-      missing={nameMissing(name, "the position")}
+      canSubmit={!full.why && !nameMissing(name)}
+      missing={full.why || nameMissing(name, "the position")}
       onClose={onClose}
       onSubmit={async () => onCreated(await createMaintenancePosition({
         name, tag, position_class: positionClass, parent_id: parent, ...(location ? { location_id: location } : {}),
       }), { parentId: parent || null, locationId: location || null })}
     >
+      <TreeCapNotice hit={full.hit} />
       <Field label="Name" text={name} hint={DESCRIPTION_HINT} help="What it does, such as Hot water system or Pump A.">
         <TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
@@ -114,7 +118,9 @@ export function NewPositionModal({ positions, parentId = null, parentName = "", 
       <Field label="Tag (optional)" help="Its code on drawings, such as =HOUSE.HWS or P-201.">
         <TextInput value={tag} onChange={(e) => setTag(e.target.value)} />
       </Field>
-      <Field label="Class (optional, to compare like positions)" help="Pick one or type a new one, such as Electric storage water heater. Like positions share its costs.">
+      <Field label="Class (optional, to compare like positions)" help={explorerCmms()
+        ? "Pick one or type a new one, such as Electric storage water heater. Like positions share its costs."
+        : "The kind of job it does, such as Electric storage water heater. Give like positions the same one."}>
         <PositionClassInput value={positionClass} onChange={setPositionClass} placeholder="" />
       </Field>
     </FormModal>

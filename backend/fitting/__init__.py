@@ -117,12 +117,13 @@ from backend.fitting.files import (
     _PROBLEM_ROWS_NAMED, time_row_problems, _problem_cell, missing_times_message, _THOUSANDS, _PLAIN,
     _DECIMAL_COMMA, _grouped, _number_reading, _BAD_CELLS_SHARE, _BAD_CELLS_NAMED, _BAD_VALUES_KEPT,
     _reads_as_number, _bad_number_cells, bad_number_message, read_formatted_numbers, _is_number, first_row_is_data,
-    header_guess, HEADER_HINT, SHEET_HEADER_HINT, HEADER_PREVIEW_HINT, with_generic_header, _whole_column, preview,
+    header_guess, HEADER_HINT, SHEET_HEADER_HINT, HEADER_PREVIEW_HINT, with_generic_header, _whole_column, calendar_years, preview,
     _low_rows, _value_totals, _few_values, _status_label, _status_key,
 )
 from backend.fitting.censoring import (
     CENSOR_INVERT_HINT, CENSOR_CONVENTION, CENSOR_INVERT_KEY, CENSOR_MAP_KEY, _CENSOR_CODES, map_censor_column,
-    status_words_map, invert_censor_column, failure_count, check_fittable,
+    status_words_map, invert_censor_column, failure_count, check_fittable, uses_codes,
+    PER_CHECK_WAY, PRIOR_WAY,
 )
 from backend.fitting.messages import (
     _short_reason, data_warnings, below_zero_warning, _rows_phrase, outside_support_message,
@@ -140,7 +141,7 @@ from backend.fitting.covariance import (
     _params_with_uncertainty,
 )
 from backend.fitting.curves import (
-    _EPS, failure_positions_mask, _expo_weibull_paper_y, _empirical_points, _shape_plot, FUNCTIONS,
+    _EPS, failure_positions_mask, _expo_weibull_paper_y, _empirical_points, plot_data, _shape_plot, FUNCTIONS,
     _OUTSIDE_SUPPORT, _eval_functions, _function_curves,
 )
 from backend.fitting.metrics import _life_table, _life_metrics, _randomness_verdict, _goodness_of_fit

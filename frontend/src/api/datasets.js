@@ -29,6 +29,16 @@ export function compareGroups(datasetId, body) {
   });
 }
 
+// Save a dataset for each value of ``column``, each read as this one is: { datasets: [{ id, name, n_rows,
+// reused? }], left_out }.
+export function datasetsByGroup(datasetId, column) {
+  return withEvent(request(`/api/datasets/${datasetId}/by-group`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ column }),
+  }), "dataset_upload");
+}
+
 // Upload a CSV as a standalone dataset. The same rows under the same name and reading come back as
 // the saved dataset (``reused``); otherwise a new one is made (``same_rows_as`` names a look-alike).
 // An Excel workbook works too: ``excel`` = { sheet, headerRow } picks the

@@ -11,18 +11,8 @@ import { CompareIcon, CostIcon, ListIcon, StrategyIcon, TestIcon } from "../comp
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
 import Callout from "../components/ui/Callout.jsx";
+import { ANALYSIS_KINDS } from "../analysisKinds.js";
 
-const KIND_LABEL = {
-  optimal_replacement: "Optimal replacement",
-  compare_two: "Two-model comparison",
-  failure_finding: "Failure finding",
-  demonstration_test: "Demonstration test",
-  sequential_test: "Sequential test",
-  comparison_test: "Comparison test plan",
-  on_condition_interval: "Check interval (P-F)",
-  failure_finding_interval: "Test interval",
-  calendar_replacement: "Shutdown calendar",
-};
 
 const HELP = { walkthrough: "replacement", guide: "optimal-replacement-interval" };
 
@@ -45,7 +35,7 @@ export default function StrategyAnalyses() {
   const navigate = useNavigate();
   // A tool's "See all" opens the list filtered to its kind (?kind=).
   const [params] = useSearchParams();
-  const kind = KIND_LABEL[params.get("kind")] ? params.get("kind") : "";
+  const kind = ANALYSIS_KINDS[params.get("kind")] ? params.get("kind") : "";
   const [analyses, setAnalyses] = useState(null);
   const [error, setError] = useState(null);
 
@@ -99,8 +89,8 @@ export default function StrategyAnalyses() {
         rows={analyses}
         noun={["saved analysis", "saved analyses"]}
         placeholder="Search analyses…"
-        fields={(a) => [a.name, a.kind, KIND_LABEL[a.kind], a.headline]}
-        types={Object.entries(KIND_LABEL).map(([value, label]) => ({ value, label }))}
+        fields={(a) => [a.name, a.kind, ANALYSIS_KINDS[a.kind], a.headline]}
+        types={Object.entries(ANALYSIS_KINDS).map(([value, label]) => ({ value, label }))}
         typeOf={(a) => a.kind}
         initialType={kind}
         help={HELP}
@@ -126,7 +116,7 @@ export default function StrategyAnalyses() {
                 {a.shared_by && <Chip title={`Shared by ${a.shared_by}`}>Shared</Chip>}
               </div>
             </td>
-            <td className="lib-opt">{KIND_LABEL[a.kind] || a.kind}</td>
+            <td className="lib-opt">{ANALYSIS_KINDS[a.kind] || a.kind}</td>
             <td className="text-muted sm">{a.headline}</td>
             <td className="text-muted sm lib-opt">{relativeTime(a.updated_at || a.created_at)}</td>
             <RowActions item={a} to={pathOf(a.id)} onDelete={() => onDelete(a)} />

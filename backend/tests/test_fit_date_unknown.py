@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from backend.maintenance import hierarchy
+from backend.maintenance import forecast, hierarchy
 from backend.maintenance.service import FIT_DATE_NEEDED, PROJECTORS, Invalid, Maintenance, date_text
 from backend.maintenance.store import GraphStore
 
@@ -88,12 +88,49 @@ def _rows(recs):
     return {"hierarchy": [(i, {h: r.get(h, "") for _, h, _ in hierarchy.COLUMNS}) for i, r in enumerate(recs, start=2)]}
 
 
+def test_the_import_says_a_reading_gives_the_age(m):
+    """Fitted on an unknown date with a counter reading beside it: the reading is the age, and the
+    preview says so instead of "from today, the least it can be"."""
+    row = {"Path": "Site > Pump", "Name": "Pump", "Fitted item": "Seal A", "Installed on": "unknown",
+           "Counter": "hours", "Reading": "30000"}
+    site = {"Path": "Site", "Name": "Site"}
+    said = hierarchy.run(m, _rows([site, row]), dry_run=True)["notes"][0]["text"]
+    assert said == (f"1 item with Installed on unknown goes in as fitted on or before today ({TODAY}). In the counter's "
+                    "unit the reading is the age, counted from the counter's 0. In days, its age counts from today, "
+                    "the least it can be, and results say the date is unknown.")
+    other = {"Path": "Site > Fan", "Name": "Fan", "Fitted item": "Belt", "Installed on": "unknown"}
+    said = hierarchy.run(m, _rows([site, row, other]), dry_run=True)["notes"][0]["text"]
+    assert "1 of them has a Reading." in said and "In days, and without a reading, their ages count from today" in said
+    hierarchy.run(m, _rows([site, row]), dry_run=False)
+    pump = next(p for p in m.s.nodes(m.org, "Position") if p["name"] == "Pump")
+    age = forecast._use_age(m, pump["id"], m.current_fitment(pump["id"]), "hours", age_only=True)
+    assert age["age"] == 30000
+
+
+def test_no_date_but_what_it_has_run_since_fitting_is_its_age(m):
+    """A depot's list of door engines has the km since each was fitted and no date: the km is the age."""
+    rows = [{"Path": "Unit 1", "Name": "Unit 1"}, {"Path": "Unit 1 > Door engine", "Name": "Door engine", "Fitted item":
+            "Engine 12", "Counter": "km", "Reading": "357940"}]
+    out = hierarchy.run(m, _rows(rows), dry_run=True)
+    assert out["ok"], out["problems"]
+    assert "In the counter's unit the reading is the age, counted from the counter's 0" in out["notes"][0]["text"]
+    hierarchy.run(m, _rows(rows), dry_run=False)
+    pos = next(p for p in m.s.nodes(m.org, "Position") if p["name"] == "Door engine")
+    fitted = m.current_fitment(pos["id"])
+    assert fitted["from_precision"] == "unknown"  # never a date worked back from the km
+    assert forecast._use_age(m, pos["id"], fitted, "km", age_only=True)["age"] == 357_940
+    # A unit beside no figure says nothing of its age: still refused.
+    rows[1]["Reading"] = ""
+    assert not hierarchy.run(m, _rows([rows[0], {**rows[1], "Path": "Unit 1 > Door 2", "Name": "Door 2"}]), dry_run=True)["ok"]
+
+
 def test_the_tree_import_needs_installed_on_or_unknown(m):
     site = {"Path": "Site", "Name": "Site"}
     blank = [site, {"Path": "Site > Pump", "Name": "Pump", "Fitted item": "Seal A"}]
     out = hierarchy.run(m, _rows(blank), dry_run=True)
     assert not out["ok"]
     assert any("Installed on is blank" in p["text"] for p in out["problems"])
+    assert "what it has run since then (its unit in Counter, the figure in Reading)" in out["problems"][0]["text"]
     unknown = [site, {"Path": "Site > Pump", "Name": "Pump", "Fitted item": "Seal A", "Installed on": "Unknown"}]
     dry = hierarchy.run(m, _rows(unknown), dry_run=True)
     assert dry["ok"], dry["problems"]

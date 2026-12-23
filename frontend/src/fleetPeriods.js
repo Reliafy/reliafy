@@ -78,6 +78,38 @@ export function periodLabels(startIso, label, n) {
   });
 }
 
+// A period of several months as its tick: a whole year "2027–28" (its months go in the axis title), or
+// "2027" from January; a quarter "Jul–Sep" over "2027". Written in full on one line, ten of them printed
+// over each other on a phone. { tick, year }: ``year`` the months of a whole year not from January.
+const SPAN_RE = /^(\w{3}) (\d{4}) – (\w{3}) (\d{4})$/;
+function spanTick(label) {
+  const m = SPAN_RE.exec(label);
+  if (!m) return null;
+  const [, from, y1, to, y2] = m;
+  const months = (Number(y2) - Number(y1)) * 12 + MON.indexOf(to) - MON.indexOf(from) + 1;
+  if (months === 12) return y1 === y2 ? { tick: y1 } : { tick: `${y1}–${y2.slice(2)}`, year: `${from} to ${to}` };
+  return { tick: y1 === y2 ? `${from}–${to}<br>${y1}` : `${from} ${y1} –<br>${to} ${y2}` };
+}
+
+// A whole year of the horizon by its short name: { name: "2027–28", months: "Jul to Jun" };
+// null for one that isn't twelve whole months from the 1st.
+export function shortYear(range) {
+  const t = spanTick(range || "");
+  return t && !t.tick.includes("<br>") ? { name: t.tick, months: t.year || null } : null;
+}
+
+// The chart's axis for those labels: about a dozen of them, and four on a phone, where twelve ran
+// into each other (plotTheme.js thins a list of ticks there; a category axis ignores nticks).
+export function periodAxis(labels, title) {
+  const step = Math.max(1, Math.ceil(labels.length / 12));
+  const shown = labels.filter((_, i) => i % step === 0);
+  const year = spanTick(shown[0] || "")?.year;
+  return { type: "category", title: { text: year ? `${title}, ${year}` : title }, automargin: true,
+    tickmode: "array", tickvals: shown,
+    // The year on a line of its own: "22 Dec 2026" ran into the next label.
+    ticktext: shown.map((l) => spanTick(l)?.tick || l.replace(/^(\d+ \w+) (\d{4})$/, "$1<br>$2")) };
+}
+
 // The forecast's horizon in a label: "next 12 months" from today, "12 months
 // from 1 Jul 2027" from a later start (``today`` an ISO day).
 export function horizonWords(forecast, today) {

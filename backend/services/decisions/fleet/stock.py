@@ -7,6 +7,7 @@ from __future__ import annotations
 import numpy as np
 
 from backend.services import fleet_strategy
+from backend.services import renewal_counts
 from backend.services import spares
 from backend.services.strategy import StrategyError
 from backend.errors import client_message, client_reason
@@ -52,7 +53,8 @@ def spares_answer(opts: dict, method: str, model, ages, rates, periods: int, lab
         base.update(repairable=True, turnaround=protect)
     elif lead is None:
         return {**base, "status": "needs_lead_time",
-                "summary": "Set the replacement part's lead time to see how many to hold."}
+                "summary": ("Set how long a repair takes (the turnaround) to see how many to hold." if opts.get("repairable")
+                            else "Set the replacement part's lead time to see how many to hold.")}
     else:
         protect, lead_len = float(lead) + review, float(lead)
         window = (f"the lead time and review period ({_amount(protect, label)})" if review
@@ -69,7 +71,9 @@ def spares_answer(opts: dict, method: str, model, ages, rates, periods: int, lab
 
     running = int(np.count_nonzero(rates > 0))
     if method == "renewals" and opts.get("_replace_at"):
-        events = fleet_strategy.simulate(model, ages, rates, horizon, float(opts["_replace_at"]))
+        # Stock is counted from today; planned replacement begins with the forecast, which may start later.
+        plan_from = float(opts.get("_plan_from") or 0.0)
+        events = fleet_strategy.simulate(model, ages, rates, horizon, float(opts["_replace_at"]), plan_from=plan_from)
         demand = [spares.Demand.from_samples(spares.window_demand(events, a, b) * per) for a, b in bounds]
         fails = ~np.asarray(events["planned"], dtype=bool)
         _wait_in_runs(demand[:periods], events, bounds, per, running, repairable, fails=fails, exact=False)
@@ -79,7 +83,7 @@ def spares_answer(opts: dict, method: str, model, ages, rates, periods: int, lab
         in_hold = int(np.searchsorted(events["t"], protect, side="left"))
         planned_in_hold = float(np.asarray(events["planned"][:in_hold], dtype=float).sum()) * per / max(events["sims"], 1)
         basis = (f"From {events['sims']:,} simulated runs, counting planned replacements at age "
-                 f"{opts['_replace_at']:g} as well as failures.")
+                 f"{opts['_replace_at']:g}{' from the start of the forecast' if plan_from > 0 else ''} as well as failures.")
     elif method == "renewals" and spares.constant_hazard(model) is not None:
         # A constant rate renews to the same rate: each item's failures over a stretch are Poisson with
         # rate x use, whatever its age, so the fleet's count is Poisson and the answer exact (SPC-J02: the
@@ -102,6 +106,16 @@ def spares_answer(opts: dict, method: str, model, ages, rates, periods: int, lab
         alike = spares.constant_hazard(model) is not None and np.unique(rates[rates > 0]).size <= 1
         _wait_in_runs(demand[:periods], events, bounds, per, running, repairable, exact=alike or not repairable)
         basis = f"From {events['sims']:,} simulated runs, counting replacements that fail again."
+        now_exact = True
+        for k in {0, periods} if lead_len is not None else {0}:  # the window starting now: the stock to hold now
+            found = _count_from_now(model, ages, rates, bounds[k][1])
+            if found is None:
+                now_exact = False
+                continue
+            demand[k] = spares.Demand.from_pmf(found, per).with_waiting(demand[k].waiting)
+        if now_exact:
+            basis = ("The stock to hold now is exact, given the model; later windows and the year's demand are from "
+                     f"{events['sims']:,} simulated runs. Replacements that fail again are counted.")
     elif method == "single":
         clock = _ItemClock(model, ages, rates, Z)
         cuts = sorted({x for ab in bounds for x in ab})
@@ -171,6 +185,15 @@ def spares_answer(opts: dict, method: str, model, ages, rates, periods: int, lab
             **({"hold_rising": rising} if rising else {}),
             "summary": spares.sentence(now, level, window, repairable=repairable, review=review > 0,
                                        rising=words)}
+
+
+def _count_from_now(model, ages, rates, span: float):
+    """The fleet's failures over the next ``span`` periods, each replaced by a new one, worked out
+    (``renewal_counts``) rather than read off runs: a stock level is a step, and the runs' noise can
+    put it on the wrong side. None when an item's count can't be."""
+    each = [renewal_counts.count_pmf(model, float(age), float(rate) * span)
+            for age, rate in zip(ages, rates) if rate > 0]
+    return None if any(pmf is None for pmf in each) else renewal_counts.together(each)
 
 
 def _wait_in_runs(demand, events, bounds, per: float, units: int, repairable: bool, *, fails=None,

@@ -2,7 +2,7 @@ import { useId, useMemo, useRef, useState } from "react";
 import Modal from "./Modal.jsx";
 import { PlusIcon } from "./icons.jsx";
 import { saveErrorText } from "../confirm.js";
-import { filterChoices, linkChoices, linkSectionTitle } from "../explorerRcm.js";
+import { filterChoices, linkChoices, linkSectionTitle, newFailureAt } from "../explorerRcm.js";
 import { FUNCTION_MAX } from "../rcmWorksheet.js";
 import "./FailureLinks.css";
 import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
@@ -97,6 +97,10 @@ export function CausesSection({ r, where, readOnly, links, onSelect }) {
   );
 }
 
+// "“Seal faces worn (leak)” isn't under one": a position's failure modes under no functional failure.
+const looseWords = (loose) => (loose.length === 1 ? `its failure mode “${shorter(loose[0].text, 60)}” isn't under one`
+  : `its ${plural(loose.length, "failure mode")} aren't under one`);
+
 // The picker. `direction` "cause": tick the failures that cause it; "effect":
 // tick the ones it causes. Anywhere on its tree: grouped by position, its own
 // position and those inside it (or above it, for effects) first, then the rest
@@ -141,7 +145,7 @@ export default function LinkFailurePicker({ direction, row, whole, onLink, onClo
     const items = [
       ...[...ticked].filter((k) => !made.some((m) => m.id === k)).map((k) => (up ? { effect: k, cause: here } : { effect: here, cause: k })),
       ...made.map((m) => ({ id: m.id, effect: up ? undefined : here, cause: up ? here : undefined,
-        make: { position_id: m.position_id, function_id: m.function_id, function_text: m.function_text, text: m.text } })),
+        make: { position_id: m.position_id, function_id: m.function_id, function_text: m.function_text, text: m.text, take: m.take } })),
     ];
     try {
       await onLink(items, memo.current);
@@ -171,9 +175,11 @@ export default function LinkFailurePicker({ direction, row, whole, onLink, onClo
   const openForm = (positionId) => {
     const g = groups.find((x) => x.id === positionId) || groups[0];
     if (!g) return;
-    setForm({ position_id: g.id, function_id: g.functions[0]?.id || "", function_text: "", text: "" });
+    setForm({ position_id: g.id, function_id: g.functions[0]?.id || "", function_text: "", text: "", take: true });
   };
   const formGroup = form && groups.find((g) => g.id === form.position_id);
+  // The position's failure modes under no functional failure, less the ones a new one takes already.
+  const free = (formGroup?.loose || []).filter((m) => !made.some((x) => x.take.includes(m.id)));
   const newFunction = form && (!form.function_id || !formGroup?.functions.some((f) => f.id === form.function_id));
   const formOk = form && form.text.trim() && (!newFunction || form.function_text.trim());
   const addNew = () => {
@@ -182,7 +188,7 @@ export default function LinkFailurePicker({ direction, row, whole, onLink, onClo
     const entry = {
       id: `new:${made.length + 1}:${form.text.trim()}`, position_id: form.position_id, position: formGroup.name,
       function_id: newFunction ? null : form.function_id, function_text: newFunction ? form.function_text.trim() : fn.text,
-      text: form.text.trim(),
+      text: form.text.trim(), take: form.take ? free.map((m) => m.id) : [],
     };
     setMade((m) => [...m, entry]);
     tick(entry.id, true);
@@ -237,7 +243,7 @@ export default function LinkFailurePicker({ direction, row, whole, onLink, onClo
             <div key={g.id} className="lp-group">
               <h4 className="lp-pos" style={{ paddingLeft: 12 + g.depth * 14 }}>{g.name}</h4>
               <EmptyState inline className="lp-note" style={{ paddingLeft: 12 + g.depth * 14 }}>
-                No functional failures yet · <button type="button" className="link" onClick={() => openForm(g.id)} disabled={busy}>New…</button>
+                No functional failures yet{g.loose.length ? `; ${looseWords(g.loose)}` : ""} · <button type="button" className="link" onClick={() => openForm(g.id)} disabled={busy}>New…</button>
               </EmptyState>
             </div>
           ))}
@@ -290,6 +296,11 @@ export default function LinkFailurePicker({ direction, row, whole, onLink, onClo
               <TextInput value={form.text} disabled={busy} onChange={(e) => setForm({ ...form, text: e.target.value })}
                          autoFocus={!newFunction} />
             </Field>
+            {free.length > 0 && (
+              <Checkbox checked={form.take} disabled={busy} onChange={(e) => setForm({ ...form, take: e.target.checked })}
+                        label={free.length === 1 ? `Put its failure mode “${shorter(free[0].text, 60)}” under it`
+                          : `Put its ${plural(free.length, "failure mode")} not under one yet under it`} />
+            )}
             <div className="cluster flex-nowrap items-stretch justify-end">
               <button type="button" className="secondary" onClick={() => setForm(null)} disabled={busy}>Cancel</button>
               <button type="button" onClick={addNew} disabled={!formOk || busy}>Add to the list</button>
@@ -298,7 +309,7 @@ export default function LinkFailurePicker({ direction, row, whole, onLink, onClo
           </div>
         ) : (
           <div className="lp-newrow">
-            <button type="button" className="link lp-newbtn" onClick={() => openForm(shown[0]?.id || groups[0].id)} disabled={busy}>
+            <button type="button" className="link lp-newbtn" onClick={() => openForm(newFailureAt(shown.length ? shown : groups, direction))} disabled={busy}>
               New functional failure…
             </button>
           </div>

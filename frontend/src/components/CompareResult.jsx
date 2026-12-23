@@ -1,6 +1,6 @@
 import Plot from "./Plot.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
-import { COLORWAY, referenceShape } from "../plotTheme.js";
+import { COLORWAY, referenceShape, lineDash } from "../plotTheme.js";
 import { formatBound, formatDecimals, formatNumber, formatWithUnit } from "../format.js";
 import { unitInText } from "./unitText.js";
 import { LEVEL_TEXT } from "../levels.js";
@@ -43,9 +43,9 @@ const fmtP = (p) => (p == null ? "—" : p < 1e-4 ? p.toExponential(2) : formatD
 export default function CompareResult({ result, name = null, actions = null }) {
   const u = result?.unit ? ` (${result.unit})` : "";
   const unit = result?.unit ? unitInText(result.unit) : "";
-  const traces = ["a", "b"].map((k) => ({
+  const traces = ["a", "b"].map((k, i) => ({
     x: result.time, y: result[k].sf, mode: "lines", type: "scatter",
-    line: { color: COLORS[k], width: 2 }, name: result[k].label, connectgaps: false,
+    line: { color: COLORS[k], width: 2, dash: lineDash(i) }, name: result[k].label, connectgaps: false,
   }));
   const xc = result.verdict.crossover_time;
   const layout = {

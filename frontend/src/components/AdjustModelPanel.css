@@ -1,6 +1,8 @@
 /* Adjust for conditions (AdjustModelPanel.jsx): the form and its before-and-after table. */
 .adj { padding: var(--space-3) var(--space-4) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .adj-quiet { margin: 0; }
+/* Three choices on a phone: each at least as wide as its longest word, so "Temperature" stays whole. */
+.adj-ways .seg-btn { min-width: min-content; overflow-wrap: normal; }
 .adj-answer { margin: 0; font-weight: 600; }
 .adj-from { margin: 0; }
 .adj-page { max-width: 44rem; }

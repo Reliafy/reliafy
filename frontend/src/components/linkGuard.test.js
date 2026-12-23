@@ -63,7 +63,7 @@ test("no stylesheet brings a retired link look back", () => {
     const names = new Set([...text.matchAll(/\.([a-z][\w-]*)/g)].map((m) => m[1]));
     const bad = RETIRED.filter((c) => names.has(c));
     for (const sel of RETIRED_CONTEXTS) {
-      const re = new RegExp(`${sel.replace(/\./g, "\\.")}(?![\\w-])[^{,]*[{,]`);
+      const re = new RegExp(`${sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])[^{,]*[{,]`);
       if (re.test(text)) bad.push(sel);
     }
     if (bad.length) over.push(`${rel(f)}: ${bad.join(", ")}`);

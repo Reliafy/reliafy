@@ -16,6 +16,7 @@ import { parseFrontmatter, slugFromPath } from "./frontmatter.js";
 import { appRoutes, publicRoutes } from "../smoke/routes.js";
 import { API_DOCS_PAGES, legacyApiDocsTarget } from "./apiDocsPages.js";
 import { GUIDE_COVERAGE } from "./guideCoverage.js";
+import { TREE_ONLY_TABS } from "./explorerTabs.js";
 
 const SRC = new URL("./", import.meta.url);
 const read = (rel) => readFileSync(new URL(rel, SRC), "utf8");
@@ -98,6 +99,11 @@ function apiDocsIds() {
 }
 const API_IDS = apiDocsIds();
 
+// The Maintenance pages every account has: the assets, the Explorer on the tabs open to all
+// (explorerTabs.js TREE_ONLY_TABS), and a position's, item's or location's own page.
+const openToAll = (path, tab) => /^\/asset-register(\/explorer|\/(positions|items|locations)\/[^/]+)?$/.test(path)
+  && (!tab || TREE_ONLY_TABS.has(tab));
+
 // Why a link is dead, or null when it resolves.
 export function deadReason(href) {
   const url = new URL(href, "https://reliafy.test");
@@ -120,7 +126,7 @@ export function deadReason(href) {
 
   const route = ROUTE_RES.find((r) => r.re.test(path));
   if (!route) return `no route for ${path}`;
-  if (route.flag === "maintenance") return `${path} is a Maintenance page: Maintenance is operators-only, so guides don't link to it`;
+  if (route.flag === "maintenance" && !openToAll(path, url.searchParams.get("tab"))) return `${path} is a Maintenance page: Maintenance is operators-only, so guides don't link to it`;
 
   if (anchor) {
     if (path === "/api-docs") {
@@ -155,6 +161,10 @@ test("guides: the dead-link check knows routes, redirects, content and anchors",
   assert.match(deadReason("/guides/no-such-guide"), /no guides page/);
   assert.match(deadReason("/guides/fit-your-first-model#where-next"), /no #where-next/);
   assert.match(deadReason("/maintenance/work-orders"), /operators-only/);
+  assert.equal(deadReason("/asset-register"), null);
+  assert.equal(deadReason("/asset-register/explorer?tab=fmea"), null);
+  assert.match(deadReason("/asset-register/explorer?tab=rcm"), /operators-only/);
+  assert.match(deadReason("/asset-register/parts/some-id"), /operators-only/);
   assert.match(deadReason("/guides/img/no-such.png"), /no image/);
 });
 

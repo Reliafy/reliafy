@@ -1,5 +1,5 @@
 // The Explorer's Failure reports tab (Operate › Assets › Explorer): right-click
-// a position → Add failure report… → the dialog (the fitted item shown, the
+// a position → Report a problem… → the dialog (the fitted item shown, the
 // consequence, a failure mode typed in) → the report opens in the tab with
 // ?report= in the address and a few words in the heading; the parent's list
 // shows it with its level under the parent and the counts; the loop: status
@@ -56,9 +56,9 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   // Nothing to narrow yet: no stage chips or filters, just the way to add one.
   await expect(panel(page).getByRole("group", { name: "Stage" })).toHaveCount(0);
   await expect(panel(page).getByRole("searchbox", { name: "Search failure reports" })).toHaveCount(0);
-  // No Add button in the tab or its heading: the heading's "…" has Add failure report… (and Open the full page).
-  await expect(panel(page).getByRole("button", { name: /^Add failure report/ })).toHaveCount(0);
-  expect(await menuLabels(page, await headMenu(page))).toEqual(expect.arrayContaining(["Add failure report…", "Open the full page"]));
+  // No Add button in the tab or its heading: the heading's "…" has Report a problem… (and Open the full page).
+  await expect(panel(page).getByRole("button", { name: /^Report a problem…/ })).toHaveCount(0);
+  expect(await menuLabels(page, await headMenu(page))).toEqual(expect.arrayContaining(["Report a problem…", "Open the full page"]));
   await page.keyboard.press("Escape");
 
   // Right-click the pump: after the general section, the tab's own add leads the middle, before New position inside.
@@ -66,11 +66,11 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   const menu = rowMenu(page, `Report pump ${tag}`);
   await expect(menu).toBeVisible();
   await expect(menu.locator(":scope > [role='menuitem']").first()).toHaveText("Open");
-  await expect(menu.locator(":scope > [role='menuitem']").nth(6)).toHaveText("Add failure report…");
+  await expect(menu.locator(":scope > [role='menuitem']").nth(6)).toHaveText("Report a problem…");
   await expect(menu.locator(":scope > [role='menuitem']").nth(7)).toHaveText("New position inside");
-  await menu.getByRole("menuitem", { name: "Add failure report…" }).click();
+  await menu.getByRole("menuitem", { name: "Report a problem…" }).click();
   const dialog = page.getByRole("dialog", { name: "New failure report" });
-  await expect(dialog).toContainText(`At Report pump ${tag}`);
+  await expect(dialog).toContainText(`› Report circulation ${tag} › Report pump ${tag}`);
   await expect(dialog).toContainText(`Report unit ${tag} · serial RU-${tag}`); // the fitted item
   await expect(dialog.getByRole("textbox", { name: /Who found it/ })).toHaveValue("Dev User");
   await expect(dialog.getByRole("button", { name: "Report it" })).toBeDisabled(); // nothing said yet
@@ -112,7 +112,7 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   await expect(detail(page)).toContainText("Investigated: Seal faces worn through");
 
   // The parent's list: the report with its level under the parent, and the counts.
-  await detail(page).getByRole("button", { name: "Back to all reports" }).click();
+  await detail(page).getByRole("button", { name: "Back to the list of reports" }).click();
   await expect.poll(() => query(page).get("report")).toBeNull();
   await row(page, `Report pool ${tag}`).click();
   await expect.poll(() => query(page).get("sel")).toBe(p.pool.id);
@@ -140,8 +140,14 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   const actions = detail(page).locator(".fr-actions table");
   await expect(actions).toContainText("Replace the seal and check alignment");
   await expect(actions).toContainText("WO-77");
-  await actions.getByRole("button", { name: "Done" }).click();
+  // Done asks when it was done, and what was done.
+  await actions.getByRole("button", { name: "Done…" }).click();
+  const done = page.getByRole("dialog", { name: "Mark this action done" });
+  await done.getByRole("textbox", { name: /What was done/ }).fill("Aligned to 0.04 mm");
+  await done.getByRole("button", { name: "Mark done" }).click();
+  await expect(done).toHaveCount(0);
   await expect(said(page)).toHaveText("Marked done.");
+  await expect(actions).toContainText("Done: Aligned to 0.04 mm");
   await expect(actions.locator(".td-pill")).toHaveText("Done");
 
   // Verification, with the repeat check beside it; then the close with its sign-off.
@@ -151,6 +157,9 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   await detail(page).getByRole("button", { name: "Save verification" }).click();
   await expect(said(page)).toHaveText("Verification saved.");
   await detail(page).getByRole("button", { name: /^Close$/ }).click();
+  // Before it's signed: who did what, and whose name the sign-off will carry.
+  await expect(detail(page)).toContainText(/Closing it signs it off as Dev User/);
+  await expect(detail(page)).toContainText("You also reported it, recorded the cause, did 1 action and checked the fix.");
   await detail(page).getByRole("textbox", { name: /Sign-off note/ }).fill("New seal fitted; dry after a week");
   await detail(page).getByRole("button", { name: "Close report" }).click();
   await expect(said(page)).toHaveText(/Closed FR-\d+\./);
@@ -165,7 +174,7 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   await expectHealthy(page, problems, { label: "failure reports", root: ".tx" });
 });
 
-test("Failure reports at 400 px: the ⋯ button offers Add failure report…, the report is its own screen and nothing scrolls sideways", async ({ page, request, problems }) => {
+test("Failure reports at 400 px: the ⋯ button offers Report a problem…, the report is its own screen and nothing scrolls sideways", async ({ page, request, problems }) => {
   const tag = `q${Date.now()}`;
   const p = await plant(request, tag);
   await page.setViewportSize({ width: 400, height: 860 });
@@ -175,7 +184,7 @@ test("Failure reports at 400 px: the ⋯ button offers Add failure report…, th
   await more.click();
   const menu = rowMenu(page, `Report circulation ${tag}`);
   // On the Summary tab it's under More › (Add a backup… took its place in the first ten, Dec 2026).
-  const addReport = await subItem(page, menu, "More", "Add failure report…");
+  const addReport = await subItem(page, menu, "More", "Report a problem…");
   await expect(addReport).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
   await shot(page, "reports-phone-menu");
@@ -197,7 +206,7 @@ test("Failure reports at 400 px: the ⋯ button offers Add failure report…, th
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
 
   // Back to the list: the row stacks; the filters wrap.
-  await detail(page).getByRole("button", { name: "Back to all reports" }).click();
+  await detail(page).getByRole("button", { name: "Back to the list of reports" }).click();
   const list = page.getByRole("list", { name: "Failure reports" });
   await expect(list.getByRole("button", { name: /Flow dropped to half/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);

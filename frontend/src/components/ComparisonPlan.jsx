@@ -7,10 +7,11 @@ import { RunButton } from "./ToolPage.jsx";
 import { useState } from "react";
 import Plot from "./Plot.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
-import { Assumptions, Field, PlanAnswer, usePlan } from "./TestPlanShared.jsx";
+import { Assumptions, Field, PlanAnswer, PlanAnswerFor, usePlan } from "./TestPlanShared.jsx";
 import { formatNumber, formatWithUnit } from "../format.js";
 import { REFERENCE, fitLine, optimumMarker } from "../plotTheme.js";
 import { given, num } from "../testPlanning.js";
+import { comparisonForm, samePlan } from "../savedPlans.js";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { unitInText } from "./unitText.js";
@@ -180,31 +181,33 @@ export function ComparisonResult({ result, inputs = null, futilityLeftOut = fals
   );
 }
 
-export default function ComparisonPlan() {
-  const [kind, setKind] = useState("rate_ratio");
-  const [rrSolve, setRrSolve] = useState("exposure");
-  const [lrSolve, setLrSolve] = useState("sample_size");
-  const [failuresBefore, setFailuresBefore] = useState("40");
-  const [exposureBefore, setExposureBefore] = useState("100000");
-  const [exposureAfter, setExposureAfter] = useState("50000");
-  const [drop, setDrop] = useState("50");
-  const [hrDrop, setHrDrop] = useState("40");
-  const [eventPct, setEventPct] = useState("50");
-  const [perGroup, setPerGroup] = useState("100");
+export default function ComparisonPlan({ saved = null }) {
+  // A saved plan opened again (?saved=) starts the form with its own inputs.
+  const [start] = useState(() => (saved ? comparisonForm(saved.inputs) : {}));
+  const [kind, setKind] = useState(start.kind ?? "rate_ratio");
+  const [rrSolve, setRrSolve] = useState(start.rrSolve ?? "exposure");
+  const [lrSolve, setLrSolve] = useState(start.lrSolve ?? "sample_size");
+  const [failuresBefore, setFailuresBefore] = useState(start.failuresBefore ?? "40");
+  const [exposureBefore, setExposureBefore] = useState(start.exposureBefore ?? "100000");
+  const [exposureAfter, setExposureAfter] = useState(start.exposureAfter ?? "50000");
+  const [drop, setDrop] = useState(start.drop ?? "50");
+  const [hrDrop, setHrDrop] = useState(start.hrDrop ?? "40");
+  const [eventPct, setEventPct] = useState(start.eventPct ?? "50");
+  const [perGroup, setPerGroup] = useState(start.perGroup ?? "100");
   // New units per old unit (2 for a 2:1 study); 1 is equal groups.
-  const [ratio, setRatio] = useState("1");
-  const [power, setPower] = useState("80");
+  const [ratio, setRatio] = useState(start.ratio ?? "1");
+  const [power, setPower] = useState(start.power ?? "80");
   // 90%, as every other test plan and interval in the app (backend/levels.py); editable.
-  const [confidence, setConfidence] = useState("90");
-  const [oneSided, setOneSided] = useState(false);
-  const [unit, setUnit] = useState("hours");
+  const [confidence, setConfidence] = useState(start.confidence ?? "90");
+  const [oneSided, setOneSided] = useState(start.oneSided ?? false);
+  const [unit, setUnit] = useState(start.unit ?? "hours");
   // Group-sequential (side by side, units needed): looks at the failures as they come in.
-  const [looks, setLooks] = useState("1");
-  const [boundary, setBoundary] = useState("obrien_fleming");
-  const [futility, setFutility] = useState(false);
+  const [looks, setLooks] = useState(start.looks ?? "1");
+  const [boundary, setBoundary] = useState(start.boundary ?? "obrien_fleming");
+  const [futility, setFutility] = useState(start.futility ?? false);
   // Futility ticked but the test two-sided: the plan has no futility boundary, and its result says so.
   const [futilityLeftOut, setFutilityLeftOut] = useState(false);
-  const { result, inputs, error, loading, run } = usePlan("comparison");
+  const { result, inputs, error, loading, run } = usePlan("comparison", saved);
   const rate = kind === "rate_ratio";
   const solve = rate ? rrSolve : lrSolve;
   const canLook = !rate && solve === "sample_size";
@@ -216,7 +219,7 @@ export default function ComparisonPlan() {
     ...(rate ? (solve !== "detectable" ? ["drop"] : []) : ["drop", "eventPct"]),
   ]);
   const f = pcts.fractions;
-  const compute = () => {
+  const request = () => {
     const body = { kind, solve_for: solve, power: solve !== "power" ? f.power : null, confidence: f.confidence, one_sided: oneSided };
     if (rate) {
       Object.assign(body, { failures_before: num(failuresBefore), exposure_before: num(exposureBefore),
@@ -232,9 +235,13 @@ export default function ComparisonPlan() {
       if (canLook && given(looks) && Number(looks) !== 1) body.looks = num(looks);
       if (sequential) Object.assign(body, { boundary, futility: oneSided && futility });
     }
-    setFutilityLeftOut(!rate && sequential && futility && !oneSided);
-    run(body);
+    return body;
   };
+  const compute = () => {
+    setFutilityLeftOut(!rate && sequential && futility && !oneSided);
+    run(request());
+  };
+  const stale = !!result && !samePlan(request(), inputs);
 
   return (
     <div className="strategy-tool">
@@ -342,18 +349,20 @@ export default function ComparisonPlan() {
           {!rate && " New units per old unit: 1 is equal groups; 2 puts two new units in the study for each old one."}
           {canLook && " Looks at the failures: the number of analyses, including the final one. 1 is a single analysis at the end; 2 to 10 look as the failures come in, at equal shares of them, and can stop early (two looks part-way and the final one is 3)."}
         </p>
-        <RunButton onClick={compute} busy={loading} disabled={!pcts.ready} />
+        <RunButton onClick={compute} busy={loading} stale={stale} disabled={!pcts.ready} />
       </div>
 
       {error && <Callout tone="danger">{error}</Callout>}
       {result && (
-        <ComparisonResult result={result} inputs={inputs} futilityLeftOut={futilityLeftOut}
-                          actions={(
-                            <div className="row tp-actions">
-                              <SaveAnalysisButton key={JSON.stringify(inputs)} kind="comparison_test" inputs={inputs}
-                                                  defaultName={comparisonName(inputs)} />
-                            </div>
-                          )} />
+        <PlanAnswerFor stale={stale}>
+          <ComparisonResult result={result} inputs={inputs} futilityLeftOut={futilityLeftOut}
+                            actions={(
+                              <div className="row tp-actions">
+                                <SaveAnalysisButton key={JSON.stringify(inputs)} kind="comparison_test" inputs={inputs}
+                                                    defaultName={comparisonName(inputs)} />
+                              </div>
+                            )} />
+        </PlanAnswerFor>
       )}
     </div>
   );

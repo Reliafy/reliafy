@@ -686,10 +686,13 @@ def current(db, doc, owners, docs: list[dict] | None = None):
 
 # ---- lines from a product ------------------------------------------------------------------
 
-def product_lines(m, product_id: str) -> dict:
+def product_lines(m, product_id: str, level: str | None = None) -> dict:
     """A product's parts list as prediction lines: every lowest-level part of
     its part's structure, with how many go into one product and the
-    assemblies it sits in. ``m`` is the workspace's Maintenance."""
+    assemblies it sits in. ``level``: an indenture level to stop at (the
+    units replaced on site, "LRU"), each branch's part at that level or, with
+    none, its lowest. ``levels``: the levels there are to stop at, top first.
+    ``m`` is the workspace's Maintenance."""
     product = m.product(product_id)
     part = product.get("part")
     if not part:
@@ -698,11 +701,16 @@ def product_lines(m, product_id: str) -> dict:
                         "type the lines here."}
     structure = m.part_structure(part["id"])
     lines: list[dict] = []
+    stop = ref_key(level)
+    found: dict[str, str] = {}
 
     def walk(node: dict, path: list[str]) -> None:
         children = node.get("children") or []
         for child in children:
-            if child.get("children"):
+            at = child.get("level") or ""
+            if at:
+                found.setdefault(ref_key(at), at)
+            if child.get("children") and not (stop and ref_key(at) == stop):
                 walk(child, [*path, child.get("name") or child.get("part_number") or ""])
             else:
                 lines.append({"ref": child.get("part_number") or "", "name": child.get("name") or "",
@@ -710,7 +718,9 @@ def product_lines(m, product_id: str) -> dict:
                               "level": child.get("level") or ""})
 
     walk(structure.get("tree") or {}, [])
-    return {"product": {"id": product["id"], "name": product["name"]},
+    order = [ref_key(x) for x in structure.get("indenture_levels") or []]
+    levels = [found[k] for k in sorted(found, key=lambda k: order.index(k) if k in order else len(order))]
+    return {"product": {"id": product["id"], "name": product["name"]}, "levels": levels,
             "part": {"id": part["id"], "part_number": part.get("part_number", ""), "name": part.get("name", "")},
             "lines": lines, "note": None if lines else "The product's part has nothing in it yet: add what goes "
                                                         "in it on the part's page, or type the lines here."}

@@ -5,9 +5,9 @@
 // (worked out, with ranges), a total, and what's not counted with where to fix it. Pure parts,
 // tested in forecastLines.test.js; drawn by views/ForecastTool.jsx.
 
-import { formatBound, formatDecimals, formatNumber, roundSig } from "./format.js";
+import { formatBound, formatCount, formatDecimals, formatNumber, roundSig } from "./format.js";
 import { LEVEL_TEXT } from "./levels.js";
-import { formatDate, formatDateTime } from "./dates.js";
+import { formatDate, formatDateTime, formatDay } from "./dates.js";
 import { typedNumber } from "./typedNumber.js";
 
 // A number to n significant figures through the shared formatter (never a long float).
@@ -77,10 +77,10 @@ export function tableRows(lines) {
     marker: l.does?.marker || null, line: l,
   }));
   for (const g of groups) {
-    const on = g.on || g.position?.name || "";
+    const on = g.where || g.on || g.position?.name || "";
     const found = g.found_share != null ? `finds ${Math.round(g.found_share * 100)}% in time` : "";
     rows.push({ id: g.id, depth: 0, owner: g.owner, link: g.link || null,
-      meta: [on, g.life, found].filter(Boolean).join(" · "), line: g, group: true });
+      meta: [on, g.life === g.owner ? "" : g.life, found].filter(Boolean).join(" · "), line: g, group: true });
     for (const id of g.lines || []) {
       const l = all.find((x) => x.id === id);
       if (l) rows.push({ id: l.id, depth: 1, owner: KIND_LABEL[l.kind] || l.kind, meta: "", line: l });
@@ -139,7 +139,11 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
         hint: formatBound(likes.expected, { lower: likes.interval[0], upper: likes.interval[1] }, { fmt: countText }) || undefined });
     }
     for (const c of certain) tiles.push({ label: c.name, value: countText(c.expected), hint: "From the schedule" });
-    if (!tiles.length) tiles.push({ label: "Spares", value: "None recorded" });
+    if (!tiles.length) {
+      // A life here that couldn't be forecast isn't "none": what it needs is under Not counted.
+      const missing = (out.lines?.not_counted || []).some((x) => x.kind === "not_forecast");
+      tiles.push(missing ? { label: "Spares", value: "Not known", hint: "See Not counted" } : { label: "Spares", value: "None recorded" });
+    }
     return withNoFailure(out, { tiles, known: sp.known !== false, leavesOut: sp.leaves_out || [] });
   }
   // Nothing here to forecast from (no task, no item fitted with a life): never a bare "0 h" or "$0".
@@ -227,12 +231,50 @@ export function metaLine(out) {
     const same = lives.length && oneUnit && lives.every((x) => x.a === lives[0].a);
     const withUnit = (a, u) => `${sig(a, 4)}${u ? ` ${u}` : ""}`;
     const listed = same ? `${lives.length === 1 ? "" : "each "}${withUnit(lives[0].a, lives[0].u)}`
+      // A fleet's (over 6): the youngest and the oldest, not every age.
+      : oneUnit && lives.length > 6 ? `${sig(Math.min(...lives.map((x) => x.a)), 4)} to ${withUnit(Math.max(...lives.map((x) => x.a)), lives[0].u)}`
       : oneUnit ? `${lives.map((x) => sig(x.a, 4)).join(", ")}${lives[0].u ? ` ${lives[0].u}` : ""}`
       : lives.map((x) => withUnit(x.a, x.u)).join(", ");
     bits.push(`${lives.length} ${lives.length === 1 ? "life" : "lives"}${lives.length ? ` (${listed})` : ""}`);
   }
-  if (out.hours_basis) bits.push(out.hours_basis);
+  // Lives in km (or another use that isn't hours): what lays them on dates. The hours are said when a
+  // life or a task goes by them.
+  for (const text of (out.use_basis || []).slice(0, 2)) bits.push(text[0].toUpperCase() + text.slice(1));
+  if (out.hours_basis && hoursCount(out)) bits.push(out.hours_basis);
   return bits.join(" · ");
+}
+
+// What's not counted, one line for each reason: over three positions left out for the same reason are one
+// line (512 door engines with no km a day), with the first of them to open and `items`, each position with
+// its own link. [{text, link, fix, n, items?}]
+export function notCountedLines(rows) {
+  return byReason(rows, (x) => `${x.fix || ""}|${afterName(x)}`).flatMap((all) => {
+    if (all.length === 1) return [{ text: all[0].text, link: all[0].link || null, fix: all[0].fix || null, n: 1 }];
+    const first = all[0];
+    return [{ text: `${positionsText(all)}: ${afterName(first)}`,
+      link: first.link || null, fix: first.link && first.fix ? `${first.fix} the first` : null, n: all.length,
+      items: all.map((x) => ({ name: x.position.name, link: x.link || null, fix: x.fix || null })) }];
+  });
+}
+
+// What's said of a position after its name ("Door engine D01: nothing fitted here"); null when the row
+// names none, or its words start another way.
+const afterName = (x) => {
+  const name = x.position?.name;
+  return name && String(x.text).startsWith(`${name}: `) ? x.text.slice(name.length + 2) : null;
+};
+// "512 positions (Door engine D01 and 511 more)".
+export const positionsText = (rows) => `${formatCount(rows.length)} positions (${rows[0].position.name} and ${formatCount(rows.length - 1)} more)`;
+// Rows on positions, together where over three say the same thing (`words`, null: on its own); three or
+// fewer stay apart, each in its place. [[row]]
+export function byReason(rows, words) {
+  const groups = new Map();
+  for (const x of rows || []) {
+    const said = afterName(x) == null && x.text != null ? null : words(x);
+    const key = said == null ? Symbol("own") : `${x.kind || ""}|${said}`;
+    groups.set(key, [...(groups.get(key) || []), x]);
+  }
+  return [...groups.values()].flatMap((all) => (all.length > 3 ? [all] : all.map((x) => [x])));
 }
 
 // The operating hours beside By month: the opened position's own (its plan or its hours counter),
@@ -249,14 +291,34 @@ export function hourColumns(out) {
   return (out?.hours_by_position || []).map((p) => ({ key: p.position.id, label: `${p.position.name}: hours`, hours: p.hours, total: p.total }));
 }
 
-// By month (or week) as a CSV: each period's dates, operating hours, tasks, labour, planned cost,
-// failures and unplanned cost, every hour column included (the screen shows at most four).
+// Whether the operating hours say anything here: not when every life is in km (or another use that isn't
+// hours) and no task goes by hours.
+export const hoursCount = (out) => !(out?.use_only && !(out.tasks || []).some((t) => t.by_use));
+
+// What the lives in km (or landings, cycles) run each period, beside By month: one column for all that run
+// the same, "Distance, each" for a fleet's. [{key, label, unit, amounts [per period], total}]
+const DISTANCE = /^(km|kms|kilomet(re|er)s?|mi|miles?)$/i;
+const shortUnit = (unit) => (/^kilomet(re|er)s?$/i.test(unit) ? "km" : unit);
+export const countedText = (v, unit) => (v == null ? "—" : `${formatNumber(v, { sig: 5 })} ${shortUnit(unit)}`);
+const countedWord = (unit) => (DISTANCE.test(unit) ? "Distance" : `${unit[0].toUpperCase()}${unit.slice(1)}`);
+export function countedColumns(out) {
+  const all = (out?.use_by_period || []).filter((u) => u.unit);
+  return all.map((u, k) => {
+    const who = all.length === 1 ? (u.items > 1 ? ", each" : "")
+      : `: ${u.items > 1 ? `${formatCount(u.items)} positions, each` : u.positions?.[0]?.name || "one position"}`;
+    return { key: `use:${k}`, label: `${countedWord(u.unit)}${who}`, unit: shortUnit(u.unit), amounts: u.amounts || [], total: u.total };
+  });
+}
+
+// By month (or week) as a CSV: each period's dates, distance (or other use), operating hours, tasks, labour,
+// planned cost, failures and unplanned cost, every hour column included (the screen shows at most four).
 export function byPeriodCsv(out) {
-  const cols = hourColumns(out);
+  const use = countedColumns(out);
+  const cols = hoursCount(out) ? hourColumns(out) : [];
   const n4 = (v) => (v == null || !Number.isFinite(Number(v)) ? "" : roundSig(Number(v), 4));
-  const head = ["from", "to", ...cols.map((c) => (c.key === "own" ? "operating_hours" : c.label)), "tasks", "labour_hours",
+  const head = ["from", "to", ...use.map((u) => `${u.label} (${u.unit})`), ...cols.map((c) => (c.key === "own" ? "operating_hours" : c.label)), "tasks", "labour_hours",
     "planned_cost", "failures", "unplanned_cost"];
-  return [head, ...(out?.rows || []).map((r, k) => [r.start, r.end, ...cols.map((c) => n4(c.hours[k])), r.tasks,
+  return [head, ...(out?.rows || []).map((r, k) => [r.start, r.end, ...use.map((u) => (u.amounts[k] == null ? "" : roundSig(Number(u.amounts[k]), 6))), ...cols.map((c) => n4(c.hours[k])), r.tasks,
     n4(r.labour_hours), n4(r.planned_cost), n4(r.failures), n4(r.unplanned_cost)])];
 }
 
@@ -269,7 +331,8 @@ function partRows(now, alt, diff, dash) {
     const id = x.position?.id;
     if (id && !ids.includes(id)) { ids.push(id); name[id] = x.position.name; }
   }
-  if (ids.length < 2) return [];
+  // A fleet's (512 door engines) are in the total: a line for each would bury it.
+  if (ids.length < 2 || ids.length > 12) return [];
   const of = (side, id) => (side.parts || []).find((x) => x.position?.id === id)?.failures ?? null;
   return ids.map((id) => {
     const a = of(now, id);
@@ -285,7 +348,7 @@ function partRows(now, alt, diff, dash) {
 // task's dates (the moment, by use).
 export function planCompareRows(side, given = (v) => `$${sig(v, 4)}`) {
   const money = tidyMoney(given);
-  // Like with like (FLT-J04): the what-if position's own hours on both sides (target_hours), never
+  // Like with like: the what-if position's own hours on both sides (target_hours), never
   // the parts' hours added up on one side against the position's on the other.
   const hoursOf = (x) => ("target_hours" in x ? x.target_hours : x.hours ?? null);
   const MINUS = "\u2212";
@@ -302,7 +365,13 @@ export function planCompareRows(side, given = (v) => `$${sig(v, 4)}`) {
   const { as_is: now, whatif: alt } = side;
   const h = (v) => (v == null ? "\u2014" : `${formatNumber(v, { sig: 5 })} h`);
   const dash = "\u2014";
+  // A life in km: what each runs over the window on both sides, before the hours.
+  const [mine, theirs] = [now, alt].map((x) => (x.use?.length === 1 ? x.use[0] : null));
+  const use = mine || theirs;
+  const same = !mine || !theirs || mine.unit === theirs.unit;
   const rows = [
+    ...(use && same ? [{ key: "use", label: `${countedWord(use.unit)}${use.items > 1 ? ", each" : ""}`, now: countedText(mine?.total, use.unit),
+      alt: countedText(theirs?.total, use.unit), change: diff(mine?.total, theirs?.total, (v) => countedText(v, use.unit)) }] : []),
     { key: "hours", label: side.position?.name ? `Operating hours: ${side.position.name}` : "Operating hours", now: h(hoursOf(now)), alt: h(hoursOf(alt)), change: diff(hoursOf(now), hoursOf(alt), (v) => `${formatNumber(v, { sig: 4 })} h`) },
     { key: "failures", label: `Failures expected (${LEVEL_TEXT} two-sided)`, now: now.failures == null ? dash : `${countText(now.failures)}${range(now)}`,
       alt: alt.failures == null ? dash : `${countText(alt.failures)}${range(alt)}`, change: diff(now.failures, alt.failures, countText) },
@@ -350,11 +419,21 @@ export function holdAt(cdf, level) {
   return { hold: at, enough: cdf[at], oneLess: at > 0 ? cdf[at - 1] : 0 };
 }
 
+// The time the stock to hold covers, for its column: "12 months", "10 weeks", "14 Dec 2026 to 24 Dec 2026".
+export function holdSpan(of) {
+  if (of?.starts_later && of.span_text) return of.span_text;
+  const w = of?.window;
+  if (!w) return countWord(of?.months || 12, "month");
+  const unit = String(w.unit || "").replace(/s$/, "");
+  return countWord(w.value, unit);
+}
+const countWord = (n, word) => `${formatNumber(n, { sig: 6 })} ${word}${Number(n) === 1 ? "" : "s"}`;
+
 export function holdRows(spares, level = 0.95) {
   const rows = [];
   for (const [k, p] of (spares?.parts || []).entries()) {
     const h = holdAt(p.cdf, level);
-    if (h) rows.push({ key: `p${k}`, name: p.name, where: p.positions > 1 ? `${p.positions} positions` : "", expected: p.expected, ...h });
+    if (h) rows.push({ key: `p${k}`, name: p.name, where: p.where || (p.positions > 1 ? `${p.positions} positions` : ""), expected: p.expected, ...h });
   }
   const all = spares?.like_items;
   if (rows.length > 1 && all?.cdf) {
@@ -362,6 +441,14 @@ export function holdRows(spares, level = 0.95) {
     if (h) rows.push({ key: "all", name: "All like items", where: "if one stock covers every part", expected: all.expected, ...h, total: true });
   }
   return rows;
+}
+
+// What the hours rest on where nothing says how it runs: said once above the figures, with the link to set a
+// duty. null when every life here has a duty or a counter.
+export function assumes24hText(a) {
+  if (!a?.lives) return null;
+  const who = a.lives < a.of ? `${a.lives} of the ${a.of} lives here` : a.of === 1 ? "The life here" : `All ${a.of} lives here`;
+  return `${who} ${a.lives === 1 ? "is" : "are"} counted at 24 h a day: no duty or hours counter is set.`;
 }
 
 // The window's last day ("2026-12-24") from its first day and {value, unit} (days, weeks, months), as the
@@ -410,10 +497,15 @@ export function windowNote(span, out, refused) {
 
 // What's wrong with the window as typed, in words, or null when it can be asked (#992): checked as you
 // type, so a date typed into the length ("29 Dec") is refused there instead of the last good answer
-// standing in for it. The server checks the same again.
+// standing in for it. The server checks the same again. `firstDay` and `today` (ISO days): a window that starts
+// before today can't be forecast (its records are read as they stand now), so its dates never sit over another
+// window's figures.
 const MONTH_WORD = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i;
 const MOST = { days: 3653, weeks: 521, months: 120 };
-export function windowProblem(span) {
+export function windowProblem(span, { firstDay = "", today = "" } = {}) {
+  if (firstDay && today && firstDay < today) {
+    return `A forecast starts today (${formatDay(today)}) or later: ${formatDay(firstDay)} has passed. Change From.`;
+  }
   const raw = String(span?.value ?? "").trim();
   if (!raw) return "Type how long the window is: a number of days, weeks, months or operating hours.";
   if (MONTH_WORD.test(raw) || /^\d{1,4}[/-]\d{1,2}([/-]\d{1,4})?$/.test(raw)) {

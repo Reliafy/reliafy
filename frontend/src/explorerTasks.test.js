@@ -307,6 +307,7 @@ test("a Next due cell: a date, the reading alone, or blank saying why; never a d
   assert.equal(dueCell(dated).title, "Due at 1,250 h. Hours from the operating plan");
   const none = { on: null, at_reading: null, unit: null, basis: null, why: "No record of when this was last done", overdue: false };
   assert.deepEqual([dueCell(none).blank, dueCell(none).words, dueCell(none).title], [true, "", "No record of when this was last done"]);
+  assert.equal(dueCell({ ...none, counted: "2027-01-06" }).title, "No record of when this was last done. Counted from the day it was added: 6 Jan 2027");
   // A task row from before the server said: blank, never its old next_due counted from today.
   assert.equal(taskCell({ next_due: "2027-11-23", overdue: false }, "due").blank, true);
   // A paused package listed without one.

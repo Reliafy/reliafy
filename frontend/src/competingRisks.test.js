@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  ANY_MODE, anyAt, causesAt, effectSentence, effectsByMode, firstReach, incidenceRows, leadSentence, modeSupport, pct,
-  stepAt, timeToChance, widestBand, incidenceCsv, bLives,
+  ANY_MODE, anyAt, causesAt, eliminatedRows, effectSentence, effectsByMode, firstReach, incidenceRows, leadSentence, modeSupport, pct,
+  stepAt, timeToChance, widestBand, incidenceCsv, bLives, livesCsv,
 } from "./competingRisks.js";
 
 // A fit payload's shape (backend/competing_risks.py), with round numbers.
@@ -169,4 +169,34 @@ test("B10 from any mode and from each, as the Calculator reads them", () => {
   assert.equal(lives[2].time, 1000);
   const low = bLives(withAll, 0.35);
   assert.equal(low[2].time, null); // seal leak never reaches 35%
+});
+
+test("the life with each mode eliminated, the longest first, beside the life now", () => {
+  const result = {
+    eliminated_now: { b_life: 900, lower: 700, confidence: 0.9 },
+    eliminated: [{ cause: "Bearing wear", b_life: 1000 }, { cause: "Seal leak", b_life: 2100 }, { cause: "Other", reason: "Fewer than two" }],
+  };
+  assert.deepEqual(eliminatedRows(result).map((r) => [r.label, r.cause, r.b_life]),
+    [["No seal leak", "Seal leak", 2100], ["No bearing wear", "Bearing wear", 1000], ["As now", null, 900]]);
+  assert.deepEqual(eliminatedRows({}), []);
+});
+
+test("life by mode as a table: each mode's own Weibull with its bounds, as now, and each mode eliminated", () => {
+  const rows = livesCsv({
+    unit: "months",
+    own_lives: [
+      { cause: "seal leak", failures: 15, b_life: 18.9, lower: 14.9, confidence: 0.9,
+        params: [{ name: "alpha", value: 344, ci: [190, 620] }, { name: "beta", value: 0.776, ci: [0.63, 0.96] }] },
+      { cause: "crack", failures: 1, reason: "One failure: too few to fit a life to." }],
+    eliminated_now: { failures: 44, alpha: 56.5, beta: 1.37, b_life: 11, lower: 9.81, confidence: 0.9 },
+    eliminated: [{ cause: "seal leak", failures: 29, alpha: 36.8, beta: 3.79, b_life: 20.3, lower: 19.3, confidence: 0.9 }],
+  });
+  assert.equal(rows[0][1], "Failures");
+  assert.equal(rows[0][2], "Scale (months)");
+  assert.equal(rows[0][9], "B10: lower, 90% one-sided");
+  assert.deepEqual(rows[1], ["Seal leak, as if the only mode", 15, 344, 190, 620, 0.776, 0.63, 0.96, 18.9, 14.9, ""]);
+  assert.equal(rows[2][10], "One failure: too few to fit a life to.");
+  assert.deepEqual(rows[3].slice(0, 6), ["As now, every mode", 44, 56.5, "", "", 1.37]);
+  assert.deepEqual(rows[4].slice(0, 3), ["No seal leak", 29, 36.8]);
+  assert.ok(rows.every((r) => r.length === rows[0].length));
 });

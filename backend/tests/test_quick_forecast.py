@@ -337,3 +337,22 @@ def test_a_lead_time_keeps_its_period_when_the_window_changes():
         assert sp["hold"] == 1
         assert sp["risk_curve"][0][1] == pytest.approx(hand, abs=0.01)
     assert years["part"]["spares"]["lead_time"] == pytest.approx(26 * 7 / 91.3125)
+
+
+@pytest.mark.parametrize("window", [(26, "weeks"), (12, "months"), (60, "days"), (5000, "operating hours"), (10, "years")])
+def test_each_length_of_time_keeps_its_own_unit_whatever_the_window(window):
+    """Four pumps running all the time, MTBF 6,000 h: 20 weeks to arrive and stock reviewed every 7 days is
+    147 days, so Poisson with mean 4 x 147 x 24 / 6000 in every window. In days it was refused before
+    ("must be from 0 to 120")."""
+    pump = {"distribution_id": "exponential", "params": [{"name": "failure_rate", "value": 1 / 6000}],
+            "unit": "hours", "name": "Pump", "ages": [0, 0, 0, 0]}
+    mean = 4 * 147 * 24 / 6000
+    more_than = lambda n: 1 - math.exp(-mean) * sum(mean**k / math.factorial(k) for k in range(n + 1))  # noqa: E731
+    ask = {"start": "2026-12-06", "running": {"all_the_time": True}, "part": pump,
+           "window": {"value": window[0], "unit": window[1]}}
+    sp = quick_forecast({**ask, "spares": {"service_level": 0.95, "lead_time": 20, "lead_time_unit": "weeks",
+                                           "review": 7, "review_unit": "days"}})["part"]["spares"]
+    assert more_than(5) < 0.05 < more_than(4) and sp["hold"] == 5
+    assert sp["risk_curve"][3][1] == pytest.approx(more_than(3), abs=1e-6)
+    with pytest.raises(FleetValidationError, match="The repair turnaround can be up to 3 years"):
+        quick_forecast({**ask, "spares": {"repairable": True, "turnaround": 1200, "turnaround_unit": "days"}})

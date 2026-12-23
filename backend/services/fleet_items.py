@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 
 from backend.schema import Fleet
+from backend.units import unit_in_text, with_unit
 from backend.services import datasets as datasets_service
 from backend.services import models as models_service
 from backend.services import recurrent as recurrent_service
@@ -27,7 +28,9 @@ from backend.services.fleet import MAX_ITEMS, MAX_UNITS, item_count, unit_count
 # A column that names each unit: "Unit", "Serial no", "Pump ID", "Asset tag".
 _NAME_COLUMN = re.compile(
     r"^(id|ids|unit|units|unit[ _]?id|serial|serial[ _]?(no|num|number)|s/?n|name|asset|asset[ _]?(id|tag|no)|"
-    r"item|item[ _]?id|tag|tag[ _]?no|equipment|equipment[ _]?id|pump|truck|machine|system|position)\b",
+    r"item|item[ _]?id|tag|tag[ _]?no|equipment|equipment[ _]?id|pump|truck|machine|system|position|"
+    # Counted groups: a warranty table's shipments, batches made or sold together.
+    r"shipment|shipped|batch|lot|cohort|build|made|sold)\b",
     re.I)
 
 
@@ -82,7 +85,8 @@ def _life_units(db, model, owners) -> dict:
     x = pd.to_numeric(df[time_col], errors="coerce")
     n = pd.to_numeric(df[mapping["n"]], errors="coerce").fillna(1) if mapping.get("n") in df.columns else None
     running = (c == 1)
-    name_col = _name_column(df, set(mapping.values()))
+    # Told apart among the units still running: a shipment's failed rows carry its name as well.
+    name_col = _name_column(df[running], set(mapping.values()))
     covariate_cols = []
     if (model.results or {}).get("kind") == "regression":
         try:
@@ -130,10 +134,10 @@ def _group(items: list[dict], unit: str) -> tuple[list[dict], str | None]:
     for it in items:
         key = (it["current_use"], tuple(sorted((it.get("covariates") or {}).items())))
         same[key] = same.get(key, 0) + item_count(it)
-    u = f" {unit}" if unit else ""
 
     def row(age, covariates, count):
-        out = {"name": f"{count:,} unit{'s' if count != 1 else ''} at {age:.4g}{u}", "current_use": float(age)}
+        at = with_unit(f"{age:.4g}", unit_in_text(unit))
+        out = {"name": f"{count:,} unit{'s' if count != 1 else ''} at {at}", "current_use": float(age)}
         if count > 1:
             out["count"] = count
         if covariates:

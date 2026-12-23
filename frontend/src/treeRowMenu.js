@@ -1,6 +1,6 @@
 // The Explorer's row menu on the Summary tab (right-click a row, its ⋯
 // button, or Shift+F10): changing the tree itself. New position (or location)
-// inside, Add failure report… (a position: a report sits at a position),
+// inside, Report a problem… (a position: a report sits at a position),
 // Add a backup… (a position: copies beside it and the redundancy set they make with it),
 // Rename, Move to…, Export this branch… (to Excel) and Delete…, beside Focus › and Pin this branch. The RCM
 // tab's rows keep their own menu (explorerRcm.js rowActions).
@@ -9,9 +9,9 @@
 // (Derryn, 10 Nov 2026: "The relevant 'add' should be the top item"): New
 // position inside is first on the Summary tab only. Elsewhere the tab's adds
 // come first, then a line, then these items (addsFirst, tabMenu): Failure
-// reports puts Add failure report… first; the LSA tab Package the tasks here…
+// reports puts Report a problem… first; the LSA tab Package the tasks here…
 // (lsaLead: the drafts open in the panel beside the tree); Measurements its
-// four adds (explorerMeasurements.js measAddActions); RCM, FME(C)A, Modelling
+// five adds (explorerMeasurements.js measAddActions); RCM, FME(C)A, Modelling
 // and Missions build their own menus (explorerRcm.js, explorerFmea.js,
 // explorerModels.js, explorerMissions.js). Where a tab has nothing of its own
 // for a row (a design's row on the LSA tab: a design has no packages; a place
@@ -55,7 +55,7 @@ export function summaryActions(r, { mode, viewOnly = null } = {}) {
     out.push(write({ id: "tree-new", label: "New position inside" }, viewOnly));
     // Copies beside it that back it up, saved as a redundancy set with it (BackupPane.jsx).
     out.push(write(BACKUP, viewOnly || (r.ref.carried_by ? "It sits on an item: add the backup on the item's product." : null)));
-    out.push(write({ id: "report-new", label: "Add failure report…" }, viewOnly));
+    out.push(write({ id: "report-new", label: "Report a problem…", add: true }, viewOnly));
     // Something that happened there (a storm, a lightning strike): tasks triggered by it raise their work.
     out.push(write({ id: "event-log", label: "Log an event…" }, viewOnly));
     // What's fitted (#989): Replace… (a renewal) where an item is fitted, else Fit an item…; its form
@@ -84,11 +84,11 @@ export function summaryActions(r, { mode, viewOnly = null } = {}) {
   } else if (r.type === "item") {
     out.push(write({ id: "tree-rename", label: "Rename…" }, viewOnly));
   }
-  // With the tree and failure reports alone (explorerTabs.js explorerCmms): no event log or export,
-  // the rest of Maintenance's.
+  // With the tree and failure reports alone (explorerTabs.js explorerCmms): no event log, the rest of
+  // Maintenance's. Export comes with the tree (22 Dec 2026).
   return explorerCmms() ? out : out.filter((a) => !CMMS_ACTIONS.has(a.id));
 }
-const CMMS_ACTIONS = new Set(["event-log", TREE_EXPORT.id]);
+const CMMS_ACTIONS = new Set(["event-log"]);
 
 // A tab's own adds first, then a line, then the rest (the rest alone with no adds).
 export function addsFirst(adds, rest) {

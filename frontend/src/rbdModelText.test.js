@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blockLine, hoursPerUnit, lifeLine, modelMean, repairLine, unitAbbr } from "./components/rbdModelText.js";
+import { blockLine, hoursPerUnit, lifeLine, modelMean, rateText, repairLine, unitAbbr } from "./components/rbdModelText.js";
 
 const exp = (r) => ({ distribution: "Exponential", distribution_id: "exponential", params: [{ name: "failure_rate", value: r }] });
 const wb = (a, b) => ({ distribution: "Weibull", distribution_id: "weibull", params: [{ name: "alpha", value: a }, { name: "beta", value: b }] });
@@ -66,4 +66,15 @@ test("the block dialog and the canvas use one name for the mean life", async () 
 
 test("a standby unit that is a whole saved diagram is named as a sub-system", () => {
   assert.equal(lifeLine({ kind: "subsystem", rbd: { id: "a", name: "Pump set A" } }, "hours"), "Sub-system · Pump set A");
+});
+
+test("a safety function's constant rate reads as λ per hour, whatever unit of time it's in", () => {
+  const exp = (value) => ({ distribution: "Exponential", distribution_id: "exponential", params: [{ name: "failure_rate", value }] });
+  const line = (v, u) => lifeLine(exp(v), u, { repairable: true, rate: true }).replaceAll("\u00a0", " ");
+  assert.equal(line(3e-6, "Hours"), "λ 3e-6 /h");
+  assert.equal(line(3e-6 * 8760, "Years"), "λ 3e-6 /h");
+  assert.equal(line(2.5e-4, "Demands"), "λ 2.5e-4 /demand");
+  assert.match(line(3e-6, ""), /^MTBF .*unit not set$/); // nothing to write the rate per
+  assert.equal(rateText(exp(3e-6), ""), null);
+  assert.match(lifeLine({ distribution: "Weibull", distribution_id: "weibull", params: [{ name: "alpha", value: 1000 }, { name: "beta", value: 2 }] }, "Hours", { rate: true }), /^Weibull/);
 });

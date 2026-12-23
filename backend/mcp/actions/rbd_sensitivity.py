@@ -141,7 +141,8 @@ def allocate_targets(
         "Repairable: availability (each block's availability, and the MTTF or MTTR that gives it; the default) or "
         "mttf_mttr (the cheapest MTTF and MTTR pair per block)."))] = None,
     t: Annotated[Optional[float], Field(gt=0, description=(
-        "Non-repairable: the mission time (diagram unit) the target reliability is for. Required there."))] = None,
+        "Non-repairable: the mission time (diagram unit) the target reliability is for. Required there, except for "
+        "equal and simple, which read the structure alone (no block models needed)."))] = None,
     availability_method: Annotated[Optional[Literal["cost_based", "improvement", "minimum_effort", "equal"]],
                                    Field(description=(
         "method=availability: how to apportion it (default cost_based)."))] = None,
@@ -320,8 +321,8 @@ def _interval_ops(graph: dict, rows: list[dict]) -> list[dict]:
     nodes = {n.get("id"): rbd_maintenance.with_task_basis(n.get("data") or {}) for n in graph.get("nodes") or []}
     ops = []
     for row in rows:
-        if not row.get("changed"):
-            continue
+        if not row.get("changed") or row["id"] not in nodes:
+            continue  # a unit of an n-identical block, or a block inside a sub-system (see the note)
         data = nodes.get(row["id"]) or {}
         if row.get("never"):
             ops.append({"op": "update_node", "id": row["id"], "clear": ["preventive"]})
@@ -348,7 +349,7 @@ def _intervals_summary(payload: dict, graph: Optional[dict] = None) -> dict:
                 "crews": payload.get("crews"), "message": payload.get("message")
                 + " Call again with assume_unlimited_crews=true (and simulate_with_crews=true to see the effect)."}
     rows = [{k: r.get(k) for k in ("id", "label", "interval_now", "interval", "never", "offset_now", "offset",
-                                   "changed", "coverage", "full_test", "unit_words") if k in r}
+                                   "changed", "coverage", "full_test", "unit_words", "n", "inside") if k in r}
             for r in payload.get("blocks") or []]
     out: dict[str, Any] = {
         "available": True,
@@ -358,6 +359,8 @@ def _intervals_summary(payload: dict, graph: Optional[dict] = None) -> dict:
         "plan": _interval_figures(payload.get("plan")),
         "as_drawn": _interval_figures(payload.get("current")),
     }
+    if payload.get("run_to_failure"):
+        out["run_to_failure"] = _interval_figures(payload["run_to_failure"])
     if payload.get("current_note"):
         out["as_drawn_note"] = payload["current_note"]
     together = payload.get("together")
@@ -383,10 +386,18 @@ def _intervals_summary(payload: dict, graph: Optional[dict] = None) -> dict:
     if graph is not None and payload.get("changed"):
         out["edit_rbd_ops"] = _interval_ops(graph, payload.get("blocks") or [])
         done = {op["id"] for op in out["edit_rbd_ops"]}
-        left = [r["label"] for r in payload.get("blocks") or [] if r.get("changed") and r["id"] not in done]
-        if left:
-            out["edit_rbd_note"] = (f"{', '.join(left)}: the schedule's duration is a model, which change rbd_edit can't "
-                                    "carry — set the new interval in the app (Design tab → Apply to diagram).")
+        left = [r for r in payload.get("blocks") or [] if r.get("changed") and r["id"] not in done]
+        model = [r["label"] for r in left if not r.get("unit_of") and not r.get("inside")]
+        notes = [f"{r['label']} is inside the sub-system {r['inside']}: set its interval in that diagram."
+                 for r in left if r.get("inside")]
+        if model:
+            notes.append(f"{', '.join(model)}: the schedule's duration is a model, which change rbd_edit can't "
+                         "carry — set the new interval in the app (Design tab → Apply to diagram).")
+        if any(r.get("unit_of") and not r.get("inside") for r in left):
+            notes.append("Units of one block tested at different times: the app's Design tab → Apply to diagram "
+                         "draws them as separate blocks.")
+        if notes:
+            out["edit_rbd_note"] = " ".join(notes)
     return out
 
 
@@ -424,6 +435,11 @@ def _plan_with_crews(db, user: dict, actx, graph: dict, owners: list) -> dict:
         "availability": precision.get("window_availability"),
         "availability_interval": [precision.get("lower"), precision.get("upper")],
     }
+    long_run = payload.get("simulated_long_run") or {}
+    if long_run.get("settled"):  # past its start, not the first weeks from new
+        out["availability"] = long_run["availability"]
+        out["availability_interval"] = [long_run["lower"], long_run["upper"]]
+        out["availability_over"] = [long_run["from"], long_run["to"]]
     safety = payload.get("safety") or {}
     if safety.get("pfd_avg") is not None:
         out["pfd_avg"], out["sil"] = safety["pfd_avg"], safety.get("sil")

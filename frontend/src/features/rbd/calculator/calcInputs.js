@@ -3,15 +3,22 @@
 // presets and words.
 import { needsUsageRate } from "../../../unitConvert.js";
 import { unitInText } from "../../../components/unitText.js";
-import { formatNumber } from "../../../format.js";
+import { formatNumber, formatWithUnit, roundSig } from "../../../format.js";
 
 // Window presets for a repairable diagram (#311), in hours.
-// ``chip`` says the length it uses (FLT-J07: a contract month of 720 h isn't the app's 730 h).
 export const WINDOW_PRESETS = [
-  { id: "month", label: "1 month", chip: "1 month (730 h)", hours: 730 },
-  { id: "year", label: "1 year", chip: "1 year (8,760 h)", hours: 8760 },
-  { id: "5y", label: "5 years", chip: "5 years (43,800 h)", hours: 43800 },
+  { id: "month", label: "1 month", short: "1 mo", hours: 730 },
+  { id: "year", label: "1 year", short: "1 y", hours: 8760 },
+  { id: "5y", label: "5 years", short: "5 y", hours: 43800 },
 ];
+
+// A preset with the length it uses, in the diagram's own unit ("1 month (730 h)", "1 month (30.4 days)"):
+// a contract month of 720 h isn't the app's 730 h. Just its name where the unit says the same ("1 year").
+export function presetChip(w, hpu, unit) {
+  const n = roundSig(w.hours / hpu, 6);
+  const length = hpu === 1 ? `${formatNumber(n)} h` : Number.isInteger(n) ? formatWithUnit(n, unit, { sig: 6 }) : formatWithUnit(n, unit, { sig: 3 });
+  return length === w.label ? w.label : `${w.label} (${length})`;
+}
 
 // Nodes backed by a proportional-hazards model need covariate values before
 // they can be evaluated.
@@ -86,7 +93,7 @@ export function autoWindowText(result, hpu, auto) {
 export function windowLabelOf(t, hpu, unit) {
   if (t == null) return null;
   const p = presetAt(t, hpu);
-  return p ? p.label : `${formatNumber(t)}${unit ? ` ${unitInText(unit)}` : ""}`;
+  return p ? p.label : formatWithUnit(t, unit ? unitInText(unit) : "");
 }
 
 // y at xq when xq is a point of the (x, y) grid itself (the result's exact value there), else null:
@@ -104,9 +111,10 @@ export function exactAt(x, y, xq) {
 // The line under a saved non-repairable diagram's result: the time its shared pages and report
 // sections show it at, and who kept it (MGR-J11: a Calculate never moves it on its own). ``kept`` is
 // GET /rbds/{id}/calc; ``unit`` the diagram's; ``when`` formats the kept date.
-export function reportTimeText(kept, unit, when = (iso) => iso) {
+export function reportTimeText(kept, unit, when = (iso) => iso, network = false) {
   const u = unitInText(unit || "");
   const t = kept?.evaluate_at;
+  if (network && !(Number(t) > 0)) return "Shared pages and reports show this network where its points are about 90% likely to be connected: no time is kept for it yet.";
   if (!(Number(t) > 0)) return "Shared pages and reports show this diagram at half its time axis: no time is kept for them yet.";
   const who = [kept.set_by ? `by ${kept.set_by}` : null, kept.set_at ? `on ${when(kept.set_at)}` : null].filter(Boolean);
   return `Shared pages and reports show this diagram at ${formatNumber(Number(t), { sig: 4 })}${u ? ` ${u}` : ""}${who.length ? ` (kept ${who.join(" ")})` : ""}.`;

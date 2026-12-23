@@ -56,6 +56,21 @@ export function agedBy({ rootKey, unit, rows, models = [], counters = [] }) {
   return out;
 }
 
+// The unit a new counter at `rootKey` starts on: the position's own life's, else the one most lives
+// below it are in, of those no counter there counts yet. "" when no life says (a calendar life needs no
+// counter). `units`: the form's list.
+export function startUnit({ rootKey, models = [], counters = [], units }) {
+  const counted = new Set(counters.map((c) => unitKey(c.unit)));
+  const wanted = models.map((m) => ({ at: m.position_id, unit: String(m.unit || "").trim().toLowerCase() }))
+    .map((m) => ({ ...m, unit: units.includes(m.unit) ? m.unit : unitKey(m.unit) }))
+    .filter((m) => units.includes(m.unit) && !counted.has(unitKey(m.unit)));
+  const own = wanted.find((m) => m.at === rootKey);
+  if (own) return own.unit;
+  const n = new Map();
+  for (const m of wanted) n.set(m.unit, (n.get(m.unit) || 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+}
+
 const listNames = (xs, max = 6) => {
   const names = xs.slice(0, max).map((x) => x.name);
   const more = xs.length - names.length;

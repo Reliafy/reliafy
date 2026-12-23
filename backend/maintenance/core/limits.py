@@ -47,6 +47,8 @@ MAX_CONDITION_DEPTH = 6  # levels in the condition register
 MAX_CONDITIONS_EACH = 100  # applied to or excluded on one location, position, item or connection
 MAX_REPORTS = 20_000  # failure reports
 MAX_ACTIONS_PER_REPORT = 50  # corrective actions on one failure report
+MAX_NOTES_PER_REPORT = 200  # dated notes on one failure report
+MAX_LINKS_PER_REPORT = 50  # analyses attached to one failure report
 MAX_WHYS = 7  # lines in a failure report's "five whys"
 MAX_REPORT_LIST = 500  # failure reports in one list read
 

@@ -398,7 +398,7 @@ test("an RBD row opens in the table area: reload, edit and save, unsaved changes
   const savedBlocks = async () => ((await (await request.get(`/api/rbds/${built.model_id}`)).json()).graph.nodes || []).length;
   const addBlock = async () => {
     await pane.getByRole("button", { name: "Add block" }).click();
-    await pane.locator(".ovm-item", { hasText: /^Component$/ }).click();
+    await pane.locator(".ovm-item").and(page.getByRole("button", { name: "Component", exact: true })).click();
   };
   // An edit saves itself (autosave), so × closes without asking.
   await addBlock();
@@ -570,7 +570,7 @@ test("a position's row menu on the Modelling tab is two levels, and Enter parame
   // under More ›), then Delete… after a line.
   await expect(menu.locator(":scope > [role='menuitem']")).toHaveText(["Open", "Rename…", "Move to…", "Focus", "Pin this branch", "Copy link", "Life model", "RBD", "More", "Delete…"]);
   await expect(menu.locator(":scope > [role='separator']")).toHaveCount(2);
-  for (const gone of ["New position inside", "Add failure report…", "Log an event…"]) {
+  for (const gone of ["New position inside", "Report a problem…", "Log an event…"]) {
     await expect(menu.getByRole("menuitem", { name: gone })).toHaveCount(0);
   }
   // The keyboard: → opens a group.

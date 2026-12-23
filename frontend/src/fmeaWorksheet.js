@@ -19,6 +19,7 @@ import {
 } from "./fmea.js";
 import { COLUMN as RCM_COLUMN, blank as rcmBlank, checkValue as rcmCheckValue, modeCounts } from "./rcmWorksheet.js";
 import { formatCount } from "./format.js";
+import { explorerCmms } from "./explorerTabs.js";
 
 const isMode = (r) => r.type === "mode";
 // The Rate source cell: the label typed on a mode with a rate of its own; else where the
@@ -142,7 +143,7 @@ export const COLUMNS = [
     sort: rpnOfRow,
   },
   {
-    id: "ap", label: "AP", width: 112, min: 64, on: true,
+    id: "ap", label: "AP", width: 112, min: 88, on: true,
     title: "Action priority from S, O and D: High (act), Medium (act or say why not), Low (a parent row: how many of each)",
     text: (r) => (isMode(r) ? AP_LABEL[r.ref.ap] || "" : apSummary(r.sum)),
     sort: (r) => (isMode(r) ? AP_RANK[r.ref.ap] ?? null : r.sum.high ? 3 : r.sum.medium ? 2 : r.sum.low ? 1 : null),
@@ -189,6 +190,20 @@ export const COLUMNS = [
   choiceCol("severity_class", "Severity class", 110, 90, "I Catastrophic, II Critical, III Marginal, IV Minor", CLASS_LABEL),
 ];
 export const COLUMN = Object.fromEntries(COLUMNS.map((c) => [c.id, c]));
+// With the asset tree alone (explorerTabs.js explorerCmms): none of the RCM's columns, and no words
+// that name its tab or a position's own rate, which that account has neither of.
+const TREE_TITLE = {
+  effects: "What happens to the whole system or mission",
+  cm: "Mode criticality, Cm = β × α × λ × t: the expected failures of this mode over the operating time that end in "
+    + "the loss its severity class names. A parent row: Cr, the sum over the modes inside it",
+  failure_rate: "λ: failures per unit of time (the time unit column)",
+  rate_source: "Where the failure rate came from",
+};
+const TREE_COLUMNS = COLUMNS.filter((c) => !c.rcm && c.id !== "failure")
+  .map((c) => (TREE_TITLE[c.id] ? { ...c, title: TREE_TITLE[c.id] } : c));
+const TREE_COLUMN = Object.fromEntries(TREE_COLUMNS.map((c) => [c.id, c]));
+export const columnsOffered = () => (explorerCmms() ? COLUMNS : TREE_COLUMNS);
+export const columnOffered = () => (explorerCmms() ? COLUMN : TREE_COLUMN);
 export const DEFAULT_COLUMNS = COLUMNS.filter((c) => c.on).map((c) => c.id);
 export const NAME_COLUMN = { id: "name", label: "Function or failure mode", width: 270, min: 180 };
 export const TREE_HEAD = "Function or failure mode";
@@ -211,9 +226,9 @@ const MEDIUM_OFF = ["effect_local", "effect_next", "detection_method", "action_o
 const NARROW_OFF = [...MEDIUM_OFF, "action_due", "action_status"];
 export function usualCols({ narrow = false, wide = false } = {}) {
   const off = wide ? [] : narrow ? NARROW_OFF : MEDIUM_OFF;
-  return DEFAULT_COLUMNS.filter((id) => !off.includes(id));
+  return DEFAULT_COLUMNS.filter((id) => !off.includes(id) && columnOffered()[id]);
 }
-const inOrder = (ids) => COLUMNS.map((c) => c.id).filter((id) => ids.includes(id));
+const inOrder = (ids) => columnsOffered().map((c) => c.id).filter((id) => ids.includes(id));
 // The columns shown: the ones chosen in the Columns menu, else the usual ones for the width.
 export function tableCols(prefs, { narrow = false, wide = false } = {}) {
   return inOrder(prefs.colsChosen ? prefs.cols || DEFAULT_COLUMNS : usualCols({ narrow, wide }));

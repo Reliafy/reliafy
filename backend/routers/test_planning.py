@@ -146,7 +146,7 @@ def simulate(
 # The demonstration test's inputs (its calculator is /api/strategy/demonstration-test).
 _DEMONSTRATION_FIELDS = ("method", "reliability", "confidence", "mission_time", "failures", "test_multiple", "shape",
                          "units", "mtbf", "design_reliability", "design_mtbf", "unit", "producer_risk", "b_life",
-                         "shape_interval", "shape_model", "failure_terminated")
+                         "shape_interval", "shape_model", "failure_terminated", "finished", "test_time")
 
 
 @router.post("/{kind}/export.py")

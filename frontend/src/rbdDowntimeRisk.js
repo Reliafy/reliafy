@@ -68,22 +68,101 @@ export function downtimeRiskNote(risk, unit) {
   return parts.join(" ");
 }
 
+// What a contract's period is called: a month of 28 to 31 days, a week, a quarter… else "period"
+// ("months a year", not "periods"). ``year``: how many of them a year holds (null when the
+// period is a year or more, or the unit isn't a time).
+const SPANS = [["day", 24, 24, 365], ["week", 168, 168, 52], ["month", 672, 744, 12], ["quarter", 2160, 2208, 4], ["year", 8736, 8784, null]];
+export function periodName(period, hoursPerUnit) {
+  const h = Number(period) * hoursPerUnit;
+  if (!(h > 0)) return { one: "period", many: "periods", year: null };
+  const s = SPANS.find(([, lo, hi]) => h >= lo - 1e-6 && h <= hi + 1e-6);
+  const one = s ? s[0] : "period";
+  return { one, many: `${one}s`, year: s ? s[3] : 8760 / h >= 1.5 ? 8760 / h : null };
+}
+
+// The most a period could deliver, or what it's asked for: what the output is a share of.
+const outputOf = (o) => `${formatNumber(o.against)}${o.unit ? ` ${o.unit}` : ""} ${o.of === "demand" ? "demand" : "full output"}`;
+
+// The target counted on output (contract.output, for blocks with capacities), in the shape of the
+// hours' own answer. Null where there is none: no capacities, a run saved before it was counted, or a
+// reason it can't be. The penalty is the hours' (that is what it's priced on), so none comes with it.
+export function outputContract(c) {
+  const o = c?.output;
+  if (!o?.met) return null;
+  return { ...c, ...o, availability: o.share, penalty_per_point: 0, bonus_per_point: 0, expected_bonus: null };
+}
+
+// What a target is counted on, a part each: { by, c }. On a diagram with ``capacities`` that's the
+// output, then the hours, where any output counts as up; they can be far apart, so every figure says
+// which it is. Without them it's the one availability (by: null). [] until simulated.
+export function contractParts(c, capacities = !!c?.output) {
+  if (!c?.met || c.met.probability == null) return [];
+  if (!capacities) return [{ by: null, c }];
+  const made = outputContract(c);
+  return [made && { by: "output", c: made }, { by: "hours", c }].filter(Boolean);
+}
+const said = (by) => (by ? `, by ${by}` : "");
+
+// The contract's answers beside the availability, a line each: { label, value, detail }, or
+// { label, note } where the output can't be counted and why.
+export function contractAnswers(contract, unit, hoursPerUnit = null, { capacities } = {}) {
+  const parts = contractParts(contract, capacities);
+  if (!parts.length) return [];
+  const pct = (v) => formatChanceSig(v, { sig: 3 });
+  const name = periodName(contract.period, hoursPerUnit);
+  const label = `Chance a ${name.one} falls below ${formatNumber(contract.target, { sig: 4 })}%`;
+  const rows = parts.map(({ by, c }) => {
+    const below = 1 - c.met.probability;
+    return {
+      label: label + said(by),
+      value: pct(below),
+      detail: [
+        c.met.lower == null ? null : formatBound(below, { upper: 1 - c.met.lower }, { side: "upper", level: c.met.level, fmt: pct }),
+        name.year != null && `≈ ${formatNumber(below * name.year, { sig: 2 })} ${name.many} a year`,
+        name.one === "period" ? `over ${time(c.period, unit)}` : `a ${name.one} of ${time(c.period, unit)}`,
+        by === "output" && `a share of its ${outputOf(c)}`,
+        by === "hours" && "any output counts as up",
+      ].filter(Boolean).join(" · "),
+    };
+  });
+  const why = contract.output?.note;
+  return why ? [{ label: label + said("output"), note: why }, ...rows] : rows;
+}
+
+// The simulated periods as bars, below the target and at or above it: [{ name, x, y, width }] in
+// percent. Null without them (a result saved before they were kept).
+export function contractBars(c) {
+  const e = c?.periods?.edges;
+  const s = c?.periods?.shares;
+  if (!e?.length || e.length !== s?.length + 1) return null;
+  const target = c.target / 100;
+  const bars = s.map((y, i) => ({ x: 50 * (e[i] + e[i + 1]), y: 100 * y, width: 100 * (e[i + 1] - e[i]), below: e[i + 1] <= target + 1e-9 }));
+  const pick = (below, name) => {
+    const b = bars.filter((x) => x.below === below);
+    return { name, below, x: b.map((v) => v.x), y: b.map((v) => v.y), width: b.map((v) => v.width) };
+  };
+  const t = `${formatNumber(c.target, { sig: 4 })}%`;
+  return [pick(true, `Below ${t}`), pick(false, `${t} or more`)].filter((x) => x.x.length);
+}
+
 // The contract tiles: the chance a period meets the target (90% one-sided lower bound), the
 // expected penalty (and bonus) per period, and the availability per period with its 90% band.
-export function contractStats(c) {
+// ``by``: "output" or "hours" on a diagram with capacities, said in every label; null otherwise.
+export function contractStats(c, hoursPerUnit = null, by = null) {
   if (!c?.met) return [];
+  const { one } = periodName(c.period, hoursPerUnit);
   const pct = (v) => formatChanceSig(v, { sig: 3 });
   const target = `${formatNumber(c.target, { sig: 4 })}%`;
   const below = c.met.probability == null ? null : 1 - c.met.probability;
   const stats = [
     {
-      label: `Chance a period meets ${target}`,
+      label: `Chance a ${one} meets ${target}${said(by)}`,
       value: pct(c.met.probability),
       hint: formatBound(c.met.probability, { lower: c.met.lower }, { side: "lower", level: c.met.level, fmt: pct }),
     },
     // The other side, with its upper bound (FLT-J07: how often a month falls short of 92%).
     {
-      label: `Chance a period falls below ${target}`,
+      label: `Chance a ${one} falls below ${target}${said(by)}`,
       value: pct(below),
       hint: c.met.lower == null ? undefined
         : formatBound(below, { upper: 1 - c.met.lower }, { side: "upper", level: c.met.level, fmt: pct }),
@@ -91,27 +170,41 @@ export function contractStats(c) {
   ];
   // A target with no penalty (a guarantee to check, not a contract to price) shows no penalty.
   if (c.penalty_per_point > 0) {
-    stats.push({ label: "Expected penalty per period", value: money(c.expected_penalty),
+    stats.push({ label: `Expected penalty per ${one}${said(by)}`, value: money(c.expected_penalty),
                  hint: `95th percentile ${money(c.penalty_upper)}` });
   }
-  if (c.expected_bonus != null) stats.push({ label: "Expected bonus per period", value: money(c.expected_bonus) });
-  stats.push({ label: "Availability per period, median", value: pct(c.availability.median),
+  if (c.expected_bonus != null) stats.push({ label: `Expected bonus per ${one}${said(by)}`, value: money(c.expected_bonus) });
+  const what = { output: `Output per ${one}, median`, hours: `Availability per ${one}, any output, median` };
+  stats.push({ label: what[by] || `Availability per ${one}, median`, value: pct(c.availability.median),
                hint: band(c.availability, { fmt: pct }) });
   return stats;
 }
 
-// The method note under the contract tiles: the terms, then how they're priced.
-export function contractNote(c, unit) {
+// What a part's figures count, in a sentence.
+function countsText(by, c, hoursPerUnit) {
+  if (by === "output") {
+    return `Counts what each ${periodName(c.period, hoursPerUnit).one} delivers, as a share of its ${outputOf(c)}: an hour at half output counts as half.`;
+  }
+  return by === "hours" ? "Counts the hours with any output: an hour at half output counts in full." : "Counts the hours the system is up.";
+}
+
+// The method note under the contract tiles: what they count, the terms, then how they're priced.
+export function contractNote(c, unit, hoursPerUnit = null, by = null) {
   if (!c?.met) return "";
+  const { one, many, year } = periodName(c.period, hoursPerUnit);
+  const counts = countsText(by, c, hoursPerUnit);
+  if (by === "output") return `${counts} Simulated: ${formatCount(c.n_simulations)} ${many}, played out as the ones by hours are.`;
+  const priced = c.penalty_per_point > 0 || c.bonus_per_point > 0;
   const terms = [
     `${formatNumber(c.target, { sig: 4 })}% over ${time(c.period, unit)}${c.period_basis === "window" ? " (the window)" : ""}`,
     c.penalty_per_point > 0 ? `${money(c.penalty_per_point)} a point short` : "no penalty",
     c.bonus_per_point > 0 && `${money(c.bonus_per_point)} a point over`,
-    c.cap != null && `at most ${money(c.cap)} a period`,
+    c.cap != null && `at most ${money(c.cap)} a ${one}`,
   ].filter(Boolean).join(", ");
-  return `Terms: ${terms}. Simulated: ${formatCount(c.n_simulations)} periods, from the same start as the window above; `
-    + "a point is one percentage point of availability, part points pay in proportion, and the payment per period is RePyability's. "
-    + `Expected payment per period, bonus less penalty: ${money(c.expected_payment)}. Not discounted.`;
+  return `${counts} Terms: ${terms}. Simulated: ${formatCount(c.n_simulations)} ${many}, each from the same start as the availability above.`
+    + (year != null ? ` The number a year takes all ${formatNumber(year, { sig: 3 })} ${many} as like this one.` : "")
+    + (priced ? " A point is one percentage point of availability, and part points pay in proportion. "
+      + `Expected payment per ${one}, bonus less penalty: ${money(c.expected_payment)}. Not discounted.` : "");
 }
 
 // A share of the time down (the planned vs unplanned split) with its time a year beside it, where the
@@ -122,4 +215,12 @@ export function shareWithYearly(share, unitsPerYear, unit) {
   const pct = formatPercent(share, { sig: 3 });
   if (!(unitsPerYear > 0)) return pct;
   return `${pct} · ${time(share * unitsPerYear, unit)} a year`;
+}
+
+// How those chances are found, for "How each figure is computed": { figure, how, why } a line.
+export function contractRoutes(contract, unit, hoursPerUnit = null, { capacities } = {}) {
+  const shown = contractAnswers(contract, unit, hoursPerUnit, { capacities }).filter((r) => !r.note);
+  return contractParts(contract, capacities).map(({ by, c }, i) => (
+    { figure: shown[i].label, how: "simulated", why: `${countsText(by, c, hoursPerUnit)} The share of ${formatCount(c.n_simulations)} simulated ${periodName(c.period, hoursPerUnit).many} below the target.` }
+  ));
 }

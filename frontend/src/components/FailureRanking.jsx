@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { getFailureRanking } from "../api.js";
 import { csvFileName, downloadCsv } from "../csv.js";
 import {
-  rankingAsked,
+  rankingAddress, rankingAsked,
   GROUP_BY, METRIC_AXIS, RANK_BY, WINDOWS, downtimeText, groupHeading, hoursText, moneyText,
   paretoSeries, rangeText, rankTest, rankingCsv, rankingParams, rateText, reportsFilter, shareText, totalsLine,
 } from "../failureRanking.js";
@@ -62,6 +63,14 @@ export default function FailureRanking({ positionId, version, onOpenReports, onS
   const seq = useRef(0);
   const set = (k, v) => setOpts((o) => ({ ...o, [k]: v }));
   const params = useMemo(() => rankingParams(positionId, opts), [positionId, opts]);
+  const navigate = useNavigate();
+  const location = useLocation();
+  // The choices are in the address: coming back, or a link, opens on them.
+  useEffect(() => {
+    const now = window.location.search.replace(/^\?/, "");
+    const q = rankingAddress(now, opts).toString();
+    if (q !== new URLSearchParams(now).toString()) navigate({ pathname: location.pathname, search: `?${q}`, hash: location.hash }, { replace: true, state: location.state });
+  }, [opts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = () => {
     const n = ++seq.current;
@@ -97,7 +106,7 @@ export default function FailureRanking({ positionId, version, onOpenReports, onS
         </>
       )}
       {data?.rows?.length > 0 && (
-        <button type="button" className="secondary sm" onClick={() => downloadCsv(rankingCsv(data), csvFileName(data.scope?.name || "Failures", "failure ranking"))}>
+        <button type="button" className="secondary sm" onClick={() => downloadCsv(rankingCsv(data), csvFileName(data.scope?.name || "Failures", ["failure ranking", data.window?.since && `from ${data.window.since}`, data.window?.until && `to ${data.window.until}`].filter(Boolean).join(" ")))}>
           Export CSV
         </button>
       )}

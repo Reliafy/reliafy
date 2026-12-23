@@ -45,7 +45,7 @@ stress_strength with model_id (the strength) and other_model_id (the stress), n_
 the part survives, with its 90% one-sided lower bound. Both in the same unit (different units are refused); fit \
 values that aren't lives the same way (Normal or Lognormal often suit loads and strengths).
 - Some units never fail (cured, not susceptible) and covariates: weibull_cure (lognormal_cure, loglogistic_cure, exponential_cure, gamma_cure), with covariates and a dataset. coefficients has one row per covariate per part: part incidence (ratio_label odds ratio of ever failing) and part life (time ratio); cure.cured_at_defaults is the share that never fails at the covariate means. Without covariates: a plain fit with lfp.
-- Correlated lives: two or more lives of one unit (left and right brake, pump and seal) as columns of ONE dataset, one row per unit (never two datasets): distribution correlated_lives with dataset_id and lives [{column, censor_column?, distribution?}] (2-6, first is life 1), copula best (lowest AIC) or gaussian, student_t (any number), frank, clayton, gumbel, joe, gumbel_survival, clayton_survival, joe_survival (two lives; the _survival turns fit early failures together). It gives each life's distribution (90% two-sided parameter intervals, B-lives with 90% lower bounds), the copula's parameters with 90% two-sided intervals, Kendall's tau (two lives) and joint_reliability: the chance every life survives its own time with its 90% one-sided lower bound, each life's own and their product, at every life's B10 and median. Saved models are listed as correlated_lives_models (list models), never as a life model or RBD block.
+- Correlated lives: two or more lives of one unit (left and right brake, pump and seal) as columns of ONE dataset, one row per unit (never two datasets): distribution correlated_lives with dataset_id and lives [{column, censor_column?, distribution?}] (2-6, first is life 1), copula best (lowest AIC) or gaussian, student_t (any number), frank, clayton, gumbel, joe, gumbel_survival, clayton_survival, joe_survival (two lives; the _survival turns fit early failures together). It gives each life's distribution (90% two-sided parameter intervals, B-lives with 90% lower bounds), the copula's parameters with 90% two-sided intervals, Kendall's tau (two lives) and joint_reliability: the chance every life survives its own time with its 90% one-sided lower bound, each life's own and their product, at every life's B10 and median. At your own times: analyse reliability_at with the saved model (times: every life at each; each_life: true reads times as one per life) gives every life surviving and every life failed, with bounds and what unrelated lives would give. Saved models are listed as correlated_lives_models (list models), never as a life model or RBD block.
 - Two clocks: a part worn by two measures of use at once: running hours AND starts (motors, gas turbines), flight hours and landings, hours and cycles, km and shots. Each unit's first clock in data / time_column and its second in second_clock / second_clock_column, at its failure or now, with second_clock_unit (plural: cycles, landings, starts; default from the column's name); distribution weibull_two_clock (or lognormal_two_clock, exponential_two_clock). It learns k, what one unit of the second clock is worth on the first (90% interval; k_test says whether the second clock matters at all), and gives the life at the fleet's low, typical and high usage rates (second clock per unit of the first). Units must run at different rates. Use it at a rate: analyse reliability_at with usage_rate (e.g. landings per flight hour; B-lives with 90% lower bounds, and as_distribution: the plain distribution it equals at that rate, for the strategy calculators), or an RBD block model {saved_model_id, usage_rate}. Free in the app; no late entry, intervals or covariates.
 - One or two failures and a credible baseline (a class's or fleet's model, a vendor's or handbook's numbers, a \
 B10 the user believes): analyse bayes_update (Pro) updates the baseline with the data: baseline {model_id} or \
@@ -164,7 +164,8 @@ holds its stated confidence."""),
 Test planning: every plan is exact or numerical and saves nothing (analyse actions). Each answer \
 leads with a plain summary: relay it, with the assumptions that matter.
 - Show a target is met: plan_demonstration_test (fixed length; method attribute or mtbf; with a good design and \
-producer_risk it keeps both risks). plan_sequential_test decides as failures come in, usually sooner: it needs \
+producer_risk it keeps both risks; finished=true with the units or test_time and the failures seen reads a test \
+that is over: what it shows, and the confidence in the target). plan_sequential_test decides as failures come in, usually sooner: it needs \
 the target and a good design (design_mtbf / design_reliability), and with failures_seen plus time_seen (or \
 units_seen) says accept, reject or continue. Budget for its longest run (max_time / max_units).
 - Estimate a life: plan_life_test from planning values (params, the shape matters most): the precision of a \
@@ -243,7 +244,7 @@ safety_function + target_sil (needs proof \
 tests), costs (downtime_rate, horizon, discount_rate, downtime_threshold, contract) and production (capacity demand). Common cause: \
 common_cause_beta on a stage, or edit add_ccf (mgl for 3+ members, or alpha: published alpha factors, one per member; or shocks {rate, p}: outside events at a rate, non-repairable only).
 - Repairable models as blocks (repairable diagrams, component blocks): model = {repairable_model_id: <id from list kind recurrent>} (Crow-AMSAA, Duane, Cox-Lewis, HPP, ARA, ARI, G1, generalised renewal; not proportional intensity), or repairable_form + params. The model is how the unit fails between replacements, and brings its own repairs (no repair_quality); it still needs a repair-time model. Add replacement {rule: age, age} (replaced at that age), {rule: repairs, repairs: N} (replaced at the next failure after N repairs) or {rule: none}. A rule is REQUIRED unless the model never wears out as entered: HPP always; Crow-AMSAA/Duane shape <= 1; Cox-Lewis trend <= 0; ARA/ARI/generalised renewal with an exponential or Weibull shape <= 1 life (ARI: baseline as for its form); G1 also needs q >= 0. Otherwise calculation refuses and says so. HPP takes no rule. How the long-run availability is worked out follows RePyability (exact/numerical is free; simulated is Pro): Crow-AMSAA/Duane/Cox-Lewis with a rule are exact (Cox-Lewis numerical); ARA/ARI/G1/generalised renewal are simulated. A block with no rule whose fit's 90% interval reaches into wear-out gets no long-run uncertainty band.
-- Non-repairable extras: phases (a phased mission), network (an undirected two-terminal network).
+- Non-repairable extras: phases (a phased mission), network (undirected: whether two points, several or all stay connected).
 - covariate_schedules on a block with a saved regression model: {name: {expression in t} | {table: [{t, value}], \
 period?}}. Non-repairable: exact. Repairable: the schedule follows the plant's clock (a repaired or replaced unit \
 carries on under the load in force then), simulated only (Pro); PO, Cox, AFT with imperfect repair, duty, \
@@ -411,10 +412,14 @@ discount_rate); capacities the production availability; scheduled replacements o
 (unplanned and planned: unavailability, share, hours_a_year; its method). The Monte-Carlo simulation adds only the spread \
 (percentiles, P(no outage) where no_stoppage isn't exact, criticality; from current_state the time to the next \
 failure; downtime_risk (every simulation): the window's downtime, mean, 90% band and p90 (the worst 1 window in 10), its cost and P(above costs.downtime_threshold) once set; \
-contract: P(a period meets costs.contract's target) and the expected penalty per period) and is Pro; it runs \
+contract: P(a period meets costs.contract's target) and the expected penalty per period, both counting the hours \
+the system is up; with capacities, hours with any output, and contract.output has the same chance counted on \
+output: the share of the demand, or of full output, delivered. Say which one you quote) and is Pro; it runs \
 only where a figure needs it unless simulate=true. A saved result is served when one matches. When a response \
 says figures are simulation-only (e.g. one crew for wear-out lives), say so; offer rbd_export_python to run it \
-locally. summary_only gives the headline figures.
+locally. With no window asked for, simulated_long_run is that run's long-run availability, the mean past its start \
+(from, to); settled false means there is no long-run figure. A window's mean is that window's: never scale it to a \
+year. summary_only gives the headline figures.
 - rbd first_failure=true, repairable: the reliability instead of the availability: the time to the first system \
 failure (a redundant block can fail and be repaired before it while its partner runs, so it lasts longer than \
 the same diagram without repairs; a series equals the non-repairable answer). Same shape and options as \
@@ -436,7 +441,8 @@ over_time, shares, joint, rate or uncertainty. Quote `top` with its basis.
 availability / PFDavg / SIL, or a cost cap), each in its task's unit (basis operating: running hours), and \
 returns edit_rbd_ops to apply with change rbd_edit. rbd_cheapest_design: \
 the redundancy with the lowest total cost (needs block acquisition prices, a horizon and a downtime_rate; \
-trains copy whole chains). rbd_compare: design B against A (change rbd_clone A, edit, compare). rbd_allocate_targets: \
+trains copy whole chains). rbd_compare: design B against A (change rbd_clone A, edit, compare); with capacities, output has \
+each one's production availability and, with a contract set, the chance its output falls below the target. rbd_allocate_targets: \
 what each block needs for a system target. rbd_fault_tree: ranked cut sets with common causes. These answer only; apply a choice \
 with change rbd_edit.
 - rbd_system_history: observed availability from the diagram's outage log. rbd_export_python: a standalone script \
@@ -484,7 +490,8 @@ distribution_id + params) and the planned and unplanned costs. beneficial=false:
 optimal_time_interval: the best age's 90% two-sided interval from the fit's parameter uncertainty (a saved \
 model_id; an end can be run to failure); quote it with its method. optimal_time_range is only a sensitivity check \
 (each parameter at its bounds, one at a time): never call it a confidence interval. block: block (group) replacement at fixed \
-times, the usual alternative. use_per_year (+ units) adds yearly: the saving a year per unit and for the fleet.
+times, the usual alternative. use_per_year (+ units) adds yearly: the saving a year per unit and for the fleet. current_interval (the age in \
+use now, model units) adds current: its cost_rate and above_minimum, the share above the lowest cost rate.
 - analyse failure_finding_interval: the proof-test interval keeping a hidden protective function (relief valve, trip, \
 standby unit) at a target availability, from the model's curve (not 2(1-A)MTTF, which holds only for a constant \
 rate). renewed_at_test (default true: each test overhauls or replaces it); test_duration and test_cost optional. \
@@ -547,7 +554,8 @@ simulated from its state), and the range carries the fit's uncertainty; covariat
 - Strategy (renewals fleets): strategy = {strategy: run_to_failure or age, replace_at (model units), failure_cost, \
 planned_cost} (or the fleet's saved one) adds forecast.strategy: total, per_period and yearly, each with failures, \
 planned replacements, parts and (priced) cost, with 90% ranges. Items already past replace_at are replaced in period \
-1 (catch_up). Spares then count planned replacements too. Compare run to failure and age with two calls. First-failures and recurrent fleets carry forecast.strategy too (kind first_failures or repairable): failures and, with the fleet's failure_cost, cost, per period and per year with their 90% ranges.
+1 (catch_up). From a later start_date the strategy starts with the forecast: until then items run to failure, and \
+those still running and past replace_at then are replaced in period 1. Spares then count planned replacements too. Compare run to failure and age with two calls. First-failures and recurrent fleets carry forecast.strategy too (kind first_failures or repairable): failures and, with the fleet's failure_cost, cost, per period and per year with their 90% ranges.
 - use_model_data=true forecasts the units still running in the model's own data (its suspensions at their ages; a repairable model's systems at the end of their records) instead of the saved items; nothing is saved.
 - Spares: fleet_forecast with spares = {lead_time (in the fleet's periods), service_level (default 0.95), review, \
 per_failure, stock, unit_cost} (or the fleet's saved spares settings) adds spares: hold (the stock for that chance \

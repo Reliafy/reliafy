@@ -4,6 +4,9 @@
 // table's words and a block's one line. `node --test src/` covers them.
 import { censorInverted, guessLifeColumns, guessUnit, isNumeric } from "./datasetGuess.js";
 import { formatCount, formatDecimals, formatNumber, formatPercent, formatPercentDecimals } from "./format.js";
+import { LEVEL_TEXT } from "./levels.js";
+import { pickValue } from "./lifeData.js";
+import { roleName, roleNames } from "./roleNames.js";
 
 // A column name as words: "unit_id" → "unit id".
 const words = (name) =>
@@ -137,6 +140,37 @@ export function medianLowerText(row, unit = "") {
   if (!row || row.median_lower == null || row.median_reached === false || row.median_remaining == null) return "";
   return `≥ ${lifeLeftNumber(row.median_lower)}${unit ? ` ${unit.toLowerCase()}` : ""}`;
 }
+
+// The risk table as CSV, every stretch in it (a phone shows one): each chance as a number from 0 to 1 with its
+// 90% upper bound, and the median life left with its 90% lower bound.
+export function riskCsvRows(rows, labels = [], unit = "") {
+  const u = unit ? ` (${unit.toLowerCase()})` : "";
+  const known = (rows || []).filter((r) => r.risk);
+  return [
+    ["Unit", `Age${u}`,
+      ...labels.flatMap((l) => [`Chance of failing in the next ${l}`, `At most (${LEVEL_TEXT} one-sided), next ${l}`]),
+      `Median life left${u}`, `Median life left, at least (${LEVEL_TEXT} one-sided)${u}`],
+    ...known.map((r) => [r.id, r.age ?? "", ...labels.flatMap((_, i) => [r.risk[i] ?? "", r.risk_upper?.[i] ?? ""]),
+      r.median_reached === false ? "not reached" : r.median_remaining ?? "",
+      r.median_reached === false ? "" : r.median_lower ?? ""]),
+  ];
+}
+
+// How long a fit takes, from its readings: a range as wide as it is (it depends on the path, on what the risk
+// follows and on how busy the service is). "a few seconds to 40 seconds", "10 seconds to 3 minutes".
+export function fitTimeWords(readings) {
+  const n = Number(readings);
+  if (!(n > 0)) return "";
+  const [low, high] = [n * FIT_SECONDS[0], n * FIT_SECONDS[1]];
+  const words = (s) => (s < 60 ? `${Math.max(10, Math.ceil(s / 10) * 10)} seconds`
+    : `${Math.ceil(s / 60)} minute${Math.ceil(s / 60) === 1 ? "" : "s"}`);
+  return `${low < 5 ? "a few seconds" : words(low)} to ${words(high)}`;
+}
+// Seconds a reading, from timed fits: alone on a machine, and on a busy one.
+const FIT_SECONDS = [0.02, 0.3];
+
+// "45 s", "2 min 5 s": how long something has been going.
+export const elapsedWords = (s) => (s < 60 ? `${Math.floor(s)} s` : `${Math.floor(s / 60)} min ${Math.floor(s % 60)} s`);
 
 // What the risk table says about its bounds: the level when rows carry them,
 // else why there are none. ``rows``: the table's rows with a risk.
@@ -332,14 +366,14 @@ export function jointIssues(map, rmap) {
   const out = [];
   const add = (table, row, text) => out.push({ table, row, text });
   const range = !!(map.xl || map.xr);
-  if (!map.id) add("life", "i", "Pick i: the column saying which item each row is.");
-  if (map.x && range) add("life", "x", "Condition and life takes x or a range (xl to xr), not both: clear one.");
-  else if (range && !(map.xl && map.xr)) add("life", "x", "Pick both xl and xr for the range, or neither.");
-  else if (!map.x && !range) add("life", "x", "Pick x: the column with the value when each item failed or was last seen.");
-  if (!map.c) add("life", "c", "Pick c: the column saying whether each item failed or is still running.");
-  if (!rmap.id) add("reads", "i", "Pick i: the column saying which item each reading belongs to.");
-  if (!rmap.age) add("reads", "x", "Pick x: the column saying when each reading was taken.");
-  if (!rmap.value) add("reads", "m", "Pick m: the column with the measured value.");
+  if (!map.id) add("life", "i", `Pick a column for ${roleName("i")}: which item each row is.`);
+  if (map.x && range) add("life", "x", `Condition and life takes ${roleName("x")} or a range (${roleNames(["xl", "xr"])}), not both: clear one.`);
+  else if (range && !(map.xl && map.xr)) add("life", "x", `Pick both ${roleName("xl")} and ${roleName("xr")} for the range, or neither.`);
+  else if (!map.x && !range) add("life", "x", pickValue());
+  if (!map.c) add("life", "c", `Pick a column for ${roleName("c")}.`);
+  if (!rmap.id) add("reads", "i", `Pick a column for ${roleName("i")}: which item each reading belongs to.`);
+  if (!rmap.age) add("reads", "x", pickValue("readings"));
+  if (!rmap.value) add("reads", "m", `Pick a column for ${roleName("m")}: the measured value.`);
   return out;
 }
 
@@ -372,7 +406,7 @@ export function jointMappingsFromReading(r, { combined = false, lifeFacts = {} }
       // Words ("failed", "running"): sent as the reading reads them (CMA-J05), not refused.
       cMap = Object.fromEntries(entries.map(([k, v]) => [k, Number(v)]));
     } else {
-      statusIssue = `c (“${life.c}”) reads some values as neither failed nor still running; condition and life `
+      statusIssue = `${roleName("c")}, “${life.c}”, reads some values as neither failed nor still running; condition and life `
         + "takes failed (0) or still running (1) only. Change the reading of c.";
     }
   }

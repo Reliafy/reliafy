@@ -294,7 +294,7 @@ rf.push_lives(dataset_id, file="new_failures.csv")      # appends, then refits i
       <h3>reliafy.strategy</h3>
       <ClientFn
         fold
-        sig="strategy.optimal_replacement(distribution, params, planned_cost, unplanned_cost, *, unit=None)"
+        sig="strategy.optimal_replacement(distribution, params, planned_cost, unplanned_cost, *, unit=None, current_interval=None)"
         endpoint="POST /api/v1/strategy/optimal-replacement"
         desc="Cost-optimal preventive-replacement interval."
         params={[
@@ -303,6 +303,7 @@ rf.push_lives(dataset_id, file="new_failures.csv")      # appends, then refits i
           { name: "planned_cost", type: "number", req: true, desc: "Cost of a planned replacement." },
           { name: "unplanned_cost", type: "number", req: true, desc: "Cost of a failure." },
           { name: "unit", type: "str", req: false, desc: "Time unit." },
+          { name: "current_interval", type: "number", req: false, desc: "The replacement interval in use now: adds current." },
         ]}
         returns={`{ "optimal_time": 580.5, "optimal_cost_rate": 0.51, "beneficial": true, "mttf": 1272.4 }`}
       />
@@ -321,7 +322,7 @@ rf.push_lives(dataset_id, file="new_failures.csv")      # appends, then refits i
       />
       <ClientFn
         fold
-        sig="strategy.demonstration_test(reliability, *, confidence=0.95, mission_time=None, failures=0, test_multiple=1.0, shape=None, units=None, method='attribute', mtbf=None, design_reliability=None, design_mtbf=None, producer_risk=None, unit=None, b_life=None, shape_interval=None)"
+        sig="strategy.demonstration_test(reliability, *, confidence=0.95, mission_time=None, failures=0, test_multiple=1.0, shape=None, units=None, method='attribute', mtbf=None, design_reliability=None, design_mtbf=None, producer_risk=None, unit=None, b_life=None, shape_interval=None, finished=None, test_time=None)"
         endpoint="POST /api/v1/strategy/demonstration-test"
         desc="Plan a reliability demonstration test: units to test, test time per unit, allowed failures."
         params={[
@@ -335,6 +336,7 @@ rf.push_lives(dataset_id, file="new_failures.csv")      # appends, then refits i
           { name: "producer_risk", type: "number", req: false, desc: "With the good design: the most chance of failing it, e.g. 0.2. The plan keeps both risks and chooses the failures allowed." },
           { name: "b_life", type: "number", req: false, desc: "A B-life requirement instead of reliability: 10 for “B10 ≥ mission_time”." },
           { name: "shape_interval", type: "number[2]", req: false, desc: "β’s interval [lower, upper]: adds shape_sensitivity, warning when β is too poorly known for the plan." },
+          { name: "finished / test_time", type: "bool / number", req: false, desc: "finished=True reads a test that is over: failures among units (or in test_time, the total test time, with method='mtbf') give demonstrated_reliability or demonstrated_mtbf, best_estimate and confidence_in_target." },
         ]}
         returns={`{ "units": 128, "failures": 8, "consumer_risk": 0.097, "producer_risk": 0.192, "summary": "Test 128 units…", "oc_curve": {…}, "tradeoff": {…} }`}
       />
@@ -504,6 +506,7 @@ function HttpDocs({ base }) {
           { name: "planned_cost", type: "number", req: true, desc: "Cost of a planned replacement." },
           { name: "unplanned_cost", type: "number", req: true, desc: "Cost of a failure." },
           { name: "unit", type: "string", req: false, desc: "Time unit for display." },
+          { name: "current_interval", type: "number", req: false, desc: "The replacement interval in use now, in the same unit: adds current, its cost_rate and above_minimum (the share above the lowest cost rate)." },
         ]}
         returns={`{ "distribution": "Weibull", "unit": "hours", "mttf": 1272.4,
   "beneficial": true, "optimal_time": 580.5, "optimal_cost_rate": 0.51,
@@ -540,6 +543,8 @@ function HttpDocs({ base }) {
           { name: "design_reliability", type: "number", req: false, desc: "A design's true reliability: its chance of passing." },
           { name: "b_life", type: "number", req: false, desc: "A B-life requirement instead of reliability: 10 for “B10 ≥ mission_time”." },
           { name: "shape_interval", type: "number[2]", req: false, desc: "β’s interval [lower, upper] (e.g. a fit’s 90% interval): adds shape_sensitivity, with a warning when β is too poorly known for the plan." },
+          { name: "finished", type: "boolean", req: false, desc: "true reads a test that is over: failures among units (or in test_time, for method=\"mtbf\") give demonstrated_reliability or demonstrated_mtbf, best_estimate and, with a target, confidence_in_target and met." },
+          { name: "test_time", type: "number", req: false, desc: "With finished and method=\"mtbf\": the total test time, every unit's added up." },
           { name: "unit", type: "string", req: false, desc: "Time unit for display." },
         ]}
         returns={`{ "method": "attribute", "solve_for": "units", "units": 59,
@@ -650,6 +655,36 @@ const EXAMPLES = [
         data=[120, 340, 510, 700, 980], censored=[0, 0, 1, 0, 0], unit="hours")`,
   },
   {
+    id: "refit",
+    label: "Upload a file, fit it, and refit as rows arrive",
+    note: "Failures found at inspections: one column for the last time each valve was seen working, one for when it was found failed (blank: still working). The last call adds next month’s rows and refits the saved model in place. The token needs Read, Write and Push data.",
+    curl: (base) => `# 1. Send the file: upload_create answers with url and upload_id
+curl -X POST ${base}/api/v1/change/upload_create \\
+  -H "Authorization: Bearer $RELIAFY_TOKEN" -H "Content-Type: application/json" \\
+  -d '{"purpose": "dataset", "filename": "valves.csv"}'
+curl -X PUT --data-binary @valves.csv "UPLOAD_URL"
+curl -X POST ${base}/api/v1/change/dataset_upload \\
+  -H "Authorization: Bearer $RELIAFY_TOKEN" -H "Content-Type: application/json" \\
+  -d '{"upload_id": "UPLOAD_ID", "name": "Valves", "unit": "hours",
+       "xl_col": "last_seen_working_h", "xr_col": "found_failed_h"}'
+
+# 2. Fit and save the model
+curl -X POST ${base}/api/v1/change/model_fit \\
+  -H "Authorization: Bearer $RELIAFY_TOKEN" -H "Content-Type: application/json" \\
+  -d '{"dataset_id": "DATASET_ID", "distribution": "weibull", "name": "Valve life"}'
+
+# 3. Next month: add the rows and refit
+curl -X POST ${base}/api/ingest/datasets/DATASET_ID/lives \\
+  -H "Authorization: Bearer $RELIAFY_TOKEN" -H "Content-Type: text/csv" \\
+  --data-binary @next_month.csv`,
+    python: `data = rf.upload_dataset("valves.csv", name="Valves", unit="hours",
+                         xl_col="last_seen_working_h", xr_col="found_failed_h")
+model = rf.fit(dataset_id=data["id"], distribution="weibull", save_as="Valve life")
+rf.reliability(model["model_id"], [1000])
+
+rf.push_lives(data["id"], file="next_month.csv")   # next month: adds the rows, refits`,
+  },
+  {
     id: "rbd",
     label: "Analyse an RBD",
     note: "System reliability, MTTF and importance for a saved diagram (list rbds gives the ids). With simulate, a long run answers with a job to poll.",
@@ -668,6 +703,31 @@ rf.call("analyse", "rbd", rbd_id="RBD_ID", simulate=True, wait=True)  # waits fo
   -d '{"reliability": 0.9, "confidence": 0.9, "mission_time": 1000, "unit": "hours"}'`,
     python: `rf.call("analyse", "plan_demonstration_test",
         reliability=0.9, confidence=0.9, mission_time=1000, unit="hours")`,
+  },
+  {
+    id: "needs",
+    label: "Every task on a product, and what each needs",
+    note: "Reliafy Maintenance users: one row for each trade, tool, spare and consumable a task needs (its LSA record), for the whole of a product or an asset. get position gives the tasks there with their resources, and the positions inside it. The Maintenance tab’s Export needs, one per row is the same table as a file.",
+    curl: (base) => `curl -X POST ${base}/api/v1/maintenance/list.products \\
+  -H "Authorization: Bearer $RELIAFY_TOKEN" -H "Content-Type: application/json" -d '{}'
+
+# tasks[].resources, and children[].id to go on with
+curl -X POST ${base}/api/v1/maintenance/get.position \\
+  -H "Authorization: Bearer $RELIAFY_TOKEN" -H "Content-Type: application/json" \\
+  -d '{"id": "PRODUCT_ID"}'`,
+    python: `def tasks_below(position_id):
+    here = rf.call("maintenance", "get.position", id=position_id)
+    yield from ((here["name"], task) for task in here["tasks"])
+    for child in here["children"]:
+        yield from tasks_below(child["id"])
+
+for where, task in tasks_below("PRODUCT_ID"):     # rf.call("maintenance", "list.products") gives the ids
+    needs = task["resources"]
+    for x in needs["labour"]:
+        print(where, task["name"], "labour", x["trade"], x["people"] * x["hours"], "h", sep=",")
+    for kind in ("tools", "spares", "consumables"):
+        for x in needs[kind]:
+            print(where, task["name"], kind, x["name"], x.get("qty", 1), x.get("unit", "each"), sep=",")`,
   },
 ];
 
@@ -930,7 +990,7 @@ function Examples({ base }) {
   return (
     <div className="api-section">
       <p className="text-muted">
-        Three calls from start to finish. Pick a language; every example switches with it.
+        Jobs from start to finish. Pick a language; every example switches with it.
       </p>
       <Tabs tabs={EXAMPLE_LANGS} value={lang} onChange={setLang} label="Example language" />
       {EXAMPLES.map((ex) => (
@@ -1041,6 +1101,7 @@ reliafy call get model --args '{"id": "MODEL_ID"}'`}</Code>
       <Code>{`reliafy fit failures.csv --dist weibull --censor-column status --save "Pump bearings"
 reliafy push model.json                        # {distribution, params | data, name?, unit?}
 reliafy upload bearings.xlsx --name Bearings   # CSV or .xlsx as a dataset
+reliafy upload failures.csv --x-col hours --i-col truck --tr-col record_end --unit hours   # failure history of several machines, each with its own end
 reliafy upload replacements.csv --x-col fleet_hours --one-stream --record-end 216000   # one stream of events
 reliafy import rbd plant.xml                   # BlockSim, Open-PSA, Galileo, RePyability, Excel
 reliafy import rbd tree.xml --as-fault-tree    # Open-PSA or Galileo top events as fault trees

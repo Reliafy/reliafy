@@ -115,6 +115,26 @@ def build_inputs(df: pd.DataFrame, mapping: dict) -> tuple:
     )
 
 
+def without(df: pd.DataFrame, mapping: dict, left_out: list | None) -> pd.DataFrame:
+    """The readings less those left out of the fit: ``[{item, time, value}]``, each matched on all three.
+    The dataset keeps them; a model says which it was fitted without."""
+    if not left_out:
+        return df
+    x, y, i = (df[mapping[k]] if mapping.get(k) in df.columns else None for k in ("x", "y", "i"))
+    if x is None or y is None or i is None:
+        return df  # build_inputs says what's missing
+    x, y, i = pd.to_numeric(x, errors="coerce"), pd.to_numeric(y, errors="coerce"), i.astype(str)
+    keep = np.ones(len(df), dtype=bool)
+    for row in left_out:
+        hit = ((i == str(row["item"])) & np.isclose(x, float(row["time"]), rtol=1e-12, atol=0.0)
+               & np.isclose(y, float(row["value"]), rtol=1e-12, atol=0.0)).to_numpy()
+        if not hit.any():
+            raise FitError(f"The reading to leave out isn't in the data: {row['item']} at {row['time']}, "
+                           f"{row['value']}.")
+        keep &= ~hit
+    return df[keep]
+
+
 @hides_solver_names
 def fit(
     df: pd.DataFrame,
@@ -126,6 +146,7 @@ def fit(
     unit: str = "",
     measurement_unit: str = "",
     y0=None,
+    leave_out: list | None = None,
 ) -> tuple[dict, str]:
     """Fit a degradation model and build the JSON-safe results payload.
 
@@ -135,7 +156,13 @@ def fit(
     ``path`` "gamma_process" or "wiener_process" fits a wear process instead
     (:mod:`backend.wear_process`; ``y0`` a new part's wear, where every item
     starts at time 0); the distribution and population method don't apply.
+    ``leave_out`` ``[{item, time, value}]``: readings the fit is made without (``without``), listed on
+    the payload as ``left_out``.
     """
+    if leave_out:
+        payload, cache_id = fit(without(df, mapping, leave_out), mapping, threshold, path, distribution_id,
+                                population_method, unit, measurement_unit, y0)
+        return {**payload, "left_out": list(leave_out)}, cache_id
     if path not in PATH_CHOICES:
         raise FitError(f"Unknown path model '{path}'. Choose one of: {', '.join(PATH_CHOICES)}.")
     if path in PROCESS_PATHS:
@@ -179,9 +206,25 @@ def fit(
         model._app_cov_boundary = any(_COV_BOUNDARY.search(str(w.message)) for w in caught)
         return model
 
-    model = run(path)
     choice = None
-    if path == "best":
+    try:
+        model = run(path)
+    except FitError:
+        # Two or three readings an item leave no shape with anything to be scored on: a straight line,
+        # the one shape two readings can give, rather than a failure of the default choice.
+        times = {str(u): len(np.unique(x[i == u])) for u in np.unique(i)}
+        fewest = min(times.values())
+        if path == "best" and fewest < 2:
+            alone = [u for u, n in times.items() if n < 2]
+            more = f" and {len(alone) - 6} more" if len(alone) > 6 else ""
+            raise FitError(f"A path needs readings at two times or more. With only one: "
+                           f"{', '.join(alone[:6])}{more}.") from None
+        if path != "best" or not 2 <= fewest <= _FEW_READINGS:
+            raise
+        model = run("linear")
+        choice = {"rule": "too few readings an item to compare shapes", "left_out": [], "flagged": [],
+                  "too_few": int(fewest)}
+    if path == "best" and choice is None:
         model, choice = _heading_choice(model, run)
 
     payload = _build_payload(model, distribution_id, unit, measurement_unit)
@@ -190,6 +233,8 @@ def fit(
     return payload, store_live(model)
 
 
+#: At this many readings an item or fewer, "best" falls back to a straight line when no shape can be scored.
+_FEW_READINGS = 3
 #: How far past the data a path is followed to see whether it turns back (times the latest reading).
 _TURN_WINDOW = 2.0
 
@@ -269,11 +314,11 @@ _COV_BOUNDARY = re.compile(
     re.IGNORECASE,
 )
 
-#: What the results say when ``_COV_BOUNDARY`` warned: the method's own caveat, in the app's words.
+#: What the results say when ``_COV_BOUNDARY`` warned: what it means and what to do about it.
 BOUNDS_CAVEAT = (
-    "The between-unit covariance of the path parameters is on its boundary (a variance of zero or a "
-    "correlation of ±1 between path parameters), so the life bounds drawn from it are unreliable. "
-    "More items, or a path with fewer parameters, give it a better chance to be determined."
+    "How much the items really differ can't be told apart from the scatter of the readings, so the lower "
+    "bounds on life are unreliable. Check any readings that move away from the threshold first: one bad "
+    "reading can do this. More items, more readings on each, or a path with fewer parameters also help."
 )
 
 
@@ -296,6 +341,59 @@ def against_wear(model) -> list[str]:
         if np.any(step > 0) if down else np.any(step < 0):
             out.append(str(u))
     return out
+
+
+#: More readings than this moving away is the scatter of a gauge, not mistakes to pick out by hand; an
+#: item with more readings than the second is only counted.
+_LISTED_AWAY = 60
+_PICKED_FROM = 500
+
+
+def readings_check(df: pd.DataFrame, mapping: dict, direction: str | None = None) -> dict:
+    """What the fit form needs to know of the readings before a fit: ``direction``, the way they go to
+    failure ("falls" or "rises": how most items' last reading compares with their first; None when it
+    can't be told), and the ones that move away from it. ``moving_away`` are the fewest readings to take
+    out of each item for the rest to keep heading one way, each with the kept one before it (or after, for
+    an item's first): ``[{item, time, value, near_time, near_value}]``, with ``n_moving_away`` their count
+    (the list is empty above ``_LISTED_AWAY``)."""
+    x, y, i = build_inputs(df, mapping)
+    items = [(u, np.argsort(x[i == u], kind="stable")) for u in np.unique(i)]
+    ends = [np.sign(y[i == u][o][-1] - y[i == u][o][0]) for u, o in items]
+    if direction not in ("falls", "rises"):
+        falls, rises = ends.count(-1.0), ends.count(1.0)
+        direction = "falls" if falls > rises else "rises" if rises > falls else None
+    away: list[dict] = []
+    count = 0
+    for u, order in items if direction else []:
+        ux, uy = x[i == u][order], y[i == u][order]
+        level = -uy if direction == "falls" else uy  # rising to failure either way
+        if level.size > _PICKED_FROM:
+            count += int(np.sum(np.diff(level) < 0))
+            continue
+        kept = _heading_run(level)
+        for k in sorted(set(range(level.size)) - set(kept)):
+            near = max((j for j in kept if j < k), default=min(kept))
+            away.append({"item": str(u), "time": float(ux[k]), "value": float(uy[k]),
+                         "near_time": float(ux[near]), "near_value": float(uy[near])})
+            count += 1
+    return {"direction": direction, "n_items": len(items), "n_readings": int(x.size), "n_moving_away": count,
+            "moving_away": away if count <= _LISTED_AWAY else []}
+
+
+def _heading_run(level: np.ndarray) -> list[int]:
+    """The longest run of readings that never goes back (its positions), the earliest where several tie."""
+    best = np.ones(level.size, dtype=int)
+    before = np.full(level.size, -1)
+    for k in range(1, level.size):
+        reach = np.where(level[:k] <= level[k], best[:k], 0)
+        if reach.max(initial=0) > 0:
+            before[k] = int(np.argmax(reach))
+            best[k] = int(reach.max()) + 1
+    run, k = [], int(np.argmax(best))
+    while k >= 0:
+        run.append(k)
+        k = int(before[k])
+    return run[::-1]
 
 
 _DEFAULT_ALPHA = 0.10  # 90% two-stage confidence band by default
@@ -367,6 +465,7 @@ def reliability_curves(model, alpha_ci: float = _DEFAULT_ALPHA) -> dict | None:
 
 def _build_payload(model, distribution_id: str, unit: str, measurement_unit: str) -> dict:
     units_payload = []
+    ahead = crossings(model)
     for idx, u in enumerate(model.units):
         mask = model.i == u
         ux = np.asarray(model.x[mask], dtype=float)
@@ -388,6 +487,7 @@ def _build_payload(model, distribution_id: str, unit: str, measurement_unit: str
             "residuals": _col(resid),
             "pseudo_failure_time": pft,
             "censored": censored,
+            "ahead": ahead.get(str(u)),
         })
 
     selection = None
@@ -468,6 +568,24 @@ def _build_payload(model, distribution_id: str, unit: str, measurement_unit: str
     if backwards:
         payload["against_wear"] = backwards
     return _json_safe(payload)
+
+
+def crossings(model) -> dict:
+    """When each fitted item reaches the threshold, from its own readings and the spread of all the items'
+    paths, as a tracked item's prediction is worked out (``predict_item``):
+    ``{item: {time, lower, level}}``, ``lower`` the 90% one-sided lower bound; None where the readings
+    leave no scatter to work a range from (two each) or most of its possible paths never get there."""
+    out: dict = {}
+    if not hasattr(model, "predict_rul"):
+        return out
+    for u in model.units:
+        mask = model.i == u
+        p = predict_item(model, model.x[mask], model.y[mask])
+        gets_there = p.get("method") == "bayesian" and (p.get("prob_never_fails") or 0) <= 0.5
+        lower = (p.get("failure_time_interval") or [None])[0]
+        out[str(u)] = ({"time": p["failure_time"], "lower": lower, "level": 1.0 - LIFE_ALPHA_CI / 2}
+                       if gets_there and p.get("failure_time") is not None and lower is not None else None)
+    return out
 
 
 # A tracked item's stored prediction: a two-sided 80% interval, whose lower end is the 90%

@@ -36,8 +36,13 @@ export function deleteJointModel(id) {
   return request(`/api/joint/models/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
-export function getJointUnit(id, unitId) {
-  return request(`/api/joint/models/${encodeURIComponent(id)}/units/${encodeURIComponent(unitId)}`);
+export function getJointUnit(id, unitId, within = null) {
+  return request(`/api/joint/models/${encodeURIComponent(id)}/units/${encodeURIComponent(unitId)}${within ? `?within=${within}` : ""}`);
+}
+
+// The running units' risk over a stretch of your own: { horizons, risk }.
+export function getJointRisk(id, within) {
+  return request(`/api/joint/models/${encodeURIComponent(id)}/risk?within=${within}`);
 }
 
 // A unit given by its values: {age, markers: [[age, value], ...], covariates}.
@@ -62,10 +67,12 @@ const PYTHON_EXPORT_PATHS = {
   degradation: (id) => `/api/degradation/models/${id}/export.py`,
 };
 
-export function downloadModelPython(kind, id) {
+// ``asked`` ({at, age}, calcMemory.js askedTimes): what a life model's Calculator is asking, answered in the script.
+export function downloadModelPython(kind, id, asked = {}) {
   const path = PYTHON_EXPORT_PATHS[kind];
   if (!path) return Promise.reject(new Error(`No Python download for ${kind} models.`));
-  return withEvent(downloadFile(path(encodeURIComponent(id)), "model.py"), "model_export_python");
+  const query = new URLSearchParams(asked).toString();
+  return withEvent(downloadFile(path(encodeURIComponent(id)) + (query ? `?${query}` : ""), "model.py"), "model_export_python");
 }
 
 // An optimal replacement or failure-finding answer as Python (kind: "optimal-replacement" or

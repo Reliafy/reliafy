@@ -2,7 +2,7 @@
 // When a check or a calculation no longer describes the diagram on screen.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { graphSignature, resultIsStale } from "./rbdSignature.js";
+import { calculatedFor, graphSignature, resultForTarget, resultIsStale } from "./rbdSignature.js";
 
 const block = (id, rate, x = 0) => ({
   id, type: "component", position: { x, y: 0 },
@@ -45,4 +45,21 @@ test("a result for an earlier diagram is stale even once the new one passes its 
   assert.equal(resultIsStale({ result, resultSig: after, graphSig: after, checkStale: false }), false);
   // No result: nothing to be stale.
   assert.equal(resultIsStale({ result: null, resultSig: before, graphSig: after }), false);
+});
+
+test("a guaranteed availability changes only the count of the simulated periods", () => {
+  const g = diagram(1e-6);
+  const before = calculatedFor(g);
+  const target = calculatedFor({ ...g, costs: { contract: { target: 92, period: 720 } } });
+  assert.equal(before.answer, target.answer);
+  assert.notEqual(before.all, target.all);
+  // Another target, and beside other costs, is the same answer; another cost isn't.
+  assert.equal(calculatedFor({ ...g, costs: { contract: { target: 95 } } }).answer, target.answer);
+  const priced = calculatedFor({ ...g, costs: { downtime_rate: 200, contract: { target: 95 } } });
+  assert.notEqual(priced.answer, target.answer);
+  assert.equal(calculatedFor({ ...g, costs: { downtime_rate: 200 } }).answer, priced.answer);
+  assert.notEqual(calculatedFor(diagram(2e-6)).answer, before.answer);
+  // What was simulated for the target before goes; the rest stays.
+  const kept = resultForTarget({ availability: 0.9375, contract: { met: { probability: 0.74 } } });
+  assert.deepEqual(kept, { availability: 0.9375, contract: null, contract_due: true });
 });

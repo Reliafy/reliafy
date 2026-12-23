@@ -255,6 +255,27 @@ def test_visibility_private_workspaces_and_public(web):
     assert [c["builtin"] for c in cards][-3:] == [True, True, True]
 
 
+def test_a_library_says_which_of_your_workspaces_it_was_made_in(web):
+    """One made in a team is yours in each of your workspaces, so each list says where it is."""
+    web.who["uid"] = OTHER
+    team = {"X-Workspace-Id": "team1"}
+    made = web.post("/api/libraries", json={"name": "Plant lives"}, headers=team).json()
+    own = _library(web, name="My lives")
+
+    def cards(headers=None):
+        return {c["id"]: c for c in web.get("/api/libraries", headers=headers).json()["libraries"]}
+
+    assert cards()[made["id"]]["made_in"] == "team1" and cards(team)[own["id"]]["made_in"] == OTHER
+    assert web.get(f"/api/libraries/{made['id']}").json()["made_in"] == "team1"
+    sources = {s["id"]: s for s in web.get("/api/library/sources").json()["sources"]}
+    assert sources[made["id"]]["made_in"] == "team1" and sources[own["id"]]["made_in"] == OTHER
+    # Someone else's, shared with them or public: whose isn't said.
+    r = web.put(f"/api/libraries/{own['id']}/visibility", json={"visibility": "workspaces", "workspaces": [PRO]})
+    assert r.status_code == 200, r.text
+    web.who["uid"] = PRO
+    assert cards()[own["id"]]["relation"] == "shared" and cards()[own["id"]]["made_in"] is None
+
+
 def test_use_an_entry_copies_it_with_where_it_came_from(web):
     lid = _library(web)["id"]
     ds = _dataset(web)
@@ -390,6 +411,12 @@ def test_add_any_model_kind_and_a_published_source(web):
     r = web.post(f"/api/libraries/{lid}/entries", json={"model_id": plain["id"], "source": "Plant survey, 2020"})
     assert r.status_code == 200
     assert r.json()["entry"]["model"]["basis_text"] == "From a published source: Plant survey, 2020"
+    # One fitted to data says that and whose data it was.
+    ds = _dataset(web)
+    fitted = _fitted(web, ds["id"])
+    entry = web.post(f"/api/libraries/{lid}/entries", json={"model_id": fitted["id"], "source": "Gate records 2025"}).json()["entry"]
+    assert entry["source"] == "Gate records 2025"
+    assert entry["model"]["basis_text"].startswith("Fitted to data (") and entry["model"]["basis_text"].endswith("): Gate records 2025")
     assert web.post(f"/api/libraries/{lid}/entries", json={"model_id": plain["id"], "collection": "rbds"}).status_code == 422
     assert web.post(f"/api/libraries/{lid}/entries", json={}).status_code == 422
     assert web.post(f"/api/libraries/{lid}/entries", json={"model_id": "nope"}).status_code == 404

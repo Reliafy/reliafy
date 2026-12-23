@@ -62,9 +62,10 @@ RATIO_LABELS = {"Cox": "hazard ratio", "Fine-Gray": "subdistribution hazard rati
 ALPHA = 0.10  # 90% two-sided bounds on the incidence curves (backend.levels)
 # What a result holds: 2 adds the failures counted by the horizon, the
 # one-sided bounds a time to a share reads, and life with a mode eliminated;
-# 3 the life as now on the same (Weibull) basis, each mode's gain read against it.
+# 3 the life as now on the same (Weibull) basis, each mode's gain read against it;
+# 4 each mode's own Weibull (:func:`own_lives`).
 # A model saved before is refitted from its data when read (:func:`refreshed`).
-VERSION = 3
+VERSION = 4
 # Life with one mode eliminated: the B-life it quotes, with its 90% one-sided lower bound.
 ELIMINATED_B = 0.10
 SIGNIFICANCE = 0.05  # Gray's test and the coefficients' p-values: a test, not a bound
@@ -251,9 +252,10 @@ GAIN_REASON = ("No gain shown: this B10 is below the Weibull fitted to every mod
                "Weibull doesn't describe the modes together (their shapes differ) and the difference isn't a gain.")
 
 
-def _weibull_b10(prep: dict, keep: np.ndarray) -> dict:
+def _weibull_b10(prep: dict, keep: np.ndarray, params: bool = False) -> dict:
     """A Weibull fitted to the failures in ``keep`` (every other row counted as still running at its
-    time): ``{"alpha", "beta", "b_life", "lower", "confidence"}``, or ``{"reason"}``."""
+    time): ``{"alpha", "beta", "b_life", "lower", "confidence"}``, or ``{"reason"}``. ``params`` adds
+    the two parameters with their 90% two-sided intervals."""
     from surpyval import Weibull
 
     from backend import life_bounds
@@ -268,8 +270,31 @@ def _weibull_b10(prep: dict, keep: np.ndarray) -> dict:
         left_out("competing_risks.eliminated")
         return {"reason": f"The Weibull fit didn't converge ({client_reason(exc, where='competing risks')})."}
     point = life["points"][0]
-    return {"alpha": _num(m.params[0]), "beta": _num(m.params[1]),
-            "b_life": point["time"], "lower": point["lower"], "confidence": 1.0 - ALPHA}
+    out = {"alpha": _num(m.params[0]), "beta": _num(m.params[1]),
+           "b_life": point["time"], "lower": point["lower"], "confidence": 1.0 - ALPHA}
+    if params:
+        from backend import param_intervals
+        from backend.fitting.covariance import _params_with_uncertainty
+
+        rows = _params_with_uncertainty(m, ["alpha", "beta"], param_intervals.bounds_of(Weibull))
+        out["params"] = [{"name": r["name"], "value": r["value"], "ci": r.get("ci")} for r in rows]
+    return out
+
+
+def own_lives(prep: dict) -> list[dict]:
+    """Each mode's own life: a Weibull fitted to its failures, with every other mode's failures counted
+    as still running at the time they failed. The life if it were the only mode: its scale and shape
+    (each with its 90% two-sided interval) and its B10 with the 90% one-sided lower bound, or a plain
+    reason when it can't be fitted (the page said "Parameters: None")."""
+    out = []
+    for cause in prep["causes"]:
+        row = {"cause": cause, "failures": prep["failures"][cause], "distribution": "Weibull", "b": ELIMINATED_B}
+        if row["failures"] < 2:
+            row["reason"] = "One failure: too few to fit a life to."
+        else:
+            row.update(_weibull_b10(prep, (prep["c"] == 0) & (prep["e"] == cause), params=True))
+        out.append(row)
+    return out
 
 
 def as_now(prep: dict) -> dict:
@@ -643,6 +668,8 @@ def fit(distribution: str, df: pd.DataFrame, mapping: dict, covariates: Optional
             "upper": {k: _nums(u) for k in causes if (u := _cif_upper_one(model, k, grid)) is not None},
             "all_upper": _nums(_all_cause_upper_one(prep, grid, everything)),
         },
+        # Each mode's own Weibull (the other modes' failures as still running).
+        "own_lives": own_lives(prep),
         # Life if each mode were eliminated (the others' failures fitted, this one's as still running).
         **_eliminated_all(prep, causes),
         "version": VERSION,

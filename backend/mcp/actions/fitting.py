@@ -161,8 +161,9 @@ class LifeColumn(BaseModel):
     censor_column: Optional[str] = Field(
         default=None, description="Its status column: 0 = failed, 1 = still running (as censor_column). Blank: "
                                   "every row failed.")
-    distribution: Optional[Literal["weibull", "lognormal", "exponential", "gamma", "loglogistic", "normal"]] = \
-        Field(default=None, description="This life's distribution (default weibull).")
+    distribution: Optional[Literal["best", "weibull", "lognormal", "exponential", "gamma", "loglogistic", "normal"]] = \
+        Field(default=None, description="This life's distribution (default weibull; best: the lowest AIC on this "
+                                        "life alone).")
 
 
 _FitLives = Annotated[Optional[list[LifeColumn]], Field(
@@ -201,6 +202,8 @@ def _mcp_fit_error(exc: FitError, c_invert: bool) -> FitError:
             "0 = failed, drop c_invert." if c_invert else
             "If your flags mark failures with a 1, pass c_invert=true rather than rewriting the data.")
     text = str(exc).replace(fitting.CENSOR_INVERT_HINT, hint)
+    text = text.replace(fitting.PRIOR_WAY, f"{fitting.PRIOR_WAY}, analyse bayes_update")
+    text = text.replace(fitting.PER_CHECK_WAY, f"{fitting.PER_CHECK_WAY}, analyse fit_per_demand")
     text = text.replace("clear the 1 = failed option", "drop c_invert")
     if "Censoring value must only be one of" in text:
         text = ("Censoring flags must each be 0 (failed at that time), 1 (still running: right-censored), "

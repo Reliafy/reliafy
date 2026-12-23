@@ -69,8 +69,9 @@ on its last row — upload it as it is: its page notices and offers to **split**
 it into the two parts.
 
 If failures were found at inspections, so you only know a unit failed between
-two ages, leave **x** empty and map the range **xl to xr** under it. Units that
-were already in service when your records began can take a **tl** (late entry).
+two ages, leave **Time to failure (x)** empty and give the range under it instead: **Last seen
+working (xl)** and **Found failed (xr)**. Units that
+were already in service when your records began can take an **Observed from (tl)** (late entry).
 
 ## Fit the model
 
@@ -80,16 +81,16 @@ with its measurements come first; a dataset with life data alone says to add its
 its page). Its two parts show beside the list. Or press **Upload or paste a new dataset…** to
 add one with its measurements. Under **2. How the data is read**, each part's
 reading shows in one line, with **Change** (the same selectors as the other
-fits, labelled with SurPyval's names); a reading Reliafy guessed says *guessed —
+fits); a reading Reliafy guessed says *guessed —
 check it*:
 
-- **Life data**: **i** (which item each row is), **x** (the value when it
-  failed, or now if still running) with its unit, or a range **xl to xr**, **c**
+- **Life data**: **Item (i)**, **Time to failure (x)** (or the time so far, if it's still
+  running) with its unit, or a range, **Failed or still running (c)**
   (0 = failed, 1 = still running; tick **my column uses 1 = failed** if yours is
   the other way round; a status in words, such as failed and running, is read
-  the way the dataset's reading maps it) and **tl**.
-- **Measurements**: **i** (which item each reading belongs to), **x** (when the
-  reading was taken, in the same unit) and **m** (the measured value) with its
+  the way the dataset's reading maps it) and **Observed from (tl)**.
+- **Measurements**: **Item (i)**, **When it was read (x)**, in the same unit, and
+  **Reading (m)**, the measured value, with its
   unit. These are readings, not covariates.
 
 ![A new condition and life model: the dataset's two parts and their columns, with load ticked as a covariate](/guides/img/cbr-01-new.png)
@@ -158,8 +159,9 @@ the **Diagnostics** tab: lower is better.
 
 Name what is read (vibration, say), and press
 **Check data**. It counts the units, failures, running units and readings, and
-says if anything doesn't line up. Then press **Fit model**. A fleet takes from a
-few seconds to about a minute.
+says if anything doesn't line up. Then press **Fit model**. A small fleet takes
+a few seconds and one with 500 readings can take minutes: the page says how long
+one of your size usually takes, and how long this one has been going.
 
 ## Read the risk table
 
@@ -174,7 +176,10 @@ with its chance of failing in the next **30, 90 and 365 days** (for a model in
 hours, days, weeks, months or years; a model in hours says them in hours first,
 such as *720 hours (30 days)*; other units get horizons in their own terms) and its **Median life left**: the time by which it has an even chance of
 having failed. The table ranks by the horizon that tells the units apart best
-(the line above it names it), and **Rank by** lets you pick another.
+(the line above it names it). Pick another above the table, or type your own
+under **or in the next**: *1,000 hours* until the next service, say. The
+**Calculator** takes your own too, as **Look ahead**. **CSV**, beside the table's
+heading, downloads it with every bound.
 
 ![The risk table: each running unit's chance of failing, from its own readings](/guides/img/cbr-02-risk.png)
 

@@ -4,6 +4,7 @@ import { useCallback, useEffect } from "react";
 import { expandRbdSubsystems, getRbd } from "../../../api.js";
 import { graphWithModel, plainName } from "../../../modelNext.js";
 import { registerRbdCanvas } from "../../../rbdBridge.js";
+import { editedOf } from "../../../rbdSaveState.js";
 
 // ``loadedRef``: the diagram the route last loaded; ``lastCalcRef``: the Calculator's last
 // calculation (both useSaving's).
@@ -19,7 +20,7 @@ export default function useOpenDiagram({
       // The block just added is a change to the saved diagram: autosave keeps it.
       if (added) changedOnOpenRef.current = true;
       loadGraph(added ? added.graph : full.graph, full.id, full.name, full.updated_at || null, !!full.read_only,
-        full.updated_by || null, full.model_names || null);
+        editedOf(full), full.model_names || null, full.calc_time || null);
       setModal(null);
       if (added) onModelAdded?.(plainName(model.name), added.wired);
     },

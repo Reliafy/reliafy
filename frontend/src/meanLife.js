@@ -2,6 +2,9 @@
 // what their mean life says in words. Pure functions, so `node --test` covers them; the
 // numbers come from the model's life path (SurPyval's mean and mean_cb).
 
+import { formatNumber } from "./format.js";
+import { unitInText } from "./components/unitText.js";
+
 // The kinds the tab shows (for their mean life): a plain or flexible distribution
 // and a non-parametric estimate (its mean to a horizon). A fit with no finite
 // maximum gives no bounds and no trustworthy mean, so it has no tab.
@@ -28,6 +31,15 @@ export function meanLevels(level) {
 // Fewer failures than this and a mean life is mostly the fitted shape talking.
 export const FEW_FAILURES = 5;
 
+// The oldest age in the data in words ("2,592 days"), where ``value`` lies past it; null inside the data, or
+// where the fit didn't note it.
+export function pastTheData(result, value) {
+  const last = Number(result?.data_range?.last_seen);
+  if (!(last > 0) || !(Number(value) > last)) return null;
+  const u = unitInText(result.unit);
+  return `${formatNumber(last)}${u ? ` ${u}` : ""}`;
+}
+
 export function meanLifeAnswer(result, mttf) {
   const np = result?.kind === "nonparametric";
   if (!mttf || mttf.value == null || !Number.isFinite(Number(mttf.value))) {
@@ -44,13 +56,14 @@ export function meanLifeAnswer(result, mttf) {
   // data (a mean of 25,000 h from three failures by 2,240 h).
   const failed = Number(result?.split?.failed);
   const few = !np && result?.method !== "bayesian_update" && Number.isFinite(failed) && failed > 0 && failed < FEW_FAILURES;
+  const past = np ? null : pastTheData(result, value);
   const caveat = few
     ? `Only ${failed} failure${failed === 1 ? "" : "s"} behind this fit: the mean (and life well past the data) is extrapolated from the curve's shape.`
-    : null;
+    : past ? `The data's oldest age is ${past}: the mean rests on the fitted curve's shape past it, not on failures seen there.` : null;
   if (np && mttf.tau != null && mttf.restricted !== false) {
     return { kind: "restricted", value, lower, tau: Number(mttf.tau), caveat };
   }
-  return { kind: "mean", value, lower, caveat, ...(few ? { fewFailures: failed } : {}) };
+  return { kind: "mean", value, lower, caveat, ...(few ? { fewFailures: failed } : past ? { pastData: past } : {}) };
 }
 
 // The median (B50) from the same answer, for the comparison line.

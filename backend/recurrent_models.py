@@ -22,6 +22,7 @@ and puts the results in words.
 
 from __future__ import annotations
 
+import re
 
 import numpy as np
 import pandas as pd
@@ -398,9 +399,17 @@ def apply_windows(inputs: dict, windows: dict) -> tuple[dict, dict]:
     return out, summary
 
 
+_AT_ZERO = re.compile(r"event at t = 0(?:\.0+)?, the edge of the (.+?) intensity's support")
+
+
 def plain_error(exc: Exception) -> str:
-    """SurPyval's message, with its "item" read as a system."""
+    """SurPyval's message, with its "item" read as a system; a failure at time 0, which most growth models
+    can't take, in plain words."""
     msg = str(exc)
+    at_zero = _AT_ZERO.search(msg)
+    if at_zero:
+        return (f"A failure is at time 0, and {at_zero.group(1)} needs every failure at a time above 0. Give it the "
+                "time it was found after the start (0.1, say), or fit a constant rate (HPP) or Cox-Lewis, which take it.")
     return msg.replace("item ", "system ").replace("Item ", "System ")
 
 

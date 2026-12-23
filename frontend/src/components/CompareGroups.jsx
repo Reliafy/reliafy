@@ -1,20 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { urlAsk } from "../urlAsks.js";
+import { askedCompare, compareParams, keepCompare, lastCompare } from "../compareMemory.js";
+import { droppedText, medianText, readingWindows, windowsAside } from "../compareInspections.js";
 import { Link } from "react-router-dom";
 import Select from "./Select.jsx";
 import { LEVEL_TEXT } from "../levels.js";
 import Plot from "./Plot.jsx";
 import { COLORWAY, referenceShape } from "../plotTheme.js";
-import { compareGroups } from "../api.js";
-import { unitInText } from "./unitText.js";
+import { compareGroups, datasetsByGroup } from "../api.js";
+import { downloadCsv } from "../csv.js";
+import { unitInText, unitsNamed } from "./unitText.js";
 import { guessCompareColumns, guessUnit } from "../datasetGuess.js";
-import { guessStatus, statusMeaning, statusValues, statusValuesWithBlank } from "../lifeData.js";
+import { statusFromReading, statusMeaning, statusValues, statusValuesWithBlank } from "../lifeData.js";
 import StatusMeanings from "./StatusMeanings.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { ciPct } from "../levels.js";
-import { UNADJUSTED_NOTE, failedPct, pairwiseRows, pointsRange, pointsText, windowText } from "../compareWindow.js";
+import {
+  UNADJUSTED_NOTE, chartFloor, comparisonRows, failedPct, fromNewText, pairwiseRows, pointsRange, pointsText, rangeMethod, rateScale, rateText,
+  readAsText, statusCounts, swapText, tauNumber, windowText,
+} from "../compareWindow.js";
 import "./Datasets.css";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
+import Button from "./ui/Button.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { formatCount, formatDecimals, formatNumber, formatRange } from "../format.js";
@@ -23,12 +30,14 @@ import EmptyState from "./ui/EmptyState.jsx";
 import Loading from "./ui/Loading.jsx";
 import Swatch from "./ui/Swatch.jsx";
 import Reason from "./ui/Reason.jsx";
+import ScrollCue from "./ui/ScrollCue.jsx";
 
+import { itemName } from "./LibRows.jsx";
 import Card from "./ui/Card.jsx";
 // Compare groups within one dataset (#175): split by a column, overlay each
 // group's Kaplan–Meier curve, test the difference (log-rank; Gray's test per
 // failure mode) and say how much longer one group lasts on average (RMST).
-// Non-parametric — nothing is fitted. Laid out like a model page: the answer
+// Laid out like a model page: the answer
 // and its plot on the left, the inputs in a panel on the right.
 
 // Groups take the theme's series colours in order.
@@ -47,29 +56,7 @@ const HISTORY_FIT = {
   },
 };
 
-// The status fields for a column: guessed from its values, as the fit's Data
-// step guesses them; without values (an older dataset), the 0/1 direction.
-function statusFor(column, facts, invert) {
-  if (!column) return { c_invert: false, c_map: null };
-  if (facts[column]?.values) return guessStatus(column, facts);
-  return { c_invert: !!invert, c_map: null };
-}
-
-// Failed and still-running rows under the meanings chosen; null while a value
-// has none (or the column's values aren't known).
-function statusCounts(fact, status) {
-  if (!fact?.values) return null;
-  const out = { failed: 0, running: 0 };
-  for (const v of statusValues(statusValuesWithBlank(fact.values, 0))) {
-    const m = statusMeaning(v.label, status);
-    if (m === 0) out.failed += v.rows;
-    else if (m === 1) out.running += v.rows;
-    else return null;
-  }
-  return out;
-}
-
-export default function CompareGroups({ dataset, splitBy, onClose }) {
+export default function CompareGroups({ dataset, splitBy, onCompared = null, onClose }) {
   const columns = dataset.columns || [];
   const distinct = dataset.profile?.distinct;
   const repeated = dataset.profile?.repeated_units;
@@ -78,40 +65,54 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
   const reading = dataset.reading || {};
   const statusCol = dataset.profile?.status_column || reading.c || "";
   const modeCol = reading.e || "";
+  const windows = readingWindows(reading);
   const first = useMemo(
-    () => guessCompareColumns(columns, { distinct: distinct || {}, splitBy, x: dataset.reading?.x || dataset.last_mapping?.x || "",
+    () => guessCompareColumns(columns, { distinct: distinct || {}, splitBy, x: windows?.from || dataset.reading?.x || dataset.last_mapping?.x || "",
                                          exclude: [statusCol, modeCol].filter(Boolean) }),
-    [columns, distinct, splitBy, dataset.reading, dataset.last_mapping, statusCol, modeCol]
+    [columns, distinct, splitBy, dataset.reading, dataset.last_mapping, windows?.from, statusCol, modeCol]
   );
   // Each column's few values (the dataset's profile), so a status column of
   // words ("Failed", "Removed, OK") is read as the fit reads it.
   const facts = useMemo(() => Object.fromEntries(columns.map((c) => [c.name, {
-    dtype: c.dtype, values: dataset.profile?.values?.[c.name] || null,
+    dtype: c.dtype, values: dataset.profile?.values?.[c.name] || null, totals: dataset.profile?.value_totals?.[c.name] || null,
   }])), [columns, dataset.profile]);
   // The status column the data has is preselected: still-running units are
   // never counted as failures by default.
   const firstCensor = statusCol || first.censor;
-  const [timeCol, setTimeCol] = useState(first.time);
-  const [groupCol, setGroupCol] = useState(first.group);
-  const [censorCol, setCensorCol] = useState(firstCensor);
+  // Compared before in this tab: the same settings, worked out again as it opens (compareMemory.js).
+  // A link to a comparison says them itself.
+  const [kept] = useState(() => askedCompare(window.location.search, columns) || lastCompare(dataset.id, columns, splitBy));
+  const [timeCol, setTimeCol] = useState(kept ? kept.timeCol : first.time);
+  // Failures found at inspections: the age each unit was found failed, beside the one it was last seen working.
+  const [endCol, setEndCol] = useState(kept?.endCol ?? (windows?.to || ""));
+  const [groupCol, setGroupCol] = useState(kept ? kept.groupCol : first.group);
+  const [censorCol, setCensorCol] = useState(kept ? kept.censorCol : firstCensor);
   // What each status value means: { c_invert, c_map } (lifeData.js). A
   // "failed"-style 0/1 column is 1 = failed, so it starts inverted.
-  const [status, setStatus] = useState(() => statusFor(firstCensor, facts, first.invert));
-  const [causeCol, setCauseCol] = useState(modeCol);
+  const [status, setStatus] = useState(() => kept?.status || statusFromReading(firstCensor, reading, facts, first.invert));
+  const [causeCol, setCauseCol] = useState(kept ? kept.causeCol : modeCol);
+  // The age each unit was first watched at, and how many units a row stands for: the reading's own columns,
+  // so a unit that entered late isn't compared as one watched from new.
+  const [entryCol, setEntryCol] = useState(kept?.entryCol ?? (reading.tl || (reading.i && reading.xl) || ""));
+  const [countCol, setCountCol] = useState(kept?.countCol ?? (reading.n || ""));
   // The dataset's own unit ("hour" → "hours") when it names one.
   // Failing that, the unit the last model fitted to it used, or the time column's name ("Hours run").
-  const [unit, setUnit] = useState(first.unit || (dataset.time_unit ? `${String(dataset.time_unit).toLowerCase()}s` : "")
+  const [unit, setUnit] = useState(kept ? kept.unit : first.unit || unitsNamed(dataset.time_unit)
     || unitInText(dataset.last_mapping?.unit || "") || unitInText(guessUnit(first.time) || ""));
-  const [tau, setTau] = useState("");
-  const [reference, setReference] = useState(null);
+  const [tau, setTau] = useState(kept ? kept.tau : "");
+  const [reference, setReference] = useState(kept ? kept.reference : null);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [about, setAbout] = useState(false);
+  const [ran, setRan] = useState(null);
+  const card = useRef(null);
 
   const colOptions = columns.map((c) => ({ value: c.name, label: c.name, hint: c.dtype }));
   const optional = (label) => [{ value: "", label }, ...colOptions];
 
+  // The settings as they are now, against the ones the answer was worked out with.
+  const settings = JSON.stringify([timeCol, endCol, groupCol, censorCol, causeCol, entryCol, countCol, status, unit, String(tau)]);
   const run = async (ref = reference) => {
     setLoading(true);
     setError(null);
@@ -120,6 +121,8 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
       if (t != null && !(t > 0)) throw new Error("The window must be a positive time.");
       const out = await compareGroups(dataset.id, {
         time_column: timeCol,
+        // A dataset with exact ages on some rows and windows on the others is read as it is.
+        time_right_column: endCol || (windowsAside(reading, timeCol) ? null : ""),
         group_column: groupCol,
         censor_column: censorCol || null,
         c_invert: !!censorCol && !!status.c_invert,
@@ -128,12 +131,20 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
         // a status column the data has rather than count every row as failed.
         all_failed: !censorCol && !causeCol,
         cause_column: causeCol || null,
+        entry_column: entryCol,
+        count_column: countCol,
         unit: unit || null,
         tau: t,
         reference: ref,
       });
       setResult(out);
       setReference(out.reference);
+      setRan(settings);
+      const asked = { timeCol, endCol, groupCol, censorCol, causeCol, entryCol, countCol, status, unit, tau, reference: out.reference };
+      keepCompare(dataset.id, asked);
+      onCompared?.(compareParams(asked));
+      // On a phone the answer comes first, above the settings Compare was pressed under.
+      if (window.matchMedia?.(NARROW).matches) card.current?.scrollIntoView({ block: "start" });
     } catch (e) {
       setError(e.message);
       setResult(null);
@@ -143,7 +154,7 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
   };
 
   // ?compare=<column>&run=1 (urlAsks.js): compared once as it opens, as if Compare were pressed.
-  const autoRun = useRef(!!splitBy && urlAsk("run") === "1");
+  const autoRun = useRef(!!kept || (!!splitBy && urlAsk("run") === "1"));
   useEffect(() => {
     if (!autoRun.current || !timeCol || !groupCol || !dataset?.id) return;
     autoRun.current = false;
@@ -151,22 +162,32 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
   }, [timeCol, groupCol, dataset?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A new split starts from the default reference group.
-  useEffect(() => { setReference(null); }, [groupCol, timeCol]);
+  const split = useRef(`${groupCol} ${timeCol}`);
+  useEffect(() => {
+    if (split.current === `${groupCol} ${timeCol}`) return;
+    split.current = `${groupCol} ${timeCol}`;
+    setReference(null);
+  }, [groupCol, timeCol]);
 
   // A new censor column: guess what its values mean again.
   const pickCensor = (v) => {
     setCensorCol(v);
-    setStatus(statusFor(v, facts, guessCompareColumns(columns.filter((c) => c.name === v)).invert));
+    setStatus(statusFromReading(v, reading, facts, guessCompareColumns(columns.filter((c) => c.name === v)).invert));
   };
-  const readAs = censorCol ? statusCounts(facts[censorCol], status) : null;
+  const readAs = censorCol && facts[censorCol]?.values
+    ? statusCounts(statusValues(statusValuesWithBlank(facts[censorCol].values, 0)), (label) => statusMeaning(label, status),
+        countCol ? facts[censorCol].totals?.[countCol] : null, !!countCol)
+    : null;
+  const stale = !!result && !loading && ran !== settings;
   const unread = censorCol && facts[censorCol]?.values
     ? statusValues(facts[censorCol].values).filter((v) => statusMeaning(v.label, status) === null) : [];
 
-  const fit = repeated && HISTORY_FIT[repeated.kind];
+  // Start and stop rows are each a stretch of a unit's life: compared from their starts, they're right.
+  const fit = repeated && !(repeated.kind === "time_varying" && entryCol) && HISTORY_FIT[repeated.kind];
 
   return (
-    <Card as="section" className="cg-card" aria-labelledby="cg-title">
-      <div className="cg-head cluster flex-nowrap justify-between gap-4">
+    <Card as="section" ref={card} className="cg-card" aria-labelledby="cg-title">
+      <div className="cg-head cluster justify-between gap-4">
         <h2 id="cg-title">
           Compare groups
           <button
@@ -180,13 +201,23 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
             ?
           </button>
         </h2>
-        {onClose && <button className="ghost sm" onClick={onClose}>Close</button>}
+        <div className="actions">
+          {result && (
+            <Button variant="secondary" size="sm" onClick={() => downloadCsv(comparisonRows(result), `${itemName(dataset)} by ${result.group_column}.csv`)}>
+              Download CSV
+            </Button>
+          )}
+          {onClose && <button className="ghost sm" onClick={onClose}>Close</button>}
+        </div>
       </div>
       {about && (
         <p className="text-muted cg-about">
           Group the data by a column (supplier, site, design revision) to see whether one group lasts
-          longer. Nothing is fitted: each group gets its Kaplan–Meier curve, the log-rank test says whether
-          the difference is real, and the average life over a common window (RMST) says by how much.
+          longer. Each group gets its Kaplan–Meier curve; the log-rank test says how likely a difference this
+          big is by luck, and the share failed and the average life within a common window (RMST) say by how
+          much. None of these needs a fitted model; a Weibull for each group is beside them. Failures found at
+          inspections, between the age last seen working and the age found failed, get the curve and the tests
+          made for that (Turnbull, Sun's log-rank).
         </p>
       )}
       {fit && (
@@ -199,12 +230,16 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
         </Callout>
       )}
 
-      <div className="cg-panel">
+      <div className={"cg-panel" + (result ? " has-result" : "")}>
         <div className="cg-main">
           {error && <Callout tone="danger">{error}</Callout>}
+          {stale && (
+            <p className="text-muted mt-0 mb-2" role="status">The settings changed: press Compare again to update the answer below.</p>
+          )}
           {result ? (
             <CompareGroupsResult
               result={result}
+              dataset={dataset}
               reference={reference}
               onReference={(v) => { setReference(v); run(v); }}
             />
@@ -217,14 +252,18 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
         </div>
 
         <Card as="aside" size="inner" className="cg-aside" aria-label="Comparison settings">
-          <Field size="compact" label="Time column">
+          <Field size="compact" label={endCol ? "Last seen working" : "Time column"}>
             <Select value={timeCol} onChange={setTimeCol} options={colOptions} />
+          </Field>
+          <Field size="compact" label="Found failed by" optional
+                 help={endCol ? "The inspection each failure was found at; blank: still running" : "For failures found at inspections"}>
+            <Select value={endCol} onChange={setEndCol} options={optional("— the exact time is known —")} />
           </Field>
           <Field size="compact" label="Group by">
             <Select value={groupCol} onChange={setGroupCol} options={colOptions} />
           </Field>
           <Field size="compact" label="Failed or still running?">
-            <Select value={censorCol} onChange={pickCensor} options={optional(causeCol ? "— none: blank mode = running —" : "— none: every row failed —")} />
+            <Select value={censorCol} onChange={pickCensor} options={optional(endCol ? "— none: not found failed = running —" : causeCol ? "— none: blank mode = running —" : "— none: every row failed —")} />
           </Field>
           {censorCol && facts[censorCol]?.values ? (
             <StatusMeanings column={censorCol} values={facts[censorCol].values} mapping={status}
@@ -236,14 +275,20 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
           ) : null}
           {readAs && (
             <p className="text-muted sm cg-read-as">
-              Read as: <b>{formatCount(readAs.failed)} failed</b>, <b>{formatCount(readAs.running)} still running</b>
+              Read as: <b>{formatCount(readAs.failed)} {readAs.units ? "" : "rows "}failed</b>, <b>{formatCount(readAs.running)} {readAs.units ? "" : "rows "}still running</b>
             </p>
           )}
-          {!censorCol && !causeCol && (
+          {!censorCol && !causeCol && !endCol && (
             <p className="text-muted sm cg-read-as">Every row is counted as a failure.</p>
           )}
           <Field size="compact" label="Failure mode" optional>
             <Select value={causeCol} onChange={setCauseCol} options={optional("— none —")} />
+          </Field>
+          <Field size="compact" label="Observed from" optional help="The age each unit was first watched at, if not from new">
+            <Select value={entryCol} onChange={setEntryCol} options={optional("— all from new —")} />
+          </Field>
+          <Field size="compact" label="Units per row" optional>
+            <Select value={countCol} onChange={setCountCol} options={optional("— one —")} />
           </Field>
           {modeCol && (
             <p className="text-muted sm cg-read-as">
@@ -259,11 +304,11 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
               <TextInput placeholder="e.g. hours" value={unit} onChange={(e) => setUnit(e.target.value)} />
             </Field>
             <Field size="compact" label="Window" title="The time to average life over. Auto: as far as every group has data.">
-              <QuantityInput min="0" placeholder="auto" chars={5} suffix={unit.trim() || null} value={tau} onChange={setTau} />
+              <QuantityInput min="0" placeholder="auto" chars={5} value={tau} onChange={setTau} />
             </Field>
           </div>
           <button className="cg-run" onClick={() => run(null)} disabled={loading || !timeCol || !groupCol || unread.length > 0}>
-            {loading ? "Comparing…" : "Compare"}
+            {loading ? "Comparing…" : stale ? "Compare again" : "Compare"}
           </button>
           {unread.length > 0 && <Reason under>Say what each status value means first</Reason>}
         </Card>
@@ -272,17 +317,85 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
   );
 }
 
-function CompareGroupsResult({ result, reference, onReference }) {
+const Rate = ({ rate }) => <td>{rate ? <>{rate.value}<span className="text-muted sm cell-range">({rate.range})</span></> : "—"}</td>;
+
+// Each group's failure rate and a Weibull of its own rows, side by side, and a dataset for each so one can be fitted further
+// (another distribution, a prior) and saved.
+function WeibullByGroup({ result, dataset, colorOf, u }) {
+  const [busy, setBusy] = useState(false);
+  const [made, setMade] = useState(null);
+  const [error, setError] = useState(null);
+  const fits = result.groups.filter((g) => g.weibull);
+  if (!fits.length) return null;
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try { setMade(await datasetsByGroup(dataset.id, result.group_column)); } catch (e) { setError(e.message); }
+    setBusy(false);
+  };
+  const scale = rateScale(result);
+  const range = (ci) => (ci?.length === 2 ? <span className="text-muted sm cell-range">({formatRange(ci[0], ci[1])})</span> : null);
+  return (
+    <section className="stack gap-2" aria-label="Failure rate and Weibull for each group" data-testid="cg-weibull">
+      <div className="ds-section-h cg-h">Failure rate and Weibull for each group</div>
+      <ScrollCue className="demo-table-wrap">
+        <table className="table table-numbers">
+          <thead>
+            <tr>
+              <th>{result.group_column || "Group"}</th>
+              {scale && <th>{scale.label}<span className="th-unit">({ciPct(result)} CI)</span></th>}
+              <th>Shape β<span className="th-unit">({ciPct(result)} CI)</span></th>
+              <th>Scale η{u && ` (${result.unit})`}<span className="th-unit">({ciPct(result)} CI)</span></th>
+              <th>B10 life{u && ` (${result.unit})`}<span className="th-unit">({LEVEL_TEXT} lower, one-sided)</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {fits.map((g) => (
+              <tr key={g.group}>
+                <td className={String(g.group).length <= 16 ? "cg-name" : undefined}><Swatch color={colorOf[g.group]}>{g.group}</Swatch></td>
+                {scale && <Rate rate={rateText(g.rate, scale)} />}
+                {g.weibull.reason ? <td colSpan={3} className="text-muted sm">{g.weibull.reason}</td> : (
+                  <>
+                    <td>{formatNumber(g.weibull.beta)}{range(g.weibull.beta_ci)}</td>
+                    <td>{formatNumber(g.weibull.alpha)}{range(g.weibull.alpha_ci)}</td>
+                    <td>{formatNumber(g.weibull.b10)}{g.weibull.b10_lower != null && <span className="text-muted sm cell-range">(≥ {formatNumber(g.weibull.b10_lower)})</span>}</td>
+                  </>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ScrollCue>
+      {error && <Callout tone="danger">{error}</Callout>}
+      {made ? (
+        <p className="text-muted sm m-0" role="status">
+          Saved {formatCount(made.datasets.length)} datasets. Fit and save a model of one:{" "}
+          {made.datasets.map((d, i) => (
+            <span key={d.id}>{i > 0 && " · "}<Link to={`/models/new?dataset=${encodeURIComponent(d.id)}`}>{d.name}</Link></span>
+          ))}
+        </p>
+      ) : (
+        <p className="text-muted sm m-0">
+          {scale && "The rate is the failures over the time the units were watched, exact bounds. "}
+          Each Weibull is fitted to its group's rows alone. To save one as a model or try other distributions,{" "}
+          <Button variant="link" size="sm" onClick={save} disabled={busy}>{busy ? "Saving…" : "make a dataset for each group"}</Button>.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function CompareGroupsResult({ result, dataset, reference, onReference }) {
   const u = result.unit ? ` ${unitInText(result.unit)}` : "";
   const colorOf = Object.fromEntries(result.groups.map((g, i) => [g.group, COLORS[i % COLORS.length]]));
   const diffs = Object.fromEntries(result.rmst_differences.map((d) => [d.group, d]));
-  const v = result.verdict || {};
-  const d0 = result.rmst_differences[0];
   // The fraction failed by the end of the window (Kaplan–Meier) and each group's difference from the reference.
   const failedDiffs = Object.fromEntries((result.failed_by_tau_differences || []).map((d) => [d.group, d]));
   const f0 = (result.failed_by_tau_differences || [])[0];
   const hasFailed = result.groups.some((g) => g.failed_by_tau != null);
-  const tauText = `${formatNumber(result.tau)}${u}`;
+  // Failures found at inspections: no exact ages, so no average life within the window.
+  const found = !!result.windows;
+  const tauText = `${tauNumber(result)}${u}`;
 
   const traces = result.groups.map((g) => ({
     x: g.curve.x, y: g.curve.R, type: "scatter", mode: "lines", name: g.group,
@@ -300,7 +413,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
       rangemode: "tozero",
       ...(narrow && xMax >= 1000 ? { tickformat: "~s" } : {}),
     },
-    yaxis: { title: { text: "Reliability, R(t)" }, range: [0, 1.02] },
+    yaxis: { title: { text: "Reliability, R(t)" }, range: [chartFloor(result.groups), chartFloor(result.groups) ? 1.005 : 1.02] },
     shapes: [referenceShape({ x: result.tau, line: { dash: "dot" } })],
     annotations: [{
       x: result.tau, y: 1, yref: "paper", text: "window", showarrow: false,
@@ -313,52 +426,56 @@ function CompareGroupsResult({ result, reference, onReference }) {
       <ResultSummary
         tone={result.comparable === false ? "caveat" : "neutral"}
         stats={[
-          // Two groups: each one's average life over the window and their difference; more are in
-          // the table.
-          ...(result.groups.length === 2
-            ? result.groups.map((g) => ({ label: `Average life, ${g.group}`, value: `${formatNumber(g.rmst)}${u}` }))
+          // Two groups: how many of each had failed by the end of the window, the figure a comparison is
+          // asked for (an average life here is only over the window, and reads as a life); more are in the table.
+          ...(result.groups.length === 2 && hasFailed
+            ? result.groups.map((g) => ({ label: `Failed by ${tauText}, ${g.group}`, value: failedPct(g.failed_by_tau),
+              hint: g.failed_by_tau_upper != null ? `≤ ${failedPct(g.failed_by_tau_upper)}, ${LEVEL_TEXT} one-sided` : undefined }))
             : []),
-          result.groups.length === 2 && d0 && d0.difference != null && {
-            label: `Difference, ${d0.group} − ${d0.reference}`,
-            value: `${d0.difference > 0 ? "+" : ""}${formatNumber(d0.difference)}${u}`,
-            hint: d0.lower != null && d0.upper != null ? `${ciPct(result)} CI ${formatRange(d0.lower, d0.upper)}` : undefined,
-          },
           result.groups.length === 2 && f0 && f0.difference != null && {
-            label: `Failed by ${tauText}, ${f0.group} − ${f0.reference}`,
+            label: `Difference, ${f0.group} − ${f0.reference}`,
             value: pointsText(f0.difference),
-            hint: `${ciPct(result)} CI ${pointsRange(f0.lower, f0.upper)}`,
+            hint: f0.lower == null ? undefined : `${ciPct(result)} CI ${pointsRange(f0.lower, f0.upper)}`,
           },
-          result.logrank?.p_value != null && { label: "Log-rank p-value", value: fmtP(result.logrank.p_value) },
+          result.logrank?.p_value != null && { label: "Log-rank p-value", value: fmtP(result.logrank.p_value),
+            hint: "One test over the whole time: rates that swap with age cancel out" },
         ]}
       >
         {result.comparable === false
-          ? "No common window: no failure happens while every group still has units under observation."
+          ? found ? "No failure was found in any group." : "No common window: no failure happens while every group still has units under observation."
           : null}
       </ResultSummary>
 
+      {droppedText(result) && <Callout tone="warning" role={null}>{droppedText(result)}</Callout>}
+      {fromNewText(result.read_as) && <Callout tone="warning" role={null}>{fromNewText(result.read_as)}</Callout>}
       {result.read_as && (
-        <p className="text-muted sm cg-read-as">
-          Read as {formatCount(result.read_as.failed)} failed, {formatCount(result.read_as.running)} still
-          running{result.read_as.status_column ? ` (from “${result.read_as.status_column}”)`
-            : result.read_as.cause_column ? ` (a blank “${result.read_as.cause_column}” is still running)` : ": every row counted as a failure"}.
-        </p>
+        <p className="text-muted sm cg-read-as">{readAsText(result.read_as)}</p>
       )}
       <Plot data={traces} layout={layout} />
+      {result.swaps?.length > 0 && (
+        <div className="text-muted cg-window" data-testid="cg-swaps">
+          <p className="m-0">Failure rates swap with age, which a log-rank test over the whole time can miss:</p>
+          <ul className="cg-notes">
+            {result.swaps.slice(0, 3).map((x) => <li key={`${x.a}|${x.b}`}>{swapText(x, unitInText(result.unit || ""))}</li>)}
+            {result.swaps.length > 3 && <li>{formatCount(result.swaps.length - 3)} more under Tests of the difference</li>}
+          </ul>
+        </div>
+      )}
 
-      <div className="ds-section-h cg-h">Groups · average life over the first {formatNumber(result.tau)}{u}</div>
-      <p className="text-muted cg-window" data-testid="cg-window">{windowText(result, formatNumber(result.tau) + u)}</p>
-      <div className="demo-table-wrap cg-wide">
+      <div className="ds-section-h cg-h">Groups</div>
+      <p className="text-muted cg-window" data-testid="cg-window">{windowText(result, tauText)}</p>
+      <ScrollCue className="demo-table-wrap cg-wide">
         <table className="table table-numbers">
           <thead>
             <tr>
               <th>{result.group_column || "Group"}</th>
               <th>Units</th>
               <th>Failed</th>
+              {hasFailed && <th>Failed by {tauText}<span className="th-unit">({LEVEL_TEXT} upper, one-sided)</span></th>}
+              {hasFailed && <th>Failed by {tauText}, vs {result.reference}<span className="th-unit">({ciPct(result)} CI)</span></th>}
               <th>Median{u && ` (${result.unit})`}</th>
-              <th>Average life ({ciPct(result)} CI)</th>
-              {hasFailed && <th>Failed by {tauText} ({LEVEL_TEXT} upper, one-sided)</th>}
-              {hasFailed && <th>Failed by {tauText}, vs {result.reference} ({ciPct(result)} CI)</th>}
-              <th>
+              {!found && <th>Average life within {tauText}<span className="th-unit">({ciPct(result)} CI)</span></th>}
+              {!found && <th>
                 {result.groups.length > 2 ? (
                   <span className="cg-ref cluster inline-flex flex-nowrap gap-1">
                     vs
@@ -371,70 +488,72 @@ function CompareGroupsResult({ result, reference, onReference }) {
                     />
                   </span>
                 ) : (
-                  <>vs {result.reference}</>
-                )}{" "}
-                ({ciPct(result)} CI)
-              </th>
+                  <>Average life vs {result.reference}</>
+                )}
+                <span className="th-unit">({ciPct(result)} CI)</span>
+              </th>}
             </tr>
           </thead>
           <tbody>
             {result.groups.map((g) => {
               const d = diffs[g.group];
               return (
-                <tr key={g.group} className={v.significant && v.better === g.group ? "strategy-best" : ""}>
-                  <td><Swatch color={colorOf[g.group]}>{g.group}</Swatch></td>
+                <tr key={g.group}>
+                  <td className={String(g.group).length <= 16 ? "cg-name" : undefined}><Swatch color={colorOf[g.group]}>{g.group}</Swatch></td>
                   <td>{formatCount(g.units)}</td>
                   <td>{formatCount(g.failures)}</td>
-                  <td>{g.median == null ? "not reached" : formatNumber(g.median)}</td>
-                  <td>{formatNumber(g.rmst)} <span className="text-muted sm">({formatRange(g.rmst_lower, g.rmst_upper)})</span></td>
                   {hasFailed && (
                     <td>
                       {failedPct(g.failed_by_tau)}
-                      {g.failed_by_tau_upper != null && <span className="text-muted sm"> (≤ {failedPct(g.failed_by_tau_upper)})</span>}
+                      {g.failed_by_tau_upper != null && <span className="text-muted sm cell-range">(≤ {failedPct(g.failed_by_tau_upper)})</span>}
                     </td>
                   )}
                   {hasFailed && (
                     <td>
                       {failedDiffs[g.group] ? (
                         <>
-                          {pointsText(failedDiffs[g.group].difference)}{" "}
-                          <span className="text-muted sm">({pointsRange(failedDiffs[g.group].lower, failedDiffs[g.group].upper)})</span>
+                          {pointsText(failedDiffs[g.group].difference)}
+                          {failedDiffs[g.group].lower != null && <span className="text-muted sm cell-range">({pointsRange(failedDiffs[g.group].lower, failedDiffs[g.group].upper, "")})</span>}
                         </>
                       ) : (
                         <span className="text-muted sm">reference</span>
                       )}
                     </td>
                   )}
-                  <td>
+                  <td>{medianText(g)}</td>
+                  {!found && <td>{formatNumber(g.rmst, { sig: 4 })}<span className="text-muted sm cell-range">({formatRange(g.rmst_lower, g.rmst_upper, (v) => formatNumber(v, { sig: 4 }))})</span></td>}
+                  {!found && <td>
                     {d ? (
                       <>
-                        {d.difference > 0 ? "+" : ""}{formatNumber(d.difference)}{" "}
-                        <span className="text-muted sm">({formatRange(d.lower, d.upper)})</span>
+                        {d.difference > 0 ? "+" : ""}{formatNumber(d.difference)}
+                        <span className="text-muted sm cell-range">({formatRange(d.lower, d.upper)})</span>
                       </>
                     ) : (
                       <span className="text-muted sm">reference</span>
                     )}
-                  </td>
+                  </td>}
                 </tr>
               );
             })}
           </tbody>
         </table>
-      </div>
+      </ScrollCue>
 
       {result.groups.length > 2 && result.differences_adjusted === false && (
         <p className="text-muted sm mb-0" data-testid="cg-unadjusted">{UNADJUSTED_NOTE}</p>
       )}
       {hasFailed && (
         <p className="text-muted sm" data-testid="cg-failed-method">
-          Failed by {tauText}: Kaplan–Meier, 1 − R({formatNumber(result.tau)}), with its {LEVEL_TEXT} one-sided upper bound;
-          the difference from {result.reference} in percentage points, {ciPct(result)} two-sided interval from Greenwood's variances.
+          Failed by {tauText}: {found ? "Turnbull's curve, which drops at the inspection a failure was found at" : "Kaplan–Meier"}, 1 − R({tauNumber(result)}), with its {LEVEL_TEXT} one-sided upper bound;
+          the difference from {result.reference} in percentage points, {ciPct(result)} two-sided {rangeMethod(result)}
         </p>
       )}
 
+      <WeibullByGroup result={result} dataset={dataset} colorOf={colorOf} u={u} />
+
       <ResultDetails summary="Tests of the difference">
         <div className="ds-section-h cg-h">Tests</div>
-        <div className="demo-table-wrap">
+        <ScrollCue className="demo-table-wrap">
           <table className="table table-numbers">
             <thead>
               <tr><th>Test</th><th>χ²</th><th>dof</th><th>p-value</th></tr>
@@ -458,28 +577,30 @@ function CompareGroupsResult({ result, reference, onReference }) {
               )}
             </tbody>
           </table>
-        </div>
+        </ScrollCue>
         <p className="text-muted sm mt-1 mb-0">
-          ★ the log-rank test. Significance level α = {result.alpha}.
+          ★ the one to quote, unless you chose another before seeing the data: it counts every failure alike, and it's
+          the p-value given with the answer. {found ? "The Wilcoxon counts" : "The others count"} early failures more. Significance level α = {result.alpha}.
         </p>
 
         {result.pairwise && (
           <>
             <div className="ds-section-h cg-h">Each pair (log-rank)</div>
-            <div className="demo-table-wrap">
+            <ScrollCue className="demo-table-wrap">
               <table className="table table-numbers">
                 <thead>
-                  <tr><th>Pair</th><th>χ²</th><th>p-value</th><th>p-value, {result.pairwise.method}-adjusted</th></tr>
+                  <tr><th>Pair</th><th>χ²</th><th>p-value</th><th>p-value, {result.pairwise.method}-adjusted</th>{!found && <th className="lbl">Rates swap</th>}</tr>
                 </thead>
                 <tbody>
                   {pairwiseRows(result, fmtP, formatNumber).map((r) => (
-                    <tr key={r.key}><td>{r.pair}</td><td>{r.chi2}</td><td>{r.p}</td><td>{r.adjusted}</td></tr>
+                    <tr key={r.key}><td>{r.pair}</td><td>{r.chi2}</td><td>{r.p}</td><td>{r.adjusted}</td>{!found && <td className="lbl">{r.swap}</td>}</tr>
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollCue>
             <p className="text-muted sm mt-1 mb-0">
               Each pair's log-rank test (1 dof); the adjusted p-values use {result.pairwise.method}'s method over the {result.pairwise.count} pairs.
+              {found ? "" : " Rates swap: the age where the group that fails faster changes, each side of it beyond chance."}
             </p>
           </>
         )}
@@ -489,7 +610,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
             <div className="ds-section-h cg-h">By failure mode (Gray's test)</div>
             {result.competing_risks.available ? (
               <>
-                <div className="demo-table-wrap">
+                <ScrollCue className="demo-table-wrap">
                   <table className="table table-numbers">
                     <thead>
                       <tr><th>Failure mode</th><th>Failures</th><th>χ²</th><th>p-value</th><th className="lbl">Test at α</th></tr>
@@ -506,7 +627,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </ScrollCue>
                 <p className="text-muted sm mt-1 mb-0">
                   Gray's test per failure mode, with the other modes competing.{result.competing_risks.note ? ` ${result.competing_risks.note}` : ""}
                 </p>

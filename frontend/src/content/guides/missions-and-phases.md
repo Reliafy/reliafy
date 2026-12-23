@@ -75,7 +75,7 @@ at its position, and a position with none gets a block with no model, never a
 made-up figure. Positions marked as backing each other up (the position's
 **Redundancy inside…**) are wired as redundancy. Where nothing says how the blocks are wired (no
 connections and no redundancy sets), they go in series, and the mission says so
-(**Check the wiring**) until you mark the sets or wire its RBD otherwise. Look-alikes
+under its answers until you mark the sets or wire its RBD otherwise. Look-alikes
 marked **No, both needed** (every one needed) are an answer too: they go in series
 and the mission doesn't ask again. It's saved once, named after the
 position and the mission ("Pump station — Summer peak"), and renamed with the mission. A position with nothing

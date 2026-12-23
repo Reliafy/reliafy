@@ -88,9 +88,6 @@
 .joint-readings textarea { font-family: var(--font-mono, monospace); }
 .joint-block-src > .field { max-width: 320px; }
 .rbd-joint-note { margin: var(--space-1) 0; }
-/* Wide tables scroll on their own on a phone (as .maint-scroll in Maintenance.css,
-   which these pages don't load). */
-.joint-new .maint-scroll { overflow-x: auto; position: relative; max-width: 100%; }
 
 /* One template for every section's pages (components/SectionPage.jsx). */
 /* A list's toolbar (.section-tablebar) and its rows on a phone: components/SectionList.css. */
@@ -113,6 +110,7 @@ a.ovm-item svg { width: 15px; height: 15px; flex: none; }
 .home-list .recent-models-head h2 { flex-shrink: 0; white-space: nowrap; }
 /* A line inside a Home list's card, inset like its rows (a note, or the list's EmptyState). */
 .home-note { margin: 0; padding: var(--space-3) var(--space-4); }
+.wc-card > .home-note { text-align: left; }
 /* Needs attention's count of late work, above its rows (the words Orders and Assets use). */
 .home-late { font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); font-weight: 500; border-bottom: 1px solid var(--border-subtle); }
 /* A list that couldn't be read (LoadFailed): the error card in place of the rows. */
@@ -326,7 +324,6 @@ main.content:focus { outline: none; }
 .ds-reading { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; border-top: 1px solid var(--border); padding-top: var(--space-3); }
 .reading-editor { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .reading-z { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
-.reading-z-head code { font-weight: 600; color: var(--text); font-size: var(--fs-14); line-height: var(--lh-14); }
 .reading-z-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .reading-z-item { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-1) var(--space-2); min-width: 0; max-width: 100%; }
 .reading-z-item.off { background: var(--border-subtle); color: var(--text-secondary); }
@@ -338,9 +335,9 @@ main.content:focus { outline: none; }
 .reading-summary.guessed { border-color: var(--warning-border); background: var(--warning-bg); }
 .reading-summary-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); font-size: var(--fs-14); line-height: var(--lh-14); min-width: 0; }
 .reading-summary-parts { min-width: 0; overflow-wrap: anywhere; }
-.reading-part code { font-weight: 600; color: var(--text); }
+.reading-part .reading-word { font-weight: 600; color: var(--text); }
 .reading-part.unused { color: var(--text-secondary); }
-.reading-part.unused code { color: var(--text-secondary); font-weight: 500; }
+.reading-part.unused .reading-word { color: inherit; font-weight: 500; }
 .reading-badge { color: var(--warning-text); font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 600; white-space: nowrap; }
 .reading-summary-actions { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: auto; }
 .reading-summary-actions .link, .reading-summary-actions button { min-height: var(--control-md); }
@@ -394,7 +391,7 @@ main.content:focus { outline: none; }
 }
 
 /* A greyed menu item's reason, under its label ("Save first"). */
-.ovm-item:has(> .ovm-why) { display: flex; flex-direction: column; align-items: flex-start; }
+.ovm-item:has(> .ovm-why) { display: block; text-align: left; }
 .ovm-item .ovm-why { display: block; margin-top: var(--space-0-5); font-size: var(--fs-12); font-weight: 400; color: var(--text-secondary); white-space: normal; line-height: var(--lh-12); }
 
 /* "Download CSV" on a card (CsvButton): the chart download buttons' look, at

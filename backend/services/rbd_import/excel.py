@@ -18,15 +18,19 @@ feeding them hang off the diagram's input; blocks feeding nothing go to its
 output — so a plain list with no connections at all is read as series (with
 a warning).
 
+A network (lines that work both ways) is a list of lines with **From** and
+**To** columns naming the points each joins, or rows of type ``point`` with
+connections: see :func:`_line_list` and :func:`_network`.
+
 Parameter columns are named after the parameter (SurPyval's names, with
 common synonyms): ``alpha`` (η, scale), ``beta`` (β, shape), ``mu``,
 ``sigma``, ``failure_rate`` (λ) and ``MTTF``/``MTBF`` (an exponential's mean:
 the rate is 1 / MTTF). Supported distributions: see :data:`PARAMS_HELP`.
 Repair: ``MTTR`` (exponential repair) or a repair distribution with
 ``repair alpha`` / ``repair beta`` / ``repair mu`` / ``repair sigma`` /
-``repair rate`` columns; the diagram is repairable only when every block
-that can fail has one (and only component and k-of-n blocks are used, as for
-availability analysis) — otherwise the repair data is dropped with a warning.
+``repair rate`` columns; the diagram is repairable when every block that can
+fail has one (a standby group's is each of its units') — with some missing it
+opens non-repairable, keeping the times given, and says which are missing.
 
 A workbook that doesn't look like the template raises
 :class:`ExcelNeedsMapping`; the frontend then asks the user to map columns
@@ -65,10 +69,10 @@ BLOCK_FIELDS = [
     _f("id", "Block ID", ["id", "block id", "ref", "reference", "tag", "key", "code", "block ref", "item id"],
        "What connections refer to. Blank: the name is used.", group="Block"),
     _f("label", "Name", ["name", "block name", "label", "description", "component", "component name",
-                         "item", "equipment", "block", "asset"],
+                         "item", "equipment", "block", "asset", "line", "line name", "link", "pipe", "cable"],
        "Shown on the block. Blank: the ID is used.", group="Block"),
     _f("type", "Block type", ["type", "block type", "kind", "node type"],
-       "component (blank), k-of-n / 2oo3, standby, series, parallel.", group="Block"),
+       "component (blank), k-of-n / 2oo3, standby, series, parallel, point (a network's).", group="Block"),
     _f("distribution", "Failure distribution", ["distribution", "failure distribution", "dist",
                                                  "life distribution", "model", "failure model"],
        "Weibull, Exponential, Lognormal, Normal, Gamma, …", group="Failure model"),
@@ -197,8 +201,9 @@ def parse(data: bytes, filename: str, mapping: Optional[dict] = None) -> list[Im
             blocks, links = _detect(data, filename)
     except xl.ExcelError as exc:
         raise RbdImportError(str(exc)) from None
-    graph, warnings = _convert(blocks, links)
-    return [ImportedDiagram(name=stem, graph=graph, warnings=warnings, source_format=SOURCE_FORMAT)]
+    graph, warnings, note = _convert(blocks, links)
+    return [ImportedDiagram(name=stem, graph=graph, warnings=warnings, source_format=SOURCE_FORMAT,
+                            non_repairable_notes=[note] if note else [])]
 
 
 # ---------------------------------------------------------------------------
@@ -241,7 +246,8 @@ def _detect(data: bytes, filename: str):
 
     candidates = [n for n in names if xl.norm(n) not in _SKIP_SHEETS]
     ordered = ([n for n in candidates if xl.norm(n) in _BLOCK_SHEETS]
-               + [n for n in candidates if xl.norm(n) not in _BLOCK_SHEETS + _CONNECTION_SHEETS])
+               + [n for n in candidates if xl.norm(n) not in _BLOCK_SHEETS + _CONNECTION_SHEETS]
+               + [n for n in candidates if xl.norm(n) in _CONNECTION_SHEETS])  # a network's lines, on a "Links" sheet
     blocks = None
     for name in ordered:
         try:
@@ -441,6 +447,8 @@ def _block_type(raw: str, where: str) -> tuple[str, dict]:
         return "knode", {}
     if t in ("junction", "node", "join", "splitter"):
         return "knode", {"required": 1}
+    if t in ("point", "network point", "bus", "busbar", "terminal"):
+        return "knode", {"required": 1, "point": True}
     if t in ("standby", "spare", "standby redundancy", "redundant standby", "cold standby", "cold spare"):
         return "standby", {"dormancy": 0.0} if "cold" in t else {}
     if t in ("warm standby", "warm spare"):
@@ -453,7 +461,66 @@ def _block_type(raw: str, where: str) -> tuple[str, dict]:
         return "parallel", {}
     raise RbdImportError(
         f"{where}: unknown block type “{raw}” — use component, k-of-n (or e.g. 2oo3), standby, "
-        "series or parallel.")
+        "series, parallel, or point for a network's points.")
+
+
+# ---------------------------------------------------------------------------
+# Networks: lines that work both ways, joined at points
+# ---------------------------------------------------------------------------
+
+
+def _parts(raw: Any) -> list[str]:
+    return [p for p in (q.strip() for q in _REF_SPLIT.split(_text(raw))) if p]
+
+
+def _line_list(rows: dict[str, dict], by_ref: dict[str, list[str]], links: Optional[_Sheet]) -> list[str]:
+    """The points of a list of lines, by name in the order they come up: every row says both where it
+    comes From and goes To, or neither (a station that can fail), and at least one end is a point with no
+    row of its own. Empty when the sheet isn't one: a block diagram's Feeds and Fed by name other blocks."""
+    if links is not None:
+        return []
+    ends = {nid: (_parts(rec.get("fed_by")), _parts(rec.get("feeds"))) for nid, rec in rows.items()}
+    lines = {nid for nid, (a, b) in ends.items() if a and b}
+    if not lines or any(bool(a) != bool(b) for a, b in ends.values()):
+        return []
+    names: dict[str, str] = {}
+    for nid in (n for n in ends if n in lines):  # in the sheet's order
+        for ref in (*ends[nid][0], *ends[nid][1]):
+            hits = by_ref.get(_key(ref))
+            if hits and set(hits) & lines:
+                return []  # a line that feeds another line: a block diagram's wiring
+            if not hits and not _special(ref):
+                names.setdefault(_key(ref), ref)
+    return list(names.values())
+
+
+def _network(nodes: list[dict], edges: list[tuple[str, str]], warnings: list[str]) -> tuple[dict, list]:
+    """The nodes read as a network: its setting (which points must stay connected) and its links. Input
+    and Output are its two ends when something is wired to them, else every point must stay connected."""
+    votes = [n["label"] for n in nodes if n["type"] == "knode" and n["n"] > 1]
+    if votes:
+        raise RbdImportError(f"{_names(votes)} needs more than one working input, which has no meaning in a "
+                             "network: make it a point.")
+    if any([n.pop("_repair", None) is not None for n in nodes]):  # every one taken off, not just the first
+        warnings.append("Repair times were left out: a network is worked out with nothing repaired.")
+    seen, out = set(), []
+    for s, t in edges:
+        if s == "output" or t == "input":
+            s, t = t, s
+        if frozenset((s, t)) not in seen:
+            seen.add(frozenset((s, t)))
+            out.append((s, t))
+    wired = {x for e in out for x in e}
+    points = [n for n in nodes if n["type"] == "knode"]
+    for n in points:
+        n.pop("_total", None)
+        n["k"] = sum(1 for e in out if n["id"] in e)
+    if {"input", "output"} <= wired:
+        return {"source": "input", "target": "output"}, out
+    ends = [i for i in ("input", *(n["id"] for n in points), "output") if i in wired]
+    if len(ends) >= 2:
+        return {"source": ends[0], "target": ends[-1], "terminals": "all"}, out
+    raise RbdImportError("A network needs two or more points for its lines to join.")
 
 
 # ---------------------------------------------------------------------------
@@ -465,7 +532,7 @@ def _key(s: str) -> str:
     return " ".join(str(s).split()).casefold()
 
 
-def _convert(blocks: _Sheet, links: Optional[_Sheet]) -> tuple[dict, list[str]]:
+def _convert(blocks: _Sheet, links: Optional[_Sheet]) -> tuple[dict, list[str], str]:
     warnings: list[str] = []
     nodes: list[dict] = []
     by_ref: dict[str, list[str]] = {}   # id / label (casefolded) -> node ids
@@ -474,6 +541,7 @@ def _convert(blocks: _Sheet, links: Optional[_Sheet]) -> tuple[dict, list[str]]:
     ids_seen: dict[str, int] = {}
     units: list[str] = []
     skipped = 0
+    network = False  # rows of type "point", a list of lines, or a loop through points
 
     for rnum, rec in blocks.records():
         bid, label = _text(rec.get("id")), _text(rec.get("label"))
@@ -506,6 +574,7 @@ def _convert(blocks: _Sheet, links: Optional[_Sheet]) -> tuple[dict, list[str]]:
             if required is None:
                 required = _whole(rec.get("required"), f"{where}: required", 1) or 1
             node["n"] = required
+            network = network or bool(implied.get("point"))
             node["_total"] = implied.get("total") or _whole(rec.get("total"), f"{where}: total", 1)
         else:
             if model is None:
@@ -564,6 +633,14 @@ def _convert(blocks: _Sheet, links: Optional[_Sheet]) -> tuple[dict, list[str]]:
     if skipped:
         warnings.append(f"{skipped} row{'s' if skipped != 1 else ''} with no block ID or name {'were' if skipped != 1 else 'was'} skipped.")
 
+    for name in _line_list(rows, by_ref, links):
+        network = True
+        nid = f"p{len(nodes) + 1}"
+        while nid in rows:
+            nid += "_"
+        nodes.append({"id": nid, "type": "knode", "label": name, "n": 1})
+        by_ref[_key(name)] = [nid]
+
     def resolve(raw: Any, where: str) -> list[str]:
         text = _text(raw)
         if not text:
@@ -604,7 +681,7 @@ def _convert(blocks: _Sheet, links: Optional[_Sheet]) -> tuple[dict, list[str]]:
     for s, t in edges:
         if s == t:
             raise RbdImportError(f"Block “{_label(nodes, s)}” is connected to itself.")
-        if s == "output" or t == "input":
+        if (s == "output" or t == "input") and not network:
             raise RbdImportError("Connections can't lead out of the output or into the input.")
         if (s, t) in seen:
             continue
@@ -620,14 +697,28 @@ def _convert(blocks: _Sheet, links: Optional[_Sheet]) -> tuple[dict, list[str]]:
         warnings.append(
             "No connections were found (no Connections sheet or Feeds column), so the blocks "
             "were connected in series, in the order listed.")
-    has_in = {t for _, t in edges}
-    has_out = {s for s, _ in edges}
-    for nid in order:
-        if nid not in has_in:
-            edges.append(("input", nid))
-        if nid not in has_out:
-            edges.append((nid, "output"))
-    _check_acyclic(order, edges, nodes)
+    if not network and any(n["type"] == "knode" and n["n"] == 1 for n in nodes) and _loop(order, edges):
+        network = True
+        warnings.append("The connections go round in a loop through points, so the diagram is read as a network: "
+                        "lines that work both ways.")
+    if network:
+        spec, edges = _network(nodes, edges, warnings)
+        warnings.append(
+            ("It's worked out for every point staying connected." if spec.get("terminals") else
+             "It's worked out for Input and Output staying connected.")
+            + " The Calculator tab has the other choices.")
+    else:
+        has_in = {t for _, t in edges}
+        has_out = {s for s, _ in edges}
+        for nid in order:
+            if nid not in has_in:
+                edges.append(("input", nid))
+            if nid not in has_out:
+                edges.append((nid, "output"))
+        if (at := _loop(order, edges)) is not None:
+            raise RbdImportError(
+                f"The connections form a loop through “{_label(nodes, at)}”. A block diagram flows one way, from "
+                "input to output. For a network, whose lines work both ways, give each point a row of type point.")
 
     # k-of-n totals come from the wiring.
     inbound: dict[str, int] = {}
@@ -635,7 +726,7 @@ def _convert(blocks: _Sheet, links: Optional[_Sheet]) -> tuple[dict, list[str]]:
         inbound[t] = inbound.get(t, 0) + 1
     for node in nodes:
         total = node.pop("_total", None)
-        if node["type"] != "knode":
+        if node["type"] != "knode" or network:
             continue
         k = inbound.get(node["id"], 0)
         if total is not None and total != k:
@@ -648,26 +739,21 @@ def _convert(blocks: _Sheet, links: Optional[_Sheet]) -> tuple[dict, list[str]]:
                 f"{k} connect into it.")
         node["k"] = k
 
-    # Repair: all or nothing, and only where availability analysis applies.
+    # Repair: a repairable diagram needs a repair time on every block that can fail, and takes every type a
+    # sheet can name (a component, n in series or parallel, a standby group whose units are each repaired).
+    # Short of one, the diagram opens non-repairable and keeps the times given, so Repairable asks only
+    # for the rest.
     failing = [n for n in nodes if n["type"] != "knode"]
-    with_repair = [n for n in failing if n.get("_repair")]
-    repairable = False
-    if with_repair:
-        missing = [n["label"] for n in failing if not n.get("_repair")]
-        other = sorted({n["type"] for n in failing if n["type"] != "component"})
-        if missing:
-            warnings.append(
-                "Repair data was dropped and the diagram imported as non-repairable: not every "
-                f"block has a repair time (missing: {_names(missing)}).")
-        elif other:
-            warnings.append(
-                "Repair data was dropped and the diagram imported as non-repairable: "
-                f"availability analysis doesn't support {', '.join(other)} blocks.")
-        else:
-            repairable = True
+    missing = [n["label"] for n in failing if not n.get("_repair")]
+    repairable = bool(failing) and not missing
+    note = ""
+    if missing and len(missing) < len(failing):
+        note = ("Imported as non-repairable: not every block has a repair time "
+                f"(missing: {_names(missing)}). The times given are kept: switch to Repairable and set the rest.")
+        warnings.append(note)
     for n in nodes:
         rep = n.pop("_repair", None)
-        if repairable and rep is not None:
+        if rep is not None:
             n["repair"] = rep
 
     unit = ""
@@ -684,7 +770,9 @@ def _convert(blocks: _Sheet, links: Optional[_Sheet]) -> tuple[dict, list[str]]:
     }
     if repairable:
         graph["repairable"] = True
-    return graph, warnings
+    if network:
+        graph["network"] = spec
+    return graph, warnings, note
 
 
 def _special(ref: str) -> Optional[str]:
@@ -705,7 +793,8 @@ def _names(items: list[str], limit: int = 6) -> str:
     return shown + (f" and {len(items) - limit} more" if len(items) > limit else "")
 
 
-def _check_acyclic(order: list[str], edges: list[tuple[str, str]], nodes: list[dict]) -> None:
+def _loop(order: list[str], edges: list[tuple[str, str]]) -> Optional[str]:
+    """A block the connections come back round to, following the arrows; None when they never do."""
     adj: dict[str, list[str]] = {}
     for s, t in edges:
         adj.setdefault(s, []).append(t)
@@ -723,12 +812,11 @@ def _check_acyclic(order: list[str], edges: list[tuple[str, str]], nodes: list[d
                 stack.pop()
                 continue
             if state.get(nxt) == 1:
-                raise RbdImportError(
-                    f"The connections form a loop through “{_label(nodes, nxt)}” — a block diagram "
-                    "flows one way, from input to output.")
+                return nxt
             if not state.get(nxt):
                 state[nxt] = 1
                 stack.append((nxt, iter(adj.get(nxt, ()))))
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -771,7 +859,7 @@ def _readme() -> list[list[str]]:
         ["Dormancy", "standby only: 0 = cold (spares don't age), 1 = hot, in between = warm (default 0)."],
         ["Count", "series / parallel only (add the column): how many identical units the block stands for."],
         ["Switch reliability", "standby only (add the column): the chance a spare starts when switched in; one that fails to start is skipped and the next tried."],
-        ["MTTR", "Optional mean time to repair (exponential repair). Give it for every block to import a repairable (availability) diagram."],
+        ["MTTR", "Optional mean time to repair (exponential repair). Give it for every block to import a repairable (availability) diagram; a standby group's is each of its units'."],
         ["Repair distribution", "Optional instead of MTTR, with Repair alpha / Repair beta / Repair mu / Repair sigma / Repair rate columns."],
         ["Unit", "The time unit of the parameters (Hours, Cycles, …). One unit per diagram."],
         [""],
@@ -780,6 +868,11 @@ def _readme() -> list[list[str]]:
         ["To", "The downstream block (ID or name)."],
         ["", "Blocks with nothing feeding them connect from the diagram's input; blocks feeding nothing connect to its output."],
         ["", "Single sheet instead? Add a Feeds column to Blocks listing the blocks each one feeds into (comma-separated)."],
+        [""],
+        ["A network instead (lines that work both ways: pipes, feeders, links)"],
+        ["One sheet", "One row per line: Name, From, To (the points it joins, by any name) and its failure distribution. Leave out the Connections sheet. The points are made from the names, and rings are fine."],
+        ["Two sheets", "Or give each point a row of type point in Blocks, and connect each line to its two points in Connections, either way round."],
+        ["Ends", "Name an end Input and another Output for the chance those two stay connected. With neither, it's the chance every point does. Both can be changed on the Calculator tab."],
         [""],
         ["Distributions and their parameter columns"],
     ]

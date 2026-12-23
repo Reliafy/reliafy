@@ -24,6 +24,9 @@ export function formatTitle(...parts) {
   return out.join(" · ");
 }
 
+// Where a page sits, without its record's name or "Reliafy": "RBDs".
+export const placeOf = (pathname) => titleFor(pathname).split(" · ").slice(0, -1).join(" · ");
+
 // Pages the menu doesn't name, by exact path (or a pattern for one with a
 // parameter): the words that go before the menu part.
 const PAGES = [

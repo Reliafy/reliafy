@@ -20,5 +20,14 @@ test("the part page's breadcrumb and Home's spares figure link Parts and stock o
   const part = readFileSync(new URL("./views/MaintenancePart.jsx", import.meta.url), "utf8");
   assert.match(part, /partsShown\(\) && \{ label: "Parts and stock", to: partsPath\(\) \}/);
   const home = readFileSync(new URL("./views/HomePage.jsx", import.meta.url), "utf8");
-  assert.match(home, /critical spares short", n: [^\n]*to: partsShown\(\) \? partsPath\(\) : null/);
+  assert.match(home, /sparesFigure\(maintenance, partsShown\(\) \? partsPath\(\) : null\)/);
+});
+
+// An empty catalogue sent people to Parts and stock, which lands on the Assets list while it's hidden: the
+// part is made in place, and a part's number opens its own page (stock, lead time).
+test("the parts forms make a part in place, and an item's part opens the part", () => {
+  const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
+  assert.doesNotMatch(read("./components/PartForms.jsx"), /partsPath/);
+  assert.doesNotMatch(read("./components/MaintenanceItemClasses.jsx"), /partsPath/);
+  assert.match(read("./components/MaintenanceItemClasses.jsx"), /\/asset-register\/parts\/\$\{item\.part\.id\}/);
 });

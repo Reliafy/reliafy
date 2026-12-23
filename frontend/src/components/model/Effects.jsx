@@ -2,6 +2,7 @@
 // and life): what changes the life. A chart of each covariate's ratio with
 // its 90% interval (a "forest" chart, with a reference line at 1), each effect
 // as a labelled figure, and a panel with the baseline the ratios multiply.
+import { Link } from "react-router-dom";
 import Plot from "../Plot.jsx";
 import CiNote from "../CiNote.jsx";
 import { paramView } from "../LifeSummary.jsx";
@@ -9,7 +10,7 @@ import { PlotCard, PlotPanel, ScrollCard } from "./ModelLayouts.jsx";
 import Panel from "../Panel.jsx";
 import { ACCENT, DATA_INK, logTicks, referenceShape } from "../../plotTheme.js";
 import { formatBound, formatCount, formatNumber, formatPercent } from "../../format.js";
-import { SHARED_SHAPE_NOTE, chartRow, dataWords, effectText, forestRows } from "../../modelFrame.js";
+import { SHARED_SHAPE_NOTE, bothWaysRows, chartRow, dataWords, effectText, forestRows } from "../../modelFrame.js";
 import { fmtP } from "../RegressionChecks.jsx";
 import { LEVEL_TEXT, ciLevelOf, ciPct } from "../../levels.js";
 import { unitInText } from "../unitText.js";
@@ -103,7 +104,7 @@ const hasStandardErrors = (result) =>
 
 // Where the only covariate splits the data into groups: are they really
 // different? The log-rank test on the data, and each group's median life.
-export function GroupTest({ test, unit }) {
+export function GroupTest({ test, unit, datasetId = null }) {
   if (!test) return null;
   const u = unitInText(unit);
   return (
@@ -117,6 +118,13 @@ export function GroupTest({ test, unit }) {
                bound: `${g.failures} of ${g.units} failed`,
              })),
            ]}>
+      {datasetId && (
+        <p className="sm mf-pad">
+          <Link to={`/data/${datasetId}?compare=${encodeURIComponent(test.column)}&run=1`}>
+            See each group's share failed by an age, and a Weibull of its own
+          </Link>
+        </p>
+      )}
       {test.method && <p className="text-muted sm mf-pad">{test.method}</p>}
     </Panel>
   );
@@ -128,7 +136,7 @@ const baseOf = (result) => ({
 
 // The panel beside the chart: the baseline the ratios multiply, the data,
 // a frailty model's spread between groups.
-function EffectsPanel({ result, split }) {
+function EffectsPanel({ result, split, datasetId }) {
   const params = result.params || [];
   const base = baseOf(result);
   const data = result.tvc
@@ -138,7 +146,7 @@ function EffectsPanel({ result, split }) {
   const f = result.frailty;
   return (
     <>
-      <GroupTest test={result.group_test} unit={result.unit} />
+      <GroupTest test={result.group_test} unit={result.unit} datasetId={datasetId} />
       <Panel mode="inline" compact title={params.length ? "Baseline (every covariate at 0)" : "Model"}
              facts={[
                ...params.map((p) => {
@@ -190,7 +198,7 @@ const CURE_PARTS = [
   ["life", "Life of the units that can fail"],
 ];
 
-function CureEffects({ result, name, split }) {
+function CureEffects({ result, name, split, datasetId }) {
   const rows = forestRows(result);
   const labels = result.ratio_labels || {};
   const parts = CURE_PARTS.map(([id, title]) => [id, title, rows.filter((r) => r.part === id)]).filter(([, , r]) => r.length);
@@ -215,14 +223,14 @@ function CureEffects({ result, name, split }) {
           ))}
         </ScrollCard>
       }
-      side={<EffectsPanel result={result} split={split} />}
+      side={<EffectsPanel result={result} split={split} datasetId={datasetId} />}
     />
   );
 }
 
-export default function Effects({ result, name, split }) {
-  if (result.cure) return <CureEffects result={result} name={name} split={split} />;
-  const rows = forestRows(result);
+export default function Effects({ result, name, split, datasetId = null }) {
+  if (result.cure) return <CureEffects result={result} name={name} split={split} datasetId={datasetId} />;
+  const rows = bothWaysRows(forestRows(result));
   return (
     <PlotPanel
       plot={
@@ -235,7 +243,7 @@ export default function Effects({ result, name, split }) {
           <EffectWords rows={rows} ratioLabel={result.ratio_label} />
         </ScrollCard>
       }
-      side={<EffectsPanel result={result} split={split} />}
+      side={<EffectsPanel result={result} split={split} datasetId={datasetId} />}
     />
   );
 }

@@ -409,6 +409,8 @@ def summary(job: dict, ctx_uid: str, names: Optional[dict] = None) -> dict:
         "created_at": _iso(job.get("created_at")),
         "started_at": _iso(job.get("started_at")),
         "finished_at": _iso(job.get("finished_at")),
+        # Set by the plan the run was made on: one made on Pro is kept its longer time after Pro ends.
+        "kept_until": _iso(job.get("expires_at")),
         "by": {"you": mine, "name": run_by.get("name") if not mine else None},
         "via": _via(job),
         "method": _method(job),
@@ -567,6 +569,7 @@ def compare(db, ctx, run_ids: list[str]) -> dict:
         row.update(
             curve={k: curve.get(k) for k in ("t", "availability", "lower", "upper", "confidence")} if curve else None,
             steady_state_availability=result.get("steady_state_availability"),
+            simulated_long_run=result.get("simulated_long_run"),
             precision=result.get("precision"),
         )
         runs.append(row)
@@ -604,6 +607,10 @@ def export_csv(view: dict) -> str:
     else:
         put(["window_availability", "", result.get("t_simulation"), precision.get("window_availability"),
              precision.get("lower"), precision.get("upper")])
+    long_run = result.get("simulated_long_run") or {}
+    if long_run.get("settled"):
+        put(["simulated_long_run_availability", "", long_run["to"], long_run["availability"],
+             long_run["lower"], long_run["upper"]])
     for key in ("steady_state_availability", "mean_up_time", "mean_down_time", "failure_frequency"):
         if result.get(key) is not None:
             put([key, "", "", result.get(key), "", ""])

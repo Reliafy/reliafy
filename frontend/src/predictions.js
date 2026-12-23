@@ -1,7 +1,7 @@
 // Reliability prediction (a parts count from handbook base rates): the
 // addresses, the words the pages use, reading a pasted parts list, and the
 // numbers as shown. Pure functions; the pages only display.
-import { formatCount, formatNumber, formatPercent, formatPercentDecimals, formatPlain } from "./format.js";
+import { formatCount, formatNumber, formatPercent, formatPercentDecimals, formatPlain, formatRange } from "./format.js";
 import { toCsv } from "./csv.js";
 import { isCovariateId, lineConditions } from "./covariate.js";
 
@@ -202,6 +202,8 @@ export function parsePartsList(text) {
 
 // Failures per million hours: "2.08", "0.0228", "112".
 export const fmtPerMillion = (v) => formatNumber(v, { sig: 3 });
+// FIT, failures per billion hours: how electronics rates are quoted ("412").
+export const fmtFit = (perMillion) => formatNumber(perMillion * 1000, { sig: 4 });
 // Per hour: scientific, "2.28e-8".
 export function fmtPerHour(v) {
   if (v == null || !Number.isFinite(Number(v))) return "—";
@@ -230,6 +232,48 @@ export function fmtQuantity(q) {
   const n = Number(q);
   if (!Number.isFinite(n)) return "—";
   return Number.isInteger(n) ? formatCount(n) : formatNumber(n, { sig: 4 });
+}
+
+// A prediction beside what the field shows (getFieldRate): { failures, hours, rows }, each row a way the rate is
+// quoted: { key, label, unit, predicted, field: { value, range } }, then the field over the prediction. The
+// MTBF's ends are the rate's turned over; with no failures it has only a lower one. A year's failures per 100
+// units is the annualised rate a fleet's drives and boards are judged on.
+const YEAR_HOURS = 8766;
+export function againstField(results, field) {
+  const predicted = Number(results?.failure_rate_per_million_hours);
+  if (!(predicted > 0) || !field) return null;
+  const { rate_per_million_hours: rate, lower, upper } = field;
+  const sig4 = (v) => formatNumber(v, { sig: 4 });
+  const scaled = (key, label, unit, k, fmt = sig4) => ({
+    key, label, unit, predicted: fmt(predicted * k), field: { value: fmt(rate * k), range: formatRange(lower * k, upper * k, fmt) },
+  });
+  return {
+    failures: `${formatCount(field.failures)} ${field.failures === 1 ? "failure" : "failures"}`,
+    hours: `${formatNumber(field.hours, { sig: 12 })} hours`,
+    // In FIT, for the picture beside the table.
+    chart: { predicted: predicted * 1000, rate: rate * 1000, lower: lower * 1000, upper: upper * 1000 },
+    rows: [
+      // What the prediction would have led to over the same running time, beside what was seen.
+      { key: "failures", label: "Failures", unit: "in that running time", predicted: formatNumber((predicted * field.hours) / 1e6),
+        field: { value: formatCount(field.failures), range: "" } },
+      scaled("million", "Per million hours", null, 1),
+      scaled("fit", "FIT", "per billion hours", 1000, (v) => formatNumber(v, { sig: 4 })),
+      scaled("year", "A year, per 100 units", "running all the time", YEAR_HOURS / 1e4, (v) => formatNumber(v)),
+      { key: "mtbf", label: "MTBF", unit: "hours", predicted: fmtHours(1e6 / predicted),
+        field: rate > 0 ? { value: fmtHours(1e6 / rate), range: formatRange(1e6 / upper, 1e6 / lower, fmtHours) }
+          : { value: "—", range: `≥ ${fmtHours(1e6 / upper)}` } },
+      { key: "ratio", label: "Field ÷ predicted", unit: null, predicted: "",
+        field: { value: sig4(rate / predicted), range: formatRange(lower / predicted, upper / predicted, sig4) } },
+    ],
+  };
+}
+
+// The field's failures and hours as a constant-rate model, filled in on the "Enter parameters" page: its address,
+// or null with no failures (no rate to enter, only a limit on it).
+export function fieldModelPath(field, name = "") {
+  if (!(field?.failures > 0)) return null;
+  return `/models/new?${new URLSearchParams({ mode: "params", failures: String(field.failures), hours: String(field.hours),
+    ...(name ? { name: `${name}: field rate` } : {}) })}`;
 }
 
 // The one-line answer: "112 failures per million hours (1.12e-4 per hour) ·

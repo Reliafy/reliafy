@@ -32,6 +32,7 @@ import numpy as np
 
 from backend.services import fleet as fleet_service
 from backend.services.fleet import FleetValidationError
+from backend.services.spares import MAX_LEAD_DAYS
 
 PERIOD_DAYS = {"months": 30.4375, "quarters": 91.3125}
 HORIZONS = (12, 24, 36, 60)
@@ -455,29 +456,32 @@ def _worked_out(part: dict, ages, counts, rate: float, hz: dict, replace_at, wor
             "settings": {"period_label": hz["period_label"], "periods": n}, "items": []}
 
 
-_SPARES_DURATIONS = ("lead_time", "review", "turnaround")
+_SPARES_DURATIONS = {"lead_time": "lead time", "review": "review period", "turnaround": "repair turnaround"}
 
 
-def spares_in_periods(spares, period_label):
-    """The stock question's durations in the forecast's periods. ``time_unit`` is the period they
-    were typed in (the periods the answer was shown in then): when the horizon's period has changed
-    since (26 weeks, then a horizon in years counted in quarters), they're converted, never read as
-    the new period (SPC-J02: 26 weeks became 26 quarters, "Hold 3 … 73%"). Without ``time_unit``,
-    or a period that isn't a length of time, they're as given."""
-    if not isinstance(spares, dict) or not spares.get("time_unit"):
+def spares_in_periods(spares, period_label, days_each=None):
+    """The stock question's lengths of time in the forecast's periods. Each has a unit of its own
+    (``lead_time_unit``, ``review_unit``, ``turnaround_unit``: days, weeks, months…), else ``time_unit``
+    for all three: 26 weeks stays 26 weeks whatever the window is counted in (26 weeks once became
+    26 quarters, "Hold 3 … 73%"). ``days_each``: a period's length where its label isn't a length of
+    time ("periods"). With no unit, or one that isn't a length of time, they're as given."""
+    if not isinstance(spares, dict):
         return spares
-    out = {k: v for k, v in spares.items() if k != "time_unit"}
-    was, now = fleet_service.period_days(spares["time_unit"]), fleet_service.period_days(period_label)
-    if not was or not now or was == now:
-        return out
-    for key in _SPARES_DURATIONS:
-        value = out.get(key)
-        if value is None or value == "":
+    out = {k: v for k, v in spares.items() if k != "time_unit" and not k.endswith("_unit")}
+    now = fleet_service.period_days(period_label) or days_each
+    for key, what in _SPARES_DURATIONS.items():
+        unit = spares.get(f"{key}_unit") or spares.get("time_unit")
+        value, was = out.get(key), fleet_service.period_days(unit)
+        if value is None or value == "" or not was or not now:
             continue
         try:
-            out[key] = float(value) * was / now
+            length = float(value) * was
         except (TypeError, ValueError):
             continue  # left for the spares check to refuse
+        if length > MAX_LEAD_DAYS:
+            raise FleetValidationError(f"The {what} can be up to {MAX_LEAD_DAYS / 365.25:g} years.")
+        if was != now:
+            out[key] = length / now
     return out
 
 
@@ -589,7 +593,8 @@ def _one(body: dict) -> dict:
     (12, 24, 36 or 60) or window? {value, unit} (:func:`_horizon`), start? (a date; default today), work? {name, every, unit, effect (none |
     replaces), hours_each?, cost_each?, spares_each?, spare_name?}, part? {distribution_id, params,
     extras?, unit, name?, age or ages, hours_if_fails?, cost_if_fails?, spare_cost?, use_per_day?},
-    spares? (stock to hold: as the scratch forecast)}: lines, totals per view and rows by period."""
+    spares? (stock to hold: as the scratch forecast, each length of time in a unit of its own:
+    :func:`spares_in_periods`)}: lines, totals per view and rows by period."""
     body = body or {}
     work, part = _work(body.get("work")), _part(body.get("part"))
     if work is None and part is None:
@@ -663,12 +668,12 @@ def _one(body: dict) -> dict:
         scratch = {"distribution_id": part["distribution_id"], "params": part["params"], "extras": part["extras"],
                    "unit": part["unit"], "name": part["name"],
                    "ages": ages[0] if len(ages) == 1 else ages, "units": units if len(ages) == 1 else len(ages),
-                   "rate": rate, "periods": n, "period_label": hz["period_label"],
+                   "rate": rate, "periods": n, "period_label": hz["period_label"], "period_days": hz["period_days"],
                    "strategy": "age" if replace_at is not None else "run_to_failure", "replace_at": replace_at,
                    "failure_cost": part["cost_if_fails"], "corrective_hours": part["hours_if_fails"],
                    "planned_cost": work["cost_each"] if replace_at is not None else None,
                    "planned_hours": work["hours_each"] if replace_at is not None else None,
-                   "spare_cost": part["spare_cost"], "spares": spares_in_periods(body.get("spares"), hz["period_label"])}
+                   "spare_cost": part["spare_cost"], "spares": spares_in_periods(body.get("spares"), hz["period_label"], hz["period_days"])}
         engine = _worked_out(part, ages, counts, rate, hz, replace_at, work, body)
         if engine is None:
             # Too many different ages to work out one by one: the saved-fleet engine's seeded runs.

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AUTH_DISABLED, LOCAL_AUTH, loadAuth } from "./firebase.js";
 import { localLogin, localLogout, localSession, localSetup, toUser } from "./localAuth.js";
+import { forgetPages } from "./recentOpened.js";
 
 const AuthContext = createContext(null);
 
@@ -77,7 +78,7 @@ export function AuthProvider({ children }) {
         setUp: (email, name, password) => localSetup(email, name, password).then(adopt),
         adoptSession: adopt,
         refreshSession: () => localSession().then(adopt),
-        signOut: () => localLogout().catch(() => {}).then(() => adopt(null)),
+        signOut: () => localLogout().catch(() => {}).then(() => { forgetPages(); return adopt(null); }),
         signUp: () => Promise.reject(new Error("Ask your administrator for an account.")),
         signInWithGoogle: () => Promise.reject(new Error("Sign in with your email address and password.")),
         resetPassword: () => Promise.reject(new Error("Ask your administrator to reset your password.")),
@@ -127,7 +128,7 @@ export function AuthProvider({ children }) {
         }),
       signInWithGoogle: () => withAuth((m) => m.signInWithPopup(m.auth, m.googleProvider)),
       resetPassword: (email) => withAuth((m) => m.sendPasswordResetEmail(m.auth, email)),
-      signOut: () => (AUTH_DISABLED ? Promise.resolve() : withAuth((m) => m.signOut(m.auth))),
+      signOut: () => (AUTH_DISABLED ? Promise.resolve() : withAuth((m) => m.signOut(m.auth)).then(() => forgetPages())),
     };
   }, [user, loading, verifiedTick]);
 

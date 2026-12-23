@@ -10,8 +10,8 @@ import { StepLabel } from "./RcmModeTasks.jsx";
 // the way to the Maintenance tab, where they're tasks raised by the event (responses.py) and edited
 // with the cost of the failure itself. "If it fails: Replace drive belt (1.5 h, $85) · Edit in
 // Maintenance ›"; "No response if it fails · Add in Maintenance ›". The RCM decision stays here.
-// Grid rows of the panel's step grid (`rw-sg`).
-export default function ModeResponseLinks({ modeId, positionId }) {
+// `noted`: the decision's own "Then, if found", said here until it's a task. Grid rows of the panel's step grid (`rw-sg`).
+export default function ModeResponseLinks({ modeId, positionId, noted = "" }) {
   const location = useLocation();
   const [costs, setCosts] = useState(null);
   useEffect(() => {
@@ -33,7 +33,7 @@ export default function ModeResponseLinks({ modeId, positionId }) {
       <StepLabel>Responses</StepLabel>
       <div className="rw-sc mresp-links">
         {kinds.map((kind) => {
-          const line = responseLine(kind, costs.responses?.[kind], costs.used);
+          const line = responseLine(kind, costs.responses?.[kind], costs.used, noted);
           return (
             <p key={kind} className="mresp-line text-muted sm" data-kind={kind}>
               <span className={line.gap ? "mresp-gap" : undefined}>{line.text}</span>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clearDraft, draftKey, readDraft, writeDraft } from "./rbdDraft.js";
+import { clearDraft, draftKey, importNotes, readDraft, writeDraft } from "./rbdDraft.js";
 
 const memory = () => {
   const m = new Map();
@@ -25,4 +25,12 @@ test("no key for a page opened straight from its address, and storage that refus
   assert.equal(readDraft("rbd-draft:k", broken), null);
   clearDraft("rbd-draft:k", broken);
   assert.equal(readDraft("rbd-draft:k", null), null);
+});
+
+test("an import's note about being non-repairable goes once the diagram is Repairable", () => {
+  const imported = { warnings: ["2 rows skipped.", "Imported as non-repairable: b"], non_repairable_notes: ["Imported as non-repairable: b"] };
+  assert.deepEqual(importNotes(imported, false), imported.warnings);
+  assert.deepEqual(importNotes(imported, true), ["2 rows skipped."]);
+  assert.deepEqual(importNotes({ warnings: ["x"] }, true), ["x"]); // a starter, or an import kept from before
+  assert.deepEqual(importNotes(null, true), []);
 });

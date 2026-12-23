@@ -49,7 +49,7 @@ def test_template_has_readme_blocks_and_connections():
     wb = load_workbook(io.BytesIO(rx.build_template()), read_only=True)
     assert wb.sheetnames == ["README", "Blocks", "Connections"]
     readme = " ".join(str(c) for row in wb["README"].iter_rows(values_only=True) for c in row if c)
-    for word in ("Weibull", "Exponential", "k-of-n", "standby", "MTTR", "Feeds"):
+    for word in ("Weibull", "Exponential", "k-of-n", "standby", "MTTR", "Feeds", "network", "point"):
         assert word in readme
 
 
@@ -179,24 +179,70 @@ def test_repairable_when_every_block_has_a_repair_time():
     normalize_graph(d.graph)
 
 
-def test_partial_repair_data_is_dropped_with_a_warning():
+def test_partial_repair_data_opens_non_repairable_and_keeps_the_times_given():
     data = _book({"Blocks": [
         ["ID", "Distribution", "alpha", "beta", "MTTR"],
         ["a", "Weibull", 1000, 1.5, 10],
         ["b", "Weibull", 1000, 1.5, None],
     ]})
     d = _one(data)
-    assert not d.graph.get("repairable") and "repair" not in _nodes(d.graph)["a"]
-    assert any("not every block has a repair time" in w and "“b”" in w for w in d.warnings)
-
-    standby = _book({"Blocks": [
-        ["ID", "Type", "Distribution", "failure_rate", "MTTR"],
-        ["a", "", "Exponential", 1e-3, 10],
-        ["s", "standby", "Exponential", 1e-3, 10],
-    ]})
-    d = _one(standby)
     assert not d.graph.get("repairable")
-    assert any("doesn't support standby" in w for w in d.warnings)
+    assert _nodes(d.graph)["a"]["repair"]["distribution_id"] == "exponential" and "repair" not in _nodes(d.graph)["b"]
+    (note,) = d.non_repairable_notes
+    assert note in d.warnings and "not every block has a repair time (missing: “b”)" in note
+    # The times kept change nothing while it's non-repairable, and are there when it's switched.
+    from backend.services import rbd_analysis
+
+    graph = normalize_graph(d.graph)
+    plain = {**graph, "nodes": [{**n, "data": {k: v for k, v in (n.get("data") or {}).items() if k != "repair"}} for n in graph["nodes"]]}
+    asked = [rbd_analysis.analyze(g, t_max=500.0) for g in (graph, plain)]
+    assert asked[0]["system"] == asked[1]["system"]
+    problems = rbd_analysis.validate_graph({**graph, "repairable": True})["errors"]
+    assert len(problems) == 1 and "“b” has no repair-time distribution" in problems[0]
+
+
+def test_a_standby_group_keeps_its_repair_times_through_analysis_export_and_import():
+    """Three groups in series, each with spares on a shelf: the sheet's repair times are kept, the
+    availability is the birth-death chain's, and the diagram's own JSON brings it all back."""
+    import numpy as np
+
+    from backend.services import rbd_analysis, rbd_json
+
+    rows = [("Pumps", 4, 3, 6000, 720), ("Motors", 4, 2, 9000, 480), ("Gearboxes", 2, 2, 12000, 1440)]
+    d = _one(_book({"Blocks": [["ID", "Type", "Running", "Spares", "Distribution", "MTTF", "MTTR", "Feeds", "Unit"],
+                               *[[n, "standby", k, s, "Exponential", life, back, feeds, "hours"]
+                                 for (n, k, s, life, back), feeds in zip(rows, ["Motors", "Gearboxes", None])]]}))
+    assert d.graph["repairable"] is True and not d.non_repairable_notes
+    assert not any("repair" in w.lower() for w in d.warnings), d.warnings
+
+    def up(k, spares, life, back):
+        """k units run, each failing at 1/life; every failed one is back after a mean ``back``."""
+        p = [1.0]
+        for i in range(k + spares):
+            p.append(p[-1] * min(k, k + spares - i) / life * back / (i + 1))
+        return sum(p[:spares + 1]) / sum(p)
+
+    want = float(np.prod([up(*r[1:]) for r in rows]))
+    graph = normalize_graph(d.graph)
+    assert rbd_analysis.validate_graph(graph)["errors"] == []
+    got = rbd_analysis.analyze_availability(graph, simulate=False)
+    assert got["availability_basis"] == "exact" and got["steady_state_availability"] == pytest.approx(want, abs=1e-9)
+
+    back = rbd_import.import_file(rbd_json.to_json(rbd_json.to_document(graph, "Line")).encode(), "line.json")[0]
+    again = normalize_graph(back.graph)
+    assert again["repairable"] is True and not any("repair" in w.lower() for w in back.warnings)
+    assert rbd_analysis.analyze_availability(again, simulate=False)["steady_state_availability"] == pytest.approx(want, abs=1e-9)
+
+
+@pytest.mark.parametrize("kind, extra", [("series", {"Count": 2}), ("parallel", {"Count": 2}), ("standby", {"Spares": 1})])
+def test_every_type_a_sheet_names_can_be_repaired(kind, extra):
+    from backend.services import rbd_analysis
+
+    col, n = next(iter(extra.items()))
+    d = _one(_book({"Blocks": [["ID", "Type", "Distribution", "failure_rate", "MTTR", col],
+                               ["a", "", "Exponential", 1e-3, 10, None], ["s", kind, "Exponential", 1e-3, 10, n]]}))
+    assert d.graph["repairable"] is True and _nodes(d.graph)["s"]["repair"]
+    assert rbd_analysis.validate_graph(normalize_graph(d.graph))["errors"] == []
 
 
 # ---------------------------------------------------------------------------
@@ -256,6 +302,87 @@ def test_explicit_mapping():
 def test_legacy_workbooks_are_refused_with_advice():
     with pytest.raises(RbdImportError, match="save it as .xlsx"):
         rbd_import.import_file(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 64, "plant.xls")
+
+
+# ---------------------------------------------------------------------------
+# Networks: lines that work both ways
+# ---------------------------------------------------------------------------
+
+RING = [("Z1-Z2", "Z1", "Z2"), ("Z2-Z3", "Z2", "Z3"), ("Z3-Z4", "Z3", "Z4"), ("Z4-Z1", "Z4", "Z1")]
+
+
+def _network(d, t=100.0):
+    from backend.services import rbd_network
+
+    return rbd_network.analyze_network(normalize_graph(d.graph), t=t)
+
+
+def _ring_all(r):
+    return r ** 4 + 4 * r ** 3 * (1 - r)  # every point stays joined while at most one line is down
+
+
+def test_a_list_of_lines_is_a_network_and_a_ring_is_fine():
+    import math
+
+    d = _one(_book({"Lines": [["Line", "From", "To", "MTTF", "Unit"], *[[n, a, b, 1000, "Hours"] for n, a, b in RING]]}))
+    assert d.graph["network"]["terminals"] == "all"
+    points = {n["label"]: n for n in d.graph["nodes"] if n["type"] == "knode"}
+    assert set(points) == {"Z1", "Z2", "Z3", "Z4"} and all(n["n"] == 1 and n["k"] == 2 for n in points.values())
+    assert len(d.graph["edges"]) == 8 and not any("input" in e or "output" in e for e in _edges(d.graph))
+    assert d.warnings == ["It's worked out for every point staying connected. The Calculator tab has the other choices."]
+    assert _network(d)["reliability"] == pytest.approx(_ring_all(math.exp(-0.1)), abs=1e-9)
+
+
+def test_a_line_list_on_a_links_sheet_with_two_named_ends():
+    import math
+
+    rows = [["Name", "From", "To", "MTTF"], ["A", "Input", "J", 1000], ["B", "Output", "J", 1000], ["C", "Output", "Input", 1000]]
+    d = _one(_book({"Links": rows}))
+    assert d.graph["network"] == {"source": "input", "target": "output"}
+    r = math.exp(-0.1)
+    assert _network(d)["reliability"] == pytest.approx(1 - (1 - r) * (1 - r * r), abs=1e-9)
+
+
+def test_a_station_with_a_life_of_its_own_is_a_block_the_lines_join():
+    rows = [["Name", "From", "To", "MTTF"], ["Station", None, None, 500], ["L1", "Z1", "Station", 1000],
+            ["L2", "Station", "Z2", 1000]]
+    d = _one(_book({"Sheet1": rows}))
+    assert [n["label"] for n in d.graph["nodes"] if n["type"] == "knode"] == ["Z1", "Z2"]
+    assert _network(d)["reliability"] == pytest.approx(2.718281828 ** -0.4, abs=1e-6)
+
+
+def test_points_as_rows_with_a_connections_sheet_either_way_round():
+    import math
+
+    blocks = [["ID", "Type", "MTTF", "MTTR"], *[[z, "point", None, None] for z in ("Z1", "Z2", "Z3", "Z4")],
+              *[[n, None, 1000, 8] for n, _a, _b in RING]]
+    wires = [["From", "To"], *[[a, n] for n, a, _b in RING], *[[b, n] for n, _a, b in RING]]
+    d = _one(_book({"Blocks": blocks, "Connections": wires}))
+    assert d.graph["network"]["terminals"] == "all" and "repairable" not in d.graph
+    assert any("nothing repaired" in w for w in d.warnings)
+    assert _network(d)["reliability"] == pytest.approx(_ring_all(math.exp(-0.1)), abs=1e-9)
+
+
+def test_a_loop_through_junctions_is_read_as_a_network_and_says_so():
+    blocks = [["ID", "Type", "Required", "MTTF"], *[[z, "k-of-n", 1, None] for z in ("Z1", "Z2", "Z3", "Z4")],
+              *[[n, None, None, 1000] for n, _a, _b in RING]]
+    wires = [["From", "To"], *[[a, n] for n, a, _b in RING], *[[n, b] for n, _a, b in RING]]
+    d = _one(_book({"Blocks": blocks, "Connections": wires}))
+    assert d.graph["network"]["terminals"] == "all"
+    assert any("read as a network" in w for w in d.warnings) and not any("vote" in w.lower() for w in d.warnings)
+
+
+def test_a_vote_has_no_place_in_a_network():
+    blocks = [["ID", "Type", "Required", "MTTF"], ["Z1", "point", None, None], ["V", "k-of-n", 2, None], ["L", None, None, 10],
+              ["M", None, None, 10]]
+    with pytest.raises(RbdImportError, match="no meaning in a network"):
+        _one(_book({"Blocks": blocks, "Connections": [["From", "To"], ["Z1", "L"], ["Z1", "M"], ["L", "V"], ["M", "V"]]}))
+
+
+def test_feeds_and_fed_by_between_blocks_stay_a_block_diagram():
+    rows = [["Name", "Fed by", "Feeds", "MTTF"], ["A", "Input", "B", 100], ["B", "A", "Output", 100]]
+    d = _one(_book({"Blocks": rows}))
+    assert "network" not in d.graph and _edges(d.graph) == {("input", "A"), ("A", "B"), ("B", "output")}
 
 
 # ---------------------------------------------------------------------------

@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import Plot from "./Plot.jsx";
 import { ACCENT, REFERENCE } from "../plotTheme.js";
 import { rbdProduction } from "../api.js";
-import { formatNumber } from "../format.js";
+import { formatChanceSig, formatCount, formatNumber } from "../format.js";
 import { hasCapacity, pctNear1 } from "../rbdCapacity.js";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { graphSignature } from "./RbdValidation.jsx";
 import { unitAbbr } from "./rbdModelText.js";
 import "./RbdProduction.css";
+import ColumnTip from "./ui/ColumnTip.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import Callout from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
@@ -24,6 +25,8 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 // ``t``: a non-repairable diagram's time to read the capacity at (else the
 // diagram's period); a repairable diagram's window, used when it has no
 // period of its own. ``onProduction(settings)`` updates the diagram's.
+
+const LOST_SHOWN = 8; // blocks listed by the output lost to them
 
 // A setting that commits on blur or Enter. A number with a unit is a QuantityInput; the unit's own
 // words (type "text") a TextInput.
@@ -47,7 +50,8 @@ function DraftField({ label, value, onCommit, chars = 7, type = "number", unit =
   );
 }
 
-export default function RbdProduction({ graph, t = null, onProduction = null }) {
+// ``onResult`` hears the server's figures, for the answer card (null while there are none).
+export default function RbdProduction({ graph, t = null, onProduction = null, onResult = null }) {
   const show = hasCapacity(graph);
   const sig = show ? graphSignature(graph) + JSON.stringify(graph.production || {}) + String(t) : "";
   const [state, setState] = useState({ sig: null, result: null, error: null });
@@ -65,6 +69,8 @@ export default function RbdProduction({ graph, t = null, onProduction = null }) 
       window.clearTimeout(timer);
     };
   }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fresh = show && state.sig === sig ? state.result : null;
+  useEffect(() => { onResult?.(fresh); }, [fresh]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!show) return null;
   const settings = graph.production || {};
@@ -77,30 +83,7 @@ export default function RbdProduction({ graph, t = null, onProduction = null }) 
   };
   const p = state.result;
   const loading = state.sig !== sig;
-  const cu = p?.capacity_unit || settings.unit || "";
   const tu = unitAbbr(graph.unit) || (graph.unit || "").toLowerCase();
-  const energy = (v) => `${formatNumber(v)}${cu ? ` ${cu}` : ""}${tu ? `·${tu}` : ""}`;
-  const amount = (v) => (v == null ? "—" : `${formatNumber(v)}${cu ? ` ${cu}` : ""}`);
-  const span = p?.period ? `${formatNumber(p.period.length)}${tu ? ` ${tu}` : ""}` : "";
-
-  const prod = p?.production_availability != null && {
-    label: repairable ? "Production availability, long run" : `Production availability at ${formatNumber(p.t)}${tu ? ` ${tu}` : ""}`,
-    value: pctNear1(p.production_availability), hint: `share of the ${amount(p.demand)} demand delivered`,
-  };
-  const stats = !p ? [] : repairable ? [
-    prod,
-    p.period?.lost != null && { label: `Output lost over ${span}`, value: energy(p.period.lost), hint: "from new" },
-    p.meets_demand != null && { label: "Demand fully met", value: pctNear1(p.meets_demand), hint: "share of time" },
-    { label: "Average output", value: amount(p.mean_capacity) },
-    p.shortfall_rate != null && { label: "Average shortfall", value: amount(p.shortfall_rate) },
-  ] : [
-    prod,
-    p.meets_demand != null && { label: "Demand fully met", value: pctNear1(p.meets_demand), hint: "probability" },
-    { label: "Average output", value: amount(p.mean_capacity) },
-    { label: "System working", value: pctNear1(p.availability) },
-  ];
-
-  const levels = (p?.levels || []).filter((l) => l.capacity != null);
   return (
     <section className="rbd-production" aria-label="Production">
       <div className="rbd-production-head cluster items-end justify-between gap-3">
@@ -119,42 +102,104 @@ export default function RbdProduction({ graph, t = null, onProduction = null }) 
       {state.error && !loading && <Callout tone="danger">{state.error}</Callout>}
       {p && (
         <div className={loading ? "rbd-production-body stale" : "rbd-production-body"}>
-          <ResultSummary stats={stats}>
-            {p.production_availability == null ? "Set a demand to see the share of it delivered." : null}
-          </ResultSummary>
-          <ResultDetails summary="Capacity distribution and details">
-            {levels.length > 1 && (
-              <Plot
-                download="Capacity distribution"
-                data={[{
-                  type: "bar",
-                  x: levels.map((l) => l.capacity),
-                  y: levels.map((l) => l.probability),
-                  marker: { color: ACCENT },
-                  hovertemplate: `%{x:,.4~g}${cu ? ` ${cu}` : ""}: %{y:.4~%}<extra></extra>`,
-                }]}
-                layout={{
-                  height: 240,
-                  bargap: 0.35,
-                  xaxis: { title: { text: `What the system can deliver${cu ? ` (${cu})` : ""}` } },
-                  yaxis: { title: { text: repairable ? "Share of time" : "Probability" }, tickformat: ".0%", rangemode: "tozero" },
-                  shapes: p.demand != null ? [{
-                    type: "line", xref: "x", yref: "paper", x0: p.demand, x1: p.demand, y0: 0, y1: 1,
-                    line: { color: REFERENCE, width: 1.5, dash: "dash" },
-                  }] : [],
-                  annotations: p.demand != null ? [{
-                    x: p.demand, xref: "x", y: 1, yref: "paper", text: "Demand", showarrow: false,
-                    xanchor: "right", yanchor: "top", font: { size: 12 },
-                  }] : [],
-                  showlegend: false,
-                }}
-              />
-            )}
-            <ProductionDetails p={p} cu={cu} />
-          </ResultDetails>
+          <ProductionFigures p={p} unit={graph.unit} fallbackUnit={settings.unit} canSet />
         </div>
       )}
     </section>
+  );
+}
+
+// The figures alone, from the server's result ``p``: the Calculator's, and a shared diagram's.
+// ``canSet``: the reader can set a demand here (a viewer of a shared page can't).
+export function ProductionFigures({ p, unit = "", fallbackUnit = "", canSet = false }) {
+  const repairable = p.kind === "repairable";
+  const cu = p.capacity_unit || fallbackUnit || "";
+  const tu = unitAbbr(unit) || (unit || "").toLowerCase();
+  const energy = (v) => `${formatNumber(v)}${cu ? ` ${cu}` : ""}${tu ? `·${tu}` : ""}`;
+  const amount = (v) => (v == null ? "—" : `${formatNumber(v)}${cu ? ` ${cu}` : ""}`);
+  const span = p.period ? `${formatNumber(p.period.length)}${tu ? ` ${tu}` : ""}` : "";
+  const share = p.production_availability ?? p.share_of_full;
+  const prod = share != null && {
+    label: repairable ? "Production availability, long run" : `Production availability at ${formatNumber(p.t)}${tu ? ` ${tu}` : ""}`,
+    value: pctNear1(share),
+    hint: p.demand != null ? `share of the ${amount(p.demand)} demand delivered` : `share of its ${amount(p.full_output)} full output delivered`,
+  };
+  const stats = repairable ? [
+    prod,
+    p.period?.lost != null && { label: `Output lost over ${span}`, value: energy(p.period.lost), hint: "from new" },
+    p.meets_demand != null && { label: "Demand fully met", value: pctNear1(p.meets_demand), hint: "share of time" },
+    { label: "Average output", value: amount(p.mean_capacity) },
+    p.shortfall_rate != null && { label: "Average shortfall", value: amount(p.shortfall_rate) },
+  ] : [
+    prod,
+    p.meets_demand != null && { label: "Demand fully met", value: pctNear1(p.meets_demand), hint: "probability" },
+    { label: "Average output", value: amount(p.mean_capacity) },
+    { label: "System working", value: pctNear1(p.availability) },
+  ];
+  const levels = (p.levels || []).filter((l) => l.capacity != null);
+  const against = p.demand ?? p.full_output;
+  const lost = (p.lost_by || []).filter((r) => r.gain > 0);
+  return (
+    <>
+      <ResultSummary stats={stats}>
+        {canSet && p.demand == null ? "Set a demand to count what it falls short of." : null}
+      </ResultSummary>
+      {lost.length > 1 && (
+        <ScrollCue className="rbd-design-scroll rbd-production-levels">
+          <table className="table table-numbers table-compact">
+            <thead>
+              <tr>
+                <th>Output lost to</th>
+                <th>
+                  Share of all lost
+                  <ColumnTip about="Share of all lost">
+                    What more would be delivered in the long run if this block were never down, as a share of all the
+                    output lost. Exact. Blocks down together each count the same output, so the shares can add to more than 100%.
+                  </ColumnTip>
+                </th>
+                <th>On average</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lost.slice(0, LOST_SHOWN).map((r) => (
+                <tr key={r.id}><td>{r.label}</td><td>{formatChanceSig(r.share)}</td><td>{amount(r.gain * against)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+          {lost.length > LOST_SHOWN && <p className="text-muted sm m-0">and {formatCount(lost.length - LOST_SHOWN)} more, each less.</p>}
+        </ScrollCue>
+      )}
+      <ResultDetails summary="Capacity distribution and details">
+        {levels.length > 1 && (
+          <Plot
+            download="Capacity distribution"
+            data={[{
+              type: "bar",
+              x: levels.map((l) => l.capacity),
+              y: levels.map((l) => l.probability),
+              marker: { color: ACCENT },
+              hovertemplate: `%{x:,.4~g}${cu ? ` ${cu}` : ""}: %{y:.4~%}<extra></extra>`,
+            }]}
+            layout={{
+              height: 240,
+              bargap: 0.35,
+              xaxis: { title: { text: `What the system can deliver${cu ? ` (${cu})` : ""}` } },
+              yaxis: { title: { text: repairable ? "Share of time" : "Probability" }, tickformat: ".0%", rangemode: "tozero" },
+              shapes: p.demand != null ? [{
+                type: "line", xref: "x", yref: "paper", x0: p.demand, x1: p.demand, y0: 0, y1: 1,
+                line: { color: REFERENCE, width: 1.5, dash: "dash" },
+              }] : [],
+              annotations: p.demand != null ? [{
+                x: p.demand, xref: "x", y: 1, yref: "paper", text: "Demand", showarrow: false,
+                xanchor: "right", yanchor: "top", font: { size: 12 },
+              }] : [],
+              showlegend: false,
+            }}
+          />
+        )}
+        <ProductionDetails p={p} cu={cu} />
+      </ResultDetails>
+    </>
   );
 }
 

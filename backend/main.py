@@ -527,7 +527,8 @@ def distributions_endpoint() -> dict:
          "families": [{"id": correlated_lives.BEST, "name": "Best (lowest AIC)"},
                       *({"id": k, "name": e["name"], "max_lives": e["max_lives"]}
                         for k, e in correlated_lives.FAMILIES.items())],
-         "margins": [{"id": k, "name": e["name"]} for k, e in correlated_lives.MARGINS.items()]},
+         "margins": [{"id": k, "name": e["name"]} for k, e in correlated_lives.MARGINS.items()]
+                    + [{"id": correlated_lives.BEST, "name": "Best (lowest AIC)"}]},
     ]
     # Two clocks (hours and starts, cycles, landings...): offered only when a second clock is given.
     two_clock = [
