@@ -99,7 +99,7 @@ test("what stays as it is, and why", () => {
 
 test("the visits a package can restart at", () => {
   const steps = { length: 4, steps: [{ step: 1, tasks: [{ name: "A" }] }, { step: 2, tasks: [{ name: "A" }, { name: "B" }] }, { step: 3, tasks: [] }] };
-  assert.deepEqual(stepOptions(steps).map((o) => o.label), ["Visit 1 of 4: A", "Visit 2 of 4: A, B", "Visit 3 of 4: nothing due"]);
+  assert.deepEqual(stepOptions(steps).map((o) => o.label), ["Step 1 of 4: A", "Step 2 of 4: A, B", "Step 3 of 4: nothing due"]);
   assert.deepEqual(stepOptions({ length: 1, steps: [{ step: 1, tasks: [] }] }), []);
   assert.deepEqual(stepOptions(null), []);
 });

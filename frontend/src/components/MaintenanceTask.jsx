@@ -477,7 +477,8 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
                           trigger={task ? { task, state: f.trig, set: (trig) => setF((x) => ({ ...x, trig })) } : null} />
             {trigProblem && f.trig.mode === "event" && <p className="field-error" role="alert">{trigProblem}</p>}
             {task && !eventOnly && (
-              <Field label="Last done" optional help="The next due date and the forecasts count from it." className="mt-last-done">
+              <Field label="Last done" optional className="mt-last-done"
+                     help={task.restart ? "It was restarted after this, so its dates count from the restart below." : "The next due date and the forecasts count from it."}>
                 <DateInput value={f.lastDone} max={today} disabled={send.busy} aria-label="Last done"
                            onChange={(e) => setF((x) => ({ ...x, lastDone: e.target.value }))} />
               </Field>

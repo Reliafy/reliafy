@@ -548,7 +548,7 @@ def test_a_package_by_hours_restarted_at_step_1(m):
     m.restart_schedule("package", x["pkg"], "Compressor swapped", reading=10_400)
     assert _hours(m, x) == [(10_900, "A"), (11_400, "B"), (11_900, "A"), (12_400, "C")]
     assert m.package(x["pkg"])["restarts"][0]["words"] == (
-        "Restarted 23 Dec 2026 by hand: Compressor swapped, from 10,400")
+        "Restarted 23 Dec 2026 from 10,400 h by hand: Compressor swapped")
     assert _due(m, x["C"]) == m.package(x["pkg"])["next_visits"][3]["on"]
     _same_after_rebuild(m)
 

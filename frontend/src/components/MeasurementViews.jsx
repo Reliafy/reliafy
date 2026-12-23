@@ -315,6 +315,7 @@ export function PointView({ id, onMenu = null, onChanged }) {
             <p className="text-muted mp-intro">
               {isSetting(point) ? "Each value as recorded, newest first. Correct or void one from its ⋯; a voided value stays listed, struck out."
                 : canEditReadings(point) ? READINGS_INTRO : "The latest readings from its feed, newest first."}
+              {canReplaceMeter(point) && <> New meter? <Button variant="link" size="sm" onClick={() => setModal("meter")}>Meter replaced…</Button></>}
             </p>
             <ReadingsTable point={point} onChanged={(p) => { setPoint(p); onChanged?.(); }} />
           </>

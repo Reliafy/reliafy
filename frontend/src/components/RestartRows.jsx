@@ -38,11 +38,11 @@ function Row({ row, choice, onChoice }) {
               : <>{from && <><span className="sr-only">from </span><span className="text-muted">{from}</span><span aria-hidden="true"> → </span><span className="sr-only"> to </span></>}<strong>{to}</strong></>}
         </span>
       </div>
-      {coming.length > 1 && (
-        <p className="text-muted sm m-0">
-          {varied ? coming.map((v) => `${v.when}: ${v.tasks || "nothing due"}`).join(" · ") : `Then ${coming.slice(1).map((v) => v.when).join(", ")}`}
-        </p>
-      )}
+      {coming.length > 1 && (varied ? (
+        <ul className="rst-list text-muted sm" aria-label={`${row.name}'s next visits`}>
+          {coming.map((v) => <li key={v.key}>{v.when}: {v.tasks || "nothing due"}</li>)}
+        </ul>
+      ) : <p className="text-muted sm m-0">Then {coming.slice(1).map((v) => v.when).join(", ")}</p>)}
       {row.visits && !pick && <p className="text-muted sm m-0">{row.visits.words}</p>}
       {pick && <VisitChoice pick={{ ...pick, value: choice || pick.value }} onPick={(v) => onChoice(row.id, v)} />}
     </li>
@@ -67,8 +67,8 @@ export function OpenJobs({ jobs, cancel, onTick }) {
   if (!jobs?.length) return null;
   const ticked = new Set(cancel.map(jobKey));
   return (
-    <Field as="fieldset" label={jobs.length === 1 ? "It has an open job already" : "They have open jobs already"}
-           help="Left unticked, a job stays open. The restart is kept as the reason.">
+    <Field as="fieldset" label={jobs.length === 1 ? "An open job for this work" : "Open jobs for this work"}
+           help="A job left unticked stays open. A cancelled one keeps the restart as its reason.">
       <div className="stack gap-1">
         {jobs.map((o) => (
           <Checkbox key={jobKey(o)} checked={ticked.has(jobKey(o))} onChange={(e) => onTick(o, e.target.checked)} label={openJobLabel(o)} />

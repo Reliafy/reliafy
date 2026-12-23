@@ -220,8 +220,8 @@ class RestartLinkOps:
         words = []
 
         def at(v):
-            return f"the {_day_words(v['on'])} visit" if v["on"] else f"the {v['hours']:,.6g} h visit"
-        limit = _day_words(clock["limit"]) if clock["limit"] else f"{clock['limit_reading']:,.6g} h"
+            return f"the {_day_words(v['on'])} visit" if v["on"] else f"the {v['hours']:,.10g} h visit"
+        limit = _day_words(clock["limit"]) if clock["limit"] else f"{clock['limit_reading']:,.10g} h"
         if left_off:
             words.append(f"Left off {_day_words(left_off[0])}" + (
                 f" and {len(left_off) - 1} more visit{'s' if len(left_off) > 2 else ''}" if len(left_off) > 1 else "")
@@ -364,16 +364,28 @@ class RestartLinkOps:
     def restart_history(self, node: dict) -> list[dict]:
         """What restarted a task or a package, and the jobs that did a task without being raised for
         it, newest first: [{kind: restarted|done, on, words, cause, reason, by}]."""
+        marks = node.get("restarts") or []
+        unit = self._counts_in(node) if any(x.get("reading") is not None for x in marks) else ""
         rows = [{"kind": "restarted", "on": x["from"], "recorded": x.get("on"), "reason": x.get("reason", ""),
                  "cause": x.get("cause"), "by": x.get("by"),
-                 "words": f"Restarted {_day_words(x['from'])} {cause_words(x.get('cause'), x.get('reason', ''))}"
-                          + (f", at step {x['step']}" if int(x.get("step") or 1) > 1 else "")
-                          + (f", from {x['reading']:,.6g}" if x.get("reading") is not None else "")}
-                for x in node.get("restarts") or []]
+                 "words": f"Restarted {_day_words(x['from'])}"
+                          + (f" from {x['reading']:,.10g}{unit}" if x.get("reading") is not None else "")
+                          + (f" at step {x['step']}" if int(x.get("step") or 1) > 1 else "")
+                          + f" {cause_words(x.get('cause'), x.get('reason', ''))}"}
+                for x in marks]
         rows += [{"kind": "done", "on": x["on"], "recorded": x["on"], "reason": "", "cause": x.get("cause"),
                   "by": x.get("by"), "words": f"Done {_day_words(x['on'])} with {job_words(x.get('cause') or {})}"}
                  for x in node.get("credits") or []]
         return sorted(rows, key=lambda r: (r["on"], r["recorded"] or ""), reverse=True)
+
+    def _counts_in(self, node: dict) -> str:
+        """The unit a task's or a package's readings are in, to follow a number: " h", " km", "" when unknown."""
+        from backend.maintenance.core.measurements import _task_point
+
+        unit = node.get("unit") if node["label"] == "WorkPackage" else (_task_point(self.s, self.org, node) or {}).get("unit")
+        if not unit and node["label"] == "Task":
+            unit = ((self._package_index().get(node["id"]) or {}).get("root") or {}).get("unit")
+        return " h" if unit in ("hours", "h") else f" {unit}" if unit else ""
 
     # ---- what restarts ------------------------------------------------------------------------
 
@@ -840,11 +852,11 @@ class RestartLinkOps:
             after = [r for r in rows if r["on"] > day and r["value"] < reading - 1e-9]
             wrong = before[-1] if before else after[0] if after else None
             if wrong:
-                raise Invalid(f"The counter read {wrong['value']:,.6g} on {_day_words(wrong['on'])}, so it wasn't at "
-                              f"{reading:,.6g} on {_day_words(day)}. Check the day and the reading.")
+                raise Invalid(f"The counter read {wrong['value']:,.10g} on {_day_words(wrong['on'])}, so it wasn't at "
+                              f"{reading:,.10g} on {_day_words(day)}. Check the day and the reading.")
             return day
         if rows and reading < rows[0]["value"] - 1e-9:
-            raise Invalid(f"The counter's first reading is {rows[0]['value']:,.6g}: give a reading from there on, or the day.")
+            raise Invalid(f"The counter's first reading is {rows[0]['value']:,.10g}: give a reading from there on, or the day.")
         reached = next((r for r in rows if r["value"] >= reading - 1e-9), None)
         if reached is None:
             return today  # a little past the last reading: it's at that now

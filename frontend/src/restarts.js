@@ -133,14 +133,14 @@ export const hasRestarts = (shown) => !!shown && ((shown.restarted || []).length
 
 // ---- a restart by hand ------------------------------------------------------------------------
 
-// The visits a package can restart at: [{value: "1", label: "Visit 1 of 4: Change oil"}]; [] when
+// The visits a package can restart at: [{value: "1", label: "Step 1 of 4: Change oil"}]; [] when
 // they're all the same (or it has layers, which restart together at the first).
 export function stepOptions(steps) {
   const list = steps?.steps || [];
   if (list.length < 2) return [];
   return list.map((s) => ({
     value: String(s.step),
-    label: `Visit ${s.step} of ${steps.length}: ${s.tasks.length ? s.tasks.map((t) => t.name).join(", ") : "nothing due"}`,
+    label: `Step ${s.step} of ${steps.length}: ${s.tasks.length ? s.tasks.map((t) => t.name).join(", ") : "nothing due"}`,
   }));
 }
 
