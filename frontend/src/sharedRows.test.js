@@ -24,4 +24,6 @@ test("a shared model's page says when its figures last changed, or when it was s
   }
   assert.equal(figuresDateText("datasets", { ...model, figures_changed_at: "2026-12-22T09:00:00+00:00" }), null);
   assert.equal(figuresDateText("models", null), null);
+  assert.match(figuresDateText("rbds", { edited_at: "2026-12-22T09:00:00+00:00" }), /^Last edited 22 Dec 2026, \d\d:\d\d$/);
+  assert.equal(figuresDateText("rbds", {}), null);
 });

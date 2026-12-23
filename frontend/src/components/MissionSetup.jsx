@@ -171,7 +171,7 @@ function BeforeTheMission({ blocks, value, disabled, onChange }) {
   const setPast = (id, key, x) => onChange({ stress_so_far: { ...past, [id]: { ...(past[id] || {}), [key]: x } } });
   return (
     <Field label="Before the mission" as="fieldset" optional
-           help={anyKeys ? "Renew: a what-if, the part starts new. Stress so far: what it ran at over its age; blank takes the first phase's values. Type a temperature with its unit (75 °C)."
+           help={anyKeys ? "Renew: a what-if, the part starts new. Stress so far: what it ran at over its age; blank takes the first phase's values. Type a temperature with its unit (45 °C)."
              : "Renew: a what-if, the part starts new."}>
       <div className="table-scroll">
         <table className="table table-compact">

@@ -48,7 +48,7 @@ export function columnLines(r) {
     out.push({ key: "fmea", text: "This brings in positions and the items fitted, not failure modes: add those on the FME(C)A tab." });
   }
   if (c.flat && r.positions_created > 1) {
-    out.push({ key: "flat", text: "Nothing in the file says what sits inside what, so each new position goes in at the top, as an asset of its own. To put them inside each other, add a Path column (Dosing skid > Pump A), or move them afterwards." });
+    out.push({ key: "flat", text: "Nothing in the file says what sits inside what, so each new position goes in at the top, as an asset of its own. To put them inside each other, add a Path column (Greenhouse 2 > Fan A), or move them afterwards." });
   }
   return out;
 }

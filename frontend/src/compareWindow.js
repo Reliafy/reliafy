@@ -80,6 +80,9 @@ export function pairwiseRows(result, fmtP, fmtN) {
   }));
 }
 
+// A p-value to three places while a third can matter ("0.033", "< 0.001"), two above a tenth ("0.42").
+export const pText = (p) => (p == null ? "—" : p < 0.001 ? "< 0.001" : formatDecimals(p, { min: p < 0.1 ? 3 : 2, max: p < 0.1 ? 3 : 2 }));
+
 // How a group's failure rate is quoted: a year's failures as a share of the units for calendar time
 // ("1.73%", the annualised failure rate), per million hours for running hours, else per 1,000 or per
 // million of the unit. { label, factor, percent }; null with no rate.
@@ -125,6 +128,11 @@ export function fromNewText(r) {
     + "as if they had been watched from age 0: failure rates come out lower than they were.";
 }
 
+// What was compared, in a line over a phone's answer, whose settings are folded away: "months by supplier,
+// failed or running from still_in_service".
+export const askedText = ({ timeCol, endCol, groupCol, censorCol }) =>
+  `${timeCol}${endCol ? ` to ${endCol}` : ""} by ${groupCol}${censorCol ? `, failed or running from ${censorCol}` : ""}`;
+
 // Failed and still-running units under the status meanings chosen, for the line beside the settings:
 // { failed, running, units }. With a count column the units each value stands for (``totals``, the dataset's
 // profile), or the rows where it doesn't say, marked by ``units`` false. null while a value has no meaning.
@@ -140,9 +148,20 @@ export function statusCounts(values, meaningOf, totals = null, counted = false) 
   return out;
 }
 
-// Where a reliability chart starts: at 0, or just under the lowest curve when every curve stays above a half.
+// The 90% band round a group's curve, { x, lower, upper }; null for a curve with none (inspection windows), or
+// among many groups, whose bands would only cover each other.
+const MOST_BANDS = 3;
+export function curveBand(group, count) {
+  const { x = [], lower, upper } = group.curve || {};
+  if (count > MOST_BANDS || !lower || !upper) return null;
+  const at = x.map((_, i) => i).filter((i) => lower[i] != null && upper[i] != null);
+  return at.length < 2 ? null : { x: at.map((i) => x[i]), lower: at.map((i) => lower[i]), upper: at.map((i) => upper[i]) };
+}
+
+// Where a reliability chart starts: at 0, or just under the lowest curve (and its band) when all stay above a half.
 export function chartFloor(groups) {
-  const low = Math.min(1, ...(groups || []).flatMap((g) => g.curve?.R || []));
+  const drawn = (g) => [...(g.curve?.R || []), ...(curveBand(g, groups.length)?.lower || [])];
+  const low = Math.min(1, ...(groups || []).flatMap(drawn));
   return low <= 0.5 ? 0 : Math.floor((low - 0.02) * 10) / 10;
 }
 
@@ -162,13 +181,15 @@ export function comparisonRows(result) {
   const head = [result.group_column || "Group", "Units", "Failed", by, `${by}: ${level} one-sided upper`,
     ...ranged(`${by}, difference from ${result.reference}`), ...(result.windows ? [`Median, from${u}`, `Median, to${u}`] : [`Median${u}`]), ...ranged(`Average life within ${result.tau}${u}`),
     ...ranged(`Average life, difference from ${result.reference}${u}`), ...ranged(rate),
-    ...ranged("Weibull shape β"), ...ranged(`Weibull scale η${u}`), `B10 life${u}`, `B10 life${u}: ${level} one-sided lower`];
+    ...ranged("Weibull shape β"), ...ranged(`Weibull scale η${u}`), `B10 life${u}`, `B10 life${u}: ${level} one-sided lower`,
+    `${by}, from the Weibull`, `${by}, from the Weibull: ${level} one-sided upper`];
   const pairs = result.pairwise?.pairs || [];
   const pair = (d) => [d?.difference, d?.lower, d?.upper];
   const rows = result.groups.map((g) => {
     const w = g.weibull || {};
     return [g.group, g.units, g.failures, g.failed_by_tau, g.failed_by_tau_upper, ...pair(failed[g.group]), ...(result.windows ? [g.median_from] : []), g.median, g.rmst, g.rmst_lower,
-      g.rmst_upper, ...pair(life[g.group]), quoted(g.rate?.value), ...(g.rate?.ci || [null, null]).map(quoted), w.beta, ...(w.beta_ci || [null, null]), w.alpha, ...(w.alpha_ci || [null, null]), w.b10, w.b10_lower]
+      g.rmst_upper, ...pair(life[g.group]), quoted(g.rate?.value), ...(g.rate?.ci || [null, null]).map(quoted), w.beta, ...(w.beta_ci || [null, null]), w.alpha, ...(w.alpha_ci || [null, null]), w.b10, w.b10_lower,
+      w.failed_by_tau, w.failed_by_tau_upper]
       .map((v) => v ?? "");
   });
   return [head, ...rows, [], ["Test", "Chi-squared", "Degrees of freedom", "p-value"],

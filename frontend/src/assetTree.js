@@ -13,7 +13,7 @@
 // (/items); the tree shows an item only where it sits.
 
 import { EXPLORER_PATH } from "./navigation.js";
-import { codeMatches, filterRows } from "./outlineTree.js";
+import { codeKey, codeMatches, filterRows } from "./outlineTree.js";
 import { RCM_CHIPS, isRcmRow, rcmRowText } from "./explorerRcm.js";
 import { CHIPS as FMEA_CHIPS } from "./fmeaWorksheet.js";
 import { NOFAIL_HINT } from "./rcmWorksheet.js";
@@ -615,6 +615,12 @@ export const CHIPS = [
 // operated things on a product's design (`design`).
 export function chipsFor({ tab = null, design = false } = {}) {
   return CHIPS.filter((c) => (!c.rcmOnly || (tab && (!c.tab || c.tab === tab))) && !(design && c.asset));
+}
+
+// The tag said quietly after a position's name in the tree: "" when it has none, or its name says it.
+export function rowTag(r) {
+  const tag = r.type === "pos" && !r.ref?.via ? String(r.ref?.tag || "").trim() : "";
+  return tag && !codeKey(r.ref.name).includes(codeKey(tag)) ? tag : "";
 }
 
 // A tag, serial or part number found however its dashes and spaces are typed: dp1a is DP-1A

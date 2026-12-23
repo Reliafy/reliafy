@@ -399,6 +399,8 @@ test("an RBD row opens in the table area: reload, edit and save, unsaved changes
   const addBlock = async () => {
     await pane.getByRole("button", { name: "Add block" }).click();
     await pane.locator(".ovm-item").and(page.getByRole("button", { name: "Component", exact: true })).click();
+    // Its own dialog opens: left empty here.
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   };
   // An edit saves itself (autosave), so × closes without asking.
   await addBlock();

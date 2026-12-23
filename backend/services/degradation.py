@@ -13,8 +13,10 @@ measurement is appended (never on reads, so listing a fleet is cheap).
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections import OrderedDict
+from datetime import date, datetime
 from typing import TYPE_CHECKING
 
 import surpyval
@@ -131,16 +133,44 @@ def get_model(db, model_id: str, owner_id: str | list[str] | None = None) -> Deg
     return from_doc(DegradationModelDoc, db.degradation_models.find_one(query))
 
 
-def rename_model(db, model_id: str, name: str, owner_id: str) -> DegradationModelDoc:
+_SINCE = re.compile(r"^(?:years|days) since (.+?)(?: \(\d+\))?$", re.IGNORECASE)
+
+
+def time_zero(doc: DegradationModelDoc) -> str:
+    """The day every item's times count from, as an ISO day, so they can be read as dates: the one kept with
+    the model, else the one its time column is named by where the app worked the ages out from one start
+    ("Years since 2012", "Days since 5 Mar 2012"). "" with neither (or once cleared)."""
+    spec = doc.spec or {}
+    if spec.get("time_zero") is not None:
+        return spec["time_zero"]
+    named = _SINCE.match(str((spec.get("mapping") or {}).get("x") or "").strip())
+    if named:
+        for form in ("%Y", "%d %b %Y"):
+            try:
+                return datetime.strptime(named.group(1), form).date().isoformat()
+            except ValueError:
+                continue
+    return ""
+
+
+def update_model(db, model_id: str, owner_id: str, name: str | None = None, zero: str | None = None) -> DegradationModelDoc:
+    """Rename a model, or keep the day its times count from (``zero``, an ISO day; "" for none). No figure of
+    the model's changes. Raises :class:`FitError` for a day that isn't one."""
     doc = get_model(db, model_id, owner_id)
     if doc is None or doc.owner_id != owner_id:
         raise ModelNotFound(model_id)  # unknown, not owned, or read-only sample
-    doc.name = name
     doc.updated_at = _now()
-    db.degradation_models.update_one(
-        {"_id": model_id, "owner_id": owner_id},
-        {"$set": {"name": name, "updated_at": doc.updated_at}},
-    )
+    changed: dict = {"updated_at": doc.updated_at}
+    if name is not None:
+        doc.name = changed["name"] = name
+    if zero is not None:
+        try:
+            zero = date.fromisoformat(zero).isoformat() if zero else ""
+        except ValueError as exc:
+            raise FitError("The day the times count from must be a date (2012-01-31).") from exc
+        doc.spec = {**(doc.spec or {}), "time_zero": zero}
+        changed["spec.time_zero"] = zero
+    db.degradation_models.update_one({"_id": model_id, "owner_id": owner_id}, {"$set": changed})
     return doc
 
 

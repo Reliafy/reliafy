@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assumes24hText, byPeriodCsv, cells, countText, headline, holdAt, holdGap, holdRows, holdSpan, hourColumns, metaLine, notCountedLines, percentText, planCompareRows, RANGE_NOTE, spanToDay, tableRows, windowLastDay, windowNote, windowProblem, hoursCount, countedColumns, countedText } from "./forecastLines.js";
+import { assumes24hText, byPeriodCsv, cells, countText, headline, holdAt, holdGap, holdRows, holdSpan, hourColumns, metaLine, notCountedLines, percentText, planCompareRows, RANGE_NOTE, runningWords, spanToDay, tableRows, windowLastDay, windowNote, windowProblem, hoursCount, countedColumns, countedText } from "./forecastLines.js";
 
 // The conveyor gearbox (planning values): one shift as now against two shifts from 1 March.
 test("an unsaved what-if plan beside the plan as it is: hours, failures, the chance of none, costs, services", () => {
@@ -323,11 +323,22 @@ test("how many to hold: which positions, by name or by their class", () => {
   assert.deepEqual(holdRows(sp).map((r) => r.where), ["24 positions: Pulley bearing", "Motor 2"]);
 });
 
+test("a part to hold is named as the storeroom would, with its life model under it", () => {
+  const cdf = [0.7, 0.96, 1];
+  const part = (name, more) => ({ name, positions: 12, where: "12 positions: Drive bearing", expected: 0.4, cdf, ...more });
+  const [row] = holdRows({ parts: [part("Bearing life", { part: "Drive bearing", part_number: "BRG-26K" })] });
+  assert.deepEqual([row.name, row.where], ["Drive bearing (BRG-26K)", "12 positions · Bearing life"]);
+  assert.deepEqual(row.cdf, cdf);
+  // Two failure modes of one part: each row says its own.
+  const two = holdRows({ parts: [part("Seizes", { part: "Drive bearing" }), part("Cage breaks", { part: "Drive bearing" })] });
+  assert.deepEqual(two.map((r) => [r.name, r.where]), [["Seizes", "12 positions: Drive bearing"], ["Cage breaks", "12 positions: Drive bearing"]]);
+});
+
 test("24 h a day is said once, with how many lives rest on it", () => {
   assert.equal(assumes24hText(null), null);
-  assert.equal(assumes24hText({ lives: 12, of: 12 }), "All 12 lives here are counted at 24 h a day: no duty or hours counter is set.");
-  assert.equal(assumes24hText({ lives: 1, of: 12 }), "1 of the 12 lives here is counted at 24 h a day: no duty or hours counter is set.");
-  assert.equal(assumes24hText({ lives: 1, of: 1 }), "The life here is counted at 24 h a day: no duty or hours counter is set.");
+  assert.equal(assumes24hText({ lives: 12, of: 12 }), "All 12 lives here are counted at 24 h a day: no duty is set, and no hours counter has the two readings a rate needs.");
+  assert.equal(assumes24hText({ lives: 1, of: 12 }), "1 of the 12 lives here is counted at 24 h a day: no duty is set, and no hours counter has the two readings a rate needs.");
+  assert.equal(assumes24hText({ lives: 1, of: 1 }), "The life here is counted at 24 h a day: no duty is set, and no hours counter has the two readings a rate needs.");
 });
 
 test("the window's last day, and a window to a last day (a campaign of 14 to 24 Dec)", () => {
@@ -466,4 +477,14 @@ test("a task every one week reads 1 week", () => {
   assert.equal(meta("1 weeks"), "1 week · Pump set 1");
   assert.equal(meta("3 months"), "3 months · Pump set 1");
   assert.equal(meta("the first Saturday of every month"), "the first Saturday of every month · Pump set 1");
+});
+
+test("how the lives run, beside the stock to hold: one way as it is, several with how many each", () => {
+  const way = (text, lives) => ({ text, lives });
+  assert.deepEqual(runningWords(null), []);
+  assert.deepEqual(runningWords({ ways: [way("About 5,200 hours a year", 4)] }), ["About 5,200 hours a year"]);
+  assert.deepEqual(runningWords({ ways: [way("All the time, 24 h a day (no duty set)", 3), way("About 5,200 hours a year", 1)] }),
+    ["3 lives: all the time, 24 h a day (no duty set)", "1 life: about 5,200 hours a year"]);
+  const five = runningWords({ ways: ["A", "B", "C", "D", "E"].map((t) => way(t, 2)) });
+  assert.deepEqual([five.length, five[3]], [4, "and 2 other ways of running"]);
 });

@@ -250,7 +250,7 @@ const Select = forwardRef(function Select({
         aria-haspopup="listbox"
       >
         <span className={"sel-label" + (selected ? "" : " placeholder")}>
-          {selected ? selected.label : placeholder}
+          {selected ? selected.shown ?? selected.label : placeholder}
         </span>
         <span className="sel-chevron"><Chevron /></span>
       </button>

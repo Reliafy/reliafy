@@ -8,10 +8,11 @@ import { Chevron, Highlight, PinIcon } from "./OutlineBits.jsx";
 import { NotesMark, Cell, CellEditor, LevelIcon, PhoneStatus, cellHint, cellTip, phoneLine } from "./RcmWorksheet.jsx";
 import useOutlineNav from "./useOutlineNav.js";
 import { pinsSkip, tailFor } from "../outlineTree.js";
-import { arrangementsOffered, CHIP_MARK, PANE, chipsFor, TREE_ROW_MARKERS, clampWidth, markersOf, nextGutter } from "../assetTree.js";
+import { arrangementsOffered, CHIP_MARK, PANE, chipsFor, TREE_ROW_MARKERS, clampWidth, markersOf, nextGutter, rowTag } from "../assetTree.js";
 import { TASK_WITH_INTERVAL, cellRow, fitWidths, isRcmRow, opensWide, phonePositionLine } from "../explorerRcm.js";
 import { isFullScreenKey } from "../fullScreen.js";
 import { LEVEL_OF, NAME_COLUMN, ROLE } from "../rcmWorksheet.js";
+import { pastedCells } from "../fmeaWorksheet.js";
 import { isDeleteKey } from "../treeDelete.js";
 import { isEditable, panelRowMore } from "../contextMenu.js";
 import { areaMenu } from "../explorerMenu.js";
@@ -326,6 +327,7 @@ function TreeBit({ r, v, open, phone, query, rcm, pinRoot, onGoto, info = null }
   const has = r.kids.length > 0;
   const inner = r.kids.length;
   const indent = Math.min(v.depth, phone ? 8 : 30) * 14;
+  const tag = rowTag(r);
   return (
     <>
       <span className="tp-indent" style={{ width: indent }} />
@@ -339,8 +341,9 @@ function TreeBit({ r, v, open, phone, query, rcm, pinRoot, onGoto, info = null }
         <Highlight text={label(r)} query={query} />
         {r.ref?.via && <span className="sr-only"> (not at this place)</span>}
       </span>
-      {/* A name another row has too: the row it sits in, so the right one is picked. */}
-      {r.where && !isRcmRow(r) && <span className="tp-on text-muted xs" title={`${label(r)} in ${r.where}`}>in {r.where}</span>}
+      {/* What the plant calls it; or, for a name another row has too, the row it sits in, so the right one is picked. */}
+      {tag && <span className="tp-on tp-tag text-muted xs"><Highlight text={tag} query={query} /></span>}
+      {!tag && r.where && !isRcmRow(r) && <span className="tp-on text-muted xs" title={`${label(r)} in ${r.where}`}>in {r.where}</span>}
       {r.type === "cause" && <span className="tp-on text-muted xs" title={causeTip(r)}>on {r.ref.on}</span>}
       {/* A work package's task, listed under it: where the task is (it shows there too). */}
       {r.type === "mpref" && r.ref.on && <span className="tp-on text-muted xs" title={`${label(r)} is on ${r.ref.on}`}>on {r.ref.on}</span>}
@@ -586,6 +589,17 @@ function Row({ v, r, top, height, open, focused, dim, pinned, pinGap = false, un
     const next = cells[cells.indexOf(col) + by];
     return next ? () => table.onEdit(r.key, next) : null;
   };
+  // Cells copied from a sheet, pasted into the one being edited: that one and the ones after it.
+  const pasteFrom = (col) => table.onPasteRow && r.type === "mode" ? (text) => {
+    const got = pastedCells(text);
+    if (!got) return null;
+    if (got.rows > 1) return "Copy one row of the sheet at a time: each failure mode is its own row.";
+    const cells = table.cols.filter((c) => c.edit && c.can(cr)).map((c) => c.id);
+    const from = cells.indexOf(col);
+    const to = cells.slice(from, from + got.cells.length);
+    if (from < 0 || to.length < got.cells.length) return `${got.cells.length} cells were copied, and only ${cells.length - from} can be filled from here.`;
+    return table.onPasteRow(r, to.map((id, i) => [id, got.cells[i]]));
+  } : null;
   const rollW = rollRun ? table.cols.slice(0, rollRun).reduce((t, c) => t + table.widths[c.id], 0) : 0;
   return (
     <div {...common}>
@@ -621,11 +635,12 @@ function Row({ v, r, top, height, open, focused, dim, pinned, pinGap = false, un
           <div key={c.id} role="gridcell" className={"rw-c" + (c.align === "num" ? " num" : "") + (can ? " can" : "") + (task ? " tt-task-drag" : "")}
                style={{ width: table.widths[c.id] }}
                onPointerDown={task ? (e) => drag.begin(e, r.key, task) : undefined}
+               onClick={can && table.clickEdits && focused && editCol !== c.id ? (e) => { e.stopPropagation(); table.onEdit(r.key, c.id); } : undefined}
                onDoubleClick={can ? (e) => { e.stopPropagation(); table.onEdit(r.key, c.id); } : undefined}
                title={editCol !== c.id ? cellTip(c, cr, can) : undefined} aria-description={editCol !== c.id ? cellHint(can) : undefined}>
             {editCol === c.id
               ? <CellEditor col={c} r={cr} onCommit={(raw) => table.onCommit(r, c.id, raw)} onCancel={table.onCancel}
-                            onTab={tabFrom(c.id)} onLost={table.onLost} />
+                            onTab={tabFrom(c.id)} onLost={table.onLost} onPasteCells={pasteFrom(c.id)} />
               : (rcmRow || cr.sum.modes) ? <Cell col={c} r={r.type === "pos" ? { ...cr, type: "fn" } : cr} query={query} readOnly={table.readOnly}
                                                onDecision={table.onDecision} onToDecide={table.onToDecide && !pinned ? () => table.onToDecide(r.key) : null} linkChecks
                                                onWorking={table.onNotes ? (id) => table.onNotes({ type: "fn", key: id }) : null} /> : null}

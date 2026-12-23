@@ -1,7 +1,7 @@
 // The charts of a repairable diagram's availability answer: availability over time (exact and
 // simulated, with a rolling mean) and each block's share of downtime as bars.
 import Plot from "../../../components/Plot.jsx";
-import { DATA_INK, MUTED, bandPair, fitLine, referenceShape } from "../../../plotTheme.js";
+import { DATA_INK, MUTED, bandPair, fitLine, legendBg, referenceShape } from "../../../plotTheme.js";
 import RbdPfdChart from "../../../components/RbdPfdChart.jsx";
 import { unitInText } from "../../../components/unitText.js";
 import { formatNumber, formatPercentDecimals } from "../../../format.js";
@@ -96,10 +96,11 @@ export function AvailabilityChart({ exact, steady, unit, sim = null, safety = nu
     }),
   ];
   const shapes = steady != null ? [referenceShape({ y: steady })] : [];
-  // The dashed line says what it is, at its right end.
+  // The dashed line says what it is, at its right end, on the chart's own background: a simulated curve
+  // runs through it.
   const annotations = steady != null
     ? [{ xref: "paper", x: 1, y: steady, xanchor: "right", yanchor: "bottom", showarrow: false,
-         text: `Long run ${pctOf(steady)}`, font: { size: 12, color: MUTED } }]
+         text: `Long run ${pctOf(steady)}`, font: { size: 12, color: MUTED }, bgcolor: legendBg(0.9) }]
     : [];
   const plot = (
     <Plot

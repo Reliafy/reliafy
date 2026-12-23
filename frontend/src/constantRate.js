@@ -70,6 +70,25 @@ export function modelRateReadings(result) {
   return rateReadings(p.value, p.ci, result.unit);
 }
 
+// The rates of a constant-rate fit with a prior, side by side: the prior's, the data's own (failures over running
+// time) and the two together, each { name, value, lower, upper, text } in one unit: per million hours for a unit of
+// time, else the model's own. { label, rows }, or null for any other model (``d``: the fit's answer).
+export function ratesTogether(d, unit = "", priorName = "The prior") {
+  const named = (list) => (list || []).find((p) => p.name === "failure_rate");
+  const both = named(d?.posterior);
+  if (d?.method !== "bayes" || !both) return null;
+  const h = hoursIn(unit);
+  const k = h ? 1e6 / h : 1;
+  const sig = (v) => formatNumber(v, { sig: 4 });
+  const row = (name, p, at) => (!p || at == null || p.lower == null || p.upper == null ? null
+    : { name, value: at * k, lower: p.lower * k, upper: p.upper * k, text: `${sig(at * k)} (${formatRange(p.lower * k, p.upper * k, sig)})` });
+  const prior = named(d.prior);
+  return {
+    label: h ? "Failure rate (per million hours)" : `Failure rate (per ${unitOne(unit)})`,
+    rows: [row(priorName, prior, prior?.median), row("The data alone", d.data_rate, d.data_rate?.value), row("The two together", both, both.median)].filter(Boolean),
+  };
+}
+
 // "11 failures in 9,100,000 hours", for a rate entered that way; "" for any other model.
 export function evidenceWords(result) {
   const e = result?.rate_evidence;

@@ -47,6 +47,8 @@ test("the dataset page's other actions are unchanged", () => {
   const t = (tags, kind, extra = {}) => datasetActions({ id: "x", tags, profile: kind ? { repeated_units: { column: "u", kind } } : {}, ...extra });
   assert.deepEqual(t(["Measurements"], "degradation"), { primary: { label: "Fit a degradation model", to: "/models/degradation/new?dataset=x" }, secondary: null });
   assert.deepEqual(t(["Repairable"], "recurrent").primary, { label: "Fit a repairable model", to: "/models/recurrent/new?dataset=x" });
+  // One system's failures, no item column: the reading says repairable, the rows repeat no id.
+  assert.deepEqual(t(["Repairable"], null).primary, { label: "Fit a repairable model", to: "/models/recurrent/new?dataset=x" });
   assert.deepEqual(t(["Non-repairable"], null).primary, { label: "Fit a model", to: "/models/new?dataset=x" });
   assert.equal(t(["Non-repairable", "Measurements"], null, { measurements: { columns: [] } }).primary.to, "/models/joint/new?dataset=x");
 });
@@ -112,6 +114,11 @@ test("a degradation-looking profile still offers the non-repairable fit when the
   const out = datasetActions(ds);
   assert.equal(out.primary.label, "Fit a degradation model");
   assert.deepEqual(out.secondary, { label: "Fit a non-repairable model", to: "/models/new?dataset=d1" });
+  // Kept read as lives, with its status column: the life fit leads. A reading only guessed doesn't say so.
+  const register = { ...ds, reading: { x: "age", c: "Status from years", i: "position" } };
+  assert.deepEqual([datasetActions(register).primary.label, datasetActions(register).secondary.label],
+    ["Fit a non-repairable model", "Fit a degradation model"]);
+  assert.equal(datasetActions({ ...register, reading: { ...register.reading, guessed: true } }).primary.label, "Fit a degradation model");
   // Readings alone: no life fit to offer.
   const readings = { id: "d2", tags: ["Measurements"], columns: [], profile: { repeated_units: { column: "unit", kind: "degradation" } } };
   assert.equal(datasetActions(readings).secondary, null);

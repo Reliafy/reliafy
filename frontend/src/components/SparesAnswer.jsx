@@ -13,7 +13,7 @@ import { workspaceToday } from "../workspaceDate.js";
 import { formatDate } from "../dates.js";
 import { demandText, holdCostText, holdText, levelText, overText, reorderText, riskText, risingText, stockSteps, yearParts } from "../sparesPlan.js";
 
-export default function SparesAnswer({ forecast, children = null }) {
+export default function SparesAnswer({ forecast, children = null, overall = true }) {
   const [every, setEvery] = useState(false); // the table by period: every one, or only those the stock changes
   const answer = forecast.spares;
   if (answer?.status !== "ok") return null;
@@ -22,31 +22,30 @@ export default function SparesAnswer({ forecast, children = null }) {
   const over = overText(answer.repairable, answer.review);
   const starts = periodLabels(workspaceToday(), label, answer.per_period.length);
   const fromToday = laterStart(forecast.start_date, workspaceToday());
+  const oneForOne = !answer.review && answer.hold > 0 && answer.reorder_at >= answer.hold;
   const now = [
     { label: answer.repairable ? "Pool" : "Hold", value: holdText(answer),
       hint: [answer.service_level != null ? `${levelText(answer.service_level)} service level` : null,
-        risingText(answer, label)].filter(Boolean).join(" · ") || undefined },
-    answer.unit_cost != null && { label: answer.repairable ? "Cost of the pool" : "Cost of the hold", value: holdCostText(answer) },
-    // A repair pool isn't reordered: each failed one goes for repair as it comes out.
-    !answer.repairable && { label: "Reorder at",
-      value: reorderText(answer.hold, answer.reorder_at, answer.review) },
+        risingText(answer, label), holdCostText(answer)].filter(Boolean).join(" · ") || undefined },
     answer.stock != null && {
       label: `Runs out with ${formatNumber(answer.stock)}`, value: riskText(answer.risk_at_stock),
       hint: answer.to_order > 0 ? `order ${formatNumber(answer.to_order)}` : undefined,
     },
+    { label: "Expected use", value: demandText(answer.expected_demand), hint: `over ${over}` },
+    // A repair pool isn't reordered: each failed one goes for repair as it comes out.
+    !answer.repairable && { label: "Reorder at", value: reorderText(answer.hold, answer.reorder_at, answer.review),
+      hint: oneForOne ? "order one each time one is used" : undefined },
   ].filter(Boolean);
   // The whole forecast's figures share the row while there's room for them (four tiles), so none stands alone.
-  const year = yearStats(answer.year, { fitToo: !!forecast.fit_uncertainty, pool: !!answer.repairable, fromToday });
-  const together = now.length + year.length <= 4;
+  const year = yearStats(overall ? answer.year : null, { fitToo: !!forecast.fit_uncertainty, pool: !!answer.repairable, fromToday });
+  const together = !year.length || now.length + year.length <= 4;
   // The periods the stock changes, every one a press away (a few are all shown).
   const steps = stockSteps(answer.per_period);
   const short = answer.per_period.length > 6 && steps.length < answer.per_period.length;
   const rows = short && !every ? steps : answer.per_period;
   return (
     <>
-      <ResultSummary stats={together ? [...now, ...year] : now}>
-        {`Expected use over ${over}: ${demandText(answer.expected_demand)}.`}
-      </ResultSummary>
+      <ResultSummary stats={together ? [...now, ...year] : now} />
       {fromToday && (
         <p className="text-muted sm" data-testid="fleet-spares-from-today">
           Counted from today, not from the start date ({formatDate(forecast.start_date)}): the stock to hold now.

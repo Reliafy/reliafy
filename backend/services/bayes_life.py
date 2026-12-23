@@ -36,6 +36,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import surpyval as sp
+from backend import exact_exponential
 from backend.numbers import finite_or_none as _f
 from backend.optional import left_out
 
@@ -58,6 +59,9 @@ DIST_IDS = {d.name: k for k, d in DISTS.items()}
 LABELS = {"weibull": "Weibull", "exponential": "Exponential", "lognormal": "Lognormal"}
 WORDS = {"alpha": "characteristic life", "beta": "shape", "failure_rate": "failure rate", "mu": "log-scale (mu)",
          "sigma": "spread (sigma)"}
+
+#: The same without a symbol, for a list of numbers in brackets.
+SHORT = {**WORDS, "mu": "log-scale", "sigma": "spread"}
 
 
 class BayesError(ValueError):
@@ -146,7 +150,7 @@ def baseline_from(db, owners, hidden, spec: dict) -> dict:
     names = list(DISTS[dist].parameter_names)
     if any(given.get(n) is None for n in names):
         raise BayesError(f"A {LABELS[dist]} baseline takes {', '.join(names)}.")
-    return {"source": "params", "name": spec.get("name") or f"{LABELS[dist]} ({', '.join(f'{n} {num(given[n])}' for n in names)})",
+    return {"source": "params", "name": spec.get("name") or f"{LABELS[dist]} ({', '.join(f'{SHORT[n]} {num(given[n])}' for n in names)})",
             "distribution": dist, "unit": spec.get("unit") or "", "params": {n: given[n] for n in names}}
 
 
@@ -569,6 +573,22 @@ def prior_failures(dist_id: str, prior: list[dict]) -> float | None:
     return _f(1 / sd ** 2)
 
 
+def data_rate(dist_id: str, x, c) -> dict | None:
+    """An exponential's rate from the data alone, beside the prior's and the two together: the failures over the
+    running time, with its exact 90% two-sided interval (exact_exponential.py), as a plain fit gives. None for
+    another family, data with windows in it, or no failures."""
+    c = np.asarray(c)
+    if dist_id != "exponential" or not len(c) or not np.isin(c, (0, 1)).all():
+        return None
+    # ``arrays`` gives each row's age as [lower, upper], the same for an exact age.
+    failures, total = int(np.sum(c == 0)), float(np.sum(np.reshape(x, (len(c), -1))[:, 0]))
+    if not failures or not total > 0:
+        return None
+    ended = exact_exponential.TIME if (c == 1).any() else exact_exponential.FAILURE
+    lower, upper = exact_exponential.rate_interval(exact_exponential.experience(failures, total, ended), ALPHA)
+    return {"value": failures / total, "lower": _f(lower), "upper": _f(upper), "failures": failures, "total_time": total}
+
+
 def update(base: dict, trust: str, rows: list[dict], age: float | None = None,
            priors=None, need: float | None = None) -> tuple[Any, dict, Any]:
     """The update: (the SurPyval model or None with no data, the result for the reader, the prior).
@@ -608,6 +628,7 @@ def update(base: dict, trust: str, rows: list[dict], age: float | None = None,
         "rows": rows, "label": label_for(base, failures, suspensions),
         # What the prior weighs beside the data: the first thing a reviewer asks of an updated rate.
         "prior_failures": prior_failures(dist_id, prior),
+        "data_rate": data_rate(dist_id, x, c),
     }
     if not len(c):
         # No history: the baseline stands as given (the prior is the answer).

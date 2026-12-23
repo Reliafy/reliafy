@@ -1,12 +1,13 @@
 // Learn content layer — evergreen practitioner articles under content/learn/.
 // Same build-time inlining as the blog (import.meta.glob, no backend), but
 // these are pages, not dated posts: no publish gating, and each one ends with
-// a single contextual CTA to the product page it supports.
+// a single contextual CTA to the tool or product page it supports.
 //
 // Frontmatter fields: title, description (meta description), slug (optional),
-// cta_text, cta_label, cta_href. A trailing `## Frequently asked questions`
-// section with `### question` subheadings is extracted into FAQPage JSON-LD
-// at prerender time (the visible content is the same markdown).
+// cta_text, cta_label, cta_href (the product page), cta_start (the tool itself).
+// A trailing `## Frequently asked questions` section with `### question`
+// subheadings is extracted into FAQPage JSON-LD at prerender time (the visible
+// content is the same markdown).
 // Markdown rendering (sanitized in the browser) is shared: markdown.js.
 import { renderMarkdown } from "./markdown.js";
 
@@ -64,7 +65,7 @@ export const articles = Object.entries(files)
       order: Number(meta.order) || 50,
       readingMinutes: readingTime(body),
       cta: meta.cta_href
-        ? { text: meta.cta_text || "", label: meta.cta_label || "Learn more", href: meta.cta_href }
+        ? { text: meta.cta_text || "", label: meta.cta_label || "Learn more", href: meta.cta_href, start: meta.cta_start || null }
         : null,
       faq: faqOf(body),
       body,

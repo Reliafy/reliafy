@@ -209,9 +209,10 @@ export function tailFor(overflow, rowHeight) {
   return (rowHeight - (Math.round(overflow) % rowHeight)) % rowHeight;
 }
 
+// A code without its dashes, spaces and capitals: "DP-1A" is dp1a.
+export const codeKey = (text) => String(text || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 // Whether a typed tag or serial matches one of `texts`, however its dashes and spaces are typed
 // ("hlp01" finds HLP-01): at least three letters or digits, one of them a digit.
-const codeKey = (text) => String(text || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 export function codeMatches(texts, q) {
   const code = codeKey(q);
   return code.length >= 3 && /\d/.test(code) && texts.some((t) => t && codeKey(t).includes(code));

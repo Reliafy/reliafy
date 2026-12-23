@@ -105,7 +105,10 @@ export function lastPlaceNote(billing, kind) {
   const cap = billing.plan_caps?.[kind];
   const used = billing.usage?.[kind];
   if (cap == null || used == null || used + 1 !== cap) return null;
-  return `The Free plan keeps ${capPhrase(kind, billing.plan_caps)}${cap === 1 ? ": this one" : ", and this is the last of them"}. Delete ${cap === 1 ? "it" : "one"} or go Pro to save another.`;
+  const keeps = capPhrase(kind, billing.plan_caps);
+  // That this one can be saved comes first: read before anything is, the limit alone sounds already reached.
+  return cap === 1 ? `You can save this one. The Free plan keeps ${keeps}: for another, delete it or go Pro.`
+    : `You can save this one, the last of the ${keeps} the Free plan keeps. For another, delete one or go Pro.`;
 }
 
 // On the sub-system picker of an account whose plan keeps one diagram, the one being edited: none of

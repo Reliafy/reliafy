@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chanceText, chanceTitle, costBasis, downPerYear, runningCost, firstFailureStartsText, headlineMethod, noDowntimeText, routeLine, simulatedWindow, startChanceText, weakestLink, crewWork, windowDownUp, windowWords, downInWindow, simulatedAnswer } from "./availabilityText.js";
+import { averagedOver, chanceText, chanceTitle, costBasis, downPerYear, runningCost, firstFailureStartsText, headlineMethod, noDowntimeText, plainWhy, routeLine, simulatedWindow, startChanceText, weakestLink, crewWork, windowDownUp, windowWords, downInWindow, simulatedAnswer } from "./availabilityText.js";
 
 test("down per year comes from the long-run availability, not a short window (#1139)", () => {
   // ANA-CVR-08: a from-now week at 99.8676% read "≈ 11.6 h down per year"; the long run is
@@ -143,6 +143,20 @@ test("how each figure is computed names the figure and the method in the reader'
   assert.ok(!/renewal|Markov|1e-7/.test(both.why));
   // A reason not seen before keeps its own words, with blocks for components.
   assert.equal(routeLine("first_failure_sf", { route: "refused", reason: "A component wears out. Estimate it with method='simulate', or first_failure_bounds(t)." }).why, "A block wears out.");
+});
+
+test("a proof-tested diagram's long run is said to be averaged over the test cycle, not worked out from the blocks' averages", () => {
+  // A valve tested every 8,760 h beside its twin: the average of their chances multiplied is about (λT)²/3, and the
+  // averages multiplied (λT/2)², so a reader who took the averages would not get the figure shown.
+  const reason = "The structure function over the components' long-run availabilities, exactly, and over each common-cause group's members' joint states (a Markov chain).";
+  const tested = averagedOver({ long_run_method: { averaged_over: "tests" } });
+  assert.equal(plainWhy(reason, tested), "The diagram worked out from each block's chance of being up at each moment of the proof-test cycle, "
+    + "then averaged over the cycle, with each common-cause group's blocks also failing together.");
+  assert.equal(routeLine("mean_availability", { route: "exact", reason }, tested).why, plainWhy(reason, tested));
+  assert.equal(averagedOver({ safety: { proof_tested_blocks: 4 } }), "tests"); // saved before it was kept
+  assert.match(plainWhy(reason, "calendar"), /at each moment of the replacement calendar, then averaged over it, with/);
+  assert.equal(averagedOver({ long_run_method: { route: "exact" }, safety: { proof_tested_blocks: 0 } }), null);
+  assert.match(plainWhy(reason, null), /^The diagram worked out from each block's long-run availability, with/);
 });
 
 test("units drawn one by one, all alike, aren't told apart by name", () => {

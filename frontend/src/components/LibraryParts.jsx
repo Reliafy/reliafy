@@ -234,7 +234,7 @@ function LibraryForm({ library, onClose, onDone }) {
       {!library && (
         <p className="rw-fhelp text-muted xs">
           A library holds copies of your datasets and models, to keep, share with other workspaces or publish. Add to it
-          with <strong>Add to library…</strong> on a dataset’s page or in a model’s ⋯ menu.
+          with <strong>Add to library…</strong> on a dataset’s or a model’s own page.
         </p>
       )}
       <Field label="Name"><TextInput value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoFocus /></Field>
@@ -334,7 +334,7 @@ function AddToLibrary({ modelId = null, modelName = "", collection = "models", d
           )}
           <Field label="Where it came from" optional help="Kept with the entry, for whoever uses it next: whose records, and over what dates.">
             <TextInput value={source} onChange={(e) => setSource(e.target.value)} maxLength={300}
-                       placeholder="e.g. Step chain changes at the city stations, 2023 to 2025" />
+                       placeholder="e.g. Lamp changes at our other depot, 2023 to 2025" />
           </Field>
           {datasetId && models.length > 0 && (
             <Field as="fieldset" className="lib-model-pick" label="With its models" help="Each ticked model goes in as its own entry, so the next project gets the fit as well as the data.">

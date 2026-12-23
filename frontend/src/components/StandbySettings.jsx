@@ -205,7 +205,7 @@ export default function StandbySettings({ initial, model, repairable = false, un
         <Field label="Units running" title="How many units must run at once: 2 running and 1 spare is a 2-of-3 duty/standby train." size="compact">
           <TextInput type="number" inputMode="numeric" min="1" step="1" value={running} onChange={(e) => setRunning(e.target.value)} />
         </Field>
-        <Field label="Spares" size="compact">
+        <Field label="Spares" size="compact" help="On standby, or on the shelf.">
           <TextInput type="number" inputMode="numeric" min="1" step="1" value={spares} onChange={(e) => setSpares(e.target.value)} />
         </Field>
         {kind === "warm" && (

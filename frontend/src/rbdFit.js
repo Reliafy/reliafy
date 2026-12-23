@@ -18,3 +18,12 @@ export function readableStart(bounds, box) {
     zoom: READABLE,
   };
 }
+
+// How tall a read-only canvas `width` wide needs to be for the blocks in it: a short, wide diagram had a tall
+// box, most of it empty, and its reader scrolled past that to the answer. `bounds` is the blocks' box in the
+// diagram's own units; `room` is kept above and below them, for the zoom buttons. Null when there's nothing to measure.
+export function fittedHeight(bounds, width, { min = 160, max = 640, room = 48 } = {}) {
+  if (!(width > 0) || !(bounds?.width > 0) || !(bounds?.height > 0)) return null;
+  const zoom = Math.min(1, width / (bounds.width * 1.04));
+  return Math.round(Math.min(max, Math.max(min, bounds.height * zoom + room * 2)));
+}

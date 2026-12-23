@@ -3,11 +3,11 @@ import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import Logo from "./Logo.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import Select from "./Select.jsx";
-import HelpButton from "./HelpButton.jsx";
+import HelpButton, { openGuide } from "./HelpButton.jsx";
 import GlobalSearch from "./GlobalSearch.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { askToLeave } from "../useLeaveGuard.js";
-import { placeAfterSwitch } from "../workspaceSwitch.js";
+import { nameEnds, placeAfterSwitch } from "../workspaceSwitch.js";
 import { createTeam } from "../api.js";
 import Chip from "./ui/Chip.jsx";
 import Field from "./ui/Field.jsx";
@@ -68,6 +68,12 @@ export function CreateTeamModal({ onClose, onCreated }) {
             editing needs their own Pro plan. Your personal workspace stays
             private.
           </p>
+          <p className="text-muted m-0">
+            You&rsquo;ll be its owner. An owner can&rsquo;t leave a team or pass it on, and if your Pro plan
+            lapses the team is read-only for everyone. For a client&rsquo;s work, ask the client to create the
+            team and invite you.{" "}
+            <button type="button" className="link" onClick={() => openGuide("work-as-a-team", "work-that-will-belong-to-someone-else")}>Working for a client</button>
+          </p>
         </>
       )}
     </FormModal>
@@ -79,6 +85,9 @@ const MenuIcon = () => (
     <path d="M4 7h16M4 12h16M4 17h16" />
   </svg>
 );
+
+// A workspace's long name, cut in its middle where the bar has no room for it.
+const CutName = ({ start, end }) => <span className="nav-cut"><span className="nav-cut-start">{start}</span><span className="nav-cut-end">{end}</span></span>;
 
 export default function NavBar({ menuOpen = false, onMenu, menuButtonRef }) {
   const { workspace, setWorkspaceId, teams, activeTeam, refreshTeams, invites } = useWorkspace();
@@ -152,7 +161,7 @@ export default function NavBar({ menuOpen = false, onMenu, menuButtonRef }) {
             title={`Workspace: ${activeTeam?.name || "Personal"}`}
             options={[
               { value: "personal", label: "Personal" },
-              ...teams.map((t) => ({ value: t.id, label: t.name })),
+              ...teams.map((t) => ({ value: t.id, label: t.name, shown: <CutName {...nameEnds(t.name)} /> })),
               { value: "__create__", label: "＋ New team…" },
             ]}
           />

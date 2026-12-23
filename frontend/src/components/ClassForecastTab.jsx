@@ -1,12 +1,13 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { getClassForecast } from "../api.js";
+import { getClassForecast, getPositionClasses } from "../api.js";
 import { expectedTitle, formatExpected, formatNumber, formatPercent } from "../format.js";
 import { classForecastGroups, horizonText, scopedForecast } from "../maintenanceForecast.js";
-import { sparesForecastLink } from "../explorerTabs.js";
+import { partForecastLink, sparesForecastLink } from "../explorerTabs.js";
 import ResultSummary from "./ui/ResultSummary.jsx";
 import Loading from "./ui/Loading.jsx";
 import Callout from "./ui/Callout.jsx";
+import ClassOwnLives from "./ClassOwnLives.jsx";
 
 import Card from "./ui/Card.jsx";
 // An item class's Forecast and Spares tabs, beside the Explorer's tree arranged by Classes.
@@ -42,6 +43,12 @@ function AssetSpares({ display, within }) {
   const asset = display?.rows?.get(within);
   if (asset?.type !== "pos") return null;
   return <p>From the positions&apos; own models: <Link to={sparesForecastLink({ position: within, root: within })}>Spares forecast of {asset.ref?.name || "this asset"}</Link></p>;
+}
+
+// With an MTBF or a data-sheet life and no fitted model: the part worked out on the quick Spares forecast, its name
+// and how many are fitted taken along.
+function TypedLife({ part, units, which = "fitted" }) {
+  return <p>From an MTBF or a data-sheet life: <Link to={partForecastLink(part, units)}>Spares forecast for {part}</Link> ({formatNumber(units)} {which})</p>;
 }
 
 function useGroups(display, row) {
@@ -136,18 +143,49 @@ export function ClassForecastTab({ row, display, onSelect, within = null }) {
 export function ClassSparesTab({ row, display, within = null }) {
   const { groups, none, count } = useGroups(display, row);
   const name = row.ref?.name || "this class";
+  // The classes with no fitted model whose positions carry lives of their own: forecast from the asset, not refused.
+  const [own, setOwn] = useState(null);
+  const any = groups.length > 0;
+  useEffect(() => {
+    if (!any) return undefined;
+    let live = true;
+    getPositionClasses()
+      .then((d) => live && setOwn(new Map((d.classes || []).filter((c) => c.own_lives && !c.model).map((c) => [c.class_key || c.position_class, c]))))
+      .catch(() => live && setOwn(new Map())); // each card then says its own reason
+    return () => { live = false; };
+  }, [any]);
   if (!count) return <p className="text-muted">No position here has an item of this class fitted.</p>;
   if (!groups.length) {
-    return <p className="text-muted">None of these positions has a position class, so there's no forecast to plan spares from.</p>;
+    return (
+      <>
+        <p className="text-muted">None of these positions has a position class, and the forecast here comes from a position class&apos;s life model. Set one
+          with a position&apos;s Edit, or in an import&apos;s Position class column.</p>
+        <TypedLife part={name} units={none.length} />
+      </>
+    );
   }
+  if (!own) return loading;
+  const rest = groups.filter((g) => !own.has(g.key));
+  // Their forecast is the asset's on show, where one is open (a place has none).
+  const open = display?.rows?.get(within);
+  const asset = open?.type === "pos" ? { id: within, name: open.ref?.name || "this asset" } : null;
   return (
     <div className="cf">
-      <p className="cf-answer">The spare parts on the parts lists of the {name} positions, by position class: what's usable in stock,
+      {groups.filter((g) => own.has(g.key)).map((g) => {
+        const cls = own.get(g.key);
+        const bare = (cls.positions || 0) - cls.own_lives.positions;
+        return (
+          <ClassOwnLives key={g.key} cls={cls} label={g.label} spares at={asset}>
+            {bare > 0 && <TypedLife part={g.label} units={bare} which="with no life model" />}
+          </ClassOwnLives>
+        );
+      })}
+      {rest.length > 0 && <p className="cf-answer">The spare parts on the parts lists of the {name} positions, by position class: what's usable in stock,
         what will be needed and whether stock covers it. It needs a life model fitted to the position class's own history. With an MTBF
-        or a data-sheet life instead, use the <Link to="/forecasts/spares">Spares forecast</Link>: it takes one, with your lead time.</p>
+        or a data-sheet life instead, use the <Link to="/forecasts/spares">Spares forecast</Link>: it takes one, with your lead time.</p>}
       <Suspense fallback={loading}>
-        {groups.map((g) => (
-          <ForecastCard key={g.key} name={g.key} label={g.label} show="spares" refused={<AssetSpares display={display} within={within} />}
+        {rest.map((g) => (
+          <ForecastCard key={g.key} name={g.key} label={g.label} show="spares" refused={<TypedLife part={g.label} units={g.positions.length} />}
                         note={`Stock is shared across the register, so the demand counts every “${g.label}” position, not only the ${formatNumber(g.positions.length)} here.`} />
         ))}
       </Suspense>

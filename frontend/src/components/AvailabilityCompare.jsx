@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { urlAsk } from "../urlAsks.js";
 import { capReason } from "../plan.js";
 import { copyAsked } from "../calcMemory.js";
@@ -12,12 +12,15 @@ import { unitInText } from "./unitText.js";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import ProTag from "./ProTag.jsx";
 import { formatCount, formatNumber } from "../format.js";
+import { pfdText } from "../rbdOwnership.js";
 import Callout from "./ui/Callout.jsx";
+import Fold from "./ui/Fold.jsx";
 import ProPrompt from "./ui/ProPrompt.jsx";
 import Reason from "./ui/Reason.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
 import { downtimeSplitRows } from "../rbdCompareSplit.js";
 import RbdCompareOutput from "./RbdCompareOutput.jsx";
+import RbdPfdCompare from "./RbdPfdCompare.jsx";
 
 // "Compare with…" on a repairable diagram's availability results (#104): pick
 // another saved repairable diagram — typically a copy of this one with one
@@ -69,49 +72,50 @@ const QUANTITIES = [
 // Design A: whatever is in the builder, saved or not.
 const THIS = "This diagram";
 
-// Safety functions side by side: the figures the diagram's own page leads with.
+// Safety functions side by side: the figures the diagram's own page leads with, a row each, so both designs and
+// the difference are in sight on a phone too.
 function SafetyTable({ designs, nameA, nameB, unit }) {
   const a = designs.a.safety;
   const b = designs.b.safety;
-  const peak = a?.peak_pfd || b?.peak_pfd;
-  const less = (x, y) => (x == null || y == null ? "—" : signed(y - x, (v) => formatNumber(v)));
-  const u = unit ? ` ${unitInText(unit)}` : "";
+  const num = (v) => (v == null ? "—" : formatNumber(v));
+  const pfd = (v) => (v == null ? "—" : pfdText(v));
+  const less = (x, y, text = (v) => formatNumber(v)) => (x == null || y == null ? "—" : signed(y - x, text));
+  const rrf = (s) => (s?.pfd_avg > 0 ? 1 / s.pfd_avg : null);
+  const sil = (s) => (!s ? "—" : s.sil ? `SIL ${s.sil}` : "No SIL");
+  const peak = (s) => (s?.peak_pfd ? (
+    <>{pfdText(s.peak_pfd.value)}<span className="text-muted sm cell-range">at {formatNumber(s.peak_pfd.t, { sig: 5 })}{unit ? ` ${unitInText(unit)}` : ""}</span></>
+  ) : "—");
+  const rows = [
+    ["PFDavg", pfd(a?.pfd_avg), pfd(b?.pfd_avg), less(a?.pfd_avg, b?.pfd_avg, pfdText)],
+    ["SIL", sil(a), sil(b), ""],
+    ["Risk reduction (RRF)", num(rrf(a)), num(rrf(b)), less(rrf(a), rrf(b))],
+    ...(a?.peak_pfd || b?.peak_pfd ? [["Peak PFD", peak(a), peak(b), less(a?.peak_pfd?.value, b?.peak_pfd?.value, pfdText)]] : []),
+  ];
   return (
+    <>
+    <RbdPfdCompare designs={designs} />
     <ScrollCue className="rbd-avail-imp-scroll" arrows arrowLabel="Scroll the comparison">
       <table className="table table-numbers">
         <thead>
           <tr>
-            <th>Design</th><th>PFDavg</th><th>SIL</th><th>Risk reduction (RRF)</th>
-            {peak && <th>Peak PFD <ColumnTip about="Peak PFD">The highest it gets between tests, just before one</ColumnTip></th>}
+            <th>Design</th>
+            {[["A", nameA], ["B", nameB]].map(([tag, name]) => (
+              <th key={tag} className="wrap-anywhere"><span className="rbd-compare-tag">{tag}</span>{name}</th>
+            ))}
+            <th>B − A</th>
           </tr>
         </thead>
         <tbody>
-          {[["A", nameA, a], ["B", nameB, b]].map(([tag, name, s]) => (
-            <tr key={tag}>
-              <td className="rbd-compare-name"><span className="rbd-compare-tag">{tag}</span>{name}</td>
-              <td>{s?.pfd_avg == null ? "—" : formatNumber(s.pfd_avg)}</td>
-              <td>{!s ? "—" : s.sil ? `SIL ${s.sil}` : "No SIL"}</td>
-              <td>{s?.pfd_avg > 0 ? formatNumber(1 / s.pfd_avg) : "—"}</td>
-              {peak && (
-                <td>
-                  {s?.peak_pfd ? formatNumber(s.peak_pfd.value) : "—"}
-                  {s?.peak_pfd && <span className="text-muted sm"> at {formatNumber(s.peak_pfd.t, { sig: 5 })}{u}</span>}
-                </td>
-              )}
+          {rows.map(([name, x, y, diff]) => (
+            <tr key={name}>
+              <th scope="row">{name}{name === "Peak PFD" && <ColumnTip about="Peak PFD">The highest it gets between tests, just before one</ColumnTip>}</th>
+              <td>{x}</td><td>{y}</td><td>{diff}</td>
             </tr>
           ))}
-          {a && b && (
-            <tr className="rbd-compare-diff">
-              <td className="rbd-compare-name">Difference (B − A)</td>
-              <td>{less(a.pfd_avg, b.pfd_avg)}</td>
-              <td />
-              <td>{a.pfd_avg > 0 && b.pfd_avg > 0 ? less(1 / a.pfd_avg, 1 / b.pfd_avg) : "—"}</td>
-              {peak && <td>{less(a.peak_pfd?.value, b.peak_pfd?.value)}</td>}
-            </tr>
-          )}
         </tbody>
       </table>
     </ScrollCue>
+    </>
   );
 }
 
@@ -201,6 +205,9 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
   // The window in words: the Calculator's ("the first 1 year") when it was
   // compared over it, else the length simulated.
   const sameAsCalc = c && tMax != null && Math.abs(c.t_simulation - tMax) <= 1e-9 * tMax;
+  // Two safety functions are compared on their PFDavg; the availability and downtime it comes from fold away under it.
+  const bothSafety = !!(c?.designs.a.safety && c.designs.b.safety);
+  const Rest = bothSafety ? Fold : Fragment;
   const windowText = c ? (sameAsCalc && windowLabel ? `the first ${windowLabel}` : `the first ${formatNumber(c.t_simulation, { sig: 5 })}${u}`) : "";
 
   return (
@@ -222,7 +229,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
       </div>
       {!c && !error && !needsPro && (
         <p className="text-muted m-0">
-          Compare this diagram with a copy that has one change — a faster repair, a spare.
+          Compare this diagram with a copy that has one change — {graph.safety_function ? "a longer proof-test interval, another valve, a rate from your own tests" : "a faster repair, a spare"}.
           The difference is exact where both designs allow it; otherwise blocks with the same id are
           simulated with the same random numbers, so the interval measures the change itself.{" "}
           <button
@@ -244,9 +251,10 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
       {c?.cost_note && <p className="text-muted m-0">{c.cost_note}</p>}
 
       {c && (c.designs.a.safety || c.designs.b.safety) && <SafetyTable designs={c.designs} nameA={nameA} nameB={nameB} unit={graph.unit} />}
-      {c && <RbdCompareOutput comparison={c} nameA={nameA} nameB={nameB} unit={graph.unit} windowText={windowText} />}
-      {c && <DowntimeSplitTable comparison={c} nameA={nameA} nameB={nameB} unit={graph.unit} />}
-      {c && QUANTITIES.filter((q) => c.differences?.[q.key]).map((q) => {
+      {c && <Rest {...(bothSafety ? { title: "Availability and downtime" } : {})}>
+      <RbdCompareOutput comparison={c} nameA={nameA} nameB={nameB} unit={graph.unit} windowText={windowText} />
+      <DowntimeSplitTable comparison={c} nameA={nameA} nameB={nameB} unit={graph.unit} />
+      {QUANTITIES.filter((q) => c.differences?.[q.key]).map((q) => {
         const diff = c.differences[q.key];
         const d = q.digits(diff.half_width || diff.tolerance);
         const a = c.designs.a;
@@ -332,6 +340,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
           </div>
         );
       })}
+      </Rest>}
     </div>
   );
 }

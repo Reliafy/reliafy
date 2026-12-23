@@ -40,7 +40,8 @@ def class_id(org: str, name: str) -> str:
     import hashlib
 
     key = org + "\n" + " ".join(name.lower().split())
-    return "class-" + hashlib.sha1(key.encode()).hexdigest()[:16]
+    # A short name for a node, not a secret. Never change it: the log's events replay to these ids.
+    return "class-" + hashlib.sha1(key.encode(), usedforsecurity=False).hexdigest()[:16]
 
 
 def _class_upsert(s: GraphStore, org: str, p: dict, changes: dict) -> None:

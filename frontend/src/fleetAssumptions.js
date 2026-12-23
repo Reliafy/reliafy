@@ -2,9 +2,9 @@
 // failure, any warranty limit. The forecast's own page and its shared copy (a public link, a report) say it
 // with these words. Also why some saved models aren't in a new forecast's list. Pure functions.
 import { formatDate } from "./dates.js";
-import { formatCount, formatNumber } from "./format.js";
+import { formatCount, formatNumber, roundSig } from "./format.js";
 import { itemsWithoutUsage, laterStart, periodsText } from "./fleetUsage.js";
-import { horizonWords } from "./fleetPeriods.js";
+import { horizonWords, periodStep } from "./fleetPeriods.js";
 import { unitInText } from "./components/unitText.js";
 
 const blank = (v) => v === null || v === undefined || v === "";
@@ -92,19 +92,29 @@ export function itemChanceText(forecast = {}, today) {
   return `The chance a unit fails at least once in the ${horizonWords(forecast, today)}, from its use today.${before}${how}`;
 }
 
+// What a use of `rate` a period is said by: the period, or for a use in years, which a shorter period makes a long
+// decimal (0.083333 years a month), the year: {per, k} (`k` times the rate).
+function saidPer(unit, period, word) {
+  const months = periodStep(period)?.months;
+  return /^years?$/i.test(String(unit || "")) && months && months < 12 ? { per: "year", k: 12 / months } : { per: word, k: 1 };
+}
+
 // The use each item is forecast at, as the server takes it: its estimate from API readings (when rates come from
 // them), else its own rate, else the fleet's usage per period. "125 hours of use a month per item" only when that
 // is every item's; else the lowest and highest, and how many different rates there are.
 export function usageText({ settings = {}, items = [], unit = "" }) {
-  const word = String(settings.period_label || "periods").replace(/s$/i, "");
+  const period = String(settings.period_label || "periods");
+  const word = period.replace(/s$/i, "");
   const estimated = (settings.rate_source || "manual") === "estimated";
   const used = items.map((it) => (estimated && Number(it.estimated_rate_n) >= 1 && !blank(it.estimated_rate) ? it.estimated_rate
     : blank(it.rate) ? settings.default_rate : it.rate));
   if (!items.length) used.push(settings.default_rate);
   if (itemsWithoutUsage(settings, items) > 0 || used.some(blank) || (!items.length && !(Number(settings.default_rate) > 0))) return `no usage per ${word} yet`;
   const rates = [...new Set(used.map(Number))].sort((a, b) => a - b);
-  if (rates.length === 1) return `${inUnit(rates[0], unit)} of use a ${word} per item`;
-  return `${typed(rates[0])} to ${inUnit(rates.at(-1), unit)} of use a ${word}, by item (${formatCount(rates.length)} rates)`;
+  const { per, k } = saidPer(unit, period, word);
+  const said = (rate) => (k === 1 ? rate : roundSig(rate * k, 4));
+  if (rates.length === 1) return `${inUnit(said(rates[0]), unit)} of use a ${per} per item`;
+  return `${typed(said(rates[0]))} to ${inUnit(said(rates.at(-1)), unit)} of use a ${per}, by item (${formatCount(rates.length)} rates)`;
 }
 
 export function forecastAssumptions({ settings = {}, items = [], repairable = false, unit = "", today }) {

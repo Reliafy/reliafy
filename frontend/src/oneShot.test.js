@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chanceText, demandsHow, oneShotEcho, oneShotLine, oneShotModel, otherChance, parseChance, parseCount, sameAtAnyTime, savedOneShot } from "./oneShot.js";
+import { chanceText, needsNoTime, demandsHow, oneShotEcho, oneShotLine, oneShotModel, otherChance, parseChance, parseCount, sameAtAnyTime, savedOneShot } from "./oneShot.js";
 
 test("a chance is read as a percentage above 1, a fraction at or below", () => {
   assert.equal(parseChance("99.95"), 0.9995);
@@ -71,6 +71,19 @@ test("a diagram of one-shot blocks gives the same figures at any time; one with 
   // A block still to be filled in, or a sub-system with no diagram chosen, says nothing about time.
   assert.equal(sameAtAnyTime([...ends, shot("a"), { id: "s", type: "subsystem", data: { label: "Sub-system" } }]), true);
   assert.equal(sameAtAnyTime([...ends, shot("a"), { id: "s", type: "subsystem", data: { rbd: { id: "r1" } } }]), false);
+});
+
+test("a target needs its mission time as soon as one block has no life yet", () => {
+  const shot = { id: "a", type: "component", data: { model: { kind: "per_demand", reliability: 0.98, demands: 1 } } };
+  const ends = [{ id: "input", type: "input" }, { id: "output", type: "output" }, { id: "k", type: "knode", data: {} }];
+  assert.equal(needsNoTime([...ends, shot, { id: "a2", type: "component", data: { repeat_of: "a" } }]), true);
+  // As the builder adds them: a load-sharing block keeps its number of units in ``units``.
+  for (const blank of [{ type: "component", data: { label: "B" } }, { type: "subsystem", data: { rbd: null } },
+    { type: "standby", data: { model: null, spares: 1, cold: true, standbyModel: null } },
+    { type: "loadshare", data: { model: null, load: "", units: 2, k: 1 } }]) {
+    assert.equal(needsNoTime([...ends, shot, { id: "b", ...blank }]), false);
+  }
+  assert.equal(needsNoTime([...ends, shot, { id: "b", type: "component", data: { model: { distribution_id: "weibull" } } }]), false);
 });
 
 test("a figure typed as a chance of failing is kept as one", () => {

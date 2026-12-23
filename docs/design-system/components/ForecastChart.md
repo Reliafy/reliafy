@@ -1,6 +1,6 @@
 # ForecastChart
 
-A fleet forecast's bars: the expected failures in each period, with each one's likely range as a whisker.
+A fleet forecast's bars: the expected failures in each period, with each one's likely range as a whisker. Where items are replaced at an age, the planned replacements stand beside them as a second set of bars, with a legend.
 
 `frontend/src/components/ForecastChart.jsx`
 
@@ -13,4 +13,4 @@ What the bars are comes from `chartBars` in `src/fleetStrategy.js`. Up to 36 per
 
 Used on the forecast's own page and on its shared copy (a shared copy without the by-year answer adds up its months). Follows it: `ForecastPeriods`.
 
-Built on `Plot`; colours are the chart's own (`ACCENT`, `INK`).
+Built on `Plot`; colours are the chart's own (`ACCENT`, `INK`; `CATEGORY.teal` for the planned replacements).

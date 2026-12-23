@@ -57,7 +57,7 @@ export function useExplorerTable(scope) {
   const {
     phone, narrow, wide, tab, fmeaOn, rcmOn, measOn, setPanel, detailsHeading, modelsOn, missionTabOn, tasksOn, opsOn, tableOn, data, frame, colsOpen, setColsOpen, rcm,
     display, setSheetFor, setRcmFocus, editing, setEditing, setDeciding, rprefs, setRprefs, message, setMessage, setFprefs, fsort, setFsort, excel, picked,
-    whole, shownWidth, selPos, reveal, pickMany, beginDrag, drag, exportRcm, exportExcel, commit, openItem, openPrint, nothing, what, row, posRow,
+    whole, shownWidth, selPos, reveal, pickMany, beginDrag, drag, exportRcm, exportExcel, commit, commitMany, openItem, openPrint, nothing, what, row, posRow,
     shownCols, colsChoice, wideDetails, cols, widths, measTable, modelTable, missionTable, taskTable, opsTable,
   } = scope;
   const table = opsOn ? opsTable : measOn ? measTable : modelsOn ? modelTable : missionTabOn ? missionTable : tasksOn ? taskTable : rcmOn ? {
@@ -75,6 +75,9 @@ export function useExplorerTable(scope) {
     editing, readOnly: false,
     canEditName: (r) => EDITABLE.has(r.type),
     onEdit: (key, col) => { scope.holdPanel(); setRcmFocus(key); setEditing({ key, col }); },
+    // The FME(C)A tab, a worksheet to fill in: a click on a cell of the row already picked edits it, and
+    // cells copied from a sheet paste across the row.
+    clickEdits: fmeaOn, onPasteRow: fmeaOn ? commitMany : null,
     onCommit: commit, onCancel: () => setEditing(null), onLost: (why) => scope.say(why, "error"), onDecision: (r) => setDeciding(r),
     // "2 to decide" on a row above: down to the first failure mode with no decision, its details beside it.
     onToDecide: async (key) => {

@@ -64,6 +64,12 @@ def test_two_groups_match_surpyval_logrank_and_rmst():
     curve = groups["Maintained"]["curve"]
     assert curve["x"][0] == 0 and curve["R"][0] == 1
     assert curve["R"][1:] == pytest.approx(list(km["Maintained"].R))
+    # ...with SurPyval's 90% two-sided ends at each point, for the band.
+    ends = km["Maintained"].cb(np.array(curve["x"][1:]), on="sf", alpha_ci=0.10, bound="two-sided")
+    known = np.isfinite(ends).all(axis=1)
+    assert np.array(curve["lower"][1:], dtype=float)[known] == pytest.approx(ends[known, 0])
+    assert np.array(curve["upper"][1:], dtype=float)[known] == pytest.approx(ends[known, 1])
+    assert (curve["lower"][0], curve["upper"][0]) == (1.0, 1.0)
 
 
 def test_summary_is_labelled_numbers():
@@ -605,6 +611,12 @@ def test_each_group_carries_the_weibull_the_fit_page_gives_its_own_rows():
     b10 = next(b for b in fit["life"]["b_lives"] if b["label"] == "B10")
     assert (got["B"]["b10"], got["B"]["b10_lower"]) == pytest.approx((b10["value"], b10["lower"]), rel=1e-6)
     assert got["C"] == {"reason": "needs at least 2 failures"}
+    # The fraction failed by the end of the window, as that model's Calculator gives it, beside the curve's own.
+    tau = out["tau"]
+    at = fitting.confidence_bounds(fit["functions"]["model_id"], "ff", 0.1, "upper", at=[tau])["upper"][0]
+    assert got["B"]["failed_by_tau"] == pytest.approx(
+        1 - np.exp(-((tau / params["alpha"]["value"]) ** params["beta"]["value"])), rel=1e-6)
+    assert got["B"]["failed_by_tau_upper"] == pytest.approx(at, rel=1e-6) and at > got["B"]["failed_by_tau"]
 
 
 def test_still_in_service_is_read_as_running_not_as_every_row_failed():

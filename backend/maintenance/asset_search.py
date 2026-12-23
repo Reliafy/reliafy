@@ -237,7 +237,8 @@ class AssetSearchOps:
                         + (" · " + " › ".join(n["name"] for n in way[1:]) if len(way) > 1 else ""),
                         "path": f"/products/{product['id']}?sel={node['id']}"}
             site = self._site_of_position(node["id"], way)
-            where = site.get("unit") or site.get("name") or "Not at an asset yet"
+            # The top of a tree with no place yet is its own asset: said as its Summary says it.
+            where = site.get("unit") or site.get("name") or "Not at a location yet"
             down = " › ".join(n["name"] for n in way)
             return {"name": title, "context": " · ".join(x for x in dict.fromkeys((where, down)) if x and x != name),
                     "path": at_position(node["id"], node["id"])}
