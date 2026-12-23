@@ -428,8 +428,8 @@ export function insertFirst({ nodes, edges }, block, look = {}) {
 // Where "+ Add block" wires a new block of any kind (a component, a standby
 // group, a voting block, a junction, a sub-system…), the same way for each:
 // after the one selected block, or on the one selected connection (in
-// series); on a new diagram, between Input and Output; with nothing
-// selected, last in series, on the one line into Output. ``{nodes, edges,
+// series); on a new diagram, between Input and Output; with nothing or
+// several blocks selected, last in series, on the one line into Output. ``{nodes, edges,
 // how}`` with ``how`` one of "after", "split", "first", "last"; null when
 // none applies (several lines into Output, say), so the block is added
 // unwired where asked.
@@ -451,7 +451,9 @@ export function wireNewBlock({ nodes, edges }, block, look = {}) {
   if (first) return { ...first, how: "first" };
   const output = nodes.find((n) => n.type === "output");
   const intoOut = output ? edges.filter((e) => e.target === output.id) : [];
-  if (intoOut.length === 1 && !nodes.some((n) => n.selected)) {
+  // Several blocks selected (a pair just drawn side by side) say no one place, so the end of the line
+  // it is: left unwired, the block sat behind them.
+  if (intoOut.length === 1 && nodes.filter((n) => n.selected).length !== 1) {
     return { ...styled(insertOnEdge({ nodes, edges }, intoOut[0].id, block)), how: "last", target: intoOut[0].source };
   }
   return null;

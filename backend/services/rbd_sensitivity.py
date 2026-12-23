@@ -404,15 +404,19 @@ class _GroupLever(_Lever):
         return {lv: value * r for lv, r in zip(self.members, self.ratios)}
 
 
-def _group_derivative(rbd, lv: "_GroupLever", quantities, overrides: dict, window) -> dict:
+def _group_derivative(rbd, lv: "_Lever", quantities, overrides: dict, window) -> dict:
     """d/d(group interval) of each quantity: a central difference of the
     diagram rebuilt with every member moved together. Not the sum of the
     members' own derivatives: each of those moves one member off the
-    shared calendar, where the long-run values jump."""
+    shared calendar, where the long-run values jump. A proof-test interval a
+    common-cause group shares (one lever of the library's, with no derivative
+    of its own) is the same: its members are tested together."""
     h = 1e-3 * lv.value
+    hi, lo = _rebuilt(rbd, lv, lv.value + h), _rebuilt(rbd, lv, lv.value - h)
     try:
-        hi = _values(rbd.with_levers(lv.moves(lv.value + h)), quantities, overrides, window)
-        lo = _values(rbd.with_levers(lv.moves(lv.value - h)), quantities, overrides, window)
+        if hi is None or lo is None:
+            raise ValueError("the lever can't be moved both ways")
+        hi, lo = _values(hi, quantities, overrides, window), _values(lo, quantities, overrides, window)
     except (ValueError, TypeError, NotImplementedError):
         return {q: None for q in quantities}
     out = {}
@@ -421,6 +425,11 @@ def _group_derivative(rbd, lv: "_GroupLever", quantities, overrides: dict, windo
     if "cost_rate" in quantities:
         out["cost_rate"] = _fin((hi["cost_rate"] - lo["cost_rate"]) / (2 * h))
     return out
+
+
+def _shared_test(lv: "_Lever") -> bool:
+    """Whether a lever is the proof-test interval of a common-cause group's blocks."""
+    return isinstance(lv.key, tuple) and lv.name == "inspection.interval" and lv.value > 0
 
 
 def _group_intervals(rbd, found: list, labels: dict, unit: str) -> list:
@@ -925,7 +934,8 @@ def _deterministic(rbd, found, overrides, window, step, rank_by, quantities, rou
                                          of=tuple(quantities), **kw)
     rows = []
     for lv in found:
-        if isinstance(lv, _GroupLever):
+        together = isinstance(lv, _GroupLever) or _shared_test(lv)
+        if together:
             derivative = _group_derivative(rbd, lv, quantities, overrides, window)
         else:
             derivative = {q: _fin(sens[q].get(lv.key, {}).get(lv.name)) for q in quantities}
@@ -944,8 +954,7 @@ def _deterministic(rbd, found, overrides, window, step, rank_by, quantities, rou
             rows.append(row)
             continue
         if d is None:
-            row["unranked"] = ("RePyability gives no derivative here (a value at its bound, or an interval "
-                               "a common-cause group shares).")
+            row["unranked"] = "The effect of a small change can't be worked out here (the value is at its bound)."
             rows.append(row)
             continue
         # The direction that improves what is ranked: availability up, cost down.
@@ -966,7 +975,7 @@ def _deterministic(rbd, found, overrides, window, step, rank_by, quantities, rou
             rows.append(row)
             continue
         # A group's intervals move together, so its schedule keeps its shape: the rebuilt diagram.
-        linear = not isinstance(lv, _GroupLever) and (window is not None or lv.raw.calendar)
+        linear = not together and (window is not None or lv.raw.calendar)
         effect = None
         basis = route
         if not linear:

@@ -5,6 +5,7 @@ Checked against RePyability directly (the same derivatives, its own
 ``unit_costs`` ranking), by a finite difference and the closed form of one
 block, and through the app, the queue and MCP."""
 
+import copy
 import math
 import json
 
@@ -545,3 +546,36 @@ def test_simulated_levers_take_the_way_that_helps_not_the_noisier_one():
             seen_unclear = True
         elif seen_unclear and (row.get("benefit") or 0) > 0:
             raise AssertionError(f"{row['id']} ranks below a step inside the noise")
+
+
+def test_a_pairs_shared_proof_test_interval_has_its_effect():
+    """Two channels in a common-cause group are tested together: the library has no derivative for that
+    interval, and the table showed "—" for it. Its effect is the rebuilt diagram's, and near the pair's own
+    formula, (1 − β)²λ²T²/3 + βλT/2."""
+    def tested(node_id, rate):
+        node = _node(node_id, model=_exp(rate), inspection={"interval": 8760})
+        node["data"].update(instant_repair=True)
+        node["data"].pop("repair", None)
+        return node
+
+    rate, beta = 3e-7, 0.05
+    edges = [("in", "a"), ("in", "b"), ("a", "v"), ("b", "v"), ("v", "out")]
+    graph = {"nodes": [{"id": "in", "type": "input", "data": {}}, tested("a", rate), tested("b", rate),
+                       tested("v", 1e-6), {"id": "out", "type": "output", "data": {}}],
+             "edges": [{"id": f"{a}-{b}", "source": a, "target": b} for a, b in edges],
+             "repairable": True, "unit": "hours", "safety_function": True,
+             "ccf_groups": [{"id": "g", "members": ["a", "b"], "beta": beta}]}
+    out = rs.analyze_sensitivity(graph)
+    pair, = [r for r in out["levers"] if r["lever"] == "inspection.interval" and r["block_id"] != "v"]
+    assert not pair.get("unranked") and pair["direction"] == "decrease" and pair["to"] == pytest.approx(7884)
+
+    def pfd(t):
+        moved = copy.deepcopy(graph)
+        for node in moved["nodes"]:
+            if node["id"] in ("a", "b"):
+                node["data"]["inspection"]["interval"] = t
+        return ra.analyze_availability(moved, t_simulation=8760)["safety"]["pfd_avg"]
+
+    assert pair["effect"]["availability"] == pytest.approx(pfd(8760) - pfd(7884), rel=1e-6)
+    by_hand = [((1 - beta) * rate * t) ** 2 / 3 + beta * rate * t / 2 for t in (8760, 7884)]
+    assert pair["effect"]["availability"] == pytest.approx(by_hand[0] - by_hand[1], rel=0.03)
