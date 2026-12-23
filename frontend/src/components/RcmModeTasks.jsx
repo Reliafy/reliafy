@@ -107,6 +107,8 @@ const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one 
 // "every 6 months", or "on event: 120 mm on POOL-RAIN" for a task raised by an event.
 const every = (t) => everyText(t);
 const KIND_LABEL = { ...OUTCOME_LABEL, redesign: "Redesign (until the change is made)" };
+// A task name of each kind, shown in the empty box.
+const NAME_EG = { on_condition: "e.g. Check for leaks", failure_finding: "e.g. Test it on load", fixed_interval: "e.g. Replace the seal" };
 const LOCKED = "Answer step 2 first: what's worth doing depends on the consequence.";
 // "Task(s) worth doing" is on for a decision with tasks (a kind, or a combination; Derryn,
 // 9 Nov 2026). Tasks linked before any decision don't make it so: a tap adopts them.
@@ -674,7 +676,8 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
   const acts = (
     <>
       {onCancel && <button type="button" className="secondary sm" onClick={onCancel} disabled={busy}>Cancel</button>}
-      <button type="submit" className="sm" disabled={busy} aria-busy={busy || undefined}>
+      {/* While the calculator is open, its Use is the one primary. */}
+      <button type="submit" className={calcOpen ? "secondary sm" : "sm"} disabled={busy} aria-busy={busy || undefined}>
         {busy ? "Saving…" : use === "existing" && scheduled ? "Link task" : "Save"}
       </button>
     </>
@@ -709,7 +712,7 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
           <span className="rim-empty">the other task stands in until the change is made. Say what's to change in Notes and rationale, under the title.</span>
         ) : use === "new" ? (
           <>
-            <TextInput className="rim-in-name" value={name} readOnly={busy} placeholder="e.g. Replace the acid pump" aria-label="Task"
+            <TextInput className="rim-in-name" value={name} readOnly={busy} placeholder={NAME_EG[kind] || "e.g. Replace the seal"} aria-label="Task"
                        aria-invalid={tried && !name.trim() ? "true" : undefined} onChange={(e) => setName(e.target.value)} />
             <EveryInputs interval={interval} unit={unit} onInterval={setInterval_} onUnit={setUnit} busy={busy}
                          invalid={tried && !!intervalWhy(interval)} />

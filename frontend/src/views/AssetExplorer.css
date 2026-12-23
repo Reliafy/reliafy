@@ -862,9 +862,9 @@ button.rw-cklink {
    won, and a wide table (the FME(C)A's) squeezed the panel to under 200 px. */
 .tt-main > .tt-side {
   flex: none;
-  /* A little narrower on a laptop, so the table beside it still shows its
-     main columns (failure effects, consequence, decision, task). */
-  width: clamp(300px, 25vw, 360px);
+  /* Wide enough to read, a little narrower on a laptop, so the table beside it
+     still shows its main columns (failure effects, consequence, decision, task). */
+  width: clamp(300px, 28vw, 420px);
   display: flex;
   padding: var(--space-2);
   border-left: 1px solid var(--border);
@@ -874,6 +874,8 @@ button.rw-cklink {
 /* How a position runs is a form with a chart and a strip of days: it takes more of the room, the duties
    beside it keeping their first columns. */
 .tt-main > .tt-side.op-side { width: clamp(300px, 36vw, 640px); }
+/* Working an interval out in it takes more of the table's room, so its fields sit side by side. */
+.tt-main:not(.tt-expanded) > .tt-side:has(.ivc-inline) { width: clamp(300px, 40vw, 600px); }
 .tt-side > .rw-panel {
   flex: 1 1 auto;
   width: auto;

@@ -873,7 +873,7 @@ select.rim-kindchip:focus-visible, .sel-trigger.rim-kindchip:focus-visible { out
    details are narrow, the label above its control, so no column is squeezed to nothing. */
 .rim-tasks-cell { container-type: inline-size; container-name: rimtasks; }
 .rw-pbody { container-type: inline-size; container-name: rwbody; }
-@container rwbody (max-width: 460px) {
+@container rwbody (max-width: 600px) {
   .rw-sg, .rw-sgwrap > .rw-sg { grid-template-columns: minmax(0, 1fr); }
   .rw-sg > .rw-sc { border-top: 0; padding-top: var(--space-0-5); }
   .rw-sg > .rw-sl { padding-bottom: 0; }

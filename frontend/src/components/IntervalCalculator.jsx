@@ -20,7 +20,7 @@ import {
 } from "../rcmIntervals.js";
 import { roundSig } from "../format.js";
 import Loading from "./ui/Loading.jsx";
-
+import Fold from "./ui/Fold.jsx";
 import Card from "./ui/Card.jsx";
 // "Calculate…" on an RCM task card (RcmModeTasks): how often to do the task, worked out
 // by the calculator its kind calls for (Derryn, 9 Nov 2026: "the RCM calculation functions
@@ -57,6 +57,8 @@ export default function IntervalCalculator({ r, task, kind, onClose, onUse, inli
   // costs: the cost inputs wait behind "Show costs" (Derryn, 9 Nov 2026).
   const safety = ["safety", "environmental"].includes(modeAnswers(r.ref).consequence);
   const [showCosts, setShowCosts] = useState(!safety);
+  // The costs are optional, so they wait folded; open once one is filled in, or asked for (null: neither yet).
+  const [costsOpen, setCostsOpen] = useState(null);
   const [why, setWhy] = useState(false);
   // The task's own meter's unit when it's done by use ("flight hours" on a task every 25 hours of
   // its Flight hours counter): a P-F interval in it is answered in it, with no costs needed.
@@ -65,6 +67,9 @@ export default function IntervalCalculator({ r, task, kind, onClose, onUse, inli
   const unitChosen = useRef(false); // the user's choice, or a saved calculation's, beats the meter's
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
+  // The answer goes above what it was worked out from: brought into view when it comes.
+  const answer = useRef(null);
+  useEffect(() => { if (result) answer.current?.scrollIntoView({ block: "nearest" }); }, [result]);
   // Inline, from a saved calculation: work it out once its inputs are in.
   const runSaved = useRef(false);
   const set = (k) => (e) => {
@@ -268,20 +273,26 @@ export default function IntervalCalculator({ r, task, kind, onClose, onUse, inli
     }
   };
 
-  const acts = (
-    <>
-      <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
-      {cheapest && (
-        <Button variant="secondary" onClick={() => apply(cheapest)} disabled={busy}>
-          Use the cheapest, {withUnit(cheapest.value, cheapest.unit)}
-        </Button>
-      )}
-      <Button onClick={() => apply()} disabled={!use || busy} aria-busy={busy || undefined}
-              reason={!use && !busy ? "Calculate it first." : undefined}>
-        {use ? `Use ${withUnit(use.value, use.unit)}` : "Use"}
-      </Button>
-    </>
+  const useIt = (
+    <Button onClick={() => apply()} disabled={!use || busy} aria-busy={busy || undefined}
+            reason={!use && !busy ? "Calculate it first." : undefined}>
+      {use ? `Use ${withUnit(use.value, use.unit)}` : "Use"}
+    </Button>
   );
+  const useCheapest = cheapest && (
+    <Button variant="secondary" onClick={() => apply(cheapest)} disabled={busy}>
+      Use the cheapest, {withUnit(cheapest.value, cheapest.unit)}
+    </Button>
+  );
+  const cancel = <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>;
+  // What's set in the costs' fold, said while it's folded.
+  const costsSet = COST_FIELDS[calc.key]?.filter(([k]) => !blank(form[k])).map(([k, words]) => words(form[k])).join(", ") || "";
+  const costs = (children) => (showCosts ? (
+    <Fold title="Costs, for the cheapest interval too" summary={costsSet} open={costsOpen ?? (safety || !!costsSet || (calc.key === "ff" && blank(form.target)))}
+          onToggle={setCostsOpen}>
+      <div className="ivc-fields">{children}</div>
+    </Fold>
+  ) : <CostsHidden onShow={() => { setShowCosts(true); setCostsOpen(true); setResult(null); }} />);
   const what = inline ? "ivc-what text-muted sm" : "ivc-what text-muted";
   const content = (
     <>
@@ -290,87 +301,85 @@ export default function IntervalCalculator({ r, task, kind, onClose, onUse, inli
         <button type="button" className="link ivc-why" aria-expanded={why} onClick={() => setWhy((o) => !o)}>{why ? "Less" : "Why?"}</button>
       </p>
       {why && <p className={`${what} ivc-whytext`}>{WHAT[calc.key]}</p>}
+      {result && (
+        <div ref={answer}>
+          <Result k={calc.key} out={result.out} task={task} use={use} leftOut={result.leftOut} meter={meter}
+                  acts={inline && (use || cheapest) ? <>{use && useIt}{useCheapest}</> : null} />
+        </div>
+      )}
       <form className="stack" onSubmit={(e) => { e.preventDefault(); work(); }}>
         {calc.key === "pf" && (
           <>
-            <Field label="P-F interval" help={from.pf_interval || "First sign to failure."} as="fieldset">
-              <InputGroup label="P-F interval">
-                <TextInput type="number" inputMode="decimal" min="0" step="any" value={form.pf_interval} onChange={set("pf_interval")} aria-label="P-F interval" placeholder="e.g. 10" />
-                <Select value={form.pf_unit} onChange={set("pf_unit")} aria-label="P-F interval unit">
-                  {pfUnits(task, form.pf_unit, meter).map((u) => <option key={u} value={u}>{u}{isUseUnit(u) ? " (use)" : ""}</option>)}
-                </Select>
-              </InputGroup>
-            </Field>
-            <Field label="Time needed to act" optional as="fieldset"
-                   help="Warning found to fix done, same unit.">
-              <TextInput type="number" inputMode="decimal" min="0" step="any" value={form.act_time} onChange={set("act_time")} aria-label="Time needed to act" placeholder="0" />
-            </Field>
-            {!isUseUnit(form.pf_unit) && (
-              <CostsToggle safety={safety} show={showCosts} onShow={() => { setShowCosts(true); setResult(null); }}
-                           words="Optional: add costs for the cheapest interval too." />
-            )}
-            {showCosts && !isUseUnit(form.pf_unit) && (
+            <div className="ivc-fields">
+              <Field label="P-F interval" help={from.pf_interval || "First sign to failure."} as="fieldset">
+                <InputGroup label="P-F interval">
+                  <TextInput type="number" inputMode="decimal" min="0" step="any" value={form.pf_interval} onChange={set("pf_interval")} aria-label="P-F interval" placeholder="e.g. 10" />
+                  <Select value={form.pf_unit} onChange={set("pf_unit")} aria-label="P-F interval unit">
+                    {pfUnits(task, form.pf_unit, meter).map((u) => <option key={u} value={u}>{u}{isUseUnit(u) ? " (use)" : ""}</option>)}
+                  </Select>
+                </InputGroup>
+              </Field>
+              <Field label="Time needed to act" optional as="fieldset"
+                     help={`Warning found to fix done, in ${form.pf_unit}.`}>
+                <TextInput type="number" inputMode="decimal" min="0" step="any" value={form.act_time} onChange={set("act_time")} aria-label="Time needed to act" placeholder="0" />
+              </Field>
+              <Field label="Chance a check finds the warning" help={Number(form.detection_probability) === 100 ? "Assumed: every check finds it." : percentReadAs(form.detection_probability)}>
+                <QuantityInput label="Chance a check finds the warning" suffix="%" chars={5} min="1" max="100" value={form.detection_probability}
+                               onChange={(v) => set("detection_probability")({ target: { value: v } })} />
+              </Field>
+            </div>
+            {!isUseUnit(form.pf_unit) && costs(
               <>
                 <Field label="Failures a year, if nothing is done" optional help={from.onset_rate || "E.g. 0.5: once in two years."}>
                   <TextInput type="number" inputMode="decimal" min="0" step="any" value={form.onset_rate} onChange={set("onset_rate")} placeholder="e.g. 0.5" />
                 </Field>
-                <div className="ivc-row">
-                  <Field label="Cost of a check ($)" optional help={from.inspection_cost || null}><TextInput type="number" inputMode="decimal" min="0" step="any" value={form.inspection_cost} onChange={set("inspection_cost")} placeholder="e.g. 20" /></Field>
-                  <Field label="Cost when found ($)" optional help="The planned fix."><TextInput type="number" inputMode="decimal" min="0" step="any" value={form.found_cost} onChange={set("found_cost")} placeholder="e.g. 200" /></Field>
-                  <Field label="Cost of a failure ($)" optional help="Unplanned, all in."><TextInput type="number" inputMode="decimal" min="0" step="any" value={form.failure_cost} onChange={set("failure_cost")} placeholder="e.g. 2000" /></Field>
-                </div>
-              </>
+                <Field label="Cost of a check ($)" optional help={from.inspection_cost || null}><TextInput type="number" inputMode="decimal" min="0" step="any" value={form.inspection_cost} onChange={set("inspection_cost")} placeholder="e.g. 20" /></Field>
+                <Field label="Cost when found ($)" optional help="The planned fix."><TextInput type="number" inputMode="decimal" min="0" step="any" value={form.found_cost} onChange={set("found_cost")} placeholder="e.g. 200" /></Field>
+                <Field label="Cost of a failure ($)" optional help="Unplanned, all in."><TextInput type="number" inputMode="decimal" min="0" step="any" value={form.failure_cost} onChange={set("failure_cost")} placeholder="e.g. 2000" /></Field>
+              </>,
             )}
-            <Field label="Chance a check finds the warning (%)" help={Number(form.detection_probability) === 100 ? "Assumed: every check finds it." : percentReadAs(form.detection_probability)}>
-              <QuantityInput label="Chance a check finds the warning" suffix="%" chars={5} min="1" max="100" value={form.detection_probability}
-                             onChange={(v) => set("detection_probability")({ target: { value: v } })} />
-            </Field>
           </>
         )}
         {calc.key === "ff" && (
           <>
-            {form.device === "model" && form.model ? (
-              <Field label="The device's life" help={from.device || null}>
-                <p className="ivc-model">
-                  {form.model.name || "Linked model"} ({form.model.unit || "no unit"}) ·{" "}
-                  <button type="button" className="link" onClick={() => { setForm((f) => ({ ...f, device: "rate" })); setResult(null); }}>Type a failure rate instead</button>
-                </p>
+            <div className="ivc-fields">
+              {form.device === "model" && form.model ? (
+                <Field label="The device's life" help={from.device || null}>
+                  <p className="ivc-model">
+                    {form.model.name || "Linked model"} ({form.model.unit || "no unit"}) ·{" "}
+                    <button type="button" className="link" onClick={() => { setForm((f) => ({ ...f, device: "rate" })); setResult(null); }}>Type a failure rate instead</button>
+                  </p>
+                </Field>
+              ) : (
+                <Field label="The device's failure rate (failures a year)" help={from.failure_rate || "E.g. 0.1: one in ten years."}>
+                  <TextInput type="number" inputMode="decimal" min="0" step="any" value={form.failure_rate} onChange={set("failure_rate")} placeholder="e.g. 0.1" />
+                </Field>
+              )}
+              {form.device !== "model" && models?.length > 0 && (
+                <Field label="Or a model of its life" optional>
+                  <Select value="" onChange={(e) => pick(e.target.value, (model) => {
+                    setForm((f) => ({ ...f, device: "model", model })); setFrom((s) => ({ ...s, device: null }));
+                  })}>
+                    <option value="">Choose a non-repairable model…</option>
+                    {models.map((m) => <option key={m.id} value={m.id}>{m.name}{m.unit ? ` (${m.unit})` : ""}</option>)}
+                  </Select>
+                </Field>
+              )}
+              <Field label="Target unavailability (%)" optional
+                     help={form.targetAssumed && Number(form.target) === 1
+                       ? "Assumed: 1%, common for safety. Clear it for the cheapest."
+                       : percentReadAs(form.target) || "Most it may be failed when needed. Blank: cheapest."}>
+                <QuantityInput label="Target unavailability" suffix="%" chars={5} min="0" max="100" value={form.target}
+                               onChange={(v) => { setForm((f) => ({ ...f, target: v, targetAssumed: false })); setResult(null); }} />
               </Field>
-            ) : (
-              <Field label="The device's failure rate (failures a year)" help={from.failure_rate || "E.g. 0.1: one in ten years."}>
-                <TextInput type="number" inputMode="decimal" min="0" step="any" value={form.failure_rate} onChange={set("failure_rate")} placeholder="e.g. 0.1" />
-              </Field>
-            )}
-            {form.device !== "model" && models?.length > 0 && (
-              <Field label="Or a model of its life" optional>
-                <Select value="" onChange={(e) => pick(e.target.value, (model) => {
-                  setForm((f) => ({ ...f, device: "model", model })); setFrom((s) => ({ ...s, device: null }));
-                })}>
-                  <option value="">Choose a non-repairable model…</option>
-                  {models.map((m) => <option key={m.id} value={m.id}>{m.name}{m.unit ? ` (${m.unit})` : ""}</option>)}
-                </Select>
-              </Field>
-            )}
-            <Field label="Target unavailability (%)" optional
-                   help={form.targetAssumed && Number(form.target) === 1
-                     ? "Assumed: 1%, common for safety. Clear it for the cheapest."
-                     : percentReadAs(form.target) || "Most it may be failed when needed. Blank: cheapest."}>
-              <QuantityInput label="Target unavailability" suffix="%" chars={5} min="0" max="100" value={form.target}
-                             onChange={(v) => { setForm((f) => ({ ...f, target: v, targetAssumed: false })); setResult(null); }} />
-            </Field>
-            <CostsToggle safety={safety} show={showCosts} onShow={() => { setShowCosts(true); setResult(null); }}
-                         words="Optional: add costs for the cheapest interval too." />
-            {showCosts && (
+            </div>
+            {costs(
               <>
-                <div className="ivc-row">
-                  <Field label="Cost of a test ($)" optional help={from.test_cost || null}><TextInput type="number" inputMode="decimal" min="0" step="any" value={form.test_cost} onChange={set("test_cost")} /></Field>
-                  <Field label="Cost of a repair ($)" optional><TextInput type="number" inputMode="decimal" min="0" step="any" value={form.repair_cost} onChange={set("repair_cost")} /></Field>
-                </div>
-                <div className="ivc-row">
-                  <Field label="Demands a year" optional help="How often it's needed."><TextInput type="number" inputMode="decimal" min="0" step="any" value={form.demand_rate} onChange={set("demand_rate")} /></Field>
-                  <Field label="Cost of a demand on a failed device ($)" optional><TextInput type="number" inputMode="decimal" min="0" step="any" value={form.consequence_cost} onChange={set("consequence_cost")} /></Field>
-                </div>
-              </>
+                <Field label="Cost of a test ($)" optional help={from.test_cost || null}><TextInput type="number" inputMode="decimal" min="0" step="any" value={form.test_cost} onChange={set("test_cost")} /></Field>
+                <Field label="Cost of a repair ($)" optional><TextInput type="number" inputMode="decimal" min="0" step="any" value={form.repair_cost} onChange={set("repair_cost")} /></Field>
+                <Field label="Demands a year" optional help="How often it's needed."><TextInput type="number" inputMode="decimal" min="0" step="any" value={form.demand_rate} onChange={set("demand_rate")} /></Field>
+                <Field label="Cost of a demand on a failed device ($)" optional><TextInput type="number" inputMode="decimal" min="0" step="any" value={form.consequence_cost} onChange={set("consequence_cost")} /></Field>
+              </>,
             )}
           </>
         )}
@@ -386,31 +395,25 @@ export default function IntervalCalculator({ r, task, kind, onClose, onUse, inli
                 </Select>
               )}
             </Field>
-            <div className="ivc-row">
+            <div className="ivc-fields">
               <Field label="Planned replacement ($)" help={from.planned_cost || null}><TextInput type="number" inputMode="decimal" min="0" step="any" value={form.planned_cost} onChange={set("planned_cost")} placeholder="e.g. 150" /></Field>
               <Field label="Replacement after a failure ($)"><TextInput type="number" inputMode="decimal" min="0" step="any" value={form.unplanned_cost} onChange={set("unplanned_cost")} placeholder="e.g. 400" /></Field>
             </div>
           </>
         )}
-        {answerUnitWords(calc.key, form) && <p className="ivc-unit text-muted">{answerUnitWords(calc.key, form)}</p>}
-        <div className="ivc-go">
-          <button type="submit" className="secondary" disabled={busy}>{busy && !result ? "Calculating…" : result ? "Calculate again" : "Calculate"}</button>
+        <div className="cluster">
+          {/* Before an answer, working it out is the thing to do; after one, using it is. */}
+          <button type="submit" className={result || !inline ? "secondary" : undefined} disabled={busy}>{busy && !result ? "Calculating…" : result ? "Calculate again" : "Calculate"}</button>
+          {inline && cancel}
+          {answerUnitWords(calc.key, form) && <span className="text-muted sm">{answerUnitWords(calc.key, form)}</span>}
         </div>
       </form>
       {failed && <p className="field-error" role="alert">{failed}</p>}
-      {result && <Result k={calc.key} out={result.out} task={task} use={use} leftOut={result.leftOut} meter={meter} />}
     </>
   );
-  if (inline) {
-    return (
-      <div className="ivc-inline" role="group" aria-label={calc.title}>
-        {content}
-        <div className="cluster items-stretch justify-end">{acts}</div>
-      </div>
-    );
-  }
+  if (inline) return <div className="ivc-inline" role="group" aria-label={calc.title}>{content}</div>;
   return (
-    <Modal title={calc.title} onClose={onClose} locked={busy} className="ivc-dialog" footer={acts}>
+    <Modal title={calc.title} onClose={onClose} locked={busy} className="ivc-dialog" footer={<>{cancel}{useCheapest}{useIt}</>}>
       {content}
     </Modal>
   );
@@ -454,19 +457,23 @@ const perOne = (unit) => {
 // The interval "Use" writes: the calculator's rounded one, or (fixed) the optimal age rounded down in the model's unit.
 const sameUse = (a, b) => !!a && !!b && Number(a.value) === Number(b.value) && a.unit === b.unit;
 
-// The cost inputs' header: on a safety or environmental failure, a "Show costs" link and why
-// they don't decide the task; otherwise a line saying what they add.
-function CostsToggle({ safety, show, onShow, words }) {
-  if (safety && !show) {
-    return (
-      <p className="ivc-costs text-muted sm">
-        A safety or environmental failure: the task must make the risk tolerable whatever it costs.{" "}
-        <button type="button" className="link" onClick={onShow}>Show costs</button>
-      </p>
-    );
-  }
-  return <p className="ivc-costs text-muted sm">{words}</p>;
+// In place of the costs on a safety or environmental failure: why they don't decide the task, and the way to them.
+function CostsHidden({ onShow }) {
+  return (
+    <p className="ivc-costs text-muted sm">
+      A safety or environmental failure: the task must make the risk tolerable whatever it costs.{" "}
+      <button type="button" className="link" onClick={onShow}>Show costs</button>
+    </p>
+  );
 }
+
+// The costs' fields, each with the words the fold says it in while it's folded.
+const COST_FIELDS = {
+  pf: [["onset_rate", (v) => `${v} failures a year`], ["inspection_cost", (v) => `${money(v)} a check`],
+    ["found_cost", (v) => `${money(v)} when found`], ["failure_cost", (v) => `${money(v)} a failure`]],
+  ff: [["test_cost", (v) => `${money(v)} a test`], ["repair_cost", (v) => `${money(v)} a repair`],
+    ["demand_rate", (v) => `${v} demands a year`], ["consequence_cost", (v) => `${money(v)} a demand on a failed device`]],
+};
 
 function useOf(key, result) {
   if (!result) return null;
@@ -480,7 +487,10 @@ function useOf(key, result) {
   return out.recommended ? { value: out.recommended.value, unit: out.recommended.unit } : null;
 }
 
-function Result({ k, out, task, use, leftOut = null, meter = null }) {
+// The answer and its figures; `acts`: Use, beside them (in a dialog it is in the footer).
+function Result({ k, out, task, use, leftOut = null, meter = null, acts = null }) {
+  // The answer's line, with Use at its end (under it where there's no room).
+  const head = (node) => (acts ? <div className="cluster items-start justify-between gap-3 mb-2">{node}<div className="cluster">{acts}</div></div> : node);
   const yours = task?.interval ? withUnit(task.interval, task.unit) : null;
   if (k === "pf") {
     const at = out.at_recommended;
@@ -492,7 +502,7 @@ function Result({ k, out, task, use, leftOut = null, meter = null }) {
     const now = out.current ? withUnit(out.current.value, out.current.unit || (meter && taskUnit(task?.unit) === "hours" ? meter : task?.unit)) : yours;
     return (
       <Card size="inner" pad="sm" className="ivc-result" role="status">
-        <p className="ivc-answer">{out.summary}</p>
+        {head(<p className="ivc-answer">{out.summary}</p>)}
         <dl className="ivc-facts">
           <dt>{out.basis === "net_pf" ? "Net P-F interval" : "Half the P-F interval"}</dt>
           <dd>{roundedWords(out.interval, out.unit, use)}</dd>
@@ -506,7 +516,7 @@ function Result({ k, out, task, use, leftOut = null, meter = null }) {
             </dd></>
           )}
         </dl>
-        {!priced && <p className="rw-fhelp text-muted xs">{leftOut || "Costs only matter for whether the check pays for itself, not for the P-F interval."}</p>}
+        {!priced && <p className="text-muted xs mt-2 mb-0">{leftOut || "Costs only matter for whether the check pays for itself, not for the P-F interval."}</p>}
       </Card>
     );
   }
@@ -514,7 +524,7 @@ function Result({ k, out, task, use, leftOut = null, meter = null }) {
     const at = out.at_recommended;
     return (
       <Card size="inner" pad="sm" className="ivc-result" role="status">
-        <p className="ivc-answer">{out.summary}</p>
+        {head(<p className="ivc-answer">{out.summary}</p>)}
         <dl className="ivc-facts">
           {out.current && (
             <><dt>Yours now</dt><dd>
@@ -542,12 +552,12 @@ function Result({ k, out, task, use, leftOut = null, meter = null }) {
     <Card size="inner" pad="sm" className="ivc-result" role="status">
       {/* Labelled figures, not the server's recommendation sentence. */}
       {!out.beneficial && <p className="ivc-answer">Minimum cost rate: run to failure</p>}
-      {out.beneficial && (
+      {out.beneficial && head(
         <dl className="ivc-facts">
           <dt>Best age</dt><dd>{roundedWords(out.optimal_time, unit, use)}</dd>
           <dt>Cost rate</dt><dd>{money(out.optimal_cost_rate)} {perOne(unit)}, against {money(out.run_to_failure_cost_rate)} running to failure</dd>
           {yours && <><dt>Yours now</dt><dd>{yours}</dd></>}
-        </dl>
+        </dl>,
       )}
     </Card>
   );

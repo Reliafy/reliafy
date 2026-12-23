@@ -70,7 +70,7 @@ test("the tree column fits the longest name on show, within its bounds", () => {
   const short = fitTreeWidth([{ depth: 0, text: "Pool" }], 1600);
   assert.equal(short, PANE.initial);
   const long = fitTreeWidth([{ depth: 5, text: "Mechanical seal leaks at the pump" }], 1600);
-  assert.equal(long, 5 * 14 + 33 * TREE_FIT.charPx + TREE_FIT.extraPx);
+  assert.equal(long, Math.ceil(5 * 14 + 33 * TREE_FIT.charPx + TREE_FIT.extraPx));
   assert.ok(long > PANE.initial);
   // Capped: never more than a share of the window, nor TREE_FIT.cap.
   const huge = fitTreeWidth([{ depth: 9, text: "x".repeat(200) }], 1600);

@@ -847,7 +847,7 @@ export function clampWidth(width, windowWidth) {
 // keeps the usual width, so the columns keep theirs. rows: [{depth, text}].
 // (The second review, Nov 2026: at 1440 px the RCM's long failure-mode names were still
 // cut, so the share and the cap went up from 0.36 and 600.)
-export const TREE_FIT = { charPx: 7, extraPx: 72, cap: 660, share: 0.43, from: 1400 };
+export const TREE_FIT = { charPx: 6.5, extraPx: 72, cap: 660, share: 0.43, from: 1400 };
 export function fitTreeWidth(rows, windowWidth) {
   if (!(windowWidth >= TREE_FIT.from)) return PANE.initial;
   let need = 0;
