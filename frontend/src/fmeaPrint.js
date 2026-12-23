@@ -42,9 +42,9 @@ export function printTable(sheet, order = "tree") {
   };
 }
 
-// The line under the heading: where the position sits and its tag, then the day.
+// The line under the heading: where the position sits, its tag and the design's revision, then the day.
 export function printMeta(sheet, day) {
   const at = sheet?.position || {};
-  return [at.inside?.length ? `In ${at.inside.join(" › ")}` : null, at.tag ? `Tag ${at.tag}` : null, day || null]
+  return [at.inside?.length ? `In ${at.inside.join(" › ")}` : null, at.tag ? `Tag ${at.tag}` : null, at.rev ? `Revision ${at.rev}` : null, day || null]
     .filter(Boolean).join(" · ");
 }

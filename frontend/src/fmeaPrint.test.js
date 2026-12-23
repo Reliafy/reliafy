@@ -41,4 +41,5 @@ test("an account with the FME(C)A alone has no functional failure column to be t
 test("the line under the heading: where it is, its tag and the day, with nothing left dangling", () => {
   assert.equal(printMeta(sheet, "22 Dec 2026"), "In Karri Flat pumping station · Tag PS-1 · 22 Dec 2026");
   assert.equal(printMeta({ position: { name: "Pump" } }, null), "");
+  assert.equal(printMeta({ position: { name: "FT-90", rev: "B" } }, "22 Dec 2026"), "Revision B · 22 Dec 2026");
 });

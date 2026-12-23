@@ -34,7 +34,7 @@ HEADER = [
     "Time unit", "Rate source", "Mode ratio", "Loss probability", "Operating time", "Mode criticality",
     "Severity class",
     "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found", "Evidence check",
-    "Failure mode notes",
+    "Failure mode notes", "Evidence", "What the evidence shows",
 ]
 SHEET = "FMECA"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -100,7 +100,7 @@ def _interval_cells(x: dict, unit) -> list:
 RCM_COLUMNS = frozenset((
     "Function notes", "Performance standard", "Standard notes", "Standard working", "Functional failure notes",
     "Caused by (below)", "Consequence", "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit",
-    "On found", "Evidence check", "Failure mode notes",
+    "On found", "Evidence check", "Failure mode notes", "Evidence", "What the evidence shows",
 ))
 
 
@@ -150,6 +150,8 @@ def _rows(worksheet: dict) -> list[list]:
                 (_LINKED.get(d.get("evidence_kind"), "Linked") if status == "linked" else _STATUS.get(status, status))
                 if status and status != "unevidenced" else "",
                 (m or {}).get("notes") or "",
+                # What's linked to the decision and what it shows, as the RCM tab's columns say them.
+                d.get("artifact_name") or "", d.get("summary") or d.get("reason") or "",
             ]
 
         def task_row(fn, fail, m, t) -> list:
@@ -158,7 +160,7 @@ def _rows(worksheet: dict) -> list[list]:
                 (fail or {}).get("text") or "", "", _caused_by(fail or {}), m.get("text") or "", "", "", *blank_scores,
                 _OUTCOME.get(t.get("outcome") or (m.get("decision") or {}).get("outcome") or "", ""), "",
                 t.get("text") or t.get("name") or "", *_interval_cells(t, t.get("unit")), t.get("on_found") or "",
-                "", "",
+                "", "", "", "",
             ]
 
         def mode_rows(fn, fail, m) -> None:
@@ -186,7 +188,7 @@ def _rows(worksheet: dict) -> list[list]:
                     out.append([where, fn.get("text") or "", (first and i == 0 and fn.get("notes")) or "",
                                 st.get("text") or "", st.get("notes") or "",
                                 "", "", "", "", "", "", "",
-                                *blank_scores, "", "", "", "", "", "", "", ""])
+                                *blank_scores, "", "", "", "", "", "", "", "", "", ""])
             for m in fn.get("modes") or []:  # directly under the function: no functional failure yet
                 mode_rows(fn, None, m)
             if not fn.get("failures") and not fn.get("modes") and not fn.get("standards"):

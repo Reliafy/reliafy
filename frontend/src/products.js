@@ -28,9 +28,10 @@ export function productPath(id, tab = null) {
 }
 
 // A product's design on one of its structure's tabs (view: "rcm", "fmea"), the
-// top position picked.
-export function productViewPath(id, view = "fmea") {
-  return `${productPath(id)}?view=${encodeURIComponent(view)}&sel=${encodeURIComponent(id)}`;
+// top position picked, or `sel` with anything else the address holds (a task: { sel, mtask }).
+export function productViewPath(id, view = "fmea", { sel = id, ...extra } = {}) {
+  const more = Object.entries(extra).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join("");
+  return `${productPath(id)}?view=${encodeURIComponent(view)}&sel=${encodeURIComponent(sel)}${more}`;
 }
 
 // A link to another row or tab of the tree being looked at (the RCM's "Open in
@@ -161,6 +162,11 @@ function scopePositions(data, root) {
 }
 
 // Is the tree scoped to a product's design (not an item's tree)?
+// The revision of the design on show ("B"), or "" (an asset's tree, or a design with none).
+export function designRev(data, root) {
+  return (root && data?.positions?.find((p) => p.id === root)?.design?.rev) || "";
+}
+
 export function isDesignScope(data, root) {
   return !!(root && data?.positions?.find((p) => p.id === root)?.design);
 }

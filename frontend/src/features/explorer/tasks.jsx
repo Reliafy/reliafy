@@ -305,7 +305,7 @@ export function buildTaskMenu(scope) {
     ].map(({ what, csv, ...it }) => ({ ...it, disabled: !ptasks.tasks?.length, onSelect: () => {
       const at = taskHolder.key;
       const under = (t) => { for (let k = t.subject?.id; k != null; k = whole.rows.get(k)?.parent) if (k === at) return true; return false; };
-      saveText(csv((ptasks.tasks || []).filter(under)), exportFilename(taskHolder.ref.name, { what }));
+      saveText(csv((ptasks.tasks || []).filter(under)), exportFilename(taskHolder.ref.name, { what, rev: scope.designRev }));
     } })),
     { id: "mt-rates", label: "Trade rates…", title: "The hourly rate of each trade: it prices every task's labour",
       onSelect: () => { setPanel(false); setQuery_((q) => { q.set("rates", "1"); q.delete("addtask"); }); } },

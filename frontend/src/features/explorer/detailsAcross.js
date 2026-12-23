@@ -24,7 +24,7 @@ export function useDetailsAcross(scope) {
     const name = fmeaOn ? "FMECA" : "RCM";
     getPositionRcm(r.key, "below")
       .then((ws) => {
-        saveText(positionRcmCsv(ws), exportFilename(r.ref.name, { what: name }));
+        saveText(positionRcmCsv(ws), exportFilename(r.ref.name, { what: name, rev: scope.designRev }));
         say(`Downloaded the ${scope.what} as CSV.`, "ok", { fade: true });
       }, (e) => say(e.message, "error"));
   };
@@ -34,7 +34,7 @@ export function useDetailsAcross(scope) {
   const exportExcel = (r) => {
     getFmeaExcelBlob(r.key)
       .then((blob) => {
-        saveBlob(blob, exportFilename(r.ref.name, { what: "FMECA", ext: "xlsx" }));
+        saveBlob(blob, exportFilename(r.ref.name, { what: "FMECA", ext: "xlsx", rev: scope.designRev }));
         say("Downloaded the FME(C)A as Excel.", "ok", { fade: true });
       }, (e) => say(e.message, "error"));
   };
