@@ -66,6 +66,7 @@ def save_model(db, name: str, dataset, spec: dict, owner_id: str) -> Degradation
         unit=spec.get("unit", ""),
         measurement_unit=spec.get("measurement_unit", ""),
         y0=spec.get("y0"),
+        leave_out=spec.get("leave_out"),
     )
     doc = DegradationModelDoc(
         id=uuid.uuid4().hex,
@@ -225,6 +226,7 @@ def _refit(db, doc: DegradationModelDoc):
         unit=spec.get("unit", ""),
         measurement_unit=spec.get("measurement_unit", ""),
         y0=spec.get("y0"),
+        leave_out=spec.get("leave_out"),
     )
     _remember_live(doc.id, cache_id)
     return degradation_fit.get_live(cache_id)

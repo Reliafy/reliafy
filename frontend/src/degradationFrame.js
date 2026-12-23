@@ -12,6 +12,7 @@ import { TAB_LABELS, resolveTab } from "./modelFrame.js";
 import { bestFitSentence, compareRows, timeAtValue } from "./lifeResults.js";
 import { meanLifeAnswer } from "./meanLife.js";
 import { unitInText } from "./components/unitText.js";
+import { readingLeftOut } from "./degradation.js";
 
 const LABELS = { ...TAB_LABELS, paths: "Paths" };
 
@@ -187,6 +188,14 @@ export function crossingRows(r) {
   return rows.sort((a, b) => (when(a) === when(b) ? 0 : when(a) - when(b)));
 }
 
+// "SP-03, SP-05 and 4 more" for a list of items.
+export const itemList = (ids, n = 6) => (ids.length > n ? `${ids.slice(0, n).join(", ")} and ${ids.length - n} more` : ids.join(", "));
+
+// "SP-06 at 8 years (12.28 mm), …": the readings the model was fitted without ("" when none). The dataset
+// still has them.
+export const leftOutWords = (r) => itemList((r?.left_out || []).map((x) => readingLeftOut(x, {
+  time: r.unit ? unitInText(r.unit) : "", value: r.measurement_unit })), 12);
+
 // The items and readings: "6 items, 48 readings" (", 1 never reaches the
 // threshold" when some don't).
 export function itemsWords(r) {
@@ -196,6 +205,7 @@ export function itemsWords(r) {
   const parts = [`${formatCount(Number(n))} item${n === 1 ? "" : "s"}`];
   if (r?.n_measurements != null) parts.push(`${formatCount(Number(r.n_measurements))} readings`);
   const never = notHeading(r);
+  if (r?.left_out?.length) parts.push(`${formatCount(r.left_out.length)} left out`);
   if (never) parts.push(`${never} not heading to the threshold`);
   return parts.join(", ");
 }

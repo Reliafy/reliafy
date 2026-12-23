@@ -2,6 +2,7 @@
 
 import { pickValue } from "./lifeData.js";
 import { roleName, roleNames } from "./roleNames.js";
+import { formatCell, formatCount } from "./format.js";
 
 // Distinct values in `column`, counted over every row: the server's count
 // (`n_unique`, from /api/columns or a dataset's detail) when it sent one,
@@ -153,8 +154,33 @@ export function degradationIssues(csv, mapping) {
   return out;
 }
 
+// ---- Readings that move away from the threshold (getDegradationReadings) ----------
+
+// One reading of one item, as a key and as the fit is told it ({ item, time, value }).
+export const readingKey = (r) => JSON.stringify([r.item, r.time, r.value]);
+export const readingsFor = (check, keys) => (check?.moving_away || []).filter((r) => keys.includes(readingKey(r)))
+  .map(({ item, time, value }) => ({ item, time, value }));
+
+// "SP-06 at 8 years: 12.28 mm, against 11.85 mm at 4 years": the reading, and the one it goes against.
+export function readingAway(r, { time = "", value = "" } = {}) {
+  const at = (t) => `${formatCell(t)}${time ? ` ${time}` : ""}`;
+  const v = (x) => `${formatCell(x)}${value ? ` ${value}` : ""}`;
+  return `${r.item} at ${at(r.time)}: ${v(r.value)}, against ${v(r.near_value)} at ${at(r.near_time)}`;
+}
+
+// "SP-06 at 8 years (12.28 mm)": a reading left out, as a model names it.
+export const readingLeftOut = (r, { time = "", value = "" } = {}) =>
+  `${r.item} at ${formatCell(r.time)}${time ? ` ${time}` : ""} (${formatCell(r.value)}${value ? ` ${value}` : ""})`;
+
+export function awayWords(check) {
+  const [n, all] = [check?.n_moving_away || 0, check?.n_readings || 0];
+  return `${formatCount(n)} of ${formatCount(all)} readings ${n === 1 ? "moves" : "move"} away from the threshold${
+    check?.moving_away?.length ? "." : ": too many to pick from here."}`;
+}
+
 // The way m goes towards failure, from the first item's readings in the
-// preview: "falls" or "rises" (rises when it can't be told).
+// preview: "falls" or "rises" (rises when it can't be told). Only until the server has read every item's
+// (getDegradationReadings): a file laid out a survey at a time shows one reading of each item here.
 export function guessDirection(csv, mapping) {
   const cols = csv?.columns || [];
   const [ii, xi, yi] = [mapping.i, mapping.x, mapping.y].map((c) => cols.indexOf(c));

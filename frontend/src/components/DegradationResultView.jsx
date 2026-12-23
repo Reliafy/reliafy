@@ -14,7 +14,7 @@ import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { InducedLifeCard, InducedLifeCheck, useInducedLife } from "./DegradationInducedLife.jsx";
 import {
-  PATH_FORMULAS, POPULATION_METHODS, bLives, pathChosenText, bandLevel, degradationTabs, crossingRows, lifeBoundLevel, meanAnswer, notHeading, pathParams, pathRanking,
+  PATH_FORMULAS, POPULATION_METHODS, bLives, pathChosenText, bandLevel, degradationTabs, crossingRows, itemList, leftOutWords, lifeBoundLevel, meanAnswer, notHeading, pathParams, pathRanking,
   reliabilityAt, resolveDegradationTab, scatterCheck, thresholdText, timeAtReliability,
 } from "../degradationFrame.js";
 import WearProcessView from "./WearProcessView.jsx";
@@ -154,9 +154,6 @@ function BoundsCaveat({ r }) {
   return r?.bounds_caveat ? <Callout tone="warning" role={null} title="Life bounds unreliable">{r.bounds_caveat}</Callout> : null;
 }
 
-// "SP-03, SP-05 and 4 more" for a list of items.
-const itemList = (ids, n = 6) => (ids.length > n ? `${ids.slice(0, n).join(", ")} and ${ids.length - n} more` : ids.join(", "));
-
 // ---- Paths --------------------------------------------------------------------
 
 function PathsTab({ r, name, design, onDiag, onCalc, onData }) {
@@ -189,6 +186,8 @@ function PathsTab({ r, name, design, onDiag, onCalc, onData }) {
                    mean.kind === "mean" && { key: "mean", label: "Mean life", value: `${formatNumber(mean.value)}${tUnit}` },
                    { key: "data", label: "Data",
                      value: `${formatCount(r.n_units ?? units.length)} items${never ? `, ${never} not heading to the threshold` : ""}` },
+                   r.left_out?.length > 0 && { key: "left", label: "Readings left out of the fit", value: formatCount(r.left_out.length),
+                     bound: leftOutWords(r) },
                    r.against_wear?.length > 0 && { key: "against", label: "Readings moving away from the threshold",
                      value: itemList(r.against_wear),
                      title: "Items with a later reading further from the threshold than an earlier one (against the wear): gauge scatter or a reading to check" },
@@ -530,6 +529,7 @@ function DataTab({ r, datasetId }) {
                  aside={datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
                  facts={[
                    ...counts.map(([k, n]) => ({ key: k, label: k, value: formatCount(Number(n)) })),
+                   r.left_out?.length > 0 && { key: "left", label: "Readings left out", value: formatCount(r.left_out.length), bound: leftOutWords(r) },
                    r.unit && { key: "unit", label: "Time unit", value: unitInText(r.unit) },
                    r.measurement_unit && { key: "munit", label: "Measurement unit", value: r.measurement_unit },
                  ]} />

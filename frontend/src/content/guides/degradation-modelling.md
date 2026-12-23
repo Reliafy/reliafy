@@ -94,6 +94,11 @@ of pads reach the limit), with **≥ 3,670 at 90%** beside it: we're 90% sure at
 least 90% of pads last 3,670 hours. That one-sided lower bound is the design
 life to plan with; the shaded band on the reliability curve is two-sided 90%.
 
+A reading can move away from the threshold: a wall that reads thicker at a later
+survey. The form lists those readings under **Readings to check**, each with the
+one it goes against. Tick one to leave it out of this fit. The model says how many
+were left out, and which; the dataset keeps them all.
+
 B10 is for a new pad, one with no readings yet. The pads you've read have their
 own times on the **Data** tab, and they can all be later than B10.
 
