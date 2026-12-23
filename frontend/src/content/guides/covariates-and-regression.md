@@ -61,7 +61,10 @@ distributions, in four families. They differ in *how* a covariate acts:
 - **Proportional hazards (PH)**: a covariate multiplies the failure rate. Each
   +1 °C makes failure, say, 15% more likely at every age. This is the usual
   starting point. **Cox PH (semi-parametric)** does the same without assuming
-  a distribution for the baseline.
+  a distribution for the baseline. It needs each failure's exact age. For failures found
+  at inspections (last seen working, found failed), use **Weibull PH** or another
+  regression with a distribution; to test two or more groups without one, open
+  the dataset and use **Compare groups**.
 - **Accelerated failure time (AFT)**: a covariate speeds up or slows down
   time. Each +1 °C makes the seal age as if 2.5% more hours had passed. This is
   the natural reading for a stress that wears a part out faster.
