@@ -20,5 +20,5 @@ test("the part page's breadcrumb and Home's spares figure link Parts and stock o
   const part = readFileSync(new URL("./views/MaintenancePart.jsx", import.meta.url), "utf8");
   assert.match(part, /partsShown\(\) && \{ label: "Parts and stock", to: partsPath\(\) \}/);
   const home = readFileSync(new URL("./views/HomePage.jsx", import.meta.url), "utf8");
-  assert.match(home, /critical spares short", n: [^\n]*to: partsShown\(\) \? partsPath\(\) : null/);
+  assert.match(home, /sparesFigure\(maintenance, partsShown\(\) \? partsPath\(\) : null\)/);
 });

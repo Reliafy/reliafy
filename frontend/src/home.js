@@ -377,6 +377,21 @@ export function waitingFigures(rollup = null, maintenance = null) {
   return figures;
 }
 
+// What the spares cards say with none short: nothing marked critical is not an all-clear (`critical_marked`
+// counts the parts-list entries marked critical; an answer without it says nothing about how many).
+export function sparesNoneShort(maintenance) {
+  const marked = maintenance?.critical_marked;
+  if (marked === 0) return "No critical spares marked yet, so there's no stock to check. Mark one on a position's Parts list.";
+  if (!marked) return "No critical spare is short.";
+  return `0 of ${marked} critical spare${marked === 1 ? "" : "s"} short.`;
+}
+
+// The figure beside them: how many are short, or that none is marked.
+export function sparesFigure(maintenance, to) {
+  if (maintenance?.critical_marked === 0) return { label: "critical spares marked", n: 0, to: null };
+  return { label: "critical spares short", n: (maintenance?.critical_spares || []).length, to, alert: true };
+}
+
 // The "plan" card's figures (work management turned off: the maintenance plan is
 // hypothetical, so no due, late or open work): what the records propose changing,
 // critical spares short, and the forecasts to look at.
@@ -384,7 +399,7 @@ export function planFigures(maintenance) {
   if (!maintenance) return [];
   return [
     { label: "changes proposed", n: (maintenance.proposals || []).length, to: PACKAGES_PATH, alert: true },
-    { label: "critical spares short", n: (maintenance.critical_spares || []).length, to: shortSparesPath(maintenance), alert: true },
+    sparesFigure(maintenance, shortSparesPath(maintenance)),
     { label: "planned tasks", n: maintenance.summary?.tasks ?? 0, to: PACKAGES_PATH },
   ];
 }
