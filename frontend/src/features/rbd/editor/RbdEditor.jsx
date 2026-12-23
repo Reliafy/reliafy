@@ -318,7 +318,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         submitKnode={submitKnode} unitIds={unitIds} setUnitIds={setUnitIds} togetherIds={togetherIds} setTogetherIds={setTogetherIds} countCtx={countCtx} setCountCtx={setCountCtx} submitCount={submitCount}
         loadshareCtx={loadshareCtx} setLoadshareCtx={setLoadshareCtx} submitLoadshare={submitLoadshare}
         standbyCtx={standbyCtx} setStandbyCtx={setStandbyCtx} submitStandby={submitStandby} connectFrom={connectFrom}
-        setConnectFrom={setConnectFrom} connectTo={connectTo} setSubsystemNodeId={setSubsystemNodeId}
+        setConnectFrom={setConnectFrom} connectTo={connectTo} onDesignTab={network ? null : () => setTab("design")} setSubsystemNodeId={setSubsystemNodeId}
         pickSubsystem={pickSubsystem} diagramCosts={diagramCosts} setDiagramCosts={setDiagramCosts}
         savedRbdId={savedRbdId} savedRbdName={savedRbdName} saveError={saveError} onSaveRbd={onSaveRbd}
       />

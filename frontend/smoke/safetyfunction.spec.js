@@ -26,7 +26,10 @@ test("a safety function's blocks open on their rate, and together say what they'
   const one = page.getByRole("dialog", { name: "Drain valve" });
   await expect(one.getByRole("radio", { name: "Type parameters" })).toBeChecked();
   await expect(one.getByLabel("Rate λDU (per hour)")).toHaveValue("8e-7");
-  await one.getByRole("button", { name: "Cancel" }).click();
+  // Its test interval can be worked out: the link saves the block and opens Design.
+  await one.getByRole("button", { name: "Design tab" }).click();
+  await expect(page.getByRole("tab", { name: "Design" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Builder" }).click();
 
   // The common-cause list: open, then gone with Escape, and with a click on the diagram.
   const chip = page.getByRole("button", { name: /common-cause group/ });

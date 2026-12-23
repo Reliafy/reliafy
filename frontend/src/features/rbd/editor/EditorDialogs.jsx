@@ -23,7 +23,7 @@ export default function EditorDialogs({
   modal, setModal, nodes, edges, rbdUnit, repairable, policies, setPolicies, setRepairable, conditions, groupNames,
   treePlan, pane, modalNodeId, setModalNodeId, setNodeModel, openPlanFor, togglePlan, ccfCtx, setCcfCtx, labelFor, submitCcf,
   unitIds = null, setUnitIds, togetherIds = null, setTogetherIds, knodeCtx, setKnodeCtx, submitKnode, countCtx, setCountCtx, submitCount, loadshareCtx, setLoadshareCtx,
-  submitLoadshare, standbyCtx, setStandbyCtx, submitStandby, connectFrom, setConnectFrom, connectTo,
+  onDesignTab = null, submitLoadshare, standbyCtx, setStandbyCtx, submitStandby, connectFrom, setConnectFrom, connectTo,
   setSubsystemNodeId, pickSubsystem, diagramCosts, setDiagramCosts, savedRbdId, savedRbdName, saveError, onSaveRbd,
 }) {
   return (
@@ -59,6 +59,12 @@ export default function EditorDialogs({
           onEditPlan={repairable && !togetherIds && nodes.find((n) => n.id === modalNodeId)?.type === "component"
             ? (payload) => { const id = modalNodeId; setNodeModel(payload); openPlanFor(id); }
             : null}
+          blockType={nodes.find((n) => n.id === modalNodeId)?.type}
+          onDesign={repairable && onDesignTab && !unitIds ? (payload) => {
+            // Several together only go there: what was typed for one isn't put on all of them by the way.
+            if (togetherIds) { setModal(null); setModalNodeId(null); setTogetherIds(null); } else setNodeModel(payload);
+            onDesignTab();
+          } : null}
           onPlan={repairable && togetherIds ? () => { setModal(null); setModalNodeId(null); setTogetherIds(null); togglePlan(true); } : null}
         />
       )}

@@ -32,6 +32,7 @@ import { CountField, countError } from "./CountModal.jsx";
 import { rateLooksLikeMean } from "../rateCheck.js";
 import { staleSource } from "../modelPickerSource.js";
 import { singular } from "../paramLabels.js";
+import { choosesInterval } from "../rbdIntervals.js";
 import Reason from "./ui/Reason.jsx";
 
 // "Mean 13.6 h · median 12 h" under a model's inputs, so what the parameters
@@ -85,7 +86,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
                                          safety = false, capacity = false, jointBlock = false, conditions = [],
                                          nodeId = null, onEditPlan = null, onCrews = null, tree = null, onTreeLink = null,
                                          canNeverFail = false, countKind = null, otherLives = null, units = null, together = null, togetherModels = 1,
-                                         startSource = null, onPlan = null }) {
+                                         startSource = null, onPlan = null, blockType = null, onDesign = null }) {
   // A Series or Parallel (n identical) block: its count is here as well as on its menu.
   const [count, setCount] = useState(String(initial?.n ?? 2));
   const countOk = !countKind || !countError(count);
@@ -271,6 +272,13 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
         <p className="text-muted sm">
           {onPlan ? "Each block keeps its own: set one or all of them in the " : "Set in the diagram’s Maintenance plan."}
           {onPlan && <><Button variant="link" size="sm" onClick={onPlan}>Maintenance plan</Button>.</>}
+        </p>
+      )}
+      {/* The other way to a figure: worked out, not typed. Saves the block first, as the plan does. */}
+      {onDesign && valid && choosesInterval(blockType, initial, { model, repair: instant ? null : repair }) && (
+        <p className="text-muted sm">
+          To have the {safety || initial?.inspection ? "interval" : "age"} worked out, use the{" "}
+          <Button variant="link" size="sm" onClick={() => onDesign(payload())}>Design tab</Button>.
         </p>
       )}
     </Panel.Section>
