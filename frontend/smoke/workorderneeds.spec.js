@@ -51,8 +51,8 @@ test("a visit's line found failed offers a repair job once the visit is closed",
   const tasks = [await task("Check seal"), await task("Grease")];
   const pkg = await post("/packages", { name: `Visit ${tag}`, position_id: plant.id, every: 1, unit: "months", day: 1, anchor: day(-40), tasks });
   await post("/work-orders/generate", { horizon_days: 40, location_id: site.id });
-  const { work_orders: raised } = await (await request.get(`${M}/work-orders`)).json();
-  const visit = raised.find((w) => w.package?.id === pkg.id);
+  const { work_orders: generated } = await (await request.get(`${M}/work-orders`)).json();
+  const visit = generated.find((w) => w.package?.id === pkg.id);
   expect(visit, "the package's visit was raised").toBeTruthy();
 
   await page.setViewportSize({ width: 1280, height: 900 });

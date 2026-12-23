@@ -72,6 +72,7 @@ test("Cancel first, the submit last (primary), the form inside, no error yet", a
 });
 
 test("Cancel can say what it keeps, where the submit itself cancels something", async () => {
+  const { render } = await load();
   const html = render({ ...base, submitLabel: "Cancel work order", cancelLabel: "Keep it" });
   assert.match(html, /<button type="button" class="secondary">Keep it<\/button>/);
   assert.doesNotMatch(html, />Cancel</);
