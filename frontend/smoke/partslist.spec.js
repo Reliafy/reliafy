@@ -47,3 +47,16 @@ for (const width of [1280, 400]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });
 }
+
+test("a repairable part is stocked on its turnaround, and says its cost in money", async ({ page, request }) => {
+  const made = await request.post(`${M}/parts`, { data: { part_number: `MC-${Date.now()}`, name: "Motor controller", unit_cost: 7800 } });
+  expect(made.ok(), await made.text()).toBeTruthy();
+  const { id } = await made.json();
+  const set = await request.patch(`${M}/parts/${id}`, { data: { repairable: true, turnaround_days: 60 } });
+  expect(set.ok(), await set.text()).toBeTruthy();
+  await page.setViewportSize({ width: 400, height: 850 });
+  await page.goto(`/asset-register/parts/${id}`);
+  await expect(page.getByText("60 days · failed ones are repaired and come back")).toBeVisible();
+  await expect(page.getByText("each · $7,800 each")).toBeVisible();
+  await expect(page.getByText(/stock levels assume/)).toHaveCount(0);
+});

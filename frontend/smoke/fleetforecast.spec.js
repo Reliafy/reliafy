@@ -184,7 +184,9 @@ test("forecast: a repair pool's spares are what goes for repair", async ({ page,
   await expect(card.getByText("Sent for repair over the forecast")).toBeVisible();
   await expect(card.getByText("Needed over the forecast")).toHaveCount(0);
   await expect(card.getByText(/what to order and buy/)).toHaveCount(0);
-  await expect(card.getByLabel(/^Lead time/)).not.toHaveAttribute("placeholder", "required");
+  await expect(card.getByLabel(/^Repair turnaround/)).toHaveValue("1.5");
+  await expect(card.getByLabel(/^Lead time/)).toHaveCount(0);
+  await expect(card.getByText(/reorder at|repair each/i)).toHaveCount(0);
   await expectHealthy(page, problems, { label: "fleet forecast, a repair pool" });
 });
 

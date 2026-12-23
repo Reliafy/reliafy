@@ -116,7 +116,7 @@ for (const width of [1440, 400]) {
     const card = page.getByTestId("fleet-spares");
     await expect(card).toContainText("Set the replacement part’s lead time", { timeout: 30_000 });
     await card.getByRole("checkbox", { name: /Repairable/ }).check();
-    await expect(card.getByLabel("Lead time", { exact: true })).toHaveAttribute("placeholder", "not used");
+    await expect(card.getByLabel("Lead time", { exact: true })).toHaveCount(0); // the turnaround takes its place
     await card.getByLabel("Repair turnaround", { exact: true }).fill("30");
     await page.getByRole("button", { name: "Calculate again", exact: true }).click();
     await expect(card.locator(".stat", { hasText: "Pool" })).toContainText("2", { timeout: 30_000 });

@@ -57,15 +57,22 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
   return (
     <Card className="mt-4" data-testid="fleet-spares">
       <CardHeader title="Spares: how many to hold"
-                  subtitle="For the replacement part: the stock that covers the lead time at your service level, from this forecast's own distribution." />
+                  subtitle={sp.repairable
+                    ? "For a part that's repaired: the pool that covers the repair turnaround at your service level, from this forecast's own distribution."
+                    : "For the replacement part: the stock that covers the lead time at your service level, from this forecast's own distribution."} />
       <p className="text-muted fleet-spares-use" data-testid="fleet-spares-when-to-use" style={{ margin: "0 0 0.6rem" }}>
         Use this for a fleet of individual items with known ages and a life model, with a lead time. For a stream of
         replacements counted as one process, such as a fleet's replacements against fleet hours, open
         a <Link to="/models/recurrent">repairable model</Link>&apos;s Calculator and enter a start under
         Over a window: it gives the stock to hold for that window.
       </p>
-      <div className="row" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap", marginTop: 0 }}>
-        {length("lead_time", "Lead time", { placeholder: sp.repairable ? "not used" : "required", chars: 9 })}
+      {/* First: it decides whether a lead time or a repair turnaround is asked for. */}
+      <Checkbox checked={!!sp.repairable} disabled={readOnly}
+                onChange={(e) => set("repairable", e.target.checked || null)}
+                label="Repairable: failed ones are repaired and come back" />
+      <div className="row mb-4 mt-2" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap" }}>
+        {sp.repairable ? length("turnaround", "Repair turnaround", { placeholder: "required", chars: 9 })
+          : length("lead_time", "Lead time", { placeholder: "required", chars: 9 })}
         <Field label="Service level" className="fleet-fld-spares">
           <Select value={sp.service_level ?? ""} disabled={readOnly}
                   onChange={(e) => set("service_level", e.target.value === "" ? "" : Number(e.target.value))}>
@@ -73,18 +80,12 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
             {SERVICE_LEVELS.map((l) => <option key={l} value={l}>{levelText(l)}</option>)}
           </Select>
         </Field>
-        {length("review", "Review every", { placeholder: "0" })}
+        {!sp.repairable && length("review", "Review every", { placeholder: "0" })}
         {field("per_failure", "Parts per failure", { placeholder: "1" }, "parts")}
         {field("stock", "In stock now", {}, "parts")}
         {field("unit_cost", costLabel("Cost each", workspaceCurrency()))}
       </div>
-      {!readOnly && leadHint && <p className="text-muted" data-testid="fleet-spares-lead-hint" style={{ margin: "0.4rem 0 0" }}>Lead time: {leadHint}.</p>}
-      <div className="row mb-4" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap" }}>
-        <Checkbox checked={!!sp.repairable} disabled={readOnly}
-                  onChange={(e) => set("repairable", e.target.checked || null)}
-                  label="Repairable: failed ones are repaired and come back" />
-        {sp.repairable && length("turnaround", "Repair turnaround", { placeholder: "required", chars: 9 })}
-      </div>
+      {!readOnly && leadHint && !sp.repairable && <p className="text-muted" data-testid="fleet-spares-lead-hint" style={{ margin: "0.4rem 0 0" }}>Lead time: {leadHint}.</p>}
       {dirty && runWord && <p className="text-muted">{runWord} to update the answer.</p>}
       {!dirty && !answer && (
         <p className="text-muted">Set {sp.repairable ? "how long a repair takes" : "the replacement part’s lead time"}{runWord ? <>, then {runWord}</> : ": the answer follows"}.</p>

@@ -28,9 +28,9 @@ export default function SparesAnswer({ forecast, children = null }) {
             hint: [answer.service_level != null ? `${levelText(answer.service_level)} service level` : null,
               risingText(answer, label)].filter(Boolean).join(" · ") || undefined },
           answer.unit_cost != null && { label: answer.repairable ? "Cost of the pool" : "Cost of the hold", value: holdCostText(answer) },
-          { label: "Reorder at",
-            value: answer.reorder_at == null ? "repair each"
-              : !answer.review && answer.hold > 0 && answer.reorder_at >= answer.hold ? "one for one"
+          // A repair pool isn't reordered: each failed one goes for repair as it comes out.
+          !answer.repairable && { label: "Reorder at",
+            value: !answer.review && answer.hold > 0 && answer.reorder_at >= answer.hold ? "one for one"
                 : formatNumber(answer.reorder_at) },
           { label: "Expected use", value: demandText(answer.expected_demand), hint: `over ${over}` },
           answer.stock != null && {
@@ -46,13 +46,13 @@ export default function SparesAnswer({ forecast, children = null }) {
       )}
       {answer.year && <YearAnswer year={answer.year} fitToo={!!forecast.fit_uncertainty} pool={!!answer.repairable} fromToday={fromToday} />}
       {children}
-      <Fold className="spares-by-period-fold" title={`Stock to hold by ${word}`}>
+      <Fold className="spares-by-period-fold" title={`${answer.repairable ? "Pool" : "Stock to hold"} by ${word}`}>
         <ScrollCue className="table-scroll"><table className="table table-compact table-numbers">
-          <thead><tr><th>{word[0].toUpperCase() + word.slice(1)}{fromToday ? " from today" : ""}</th>{starts && <th>Starting</th>}<th>Expected use over {over}</th><th>Hold</th><th>Reorder at</th></tr></thead>
+          <thead><tr><th>{word[0].toUpperCase() + word.slice(1)}{fromToday ? " from today" : ""}</th>{starts && <th>Starting</th>}<th>Expected use over {over}</th><th>{answer.repairable ? "Pool" : "Hold"}</th>{!answer.repairable && <th>Reorder at</th>}</tr></thead>
           <tbody>
             {answer.per_period.map((p, i) => (
               <tr key={p.period}><td>{p.period}</td>{starts && <td>{starts[i]}</td>}<td className="num">{demandText(p.expected_demand)}</td>
-                <td className="num">{formatNumber(p.hold)}</td><td className="num">{p.reorder_at == null ? "—" : formatNumber(p.reorder_at)}</td></tr>
+                <td className="num">{formatNumber(p.hold)}</td>{!answer.repairable && <td className="num">{p.reorder_at == null ? "—" : formatNumber(p.reorder_at)}</td>}</tr>
             ))}
           </tbody>
         </table></ScrollCue>
