@@ -22,7 +22,7 @@ tree with each position's operations beside it, one row a position:
 
 - **Duty**: how it runs, in words (*Monday to Friday, 06:00 to 22:00 · about
   80 hours a week*), or *All the time (no duty set)*.
-- **Booked runs**: set times booked on top of the duty, such as a busy week or a
+- **Booked runs**: set times booked on top of the duty, such as a campaign or a
   night's pumping (*14 runs, 4 Jan 2027 to 17 Jan 2027 · 224 h*). On those days
   only these times run; the duty applies again after them.
 - **From**: *Own* when the duty is set on the position, or *From Site A* when it
@@ -89,7 +89,7 @@ Two optional parts:
   readings.
   Hours and starts come from how it runs, so they are not entered here.
 - **Add runs on top (optional)** takes the runs you already know about, such
-  as a busy week or today's and tomorrow's runs. From the start of the first
+  as a campaign or today's and tomorrow's runs. From the start of the first
   run's day to the end of the last, they are all the running there is. Before
   and after them the plan you picked runs as usual, with no gap, and no hours
   appear or vanish at the handover. For example, a laundry dryer on early shifts (Every

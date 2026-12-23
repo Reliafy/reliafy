@@ -237,7 +237,7 @@ export function SetRunsFirst({ form, set, disabled }) {
   if (form.kind === "runs") return null;
   const add = (lines) => set({ specific: [form.specific.trim(), ...lines].filter(Boolean).join("\n") });
   return (
-    <ResultDetails summary="Add runs on top (optional): a busy week or runs you know about" open={!!form.specific.trim()}>
+    <ResultDetails summary="Add runs on top (optional): a campaign or runs you know about" open={!!form.specific.trim()}>
       <EveryDay onAdd={add} disabled={disabled} />
       <RunsBox label="Runs on top of the plan" value={form.specific} onChange={(v) => set({ specific: v })} disabled={disabled}
                hint="A week of nights over the usual shifts, say: one run a line. From the start of the first run's day to the end of the last, they're all the running there is; before and after, the plan you picked above runs as usual, with no gap." />
