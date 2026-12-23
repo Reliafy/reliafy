@@ -466,9 +466,15 @@ def test_a_packages_visit_goes_later_only_by_defer_and_other_jobs_keep_their_dat
     on_event = m.open_work_order(pump, "Pump out", task_id=flood, due="2027-01-20")
     own = m.open_work_order(pump, "Look now", task_id=look, due="2027-01-20")  # a package's task, on its own job
     undated = m.open_work_order(pump, "Check", task_id=tid)
-    for job in (fix, on_event, own, undated):
+    for job in (fix, on_event, own):
         assert job["is_visit"] is False
         assert m.update_work_order(job["id"], due="2030-01-01")["due"] == "2030-01-01"
+    # A planned task's job raised with no date takes its visit's, not a later one.
+    assert undated["is_visit"] is False
+    with pytest.raises(Invalid, match="is a planned visit: use Defer"):
+        m.update_work_order(undated["id"], due="2030-01-01")
+    own_date = m.visit(tid)["due"]
+    assert m.update_work_order(undated["id"], due=own_date)["due"] == own_date
     assert m.update_work_order(fix["id"], due="")["due"] is None
 
 

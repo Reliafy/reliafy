@@ -6,11 +6,11 @@ from __future__ import annotations
 from backend.maintenance import (
     failure_costs as _failure_costs, purge as _purge, restart as _restart, restoration as _restoration,
     shutdowns as _shutdowns, supporting as _supporting, task_costs as _task_costs, task_season as _task_season,
-    visit_costs as _visit_costs, package_overlap as _package_overlap, plan_drafts as _plan_drafts,
-    plan_jobs as _plan_jobs, plans as _plans,
-    visit_moves as _visit_moves,
+    visit_costs as _visit_costs, package_overlap as _package_overlap, visit_moves as _visit_moves,
+    plan_dates as _plan_dates, plan_drafts as _plan_drafts, plan_jobs as _plan_jobs, plans as _plans,
     working_days as _working_days, service_return as _service_return, job_needs as _job_needs,
     part_returns as _part_returns, follow_ups as _follow_ups,
+    package_limits as _package_limits,
 )
 from backend.maintenance.approvals import PROJECTORS as _APPROVAL_PROJECTORS
 from backend.maintenance.captures import PROJECTORS as _CAPTURE_PROJECTORS
@@ -40,7 +40,7 @@ from backend.maintenance.projectors.notes import (
 )
 from backend.maintenance.projectors.packages import (
     _back_in_service, _out_of_service, _package_created, _package_paused, _package_resumed, _package_task_added,
-    _package_task_removed, _work_order_line_marked, _work_order_package_lines_added, _work_order_package_opened,
+    _package_task_removed, _package_updated, _work_order_line_marked, _work_order_package_lines_added, _work_order_package_opened,
     _work_order_task_released,
 )
 from backend.maintenance.projectors.positions import (
@@ -276,7 +276,7 @@ PROJECTORS = {
     "parts.not_interchangeable": _parts_not_interchangeable,
     # Work packages (Nov 2026): tasks done on one visit, raising one work order.
     "package.created": _package_created,
-    "package.updated": _patch,
+    "package.updated": _package_updated,
     "package.task_added": _package_task_added,
     "package.task_removed": _package_task_removed,
     "package.paused": _package_paused,
@@ -338,6 +338,8 @@ PROJECTORS.update(_visit_costs.PROJECTORS)
 PROJECTORS.update(_shutdowns.PROJECTORS)
 # How a top package's visits relate to others on its asset (Dec 2026, package_overlap.py).
 PROJECTORS.update(_package_overlap.PROJECTORS)
+# What the next one counts from (Dec 2026, plan_dates.py).
+PROJECTORS.update(_plan_dates.PROJECTORS)
 # Visits put off and skipped, and working days and notice (Dec 2026, visit_moves.py, working_days.py).
 PROJECTORS.update(_visit_moves.PROJECTORS)
 PROJECTORS.update(_working_days.PROJECTORS)
@@ -349,6 +351,7 @@ PROJECTORS.update(_job_needs.PROJECTORS)
 PROJECTORS.update(_part_returns.PROJECTORS)
 # The repair job raised for a closed job's finding, once (Dec 2026, follow_ups.py).
 PROJECTORS.update(_follow_ups.PROJECTORS)
+PROJECTORS.update(_package_limits.PROJECTORS)
 # A team's approval groups, rules and requests (Dec 2026, approvals/).
 PROJECTORS.update(_APPROVAL_PROJECTORS)
 # Plan records and their versions, drafts of changes written in one go, and what a change does to jobs

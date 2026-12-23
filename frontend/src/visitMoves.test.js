@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   NON_WORKING, deferBody, deferEffect, deferMissing, deferralRows, deferredText, dueText, lastSkipText, lawTasks, moveRange,
-  movedFrom, movedText, newMove, settingsBody, settingsForm, settingsLaw, settingsProblem, settingsText, skipBlocked, skipBody,
-  skipEffect, skipMissing, skippedText, undoLabel, visitHeldOn,
+  movedFrom, movedText, newMove, passedLabel, settingsBody, settingsForm, settingsLaw, settingsProblem, settingsText, skipBlocked, skipBody,
+  skipEffect, skipMissing, skippedText, stillDueText, undoLabel, visitHeldOn,
 } from "./visitMoves.js";
 
 const TODAY = "2027-01-03";
@@ -113,6 +113,33 @@ test("what a deferral and a skip will do is said first", () => {
   assert.equal(skipBlocked(VISIT), null);
   assert.equal(skipBlocked({ ...job, started: true }), "Job #12 has been started: close it with what was done");
   assert.equal(skippedText(VISIT, { due: "2027-02-23" }), "Skipped the one due 23 Jan 2027. The next is due 23 Feb 2027.");
+});
+
+test("a package's visits that have passed since stay due, unless they're skipped too", () => {
+  const v = { ...VISIT, kind: "package", due: "2027-01-01", passed: { count: 2, first: "2027-01-02", last: "2027-01-03", after: "2027-01-04" }, work_order: { id: "w", number: 12 } };
+  const f = { ...newMove(), reason: "Nobody on site" };
+  assert.equal(passedLabel(v), "Skip the 2 since as well");
+  assert.equal(skipEffect(v, f), "The one due 1 Jan 2027 isn't held, and counts as missed. Job #12 is cancelled. "
+    + "The 2 since (2 Jan 2027 to 3 Jan 2027) are still due: a new work order is raised on the next run.");
+  assert.equal(skipEffect(v, { ...f, passed: true }),
+    "The one due 1 Jan 2027 and the 2 after it aren't held, and count as missed. The next one is due 4 Jan 2027. Job #12 is cancelled.");
+  assert.deepEqual(skipBody(v, f), { reason: "Nobody on site" });
+  assert.deepEqual(skipBody(v, { ...f, passed: true }), { reason: "Nobody on site", passed_too: true });
+  assert.equal(skippedText(v, { due: "2027-01-04" }, { ...f, passed: true }), "Skipped the one due 1 Jan 2027 and the 2 after it. The next is due 4 Jan 2027.");
+  const one = { ...v, passed: { count: 1, first: "2027-01-02", last: "2027-01-02", after: "2027-01-03" }, work_order: null };
+  assert.equal(passedLabel(one), "Skip the one since as well");
+  assert.match(skipEffect(one), /The one since \(2 Jan 2027\) is still due: /);
+  assert.equal(passedLabel(VISIT), "");
+  assert.deepEqual(skipBody(VISIT, { ...f, passed: true }), { reason: "Nobody on site" }); // nothing passed to take with it
+});
+
+test("cancelling a planned visit's job: it's still due, and when its next job is raised", () => {
+  const settings = { notice_days: null, notice_default: 14 };
+  assert.equal(stillDueText({ ...VISIT, due: "2027-01-10", settings }, TODAY), "It's still due: a new work order is raised on the next run.");
+  assert.equal(stillDueText({ ...VISIT, due: "2027-01-17", settings }, TODAY), "It's still due: a new work order is raised on the next run.");
+  assert.equal(stillDueText({ ...VISIT, due: "2027-01-23", settings }, TODAY), "It's still due: a new work order is raised on 9 Jan 2027.");
+  assert.equal(stillDueText({ ...VISIT, due: "2027-01-04", settings: { ...settings, notice_days: 0 } }, TODAY), "It's still due: a new work order is raised on 4 Jan 2027.");
+  assert.equal(stillDueText(null, TODAY), "It's still due: a new work order is raised on the next run.");
 });
 
 test("the day an open visit is held", () => {

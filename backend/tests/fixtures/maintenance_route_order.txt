@@ -284,6 +284,7 @@ POST /api/maintenance/work-entries/{entry_id}/remove
 POST /api/maintenance/work-orders/{work_order_id}/cancel
 GET /api/maintenance/work-orders/{work_order_id}
 POST /api/maintenance/work-orders/{work_order_id}/close
+GET /api/maintenance/work-orders/{work_order_id}/after-closing
 POST /api/maintenance/work-orders/{work_order_id}/follow-ups
 PUT /api/maintenance/work-orders/{work_order_id}/lines/{task_id}
 GET /api/maintenance/packages
@@ -311,6 +312,7 @@ POST /api/maintenance/positions/{position_id}/operating-plan/end
 POST /api/maintenance/{kind}/{target_id}/back-in-service
 POST /api/maintenance/packages/{package_id}/tasks
 DELETE /api/maintenance/packages/{package_id}/tasks/{task_id}
+POST /api/maintenance/packages/{package_id}/tasks/{task_id}/accept-limit
 POST /api/maintenance/packages/{package_id}/{change}
 GET /api/maintenance/plans
 POST /api/maintenance/plans

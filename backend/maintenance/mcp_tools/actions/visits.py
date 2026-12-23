@@ -23,6 +23,8 @@ def maintenance_visits(
         legal_ok: Annotated[bool | None, Field(description=(
             "A law, regulation or standard requires a task on it, and the person responsible says it may "
             "be moved. Ask; never assume."))] = None,
+        passed_too: Annotated[bool | None, Field(description=(
+            "skip, a package with more than one visit passed: skip those too (left out: they stay due)."))] = None,
         days: Annotated[int | None, Field(ge=0, le=366, description=(
             "set_notice: how many days before it's due the daily run raises its job (left out: the usual "
             "14)."))] = None,
@@ -49,7 +51,7 @@ def maintenance_visits(
     if action == "defer":
         return run(m.defer_visit, target_id, to, reason or "", to_reading, bool(legal_ok))
     if action == "skip":
-        return run(m.skip_visit, target_id, reason or "", bool(legal_ok))
+        return run(m.skip_visit, target_id, reason or "", bool(legal_ok), bool(passed_too))
     if action == "put_back":
         return run(m.put_visit_back, target_id)
     if action == "set_notice":

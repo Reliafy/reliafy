@@ -43,7 +43,7 @@ import hashlib
 import json
 
 from backend.maintenance.store import GraphStore, new_id
-from backend.maintenance.task_copy import SETTINGS, copy_settings, emit_settings, settings_view
+from backend.maintenance.task_copy import SETTINGS, copy_settings, settings_view
 from backend.maintenance.core import helpers as _helpers
 from backend.maintenance.core import limits as _limits
 from backend.maintenance.core import errors as _errors
@@ -616,7 +616,7 @@ class DesignApplyOps:
             rec["task_changes"].append({"id": copy["id"], "old": {k: copy.get(k) for k in changes},
                                         "old_settings": {k: copy.get(k) for k in SETTINGS if copy.get(k) is not None},
                                         "old_from_design": copy.get("from_design")})
-            emit_settings(self._emit, copy["id"], self._settings_for(dt, self._task_subject(copy)), copy)
+            self.give_settings(copy["id"], self._settings_for(dt, self._task_subject(copy)), copy)
             self._emit("task.updated", {"id": copy["id"], "changes": changes | {
                 "from_design": {"task_id": dt["id"], "hash": self._task_print(dt)}}})
         for c in by_kind.get("task_retired", []):
@@ -649,7 +649,7 @@ class DesignApplyOps:
             **{k: dt.get(k) for k in ("outcome", "interval", "unit")},
             **{k: dt[k] for k in _TASK_EXTRAS if k in dt and k != "point_id"}, "name": dt.get("name") or "",
         } | ({"failure_mode_ids": linked} if len(linked) > 1 else {}))
-        emit_settings(self._emit, tid, self._settings_for(dt, built_pid))
+        self.give_settings(tid, self._settings_for(dt, built_pid))
         self._emit("task.updated", {"id": tid, "changes": {"from_design": {"task_id": dt["id"],
                                                                             "hash": self._task_print(dt)}}})
         return tid
@@ -698,7 +698,7 @@ class DesignApplyOps:
                         skipped.append(f"{task.get('name') or 'A task'} was edited on the item since: left as it is.")
                         continue
                     if "old_settings" in ch:
-                        emit_settings(self._emit, ch["id"], ch["old_settings"], task)
+                        self.give_settings(ch["id"], ch["old_settings"], task)
                     self._emit("task.updated", {"id": ch["id"], "changes": dict(ch["old"])
                                                 | {"from_design": ch.get("old_from_design")}})
                 for tid in (rec.get("tasks_retired") or []):
@@ -800,7 +800,7 @@ class DesignApplyOps:
             self._emit("position.model_relinked", {"id": copy["id"], "model_id": design["model_id"],
                                                    "name": design.get("name") or "", "note": design.get("note") or ""})
         else:
-            emit_settings(self._emit, copy["id"], self._settings_for(design, self._task_subject(copy)), copy)
+            self.give_settings(copy["id"], self._settings_for(design, self._task_subject(copy)), copy)
             self._emit("task.updated", {"id": copy["id"], "changes": {k: design.get(k) for k in TASK_FIELDS} | {
                 "from_design": {"task_id": design["id"], "hash": self._task_print(design)}}})
         self._emit("copy.follow_reset", {"kind": kind, "copy_id": copy["id"], "design_id": design["id"],

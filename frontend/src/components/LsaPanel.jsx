@@ -3,6 +3,7 @@ import PackageLayers from "./PackageLayers.jsx";
 import PackageOverlap from "./PackageOverlap.jsx";
 import VisitActions from "./VisitMoves.jsx";
 import { visitHeldOn } from "../visitMoves.js";
+import PackageLimits from "./PackageLimits.jsx";
 import Section from "./ui/Section.jsx";
 import { CardHeader } from "./ui/Card.jsx";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -13,7 +14,9 @@ import {
 import { Field, fmtDate, today as workspaceToday } from "./MaintenanceParts.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import { useSendOnce } from "./ui/useSendOnce.js";
-import HowOften from "./HowOften.jsx";
+import HowOften, { usePreview } from "./HowOften.jsx";
+import CountsFrom from "./CountsFrom.jsx";
+import { countsExample, countsOfTiming, timingOfCounts } from "../countsFrom.js";
 import PackageParts from "./PackageParts.jsx";
 import { CALENDAR, HOURS_PACKAGE_NOTE, cadenceOf, formFromPackage, howOftenProblem, packageBody, previewFor, stepChoices } from "../howOften.js";
 import Chip from "./ui/Chip.jsx";
@@ -21,12 +24,14 @@ import MoreMenu from "./ui/MoreMenu.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { usePanelMenu } from "../panelMenu.js";
 import {
-  DEFAULT_TASK_COLUMNS, DEFAULT_TOLERANCE_DAYS, DEFAULT_VISIT_DAY, TASK_COLUMNS, WEEKDAYS, cadenceFor, cadenceWords, hoursCadenceFor, cellText, countTitle, dayName, daysLate, freeTasks,
+  DEFAULT_TASK_COLUMNS, DEFAULT_TOLERANCE_DAYS, DEFAULT_VISIT_DAY, TASK_COLUMNS, WEEKDAYS, cadenceFor, cadenceWords, hoursCadenceFor, cellText, countTitle, dayName, freeTasks,
   intervalsText, packageMembers, packageNameFor, visitPlanText,
   kindText, lateText, lsaColumns, taskOnText, lsaCsv, lsaRollup, modeLine, nextSort, packageScope, parseSort, proposalBatch, proposalProblem, proposalRows,
   renameRow, rollupLines, labourYear, labourYearText, searchTasks, sortParam, sortTasks, tickAll, tickState, toggleRow, visitRuleText, nthVisitsText,
   MAINTENANCE_COLUMNS, costFoot, costWhere, maintenanceOrder, money, tasksHere,
 } from "../lsaTab.js";
+import { addedNote, leftOffText } from "../packageLimits.js";
+import { missedText } from "../visitLate.js";
 import { saveText } from "../sparesPlan.js";
 import { exportFilename } from "../rcmImport.js";
 import LsaTask from "./LsaTask.jsx";
@@ -119,10 +124,10 @@ const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one 
 
 // `why`: the pause reason as text beside its chip (the package page says it in its Timing instead).
 export function StatusChips({ pkg, today, why = true }) {
-  const late = daysLate(pkg, today);
+  const late = lateText(pkg, today);
   return (
     <>
-      {late > 0 && <Chip tone="danger" className="pk-late">{lateText(late)}</Chip>}
+      {late && <Chip tone="danger" className="pk-late">{late}</Chip>}
       {pkg.status === "paused" && (
         <Chip tone="warning">
           {pkg.pause?.until ? `Paused until ${fmtDate(pkg.pause.until)}` : "Paused, no return date"}
@@ -148,6 +153,10 @@ function WhenCell({ pkg }) {
               title={`Work order #${wo.number} is open for the visit on ${fmtDate(visitHeldOn(wo))}`}>
           #{wo.number} · {fmtDate(visitHeldOn(wo))}
         </Link>
+      ) : workOrders && pkg.owed_visit ? (
+        <span title="Its day has passed and no work order was raised for it">
+          {[`Visit of ${fmtDate(visitHeldOn(pkg.owed_visit))} still to do`, missedText(pkg.owed_visit)].filter(Boolean).join(" · ")}
+        </span>
       ) : pkg.next_visit ? (
         <span title="The next visit">Next {fmtDate(pkg.next_visit)}</span>
       ) : pkg.after_pause ? (
@@ -208,7 +217,7 @@ export function PackageTasks({ scope, where, onBack, onDone }) {
       {state.error && <LoadFailed what="Couldn't load the proposals." error={state.error} />}
       {!data && !state.error && <Loading />}
       {data && rows.length === 0 && (
-        <EmptyState inline>Nothing to package {where}: every task on the calendar here is in a package already{data.already_in_packages ? ` (${plural(data.already_in_packages, "task")})` : ""}.</EmptyState>
+        <EmptyState inline>Nothing to package {where}: every task here that a package can take is in one already{data.already_in_packages ? ` (${plural(data.already_in_packages, "task")})` : ""}.</EmptyState>
       )}
       {data && rows.length > 0 && (
         <ul className="pk-proposal" aria-label="Packages to make">
@@ -232,7 +241,7 @@ export function PackageTasks({ scope, where, onBack, onDone }) {
       )}
       {leftOut.length > 0 && (
         <details className="pk-left-out">
-          <summary>{plural(leftOut.length, "task")} stay on their own</summary>
+          <summary>{plural(leftOut.length, "task")} {leftOut.length === 1 ? "stays on its own" : "stay on their own"}</summary>
           <ul>{leftOut.map((t) => <li key={t.id}>{t.name} ({t.subject?.name}): {t.why}</li>)}</ul>
         </details>
       )}
@@ -296,6 +305,7 @@ export function AddPackageDialog({ scope, where, tasks = [], onClose, onDone, Fr
   const preview = problem || hours ? null : previewFor(fixed ? how : { ...how, ...cadenceOf(how), type: "interval" },
     { from: today, anchor: today, fixed });
   const step = cadenceOf(how);
+  const dates = usePreview(preview);
   const submit = async () => {
     const { clear_pattern: _none, ...cadence } = packageBody(fixed && !hours ? how : { ...how, ...cadenceOf(how), type: "interval" });
     const body = {
@@ -304,7 +314,9 @@ export function AddPackageDialog({ scope, where, tasks = [], onClose, onDone, Fr
       ...(tasks.length ? { tasks: packageMembers(tasks, step.every, step.unit) } : {}),
     };
     const made = await createPackage(body);
-    onDone(tasks.length ? `Made ${made.name} with ${plural(tasks.length, "task")}.` : `Made ${made.name}. Add its tasks from its ⋯.`, made.id);
+    const late = addedNote(made, tasks.map((t) => t.id));
+    onDone(tasks.length ? `Made ${made.name} with ${plural(tasks.length, "task")}.${late ? ` ${late}` : ""}`
+      : `Made ${made.name}. Add its tasks from its ⋯.`, made.id);
   };
   const differ = intervalsText(tasks);
   const plan = problem ? "" : visitPlanText(tasks, step.every, step.unit);
@@ -329,18 +341,13 @@ export function AddPackageDialog({ scope, where, tasks = [], onClose, onDone, Fr
         </p>
       )}
       <Field label="Name" text={name}><TextInput autoFocus value={name} maxLength={200} onChange={(e) => setName(e.target.value)} placeholder="e.g. Weekly inspection" /></Field>
-      <Field label="Dates">
-        <Select value={timing} onChange={(e) => setTiming(e.target.value)}>
-          <option value="fixed">Set dates</option>
-          <option value="from_last_visit">Counted from the last visit</option>
-        </Select>
-      </Field>
       <fieldset className="mt-how">
         <legend>How often</legend>
         <HowOften value={how} onChange={setHow} units={units} patterns={fixed && !hours} problem={problem} preview={preview}
                   datesNote={hours ? HOURS_PACKAGE_NOTE : ""} />
-        {!fixed && !hours && <p className="field-help">Counted from the last visit: each visit is the interval after the one before closes.</p>}
       </fieldset>
+      <CountsFrom value={countsOfTiming(timing)} onChange={(v) => setTiming(timingOfCounts(v))}
+                  example={problem ? "" : countsExample({ value: countsOfTiming(timing), every: step.every, unit: step.unit, today, planned: dates.dates })} />
       <div className="pk-dialog-row">
         <Field label="Trade (optional)" text={trade}><TextInput value={trade} maxLength={200} onChange={(e) => setTrade(e.target.value)} placeholder="e.g. Fitter" /></Field>
         <Field label="On time up to">
@@ -390,7 +397,7 @@ function AddTasksDialog({ pkg, onClose, onDone }) {
   useEffect(() => {
     let live = true;
     const scope = subject?.kind === "location" ? { location_id: subject.id } : { position_id: subject?.id };
-    proposePackages(scope).then((p) => live && setTasks(freeTasks(p))).catch((e) => live && setError(e.message));
+    proposePackages(scope).then((p) => live && setTasks(freeTasks(p, pkg))).catch((e) => live && setError(e.message));
     return () => { live = false; };
   }, [subject?.id, subject?.kind]);
   const flip = (id) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -399,14 +406,14 @@ function AddTasksDialog({ pkg, onClose, onDone }) {
     for (const id of picked) {
       last = await addPackageTask(pkg.id, { task_id: id, visit_rule: rule, ...(rule === "nth" ? { every_nth: Number(nth) } : {}) });
     }
-    onDone(last, `Added ${plural(picked.size, "task")}.`);
+    onDone(last, [`Added ${plural(picked.size, "task")}.`, addedNote(last, picked)].filter(Boolean).join(" "));
   };
   return (
     <FormModal title={`Add tasks to ${pkg.name}`} submitLabel={picked.size ? `Add ${plural(picked.size, "task")}` : "Add tasks"}
                canSubmit={picked.size > 0 && (rule === "every" || Number(nth) >= 2)} onClose={onClose} onSubmit={submit}>
       {error && <LoadFailed what="Couldn't load the tasks." error={error} />}
       {!tasks && !error && <Loading />}
-      {tasks && tasks.length === 0 && <EmptyState inline>Every task at {subject?.name || "its position"} and below is in a package already, by use, or an item&apos;s own.</EmptyState>}
+      {tasks && tasks.length === 0 && <EmptyState inline>Every task at {subject?.name || "its position"} and below is in a package already, or stays on its own.</EmptyState>}
       {tasks && tasks.length > 0 && (
         <ul className="pk-pick">
           {tasks.map((t) => (
@@ -444,10 +451,12 @@ function AddToPackageDialog({ scope, tasks, onClose, onDone }) {
     return () => { live = false; };
   }, [scope]);
   const submit = async () => {
+    let last = null;
     for (const t of tasks) {
-      await addPackageTask(pick, { task_id: t.id, visit_rule: rule, ...(rule === "nth" ? { every_nth: Number(nth) } : {}) });
+      last = await addPackageTask(pick, { task_id: t.id, visit_rule: rule, ...(rule === "nth" ? { every_nth: Number(nth) } : {}) });
     }
-    onDone(`Added ${plural(tasks.length, "task")} to ${list.find((p) => p.id === pick)?.name || "the package"}.`);
+    onDone([`Added ${plural(tasks.length, "task")} to ${list.find((p) => p.id === pick)?.name || "the package"}.`,
+      addedNote(last, tasks.map((t) => t.id))].filter(Boolean).join(" "));
   };
   return (
     <FormModal title={`Add ${plural(tasks.length, "task")} to a package`} submitLabel="Add" pendingLabel="Adding…"
@@ -593,6 +602,8 @@ export function PackageView({ id, today, onBack = null, onOpen, onChanged, onTas
       <div className="pk-chips"><StatusChips pkg={pkg} today={today} /><WhenCell pkg={pkg} /></div>
       {pkg.parent && <p className="text-muted">A layer: its tasks go on <button type="button" className="link" onClick={() => onOpen(pkg.parent.id)}>{pkg.parent.name}</button>&apos;s work order on the days it visits.</p>}
       {said && <p className="text-muted" role="status">{said}</p>}
+      {(pkg.open_work_order || pkg.owed_visit)?.by_meter && <p className="text-muted">{(pkg.open_work_order || pkg.owed_visit).by_meter.text}</p>}
+      <PackageLimits pkg={pkg} tasks={pkg.tasks} live={live} onChanged={done} />
       <Section headingLevel={4} title="Tasks" count={pkg.tasks.length}>
         {pkg.tasks.length === 0 ? (
           <EmptyState inline>No tasks in it yet. {live ? <button type="button" className="link" onClick={() => setModal("add")}>Add tasks…</button> : null}</EmptyState>
@@ -606,11 +617,11 @@ export function PackageView({ id, today, onBack = null, onOpen, onChanged, onTas
                     : <span className="pk-member-name">{t.name}</span>}
                   <span className="text-muted sm pk-sub">
                     {[t.subject?.name, visitRuleText(t), t.suppresses?.length ? `covers ${t.suppresses.map((s) => s.name).join(", ")}` : null,
-                      t.next_due ? `next ${fmtDate(t.next_due)}` : null].filter(Boolean).join(" · ")}
+                      t.next_due ? (t.left_off ? leftOffText(t) : `next ${fmtDate(t.next_due)}`) : null].filter(Boolean).join(" · ")}
                   </span>
                 </div>
                 <span className="pk-chips">
-                  {t.owed && <Chip tone="warning" title="Not done on the last visit: it goes on the next one">Owed</Chip>}
+                  {t.owed && <Chip tone="warning">Owed</Chip>}
                   {t.retired && <Chip>Retired</Chip>}
                 </span>
                 {live && <MoreMenu label={`Actions for ${t.name}`} items={[{ id: "remove", label: "Remove from package…", danger: true, onSelect: () => remove(t) }]} />}

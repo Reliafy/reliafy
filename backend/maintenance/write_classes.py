@@ -73,7 +73,8 @@ ACTIONS: dict[str, str] = {"apply": EACH} | _by_name({
     "failure_reports": {RECORD: "file update set_status investigate add_action update_action verify give add_note "
                                 "attach detach plan_check"},
     "products": {PLAN: "build apply undo follow_design clear", RECORD: "create declare revise", FREE: "changes"},
-    "packages": {PLAN: "create update add_task remove_task pause resume retire restore set_overlap", FREE: "propose"},
+    "packages": {PLAN: "create update add_task remove_task pause resume retire restore set_overlap accept_limit",
+                 FREE: "propose"},
     # A task by use counts a point, and an alarm limit on one raises an inspection.
     "measurements": {PLAN: "update_point retire_point move_point restore_point",
                      RECORD: "add_point record void correct"},
@@ -100,9 +101,13 @@ ACTIONS: dict[str, str] = {"apply": EACH} | _by_name({
 #: interval worked out, which is a plan change.
 WRITES_WHEN: dict[str, str] = {"rcm.pf_interval": "save_evidence", "rcm.ff_interval": "save_evidence", "rcm.optimise": "use"}
 #: Arguments that make a plan change of an action that is otherwise only a record: the hours a position runs
-#: decide when its work by use is due, and a standard can be removed with the failures and tasks under it.
+#: decide when its work by use is due, a standard can be removed with the failures and tasks under it, and
+#: closing a job can change what the next one counts from.
 PLAN_WHEN: dict[str, tuple[str, ...]] = {
-    "positions.update": ("operating_plan", "end_operating_plan"), "failure_modes.remove_standard": ("cascade",)}
+    "positions.update": ("operating_plan", "end_operating_plan"), "failure_modes.remove_standard": ("cascade",),
+    "work_orders.close": ("count_from_done",)}
+#: The same of the app's routes, by what's in the body sent.
+ROUTE_PLAN_WHEN: dict[str, tuple[str, ...]] = {"close_work_order": ("count_from_done",)}
 
 
 def class_of_action(do: str, args: dict) -> str | None:
@@ -172,7 +177,7 @@ _ROUTES = _by_name({
                              "merge_manufacturers"},
     "spares": {RECORD: "add_position_part update_position_part remove_position_part"},
     "packages": {PLAN: "create_packages create_package update_package set_package_overlap set_operating_plan "
-                       "end_operating_plan add_package_task remove_package_task change_package",
+                       "end_operating_plan add_package_task remove_package_task change_package accept_task_limit",
                  WORK: "out_of_service back_in_service"},
     "plans": {EACH: "issue_plan_draft", RECORD: "create_plan update_plan retire_plan mark_plan_version",
               FREE: "open_plan_draft edit_plan_draft preview_plan_draft withdraw_plan_draft"},
@@ -231,7 +236,7 @@ EVENTS: dict[str, str] = _by_name({
     "op": {EACH: "applied"},
     "operating_plan": {PLAN: "ended set"},
     "package": {PLAN: "created non_working_set notice_set overlap_set paused restored resumed retired shutdown_set "
-                      "task_added task_removed updated", RECORD: "visit_cost_set"},
+                      "task_added task_limit_accepted task_limit_reopened task_removed updated", RECORD: "visit_cost_set"},
     "part": {RECORD: "component_added component_removed component_updated created restored retired superseded "
                      "supersession_cleared updated"},
     "part_levels": {RECORD: "set"},
@@ -253,10 +258,10 @@ EVENTS: dict[str, str] = _by_name({
     "signal_settings": {SETUP: "set"},
     "standard": {RECORD: "added moved notes_set removed restored updated"},
     "stock": {RECORD: "adjusted counted reorder_set"},
-    "task": {PLAN: "added basis_set linked moved non_working_set notice_set on_replace_set rescheduled resources_set "
+    "task": {PLAN: "added basis_set counts_from_set linked moved non_working_set notice_set on_replace_set rescheduled resources_set "
                    "restoration_set restored retired rule_set season_set shutdown_age_set support_set trigger_set "
                    "unlinked updated",
-             RECORD: "cost_set visit_cost_set", WORK: "counts_from_set done_before_fit overdue_carried"},
+             RECORD: "cost_set visit_cost_set", WORK: "done_before_fit done_for overdue_carried"},
     "trade": {SETUP: "rate_set"},
     "tree": {PLAN: "deleted restored"},
     "visit": {WORK: "deferred put_back skipped"},
@@ -265,6 +270,15 @@ EVENTS: dict[str, str] = _by_name({
                          "plan_changed status task_released uncancelled updated visit_set"},
     "workspace": {PLAN: "working_days_cleared working_days_set"},
 })
+
+
+def class_of_route(name: str, given: dict) -> str:
+    """What a route is, by its function's name and what it was given; one that isn't classed is taken for a
+    plan change."""
+    body = given.get("body")
+    if isinstance(body, dict) and any(body.get(k) for k in ROUTE_PLAN_WHEN.get(name, ())):
+        return PLAN
+    return ROUTES.get(name, PLAN)
 
 
 #: What an event of a plan change can set and still be a record: the order things are listed in, and what a

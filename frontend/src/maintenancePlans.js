@@ -191,7 +191,7 @@ function timing(args) {
 const ARG_WORDS = {
   trade: "who may do it", instructions: "instructions", checklist: "steps", reference: "reference", source: "where it comes from",
   notes: "notes", season: "season", excluding: "excluded dates", start: "first due date", tolerance: "window", tasks: "which visits",
-  resources: "what it needs", cost: "cost", visit_cost: "visit cost", outcome: "kind of task", failure_mode_id: "failure mode",
+  counts_from: "what the next one counts from", resources: "what it needs", cost: "cost", visit_cost: "visit cost", outcome: "kind of task", failure_mode_id: "failure mode",
 };
 const TIMING_ARGS = new Set(["interval", "unit", "also_interval", "also_unit", "rule", "every", "weekday", "nth", "day", "month",
   "anchor", "clear_pattern", "timing", "tolerance_unit", "name"]);
@@ -260,7 +260,7 @@ export function valueText(v) {
 const FIELD_WORDS = {
   interval: "How often", unit: "Unit", every: "How often", also_interval: "Or every", also_unit: "Or every (unit)", on: "On",
   rule: "Calendar rule", cadence: "Timing", trade: "Who may do it", checklist: "Steps", instructions: "Instructions", text: "Name",
-  source: "Where it comes from", outcome: "Kind of task", kind: "Kind of task", steps: "Steps", needs: "What it needs", retired: "Taken off the plan",
+  counts_from: "The next one counts from", limit_accepted: "Later than its own limit, accepted", source: "Where it comes from", outcome: "Kind of task", kind: "Kind of task", steps: "Steps", needs: "What it needs", retired: "Taken off the plan",
   due: "Due", hours: "Hours each time", cost: "Cost each time", tasks: "Tasks", links: "Linked to", window: "Window", package: "Package",
 };
 export const fieldWords = (f) => FIELD_WORDS[f] || String(f).replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());

@@ -762,7 +762,7 @@ REST: `POST /api/v1/maintenance/workspace.import_history` with `sheet` and
 
 Work packages (the `packages` area: `propose`, `create`, `update`,
 `add_task`, `remove_task`, `pause`, `resume`, `retire`, `restore`,
-`set_overlap`; reads `get package`, `get package_strategy` and `list packages`) bundle the tasks done on one visit, so each
+`set_overlap`, `accept_limit`; reads `get package`, `get package_strategy` and `list packages`) bundle the tasks done on one visit, so each
 visit raises one work order. `packages.propose` drafts them from the tasks in
 no package (`position_id` or `location_id` for one branch or area); with
 `weekday` (`monday` … `sunday`) the drafts visit on that day and the longer
@@ -787,13 +787,63 @@ modes, kind, interval, trade, next due, package and `resources` (its LSA record)
 opened) lists only what's inside that asset; given alone, it lists the whole asset (the
 Explorer's Maintenance tab draws them as a tree).
 
+A draft keeps its tasks' own schedules. Tasks on a calendar rule (the first
+Monday of September, every year) or with a season are drafted only with tasks
+that share it, on the same dates, whatever `weekday` is picked (`rule_text`
+says the rule). Tasks by operating hours on one hours counter make a package by
+operating hours: the shortest interval sets the visits, and a whole multiple of
+it goes on every Nth. What no package can keep is in `left_out` with `why`:
+excluded dates, an interval at shutdowns, use in another unit, or visits too far
+apart for a limit of the task's own. A first visit later than a task's own
+limit is in the draft's `warnings`.
+
+A task's own interval and second limit check its package's visits; they never
+move them. Each task on a package read, and a task read, has `own_limit` when a
+visit comes later than its own limits allow: `text` ("Due 23 Jun 2027, before
+its next visit on 7 May 2028"), `why`, `limit`, `due`, `next_visit`,
+`next_visit_hours`, `late` (false: nothing says when its next visit is) and
+`accepted`. A visit may come up to 10% of the limit past it before it's said
+(and, on a weekday, up to 6 days). Not for a task whose `source` is `statutory`,
+or one that prevents a failure mode with a safety or environmental consequence,
+hidden or not: a visit a day, or any hours, past its limit is said, `why` gives
+the reason, `visited_often` offers only visits inside the limit, and
+`packages.propose` drafts it only on visits that keep it.
+Take the task out (`packages.remove_task`), or accept it with a reason:
+`packages.accept_limit` (`package_id`, `task_id`, `reason`; `accept: false`
+takes it back; `POST /api/maintenance/packages/{package_id}/tasks/{task_id}/accept-limit`).
+An acceptance stands until the task's interval or the package's changes.
+`overview` lists those not accepted (`package_limits`). The other way round,
+`visited_often` is on a task visited at least twice as often as it asks: `text`,
+`offer` ("every 2nd visit") and `setting`, ready for `packages.update`'s `tasks`.
+
+A tolerance in hours on a package by operating hours counts from its counter's
+readings: the visit due at 500 h with 50 h is late once a reading is past 550 h.
+Its open work order has `by_meter` (`due_at`, `late_after`, `reading`, `over`,
+`known`, `text`); with `known` false no reading says yet, and it isn't called
+late. A task not done on its visit (`not_done` when the work order closed) keeps
+that visit as its due date, is overdue once that visit's tolerance has passed,
+and still goes on the next visit: `left_off` on the task has the visit, the
+work order and the reason.
+
+A visit that has passed with no work order raised for it stays the package's
+`next_visit` until it's dealt with, and `owed_visit` says how it stands:
+`visit_on`, `hours` (by operating hours), `late`, `days_late`, `visits_missed`,
+`on_time_until` and `by_meter`. It's on a package read, on each of its tasks
+(`package.owed_visit`) and on the first of `next_visits` (`owed`, `late`,
+`visits_missed`). `work_orders.generate` raises one work order for it, which
+covers any visits passed since. `list packages` counts it in `late`. Skipped, it's
+dealt with and isn't raised again; deferred (or moved to the working day after),
+it's owed only once its new date has passed, with `moved_to`. Cancelling its work
+order doesn't deal with it: the next run raises another.
+
 How a top package's visits relate to other top packages on the same asset is
 recorded with `packages.set_overlap` (`PUT /api/maintenance/packages/{package_id}/overlap`,
 `reliafy maintenance packages.set_overlap`): `covers` (its visit covers theirs when
 theirs falls in its window), `joins` (it moves to their nearby visit), `needs`
 (done only at theirs, such as a shutdown), `early_days` (0 to 366; the late side
 is the package's `tolerance` in days) and `when_covered` (`restart`, `keep` or
-`by_timing`: fixed dates keep, counted from the last visit or by hours restart).
+`by_timing`: on the plan's dates keep, counted from the day it was done or by
+hours restart).
 Each call carries the whole setting: a field left out keeps what's stored, `[]`
 clears a list. A layer takes none, a package on a location takes no links, and
 links may not loop. A package read gains `overlap` (the lists with names and
@@ -804,8 +854,9 @@ asset's live top packages, longest interval first, with `flags` about the
 links (`same_day_only`, `needs_not_a_shutdown`, `linked_package_paused`,
 `linked_package_retired`, `linked_package_other_asset`). These settings are
 recorded only: due dates, visits, work orders and forecasts don't use them.
-Both actions answer over MCP, REST and the CLI but aren't in the maintenance
-tool's action list (its size cap); `guide(action=…)` gives their arguments.
+These two and `packages.accept_limit` answer over MCP, REST and the CLI but aren't
+in the maintenance tool's action list (its size cap); `guide(action=…)` gives
+their arguments.
 
 ### Approvals
 
@@ -917,13 +968,27 @@ the three ids) can be put off or skipped:
 | `GET /visits/{target_id}` | `get visit` | When it's due, its original date, every deferral, what a skip would do, what a law requires on it, its notice and non-working days. `can` false, with `why`, when there's nothing to move (then only its `settings`, or a job's `record` of what moved it). Each change names who made it (`by_name`) |
 | `GET /visits/{target_id}/history?limit=` | `get visit_history` | Its visits, newest first: done, skipped or open, judged by the original window |
 | `POST /visits/{target_id}/defer` | `visits.defer` | `to` (a later date) or `to_reading` (by use), `reason`, `legal_ok` |
-| `POST /visits/{target_id}/skip` | `visits.skip` | `reason`, `legal_ok`. The next one is the next in its pattern; an open job is cancelled |
+| `POST /visits/{target_id}/skip` | `visits.skip` | `reason`, `legal_ok`, `passed_too`. The next one is the next in its pattern; an open job is cancelled. A package's visits that have passed since (`passed` on the visit read: `count`, `first`, `last`, `after`) stay due unless `passed_too` skips them with it |
 | `POST /visits/{target_id}/put-back` | `visits.put_back` | Undoes the last deferral or skip |
 | `PUT /visits/{target_id}/settings` | `visits.set_notice`, `visits.set_non_working` | `notice_days` (0 to 366; null: the usual 14) and `non_working` (`stay`, `before`, `after`; null: as its place says) |
 | `GET`, `PUT /working-days` | `get working_days`, `visits.set_working_days` | `days`, `holidays` (`[{from, to?, name?}]`), `moves` (`stay`, the default, `before` or `after`), for the workspace or `location_id`; `clear` |
 | `GET /positions/{id}/service-return`, `/items/{id}/service-return` | `get service_return` | Each task on something out of service, with its date kept, carried on and started again |
 | `POST /positions/{id}/back-in-service`, `/items/{id}/back-in-service` | `positions.in_service`, `items.in_service` (`dates`, `task_dates`) | Back now: `choice` for every task (`keep`, the default, `carry_on`, `restart`), `tasks` `{task id: choice}` for the ones that differ |
 | `POST /first-dates/spread` | `visits.spread` | The same tasks or packages (`ids`) on several assets, begun evenly across their interval from `start`; `dry_run` (default true) |
+
+**What the next one counts from.** `counts_from` on a task (`tasks.create`,
+`tasks.update`, `failure_modes.add_task`, and a decision's `counts_from`):
+`done`, the default, the day it was done; `plan`, the plan's dates (or its
+readings), so one done early or late doesn't move them. A package's `timing`
+says the same: `fixed` is the plan's dates, `from_last_visit` the day it was
+done, and a task in a package follows it. A task's read has `counts_from`
+(`value`, `words`, whether there's a `choice` and `why` not, `later`). For a
+task a law, a regulation or a standard requires, `later` says when the plan's next
+date is more than an interval after the day it was done. Before closing its job,
+`GET /work-orders/{id}/after-closing?on=` says the same for that day (`next_by_plan`
+on `get work_order`, for today), and `count_from_done` on the close (task ids)
+counts them from the day it was done from then on. Deferring and skipping don't
+move the plan's dates.
 
 A reason is always needed. When a law, regulation or standard requires a task on
 the visit, both refuse without `legal_ok: true`. The original date is kept with

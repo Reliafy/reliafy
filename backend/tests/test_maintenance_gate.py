@@ -12,8 +12,9 @@ import pytest
 from backend.maintenance.approvals import gate
 from backend.maintenance.approvals.gate import Held, NotLookedAt, Sent
 from backend.maintenance.approvals.setup_ops import NotYours
-from backend.maintenance.core.errors import Changed, Invalid
+from backend.maintenance.core.errors import Changed, Invalid, NotFound
 from backend.maintenance.visit_moves import VisitMoveOps
+from backend.maintenance.write_classes import PLAN
 from backend.tests.approvals_support import Crew, Drafts, change, on_the_app
 
 M, API = "/api/maintenance", "/api/v1/maintenance"
@@ -132,6 +133,75 @@ def test_skipping_and_closing_wait_too_and_are_done_as_they_were_asked_for(crew,
     job = alex.work_order(plant["job"])
     # Closed on the day it was done, not the day somebody agreed.
     assert (job["status"], job["closed"], job["actions"][0]["notes"]) == ("closed", "2027-01-03", "Repacked")
+    crew.same_after_rebuild()
+
+
+def test_a_job_raised_by_hand_past_its_visit_is_a_deferral_and_waits_like_one(crew, plant):
+    crew.rule("defer_visit", ANY, {"deferred_days_from": 7})
+    alex = crew.on("alex")
+
+    def raise_it(task="grease", due="2027-02-03", **more):
+        return crew.on("alex").raise_by_hand(None, None, "preventive", plant[task], due, reason="No crew", **more)
+
+    assert raise_it("walk", "2027-01-12")["due"] == "2027-01-12"  # 3 days: no rule covers it
+    with pytest.raises(Held) as held:
+        raise_it()
+    assert held.value.answer["says"] == ["“Grease the bearings”: due 3 Feb 2027, was 20 Jan 2027"]
+    with pytest.raises(NotFound):  # what's wrong with the job is said now, not once it's approved
+        raise_it(location_id="nowhere")
+    r, again = sent(raise_it), alex.visit(plant["grease"])
+    assert (again["due"], again["work_order"]) == ("2027-01-20", None)
+    # The last yes raises the job and puts the visit off, together.
+    assert crew.on("eli").answer_approval(r["id"], "approve")["done"] is True
+    seen = alex.visit(plant["grease"])
+    assert (seen["original_due"], seen["due"]) == ("2027-01-20", "2027-02-03")
+    assert alex.work_order(seen["work_order"]["id"])["due"] == "2027-02-03"
+    assert _events(crew, "visit.deferred")[-1]["approval"] == r["id"]
+    crew.same_after_rebuild()
+
+
+def test_a_job_raised_meanwhile_isnt_raised_again_when_its_deferral_is_approved(crew, plant):
+    crew.rule("defer_visit", ANY)
+    r = sent(lambda: crew.on("alex").raise_by_hand(None, None, "preventive", plant["grease"], "2027-02-03", reason="No crew"))
+    crew.on("bea").open_work_order(None, None, "preventive", plant["grease"])
+    jobs = len(crew.store.nodes("team:plant", "WorkOrder"))
+    r = crew.on("eli").answer_approval(r["id"], "approve")
+    assert r["done"] is False and "changed since this was sent" in r["why_not_done"]
+    assert len(crew.store.nodes("team:plant", "WorkOrder")) == jobs and _events(crew, "visit.deferred") == []
+
+
+@pytest.mark.parametrize("what", ["plan_change", "close_job"])
+def test_closing_a_job_and_changing_what_the_next_counts_from_waits_for_either_rule(crew, plant, what):
+    crew.system().set_task_counts_from(plant["grease"], "plan")
+    job = crew.on("alex").open_work_order(None, None, "preventive", plant["grease"])["id"]
+    crew.rule(what, ANY)
+    crew.day = "2027-01-22"
+
+    def close():
+        return crew.on("alex").close_work_order(job, count_from_done=[plant["grease"]])
+
+    before = len(crew.store.log.since(0))
+    if what == "plan_change":  # made by a way in that doesn't look first, it's refused underneath
+        with pytest.raises(NotLookedAt):
+            close()
+        assert len(crew.store.log.since(0)) == before
+        asked = crew.on("alex")
+        shut = gate.Change(PLAN, lambda m: m.close_work_order(job, count_from_done=[plant["grease"]]), lambda: [
+            {"do": "work_orders.close", "args": {"work_order_id": job, "count_from_done": [plant["grease"]], "on": crew.day}}])
+        with pytest.raises(Held) as held:
+            gate.through(asked, shut)
+        assert set(held.value.answer["says"]) == {"“Grease the bearings”: the next one counts from the day it was done",
+                                                  "Close job #2 “Grease the bearings”, done 22 Jan 2027"}
+        r = sent(lambda: gate.through(crew.on("alex"), shut))
+    else:
+        r = sent(close)
+    assert crew.task(plant["grease"])["counts_from"]["value"] == "plan"
+    crew.day = "2027-01-25"
+    assert crew.on("eli").answer_approval(r["id"], "approve")["done"] is True
+    seen = crew.task(plant["grease"])
+    # Counted from the day it was done, not the day somebody agreed.
+    assert (seen["counts_from"]["value"], seen["last_done"], seen["next_due"]) == ("done", "2027-01-22", "2027-02-22")
+    assert crew.on("alex").work_order(job)["status"] == "closed"
     crew.same_after_rebuild()
 
 

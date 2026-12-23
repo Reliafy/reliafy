@@ -6,6 +6,7 @@ from fastapi import Body, Depends
 from fastapi.responses import JSONResponse
 
 from backend.db import get_session
+from backend.maintenance.plan_dates import choice
 from backend.maintenance.service import Invalid, Maintenance
 from backend.services.access import AccessCtx, get_access
 from backend.routers.maintenance._base import maintenance, maintenance_write, tree_maintenance_write, router, _run
@@ -17,7 +18,10 @@ def update_task(task_id: str, body: dict = Body(...), m: Maintenance = Depends(m
     (start; null or '' goes back to one interval from last done), its trigger or what doing it
     needs (resources: its LSA record)."""
     def go():
-        view = None
+        view, onto_plan = None, "counts_from" in body and choice(body["counts_from"]) == "plan"
+        if "counts_from" in body and not onto_plan:
+            # The day it was done: before the rest, which may need it (pausing while its item is stored).
+            view = m.set_task_counts_from(task_id, body["counts_from"])
         if body.get("last_done"):
             view = m.set_last_done(task_id, body["last_done"])
         if any(k in body for k in ("name", "interval", "unit", "also_interval", "also_unit", "point_id",
@@ -53,6 +57,9 @@ def update_task(task_id: str, body: dict = Body(...), m: Maintenance = Depends(m
         if "on_replace" in body:
             # When the item is replaced: restart the schedule or keep it (restart.py); null: the default.
             view = m.set_task_on_replace(task_id, body["on_replace"])
+        if onto_plan:
+            # The plan's dates (plan_dates.py): after the rest, as they go on from the date it has then.
+            view = m.set_task_counts_from(task_id, body["counts_from"])
         if "visit_cost" in body:
             # A task in no package: its call-out and setup each time (null: none; visit_costs.py).
             view = m.set_task_visit_cost(task_id, body["visit_cost"])

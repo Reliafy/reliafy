@@ -46,6 +46,10 @@ def maintenance_work_orders(
             "close, a work package's work order: each line not ticked that wasn't done, [{task_id, reason}]: "
             "it stays due and goes on the next work order. A line not ticked must be ticked or listed."))]
         = None,
+        count_from_done: Annotated[list[str] | None, Field(description=(
+            "close: ids of its tasks on the plan's dates whose next one is to count from the day this was done "
+            "instead, from now on (get.work_order next_by_plan says which are required by law and later for it)."))]
+        = None,
         reason: str | None = None, horizon_days: int | None = None, hours: float | None = None,
         who: str | None = None, rate: float | None = None, part: str | None = None,
         quantity: float | None = None, unit_cost: float | None = None, part_number: str | None = None,
@@ -59,7 +63,10 @@ def maintenance_work_orders(
             "replace|repair|inspect|other, failure_mode_id? or failure_mode_text?, finding?: ok|degraded|"
             "found_failed, new_item? or item_id?, part_id?, notes?}."))] = None,
         key: Annotated[str | None, Field(description=(
-            "raise_follow_up: the finding, follow_ups[].key on maintenance get.work_order."))] = None) -> dict[str, Any]:
+            "raise_follow_up: the finding, follow_ups[].key on maintenance get.work_order."))] = None,
+        legal_ok: Annotated[bool | None, Field(description=(
+            "open, a task's visit put off (due later than it): a law, regulation or standard requires the task, and "
+            "the person responsible says it may be. Ask; never assume."))] = None) -> dict[str, Any]:
     """Work orders: the work itself, on a position, an item or a location, from open to closed with
     its labour, parts and costs. Closing one with a replace is what builds the life data. The whole
     flow is in maintenance guide topic run. Example, a pump that failed and was replaced:
@@ -68,8 +75,8 @@ def maintenance_work_orders(
     m = m_for(ctx)
     work_orders_gate()
     if action == "open":
-        return run(m.open_work_order, position_id, title, _d(type, "corrective"), task_id, due, notes or "",
-                   trade, item_id, location_id, include_positions)
+        return run(m.raise_by_hand, position_id, title, _d(type, "corrective"), task_id, due, notes or "",
+                   trade, item_id, location_id, include_positions, reason or "", bool(legal_ok))
     if action == "update":
         return run(m.update_work_order, work_order_id, title, due, notes, type, assignee, planned_for,
                    append_note, trade, readings or None)
@@ -77,7 +84,7 @@ def maintenance_work_orders(
         return run(m.set_work_status, work_order_id, status, note or "")
     if action == "close":
         return run(m.close_work_order, work_order_id, actions or [], on, notes or "", readings or [],
-                   not_done or [])
+                   not_done or [], count_from_done or [])
     if action == "cancel":
         return run(m.cancel_work_order, work_order_id, reason or "")
     if action == "generate":

@@ -78,7 +78,18 @@ class GateOps:
         request = self.s.node(self.org, self.approval_in_hand, "ApprovalRequest") or {}
         asked = (request.get("context") or {}).get("still")
         if asked is not None and asked != context.get("still"):
+            self.not_asked_for()
+
+    def not_asked_for(self) -> None:
+        """Refused, on the last yes to a change: what it would do now isn't what was asked for."""
+        if self.approval_in_hand:
             raise Invalid(f"{_gate.MOVED}, so it wasn't done. Look at where it is now, and ask again if it's still wanted.")
+
+    def try_before_asking(self, kind: str, run: Callable[[Any], Any]) -> None:
+        """Where a rule may hold a change, make the part of it the rule isn't about on a copy: what's wrong
+        with that is said when it's asked for, not once it's approved."""
+        if _gate.kinds(self) & {kind, "past_limit"} and not (_gate.rehearsing(self) or self.approval_in_hand):
+            run(self._copies()[1])
 
     def _as_author(self, request: dict):
         """A Maintenance acting as whoever asked for a change, with its approval in hand: what the last yes

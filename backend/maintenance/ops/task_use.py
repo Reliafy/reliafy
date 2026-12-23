@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from backend.maintenance import failure_costs as _failure_costs, fmea, rcm_decisions
+from backend.maintenance import failure_costs as _failure_costs, fmea, plan_dates, rcm_decisions
 from backend.maintenance.rcm_decisions import norm_unit as _norm_unit
-from backend.maintenance.core.dates_costs import _same_text, _unit, add_interval
+from backend.maintenance.core.dates_costs import _same_text, _unit
 from backend.maintenance.core.errors import Invalid, NeedsChoice
 from backend.maintenance.core.helpers import _interval, _number, basis_preview, merged_notes, mode_notes, shortened
 from backend.maintenance.core.measurements import (
@@ -659,6 +659,8 @@ class TaskUseOps:
                 | ({"restorations": t["restorations"]} if t.get("restorations") else {})
                 # A supporting task (supporting.py): what it supports and its impact, for the RCM.
                 | ({"support": t["support"]} if t.get("support") else {})
+                # Its next one counts from the plan's dates, not the day it was done (plan_dates.py).
+                | ({"counts_from": "plan"} if t.get("counts_from") == "plan" else {})
                 | Maintenance._calendar_due(t) for t in tasks]
 
     @staticmethod
@@ -667,8 +669,9 @@ class TaskUseOps:
         first_due while a date it was set to fall due stands. Empty for a task by use."""
         if not t.get("unit") or not _is_calendar(t["unit"]) or _on_event_only(t) or not t.get("start"):
             return {}
-        first = _first_due(t)
-        due = first or add_interval(t.get("last_done") or t["start"], t["interval"], t["unit"])
+        first, node = _first_due(t), plan_dates.from_node(t)
+        due = first if first and node is t else plan_dates.interval_due(node, t["interval"], t["unit"])
+        first = first if first == due else None  # on the plan's dates, done early for it
         return {"next_due": due} | ({"first_due": first} if first else {})
 
     @staticmethod

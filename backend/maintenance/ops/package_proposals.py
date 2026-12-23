@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from backend.maintenance import how_often
+from backend.maintenance import how_often, plan_dates
 from backend.maintenance.rcm_decisions import norm_unit as _norm_unit
 from backend.maintenance.store import new_id
 from backend.maintenance.core.dates_costs import _WEEKDAY_NAMES, _checklist, _flag_value, _unit
@@ -12,6 +12,10 @@ from backend.maintenance.core.limits import MAX_TASKS, _DAYS_PER
 from backend.maintenance.core.measurements import _is_calendar, _subject, _task_point, _use_unit
 from backend.maintenance.core.terms import SCHEDULED_OUTCOMES, TASK_SOURCES
 from backend.maintenance.projectors.tasks import _first_due
+
+
+def _amount(task: dict) -> str:
+    return f"{task['interval']:g} {task['unit']}"
 
 
 class PackageProposalOps:
@@ -62,11 +66,13 @@ class PackageProposalOps:
 
     def propose_packages(self, position_id=None, location_id=None, weekday=None) -> dict:
         """Drafts of work packages from the live tasks on positions and locations that are
-        in no package (an item's task follows its item, and a task by use goes by its
-        counter: both are left out): grouped by cadence (within ±10%: weekly,
-        fortnightly, monthly, quarterly, 6-monthly, yearly, multi-year), area (the
-        location, else the top of the position tree) and trade, each named, with a
-        ready create and warnings. position_id / location_id: only that branch or area.
+        in no package (an item's task follows its item: left out): grouped by cadence
+        (within ±10%: weekly, fortnightly, monthly, quarterly, 6-monthly, yearly,
+        multi-year), area (the location, else the top of the position tree) and trade,
+        each named, with a ready create and warnings. A task on a calendar rule keeps it,
+        and tasks by operating hours on one counter make packages by hours; a schedule no
+        package can keep is left out with the reason (package_drafts.py).
+        position_id / location_id: only that branch or area.
         weekday: visits on that day, with the longer cadences as layers on the
         shortest in each area and trade (see _layered). Saves nothing."""
         scope = self._package_scope(position_id, location_id)
@@ -77,6 +83,7 @@ class PackageProposalOps:
         index = self._package_index()
         today = self.today()
         groups: dict = {}
+        by_hours: dict = {}
         left_out, packaged = [], 0
         designs = self._design_ids()
         for task in sorted(self.s.nodes(self.org, "Task"), key=lambda t: (t["name"].lower(), t["id"])):
@@ -95,55 +102,86 @@ class PackageProposalOps:
             if subject["id"] in designs:
                 left_out.append({**brief, "why": "a product's design: packaged on the items built from it"})
                 continue
-            if not _is_calendar(task["unit"]) or (task.get("also_unit") and not _is_calendar(task["also_unit"])):
-                left_out.append({**brief, "why": "by use: it goes by its counter, on its own"})
+            why = self._why_not_drafted(task)
+            if why:
+                left_out.append({**brief, "why": why})
                 continue
             if task.get("include_positions"):
                 left_out.append({**brief, "why": "a round: it stays on its own"})
                 continue
-            bucket, every, unit = self._bucket(task)
-            area = self._area_of(subject)
-            key = (bucket, area["id"], task.get("trade", ""))
-            group = groups.setdefault(key, {"bucket": bucket, "every": every, "unit": unit, "area": area,
-                                            "trade": task.get("trade", ""), "tasks": []})
             view = self._task_view(task)
-            group["tasks"].append({**brief, "interval": task["interval"], "unit": task["unit"],
-                                   "next_due": view["scheduled_due"], "open_work_order": view["open_work_order"],
-                                   "why": f"every {task['interval']:g} {task['unit']}: {bucket}"})
+            row = {**brief, "interval": task["interval"], "unit": task["unit"], "next_due": view["scheduled_due"],
+                   "open_work_order": view["open_work_order"]}
+            if not _is_calendar(task["unit"]):
+                point, home, why = self._hours_home(task, subject)
+                if why:
+                    left_out.append({**brief, "why": why})
+                    continue
+                by_hours.setdefault((home["name"].lower(), point["id"], task.get("trade", "")), {
+                    "point": point, "home": home, "trade": task.get("trade", ""), "tasks": []})["tasks"].append(
+                        {"row": row, "task": task, "limits": view["limits"]})
+                continue
+            bucket, every, unit = self._bucket(task)
+            try:
+                kept = self._kept_pattern(task)
+            except ValueError as err:
+                left_out.append({**brief, "why": str(err)})
+                continue
+            (bucket, every, unit), why = self._draft_step(task, view["limits"], (bucket, every, unit), kept, weekday)
+            if why:
+                left_out.append({**brief, "why": why})
+                continue
+            area = self._area_of(subject)
+            key = (bucket, area["id"], task.get("trade", ""), self._pattern_key(kept))
+            group = groups.setdefault(key, {"bucket": bucket, "every": every, "unit": unit, "area": area,
+                                            "trade": task.get("trade", ""), "kept": kept, "tasks": []})
+            group["tasks"].append({**row, "why": f"{kept.get('rule_text') or 'every ' + _amount(task)}: {bucket}"})
         order = {name: i for i, (name, *_rest) in enumerate(self._BUCKETS)}
         drafts = []
-        for key in sorted(groups, key=lambda k: (groups[k]["area"]["name"].lower(), order.get(k[0], 99), k[0], k[2])):
+        for key in sorted(groups, key=lambda k: (groups[k]["area"]["name"].lower(), order.get(k[0], 99), k[0], k[2],
+                                                 k[3])):
             g = groups[key]
-            area = g["area"]
+            area, kept = g["area"], g["kept"]
             shapes = sorted({f"{t['interval']:g} {t['unit']}" for t in g["tasks"]})
             warnings = []
             if len(shapes) > 1:
                 warnings.append(f"Mixes {', '.join(shapes)}: they drift apart (a month is 28 to 31 days), so on one "
                                 "visit some would be early or late by their own interval. Consider giving them the "
                                 "same interval.")
-            for t in g["tasks"]:
-                if t["open_work_order"]:
-                    warnings.append(f"{t['name']} has its own open work order #{t['open_work_order']['number']}: it "
-                                    "joins the package's visits once that closes or is cancelled.")
+            warnings += self._open_job_warnings(g["tasks"])
             dues = sorted(t["next_due"] for t in g["tasks"] if t["next_due"])
             anchor = max(dues[0], today) if dues else today
-            name = shortened(f"{area['name']} {g['bucket']} check" + (f" ({g['trade']})" if g["trade"] else ""))[0]
+            if kept.get("fields"):
+                anchor = max(anchor, kept["first"])  # on its pattern, from its next date
+            said = ", ".join(x for x in (kept.get("name"), kept.get("season_text")) if x)
+            name = shortened(f"{area['name']} {g['bucket']} check" + (f", {said}" if said else "")
+                             + (f" ({g['trade']})" if g["trade"] else ""))[0]
             where = {"location_id": area["id"]} if area["label"] == "Location" else {
                 "position_id": self._common_position([t["subject"]["id"] for t in g["tasks"]])}
             drafts.append({"name": name, "cadence": g["bucket"], "trade": g["trade"],
+                           # Its tasks' own pattern and season, kept as they are.
+                           **({"rule_text": kept["rule_text"]} if kept.get("fields") else {}),
                            "area": {"kind": area["label"].lower(), "id": area["id"], "name": area["name"]},
                            "tasks": g["tasks"], "warnings": warnings,
                            "create": {"name": name, **where, "timing": "fixed", "every": g["every"],
                                       "unit": g["unit"], "anchor": anchor,
+                                      **{k: v for k, v in (kept.get("fields") or {}).items() if k not in ("every", "unit")},
+                                      **({"season": kept["season"]} if kept["season"] else {}),
                                       "tasks": [t["id"] for t in g["tasks"]],
                                       **({"trade": g["trade"]} if g["trade"] else {})}})
+        for key in sorted(by_hours):
+            made, alone = self._hours_drafts(by_hours[key])
+            drafts += made
+            left_out += alone
         if weekday:
             drafts = self._layered(drafts, weekday)
+            self._late_first_visits(drafts)
             return {"drafts": drafts, "left_out": left_out, "already_in_packages": packaged, "saved": False,
                     "weekday": weekday,
                     "note": "Nothing was saved. Show the drafts to the user. A layer's create has parent_id "
                             "'@<its top's ref>': send the agreed ones as one maintenance apply, each operation "
                             "with ref set to its draft's ref, tops before their layers."}
+        self._late_first_visits(drafts)
         return {"drafts": drafts, "left_out": left_out, "already_in_packages": packaged, "saved": False,
                 "note": "Nothing was saved. Show the drafts to the user; each create is ready for maintenance "
                         "packages.create once they've agreed it (several at once: maintenance apply)."}
@@ -179,14 +217,17 @@ class PackageProposalOps:
             shaped = []
             for d in group:
                 c = d["create"]
-                on = self._on_weekday(c["every"], c["unit"], weekday)
+                # By hours, or on a pattern of its tasks' own: it keeps its visits, whatever the weekday.
+                own = {k: c[k] for k in ("every", "unit", "weekday", "nth", "day", "month") if k in c}
+                on = (None if c["unit"] == "hours" else own if d.get("rule_text")
+                      else self._on_weekday(c["every"], c["unit"], weekday))
                 fields = None
                 if on:
-                    fields = self._cadence_fields("fixed", on["every"], on["unit"], on["weekday"], on.get("nth"),
-                                                  None, c["anchor"])
+                    fields = self._cadence_fields("fixed", on["every"], on["unit"], on.get("weekday"),
+                                                  on.get("nth"), on.get("day"), c["anchor"], on.get("month"))
                 shaped.append((d, on, fields))
             # Shortest first: a fixed visit length per draft, by its cadence.
-            per = {"days": 1, "weeks": 7, "months": 30.4375, "years": 365.25}
+            per = {"hours": 1 / 24, "days": 1, "weeks": 7, "months": 30.4375, "years": 365.25}
             shaped.sort(key=lambda x: x[0]["create"]["every"] * per[x[0]["create"]["unit"]])
             remaining = shaped
             while remaining:
@@ -202,7 +243,8 @@ class PackageProposalOps:
                 left = []
                 visit = [t["subject"]["id"] for t in top["tasks"]]
                 for d, d_on, d_fields in rest:
-                    if top_pkg is None or d_fields is None:
+                    if top_pkg is None or d_fields is None or (
+                            create.get("season") and create["season"] != d["create"].get("season")):
                         left.append((d, d_on, d_fields))
                         continue
                     # Anchored on the top's first visit on or after its own first due date, so its
@@ -248,7 +290,7 @@ class PackageProposalOps:
         return {"created": self._create_package_batch(items)}
 
     _BATCH_FIELDS = ("name", "position_id", "location_id", "parent_id", "timing", "every", "unit", "weekday", "nth",
-                     "day", "anchor", "tolerance", "tolerance_unit", "trade", "notes", "tasks", "season",
+                     "day", "month", "anchor", "tolerance", "tolerance_unit", "trade", "notes", "tasks", "season",
                      "anchor_reading")
 
     def _create_package_batch(self, items: list) -> list[dict]:
@@ -327,7 +369,7 @@ class PackageProposalOps:
     WHILE_STORED = ("run", "pause")
 
     def _subject_checks(self, node: dict, unit: str, also_unit, failure_mode_id=None, while_stored=None,
-                        include_positions=None) -> dict:
+                        include_positions=None, planned: bool = False) -> dict:
         """The settings that depend on what a task is on, checked: an item's task may pause
         while the item is stored; a location's goes by the calendar (a place counts no use)
         and may list the positions there on its work orders; only a position's task can
@@ -345,6 +387,9 @@ class PackageProposalOps:
             if while_stored not in self.WHILE_STORED:
                 raise Invalid("while_stored is run (it keeps falling due) or pause (the days out of a "
                               "position don't count).")
+            if while_stored == "pause" and planned:
+                raise Invalid("This task counts from the plan's dates, which don't wait for its item: set it to count "
+                              "from the day it was done first.", agent="counts_from: 'done'")
             out["while_stored"] = while_stored
         if include_positions not in (None, ""):
             flag = _flag_value(include_positions, "include_positions")
@@ -385,7 +430,7 @@ class PackageProposalOps:
                     also_unit=None, point_id=None, instructions="", checklist=None, source="manual", reference="",
                     failure_mode_id=None, last_done=None, trade="", item_id=None, location_id=None,
                     while_stored=None, include_positions=None, failure_mode_ids=None, trigger=None,
-                    start=None, rule=None) -> dict:
+                    start=None, rule=None, counts_from=None) -> dict:
         """A scheduled task added directly (not an RCM decision's): from the maker's manual (source 'oem'),
         a law or standard ('statutory'), your own practice ('manual') or elsewhere
         ('other'). It's scheduled and raises work orders like a task from RCM. outcome
@@ -410,9 +455,13 @@ class PackageProposalOps:
 
         start: the date it first falls due (a summer task made in November, first due in
         October), then every interval after; left out, one interval from today (or from
-        last_done)."""
+        last_done).
+
+        counts_from: what the next one counts from: done (the default: the day it was done) or plan
+        (the plan's dates; plan_dates.py)."""
         node, ref = self._subject_ref("task", position_id, item_id, location_id)
         name = _text(name, "task's name", required=True)
+        want = plan_dates.choice(counts_from)
         checked_trigger = self._checked_trigger(trigger)
         if interval in (None, "") and checked_trigger and not checked_trigger.get("with_interval"):
             interval, unit = 12, "months"
@@ -437,7 +486,7 @@ class PackageProposalOps:
                    "trade": _text(trade, "trade")}
         payload |= {k: v for k, v in self._also_limit(also_interval, also_unit).items() if v is not None}
         payload |= self._subject_checks(node, unit, payload.get("also_unit"), failure_mode_id, while_stored,
-                                        include_positions)
+                                        include_positions, planned=want == "plan")
         payload |= self._first_due_of(start, unit, payload.get("also_unit"))
         if point_id:
             self._task_counter(point_id, node, (unit, payload.get("also_unit")))
@@ -467,6 +516,8 @@ class PackageProposalOps:
             self.set_task_rule(payload["id"], rule)
         if done:
             self.set_last_done(payload["id"], done)
+        if want == "plan":
+            self.set_task_counts_from(payload["id"], want)
         return self._task_view(self._get(payload["id"], "Task"))
 
     def update_task(self, task_id: str, name=None, interval=None, unit=None, also_interval=None,
@@ -505,7 +556,8 @@ class PackageProposalOps:
         elif "unit" in changes:
             _interval(task["interval"], changes["unit"])  # the interval must still make sense in the new unit
         new_unit, new_also = changes.get("unit", task["unit"]), changes.get("also_unit", task.get("also_unit"))
-        changes |= self._subject_checks(subject, new_unit, new_also, None, while_stored, include_positions)
+        changes |= self._subject_checks(subject, new_unit, new_also, None, while_stored, include_positions,
+                                        planned=task.get("counts_from") == "plan")
         if point_id is not None:
             use = next((u for u in (new_unit, new_also) if u and not _is_calendar(u)), None)
             if point_id:

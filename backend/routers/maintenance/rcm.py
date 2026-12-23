@@ -288,9 +288,11 @@ def failure_mode_tasks(mode_id: str, m: Maintenance = Depends(maintenance)) -> J
 def add_failure_mode_task(mode_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     """Another task for the failure mode: name, interval, unit (default months), outcome (default: the
     decision's, when it schedules work), instructions, start (the date it first falls due; default one
-    interval from today)."""
+    interval from today), counts_from (what the next one counts from: done, the day it was done, or plan,
+    the plan's dates)."""
     return _run(m.add_mode_task, mode_id, body.get("name"), body.get("interval"), body.get("unit") or "months",
-                body.get("outcome"), body.get("instructions", ""), start=body.get("start"))
+                body.get("outcome"), body.get("instructions", ""), start=body.get("start"),
+                counts_from=body.get("counts_from"))
 
 
 @router.post("/tasks/{task_id}/failure-modes/{mode_id}")

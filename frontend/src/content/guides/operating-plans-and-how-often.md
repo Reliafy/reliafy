@@ -185,14 +185,14 @@ A task's **How often** is one line: *Every [2,000] [operating hours]*. Pick the
 unit from the list: operating hours and the calendar (days, weeks, months,
 years) always, and cycles, starts or km where the position has a counter that
 counts them. In operating hours (or km, or cycles) it falls due through the
-operating plan, as above; in the calendar, so long after it was last done.
+operating plan, as above; in the calendar, so long after it was last done, or on the plan's dates.
 
 **More scheduling options**, folded under it, holds the rest. Folded with
 anything set, it says what in one line (*Also every 6 months, whichever first*):
 
 - **Or every**: a second limit. "Every 2,000 hours or every 6 months" falls due
   at the sooner of the two.
-- **When it falls due**: *From when it was last done (default)*, or:
+- **When it falls due**: *At its interval (default)*, or:
   - **On set calendar dates**: dates that don't move when the work is late,
     said as a sentence in place of the *Every* line:
     - *On the first Saturday of every month*;
@@ -215,12 +215,14 @@ anything set, it says what in one line (*Also every 6 months, whichever first*):
     12 months after it was last done*. The task waits for the next planned
     shutdown of its position, or of a position above it, once the time has
     passed. The shutdowns are the shutdown packages there (a package made a
-    shutdown, with its set dates). With none planned, the task says so and has
+    shutdown, with its dates). With none planned, the task says so and has
     no date.
   - **When an event happens** (a saved task): a reading on a measuring point
     passes a limit, or someone logs an event by name (*Lightning strike*). With
     **Keep the interval too**, whichever comes first; without it, the *Every*
     line gives way and the task waits for the event.
+- **The next one counts from**: *The day it was done* or *The plan's dates*
+  ([below](#what-the-next-one-counts-from)).
 - **When the item is replaced**: *Restart* or *Keep* its schedule, the default
   named.
 - **Only in** (a saved task on the calendar): when in the year it's done,
@@ -232,13 +234,43 @@ anything set, it says what in one line (*Also every 6 months, whichever first*):
 - **Except** (a saved task on the calendar): dates it isn't done on, one day or
   a range (**Add a date or range**, *24 Dec 2026 to 2 Jan 2027*). A date on one
   is skipped and the next on its rhythm counts; an interval counts whole
-  intervals from when it was last done. **Remove** takes one off. The next
+  intervals from when it was last done, or from the plan's date. **Remove** takes one off. The next
   dates under the line, next due and the forecasts all skip them.
 
 Under the schedule, a saved task has a **Last done** date: when it was last
 done, if you know it (*15 October 2026*). The next dates, **Next due** and the
-forecasts count from it: a 6-monthly clean last done on 15 October 2026 is next
+forecasts count from it (on the plan's dates, the next is the first of those after it): a 6-monthly clean last done on 15 October 2026 is next
 due on 15 April 2027. Clear it to go back to having no record.
+
+### What the next one counts from
+
+A yearly test due 2 January 2027 is done early, on 31 December. Is the next one
+due on 31 December 2027, or 2 January 2028? Each task and package says, under
+**The next one counts from**:
+
+- **The day it was done**: one interval after that day. Done late, the next one
+  is later too.
+- **The plan's dates**: they stay where they are. Done on 31 December or on
+  9 January, the next is 2 January 2028. By hours it's the same: due at 100 h
+  and done at 95 h or at 130 h, the next is at 200 h. A month's end doesn't
+  drift: 31 January, 28 February, 31 March.
+
+The line under the choice works it out with the task's own dates. Nothing moves
+when you choose: the date it has now stays, and the plan goes on from there.
+
+A task starts on *The day it was done* and a package on *The plan's dates*. A task
+in a package follows its package, and says so with a link. Tasks done at
+shutdowns, or raised by an event, always count from the day they were done.
+
+On the plan's dates, one missed or done very late isn't raised once for each
+date that passed: there's one job, and the next is the first of its dates after
+the day it's done. Deferring or skipping one doesn't move the others.
+
+When a law, a regulation or a standard requires a task on the plan's dates, its
+next one can fall more than an interval after it was done. The task and its work
+order then say so, before you close it: *Next due 2 Jan 2028: 12 months and 2
+days after it was done*. Press **Count from the day it was done instead** if the
+law needs that.
 
 A work package's **How often** picks its type first (days, weeks or months, a
 calendar rule, or running hours), then the same sentences.

@@ -8,6 +8,7 @@ import PackageParts from "../components/PackageParts.jsx";
 import PackageOverlap from "../components/PackageOverlap.jsx";
 import VisitActions from "../components/VisitMoves.jsx";
 import { movedFrom, visitHeldOn } from "../visitMoves.js";
+import PackageLimits from "../components/PackageLimits.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import { PageTitle } from "../components/usePageTitle.js";
 import { RowLink, rowOpen } from "../components/LibRows.jsx";
@@ -16,13 +17,17 @@ import { PauseDialog, RetireDialog, StatusChips } from "../components/LsaPanel.j
 import { SubjectCell } from "./MaintenanceHome.jsx";
 import usePhone from "../usePhone.js";
 import { nthVisitsText, rollupLines, visitRuleText } from "../lsaTab.js";
-import HowOften from "../components/HowOften.jsx";
-import { HOURS_PACKAGE_NOTE, previewFor } from "../howOften.js";
+import HowOften, { usePreview } from "../components/HowOften.jsx";
+import CountsFrom from "../components/CountsFrom.jsx";
+import { countsExample, countsOfTiming, planOfMeter, timingOfCounts } from "../countsFrom.js";
+import { HOURS_PACKAGE_NOTE, cadenceOf, previewFor } from "../howOften.js";
 import { PACKAGES_PATH, linesText, packagePath, pauseRangeText, workOrderPath } from "../maintenanceOrders.js";
+import { missedText } from "../visitLate.js";
 import {
-  editBody, formProblem, initialForm, outcomeText, packageSentence, packageWithoutWorkOrders,
+  editBody, everyText, formProblem, initialForm, onTimeText, outcomeText, packageSentence, packageWithoutWorkOrders,
   taskLabel, unitsFor, visitDay, visitTasksText,
 } from "../packagePage.js";
+import { leftOffText } from "../packageLimits.js";
 import { ORDERS_PATH, PACKAGES_LABEL } from "../navigation.js";
 import { subjectPath } from "../maintenanceSubjects.js";
 import ApprovalLine from "../components/approvals/ApprovalLine.jsx";
@@ -43,7 +48,6 @@ import EmptyState from "../components/ui/EmptyState.jsx";
 
 import Card, { cardClass } from "../components/ui/Card.jsx";
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const unitWord = (n, unit) => (Number(n) === 1 ? String(unit).replace(/s$/, "") : unit);
 
 // One work package (Maintenance › Packages › one): how it stands in one sentence,
 // its details and layers, the next six visits, its tasks with their visit rules,
@@ -135,6 +139,7 @@ export default function MaintenancePackage() {
 
       <div className={"pkg-page" + (editing && !phone ? " is-editing" : "")}>
         <div className="pkg-main">
+          <PackageLimits pkg={pkg} tasks={pkg.tasks} live={live} onChanged={changed} />
           <Details pkg={pkg} />
           <PackageOverlap pkg={pkg} onChanged={(fresh) => fresh?.id === pkg.id && setPkg(fresh)}
                           onEditWindow={() => setEditing(true)} />
@@ -166,13 +171,14 @@ export default function MaintenancePackage() {
 
 function Details({ pkg }) {
   const wo = pkg.open_work_order;
+  const owed = pkg.owed_visit;
   // What a visit needs (its tasks' LSA added up), in the same rows as the details.
   const needs = rollupLines(pkg.rollup);
   return (
     <Card as="section">
       <dl className="maint-dl">
         {pkg.subject && <><dt>On</dt><dd><Link className="link quiet" to={subjectPath(pkg.subject)}>{pkg.subject.name}</Link></dd></>}
-        <dt>Timing</dt><dd>{pkg.cadence?.text}{pkg.cadence?.unit === "hours" ? "" : pkg.timing === "from_last_visit" ? "" : " (set dates)"}</dd>
+        <dt>Timing</dt><dd>{pkg.cadence?.text}{pkg.cadence?.unit === "hours" ? "" : pkg.timing === "from_last_visit" ? "" : ", on the plan's dates"}</dd>
         {pkg.cadence?.by_hours && (
           <><dt>Hour meter</dt><dd>
             {pkg.cadence.by_hours.counter?.name || "None"}
@@ -186,7 +192,7 @@ function Details({ pkg }) {
             {pkg.cadence.by_hours.note ? <div className="text-muted">No dates yet: {pkg.cadence.by_hours.note}.</div> : null}
           </dd></>
         )}
-        {pkg.tolerance?.amount ? <><dt>On time within</dt><dd>{pkg.tolerance.amount} {unitWord(pkg.tolerance.amount, pkg.tolerance.unit)} after the visit date</dd></> : null}
+        {pkg.tolerance?.amount ? <><dt>On time within</dt><dd>{onTimeText(pkg)}</dd></> : null}
         {pkg.season?.text && <><dt>Season</dt><dd>{pkg.season.text}</dd></>}
         {pkg.visit_cost != null && <><dt>Each visit costs</dt><dd>{formatCost(pkg.visit_cost)} besides its tasks</dd></>}
         {pkg.trade && <><dt>Trade</dt><dd>{pkg.trade}</dd></>}
@@ -201,6 +207,13 @@ function Details({ pkg }) {
           <><dt>Open visit</dt><dd>
             <Link to={workOrderPath(wo.id)}>#{wo.number}</Link> for {fmtDate(visitHeldOn(wo))}
             {wo.late && <> <Chip tone="danger">late</Chip></>}
+            {wo.by_meter && <div className="text-muted">{wo.by_meter.text}</div>}
+          </dd></>
+        )}
+        {!wo && owed && (
+          <><dt>Visit still to do</dt><dd>
+            {fmtDate(visitHeldOn(owed))}{owed.late && <> <Chip tone="danger">late</Chip></>}
+            <div className="text-muted">{owed.by_meter?.text || (owed.on_time_until ? `On time until ${fmtDate(owed.on_time_until)}` : "")}</div>
           </dd></>
         )}
         {pkg.pause?.text && (pkg.pause.ended ? (
@@ -208,7 +221,7 @@ function Details({ pkg }) {
         ) : (
           <><dt>Paused</dt><dd>
             {pauseRangeText(pkg.pause, fmtDate) || pkg.pause.text}{pkg.pause.reason ? `: ${pkg.pause.reason}` : ""}
-            <div className="text-muted sm">Visits inside the pause are skipped.{pkg.timing === "fixed" ? " Visits after it keep their set dates." : ""}</div>
+            <div className="text-muted sm">Visits inside the pause are skipped.{pkg.timing === "fixed" ? " Visits after it stay on the plan's dates." : ""}</div>
           </dd></>
         ))}
         {pkg.notes && <><dt>Notes</dt><dd className="pkg-notes">{pkg.notes}</dd></>}
@@ -274,6 +287,13 @@ function NextVisits({ pkg, today, onRaise, onMoved, canRaiseAny = true }) {
                       {v.open_work_order.late && <> <Chip tone="danger">late</Chip></>}
                     </div>
                   )}
+                  {v.owed && (
+                    <div>
+                      {v.late && <><Chip tone="danger">late</Chip>{" "}</>}
+                      <span className="text-muted sm">No work order yet</span>
+                      {missedText(v) && <div className="text-muted sm">{missedText(v)}</div>}
+                    </div>
+                  )}
                 </td>
                 <td>{v.tasks}</td>
                 <td className="text-muted sm">{visitTasksText(v.task_ids, pkg.tasks) || "—"}</td>
@@ -298,13 +318,14 @@ function Tasks({ pkg, workOrders = true }) {
               <tr key={t.task_id}>
                 <td>
                   {t.name}
-                  {t.owed && <> <Chip tone="warning" title="Not done on the last visit: it goes on the next one">Owed</Chip></>}
+                  {t.owed && <> <Chip tone="warning">Owed</Chip></>}
                   {t.retired && <> <Chip>Retired</Chip></>}
+                  {t.left_off && <div className="text-muted sm pkg-left-off">{leftOffText(t)}</div>}
                   {t.suppresses?.length > 0 && <div className="text-muted sm">covers {t.suppresses.map((s) => s.name).join(", ")}</div>}
                 </td>
                 <td><SubjectCell subject={t.subject} /></td>
                 <td className="maint-nowrap">{visitRuleText(t)}</td>
-                <td className="text-muted sm maint-nowrap">{t.rule_text || `every ${t.interval} ${unitWord(t.interval, t.unit)}`}</td>
+                <td className="text-muted sm maint-nowrap">{everyText(t)}</td>
                 <td className="maint-nowrap"><DueChip task={t} /></td>
                 <td className="text-muted sm maint-nowrap">{fmtDate(t.last_done)}</td>
               </tr>
@@ -361,8 +382,10 @@ function EditPane({ pkg, phone, onClose, onSaved }) {
   const fixed = layer || form.timing === "fixed";
   const today = workspaceToday();
   const hours = form.how.unit === "hours";
-  // The next dates, from the server: on set dates from its anchor; counted from the last visit, from today.
+  // The next dates, from the server: on the plan's dates from its anchor; counted from the day it was done, from today.
   const preview = problem || hours ? null : previewFor(form.how, { from: today, anchor: pkg.cadence?.anchor || today, fixed });
+  const dates = usePreview(preview);
+  const step = cadenceOf(form.how);
   const save = async (e) => {
     e.preventDefault();
     if (problem || nothing) return;
@@ -380,28 +403,24 @@ function EditPane({ pkg, phone, onClose, onSaved }) {
                className="pkg-edit">
       <form className="pkg-edit-form" onSubmit={save}>
         <Field label="Name" text={form.name}><TextInput value={form.name} maxLength={200} onChange={set("name")} /></Field>
-        {!layer && (
-          <Field label="Dates">
-            <Select value={form.timing} onChange={set("timing")}>
-              <option value="fixed">Set dates</option>
-              <option value="from_last_visit">Counted from the last visit</option>
-            </Select>
-          </Field>
-        )}
         <fieldset className="mt-how">
           <legend>How often</legend>
           <HowOften value={form.how} onChange={(how) => setForm((f) => ({ ...f, how }))} units={unitsFor(pkg)} patterns={fixed && !hours}
                     preview={preview} datesNote={hours ? HOURS_PACKAGE_NOTE : ""} />
-          {!fixed && !hours && <p className="field-help">Counted from the last visit: each visit is the interval after the one before closes.</p>}
         </fieldset>
+        {!layer && (
+          <CountsFrom value={countsOfTiming(form.timing)} onChange={(v) => setForm((f) => ({ ...f, timing: timingOfCounts(v) }))} disabled={busy}
+                      example={problem ? "" : countsExample({ value: countsOfTiming(form.timing), every: step.every, unit: step.unit, today,
+                        plan: hours ? planOfMeter(pkg.cadence?.by_hours, step.every) : null, planned: dates.dates })} />
+        )}
         {layer ? (
-          <p className="text-muted">A layer visits on some of {pkg.parent.name}&apos;s set dates; its on-time window is {pkg.parent.name}&apos;s.</p>
+          <p className="text-muted">A layer visits on some of {pkg.parent.name}&apos;s dates; its on-time window is {pkg.parent.name}&apos;s.</p>
         ) : (
           <div className="pk-dialog-row">
             <Field label="On time within (0: none)">
               <QuantityInput label="On time within (0: none)" min="0" step={form.toleranceUnit === "days" ? "1" : "any"} value={form.tolerance}
                              onChange={(v) => setForm((f) => ({ ...f, tolerance: v }))} chars={4}
-                             units={[{ value: "days", label: "days after" }, { value: "hours", label: "hours after" }]} unit={form.toleranceUnit}
+                             units={[{ value: "days", label: "days after" }, { value: "hours", label: hours ? "hours after, on the meter" : "hours after" }]} unit={form.toleranceUnit}
                              unitLabel="On time within: unit" onUnitChange={(v) => setForm((f) => ({ ...f, toleranceUnit: v }))} />
             </Field>
           </div>

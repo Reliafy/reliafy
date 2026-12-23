@@ -87,7 +87,8 @@ If the position's maintenance plan already lives in a spreadsheet, one task per
 row, choose **Import maintenance plan…** in the position's **…** menu (under
 **More**), or in the heading's **…**. Drop in the workbook or CSV, pick the
 sheet and header row for a workbook, and map the task's columns: **Task** and
-**Interval** (required), then **Interval unit**, **Task type**, **Task ID**,
+**Interval** (required), then **Interval unit**, **Next one counts from** (*the
+day it was done* or *the plan's dates*), **Task type**, **Task ID**,
 **Trade** and **Labour hours** if the sheet has them. An interval can be a
 number with a unit column, or text such as *6 months* or *weekly*; a row with no
 interval is left out and the preview says which.
@@ -190,10 +191,10 @@ packages of its own: pick a position to see its asset's.
 ## Next due, and forecasts
 
 The **Next due** column comes first and says when each task is next due, only
-when that's known: from when it was last done, a start date set on it, or a
-calendar rule. A task by running hours shows the reading it falls due at ("at
-1,250 h"), with a date only when the position has a duty or measured readings;
-the tooltip says what the date rests on. A task with no record of when it was last done
+when that's known: from when it was last done, the plan's dates, a start date
+set on it, or a calendar rule. A task by running hours shows the reading it falls
+due at ("at 1,250 h"), with a date only when the position has a duty or measured
+readings; the tooltip says what the date rests on. A task with no record of when it was last done
 shows a dash. Its tooltip and its details say the date **Orders**, **Home** and
 the RCM count to, from the day it was added; type **Last done** if you know it. A position shows the soonest next due at and below
 it. Click the column's heading to sort by it: soonest first, then latest first;
@@ -256,14 +257,19 @@ and monthly and longer ones become layers on those visits (the first of that
 day in the month). Untick or rename the drafts, then **Make** them, all together
 or none.
 
+A task on set calendar dates (the first Monday of September, every year) keeps
+them, whatever day you pick. Tasks by operating hours on one hour meter go
+together in a package by operating hours. A task no package can keep stays on
+its own: open the line under the drafts to see which, and why.
+
 ## Look after a package
 
 Click a package's row (or a task's **Packaged** cell) to open it beside the
 table. A product's design has no packages: they belong to the built items. You
 see where it sits and why, its tasks, each with where it
 is, its visit rule ("every visit", "every 4th visit"), what it covers and
-**Owed** when it wasn't done on the last visit (it goes on the next one), and
-its layers, and **Each visit needs**: its tasks' labour, tools, spares and
+**Owed** when it wasn't done on its visit (it stays due from that visit, and goes
+on the next one), and its layers, and **Each visit needs**: its tasks' labour, tools, spares and
 consumables added up. Its **⋯** has:
 
 - **Add tasks…**: the tasks where the package is, and below, that aren't in a
@@ -274,6 +280,52 @@ consumables added up. Its **⋯** has:
 - **Resume** and **Retire…** (its tasks go back to being raised on their own).
 
 A task's own **⋯** has **Remove from package…**.
+
+## When a visit comes too late for a task
+
+A package's visits are checked against each task's own limits: its interval and
+its second limit ("500 hours or 6 months, whichever comes first"). When a visit
+comes later than they allow, the package and the task say so: *Due 23 Jun 2027,
+before its next visit on 7 May 2028.* No date moves by itself. Choose one:
+
+- **Take it out…**: it's raised on its own again, by its own limits.
+- **Accept with a reason…**: it's kept as it is, with your reason and the date.
+  You're asked again if the task's interval or the package's changes.
+
+Until you choose, it's listed under **Needs attention** on Home.
+
+A visit up to 10% past the limit isn't counted as late: 18 days on 6 months, 50
+hours on 500. A package that visits on a weekday has up to 6 days as well, since
+the first Saturday of the month comes 28 to 35 days after the last. Two kinds of
+task get no such room, and a visit even one day past their limit is said:
+
+- one whose source is **Law, regulation or standard**
+- one that prevents a failure with safety or environmental consequences, hidden
+  or not.
+
+The message says which: *Its own limit is 6 months, set by law, regulation or a
+standard.* **Package tasks** keeps to it too: it puts such a task only on visits
+that come inside its limit, and says so when it leaves one out.
+
+The other way round, a task visited at least twice as often as it asks (due every
+1,000 hours, visited every 500) offers **Do it every 2nd visit**.
+
+On a package by operating hours, **On time within** can be in hours: the visit
+due at 500 h with 50 h after it is late once a meter reading is past 550 h.
+
+## When a visit passes with nothing raised
+
+A visit whose day has passed stays the package's next visit until it's dealt
+with, however late you find out: a meter reading typed in days after the 500 h
+service was reached, say. The package's page says *visit of Thu 10 Sep still to
+do*, how late it is and how many visits it has missed, and so do its tasks, Home
+and **Due soon**. Raising it makes one work order, for the first visit missed,
+with the tasks of any that have passed since. If it won't be held, use
+**Skip…** beside it, or **Defer…** to give it a later date.
+
+A visit is never owed from before the package was made or its timing last
+changed, from a pause, from out of season, or from when its equipment was out of
+service.
 
 ## Where else packages show
 

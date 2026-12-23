@@ -141,7 +141,8 @@ _HAPPENED = {"Reading", "Action", "Fitment", "Placement", "Stock", "LoggedEvent"
 #: Fields that move as work is done, by the label they're on ("": on any).
 _MOVES = {
     "Task": {"last_done", "last_done_reading", "last_done_reading_estimated", "owed_from", "carried_overdue",
-             "done_before_fit"},
+             "done_before_fit", "done_for", "plan", "visit_changes"},
+    "WorkPackage": {"joined", "timing_changed", "visit_changes"},
     "MeasurementPoint": {"latest_on"},
     "": {"out_of_service", "service_history", "note_history", "draft_id", "apply_id"},
 }

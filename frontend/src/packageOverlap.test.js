@@ -61,7 +61,7 @@ test("earlyProblem: a whole number of days from 0 to 366", () => {
 });
 
 test("clockHelp: by its timing says what it gives; a choice says what it's for", () => {
-  assert.equal(clockHelp(SERVICE), "By its timing: set dates keep their dates.");
+  assert.equal(clockHelp(SERVICE), "By its timing: the plan's dates stay.");
   assert.match(clockHelp({ ...SERVICE, timing: "from_last_visit", overlap: { ...EMPTY, clock: "restart" } }), /counts again/);
   assert.match(clockHelp({ ...SERVICE, cadence: { unit: "hours" }, overlap: { ...EMPTY, clock: "restart" } }), /operating hours/);
   assert.match(clockHelp({ ...SERVICE, overlap: { ...EMPTY, when_covered: "keep" } }), /covered or moved/);

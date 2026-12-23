@@ -91,6 +91,7 @@ from backend.maintenance import support_fit as _support_fit
 from backend.maintenance import visit_costs as _visit_costs
 from backend.maintenance import shutdowns as _shutdowns
 from backend.maintenance import package_overlap as _package_overlap
+from backend.maintenance import plan_dates as _plan_dates
 from backend.maintenance import visit_moves as _visit_moves
 from backend.maintenance import working_days as _working_days
 from backend.maintenance import service_return as _service_return
@@ -102,6 +103,11 @@ from backend.maintenance.approvals import gate as _gate
 from backend.maintenance.approvals.ops import ApprovalOps
 from backend.maintenance.plan_drafts import PlanDraftOps
 from backend.maintenance.plans import PlanOps
+from backend.maintenance import visit_lateness as _visit_lateness
+from backend.maintenance import visits_owed as _visits_owed
+from backend.maintenance import package_limits as _package_limits
+from backend.maintenance import firm_limits as _firm_limits
+from backend.maintenance import package_drafts as _package_drafts
 from backend.maintenance import operations as _operations
 from backend.maintenance import purge as _purge  # noqa: F401
 from backend.maintenance.core import limits as _limits
@@ -258,8 +264,10 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   PositionModelOps, CaptureOps,
                   AssetSearchOps, _restoration.RestorationOps, _supporting.SupportOps, _shutdowns.ShutdownOps,
                   _operations.OperationsOps, _failure_costs.FailureCostOps, _visit_costs.VisitCostOps, _package_overlap.PackageOverlapOps,
+                  _visit_lateness.VisitLatenessOps, _visits_owed.VisitsOwedOps, _package_limits.PackageLimitOps,
+                  _firm_limits.FirmLimitOps, _package_drafts.PackageDraftOps,
                   _responses.ResponseOps, _restart.RestartOps, _support_fit.SupportFitOps, BulkSetupOps,
-                  _task_season.TaskSeasonOps, _visit_moves.VisitMoveOps, _working_days.WorkingDaysOps,
+                  _task_season.TaskSeasonOps, _plan_dates.PlanDateOps, _visit_moves.VisitMoveOps, _working_days.WorkingDaysOps,
                   _service_return.ServiceReturnOps, _first_dates.FirstDatesOps,
                   _job_needs.JobNeedsOps, _part_returns.PartReturnOps, _follow_ups.FollowUpOps,
                   PlanDraftOps, PlanOps, ApprovalOps):
@@ -395,5 +403,7 @@ def summary(m: Maintenance) -> dict:
 #    carry them and are read as before
 # 6: a failure report's corrective actions keep who marked them done or dropped, and
 #    when (ended), from the events they already had
+# 7: a work package keeps the day its timing last changed (timing_changed) and when each task
+#    joined it (joined), from the events it already had: which passed visits are owed
 
-PROJECTION_VERSION = 6
+PROJECTION_VERSION = 7

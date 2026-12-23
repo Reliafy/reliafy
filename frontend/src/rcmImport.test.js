@@ -6,7 +6,7 @@ const F = FMEA_HEADER.length;
 // A row's cells by column name.
 const cells = (row, ...names) => names.map((h) => row[EXPORT_HEADER.indexOf(h)]);
 const HEAD = ["Position", "Function", "Performance standard", "Standard working", "Functional failure", "Caused by (below)", "Failure mode", "Effects", "Consequence"];
-const TAIL = ["Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found", "Evidence check", "Failure mode notes", "Evidence", "What the evidence shows"];
+const TAIL = ["Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found", "Next one counts from", "Evidence check", "Failure mode notes", "Evidence", "What the evidence shows"];
 
 test("the preview's counts in words: what it adds, and what's there already", () => {
   assert.deepEqual(importSummary({ functions: 2, failures: 3, modes: 4, tasks: 1, functions_existing: 0 }), {
@@ -79,11 +79,11 @@ test("a position's RCM as rows named as the import reads them", () => {
   // The FME(C)A's columns sit between Consequence and Decision (blank here).
   assert.deepEqual(cells(rows[2], ...HEAD), ["Plant › Conveyor C-2", "Move grain", "40 t/h", "", "Moves no grain", "Conveyor drive › No torque", "Belt torn", "Line stops",
     "Operational"]);
-  assert.deepEqual(cells(rows[2], ...TAIL), ["On condition", "", "Walk the belt", 1, "weeks", "", "", "Severity 7", "", ""]);
+  assert.deepEqual(cells(rows[2], ...TAIL), ["On condition", "", "Walk the belt", 1, "weeks", "", "", "", "Severity 7", "", ""]);
   assert.deepEqual(cells(rows[2], ...FMEA_HEADER), FMEA_HEADER.map(() => ""));
   assert.equal(EXPORT_HEADER.indexOf("Decision"), EXPORT_HEADER.indexOf("Consequence") + F + 1);
-  assert.deepEqual(cells(rows[3], "Consequence", ...TAIL.slice(0, 7)), ["Non-operational", "Run to failure", "random", "Replace when it fails", "", "",
-    "", "Contradicted"]);
+  assert.deepEqual(cells(rows[3], "Consequence", ...TAIL.slice(0, 8)), ["Non-operational", "Run to failure", "random", "Replace when it fails", "", "",
+    "", "", "Contradicted"]);
   // What's linked to a decision, and what it shows, go with it.
   assert.deepEqual(cells(rows[3], "Evidence", "What the evidence shows"), ["Bearing life", "Wear-out, not random."]);
   assert.deepEqual(cells(rows[4], ...HEAD.slice(1, 7)), ["Move grain", "40 t/h", "", "Moves too little", "", ""]); // a failure with no modes
@@ -142,14 +142,14 @@ test("a failure mode with several tasks is one row per task, the first carrying 
         { id: "m", text: "Acid under-dosed", effects: "pH climbs", consequence: "operational", notes: "",
           decision: { outcome: "on_condition", task: "Weekly pH check", interval: 1, interval_unit: "weeks", status: "unevidenced", task_id: "t1",
             tasks: [{ id: "t1", name: "Weekly pH check", text: "Weekly pH check", interval: 1, unit: "weeks", outcome: "on_condition", shared_with: 0 },
-              { id: "t2", name: "Replace the acid pump", text: "Replace the acid pump", interval: 24, unit: "months", outcome: "fixed_interval", shared_with: 0 }] } },
+              { id: "t2", name: "Replace the acid pump", text: "Replace the acid pump", interval: 24, unit: "months", outcome: "fixed_interval", shared_with: 0, counts_from: "plan" }] } },
       ] },
     ] },
   ] }] });
   assert.equal(rows.length, 3);
   assert.deepEqual(cells(rows[1], ...HEAD.slice(6), ...TAIL.slice(0, 5)), ["Acid under-dosed", "pH climbs", "Operational", "On condition", "", "Weekly pH check", 1, "weeks"]);
   assert.deepEqual(cells(rows[2], ...HEAD, ...TAIL), ["Pool", "Keep the water balanced", "pH 7.2-7.8", "", "pH above 7.8", "", "Acid under-dosed", "",
-    "", "Replace at age", "", "Replace the acid pump", 24, "months", "", "", "", "", ""]);
+    "", "Replace at age", "", "Replace the acid pump", 24, "months", "", "The plan's dates", "", "", "", ""]);
   assert.equal(rows[2].length, EXPORT_HEADER.length);
 });
 
@@ -235,18 +235,18 @@ const SERVER_FIELDS = [
   { id: "function", label: "Function" }, { id: "mode", label: "Failure mode", required: true },
   { id: "consequence", label: "Consequence" }, { id: "outcome", label: "Decision / task type", help: "x" },
   { id: "task", label: "Task", help: "The proposed RCM task" }, { id: "interval", label: "Interval" },
-  { id: "interval_unit", label: "Interval unit" }, { id: "task_ref", label: "Task ID" },
+  { id: "interval_unit", label: "Interval unit" }, { id: "counts_from", label: "Next one counts from" }, { id: "task_ref", label: "Task ID" },
   { id: "labour_hours", label: "Labour hours" }, { id: "trade", label: "Trade" }, { id: "notes", label: "Notes" },
 ];
 
 test("a plan maps a task's own columns only: Task and Interval required, the decision column is the task type", () => {
   const f = planFields(SERVER_FIELDS);
-  assert.deepEqual(f.map((x) => x.id), ["task", "interval", "interval_unit", "outcome", "task_ref", "trade", "labour_hours"]);
+  assert.deepEqual(f.map((x) => x.id), ["task", "interval", "interval_unit", "counts_from", "outcome", "task_ref", "trade", "labour_hours"]);
   assert.deepEqual(f.filter((x) => x.required).map((x) => x.id), ["task", "interval"]);
   assert.equal(f.find((x) => x.id === "outcome").label, "Task type");
   assert.ok(!f.some((x) => ["mode", "function", "consequence", "notes"].includes(x.id)));
   assert.deepEqual(planFields(null), []);
-  assert.deepEqual(PLAN_FIELDS.length, 7);
+  assert.deepEqual(PLAN_FIELDS.length, 8);
 });
 
 test("a plan keeps only the guessed task columns (a Failure mode column in the file is left out)", () => {

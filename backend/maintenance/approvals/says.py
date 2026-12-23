@@ -6,6 +6,7 @@ from __future__ import annotations
 from datetime import date
 
 from backend.maintenance.approvals.rules import joined
+from backend.maintenance.plan_dates import WORDS as COUNTS_FROM
 from backend.maintenance.plans import OFTEN
 
 MOST = 100  # lines said of one change; the rest are counted
@@ -83,7 +84,12 @@ def _line(m, was: dict | None, now: dict | None, name: str, fields_of) -> str | 
         out.append(f"{new or 'no interval'}, was {old or 'none'}" if new != old else "its timing")
     if "name" in changed:
         out.append(f"called that, was “{before.get('name')}”")
-    others = dict.fromkeys(_FIELDS.get(k) or k.replace("_", " ") for k in changed if k not in how and k != "name"
+    if "counts_from" in changed:
+        out.append(f"the next one counts from {COUNTS_FROM[after.get('counts_from') or 'done'].lower()}")
+    if "limit_accepted" in changed:
+        out.append("may be done later than its own limit" if after.get("limit_accepted") else "no later than its own limit again")
+    others = dict.fromkeys(_FIELDS.get(k) or k.replace("_", " ") for k in changed
+                           if k not in how and k not in ("name", "counts_from", "limit_accepted")
                            and not k.endswith("_id"))
     if others:
         out.append(f"{joined(list(others))} changed")

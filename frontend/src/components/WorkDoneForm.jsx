@@ -12,6 +12,7 @@ import { DateInput } from "./ui/DateTimeInput.jsx";
 import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
 import Callout from "./ui/Callout.jsx";
+import AfterClosing from "./AfterClosing.jsx";
 
 import Card from "./ui/Card.jsx";
 // What was done, as a work order's close records it: each action (checked, replaced,
@@ -43,6 +44,7 @@ export default function WorkDoneForm({
 }) {
   const [on, setOn] = useState(today());
   const [notes, setNotes] = useState("");
+  const [instead, setInstead] = useState([]); // tasks to count from the day they're done (AfterClosing.jsx)
   const kinds = actionKinds(KINDS, wo);
   // A replacement can only be recorded at a position (an item's: where it's fitted now).
   const atPosition = wo.can_replace !== false;
@@ -89,7 +91,7 @@ export default function WorkDoneForm({
         ...(a.where ? { position_id: a.where } : {}),
         ...(a.kind === "replace" && a.part_id ? { part_id: a.part_id, from_location_id: a.from || null } : {}),
       }));
-      onDone(await onSubmit(closePayload({ actions: body, on, notes, readings, lines })));
+      onDone(await onSubmit({ ...closePayload({ actions: body, on, notes, readings, lines }), ...(instead.length ? { count_from_done: instead } : {}) }));
     } catch (e) {
       setError(e.message);
       setBusy(false);
@@ -202,12 +204,13 @@ export default function WorkDoneForm({
         <button className="secondary" onClick={() => setActions((as) => [...as, { kind: "", failed: defaultFailed(wo), where: as[as.length - 1]?.where || startWhere }])}>{actions.length ? "Add another action" : "Add an action"}</button>
       </div>
       <div className="rcm-form">
-        <Field label="Done on"><DateInput value={on} onChange={(e) => setOn(e.target.value)} /></Field>
+        <Field label="Done on"><DateInput value={on} onChange={(e) => { setOn(e.target.value); setInstead([]); }} /></Field>
         {readings.length > 0 && (
           <p className="text-muted">Closing also records {readings.length === 1 ? "the value" : `the ${readings.length} values`} filled in under Readings and settings.</p>
         )}
         <Field label={notesLabel}><TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
       </div>
+      <AfterClosing wo={wo} on={on} instead={instead} onInstead={setInstead} disabled={busy} />
       <div className="maint-row">
         <button onClick={submit} disabled={busy || !!blocker}>
           {busy ? busyLabel : blocker || submitLabel}

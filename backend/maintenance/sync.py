@@ -59,6 +59,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from backend.errors import client_message
+from backend.maintenance import write_classes
 from backend.maintenance.approvals import gate
 from backend.maintenance.service import (CLOCK_TOLERANCE, OPEN_STATUSES, Invalid, Maintenance, NotFound, RateLimited,
                                          op_node_id, work_management_on)
@@ -122,7 +123,7 @@ def _part_used(m: Maintenance, a: dict, op: dict) -> dict:
 
 def _close(m: Maintenance, a: dict, op: dict) -> dict:
     return m.close_work_order(a["work_order_id"], a.get("actions") or (), a.get("on"), a.get("notes") or "",
-                              a.get("readings") or (), a.get("not_done") or ())
+                              a.get("readings") or (), a.get("not_done") or (), a.get("count_from_done") or ())
 
 
 def _reading(m: Maintenance, a: dict, op: dict) -> dict:
@@ -149,7 +150,8 @@ COMMANDS: dict[str, tuple[tuple[str, ...], tuple[str, ...], object]] = {
     "work_orders.labour": (("work_order_id", "hours"), ("who", "on", "note"), _labour),
     "work_orders.part_used": (("work_order_id",), ("part", "part_id", "quantity", "note", "from_location_id"),
                               _part_used),
-    "work_orders.close": (("work_order_id",), ("actions", "on", "notes", "readings", "not_done"), _close),
+    "work_orders.close": (("work_order_id",), ("actions", "on", "notes", "readings", "not_done", "count_from_done"),
+                          _close),
     "measurements.record": (("point_id", "value"), ("work_order_id", "task_id", "on", "at", "precision", "note"),
                             _reading),
     # Only through the photo route: the image is the request's body.
@@ -337,15 +339,18 @@ class Push:
                               as_of=day)
         on_copy._checked = True  # counted once, on the workspace itself (above)
         on_copy.for_real = True  # what it writes there goes into the log as it is, so the rules are asked there
-        on_copy.recording = True  # none of COMMANDS changes a plan
         run, sent = COMMANDS[op["command"]][2], None
+        # A plan change among them (a close that says what the next one counts from) is looked at first.
+        change = gate.Change(write_classes.class_of_action(op["command"], op["args"]) or write_classes.RECORD,
+                             lambda m: run(m, op["args"], op),
+                             lambda: [{"do": op["command"], "args": {**op["args"], "on": op["args"].get("on") or day}}])
         asking = gate.ASKING.set(op["approval"] and gate.Asking(op["approval"].get("reason") or "",
                                                                 op["approval"].get("now") is True))
         try:
             failed = self._check_expects(on_copy, op)
             if failed:
                 return self._answer(op, "needs_decision", **failed)
-            run(on_copy, op["args"], op)
+            gate.through(on_copy, change)
         except gate.Sent as err:
             sent = err.request
         except gate.Held as err:

@@ -31,6 +31,9 @@ import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import { PlusIcon } from "./icons.jsx";
 import { RowMore } from "./LibRows.jsx";
 import RcmTaskDue from "./RcmTaskDue.jsx";
+import CountsFrom from "./CountsFrom.jsx";
+import { countsExample } from "../countsFrom.js";
+import { workspaceToday } from "../workspaceDate.js";
 import { PointModal } from "../views/MaintenancePosition.jsx";
 import TaskTwins from "./TaskTwins.jsx";
 import { tabPlace } from "../explorerTabs.js";
@@ -611,6 +614,7 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
   // "First due", folded behind a link: most tasks start one interval from today.
   const [dueOpen, setDueOpen] = useState(false);
   const [due, setDue] = useState("");
+  const [counts, setCounts] = useState("done"); // what the next one counts from (countsFrom.js)
   // "Calculate…" before the task exists: the calculator beneath the form, its answer in the interval
   // box; the calculation is kept as the task's evidence once it's saved with that interval.
   const [calcOpen, setCalcOpen] = useState(false);
@@ -646,7 +650,7 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
     const said = findsSomething(kind) && found.trim() ? { on_found: found.trim() } : {};
     const member = !scheduled ? { outcome: kind }
       : use === "existing" ? { outcome: kind, task_id: picked, ...said }
-        : { outcome: kind, task: name.trim(), interval: n, interval_unit: unit, ...said };
+        : { outcome: kind, task: name.trim(), interval: n, interval_unit: unit, ...said, ...(counts === "plan" ? { counts_from: "plan" } : {}) };
     setBusy(true);
     setFailed(null);
     const before = [...(r.ref.tasks || []), ...(r.ref.decision?.tasks || [])].map((t) => t.id);
@@ -737,14 +741,20 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
           <TextInput id={foundId} value={found} readOnly={busy} placeholder={FOUND_EMPTY} maxLength={500} onChange={(e) => setFound(e.target.value)} />
         </Row2>
       )}
-      {asksDue && (dueOpen ? (
-        <Row2 lead="First due" id={dueId}>
-          <TextInput id={dueId} type="date" value={due} readOnly={busy} autoFocus
-                     aria-invalid={tried && startWhy(due) ? "true" : undefined} onChange={(e) => setDue(e.target.value)} />
-        </Row2>
+      {scheduled && use === "new" && (dueOpen ? (
+        <>
+          {asksDue && (
+            <Row2 lead="First due" id={dueId}>
+              <TextInput id={dueId} type="date" value={due} readOnly={busy} autoFocus
+                         aria-invalid={tried && startWhy(due) ? "true" : undefined} onChange={(e) => setDue(e.target.value)} />
+            </Row2>
+          )}
+          <CountsFrom value={counts} onChange={setCounts} disabled={busy}
+                      example={countsExample({ value: counts, every: interval, unit, firstDue: startWhy(due) ? "" : due, today: workspaceToday() })} />
+        </>
       ) : (
         <button type="button" className="link rim-tquietlink" disabled={busy} onClick={() => setDueOpen(true)}>
-          Set when it's first due…
+          {asksDue ? "Set when it's first due, or what the next one counts from…" : "Set what the next one counts from…"}
         </button>
       ))}
       {(hint || (use === "existing" && scheduled) || failed || (tried && why && !busy)) && (
@@ -1087,9 +1097,10 @@ export function RcmTaskSections({ r, mode, ops, readOnly = false, onSaid, basis 
                                 .then((ok) => { if (ok) setTwinCheck({ taskId: t.id, name: t.name, interval, unit }); })} />
             ) : <span className="rim-tevery">{every(t) || "No interval yet"}</span>}
           </div>
-          {!eventOnly && takesStart(t) && (
-            <RcmTaskDue key={t.id} task={t} can={can} busy={busy}
-                     onSave={(value) => save(startBody(value), value ? "Saved when it's first due." : "Back to one interval from when it was last done.", "interval")} />
+          {!eventOnly && (
+            <RcmTaskDue key={t.id} task={t} can={can} busy={busy} dates={takesStart(t)}
+                     onCounts={(value) => save({ counts_from: value }, "Saved what the next one counts from.", "interval")}
+                     onSave={(value) => save(startBody(value), value ? "Saved when it's first due." : "Cleared its first due date.", "interval")} />
           )}
           {/* What raises it besides its interval (a reading past a limit, an event someone logs) is
               the Maintenance tab's (Derryn, 23 Nov 2026): said here, changed there. */}

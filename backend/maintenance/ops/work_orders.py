@@ -187,7 +187,7 @@ class WorkOrderOps:
         return None
 
     def close_work_order(self, work_order_id: str, actions=(), on=None, notes="", readings=(),
-                         not_done=()) -> dict:
+                         not_done=(), count_from_done=()) -> dict:
         """Close a work order with what was done. Replacements end the fitted
         item's fitment and start the new one's. An action may name a catalogue
         part used doing it (part_id, quantity, from_location_id: issued from stock
@@ -212,7 +212,10 @@ class WorkOrderOps:
 
         A replacement's new item given only by its serial (no name, no part) is named
         after what it replaces: the outgoing item's part, its name, else the position's
-        class or name."""
+        class or name.
+
+        ``count_from_done``: ids of its tasks on the plan's dates whose next one is to count from
+        the day this was done instead, from now on (plan_dates.py)."""
         self._need_work_management()
         wo = self._get(work_order_id, "WorkOrder")
         if wo["status"] not in OPEN_STATUSES:
@@ -220,11 +223,13 @@ class WorkOrderOps:
         day = _day(on, today=self.today())
         change = {"do": "work_orders.close", "args": {
             "work_order_id": work_order_id, "actions": list(actions or ()), "on": day, "notes": notes,
-            "readings": list(readings or ()), "not_done": list(not_done or ())}}
+            "readings": list(readings or ()), "not_done": list(not_done or ()),
+            **({"count_from_done": list(count_from_done)} if count_from_done else {})}}
         subject = self.s.out(self.org, work_order_id, "ON")[0]
         position_id = self._work_position(subject)
         actions, readings = _dicts(actions, "actions"), _dicts(readings, "readings")
         released = self._not_done(wo, not_done)
+        as_done = self._counted_as_done(work_order_id, count_from_done)
         # Problems marked during the visit are recorded now, after the actions given, each at
         # its line's position, through the same action recording.
         actions += [{**c["mark"]["finding"], **({"position_id": c["position_id"]} if c.get("position_id") else {})}
@@ -327,7 +332,7 @@ class WorkOrderOps:
         reading_plans = self._work_order_reading_plans(wo, readings, day)
 
         def write(_approval: str | None) -> dict:
-            return self._record_close(wo, day, position_id, plans, reading_plans, found_failed, released, notes)
+            return self._record_close(wo, day, position_id, plans, reading_plans, found_failed, released, notes, as_done)
 
         if wo["id"] in self.replacing:  # a replacement, recorded as a job opened and closed at once
             self.settled.add("close_job")
@@ -341,9 +346,12 @@ class WorkOrderOps:
                                                             f"{date_text(day, 'exact')}", *done])]}, change, wo["id"], write)
 
     def _record_close(self, wo: dict, day: str, position_id: str | None, plans: list, reading_plans: list,
-                      found_failed: dict, released: dict, notes) -> dict:
+                      found_failed: dict, released: dict, notes, as_done) -> dict:
         """Write a close that close_work_order has checked."""
         work_order_id = wo["id"]
+        for task_id in as_done:
+            self.set_task_counts_from(task_id, "done")
+        planned = self.plan_visits(work_order_id)
         # Meter readings and settings taken during the work go in first, so a task by
         # use records the reading it was done at.
         self._record_planned_readings(reading_plans)
@@ -401,7 +409,7 @@ class WorkOrderOps:
             task_readings.pop(task_id, None)
         self._emit("work_order.closed", {"id": work_order_id, "on": day, "notes": _text(notes, "notes"),
                                          "task_readings": task_readings})
-        self.count_from_own_date(wo, day)
+        self.note_done_for(planned, day)
         return self.work_order(work_order_id)
 
     def _replacement_name(self, position_id: str | None) -> str:

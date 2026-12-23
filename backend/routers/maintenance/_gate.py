@@ -99,12 +99,10 @@ def _refused(answer) -> bool:
 
 
 def gated(endpoint):
-    """The function, going through the gate as its class says (write_classes.ROUTES; one that isn't
-    classed is taken for a plan change)."""
+    """The function, going through the gate as its class says (write_classes.py)."""
     if getattr(endpoint, "is_gated", False):
         return endpoint
     name = endpoint.__name__
-    cls = write_classes.ROUTES.get(name, write_classes.PLAN)
     ENDPOINTS[name] = endpoint
     gate.SCREENS[name] = functools.partial(run_again, name)
 
@@ -113,7 +111,7 @@ def gated(endpoint):
         key = next((k for k, v in given.items() if isinstance(v, Maintenance)), None)
         if key is None:
             return ENDPOINTS[name](**given)
-        m = given[key]
+        m, cls = given[key], write_classes.class_of_route(name, given)
         gathering = _GATHERING.get()
         if gathering is not None and cls == write_classes.PLAN:
             try:
@@ -138,7 +136,7 @@ def gated(endpoint):
     async def run_async(**given):
         m = next((v for v in given.values() if isinstance(v, Maintenance)), None)
         if m is not None:
-            m.recording = cls not in (write_classes.PLAN, write_classes.EACH)
+            m.recording = write_classes.class_of_route(name, given) not in (write_classes.PLAN, write_classes.EACH)
         return await endpoint(**given)
 
     found = run_async if inspect.iscoroutinefunction(endpoint) else run

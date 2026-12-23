@@ -74,7 +74,7 @@ class HourCadence:
 
     MAX_MARKS = 2000
 
-    def __init__(self, m, pkg: dict):
+    def __init__(self, m, pkg: dict, made_on: dict | None = None):
         info = pkg.get("hours") or {}
         self.every = float(pkg["every"])
         self.anchor = date.fromisoformat(pkg["anchor"][:10])
@@ -83,7 +83,7 @@ class HourCadence:
         self.counter = m.s.node(m.org, info["counter_id"]) if info.get("counter_id") else None
         self.readings = _readings(m.s, m.org, self.counter, m.tz) if self.counter else []
         # The hours counter's own position (where the package was made): its usage map.
-        subject = m._package_made_on(pkg)
+        subject = made_on or m._package_made_on(pkg)  # made_on: a package not made yet
         self.mapped = (m._usage_map(subject["id"], self.counter, self.readings)
                        if subject is not None and self.counter and self.readings else None)
         self._due_from = m._due_from
@@ -171,6 +171,21 @@ class HourCadence:
         """The hours of the visit on ``day`` (its last mark that day), or None."""
         last = self._last_on(day)
         return None if last is None or last[2] != self._as_date(day) else last[1]
+
+    def marks(self):
+        """Each dated visit from the first, as (k, hours, day)."""
+        return self._iter()
+
+    def marks_on(self, day) -> list[tuple[int, float]]:
+        """The visits that fall on ``day``, as (number, hours): several when one reading passed them all."""
+        day = self._as_date(day)
+        out = []
+        for k, hours, on in self._iter():
+            if on > day:
+                break
+            if on == day:
+                out.append((k + 1, hours))
+        return out
 
     def coming_marks(self, count: int) -> list[tuple[int, float]]:
         """The next ``count`` marks past the latest reading (k, hours), dated or not: what an

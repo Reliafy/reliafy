@@ -259,8 +259,8 @@ LIST_KINDS: Table = {
     "rcm_gaps": ("", "target_id", """What the RCM lacks: modes undecided, with no task, hidden without a
         failure-finding task, evidence to check; empty functions, standards, functional failures. target_id: a
         branch (default: all)."""),
-    "packages": ("", "status", """Work packages with next visit and open work order (late, days_late,
-        visits_missed) and rollup (what a visit needs: labour by trade, tools, spares, consumables); counts open
+    "packages": ("", "status", """Work packages with next visit and open work order, or owed_visit when its
+        day passed with none raised (late, days_late, visits_missed), and rollup (what a visit needs: labour by trade, tools, spares, consumables); counts open
         and late. status active, paused, retired or all (default: not retired)."""),
     "events": ("", "limit since type", """What changed, newest first: each event's seq, type, at, actor and
         payload (the ids it touched: what to restore or undo). limit up to 500 (default 100); since: a seq to
@@ -413,7 +413,7 @@ FAILURE_MODES: Table = {
         failure_finding check finds it (left out: kept). notes: deprecated, added to the mode's notes (update
         notes). A decision the RCM decision diagram forbids for the mode is
         refused (guide topic plan). Returns it with the evidence check and any advice to relay."""),
-    "add_task": ("failure_mode_id name interval", "unit outcome instructions start", """Another task for the mode
+    "add_task": ("failure_mode_id name interval", "unit outcome instructions start counts_from", """Another task for the mode
         (an inspection plus a hard-time replacement): it joins the decision, checked and refused as decide is; its
         decision's stays first. start: the date it first falls due."""),
     "assign": ("failure_mode_id", "functional_failure_id function_id", "Put it under one of its position's "
@@ -527,7 +527,7 @@ PRODUCTS: Table = {
 TASKS: Table = {
     "create": ("name", "interval position_id item_id location_id unit outcome also_interval also_unit point_id "
                "instructions checklist source reference failure_mode_id failure_mode_ids last_done trade while_stored "
-               "include_positions trigger start rule", """A scheduled task added directly (not from an RCM decision), on exactly one subject:
+               "include_positions trigger start rule counts_from", """A scheduled task added directly (not from an RCM decision), on exactly one subject:
         position_id (the job: lubricate the pump), item_id (follows the serial number: calibration,
         certification, a rotable's overhaul, preserving a stored spare) or location_id (a round; calendar units
         only). unit (default months): days, weeks, months, years, or hours / cycles / km from a counter
@@ -541,7 +541,7 @@ TASKS: Table = {
     "update": ("task_id", "name interval unit also_interval also_unit point_id last_done_reading instructions "
                "checklist failure_mode_id unlink_failure_mode source reference outcome clear_outcome trade "
                "while_stored include_positions trigger clear_trigger start cost clear_cost restoration basis older_than "
-               "rule visit_cost support on_replace season excluding", """Rename it or change its interval, second limit (also_interval 0
+               "rule visit_cost support on_replace season excluding counts_from", """Rename it or change its interval, second limit (also_interval 0
         removes it), measurement (point_id, last_done_reading), instructions, checklist, trade ('' clears), failure mode link (unlink_failure_mode
         true removes it), source / reference / outcome (clear_outcome true) of a hand-made task, while_stored
         or include_positions, or its trigger (clear_trigger true: the interval alone again), or when it next
@@ -549,7 +549,8 @@ TASKS: Table = {
         each time, typed (in place of its LSA's labour at trade rates, spares and consumables; clear_cost true
         goes back to that); the RCM's calculators read it. visit_cost: a task in no package, its call-out and setup each
         time (-1 clears it). on_replace: when the item is replaced, restart the schedule or keep it ('' the
-        default: restart on its own, keep for a calendar pattern or in a package). Its subject can't change: move it, or retire it and
+        default: restart on its own, keep for a calendar pattern, the plan's dates or in a package). counts_from: what
+        the next one counts from, the day it was done (done) or the plan's dates (plan). Its subject can't change: move it, or retire it and
         create another."""),
     "link": ("task_id failure_mode_id", "", "The task also prevents that mode (on its position or one inside it); "
              "its other links stay."),
@@ -585,18 +586,19 @@ APPROVALS: Table = {
 }
 
 WORK_ORDERS: Table = {
-    "open": ("title", "position_id item_id location_id type task_id due notes trade include_positions", """A
+    "open": ("title", "position_id item_id location_id type task_id due notes trade include_positions reason legal_ok", """A
         work order on exactly one of position_id (the job and whatever's fitted), item_id (follows the serial
         number) or location_id (a round); with task_id alone, on the task's subject. type: corrective (default),
         preventive, inspection, other. trade: the licence or competency it needs (a task's by default).
-        include_positions: a location's checklist lists the positions there. Flags warranty."""),
+        include_positions: a location's checklist lists the positions there. Flags warranty. A task's, due later
+        than its next visit, puts that visit off: reason (and legal_ok) as visits.defer."""),
     "update": ("work_order_id", "title due notes type assignee planned_for append_note trade readings", """Change an
         open one's title, due ('' clears; a planned visit's goes later only by visits.defer), notes (replaces the whole
         note), type, assignee, planned_for or trade ('' clears). append_note adds a dated line, also on closed and
         cancelled ones. readings records readings and settings taken at it now, linked to it (get.work_order
         reading_points lists what it asks for)."""),
     "status": ("work_order_id status", "note", "Move an open one along: planned, in_progress, waiting, or open."),
-    "close": ("work_order_id", "actions on notes readings not_done", """Close it with what was done (actions, in order).
+    "close": ("work_order_id", "actions on notes readings not_done count_from_done", """Close it with what was done (actions, in order).
         A replace ends the fitted item's time at the position (reason failure, planned or other; not given: a
         failure if a failure mode is named, else planned) and fits the new one: that builds the life data. Get the failure-mode ids from maintenance get.work_order
          first; if none fits, use failure_mode_text, never a failure as planned. An item's work
@@ -606,7 +608,8 @@ WORK_ORDERS: Table = {
         readings: values read or set during the work (a new chlorinator setting), linked to it. Nothing is saved
         if any action or reading is invalid."""),
     "cancel": ("work_order_id", "reason", """Cancel one that won't be done (a duplicate, raised by mistake);
-        reason kept as cancel_reason. Work that was done: close."""),
+        reason kept as cancel_reason. Work that was done: close. A planned visit's is still due, so the next daily
+        run raises it again: visits.skip instead when it won't be held."""),
     "generate": ("", "horizon_days package_id location_id", """Open a preventive work order for every task due within horizon_days
         (default 30, at most 366) that has none open, on the task's subject; one per work package visit (lines
         added to its open one instead); skipped: any it couldn't, and why. package_id: only that package's next
@@ -642,6 +645,9 @@ PACKAGES: Table = {
     "add_task": ("package_id task_id", "visit_rule every_nth suppresses", "A task into it (one package each; any on "
                  "its asset: it lives where its tasks meet)."),
     "remove_task": ("package_id task_id", "", "Take a task out: it's raised on its own again."),
+    "accept_limit": ("package_id task_id", "reason accept", """Accept, with a reason, that the package visits a
+        task later than its own interval or second limit allows (own_limit on get.package); accept false takes it
+        back. No date moves. Guide topic plan."""),
     "pause": ("package_id reason", "until full_visit", """Pause it until a date (back by itself then; none:
         open-ended, flagged). Its tasks are held and its open work order frozen."""),
     "resume": ("package_id", "full_visit", "Resume it now, or acknowledge one back by itself."),
@@ -655,8 +661,8 @@ PACKAGES: Table = {
 VISITS: Table = {
     "defer": ("target_id reason", "to to_reading legal_ok", """Put the next visit of a task, a work package or an
         open job off to a later date (or reading). Its original date and every deferral are kept."""),
-    "skip": ("target_id reason", "legal_ok", """Don't hold the next visit: the next one is the next in its
-        pattern, and an open job for it is cancelled."""),
+    "skip": ("target_id reason", "legal_ok passed_too", """Don't hold the next visit: the next one is the next in its
+        pattern, and an open job for it is cancelled. A package's others that have passed stay due, unless passed_too."""),
     "put_back": ("target_id", "", "Undo the last deferral or skip of the next visit."),
     "set_notice": ("target_id", "days", "How many days before it's due a task's or package's job is raised."),
     "set_non_working": ("target_id", "moves", """What a task's or package's visit on a non-working day

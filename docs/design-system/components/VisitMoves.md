@@ -28,7 +28,7 @@ What it shows, in order: what moved the visit in one sentence, with the original
 
 A `FormModal`, titled with the act and the task or package ("Defer Check the seal").
 
-1. When it's due (Defer), or what a skip does: not held, counts as missed, when the next one is, the job that's cancelled.
+1. When it's due (Defer), or what a skip does: not held, counts as missed, when the next one is, the job that's cancelled. A package's visits that have passed since stay due; a `Checkbox` ("Skip the 2 since as well") takes them too, and the sentence changes with it.
 2. Every deferral so far, oldest first.
 3. For a task a law, a regulation or a standard requires: a warning `Callout` naming it and its reference, and a `Checkbox` to tick before the button works.
 4. The new date (or, by use, a date or a reading), limited to after its date now and before the next one.
@@ -36,6 +36,8 @@ A `FormModal`, titled with the act and the task or package ("Defer Check the sea
 6. What a deferral does to the record.
 
 The button says **Defer it** or **Skip it**. What's missing is the footer's note.
+
+**Cancel work order** on a planned visit's job asks what becomes of the visit with `ChoiceChips`: **Keep it due** (chosen) says "It's still due: a new work order is raised on the next run." (`stillDueText`), and **Skip this visit** shows `SkipFields`, the Skip dialog's own fields, with its reason required; the button then says **Cancel and skip**. One that has been started, or work that isn't a visit, has no choice to make.
 
 The dialog behind **Change…** (notice, and what it does on a non-working day) has an info `Callout` when a law, a regulation or a standard requires the task, or one in the package: which, and that it never moves later.
 

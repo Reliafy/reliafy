@@ -386,6 +386,8 @@
 .pkg-rule + .pkg-rule { border-top: 1px solid var(--border-subtle); }
 .pkg-rule-name { flex: 1 1 100%; font-size: var(--fs-14); line-height: var(--lh-14); overflow-wrap: anywhere; }
 .pkg-edit-actions { margin-top: var(--space-2); }
+/* Why a line was left off its visit: a sentence, so its column stays readable on a phone (the table scrolls). */
+.pkg-left-off { min-width: 14rem; }
 .pkg-notes { white-space: pre-wrap; }
 @media (max-width: 1100px) {
   .pkg-page.is-editing { grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); }
