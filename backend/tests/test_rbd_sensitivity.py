@@ -235,6 +235,25 @@ def test_a_bigger_step_and_counts():
         rs.parse_step(0.95)
 
 
+def test_one_more_spare_of_a_standby_group_against_its_closed_form():
+    """A group that runs three with one spare, each failed unit repaired at once: a step is one more spare, its
+    gain the difference of two birth-death chains (up while no more than the spares are down)."""
+    def available(running, spares, mtbf=9000, mttr=336):
+        weights = [1.0]
+        for down in range(running + spares):
+            weights.append(weights[-1] * min(running, running + spares - down) / mtbf / ((down + 1) / mttr))
+        return sum(weights[:spares + 1]) / sum(weights)
+
+    fans = {"id": "fans", "type": "standby", "position": {"x": 0, "y": 0}, "data": {
+        "label": "Fans", "k": 3, "spares": 1, "dormancy": 0,
+        "model": _exp(1 / 9000), "repair": _exp(1 / 336)}}
+    row = _rows(rs.analyze_sensitivity(_series(fans)))["fans|standby.units"]
+    assert row["change"] == "one more spare" and row["plain"].startswith("One more spare for Fans raises")
+    # The value counts the running units too, and its name says so.
+    assert (row["name"], row["shown_value"], row["shown_to"]) == ("Units, running and spare", 4, 5)
+    assert row["effect"]["availability"] == pytest.approx(available(3, 2) - available(3, 1), rel=1e-6)
+
+
 def test_over_a_window_the_derivatives_are_repyabilitys():
     graph = _priced()
     out = rs.analyze_sensitivity(graph, window=2000.0)

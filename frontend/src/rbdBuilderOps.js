@@ -817,3 +817,13 @@ export function modelsAmong(nodes, ids) {
   const what = (m) => JSON.stringify(m?.modelId ? m.modelId : [m?.distribution_id ?? null, m?.params ?? null, m?.kind ?? null]);
   return new Set(nodes.filter((n) => ids.includes(n.id)).map((n) => what(n.data?.model))).size;
 }
+
+// A new block's own name while it isn't given one: "Standby", then "Standby 2" and on, so two unnamed groups can
+// be told apart on the canvas and in the results.
+export function nextLabel(nodes, base) {
+  const taken = new Set((nodes || []).map((n) => n.data?.label));
+  if (!taken.has(base)) return base;
+  let k = 2;
+  while (taken.has(`${base} ${k}`)) k += 1;
+  return `${base} ${k}`;
+}

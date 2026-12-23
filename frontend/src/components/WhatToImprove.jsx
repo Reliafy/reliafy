@@ -1,3 +1,4 @@
+import { spareSteps } from "../standbyWords.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getRbdJob, rbdSensitivity } from "../api.js";
 import { pollJob } from "../jobPolling.js";
@@ -69,8 +70,11 @@ const whole = (v) => (Number.isInteger(v) ? formatCount(v) : formatNumber(v));
 const leverUnit = (row, unit) => (row.kind === "mean" || row.kind === "time")
   ? (row.running ? `running ${unit ? unit.toLowerCase() : "time"}` : unit ? unit.toLowerCase() : "") : "";
 
-function span(row, unit) {
+function span(row, unit, graph) {
   if (row.shown_value == null || row.shown_to == null) return null;
+  // A standby group's count is its units, running and spare: read here as the spares it holds.
+  const spares = spareSteps(row, graph?.nodes);
+  if (spares) return `${formatNumber(spares[0])} → ${formatNumber(spares[1])}`;
   const u = leverUnit(row, unit) ? ` ${leverUnit(row, unit)}` : "";
   return `${whole(row.shown_value)} → ${whole(row.shown_to)}${u}`;
 }
@@ -377,11 +381,11 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
                   <tr key={r.id} className={r.kind === "shape" ? "is-shape" : ""}>
                     <td className="rbd-improve-rank">{r.rank}</td>
                     <td className="lbl rbd-improve-lever">
-                      <div><b>{r.block}</b> · {r.name}</div>
+                      <div><b>{r.block}</b> · {spareSteps(r, graph?.nodes) ? "Spares" : r.name}</div>
                       {r.change && (
                         <div className="text-muted xs">
                           {r.change[0].toUpperCase() + r.change.slice(1)}
-                          {span(r, unit) ? ` (${span(r, unit)})` : ""}
+                          {span(r, unit, graph) ? ` (${span(r, unit, graph)})` : ""}
                           {r.mean_moves && `, which takes the mean ${meanMovesText(r, unit)}`}
                         </div>
                       )}
