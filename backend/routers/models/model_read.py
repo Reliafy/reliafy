@@ -90,11 +90,13 @@ def model_validation(
 def export_model_python(
     model_id: str, at: float | None = Query(default=None, gt=0, allow_inf_nan=False),
     age: float | None = Query(default=None, gt=0, allow_inf_nan=False),
+    times: str | None = Query(default=None, max_length=200),
     session=Depends(get_session), ctx: AccessCtx = Depends(get_access)
 ):
     """Download as Python: a script that refits the model with SurPyval from
     the data it was fitted to (embedded) and prints the numbers on its page.
-    ``at`` and ``age``: the time and the age survived asked in its Calculator.
+    ``at`` and ``age``: the time and the age survived asked in its Calculator;
+    ``times``: one per life ("4000,3000"), of a correlated-lives model.
     Free for anyone who can view the model."""
     from backend.routers.rbds import python_download
     from backend.services import model_export
@@ -103,7 +105,7 @@ def export_model_python(
     if model is None or model.id in ctx.hidden:
         return JSONResponse(status_code=404, content={"detail": "Model not found."})
     try:
-        filename, source = model_export.export_python(session, model, at, age)
+        filename, source = model_export.export_python(session, model, at, age, times)
     except FitError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
     except Exception:  # pragma: no cover - defensive

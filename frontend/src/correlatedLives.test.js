@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addressOfTimes, correlatedOption, correlatedProblem, eachLifeRows, everyParameter, familiesFor, jointTiles, jointViews, pairPoints, parseJointTimes,
-  timesOfAddress, timesWords } from "./correlatedLives.js";
+import { addressOfTimes, correlatedOption, correlatedProblem, eachLifeRows, everyParameter, familiesFor, jointTiles, jointViews, livesCompared, pairPoints, parseJointTimes,
+  seenInData, strongestLink, timesOfAddress, timesWords } from "./correlatedLives.js";
 import { answerParts, forestRows, modelTabs } from "./modelFrame.js";
 
 test("the option sent fills a distribution per life and drops blank lives", () => {
@@ -120,4 +120,30 @@ test("a unit with a life still running is drawn apart from those that failed", (
   const pairs = { x: [[1, 2, 3], [4, 5, 6], [7, 8, 9]], running: [[0, 0, 0], [0, 1, 0], [0, 0, 1]] };
   assert.deepEqual(pairPoints(pairs), { failed: { x: [1, 3], y: [4, 6] }, running: { x: [2], y: [5] } });
   assert.deepEqual(pairPoints(pairs, 0, 2), { failed: { x: [1, 2], y: [7, 8] }, running: { x: [3], y: [9] } });
+});
+
+test("what the data show at the times asked, a unit not known when a life stopped being watched first", () => {
+  // Five units at 100 and 100: both past, both failed, one of each, the second watched to 80 only (the first
+  // failed, then the first survived).
+  const x = [[150, 40, 40, 60, 130], [120, 90, 200, 80, 80]];
+  const running = [[0, 0, 0, 0, 1], [1, 0, 0, 1, 1]];
+  const result = { n: 5, pairs: { x, running, rows: 5, drawn: 5 }, lives: [{ failures: 4, running: 1 }, { failures: 2, running: 3 }] };
+  assert.deepEqual(seenInData(result, [100, 100]), [
+    { label: "Both survived", count: "1 of 5", share: "1 not known" }, { label: "Both failed", count: "1 of 5", share: "1 not known" }]);
+  // At 80 everything is known: watched to 80 is past it, failed at 80 isn't.
+  assert.deepEqual(seenInData(result, [60, 80]).map((r) => [r.count, r.share]), [["2 of 5", "40%"], ["0 of 5", "0%"]]);
+  // Not every unit here, a row for several units, or a life failed at an unknown time: nothing to count.
+  assert.deepEqual(seenInData({ ...result, pairs: { ...result.pairs, rows: 900 } }, [100, 100]), []);
+  assert.deepEqual(seenInData({ ...result, n: 9 }, [100, 100]), []);
+  assert.deepEqual(seenInData({ ...result, lives: [{ failures: 3, running: 1 }, result.lives[1]] }, [100, 100]), []);
+  assert.deepEqual(seenInData({ n: 5 }, [100, 100]), []);
+});
+
+test("where each copula ties the lives together, and what Best tried for a life", () => {
+  assert.equal(strongestLink({ id: "joe" }), "long lives");
+  assert.equal(strongestLink({ id: "joe_survival" }), "early failures");
+  assert.equal(strongestLink({ id: "other" }), null);
+  const tried = [{ name: "Gamma", aic: 10, delta_aic: 0, chosen: true }, { name: "Weibull", aic: 12, delta_aic: 2, chosen: false }];
+  assert.deepEqual(livesCompared({ lives: [{ column: "seal", compared: tried }, { column: "bearing" }] }).map((r) => [r.life, r.name, r.delta, r.chosen]),
+    [["seal", "Gamma", 0, true], ["seal", "Weibull", 2, false]]);
 });

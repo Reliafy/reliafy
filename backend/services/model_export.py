@@ -301,10 +301,25 @@ _EXACT_LINES += ["", "", *_RATE_BOUNDS]
 
 
 class Asked(NamedTuple):
-    """The Calculator's question when the script was downloaded: a time, and the age already survived."""
+    """The Calculator's question when the script was downloaded: a time, and the age already survived; for
+    correlated lives, one time per life (``times``)."""
 
     at: Optional[float] = None
     age: Optional[float] = None
+    times: tuple = ()
+
+
+def asked_times(text: Optional[str]) -> tuple:
+    """The page's ``?times=4000,3000`` as numbers. Raises :class:`ExportError` on anything else."""
+    if not text:
+        return ()
+    try:
+        times = tuple(float(t) for t in text.split(","))
+    except ValueError:
+        times = (np.nan,)
+    if any(not np.isfinite(t) or t < 0 for t in times):
+        raise ExportError("Give the times as numbers of zero or more, separated by commas.")
+    return times
 
 
 def _life_lines(unit: str, *, bounds: bool, how: str = "parametric", exact: bool = False,
@@ -1014,7 +1029,7 @@ def _two_clock_script(model: Model, df: pd.DataFrame) -> str:
         _imports(entry["fitter"].dist.name + "Equivalence"), px.PRINT_HELPERS, [""], body)
 
 
-def _correlated_script(model: Model, df: pd.DataFrame) -> str:
+def _correlated_script(model: Model, df: pd.DataFrame, asked: Asked = Asked()) -> str:
     """Correlated lives (a copula, DSC-J04): each life's distribution fitted on its own, then the
     copula on the fitted lives (SurPyval's ``fit_from_df``, IFM), and the page's figures: each life's
     parameters, the copula's parameters and Kendall's tau with their 90% two-sided intervals, and at
@@ -1045,6 +1060,11 @@ def _correlated_script(model: Model, df: pd.DataFrame) -> str:
             "gumbel": "Gumbel", "joe": "Joe"}[fam]
     copula_expr = f"{base}.rotated(180)" if family.endswith("_survival") else base
     unit = _unit_words(model)
+    times = [int(t) if t == int(t) else t for t in asked.times]
+    if len(times) == 1:
+        times = times * len(data["names"])
+    if times and len(times) != len(data["names"]):
+        raise ExportError(f"Give one time per life: {len(data['names'])} times, in the lives' order.")
     frame = data["frame"].copy()
     frame.columns = [str(c) for c in frame.columns]
     n_kw = f", n_col={data['n_col']!r}" if data["n_col"] else ""
@@ -1110,9 +1130,10 @@ def _correlated_script(model: Model, df: pd.DataFrame) -> str:
         "for name, p in ((\"B10\", 0.10), (\"median\", 0.50)):",
         "    joint_at(f\"Each life at its own {name}\", f\"the {name}s\", [float(np.ravel(m.qf(p))[0]) for m in model.margins])",
         "",
-        "# At times of your own: one time per life, in the order above. For example, every life at 1,000:",
-        "# ASKED = [[1000] * len(LIVES)]",
-        "ASKED = []",
+        *(["# The times asked for on the page: one per life, in the order above. Add more to the list."] if times else
+          ["# At times of your own: one time per life, in the order above. For example, every life at 1,000:",
+           "# ASKED = [[1000] * len(LIVES)]"]),
+        f"ASKED = {[times] if times else []!r}",
         "for i, at in enumerate(ASKED, 1):",
         "    joint_at(f\"Your times {i}\", f\"your times {i}\", [float(t) for t in at])",
     ]
@@ -1164,7 +1185,7 @@ def source_for(db, model: Model, asked: Asked = Asked()) -> str:
     if model.kind == "two_clock":
         return _two_clock_script(model, df)
     if model.kind == "correlated_lives":
-        return _correlated_script(model, df)
+        return _correlated_script(model, df, asked)
     if model.kind == "discrete":
         return _discrete_script(model, df)
     if model.kind == "nonparametric":
@@ -1172,7 +1193,9 @@ def source_for(db, model: Model, asked: Asked = Asked()) -> str:
     return _distribution_script(model, df, asked)
 
 
-def export_python(db, model: Model, at: Optional[float] = None, age: Optional[float] = None) -> tuple[str, str]:
+def export_python(db, model: Model, at: Optional[float] = None, age: Optional[float] = None,
+                  times: Optional[str] = None) -> tuple[str, str]:
     """``(filename, source)`` of the model's Download as Python. ``at`` and ``age``: what the page's
-    Calculator is asking, printed by a single distribution's script."""
-    return px.filename(model.name, "life_model"), source_for(db, model, Asked(at, age))
+    Calculator is asking, printed by a single distribution's script; ``times``, one per life ("4000,3000"),
+    by correlated lives'."""
+    return px.filename(model.name, "life_model"), source_for(db, model, Asked(at, age, asked_times(times)))

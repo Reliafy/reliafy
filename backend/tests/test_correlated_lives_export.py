@@ -72,3 +72,23 @@ def test_the_script_prints_the_pages_figures(client, tmp_path, copula):
     close(asked["Joint reliability at your times 1"]["value"], at["reliability"])
     close(asked["Every life failed at your times 1"]["value"], at["all_fail"])
     close(asked["Every life failed at your times 1"]["bound"], at["all_fail_upper"], rel=1e-4)
+
+
+def test_the_script_answers_the_times_asked_on_the_page(client, tmp_path):
+    form = {"name": "Brakes", "distribution": "correlated_lives", "x": "left", "c": "left_status",
+            "unit": "hours", "correlated": json.dumps({**OTHER, "copula": "frank"})}
+    res = client.post("/api/models", data=form,
+                      files={"file": ("brakes.csv", io.BytesIO(brakes().to_csv(index=False).encode()), "text/csv")})
+    path = f"/api/models/{res.json()['id']}"
+    page = client.post(f"{path}/joint-reliability", json={"at": [50, 150]}).json()
+    script = client.get(f"{path}/export.py?times=50,150")
+    assert script.status_code == 200 and "ASKED = [[50, 150]]" in script.text
+    printed = run(script.text, tmp_path)
+    close(printed["Joint reliability at your times 1"]["value"], page["reliability"])
+    close(printed["Every life failed at your times 1"]["value"], page["all_fail"])
+    # One number stands for every life; anything else is refused in words.
+    assert "ASKED = [[60, 60]]" in client.get(f"{path}/export.py?times=60").text
+    assert "ASKED = []" in client.get(f"{path}/export.py").text
+    for bad, says in (("50,x", "separated by commas"), ("-5", "separated by commas"), ("1,2,3", "one time per life: 2")):
+        got = client.get(f"{path}/export.py", params={"times": bad})
+        assert got.status_code == 422 and says in got.json()["detail"], bad

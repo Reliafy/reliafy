@@ -41,8 +41,8 @@ many.
 2. Under **Model**, choose **Correlated lives (copula)** from **More models**.
 3. Choose the **Life 2** column and its **Status column (optional)**. **Add a
    life** adds more, up to six.
-4. Pick each life's **Distribution** (Weibull to begin with) and the
-   **Copula**. **Best (lowest AIC)** fits every copula that can take this many
+4. Pick each life's **Distribution** (Weibull to begin with; **Best (lowest
+   AIC)** tries every one on that life alone) and the **Copula**. **Best (lowest AIC)** fits every copula that can take this many
    lives and keeps the one with the lowest AIC. **Frank**, **Clayton**,
    **Gumbel** and **Joe**, and **Survival Gumbel**, **Survival Clayton** and
    **Survival Joe**, join two lives only; **Gaussian** and **Student-t** take
@@ -61,7 +61,12 @@ life's own B10. You get:
   reliabilities multiplied together;
 - **Both fail by** those times, the chance every life has failed, with its 90%
   one-sided upper bound, and **if unrelated** the same way;
-- each life **on its own** at its time.
+- each life **on its own** at its time;
+- **In the data**, how many units had both lives past those times and how many
+  had both failed by them, to set beside the model's chances. A unit whose life
+  stopped being watched before its time is counted as not known;
+- **The link between them**: the copula, where it ties the lives together most
+  (early failures, long lives, or evenly) and Kendall's τ.
 
 The times stay with the model when you save it, and in the page's address: copy
 it to send a colleague the same answer.
@@ -75,7 +80,7 @@ The chart shows one of three things:
   a life still running is an open circle, at how long that life had run. With
   three or more lives, choose which two to draw.
 
-The dashed line on each is what you'd have if the lives were unrelated.
+The times you asked for are marked on each. The dashed line is what you'd have if the lives were unrelated.
 
 **Model characteristics** lists:
 
@@ -122,7 +127,8 @@ number comes from SurPyval's copula models. The tools take the same fit:
 each life and the copula with SurPyval from the data, and prints the same
 figures: each life's parameters, the copula's parameter and Kendall's τ with
 their intervals, and at each life's B10 and median the joint reliability and
-the chance every life has failed, with their bounds and products. For times of
-your own, change the script's `ASKED` line. From the API or the command line,
+the chance every life has failed, with their bounds and products. It answers the
+times you last asked for on the page too; for others, add to the script's
+`ASKED` line. From the API or the command line,
 `analyse reliability_at` with the saved model takes `times` (every life at each
 of them), or one time per life with `each_life`.

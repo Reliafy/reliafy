@@ -33,10 +33,12 @@ export function askedOf(modelId, unit = "", store = local()) {
 
 // The question as Download as Python takes it (?at=, ?age=): a function of time asked at a time, or a
 // unit's remaining life at its age. {} for a time at a reliability, whose B-lives the script always prints.
+// Correlated lives keep a time per life and no mode: ?times=4000,3000.
 export function askedTimes(modelId, unit = "", store = local()) {
   const asked = askedOf(modelId, unit, store);
   const read = (text, options) => { const c = checkTime(text, { unit, ...options }); return c.ok && c.value > 0 ? c.value : null; };
-  if (!asked.mode || asked.mode === "time") return {};
+  if (!asked.mode) return asked.t && /^[\d.,e+-]+$/.test(asked.t) ? { times: asked.t } : {};
+  if (asked.mode === "time") return {};
   const age = read(asked.condAge ?? "", { optional: true });
   const at = asked.mode === "remaining" ? null : read(asked.t ?? "", {});
   return { ...(at ? { at } : {}), ...(age ? { age } : {}) };

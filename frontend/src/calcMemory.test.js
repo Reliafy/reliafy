@@ -51,4 +51,6 @@ test("the question asked is read as the times a downloaded script answers", () =
   assert.deepEqual(asked({ mode: "time", rTarget: 95 }), {}); // its B-lives are always printed
   assert.deepEqual(asked({ t: "soon" }), {});
   assert.deepEqual(askedTimes("never asked", "days", s), {});
+  keepAsked("pair", "days", { t: "4000,3000" }, {}, s); // correlated lives: a time per life
+  assert.deepEqual(askedTimes("pair", "days", s), { times: "4000,3000" });
 });

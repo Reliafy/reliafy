@@ -272,6 +272,18 @@ def test_each_kind_of_saved_record_is_found_and_opens_on_its_page(client):
     assert client.get("/api/search", params={"q": " "}).json() == {"q": "", "groups": [], "took_ms": 0}
 
 
+def test_a_kind_of_record_is_found_by_what_it_is_after_the_names(client):
+    db = client.db
+    _doc(db, "models", "c1", "Seal and bearing", A, kind="correlated_lives",
+         results={"distribution": "Correlated lives (Joe copula)"})
+    _doc(db, "models", "w1", "Seal", A, kind="distribution", results={"distribution": "Weibull"})
+    _doc(db, "models", "w2", "Weibull of the pump", A, kind="distribution", results={"distribution": "Lognormal"})
+    client.act_as(A)
+    assert _names(_search(client, "correlated lives"), "model") == ["Seal and bearing"]
+    assert _names(_search(client, "weibull"), "model") == ["Weibull of the pump", "Seal"]  # its name comes first
+    assert "model" not in _search(client, "model")  # what every one of them is
+
+
 def test_updated_times_are_sent_with_their_zone(client):
     """Mongo gives times back naive (UTC). Sent without a zone, the app reads
     them as a wall clock, so a save at 23:30 UTC (09:30 next day in

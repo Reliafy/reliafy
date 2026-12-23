@@ -194,6 +194,25 @@ def test_best_keeps_the_lowest_aic_of_the_families_that_fit():
     assert out["options"]["correlated"]["copula"] == "clayton"
 
 
+def test_best_for_a_life_keeps_the_distribution_with_the_lowest_aic_on_that_life():
+    X = np.column_stack([sp.Gamma.from_params([2.0, 0.02]).random(300, random_state=2),
+                         sp.Weibull.from_params([200, 3]).random(300, random_state=3)])
+    df = pd.DataFrame(np.round(X, 1), columns=["seal", "bearing"])
+    fit = lambda margins: fitting.fit("correlated_lives", df, {"x": "seal"}, unit="hours", options={  # noqa: E731
+        "correlated": {"lives": [{"x": "bearing"}], "margins": margins, "copula": "gaussian"}})
+    out = fit(["best", "weibull"])
+    tried = out["lives"][0]["compared"]
+    alone = {m: float(e["dist"].fit(df["seal"].to_numpy()).aic()) for m, e in correlated_lives.MARGINS.items()}
+    assert {t["id"]: t["aic"] for t in tried} == pytest.approx(alone, rel=1e-9)
+    assert out["lives"][0]["distribution_id"] == min(alone, key=alone.get) == tried[0]["id"]
+    assert [t["chosen"] for t in tried] == [True] + [False] * (len(tried) - 1) and tried[0]["delta_aic"] == 0
+    # The other life was named, so nothing was tried for it; a refit makes this same fit.
+    assert "compared" not in out["lives"][1]
+    assert out["options"]["correlated"]["margins"] == [tried[0]["id"], "weibull"]
+    aic = lambda o: next(g["value"] for g in o["gof"] if g["id"] == "aic")  # noqa: E731
+    assert aic(out) == pytest.approx(aic(fit([tried[0]["id"], "weibull"])), rel=1e-9)
+
+
 def test_the_copulas_are_compared_with_lives_that_dont_move_together():
     """No copula: each life's own fit, so its AIC is theirs added up."""
     out = fitting.fit("correlated_lives", brakes(), MAPPING, options={"correlated": {**OTHER, "copula": "frank"}})

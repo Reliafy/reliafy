@@ -90,6 +90,7 @@ MARGINS = {
     "normal": {"dist": sp.Normal, "name": "Normal"},
 }
 DEFAULT_MARGIN = "weibull"
+#: A life may also ask for ``BEST``: every distribution above fitted to that life on its own, the lowest AIC kept.
 
 #: What a copula's parameters are, in words (the dependence parameter's range differs per family).
 PARAM_WORDS = {
@@ -167,8 +168,9 @@ def clean_options(raw: Any) -> dict:
         raise CorrelatedLivesError("margins must be a distribution id, or a list of one per life.")
     margins = [str(m or DEFAULT_MARGIN).strip().lower() for m in margins]
     for m in margins:
-        if m not in MARGINS:
-            raise CorrelatedLivesError(f"Unknown life distribution '{m}'. Choose one of: {', '.join(MARGINS)}.")
+        if m != BEST and m not in MARGINS:
+            raise CorrelatedLivesError(f"Unknown life distribution '{m}'. Choose best, or one of: "
+                                       f"{', '.join(MARGINS)}.")
     return {"lives": lives, "margins": margins, "copula": copula}
 
 
@@ -276,6 +278,36 @@ def prepare(df: pd.DataFrame, mapping: dict, opts: dict, c_invert: bool = False,
 
 # ---- the fit --------------------------------------------------------------------------
 
+def _best_margins(data: dict, margins: list) -> tuple[list, dict]:
+    """``(margins, compared)``: each life that asks for ``BEST`` given the distribution with the lowest AIC on
+    that life alone (the first of the two stages, so the lowest for the lives together before the copula), and
+    what was tried for it: ``{life: [{"id", "name", "aic", "delta_aic", "chosen"}]}``, lowest first."""
+    kept, compared = list(margins), {}
+    frame = data["frame"]
+    n = frame[data["n_col"]].to_numpy() if data["n_col"] else None
+    for k, margin in enumerate(margins):
+        if margin != BEST:
+            continue
+        x, c = frame[data["x_cols"][k]].to_numpy(dtype=float), frame[data["c_cols"][k]].to_numpy()
+        tried = []
+        for m, entry in MARGINS.items():
+            try:
+                with ignore_warnings():
+                    aic = _aic(entry["dist"].fit(x=x, c=c, n=n))
+            except Exception:  # noqa: BLE001 - a distribution that can't fit this life sits out
+                left_out("correlated_lives._best_margins")
+                aic = None
+            if aic is not None:
+                tried.append({"id": m, "name": entry["name"], "aic": aic})
+        if not tried:
+            raise CorrelatedLivesError(f"No distribution could be fitted to {data['names'][k]} on its own. "
+                                       "Check that column.")
+        tried.sort(key=lambda t: t["aic"])
+        kept[k] = tried[0]["id"]
+        compared[k] = [{**t, "delta_aic": t["aic"] - tried[0]["aic"], "chosen": i == 0} for i, t in enumerate(tried)]
+    return kept, compared
+
+
 def _fit_family(family: str, data: dict, margins: list, unit: Optional[str]):
     entry = FAMILIES[family]
     kwargs = {"x_cols": data["x_cols"], "c_cols": data["c_cols"],
@@ -307,7 +339,7 @@ def fit(df: pd.DataFrame, mapping: dict, raw_options: Any, unit: Optional[str] =
     opts = clean_options(raw_options)
     data = prepare(df, mapping, opts, c_invert, c_map)
     n_lives = len(data["names"])
-    margins = _margins_for(n_lives, opts["margins"])
+    margins, compared = _best_margins(data, _margins_for(n_lives, opts["margins"]))
     label = fitting.surpyval_unit(unit)
     family = opts["copula"]
     comparison = None
@@ -345,7 +377,10 @@ def fit(df: pd.DataFrame, mapping: dict, raw_options: Any, unit: Optional[str] =
             raise
         except Exception as exc:
             raise CorrelatedLivesError(str(exc) or type(exc).__name__) from exc
-    return build_result(model, data, margins, family, opts, caught, comparison, unit)
+    result = build_result(model, data, margins, family, opts, caught, comparison, unit)
+    for k, tried in compared.items():
+        result["lives"][k]["compared"] = tried
+    return result
 
 
 def _margin_block(model, k: int, data: dict, margin_id: str) -> dict:

@@ -130,6 +130,10 @@ class Matcher:
         return None
 
 
+#: The tier of a near match by name, and of a match by what the record is.
+LAST_TIER = 4
+
+
 def ranked(hits: list[dict]) -> list[dict]:
     """Best first: by tier, then by name (A to Z)."""
     return sorted(hits, key=lambda h: (h["tier"], _norm(h.get("name")), h.get("id") or ""))
@@ -191,6 +195,19 @@ def _life_label(doc: dict) -> str:
     return f"{words} · {dist.capitalize() if dist.islower() else dist}" if dist else words
 
 
+# Words every label of their kind has: asking for one of them alone isn't asking for a kind of model.
+_PLAIN = {"model", "models", "data", "analysis", "library", "your", "strategy", "reliability"}
+
+
+def _kind_tier(match: Matcher, label: str) -> Optional[int]:
+    """How a record matches by what it is ("correlated lives", "fleet forecast") when its name doesn't: the
+    last tier, after every match by name, and None on a word every record of its kind would answer to."""
+    if all(w in _PLAIN for w in match.words):
+        return None
+    tier = match.tier([label])
+    return LAST_TIER if tier is not None and tier < LAST_TIER else None
+
+
 def _iso(value) -> Optional[str]:
     # With its zone: dates.js reads a timestamp without one as a wall clock.
     if isinstance(value, datetime):
@@ -218,6 +235,8 @@ def _documents(db, ctx, match: Matcher, wanted: set[str]) -> dict[str, list[dict
             if d["_id"] in ctx.hidden:
                 continue
             tier = match.tier([d.get("name")], [d.get("description"), d.get("notes")])
+            if tier is None:
+                tier = _kind_tier(match, what(d))
             if tier is None:
                 continue
             path = base + str(d["_id"])

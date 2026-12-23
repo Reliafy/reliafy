@@ -103,6 +103,42 @@ export function jointTiles(answer, lives = [], unit = "") {
   ];
 }
 
+// Where each copula ties the lives together most (guide: correlated-lives). Kept by family, not sent with the
+// fit, so a model saved before has it too.
+const STRONGEST = {
+  gaussian: "evenly, early and late", student_t: "at both ends, early and late", frank: "evenly, less at the ends",
+  clayton: "early failures", gumbel: "long lives", joe: "long lives",
+  clayton_survival: "long lives", gumbel_survival: "early failures", joe_survival: "early failures",
+};
+export const strongestLink = (copula) => STRONGEST[copula?.id] || null;
+
+// What the data themselves show at those times, as rows beside the model's chances: in how many units every
+// life was still running after its time, and in how many every life had failed by it. A unit is unknown when a
+// life stopped being watched before its time (and nothing else settles it); units unknown leave the share out,
+// which would be wrong either way. [] when the rows can't be counted: some not sent, or standing for several units.
+export function seenInData(result, at) {
+  const p = result?.pairs;
+  const lives = result?.lives || [];
+  if (!p?.x?.length || p.x.length !== (at || []).length || p.drawn !== p.rows || p.rows !== result.n) return [];
+  if (lives.some((l) => l.failures + l.running !== result.n)) return []; // failed at an unknown time before the one given
+  const seen = { survived: 0, survivedUnknown: 0, failed: 0, failedUnknown: 0 };
+  for (let i = 0; i < p.rows; i += 1) {
+    const past = p.x.map((x, k) => (x[i] > at[k] || (p.running[k][i] && x[i] >= at[k]) ? true : p.running[k][i] ? null : false));
+    if (past.every((v) => v === true)) seen.survived += 1;
+    else if (!past.includes(false)) seen.survivedUnknown += 1;
+    if (past.every((v) => v === false)) seen.failed += 1;
+    else if (!past.includes(true)) seen.failedUnknown += 1;
+  }
+  const all = lives.length > 2 ? "All" : "Both";
+  const row = (label, count, unknown) => ({ label, count: `${formatNumber(count)} of ${formatNumber(p.rows)}`,
+    share: unknown ? `${formatNumber(unknown)} not known` : pct3(count / p.rows) });
+  return [row(`${all} survived`, seen.survived, seen.survivedUnknown), row(`${all} failed`, seen.failed, seen.failedUnknown)];
+}
+
+// The distributions tried for each life that asked for Best, for a table: { life, name, aic, delta, chosen }.
+export const livesCompared = (result) => (result?.lives || []).flatMap((l) =>
+  (l.compared || []).map((t) => ({ life: l.column, name: t.name, aic: t.aic, delta: t.delta_aic, chosen: !!t.chosen })));
+
 // Every parameter of the model for the Data tab's list: each life's, by its column, then the copula's.
 export function everyParameter(result) {
   const lives = (result?.lives || []).flatMap((life) =>

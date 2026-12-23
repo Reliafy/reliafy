@@ -161,8 +161,9 @@ class LifeColumn(BaseModel):
     censor_column: Optional[str] = Field(
         default=None, description="Its status column: 0 = failed, 1 = still running (as censor_column). Blank: "
                                   "every row failed.")
-    distribution: Optional[Literal["weibull", "lognormal", "exponential", "gamma", "loglogistic", "normal"]] = \
-        Field(default=None, description="This life's distribution (default weibull).")
+    distribution: Optional[Literal["best", "weibull", "lognormal", "exponential", "gamma", "loglogistic", "normal"]] = \
+        Field(default=None, description="This life's distribution (default weibull; best: the lowest AIC on this "
+                                        "life alone).")
 
 
 _FitLives = Annotated[Optional[list[LifeColumn]], Field(

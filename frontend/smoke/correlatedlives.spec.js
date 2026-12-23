@@ -41,6 +41,16 @@ for (const width of [1440, 400]) {
     await expect(answer).toContainText("Both survive to 4,000 hours");
     await expect(answer).toContainText("Both fail by 4,000 hours");
     await expect(answer).toContainText("Both fail, if unrelated");
+    // Beside the model's chance, what the data show (no life here is still running), and what the copula ties.
+    await expect(page.getByRole("row", { name: /^Both failed \d+ of 120 [\d.]+%$/ })).toBeVisible();
+    await expect(page.getByText("The link between them")).toBeVisible();
+    await expect(page.getByText(/^(long lives|early failures|evenly|at both ends)/).first()).toBeVisible();
+    // The times stay through another tab, before anything is saved.
+    await page.getByRole("tab", { name: "Model characteristics" }).click();
+    await expect(page.getByText(/link strongest: /)).toBeVisible();
+    await page.getByRole("tab", { name: "Joint reliability" }).click();
+    await expect(seal).toHaveValue("4,000");
+    await expect(answer).toContainText("Both fail by 4,000 hours");
 
     // The three charts.
     const card = page.locator(".mf-plot-card");
@@ -60,11 +70,20 @@ for (const width of [1440, 400]) {
     await expect(page).toHaveURL(/\/models\/m\/[^?]+\?.*at=4000/);
     await expect(seal).toHaveValue("4,000");
     await expect(answer).toContainText("Both fail by 4,000 hours");
+    // The script answers them too.
+    const script = page.waitForEvent("download");
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.locator(".ovm-item", { hasText: "Download as Python" }).click();
+    expect((await script).url()).toBeTruthy();
     const id = page.url().match(/\/models\/m\/([^?]+)/)[1];
 
     // An address with a time for each life opens on them.
     await open(page, `/models/m/${id}?at=1000,2000`);
     await expect(answer).toContainText("Both fail by 1,000 and 2,000 hours");
+
+    // Search finds it by what it is, not only by its name.
+    const found = await (await request.get("/api/search?q=correlated%20lives")).json();
+    expect(JSON.stringify(found)).toContain(id);
 
     // Lives that don't move together are a row of the comparison, and the Data tab has every parameter.
     await page.getByRole("tab", { name: "Model characteristics" }).click();

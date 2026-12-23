@@ -24,19 +24,22 @@ import { askedOf, keepAsked } from "../calcMemory.js";
 import { unitInText } from "./unitText.js";
 import { LEVEL_TEXT } from "../levels.js";
 import { RunButton } from "./ToolPage.jsx";
-import { addressOfTimes, eachLifeRows, jointTiles, parseJointTimes, pct3, timesOfAddress } from "../correlatedLives.js";
+import { addressOfTimes, eachLifeRows, jointTiles, livesCompared, parseJointTimes, pct3, seenInData, strongestLink,
+  timesOfAddress } from "../correlatedLives.js";
 
 // The times start on each life's own B10 (worked out with the fit). The last ones asked are kept: a fit's
 // go with it when it's saved, a saved model's are in the page's address, so a copied link opens on them.
-function JointCalculator({ result, modelId }) {
+// ``kept`` and ``onAnswer``: the last answer, held by the page, which marks it on the charts and gives it back
+// when the reader returns from another tab.
+function JointCalculator({ result, modelId, kept, onAnswer }) {
   const lives = result.lives || [];
   const u = unitInText(result.unit || "");
   const first = (result.joint || [])[0];
   const [query, setQuery] = useSearchParams();
-  const [start] = useState(() => (modelId ? timesOfAddress(query.get("at"), lives.length)
+  const [start] = useState(() => (modelId && !kept ? timesOfAddress(query.get("at"), lives.length)
     || timesOfAddress(askedOf(modelId, result.unit).t, lives.length) : null));
-  const [texts, setTexts] = useState(() => (start || first?.at || lives.map(() => "")).map((v) => (v === "" ? "" : formatNumber(v, { sig: 5 }))));
-  const [answer, setAnswer] = useState(start ? null : first || null);
+  const [texts, setTexts] = useState(() => (kept?.at || start || first?.at || lives.map(() => "")).map((v) => (v === "" ? "" : formatNumber(v, { sig: 5 }))));
+  const answer = kept || (start ? null : first || null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   // A saved model with no id to go by is on a shared page or in a report: its reader may not be signed in,
@@ -48,7 +51,7 @@ function JointCalculator({ result, modelId }) {
     if (!path) return;
     setBusy(true);
     try {
-      setAnswer(await jointReliability(path, at));
+      onAnswer(await jointReliability(path, at));
       const asked = addressOfTimes(at);
       keepAsked(modelId, result.unit, { t: asked });
       if (modelId) setQuery((q) => { q.set("at", asked); return q; }, { replace: true });
@@ -58,6 +61,7 @@ function JointCalculator({ result, modelId }) {
       setBusy(false);
     }
   };
+  const seen = answer ? seenInData(result, answer.at) : [];
   // The times kept, worked out as the page opens.
   const opened = useRef(false);
   useEffect(() => {
@@ -92,6 +96,16 @@ function JointCalculator({ result, modelId }) {
           If unrelated: each life&rsquo;s own chances multiplied together. Bounds are {LEVEL_TEXT} one-sided
           {answer.all_fail != null ? ", lower on surviving and upper on failing." : " (lower)."}
         </ResultSummary>
+      )}
+      {seen.length > 0 && (
+        <div className="maint-scroll">
+          <table className="table table-compact table-numbers">
+            <thead><tr><th>In the data</th><th>Units</th><th>Share</th></tr></thead>
+            <tbody>
+              {seen.map((row) => <tr key={row.label}><td>{row.label}</td><td>{row.count}</td><td>{row.share}</td></tr>)}
+            </tbody>
+          </table>
+        </div>
       )}
       {eachLifeRows(answer, lives).length > 0 && (
         <div className="maint-scroll">
@@ -165,16 +179,36 @@ function CopulasCompared({ rows, note }) {
   );
 }
 
+// What Best tried for each life that asked for it, by AIC.
+function LivesCompared({ rows }) {
+  return (
+    <div className="maint-scroll">
+      <table className="table table-compact table-numbers">
+        <thead><tr><th>Life</th><th>Distribution tried</th><th>AIC</th><th>ΔAIC</th></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={`${r.life}-${r.name}`}>
+              <td>{r.life}</td><td>{r.name}{r.chosen ? " (kept)" : ""}</td>
+              <td>{formatNumber(r.aic, { sig: 6 })}</td><td>{formatNumber(r.delta, { sig: 3 })}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function Characteristics({ result }) {
   const cop = result.copula || {};
   const u = unitInText(result.unit || "");
   const b = (life, label) => (life.life?.b_lives || []).find((x) => x.label === label);
+  const tried = livesCompared(result);
   const heading = (text) => <p className="text-muted sm mf-pad">{text}</p>;
   return (
     <TablePanel
       main={
         <ScrollCard title="Each life and the copula" sub={`Intervals are ${LEVEL_TEXT} two-sided; bounds on a life or a chance, ${LEVEL_TEXT} one-sided${u ? `. Lives in ${u}` : ""}.`}>
-          {heading(`Copula: ${cop.name || "—"}`)}
+          {heading(`Copula: ${cop.name || "—"}${strongestLink(cop) ? ` · link strongest: ${strongestLink(cop)}` : ""}`)}
           <div className="maint-scroll">
             <table className="table table-compact table-numbers">
               <thead><tr><th>Parameter</th><th>Value</th><th>{LEVEL_TEXT} interval</th></tr></thead>
@@ -220,6 +254,12 @@ function Characteristics({ result }) {
               </tbody>
             </table>
           </div>
+          {tried.length > 0 && (
+            <>
+              {heading("Distributions compared: each life fitted on its own, the lowest AIC kept")}
+              <LivesCompared rows={tried} />
+            </>
+          )}
           {(result.joint || []).length > 0 && (
             <>
               {heading("The chance every life survives, and the chance every life has failed")}
@@ -248,13 +288,28 @@ export default function CorrelatedLivesResult({ result, modelId = null, split = 
   const tab = resolveTab(tabs, wanted !== undefined && onTab ? wanted : own);
   const setTab = (id) => { setOwn(id); onTab?.(id); };
 
+  // The calculator's last answer; until it's asked, the one at each life's own B10, which came with the fit.
+  // Held with the fit it's of: another fit of the same lives starts afresh.
+  const fit = result.functions?.joint_path || "";
+  const [held, setHeld] = useState(null);
+  const answer = held?.fit === fit ? held.answer : null;
+  const cop = result.copula || {};
+
   let body = null;
   if (tab === "together") {
     body = (
       <PlotPanel
-        plot={<CorrelatedLivesCharts result={result} />}
+        plot={<CorrelatedLivesCharts result={result} answer={answer || (result.joint || [])[0]} />}
         side={<>
-          <JointCalculator key={modelId || "fresh"} result={result} modelId={modelId} />
+          <JointCalculator key={modelId || fit} result={result} modelId={modelId} kept={answer}
+                           onAnswer={(a) => setHeld({ fit, answer: a })} />
+          <Panel mode="inline" compact className="mf-flex-none" title="The link between them"
+                 facts={[
+                   { key: "copula", label: "Copula", value: cop.name || "—" },
+                   strongestLink(cop) && { key: "where", label: "Strongest", value: strongestLink(cop) },
+                   cop.kendall_tau != null && { key: "tau", label: <>Kendall&rsquo;s τ</>, value: formatNumber(cop.kendall_tau, { sig: 3 }),
+                     bound: cop.kendall_tau_ci ? `${interval(cop.kendall_tau_ci)} · ${LEVEL_TEXT} two-sided` : undefined },
+                 ].filter(Boolean)} />
           {(result.warnings || []).map((w) => <p key={w} className="text-muted xs">{w}</p>)}
         </>}
       />
