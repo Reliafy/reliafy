@@ -2,28 +2,34 @@
 // function's PFDavg and SIL, and the answer at a time.
 import { unitInText } from "../../../components/unitText.js";
 import Chip from "../../../components/ui/Chip.jsx";
+import Fold from "../../../components/ui/Fold.jsx";
 import { expectedTitle, formatExpected, formatNumber, formatPercent } from "../../../format.js";
 import { AT_TIME_NOTE, atTimeLabel, peakPastLimit, peakPfdText, pfdAtLabel } from "../../../rbdAtTime.js";
 import { chanceText, chanceTitle, pctOf } from "./availabilityText.js";
 
+const Rows = ({ rows }) => (
+  <dl className="rbd-answer-rows">
+    {rows.map((r) => (
+      <div key={r.label}>
+        <dt>{r.label}</dt>
+        <dd>{r.value}</dd>
+      </div>
+    ))}
+  </dl>
+);
+
 // The answer card (#311): rows of label and value (no interpreting sentence),
 // toned only by a method caveat or a target test, with an optional note and action. Built on ResultSummary's classes.
-export function AnswerCard({ tone = "neutral", rows = [], note, action, className = "" }) {
-  const shown = rows.filter(Boolean);
+// A row marked ``aside`` is kept under "More figures", with ``asideText`` (their main values) beside it while folded.
+export function AnswerCard({ tone = "neutral", rows = [], asideText = "", note, action, className = "" }) {
+  const shown = rows.filter((r) => r && !r.aside);
+  const more = rows.filter((r) => r && r.aside);
   return (
     <section className={`result-summary rs-${tone} rbd-answer ${className}`} aria-label="Result">
       <div className="rs-answer">
         <div className="rbd-answer-body">
-          {shown.length > 0 && (
-            <dl className="rbd-answer-rows">
-              {shown.map((r) => (
-                <div key={r.label}>
-                  <dt>{r.label}</dt>
-                  <dd>{r.value}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
+          {shown.length > 0 && <Rows rows={shown} />}
+          {more.length > 0 && <Fold title="More figures" summary={asideText}><Rows rows={more} /></Fold>}
           {note && <div className="text-muted sm mt-1">{note}</div>}
           {action}
         </div>

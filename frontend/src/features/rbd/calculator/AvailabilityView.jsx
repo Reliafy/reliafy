@@ -140,6 +140,9 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
     <Button size="sm" onClick={onCompute} disabled={busy === "exact"}>{busy === "exact" ? "Calculating…" : "Calculate exact figures"}</Button>
   );
   const noStop = exact?.no_stoppage || null;
+  // Over a window, a diagram of one group of alike blocks has its answer in the first rows: the rest is folded, so
+  // the chart is in view under it.
+  const aside = horizonOn && [...alike.values()][0]?.ids.length === Object.keys(result.importance || {}).length;
   // Blocks that may not start when the window starts (a generator 98% to start): counted once, at its start.
   const starts = startChanceText(exact?.start_chance || result.start_chance);
   // A simulated headline carries its range (the simulation's own interval), beside it, not only in Details.
@@ -175,6 +178,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
       </>
     ),
   } : !guarantee && onCosts && {
+    aside,
     label: capacities ? "Guaranteed output or availability" : "Guaranteed availability",
     value: <Button variant="link" size="sm" onClick={() => onCosts("contract")}>Check a target for each month or period</Button>,
   }];
@@ -293,6 +297,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
         },
         // The simulation counts the windows with no downtime; without one, why it's needed and the way to run it.
         horizonOn && noStop && noStop.status !== "ok" && !noDown && {
+          aside,
           label: `No stoppage ${over}`,
           value: (
             <>
@@ -311,10 +316,12 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           value: <>{starts.blocks}<span className="text-muted sm"> · {starts.rule}</span></>,
         },
         split && {
+          aside,
           label: `Downtime ${over}`,
           value: <><b>{split.down}</b> down, <b>{split.up}</b> up</>,
         },
         horizonOn && steady != null && {
+          aside,
           label: "In the long run",
           value: <><b>{pctOf(steady)}</b><span className="text-muted sm"> available once it has settled</span></>,
         },
@@ -350,6 +357,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           ? { label: gainLabel, value: <span className="text-muted">Calculating…</span> }
           : best && { label: gainLabel, value: best },
       ]}
+      asideText={[split && `${split.down} down`, steady != null && `${pctOf(steady)} in the long run`].filter(Boolean).join(", ")}
       note={(caveats.length > 0 || severalBlocks) && (
         <>
           {caveats.map((c) => <p key={c}>{c}</p>)}
