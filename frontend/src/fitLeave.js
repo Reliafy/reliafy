@@ -24,3 +24,23 @@ export const FIT_LEAVE_CONFIRM = {
   confirmLabel: "Leave without saving",
   cancelLabel: "Keep fitting",
 };
+
+// The new fit's page keeps more than that (unsavedFit.js, fitMemory.js), and the page and its dialog say so
+// in the same words: the dialog said nothing was saved while the page said the fit was kept.
+export const FIT_KEPT = "This browser keeps your latest fit on the Models page, so you can save it later.";
+const SETUP_KEPT = "This tab keeps what you've set until you close it: fit the same dataset again and it's as you left it.";
+
+// What leaving the new fit's page asks. ``state``: fitLeaveDirty's, with ``fitKept`` (the fit on the Result
+// step is on the Models page) and ``setupKept`` (the Model step's choices are kept for this tab). The way out
+// is red only when something goes.
+export function fitLeaveConfirm(state) {
+  const s = state || {};
+  const words = (body, lost) => ({ ...FIT_LEAVE_CONFIRM, body, destructive: lost });
+  if ((s.step || 1) === 1 && String(s.pasted || "").trim()) return words("The values you've pasted aren't kept.", true);
+  if (s.step === 4 && s.result) {
+    if (s.fitKept) return words(FIT_KEPT, false);
+    return words(`This fit isn't kept.${s.setupKept ? ` ${SETUP_KEPT}` : ""}`, true);
+  }
+  if (!s.setupKept) return words("What you've set for this fit isn't kept.", true);
+  return { ...FIT_LEAVE_CONFIRM, title: "Leave this fit?", body: SETUP_KEPT, confirmLabel: "Leave the fit", destructive: false };
+}
