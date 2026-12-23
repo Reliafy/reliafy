@@ -476,14 +476,14 @@ test("a supplier column leads from the fit to a comparison, kept on coming back 
   const card = page.locator(".cg-card");
   await expect(card.getByText("Log-rank p-value")).toBeVisible({ timeout: 30_000 });
   // A shorter window, compared: that's the comparison to come back to.
-  await card.getByLabel("Window").fill("30");
+  await card.getByLabel("Compare up to").fill("30");
   await card.getByRole("button", { name: "Compare again" }).click();
   await expect(card.getByText(/Failed by 30 months, B/).first()).toBeVisible({ timeout: 30_000 });
   await page.getByRole("link", { name: "Reports" }).first().click();
   await expect(page).toHaveURL(/\/reports/);
   await page.goBack();
   await expect(card.getByText(/Failed by 30 months, B/).first()).toBeVisible({ timeout: 30_000 });
-  await expect(card.getByLabel("Window")).toHaveValue("30");
+  await expect(card.getByLabel("Compare up to")).toHaveValue("30");
   await page.getByRole("button", { name: "More actions" }).first().click();
   await page.locator(".ovm-item", { hasText: "Share" }).first().click();
   await expect(page.getByRole("dialog")).toContainText("The comparison isn't included");

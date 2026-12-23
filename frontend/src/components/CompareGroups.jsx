@@ -16,15 +16,15 @@ import StatusMeanings from "./StatusMeanings.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { ciPct } from "../levels.js";
 import {
-  UNADJUSTED_NOTE, chartFloor, comparisonRows, failedPct, fromNewText, pairwiseRows, pointsRange, pointsText, rangeMethod, rateScale, rateText,
-  readAsText, statusCounts, swapText, tauNumber, windowText,
+  UNADJUSTED_NOTE, chartFloor, comparisonRows, failedPct, fromNewText, halfFailedAt, pairwiseRows, pointsRange, pointsText, rangeMethod, rateScale, rateText,
+  readAsText, statusCounts, swapText, tauNumber, weibullTraces, windowText,
 } from "../compareWindow.js";
 import "./Datasets.css";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import Button from "./ui/Button.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
-import { formatCount, formatDecimals, formatNumber, formatRange } from "../format.js";
+import { formatCount, formatDecimals, formatNumber, formatRange, formatWithUnit } from "../format.js";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import Loading from "./ui/Loading.jsx";
@@ -112,13 +112,15 @@ export default function CompareGroups({ dataset, splitBy, onCompared = null, onC
   const optional = (label) => [{ value: "", label }, ...colOptions];
 
   // The settings as they are now, against the ones the answer was worked out with.
-  const settings = JSON.stringify([timeCol, endCol, groupCol, censorCol, causeCol, entryCol, countCol, status, unit, String(tau)]);
-  const run = async (ref = reference) => {
+  const settingsAt = (upTo) => JSON.stringify([timeCol, endCol, groupCol, censorCol, causeCol, entryCol, countCol, status, unit, String(upTo)]);
+  const settings = settingsAt(tau);
+  // ``upTo``: the age to compare up to, when it's asked for beside the answer rather than typed.
+  const run = async (ref = reference, upTo = tau) => {
     setLoading(true);
     setError(null);
     try {
-      const t = tau === "" ? null : Number(tau);
-      if (t != null && !(t > 0)) throw new Error("The window must be a positive time.");
+      const t = upTo === "" ? null : Number(upTo);
+      if (t != null && !(t > 0)) throw new Error("The age to compare up to must be more than 0.");
       const out = await compareGroups(dataset.id, {
         time_column: timeCol,
         // A dataset with exact ages on some rows and windows on the others is read as it is.
@@ -139,8 +141,9 @@ export default function CompareGroups({ dataset, splitBy, onCompared = null, onC
       });
       setResult(out);
       setReference(out.reference);
-      setRan(settings);
-      const asked = { timeCol, endCol, groupCol, censorCol, causeCol, entryCol, countCol, status, unit, tau, reference: out.reference };
+      setTau(upTo);
+      setRan(settingsAt(upTo));
+      const asked = { timeCol, endCol, groupCol, censorCol, causeCol, entryCol, countCol, status, unit, tau: upTo, reference: out.reference };
       keepCompare(dataset.id, asked);
       onCompared?.(compareParams(asked));
       // On a phone the answer comes first, above the settings Compare was pressed under.
@@ -214,7 +217,7 @@ export default function CompareGroups({ dataset, splitBy, onCompared = null, onC
         <p className="text-muted cg-about">
           Group the data by a column (supplier, site, design revision) to see whether one group lasts
           longer. Each group gets its Kaplan–Meier curve; the log-rank test says how likely a difference this
-          big is by luck, and the share failed and the average life within a common window (RMST) say by how
+          big is by luck, and the share failed and the average life up to one age (RMST) say by how
           much. None of these needs a fitted model; a Weibull for each group is beside them. Failures found at
           inspections, between the age last seen working and the age found failed, get the curve and the tests
           made for that (Turnbull, Sun's log-rank).
@@ -242,6 +245,8 @@ export default function CompareGroups({ dataset, splitBy, onCompared = null, onC
               dataset={dataset}
               reference={reference}
               onReference={(v) => { setReference(v); run(v); }}
+              onUpTo={(v) => run(reference, v)}
+              busy={loading}
             />
           ) : (
             !error && (
@@ -303,7 +308,7 @@ export default function CompareGroups({ dataset, splitBy, onCompared = null, onC
             <Field size="compact" label="Unit">
               <TextInput placeholder="e.g. hours" value={unit} onChange={(e) => setUnit(e.target.value)} />
             </Field>
-            <Field size="compact" label="Window" title="The time to average life over. Auto: as far as every group has data.">
+            <Field size="compact" label="Compare up to" title="The age to compare the groups at. Auto: as far as every group has data.">
               <QuantityInput min="0" placeholder="auto" chars={5} value={tau} onChange={setTau} />
             </Field>
           </div>
@@ -385,23 +390,26 @@ function WeibullByGroup({ result, dataset, colorOf, u }) {
   );
 }
 
-function CompareGroupsResult({ result, dataset, reference, onReference }) {
+function CompareGroupsResult({ result, dataset, reference, onReference, onUpTo, busy }) {
   const u = result.unit ? ` ${unitInText(result.unit)}` : "";
   const colorOf = Object.fromEntries(result.groups.map((g, i) => [g.group, COLORS[i % COLORS.length]]));
   const diffs = Object.fromEntries(result.rmst_differences.map((d) => [d.group, d]));
-  // The fraction failed by the end of the window (Kaplan–Meier) and each group's difference from the reference.
+  // The fraction failed by the age compared up to (Kaplan–Meier) and each group's difference from the reference.
   const failedDiffs = Object.fromEntries((result.failed_by_tau_differences || []).map((d) => [d.group, d]));
   const f0 = (result.failed_by_tau_differences || [])[0];
   const hasFailed = result.groups.some((g) => g.failed_by_tau != null);
-  // Failures found at inspections: no exact ages, so no average life within the window.
+  // Failures found at inspections: no exact ages, so no average life up to an age.
   const found = !!result.windows;
   const tauText = `${tauNumber(result)}${u}`;
 
-  const traces = result.groups.map((g) => ({
+  const half = halfFailedAt(result);
+  const fits = weibullTraces(result, colorOf);
+
+  const traces = [...fits, ...result.groups.map((g) => ({
     x: g.curve.x, y: g.curve.R, type: "scatter", mode: "lines", name: g.group,
     line: { color: colorOf[g.group], width: 2, shape: "hv" },
     hovertemplate: `${g.group}<br>t = %{x:,.4~g}${u}<br>R = %{y:.3f}<extra></extra>`,
-  }));
+  }))];
   // A phone has room for about four ticks: 1.5k, not 1,500.
   const narrow = typeof window !== "undefined" && !!window.matchMedia?.(NARROW).matches;
   const xMax = Math.max(0, ...result.groups.flatMap((g) => g.curve.x));
@@ -416,7 +424,7 @@ function CompareGroupsResult({ result, dataset, reference, onReference }) {
     yaxis: { title: { text: "Reliability, R(t)" }, range: [chartFloor(result.groups), chartFloor(result.groups) ? 1.005 : 1.02] },
     shapes: [referenceShape({ x: result.tau, line: { dash: "dot" } })],
     annotations: [{
-      x: result.tau, y: 1, yref: "paper", text: "window", showarrow: false,
+      x: result.tau, y: 1, yref: "paper", text: "compared up to here", showarrow: false,
       xanchor: "right", yanchor: "top", font: { size: 12 },
     }],
   };
@@ -426,8 +434,8 @@ function CompareGroupsResult({ result, dataset, reference, onReference }) {
       <ResultSummary
         tone={result.comparable === false ? "caveat" : "neutral"}
         stats={[
-          // Two groups: how many of each had failed by the end of the window, the figure a comparison is
-          // asked for (an average life here is only over the window, and reads as a life); more are in the table.
+          // Two groups: how many of each had failed by the age compared up to, the figure a comparison is
+          // asked for (an average life here is only up to that age, and reads as a life); more are in the table.
           ...(result.groups.length === 2 && hasFailed
             ? result.groups.map((g) => ({ label: `Failed by ${tauText}, ${g.group}`, value: failedPct(g.failed_by_tau),
               hint: g.failed_by_tau_upper != null ? `≤ ${failedPct(g.failed_by_tau_upper)}, ${LEVEL_TEXT} one-sided` : undefined }))
@@ -442,7 +450,7 @@ function CompareGroupsResult({ result, dataset, reference, onReference }) {
         ]}
       >
         {result.comparable === false
-          ? found ? "No failure was found in any group." : "No common window: no failure happens while every group still has units under observation."
+          ? found ? "No failure was found in any group." : "No common age: no failure happens while every group still has units under observation."
           : null}
       </ResultSummary>
 
@@ -451,7 +459,23 @@ function CompareGroupsResult({ result, dataset, reference, onReference }) {
       {result.read_as && (
         <p className="text-muted sm cg-read-as">{readAsText(result.read_as)}</p>
       )}
+      <div className="cluster gap-3">
+        <span className="text-muted sm">Compared up to {tauText}</span>
+        {half != null && (
+          <Button variant="secondary" size="sm" disabled={busy} onClick={() => onUpTo(String(half))}>
+            Compare at {formatWithUnit(half, unitInText(result.unit || ""))}, where half had failed
+          </Button>
+        )}
+        {result.tau_source !== "auto" && (
+          <Button variant="link" size="sm" disabled={busy} onClick={() => onUpTo("")}>As far as every group has data</Button>
+        )}
+      </div>
       <Plot data={traces} layout={layout} />
+      {fits.length > 0 && (
+        <p className="text-muted sm m-0">
+          Steps: each group’s own data, no distribution assumed{found ? " (Turnbull)" : " (Kaplan–Meier)"}. Dashes: a Weibull fitted to that group alone.
+        </p>
+      )}
       {result.swaps?.length > 0 && (
         <div className="text-muted cg-window" data-testid="cg-swaps">
           <p className="m-0">Failure rates swap with age, which a log-rank test over the whole time can miss:</p>

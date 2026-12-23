@@ -1,27 +1,58 @@
-import { formatCount, formatDecimals, formatNumber, formatRange, formatWithUnit } from "./format.js";
+import { formatCount, formatDecimals, formatNumber, formatRange, formatWithUnit, roundSig, roundSigToward } from "./format.js";
 import { unitInText } from "./components/unitText.js";
 import { calendarUnit } from "./friendlyTime.js";
-// Compare groups: what the average-life window is and why, in words. The
-// window is where every group's curve still has data: by default the last
-// time seen in the group whose data ends first.
+// Compare groups: the age the groups are compared up to and why, in words. By default it's as far as
+// every group's curve still has data: the last time seen in the group whose data ends first. ("Up to",
+// never "window": in inspection data that's a unit's own, between two inspections.)
 
-// ``window`` is the formatted window with its unit ("1,233 cycles").
+// ``window`` is that age formatted with its unit ("1,233 cycles").
 export function windowText(result, window) {
   const g = result.tau_group;
   const ends = g != null ? ` the last time seen in group ${g}, whose data ends first` : "";
   const past = g != null ? `Past it, group ${g}'s curve has no data${result.windows ? "" : ", so averages over longer would be guesses"}.`
     : "Past it, a group's curve has no data.";
   if (result.tau_source === "auto") {
-    return `Window ${window}, set automatically:${ends || " the shortest group's last time"}. ${past} `
-      + "Type a shorter Window to compare over less time.";
+    return `Compared up to ${window}, set automatically:${ends || " the shortest group's last time"}. ${past}`;
   }
   if (result.tau_source === "capped") {
-    return `Window ${window}: the one you typed was longer, so it was cut to${ends || " the shortest group's last time"}. ${past}`;
+    return `Compared up to ${window}: the age you typed was longer, so it was cut to${ends || " the shortest group's last time"}. ${past}`;
   }
-  return `Window ${window}, as you set it.${result.windows ? "" : " Average lives count time up to it only."}`;
+  return `Compared up to ${window}, as you set it.${result.windows ? "" : " Average lives count time up to it only."}`;
 }
 
-// The fraction failed by the end of the window, as labelled numbers.
+// The age half of all the units had failed by, every group's curve weighted by its units: an age to compare at
+// when the groups are watched until nearly all have failed (or hardly any). To three figures, as it's typed in
+// for you; null when half never failed while every group still had data, or it's the age compared up to already.
+export function halfFailedAt(result) {
+  const groups = (result?.groups || []).filter((g) => g.curve?.x?.length && g.units);
+  const units = groups.reduce((n, g) => n + g.units, 0);
+  if (!units) return null;
+  const end = Math.min(...groups.map((g) => g.curve.x[g.curve.x.length - 1]));
+  const ages = [...new Set(groups.flatMap((g) => g.curve.x))].sort((a, b) => a - b);
+  const lastStep = (g, t) => g.curve.R[Math.max(0, g.curve.x.findLastIndex((v) => v <= t))];
+  const at = ages.find((t) => t > 0 && groups.reduce((sum, g) => sum + g.units * lastStep(g, t), 0) / units <= 0.5);
+  if (at == null || at > end) return null;
+  const up = roundSigToward(at, 3, "up"); // up, so half have failed by the rounded age too
+  const age = up > end ? at : up;
+  return age === roundSig(result.tau, 3) ? null : age;
+}
+
+// Each group's own Weibull over its curve, as dashes of the group's colour (compare_groups' ``weibull``): drawn
+// while there are few enough groups to read.
+export const FITS_SHOWN = 4;
+export function weibullTraces(result, colorOf) {
+  const groups = result?.groups || [];
+  if (groups.length > FITS_SHOWN) return [];
+  return groups.filter((g) => g.weibull?.alpha > 0 && g.weibull?.beta > 0 && g.curve?.x?.length).map((g) => {
+    const end = g.curve.x[g.curve.x.length - 1];
+    const x = Array.from({ length: 101 }, (_, i) => (end * i) / 100);
+    return { x, y: x.map((t) => Math.exp(-((t / g.weibull.alpha) ** g.weibull.beta))), type: "scatter", mode: "lines",
+      name: `${g.group}: Weibull`, showlegend: false, line: { color: colorOf[g.group], width: 1.5, dash: "dash" },
+      hovertemplate: `${g.group}, its Weibull<br>t = %{x:,.4~g}<br>R = %{y:.3f}<extra></extra>` };
+  });
+}
+
+// The fraction failed by the age compared up to, as labelled numbers.
 // ``failedPct(0.18384)`` → "18.4%"; ``pointsText(0.09066)`` → "+9.07 points"
 // (a difference of two percentages, in percentage points).
 const sig3 = (v) => {
@@ -62,7 +93,7 @@ export function rangeMethod(result) {
 // interval, not adjusted for the number of comparisons; said under the table.
 export const UNADJUSTED_NOTE = "Differences: each pair on its own, not adjusted for multiple comparisons.";
 
-// A window typed in reads back as it was typed ("1,826"); one found in the data to three figures.
+// An age typed in reads back as it was typed ("1,826"); one found in the data to three figures.
 export const tauNumber = (result) => formatNumber(result.tau, { sig: result.tau_source === "given" ? 6 : 3 });
 
 // The pairs where the group that fails faster changes with age (the server's ``swaps``), in words: a log-rank
