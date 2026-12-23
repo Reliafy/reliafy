@@ -457,3 +457,72 @@ def test_blank_failure_mode_rows_are_not_failures():
     df3 = df.assign(status=0)
     r3, _ = rec.fit(df3, {"i": "sys", "x": "t", "tr": "end", "mode": "mode", "c": "status"}, "hpp", "hours")
     assert r3["n_events"] == 7
+
+
+def _radar():
+    """One system, six failures by 13,900 h of a 30,650 h record."""
+    times = [1100.0, 3100.0, 3200.0, 4700.0, 12200.0, 13900.0]
+    return pd.DataFrame({"sys": "radar", "t": times, "end": 30650.0}), {"i": "sys", "x": "t", "tr": "end"}
+
+
+def test_a_constant_rate_has_one_range_wherever_it_is_read():
+    """The Calculator at any time, and over a window from now: the headline's exact rate, times the time."""
+    from scipy.stats import chi2
+
+    from backend import recurrent as rec
+    from backend import recurrent_forecast as rf
+
+    df, mapping = _radar()
+    r, key = rec.fit(df, mapping, "hpp", "hours")
+    model = rec.get_live(key)
+    lo, hi = chi2.ppf(0.05, 12) / 2 / 30650, chi2.ppf(0.95, 14) / 2 / 30650
+    for t in (2500.0, 30650.0, 60000.0):
+        out = rf.calculate(model, r, t)
+        assert out["rocof"]["ci"] == pytest.approx([lo, hi], rel=1e-9)
+        assert out["expected"]["ci"] == pytest.approx([lo * t, hi * t], rel=1e-9)
+        assert out["mtbf"]["lower"] == pytest.approx(2 * 30650 / chi2.ppf(0.9, 14), rel=1e-9)
+        assert out["bounds_method"] == "chi_square" and "Wald" not in out["bounds_note"]
+    window = rf.calculate(model, r, 33150.0, start=30650.0)["window"]
+    assert window["expected"] == pytest.approx(6 * 2500 / 30650)
+    assert window["mean_ci"] == pytest.approx([lo * 2500, hi * 2500], rel=1e-9)
+
+
+def test_from_now_on_gives_the_same_range_as_a_window():
+    """One expected number over one span: from now on read 0.753 to 1.79 beside the window's exact 0.705 to 1.82."""
+    from scipy.stats import chi2
+
+    from backend import recurrent as rec
+    from backend import recurrent_forecast as rf
+
+    # 14 removals in 61,299.9 h over two units, evenly spread, so the units' rates are one.
+    ends = {"a": 30649.95, "b": 30649.95}
+    df = pd.DataFrame([{"sys": s, "t": end * (k + 0.5) / 7, "end": end} for s, end in ends.items() for k in range(7)])
+    r, key = rec.fit(df, {"i": "sys", "x": "t", "tr": "end"}, "hpp", "hours")
+    model = rec.get_live(key)
+    span = 5108.0
+    exact = [chi2.ppf(0.05, 28) / 2 / 61299.9 * span, chi2.ppf(0.95, 30) / 2 / 61299.9 * span]
+    assert exact == pytest.approx([0.705, 1.824], abs=5e-4)
+    window = rf.calculate(model, r, 20000 + span, start=20000)["window"]
+    now = rf.from_now(model, span / 2, results=r)  # both units, so the same hours in all
+    assert now["expected"] == pytest.approx(window["expected"], rel=1e-9)
+    assert window["mean_ci"] == pytest.approx(exact, rel=1e-6)
+    assert now["mean_interval"] == pytest.approx(exact, rel=1e-6)
+    # Units at rates of their own have no one exact range: theirs stays the simulated one.
+    apart = pd.DataFrame([{"sys": s, "t": 30000 * (k + 0.5) / n, "end": 30000.0} for s, n in (("a", 1), ("b", 40)) for k in range(n)])
+    r2, key2 = rec.fit(apart, {"i": "sys", "x": "t", "tr": "end"}, "hpp", "hours")
+    own = rf.from_now(rec.get_live(key2), span, results=r2)
+    assert own["mean_interval"] == rf.from_now(rec.get_live(key2), span)["mean_interval"]
+
+
+def test_the_failures_in_each_half_of_the_record():
+    from backend import recurrent as rec
+
+    df, mapping = _radar()
+    r, _ = rec.fit(df, mapping, "hpp", "hours")
+    by_id = {t["id"]: t for t in r["trend_tests"]}
+    assert by_id["laplace"]["halves"] == [6, 0]
+    assert "halves" not in by_id["mil_hdbk_189c"]
+    # Each system by its own record: 100 h of a 150 h record is its second half, of a 1,000 h one its first.
+    two = pd.DataFrame({"sys": ["a", "a", "b", "b"], "t": [20.0, 100.0, 100.0, 900.0], "end": [150.0, 150.0, 1000.0, 1000.0]})
+    r2, _ = rec.fit(two, mapping, "hpp", "hours")
+    assert next(t for t in r2["trend_tests"] if t["id"] == "laplace")["halves"] == [2, 2]

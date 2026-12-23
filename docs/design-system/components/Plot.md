@@ -6,13 +6,19 @@ Every trace takes its colour and style from the role helpers in `plotTheme.js`; 
 
 ## Props
 
-`data`, `layout`, `config` (merged over the theme's), `download` (the chart's name: adds PNG and SVG buttons), `csv` (`{ rows, filename }`: adds a CSV button), `fill` (take the container's height, for the model pages), `className`, and Plotly's own events (`onUpdate`, `onRelayout`, `onClick`, …).
+`data`, `layout`, `config` (merged over the theme's), `download` (the chart's name: adds PNG and SVG buttons), `caption` (lines of text under the title of the saved picture only: the figures the page shows beside the chart), `csv` (`{ rows, filename }`: adds a CSV button), `fill` (take the container's height, for the model pages), `label` (what the chart is, for a screen reader, when neither its `download` name nor its axis titles say it), `className`, and Plotly's own events (`onUpdate`, `onRelayout`, `onClick`, …).
+
+## Its name
+
+Every chart is one image to a screen reader, named by `Plot.jsx`: `label`, else `download`, else its axis titles ("Reliability, R(t) against t (Hours)"), then its lines. A chart whose axes don't say what it shows passes `label`.
 
 ## Downloads
 
-- A download icon then PNG, SVG (and CSV when given), over the chart's top right corner. They show on hover or keyboard focus, and always on a touch screen.
+- A download icon with PNG, SVG (and CSV when given), over the chart's top right corner. With a mouse the icon alone shows until the pointer is on the chart or the keyboard reaches the buttons; on a touch screen they always show, icon first.
 - When legend text reaches that corner, or on a narrow or touch screen, they take a slim row of their own above the chart; the chart gives up that height, so the frame is no taller.
-- The saved image is on white, 1000 px wide, titled with the chart's name.
+- The saved image is on white, 1000 px wide, titled with the chart's name, and its `caption` under the title: a probability plot carries its parameters, B10 life, data, fit method and where its points sit, so it can go straight into a report.
+- The drawn fault tree isn't a chart, but it takes the same icon and quiet PNG and SVG buttons, always shown, at the right of its tools. Its picture is built from the tree's own layout (`faultTreePicture.js`).
+- A block diagram's picture (⋯ › Download picture) is read off the canvas as drawn and saved the same way (`diagramPicture.js`): the diagram's name, its kind and unit above it, and its outlines dark enough to print.
 
 ## Zoom and reset
 
@@ -23,11 +29,13 @@ Every chart can be zoomed (drag a box over it) and panned. A zoomed chart must a
 - Reset puts each axis back as drawn: an autoranged axis autoranges again; an axis drawn with a fixed `range` (a 0–1 probability axis) gets that range back.
 - Look: a secondary button on the chart's ground (`bg-surface`, `border`, `radius-md`, `shadow-sm`, `fs-12`, a reset icon then the words), `control-sm` high on a desktop and `control-lg` (40px) on a touch screen or at 720px and under. Hover is `accent-subtle` with `accent-text`. It isn't printed.
 - The chart is always inside a `plot-frame`, so the button comes and goes without remounting the chart (a remount would drop the zoom).
+- **A finger scrolls the page, never zooms.** On a touch screen a swipe that starts on a chart scrolls as it does anywhere else, and a tap reads the point under it. The zoom is for a mouse or a trackpad. A chart made to be dragged on (the Signals spectrum, where a drag picks a frequency range) sets a `dragmode` in its layout and keeps the finger.
 - Don't add a reset control of your own to a chart, and don't turn zoom off (`fixedrange`) to avoid the question.
 
 ## Behaviour
 
 - A chart is never drawn narrower (or, filling, shorter) than its margins plus a plot area (`minPlotSize`).
+- On a phone an x-axis title over about 40 characters goes on to more lines (`wrapTitle`), so its end isn't cut off; over about 26 when the y-axis is a list of names.
 - Numbers are written in full ("12,000") and dates day first ("1 Nov 2026"). An axis whose values all sit below 0.001 (a fault tree's 2 × 10⁻⁷) instead takes three significant figures in powers of ten (`smallValueAxes`, `plotTheme.js`), unless the chart sets its own `tickformat` or `exponentformat`, or the axis is log, date or category: written in full, Plotly shows float noise ("4.004999999").
 - A chart whose layout prop changes is redrawn as drawn, which also clears a zoom. Give a layout a `uirevision` where a zoom should survive new data (the Signals chart does).
 

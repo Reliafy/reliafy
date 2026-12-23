@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { ErrorNotice } from "./StorageCap.jsx";
+import { ErrorNotice, useCapReached } from "./StorageCap.jsx";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthProvider.jsx";
+import { capReason } from "../plan.js";
 import { getWorkspace, saveModel } from "../api.js";
 import { relativeTime } from "../instrument.js";
 import { canSaveAgain, forgetUnsavedFit, loadUnsavedFit } from "../unsavedFit.js";
 
+import Button from "./ui/Button.jsx";
 import Card from "./ui/Card.jsx";
 // Where an unsaved fit is kept: this user's active workspace.
 export function useUnsavedFitScope() {
@@ -22,6 +24,8 @@ export default function UnsavedFitReminder() {
   const [fit, setFit] = useState(() => loadUnsavedFit(scope));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  // At the Free plan's limit the save would only be refused: greyed, with the reason beside it.
+  const full = useCapReached("models");
   if (!fit) return null;
 
   const dismiss = () => {
@@ -52,9 +56,10 @@ export default function UnsavedFitReminder() {
       </div>
       <div className="unsaved-fit-actions actions gap-3">
         {canSaveAgain(fit) ? (
-          <button type="button" onClick={save} disabled={saving}>
+          <Button onClick={save} disabled={saving || !!full}
+                  reason={capReason("models", full) || null}>
             {saving ? "Saving…" : fit.datasetId ? "Save it" : "Save it and its data"}
-          </button>
+          </Button>
         ) : (
           <button type="button" onClick={() => { forgetUnsavedFit(scope); navigate("/models/new?mode=data"); }}>
             Fit it again

@@ -7,24 +7,25 @@ import Switch from "../../../components/ui/Switch.jsx";
 import Field from "../../../components/ui/Field.jsx";
 import { TextInput } from "../../../components/ui/Controls.jsx";
 import ChoiceChips from "../../../components/ui/ChoiceChips.jsx";
+import { fmtMoney, per } from "../../../components/AvailabilityCosts.jsx";
 import { Caret, SlidersIcon } from "./icons.jsx";
 import { useKeepOnScreen } from "./ToolbarMenu.jsx";
 
 const KIND_OPTIONS = [
   { value: "non", label: "Non-repairable", title: "Reliability over time: blocks fail and stay failed" },
   { value: "repairable", label: "Repairable", title: "Availability (uptime): every block also needs a repair time" },
-  { value: "network", label: "Network", title: "Connections work both ways: whether two points stay connected" },
+  { value: "network", label: "Network", title: "Connections work both ways: whether two points, or all of them, stay connected" },
 ];
 const KIND_HELP = {
   non: "Analyses reliability over time: a block that fails stays failed.",
   repairable: "Analyses availability (uptime): every block also needs a repair time.",
-  network: "Connections work both ways: analyses whether Input and Output stay connected.",
+  network: "Connections work both ways: analyses whether two points, or all of them, stay connected.",
 };
 
 // The diagram's own settings (its properties, not actions), in one popover off the toolbar:
 // the time unit, the kind, Safety function and, on a repairable diagram, the Maintenance plan
-// table. The trigger says what they are now ("Hours · Repairable").
-export default function DiagramSettings({ unit, onUnit, kind, onKind, network, safety, onSafety, sil, onSil, repairable, planOpen, onPlan }) {
+// table and what lost production costs. The trigger says what they are now ("Hours · Repairable").
+export default function DiagramSettings({ unit, onUnit, kind, onKind, network, safety, onSafety, sil, onSil, repairable, planOpen, onPlan, downtimeRate = null, onCosts }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const popRef = useRef(null);
@@ -73,6 +74,11 @@ export default function DiagramSettings({ unit, onUnit, kind, onKind, network, s
             )}
           </div>
         )}
+        {safety && (
+          <p className="text-muted sm m-0">
+            Common cause (β): close this, select two or more like blocks on the diagram, then Common-cause group.
+          </p>
+        )}
         {repairable && (
           <div className="cluster" data-wt="rbd-plan-chip">
             <Switch
@@ -81,6 +87,16 @@ export default function DiagramSettings({ unit, onUnit, kind, onKind, network, s
               label="Show the maintenance plan"
               title="Every block's planned work and running share in one table, under the diagram"
             />
+          </div>
+        )}
+        {repairable && onCosts && (
+          <div className="cluster">
+            <Chip onClick={() => { setOpen(false); onCosts(); }}
+                  title="What lost production costs while the whole system is down, how long it's owned, and an availability contract. Each block's own costs are on the block.">
+              {downtimeRate != null
+                ? `Lost production: ${fmtMoney(downtimeRate)}${per(unit)} down`
+                : "Set what lost production costs"}
+            </Chip>
           </div>
         )}
       </div>

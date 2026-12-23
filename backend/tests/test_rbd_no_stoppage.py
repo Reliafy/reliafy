@@ -105,6 +105,22 @@ def test_wear_out_redundancy_says_why_only_the_simulation_gives_it():
     assert "method=" not in ns["reason"]
 
 
+def test_the_reason_names_the_block_that_is_not_exponential_even_in_series():
+    """With a wear-out crusher in series with an exponential pair the reason blamed "a
+    redundant part"; it's the crusher's life."""
+    graph = _pair()
+    crusher = _node("crusher", model=_w(5000, 2.0), repair=_mean(48))
+    crusher["data"]["label"] = "Crusher"
+    for e in graph["edges"]:
+        if e["target"] == "output":
+            e["target"] = "crusher"
+    graph["nodes"].append(crusher)
+    graph["edges"].append({"id": "to-out", "source": "crusher", "target": "output"})
+    ns = ra.exact_availability(graph, horizon=72)["no_stoppage"]
+    assert ns["status"] == "simulation_only"
+    assert "the life or repair of “Crusher” isn't exponential" in ns["reason"]
+
+
 def test_pinned_blocks_are_refused():
     graph = _conveyor()
     graph["nodes"][2]["data"]["state"] = "working"

@@ -54,6 +54,7 @@ import math
 from typing import Callable, Optional
 
 from backend.services import rbd_repeats
+from backend.services.rbd_network_layout import layout_network
 
 COL_GAP = 280
 ROW_GAP = 150
@@ -190,6 +191,26 @@ def check_limits(graph) -> None:
         check_counts(str(raw.get("type") or ""), fields, f"node '{label}'")
 
 
+def listed_params(graph: dict) -> dict:
+    """The graph with each block's life and repair parameters as the list every reader takes. A client
+    that saved ``{"alpha": 3200, "beta": 2}`` had a diagram the builder couldn't open; the same graph
+    when there's nothing to change."""
+    def listed(node):
+        data = node.get("data") if isinstance(node, dict) else None
+        if not isinstance(data, dict):
+            return node
+        new = {key: {**data[key], "params": [{"name": str(k), "value": v} for k, v in data[key]["params"].items()]}
+               for key in ("model", "repair")
+               if isinstance(data.get(key), dict) and isinstance(data[key].get("params"), dict)}
+        return {**node, "data": {**data, **new}} if new else node
+
+    nodes = graph.get("nodes") if isinstance(graph, dict) else None
+    if not isinstance(nodes, list):
+        return graph
+    out = [listed(n) for n in nodes]
+    return graph if all(a is b for a, b in zip(out, nodes)) else {**graph, "nodes": out}
+
+
 # A diagram with nothing to analyse yet (#271): only Input and Output, or
 # blocks with no path through them from Input to Output. Every analysis
 # answers these in the same plain words (a 422 for the API and MCP callers);
@@ -241,6 +262,12 @@ def gap_message(graph) -> Optional[str]:
     """The plain message for :func:`diagram_gap`, or None."""
     gap = diagram_gap(graph)
     return GAP_MESSAGES[gap] if gap else None
+
+
+def arrange(nodes: list[dict], edges: list[dict], network: bool = False) -> list[dict]:
+    """The nodes placed for reading: a block diagram left to right in columns, a network by what joins
+    what (:mod:`rbd_network_layout`)."""
+    return (layout_network(nodes, edges) if network else None) or layout_graph(nodes, edges)
 
 
 def layout_graph(nodes: list[dict], edges: list[dict]) -> list[dict]:
@@ -834,8 +861,8 @@ def _check_capacity(ntype: str, data: dict, where: str) -> None:
     if data.get("capacity") in (None, "", []):
         data.pop("capacity", None)
         return
-    if ntype not in rbd_capacity.CAPACITY_TYPES:
-        raise GraphError(f"{where}: only component and standby blocks take a capacity.")
+    if ntype not in rbd_capacity.CAPACITY_TYPES + rbd_capacity.COUNT_TYPES:
+        raise GraphError(f"{where}: only component, series, parallel (each unit's) and standby blocks take a capacity.")
     try:
         data["capacity"] = rbd_capacity.parse_capacity(data["capacity"], where)
     except rbd_capacity.CapacityError as exc:
@@ -886,7 +913,7 @@ def normalize_graph(
     if positions is not None:
         placed = [{**n, "position": positions[n["id"]]} for n in nodes]
     else:
-        placed = layout_graph(nodes, edges)
+        placed = arrange(nodes, edges, network=bool(graph.get("network")))
     out = {"nodes": placed, "edges": edges, "unit": str(graph.get("unit") or "")}
     if graph.get("repairable"):
         out["repairable"] = True

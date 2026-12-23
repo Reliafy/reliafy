@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import TrackedItemsPanel, { rulText } from "../components/TrackedItemsPanel.jsx";
+import TrackedItemsPanel, { LIFE_LEFT, rulText } from "../components/TrackedItemsPanel.jsx";
 import { unitInText } from "../components/unitText.js";
 import RulChart from "../components/RulChart.jsx";
 import Select from "../components/Select.jsx";
@@ -20,7 +20,7 @@ import { itemName } from "../components/LibRows";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteConfirm, renamePrompt } from "../confirm.js";
 import { PageTitle } from "../components/usePageTitle.js";
-import { atLevel, crossingBound, twoSidedFor } from "../lifeBound.js";
+import { atLevel, crossingBound, soonestFirst, twoSidedFor } from "../lifeBound.js";
 import Loading from "../components/ui/Loading.jsx";
 import { formatNumber } from "../format.js";
 import Callout from "../components/ui/Callout.jsx";
@@ -29,8 +29,8 @@ import QuantityInput from "../components/ui/QuantityInput.jsx";
 
 // What the tracked crossing is (CMA-J01), beside the model's own per-item crossing times.
 export const TRACKED_BASIS = "From this item's readings registered here, starting from the spread of the model's "
-  + "paths (Bayesian). Not the model's Data tab crossing time, which is a point on the item's own fitted line "
-  + "from the dataset's readings.";
+  + "paths (Bayesian). The model's Data tab works out the same for the items it was fitted to, from the dataset's "
+  + "readings, beside the point where each one's own line gets there.";
 
 // One-sided levels for the lower bound on the crossing time (a life bound: 90% by default).
 const CONFIDENCE_LEVELS = [
@@ -71,10 +71,9 @@ export default function StrategyTracking() {
     }
     getTrackedFleet(fleetId)
       .then((f) => {
-        setFleet(f);
-        setSelectedId((cur) =>
-          cur && (f.items || []).some((it) => it.id === cur) ? cur : (f.items?.[0]?.id ?? null)
-        );
+        const items = soonestFirst(f.items || []);
+        setFleet({ ...f, items });
+        setSelectedId((cur) => (cur && items.some((it) => it.id === cur) ? cur : (items[0]?.id ?? null)));
       })
       .catch((e) => setError(e.message));
   }, [fleetId, navigate]);
@@ -182,7 +181,7 @@ export default function StrategyTracking() {
           </>
         }
         id={fleet.id}
-        menu={!fleet.read_only && <button className="ovm-item" onClick={onRename}>Rename</button>}
+        menu={!fleet.read_only && <button className="ovm-item" onClick={onRename}>Rename…</button>}
       >
         {fleet.is_sample && (
           <div className="ph-meta">
@@ -198,6 +197,7 @@ export default function StrategyTracking() {
         <TrackedItemsPanel
           model={panelModel}
           fleetId={fleet.id}
+          name={fleet.name}
           items={items}
           selectedId={selectedId}
           onSelect={setSelectedId}
@@ -238,7 +238,7 @@ export default function StrategyTracking() {
             </ResultSummary>
           ) : (
             activePred && activePred.method !== "error" && (
-              <ResultSummary stats={[{ label: "Remaining life", value: rulText(activePred, unit) }]} />
+              <ResultSummary stats={[{ label: LIFE_LEFT, value: rulText(activePred, unit) }]} />
             )
           )}
 

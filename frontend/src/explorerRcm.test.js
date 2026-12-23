@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildDisplay, computeFilter, flatten, levelSet, markersOf } from "./assetTree.js";
 import {
-  NARROW_TABLE, TASK_WITH_INTERVAL, functionSummary, causeKey, cellRow, failureRows, failureStatusWords, itemWrites, legacyKey, newStandardRows, noStdKey, opensItem, opensPanel, filterChoices, fitWidths, graftRcm, linkChoices, linkSectionTitle, unlinkEmptiesFailure, hasLinkedEvidence, isRcmRow, openFor, positionOf, rowActions, secondTaskHint, standardKeys, tableCols,
+  NARROW_TABLE, TASK_WITH_INTERVAL, functionSummary, causeKey, cellRow, failureRows, failureStatusWords, itemWrites, legacyKey, newStandardRows, noStdKey, opensItem, opensPanel, filterChoices, fitWidths, graftRcm, linkChoices, linkSectionTitle, unlinkEmptiesFailure, hasLinkedEvidence, isRcmRow, openFor, positionOf, rowActions, secondTaskHint, newFailureAt, standardKeys, tableCols,
   taskWithInterval, usualCols, withTableCols, modeTaskRows, taskKey, taskServes,
 } from "./explorerRcm.js";
 import { isolateOpen, levelsBelow } from "./treeIsolate.js";
@@ -98,6 +98,8 @@ test("the Task cell says how many more tasks a mode has; a second task on a cost
   assert.match(secondTaskHint(row(two)), /What does this catch that “Weekly pH check” doesn't\?/);
   assert.equal(secondTaskHint(row({ ...two, consequence: "safety" })), null);
   assert.equal(secondTaskHint(row({ ...two, decision: null })), null);
+  // A decision that only names its task (an import with no interval): the form sets that one, so there's no first.
+  assert.equal(secondTaskHint(row({ ...two, decision: { outcome: "fixed_interval", task: "Replace the diaphragm" } })), null);
   // One task, or an older read with only the decision's task: nothing more.
   const one = { ...two, decision: { ...two.decision, tasks: two.decision.tasks.slice(0, 1) } };
   assert.equal(taskWithInterval(row(one)), "Weekly pH check · every 1 week");
@@ -370,6 +372,7 @@ test("the pickers: the whole tree, the likely positions first; linked ones are m
   assert.equal(down[1].items[1].summary, "1 failure mode · 1 to decide");
   assert.equal(down[2].items[0].summary, "no failure modes yet");
   assert.deepEqual(down[1].functions, [{ id: "f1", text: "Pump water" }]);
+  assert.ok(down.every((g) => Array.isArray(g.loose))); // its failure modes under no functional failure
   // Effects from the motor: its own position, then those above (nearest first).
   const up = linkChoices(d, "mx", "effect");
   assert.deepEqual(up.map((g) => [g.name, g.section]), [["Motor", "here"], ["Pump", "above"], ["Plant", "above"]]);
@@ -901,4 +904,15 @@ test("the Task cell counts each task once, however many failure modes it serves,
   assert.equal(COLUMN.task.text(cell("plant")), "3 tasks");
   assert.equal(COLUMN.task.sort(cell("plant")), 3);
   assert.match(taskSumTip(cell("plant")), /^3 tasks serve 5 failure modes here\. A task that serves several failure modes is counted once/);
+});
+
+test("a new cause is written first where failure modes wait for a functional failure", () => {
+  const groups = [
+    { id: "pump", section: "here", loose: [{ id: "a" }] }, { id: "motor", section: "inside", loose: [] },
+    { id: "seal", section: "inside", loose: [{ id: "b" }] }, { id: "fan", section: "rest", loose: [{ id: "c" }] },
+  ];
+  assert.equal(newFailureAt(groups, "cause"), "seal");
+  assert.equal(newFailureAt(groups, "effect"), "pump");
+  assert.equal(newFailureAt(groups.slice(0, 2), "cause"), "pump");
+  assert.equal(newFailureAt([], "cause"), undefined);
 });

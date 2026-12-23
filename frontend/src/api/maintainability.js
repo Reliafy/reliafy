@@ -32,6 +32,7 @@ export function deleteMaintainabilityPrediction(id) {
 
 // A product's lowest-level parts as lines (Reliafy Maintenance), with the
 // failure rates of a saved reliability prediction for it when there is one.
-export function getProductMaintainabilityLines(productId) {
-  return request(`/api/maintainability/products/${encodeURIComponent(productId)}/lines`);
+// level: stop at an indenture level ("LRU") instead.
+export function getProductMaintainabilityLines(productId, level = "") {
+  return request(`/api/maintainability/products/${encodeURIComponent(productId)}/lines${level ? `?level=${encodeURIComponent(level)}` : ""}`);
 }

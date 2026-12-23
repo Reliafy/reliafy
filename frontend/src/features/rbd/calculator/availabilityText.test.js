@@ -1,19 +1,40 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { downPerYear, firstFailureStartsText, startChanceText, weakestLink } from "./availabilityText.js";
+import { chanceText, chanceTitle, costBasis, downPerYear, runningCost, firstFailureStartsText, headlineMethod, noDowntimeText, routeLine, simulatedWindow, startChanceText, weakestLink, crewWork, windowDownUp, windowWords, downInWindow, simulatedAnswer } from "./availabilityText.js";
 
 test("down per year comes from the long-run availability, not a short window (#1139)", () => {
   // ANA-CVR-08: a from-now week at 99.8676% read "≈ 11.6 h down per year"; the long run is
   // 99.94600%, so (1 − 0.99946) × 8,760 = 4.73 h a year.
-  const hours = downPerYear({ steady: 0.99946, windowAvailability: 0.998676, fromNow: true, hpu: 1 });
+  const hours = downPerYear({ steady: 0.99946, hpu: 1 });
   assert.ok(Math.abs(hours - 4.7304) < 1e-9);
   assert.ok(Math.abs((1 - 0.998676) * 8760 - 11.6) < 0.01); // the old figure, for the record
 });
 
-test("with no long-run value, a window from new stands in and a window from now gives none", () => {
-  assert.ok(Math.abs(downPerYear({ steady: null, windowAvailability: 0.999, simulatedOnly: true, hpu: 1 }) - 8.76) < 1e-9);
-  assert.equal(downPerYear({ steady: null, windowAvailability: 0.999, simulatedOnly: true, fromNow: true, hpu: 1 }), null);
+test("with no long-run value there's no year: a window says its own hours down", () => {
+  assert.equal(downPerYear({ steady: null, hpu: 1 }), null);
   assert.equal(downPerYear({ steady: 0.99, hpu: null }), null);
+  // 32.16% of 20 days: 325.6 h down in them, never 5,940 h a year.
+  assert.ok(Math.abs(downInWindow({ availability: 0.3216, window: 20, hpu: 24 }) - 325.632) < 1e-9);
+  assert.equal(downInWindow({ availability: 0.3216, window: 20, hpu: null }), null);
+});
+
+test("a simulated long run is the mean past its start, or there's no long-run figure", () => {
+  const precision = { window_availability: 0.026, lower: 0.02, upper: 0.03, confidence: 0.9 };
+  const run = { t_simulation: 250, precision };
+  const settled = { settled: true, availability: 0.6424, lower: 0.6162, upper: 0.6687, confidence: 0.9, from: 125, to: 250 };
+  const long = simulatedAnswer({ ...run, simulated_long_run: settled }, "Days");
+  assert.deepEqual([long.a, long.over, long.longRun, long.window, long.missing],
+    [0.6424, "in the long run, from 125 to 250 days of the simulation", true, null, null]);
+  assert.match(long.range, /61\.62%.*66\.87%/);
+  // Not settled, or a run from before it was worked out: the window's own figure, and why there's no other.
+  const moving = simulatedAnswer({ ...run, simulated_long_run: { settled: false, earlier: 0.41, later: 0.35, from: 125, to: 250 } }, "Days");
+  assert.deepEqual([moving.a, moving.over, moving.longRun, moving.window], [0.026, "over the first 250 days", false, 250]);
+  assert.equal(moving.missing, "No figure: it was still changing, 41.00% from 125 to 188 days of the simulation and 35.00% from there to 250 days");
+  assert.equal(simulatedAnswer(run, "Days").missing, "No figure from this simulation, which covers the start only");
+  // A window asked for is answered by itself.
+  const year = simulatedAnswer({ ...run, t_simulation: 365, simulated_long_run: settled }, "Days", "1 year");
+  assert.deepEqual([year.a, year.over, year.missing], [0.026, "over the first year", null]);
+  assert.equal(simulatedAnswer({ ...run, has_simulation: false }, "Days").a, null);
 });
 
 test("the weakest link counts a block of identical units as the block (#1137)", () => {
@@ -45,4 +66,106 @@ test("the Reliability result says a failed start is a failure at 0 (#1138)", () 
   assert.equal(firstFailureStartsText(starts),
     "Set A 98%, counted once, at the start: a block that fails to start is down from 0, and where that stops the system its first failure is at 0");
   assert.equal(firstFailureStartsText(undefined), null);
+});
+
+test("the headline says how it was found: exact, numerical or simulated", () => {
+  assert.equal(headlineMethod({ long_run_method: { route: "exact" } }), "exact");
+  assert.equal(headlineMethod({ long_run_method: { route: "numerical" } }), "numerical");
+  assert.equal(headlineMethod({ long_run_method: { route: "exact" } }, { simulatedOnly: true }), "simulated");
+  assert.equal(headlineMethod({ availability_basis: "simulation" }), "simulated");
+  // Over a horizon, the horizon's own figure is the headline.
+  assert.equal(headlineMethod({ long_run_method: { route: "exact" }, exact: { method: { mission_availability: "numerical" } } }, { horizonOn: true }), "numerical");
+});
+
+test("a short window keeps its number and a small downtime its unit (\"6.25e-4 hours down\")", () => {
+  assert.equal(windowWords(1, "Hours", "1 hour"), "hour");
+  assert.equal(windowWords(8760, "Hours"), "year");
+  assert.equal(windowWords(17520, "Hours"), "2 years");
+  assert.deepEqual(windowDownUp(1, 6.25e-4, "Hours"), { down: "2.25 s", up: "0.9994 hours" });
+  assert.deepEqual(windowDownUp(8760, 153, "Hours"), { down: "153 hours", up: "8,607 hours" });
+  assert.deepEqual(windowDownUp(1000, 0.5, "Cycles"), { down: "0.5 cycles", up: "999.5 cycles" });
+});
+
+test("the simulation's own estimate is a figure beside the exact one, with its range", () => {
+  const precision = { simulated_window_availability: 0.98282, lower: 0.98255, upper: 0.98309, confidence: 0.9 };
+  const s = simulatedWindow({ has_simulation: true, n_simulations: 2000, precision });
+  assert.equal(s.value, "98.28%");
+  assert.match(s.range, /^\(98\.2\d% to 98\.31%, 90% two-sided\)$/);
+  assert.equal(s.runs, "2,000 simulated windows");
+  assert.equal(simulatedWindow({ has_simulation: false, precision }), null);
+  assert.equal(simulatedWindow({ precision: {} }), null);
+});
+
+test("windows with no downtime are counted, and none is said as none", () => {
+  assert.deepEqual(noDowntimeText({ n_simulations: 2000, none: { probability: 0, count: 0, lower: 0, level: 0.9 } }),
+    { value: "None", detail: "of 2,000 simulated windows" });
+  const some = noDowntimeText({ n_simulations: 8000, none: { probability: 0.9048, count: 7238, lower: 0.9, level: 0.9 } });
+  assert.equal(some.value, "90.48%");
+  assert.equal(some.detail, "of 8,000 simulated windows (at least 90%, 90% one-sided)");
+  assert.equal(noDowntimeText({ n_simulations: 10 }), null); // a run from before it was counted
+});
+
+test("runningCost: per unit and a year of it, with what an hour down costs", () => {
+  assert.deepEqual(runningCost({ priced: true, cost_rate: 11.9, downtime_cost_rate: 1200 }, 1), { rate: 11.9, year: 11.9 * 8760, lost: 1200 });
+  // Nothing set for lost production: said, as the engineer read a first cost without it.
+  assert.equal(runningCost({ priced: true, cost_rate: 5.96, downtime_cost_rate: 0 }, 1).lost, null);
+  assert.equal(runningCost({ priced: true, cost_rate: 100 }, 8760).year, null); // already per year
+  assert.equal(runningCost({ priced: true, cost_rate: 100 }, null).year, null); // cycles
+  // Only simulated: the window's own mean, start included, with no year made of it.
+  assert.deepEqual(runningCost({ priced: true, cost_rate: 100, cost_rate_basis: "simulation" }, 24, 250), { rate: 100, over: 250, year: null, lost: null });
+  assert.equal(runningCost({ priced: false, cost_rate: 0 }, 1), null);
+  assert.equal(runningCost(null, 1), null);
+});
+
+test("the costs name their method in the headline's word", () => {
+  const result = { long_run_method: { route: "numerical" }, exact: { method: { mission_availability: "exact" } } };
+  assert.equal(costBasis("exact", result), "numerical");
+  assert.equal(costBasis("exact", result, "window"), "exact");
+  assert.equal(costBasis("exact", { long_run_method: { route: "exact" } }), "exact");
+  assert.equal(costBasis("simulation", result), "simulated");
+  assert.equal(costBasis("exact", {}), "exact");
+});
+
+test("how each figure is computed names the figure and the method in the reader's words", () => {
+  const exact = routeLine("mean_availability", { route: "exact",
+    reason: "The structure function over the components' long-run availabilities, exactly." });
+  assert.deepEqual(exact, { figure: "Long-run availability", how: "exact",
+    why: "The diagram worked out from each block's long-run availability." });
+  const spread = routeLine("availability", { route: "simulated",
+    reason: "A discrete-event simulation of the components' failures, repairs and maintenance. Its expected values over the window need none: mission_availability." });
+  assert.equal(spread.figure, "Spread from run to run");
+  assert.ok(!/mission_availability|component/.test(spread.why));
+  // With a common-cause group, two reasons joined: both in plain words.
+  const both = routeLine("point_availability", { route: "numerical",
+    reason: "Each component's renewal equation solved on a grid (to about 1e-7), and the system exactly at its components' availabilities at each time. "
+      + "Each common-cause group's members' joint states come from its Markov chain followed from every member up at 0 (by uniformization)." });
+  assert.match(both.why, /^Each block's failures and repairs followed through time .* at each time\. Each common-cause group's blocks are followed together/);
+  assert.ok(!/renewal|Markov|1e-7/.test(both.why));
+  // A reason not seen before keeps its own words, with blocks for components.
+  assert.equal(routeLine("first_failure_sf", { route: "refused", reason: "A component wears out. Estimate it with method='simulate', or first_failure_bounds(t)." }).why, "A block wears out.");
+});
+
+test("units drawn one by one, all alike, aren't told apart by name", () => {
+  const units = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`u${i}`, { label: `Unit ${i + 1}`, unavailability_criticality: 0.1 + (i % 2) * 1e-12 }]));
+  assert.deepEqual(weakestLink({ importance: { ...units(32), ctrl: { label: "Controller", unavailability_criticality: 0.02 } } }),
+    { id: null, share: 0.1 + 1e-12, alike: 32, label: "32 blocks alike" });
+  assert.equal(weakestLink({ importance: units(2) }).label, "Unit 1, Unit 2");
+  assert.equal(weakestLink({ importance: { ...units(32), ctrl: { label: "Controller", unavailability_criticality: 0.2 } } }).label, "Controller");
+});
+
+test("the repair work that comes in, against the crews there are", () => {
+  // 47 units failing 1.39 a day, each repaired in 2 days: 2.78 crews' work.
+  assert.deepEqual(crewWork({ crews: 1, limited: true, failures: 1.39, work: 2.78 }, "Days"),
+    { value: "2.78 crews kept busy", note: "with every block running (1.39 failures a day) · 1 crew set" });
+  assert.equal(crewWork({ crews: 1, limited: true, failures: 0.5, work: 1 }, "Hours").value, "1 crew kept busy");
+  assert.equal(crewWork({ crews: 1, limited: true }, "Days"), null); // not known
+  assert.equal(crewWork({ crews: 60, limited: false, work: 2.78 }, "Days"), null); // no repair waits
+  assert.equal(crewWork(null), null);
+});
+
+test("a chance of no stoppage too small to write in figures says so, with its value in the title", () => {
+  const year = Math.exp(-73); // a year at 73 failures expected
+  assert.deepEqual([chanceText(year), chanceTitle(year)], ["< 0.0001%", "1.98 × 10⁻³⁰%"]);
+  assert.deepEqual([chanceText(0.002454), chanceTitle(0.002454)], ["0.2454%", undefined]);
+  assert.equal(chanceText(0), "0.0000%");
 });

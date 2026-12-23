@@ -110,6 +110,8 @@ def link_saved(m, db, owners, hidden, position_id: str, model_type: str, model_i
     adjusted = (getattr(doc, "spec", None) or {}).get("adjusted") if model_type == "model" else None
     source = {"adjusted": {k: adjusted.get(k) for k in ("from_model_id", "from_name", "hazard_ratio")}} \
         if adjusted else None
+    if adjusted and adjusted.get("total_life_scale") is not None and adjusted.get("life_scale") is not None:
+        source["adjusted"]["life_scale"] = adjusted["life_scale"]  # its life was scaled, not its hazard
     return m.link_position_model(position_id, model_type, doc.id, "assigned", failure_mode_ids, doc.name, note,
                                  source, replace_link_id)
 

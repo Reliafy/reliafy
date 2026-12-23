@@ -14,6 +14,9 @@ test("copiesText lists only the blocks given copies", () => {
   assert.equal(copiesText([{ label: "Pump", copies: 2 }, { label: "Valve", copies: 1 }]), "Pump ×2");
   assert.equal(copiesText([{ label: "Pump", copies: 1 }]), "As drawn");
   assert.equal(copiesText(null), "As drawn");
+  // A block of identical units in parallel: its units now and in the design.
+  assert.equal(copiesText([{ label: "Transfer pump", copies: 2, now: 2 }, { label: "Feed pump", copies: 1 }]), "As drawn");
+  assert.equal(copiesText([{ label: "Transfer pump", copies: 4, now: 2 }]), "Transfer pump ×4 (now 2)");
 });
 
 test("pfdRange spans the PFDavg, the limit and the curve, on whole decades", () => {

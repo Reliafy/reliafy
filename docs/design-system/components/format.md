@@ -19,10 +19,10 @@ Every number a person reads is written by `frontend/src/format.js`, in its one l
 | A very small or large constant, for reading | `formatReadable(v)` | "5.16 × 10⁻²⁶" |
 | A fraction as a percentage | `formatPercent(f, { sig })` | 0.5714 → "57%"; 0.0532 → "5.3%"; with no `sig`, 10% and above round to a whole percent; a `sig` given holds there too: (0.10083, { sig: 3 }) → "10.1%" |
 | A chance near 0 or 100% | `formatChanceSig(f, { sig = 3 })` | 0.99973 → "99.973%" (never rounds up to 100%) |
-| A percentage at decimals chosen for it (a simulation's precision, a column lined up) | `formatPercentDecimals(f, { decimals, trim, signed })` | (0.95123, { decimals: 2 }) → "95.12%"; (0.999996, { decimals: 2 }) → "99.9996%" (never "100.00%"); (0.0123, { decimals: 1, signed: true }) → "+1.2%" |
+| A percentage at decimals chosen for it (a simulation's precision, a column lined up) | `formatPercentDecimals(f, { decimals, trim, signed })` | (0.95123, { decimals: 2 }) → "95.12%"; (0.999996, { decimals: 2 }) → "99.9996%" (never "100.00%"); (2e-32) → "< 0.0001%"; (0.0123, { decimals: 1, signed: true }) → "+1.2%" |
 | A chance as a whole percentage | `formatChance(f)` | ">99%", "<1%" |
 | A target as typed | `formatTarget(f)` | 0.995 → "99.5%" |
-| A data cell in a preview table | `formatCell(cell)` | long fractions at four figures; ids untouched |
+| A data cell in a preview table | `formatCell(cell)` | as recorded, up to 8 digits; a computed number's longer fraction at four figures, or one place past the point; ids untouched |
 | **A range** | `formatRange(lo, hi, fmt)` | (980, 1450) → "980–1,450"; (−5, 3) → "-5 to 3"; (0.012341, 0.012349) → "0.01234–0.01235"; (0, 0) → "0"; (1e-12, 8e-6, formatExpected) → "< 0.0001" |
 | **A value with its bound** | `formatBound(value, { lower, upper }, { side, level, unit, form, fmt, credible })` | below |
 

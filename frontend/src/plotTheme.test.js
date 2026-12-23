@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readStyles } from "./styles/chain.js";
 import {
-  DOWNLOAD_OVER, DOWNLOAD_ROW, MIN_PLOT_AREA, PLOTLY_HEIGHT, downloadCorner, logTicks, minPlotSize, ownHeight, probabilityHoverText, reachesCorner, shorterBy, themedLayout,
+  DOWNLOAD_OVER, DOWNLOAD_ROW, MIN_PLOT_AREA, PLOTLY_HEIGHT, chartName, downloadCorner, logTicks, minPlotSize, ownHeight, probabilityHoverText, lineDash, reachesCorner, seriesDash, seriesSymbol, shorterBy, themedLayout, wrapTitle,
 } from "./plotTheme.js";
 
 const box = (left, top, width, height = 14) => ({ left, top, right: left + width, bottom: top + height });
@@ -223,4 +223,58 @@ test("every new figure is redrawn from its data, so an axis can't keep Plotly's 
   assert.match(src, /datarevision: nextRevision\(\)/);
   assert.match(src, /datarevision: nextRevision\(\) \}\), \[merged, rest\.data\]\)/);
   assert.match(src, /layout=\{drawn\}/);
+});
+
+test("a chart says what it is: its name, else its axes, then its lines", () => {
+  const layout = { xaxis: { title: { text: "t (Hours)" } }, yaxis: { title: { text: "Reliability, R(t)" } } };
+  assert.equal(chartName("Pumps — probability plot", layout, [{ name: "Fit" }]), "Pumps — probability plot");
+  assert.equal(chartName("", layout, [{ name: "System" }, { name: "Pump" }, { x: [1] }, { name: "edge", showlegend: false }]),
+    "Reliability, R(t) against t (Hours): System, Pump");
+  assert.match(chartName("", layout, Array.from({ length: 10 }, (_, i) => ({ name: `B${i}` }))), /B7 and 2 more$/);
+  assert.equal(chartName(null, undefined, undefined), "Chart");
+  // An axis left without a title (dates speak for themselves) still has the theme's title object.
+  assert.equal(chartName("", { xaxis: { title: { font: {} } }, yaxis: { title: {} } }, [{ name: "Up" }]), "Chart");
+});
+
+test("neighbouring blocks' lines never share a dash", () => {
+  for (let i = 0; i < 12; i += 1) assert.notEqual(seriesDash(i), seriesDash(i + 1));
+});
+
+test("lines of equal standing: the first solid, and no two of eight share both dash and marker", () => {
+  assert.equal(lineDash(0), "solid");
+  const looks = Array.from({ length: 8 }, (_, i) => `${lineDash(i)} ${seriesSymbol(i)}`);
+  assert.equal(new Set(looks).size, 8);
+  assert.equal(new Set(looks.slice(0, 6).map((l) => l.split(" ")[0])).size, 6);
+});
+
+test("on a phone a legend drawn inside the plot goes above it, clear of the points", () => {
+  const inside = { orientation: "v", x: 0.015, xanchor: "left", y: 0.985, yanchor: "top" };
+  assert.equal(themedLayout({ legend: inside }).legend.y, 0.985);
+  const phone = themedLayout({ legend: inside }, { narrow: true }).legend;
+  assert.deepEqual([phone.orientation, phone.y, phone.yanchor], ["h", 1.02, "bottom"]);
+  // One already placed outside stays where its chart put it.
+  assert.equal(themedLayout({ legend: { y: -0.2 } }, { narrow: true }).legend.y, -0.2);
+});
+
+test("every mark on probability paper carries its percent sign", async () => {
+  const { percentTicks } = await import("./plotTheme.js");
+  assert.deepEqual(percentTicks(["0.02", "0.5", "1.0", "2%", "50%"]), ["0.02%", "0.5%", "1%", "2%", "50%"]);
+  // Labels that aren't in percent, or none, are left as they are.
+  assert.deepEqual(percentTicks(["0.1", "0.5"]), ["0.1", "0.5"]);
+  assert.equal(percentTicks(undefined), undefined);
+});
+
+test("on a phone a long x-axis title goes on to a second line; elsewhere, and a short one, stay as they are", () => {
+  const text = "Time (Days) · simulated A(t), smoothed over ≈ 18 days";
+  const layout = { xaxis: { title: { text } }, yaxis: { title: { text: "Availability" } } };
+  assert.equal(themedLayout(layout).xaxis.title.text, text);
+  const phone = themedLayout(layout, { narrow: true });
+  assert.equal(phone.xaxis.title.text, "Time (Days) · simulated A(t), smoothed<br>over ≈ 18 days");
+  const beside = { xaxis: { title: { text: "Hazard ratio: the failure rate × (1 = no effect)" } }, yaxis: { type: "category" } };
+  assert.equal(themedLayout(beside, { narrow: true }).xaxis.title.text, "Hazard ratio: the failure<br>rate × (1 = no effect)");
+  assert.equal(phone.xaxis.title.standoff, 10); // the theme's own title settings stay
+  assert.equal(phone.yaxis.title.text, "Availability");
+  assert.equal(layout.xaxis.title.text, text); // the caller's layout isn't changed
+  assert.equal(themedLayout({ xaxis: { title: { text: "Time (hours)" } } }, { narrow: true }).xaxis.title.text, "Time (hours)");
+  assert.equal(wrapTitle("One line<br>and a second line that is long enough to wrap"), "One line<br>and a second line that is long enough to wrap");
 });

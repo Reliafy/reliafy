@@ -24,6 +24,23 @@ class RbdNotFound(KeyError):
     """Raised when an RBD id is unknown."""
 
 
+def _drawn(graph: dict | None) -> str:
+    """A diagram without what was typed on its Design and Targets tabs, to compare two."""
+    return json.dumps({k: v for k, v in (graph or {}).items() if k != "tab_settings"}, sort_keys=True, default=str)
+
+
+def last_edited(doc) -> tuple:
+    """(when, by whom) the diagram itself was last changed. Prices typed on its Design tab are kept
+    with it, and that save isn't an edit: a design looked changed after its review. ``doc``: the
+    stored document or an :class:`Rbd`."""
+    get = doc.get if isinstance(doc, dict) else lambda k: getattr(doc, k, None)
+    edited, saved = get("edited"), get("updated_at")
+    if edited and access.timestamps_match(saved, edited["saved_at"]):
+        at = edited["at"]  # MongoDB gives it back without its zone
+        return at.replace(tzinfo=timezone.utc) if at.tzinfo is None else at, edited.get("by")
+    return saved, get("updated_by")
+
+
 def save_rbd(db, name: str, graph: dict, owner_id: str, rbd_id: str | None = None,
              expected_updated_at: str | None = None) -> Rbd:
     """Create a new RBD or update an existing owned one (when ``rbd_id`` given).
@@ -35,9 +52,10 @@ def save_rbd(db, name: str, graph: dict, owner_id: str, rbd_id: str | None = Non
     size or unit-count limits raises
     :class:`backend.services.rbd_graph.GraphError`.
     """
-    from backend.services.rbd_graph import check_limits
+    from backend.services.rbd_graph import check_limits, listed_params
 
     check_limits(graph)
+    graph = listed_params(graph)
     existing = db.rbds.find_one({"_id": rbd_id, "owner_id": owner_id}) if rbd_id else None
     # One spelling per known unit (#265), keeping an existing diagram's own.
     unit = stored_unit(graph.get("unit"), (existing or {}).get("graph"))
@@ -54,8 +72,12 @@ def save_rbd(db, name: str, graph: dict, owner_id: str, rbd_id: str | None = Non
             rbd.name = name
             rbd.graph = graph
             rbd.updated_at = access.next_updated_at(existing.get("updated_at"))
+            rbd.edited = None
+            if name == existing.get("name") and _drawn(graph) == _drawn(existing.get("graph")):
+                at, by = last_edited(existing)
+                rbd.edited = {"at": at, "by": by, "saved_at": rbd.updated_at}
             result = db.rbds.update_one(
-                query, {"$set": {"name": name, "graph": graph, "updated_at": rbd.updated_at}},
+                query, {"$set": {"name": name, "graph": graph, "updated_at": rbd.updated_at, "edited": rbd.edited}},
             )
             if result.matched_count == 0:
                 raise access.EditConflict()
@@ -175,7 +197,8 @@ def public_graph(graph: dict) -> dict:
         if isinstance(data.get("rbd"), dict):
             data["rbd"] = {"name": data["rbd"].get("name")}
         nodes.append({**n, "data": data})
-    return {**graph, "nodes": nodes}
+    # The Design and Targets tabs' settings (prices, targets) stay with the diagram's own people.
+    return {**{k: v for k, v in graph.items() if k != "tab_settings"}, "nodes": nodes}
 
 
 def resolvers(db, owner_id):
@@ -378,7 +401,7 @@ def export_json(db, name: str, graph: dict, owner_id) -> tuple[str, str]:
     return rbd_json.filename(name), rbd_json.to_json(doc)
 
 
-def export_python(db, name: str, graph: dict, owner_id, evaluate_at=None) -> tuple[str, str]:
+def export_python(db, name: str, graph: dict, owner_id, evaluate_at=None, window=None) -> tuple[str, str]:
     """Render a diagram as a standalone SurPyval + RePyability script.
 
     Returns ``(filename, source)``. Sub-systems and saved-model references
@@ -386,7 +409,8 @@ def export_python(db, name: str, graph: dict, owner_id, evaluate_at=None) -> tup
     ``owner_id`` — so the script rebuilds what the viewer's analysis uses.
     Saved models are read from their stored fit summary (no re-fit): the
     block's own stored parameters are what the analysis uses, and the summary
-    only fills in what a block lacks.
+    only fills in what a block lacks. ``window`` is the one an availability diagram's figures cover
+    (:func:`last_window`).
     """
     from backend.services import rbd_export
 
@@ -397,6 +421,7 @@ def export_python(db, name: str, graph: dict, owner_id, evaluate_at=None) -> tup
         resolve_model=resolve_model,
         resolve_subsystem=resolve_subsystem,
         evaluate_at=evaluate_at,
+        window=window,
     )
     return rbd_export.filename(name), source
 
@@ -473,6 +498,8 @@ _UI_ONLY_KEYS = frozenset({
     "position", "positionAbsolute", "selected", "dragging", "width", "height",
     "className", "measured", "style", "sourcePosition", "targetPosition",
     "deletable", "hidden", "zIndex",
+    # Whether a one-shot block's chance was typed as one of failing: how its dialog reopens.
+    "typed_as",
 })
 
 AVAILABILITY_CACHE_VERSION = 1
@@ -526,8 +553,10 @@ def stored_unit(unit, existing_graph: dict | None = None) -> str:
 
 
 def display_graph(graph: dict | None) -> dict:
-    """A stored graph as shown (#265): its unit in the canonical spelling."""
-    graph = graph or {}
+    """A stored graph as shown (#265): its unit in the canonical spelling, its parameters listed."""
+    from backend.services.rbd_graph import listed_params
+
+    graph = listed_params(graph or {})
     unit = canonical_unit(graph.get("unit"))
     return graph if unit == (graph.get("unit") or "") else {**graph, "unit": unit}
 
@@ -804,23 +833,52 @@ def _saved_windows(doc: dict | None) -> list:
 def saved_availability(doc: dict | None, graph: dict, models: dict | None = None) -> tuple:
     """``(simulation, exact)``: the owner's saved availability result and exact figures for ``graph``
     as saved, each None when there is none, over whichever window they were worked out over (a
-    shared page or report reads them; it never computes). The simulation's window is preferred for
-    the exact figures, so both are over the same window."""
+    shared page or report reads them; it never computes). The exact figures are the simulation's
+    window's, so both are over the same one; with no simulation, the last ones calculated."""
     sim, sim_window = None, None
     for t in _saved_windows(doc):
         sim = cached_availability(doc, availability_cache_keys(doc, graph, t, models=models))
         if sim is not None:
             sim_window = t
             break
-    windows = _saved_windows(doc)
-    if sim is not None:
-        windows = [sim_window, _t_sim(sim.get("t_simulation")), *windows]
-    exact = None
-    for t in windows:
+    if sim is None:
+        return None, _last_exact(doc, graph, models)
+    for t in [sim_window, _t_sim(sim.get("t_simulation")), *_saved_windows(doc)]:
         exact = cached_exact(doc, exact_cache_keys(doc, graph, t, None, models))
         if exact is not None:
-            break
-    return sim, exact
+            return sim, exact
+    return sim, None
+
+
+def _last_exact(doc: dict | None, graph: dict, models: dict | None) -> dict | None:
+    """The exact figures last calculated for ``graph`` as saved, whichever window they cover: the
+    default window's hid the year the owner had just asked about."""
+    entries = [(k, e) for k, e in ((doc or {}).get("exact_cache") or {}).items()
+               if isinstance(e, dict) and isinstance(e.get("result"), dict)]
+    default = set(exact_cache_keys(doc, graph, None, None, models)) if entries else set()
+    for key, entry in sorted(entries, key=lambda kv: kv[1].get("computed_at") or "", reverse=True):
+        window = _t_sim(((entry["result"].get("exact")) or {}).get("window"))
+        if key in default or (window is not None and key in exact_cache_keys(doc, graph, window, None, models)):
+            return entry["result"]
+    return None
+
+
+def last_window(doc: dict | None, graph: dict, models: dict | None = None) -> float | None:
+    """The window an availability diagram's figures were last calculated over, for ``graph`` as saved
+    (what its downloaded script runs over), or None when nothing has been calculated for it."""
+    exact = _last_exact(doc, graph, models)
+    if exact is not None:
+        return _t_sim((exact.get("exact") or {}).get("window"))
+    return _t_sim((saved_availability(doc, graph, models)[0] or {}).get("t_simulation"))
+
+
+def availability_kept(doc: dict | None, graph: dict, models: dict | None = None) -> str:
+    """Whether a shared page has figures to show for ``graph`` as saved: ``"kept"``, ``"changed"``
+    (some were worked out, for the diagram as it was then) or ``"none"``."""
+    if any(found is not None for found in saved_availability(doc, graph, models)):
+        return "kept"
+    doc = doc or {}
+    return "changed" if doc.get("exact_cache") or doc.get("availability_cache") else "none"
 
 
 def availability_outdated_by(doc: dict | None, old_graph: dict, new_graph: dict,
@@ -940,6 +998,13 @@ def cached_exact(doc: dict | None, key, owner_id=None) -> dict | None:
         return hit
 
 
+def is_last_exact(doc: dict | None, keys: list) -> bool:
+    """Whether the exact figures kept under one of ``keys`` are the last the diagram had calculated."""
+    entries = (doc or {}).get("exact_cache") or {}
+    last = max(entries, key=lambda k: (entries[k] or {}).get("computed_at") or "", default=None)
+    return last is not None and last in keys
+
+
 def remember_exact(key: str, result: dict, owner_id=None) -> None:
     """Keep an exact payload in this process's LRU."""
     with _exact_lock:
@@ -958,8 +1023,15 @@ def saved_calc(doc: dict | None) -> dict:
     """The settings shared pages and reports show the saved diagram with (non-repairable):
     ``{"evaluate_at", "band", "set_by", "set_at"}``, each None when not set. A shared page or a
     report shows the diagram at that time, with its band when it was on (:func:`remember_calc`);
-    ``set_by`` / ``set_at`` say who kept it and when."""
+    ``set_by`` / ``set_at`` say who kept it and when. A network's is the time typed on its Calculator
+    tab, saved with the diagram."""
     calc = (doc or {}).get("calc") or {}
+    graph = (doc or {}).get("graph") or {}
+    if graph.get("network"):
+        try:  # kept as typed
+            calc = {"evaluate_at": float(((graph.get("tab_settings") or {}).get("network") or {}).get("t") or 0)}
+        except (TypeError, ValueError, AttributeError):
+            calc = {}
     t = calc.get("evaluate_at")
     t = float(t) if isinstance(t, (int, float)) and not isinstance(t, bool) and math.isfinite(t) and t > 0 else None
     band = calc.get("band") if isinstance(calc.get("band"), dict) else None
@@ -969,7 +1041,7 @@ def saved_calc(doc: dict | None) -> dict:
 def remember_calc(db, doc: dict, evaluate_at, band, by: str | None = None, only_if_none: bool = False) -> bool:
     """Keep the time (and band) shared pages and reports show the saved diagram at, when it changed;
     True when it was written. A time is needed: one with no time (the page's own Calculate on
-    opening, or a plain Calculate with "Evaluate at t" left automatic) keeps what was kept.
+    opening, or a plain Calculate with "Running time" left automatic) keeps what was kept.
     ``only_if_none``: only when no time is kept yet (a Calculate: a later one never moves the time a
     shared report already shows; a save or "Use for shared pages and reports" does, and says who)."""
     t = (float(evaluate_at) if isinstance(evaluate_at, (int, float)) and not isinstance(evaluate_at, bool)

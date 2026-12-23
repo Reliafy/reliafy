@@ -4,7 +4,8 @@ One value from a list, as a styled drop-down: a trigger button (`role="combobox"
 
 ## Props
 
-- `options`: `[{value, label, hint?, disabled?}]`, or plain strings. `{heading}` is a group title that can't be chosen. `hint` is a quiet second line under the label.
+- `options`: `[{value, label, hint?, disabled?, savedAt?}]`, or plain strings. `{heading}` is a group title that can't be chosen. `hint` is a quiet second line under the label.
+  - `savedAt`: when a saved thing was saved. Pass it in every list of saved models: rows that would otherwise read the same (one name, one hint) then end their hint with the date, "Weibull · hours · saved 1 Dec 2026", with the time where the day is the same too. No other row changes.
 - Or the rows as `<option>` and `<optgroup>` children, written as for a native `<select>` (`selectOptions.js`). Then every value is a string, and when `value` matches no row the first row that isn't disabled shows, as a browser does.
 - `value`, `onChange(value)`: `onChange` runs only when the value changes.
 - `placeholder`: what the trigger says with nothing chosen.
@@ -37,4 +38,4 @@ One value from a list, as a styled drop-down: a trigger button (`role="combobox"
 
 ## Look
 
-The trigger is a control (`control-md`, `control-lg` on a phone) with `border-control`, `border-control-hover` on hover and the focus ring when open or focused; `fs-14` text at weight 400, like a text box, in both Selects. On a phone (720px and under) the trigger is `control-lg` from its own rule (`.sel-trigger`), because the README's touch rule has no weight and can't beat it, and its text is 16px, as `.ctl`'s, so iOS doesn't zoom. On a phone each row is `control-lg` tall and the search box takes 16px text, so iOS doesn't zoom. The open list is `bg-surface` with `radius-lg` and `shadow-lg`, at most 280px tall, and never wider than the screen less 32px. A hint is `fs-12` in `text-secondary`.
+The trigger is a control (`control-md`, `control-lg` on a phone) with `border-control`, `border-control-hover` on hover and the focus ring when open or focused; `fs-14` text at weight 400, like a text box, in both Selects. On a phone (720px and under) the trigger is `control-lg` from its own rule (`.sel-trigger`), because the README's touch rule has no weight and can't beat it, and its text is 16px, as `.ctl`'s, so iOS doesn't zoom. On a phone each row is `control-lg` tall and the search box takes 16px text, so iOS doesn't zoom. The open list is `bg-surface` with `radius-lg` and `shadow-lg`, at most 280px tall, and never wider than the screen less 32px. It opens at its control, moved left when it would run off the right of the screen (the workspace list). On a phone a long name or hint wraps, so two names alike at the start are told apart by their ends and a greyed row's reason is read whole. A hint is `fs-12` in `text-secondary`.

@@ -21,7 +21,7 @@ A failed load is never an empty state (`LoadFailed`), and nothing shows it befor
 | `none` | The words in place of the buttons when nothing can be added here, saying why ("This dataset is read-only, so none can be added here."). |
 | `guide` | A guide's slug, for **Read the guide**. `help` (`{walkthrough?, guide?}`) instead offers the tour; `guideLabel` changes the link's words ("How failure reports work"). |
 | `sample` | `{to, label}`: a link to a sample to open (or a ready-made node). |
-| `more` | A quiet last line (`fs-13`): "Samples hidden? Restore the sample data in Settings" (`SamplesHidden`), extra guides. |
+| `more` | A quiet last line (`fs-13`): "Samples hidden? Restore the sample data in Settings" (`SamplesHidden`; not in a team's workspace, which has no samples), extra guides. |
 | `art` | A small picture above the heading (the RBD tabs' Input–block–Output sketch). Decorative: hidden from screen readers, so never the only place something is said. |
 | `card` | `false` inside something that already draws a card. |
 | `status` | `role="status"`: where it appears in place of something the user was looking at (an RBD tab whose diagram lost its blocks). |

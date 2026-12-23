@@ -71,3 +71,16 @@ test("a dataset's own end of record stands in for a typed one", () => {
   assert.equal(recurrentIssues(map, "", "").some((i) => i.row === "tr"), true);
   assert.equal(recurrentIssues(map, "", "", 216000).some((i) => i.row === "tr"), false);
 });
+
+test("a model fitted to one stream of events is refitted as one stream, with no item column asked for", async () => {
+  const { savedRecurrentMapping, readingWithRecurrentMapping, recurrentMappingFromReading } = await import("./recurrentMapping.js");
+  const { emptyReading } = await import("./datasetReading.js");
+  const kept = savedRecurrentMapping({ mapping: { i: "", x: "hours", one_stream: true }, unit: "Hours" }, ["defect", "hours"]);
+  assert.equal(kept.mapping.one_stream, true);
+  const reading = readingWithRecurrentMapping({ ...emptyReading(), x: "hours", i: "defect" }, kept);
+  assert.equal(reading.one_stream, true);
+  assert.equal(reading.i, "");
+  const derived = recurrentMappingFromReading(reading, {}, 10);
+  assert.equal(derived.mapping.one_stream, true);
+  assert.equal(savedRecurrentMapping({ mapping: { i: "", x: "hours" } }, ["hours"]), null); // neither: nothing to go by
+});

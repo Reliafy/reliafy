@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
+import Select from "./Select.jsx";
+import usePhone from "../usePhone.js";
 import { FRIENDLY_CONVENTION, FRIENDLY_UNITS, calendarUnit, loadFriendlyUnit, pickFriendlyUnit,
          saveFriendlyUnit } from "../friendlyTime.js";
 
@@ -35,20 +37,27 @@ const LABEL = { hours: "Hours", days: "Days", weeks: "Weeks", months: "Months", 
 // Nothing renders when the model's unit isn't calendar time. ``note`` replaces
 // the convention when the readings use a typed duty instead of running all the time.
 export default function FriendlyUnitSwitch({ unit, value, className, note }) {
+  const phone = usePhone();
   if (!calendarUnit(unit) || !value) return null;
   return (
     <div className={"friendly-unit-switch" + (className ? " " + className : "")}>
       <span className="friendly-unit-label">Also in</span>
-      <SegmentedControl
-        size="sm"
-        label="Also show the answers in"
-        value={value}
-        onChange={choose}
-        options={FRIENDLY_UNITS.map((u) => ({
-          value: u, label: LABEL[u],
-          title: u === calendarUnit(unit) ? "The model's own unit: nothing extra" : undefined,
-        }))}
-      />
+      {/* Five words don't fit a phone's width as buttons: they broke in two ("Hour / s"). */}
+      {phone ? (
+        <Select ariaLabel="Also show the answers in" value={value} onChange={choose}
+                options={FRIENDLY_UNITS.map((u) => ({ value: u, label: LABEL[u] }))} />
+      ) : (
+        <SegmentedControl
+          size="sm"
+          label="Also show the answers in"
+          value={value}
+          onChange={choose}
+          options={FRIENDLY_UNITS.map((u) => ({
+            value: u, label: LABEL[u],
+            title: u === calendarUnit(unit) ? "The model's own unit: nothing extra" : undefined,
+          }))}
+        />
+      )}
       <span className="friendly-unit-note text-muted xs">{note || FRIENDLY_CONVENTION}</span>
     </div>
   );

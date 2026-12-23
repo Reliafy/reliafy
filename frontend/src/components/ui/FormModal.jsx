@@ -62,13 +62,14 @@ export default function FormModal({
     e.preventDefault();
     submit();
   } : undefined;
+  // Together at the end of the footer, with or without a note before them, so they don't move as it comes and goes.
   const buttons = (
-    <>
+    <div className="row">
       <Button variant="secondary" onClick={onClose} disabled={f.cancelDisabled}>Cancel</Button>
       {onBack && <Button variant="secondary" onClick={onBack} disabled={busy}>{backLabel}</Button>}
       <Button variant={danger ? "danger" : "primary"} onClick={submit} disabled={f.submitDisabled} aria-busy={busy || undefined}
               aria-describedby={f.why && showNote ? noteId : undefined}>{busy ? pendingLabel : submitLabel}</Button>
-    </>
+    </div>
   );
   return (
     <Modal
@@ -80,7 +81,7 @@ export default function FormModal({
         <>
           {startAction}
           {showNote && <span id={f.why ? noteId : undefined} className="text-muted sm" role="status">{noteText}</span>}
-          <div className="row">{buttons}</div>
+          {buttons}
         </>
       ) : buttons}
     >

@@ -8,7 +8,7 @@ import { formatBound, formatCount, formatNumber, roundSig } from "../format.js";
 import { unitInText } from "./unitText.js";
 import { calculateRecurrent, recurrentFromNow, recurrentNextFailure } from "../api.js";
 import { nextFailureLines } from "../recurrentNextFailure.js";
-import { covariateScale, growthCurve, rateWords } from "../recurrentResults.js";
+import { covariateScale, growthCurve, isSoftwareGrowth, rateWords, trialsRange, trialsReliability, trialsShare } from "../recurrentResults.js";
 import { LEVEL_TEXT } from "../levels.js";
 import { SERVICE_LEVELS } from "../sparesPlan.js";
 import { csvFileName } from "../csv.js";
@@ -17,6 +17,8 @@ import { constantRateText, countRange, levelOptions, meanRange, runoutText } fro
 import Panel from "./Panel.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
+import ExtrapolationNote from "./ui/ExtrapolationNote.jsx";
+import { recordExtrapolation } from "../extrapolation.js";
 import { TextInput } from "./ui/Controls.jsx";
 import "./CalcRail.css";
 
@@ -150,6 +152,9 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
   const yci = sp?.ci || null;
   const ylower = active === "mtbf" ? sp?.lower : null;
   const sWin = server?.window || null;
+  // Success or failure trials: the window's reliability, and no stock to hold. Faults found in testing have none either.
+  const software = isSoftwareGrowth(r);
+  const trialWin = nFrom != null && nt > nFrom && trialsReliability(unit, sWin?.expected ?? win?.n, nt - nFrom, sWin?.mean_ci);
   const traces = [fitLine({ x: gx, y: gy, name: active, connectgaps: false })];
   if (yv != null && Number.isFinite(yv)) {
     traces.push({ ...pointMarker(), x: [nt], y: [yv] });
@@ -230,6 +235,7 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
               ))}
             </div>
           )}
+          <ExtrapolationNote words={renewal || !fitted_ ? null : recordExtrapolation(r.end_of_observation, nt, ut)} />
           {calcNote({ r, modelId, server, serverError, active, renewal, regression, fitted: fitted_ })}
           <Plot fill data={traces} layout={layout} download={`${name || "Repairable model"} — ${yTitle}`}
                 csv={{ rows: () => calcCurveCsvRows({ x: gx, y: gy, fn: active, unit }), filename: csvFileName(name || "Repairable model", yTitle) }} />
@@ -246,11 +252,17 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
                 <>
                   <dl className="rec-window" aria-live="polite">
                     <div><dt>Expected failures</dt><dd>{fmt(sWin?.expected ?? win?.n)} <span className="text-muted xs">{(r.n_systems ?? 1) > 1 ? "per system" : ""}</span></dd></div>
-                    {sWin && <CountRows res={sWin} unit={ut} perSystem={(r.n_systems ?? 1) > 1} />}
+                    {trialWin && (
+                      <div title="1 − the failures expected ÷ the trials in the window, its range from the expected number's">
+                        <dt>Reliability, each trial</dt>
+                        <dd>{trialsShare(trialWin)}{trialWin.ci && <span className="text-muted xs"> ({trialsRange(trialWin)}, {LEVEL_TEXT} two-sided)</span>}</dd>
+                      </div>
+                    )}
+                    {sWin && <CountRows res={sWin} unit={ut} perSystem={(r.n_systems ?? 1) > 1} stocked={!trialWin && !software} />}
                     {win && <div><dt>Average failure rate</dt><dd>{rateWords(win.rate, ut).value}{rateWords(win.rate, ut).per ? <span className="text-muted xs"> {rateWords(win.rate, ut).per}</span> : null}</dd></div>}
                     {win && <div><dt>Average MTBF</dt><dd>{win.mtbf != null ? `${fmt(win.mtbf)}${ut ? ` ${ut}` : ""}` : "—"}</dd></div>}
                   </dl>
-                  {sWin?.stock && <LevelPicker value={level} onChange={setLevel} />}
+                  {sWin?.stock && !trialWin && !software && <LevelPicker value={level} onChange={setLevel} />}
                   {sWin?.range_note && <p className="text-muted sm mt-1 mb-0">{sWin.range_note}</p>}
                   {sWin && !sWin.ci && sWin.note && <p className="text-muted sm mt-1 mb-0">{sWin.note}</p>}
                 </>
@@ -258,7 +270,7 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
                 <p className="text-muted sm mt-1 mb-0">
                   {nFrom != null && !(nt > nFrom)
                     ? "The window ends at the time chosen above the chart: make that later than the start."
-                    : "Enter a start time to see the failures to expect between then and the time chosen, with the stock to hold: for a budget or a spares order."}
+                    : "Enter a start time to see the failures to expect between then and the time chosen" + (software ? "." : ", with the stock to hold: for a budget or a spares order.")}
                 </p>
               )}
               {!analytic && !modelId && (
@@ -275,7 +287,7 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
                          ageLabel={!renewal ? "A system's age now" : r.model?.id === "renewal"
                            ? "Time since its last repair" : "Age since new, with no failure yet"} />
           )}
-          {modelId && fitted_ && !regression && <FromNow modelId={modelId} unit={unit} renewal={renewal} />}
+          {modelId && fitted_ && !regression && <FromNow modelId={modelId} unit={unit} renewal={renewal} software={software} />}
         </div>
       </div>
     </div>
@@ -367,7 +379,8 @@ function NextFailure({ modelId, unit, start, ageLabel = "A system's age now" }) 
 // "How many failures next year?": the fleet's failures over the next stretch
 // from where each of the model's systems is now (the end of its record), with
 // the systems that add most.
-function FromNow({ modelId, unit, renewal }) {
+// ``software``: faults found in testing, which nobody holds stock for.
+function FromNow({ modelId, unit, renewal, software = false }) {
   // ?next=<hours> (urlAsks.js): the stretch filled in and worked out as the tab opens.
   const [h, setH] = useState(() => positiveAsk("next") || "");
   const [level, setLevel] = useState("0.9");
@@ -413,12 +426,12 @@ function FromNow({ modelId, unit, renewal }) {
               {/* One system is no fleet (FLT-J06). */}
               <div><dt>{(res.n_systems ?? 0) > 1 ? "Fleet failures" : "Failures"}</dt><dd>≈ {fmt(res.expected)}</dd></div>
               <CountRows res={{ ci: res.interval, mean_ci: res.mean_interval, stock: res.stock,
-                                constant_rate: res.constant_rate }} unit={ut} />
+                                constant_rate: res.constant_rate }} unit={ut} stocked={!software} />
               {(res.n_systems ?? 0) > 1 && (res.systems || []).slice(0, 3).map((s) => (
                 <div key={s.system}><dt>{s.system}</dt><dd>{fmt(s.expected)}</dd></div>
               ))}
             </dl>
-            {res.stock && <LevelPicker value={level} onChange={(v) => { setLevel(v); run(v); }} />}
+            {res.stock && !software && <LevelPicker value={level} onChange={(v) => { setLevel(v); run(v); }} />}
             {res.range_note && <p className="text-muted sm mt-1 mb-0">{res.range_note}</p>}
             <p className="text-muted sm mt-1 mb-0">{res.note}</p>
           </>
@@ -434,7 +447,7 @@ function FromNow({ modelId, unit, renewal }) {
 // A count over a stretch: how many failures there could be (the range for
 // spares), the expected number's own range, the stock to hold and the
 // record's average rate over the same stretch.
-function CountRows({ res, unit, perSystem = false }) {
+function CountRows({ res, unit, perSystem = false, stocked = true }) {
   const each = perSystem ? " per system" : "";
   const count = countRange(res.ci);
   const mean = meanRange(res.mean_ci);
@@ -451,7 +464,7 @@ function CountRows({ res, unit, perSystem = false }) {
           <dt>Expected number, {LEVEL_TEXT} range</dt><dd>{mean}</dd>
         </div>
       )}
-      {res.stock && (
+      {res.stock && stocked && (
         <div>
           <dt>Stock to hold</dt>
           <dd>{formatCount(res.stock.hold)}{each} <span className="text-muted xs">for a {stockLevel} chance of not running out; {runoutText(res.stock)}</span>

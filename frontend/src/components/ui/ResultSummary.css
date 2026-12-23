@@ -3,4 +3,5 @@
 .rs-details > .fold-body > .rs-details-body { padding-top: 0; min-width: 0; }
 /* A title that carries its own words after it (the Data step's "More columns late entry, item…")
    wraps inside the line rather than pushing it wider. */
+.rs-details > .fold-head { flex-wrap: nowrap; }
 .rs-details > .fold-head > .fold-title { flex: 1 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }

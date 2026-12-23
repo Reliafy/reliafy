@@ -4,7 +4,7 @@ import RedundancyAsk from "./RedundancyAsk.jsx";
 import { arrangementsFrom, askProblem, groupBodiesFrom } from "../redundancyAsk.js";
 import MissionSetup from "./MissionSetup.jsx";
 import MissionAnswers, { OutOfDate } from "./MissionAnswers.jsx";
-import { builtStartLabel, DEFAULT_SETUP, NEW_LENGTH, phaseShown, phaseStored, runsOnBody, sameButStartingState, sameSetup, missionStale, setupBody, setupErrors, setupForm, startBlocks, whatIfBody, whatIfToSend } from "../missionSetup.js";
+import { builtOrder, builtStartLabel, DEFAULT_SETUP, NEW_LENGTH, phaseShown, phaseStored, runsOnBody, sameButStartingState, sameSetup, missionStale, setupBody, setupErrors, setupForm, startBlocks, togetherLabel, whatIfBody, whatIfToSend } from "../missionSetup.js";
 import Field from "./ui/Field.jsx";
 import PhaseCovValue from "./PhaseCovValue.jsx";
 import TablePane from "./TablePane.jsx";
@@ -18,7 +18,7 @@ import { saveErrorText } from "../confirm.js";
 import { ShowMe } from "./SectionPage.jsx";
 import {
   SOURCE_WORDS, answerText, cleanPhases, editablePhase, fadedIn, feedsText, fmt, leaveOut, lengthText, movePhase, newPhase, pct, phaseCompletes,
-  phaseCovariates, phaseLine, phaseNeeds, placeholderWarning, unitWord, withBlockValue, withValue, isSchedule, covValueText, missionHref,
+  phaseCovariates, phaseLine, phaseNeeds, placeholderWarning, unitWord, weakestParts, withBlockValue, withValue, isSchedule, covValueText, missionHref,
 } from "../explorerMissions.js";
 import { Link } from "react-router-dom";
 import "./CovariateCalculator.css";
@@ -75,21 +75,41 @@ function DesignLinks({ detail }) {
   return null;
 }
 
+// The part behind most of the failures (and any level with it), each with its share of them.
+function Weakest({ of }) {
+  const parts = weakestParts(of);
+  return parts.length ? parts.map((p, i) => <span key={p.label}>{i ? ", " : ""}{p.label} <span className="text-muted sm">{fmt(p.share * 100)}%</span></span>) : "—";
+}
+
 // A product design's mission on each item built from it (#909): each item's chance of completing from
 // its own starting state, the design's from-new figure, and all of them together (independent). Labelled
-// numbers only; each item's row opens its own copy of the mission.
-function BuiltItems({ detail }) {
+// numbers only; each item's row opens its own copy of the mission. `onAged(yes)`: whether any item flies it
+// from ages of its own; the design's from-new row then comes after them.
+function BuiltItems({ detail, onAged = null }) {
   const [got, setGot] = useState({ data: null, error: null, busy: true });
   const rbdId = detail.rbd?.id;
   const missionId = detail.mission?.id;
   useEffect(() => {
     let live = true;
     setGot({ data: null, error: null, busy: true });
-    missionBuiltItems(rbdId, missionId).then((data) => live && setGot({ data, error: null, busy: false }),
+    missionBuiltItems(rbdId, missionId).then((data) => {
+      if (!live) return;
+      setGot({ data, error: null, busy: false });
+      onAged?.(anyAged(data));
+    },
       (e) => live && setGot({ data: null, error: e.message, busy: false }));
     return () => { live = false; };
-  }, [rbdId, missionId, detail.rbd?.updated_at]);
+  }, [rbdId, missionId, detail.rbd?.updated_at, onAged]);
   const data = got.data;
+  const weak = !!data?.items?.some((r) => r.weakest);
+  const designRow = data && (
+    <tr key="design">
+      <td>The design</td>
+      <td className={anyAged(data) ? "text-muted" : undefined}>{data.design?.chance != null ? pct(data.design.chance) : "—"}</td>
+      {weak && <td className="lbl"><Weakest of={data.design} /></td>}
+      <td className="lbl">New</td>
+    </tr>
+  );
   return (
     <Section className="mission-sec" title="Built items">
       {got.busy && <Loading inline as="p" label="Working out each built item's mission…" />}
@@ -102,32 +122,32 @@ function BuiltItems({ detail }) {
                 <tr>
                   <th>Item</th>
                   <th>Chance of completing</th>
+                  {weak && <th className="lbl">Weakest part <ColumnTip about="Weakest part">The part behind most of the item&apos;s failures in this mission, and its share of them</ColumnTip></th>}
                   <th className="lbl">Starting state</th>
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td>The design</td>
-                  <td>{data.design?.chance != null ? pct(data.design.chance) : "—"}</td>
-                  <td className="lbl">New</td>
-                </tr>
-                {data.items.map((r) => (
+                {!anyAged(data) && designRow}
+                {builtOrder(data.items).map((r) => (
                   <tr key={r.rbd_id}>
                     <td><Link to={missionHref({ top: r.top_position_id, position: r.position_id, rbdId: r.rbd_id })}>{r.serial || r.name}</Link></td>
-                    <td>{r.chance != null ? pct(r.chance) : "—"}</td>
+                    <td className={r.no_ages ? "text-muted" : undefined}>{r.chance != null ? pct(r.chance) : "—"}</td>
+                    {weak && <td className="lbl">{r.no_ages ? "—" : <Weakest of={r} />}</td>}
                     <td className="lbl wrap-anywhere">
-                      {builtStartLabel(r)}
+                      {r.taken_as_new?.length ? <Chip tone="warning">{builtStartLabel(r)}</Chip> : builtStartLabel(r)}
                       {r.renewed?.length ? `, renewed: ${r.renewed.join(", ")}` : ""}
                     </td>
                   </tr>
                 ))}
+                {anyAged(data) && designRow}
               </tbody>
               {data.all_together && (
                 <tfoot>
                   <tr>
                     <td>All {data.items.length} together</td>
                     <td>{pct(data.all_together.chance)}</td>
-                    <td className="lbl">Independent</td>
+                    {weak && <td />}
+                    <td className="lbl wrap-anywhere">{togetherLabel(data.all_together)}</td>
                   </tr>
                 </tfoot>
               )}
@@ -141,6 +161,9 @@ function BuiltItems({ detail }) {
     </Section>
   );
 }
+
+// Whether any built item flies the mission from an age of its own (not all from new for want of one).
+const anyAged = (data) => (data?.items || []).some((r) => r.start === "today" && !r.no_ages && r.chance != null);
 
 // A phase's duration on the mission's clock: typed in operating units, or on calendar time in its
 // calendar unit (kept as typed while editing; stored in operating time).
@@ -194,6 +217,8 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
   const [ans, setAns] = useState({ data: null, busy: false, error: null });
   // A Stress so far typed and not yet worked out: the answers wait for Calculate (nothing is saved).
   const [whatIfWaiting, setWhatIfWaiting] = useState(false);
+  // A design's mission: its built items have ages, so its own from-new figure is written smaller.
+  const [itemsAged, setItemsAged] = useState(false);
 
   const load = () => getMission(rbdId, missionId).then((d) => {
     setDetail(d);
@@ -374,6 +399,13 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
     }
   };
 
+  // Readings entered under the answers: the mission is worked out again from the ages they give.
+  const readingsIn = async (text) => {
+    const whatIf = setupOn && !simple ? whatIfToSend(setup, savedSetup) : null;
+    await Promise.all([loadAnswers(setup.from === savedSetup.from ? null : setup.from, whatIf), calculate()]);
+    onSaved?.(text);
+  };
+
   const showRbd = async (key) => {
     if (shown === key) return setShown(null);
     setShown(key);
@@ -439,6 +471,20 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
         </p>
         <DesignLinks detail={detail} />
       </div>
+      {/* The answers over the set-up they come from. A design's items first: their figures are what's asked for, and
+          the design's own is a row there. */}
+      {detail.built_copies?.length > 0 && <BuiltItems detail={detail} onAged={setItemsAged} />}
+      <Section className="mission-sec" id="mission-answers-h" title={detail.built_copies?.length ? "Answers for the design" : "Answers"}>
+        {calc.needs?.length && !calc.stale ? (
+          <MissionNeedsModels blocks={calc.needs} readOnly={readOnly} onOpenRbd={onOpenRbd}
+                              onLeaveOut={(ids) => change((rs) => leaveOut(rs, ids))} />
+        ) : (
+          <MissionAnswers answers={dirty || whatIfWaiting ? null : ans.data} busy={ans.busy} error={dirty ? null : ans.error} onOpenRbd={onOpenRbd}
+                          waiting={whatIfWaiting && !dirty ? "starting" : "phases"}
+                          onRefresh={readOnly ? null : refresh} refreshing={refreshing} builtCopies={detail.built_copies} quiet={itemsAged}
+                          position={position} onReadings={readOnly ? null : readingsIn} />
+        )}
+      </Section>
       <Section className="mission-sec" id="mission-setup-h" title="Set-up">
         {setupOn && <MissionSetup value={setup} onChange={editSetup} withFrom={!simple} tried={tried} disabled={readOnly}
                                   conversion={setup.clock === "calendar" && !dirty ? ansClock?.words : ""}
@@ -459,23 +505,6 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
         )}
         {!setupOn && !simple && <p className="text-muted sm wrap-anywhere m-0">This mission is stored on a shared RBD: its start and calendar are set on missions with an RBD of their own.</p>}
       </Section>
-      {(detail.series_warning || result?.series_warning) && (
-        <section className="mission-ph mission-series" role="note" aria-label="Blocks placed in series">
-          <p><b>Check the wiring:</b> {result?.series_warning || detail.series_warning}{" "}
-            {onOpenRbd && <button type="button" className="secondary sm" onClick={onOpenRbd}>Open the RBD</button>}</p>
-        </section>
-      )}
-      <Section className="mission-sec" id="mission-answers-h" title="Answers">
-        {calc.needs?.length && !calc.stale ? (
-          <MissionNeedsModels blocks={calc.needs} readOnly={readOnly} onOpenRbd={onOpenRbd}
-                              onLeaveOut={(ids) => change((rs) => leaveOut(rs, ids))} />
-        ) : (
-          <MissionAnswers answers={dirty || whatIfWaiting ? null : ans.data} busy={ans.busy} error={dirty ? null : ans.error} onOpenRbd={onOpenRbd}
-                          waiting={whatIfWaiting && !dirty ? "starting" : "phases"}
-                          onRefresh={readOnly ? null : refresh} refreshing={refreshing} builtCopies={detail.built_copies} />
-        )}
-      </Section>
-      {detail.built_copies?.length > 0 && <BuiltItems detail={detail} />}
       <Section className="mission-sec" id="mission-phases-h" title="Phases">
         {rows.length === 0 ? <EmptyState inline>No phases yet. Add the first: a start-up, steady running, a peak…</EmptyState> : (
           <div className="maint-scroll mission-phase-scroll">
@@ -490,12 +519,12 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                   const needs = phaseNeeds(byPhase[i] || []);
                   return (
                     <tr key={row.key}>
-                      <td className="num">{i + 1}</td>
+                      <td className="num mission-phase-at">{i + 1}</td>
                       <td><button type="button" className="link mission-phase-open" onClick={() => setAt(i)}>{row.name || "(no name)"}</button></td>
-                      <td className="num">{row.duration === "" || row.duration == null ? "—" : shownLength(row.duration)}</td>
-                      <td className="num">{res?.waiting || (needs.length && !res) ? <Chip tone="warning" title={`Needs a value: ${needs.join(", ")}`}>Needs values</Chip>
+                      <td className="num" data-label="Duration">{row.duration === "" || row.duration == null ? "—" : shownLength(row.duration)}</td>
+                      <td className="num" data-label="Completes">{res?.waiting || (needs.length && !res) ? <Chip tone="warning" title={`Needs a value: ${needs.join(", ")}`}>Needs values</Chip>
                         : res ? pct(phaseCompletes(res)) : <span className="rw-blank">—</span>}</td>
-                      <td>{res?.weakest ? <>{res.weakest.label} <span className="text-muted sm">{fmt(res.weakest.share * 100)}% of the phase&apos;s failures</span></> : <span className="rw-blank">—</span>}</td>
+                      <td data-label="Weakest block">{res?.weakest ? <><Weakest of={res} /> <span className="text-muted sm">of the phase&apos;s failures</span></> : <span className="rw-blank">—</span>}</td>
                       {!readOnly && (
                         <td className="mission-phase-tools">
                           <button type="button" className="ghost sm" onClick={() => change((rs) => movePhase(rs, i, -1))} disabled={i === 0}
@@ -835,15 +864,21 @@ export function NewMissionPane({ position, taken = [], on = null, phone = false,
   const [failed, setFailed] = useState(null);
   const [tried, setTried] = useState(false);
   const [pick, setPick] = useState(() => (full && runsOn.length ? runsOn[0].value : ""));
-  // An asset with items fitted starts "As today" (each block at its item's age); a design, new.
+  // An asset with items fitted starts "As today" (each block at its item's age), and so does a design whose
+  // built items count their use (`as_today` with the measures); any other design, new.
   const [setup, setSetup] = useState(() => ({ ...DEFAULT_SETUP, ...(fitted ? { from: "today" } : {}), length: { ...NEW_LENGTH } }));
+  const chosen = useRef(false); // the setup was changed by hand: the design's own start no longer sets it
   // What its phases would count besides time (landings, starts): a box each beside the length (#999).
   const [measures, setMeasures] = useState([]);
   const [counts, setCounts] = useState({});
   useEffect(() => {
     if (!full) return undefined;
     let live = true;
-    getMissionMeasures(position.id, runsOnBody(pick)).then((d) => live && setMeasures(d.measures || []), () => live && setMeasures([]));
+    getMissionMeasures(position.id, runsOnBody(pick)).then((d) => {
+      if (!live) return;
+      setMeasures(d.measures || []);
+      if (d.as_today && !chosen.current) setSetup((s) => ({ ...s, from: "today" }));
+    }, () => live && setMeasures([]));
     return () => { live = false; };
   }, [full, position.id, pick]);
   // Built from its positions: unmarked look-alikes inside are asked about first, as Make an RBD asks
@@ -912,7 +947,7 @@ export function NewMissionPane({ position, taken = [], on = null, phone = false,
           )}
           {full ? (
             <>
-              <MissionSetup value={setup} onChange={setSetup} withLength tried={tried} disabled={busy} sections
+              <MissionSetup value={setup} onChange={(next) => { chosen.current = true; setSetup(next); }} withLength tried={tried} disabled={busy} sections
                             counts={{ measures, values: counts, onChange: setCounts }}
                             runsOn={(
                               <Field label="Runs on" error={tried && runsWhy ? runsWhy : null}

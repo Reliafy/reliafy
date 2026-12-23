@@ -5,6 +5,17 @@ import { COL_GAP, ROW_GAP } from "./constants.js";
 // from the inputs (series spread across columns); nodes sharing a column
 // (parallel branches) are stacked and vertically centred. Input is pinned to
 // the first column, Output to the last.
+// Where this layout (or the server's copy of it) put the blocks and nobody has moved them since.
+export function isAutoLaid(nodes, edges) {
+  if (nodes.some((n) => !n.position)) return false;
+  const placed = autoLayoutNodes(nodes, edges);
+  const [x0, y0] = [placed[0]?.position.x ?? 0, placed[0]?.position.y ?? 0];
+  const now = new Map(nodes.map((n) => [n.id, n.position]));
+  const [nx, ny] = [now.get(placed[0]?.id)?.x ?? 0, now.get(placed[0]?.id)?.y ?? 0];
+  return placed.every((n) => Math.abs((n.position.x - x0) - (now.get(n.id).x - nx)) < 2
+    && Math.abs((n.position.y - y0) - (now.get(n.id).y - ny)) < 2);
+}
+
 export function autoLayoutNodes(nodes, edges) {
   const ids = new Set(nodes.map((n) => n.id));
   const indeg = new Map(nodes.map((n) => [n.id, 0]));

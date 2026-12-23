@@ -118,6 +118,8 @@ def note_vote_nodes(diagrams: list[ImportedDiagram]) -> None:
 
     for d in diagrams:
         graph = d.graph or {}
+        if graph.get("network"):
+            continue  # its points join lines: they don't vote
         edges = []
         for e in graph.get("edges") or []:
             if isinstance(e, dict):

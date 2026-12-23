@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   addWorkspaceId, countsText, dataLine, datasetModelsForLibrary, entryAnchor, entryPath, entryTags, filterEntries, groupLibraries, libraryMatches,
-  libraryPath, modelBasis, modelHeadline, previewRowsText, publicLibraryId, sharingProblems, showsPublicLibrary, usedLinks, visibilityBody,
+  libraryPath, entrySource, modelBasis, modelHeadline, namedWorkspaces, otherWorkspaceOf, previewRowsText, publicLibraryId, sharingProblems, showsPublicLibrary, usedLinks, visibilityBody,
 } from "./libraries.js";
 
 test("a library's address, and which addresses the public page answers", () => {
@@ -22,6 +22,15 @@ test("signed out, or Preview as public, shows the standalone page; signed in sho
   assert.equal(showsPublicLibrary("/libraries/abc", "?as=public", true), true);
   assert.equal(showsPublicLibrary("/libraries/data", "?as=public", false), false);
   assert.equal(showsPublicLibrary("/models/m/1", "", false), false);
+});
+
+test("a library says which of your other workspaces it was made in", () => {
+  const teams = [{ id: "a1", name: "Client A" }, { id: "b2", name: "Client B" }];
+  assert.equal(otherWorkspaceOf("a1", { workspace: "b2", teams }), "Client A");
+  assert.equal(otherWorkspaceOf("me-uid", { workspace: "b2", teams }), "Personal");
+  assert.equal(otherWorkspaceOf("b2", { workspace: "b2", teams }), null);
+  assert.equal(otherWorkspaceOf("me-uid", { workspace: "personal", teams }), null);
+  assert.equal(otherWorkspaceOf(null, { workspace: "b2", teams }), null);
 });
 
 test("the cards' counts and the three sections", () => {
@@ -156,4 +165,20 @@ test("a dataset's Add to library offers the models fitted to it that a library c
     { id: "r", name: "Crow-AMSAA", collection: "recurrent_models" },
   ]);
   assert.deepEqual(datasetModelsForLibrary(null), []);
+});
+
+test("your own teams are named, and offered until they're on the list", () => {
+  const teams = [{ id: "a1", name: "Client A" }, { id: "b2", name: "Client B" }];
+  const out = namedWorkspaces(["a1", "zz9"], teams);
+  assert.deepEqual(out.shared, [{ id: "a1", name: "Client A" }, { id: "zz9", name: null }]);
+  assert.deepEqual(out.teams, [teams[1]]);
+  assert.deepEqual(namedWorkspaces(), { shared: [], teams: [] });
+});
+
+test("an entry says what it came from once", () => {
+  const said = { type: "model", source: "Gate records 2025", model: { basis_text: "Fitted to data (31 failed, 29 still running): Gate records 2025" } };
+  assert.equal(entrySource(said), null);
+  assert.equal(entrySource({ ...said, model: { fitted_on: { entry_id: "e1", name: "Lives" } } }), "Gate records 2025");
+  assert.equal(entrySource({ type: "data", source: "Gate records 2025", data: {} }), "Gate records 2025");
+  assert.equal(entrySource({ type: "data", source: "", data: {} }), null);
 });

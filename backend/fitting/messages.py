@@ -11,7 +11,7 @@ from typing import Optional
 import numpy as np
 
 from backend.fitting.common import _join_names
-from backend.fitting.censoring import CENSOR_CONVENTION, failure_count
+from backend.fitting.censoring import CENSOR_CONVENTION, failure_count, few_failures_ways
 from backend.optional import left_out
 
 
@@ -28,12 +28,14 @@ def _short_reason(lines: list[str], limit: int = 300) -> str:
     return cut[:cut.rfind(" ")].rstrip(",;:") + "…"
 
 
-def data_warnings(kwargs: dict) -> list[str]:
+def data_warnings(kwargs: dict, distribution: Optional[str] = None) -> list[str]:
     """Warnings about the data itself that make any fit meaningless even
     when the optimiser reports success — today: every observed failure at the
     same time (zero variance), where no spread-describing distribution is
     identifiable and a "best fit" is decided by which fitters happen to
-    converge."""
+    converge. An exponential (``distribution``) is the exception: its rate is
+    the failures over the running time, which yearly tests give as well as
+    any other data."""
     x = kwargs.get("x")
     if x is None:
         return []
@@ -42,10 +44,17 @@ def data_warnings(kwargs: dict) -> list[str]:
     failed = x[np.asarray(c) == 0] if c is not None and np.size(c) == x.size else x
     failed = failed[np.isfinite(failed)]
     if failed.size >= 2 and float(np.ptp(failed)) == 0.0:
+        if distribution == "exponential":
+            return [
+                f"All {failed.size} failures are at the same time ({failed[0]:g}), as when each was found at a set "
+                "test. The rate is the failures over the running time, so it stands, with each failure counted at "
+                "its test; whether the rate is constant can't be checked from these."
+            ]
         return [
             f"All {failed.size} failure times are identical ({failed[0]:g}): the data has no spread, so no "
             "life distribution's shape can be estimated from it. Treat the fitted parameters and metrics as "
-            "meaningless — check the data (units, rounding, a copied column)."
+            "meaningless — check the data (units, rounding, a copied column). If each was found at a set test, "
+            "an Exponential fit gives the rate."
         ]
     return []
 
@@ -338,8 +347,9 @@ def no_maximum_reason(notice: dict) -> str:
 
 
 def _fit_failure_hint(exc: Exception, kwargs: dict, distribution_name: str,
-                      support=(0.0, np.inf), offset: bool = False) -> str:
-    """Turn a fitter blow-up into something a user can act on."""
+                      support=(0.0, np.inf), offset: bool = False, codes: bool = True) -> str:
+    """Turn a fitter blow-up into something a user can act on. ``codes``: the status is a column of
+    0s and 1s, so it may be the wrong way round (``censoring.uses_codes``)."""
     support_msg = outside_support_message(
         exc, kwargs.get("x"), kwargs.get("c"), distribution_name, support, offset,
         zero_inflated=bool(kwargs.get("zi")) if float(support[0]) == 0 else None)
@@ -350,9 +360,10 @@ def _fit_failure_hint(exc: Exception, kwargs: dict, distribution_name: str,
     raw = re.split(r"\n\s*x:\s*\n", str(exc))[0].strip() or type(exc).__name__
     if total and failures <= 1:
         return (
-            f"Only {failures} of the {total} rows is marked as a failure — too "
+            f"Only {failures} of the {total} rows is {'marked as ' if codes else ''}a failure: too "
             f"few for {distribution_name}, which needs at least two observed "
-            f"failures to estimate its parameters. " + CENSOR_CONVENTION
+            f"failures to estimate its parameters. " + (CENSOR_CONVENTION + " " if codes else "")
+            + few_failures_ways(kwargs, failures, total)
         )
     if isinstance(exc, IndexError):
         return (

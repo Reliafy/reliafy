@@ -6,9 +6,11 @@ import Section, { AddRow } from "./ui/Section.jsx";
 import ClampLines from "./ui/ClampLines.jsx";
 import { fmtDate, fmtDated } from "./MaintenanceParts.jsx";
 import { RowIcon } from "./TreePane.jsx";
+import { FailedLine, OpenReports } from "./ReportedFailure.jsx";
+import { TreeCapNotice } from "./StorageCap.jsx";
 import OperatingContextCard from "./OperatingContextCard.jsx";
 import ForecastLinks from "./ForecastLinks.jsx";
-import { byName, insideWords, summaryStatus } from "../assetTree.js";
+import { byName, insideWords, positionClassesIn, summaryStatus } from "../assetTree.js";
 import { safeHref } from "../maintenanceFields.js";
 import { positionClassPath } from "../redirects.js";
 import { dueBasisText, taskDueText } from "../taskTrigger.js";
@@ -21,8 +23,9 @@ import { headline, inUseWords } from "../explorerModels.js";
 import { builtAsTitle, carriedAsTitle, classLabel, isDesignClass } from "../positionClass.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { bookedRuns, hoursWords, planWords } from "../operatingPlan.js";
+import { meterDutyText } from "../explorerOperations.js";
 import Loading from "./ui/Loading.jsx";
-import { formatCount, formatDecimals, formatNumber } from "../format.js";
+import { formatCount, formatDecimals } from "../format.js";
 import { Select } from "./ui/Controls.jsx";
 import FittedChange, { fittedActions } from "./FittedChange.jsx";
 import { onFitting, takeFitting } from "../fittingRequest.js";
@@ -161,9 +164,11 @@ function Rollup({ r, design, state }) {
   );
 }
 
-function Facts({ r, display, fittedFrom, fitments = null, design = false, onFitting: openFitting = null, fitting = null }) {
+function Facts({ r, display, fittedFrom, fitments = null, lives = null, reports = null, design = false, onFitting: openFitting = null, fitting = null }) {
   const p = r.ref;
   const rows = [];
+  // The item fitted now, when a failure report says it has failed (it stays fitted until it's replaced).
+  const failure = (lives || []).find((x) => !x.to && x.report);
   if (r.type === "pos" && design) {
     // A design position is itself the class of every position built from it
     // ("Built as …" below), so its own free-text class isn't shown.
@@ -179,7 +184,7 @@ function Facts({ r, display, fittedFrom, fitments = null, design = false, onFitt
     // Built from a product's design: its design position is its class (by product and path).
     rows.push(["Position class", isDesignClass(p) ? (
       <>{classLabel(p)}<span className="text-muted xs td-sub">From its product's design</span></>
-    ) : p.position_class ? (
+    ) : p.position_class && !explorerCmms() ? p.position_class : p.position_class ? (
       <Link to={positionClassPath(p.position_class)} title="Its class: the class's forecast, spares and how many to hold">{p.position_class}</Link>
     ) : quiet("None")]);
     rows.push(["Fitted", p.item ? (
@@ -191,8 +196,14 @@ function Facts({ r, display, fittedFrom, fitments = null, design = false, onFitt
               fittedFrom?.from && `fitted since ${fmtDated(fittedFrom.from, fittedFrom.from_precision)}`].filter(Boolean).join(" · ")}
           </span>
         )}
+        {failure && <span className="td-sub maint-overdue"><FailedLine row={failure} positionId={r.key} capital /></span>}
       </>
     ) : quiet(p.position_class ? "Nothing fitted (an empty slot)" : "Nothing fitted")]);
+    if (reports?.open_failure_reports?.length) {
+      const open = reports.failure_reports.open;
+      rows.push([open === 1 ? "Open failure report" : "Open failure reports",
+        <OpenReports reports={reports.open_failure_reports} open={open} positionId={r.key} />]);
+    }
     // What was here before (a replacement's swap: the part that came out, and how it ended).
     const before = pastFitments(fitments);
     if (before.rows.length) {
@@ -246,6 +257,17 @@ function Facts({ r, display, fittedFrom, fitments = null, design = false, onFitt
   // Marked as never failing (the Models tab): no life model is wanted.
   if (r.type === "pos" && p.never_fails) rows.push(["Life", "Doesn't fail (always works)"]);
   if (r.type === "group" && p.note) rows.push(["What", p.note]);
+  const own = r.type === "group" ? positionClassesIn(r, display.rows) : [];
+  if (own.length) {
+    rows.push(["Position classes", (
+      <ul className="td-before">
+        {own.slice(0, 6).map((c) => (
+          <li key={c.name}><Link to={positionClassPath(c.name)}>{c.name}</Link> <span className="text-muted sm">{formatCount(c.n)} here</span></li>
+        ))}
+        {own.length > 6 && <li className="text-muted sm">and {formatCount(own.length - 6)} more</li>}
+      </ul>
+    )]);
+  }
   if (r.kids.length) rows.push(["Inside", insideWords(r) || quiet("No positions")]);
   if (!rows.length) return null;
   return (
@@ -467,17 +489,18 @@ const where = (r) => r.ref.fitted_to?.name || (r.ref.place ? `At ${r.ref.place.n
 
 function insideChips(k) {
   const s = k.sum;
-  if (!s.overdue && !s.open_work && !s.alarms) return null;
+  if (!s.overdue && !s.open_work && !s.alarms && !s.open_reports) return null;
   return (
     <>
       {s.overdue > 0 && <Chip tone="danger">{formatCount(s.overdue)} overdue</Chip>}
       {s.open_work > 0 && <Chip tone="accent">{formatCount(s.open_work)} open</Chip>}
       {s.alarms > 0 && <Chip tone="danger">{n(s.alarms, "alarm")}</Chip>}
+      {s.open_reports > 0 && <Chip tone="warning">{n(s.open_reports, "open failure report")}</Chip>}
     </>
   );
 }
 
-function Inside({ r, display, onSelect, add, here = null, design = false, more = [], redundancy = null }) {
+function Inside({ r, display, onSelect, version = 0, add, here = null, design = false, more = [], redundancy = null }) {
   const [sort, setSort] = useState("tree");
   // Work management off (workManagement.js): no sort by overdue or open work.
   const workOrders = useWorkManagementOn();
@@ -502,6 +525,7 @@ function Inside({ r, display, onSelect, add, here = null, design = false, more =
     const s = k.sum;
     if (design) return [k.ref.position_class, s.positions ? `${n(s.positions, "position")} inside` : null].filter(Boolean).join(" · ");
     return [
+      k.ref.tag,
       k.ref.item?.name || (k.type === "pos" && k.ref.position_class ? "Nothing fitted" : null),
       s.positions ? `${n(s.positions, "position")} inside` : null,
       s.next_due ? `next due ${fmtDate(s.next_due)}` : null,
@@ -541,6 +565,7 @@ function Inside({ r, display, onSelect, add, here = null, design = false, more =
       {kids.length > SHOWN_INSIDE && (
         <p className="text-muted sm m-0">Showing the first {SHOWN_INSIDE} of {formatCount(kids.length)}. Filter the tree to find the rest.</p>
       )}
+      {(add || here) && !design && <TreeCapNotice refreshKey={version} />}
       {here && (
         <AddRow onClick={here.onSelect} disabled={here.disabled}>
           {here.label}{here.disabled && here.reason ? <span className="sr-only">: {here.reason}</span> : null}
@@ -638,12 +663,12 @@ function OperatingPlanLine({ r }) {
   const meter = data.meter;
   // No duty, but readings with a rate: dates by use come from that rate, so say it (a duty-less
   // position isn't treated as running all day when its readings say otherwise).
-  const rate = !plan && meter?.rate_per_day ? `${formatNumber(meter.rate_per_day)} h a day` : null;
+  const rate = !plan ? meterDutyText(meter?.rate_per_day) : "";
   const booked = plan ? bookedRuns(plan.plan) : null;
   return (
     <Section title="Operations">
       <ul className="td-rows">
-        <Row title={words || (rate ? `No duty set: about ${rate} from its hours readings` : quiet("All the time (no duty set)"))}
+        <Row title={words || (rate || quiet("All the time (no duty set)"))}
              meta={kind === "item" ? (plan ? `Runs as the position it's fitted to${data.inherited_from ? ` (from ${data.inherited_from.name})` : ""}` : data.note)
                : plan ? (data.inherited_from ? `From ${data.inherited_from.name}` : "Its own duty")
                : rate ? "Dates by use and forecasts run at that rate. Set a duty in Operations to use one instead"
@@ -876,6 +901,8 @@ export default function TreeSummary({
       )}
       {facts || <Facts r={row} display={display} design={design} fittedFrom={row.type === "pos" ? position.data?.fitted : null}
                        fitments={row.type === "pos" && !design ? position.data?.fitments : null}
+                       lives={row.type === "pos" && !design ? position.data?.life_data : null}
+                       reports={row.type === "pos" && !design ? position.data : null}
                        fitting={fitKind ? [] : fitKinds} onFitting={(kind) => setFitting({ key: row.key, kind })} />}
       {fitKind && (
         <FittedChange key={`${row.key}:${fitKind}`} kind={fitKind} position={fitData} today={today}
@@ -904,7 +931,7 @@ export default function TreeSummary({
       {cmms && row.type === "pos" && (
         <OperatingContextCard positionId={row.key} state={position} onSaved={onContextSaved} />
       )}
-      <Inside r={row} display={display} onSelect={onSelect} add={add} here={here} design={design} more={more} redundancy={redundancy} />
+      <Inside r={row} display={display} onSelect={onSelect} version={version} add={add} here={here} design={design} more={more} redundancy={redundancy} />
       {bulkKind === "several" && (
         <AddSeveral key={`${row.key}:several`} parent={{ id: row.key, name: row.ref.name || "this position" }}
                     onChanged={bulkChanged} onClose={bulkClose} />

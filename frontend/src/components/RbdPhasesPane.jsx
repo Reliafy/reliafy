@@ -4,7 +4,7 @@ import Button from "./ui/Button.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import Fold from "./ui/Fold.jsx";
 import { getPhaseCovariates } from "../api.js";
-import { cleanPhases, oneShotBlocks, phaseBlocks, twoClockBlocks, usageUnits, voteNodes } from "../rbdMission.js";
+import { cleanPhases, oneShotBlocks, phaseBlocks, phasesCcfNote, twoClockBlocks, usageUnits, voteNodes } from "../rbdMission.js";
 import { clockWords } from "../twoClocks.js";
 import { BLOCK_STATES, STATE_SHORT, blockState, covValueText, isSchedule, withBlockState } from "../explorerMissions.js";
 import PhaseCovValue from "./PhaseCovValue.jsx";
@@ -12,7 +12,7 @@ import "./RbdMission.css";
 import { Select, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
-import { InlineError } from "./ui/Callout.jsx";
+import Callout, { InlineError } from "./ui/Callout.jsx";
 
 // The phased-mission editor (#160), from the builder's ⋯ menu (and the Calculator's Edit phases): a
 // pane beside the canvas, the diagram kept in view while each phase's blocks are picked (Derryn,
@@ -26,6 +26,7 @@ import { InlineError } from "./ui/Callout.jsx";
 //
 //   initial   the diagram's phases (or none)
 //   nodes, edges, unit   the live diagram, for the block and vote lists
+//   ccfGroups the common-cause groups, which a mission can't take in
 //   name      the diagram's name, for the heading      phone   a phone: the pane is a sheet
 //   onSubmit(phases | null), onClose
 
@@ -50,7 +51,7 @@ const fromStored = (p) => ({
   usage_rates: { ...(p.usage_rates || {}) },
 });
 
-export default function RbdPhasesPane({ initial, nodes, edges, unit, conditions = [], name = "", phone = false, onClose, onSubmit }) {
+export default function RbdPhasesPane({ initial, nodes, edges, unit, conditions = [], ccfGroups = [], name = "", phone = false, onClose, onSubmit }) {
   const [rows, setRowsRaw] = useState(() => (initial?.length ? initial.map(fromStored) : [newRow(0)]));
   // Any change to the phases: closing then asks first, so the edits aren't lost by a stray × or Esc.
   const [touched, setTouched] = useState(false);
@@ -131,6 +132,7 @@ export default function RbdPhasesPane({ initial, nodes, edges, unit, conditions 
     }
     onClose();
   };
+  const ccfNote = phasesCcfNote(ccfGroups);
   const title = `Phased mission${name ? ` · ${name}` : ""}`;
 
   return (
@@ -144,6 +146,7 @@ export default function RbdPhasesPane({ initial, nodes, edges, unit, conditions 
                <Button onClick={submit} disabled={blocked}>Save phases</Button>
              </Panel.Footer>
            )}>
+      {ccfNote && <Callout tone="warning">{ccfNote}</Callout>}
       <p className="text-muted m-0">
         The mission runs through its phases in order. A block that fails in one phase stays failed for
         the rest of the mission, even through phases that don't need it.

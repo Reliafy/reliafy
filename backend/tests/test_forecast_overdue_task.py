@@ -1,4 +1,4 @@
-"""An overdue task counts one job at the start of the window (planning #1183, MNE-J06): the CV-04 head
+"""An overdue task counts one job at the start of the window: the CV-04 head
 pulley bearing, every 540 days, last done 25 Nov 2021 (due 19 May 2023), is done once on 12 Dec 2026 in
 the 12-month Cost forecast (the next, 5 Jun 2028, is past the window): 1 job, $1,400."""
 

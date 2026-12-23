@@ -53,7 +53,8 @@ block's age is read from the item fitted at the position the block stands for,
 and the table says where it came from, under the block's name:
 
 - **from its counter**: the item's hour meter (or its own counter), at its latest
-  reading;
+  reading. With no counter of its own it counts on the nearest one above it: a
+  truck's hour meter ages the parts inside the truck;
 - **from its counter and operating plan**: the meter's reading, carried forward
   to today through the days it was expected to run since it was read;
 - **from its duty (no counter)**: the time since it was fitted, at the hours a

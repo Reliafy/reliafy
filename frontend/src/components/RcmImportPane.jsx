@@ -198,8 +198,13 @@ export default function RcmImportPane({ position, onClose, onImported, mode = "r
               </p>
               <p className="text-muted import-pane-intro">
                 It's added to {clip(position.name)}'s RCM. Nothing there is changed or removed: a function or
-                functional failure with the same words is used as it is, and failure modes already there are left
-                alone, so importing the same file again adds nothing.
+                functional failure with the same words is used as it is, and a failure mode already there is left
+                alone unless nothing is decided on it yet, when it takes the file's decision. Importing the same
+                file again adds nothing.
+              </p>
+              <p className="text-muted import-pane-intro">
+                The same analysis on a like position: choose Export CSV on the one that has it, then import that file
+                here. Its Position column puts each row on the same place inside {clip(position.name)}.
               </p>
             </>
           )}
@@ -243,10 +248,7 @@ export default function RcmImportPane({ position, onClose, onImported, mode = "r
           {!plan && unmapped.length > 0 && (
             <div className="stack">
               <Checkbox className="ds-check" checked={extrasOn} onChange={(e) => setExtrasOn(e.target.checked)}
-                        label={<span>
-                          Keep other columns in each failure mode's notes (e.g. “Severity 8 · Occurrence 4 · RPN 96”)
-                          — Reliafy has no FMEA scoring yet.
-                        </span>} />
+                        label="Keep the other columns ticked here in each failure mode's notes" />
               {extrasOn && (
                 <div className="xl-chips">
                   {unmapped.map((c) => (
@@ -311,6 +313,8 @@ function ValueMap({ title, items, choices, map, setMap }) {
 
 const clip = (text, max = 60) => (String(text || "").length > max ? `${String(text).slice(0, max - 1)}…` : String(text || ""));
 
+const countText = (n, one) => (n ? `${formatCount(n)} ${one}${n === 1 ? "" : "s"}` : null);
+
 // What the worksheet adds to the position (the preview: nothing written yet),
 // what's there already, and any rows in error (then nothing can be added).
 function PositionResult({ preview, summary, name, plan = false }) {
@@ -325,7 +329,20 @@ function PositionResult({ preview, summary, name, plan = false }) {
       {summary.there.length > 0 && (
         <p className="text-muted sm">Already there, left as they are: {summary.there.join(" · ")}.</p>
       )}
-      {!plan && preview.functions.length > 0 && (
+      {/* More than one position: how much goes on each. */}
+      {!plan && preview.positions?.length > 1 && (
+        <ul className="xl-tree" data-testid="rcm-import-positions">
+          {preview.positions.slice(0, 12).map((p) => (
+            <li key={p.id}>
+              <b>{p.name}</b>
+              <span className="text-muted sm"> — {[countText(p.modes, "new failure mode"), countText(p.decisions, "decision"), countText(p.tasks, "task")]
+                .filter(Boolean).join(" · ") || "no new failure modes"}</span>
+            </li>
+          ))}
+          {preview.positions.length > 12 && <li className="text-muted sm">+ {preview.positions.length - 12} more positions</li>}
+        </ul>
+      )}
+      {!plan && !(preview.positions?.length > 1) && preview.functions.length > 0 && (
         <ul className="xl-tree">
           {preview.functions.slice(0, 4).map((f, i) => (
             <li key={i}>

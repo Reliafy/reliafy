@@ -39,7 +39,9 @@ def readings(db, doc) -> pd.DataFrame:
     if dataset is None:
         raise FitError("The data this model was fitted to has been deleted, so it can't be exported.")
     df = datasets_service.load_measurements(dataset)
-    x, y, i = degradation_fit.build_inputs(df, (doc.spec or {}).get("mapping") or {})
+    spec = doc.spec or {}
+    mapping = spec.get("mapping") or {}
+    x, y, i = degradation_fit.build_inputs(degradation_fit.without(df, mapping, spec.get("leave_out")), mapping)
     return pd.DataFrame({"item": i, "time": x, "reading": y})
 
 

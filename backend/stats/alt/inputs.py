@@ -8,7 +8,10 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-from backend.fitting import FitError, combine_exact_and_ranges
+from backend.fitting import (
+    CENSOR_INVERT_KEY, CENSOR_MAP_KEY, FitError, combine_exact_and_ranges, invert_censor_column, map_censor_column,
+    status_words_map,
+)
 from backend.stats.alt.bounds import BOUND_METHODS
 from backend.stats.alt.stress import to_kelvin
 
@@ -17,6 +20,22 @@ def _time_column(df: pd.DataFrame, col: str) -> np.ndarray:
     if col not in df.columns:
         raise FitError(f"Column '{col}' is not in the dataset.")
     return pd.to_numeric(df[col], errors="coerce").to_numpy(float)
+
+
+def with_status_codes(df: pd.DataFrame, spec: dict) -> pd.DataFrame:
+    """``df`` with the status column of ``spec`` as SurPyval's codes: read by the meanings the model keeps
+    (``c_map``: "failed" 0, "running" 1; ``c_invert``: 1 = failed), or, for words with no meanings given, as
+    the dataset page reads them. Every reader of a model's data goes through here, so a refit, the bounds and
+    the script read the column as the fit did."""
+    c = (spec.get("mapping") or {}).get("c")
+    if not c or c not in df.columns:
+        return df
+    if spec.get(CENSOR_MAP_KEY):
+        return map_censor_column(df, c, spec[CENSOR_MAP_KEY])
+    if spec.get(CENSOR_INVERT_KEY):
+        return invert_censor_column(df, c)
+    words = status_words_map(df, c)
+    return map_censor_column(df, c, words) if words else df
 
 
 def build_inputs(df: pd.DataFrame, mapping: dict, stress_cols: list, kelvin_from: Optional[list] = None) -> dict:
@@ -71,6 +90,13 @@ def build_inputs(df: pd.DataFrame, mapping: dict, stress_cols: list, kelvin_from
         keep = np.isfinite(x) & np.isfinite(Z).all(axis=1)
     if not keep.any():
         raise FitError("No usable rows: failure time and stresses must be numeric.")
+    if len(np.unique(Z[keep], axis=0)) < 2:
+        # Said here, in the file's own terms: SurPyval's message is about its fit arguments.
+        rows = df.loc[keep]
+        at = " and ".join(f"{s} {pd.to_numeric(rows[s], errors='coerce').iloc[0]:g}" for s in stress_cols)
+        raise FitError(f"Every unit was tested at one stress ({at}), so these results can't say how life changes "
+                       "with it. Test at a second level, or fit them as a life model and use its Adjust for other "
+                       "conditions, with a factor from a standard or a handbook.")
 
     out: dict = {"x": x[keep], "Z": Z[keep]}
 

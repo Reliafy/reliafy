@@ -51,17 +51,34 @@ under **⋯** at the end of the row):
   - **Built items**: the items built from it, with **Build an item…**: give
     the serial, the revision and the day it was built (or tick **Date
     unknown**; until you do, **Check** stays greyed and says so beside it),
-    check the positions it will make, then build. The item is
-    fitted new on that day, so its age and its tasks count from it.
+    check the positions it will make, then build. For several built on the
+    same day, give their serials one per line, or a run such as *ET4-001 to
+    ET4-004* (up to 50 at a time). The item is
+    fitted new on that day, so its age and its tasks count from it. The
+    list says **build date unknown** for one built with Date unknown, until
+    you correct the date on its tree.
     To fit its parts, open the built item and use **Fit every empty
     position…** on its Summary: a new item in every empty position, on the
     date they went in (the build date to start with).
+  - **Meters**: what each item counts, such as an hour meter on the whole
+    item or one on its engine. **Add a meter…** asks where it goes and what it
+    counts. Every item built from then on has it, with no reading yet. An item
+    built already gets the counter with the first reading you type for it below.
+    **Remove…** in a meter's **⋯** takes it off the design; the items built keep theirs.
+  - **Readings**: every built item's meters in one table, the items down and
+    the meters across. Type what each one reads and the day it was **Read on**,
+    or paste a block from a spreadsheet: it fills right and down from the box
+    you paste in, or goes by serial when its first column has them. **Save
+    readings** records them all, or none while one needs putting right. The
+    whole item's meter ages every part with no counter of its own.
   - **Failure reports on the built items**: every report on the items built
     from it, with the item and the place in the design. A report is filed on
     an item's own tree, not on the design.
   - **Bill of materials**: the parts list: the product's part and what it's
     made of, as designed, with the quantities rolled up (no stock: stock is
-    kept for assets). **Change it…** opens the part's page.
+    kept for assets). **Change it…** opens the part's page. **Export CSV**
+    gives every part with its level, how many go into one, its cost and what
+    the design's tasks use of it in a year: the start of a provisioning list.
   - **Analyses of this design**: the product's RBDs, **Make an RBD from this
     structure**, and a reliability prediction from its parts list. The RBD's
     blocks take each position's model in use (or its class's, or its
@@ -101,7 +118,7 @@ under **⋯** at the end of the row):
 - **Field reports**: on the product's row or any position in its design, the
   reports raised on the items built from it at that position and below, open
   ones first, each with the item's serial. Pick one to open it beside the tree.
-  **Report a failure** asks which item (serial) it happened on, then files the
+  **Report a problem** asks which item (serial) it happened on, then files the
   report on that item's tree. If no items have been built yet, build one first
   with **Build an item…** on the product's Summary.
 

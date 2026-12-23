@@ -18,6 +18,7 @@
 .fit2-hist tr.off td { color: var(--text-secondary); text-decoration: line-through; }
 .fit2-hist tr.off td:last-child { text-decoration: none; }
 .fit2-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1-5); }
+.fit2-pair > p { grid-column: 1 / -1; }
 .fit2-for { position: relative; }
 .fit2-for-btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fit2-for-list { margin-top: var(--space-1-5); padding: var(--space-2); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-surface);

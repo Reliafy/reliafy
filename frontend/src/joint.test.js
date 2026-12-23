@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   covariateParts, fleetAnswer, rankColumn, guessLifetimeColumns, lifeLeftNumber, riskText, sortRiskRows, guessReadingColumns, jointBlockLine, jointBlockModel, medianText,
-  paramGroups, parseReadings, positionFacts, positionRisk, medianLowerText, readingsText, riskBoundNote, riskTone, riskUpperText, sortColumn,
+  paramGroups, parseReadings, positionFacts, positionRisk, medianLowerText, readingsText, riskBoundNote, riskTone, riskUpperText, sortColumn, elapsedWords, fitTimeWords, riskCsvRows,
 } from "./joint.js";
 
 const col = (name, dtype = "float64", values = null) => ({ name, dtype, values });
@@ -279,4 +279,29 @@ test("jointFitSentence: the How it was fitted note, words joined with spaces", a
   assert.match(jointFitSentence({ ...base, covariates: [] }), /by the reading's current value\.$/);
   assert.doesNotMatch(jointFitSentence(base), /valueand|\s{2}/);
   assert.match(jointFitSentence({ link: "slope" }), /^The reading follows its path for each unit/);
+});
+
+test("the running units as CSV: every stretch, each chance and life left with its 90% bound", () => {
+  const rows = [
+    { id: "GB-60", age: 5000, risk: [0.92, 0.999], risk_upper: [0.996, 1], median_remaining: 221.4, median_lower: 127.2, median_reached: true },
+    { id: "GB-15", age: 5000, risk: [0.004, 0.02], median_reached: false, median_remaining: null },
+    { id: "GB-99", age: 10 },
+  ];
+  const out = riskCsvRows(rows, ["720 hours (30 days)", "1,000 hours"], "Hours");
+  assert.deepEqual(out[0], ["Unit", "Age (hours)",
+    "Chance of failing in the next 720 hours (30 days)", "At most (90% one-sided), next 720 hours (30 days)",
+    "Chance of failing in the next 1,000 hours", "At most (90% one-sided), next 1,000 hours",
+    "Median life left (hours)", "Median life left, at least (90% one-sided) (hours)"]);
+  assert.deepEqual(out[1], ["GB-60", 5000, 0.92, 0.996, 0.999, 1, 221.4, 127.2]);
+  assert.deepEqual(out[2], ["GB-15", 5000, 0.004, "", 0.02, "", "not reached", ""]);
+  assert.equal(out.length, 3); // one with no risk has nothing to give
+});
+
+test("a fit's wait: a range from its readings, and how long it has been", () => {
+  assert.equal(fitTimeWords(40), "a few seconds to 20 seconds");
+  assert.equal(fitTimeWords(504), "20 seconds to 3 minutes");
+  assert.equal(fitTimeWords(6000), "2 minutes to 30 minutes");
+  assert.equal(fitTimeWords(undefined), "");
+  assert.equal(elapsedWords(7.9), "7 s");
+  assert.equal(elapsedWords(125), "2 min 5 s");
 });

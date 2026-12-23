@@ -86,12 +86,15 @@ export function modelMedian(model) {
 
 const GREEK = { alpha: "α", beta: "β", mu: "μ", sigma: "σ", failure_rate: "λ" };
 const n3 = (v) => formatNumber(v, { sig: 3 });
+const unitOne = (u) => (u.length > 3 ? u.replace(/s$/, "") : u);
 
 // One short line for a non-repairable model: "MTTF 1,000,000 h", "Weibull · η 12,000 h · β 1.6",
 // "Lognormal · mean 13.6 h". ``short`` leaves out the "Weibull" its η and β
 // already say ("η 12,000 h · β 1.6"), for a block's one line on the canvas.
 // A constant rate reads as its mean ("MTBF" on a repairable diagram), which
 // engineers take in faster than "λ 1e-6/h"; with no unit set yet it says so.
+// On a safety function (``rate``) it reads as the rate, per hour whatever unit
+// of time the diagram is in: that's how a data sheet or a safety case gives it.
 // The saved model a block's life model links to, by its name now (`names`, the
 // diagram's {model id: name}), else the name it was linked with; null for a
 // model entered on the block.
@@ -105,7 +108,17 @@ export function linkedModelName(model, names = {}) {
 // repairable diagram (it's repaired and fails again), MTTF on a non-repairable one.
 export const meanLifeName = (repairable) => (repairable ? "MTBF" : "MTTF");
 
-export function lifeLine(model, unit, { short = false, repairable = false } = {}) {
+// A constant rate as a safety engineer writes it ("3e-6 /h", per hour from any unit of time;
+// "2e-4 /demand" from a count), or null: not a constant rate, or no unit to write it per.
+export function rateText(model, unit) {
+  const u = unitAbbr(unit);
+  if (distKey(model) !== "exponential" || modelMean(model) == null || !u) return null;
+  const r = param(model, "failure_rate");
+  const hours = HOURS[u];
+  return `${n3(hours ? r / hours : r)}\u00a0/${hours ? "h" : unitOne(u)}`;
+}
+
+export function lifeLine(model, unit, { short = false, repairable = false, rate = false } = {}) {
   if (!model) return "";
   const u = unitAbbr(unit);
   const withU = (v) => `${n3(v)}${u ? ` ${u}` : ""}`;
@@ -123,12 +136,13 @@ export function lifeLine(model, unit, { short = false, repairable = false } = {}
   if (k === "mixture") return model.distribution || "Mixture of failure modes"; // #318
   if (k === "exponential") {
     const r = param(model, "failure_rate");
+    if (rate && rateText(model, unit)) return `λ ${rateText(model, unit)}`;
     if (r > 0 && Number.isFinite(r)) {
       // A no-break space keeps the unit with its number when the block wraps.
       return `${meanLifeName(repairable)} ${n3(1 / r)}${u ? `\u00a0${u}` : " · unit not set"}`;
     }
     // "/h", "/cycle": a custom unit per one of it.
-    const per = u.length > 3 ? u.replace(/s$/, "") : u;
+    const per = unitOne(u);
     return `λ ${n3(r)}${per ? `/${per}` : ""}`;
   }
   if (k === "weibull") return `${short ? "" : "Weibull · "}η ${withU(param(model, "alpha"))} · β ${n3(param(model, "beta"))}`;

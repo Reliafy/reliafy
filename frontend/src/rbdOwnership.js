@@ -18,8 +18,8 @@ export function horizonWords(row, unit) {
 
 // The copies a horizon's cheapest design adds: "Pump ×2, Valve ×2", or "As drawn".
 export function copiesText(copies) {
-  const more = (copies || []).filter((c) => c.copies !== 1);
-  return more.length ? more.map((c) => `${c.label} ×${c.copies}`).join(", ") : "As drawn";
+  const more = (copies || []).filter((c) => c.copies !== (c.now ?? 1));
+  return more.length ? more.map((c) => `${c.label} ×${c.copies}${c.now > 1 ? ` (now ${c.now})` : ""}`).join(", ") : "As drawn";
 }
 
 // SIL n is [10^-(n+1), 10^-n) (IEC 61508-1, low demand): its upper limit.

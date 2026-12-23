@@ -6,14 +6,18 @@ import {
 } from "./modelNext.js";
 
 test("nextStepsFor: which tools take which kind of model", () => {
-  assert.deepEqual(nextStepsFor({ kind: "distribution", distribution_id: "weibull" }),
-                   { replacement: true, failureFinding: true, fleet: true, test: true, rbd: true });
+  const weibull = { kind: "distribution", distribution_id: "weibull", params: [{ name: "alpha", value: 1 }] };
+  assert.deepEqual(nextStepsFor(weibull),
+                   { replacement: true, failureFinding: true, fleet: true, test: true, rbd: true, adjust: true });
+  // What can't have a factor put on it (modelAdjust.js adjustableWhy) isn't offered one.
+  assert.equal(nextStepsFor({ ...weibull, method: "bayesian_update" }).adjust, false);
+  assert.equal(nextStepsFor({ ...weibull, no_finite_maximum: { note: "x" } }).adjust, false);
   // A mixture has no single distribution for the replacement tool.
   assert.equal(nextStepsFor({ kind: "distribution", distribution_id: "mixture" }).replacement, false);
   assert.deepEqual(nextStepsFor({ kind: "regression", distribution_id: "weibull_ph" }),
-                   { replacement: false, failureFinding: false, fleet: true, test: false, rbd: true });
+                   { replacement: false, failureFinding: false, fleet: true, test: false, rbd: true, adjust: false });
   assert.deepEqual(nextStepsFor({ kind: "nonparametric" }),
-                   { replacement: false, failureFinding: false, fleet: false, test: true, rbd: false });
+                   { replacement: false, failureFinding: false, fleet: false, test: true, rbd: false, adjust: false });
   // Covariates over time: no fleet or block takes the item paths.
   assert.equal(nextStepsFor({ kind: "regression", tvc: {} }).fleet, false);
 });
@@ -35,6 +39,7 @@ test("stepsFor: the Use this model dialog's steps, in order, each named and desc
 test("nextStepLink opens each tool with the model chosen", () => {
   assert.equal(nextStepLink("replacement", "m1"), "/strategy/replacement?model=m1");
   assert.equal(nextStepLink("failureFinding", "m1"), "/strategy/failure-finding?model=m1");
+  assert.equal(nextStepLink("adjust", "m1"), "/models/m/m1?adjust=1");
   assert.equal(nextStepLink("fleet", "m1"), "/forecasts?new=1&model=m1");
   assert.equal(nextStepLink("test", "m1", { unit: "Hours" }), "/strategy/test-planning?unit=Hours&model=m1");
   assert.equal(modelFromSearch("?model=m1&new=1"), "m1");

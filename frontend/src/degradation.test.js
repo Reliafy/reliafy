@@ -1,7 +1,9 @@
 // Run with: node --test src/
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { distinctCount, guessMeasurementUnit, guessTimeUnit, usableForDegradation } from "./degradation.js";
+import {
+  awayWords, distinctCount, guessMeasurementUnit, guessTimeUnit, readingAway, readingKey, readingLeftOut, readingsFor, usableForDegradation,
+} from "./degradation.js";
 
 // The brake-pad sample: 48 rows, six pads, but its first rows are all pad-01.
 const brake = {
@@ -66,4 +68,20 @@ test("guessDegradationColumns: item, time and measurement by name", async () => 
   const { guessDegradationColumns } = await import("./degradation.js");
   assert.deepEqual(guessDegradationColumns(["wear_mm", "odometer_km", "pad_id"]), { i: "pad_id", x: "odometer_km", y: "wear_mm" });
   assert.deepEqual(guessDegradationColumns(["a", "b", "c"]), { i: "a", x: "b", y: "c" });
+});
+
+test("the readings that move away from the threshold: named, and left out by key", () => {
+  const check = { n_readings: 120, n_moving_away: 2, moving_away: [
+    { item: "SP-06", time: 8, value: 12.28, near_time: 4, near_value: 11.85 },
+    { item: "SP-32", time: 8, value: 12.58, near_time: 4, near_value: 12.4 }] };
+  assert.equal(awayWords(check), "2 of 120 readings move away from the threshold.");
+  assert.equal(awayWords({ n_readings: 3000, n_moving_away: 1204, moving_away: [] }),
+    "1,204 of 3,000 readings move away from the threshold: too many to pick from here.");
+  assert.equal(awayWords({ n_readings: 9, n_moving_away: 1, moving_away: [{}] }), "1 of 9 readings moves away from the threshold.");
+  const units = { time: "years", value: "mm" };
+  assert.equal(readingAway(check.moving_away[0], units), "SP-06 at 8 years: 12.28 mm, against 11.85 mm at 4 years");
+  assert.equal(readingLeftOut(check.moving_away[0], units), "SP-06 at 8 years (12.28 mm)");
+  assert.equal(readingLeftOut(check.moving_away[0]), "SP-06 at 8 (12.28)");
+  assert.deepEqual(readingsFor(check, [readingKey(check.moving_away[1])]), [{ item: "SP-32", time: 8, value: 12.58 }]);
+  assert.deepEqual(readingsFor(null, []), []);
 });

@@ -79,6 +79,27 @@ def test_app_payload_carries_the_warning_and_flags_the_sil():
     assert again["warnings"].count(rbd_policies.NO_PROOF_TESTS) == 1
 
 
+def test_a_safety_function_with_some_blocks_untested_names_them():
+    """Two tested sensors in front of a valve with no test and no repair time read "SIL 3, met": the
+    valve added nothing and nothing said so."""
+    def node(label, **data):
+        return {"id": label, "type": "component", "data": {"label": label, "instant_repair": True, **data}}
+
+    test = {"inspection": {"interval": 8760}}
+    graph = {"safety_function": True, "repairable": True,
+             "nodes": [node("S1", **test), node("S2", **test), node("Logic"), node("Valve"),
+                       node("Frame", state="working"), node("Shown at once", instant_repair=None, repair={"x": 1})]}
+    assert rbd_policies.untested_labels(graph) == ["Logic", "Valve"]
+    out = rbd_policies.safety_notes(graph, {"safety": {"pfd_avg": 9.57e-4, "sil": 3, "meets_target": True}})
+    assert out["safety"]["untested"] == ["Logic", "Valve"] and out["safety"]["sil_optimistic"] is True
+    assert out["warnings"] == [out["safety"]["warning"]]
+    assert out["warnings"][0].startswith("“Logic”, “Valve” have no proof test and are repaired instantly")
+    assert out["warnings"] == rbd_policies.validation_warnings(graph)
+    assert rbd_policies.safety_notes(graph, out)["warnings"] == out["warnings"]  # said once
+    graph["nodes"] = [n for n in graph["nodes"] if n["id"] not in ("Logic", "Valve")]
+    assert rbd_policies.validation_warnings(graph) == []
+
+
 def test_no_band_no_optimistic_flag():
     out = rbd_policies.safety_notes(_untested_sif(), {"safety": {"pfd_avg": 0.2, "sil": None}})
     assert out["safety"]["proof_tests"] == "none" and "sil_optimistic" not in out["safety"]

@@ -43,7 +43,7 @@ from typing import Optional
 import numpy as np
 
 from backend.services import rbd_analysis as ra
-from backend.services import repy_compat
+from backend.services import rbd_compare_output, repy_compat
 from backend.services.rbd_analysis import AnalysisError
 from backend.warn_capture import ignore_warnings
 
@@ -98,6 +98,7 @@ def _design(graph: dict, resolve_model) -> dict:
         "downtime": _long_run_split(graph, rbd, overrides, steady),
         "rbd": rbd,
         "graph": graph,
+        "resolve_model": resolve_model,
         "overrides": overrides,
         "steady": steady,
         # Running costs (the paired run's cost samples), and purchases too:
@@ -109,7 +110,22 @@ def _design(graph: dict, resolve_model) -> dict:
         "blocks": {nid for nid in rbd.components if nid not in gate_ids},
         # Common-cause groups (#226): in the design's figures, or not and why.
         "common_cause": ra.common_cause_status(rbd),
+        "safety": _safety(graph, rbd, resolve_model, overrides, steady),
     }
+
+
+def _safety(graph: dict, rbd, resolve_model, overrides: dict, steady) -> Optional[dict]:
+    """A safety function's PFDavg and SIL, as its own page gives them (its common-cause groups with
+    it where they can be), or None for any other diagram."""
+    from backend.services.rbd_policies import safety_summary
+
+    said = safety_summary(graph, rbd, resolve_model, overrides, steady, None, 0.0)
+    if said is None:
+        return None
+    # The highest PFD over a test cycle, just before a test: the figure beside the average on its page.
+    peak = ra._safety_pfd_at(rbd, graph, [], [], overrides, {}).get("peak_pfd")
+    return {**{k: said.get(k) for k in ("pfd_avg", "sil", "target_sil", "meets_target")},
+            **({"peak_pfd": peak} if peak else {})}
 
 
 def _long_run_split(graph: dict, rbd, overrides: dict, steady) -> Optional[dict]:
@@ -470,6 +486,7 @@ def _result(a: dict, b: dict, graph_a: dict, t_sim: float, capped: bool, exact: 
             "steady_state_availability": exact_value,
             "unavailability": (1.0 - exact_value) if exact_value is not None else None,
             "downtime": design.get("downtime"),
+            **({"safety": design["safety"]} if design.get("safety") else {}),
             "window_availability": ra._f(windows["availability"][i]),
             "window_availability_basis": differences["availability"].get("route", "simulation")
             if differences["availability"]["method"] == "exact" else "simulation",
@@ -485,6 +502,8 @@ def _result(a: dict, b: dict, graph_a: dict, t_sim: float, capped: bool, exact: 
         if costed and row["window_cost"] is not None:
             row["window_running_cost"] = ra._f(row["window_cost"] - design["acquisition"])
         designs[key] = row
+    # What each delivers, where the blocks have capacities: availability alone counts any output as up.
+    output = rbd_compare_output.output_comparison(a, b, float(t_sim))
     return {
         "kind": "repairable_comparison",
         "unit": (graph_a.get("unit") or "").strip(),
@@ -494,6 +513,7 @@ def _result(a: dict, b: dict, graph_a: dict, t_sim: float, capped: bool, exact: 
         "designs": designs,
         "differences": differences,
         "cost_note": cost_note,
+        **({"output": output} if output is not None else {}),
         "n_simulations": (run or {}).get("n_simulations", 0) if simulated_any else 0,
         "max_simulations": (run or {}).get("max_simulations") if simulated_any else None,
         "common_random_numbers": (run or {}).get("common_random_numbers", True) if simulated_any else None,

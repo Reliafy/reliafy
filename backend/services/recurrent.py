@@ -112,7 +112,9 @@ def last_mapping(db, dataset_id: str, owner_id, hidden=frozenset(), columns=None
             continue
         if names and not (set(mapping.values()) | set(z)) <= names:
             continue
-        return {"mapping": {**mapping, **({"z": z} if z else {})},
+        # What the status column's values mean, where they aren't the codes themselves.
+        meant = {k: raw[k] for k in ("c_map", "c_invert") if raw.get(k) and mapping.get("c")}
+        return {"mapping": {**mapping, **meant, **({"z": z} if z else {})},
                 "unit": spec.get("unit") or (d.get("results") or {}).get("unit") or "",
                 "model_name": d.get("name") or ""}
     return None
@@ -409,11 +411,12 @@ def save_projection(db, doc: RecurrentModelDoc, payload: dict, mode_column: str 
     now = _now()
     db.recurrent_models.update_one(
         {"_id": doc.id, "owner_id": owner_id},
-        {"$set": {"spec.projection": settings, "results.projection": payload, "updated_at": now}},
+        {"$set": {"spec.projection": settings, "results.projection": payload, "updated_at": now,
+                  "figures_changed_at": now}},
     )
     doc.spec = {**(doc.spec or {}), "projection": settings}
     doc.results = {**(doc.results or {}), "projection": payload}
-    doc.updated_at = now
+    doc.updated_at = doc.figures_changed_at = now
 
 
 def prediction_check(db, doc: RecurrentModelDoc) -> dict:

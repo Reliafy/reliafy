@@ -5,6 +5,7 @@ import { treeBlockPlan } from "../rbdTreePlan.js";
 import FormModal from "./ui/FormModal.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { guardedClose, useTypedLeaveGuard } from "../useLeaveGuard.js";
+import Button from "./ui/Button.jsx";
 import Panel from "./Panel.jsx";
 import "./LifeModelModal.css";
 import ModelPicker from "./ModelPicker.jsx";
@@ -12,7 +13,7 @@ import { openGuide } from "./HelpButton.jsx";
 import { CostFields, ExtrasErrors, PriorityField, costsSummary, useBlockExtras } from "./RbdBlockCosts.jsx";
 import { dutyWords, hasDuty, intervalBasis, taskOf, taskSummary } from "../rbdMaintenancePlan.js";
 import { RbdUnitContext } from "./RbdNodes.jsx";
-import { meanLifeName, unitAbbr } from "./rbdModelText.js";
+import { meanLifeName, rateText, unitAbbr } from "./rbdModelText.js";
 import useModelSummary from "./useModelSummary.js";
 import { formatNumber, formatPlain, roundSig } from "../format.js";
 import { echoUnits, needsUsageRate } from "../unitConvert.js";
@@ -37,7 +38,7 @@ import Reason from "./ui/Reason.jsx";
 // In the model's own unit when it has one (a days model: "Mean life 133 d"),
 // with the diagram's figure beside it when the analysis converts it
 // ("133 d (3,201 h)"); else in the diagram's unit.
-export function MeanEcho({ model, unit, label = "Mean" }) {
+export function MeanEcho({ model, unit, label = "Mean", rate = false }) {
   const summary = useModelSummary(model);
   if (summary?.mean == null) return null;
   const { own, other, factor } = echoUnits(model, unit);
@@ -54,6 +55,7 @@ export function MeanEcho({ model, unit, label = "Mean" }) {
     <Panel.Facts label={`${label} and median`} className="rbd-dlg-facts" facts={[
       { key: "mean", label, value: text(summary.mean) },
       summary.median != null && { key: "median", label: "Median", value: text(summary.median) },
+      rate && rateText(model, own) && { key: "rate", label: "Failure rate, λ", value: rateText(model, own) },
     ]} />
   );
 }
@@ -78,10 +80,11 @@ export function BlockNameField({ value, onChange, placeholder = "e.g. Feed pump 
 // Proof test) · Costs. A non-repairable block has only its non-repairable model. In a
 // safety function the proof test comes straight after Failure, open, and the
 // costs stay folded. Pre-filled with the node's current models.
-export default function LifeModelModal({ initial, onClose, onSubmit, repairable = false, crews = false,
+export default function LifeModelModal({ initial, onClose, onSubmit, repairable = false, crews = 0,
                                          safety = false, capacity = false, jointBlock = false, conditions = [],
-                                         nodeId = null, onEditPlan = null, tree = null, onTreeLink = null,
-                                         canNeverFail = false, countKind = null }) {
+                                         nodeId = null, onEditPlan = null, onCrews = null, tree = null, onTreeLink = null,
+                                         canNeverFail = false, countKind = null, otherLives = null, units = null, together = null,
+                                         startSource = null }) {
   // A Series or Parallel (n identical) block: its count is here as well as on its menu.
   const [count, setCount] = useState(String(initial?.n ?? 2));
   const countOk = !countKind || !countError(count);
@@ -109,11 +112,19 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   const [model, setModel] = useState(initial?.model ?? null);
   const [repair, setRepair] = useState(initial?.repair ?? null);
   const [instant, setInstant] = useState(!!initial?.instant_repair);
+  // What a half-typed life or repair still needs, in its boxes' words.
+  const [lifeMissing, setLifeMissing] = useState(null);
+  const [repairMissing, setRepairMissing] = useState(null);
   // Its chance of starting when the window starts with a demand (a generator set 98% to start), in %:
   // blank is "always starts". Counted once, at the start of the window (rbd_start_chance on the server).
   const [startPct, setStartPct] = useState(initial?.start_chance != null ? String(roundSig(initial.start_chance * 100, 6)) : "");
   const startOk = startPctError(startPct) == null;
   const startsOn = repairable && !safety && !countKind;
+  // Where the typed figures came from ("Maker's datasheet, p. 4"), on the block's tip with its life.
+  // Sent only when it was changed here: what set a block up may have said its own source.
+  const [source, setSource] = useState(initial?.model_source ?? "");
+  const sourceExtras = initial?.label != null && source !== (initial?.model_source ?? "")
+    ? { model_source: source.trim() || null } : {};
   // Never fails (``state: "working"``): structure such as a frame or a base, left out of the model,
   // so it needs no life model or repair time. The same pin as the block's Status › Working.
   const [neverFails, setNeverFails] = useState(initial?.state === "working");
@@ -126,7 +137,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   const [mixture, setMixture] = useState(isMixture(initial?.model) && initial?.model?.source !== "saved");
   // The picker's tab and its last model: ticking Two failure modes or Degrades in stages hides the
   // picker, and unticking shows it again on the tab and values the user had (NET-J04), never back on Mean.
-  const picked = useRef({ source: null, model: undefined });
+  const picked = useRef({ source: startSource?.("mean") ?? null, model: undefined });
   const onPickerSource = useCallback((src) => { picked.current.source = src; }, []);
   const onPickerModel = (m) => { picked.current.model = m; setModel(m); };
   const restorePick = () => (picked.current.model !== undefined ? picked.current.model : null);
@@ -147,7 +158,8 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   const stateExtras = !canNeverFail ? {} : neverFails ? { state: "working" }
     : initial?.state === "working" ? { state: null } : {};
   // A degrading block's stages give its capacity: it keeps none of its own.
-  const capExtras = { ...(capacity ? { capacity: degrading ? null : cap.value } : {}), ...(keepBound && covExtras ? covExtras : {}),
+  const hasCap = capacity || !!countKind; // a count block's is each unit's
+  const capExtras = { ...(hasCap ? { capacity: degrading ? null : cap.value } : {}), ...(keepBound && covExtras ? covExtras : {}),
     ...(wasBound && !keepBound ? { covariate_values: null, covariate_map: null } : {}) };
 
   const payload = () => {
@@ -161,7 +173,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
       return { model: initial?.model ?? model ?? null, repair: undefined, label, extras: stateExtras };
     }
     if (!repairable) {
-      const more = { ...capExtras, ...stateExtras };
+      const more = { ...capExtras, ...stateExtras, ...sourceExtras };
       return { model, repair: undefined, label, extras: Object.keys(more).length ? more : undefined };
     }
     return {
@@ -171,7 +183,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
       extras: { ...(extras.extras || {}), instant_repair: instant || null,
                 repair_quality: processBlock ? null : quality.value,
                 replacement: processBlock ? replacement.value : null,
-                ...(startsOn ? { start_chance: startChanceValue(startPct) } : {}), ...capExtras, ...stateExtras },
+                ...(startsOn ? { start_chance: startChanceValue(startPct) } : {}), ...capExtras, ...stateExtras, ...sourceExtras },
     };
   };
   // The typed failure rate that looks like a mean life, if any (not yet confirmed).
@@ -211,8 +223,8 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   const u = unit ? ` ${unitAbbr(unit) || unit}` : "";
   // Why Save block is greyed, beside it.
   const why = valid ? null : !countOk ? "Fix the count above."
-    : !model ? "Enter a mean or parameters, or pick a saved model."
-      : repairable && !repair && !instant ? "Give it a repair time, or tick Repaired instantly."
+    : !model ? (lifeMissing ? `Still to enter: ${lifeMissing}.` : "Enter a mean or parameters, or pick a saved model.")
+      : repairable && !repair && !instant ? (repairMissing ? `Still to enter, under Repair: ${repairMissing}.` : "Give it a mean repair time (MTTR).")
         : "Settle the notes above to save the block.";
 
   const hasCosts = !!Object.keys(initial?.costs || {}).length;
@@ -259,7 +271,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   );
 
   return (
-    <FormModal title={initial?.label || "Block"} onClose={close} className="rbd-block-dlg" submitLabel="Save block" pendingLabel="Checking the rate…"
+    <FormModal title={together ? `Edit ${together} blocks together` : units ? `The ${units} units` : initial?.label || "Block"} onClose={close} className="rbd-block-dlg" submitLabel={together ? `Save ${together} blocks` : "Save block"} pendingLabel="Checking the rate…"
                canSubmit={valid} missing={why} onSubmit={submit}>
       {/* The guide, always at hand (the footer's note place says why Save is greyed). */}
       {repairable && (
@@ -271,6 +283,9 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
       )}
       {/* A block on the canvas has a name; a design alternative's model doesn't. */}
       {initial?.label != null && <BlockNameField value={name} onChange={setName} />}
+      {/* Units added together ("2 of 3"): one name and one model, on each of them. */}
+      {together && <p className="text-muted sm m-0">These settings go on each of the {together} blocks, in place of its own. Each keeps its name.</p>}
+      {units && <p className="text-muted sm m-0">Each of the {units} blocks gets this model, named {name.trim() || "Unit"} 1 to {name.trim() || "Unit"} {units}. Open one later to change it on its own.</p>}
       {countKind && (
         <Panel.Section>
           <CountField kind={countKind} value={count} onChange={setCount} />
@@ -321,11 +336,12 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
                          oneShot={!repairable && !safety}
                          wear={!safety}
                          joint={jointBlock && !safety ? { repairable } : null}
-                         meanEntry={safety ? "Mean time to a dangerous failure" : `Mean life, ${meanLifeName(repairable)}`} />
+                         otherLives={otherLives} onMissing={setLifeMissing}
+                         meanEntry={safety ? "Mean time to a dangerous failure" : `Mean life, ${meanLifeName(repairable)}${repairable ? "" : " or MTBF"}`} />
             {needsUsageRate(model, unit, { withRate: true }) && (
               <UsageRateField key={model.modelId || model.name || "rate"} model={model} unit={unit} onChange={setModel} />
             )}
-            {model?.kind !== "per_demand" && model?.kind !== "wear" && <MeanEcho model={model} unit={unit} label="Mean life" />}
+            {model?.kind !== "per_demand" && model?.kind !== "wear" && <MeanEcho model={model} unit={unit} label="Mean life" rate={safety} />}
           </>
         )}
         {!keepBound && !processBlock && !degrading && model?.kind !== "per_demand" && model?.kind !== "wear" && <RbdMixtureBuilder on={mixture} initial={initial?.model} unit={unit} onChange={setModel}
@@ -339,15 +355,18 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
       {repairable && safety && maintenance}
       {repairable && (
         <Panel.Section title="Repair" fold={false}>
-          <Checkbox className="rbd-instant-repair" title="Parts swapped much faster than the timescale you're studying, or no repair-time data: the block still fails and costs, but is never down."
+          <Checkbox className="rbd-instant-repair" title={safety ? "The repair takes no time once a proof test finds the failure: the block is still down, unseen, from the failure to that test."
+                      : "Parts swapped much faster than the timescale you're studying, or no repair-time data: the block still fails and costs, but is never down."}
                     checked={instant} onChange={(e) => setInstant(e.target.checked)}
-                    label={<>Repaired instantly <span className="text-muted">— still fails and costs, never down</span></>} />
+                    label={<>Repaired instantly <span className="text-muted">{safety
+                      ? "— once a proof test finds the failure" : "— still fails and costs, never down"}</span></>} />
           {!instant && (
             <>
               <ModelPicker
                 label="Repair-time distribution (time to repair)"
                 value={initial?.repair}
                 onChange={setRepair}
+                onMissing={setRepairMissing}
                 rbdBlock
                 unit={unit}
                 meanEntry="Mean repair time, MTTR"
@@ -355,7 +374,19 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
               <MeanEcho model={repair} unit={unit} label="MTTR" />
             </>
           )}
-          {crews && <PriorityField ctl={ctl} />}
+          {/* The crews are the diagram's, two menus away: said where the repair time is typed. */}
+          {!instant && onCrews && (
+            <div>
+              <p className="text-muted sm">
+                {crews ? `Repair crews, shared by the diagram's blocks: ${crews}.` : "Every repair starts at once: no limit on repair crews."}
+              </p>
+              <Button variant="secondary" size="sm" disabled={!valid} reason="Fill in this block's models first: it is saved, then the crews open."
+                      onClick={() => onCrews(payload())}>
+                Repair crews…
+              </Button>
+            </div>
+          )}
+          {crews > 0 && <PriorityField ctl={ctl} />}
         </Panel.Section>
       )}
       {startsOn && (
@@ -380,7 +411,15 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
           <CostFields ctl={ctl} unit={unit} />
         </Panel.Section>
       )}
-      {capacity && !safety && !degrading && <RbdCapacityFold initial={initial?.capacity} onChange={setCap} />}
+      {hasCap && !safety && !degrading && <RbdCapacityFold initial={initial?.capacity} onChange={setCap} each={!!countKind} />}
+      {initial?.label != null && (
+        <Panel.Section title="Source" fold={false}>
+          <Field label="Where the figures came from" size="compact" optional
+                 help="A datasheet, a handbook or a person. It shows when you point at the block, here and on a page you share.">
+            <TextInput value={source} maxLength={200} placeholder="e.g. Maker’s datasheet, p. 4" onChange={(e) => setSource(e.target.value)} />
+          </Field>
+        </Panel.Section>
+      )}
       {repairable && <ExtrasErrors ctl={ctl} />}
       </>)}
     </FormModal>

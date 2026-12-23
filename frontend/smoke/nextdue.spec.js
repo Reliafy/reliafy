@@ -37,12 +37,13 @@ test("next due: hours and a date from the duty, a dash with why when it isn't kn
   await expect(svc).toHaveAttribute("title", /Due at 14,000 h\. Hours from the operating plan/);
   const ins = page.locator(`[id="tp-MT:${inspect.id}"] .mt-c-due span`);
   await expect(ins).toHaveText("—");
-  await expect(ins).toHaveAttribute("title", "No record of when this was last done");
+  // Why, and the date Orders and the RCM count it to.
+  await expect(ins).toHaveAttribute("title", /^No record of when this was last done\. Counted from the day it was added: \d{1,2} \w{3} \d{4}$/);
   // The pump's own row: the soonest beneath it (the service).
   await expect(page.locator(`[id="tp-${pump.id}"] .mt-c-due`)).toHaveText(await svc.textContent());
   await expect(page.getByText(`Elsewhere ${tag}`)).toHaveCount(0);
   // The details say the same.
   await page.locator(`[id="tp-MT:${inspect.id}"] .tp-nm`).click();
-  await expect(page.locator(".mt-due-line")).toContainText("Next due: not known (no record of when this was last done).");
+  await expect(page.locator(".mt-due-line")).toContainText(/Next due: \d{1,2} \w{3} \d{4}, counted from the day it was added \(no record of when this was last done\)\./);
   await expectHealthy(page, problems, { label: "next due" });
 });

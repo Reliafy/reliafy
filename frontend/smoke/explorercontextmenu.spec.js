@@ -86,7 +86,7 @@ test("right-click opens the app's menu on every row kind and area, never the bro
   expect(await page.evaluate(() => window.__ctx)).toBe(false);
   await page.keyboard.press("Escape");
 
-  // Locations: a place. Classes: the "No class" group row (no red item).
+  // Locations: a place. Classes: the "No item class" group row (no red item).
   await open(page, `/asset-register/explorer?arrange=locations&sel=${site.id}`);
   await watchContextMenu(page);
   menu = await rightClick(page, row(`Ctx site ${tag}`).locator(".tp-nm"));
@@ -95,7 +95,7 @@ test("right-click opens the app's menu on every row kind and area, never the bro
   await open(page, `/asset-register/explorer?arrange=classes&sel=${motor.id}`);
   await watchContextMenu(page);
   // A heading row has no menu of its own (never a list of greyed items): the tree's menu opens.
-  menu = await rightClick(page, page.locator(".tp-row.grp, .tp-row", { hasText: "No class" }).first());
+  menu = await rightClick(page, page.locator(".tp-row.grp, .tp-row", { hasText: "No item class" }).first());
   expect(await shape(menu)).not.toContain("Rename…");
   await expect(menu.getByRole("menuitem", { name: "Open to a level" })).toBeVisible();
   await expect(menu.locator(".off")).toHaveCount(0);

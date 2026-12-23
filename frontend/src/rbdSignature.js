@@ -27,6 +27,20 @@ export function graphSignature(graph) {
   });
 }
 
+// The diagram a calculation was for: ``all`` its whole signature, ``answer`` the same without its guaranteed
+// availability (costs.contract), which only the count of the simulated periods reads. Setting a target
+// leaves the availability on screen as it is.
+export function calculatedFor(graph) {
+  const { contract, ...costs } = graph.costs || {};
+  const all = graphSignature(graph);
+  if (!contract) return { all, answer: all };
+  return { all, answer: graphSignature({ ...graph, costs: Object.keys(costs).length ? costs : undefined }) };
+}
+
+// A result once the target it was simulated for has changed: without its count of the periods, and
+// ``contract_due`` for the page to offer the simulation that counts them again.
+export const resultForTarget = (result) => ({ ...result, contract: null, contract_due: true });
+
 // Whether a shown result is out of date: the diagram has changed since the
 // check (``checkStale``), or since the result was calculated (``resultSig``,
 // the diagram's signature then, against ``graphSig``, now). A diagram that

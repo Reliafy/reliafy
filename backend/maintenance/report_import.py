@@ -26,6 +26,7 @@ verification_result,       worked, not_worked or unclear, and when it was checke
 verified_on
 closed_on, closed_by,      when and by whom a closed, rejected or no-fault-found report
 note                       ended, and the sign-off, reason or finding
+to_look_at                 yes: something noticed, counted as no failure until it's confirmed
 id                         written by the export: a row whose id is a report here is
                            skipped
 =========================  ===========================================================
@@ -60,7 +61,7 @@ COLUMNS = (("position", "title", "occurred_on", "reported_on", "description", "f
             "failure_mode", "item_serial", "reference", "status", "root_cause_category", "root_cause",
             "investigation_notes")
            + tuple(f"action_{n}_{part}" for n in range(1, MAX_ACTIONS + 1) for part in _ACTION_PARTS)
-           + ("verification_result", "verified_on", "closed_on", "closed_by", "note", "id"))
+           + ("verification_result", "verified_on", "closed_on", "closed_by", "note", "to_look_at", "id"))
 _ENDED = ("closed", "rejected", "no_fault_found")
 
 
@@ -139,7 +140,7 @@ def _check(m, rows: list[dict]) -> tuple[list[dict], list[dict]]:
     if unknown:
         raise Invalid(f"Columns not in the failure_reports sheet: {', '.join(unknown[:10])}. The columns are "
                       f"{', '.join(COLUMNS[:14])}, action_1_what … action_5_done_on, verification_result, "
-                      "verified_on, closed_on, closed_by, note (and id, from an export).")
+                      "verified_on, closed_on, closed_by, note, to_look_at (and id, from an export).")
     today = m.today()
     positions, by_path, _ = _positions(m)
     serials = _items_by_serial(m)
@@ -230,6 +231,9 @@ def _check(m, rows: list[dict]) -> tuple[list[dict], list[dict]]:
                 if value:
                     row.problem(column, "goes with status closed, rejected or no_fault_found.")
 
+        look = _word(row.get("to_look_at"))
+        if look not in ("", "yes", "no", "true", "false"):
+            row.problem("to_look_at", "yes (something noticed, counted as no failure until it's confirmed), or blank.")
         category = _word(row.get("root_cause_category")) or None
         if category and category not in ROOT_CAUSE_CATEGORIES:
             row.problem("root_cause_category", f"one of {', '.join(ROOT_CAUSE_CATEGORIES)}, or blank.")
@@ -283,6 +287,7 @@ def _check(m, rows: list[dict]) -> tuple[list[dict], list[dict]]:
                     "reported_on": reported, "found_by": row.text("found_by", "name of who found it"),
                     "consequence": consequence, "reference": reference, "status": status,
                     "investigation": investigation, "actions": actions, "verification": verification,
+                    "to_look_at": look in ("yes", "true"),
                     "ended": {"on": closed_on, "by": closed_by, "note": note} if status in _ENDED else None})
     if errors:
         more = " (the first ones; fix these and check again)" if len(errors) >= MAX_ERRORS else ""
@@ -320,6 +325,8 @@ def run(m, rows: list[dict], dry_run: bool = True, by: str = "") -> dict:
                 "at": _utc_now(), "on": m.today(), "by": who,
             }
             m._emit("failure_report.imported", payload)
+            if r["to_look_at"]:
+                m._emit("failure_report.to_look_at", {"id": rid})
             imported.append({"row": r["row"], "id": rid, "label": f"FR-{payload['number']}"})
     return report | {"imported": sorted(imported, key=lambda x: x["row"])}
 
@@ -354,7 +361,8 @@ def export_rows(m, report_ids: list[str]) -> list[dict]:
             "verification_result": ver.get("result") or "", "verified_on": ver.get("verified_on") or "",
             "closed_on": (ended.get("on") or "") if r["status"] in _ENDED else "",
             "closed_by": (ended.get("by") or "") if r["status"] in _ENDED else "",
-            "note": (ended.get("note") or "") if r["status"] in _ENDED else "", "id": r["id"],
+            "note": (ended.get("note") or "") if r["status"] in _ENDED else "",
+            "to_look_at": "yes" if r.get("to_look_at") else "", "id": r["id"],
         })
         for k, a in enumerate((r.get("actions") or [])[:MAX_ACTIONS], start=1):
             row.update({f"action_{k}_what": a.get("what") or "", f"action_{k}_owner": a.get("owner") or "",

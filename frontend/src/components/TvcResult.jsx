@@ -4,7 +4,7 @@ import Select from "./Select.jsx";
 import { withUnit } from "./stressName.js";
 import { unitInText } from "./unitText.js";
 import { evaluateAt } from "../api.js";
-import { COLORWAY, MUTED, bandPair, pointMarker, referenceShape } from "../plotTheme.js";
+import { COLORWAY, MUTED, bandPair, pointMarker, referenceShape, legendBg } from "../plotTheme.js";
 import { formatDecimals, formatNumber, formatPercent, roundSig } from "../format.js";
 import { boundWords, timeAtValue } from "../lifeResults.js";
 import { AUTO_BOUND, boundOptions, effectiveBound } from "../levels.js";
@@ -205,7 +205,10 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
   const schedule = body.schedule || [];
   const layout = {
     height: 440,
-    showlegend: false,
+    // With a band or a bound drawn, a key names it, in the corner the curve leaves empty.
+    showlegend: traces.some((tr) => tr.name && tr.name !== FUNCTIONS[on].axis),
+    legend: { orientation: "v", x: on === "sf" ? 0.985 : 0.015, xanchor: on === "sf" ? "right" : "left",
+              y: 0.985, yanchor: "top", bgcolor: legendBg() },
     margin: { t: 26, r: 12 },
     xaxis: { title: { text: `t${unit ? ` (${unit})` : ""}` }, ...(xMax ? { range: [0, xMax], autorange: false } : {}) },
     yaxis: { title: { text: hasGiven ? `${FUNCTIONS[on].axis}, from ${ageWords(gNum)}` : FUNCTIONS[on].axis } },

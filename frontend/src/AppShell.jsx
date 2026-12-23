@@ -79,6 +79,7 @@ const RcmStudyPage = lazy(() => import("./views/RcmStudyPage.jsx"));
 const MaintenanceAssets = lazy(() => import("./views/MaintenanceAssets.jsx"));
 const MaintenancePosition = lazy(() => import("./views/MaintenancePosition.jsx"));
 const FmeaPrint = lazy(() => import("./views/FmeaPrint.jsx"));
+const FailureReportPrint = lazy(() => import("./views/FailureReportPrint.jsx"));
 const MaintenanceWorkOrder = lazy(() => import("./views/MaintenanceWorkOrder.jsx"));
 const MaintenanceItem = lazy(() => import("./views/MaintenanceItem.jsx"));
 const AssetExplorer = lazy(() => import("./views/AssetExplorer.jsx"));
@@ -102,7 +103,7 @@ import { useAppConfig } from "./ConfigProvider.jsx";
 import { unmatchedRoute } from "./appConfig.js";
 import { useWorkspace } from "./WorkspaceProvider.jsx";
 import { ExtensionsProvider, useExtensions } from "./ExtensionsProvider.jsx";
-import { RolesProvider } from "./RolesProvider.jsx";
+import { RolesProvider, useRoles } from "./RolesProvider.jsx";
 import { MOVED, fillMoved, movedHref, movedTarget } from "./redirects.js";
 import { workManagementOn } from "./workManagement.js";
 import { PACKAGES_PATH } from "./maintenanceOrders.js";
@@ -117,9 +118,14 @@ import Loading from "./components/ui/Loading.jsx";
 
 // An earlier address (redirects.js): to the page's new place, with the same
 // ids, query, #hash and navigation state.
-function Moved({ to }) {
+function Moved({ row, workOrders }) {
+  // Where Maintenance opens hangs on what the account has too: that row waits for the answer.
+  const { has, accessLoaded } = useRoles();
+  const byAccess = movedTarget(row, { cmms: false }) !== row.to;
+  const to = movedTarget(row, { workOrders, cmms: !byAccess || has.maintenance });
   const params = useParams();
   const { search, hash, state } = useLocation();
+  if (byAccess && !accessLoaded) return null;
   const encoded = Object.fromEntries(Object.entries(params).map(([k, v]) => [k, encodeURIComponent(v ?? "")]));
   return <Navigate to={movedHref(fillMoved(to, encoded), search, hash)} state={state} replace />;
 }
@@ -279,6 +285,7 @@ function Shell() {
             {maintenanceEnabled && <Route path="/asset-register/explorer" element={<AssetExplorer />} />}
             {maintenanceEnabled && <Route path="/asset-register/positions/:id" element={<MaintenancePosition />} />}
             {maintenanceEnabled && <Route path="/asset-register/positions/:id/fmea" element={<FmeaPrint />} />}
+            {maintenanceEnabled && <Route path="/asset-register/failure-reports/:id/print" element={<FailureReportPrint />} />}
             {maintenanceEnabled && <Route path="/asset-register/items/:id" element={<MaintenanceItem />} />}
             {maintenanceEnabled && <Route path="/asset-register/locations/:id" element={<MaintenanceLocation />} />}
             {maintenanceEnabled && <Route path="/asset-register/parts/:id" element={<MaintenancePart />} />}
@@ -390,7 +397,7 @@ function Shell() {
             {/* Where an address lands can hang on the config (work management off: Maintenance opens
                 on Packages), so those rows wait for it. */}
             {MOVED.map((m) => <Route key={m.path} path={m.path} element={
-              !config.loaded && movedTarget(m, { workOrders: false }) !== m.to ? null : <Moved to={movedTarget(m, { workOrders })} />
+              !config.loaded && movedTarget(m, { workOrders: false }) !== m.to ? null : <Moved row={m} workOrders={workOrders} />
             } />)}
             {/* API tokens moved into Settings; keep old links working. */}
             <Route path="/tokens" element={<Navigate to="/settings?tab=api" replace />} />

@@ -1,13 +1,16 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import Modal from "./Modal.jsx";
 import GoodnessOfFit from "./GoodnessOfFit.jsx";
 import Panel from "./Panel.jsx";
 import ModelNextSteps from "./ModelNextSteps.jsx";
-import { openGuide } from "./HelpButton.jsx";
-import { formatCount, formatDecimals, formatNumber } from "../format.js";
+import { Meanings, MeaningsButton, useMeanings } from "./FigureMeanings.jsx";
+import { lifeMeanings } from "../figureMeanings.js";
+import { formatBound, formatCount, formatDecimals, formatNumber } from "../format.js";
 import { bestFitSentence, compareRows, criterionLabel, exponentialMean, medianLife, timeAtValue } from "../lifeResults.js";
 import { unitInText } from "./unitText.js";
 import { PARAMS, extraParamView, paramLabel } from "../paramLabels.js";
+import { modelRateReadings } from "../constantRate.js";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { ciPct, LEVEL_TEXT, levelPct } from "../levels.js";
 import { useFriendlyUnit } from "./FriendlyUnit.jsx";
@@ -17,6 +20,7 @@ import { csvFileName } from "../csv.js";
 import { paramsCsvRows } from "../modelCsv.js";
 import { intervalLevel } from "../modelFrame.js";
 import Callout from "./ui/Callout.jsx";
+import { fitMethodName, fitMethodOf, otherMethodLink } from "../fitMethods.js";
 import ColumnTip from "./ui/ColumnTip.jsx";
 
 // The side panel beside a fitted life distribution's plot (#311): its
@@ -108,8 +112,9 @@ function lifeFigureText(result, friendly) {
   if (id === "exponential" && byName.failure_rate && exponentialMean(result) != null) {
     const mean = exponentialMean(result);
     const life = `${formatNumber(mean)}${unit}${also(mean)}`;
-    const how = Number(result.extras?.gamma) ? "γ + 1/λ" : "1/λ";
-    return { title: `Mean life (${how})`, short: life, text: <>Mean life ({how}): <b>{life}</b></> };
+    // An updated model's mean isn't one over its λ (exponentialMean).
+    const how = result.method === "bayesian_update" ? "" : Number(result.extras?.gamma) ? " (γ + 1/λ)" : " (1/λ)";
+    return { title: `Mean life${how}`, short: life, text: <>Mean life{how}: <b>{life}</b></> };
   }
   // B50 from the fit when it carries its B-lives (#288); else off the curve.
   const med = medianLife(result, () => lifeFromCurve(result, 0.5));
@@ -129,9 +134,24 @@ function lifeFigureText(result, friendly) {
   return { title: "Median life (B50)", short: life, text: <>Median life (B50): <b>{life}</b></> };
 }
 
+// The B10 life with its lower bound as a row of the panel: the figure most people come for, beside
+// the parameters rather than only in the line above the tabs (Dec 2026).
+export function b10Fact(result) {
+  const life = result.life;
+  const b = (life?.b_lives || []).find((x) => x.label === "B10");
+  if (!b || (!b.between && b.value != null && !Number.isFinite(Number(b.value)))) return null;
+  const unit = unitInText(result.unit);
+  if (!b.between && b.value == null) return { key: "b10", label: "B10 life", value: "never reached" };
+  const row = { key: "b10", label: `B10 life${unit ? ` (${unit})` : ""}` };
+  if (b.between) return { ...row, value: `${formatNumber(b.between[0])}–${formatNumber(b.between[1])}`, bound: "between inspections" };
+  const lower = b.lower != null && life.confidence
+    ? formatBound(null, { lower: b.lower }, { side: "lower", level: life.confidence, credible: intervalLevel(result).credible }) : null;
+  return { ...row, value: formatNumber(b.value), bound: lower || (life.bounds_note ? "no bound with this fit" : null) };
+}
+
 // The data in words: failed and still running when the caller counted them,
 // otherwise the observation count.
-function dataText(result, split) {
+export function dataText(result, split) {
   if (split && split.failed + split.running + split.other === result.n) {
     const parts = [`${formatDecimals(split.failed)} failed`];
     if (split.running) parts.push(`${formatDecimals(split.running)} running`);
@@ -255,7 +275,7 @@ export function CompareDistributions({ result, compare, onPick, title = "Compare
 // Fit statistics row instead of a dialog; ``showUse`` false leaves "Use this
 // model" to the page's header.
 export default function LifeAside({ result, split = null, bestFit = false, compare = null, onPick = null,
-                                   modelId = null, onUse = null, onStats = null, showUse = true, name = "" }) {
+                                   modelId = null, datasetId = null, onUse = null, onStats = null, showUse = true, name = "" }) {
   const [statsOpen, setStatsOpen] = useState(false);
   const [readingOpen, setReadingOpen] = useState(false);
   const aic = (result.gof || []).find((g) => g.id === "aic") || (result.gof || [])[0];
@@ -268,11 +288,14 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
   const data = dataText(result, split);
   const friendly = useFriendlyUnit(result.unit, headlineLife(result));
   const reading = lifeFigure(result, friendly);
-  // Maximum likelihood goes without saying; another method is named.
-  // A Bayesian update says so above its parameters already.
-  const method = result.options?.how && result.options.how !== "MLE" && result.method !== "bayesian_update" ? result.options.how : null;
+  // The method that chose the parameters, and the same data fitted the other way: a hand plot and
+  // maximum likelihood give different numbers. A Bayesian update says so above its parameters already.
+  const how = fitMethodOf(result);
+  const other = otherMethodLink(result, datasetId);
+  const method = !how && result.options?.how && result.options.how !== "MLE" && result.method !== "bayesian_update" ? result.options.how : null;
   const caveat = result.fit_warning && !result.no_finite_maximum;
   const nonparametric = result.kind === "nonparametric";
+  const meanings = useMeanings();
   return (
     <div className="aside">
       {/* The side column's card: a compact inline Panel, its figures as ruled rows (label left,
@@ -281,10 +304,8 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
              headingLevel={3}
              aside={nonparametric ? null : (
                <span className="life-head-actions actions inline-flex justify-end gap-1">
-                 {/* #292: the guide to reading a fit, in the help drawer. */}
-                 <button type="button" className="link life-help" onClick={() => openGuide("fit-your-first-model")}>
-                   What do these mean?
-                 </button>
+                 {/* #292: each figure in a line, then the guide to reading a fit. */}
+                 <MeaningsButton state={meanings} />
                  {params.length > 0 && (
                    <CsvButton what="the parameters" filename={csvFileName(name || result.distribution, "parameters")}
                               rows={() => paramsCsvRows({
@@ -314,28 +335,41 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
                    title: p.ci_reason || result.ci_note || HOW_CI,
                  };
                }),
+               ...modelRateReadings(result).map((q) => ({
+                 key: q.key, label: q.label, value: q.value, bound: q.ci ? `${q.ci} · ${boundWords(result)}` : null,
+                 title: q.ci ? result.ci_note || HOW_CI : undefined })),
                ...(result.extra_params || []).map((p) => {
                  const v = extraParamView(p.name, p.value, result.unit, formatNumber, p.ci);
                  return { key: p.name, label: v.label, value: v.value,
                    bound: v.ci ? `${v.ci} · ${boundWords(result)}` : null, title: v.ci ? result.ci_note || HOW_CI : undefined };
                }),
+               b10Fact(result),
                // One labelled figure the parameters don't show; its detail opens on click.
                reading && { key: "reading", label: reading.label, value: reading.short, onClick: () => setReadingOpen(true),
                             ariaHaspopup: "dialog", ariaLabel: `${reading.label}: ${reading.short}. Details` },
                data && { key: "data", label: "Data", value: data },
+               how && { key: "how", label: "Fit method", value: fitMethodName(how), bound: result.mpp?.words || null },
                // "AIC (MPS)" on a fit by another method than maximum likelihood: not comparable with an MLE fit's.
                aic && { key: "aic", label: "Fit statistics", value: `${aic.label || "AIC"} ${formatNumber(aic.value, { sig: 5 })}`,
                         title: result.gof_note || undefined,
                         onClick: () => (onStats ? onStats() : setStatsOpen(true)),
                         ariaLabel: onStats ? `Fit statistics: ${aic.label || "AIC"} ${formatNumber(aic.value, { sig: 5 })}. Open Diagnostics` : undefined },
              ]}>
+        {meanings.open && (
+          <Meanings state={meanings} terms={lifeMeanings(id, { intervals: params.some((p) => p.ci) })}
+                    guide="fit-your-first-model" anchor="reading-the-fit" />
+        )}
       </Panel>
       {caveat && <div className="life-reading caveat">{result.fit_warning}</div>}
       {/* Warnings about the fit itself (a whole-line distribution's chance of failing before 0, data with
           no spread): beside the numbers, not only on Diagnostics. */}
-      {(result.warnings || []).map((w) => <div key={w} className="life-reading caveat">{w}</div>)}
+      {(result.warnings || []).map((w) => (
+        // Rows converted to one unit, as their own column says: a note of what was done, not a warning.
+        w === result.unit_conversion?.note ? <p key={w} className="life-method text-muted xs">{w}</p>
+          : <div key={w} className="life-reading caveat">{w}</div>))}
       {showUse && <ModelNextSteps result={result} modelId={modelId} onUse={onUse} />}
       {method && <p className="life-method text-muted xs">{method} fit{result.mpp?.words ? `: ${result.mpp.words}` : ""}.</p>}
+      {other && <p className="m-0 sm"><Link className="link quiet" to={other.to}>{other.label} ›</Link></p>}
       {readingOpen && reading && (
         <Modal title={reading.title} className="modal-sm reading-modal" onClose={() => setReadingOpen(false)}
                footer={<div className="row m-0 ml-auto">

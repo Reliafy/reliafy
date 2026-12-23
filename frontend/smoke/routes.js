@@ -121,6 +121,8 @@ export const DETAIL_IDS = {
   "/asset-register/positions/:id": ["/api/maintenance/overview", list("tree")],
   // The FME(C)A print view: the same positions.
   "/asset-register/positions/:id/fmea": ["/api/maintenance/overview", list("tree")],
+  // A failure report to print: smoke/seed.js files two on 0007's Motor 1.
+  "/asset-register/failure-reports/:id/print": ["/api/maintenance/failure-reports", list("reports")],
   "/maintenance/work-orders/:id": ["/api/maintenance/work-orders", list("work_orders")],
   // A work package: smoke/seed.js packages the smoke test position's weekly check.
   "/maintenance/packages/:id": ["/api/maintenance/packages", list("packages")],

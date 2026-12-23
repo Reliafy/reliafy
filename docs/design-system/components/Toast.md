@@ -12,7 +12,7 @@ One component for a short message that something just happened, with at most one
 - `placement`:
   - `"screen"` (the default): fixed at the bottom centre over the page, its own width up to 640px, `shadow-lg`, `radius-lg`, `z-toast`.
   - `"inline"`: a box in a pane's flow (the prediction pane's note above its result), wrapping on a narrow pane; `border-subtle`, `radius-md`.
-  - `"toolbar"`: a bold `accent-text` line filling a toolbar's gap, two lines at most, no box and no ✕ (the RBD builder; see `RbdToolbar.md`). On a narrow builder it floats under the row.
+  - `"toolbar"`: a bold `accent-text` line filling a toolbar's gap, two lines at most, no box and no ✕ (the RBD builder; see `RbdToolbar.md`). A message longer than the gap holds (60 letters, `toolbarLong`) floats under the row whole, in a small box (`is-long`); on a narrow builder every one does.
 - `live`: `false` when the page already announces the same words through its own live region (the Explorer's `sr-only` status), so a screen reader doesn't hear them twice.
 - `className`.
 
@@ -22,7 +22,7 @@ One component for a short message that something just happened, with at most one
 - ✕ is a labelled button ("Dismiss"), at least `control-md` tall.
 - One toast at a time: the page keeps one in state and replaces it.
 - Ctrl+Z / Cmd+Z for an Undo is the page's (or `DeletedToast`'s) to handle, while the toast shows; the action's `title` says so ("Undo (Ctrl+Z or Cmd+Z)").
-- Usual durations: 5 s for a plain note, 12–15 s while it offers Undo, about 2.6 s for a toolbar line.
+- Usual durations: 5 s for a plain note, 12–15 s while it offers Undo, about 2.6 s for a toolbar line, longer for a longer one (`readingTime`, about 60 ms a letter, 10 s at most).
 
 ## Words
 

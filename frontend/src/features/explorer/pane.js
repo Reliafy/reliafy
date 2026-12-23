@@ -192,6 +192,8 @@ export function usePane(scope) {
   // Picking another row with the pane open closes it, asking first only if something was changed.
   const pickRow = async (key, opts = {}) => {
     const r = display.rows.get(key);
+    // A task's form with changes not saved: another row asks first (its own row, or a part of it, doesn't).
+    if (tasksOn && opts.go && !((isTaskRow(r) || isExtraRow(r)) && r.ref.task.id === params.get("mtask")) && !(await scope.leaveTask())) return;
     // The Maintenance tab: the task opened is in the address (?mtask=), so a reload or a link keeps it.
     if (tasksOn && opts.go) {
       setQuery_((q) => {

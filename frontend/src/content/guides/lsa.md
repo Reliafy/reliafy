@@ -65,6 +65,22 @@ task at that part. They aren't tasks: no count includes them.
 the position picked: a replacement every 4,000 hours, say.
 **Trade rates…** in the heading's **…** prices every task's labour.
 
+### Take the tasks out as a file
+
+The heading's **…** has three files (CSV, for Excel), each of the tasks at the
+level picked and below it:
+
+- **Export CSV**: a row for each task, with its interval, trade, cost, labour
+  hours, tools, spares and consumables.
+- **Export needs, one per row**: a row for each trade, tool, spare and
+  consumable each task needs, with the quantity, the unit and the part number
+  in columns of their own. This is the layout a logistics database, or a
+  customer's task analysis, usually asks for. *Times a year* comes from the
+  task's interval; a task counted by use, or raised by an event, says so and
+  has no yearly quantity.
+- **Export support equipment**: each tool once, with the tasks that use it, how
+  many are needed at once and how many times a year it's used.
+
 ### Import the plan you have
 
 If the position's maintenance plan already lives in a spreadsheet, one task per
@@ -177,8 +193,9 @@ The **Next due** column comes first and says when each task is next due, only
 when that's known: from when it was last done, a start date set on it, or a
 calendar rule. A task by running hours shows the reading it falls due at ("at
 1,250 h"), with a date only when the position has a duty or measured readings;
-the tooltip says what the date rests on. A task with no record shows a dash,
-and its tooltip says why. A position shows the soonest next due at and below
+the tooltip says what the date rests on. A task with no record of when it was last done
+shows a dash. Its tooltip and its details say the date **Orders**, **Home** and
+the RCM count to, from the day it was added; type **Last done** if you know it. A position shows the soonest next due at and below
 it. Click the column's heading to sort by it: soonest first, then latest first;
 blanks always come last.
 

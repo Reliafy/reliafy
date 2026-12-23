@@ -59,6 +59,11 @@ OFFSET_NOTE = ("These bounds hold the offset γ at its estimate (Fisher matrix):
 EXACT_NOTES = tuple(exact_exponential.NOTE.values())  # a constant rate's exact bounds: notes, not refusals
 CREDIBLE_NOTE = ("The bounds are credible intervals from a Bayesian update: the level shown is the chance, given "
                  "the baseline and the data, that the value lies within the bound. They aren't confidence bounds.")
+# The Calculator's: its curve is the average over the posterior, and a time at a reliability (the B10) the
+# posterior's median, so the reliability at the B10 isn't exactly 90%.
+CREDIBLE_CURVE_NOTE = ("The reliability at an age is averaged over the posterior (the chance for a new unit); a life at "
+                       "a reliability, such as the B10, is the posterior's median. So at the B10 the reliability isn't "
+                       "exactly 90%. " + CREDIBLE_NOTE)
 
 
 def check_confidence(confidence) -> float:
@@ -101,7 +106,7 @@ def _no_bounds_reason(model) -> Optional[str]:
         if hasattr(model, "m") and hasattr(model, "w"):
             return MIXTURE_NOTE
         return CURVE_ONLY_NOTE if hasattr(model, "cb") and hasattr(model, "knots") else NO_COVARIANCE
-    if _is_nonparametric(model) or is_bayesian(model):
+    if _is_nonparametric(model) or is_bayesian(model) or getattr(model, "rate_evidence", None):
         return None
     method = getattr(model, "method", "MLE")
     if method == "given parameters":

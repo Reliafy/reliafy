@@ -111,6 +111,7 @@ ONE_OF = {
     ("analyse", "compare_groups"): "data+group|dataset_id", ("analyse", "fit_joint"): "dataset_id ...",
     ("analyse", "growth_projection"): "model_id|x", ("change", "model_fit_recurrent"): "times|dataset_id",
     ("change", "import_rbd"): "upload_id|content", ("change", "model_fit"): "name, data|dataset_id",
+    ("change", "model_save"): "name, distribution ...",
     ("change", "model_fit_alt"): "name, data+stresses|dataset_id",
     ("analyse", "optimal_replacement"): "model_id|params, planned_cost, unplanned_cost",
     ("analyse", "failure_finding_interval"): "model_id|params, target_availability",

@@ -46,6 +46,8 @@ from typing import Any, Optional
 
 import numpy as np
 
+from backend import exact_exponential
+from backend.services import model_units
 from backend.services import rbd_analysis as ra
 from backend.method_labels import route_reason
 from backend.services.rbd_analysis import AnalysisError
@@ -264,6 +266,8 @@ def analyze_measure(graph: dict, resolve_model=None, *, measure: str, window: Op
     from); without them they're looked up with ``resolve_model``."""
     from backend.services import rbd_repairable_expand
     graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks
+    # Blocks fitted in another unit, converted as the diagram is built: the uncertainty puts the fits back in.
+    graph, _ = model_units.convert_graph(graph)
     started = time.perf_counter()
     opts = options(measure=measure, window=window, group_by=group_by, method=method, times=times, level=level)
     rbd, labels, gates, working, broken, n_blocks = _build(graph, resolve_model)
@@ -591,7 +595,10 @@ def _fit_of(model_id: str, resolve_model):
         return ru._UNREADABLE
     from backend.fitting import _covariance_of
 
+    exact = exact_exponential.life_data(live)
     cov = _covariance_of(live)
+    if cov is None and exact:  # a rate entered as failures in a total time: its own variance, rate² / r
+        cov = np.array([[float(np.ravel(live.params)[0]) ** 2 / exact["r"]]])
     if cov is None:
         return "no parameter covariance (not a maximum-likelihood fit)"
     params = np.atleast_1d(np.asarray(live.params, dtype=float))
@@ -601,7 +608,10 @@ def _fit_of(model_id: str, resolve_model):
     k = len(params) + sum(1 for share in ("lfp_p", "f0") if _has_share(live, share))
     if cov.shape != (k, k) or not np.all(np.isfinite(cov)):
         return "its fit's parameter covariance doesn't match its parameters"
-    return {"live": live, "fit": {"params": [float(v) for v in params], "covariance": cov.tolist()}}
+    fit = {"params": [float(v) for v in params], "covariance": cov.tolist()}
+    if exact:
+        fit["exact"] = exact  # a constant rate: its spread is its page's exact bounds
+    return {"live": live, "fit": fit}
 
 
 def _has_share(model, share: str) -> bool:
@@ -614,9 +624,11 @@ def _has_share(model, share: str) -> bool:
 def _with_fits(rbd, graph: dict, fits: dict, labels: dict) -> tuple[Any, list, list]:
     """The diagram rebuilt with each fitted block's life (or repair) the
     saved model with its fit's covariance — one object per saved model, so
-    the blocks sharing it are one population — and the inputs:
+    the blocks sharing it are one population, on the diagram's clock as
+    the block is — and the inputs:
     ``(rbd, uncertainty, inputs)``, ``uncertainty`` RePyability's
-    ``{node or tuple: {role: "fit"}}`` and ``inputs`` their plain names."""
+    ``{node or tuple: {role: "fit"}}`` (a constant rate's exact spread in place of "fit") and
+    ``inputs`` their plain names."""
     from repyability import RepairableRBD
     from repyability.rbd.uncertainty import is_fit
 
@@ -624,6 +636,7 @@ def _with_fits(rbd, graph: dict, fits: dict, labels: dict) -> tuple[Any, list, l
 
     components = dict(rbd._init_args["components"])
     objects: dict = {}
+    spreads: dict = {}  # a constant rate's exact spread (``exact_exponential``), in place of "fit"
     users: dict = {}  # (role, model id) -> [node]
     names: dict = {}
     for node in graph.get("nodes") or []:
@@ -644,23 +657,37 @@ def _with_fits(rbd, graph: dict, fits: dict, labels: dict) -> tuple[Any, list, l
                 continue
             if role not in spec:
                 continue
-            if mid not in objects:
+            # The fit is in its own unit. Two blocks that use it at different rates are two lives.
+            c = float((model.get("converted") or {}).get("factor") or 1.0)
+            shared = mid if c == 1.0 else (mid, c)
+            if shared not in objects:
                 entry = DISTRIBUTIONS.get(model.get("distribution_id"))
                 if entry is None:
                     continue
-                obj = entry["dist"].from_params(list(fits[mid]["params"]), **surpyval_extras(model.get("extras")))
+                values = list(fits[mid]["params"])
                 # What RePyability's "fit" draws from: SurPyval's covariance()
                 # (since RePyability 0.14; it read ``hess_inv`` before).
                 cov = fits[mid].get("covariance", fits[mid].get("hess_inv"))
+                if c != 1.0:
+                    values = model_units.scale_values(model["distribution_id"], values, c)
+                    cov = model_units.scale_covariance(model["distribution_id"], cov, c)
+                    if cov is None:  # no parameter rule: the block stays as built, on the diagram's clock
+                        objects[shared] = None
+                        continue
+                obj = entry["dist"].from_params(values, **surpyval_extras(model.get("extras")))
                 obj._covariance = np.asarray(cov, dtype=float)
-                objects[mid] = obj if is_fit(obj) else None
-            if objects[mid] is None:
+                objects[shared] = obj if is_fit(obj) else None
+                exact = fits[mid].get("exact")
+                if exact:  # on the diagram's clock: the same failures, the time in its unit
+                    spreads[shared] = {"failure_rate": exact_exponential.RateSpread(
+                        {**exact, "T": exact["r"] / float(values[0])})}
+            if objects[shared] is None:
                 continue
             components[nid] = {**spec, **(components[nid] if isinstance(components[nid], dict) else {}),
-                               role: objects[mid]}
+                               role: objects[shared]}
             spec = components[nid]
-            users.setdefault((role, mid), []).append(nid)
-            names[mid] = model.get("name") or "saved model"
+            users.setdefault((role, shared), []).append(nid)
+            names[shared] = model.get("name") or "saved model"
     if not users:
         return rbd, {}, []
     rebuilt = RepairableRBD(**{**rbd._init_args, "components": components})
@@ -670,10 +697,10 @@ def _with_fits(rbd, graph: dict, fits: dict, labels: dict) -> tuple[Any, list, l
     for (role, mid), nodes in users.items():
         key = nodes[0] if len(nodes) == 1 else tuple(nodes)
         if key in uncertainty:
-            uncertainty[key][role] = "fit"
+            uncertainty[key][role] = spreads.get(mid, "fit")
             by_key[key]["roles"].append(role)
             continue
-        uncertainty[key] = {role: "fit"}
+        uncertainty[key] = {role: spreads.get(mid, "fit")}
         entry = {"key": key, "id": "+".join(map(str, nodes)), "label": _name(key, labels), "roles": [role],
                  "model": names[mid]}
         by_key[key] = entry
@@ -733,6 +760,8 @@ def _uncertainty(head, opts, resolve_model, fits, fixed, *, rbd, labels, gates, 
            "basis_reason": ra._with_labels(reason, labels), "n_draws": N_DRAWS,
            "availability": {"nominal": _num(long_run.nominal), "lower": _num(lo), "upper": _num(hi)},
            "shares": rows, "variance": _num(parts.variance)}
+    if graph.get("safety_function"):
+        out["pfd"] = _pfd_range(out["availability"])
     if opts["method"] == "sobol":
         out["n_draws_sobol"] = N_DRAWS_SOBOL
     times = opts.get("times")
@@ -756,12 +785,33 @@ def _uncertainty(head, opts, resolve_model, fits, fixed, *, rbd, labels, gates, 
     return out
 
 
+def _sil(band: Optional[int]) -> str:
+    return f"SIL {band}" if band else "no SIL"
+
+
+def _pfd_range(availability: dict) -> dict:
+    """A safety function's PFDavg over the same draws, with the SIL band at each end. The PFDavg is the
+    long-run unavailability, so its high end is the availability's low one; no SIL is None."""
+    from backend.services.rbd_policies import sil_band
+
+    out = {}
+    for key, of in (("nominal", "nominal"), ("lower", "upper"), ("upper", "lower")):
+        a = availability[of]
+        out[key] = None if a is None else _num(1.0 - a)
+        out[f"sil_{key}"] = sil_band(out[key])
+    return out
+
+
 def _uncertainty_answer(out: dict) -> str:
     a = out["availability"]
     lvl = f"{round(out['level'] * 100):g}%"
     lo, hi = _pct_pair(a["lower"], a["upper"])
     mid = _pct_pair(a["nominal"], a["nominal"] + (a["upper"] - a["lower"]))[0]
     text = f"The long-run availability is {mid}, known to within {lo} to {hi} ({lvl})."
+    pfd = out.get("pfd")
+    if pfd and None not in (pfd["nominal"], pfd["lower"], pfd["upper"]):
+        text = (f"The PFDavg is {pfd['nominal']:.3g} ({_sil(pfd['sil_nominal'])}), known to within {pfd['lower']:.3g} "
+                f"({_sil(pfd['sil_lower'])}) to {pfd['upper']:.3g} ({_sil(pfd['sil_upper'])}) ({lvl}).")
     rows = [r for r in out["shares"] if (r["first_order"] or 0) > 0]
     if rows:
         top = rows[0]
