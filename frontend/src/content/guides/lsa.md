@@ -193,8 +193,9 @@ The **Next due** column comes first and says when each task is next due, only
 when that's known: from when it was last done, a start date set on it, or a
 calendar rule. A task by running hours shows the reading it falls due at ("at
 1,250 h"), with a date only when the position has a duty or measured readings;
-the tooltip says what the date rests on. A task with no record shows a dash,
-and its tooltip says why. A position shows the soonest next due at and below
+the tooltip says what the date rests on. A task with no record of when it was last done
+shows a dash. Its tooltip and its details say the date **Orders**, **Home** and
+the RCM count to, from the day it was added; type **Last done** if you know it. A position shows the soonest next due at and below
 it. Click the column's heading to sort by it: soonest first, then latest first;
 blanks always come last.
 

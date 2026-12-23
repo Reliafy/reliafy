@@ -190,7 +190,7 @@ test("What it needs is a section of the task's details: add a labour line and a 
   const labour = side(page).getByRole("region", { name: "Labour" });
   await labour.getByRole("button", { name: "+ Add labour" }).click();
   await labour.getByRole("textbox", { name: "Trade, line 1" }).fill("Pool technician");
-  await labour.getByRole("spinbutton", { name: "Hours each, line 1" }).fill("0.5");
+  await labour.getByRole("spinbutton", { name: "Hours each, line 1" }).fill("0.1"); // any figure, not only quarter hours
   const tools = side(page).getByRole("region", { name: "Tools and instruments" });
   await tools.getByRole("button", { name: "+ Add a tool" }).click();
   await tools.getByRole("textbox", { name: "Tool, line 1" }).fill("Photometer");
@@ -200,11 +200,42 @@ test("What it needs is a section of the task's details: add a labour line and a 
   await expect.poll(() => query(page).get("mtask")).toBeNull();
   // The old address opens the task with the section open, and what was saved is there.
   await open(page, `/asset-register/explorer?arrange=positions&root=${p.pool.id}&sel=${p.pump.id}&tab=maintenance&mtask=${test.id}&needs=1`);
-  await expect(side(page).getByRole("button", { name: /^Labour/ })).toContainText("0.5 h Pool technician");
+  await expect(side(page).getByRole("button", { name: /^Labour/ })).toContainText("0.1 h Pool technician");
   await expect(side(page).getByRole("textbox", { name: "Tool, line 1" })).toHaveValue("Photometer");
   await expect(side(page).getByRole("link", { name: "What it needs (LSA)" })).toHaveCount(0);
   await expectHealthy(page, problems, { label: "lsa task", root: ".tx" });
 });
+test("a task's form with changes not saved asks before another tab or row takes it", async ({ page, request, problems }) => {
+  const tag = `u${Date.now()}`;
+  const p = await plant(request, tag);
+  const tasks = await (await request.get(`${M}/task-table?position_id=${p.pump.id}`)).json();
+  const task = tasks.tasks[0];
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${p.pool.id}&sel=${p.pump.id}&tab=maintenance&mtask=${task.id}`);
+  const tab = (name) => page.getByRole("tab", { name, exact: true });
+  // Only opened: nothing is asked.
+  await expect(side(page).getByRole("button", { name: /^Labour/ })).toBeVisible();
+  await tab("Summary").click();
+  await expect(tab("Summary")).toHaveAttribute("aria-selected", "true");
+  await open(page, `/asset-register/explorer?arrange=positions&root=${p.pool.id}&sel=${p.pump.id}&tab=maintenance&mtask=${task.id}`);
+  await side(page).getByRole("button", { name: /^Labour/ }).click();
+  const labour = side(page).getByRole("region", { name: "Labour" });
+  await labour.getByRole("button", { name: "+ Add labour" }).click();
+  await labour.getByRole("textbox", { name: "Trade, line 1" }).fill("Pool technician");
+  const ask = page.getByRole("alertdialog", { name: "Discard the changes to this task?" });
+  await tab("RCM").click();
+  await ask.getByRole("button", { name: "Keep editing" }).click();
+  await expect(labour.getByRole("textbox", { name: "Trade, line 1" })).toHaveValue("Pool technician");
+  await expect(tab("Maintenance")).toHaveAttribute("aria-selected", "true");
+  await page.locator(`.tp-row[data-key="${p.pool.id}"] .tp-nm`).click(); // another row
+  await ask.getByRole("button", { name: "Keep editing" }).click();
+  await expect(labour).toBeVisible();
+  await tab("RCM").click();
+  await ask.getByRole("button", { name: "Discard the changes" }).click();
+  await expect(tab("RCM")).toHaveAttribute("aria-selected", "true");
+  await expectHealthy(page, problems, { label: "leaving a task's form" });
+});
+
 test("a task's LSA and its row on the RCM tab link to each other: Serves → the task's row, What it needs → back", async ({ page, request, problems }) => {
   const tag = `k${Date.now()}`;
   const post = (path, data) => postOk(request, path, data);
@@ -290,5 +321,10 @@ test("What it needs at 400 px: the task's LSA fits, nothing scrolls sideways", a
   await side(page).getByRole("region", { name: "Labour" }).getByRole("button", { name: "+ Add labour" }).click();
   await side(page).getByRole("region", { name: "Tools and instruments" }).getByRole("button", { name: "+ Add a tool" }).click();
   await shot(page, "lsa-task-phone");
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  // A phone has no panel heading to say it in, so a save is said at the foot of the screen.
+  await side(page).getByRole("textbox", { name: "What's done" }).fill(`Skim well ${tag}`);
+  await side(page).getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: `Saved Skim well ${tag}.` })).toBeVisible();
   expect(await sideways(page)).toBeLessThanOrEqual(0);
 });

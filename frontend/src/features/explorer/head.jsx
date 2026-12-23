@@ -20,7 +20,7 @@ export function buildHead(scope) {
     root, phone, tab, fmeaOn, rcmOn, measOn, modelsOn, missionTabOn, tasksOn, opsOn, tableOn, heading, headingRef, tabMenu, rcm, panel, message,
     setTfilters, base, meas, pmodels, pops, pmissions, ptasks, whole, display, focusRow, setTab, reveal, openPane, leavePane, crumbGo, above,
     viewOnly, designScope, addMission, missionAction, addTaskAt, treeChangesOf, tabActions, rowAction, posRow, fullButton, msg, summaryRow, rcmMenu,
-    columns, measMenu, measColumns, modelMenu, modelColumns, taskHolder, taskMenu,
+    columns, measMenu, measColumns, measAdd, modelMenu, modelColumns, taskHolder, taskMenu,
   } = scope;
   // The panel heading's ⋯: the same menu as the row's (right-click, its ⋯), with what the tab adds
   // for the heading (Columns…, Export CSV, Trade rates…, Open the full page) among the row's own
@@ -103,6 +103,11 @@ export function buildHead(scope) {
     <SlimHeader display={whole} row={posRow} onSelect={reveal} onCrumb={(k) => crumbGo(k, reveal)} above={above}
                 headingRef={headingRef} fullScreenButton={fullButton} message={msg} heading={heading}
                 meta={meas.data ? <span className="tt-rollup mt-rollup">{measRollup(posRow, false) || "Nothing measured here yet"}</span> : null}
+                actions={!viewOnly ? (
+                  // The visible way to add one: only in the ⋯, it went unfound, as Add task… had.
+                  <button type="button" className="secondary sm" onClick={() => measAdd(posRow, "add-point")}
+                          aria-label={`Add a measuring point to ${posRow.ref?.name || "this position"}`}><PlusIcon /> Add a measuring point…</button>
+                ) : null}
                 menu={headMenu(posRow, measMenu)} popover={measColumns} />
   ) : rcmOn ? posRow && posRow.type === "pos" && (
     <SlimHeader display={whole} row={posRow} onSelect={reveal} onCrumb={(k) => crumbGo(k, reveal)} above={above}

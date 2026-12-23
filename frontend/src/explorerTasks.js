@@ -600,6 +600,10 @@ const UNIT_SHORT = { hours: "h", hour: "h", h: "h" };
 export const readingWords = (n) => (n?.at_reading == null ? ""
   : `at ${formatDecimals(n.at_reading, { max: 1 })} ${UNIT_SHORT[String(n.unit || "").toLowerCase()] || n.unit || ""}`.trim());
 
+// With no record of when it was last done, the date Orders, Home and the RCM count to: "Counted from
+// the day it was added: 6 Jan 2027" ("" when there's none).
+export const countedText = (n) => (n?.counted && !n.on ? `Counted from the day it was added: ${dayWords(n.counted)}` : "");
+
 // What a Next due cell says: {text, overdue, title, blank}. A date ("5 Dec 2026"), the reading
 // ("at 1,250 h"), or blank (—) with why in the tooltip.
 export function dueCell(n) {
@@ -609,7 +613,7 @@ export function dueCell(n) {
       title: [n.overdue ? "Overdue" : null, at ? `Due ${at}` : null, n.basis].filter(Boolean).join(". ") };
   }
   if (n?.at_reading != null) return { text: readingWords(n), words: readingWords(n), overdue: false, title: n.why || "" };
-  return { text: "", words: "", overdue: false, blank: true, title: n?.why || "Not known" };
+  return { text: "", words: "", overdue: false, blank: true, title: [n?.why || "Not known", countedText(n)].filter(Boolean).join(". ") };
 }
 
 // The sooner of two known next dues (a level's roll-up): a date beats none; `name` says whose.

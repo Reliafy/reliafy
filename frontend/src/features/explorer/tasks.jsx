@@ -317,7 +317,7 @@ export function buildTaskMenu(scope) {
 export function buildTaskSide(scope) {
   const {
     params, phone, tasksOn, data, setQuery_, detailsHeading, panel, setPanel, say, ptasks, whole, display, focus, focusRow, reveal, viewOnly,
-    designScope, openTaskRow, openOptimise, openPackageView, expandDetails, collapseDetails, wideDetails,
+    designScope, openTaskRow, openOptimise, openPackageView, expandDetails, collapseDetails, wideDetails, taskDirty,
   } = scope;
   // The Maintenance tab: a task picked (its form), a new task on a level (?addtask=) or the trade
   // rates (?rates=1), beside the table (a sheet on a phone).
@@ -345,7 +345,7 @@ export function buildTaskSide(scope) {
       <TaskSide holder={sideHolder} taskId={taskRow ? taskRow.ref.task.id : null} taskName={taskRow ? taskRow.ref.task.name : ""} rates={ratesOn} phone={phone}
                 expanded={wideDetails} onExpand={expandDetails} onCollapse={collapseDetails}
                 needs={needsOn} section={taskRow ? params.get("msec") : null} respond={taskRow ? null : respondAdd}
-                headingRef={detailsHeading} onClose={closeTaskSide}
+                headingRef={detailsHeading} onClose={closeTaskSide} dirtyRef={taskDirty}
                 onOptimise={taskRow && !viewOnly ? () => openOptimise(taskRow.ref.task.id, taskRow.ref.position_id) : null}
                 onChanged={() => ptasks.load()}
                 onDone={(text) => {

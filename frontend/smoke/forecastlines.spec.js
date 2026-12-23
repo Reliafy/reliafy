@@ -83,6 +83,21 @@ for (const width of [1440, 400]) {
   });
 }
 
+test("A first day before today is refused in words, with no figures under its dates; today brings them back", async ({ page, request, problems }) => {
+  const top = await deck(request, `p${Date.now()}`);
+  await open(page, `/forecasts/costs?from=position%3A${top.id}&root=${top.id}`);
+  const figures = page.locator(".ft-result .result-summary");
+  await expect(figures).toBeVisible({ timeout: 30_000 });
+  const first = page.getByLabel("The window's first day");
+  const now = await first.inputValue();
+  await first.fill("2026-01-05");
+  await expect(page.locator(".ft-result")).toContainText(/A forecast starts today \(.+\) or later: 5 Jan 2026 has passed/);
+  await expect(figures).toHaveCount(0);
+  await first.fill(now);
+  await expect(figures).toBeVisible();
+  await expectHealthy(page, problems, { label: "forecast from a past day", root: ".ft-result" });
+});
+
 test("Not counted · Add opens what's done if it fails on the Maintenance tab; recorded, the failure line counts its hours", async ({ page, request, problems }) => {
   const tag = `r${Date.now()}`;
   const top = await deck(request, tag);

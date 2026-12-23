@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  analysisName, appendNotes, calculatorFor, linksEvidence, money, pct, rationale, roundDown, taskUnit, withUnit,
+  analysisName, appendNotes, calculatorFor, linksEvidence, money, pct, rationale, roundDown, roundedWords, taskUnit, withUnit,
 } from "./rcmIntervals.js";
 
 const DAY = new Date(Date.UTC(2026, 10, 9, 12)); // midday UTC: 9 Nov on any workspace clock from UTC−11 to UTC+11
@@ -78,4 +78,10 @@ test("the saved analysis is named for the mode; evidence only when there's none"
   assert.ok(analysisName("x".repeat(300), "ff").length <= 120);
   assert.equal(linksEvidence({ evidence: null }), true);
   assert.equal(linksEvidence({ evidence: { type: "report", id: "r1" } }), false);
+});
+
+test("rounded down is said only when there was something to round", () => {
+  assert.equal(roundedWords(15, "days", { value: 2, unit: "weeks" }), "15 days (rounded down to 2 weeks)");
+  assert.equal(roundedWords(4, "weeks", { value: 4, unit: "weeks" }), "4 weeks");
+  assert.equal(roundedWords(2867.4, "hours", { value: 2860, unit: "hours" }), "2,870 hours (rounded down to 2,860 hours)");
 });

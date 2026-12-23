@@ -41,8 +41,9 @@ import FormModal from "../components/ui/FormModal.jsx";
 import { failureModeBody, failureModeReady } from "../maintenanceModes.js";
 import { positionChoices } from "../positionChoices.js";
 import { roughDateValue } from "../maintenanceFields.js";
-import { deviceClockDiffers, workspaceClock, workspaceMoment, workspaceZoneName } from "../workspaceDate.js";
-import { NewPositionModal } from "./MaintenanceHome.jsx";
+import { deviceClockDiffers, shouldSuggestTimeZone, workspaceClock, workspaceMoment, workspaceTimeZone, workspaceZoneName } from "../workspaceDate.js";
+import { NewPositionModal, TimeZoneNudge } from "./MaintenanceHome.jsx";
+import { useWorkspace } from "../WorkspaceProvider.jsx";
 import Modal from "../components/Modal.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { liveReadings, readingSavedAs, readingTimeFor, readingWhen, readingWhere } from "../maintenanceReadings.js";
@@ -306,7 +307,7 @@ export default function MaintenancePosition() {
       )}
       {modal === "child" && (
         <NewPositionModal positions={positions} parentId={id} parentName={p.name} onClose={() => setModal(null)}
-                          onCreated={(c) => navigate(`/asset-register/positions/${c.id}`)} />
+                          onCreated={(c) => { setModal(null); navigate(`/asset-register/positions/${c.id}`); }} />
       )}
       </Panel>
     </div>
@@ -973,7 +974,12 @@ export function PointReadingModal({ point, onClose, onDone }) {
   // that day; the line under it says what will be stored.
   const [time, setTime] = useState(() => workspaceClock());
   const [timeTouched, setTimeTouched] = useState(false);
+  useWorkspace(); // draws again when the workspace's zone is set from here
   const zone = workspaceZoneName();
+  // The zone set while the form is open: now, on its clock, unless the time was typed.
+  useEffect(() => {
+    if (!timeTouched && time) { setOn(today()); setTime(workspaceClock()); }
+  }, [zone]); // eslint-disable-line react-hooks/exhaustive-deps
   const setting = point.kind === "setting";
   const where = readingWhere(point);
   const pickDay = (day) => {
@@ -991,7 +997,11 @@ export function PointReadingModal({ point, onClose, onDone }) {
       <Field label={`At, ${zone} time (clear it if not known)`} help={readingSavedAs(on ? fmtDate(on) : "", time, zone)}>
         <TimeInput value={time} onChange={(e) => { setTimeTouched(true); setTime(e.target.value); }} />
       </Field>
-      {deviceClockDiffers() && (
+      {/* No zone set yet: say so where it first matters, with the way to set it (one click for this device's). */}
+      {!workspaceTimeZone() ? (shouldSuggestTimeZone(null)
+        ? <TimeZoneNudge zone={null} />
+        : <p className="text-muted">This workspace has no time zone set, so its times are UTC. <Link to="/settings" target="_blank">Set its time zone</Link></p>
+      ) : deviceClockDiffers() && (
         <p className="text-muted">The date and time are on this workspace&apos;s clock ({zone}), not this device&apos;s.</p>
       )}
     </FormModal>

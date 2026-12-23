@@ -37,6 +37,10 @@ test("needs attention: worst first, samples left out, only contradicted evidence
   assert.equal(rows.find((r) => r.name === "Pads").detail, "2 items past the replace threshold");
   assert.equal(rows.find((r) => r.name === "Grease").url, "/maintenance/work-orders?tab=due");
   assert.match(rows.find((r) => r.name === "Grease").detail, /^Due 20 Oct 2026 · no work order yet$/);
+  // Four like pumps have the same check: each row says whose.
+  const [check] = maintenanceRows({ due: [{ id: "t9", name: "Vibration check", next_due: "2027-01-20",
+    subject: { name: "Drive-end bearing", within: "HLP-02 › Pump" } }] });
+  assert.equal(check.detail, "HLP-02 › Pump › Drive-end bearing · Due 20 Jan 2027 · no work order yet");
 });
 
 test("needs attention is empty with nothing to go on", () => {

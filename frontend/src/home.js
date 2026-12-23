@@ -38,6 +38,9 @@ export { dayText };
 
 const plural = (n, one, many = `${one}s`) => `${typeof n === "number" ? formatCount(n) : n} ${n === 1 ? one : many}`;
 
+// What a task or work order is on, with what it's inside: "High-lift pump HLP-01 › Pump › Drive-end bearing".
+const subjectPlace = (s) => [s?.within, s?.name].filter(Boolean).join(" › ") || null;
+
 // Reliafy Maintenance's work, from its overview: every open work order,
 // however it was raised (from a task, a package's visit or by hand), and the
 // tasks due in the next 30 days with no work order open yet. Together, oldest
@@ -55,7 +58,7 @@ export function maintenanceRows(maintenance) {
       name: `#${w.number} ${w.title}`,
       url: workOrderPath(w.id),
       detail: [w.due ? `Due ${dayText(w.due)}` : "No due date", lateText(daysLate(w, today)) || null,
-        w.subject?.name || null].filter(Boolean).join(" · "),
+        subjectPlace(w.subject)].filter(Boolean).join(" · "),
       due: w.due || null,
       at: null,
     });
@@ -68,7 +71,8 @@ export function maintenanceRows(maintenance) {
       tone: t.overdue ? "danger" : null,
       name: t.name,
       url: ordersPath("due"),
-      detail: `Due ${dayText(t.next_due)} · no work order yet`,
+      // Which one: four like pumps have the same check.
+      detail: [subjectPlace(t.subject), `Due ${dayText(t.next_due)}`, "no work order yet"].filter(Boolean).join(" · "),
       due: t.next_due,
       at: null,
     });

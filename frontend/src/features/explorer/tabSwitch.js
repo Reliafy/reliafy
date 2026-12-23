@@ -17,13 +17,14 @@ export function useTabSwitch(scope) {
 
   // `view`: the ?mview= of a panel tab's inner view (explorerTabs.js PANEL_TABS: Maintenance's
   // Packages and Forecast); null or left out, none. The same tab with another view changes only that.
-  // Another tab closes the pane open beside the table (a mission with a phase being added): it asks
-  // first when something in the pane isn't saved.
+  // Another tab closes the pane open beside the table (a mission with a phase being added, how a
+  // position runs): it asks first when something in the pane isn't saved.
   const setTab = async (t, opts = {}) => {
-    if (t !== tab && paneDirty.current && scope.paneKind === "mission") {
+    if (t !== tab && paneDirty.current && (scope.paneKind === "mission" || scope.paneKind === "plan")) {
       if (!(await confirm(TABLE_PANES[scope.paneKind].discard))) return;
       paneDirty.current = false;
     }
+    if (t !== tab && !(await scope.leaveTask())) return;
     if (t !== tab && sheetFor && sheetDirty.current && !(await confirm(IMPORT_DISCARD))) return;
     setTabNow(t, opts);
   };
@@ -70,6 +71,9 @@ export function useTabSwitch(scope) {
         else q.delete("mview");
       }
       if (toTable && !toTasks) q.set("arrange", "positions");
+      // How a position runs goes with the Operations tab: left in the address, it would bring
+      // Summary and Monitoring straight back there (pane.js, for an old address).
+      if (t !== "operations") q.delete("plan");
       // The report open in the Failure reports tab goes with the tab.
       if (t !== "reports") q.delete("report");
       // And the packaging open in the LSA tab.

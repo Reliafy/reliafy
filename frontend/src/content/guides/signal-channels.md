@@ -38,8 +38,9 @@ under the tree's **⋯** open the way down to the rows that match.
 - **See its history:** click a row. Its details open beside the table: a
   point's chart and readings, a setting's changes, a channel's spectrum, a
   consumable's additions. Expand them across the table, or close them.
-- **Add one:** right-click a position's row (or press its **⋯**): its menu
-  starts with **Add a measuring point…**, **Add a setting…**, **Add a
+- **Add one:** **Add a measuring point…** is beside the position's name, for
+  the position picked. Or right-click a position's row (or press its **⋯**):
+  its menu starts with **Add a measuring point…**, **Add a setting…**, **Add a
   consumable…** and **Add a sensor channel…** for that position. The panel's
   **…** menu has the same four for the position picked, with **Columns…** and
   **Export CSV**.
@@ -188,8 +189,9 @@ that range from every snapshot, old and new, and draws it in **Level over time**
   limits drawn in, the trend and the date it should reach a limit, and every
   recent reading. The date comes from the straight-line trend of the last 6
   readings, with its 10–90% range (how far the trend itself could be off);
-  with fewer than 6 readings there's a trend but no date. **Add reading…**, **Edit limits…** and **Move…** are in the
-  panel's **…** menu; each reading's **⋯** menu corrects or voids it. A voided
+  with fewer than 6 readings there's a trend but no date. **Record a
+  reading…** (with its date) is beside the chart; **Edit limits…** and
+  **Move…** are in the panel's **…** menu; each reading's **⋯** menu corrects or voids it. A voided
   reading stays listed, struck out, and is left out of rates, due dates and
   alarms.
 - **Move to…** (in a point's row menu in **Monitoring › Readings**; **Move…** in the **⋯**

@@ -182,7 +182,7 @@ over to a rate, the rate fills only the time they leave), and against_actual: ov
 the position's hours counter ran as a share of the plan, with a proposal {utilisation} when they differ. Offer \
 it to the user; never save it unasked. meter: the hours counter its ages and dates by use count on (its own, \
 else the nearest above it: meter.on) with its latest reading, read_on and rate_per_day. An item has no plan of its own: it runs as the position it's fitted to.
-- maintenance get.operations (root: the asset opened; id: one position) reads every position's operations at once: duty.source own / inherited (duty.from: the position above it whose plan it runs to) / none (it runs all the time), parent_duty (what end_operating_plan would leave it on), other_use, windows (shutdowns and outages that take it off-line over the next year, own and inherited, each with source) and time_zone.
+- maintenance get.operations (root: the asset opened; id: one position) reads every position's operations at once: duty.source own / inherited (duty.from: the position above it whose plan it runs to) / none (it runs all the time, or at duty.meter's rate_per_day, from its hour meter's readings), parent_duty (what end_operating_plan would leave it on), other_use, windows (shutdowns and outages that take it off-line over the next year, own and inherited, each with source) and time_zone.
 - Tasks by use in operating hours fall due through the plan: the moment the hours counter (from its latest \
 reading) crosses the task's next reading, and the stop after it (limits[].due_moment, stop_after, basis). With \
 no plan here or above, from the counter's recent rate (basis kind rate), as before.
@@ -394,8 +394,10 @@ position_id=… with csv (the text) or an upload_id (change upload_create, purpo
 unmapped_values: consequence or decision words it didn't recognise). Fix those with mapping {consequence_map, \
 outcome_map} (the column mapping guessed from the header stays unless mapping.mapping is given) and preview again; \
 show the user, then the same call with dry_run false. It only adds (same-text functions and functional failures \
-are reused, modes already there are left alone), so importing again adds nothing and changes nothing already \
-there (decide those modes instead); with errors nothing is written.
+are reused; a mode already there with no decision takes the sheet's, and a decided one is left alone), so \
+importing again adds nothing; with errors nothing is written. A Position column (name, tag or path: 'HLP-02 › \
+Pump › Mechanical seal') puts each row on that position inside position_id; a like position's sheet (HLP-01's, \
+imported onto HLP-02) goes on the same places there.
 - RCM put on the wrong position or under the wrong thing: maintenance failure_modes.move_function (the function \
 with its standards, functional failures, modes and their tasks), move_functional_failure (under another \
 function, on the same position or another, with its modes and their tasks; the standard it breached stays with \

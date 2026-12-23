@@ -37,8 +37,8 @@ test("packages sit where their tasks meet; Next due by row and by level, sorted;
   const p = await mower(request, tag);
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, `/asset-register/explorer?arrange=positions&root=${p.top.id}&sel=${p.top.id}&tab=maintenance`);
-  // No inner views on the tab.
-  await expect(page.getByRole("radiogroup", { name: "Maintenance: what to show" })).toHaveCount(0);
+  // It opens on its Tasks view (Strategy is the other).
+  await expect(page.getByRole("radiogroup", { name: "Maintenance: what to show" }).getByRole("radio", { name: "Tasks" })).toBeChecked();
   const svc = page.locator(`[id="tp-MP:${p.service.id}"]`);
   const eng = page.locator(`[id="tp-MP:${p.engineOnly.id}"]`);
   // Engine and deck tasks meet at the mower: its package is a row right under it.

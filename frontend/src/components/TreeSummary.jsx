@@ -23,8 +23,9 @@ import { headline, inUseWords } from "../explorerModels.js";
 import { builtAsTitle, carriedAsTitle, classLabel, isDesignClass } from "../positionClass.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { bookedRuns, hoursWords, planWords } from "../operatingPlan.js";
+import { meterDutyText } from "../explorerOperations.js";
 import Loading from "./ui/Loading.jsx";
-import { formatCount, formatDecimals, formatNumber } from "../format.js";
+import { formatCount, formatDecimals } from "../format.js";
 import { Select } from "./ui/Controls.jsx";
 import FittedChange, { fittedActions } from "./FittedChange.jsx";
 import { onFitting, takeFitting } from "../fittingRequest.js";
@@ -651,12 +652,12 @@ function OperatingPlanLine({ r }) {
   const meter = data.meter;
   // No duty, but readings with a rate: dates by use come from that rate, so say it (a duty-less
   // position isn't treated as running all day when its readings say otherwise).
-  const rate = !plan && meter?.rate_per_day ? `${formatNumber(meter.rate_per_day)} h a day` : null;
+  const rate = !plan ? meterDutyText(meter?.rate_per_day) : "";
   const booked = plan ? bookedRuns(plan.plan) : null;
   return (
     <Section title="Operations">
       <ul className="td-rows">
-        <Row title={words || (rate ? `No duty set: about ${rate} from its hours readings` : quiet("All the time (no duty set)"))}
+        <Row title={words || (rate || quiet("All the time (no duty set)"))}
              meta={kind === "item" ? (plan ? `Runs as the position it's fitted to${data.inherited_from ? ` (from ${data.inherited_from.name})` : ""}` : data.note)
                : plan ? (data.inherited_from ? `From ${data.inherited_from.name}` : "Its own duty")
                : rate ? "Dates by use and forecasts run at that rate. Set a duty in Operations to use one instead"
