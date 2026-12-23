@@ -17,6 +17,7 @@ from backend.maintenance import export_all, export_jobs, order_list
 from backend.maintenance import runtime as maintenance_runtime
 from backend.maintenance.service import PROJECTORS, Invalid, Maintenance, NotFound
 from backend.maintenance.store import GraphStore
+from backend.tests.test_api_tools import A, B, _auth, env, maint  # noqa: F401 - fixtures
 
 ORG = "user-1"
 
@@ -551,3 +552,47 @@ def test_the_order_list_over_http(api):
     assert c.get(path, params={"status": "nope"}).status_code == 422
     assert c.get(path, params={"location_id": "nowhere"}).status_code == 404
     assert c.get("/api/maintenance/work-orders/export-me").status_code == 404
+
+
+# ---- the API --------------------------------------------------------------------------------
+
+V1 = "/api/v1/maintenance/export"
+
+
+@pytest.mark.usefixtures("mcp_on")
+def test_one_api_call_gives_the_file(maint):  # noqa: F811 - the fixture
+    maint.post("/api/v1/maintenance/positions.create", {"name": "Pump A"})
+    c = maint.client
+    r = c.get(V1, headers=_auth(maint.read_only))
+    assert r.status_code == 200 and load_workbook(io.BytesIO(r.content))["Assets"]["B2"].value == "Pump A"
+    # Within a quarter of an hour it's the same file; each format is its own.
+    maint.post("/api/v1/maintenance/positions.create", {"name": "Pump B"})
+    assert c.get(V1, params={"format": "xlsx"}, headers=_auth(maint.token[A])).content == r.content
+    z = zipfile.ZipFile(io.BytesIO(c.get(V1, params={"format": "zip"}, headers=_auth(maint.token[A])).content))
+    assert [p["name"] for p in json.loads(z.read("json/assets.json"))] == ["Pump A", "Pump B"]
+    assert c.get(V1, params={"format": "csv"}, headers=_auth(maint.token[A])).status_code == 422
+    assert c.get(V1, headers=_auth(maint.ingest_only)).status_code == 403
+    assert c.get(V1, headers=_auth(maint.token[B])).status_code == 404  # no use of Maintenance
+    spec = c.get("/api/v1/openapi.json", headers=_auth(maint.token[A])).json()
+    assert "202" in spec["paths"][V1]["get"]["responses"]
+    assert V1 not in c.get("/api/v1/openapi.json", headers=_auth(maint.token[B])).json()["paths"]
+
+
+@pytest.mark.usefixtures("mcp_on")
+def test_the_api_says_to_ask_again_while_its_made(maint, monkeypatch):  # noqa: F811 - the fixture
+    from backend.routers import maintenance_exports
+
+    monkeypatch.setattr(maintenance_exports, "WAIT_S", 0.3)
+    go = threading.Event()
+
+    def slow(m_, out, workspace, progress):
+        go.wait(20)
+        out.write(b"done")
+        return {}
+
+    monkeypatch.setitem(export_jobs.FORMATS, "xlsx", (slow, "x/y"))
+    r = maint.client.get(V1, headers=_auth(maint.token[A]))
+    assert r.status_code == 202 and r.headers["retry-after"] == "10" and r.json()["status"] == "making"
+    go.set()
+    monkeypatch.setattr(maintenance_exports, "WAIT_S", 20.0)
+    assert maint.client.get(V1, headers=_auth(maint.token[A])).content == b"done"
