@@ -158,11 +158,14 @@ _OPTIMISE_KEYS = ("failure_mode_id", "model_type", "model_id", "planned_cost", "
 
 
 def _optimise_args(body: dict) -> dict:
+    from backend.maintenance.task_optimise import OptimiseError
+
     unknown = sorted(set(body) - set(_OPTIMISE_KEYS))
     if unknown:
-        from backend.maintenance.task_optimise import OptimiseError
-
         raise OptimiseError(f"Unknown input: {', '.join(unknown)}. It takes {', '.join(_OPTIMISE_KEYS)}.")
+    for key in ("failure_mode_id", "model_type", "model_id"):
+        if body.get(key) and not isinstance(body[key], str):
+            raise OptimiseError(f"{key} must be text.")
     args = {k: body.get(k) for k in _OPTIMISE_KEYS if k not in ("model_type", "model_id")}
     if body.get("model_id"):
         args["model"] = {"type": body.get("model_type") or "model", "id": body["model_id"]}
@@ -209,8 +212,12 @@ def task_value(task_id: str, body: dict = Body(default={}), session=Depends(get_
 
     body = dict(body or {})
     months = body.pop("months", None)
-    args = {k: v for k, v in _optimise_args(body).items() if k in tv.VALUE_ARGS}
-    return _run(lambda: tv.value(m, session, ctx.read_owners, ctx.hidden, task_id, months=months, **args))
+
+    def value() -> dict:
+        args = {k: v for k, v in _optimise_args(body).items() if k in tv.VALUE_ARGS}
+        return tv.value(m, session, ctx.read_owners, ctx.hidden, task_id, months=months, **args)
+
+    return _run(value)
 
 
 @router.get("/packages/{package_id}/layered")

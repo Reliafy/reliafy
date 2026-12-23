@@ -140,3 +140,14 @@ def test_a_package_with_one_layer_says_what_it_needs(api):
     api.patch(f"{M}/packages/{pkg_id}", json={"tasks": [{"task_id": tasks["Replace the pump"], "visit_rule": "every"}]})
     d = api.get(f"{M}/packages/{pkg_id}/layered").json()
     assert "every few visits" in d["none"]
+
+
+def test_an_input_the_value_doesnt_take_is_named(api):
+    mode_id, task_id, _, _ = _plug(api)
+    for name in ("task_id", "report_id", "model", "as_rule", "self", "nope"):
+        r = api.post(f"{M}/tasks/{task_id}/value", json={"unplanned_cost": 900, name: "x"})
+        assert r.status_code == 422 and name in r.json()["detail"], (name, r.text)
+    for name in ("months", "failure_mode_id", "model_type", "model_id", "planned_cost", "unplanned_cost"):
+        for value in (True, [], ["x"], {}, {"a": 1}, "nope", None):
+            r = api.post(f"{M}/tasks/{task_id}/value", json={"failure_mode_id": mode_id, name: value})
+            assert r.status_code in (200, 404, 422), (name, value, r.text)

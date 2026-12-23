@@ -32,6 +32,7 @@ import Panel from "./Panel.jsx";
 import Callout, { InlineError } from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import Button from "./ui/Button.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 
 // What a task on each kind of subject is for, under the Add task form.
 const SUBJECT_NOTES = {
@@ -56,6 +57,7 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
   // Work management off (workManagement.js): a hypothetical plan, with no work order
   // column; last done is a plan input, set on its row.
   const workOrders = useWorkManagementOn();
+  const viewOnly = useViewOnly();
   const words = planWords(workOrders);
   const [modal, setModal] = useState(null);
   const [error, setError] = useState(null);
@@ -72,7 +74,7 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
   };
 
   const rows = (list, ofItem) => list.map((t) => (
-    <tr key={t.id} {...rowOpenProps(() => setModal({ task: t }))}>
+    <tr key={t.id} {...(viewOnly ? {} : rowOpenProps(() => setModal({ task: t })))}>
       <td>{t.name}
         {ofItem && <> <Link to={subjectPath(t.subject)} className="maint-badge" title="The fitted item's own task: it leaves with the item">
           {t.subject.name}'s</Link></>}
@@ -81,15 +83,17 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
           .filter(Boolean).join(" · ")}</div></td>
       <td className="text-muted sm">{everyText(t)}</td>
       <td className="text-muted sm">
-        <Button variant="link" size="sm" title="When was it last done?" onClick={() => setModal({ lastDone: t })}>
-          {t.last_done ? fmtDate(t.last_done) : "set"}
-        </Button>
+        {viewOnly ? (t.last_done ? fmtDate(t.last_done) : "—") : (
+          <Button variant="link" size="sm" title="When was it last done?" onClick={() => setModal({ lastDone: t })}>
+            {t.last_done ? fmtDate(t.last_done) : "set"}
+          </Button>
+        )}
       </td>
       <td><DueChip task={t} />{t.proposal && <div><span className="maint-badge">change proposed</span></div>}</td>
       {workOrders && <td>{t.open_work_order
         ? <Link to={`/maintenance/work-orders/${t.open_work_order.id}`}>#{t.open_work_order.number}</Link>
-        : <button className="secondary" onClick={() => workOrderFor(t)}>Create</button>}</td>}
-      <RowActions name={t.name} actions={[
+        : <button disabled={!!viewOnly} className="secondary" onClick={() => workOrderFor(t)}>Create</button>}</td>}
+      <RowActions name={t.name} actions={viewOnly ? [] : [
         { id: "edit", label: "Edit…", onSelect: () => setModal({ task: t }) },
         { id: "last-done", label: "Set last done…", onSelect: () => setModal({ lastDone: t }) },
         workOrders && !t.open_work_order && { id: "work-order", label: "Create work order", onSelect: () => workOrderFor(t) },
@@ -98,7 +102,7 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
   ));
 
   return (
-    <Panel.Section title="Tasks" headingLevel={2} page aside={<><button className="secondary" onClick={() => setModal("add")}><PlusIcon /> Add task</button></>}>
+    <Panel.Section title="Tasks" headingLevel={2} page aside={<><button disabled={!!viewOnly} className="secondary" onClick={() => setModal("add")}><PlusIcon /> Add task</button></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       {tasks.length === 0 && itemTasks.length === 0 ? (
         <EmptyState inline>{emptyText || "No scheduled tasks yet."}</EmptyState>

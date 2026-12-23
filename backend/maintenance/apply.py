@@ -45,7 +45,7 @@ DRY: contextvars.ContextVar = contextvars.ContextVar("maintenance_apply_dry", de
 #: Actions a batch can't carry: not tree edits, or with their own dry run, or
 #: with side effects outside the event log. They stay single calls.
 EXCLUDED = {
-    "reliability.fit_class_model", "topology.generate_rbd", "workspace.time_zone",
+    "reliability.fit_class_model", "topology.generate_rbd", "workspace.time_zone", "workspace.work_orders",
     "workspace.import_history", "parts.import_bom", "parts.build_positions", "item_classes.import",
     "item_classes.load_starter", "item_classes.import_conditions", "manufacturers.link_names",
     "positions.adopt_placements", "attachments.photo_link",

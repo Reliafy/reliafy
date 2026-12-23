@@ -330,7 +330,7 @@ class PackageOps:
                       if w["label"] == "WorkOrder" and w.get("status") != "cancelled"),
                      key=lambda w: (w.get("visit_on") or "", w["number"]))
         # Work orders off: one left open from before is hidden, and the visits go on as planned.
-        open_wo = next((w for w in wos if w["status"] in OPEN_STATUSES), None) if work_management_on() else None
+        open_wo = next((w for w in wos if w["status"] in OPEN_STATUSES), None) if work_management_on(self) else None
         last = max((w for w in wos if w["status"] == "closed"), key=lambda w: (w.get("closed") or "", w["number"]),
                    default=None)
         state = {"open": open_wo, "last": last, "raised": len(wos), "tolerance_days": tol, "next_visit": None,

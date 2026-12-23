@@ -2,7 +2,7 @@ import Button from "../components/ui/Button.jsx";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { listItemsOfProducts, listMaintenancePlaces } from "../api.js";
-import { TreeCapNotice } from "../components/StorageCap.jsx";
+import { TreeCapNotice, useCapReached } from "../components/StorageCap.jsx";
 import RegisterList, { CountCell } from "../components/RegisterList.jsx";
 import { ListFilter } from "../components/SectionToolbar.jsx";
 import { PlusIcon } from "../components/LibRows.jsx";
@@ -24,6 +24,7 @@ import { DUE_HORIZON_KEY, dueDays, dueHorizonOf, dueWithinText } from "../mainte
 import { rememberHorizon, rememberedHorizon } from "../horizon.js";
 import DueHorizon from "../components/DueHorizon.jsx";
 import "./Maintenance.css";
+import { MaintenanceNote, useViewOnly } from "../components/MaintenanceDoor.jsx";
 
 const HELP = { guide: "build-your-asset-tree" };
 
@@ -39,11 +40,13 @@ const HELP = { guide: "build-your-asset-tree" };
 // inside them; the items of your products (built from one) are one row at the end
 // too, opening in place to list them.
 export default function MaintenanceAssets() {
+  const treeOnly = useViewOnly({ tree: true });
   const navigate = useNavigate();
   // With the tree and failure reports alone: no due dates, open work or products, the rest of Maintenance's.
   const cmms = useCmms();
   const [view, setView] = useState(null);
   const [modal, setModal] = useState(false);
+  const full = useCapReached("tree_lines", view); // the Free plan's limit on the tree
   const [error, setError] = useState(null);
   // How far ahead the Due column looks: this viewer's choice (the same as Orders' and Home's), else 30 days.
   const [horizon, setHorizon] = useState(() => dueHorizonOf(rememberedHorizon(DUE_HORIZON_KEY)));
@@ -86,7 +89,7 @@ export default function MaintenanceAssets() {
   const openSheet = (start) => setSheet((x) => ({ start, n: (x?.n || 0) + 1 }));
   const menu = (
     <>
-      <button type="button" className="ovm-item" onClick={() => openSheet("import")}>Import from Excel…</button>
+      <button disabled={!!treeOnly} type="button" className="ovm-item" onClick={() => openSheet("import")}>Import from Excel…</button>
       <button type="button" className="ovm-item" onClick={() => openSheet("export")}>Export to Excel…</button>
     </>
   );
@@ -115,7 +118,7 @@ export default function MaintenanceAssets() {
   // The horizon the answer was read for, in words ("30 days", "6 weeks").
   const within = dueWithinText(view?.horizon_days, horizon);
   const filters = <>{typeFilter || null}{cmms && <DueHorizon label="Due within" value={horizon} onChange={changeHorizon} />}</>;
-  const newAsset = <button onClick={() => setModal(true)}><PlusIcon /> New asset</button>;
+  const newAsset = <button disabled={!!treeOnly} onClick={() => setModal(true)}><PlusIcon /> New asset</button>;
   const columns = [
     { key: "positions", label: "Positions", num: true, cell: (p) => p.positions },
     { key: "items", label: "Items", num: true, cell: (p) => p.items },
@@ -181,7 +184,7 @@ export default function MaintenanceAssets() {
         title="Assets"
         purpose={fromExplorer != null ? pickAssetText(fromExplorer)
           : "The places and equipment you look after, and everything in each."}
-        help={HELP} primary={newAsset} menu={menu} pane={sheetPane} note={!sheet && <TreeCapNotice refreshKey={view} />}
+        help={HELP} primary={newAsset} menu={menu} pane={sheetPane} note={!sheet && <MaintenanceNote limit={full ? <TreeCapNotice hit={full} /> : null} />}
         loadError={error} onRetry={reload} rows={all} noun={["asset", "assets"]} filter={filters}
         keep={type ? (p) => p.kind === type : null}
         count={assetsSummary(view)} search={(p) => [p.name, p.tag, p.description, p.kind === "unplaced" ? "not at a place yet" : ""]}
@@ -193,12 +196,12 @@ export default function MaintenanceAssets() {
         // Equipment at no place: Set a place… opens its own page, where the place is set.
         rowMenu={(p) => [
           { id: "open", label: "Open", onSelect: () => navigate(assetOpenPath(p.id, fromExplorer || "", p.kind)) },
-          { separator: true },
+          ...(treeOnly ? [] : [{ separator: true },
           p.kind === "unplaced"
             ? { id: "place", label: "Set a place…", onSelect: () => navigate(`/asset-register/positions/${p.id}`) }
             : { id: "merge", label: "Merge into another asset…", onSelect: () => navigate(assetOpenPath(p.id, "merge=1")) },
           { separator: true },
-          { id: "delete", label: "Delete…", danger: true, onSelect: () => onDelete(p) },
+          { id: "delete", label: "Delete…", danger: true, onSelect: () => onDelete(p) }]),
         ]}
         empty={{
           title: "No assets yet",

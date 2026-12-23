@@ -39,6 +39,7 @@ import { formatDecimals } from "../format.js";
 import EmptyState from "../components/ui/EmptyState.jsx";
 
 import Card, { cardClass } from "../components/ui/Card.jsx";
+import { useViewOnly, ViewOnlyNote } from "../components/MaintenanceDoor.jsx";
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const unitWord = (n, unit) => (Number(n) === 1 ? String(unit).replace(/s$/, "") : unit);
 
@@ -47,6 +48,7 @@ const unitWord = (n, unit) => (Number(n) === 1 ? String(unit).replace(/s$/, "") 
 // and its recent work orders with what came of each. Edit opens beside the page
 // (a pane, not a dialog); Pause, Resume, Retire and Restore are in its ⋯.
 export default function MaintenancePackage() {
+  const viewOnly = useViewOnly();
   const { id } = useParams();
   const navigate = useNavigate();
   const phone = usePhone();
@@ -99,7 +101,7 @@ export default function MaintenancePackage() {
   };
   const live = pkg.status !== "retired";
   const backFromPause = pkg.flags?.includes("past_return_date");
-  const menu = (
+  const menu = viewOnly ? null : (
     <>
       {pkg.status === "active" && !backFromPause && <button className="ovm-item" onClick={() => setModal("pause")}>Pause…</button>}
       {(pkg.status === "paused" || backFromPause) && <button className="ovm-item" onClick={() => run("resume", "Resumed.")}>Resume</button>}
@@ -122,10 +124,11 @@ export default function MaintenancePackage() {
         badges={<StatusChips pkg={pkg} today={today} why={false} />}
         meta={[pkg.subject && `on ${pkg.subject.name}`, pkg.trade && `needs: ${pkg.trade}`, `${plural(pkg.tasks?.length || 0, "task")}`]
           .filter(Boolean).join(" · ")}
-        primary={live ? <button onClick={() => setEditing(true)} aria-expanded={editing}>Edit</button> : null}
+        primary={live ? <button disabled={!!viewOnly} onClick={() => setEditing(true)} aria-expanded={editing}>Edit</button> : null}
         menu={menu}
         id={pkg.id}
       />
+      <ViewOnlyNote />
       <p className="maint-answer">{packageSentence(pkg, today)}</p>
       {said && <p className="text-muted" role="status">{said}</p>}
 
@@ -135,7 +138,7 @@ export default function MaintenancePackage() {
           <PackageOverlap pkg={pkg} onChanged={(fresh) => fresh?.id === pkg.id && setPkg(fresh)}
                           onEditWindow={() => setEditing(true)} />
           {pkg.status !== "retired" && pkg.tasks?.length > 0 && <PackageParts packageId={pkg.id} className={cardClass()} />}
-          <NextVisits pkg={pkg} today={today} canRaiseAny={workOrders} onRaise={async () => {
+          <NextVisits pkg={pkg} today={today} canRaiseAny={workOrders} viewOnly={!!viewOnly} onRaise={async () => {
             try {
               const out = await raisePackageVisit(pkg.id);
               setPkg(await getPackage(pkg.id));
@@ -228,14 +231,14 @@ function Details({ pkg }) {
   );
 }
 
-function NextVisits({ pkg, today, onRaise, canRaiseAny = true }) {
+function NextVisits({ pkg, today, onRaise, canRaiseAny = true, viewOnly = false }) {
   const visits = pkg.next_visits || [];
   const [busy, setBusy] = useState(false);
   // Raise the next visit's work order now, on its own (nothing else that's due).
   const canRaise = canRaiseAny && pkg.status === "active" && !pkg.parent && visits.length > 0 && !visits[0].open_work_order && !!visits[0].on;
   return (
     <Panel.Section title={!canRaiseAny ? "Planned visits" : visits[0]?.open_work_order ? "Open and next visits" : "Next visits"} headingLevel={2} page aside={<>{canRaise && (
-          <button type="button" className="secondary sm" disabled={busy}
+          <button type="button" className="secondary sm" disabled={viewOnly || busy}
                   onClick={async () => { setBusy(true); await onRaise(); setBusy(false); }}>
             {busy ? "Raising…" : `Raise the ${fmtDate(visits[0].on)} visit now`}
           </button>

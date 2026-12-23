@@ -13,6 +13,7 @@ import Loading from "./ui/Loading.jsx";
 import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
+import { ViewOnlyFields } from "./MaintenanceDoor.jsx";
 
 // One task's LSA in the Explorer's LSA tab (?task=<id>, with a back link): the
 // task's name, kind, interval, position and the failure modes it serves, then
@@ -192,6 +193,7 @@ export default function LsaTask({ taskId, onBack, onChanged, backLabel = "← Al
         {r.materials_cost != null ? ` · materials ${formatCost(r.materials_cost)}` : ""}
       </p>
 
+      <ViewOnlyFields>
       <Section title="Labour" hint="Who does it: each trade, how many people and the hours each." state={saved.labour} onLeave={() => leave(["labour", "duration_hours"])}>
         <Rows label="Labour lines" rows={draft.labour} onRows={(v, now) => set("labour", v, now)} blank={{ trade: t.trade || "", people: "1", hours: "" }} addLabel="+ Add labour"
               render={(x, patch, i) => (
@@ -276,6 +278,7 @@ export default function LsaTask({ taskId, onBack, onChanged, backLabel = "← Al
           <TextArea className="lsa-full" rows={4} value={instructions} maxLength={4000} onChange={(e) => typeInstructions(e.target.value)} />
         </Field>
       </Section>
+      </ViewOnlyFields>
     </div>
   );
 }

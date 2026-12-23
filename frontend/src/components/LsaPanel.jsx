@@ -50,6 +50,7 @@ import EmptyState from "./ui/EmptyState.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 import Reason from "./ui/Reason.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 
 // The LSA tab of the Explorer's panel (Assets › Explorer, ?tab=lsa; it was the
 // Packages tab, and ?tab=packages still opens it. Derryn, 8–9 Nov 2026: the
@@ -528,6 +529,7 @@ function PackagesHere({ scope, where, onOpen, version }) {
 // Maintenance tab, where the package's row has nothing under it); without it, a plain name.
 export function PackageView({ id, today, onBack = null, onOpen, onChanged, onTask = null, headingRef = null, at = null, where = "" }) {
   const confirm = useConfirm();
+  const viewOnly = useViewOnly();
   const [state, setState] = useState({ id: null, pkg: null, error: null });
   const [modal, setModal] = useState(null);
   const [said, setSaid] = useState(null);
@@ -563,7 +565,7 @@ export function PackageView({ id, today, onBack = null, onOpen, onChanged, onTas
   if (state.error && state.id === id) return <div>{back}<LoadFailed what="Couldn't load the package." error={state.error} /></div>;
   if (!pkg) return <div>{back}<Loading /></div>;
   const live = pkg.status !== "retired";
-  const menu = [
+  const menu = viewOnly ? [] : [
     pkg.status === "active" && !pkg.flags?.includes("past_return_date") && { id: "pause", label: "Pause…", onSelect: () => setModal("pause") },
     (pkg.status === "paused" || pkg.flags?.includes("past_return_date")) && { id: "resume", label: "Resume", onSelect: () => run(() => changePackage(pkg.id, "resume"), "Resumed.") },
     live && { id: "add", label: "Add tasks…", onSelect: () => setModal("add") },
@@ -593,7 +595,7 @@ export function PackageView({ id, today, onBack = null, onOpen, onChanged, onTas
       {said && <p className="text-muted" role="status">{said}</p>}
       <Section headingLevel={4} title="Tasks" count={pkg.tasks.length}>
         {pkg.tasks.length === 0 ? (
-          <EmptyState inline>No tasks in it yet. {live ? <button type="button" className="link" onClick={() => setModal("add")}>Add tasks…</button> : null}</EmptyState>
+          <EmptyState inline>No tasks in it yet. {live && !viewOnly ? <button type="button" className="link" onClick={() => setModal("add")}>Add tasks…</button> : null}</EmptyState>
         ) : (
           <ul className="pk-members">
             {pkg.tasks.map((t) => (
@@ -611,7 +613,7 @@ export function PackageView({ id, today, onBack = null, onOpen, onChanged, onTas
                   {t.owed && <Chip tone="warning" title="Not done on the last visit: it goes on the next one">Owed</Chip>}
                   {t.retired && <Chip>Retired</Chip>}
                 </span>
-                {live && <MoreMenu label={`Actions for ${t.name}`} items={[{ id: "remove", label: "Remove from package…", danger: true, onSelect: () => remove(t) }]} />}
+                {live && !viewOnly && <MoreMenu label={`Actions for ${t.name}`} items={[{ id: "remove", label: "Remove from package…", danger: true, onSelect: () => remove(t) }]} />}
               </li>
             ))}
           </ul>
@@ -733,6 +735,7 @@ const TICK_W = 36;
 // opening as its own pane (?mtask=, MaintenanceTask.jsx) rather than its LSA. "Trade rates…" in the
 // heading's "…" (?rates=1) prices every task's labour.
 export default function LsaPanel({ row, today, onMenu = null, variant = "lsa" }) {
+  const viewOnly = useViewOnly();
   const workManagementHere = useWorkManagementOn();
   const maint = variant === "maintenance";
   const open = useOpenParam("package");
@@ -787,8 +790,8 @@ export default function LsaPanel({ row, today, onMenu = null, variant = "lsa" })
   const all = useMemo(() => (data?.tasks ? tasksHere(data.tasks, row.key, below) : null), [data, row.key, below]);
   const shown = useMemo(() => all && sortTasks(searchTasks(all, query), tq.sort), [all, query, tq.sort]);
   const design = isDesignRow(row);
-  // No ticks or packaging bar: a design's (packaged on the built items) and the Maintenance tab's.
-  const plain = design || maint;
+  // No ticks or packaging bar: a design's (packaged on the built items), the Maintenance tab's, and view only.
+  const plain = design || maint || !!viewOnly;
   const offered = lsaColumns({ design, workManagement: workManagementHere });
   // The row's own tasks alone are all on it: no Position column.
   const chosenCols = offered.filter((c) => cols.includes(c.id) && (below || c.id !== "position"));
@@ -806,9 +809,9 @@ export default function LsaPanel({ row, today, onMenu = null, variant = "lsa" })
   const chosen = all ? all.filter((t) => picked.has(t.id)) : [];
   const where = `at ${row.ref.name || "this row"}`;
   usePanelMenu(onMenu, [
-    ...(maint ? [{ id: "mt-add", label: "Add task…", onSelect: () => adding.setOpen(row.key) }] : []),
+    ...(maint && !viewOnly ? [{ id: "mt-add", label: "Add task…", onSelect: () => adding.setOpen(row.key) }] : []),
     { id: "pkg-cols", label: "Columns…", onSelect: () => setColsOpen(true) },
-    ...(maint ? [{ id: "mt-rates", label: "Trade rates…", title: "The hourly rate of each trade: it prices every task's labour", onSelect: () => ratesOpen.setOpen("1") }] : []),
+    ...(maint && !viewOnly ? [{ id: "mt-rates", label: "Trade rates…", title: "The hourly rate of each trade: it prices every task's labour", onSelect: () => ratesOpen.setOpen("1") }] : []),
     { id: "lsa-csv", label: "Export CSV", disabled: !all?.length, title: all?.length ? "The table with every column, for Excel" : "No tasks to export",
       onSelect: () => saveText(lsaCsv(shown || all), exportFilename(row.ref.name, { what: maint ? "Maintenance" : "LSA" })) },
     ...(plain ? [] : [
@@ -882,7 +885,7 @@ export default function LsaPanel({ row, today, onMenu = null, variant = "lsa" })
                     label="Include what's inside" />
         )}
         {maint && (
-          <button type="button" className="secondary sm mt-add" onClick={() => adding.setOpen(row.key)}>
+          <button disabled={!!viewOnly} type="button" className="secondary sm mt-add" onClick={() => adding.setOpen(row.key)}>
             <PlusIcon /> Add task
           </button>
         )}
@@ -903,7 +906,7 @@ export default function LsaPanel({ row, today, onMenu = null, variant = "lsa" })
             : "No tasks here or below yet. Decide the failure modes on the RCM tab: their tasks show here to package."}
                     help={maint ? null : HELP} guideLabel="Say what each task needs, and package tasks into visits"
                     action={maint && <>
-                      <button type="button" className="link" onClick={() => adding.setOpen(row.key)}>Add a task</button>
+                      {!viewOnly && <button type="button" className="link" onClick={() => adding.setOpen(row.key)}>Add a task</button>}
                       {!below && <button type="button" className="link" onClick={() => showBelow(true)}>Include what&apos;s inside</button>}
                     </>} />
       ) : shown && (

@@ -84,14 +84,12 @@ def _prediction_url(prediction_id: str) -> str:
 
 def _product_lines(db, user: dict, product_id: str) -> dict:
     """A product's parts list as lines, for a Reliafy Maintenance user."""
-    from backend.maintenance.access import allowed
-    from backend.maintenance.service import Invalid, Maintenance, NotFound
-    from backend.maintenance.runtime import get_store
-    from backend.services import time_zones
+    from backend.maintenance.service import Invalid, NotFound
+    from backend.maintenance.runtime import own_maintenance
 
-    if not allowed(user):
+    m = own_maintenance(user)
+    if m is None:
         raise ToolError("product_id: products aren't available on your account (Reliafy Maintenance). Give lines.")
-    m = Maintenance(get_store(), user["uid"], user["uid"], time_zone=time_zones.of_owner(db, user["uid"]))
     try:
         return prediction_service.lines_from_product(m, product_id)
     except NotFound:

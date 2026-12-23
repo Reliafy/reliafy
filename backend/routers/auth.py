@@ -100,7 +100,9 @@ def bootstrap(user: dict = Depends(current_user_doc), signed_in: dict = Depends(
         parts["invites"] = {"invites": profile["team_invites"]}
     part("roles", lambda: get_roles(user=user, session=session, x_workspace_id=x_workspace_id))
     part("extensions", lambda: {"mounts": extensions.visible_mounts(signed_in)})
-    part("maintenance_access", lambda: access_payload(signed_in))
+    # Of the workspace asked for, as its own route answers (a team's plan is its owner's).
+    part("maintenance_access", lambda: access_payload(
+        access_service.get_access(user=signed_in, session=session, x_workspace_id=x_workspace_id)))
     return {"parts": parts, "errors": errors}
 
 

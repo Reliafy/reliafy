@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { dismissRolesOffer, getMaintenanceAccess, getMyRoles, setMyRoles, shellRead } from "./api.js";
-import { useAppConfig, useWorkManagementOn } from "./ConfigProvider.jsx";
+import { WorkspaceWorkOrders, useAppConfig, useWorkManagementOn } from "./ConfigProvider.jsx";
 import { useWorkspace } from "./WorkspaceProvider.jsx";
 import { buildMenu, crumbsFor, liveEntries, rolesInUse } from "./navigation.js";
 import { setExplorerCmms } from "./explorerTabs.js";
+import { NO_ANSWER, accessFrom } from "./maintenanceAccess.js";
 
 const RolesContext = createContext({
   roles: [],
@@ -14,6 +15,8 @@ const RolesContext = createContext({
   saveRoles: () => Promise.resolve(),
   dismissOffer: () => Promise.resolve(),
   has: {},
+  access: NO_ANSWER,
+  refreshAccess: () => Promise.resolve(),
   accessLoaded: false,
   noteUse: () => {},
   live: liveEntries({}),
@@ -58,32 +61,26 @@ export function RolesProvider({ children }) {
     reliability_agent: agentEnabled, maintenance: maintenanceEnabled, menu_preview: previewOn, menu_roles: rolesOn, loaded: configLoaded,
   } = useAppConfig();
   const workOrders = useWorkManagementOn();
-  // Reliafy Maintenance is for its operators only: the same check its pages make.
-  // Graph access (the Data model page) comes with the same answer.
-  const [maintenanceAllowed, setMaintenanceAllowed] = useState(false);
-  // The asset tree and failure reports: every signed-in account (Derryn, 12 Dec 2026).
-  const [treeAllowed, setTreeAllowed] = useState(false);
-  const [graphAllowed, setGraphAllowed] = useState(false);
-  // The access answer is in (or there is none to wait for): what `has` says is settled.
-  const [accessAnswered, setAccessAnswered] = useState(false);
+  // What this person may do with Maintenance in the active workspace (maintenanceAccess.js): all of it,
+  // the asset tree and failure reports alone, or to read; asked again on every change of workspace.
+  // The answer before stands until then (`loaded` false), so the menu doesn't blink.
+  const [access, setAccess] = useState(NO_ANSWER);
+  const readAccess = useCallback((again) => getMaintenanceAccess({ again }).then(accessFrom), []);
+  const applyAccess = useCallback((a) => {
+    // The Explorer offers the rest of Maintenance's tabs only with it (explorerTabs.js).
+    setExplorerCmms(a.allowed);
+    setAccess(a);
+  }, []);
   useEffect(() => {
     if (!maintenanceEnabled) return undefined;
     let alive = true;
-    getMaintenanceAccess()
-      .then((a) => {
-        if (!alive) return;
-        setMaintenanceAllowed(!!a.allowed);
-        setTreeAllowed(!!(a.allowed || a.tree));
-        // The Explorer offers the rest of Maintenance's tabs only with it (explorerTabs.js).
-        setExplorerCmms(!!a.allowed);
-        setGraphAllowed(!!(a.allowed && a.graph));
-      })
-      .catch(() => {})
-      .finally(() => alive && setAccessAnswered(true));
+    setAccess((a) => ({ ...a, loaded: false }));
+    readAccess(false).then((a) => alive && applyAccess(a)).catch(() => {});
     return () => {
       alive = false;
     };
-  }, [maintenanceEnabled]);
+  }, [maintenanceEnabled, workspace, readAccess, applyAccess]);
+  const refreshAccess = useCallback(() => readAccess(true).then(applyAccess), [readAccess, applyAccess]);
 
   const saveRoles = useCallback(
     (roles) => setMyRoles(roles).then((d) => setState({ roles: d.roles || [], offer: false, loaded: true })),
@@ -96,22 +93,26 @@ export function RolesProvider({ children }) {
 
   const value = useMemo(() => {
     const has = {
-      maintenance: !!(maintenanceEnabled && maintenanceAllowed), agent: !!agentEnabled, preview: !!previewOn,
-      tree: !!(maintenanceEnabled && treeAllowed),
+      maintenance: !!(maintenanceEnabled && access.allowed), agent: !!agentEnabled, preview: !!previewOn,
+      tree: !!(maintenanceEnabled && access.tree),
       risk: !!(uses.risk || previewOn),
-      graph: !!(maintenanceEnabled && graphAllowed),
-      work_orders: !!(maintenanceEnabled && maintenanceAllowed && workOrders),
+      graph: !!(maintenanceEnabled && access.graph),
+      work_orders: !!(maintenanceEnabled && access.allowed && access.workOrders && workOrders),
     };
     const inUse = rolesInUse(state, !!rolesOn);
     return {
-      ...state, ...inUse, saveRoles, dismissOffer, has, noteUse,
-      accessLoaded: accessAnswered || (!!configLoaded && !maintenanceEnabled),
+      ...state, ...inUse, saveRoles, dismissOffer, has, access, refreshAccess, noteUse,
+      accessLoaded: access.loaded || (!!configLoaded && !maintenanceEnabled),
       live: liveEntries(has),
       menu: buildMenu({ roles: inUse.roles, has }),
     };
-  }, [state, saveRoles, dismissOffer, noteUse, uses, maintenanceEnabled, maintenanceAllowed, treeAllowed, graphAllowed, agentEnabled,
-    accessAnswered, configLoaded, previewOn, rolesOn, workOrders]);
-  return <RolesContext.Provider value={value}>{children}</RolesContext.Provider>;
+  }, [state, saveRoles, dismissOffer, noteUse, uses, maintenanceEnabled, access, refreshAccess, agentEnabled, configLoaded,
+    previewOn, rolesOn, workOrders]);
+  return (
+    <RolesContext.Provider value={value}>
+      <WorkspaceWorkOrders on={access.workOrders}>{children}</WorkspaceWorkOrders>
+    </RolesContext.Provider>
+  );
 }
 
 export function useRoles() {

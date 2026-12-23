@@ -10,6 +10,7 @@ import TeamInvites from "../components/TeamInvites.jsx";
 import TimeZonePicker from "../components/TimeZonePicker.jsx";
 import { RolesCard } from "../components/RolePicker.jsx";
 import CurrencyPicker from "../components/CurrencyPicker.jsx";
+import WorkOrdersSetting from "../components/WorkOrdersSetting.jsx";
 import { useRoles } from "../RolesProvider.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { initials } from "../components/Sidebar.jsx";
@@ -258,6 +259,8 @@ export default function SettingsPage() {
             />
             <CurrencyPicker value={personalCurrency} onSave={savePersonalCurrency} />
           </Card>
+
+          <WorkOrdersSetting className="mt-4" />
 
           <TeamInvites style={{ marginTop: "1rem" }} />
 

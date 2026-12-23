@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getMaintenancePosition, getPositionClass, setClassCosts, updateMaintenancePosition } from "../api.js";
 import PositionClassInput, { classesChanged } from "./PositionClassInput.jsx";
 import Fold from "./ui/Fold.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import { costsBody, costsClassKey, costsProblem, costsSummary } from "../classCosts.js";
@@ -22,6 +23,7 @@ const EMPTY = { planned_cost: "", failure_cost: "", downtime_hours: "", downtime
 const formOf = (c) => Object.fromEntries(Object.keys(EMPTY).map((k) => [k, c?.[k] ?? ""]));
 
 export default function ClassCosts({ position = null, positionId = null, designRowId = null, name = "" }) {
+  const viewOnly = useViewOnly();
   const [read, setRead] = useState(position);
   const [cls, setCls] = useState(null); // the class's read, or {error}
   const [form, setForm] = useState(EMPTY);
@@ -84,14 +86,14 @@ export default function ClassCosts({ position = null, positionId = null, designR
   };
   const field = (k, labelText, help = null, optional = false) => (
     <Field label={labelText} help={help} optional={optional}>
-      <TextInput type="number" inputMode="decimal" min="0" step="any" value={form[k]} disabled={busy}
+      <TextInput type="number" inputMode="decimal" min="0" step="any" value={form[k]} disabled={!!viewOnly || busy}
                  onChange={(e) => { setForm({ ...form, [k]: e.target.value }); setSaid(null); }} />
     </Field>
   );
   return (
     <Fold title="Failure and replacement costs" summary={cls && !cls.error ? costsSummary(cls.costs) : ""}
           open={open} onToggle={setOpen} className="class-costs">
-      {!key && read?.id ? (
+      {!key && read?.id && !viewOnly ? (
         <form className="td-fit-form stack gap-3" onSubmit={giveClass} aria-label={`A class for ${name || read?.name || "this position"}`}>
           <p className="text-muted sm m-0">
             Costs are kept per class, so like positions share them. Give {name || read?.name || "this position"} a class first:
@@ -127,7 +129,7 @@ export default function ClassCosts({ position = null, positionId = null, designR
             </p>
           )}
           <div className="actions items-stretch">
-            <button type="submit" className="secondary sm" disabled={busy || !!problem}>{busy ? "Saving…" : "Save costs"}</button>
+            <button type="submit" className="secondary sm" disabled={!!viewOnly || busy || !!problem}>{busy ? "Saving…" : "Save costs"}</button>
           </div>
         </form>
       )}

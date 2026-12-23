@@ -213,7 +213,7 @@ class ReadingOps:
         designs = self._design_ids()
         work_orders = s.nodes(org, "WorkOrder")
         # Work orders off: those left open from before are hidden (no open work on the tree).
-        open_wos = {w["id"]: w for w in work_orders if w["status"] in OPEN_STATUSES} if work_management_on() else {}
+        open_wos = {w["id"]: w for w in work_orders if w["status"] in OPEN_STATUSES} if work_management_on(self) else {}
         raised_for: dict[str, list] = {}  # task -> its open work orders
         for src, dst in s.pairs(org, "FOR"):
             if src in open_wos:
@@ -262,7 +262,7 @@ class ReadingOps:
                 st = on_node(subject)
                 st["next_due"] = min(st["next_due"] or due, due)
                 # Work management off: a plan has no to-do, so nothing on the tree is overdue.
-                st["overdue"] += overdue and work_management_on()
+                st["overdue"] += overdue and work_management_on(self)
         for w in open_wos.values():
             if on.get(w["id"]) and (wanted is None or on[w["id"]] in wanted):
                 on_node(on[w["id"]])["open_work"] += 1
@@ -669,7 +669,7 @@ class ReadingOps:
         modes = self._modes_on(id)
         tasks = [self._task_view(t) for t in self._tasks_on(id)]
         wos = [w for w in self.s.inn(self.org, id, "ON") if w["label"] == "WorkOrder"
-               and (work_management_on() or w["status"] == "closed")]  # off: the record of work done only
+               and (work_management_on(self) or w["status"] == "closed")]  # off: the record of work done only
         wos.sort(key=lambda w: w["number"], reverse=True)
         kids = sorted(self.s.inn(self.org, id, "PART_OF"), key=lambda c: c["name"].lower())
         return {
