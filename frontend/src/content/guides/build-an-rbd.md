@@ -143,7 +143,8 @@ Because every change is kept, **Undo** (`Ctrl+Z`, `⌘Z` on a Mac) and **Redo**
 (`Ctrl+Shift+Z`) are the way back, from the buttons beside **+ Add block** or
 the keys. They step through every edit you've made since you opened the diagram
 (they don't go back past that, and a reload starts afresh). An undo is saved too.
-**⋯ → Save as new…** keeps a copy under another name.
+**⋯ → Save as new…** makes a copy under another name and opens it. Do that before
+a change to keep this diagram as it was.
 
 Autosave starts once a diagram has been saved and named: until then the menu
 reads **Autosave ✓ (starts after the first save)**, and **Save…** is the way to

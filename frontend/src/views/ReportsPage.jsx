@@ -19,7 +19,7 @@ import Section from "../components/ui/Section.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import { IssueShareDialog, ReportShareDialog } from "../components/ShareDialog.jsx";
 import ReportIssues, { IssueButton, useDeleteIssue, useReportIssues } from "../components/ReportIssues.jsx";
-import { issueLine, issueName } from "../reportIssues.js";
+import { issuedText, issueLine, issueName } from "../reportIssues.js";
 import { ANALYSIS_KINDS } from "../analysisKinds.js";
 
 const ReportComposer = lazy(() => import("../components/ReportComposer.jsx"));
@@ -282,7 +282,7 @@ function IssuePage({ reportId, issueId, canShare, onBack, onChanged }) {
                      {!page.read_only && <RowMore name={`issue ${issue.number}`} deleteLabel="Delete…" onDelete={onDelete} />}
                    </>
                  )}
-                 line={issue && `As it was on ${formatDate(issue.date)}. An issue keeps its own copy of the data, so later changes don't appear in it.`} />
+                 line={issue && issuedText(issue.date, page.by)} />
       <Suspense fallback={<Loading card />}>
         <ReportPreview load={load} onLoaded={setPage} />
       </Suspense>

@@ -233,6 +233,8 @@ test("autosave keeps each change, Undo takes it back, and off it asks before lea
   // Off: Save is back, the status says what's unsaved, and a link away asks first.
   // (The diagram's own menu: the side menu has a More too.)
   await page.getByRole("main").getByRole("button", { name: "More", exact: true }).click();
+  // How to keep this one as it was, since every change is written over it.
+  await expect(page.getByRole("button", { name: "Save as new… Keeps this one as it was last saved. You carry on in the copy." })).toBeVisible();
   await page.getByRole("menuitemcheckbox", { name: /Autosave/ }).click();
   try {
     await addComponent(page);
@@ -785,6 +787,11 @@ test("a new diagram: figures as quoted, Save from the leaving question, the weak
 // say which blocks have none.
 test("targets for a diagram with no block data", async ({ page, problems }) => {
   await open(page, "/systems/b");
+  // Empty, the tab says when a target can be set and where it's kept.
+  await page.getByRole("tab", { name: "Targets" }).click();
+  await expect(page.getByText("Add blocks between Input and Output to set a target for it")).toBeVisible();
+  await expect(page.getByText(/^The target is saved with the diagram\. Right-click the canvas/)).toBeVisible();
+  await page.getByRole("button", { name: "Go to the Builder" }).click();
   for (let i = 0; i < 2; i += 1) {
     await page.getByRole("button", { name: "Add block" }).click();
     await page.locator(".ovm-item", { hasText: /^Component/ }).click();

@@ -233,12 +233,12 @@ def make_issue(report_id: str, note: str = Body(default="", embed=True), session
 @router.get("/{report_id}/issues/{issue_id}")
 def view_issue(report_id: str, issue_id: str, session=Depends(get_session),
                ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
-    """An issue's page as it was when it was made, read inside the app."""
+    """An issue's page as it was when it was made, read inside the app, with who made it (``by``: its link never says)."""
     doc = issues_service.get_owned(session, ctx.write_owner, report_id, issue_id)
     if doc is None:
         return JSONResponse(status_code=404, content=_NO_ISSUE)
     return JSONResponse(content={**issues_service.page_of(doc, shared=False), "id": doc["_id"],
-                                 "report_id": report_id, "read_only": access_service.workspace_write_denial(ctx) is not None})
+                                 "report_id": report_id, "by": issues_service.public(doc)["by"], "read_only": access_service.workspace_write_denial(ctx) is not None})
 
 
 @router.delete("/{report_id}/issues/{issue_id}")

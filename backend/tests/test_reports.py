@@ -665,6 +665,7 @@ def test_an_issue_stays_as_it_was_when_everything_under_it_has_gone(client):
     shared = _view(client, link["token"]).json()
     assert shared["collection"] == "report_issues" and shared["artifact"]["issue"] == was["issue"]
     assert "Alice" not in json.dumps(shared["artifact"]["sections"]) and "by" not in shared["artifact"]["issue"]
+    assert was["by"] == "Alice" and "by" not in shared["artifact"]  # who made it is said in the app alone
 
     # The report is rewritten and its model deleted: the live page shows it, the issue doesn't.
     client.act_as(A)

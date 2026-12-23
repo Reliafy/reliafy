@@ -23,6 +23,10 @@ const TEST_PLAN_WORDS = {
   growth: ["growth plan", "growth curve", "growth test", "planned growth", "duane", "crow-amsaa", "mil-hdbk-189", "target mtbf", "hours to reach an mtbf"],
 };
 
+// What people look for when a report has to be kept as it was.
+const ISSUE_WORDS = ["issue", "issues", "approve", "approval", "approved", "sign off", "sign-off", "signed off", "version", "versions",
+  "version history", "freeze", "frozen copy", "dated copy", "as it was", "record copy"];
+
 // ---- ranking (the server's, word for word) --------------------------------------------------
 
 const SPLIT = /[\s›/,;:()[\]·|]+/;
@@ -137,7 +141,7 @@ export const SYNONYMS = {
   "/forecasts/spares": ["critical spares", "spares to hold", "how many to hold", "stock to hold", "stock on hand", "lead time",
     "repair turnaround", "spares availability", "minimum stock"],
   "/risk": ["condition monitoring", "remaining life", "rul", "alarms", "tracked items"],
-  "/reports": ["report", "share", "export", "evidence", "evidence pack", "design review", "gate review", "sign off", "approve", "approval",
+  "/reports": ["report", "share", "export", "evidence", "evidence pack", "design review", "gate review",
     "customer", "print"],
   "/agent": ["ai", "assistant", "chat"],
   "/settings?tab=api": ["api keys", "api key", "tokens", "access token"],
@@ -212,6 +216,12 @@ export function featureList({ live = [], has = {}, billing = false, team = false
     for (const t of TEST_PLAN_TABS.slice(1)) {
       add({ label: t.label, path: t.path, context: "Strategy › Test planning", words: ["test planning", "test plan", ...(TEST_PLAN_WORDS[t.id] || [])] });
     }
+  }
+  // Issuing is something done on a report's own page: found by name, it opens the list to pick one from.
+  // It records no approval, so the words under it say only what it does.
+  if (seen.has("/reports")) {
+    out.push({ kind: "feature", id: "/reports#issue", label: "Issue a report", path: "/reports",
+      context: "A dated copy that doesn't change, on a report's page", words: ISSUE_WORDS });
   }
   // Home's "Critical spares short" card is there with Maintenance alone.
   if (has.maintenance) seen.get("/home")?.words.push("critical spares short", "spares short", "short spares", "spares below minimum");

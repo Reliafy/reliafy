@@ -1,12 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deleteReportText, issueLine, issueName, sinceText } from "./reportIssues.js";
+import { deleteReportText, issuedText, issueLine, issueName, sinceText } from "./reportIssues.js";
 
 const section = (name, how = "changed") => ({ what: "section", name, how });
 
 test("an issue is named by its number, and dated as it was written", () => {
   assert.equal(issueName({ number: 2 }), "Issue 2");
   assert.equal(issueLine({ number: 2, date: "2026-12-23" }), "Issue 2 · 23 Dec 2026");
+});
+
+test("an issue says who made it, and that it isn't an approval", () => {
+  assert.equal(issuedText("2026-12-23", "Ana"),
+    "Issued 23 Dec 2026 by Ana. An issue keeps its own copy of the data, so later changes don't appear in it. It isn't an approval.");
+  assert.match(issuedText("2026-12-23", null), /^Issued 23 Dec 2026\. An issue/);
 });
 
 test("nothing is said while a report reads as its last issue does", () => {

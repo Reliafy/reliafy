@@ -83,7 +83,7 @@ what you sent, issue the report: open it on [Reports](/reports), press **Issue�
 type a note if you like and press **Issue**. Reliafy keeps the page as it reads
 then, with the next issue number and today's date.
 
-A report's issues are listed above it, each with its date, who made it and its
+A report's issues are listed above it, each with its date, who issued it and its
 note. An issue opens headed by its number, date and note, on screen and on paper.
 **Share** there makes a link that always shows that issue; the report's own link
 stays live. The Share box says which of the two a link opens.
@@ -91,6 +91,10 @@ stays live. The Share box says which of the two a link opens.
 Once something in the report has changed, it says **Changed since issue 2** and
 names what: its words, an item added or taken out, a refitted model, an edited
 dataset or diagram. Running a simulation again on the same diagram doesn't count.
+
+An issue isn't an approval. It says who made it, on the report and on the issue
+in the app; its link and its printout don't. If somebody has to approve or sign,
+have them sign the printed issue.
 
 An issue keeps its own copy of the data, so deleting a model or a dataset doesn't
 take it out of an issue. Deleting the issue does (**Delete…** in its **⋯**): its

@@ -8,6 +8,11 @@ export const issueName = (issue) => `Issue ${issue.number}`;
 // "Issue 2 · 23 Dec 2026": a report's last issue, in the list of reports.
 export const issueLine = (issue) => `${issueName(issue)} · ${formatDate(issue.date)}`;
 
+// Under an issue's name in the app: when and by whom it was made, and what it is. Whoever pressed Issue
+// hasn't approved anything, so it says so.
+export const issuedText = (date, by) => `Issued ${formatDate(date)}${by ? ` by ${by}` : ""}. An issue keeps its own copy of the data, `
+  + "so later changes don't appear in it. It isn't an approval.";
+
 // What differs from the last issue, one line a change, in the order the page shows them.
 const HOW = { changed: "", added: "added", removed: "taken out" };
 const PART = { title: "Title", author: "Author", introduction: "Introduction", order: "Order of the items" };

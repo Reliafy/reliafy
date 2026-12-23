@@ -190,7 +190,7 @@ export default function RbdTargets({ graph, onBuild, needsLife = [], kept = null
   useEffect(() => { setError(null); }, [asked]);
 
   const gap = diagramGap(graph);
-  if (gap) return <RbdEmptyState gap={gap} goal="set a target for it" onBuild={onBuild} />;
+  if (gap) return <RbdEmptyState gap={gap} goal="set a target for it" note="The target is saved with the diagram." onBuild={onBuild} />;
 
   const setOpt = (id, key, value) => keep((k) => {
     const rows = tabSettings(k, "targets").blocks;

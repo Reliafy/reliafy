@@ -5,6 +5,7 @@ import { JSON_EXPORT_TIP, PYTHON_EXPORT_TIP } from "../../../api.js";
 import { unitInText } from "../../../components/unitText.js";
 import { formatNumber } from "../../../format.js";
 import { canRedo, canUndo } from "../../../rbdHistory.js";
+import { SAVE_AS_NEW_HINT } from "../../../rbdSaveState.js";
 import { MoreIcon } from "./icons.jsx";
 import ToolbarMenu from "./ToolbarMenu.jsx";
 
@@ -28,7 +29,10 @@ export default function MoreMenu({
       )}
       <div className="rbd-menu-sep rbd-mi-tight" role="separator" />
       {savedRbdId && saveStatus.action !== "view" && (
-        <button className="ovm-item" onClick={() => setModal("saveasnew")}>Save as new…</button>
+        <button className="ovm-item" onClick={() => setModal("saveasnew")}>
+          Save as new…
+          <span className="ovm-why">{SAVE_AS_NEW_HINT}</span>
+        </button>
       )}
       {/* Autosave starts once the diagram has been saved and named: before that the item says so,
           rather than a tick beside "Not saved yet". */}

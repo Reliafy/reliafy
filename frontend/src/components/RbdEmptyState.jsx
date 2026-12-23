@@ -6,8 +6,8 @@ import EmptyState from "./ui/EmptyState.jsx";
 // only Input and Output, or blocks not yet on a path between them. A next
 // step, not an error — and the tab doesn't call the API meanwhile. The words
 // and the small diagram are RBD-specific; the look is the shared EmptyState.
-// ``goal`` finishes "Add blocks between Input and Output to …".
-export default function RbdEmptyState({ gap, goal, onBuild }) {
+// ``goal`` finishes "Add blocks between Input and Output to …"; ``note`` is a sentence of the tab's own first.
+export default function RbdEmptyState({ gap, goal, note = null, onBuild }) {
   const empty = gap === NO_BLOCKS;
   return (
     <EmptyState
@@ -27,12 +27,12 @@ export default function RbdEmptyState({ gap, goal, onBuild }) {
         : `Connect the blocks from Input to Output to ${goal}`}
       body={empty ? (
         <>
-          Right-click the canvas to add a component, then drag from Input to it and from it to Output.{" "}
+          {note && <>{note} </>}Right-click the canvas to add a component, then drag from Input to it and from it to Output.{" "}
           <ShowMeHow id="rbd">Take the tour, on a sample</ShowMeHow>
         </>
       ) : (
         <>
-          Drag between the handles — Input to the first block, the last block to Output — or select the
+          {note && <>{note} </>}Drag between the handles — Input to the first block, the last block to Output — or select the
           blocks and press <kbd>C</kbd> to wire them in a row.
         </>
       )}

@@ -96,7 +96,7 @@ function IssueRow({ issue, reportId, canDelete, canShare, onShare, onDelete }) {
     <tr className="is-clickable" onClick={rowOpen(navigate, to)}>
       <td><RowLink to={to}>{issueName(issue)}</RowLink></td>
       <td>{formatDate(issue.date)}</td>
-      <td className="text-muted">{issue.by}</td>
+      <td className="text-muted sm">{issue.by}</td>
       <td className="rc-issue-note">{issue.note}</td>
       <RowActions name={`issue ${issue.number}`} to={to}
                   actions={canShare ? [{ id: "share", label: "Share…", onSelect: () => onShare(issue) }] : []}
@@ -139,7 +139,7 @@ export default function ReportIssues({ reportId, issues, expected = 0, canShare,
                 <tr>
                   <th>Issue</th>
                   <th>Date</th>
-                  <th>By</th>
+                  <th>Issued by</th>
                   <th style={{ width: "50%" }}>Note</th>
                   <th><span className="sr-only">Actions</span></th>
                 </tr>

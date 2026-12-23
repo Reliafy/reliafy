@@ -115,6 +115,15 @@ test("a feature is found by the words people use for it", () => {
   for (const [q, path] of [["stress-strength", "/models/life"], ["Kaplan-Meier", "/models/life"], ["cox", "/models/life"],
     ["standby", "/systems/rbds"], ["2oo3", "/systems/rbds"], ["common cause", "/systems/rbds"], ["upgrade", "/billing"],
     ["import readings", "/data"], ["warranty table", "/data"]]) assert.equal(top(q)?.path, path, q);
+  // A report kept as it was: said as what it is, a copy, and never as an approval.
+  for (const q of ["approve", "sign off", "sign-off", "version", "versions", "issue a report"]) {
+    const hit = top(q);
+    assert.equal(hit.label, "Issue a report", q);
+    assert.equal(hit.path, "/reports", q);
+    assert.match(hit.context, /^A dated copy that doesn't change/);
+  }
+  assert.equal(top("reports").label, "Reports");
+  assert.ok(searchFeatures(features, "design review").results.some((r) => r.label === "Reports"));
   assert.equal(top("tset planning").path, "/strategy/test-planning"); // a typo
   assert.equal(searchFeatures(features, "zzzz").results.length, 0);
 });

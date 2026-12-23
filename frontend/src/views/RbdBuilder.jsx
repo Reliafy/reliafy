@@ -15,7 +15,7 @@ import { PYTHON_EXPORT_TIP, deleteRbd, downloadRbdPython } from "../api.js";
 import DownloadPythonItem from "../components/model/DownloadPythonItem.jsx";
 import { RBD_EVALUATE_AT_EVENT, RBD_PICTURE_EVENT } from "../rbdBuilderOps.js";
 import { rbdDeleteConfirm, rbdDeleteLabel } from "../rbdDelete.js";
-import { lastEditedText } from "../rbdSaveState.js";
+import { SAVE_AS_NEW_HINT, lastEditedText } from "../rbdSaveState.js";
 
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import Card from "../components/ui/Card.jsx";
@@ -163,7 +163,12 @@ export default function RbdBuilder() {
             <DownloadPythonItem download={() => downloadRbdPython(meta.id, evaluateAt.current)} onError={setRenameError} title={PYTHON_EXPORT_TIP} />
             <button type="button" className="ovm-item"
                     onClick={() => window.dispatchEvent(new CustomEvent(RBD_PICTURE_EVENT, { detail: "png" }))}>Download picture (PNG)</button>
-            {meta.saveAsNew && <button type="button" className="ovm-item" onClick={meta.saveAsNew}>Save as new…</button>}
+            {meta.saveAsNew && (
+              <button type="button" className="ovm-item" onClick={meta.saveAsNew}>
+                Save as new…
+                <span className="ovm-why">{SAVE_AS_NEW_HINT}</span>
+              </button>
+            )}
             <button type="button" className="ovm-item danger" onClick={onDelete} disabled={deleting}>{rbdDeleteLabel(meta)}</button>
           </>
         )}

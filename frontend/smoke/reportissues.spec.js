@@ -52,6 +52,7 @@ test("a report is issued, changes, and its issue stays as it was", async ({ page
   await expect(page.getByText("Kept as issue 1.")).toBeVisible();
   const issues = page.getByRole("region", { name: "Issues" });
   await expect(issues.getByRole("row", { name: /Issue 1 .*Sent to the plant/ })).toBeVisible();
+  await expect(issues.getByRole("columnheader", { name: "Issued by" })).toBeVisible();
   await expect(page.getByText(/^Changed since issue/)).toHaveCount(0);
 
   // The report is rewritten and its model deleted.
@@ -68,6 +69,8 @@ test("a report is issued, changes, and its issue stays as it was", async ({ page
   await expect(page.getByRole("heading", { name: `Fan bearings ${name}` })).toBeVisible();
   await expect(page.locator(".report-head")).toContainText(/Issue 1/);
   await expect(page.locator(".report-head")).toContainText("Sent to the plant");
+  // Who issued it, as that and not as an approval.
+  await expect(page.getByText(/^Issued \d{1,2} \w{3} \d{4} by .+\. An issue keeps its own copy of the data.* It isn't an approval\.$/)).toBeVisible();
   await expectHealthy(page, problems, { label: "an issue", chart: true });
   expect(await askedWhilePressing(page)).toEqual([]);
 
@@ -103,6 +106,18 @@ test("a report is issued, changes, and its issue stays as it was", async ({ page
   await page.getByRole("button", { name: "Delete issue" }).click();
   await expect(issues).toHaveCount(0);
   expect((await request.get(`/api/public/${new URL(url).pathname.split("/").pop()}`)).status()).toBe(404);
+});
+
+test("looking for approval or a version finds issuing a report, said as a copy", async ({ page }) => {
+  await open(page, "/home");
+  await page.getByRole("button", { name: "Search everything" }).click();
+  const dialog = page.getByRole("dialog", { name: "Search" });
+  for (const words of ["approve", "sign off", "version"]) {
+    await dialog.getByRole("combobox", { name: "Search everything" }).fill(words);
+    await expect(dialog.getByRole("option", { name: "Issue a report A dated copy that doesn't change, on a report's page" })).toBeVisible();
+  }
+  await dialog.getByRole("option", { name: /^Issue a report/ }).click();
+  await expect(page).toHaveURL(/\/reports$/);
 });
 
 test("the question before a report is deleted says how many issues go with it", async ({ page, problems, request }) => {
