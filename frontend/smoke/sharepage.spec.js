@@ -15,6 +15,8 @@ async function linkTo(request, collection, artifact_id) {
 
 let modelToken;
 let reportToken;
+// Its own name in each worker: these records are made once a worker, and a row is found by its name.
+const REVIEW = `Smoke share — November review ${process.pid}`;
 test.beforeAll(async ({ request }) => {
   const res = await request.post("/api/models", {
     multipart: {
@@ -35,7 +37,7 @@ test.beforeAll(async ({ request }) => {
   expect(repair.ok(), `maintainability: ${await repair.text()}`).toBeTruthy();
   const report = await request.post("/api/reports", {
     data: {
-      title: "Smoke share — November review", author: "Smoke test",
+      title: REVIEW, author: "Smoke test",
       sections: [
         { collection: "models", artifact_id: model.id, note: "The seals wear out." },
         { collection: "alt_models", artifact_id: "sample-alt-fluid" },
@@ -111,7 +113,7 @@ test("a shared diagram leads with its answer, and its Share says the time a link
 
 test("a shared report opens with every kind it holds", async ({ page, problems }) => {
   await open(page, `/p/${reportToken}`);
-  await expect(page.getByRole("heading", { name: "Smoke share — November review" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: REVIEW })).toBeVisible();
   for (const kind of ["Non-repairable model", "Accelerated life model", "Fault tree", "Reliability prediction", "Maintainability prediction"]) {
     await expect(page.locator(".report-section-kind", { hasText: kind })).toBeVisible();
   }
@@ -123,25 +125,25 @@ test("a shared report opens with every kind it holds", async ({ page, problems }
 
 test("a report is shared from its own page and from its row", async ({ page, problems }) => {
   await open(page, "/reports");
-  const row = page.getByRole("row", { name: /Smoke share — November review/ }).first();
-  await row.getByRole("button", { name: "Actions for Smoke share — November review" }).click();
+  const row = page.getByRole("row", { name: REVIEW }).first();
+  await row.getByRole("button", { name: `Actions for ${REVIEW}` }).click();
   await page.getByRole("menuitem", { name: "Share…" }).click();
-  const dialog = page.getByRole("dialog", { name: "Share — Smoke share — November review" });
+  const dialog = page.getByRole("dialog", { name: `Share — ${REVIEW}` });
   await expect(dialog.getByRole("textbox", { name: "Link URL" }).first()).toHaveValue(new RegExp(`/p/${reportToken}$`));
   await dialog.getByRole("button", { name: "Done" }).click();
-  await row.getByRole("link", { name: "Smoke share — November review" }).click();
+  await row.getByRole("link", { name: REVIEW }).click();
   // Beside Print, whether it's being read or edited.
   await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
   await page.getByRole("button", { name: "Share", exact: true }).click();
   await expect(dialog.getByRole("button", { name: "Create another link" })).toBeVisible();
   await dialog.getByRole("button", { name: "Done" }).click();
   await page.getByRole("radio", { name: "Edit" }).click();
-  await page.getByLabel("Title").fill("Smoke share — November review, edited");
+  await page.getByLabel("Title").fill(`${REVIEW}, edited`);
   await page.getByRole("button", { name: "Share", exact: true }).click();
   await expect(dialog.getByText("Your last changes aren't saved, so a link doesn't show them yet.")).toBeVisible();
   await dialog.getByRole("button", { name: "Done" }).click();
   // Done with the report itself, once it's saved: the report, not the list.
-  await page.getByLabel("Title").fill("Smoke share — November review");
+  await page.getByLabel("Title").fill(REVIEW);
   await page.locator(".rc-foot-actions").getByRole("button", { name: "Save changes" }).click();
   await page.locator(".rc-foot-actions").getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("radio", { name: "View" })).toHaveAttribute("aria-checked", "true");

@@ -132,7 +132,7 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   await expect(found).toHaveAttribute("placeholder", "Say what's done when the check finds it");
   await found.fill(`Dose acid by hand ${tag}`);
   await found.press("Enter");
-  await expect(section(page, "Then, if found").getByRole("status")).toHaveText("✓ Saved");
+  await expect(section(page, "Then, if found").getByRole("status").filter({ hasText: "✓ Saved" })).toBeVisible();
   await expect(checkRow.locator(".tp-found")).toHaveText(`Then, if found: Dose acid by hand ${tag}`);
   await expect(section(page, "Serves").getByRole("listitem")).toHaveCount(1);
   await expect(section(page, "Serves")).toContainText("Serves 1 failure mode here");
@@ -182,7 +182,7 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   const every = section(page, "Interval").getByRole("spinbutton", { name: "Interval" });
   await every.fill("36");
   await every.press("Enter");
-  await expect(section(page, "Interval").getByRole("status")).toHaveText("✓ Saved");
+  await expect(section(page, "Interval").getByRole("status").filter({ hasText: "✓ Saved" })).toBeVisible();
   await expect(section(page, "Interval").getByRole("spinbutton", { name: "Interval" })).toHaveValue("36");
   // Its name, a click on the title: kept on Enter (the row follows).
   await titleOf(page).getByRole("button").click();
