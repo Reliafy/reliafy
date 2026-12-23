@@ -56,7 +56,7 @@ or right-click it and choose **Rename**.
   the block by it.
 - **Failure** — the dangerous undetected failures. It opens on **Type
   parameters**, with a box for the **Rate λDU**, read as your certificate gives
-  it: *2e-6 per hour*, *2 per million hours* or *2,000 FIT*. **Mean** takes the mean time to a dangerous failure (1/λDU) instead, and
+  it: *6e-7 per hour*, *0.6 per million hours* or *600 FIT*. **Mean** takes the mean time to a dangerous failure (1/λDU) instead, and
   **Saved model** a rate from your own records (see
   [below](#a-failure-rate-from-your-own-proof-tests)).
 - **Proof test** — how often the element is tested, when its first test is (to
@@ -120,11 +120,11 @@ The **Fault tree** tab's top event on a safety function is the same PFDavg:
 the exact average over the test cycle, with the common-cause groups. It isn't
 the product of the blocks' averages, which understates blocks tested together.
 
-For the starter that's a **PFDavg of 0.00448: SIL 2, met**, at 45% of the SIL 2
+For the starter that's a **PFDavg of 0.004478: SIL 2, met**, at 45% of the SIL 2
 limit of 0.01, a risk reduction factor of 223. The chart draws PFD(t) on a log
 scale over the SIL bands, with the PFDavg dashed and the SIL limit dotted.
 
-![The starter's results: PFDavg 0.00448, SIL 2 met, and PFD(t) over the SIL bands](/guides/img/sif-02-results.png)
+![The starter's results: PFDavg 0.004478, SIL 2 met, and PFD(t) over the SIL bands](/guides/img/sif-02-results.png)
 
 Under **Details**, **Where the PFDavg comes from** lists each element's share:
 
@@ -145,7 +145,7 @@ each transmitter on its own a few hundredths of a percent.
 **What to improve**, between the chart and Details, says the same as a ranked
 list of changes, each moved 10% the way that helps, with each one's change in
 the PFDavg (a minus is an improvement). In the starter the top two
-are the valve's proof-test interval (8,760 → 7,880 hours) and its mean life; the
+are the valve's proof-test interval (8,760 → 7,884 hours) and its mean life; the
 transmitters' common-cause β comes a distant third.
 
 ## Try a change: a second shutdown valve
@@ -165,9 +165,9 @@ partner:
 
 That figure treats the two valves as independent, which two valves of one type
 on one line rarely are. Select both valves (shift-click), choose
-**Common-cause group** and give β = **10%**. Calculate again: the PFDavg rises to
-**5.7e-4**, still SIL 3, but four times the independent figure, and the valves'
-common cause is now 75% of the function's dangerous failures. That's why a
+**Common-cause group** and give β = **8%**. Calculate again: the PFDavg rises to
+**4.833e-4**, still SIL 3, but three and a half times the independent figure, and the valves'
+common cause is now 71% of the function's dangerous failures. That's why a
 redundant pair's β deserves as much care as its λDU.
 
 ![Two shutdown valves voting 1oo2 in a common-cause group](/guides/img/sif-03-two-valves.png)
@@ -176,16 +176,16 @@ redundant pair's β deserves as much care as its λDU.
 
 ## A failure rate from your own proof tests
 
-A datasheet's rate is a claim about someone else's valves. Your proof-test records say how
-yours do.
+A datasheet's rate is a claim about someone else's equipment. Your proof-test records say how
+yours does.
 
 - **From a count.** Search for *failure rate*, or go to **Models › New model › Count failures in
   a running time**. Type how many were found failed and the time all of them stood between
-  tests, added up: 25 valves over 4 years is *100 years*. You get the rate with its exact 90% bounds.
+  tests, added up: 30 level switches over 5 years is *150 years*. You get the rate with its exact 90% bounds.
 - **From the records.** Fit the file to an **Exponential**: one row for each test, with the date of the
   test before it, its own date and what it found. The time from the two dates is offered as you upload.
 - **The datasheet's rate, moved by your tests.** On the fit's **Model** step choose **With a prior**, then
-  **Numbers I know**, **Exponential**, and type the datasheet's rate with its unit (*2e-6 per hour*). How far it's
+  **Numbers I know**, **Exponential**, and type the datasheet's rate with its unit (*6e-7 per hour*). How far it's
   trusted is the choice above it.
 
 A failure found at a test happened some time before it. Each of these counts that unit's

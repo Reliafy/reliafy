@@ -343,7 +343,7 @@ export default function ModelPicker({ label, value: stored, onChange, rbdBlock =
   const constant = distId === "exponential" && rateFirst; // λDU: what a certificate or a data sheet gives
   const paramFieldLabel = (p) => { const l = rateWord(paramLabel(distId, p, unit)); return constant ? l.replace(/^Failure rate λ/, "Rate λDU") : l; };
   const paramHelp = (p) => readEntry(pvals[p], unit, boxKind(distId, p))?.note
-    || (constant && !String(pvals[p] ?? "").trim() ? "As quoted: 2e-6 per hour, 2 per million hours or 2,000 FIT." : null);
+    || (constant && !String(pvals[p] ?? "").trim() ? "As quoted: 6e-7 per hour, 0.6 per million hours or 600 FIT." : null);
   // A lognormal's log-mean from the median people have ("half are back within 24 h"): typed here, it
   // fills the log-mean in, and a log-mean typed shows its median.
   const medianBox = (
