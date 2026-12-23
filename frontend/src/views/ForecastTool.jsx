@@ -34,7 +34,7 @@ import {
 import { formatCount, formatDecimals, formatNumber, formatRange, roundSig } from "../format.js";
 import { formatDate, formatMonth } from "../dates.js";
 import { periodLabel } from "../positionForecast.js";
-import { assumes24hText, byPeriodCsv, cells, countText, headline, holdRows, holdSpan, hourColumns, hoursText, metaLine, notCountedLines, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay, windowNote, RANGE_NOTE, windowProblem, hoursCount, countedColumns, countedText } from "../forecastLines.js";
+import { assumes24hText, byPeriodCsv, cells, countText, headline, holdRows, holdSpan, hourColumns, hoursText, metaLine, notCountedLines, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, runningWords, windowLastDay, windowNote, RANGE_NOTE, windowProblem, hoursCount, countedColumns, countedText } from "../forecastLines.js";
 import { SERVICE_LEVELS, levelText } from "../sparesPlan.js";
 import { PARTS_KEY, keepPart, partRow } from "../sparesParts.js";
 import { formFromPlan, planFromForm } from "../operatingPlan.js";
@@ -465,6 +465,8 @@ function RecordsHold({ out, level, setLevel, window }) {
   const sp = out.lines?.totals?.spares;
   const rows = holdRows(sp, level);
   const span = holdSpan(out.of);
+  // The hours the answer rests on, whether a duty gives them or nothing does: beside it, with where to change them.
+  const runs = runningWords(out.running);
   return (
     <Section title="Spares: how many to hold" className="ft-hold">
       <div className="ft-hold-level ft-fields">
@@ -473,6 +475,11 @@ function RecordsHold({ out, level, setLevel, window }) {
           <Select value={String(level)} ariaLabel="Service level" onChange={(v) => setLevel(Number(v))}
                   options={SERVICE_LEVELS.map((l) => ({ value: String(l), label: levelText(l) }))} />
         </Field>
+        {runs.length > 0 && (
+          <Field label="Running" help={<Link to={out.running.link}>{out.assumes_24h ? "Set a duty in Operations" : "Operations"}</Link>}>
+            <span className="ft-fixed ft-runs">{runs.map((t) => <span key={t}>{t}</span>)}</span>
+          </Field>
+        )}
       </div>
       {!rows.length ? <EmptyState inline>No part here has a count of failures worked out, so there&apos;s nothing to hold for yet.</EmptyState> : (
         <>

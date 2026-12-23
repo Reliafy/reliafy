@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assumes24hText, byPeriodCsv, cells, countText, headline, holdAt, holdRows, holdSpan, hourColumns, metaLine, notCountedLines, percentText, planCompareRows, RANGE_NOTE, spanToDay, tableRows, windowLastDay, windowNote, windowProblem, hoursCount, countedColumns, countedText } from "./forecastLines.js";
+import { assumes24hText, byPeriodCsv, cells, countText, headline, holdAt, holdRows, holdSpan, hourColumns, metaLine, notCountedLines, percentText, planCompareRows, RANGE_NOTE, runningWords, spanToDay, tableRows, windowLastDay, windowNote, windowProblem, hoursCount, countedColumns, countedText } from "./forecastLines.js";
 
 // The conveyor gearbox (planning values): one shift as now against two shifts from 1 March.
 test("an unsaved what-if plan beside the plan as it is: hours, failures, the chance of none, costs, services", () => {
@@ -425,4 +425,14 @@ test("spares: a life that couldn't be forecast is not known, never none recorded
   const tile = (o) => headline(o, "spares").tiles.find((t) => t.label === "Spares");
   assert.equal(tile(out([{ kind: "not_forecast", text: "Engine: this life is in km" }])).value, "Not known");
   assert.equal(tile(out([])).value, "None recorded");
+});
+
+test("how the lives run, beside the stock to hold: one way as it is, several with how many each", () => {
+  const way = (text, lives) => ({ text, lives });
+  assert.deepEqual(runningWords(null), []);
+  assert.deepEqual(runningWords({ ways: [way("About 5,200 hours a year", 4)] }), ["About 5,200 hours a year"]);
+  assert.deepEqual(runningWords({ ways: [way("All the time, 24 h a day (no duty set)", 3), way("About 5,200 hours a year", 1)] }),
+    ["3 lives: all the time, 24 h a day (no duty set)", "1 life: about 5,200 hours a year"]);
+  const five = runningWords({ ways: ["A", "B", "C", "D", "E"].map((t) => way(t, 2)) });
+  assert.deepEqual([five.length, five[3]], [4, "and 2 other ways of running"]);
 });

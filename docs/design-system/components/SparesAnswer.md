@@ -12,6 +12,7 @@ Used on the forecast's own page (inside `FleetSparesCard`, under its inputs), on
 
 - **Its inputs are `SparesField`**, one field of the question by name (`lead_time`, `turnaround`, `service_level`, `stock`, `unit_cost`, `review`, `per_failure`, `repairable`). A fleet forecast asks them on this card, in the forecast's periods; the quick Spares forecast asks them on its form, each time with a unit of its own (`ownUnits`). The words and defaults are the same in both.
 - **The chance of running out at each stock is `SparesRiskChart`**: a bar a level with its chance on it, "hold" and "in stock" named under theirs, and the levels the service level rules out in grey. It draws the answer's own `risk_curve`, so it agrees with the tiles.
+- **What it rests on is beside it.** A forecast opened from an asset shows **Running** next to Hold for and the service level: the duty, the hours readings' rate, or "All the time, 24 h a day (no duty set)", with the link to change it (`runningWords`, `src/forecastLines.js`). A fact in the field's own type, not a warning; the callout for lives with no duty stays above it.
 - **How it's worked out is folded** under the figures: the rule, the basis and what the range covers.
 
 - **A hold that rises says both ends**, and so does its cost: "0 → 4" and "$0 → $1,680".

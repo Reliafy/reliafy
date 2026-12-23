@@ -217,7 +217,10 @@ found**, on the Maintenance tab). The same
 
 On **Spares**, **Spares: how many to hold** comes first. Put the part's lead time
 in **Hold for** (it's the forecast's window) and pick a **Service level** (the
-chance of not running out in it). It gives, for each part, the stock that reaches
+chance of not running out in it). **Running** beside them says the hours it rests
+on: the duty as you set it, the rate of the hours readings, or all the time
+where nothing says, with the link to change it. Fewer hours a year can mean one
+fewer to hold. It gives, for each part, the stock that reaches
 it, through each position's own plan. A part goes by its positions' name, with
 the part number of the items fitted, and the life model it's forecast from under
 it. With one part, a chart draws the chance of running out at each stock.

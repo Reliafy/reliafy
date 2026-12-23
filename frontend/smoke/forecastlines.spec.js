@@ -180,7 +180,9 @@ for (const width of [1440, 400]) {
     await expect(page.getByLabel("Next", { exact: true })).toHaveValue("10");
     await expect(hold.getByRole("columnheader", { name: "Hold for 10 months", exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/counted at 24 h a day: no duty is set/)).toBeVisible();
-    await page.getByRole("link", { name: "Set a duty in Operations" }).click();
+    // How the lives run is said beside the lead time too, with the same way to change it.
+    await expect(hold).toContainText("All the time, 24 h a day (no duty set)");
+    await hold.getByRole("link", { name: "Set a duty in Operations" }).click();
     await expect(page.getByText("No operating plan here or above it.")).toBeVisible({ timeout: 20_000 });
     await page.goBack();
     await expect(page.getByLabel("Next", { exact: true })).toHaveValue("10", { timeout: 30_000 });
