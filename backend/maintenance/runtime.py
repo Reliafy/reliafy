@@ -19,6 +19,7 @@ from backend.db import get_db, is_simulated
 from backend.maintenance import captures as captures_mod
 from backend.maintenance import documents as documents_mod
 from backend.maintenance import photos as photos_mod
+from backend.maintenance import webhook_runner
 from backend.maintenance.access import allowed, tree_allowed
 from backend.maintenance.service import PROJECTORS, Maintenance, NotFound
 from backend.maintenance.store import GraphStore, MongoEventLog, new_id
@@ -232,7 +233,7 @@ def get_store() -> GraphStore:
     package = sys.modules[__name__]
     with _store_lock:
         if package._store is None:
-            package._store = _make_store()
+            package._store = webhook_runner.attach(_make_store())
         store = package._store
     store.sync()
     return store

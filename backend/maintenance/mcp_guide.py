@@ -570,7 +570,9 @@ position for anything to replace.
 correct (a wrong fitment, or its dates), maintenance measurements.void or correct (a wrong reading).
 - Outside a work order: maintenance fitments.remove (a correction) or move (a rotable going round).
 - What changed, and by whom: maintenance list.events (newest first, with each event's seq, type, actor \
-and the ids in its payload; since a seq to read forward)."""),
+and the ids in its payload; since a seq to read forward).
+- Which other systems are told as it happens: maintenance list.webhooks (each address's host, events and \
+state). They're set up in the app, under Settings, Webhooks: point the user there."""),
     "learn": ("Class life data, fitting a class model, proposals the user accepts.", """\
 Learning from the history.
 1. maintenance get.class_life_data, id = the position class: every fitment at every position of the \

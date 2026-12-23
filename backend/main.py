@@ -95,6 +95,7 @@ from backend.routers import public_api as public_api_router
 from backend.routers import api_tools as api_tools_router
 from backend.routers import field_reports as field_reports_router
 from backend.routers import maintenance_sync as maintenance_sync_router
+from backend.routers import webhooks as webhooks_router
 from backend.routers import support as support_router
 from backend.routers import email_prefs as email_prefs_router
 from backend.routers import editor_prefs as editor_prefs_router
@@ -237,6 +238,9 @@ def _startup() -> None:
         if first:
             seed_samples(get_db())
     _extensions.run_startup(get_db())
+    from backend.maintenance import webhook_runner
+
+    webhook_runner.start()  # nothing unless an endpoint is on
     # Operator crash alerts. A no-op unless Pushover is configured, so
     # self-hosted and dev instances are unaffected.
     push_service.install_error_alerts()
@@ -307,6 +311,8 @@ app.include_router(joint_router.router)
 app.include_router(rcm_router.router)
 app.include_router(maintenance_router.router)
 app.include_router(maintenance_router.public_router)
+app.include_router(webhooks_router.router)
+app.add_exception_handler(webhooks_router.webhooks.WebhookError, webhooks_router.refused_handler)
 app.add_exception_handler(maintenance_router.WriteDenied, maintenance_router.write_denied_handler)
 app.include_router(excel_router.router)
 app.include_router(teams_router.router)

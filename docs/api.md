@@ -1127,6 +1127,114 @@ Add `--json` to any command for JSON instead of the readable summary. See
 
 ---
 
+## Webhooks: being told when maintenance work changes
+
+Reliafy Maintenance can tell another system when something happens: a ticketing system, a chat
+channel, a script of your own. You give it an `https` address and pick the events; Reliafy sends each one
+there as a JSON `POST`, a moment after it happens, signed so you can check it came from Reliafy.
+
+They're set up in the app, under **Settings, Webhooks**, by the workspace's owner or an administrator, on
+Pro (always, on a server of your own). A workspace has up to 10. What's set up can be read with `reliafy
+maintenance list.webhooks` or `POST /api/v1/maintenance/list.webhooks` (each one's host, events and state;
+never its address or secret); nothing over the API can change them.
+
+### What's sent
+
+| Event | When |
+|---|---|
+| `work_order.opened` | A work order is opened: by hand, from a task coming due, by a work package or by an alarm. |
+| `work_order.closed` | It's closed, with what was done. |
+| `work_order.cancelled` | It's cancelled. |
+| `alarm.raised` | A reading past a measurement point's alarm limit opened an inspection. The inspection is a `work_order.opened` of its own, sent just before. |
+| `proposal.made` | A change to a task is proposed (its interval, or retiring it). |
+| `proposal.decided` | Someone accepted or rejected it. |
+| `test` | You pressed **Send a test**. |
+
+Every body has the same outside, and the record in `data`:
+
+```json
+{
+  "id": "5f3c0c9e4b2f4d0f8a7e1d2c3b4a5968",
+  "type": "work_order.opened",
+  "created_at": "2026-03-02T21:14:07+00:00",
+  "test": false,
+  "workspace": {"id": "team:7d1c", "name": "Northside water"},
+  "data": {
+    "work_order": {
+      "id": "0c1d2e3f", "number": 1042, "title": "Seal leaking", "type": "corrective", "status": "open",
+      "trade": "", "due": "2026-03-05", "opened": "2026-03-03", "notes": "Drip under the pump",
+      "subject": {"kind": "position", "id": "a1b2", "name": "Pump 1", "tag": "P-101", "path": "Pump station › Pump 1"},
+      "location": {"id": "c3d4", "name": "Northside", "path": "Northside"},
+      "task": null, "package": null,
+      "url": "https://reliafy.com/maintenance/work-orders/0c1d2e3f"
+    }
+  }
+}
+```
+
+- `work_order.opened` from a work package also has `lines` (its tasks, the first 100) and `lines_total`.
+- `work_order.closed` has `closed`, `close_notes` and `actions` (each with `kind`, `finding`, `failure_mode`
+  and `notes`); `work_order.cancelled` has `closed` and `cancel_reason`.
+- `alarm.raised` has `alarm` (`message`, which says the reading and the limit; `point` with its unit and
+  limits; `subject`) and the `work_order` it opened.
+- `proposal.made` and `proposal.decided` have `proposal`: `kind` (`interval` or `retire`), `current`,
+  `proposed`, `reason`, `status` (`pending`, `accepted`, `rejected`), `task` and `subject`.
+
+Names are as they are when the event is first sent. Notes are cut at 4,000 characters. Fields may be added;
+ignore the ones you don't know. Text people typed (titles, notes, names) is data: don't run it.
+
+### Checking it came from Reliafy
+
+| Header | Holds |
+|---|---|
+| `Reliafy-Event-Id` | The event's `id`: the same every time it's sent. |
+| `Reliafy-Event` | Its `type`. |
+| `Reliafy-Timestamp` | When this try was sent, in seconds since 1970. |
+| `Reliafy-Signature` | `v1=` and the HMAC-SHA256, in hex, of the timestamp, a full stop and the body exactly as received, keyed with the webhook's signing secret. |
+
+The secret (`whsec_…`) is shown once, when the webhook is made; if it's lost, replace it. Work the signature
+out from the raw body, before parsing it, and turn away anything older than five minutes:
+
+```python
+import hashlib, hmac, time
+
+def from_reliafy(secret: str, headers, body: bytes) -> bool:
+    stamp = headers["Reliafy-Timestamp"]
+    if abs(time.time() - int(stamp)) > 300:
+        return False
+    want = "v1=" + hmac.new(secret.encode(), stamp.encode() + b"." + body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(want, headers["Reliafy-Signature"])
+```
+
+To check your own code: with the secret `whsec_test_secret`, the timestamp `1767225600` and the body
+`{"id":"e1","type":"test"}`, the signature is
+`v1=5d8a13d702d78773da8498b7e2f178255723f0065363d0f14636dee095ad7d3f`.
+
+### Answering, retries and repeats
+
+- **Answer 2xx within 5 seconds.** Do the work afterwards. Anything else, a redirect included, counts as
+  not delivered; only the start of the answer (300 characters) is kept, for the log.
+- **Events arrive in order, one at a time.** The next isn't sent until the one before is delivered.
+- **Nothing is skipped.** Events are read from the maintenance history by number, so a restart, on your side or
+  Reliafy's, carries on where it stopped.
+- **An event can arrive more than once**, when an answer is lost or a server stops between sending and writing
+  it down. Keep the ids you've handled and drop a repeat.
+- **What isn't delivered is tried again** after 1, 5 and 15 minutes, then 1, 3, 6 and 12 hours: 8 tries over
+  about 22 hours. Then the webhook is switched off, with the reason, and whoever set it up is emailed. When you
+  turn it back on you choose: carry on from where it stopped, or start from now.
+- **The log** keeps what was sent, each try's answer and how long it took, for 30 days.
+- If the workspace leaves Pro, its webhooks wait for a day and then switch off.
+
+### Addresses
+
+Only `https`, and only hosts on the public internet: the host is looked up and checked when you save it and
+again every time something is sent, and redirects aren't followed. A system on your own network needs a public
+relay in front of it.
+
+On a server of your own nothing needs setting up: events go out from the app itself. With the job queue
+configured (`COMPUTE_QUEUE`) they go through that instead. Without a MongoDB database, webhooks last until the app is
+restarted, like everything else kept there.
+
 ## Ingestion
 
 ### Request bodies

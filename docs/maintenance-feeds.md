@@ -8,6 +8,7 @@ them to Reliafy under the point's **tag**.
 - Manual readings are records in the maintenance event log.
 - Fed readings go to the time-series store; only what they cause (an alarm
   crossed, a work order raised) goes into the log.
+- To be told about an alarm in another system, set up a webhook: [api.md](api.md#webhooks-being-told-when-maintenance-work-changes).
 - A counter's feed drives tasks by use: the due date is projected from its
   recent rate. A condition feed past an alarm limit opens an inspection, one at a
   time per point.

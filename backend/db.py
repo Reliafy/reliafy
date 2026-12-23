@@ -198,6 +198,10 @@ def init_db() -> None:
     from backend.services import rbd_runs
 
     rbd_runs.ensure_indexes(db)
+    # Maintenance webhooks and their delivery log (TTL: 30 days after each is settled).
+    from backend.services import webhooks
+
+    webhooks.ensure_indexes(db)
     # Metered AI calls (backend/services/billing.py): credit holds, looked up
     # per user and by whether they're settled; per-user concurrency slots,
     # dropped by TTL if a holder never released one; and which user uploaded

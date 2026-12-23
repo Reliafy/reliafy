@@ -271,6 +271,8 @@ LIST_KINDS: Table = {
     "tree": ("", "position_id format", """The asset tree as the Explorer's Excel export has it: hierarchy (one
         row per position with the item fitted there), locations and classes. position_id: that branch; format csv:
         the hierarchy as CSV text. Edit and send back with maintenance workspace.import_history, sheet 'tree'."""),
+    "webhooks": ("", "", """The addresses told when work orders, alarms and proposals happen: each one's host, events
+        and state (on, paused, off with the reason). Set up in the app only, under Settings, Webhooks."""),
     "items_overview": ("", "product_id item_class_id q limit offset", """Every item with its product, item class,
         position path, status (fitted, spare, not placed) and open reports. product_id ('none': no product),
         item_class_id and q filter; limit up to 500 and offset page it."""),

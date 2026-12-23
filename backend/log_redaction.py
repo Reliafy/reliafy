@@ -13,6 +13,7 @@ import re
 _SECRET_PATTERNS = (
     (re.compile(r"([?&]t=)[^&\s\"'#]+"), r"\1[redacted]"),
     (re.compile(r"([?&]unlock=)[^&\s\"'#]+"), r"\1[redacted]"),
+    (re.compile(r"whsec_[A-Za-z0-9_-]{8,}"), "whsec_[redacted]"),  # a webhook's signing secret
     (re.compile(r"(/api/public/)[^/?#\s\"']+"), r"\1[redacted]"),
     (re.compile(r"((?:^|[\s\"'(=]|https?://[^/\s\"']+)/p/)[^/?#\s\"']+"), r"\1[redacted]"),
 )

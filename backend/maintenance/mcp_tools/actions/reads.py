@@ -372,6 +372,10 @@ def maintenance_list(kind: _choice(LIST_KINDS), ctx: Context,
     if kind == "proposals":
         status_ = _d(status, "pending")
         return {"proposals": run(m.proposals, None if status_ == "all" else status_)}
+    if kind == "webhooks":
+        from backend.services import webhooks
+
+        return {"webhooks": [webhooks.public(d, manager=False) for d in webhooks.endpoints(_db(), m.org)]}
     return run(m.spares_cover, bool(include_unlisted))
 
 

@@ -16,7 +16,7 @@ import logging
 from datetime import date
 
 from backend import config
-from backend.maintenance import forecast, loop
+from backend.maintenance import forecast, loop, webhook_runner
 from backend.maintenance.access import allowed
 from backend.maintenance.service import Maintenance, work_management_on
 from backend.services import time_zones
@@ -131,8 +131,9 @@ def run(db, store, *, today: date | None = None, dry_run: bool = False) -> dict:
     from backend.services import email as email_service
 
     day = (today or time_zones.today()).isoformat()
+    swept = webhook_runner.sweep(db, dry_run)  # every time the job runs, not once a day
     if db.maintenance_runs.find_one({"_id": day}):
-        return {"step": "maintenance", "skipped": "already ran today"}
+        return {"step": "maintenance", "skipped": "already ran today"} | swept
     store.sync()
     result = {"step": "maintenance", "date": day, "orgs": 0, "work_orders": 0, "emails": 0}
     for org in store.orgs_with("Task"):
@@ -156,4 +157,4 @@ def run(db, store, *, today: date | None = None, dry_run: bool = False) -> dict:
     if not dry_run:
         db.maintenance_runs.insert_one({"_id": day, "result": result})
     logger.info("maintenance daily run: %s", result)
-    return result
+    return result | swept
