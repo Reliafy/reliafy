@@ -33,7 +33,10 @@ def maintenance_failure_reports(
         owner: str | None = None, due: DateText = None, work_order_id: str | None = None,
         work_order_ref: str | None = None, action_id: str | None = None, done_on: DateText = None,
         result: Literal["worked", "not_worked", "unclear"] | None = None,
-        verified_on: DateText = None) -> dict[str, Any]:
+        verified_on: DateText = None,
+        change: Annotated[dict[str, Any] | None, Field(description=(
+            "propose_change: {task_id, interval, unit, rule, ...}, {failure_mode_id, add_task: {name, outcome, "
+            "interval, unit, ...}} or {failure_mode_id, consequence?, decision}."))] = None) -> dict[str, Any]:
     """Failure reports (the FRACAS loop): file one at a position, investigate it with a root cause,
     add corrective actions, verify (did it work?) and close; or reject it with a reason. Read one
     with maintenance get.failure_report; list them with list.failure_reports (a position and
@@ -66,4 +69,10 @@ def maintenance_failure_reports(
         keep = ("what", "owner", "due", "status", "done_on", "work_order_id", "work_order_ref")
         return run(m.update_corrective_action, report_id, action_id, by=who,
                    **{k: v for k, v in edits.items() if k in keep})
+    if action == "propose_change":
+        return run(m.propose_plan_change, report_id, change, action_id, what or "", owner or "", due, by=who)
+    if action == "make_change":
+        return run(m.make_plan_change, report_id, action_id, by=who)
+    if action == "withdraw_change":
+        return run(m.withdraw_plan_change, report_id, action_id, by=who)
     return run(m.verify_failure_report, report_id, result, notes or "", verified_on, by=who)

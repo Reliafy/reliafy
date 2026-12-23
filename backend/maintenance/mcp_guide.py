@@ -909,6 +909,7 @@ operation, maintenance, wear, environment, unknown, other; root_cause in words; 
 number or link kept elsewhere: text only, no integration); update_action marks one done (done_on) or dropped. \
 Each action says who added it (added: on, by) and who marked it done or dropped (ended: on, by, status; none \
 while open).
+- An action that changes the plan: failure_reports.propose_change (report_id, change) keeps it as a proposal: a task's new timing ({task_id, interval, unit}, or rule), a new task ({failure_mode_id, add_task: {name, outcome, interval, unit}}) or a new decision ({failure_mode_id, decision}). Show the user what it touches (get.task_impact, changes [that change]), then failure_reports.make_change (report_id, action_id); withdraw_change takes it back. The action's plan says what came of it: when it was made, by whom, and how its tasks stand now. All three answer but aren't in the tool's action list.
 - Verify: failure_reports.verify (result worked, not_worked or unclear, notes, verified_on). The report's \
 repeat_check then says how many failures at the same position occurred after the fix (since the latest action \
 done, else the verification, else the report), and how many of the same failure mode.

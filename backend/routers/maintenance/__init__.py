@@ -85,6 +85,7 @@ from backend.routers.maintenance.tasks import (
     move_task, retire_task, retire_position, void_fitment, correct_fitment,
 )
 from backend.routers.maintenance.task_impact import plan_impact, settle_task, task_change_impact
+from backend.routers.maintenance.report_plan import make_plan_change, propose_plan_change, withdraw_plan_change
 from backend.routers.maintenance.documents import (
     get_class, set_class_costs, set_class_replacement_cost, add_document, upload_document,
     get_document_file, delete_document, fit_class_model,

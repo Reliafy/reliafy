@@ -87,7 +87,7 @@ from backend.maintenance import responses as _responses
 from backend.maintenance import restart as _restart
 from backend.maintenance import task_season as _task_season
 from backend.maintenance import decision_timing as _decision_timing
-from backend.maintenance import job_lines as _job_lines, task_impact as _task_impact
+from backend.maintenance import job_lines as _job_lines, report_plan as _report_plan, task_impact as _task_impact
 from backend.maintenance import support_fit as _support_fit
 from backend.maintenance import visit_costs as _visit_costs
 from backend.maintenance import shutdowns as _shutdowns
@@ -248,7 +248,7 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   _operations.OperationsOps, _failure_costs.FailureCostOps, _visit_costs.VisitCostOps, _package_overlap.PackageOverlapOps,
                   _responses.ResponseOps, _restart.RestartOps, _support_fit.SupportFitOps, BulkSetupOps,
                   _task_season.TaskSeasonOps, _decision_timing.DecisionTimingOps, _job_lines.JobLineOps,
-                  _task_impact.TaskImpactOps):
+                  _task_impact.TaskImpactOps, _report_plan.ReportPlanOps):
     """One organisation's maintenance graph, acted on by one person."""
 
     def __init__(self, store: GraphStore, org: str, actor: str | None = None, limited: bool = True,

@@ -477,6 +477,15 @@ FAILURE_REPORTS: Table = {
         due. work_order_id links a work order here; work_order_ref is a number or link kept elsewhere."""),
     "update_action": ("report_id action_id", "what owner due status done_on work_order_id work_order_ref",
                       "Change one: status open, done (done_on, default today) or dropped."),
+    "propose_change": ("report_id change", "action_id what owner due", """A corrective action that changes the plan,
+        kept as a proposal: change = {task_id, interval, unit, rule, ...} (a new timing), {failure_mode_id,
+        add_task: {name, outcome, interval, unit, ...}} (a new task) or {failure_mode_id, consequence?, decision}
+        (a new decision). On an open action (action_id), else a new one (what; default the change in words).
+        Refused now if the plan would refuse it; nothing in the plan changes until make_change."""),
+    "make_change": ("report_id action_id", "", """Make the change an action proposes. Read get.task_impact with
+        changes [the action's plan.change] first; tasks.settle after for its package and open work orders. The
+        action's plan then says when, by whom, and how its tasks stand."""),
+    "withdraw_change": ("report_id action_id", "", "Take a proposed change off its action (the action stays)."),
     "verify": ("report_id result", "notes verified_on", """Did it work? result worked, not_worked or unclear, with
         notes and the date checked. The answer's repeat_check counts failures at the position since the fix."""),
 }

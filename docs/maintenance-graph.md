@@ -877,6 +877,12 @@ the node with who and when (`history`), the way a work order keeps its notes.
   rejected, history}.
 - `FailureReport REPORTED_AT Position` (the key: every read goes by the
   position), `INVOLVES Item` while the item exists, `FOUND FailureMode`.
+- An action can carry a change to the plan (`plan` {kind (interval, task,
+  decision), change, about, from, to, proposed, made}; `report_plan.py`):
+  `failure_report.plan_proposed` and `failure_report.plan_withdrawn` keep it or
+  take it back, and `failure_report.plan_made` {task_ids} records that the
+  change was made, after the change's own events. How those tasks stand now is
+  read, not stored.
 - The repeat check (reports at the same position since the fix) is worked
   out on read, never stored. "This level and below" is one function,
   `Maintenance._report_scope`, which the list reads and the tree roll-up

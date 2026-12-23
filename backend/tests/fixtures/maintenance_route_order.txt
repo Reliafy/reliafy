@@ -97,6 +97,9 @@ PATCH /api/maintenance/fitments/{fitment_id}
 POST /api/maintenance/tasks/{task_id}/impact
 POST /api/maintenance/plan/impact
 POST /api/maintenance/tasks/{task_id}/settle
+POST /api/maintenance/failure-reports/{report_id}/plan-changes
+POST /api/maintenance/failure-reports/{report_id}/plan-changes/{action_id}/make
+DELETE /api/maintenance/failure-reports/{report_id}/plan-changes/{action_id}
 GET /api/maintenance/classes/one
 PUT /api/maintenance/classes/costs
 PUT /api/maintenance/classes/replacement-cost

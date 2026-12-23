@@ -96,6 +96,7 @@ class FailureReportReadOps:
         """A corrective action, with the work order it links (number, title, status).
         For an account without work orders (``cmms`` off), the action alone: no link,
         and no id it couldn't open (a typed reference, work_order_ref, stays)."""
+        a = {**a, "plan": self._action_plan_view(a["plan"])} if a.get("plan") else a  # report_plan.py
         if not self.cmms:
             return {**{k: v for k, v in a.items() if k != "work_order_id"}, "work_order": None}
         wo = a.get("work_order_id") and self.s.node(self.org, a["work_order_id"], "WorkOrder")
