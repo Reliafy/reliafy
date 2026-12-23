@@ -13,7 +13,7 @@ import {
 import { nextSheet } from "../sheetChoice.js";
 import { CONVERTIBLE_UNITS } from "../datasetGuess.js";
 import {
-  MAX_ITEMS, ROWS_NOTE, calendarUnit, capBlock, guessAgeUnit, leftOutText, mapColumn, mergeItems, readBlock, readItems, summary, targets,
+  MAX_ITEMS, ROWS_NOTE, calendarUnit, capBlock, guessAgeUnit, leftOutText, mapColumn, mergeItems, readBlock, readItems, summary, targets, yearsNotAges,
 } from "../fleetItemsImport.js";
 import { formatCount, formatNumber } from "../format.js";
 import Card, { CardHeader } from "./ui/Card.jsx";
@@ -227,6 +227,11 @@ export default function FleetItemsImport({
               <Select value={fromUnit || modelCal} onChange={setAgeUnit}
                       options={CONVERTIBLE_UNITS.map((x) => ({ value: x, label: x, hint: x === modelCal ? "the model's unit" : undefined }))} />
             </Field>
+          )}
+          {ageCol >= 0 && yearsNotAges(block.rows.map((r) => r[ageCol]), fromUnit || modelCal) && (
+            <Callout tone="warning" data-testid="fleet-import-years">
+              {`“${block.headers[ageCol]}” holds calendar years, read here as ages of ${formatNumber(Number(block.rows.find((r) => r[ageCol])[ageCol]))} ${(fromUnit || modelCal).toLowerCase()}. Choose Last replaced for the year each item went in.`}
+            </Callout>
           )}
           {ageCol >= 0 && !modelCal && unit && (
             <p className="text-muted">Ages are read in the model's unit ({unit}).</p>

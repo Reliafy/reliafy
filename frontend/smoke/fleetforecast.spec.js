@@ -266,6 +266,9 @@ test("forecast: a report read in the app has the cost by year, and its shared li
   await open(page, `/reports?open=${rid}`);
   await expect(page.getByTestId("fleet-strategy")).toContainText("Cost");
   await expect(page.getByTestId("fleet-strategy")).toContainText("shared link leaves this table out");
+  // Next year's budget leads, before the whole horizon.
+  const lead = page.getByRole("region", { name: "Result" }).first();
+  await expect(lead).toContainText(/Failures, \d{4}–\d{2} \(Jul to Jun\).*Cost, \d{4}–\d{2} \(Jul to Jun\)≈ \$/s);
   const link = await request.post("/api/public-links", { data: { collection: "reports", artifact_id: rid } });
   expect(link.ok(), await link.text()).toBeTruthy();
   await open(page, `/p/${(await link.json()).token}`);
@@ -276,4 +279,51 @@ test("forecast: a report read in the app has the cost by year, and its shared li
   await expect(page.locator(".js-plotly-plot .errorbar").first()).toBeAttached();
   await expect(page.getByText(/^Whiskers: each .* likely range/)).toBeVisible();
   await expectHealthy(page, problems, { label: "a shared report's forecast" });
+});
+
+// A copy opens on the same page as the one it was copied from, and its forecast takes a while to work out. The
+// first one's form must not wait there to be typed in: what was typed was lost when the copy arrived, and Save
+// then kept the copy's old settings.
+test("forecast: what's typed after Duplicate and Rename is what's saved", async ({ page, request, problems }) => {
+  const tag = `d${Date.now()}`;
+  const model = await (await request.post("/api/models/from-params", {
+    data: { name: `Typed ${tag}`, distribution: "weibull", unit: "months",
+            params: [{ name: "alpha", value: 40 }, { name: "beta", value: 2 }] },
+  })).json();
+  const fid = await fleetOn(request, model.id, `Pumps ${tag}`);
+  const filled = await request.put(`/api/fleet/fleets/${fid}/items`, { data: {
+    settings: { period_label: "months", periods: 120, default_rate: 1, method: "renewals" },
+    items: [{ name: "P1", current_use: 12 }, { name: "P2", current_use: 30 }] } });
+  expect(filled.ok(), await filled.text()).toBeTruthy();
+
+  let release;
+  const held = new Promise((done) => { release = done; });
+  await page.route(/\/api\/fleet\/fleets\/\w+$/, async (route) => {
+    if (route.request().method() === "GET" && !route.request().url().endsWith(fid)) await held;
+    return route.continue();
+  });
+  await open(page, `/forecasts/${fid}`);
+  await page.getByRole("button", { name: "Change settings" }).click();
+  await expect(page.getByLabel("Horizon")).toHaveValue("120");
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("button", { name: "Duplicate" }).click();
+  await page.waitForURL((u) => /\/forecasts\/\w+$/.test(u.pathname) && !u.pathname.endsWith(fid));
+  await expect(page.getByLabel("Horizon")).toHaveCount(0); // the first one's form is gone while the copy loads
+  release();
+
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("copy");
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("button", { name: "Rename…" }).click();
+  const ask = page.getByRole("dialog", { name: "Rename this forecast" });
+  await ask.getByRole("textbox").fill(`Budget ${tag}`);
+  await ask.getByRole("button", { name: "Rename forecast" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(`Budget ${tag}`);
+  await page.getByRole("button", { name: "Change settings" }).click();
+  await page.getByLabel("Horizon").fill("24");
+  await page.getByRole("button", { name: /^Save & forecast/ }).first().click();
+  await expect(page.getByText(/next 24 months/i).first()).toBeVisible({ timeout: 30_000 });
+  const copy = page.url().match(/forecasts\/(\w+)/)[1];
+  const saved = await (await request.get(`/api/fleet/fleets/${copy}`)).json();
+  expect([saved.name, saved.settings.periods]).toEqual([`Budget ${tag}`, 24]);
+  await expectHealthy(page, problems, { label: "a renamed copy of a forecast" });
 });

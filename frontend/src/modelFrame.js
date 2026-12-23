@@ -280,8 +280,9 @@ export function sharedFigures(parts) {
 
 // The three or four numbers that answer "what does this model say?", as
 // short phrases for the line under the model's name. ``saved`` (a phrase,
-// e.g. "saved 3 min ago") ends it.
-export function answerParts(result, { split = null, saved = null } = {}) {
+// e.g. "saved 3 min ago") ends it. ``ranked`` ({ rows, labels, col }): what a condition and life model's
+// table ranks by now, where that isn't the stretch it opens on.
+export function answerParts(result, { split = null, saved = null, ranked = null } = {}) {
   const r = result || {};
   const parts = [];
   const add = (p) => p && parts.push(p);
@@ -328,9 +329,9 @@ export function answerParts(result, { split = null, saved = null } = {}) {
       add(r.n_readings != null && `${formatCount(Number(r.n_readings))} readings of ${r.marker || "the reading"}`);
       add(r.link && r.link !== "value" && `risk follows its ${String(r.link_label || "rate of change").toLowerCase()}`);
       // The horizon and order the Risk now table ranks by (rankColumn), in its words: "> 99.9%", never "100%".
-      const labels = r.horizons?.labels || [];
-      const scored = (r.risk || []).filter((x) => x.risk);
-      const col = rankColumn(scored, labels);
+      const labels = ranked?.labels || r.horizons?.labels || [];
+      const scored = ((ranked ? ranked.rows : r.risk) || []).filter((x) => x.risk);
+      const col = ranked ? ranked.col : rankColumn(scored, labels);
       const top = sortRiskRows(scored, col)[0];
       if (top && labels[col]) add(`highest risk: unit ${top.id}, ${riskText(top.risk?.[col])} in the next ${labels[col]}`);
       add(r.fit_ok === false && "fit not verified");

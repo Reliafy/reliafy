@@ -158,6 +158,29 @@ def test_a_unit_thats_never_overhauled_is_replaced_at_the_two_cost_optimum():
     assert two["at_end"] == {"t": 2000.0, "cost_rate": pytest.approx(0.7), "above_pct": pytest.approx(10.68, abs=0.01)}
 
 
+def test_how_far_the_interval_can_move_and_what_sooner_or_later_costs():
+    """Alpha 1000, beta 2, a repair 100 and a replacement 1,000: g(T) = T / 10,000 + 1,000 / T, 0.63246 at
+    3,162.3. Half or twice that interval costs 1.25 times as much; within 1% is where g(T) = 1.01 g*."""
+    m = {"model_id": "crow_amsaa", "params": [1000.0, 2.0]}
+    out = optimal_overhaul_replace(m, cost_repair=100, cost_replace=1000, unit="hours", use_per_year=8000)
+    half, twice = out["either_side"]
+    best = out["best"]
+    assert (half["id"], twice["id"]) == ("half", "twice")
+    assert half["interval"] == pytest.approx(best["interval"] / 2) and twice["interval"] == pytest.approx(best["interval"] * 2)
+    assert half["vs_best_pct"] == pytest.approx(25.0, abs=1e-6) and twice["vs_best_pct"] == pytest.approx(25.0, abs=1e-6)
+    near, g = out["near_best"], 1.01 * best["cost_rate"]
+    # T^2 / 10,000 - g T + 1,000 = 0
+    ends = sorted(np.roots([1e-4, -g, 1000.0]).real)
+    assert near["pct"] == 1.0 and [near["from"], near["to"]] == pytest.approx(ends, rel=1e-6)
+    assert out["use_per_year"] == 8000
+    # An overhaul-and-replace plan has the range at its own number of overhauls, and no half or twice.
+    out = optimal_overhaul_replace(CROW, **COSTS, unit="hours", max_overhauls=4)
+    assert out["either_side"] == [] and out["use_per_year"] is None
+    assert out["near_best"]["from"] < out["best"]["interval"] < out["near_best"]["to"]
+    with pytest.raises(FitError, match="use a year"):
+        optimal_overhaul_replace(m, cost_repair=100, cost_replace=1000, use_per_year=0)
+
+
 def test_a_replacement_cheaper_than_a_repair_is_refused():
     with pytest.raises(FitError, match="more than a repair"):
         optimal_overhaul_replace(CROW, cost_repair=100, cost_replace=50)

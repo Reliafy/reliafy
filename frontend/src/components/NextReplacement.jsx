@@ -21,15 +21,15 @@ import { QuantityInput } from "./ui/QuantityInput.jsx";
 // skipped, each option's expected cost to the following planned replacement (RePyability, exact), and with a
 // delay what the slip adds this time and if every replacement may slip that much. A scratch pad: nothing is
 // saved. A link can preset it: ?model=&planned=&unplanned=&age=&every=&due= (Open in › Optimise fills these
-// from the Explorer).
-export default function NextReplacement() {
+// from the Explorer). ``start``: the model, costs and unit typed for Age replacement before this was opened.
+export default function NextReplacement({ start = null }) {
   const [params] = useSearchParams();
   const wanted = modelFromSearch(useLocation().search);
-  const [model, setModel] = useState(null);
+  const [model, setModel] = useState(() => start?.model || null);
   const [source, setSource] = useState("saved");
-  const [cp, setCp] = useState(() => params.get("planned") || "");
-  const [cu, setCu] = useState(() => params.get("unplanned") || "");
-  const [unit, setUnit] = useState("");
+  const [cp, setCp] = useState(() => start?.planned || params.get("planned") || "");
+  const [cu, setCu] = useState(() => start?.unplanned || params.get("unplanned") || "");
+  const [unit, setUnit] = useState(() => start?.unit || "");
   const [age, setAge] = useState(() => params.get("age") || "");
   const [every, setEvery] = useState(() => params.get("every") || "");
   const [dueIn, setDueIn] = useState(() => params.get("due") || "");

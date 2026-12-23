@@ -1,6 +1,6 @@
 // Strategy › Overhaul and replace: what the tool still needs before Compute, the request it
 // sends and the saved inputs. Pure functions, tested in overhaulReplace.test.js.
-import { formatNumber } from "./format.js";
+import { formatNumber, formatRange } from "./format.js";
 
 const blank = (v) => v === null || v === undefined || String(v).trim() === "";
 const num = (v) => (blank(v) ? null : Number(v));
@@ -42,7 +42,7 @@ export function overhaulReplaceMissing({ model, f, unit }) {
 }
 
 const FIELDS = ["cost_repair", "cost_overhaul", "cost_replace", "overhaul_restores", "downtime_repair",
-  "downtime_overhaul", "downtime_replace", "downtime_cost", "max_overhauls", "current_interval"];
+  "downtime_overhaul", "downtime_replace", "downtime_cost", "max_overhauls", "current_interval", "use_per_year"];
 // What only a plan with overhauls takes: left out of a replace-only plan, whatever the form still holds.
 const OVERHAUL_FIELDS = ["cost_overhaul", "overhaul_restores", "downtime_overhaul", "max_overhauls"];
 
@@ -85,6 +85,19 @@ export function vsBestWords(pct) {
   if (pct === null || pct === undefined || !Number.isFinite(pct)) return "—";
   if (Math.abs(pct) < 0.05) return "the same";
   return `costs ${pctText(Math.abs(pct))}% ${pct < 0 ? "less" : "more"}`;
+}
+
+// Another plan's cost a year beside the best plan's: "$9,870 more", "$950 less" (`money` formats an amount).
+export function vsBestAYear(other, best, perYear, money) {
+  if (other == null || best == null || !(perYear > 0)) return null;
+  const d = (other - best) * perYear;
+  return Math.abs(d) < 0.0005 * best * perYear ? "the same" : `${money(Math.abs(d))} ${d < 0 ? "less" : "more"}`;
+}
+
+// "13,500–18,200 h": the intervals within a small % of the lowest cost rate (`near_best`), or null.
+export function nearBestText(near, unit) {
+  if (near?.from == null || near?.to == null) return null;
+  return `${formatRange(near.from, near.to)}${unit ? ` ${unit}` : ""}`;
 }
 
 // The best plan's saving against another, as a % of the other: "That costs 12% less than …".

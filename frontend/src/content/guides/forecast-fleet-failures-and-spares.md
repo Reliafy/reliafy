@@ -178,13 +178,15 @@ date, horizon and period, how failures were counted, and when it was exported.
      batch (a column headed Units, Qty or Count is matched to it), and for a
      regression model its covariates. A column with no place, such as a site, is
      named under the list as not kept; **Add to the name** puts it after each
-     item's name ("PS-09 · South"), in the table and the CSV. Paste more than 500 rows and only the first
+     item's name ("Van 14 · Leeds"), in the table and the CSV. Paste more than 500 rows and only the first
      500 are read, with a note saying so straight away: give each batch one row
      and its units instead of a row per unit. Ages in hours, days, weeks or years are converted
      to the model's unit when that is a time too. A preview says how many items
      were read and why any row was skipped, before you **Add** them or
      **Replace** the list.
-   - **Upload file** — the same from a CSV or Excel file.
+   - **Upload file** — the same from a CSV or Excel file. A column of dates or of
+     years on their own (an install year, 1994) goes in as **Last replaced**: each
+     item's age is worked out from it, a year counting from its middle, 1 July.
 
    To change many items at once, tick them (or tick the header to select all)
    and set their current use or own rate, or remove them.
@@ -198,10 +200,10 @@ date, horizon and period, how failures were counted, and when it was exported.
    interval follow, so the forecast covers the same time at the same use.
    **Starts** is the day the horizon begins: today unless you pick a later
    day. For a calendar-year budget, set it to 1 January and the horizon to 12
-   months; for a financial year, to its first day (1 July 2027, say, or 1 April). The items keep running, failing and being replaced from today until
+   months; for a financial year, to its first day (1 July, say, or 1 April). The items keep running, failing and being replaced from today until
    then; only failures from the start day are counted, and the answer says
    "Expected failures, 12 months from 1 Jan 2027". The chart's months, the
-   strategy card's years ("2027", or "2027–28" for a financial year from July) and
+   strategy card's years ("2029", or "2029–30" for a financial year from April) and
    its first-quarter parts are named by their dates from the start. The spares answer (**Hold**) is the stock
    to hold now, counted from today, and says so when the start is later.
    Once a saved **Starts** day has passed, the forecast starts today and says
@@ -282,11 +284,11 @@ strategy needs over the lead time, catch-up included.
 
 To compare the two strategies for a budget, **Duplicate** the forecast (in its
 **⋯** menu), change the copy, then on **Forecasts** tick both and press
-**Compare**: failures, the spares to hold and the cost sit side by side, for up
-to four forecasts. Lead times and service levels compare the same way. **Export
-CSV** includes every period and every year with their ranges. The replacement
-age itself comes from
-[find the optimal replacement interval](/guides/optimal-replacement-interval).
+**Compare**: the first year's failures and cost, then the whole horizon's, the
+spares to hold and the cost a period sit side by side, for up to four forecasts.
+Lead times and service levels compare the same way. **Export CSV** includes
+every period and every year with their ranges. The replacement age itself comes
+from [find the optimal replacement interval](/guides/optimal-replacement-interval).
 
 When the life is refitted later, with six more months of removals say, choose
 **Change model…** in the same menu and pick the new one: the items, usage and

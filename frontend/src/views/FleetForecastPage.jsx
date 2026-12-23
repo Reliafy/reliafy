@@ -101,10 +101,16 @@ function CovariateInput({ field, value, placeholder, disabled, onChange, classNa
   );
 }
 
-// One fleet forecast: settings + items in local state; Save PUTs the whole
-// set and returns a freshly computed forecast (never stored server-side).
+// Each forecast gets a page of its own: a copy (or one opened from the search) while another is on screen
+// starts empty. The page before must not stay up to be typed in, then be replaced when the new one arrives.
 export default function FleetForecastPage() {
   const { id } = useParams();
+  return <FleetForecast key={id} id={id} />;
+}
+
+// One fleet forecast: settings + items in local state; Save PUTs the whole
+// set and returns a freshly computed forecast (never stored server-side).
+function FleetForecast({ id }) {
   const [fleet, setFleet] = useState(null);
   const confirm = useConfirm(); // before the early returns below: hooks run in the same order every render
   const [settings, setSettings] = useState(null);

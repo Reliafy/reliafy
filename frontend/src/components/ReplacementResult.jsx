@@ -9,7 +9,7 @@ import { formatCost, formatCostRate } from "../money.js";
 import FriendlyUnitSwitch, { useFriendlyUnit } from "./FriendlyUnit.jsx";
 import { dutyBasis, friendlyRange, friendlyText } from "../friendlyTime.js";
 import { csvFileName } from "../csv.js";
-import { currentInterval, optimumInterval, replacementCsvRows, sensitivityRange } from "../strategyExport.js";
+import { currentInterval, optimumInterval, replacementCsvRows, savingsAYear, sensitivityRange } from "../strategyExport.js";
 import { StrategyPythonButton } from "./StrategyExport.jsx";
 
 // Presentational renderer for an optimal-replacement result — used by the live
@@ -101,6 +101,9 @@ export default function ReplacementResult({ result, name = null, actions = null,
     ? withBasis(friendlyRange(ci.lower, ci.upper, unit, friendly, undefined, perYear)) : "";
   const savingInDetails = !!now && yearly?.saving_per_year != null && yearly?.fleet_saving_per_year != null;
   const money = (v) => formatCost(v, currency, { sig: 3 });
+  // Which plan a saving is against is said on it: run to failure and, with one typed, the interval in use now.
+  const [one, all] = [savingsAYear(result), savingsAYear(result, yearly?.units || 1)];
+  const againstNow = (v) => (v == null ? null : `${money(v)} vs the interval now`);
 
   return (
     <>
@@ -115,11 +118,12 @@ export default function ReplacementResult({ result, name = null, actions = null,
             now?.stat,
             // Four tiles at most: with the interval now and a fleet, the saving per unit is a row under Details.
             !savingInDetails && yearly?.saving_per_year != null && {
-              label: "Saving a year, per unit", value: money(yearly.saving_per_year),
-              hint: `at ${formatWithUnit(yearly.use_per_year, unitInText(unit))} a year`,
+              label: "Saving a year vs run to failure, per unit", value: money(yearly.saving_per_year),
+              hint: [againstNow(one.now), `at ${formatWithUnit(yearly.use_per_year, unitInText(unit))} a year`].filter(Boolean).join(", "),
             },
             yearly?.fleet_saving_per_year != null && {
-              label: `Saving a year, ${formatNumber(yearly.units, { sig: 6 })} units`, value: money(yearly.fleet_saving_per_year),
+              label: `Saving a year vs run to failure, ${formatNumber(yearly.units, { sig: 6 })} units`, value: money(yearly.fleet_saving_per_year),
+              hint: againstNow(all.now) || undefined,
             },
           ]}
         />
@@ -152,7 +156,8 @@ export default function ReplacementResult({ result, name = null, actions = null,
           { label: "Run-to-failure cost rate", value: formatCostRate(result.run_to_failure_cost_rate, currency, unit, { sig: 4 }) },
           { label: `MTTF${u}`, value: formatNumber(result.mttf, { sig: 4 }) },
           sensitivity && { label: "Optimum with each parameter at its 90% bounds, one at a time", value: sensitivity },
-          savingInDetails && { label: "Saving a year, per unit", value: money(yearly.saving_per_year) },
+          savingInDetails && { label: "Saving a year vs run to failure, per unit", value: money(yearly.saving_per_year) },
+          savingInDetails && one.now != null && { label: "Saving a year vs the interval now, per unit", value: money(one.now) },
           result.current?.cost_per_year != null && { label: "Cost a year now, per unit", value: money(result.current.cost_per_year) },
           yearly?.cost_per_year != null && { label: "Cost a year, per unit", value: money(yearly.cost_per_year) },
           yearly?.run_to_failure_per_year != null && { label: "Run to failure a year, per unit", value: money(yearly.run_to_failure_per_year) },

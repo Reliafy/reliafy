@@ -146,11 +146,11 @@ export default function OverhaulReplace({ modelId = null, lockModel = false, pre
         )}
         {modelError && <p className="text-muted" role="note">! {modelError}</p>}
         {source === "params" && !lockModel && (
-          <div className="strategy-costs">
+          <div className="strategy-costs items-start">
             <Field label="Form">
               <Select value={form} onChange={setForm} ariaLabel="Model form" options={TYPED_FORMS} />
             </Field>
-            <Field label="Scale alpha">
+            <Field label="Scale alpha" help="Expects (t / alpha)^beta failures by age t">
               <TextInput type="number" inputMode="decimal" min="0" step="any" value={alpha} onChange={(e) => setAlpha(e.target.value)} />
             </Field>
             <Field label="Shape beta">
@@ -170,9 +170,13 @@ export default function OverhaulReplace({ modelId = null, lockModel = false, pre
           {money("cost_repair", "Repair cost, per failure")}
           {!none && money("cost_overhaul", "Overhaul cost")}
           {money("cost_replace", "Replacement cost")}
-          <Field label="Replaced now at" help={`${ut || "the model's unit"} · optional: priced beside the best`}>
+          <Field label="Replaced now at" help={`${ut || "the model's unit"} · priced beside the best`}>
             <TextInput type="number" inputMode="decimal" min="0" step="any" value={f.current_interval ?? ""}
               onChange={set("current_interval")} placeholder="optional" />
+          </Field>
+          <Field label="Use a year" help={`${ut || "the model's unit"} · gives costs a year too`}>
+            <TextInput type="number" inputMode="decimal" min="0" step="any" value={f.use_per_year ?? ""}
+              onChange={set("use_per_year")} placeholder="optional" />
           </Field>
           {!none && (
             <Field label="Most overhauls to search">
@@ -212,7 +216,7 @@ export default function OverhaulReplace({ modelId = null, lockModel = false, pre
             <SaveAnalysisButton
               kind="overhaul_replace"
               inputs={overhaulReplaceInputs(chosen, f, unit, extraInputs || {})}
-              defaultName={defaultName || `${none ? "Replace" : "Overhaul and replace"}${chosen.name ? ` · ${chosen.name}` : ""}`}
+              defaultName={defaultName || `${none ? "Replacement interval" : "Overhaul and replace"}${chosen.name ? ` · ${chosen.name}` : ""}`}
             />
           )}
         />

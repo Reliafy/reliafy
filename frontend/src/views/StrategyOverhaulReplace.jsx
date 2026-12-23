@@ -16,7 +16,7 @@ const PURPOSE = {
 };
 
 // Strategy › Overhaul and replace: overhaul every X, replace after N overhauls, for a repairable
-// unit. A link can preset it: ?model=<saved repairable model>&repair=&overhaul=&replace=&restores=&now=
+// unit. A link can preset it: ?model=<saved repairable model>&repair=&overhaul=&replace=&restores=&now=&use=
 // (a saved analysis's "Open in Overhaul and replace", a model's "Use this model"). ?mode=fleet
 // opens the fleet rule instead: repair again or replace, from a joint frailty model (gap 4.6).
 export default function StrategyOverhaulReplace() {
@@ -30,7 +30,7 @@ export default function StrategyOverhaulReplace() {
   };
   const presets = {
     cost_repair: params.get("repair"), cost_overhaul: params.get("overhaul"), cost_replace: params.get("replace"),
-    overhaul_restores: params.get("restores"), current_interval: params.get("now"),
+    overhaul_restores: params.get("restores"), current_interval: params.get("now"), use_per_year: params.get("use"),
   };
   const model = modelFromSearch(`?${params}`);
   return (

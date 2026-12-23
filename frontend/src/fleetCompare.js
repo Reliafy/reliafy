@@ -45,12 +45,16 @@ export function compareRows(fleets, currency) {
       ? `${n3(f.settings.default_rate)}${f.forecast?.unit ? ` ${plural(f.forecast.unit.toLowerCase(), f.settings.default_rate)}` : ""}`
       : "each item's own")) },
     { label: "Counting", values: fleets.map(methodText) },
-    { label: "Failures, whole horizon", values: fleets.map((f) => (f.forecast?.status === "ok"
-      ? `${expected(f.forecast.expected)}${range({ interval: f.forecast.interval }, formatExpected)}` : "—")) },
     { label: "Failures, year 1", values: fleets.map((f) => {
       const y = f.forecast?.strategy?.yearly?.[0];
       return y ? `${expected(y.failures.expected)}${range(y.failures, formatExpected)}` : "—";
     }) },
+    { label: "Cost, year 1", values: fleets.map((f) => {
+      const c = f.forecast?.strategy?.yearly?.[0]?.cost;
+      return c?.expected != null ? `${cost(c.expected)}${range(c, cost)}` : "—";
+    }) },
+    { label: "Failures, whole horizon", values: fleets.map((f) => (f.forecast?.status === "ok"
+      ? `${expected(f.forecast.expected)}${range({ interval: f.forecast.interval }, formatExpected)}` : "—")) },
     { label: "Planned replacements", values: fleets.map((f) => {
       const st = f.forecast?.strategy;
       return st?.kind === "age" ? `${expected(st.total.planned.expected)}${range(st.total.planned, formatExpected)}` : "—";

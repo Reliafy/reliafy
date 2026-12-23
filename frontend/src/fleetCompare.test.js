@@ -12,7 +12,7 @@ test("two spares scenarios side by side: failures, hold and cost", () => {
       status: "ok", model_name: "Seal Weibull", unit: "Hours", expected: 6.2, interval: [3, 10],
       strategy: { kind: "run_to_failure", total: { ...{ failures: block(6.2, 3, 10) }, cost: block(12400, 6000, 20000),
                                                    planned: block(0, 0, 0) },
-                  yearly: [{ failures: block(6.2, 3, 10) }] },
+                  yearly: [{ failures: block(6.2, 3, 10), cost: block(12400, 6000, 20000) }] },
       spares: { status: "ok", hold: 4, service_level: 0.95, lead_time: 2 },
     },
   };
@@ -25,6 +25,9 @@ test("two spares scenarios side by side: failures, hold and cost", () => {
   assert.deepEqual(row("Failures, whole horizon"), ["≈ 6.2 (3–10)", "≈ 6.2 (3–10)"]);
   assert.equal(row("Usage a period")[0], "500 hours");
   assert.match(row("Cost, whole horizon")[0], /^\$12,?400 \(\$6,?000–\$20,?000\)$/);
+  // The first year on its own, for forecasts over different horizons: a short one's whole isn't set beside ten years'.
+  assert.match(row("Cost, year 1")[0], /^\$12,?400 \(\$6,?000–\$20,?000\)$/);
+  assert.ok(rows.findIndex((r) => r.label === "Cost, year 1") < rows.findIndex((r) => r.label === "Failures, whole horizon"));
   // No forecast plans replacements: the row is left out.
   assert.equal(row("Planned replacements"), undefined);
 });

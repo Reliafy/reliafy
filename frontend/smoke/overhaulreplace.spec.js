@@ -61,6 +61,13 @@ for (const width of [1440, 400]) {
     await page.getByRole("button", { name: /^Calculate/ }).first().click();
     await expect(summary).toContainText(/Replace every\s*2,160 Flight hours/i);
     await expect(page.getByRole("row", { name: /Replace at the interval now/ })).toContainText("4,000");
+    await expect(summary).toContainText(/[\d,]+–[\d,]+ Flight hours: within 1% of the lowest cost/i);
+    await expect(page.getByRole("row", { name: /Replace at twice the best interval/ })).toContainText("4,320");
+    // The use a year puts the costs a year beside them.
+    await page.getByLabel(/^Use a year/).fill("3000");
+    await page.getByRole("button", { name: /^Calculate/ }).first().click();
+    await expect(summary).toContainText(/Cost a year/);
+    await expect(page.getByRole("columnheader", { name: "A year" })).toBeVisible();
     await shot(page, `overhaul-replace-only-${width}`, true);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await expectHealthy(page, problems, { label: "Overhaul and replace page" });
@@ -201,6 +208,28 @@ test("a life model's strategies: replacement, shutdown replacement and failure f
   await pane.getByRole("tab", { name: "Failure finding" }).click();
   await expect(page).toHaveURL(/how=failureFinding/);
   await expectHealthy(page, problems, { label: "Explorer life model strategy" });
+});
+
+test("optimal replacement: the model and costs typed are there in One planned replacement", async ({ page, problems }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, "/strategy/replacement");
+  await page.getByRole("radio", { name: "Type parameters" }).click();
+  await page.getByLabel(/Scale η/).fill("25");
+  await page.getByLabel(/Shape β/).fill("2.6");
+  await page.getByLabel("Unit of the model's times").fill("years");
+  await page.getByLabel(/^Planned replacement cost/).fill("42000");
+  await page.getByLabel(/^Unplanned \(failure\) cost/).fill("102000");
+  await page.getByRole("radio", { name: "One planned replacement" }).click();
+  const shown = (label) => page.getByLabel(label).filter({ visible: true });
+  await expect(shown(/^Planned replacement cost/)).toHaveValue("42000");
+  await expect(shown(/^Unplanned \(failure\) cost/)).toHaveValue("102000");
+  await expect(shown(/Scale η/)).toHaveValue("25");
+  await expect(shown(/Shape β/)).toHaveValue("2.6");
+  // Changed there, it's this one's own: Age replacement keeps what it had.
+  await shown(/^Planned replacement cost/).fill("50000");
+  await page.getByRole("radio", { name: "Age replacement" }).click();
+  await expect(shown(/^Planned replacement cost/)).toHaveValue("42000");
+  await expectHealthy(page, problems, { label: "One planned replacement" });
 });
 
 // Strategy answers that must read the right way round: an MTBF typed as a failure rate is caught
