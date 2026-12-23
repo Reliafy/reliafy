@@ -82,7 +82,7 @@ export function BlockNameField({ value, onChange, placeholder = "e.g. Feed pump 
 export default function LifeModelModal({ initial, onClose, onSubmit, repairable = false, crews = false,
                                          safety = false, capacity = false, jointBlock = false, conditions = [],
                                          nodeId = null, onEditPlan = null, tree = null, onTreeLink = null,
-                                         canNeverFail = false, countKind = null, otherLives = null, units = null,
+                                         canNeverFail = false, countKind = null, otherLives = null, units = null, together = null,
                                          startSource = null }) {
   // A Series or Parallel (n identical) block: its count is here as well as on its menu.
   const [count, setCount] = useState(String(initial?.n ?? 2));
@@ -157,7 +157,8 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   const stateExtras = !canNeverFail ? {} : neverFails ? { state: "working" }
     : initial?.state === "working" ? { state: null } : {};
   // A degrading block's stages give its capacity: it keeps none of its own.
-  const capExtras = { ...(capacity ? { capacity: degrading ? null : cap.value } : {}), ...(keepBound && covExtras ? covExtras : {}),
+  const hasCap = capacity || !!countKind; // a count block's is each unit's
+  const capExtras = { ...(hasCap ? { capacity: degrading ? null : cap.value } : {}), ...(keepBound && covExtras ? covExtras : {}),
     ...(wasBound && !keepBound ? { covariate_values: null, covariate_map: null } : {}) };
 
   const payload = () => {
@@ -269,7 +270,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   );
 
   return (
-    <FormModal title={units ? `The ${units} units` : initial?.label || "Block"} onClose={close} className="rbd-block-dlg" submitLabel="Save block" pendingLabel="Checking the rate…"
+    <FormModal title={together ? `Edit ${together} blocks together` : units ? `The ${units} units` : initial?.label || "Block"} onClose={close} className="rbd-block-dlg" submitLabel={together ? `Save ${together} blocks` : "Save block"} pendingLabel="Checking the rate…"
                canSubmit={valid} missing={why} onSubmit={submit}>
       {/* The guide, always at hand (the footer's note place says why Save is greyed). */}
       {repairable && (
@@ -282,6 +283,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
       {/* A block on the canvas has a name; a design alternative's model doesn't. */}
       {initial?.label != null && <BlockNameField value={name} onChange={setName} />}
       {/* Units added together ("2 of 3"): one name and one model, on each of them. */}
+      {together && <p className="text-muted sm m-0">These settings go on each of the {together} blocks, in place of its own. Each keeps its name.</p>}
       {units && <p className="text-muted sm m-0">Each of the {units} blocks gets this model, named {name.trim() || "Unit"} 1 to {name.trim() || "Unit"} {units}. Open one later to change it on its own.</p>}
       {countKind && (
         <Panel.Section>
@@ -396,7 +398,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
           <CostFields ctl={ctl} unit={unit} />
         </Panel.Section>
       )}
-      {capacity && !safety && !degrading && <RbdCapacityFold initial={initial?.capacity} onChange={setCap} />}
+      {hasCap && !safety && !degrading && <RbdCapacityFold initial={initial?.capacity} onChange={setCap} each={!!countKind} />}
       {initial?.label != null && (
         <Panel.Section title="Source" fold={false}>
           <Field label="Where the figures came from" size="compact" optional

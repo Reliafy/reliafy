@@ -151,6 +151,31 @@ def test_rbd_repairable_public_read_reports_availability(client, monkeypatch):
     assert an["mean_up_time"] > 0 and an["mean_down_time"] > 0
 
 
+def test_a_plants_shared_page_says_what_it_delivers(client, monkeypatch):
+    """Capacities on the blocks: the link carries the production figures too, in step with the owner's."""
+    from backend.services import rbd_analysis
+
+    monkeypatch.setattr(rbd_analysis.limits, "_AVAIL_SIMS", 50)
+    monkeypatch.setattr(rbd_analysis, "_AVAIL_SIMS", 50)
+    client.act_as(A)
+    graph = _rbd_graph(repairable=True)
+    for node in graph["nodes"]:
+        if node["id"] in ("pumpA", "pumpB"):
+            node["data"]["capacity"] = 50
+    graph["production"] = {"demand": 100, "unit": "m3/h"}
+    rbd_id = _save_rbd(client, name="Pumping station", graph=graph)
+    token = _link_rbd(client, rbd_id)
+    assert client.get(f"/api/rbds/{rbd_id}/analyze").status_code == 200
+    mine = client.post("/api/rbds/production", json={"graph": graph}).json()["production"]
+    client.act_as(None)
+    an = client.get(f"/api/public/{token}").json()["artifact"]["analysis"]
+    made = an["production"]
+    assert made["production_availability"] == pytest.approx(mine["production_availability"], rel=1e-9)
+    # A pump down halves the output, though the station is still up.
+    assert made["production_availability"] < an["steady_state_availability"]
+    assert made["capacity_unit"] == "m3/h"
+
+
 def test_rbd_subsystem_resolves_in_grantor_scope_and_hides_its_id(client):
     client.act_as(A)
     sub_id = _save_rbd(client, name="Pump pair")

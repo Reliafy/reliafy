@@ -45,7 +45,9 @@ def to_python(
     repairable diagram) is the window its availability was last calculated
     over; None runs the default one, and the header says which.
     """
-    graph = graph or {}
+    from backend.services import rbd_capacity
+
+    graph = rbd_capacity.with_units(graph)  # identical units with a capacity each: drawn out, as calculated
     versions = {**detect_versions(), **(versions or {})}
     exported_at = exported_at or datetime.now(timezone.utc)
     unit = _one_line(graph.get("unit") or "")

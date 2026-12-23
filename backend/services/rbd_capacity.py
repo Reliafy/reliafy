@@ -32,6 +32,10 @@ from backend.errors import client_message
 #: Block types that take a capacity: a single component, and a standby group
 #: (one unit runs at a time, so its capacity is the running unit's).
 CAPACITY_TYPES = ("component", "standby")
+#: Blocks of identical units, whose capacity is each unit's: worked out with the units drawn out.
+COUNT_TYPES = ("series", "parallel")
+#: How many blocks the output lost is shared between: each needs its own exact distribution.
+MAX_LOSS_BLOCKS = 60
 #: The most capacity levels a block can have.
 MAX_LEVELS = 10
 
@@ -114,9 +118,23 @@ def _blocks(graph: dict) -> list[dict]:
             and n.get("type") not in ("input", "output")]
 
 
+def with_units(graph: dict) -> dict:
+    """``graph`` with each block of identical units that has a capacity drawn out as its units, each with it."""
+    from backend.services import rbd_repairable_expand
+
+    out = graph or {}
+    for node in _blocks(out):
+        if node.get("type") in COUNT_TYPES and (node.get("data") or {}).get("capacity") not in (None, "", []):
+            nodes = [n for n in out.get("nodes") or [] if isinstance(n, dict)]
+            edges = [e for e in out.get("edges") or [] if isinstance(e, dict)]
+            nodes, edges = rbd_repairable_expand.drawn_out(nodes, edges, node)
+            out = {**out, "nodes": nodes, "edges": edges}
+    return out
+
+
 def graph_capacities(graph: dict) -> dict:
     """``{node id: capacity as RePyability takes it}`` for the blocks given
-    one. Raises :class:`CapacityError` for a bad value, or a capacity on a
+    one (identical units drawn out first: :func:`with_units`). Raises :class:`CapacityError` for a bad value, or a capacity on a
     block type that can't carry one."""
     from backend.services import rbd_degrading
 
@@ -131,8 +149,8 @@ def graph_capacities(graph: dict) -> dict:
                                 "of its own. Clear its capacity, or set the stages' capacities.")
         if node.get("type") not in CAPACITY_TYPES or data.get("repeat_of"):
             raise CapacityError(
-                f"“{label}” can't carry a capacity: only single components and standby groups do (draw the "
-                "units of a count block separately to give each its own)."
+                f"“{label}” can't carry a capacity: only single components, blocks of identical units (each "
+                "unit's) and standby groups do."
             )
         out[node["id"]] = engine_capacity(parse_capacity(data["capacity"], f"“{label}”"))
     return out
@@ -175,10 +193,43 @@ def _summary(dist, demand: Optional[float]) -> dict:
         "mean_capacity": _f(dist.mean),
         "unlimited": not math.isfinite(float(dist.levels[-1])),
     }
+    if positive and not out["unlimited"]:
+        # The most it can deliver, everything working, and the share of that it gives on average: what a
+        # production availability is of when no demand is set.
+        out["full_output"] = float(positive[-1])
+        out["share_of_full"] = float(dist.delivered_fraction(positive[-1]))
     if demand is not None:
         out["production_availability"] = float(dist.delivered_fraction(demand))
         out["meets_demand"] = float(dist.meets(demand))
     return out
+
+
+def _output_lost(rbd, graph: dict, dist, against: float, working, broken) -> list[dict]:
+    """Each block's part in the output lost in the long run, largest first: what more would be delivered if it
+    were never down, as a share of all that's lost (``share``; blocks down together each count the same output, so
+    the shares can add to more than 100%, as those of the downtime do). A block of identical units is one row.
+    Exact: RePyability's distribution with that block held working."""
+    base = float(dist.delivered_fraction(against))
+    if not base < 1:
+        return []
+    groups: dict[str, dict] = {}
+    for node in _blocks(graph):
+        data = node.get("data") or {}
+        if node.get("type") == "knode" or node["id"] in (working or []) or node["id"] in (broken or []):
+            continue
+        of = data.get("unit_of") or {"id": node["id"], "label": data.get("label") or node["id"]}
+        groups.setdefault(of["id"], {"id": of["id"], "label": of["label"], "nodes": []})["nodes"].append(node["id"])
+    if len(groups) > MAX_LOSS_BLOCKS:
+        return []
+    out = []
+    for g in groups.values():
+        try:
+            up = rbd.capacity_distribution(working_nodes=[*(working or []), *g["nodes"]], broken_nodes=broken or None)
+        except (ValueError, NotImplementedError, KeyError):
+            return []
+        gain = max(0.0, float(up.delivered_fraction(against)) - base)
+        out.append({"id": g["id"], "label": g["label"], "gain": gain, "share": min(1.0, gain / (1.0 - base))})
+    return sorted(out, key=lambda r: -r["gain"])
 
 
 def _message(exc: Exception, labels: dict) -> str:
@@ -207,7 +258,7 @@ def production(
     graph = rbd_repairable_expand.expand(graph, resolve_model, resolve_subsystem)  # sub-system and n-identical blocks
     from backend.services import rbd_analysis
 
-    graph = graph or {}
+    graph = with_units(graph or {})
     if not has_capacity(graph):
         return None
     capacities = graph_capacities(graph)
@@ -228,11 +279,11 @@ def production(
     labels: dict = {}
     from backend.services import rbd_degrading
 
-    without = [
-        (n.get("data") or {}).get("label") or n.get("id") for n in _blocks(graph)
+    without = list(dict.fromkeys(
+        ((n.get("data") or {}).get("unit_of") or n.get("data") or {}).get("label") or n.get("id") for n in _blocks(graph)
         if n.get("id") not in capacities and n.get("type") not in ("knode",)
         and not rbd_degrading.is_degrading((n.get("data") or {}).get("model"))
-    ]
+    ))
     if without:
         out["uncapped"] = without
     if demand is None:
@@ -256,6 +307,8 @@ def production(
         if demand is not None:
             # Lost output per unit time, on average: the demand not delivered.
             out["shortfall_rate"] = demand * (1.0 - out["production_availability"])
+        if demand is not None or out.get("full_output"):
+            out["lost_by"] = _output_lost(rbd, graph, long_run, demand or out["full_output"], working, broken)
         period = settings.get("period") or t
         if period is not None:
             try:
@@ -347,7 +400,7 @@ def from_document(entries) -> list:
 def export_lines(graph: dict) -> list[str]:
     """The ``CAPACITY`` and ``DEMAND`` constants of a "Download as Python"
     script, or ``[]`` when no block carries a capacity."""
-    caps = graph_capacities(graph or {})
+    caps = graph_capacities(with_units(graph))
     if not caps:
         return []
     from backend.services.rbd_export import _one_line
@@ -429,7 +482,7 @@ def production():
 def export_main(graph: dict) -> Optional[str]:
     """The script's ``production()`` function and the ``__main__`` block that
     runs it after ``main()``, or ``None`` when no block carries a capacity."""
-    if not graph_capacities(graph or {}):
+    if not graph_capacities(with_units(graph)):
         return None
     fn = _PRODUCTION_REPAIRABLE if graph.get("repairable") else _PRODUCTION_NONREPAIRABLE
     return fn.strip("\n") + '\n\n\nif __name__ == "__main__":\n    main()\n    production()'

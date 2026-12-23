@@ -27,6 +27,7 @@ import { pctOf, headlineMethod, hoursText, weakestLink, methodLine, noDowntimeTe
 import { DowntimeBars, AvailabilityChart, SimulatedChart } from "./AvailabilityCharts.jsx";
 import { AnswerCard, SifAnswer, AtTimeAnswer } from "./AvailabilityAnswers.jsx";
 import { SimulationActions, QuickTag } from "./SimulationActions.jsx";
+import { outputAnswer } from "../../../rbdCapacity.js";
 import { contractAnswer } from "../../../rbdDowntimeRisk.js";
 import { meanMovesText } from "../../../rbdImportance.js";
 
@@ -75,7 +76,8 @@ const SIM_COLS = new Set(["failure_criticality", "restoration_criticality"]);
 export function AvailabilityView({ result, unit, graph = null, onSimulate = null, onCompute = null, busy = null,
                                   onQuick = null, capMessage = null, job = null, windowLabel = null, top = null,
                                   improve = null, more = null, production = null, tMax = null, currentState = null,
-                                  rbdId = null, onCancel = null, voteNodes = null, onFixVote = null, onCosts = null }) {
+                                  rbdId = null, onCancel = null, voteNodes = null, onFixVote = null, onCosts = null,
+                                  output = null }) {
   const u = unit ? ` ${unitInText(unit)}` : "";
   const hpu = hoursPerUnit(unit);
   // A result saved before #154 is a simulation result (no has_simulation flag).
@@ -153,6 +155,8 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
   const noDown = hasSim ? noDowntimeText(result.downtime_risk) : null;
   const split = horizonOn && exact.downtime != null ? windowDownUp(exact.window, exact.downtime, unit) : null;
   const weakest = weakestLink(result);
+  // Blocks with capacities: what's delivered is the answer, and the hours with any output at all come second.
+  const made = safety ? null : outputAnswer(output, { windowed: !!windowLabel && !simulatedOnly, over });
   const spend = runningCost(result.costs, hpu);
   // A guaranteed availability in each period (graph.costs.contract): its answer here once
   // simulated; until then why the simulation is needed, or the way to set one.
@@ -200,6 +204,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
       && !(result.warnings || []).includes(result.common_cause.note) ? result.common_cause.note : null,
   ].filter(Boolean);
 
+  const gainLabel = made ? "Largest single gain, by downtime" : "Largest single gain";
   const answer = safety ? (
     <SifAnswer
       safety={safety}
@@ -218,10 +223,20 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
     <AnswerCard
       tone={caveats.length || (result.quick && simulatedOnly) ? "caveat" : "neutral"}
       rows={[
-        {
-          label: "Availability",
+        made && {
+          label: "Production availability",
           value: (
             <span className="rbd-answer-big cluster inline-flex items-baseline">
+              <b>{made.value}</b>
+              <MethodTag method="exact" />
+              <span className="text-muted sm">{made.of}, {made.over}</span>
+            </span>
+          ),
+        },
+        {
+          label: made ? "Availability, any output" : "Availability",
+          value: (
+            <span className={`${made ? "" : "rbd-answer-big "}cluster inline-flex items-baseline`}>
               <b>{pctOf(a)}</b>
               {!(result.quick && simulatedOnly) && <MethodTag method={headlineMethod(result, { simulatedOnly, horizonOn })} />}
               <span className="text-muted sm">
@@ -298,8 +313,12 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
             </>
           ),
         },
+        made?.worst && {
+          label: "Weakest link, by output",
+          value: <><b>{made.worst.label}</b> — {formatChanceSig(made.worst.share, { sig: 2 })} of the output lost</>,
+        },
         weakest && {
-          label: "Weakest link",
+          label: made ? "Weakest link, by downtime" : "Weakest link",
           value: (
             <>
               <b>{weakest.label}</b> — {formatChanceSig(weakest.share, { sig: 2 })} of the system&rsquo;s
@@ -308,8 +327,8 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           ),
         },
         top?.pending
-          ? { label: "Largest single gain", value: <span className="text-muted">Calculating…</span> }
-          : best && { label: "Largest single gain", value: best },
+          ? { label: gainLabel, value: <span className="text-muted">Calculating…</span> }
+          : best && { label: gainLabel, value: best },
       ]}
       note={(caveats.length > 0 || severalBlocks) && (
         <>

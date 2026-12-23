@@ -102,6 +102,7 @@ export const SYNONYMS = {
   "/systems/rbds": ["rbd", "reliability block diagram", "availability", "system reliability", "redundancy", "missions", "phases",
     "standby", "k of n", "k-out-of-n", "2oo3", "common cause", "beta factor", "safety function", "sil", "pfd", "pfdavg", "pfdavg formula",
     "probability of failure on demand", "sif", "sis", "hipps", "iec 61508", "iec 61511", "risk reduction factor", "rrf", "block diagram",
+    "production availability", "energy availability", "availability guarantee", "output", "capacity", "derated",
     "requirement", "target", "allocation", "apportionment", "design to a target", "design review"],
   "/systems/fault-trees": ["fault tree", "fta", "top event", "cut sets"],
   "/systems/runs": ["simulation", "monte carlo", "simulation runs"],

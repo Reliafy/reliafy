@@ -134,6 +134,21 @@ AVAILABILITY_NOTES = {
 }
 
 
+def _with_production(session, graph: dict, analysis: dict, owners) -> dict:
+    """A diagram whose blocks carry capacities, with what it delivers (its Production section): exact and quick,
+    so worked out here from the shared graph, over the window of the owner's own result."""
+    from backend.services import rbd_capacity
+
+    if not rbd_capacity.has_capacity(graph) or graph.get("safety_function"):
+        return analysis
+    window = (analysis.get("exact") or {}).get("window") or analysis.get("t_simulation")
+    try:
+        made = rbd_capacity.production_for_owner(session, graph, owners, t=window)
+    except (rbd_capacity.CapacityError, AnalysisError):
+        return analysis
+    return {**analysis, "production": made} if made else analysis
+
+
 def _with_rbd_analysis(session, payload: dict, rbd_id: str, owner_id: str, ctx, at: float | None = None) -> dict:
     """Attach the server-side analysis to a public RBD payload.
 
@@ -179,6 +194,7 @@ def _with_rbd_analysis(session, payload: dict, rbd_id: str, owner_id: str, ctx, 
 
                 # As in the builder (#265): no proof tests, common cause, A(t)'s saw-tooth.
                 analysis = rbd_policies.safety_notes(graph, analysis)
+                analysis = _with_production(session, graph, analysis, [*ctx.read_owners, owner_id])
         else:
             # At the time the owner calculated it with, with its band when that was on; none
             # kept, the analysis' own default and the page reads it mid-axis. ``at``: a report

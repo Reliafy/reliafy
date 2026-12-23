@@ -9,6 +9,7 @@ import {
 import { AvailabilityView, Results, savedOn } from "./RbdCalculator.jsx";
 import { RbdDiagramCanvas } from "./RbdDiagramView.jsx";
 import NetworkAnswer from "./NetworkAnswer.jsx";
+import { ProductionFigures } from "./RbdProduction.jsx";
 import { isNetwork, terminalOptions } from "../rbdMission.js";
 import useFullScreen from "./useFullScreen.js";
 import FullScreenButton from "./FullScreenButton.jsx";
@@ -89,7 +90,13 @@ export default function PublicRbd({ a }) {
               {analysis.cached && (
                 <p className="rbd-saved-note text-muted sm">{savedOn(analysis.computed_at)}</p>
               )}
-              <AvailabilityView result={analysis} unit={unit} />
+              <AvailabilityView result={analysis} unit={unit} output={analysis.production || null}
+                                production={analysis.production && (
+                                  <section className="rbd-production" aria-label="Production">
+                                    <h3 className="m-0">Production</h3>
+                                    <ProductionFigures p={analysis.production} unit={unit} />
+                                  </section>
+                                )} />
             </Card>
           )}
 

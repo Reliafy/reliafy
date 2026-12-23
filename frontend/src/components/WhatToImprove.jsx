@@ -7,6 +7,7 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import { prefixCurrency, workspaceCurrency } from "../money.js";
 import { formatBound, formatCount, formatNumber } from "../format.js";
 import { intervalWords } from "../levels.js";
+import { hasCapacity } from "../rbdCapacity.js";
 import { meanMovesText } from "../rbdImportance.js";
 import Callout from "./ui/Callout.jsx";
 import { TextInput } from "./ui/Controls.jsx";
@@ -484,6 +485,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
           {sim && data.n_simulations ? ` (${formatCount(data.n_simulations)} simulations of each)` : ""}.
           {(data.notes || []).map((n) => ` ${n}`)}
           {data.pinned?.length ? ` Pinned blocks (${data.pinned.join(", ")}) are left out.` : ""}
+          {hasCapacity(graph) && !safety ? " The gain is in time with any output; the blocks that lose the most output are listed under Production." : ""}
         </p>
       )}
       </>

@@ -5,6 +5,7 @@ import { unitInText } from "./unitText.js";
 import { blockConversion, needsUsageRate, normalizeUnit, rateWords } from "../unitConvert.js";
 import { formatChanceSig, formatNumber, formatPercent } from "../format.js";
 import { blockUnit, lifeLine, linkedModelName, repairLine } from "./rbdModelText.js";
+import { capacitySummary } from "../rbdCapacity.js";
 import { jointBlockLine } from "../joint.js";
 import { describeStandby, hasOwnUnits } from "../standbyWords.js";
 import { endName } from "../rbdBuilderOps.js";
@@ -280,11 +281,17 @@ function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false 
 // The block's chips (#314): one neutral style, an icon each — a proof test
 // (⏱ 8,760 h), scheduled replacement (↻), condition-based (◎), a maintenance
 // group (⧉) and a common-cause group (⚭ β 5%); and a model converted to the
-// diagram's unit ("Fitted in days, shown in hours").
+// diagram's unit ("Fitted in days, shown in hours"), and a capacity.
 function BlockChips({ data, unit, beta, maintenance, converted = null }) {
   const counted = useContext(RbdCountedContext);
   const chips = maintenance ? maintenanceChips(data, unit) : [];
   if (converted) chips.unshift(conversionChip(converted));
+  // What it delivers while it works, so a plant's capacities can be checked at a glance.
+  if (data.capacity != null) {
+    const each = data.n > 1 ? " each" : "";
+    chips.push({ key: "capacity", text: `Capacity ${capacitySummary(data.capacity)}${each}`,
+      title: `What ${each ? "each unit" : "it"} delivers while it works, for the production availability` });
+  }
   const mismatch = mismatchChip(data.model, unit, counted);
   if (mismatch) chips.unshift(mismatch);
   if (beta === "shocks") {

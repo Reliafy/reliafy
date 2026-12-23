@@ -133,6 +133,7 @@ export default function RbdCalculator({
     setEvalT(String(savedTime));
     setEvalTAuto(false);
   }, [rbdId, savedTime]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [output, setOutput] = useState(null); // the production figures of a diagram with capacities, for the answer card
   const [top, setTop] = useState({ pending: true }); // What to improve's top lever, for the answer card
   // A repairable diagram's view: its availability, or its reliability (the time to the first system
   // failure). A non-repairable diagram has the reliability only. Each view keeps its own result.
@@ -716,8 +717,10 @@ export default function RbdCalculator({
           rbdId={rbdId}
           more={<AvailabilityCompare graph={graph} rbdId={rbdId} result={result} tMax={sentT} windowLabel={sentWindowLabel} />}
           production={
-            <RbdProduction graph={graph} t={result.exact?.window ?? result.t_simulation ?? null} onProduction={onProduction} />
+            <RbdProduction graph={graph} t={result.exact?.window ?? result.t_simulation ?? null} onProduction={onProduction}
+                           onResult={setOutput} />
           }
+          output={output}
         />
       )}
       {result && !stale && result.kind === "repairable" && result.quick && !result.can_recompute && (

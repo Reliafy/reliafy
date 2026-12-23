@@ -861,8 +861,8 @@ def _check_capacity(ntype: str, data: dict, where: str) -> None:
     if data.get("capacity") in (None, "", []):
         data.pop("capacity", None)
         return
-    if ntype not in rbd_capacity.CAPACITY_TYPES:
-        raise GraphError(f"{where}: only component and standby blocks take a capacity.")
+    if ntype not in rbd_capacity.CAPACITY_TYPES + rbd_capacity.COUNT_TYPES:
+        raise GraphError(f"{where}: only component, series, parallel (each unit's) and standby blocks take a capacity.")
     try:
         data["capacity"] = rbd_capacity.parse_capacity(data["capacity"], where)
     except rbd_capacity.CapacityError as exc:
