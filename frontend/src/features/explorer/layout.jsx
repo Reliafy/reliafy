@@ -40,7 +40,7 @@ export function explorerLayout(scope) {
     selPos, setOpenSet, detailKey, pick, paneKind, openSheet, openBind, openRbd, pickRow, unpin, focusOn, dropFocus, clearFocus, checkMove, applyMove,
     undoMove, drag, designScope, openMeas, openModel, openMissionRow, openTaskRow, rowMenu, saveDecision, loadDecisionTasks, toggle, setLevel, onMode,
     level, changed, resetView, created, closeModal, rowChanged, built, eventLogged, reportFiled, targetsFor, nothing, emptyDetail, paneEmpty,
-    statusText, notice, table, head, headTabs, phoneTabs, summary, savedLife, paneSide, mergeSide, sheetSide, side, treeAskLine, freshHere, addRow,
+    statusText, notice, table, head, headTabs, phoneTabs, summary, savedLife, paneSide, mergeSide, sheet, sheetSide, side, treeAskLine, freshHere, addRow,
   } = scope;
 
   return (
@@ -145,7 +145,7 @@ export function explorerLayout(scope) {
           focused: focusOn ? { name: focusOn.name, onClear: clearFocus } : null,
         }}
         slots={{
-          sideWide: paneKind === "apply",
+          sideWide: paneKind === "apply" || (!!sheetSide && sheet?.start === "history"),
           head,
           headTabs,
           side,

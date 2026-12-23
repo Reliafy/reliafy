@@ -684,7 +684,7 @@ export default function TreePane({ pane, tree, rows, tools, arrange, pin, slots 
   // screen): only the tree column shows, beside it, so the place is kept and
   // another row can be picked; the panel follows it.
   // sideWide: work in the table's room on a tab with no table (the Summary tab's Apply to built
-  // items…): the side takes the room the table would have, as an expanded panel does.
+  // items…, or another system's sheet): the side takes the room the table would have, as an expanded panel does.
   const expanded = (wideTable && !!tableIn.expanded) || (wide && !tableIn && sideWide);
   // The scroll area's width inside its scrollbar (the RCM tab, a wide screen),
   // measured before each paint, so the columns fit it from the first frame.
