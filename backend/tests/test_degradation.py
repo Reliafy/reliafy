@@ -557,3 +557,66 @@ def test_readings_moving_against_the_wear_are_named():
     up = df.assign(y=24 - df["y"])  # the same readings mirrored: wear rising from 12 towards 16
     payload, _ = degradation.fit(up, {"i": "unit", "x": "t", "y": "y"}, 16.0, path="linear")
     assert payload["against_wear"] == ["S1", "S3"]
+
+
+def test_two_readings_an_item_fall_back_to_a_straight_line():
+    """The default choice of path can't score any shape on two readings an item: it fits a straight line and says
+    why, and with no scatter to work from there is a point for each item and no range."""
+    df = _linear_wear(0.05, 0.1)
+    two = df[df.t < 12]
+    payload, _ = degradation.fit(two, {"i": "unit", "x": "t", "y": "y"}, 8.0)
+    assert payload["path_model"]["id"] == "linear" and payload["path_choice"]["too_few"] == 2
+    assert all(u["ahead"] is None for u in payload["units"])
+    with pytest.raises(degradation.FitError):  # one reading each: no path at all
+        degradation.fit(df[df.t < 8], {"i": "unit", "x": "t", "y": "y"}, 8.0)
+
+
+def test_each_fitted_item_has_its_own_crossing_with_a_lower_bound():
+    """The items the model was fitted to have what a tracked item has: the same prediction from their readings."""
+    df = _linear_wear(0.05, 0.05)
+    payload, cache_id = degradation.fit(df, {"i": "unit", "x": "t", "y": "y"}, 8.0, path="linear")
+    live = degradation.get_live(cache_id)
+    for u in payload["units"][:3]:
+        p = degradation.predict_item(live, u["scatter"]["x"], u["scatter"]["y"])
+        assert u["ahead"]["time"] == pytest.approx(p["failure_time"], rel=1e-9)
+        assert u["ahead"]["lower"] == pytest.approx(p["failure_time_interval"][0], rel=1e-9)
+        assert u["ahead"]["lower"] < u["ahead"]["time"] and u["ahead"]["level"] == pytest.approx(0.9)
+
+
+def test_every_fitted_item_is_tracked_in_one_step(monkeypatch):
+    """The items a model was fitted to, registered at once with their readings; asked again, only the new ones."""
+    from backend import config
+    from backend.auth import get_current_user
+
+    client, app = _client(monkeypatch, mongomock.MongoClient()["reliafy_test_track"])
+    app.dependency_overrides[get_current_user] = lambda: {"uid": "u-track", "email": "a@x.com", "name": "A",
+                                                          "email_verified": True}
+    try:
+        _track_every_item(client, monkeypatch, config)
+    finally:
+        app.dependency_overrides.clear()
+
+
+def _track_every_item(client, monkeypatch, config):
+    csv_text = _linear_wear(0.05, 0.05).to_csv(index=False)
+    model = client.post("/api/degradation/models", data={"name": "Wall loss", "i": "unit", "x": "t", "y": "y",
+                                                         "threshold": "8", "path": "linear", "unit": "Years"},
+                        files={"file": ("walls.csv", csv_text, "text/csv")}).json()
+    fleet = client.post("/api/fleet/tracked", json={"name": "Circuit 7", "model_id": model["id"]}).json()
+    url = f"/api/degradation/models/{model['id']}/items/from-readings"
+    first = client.post(f"/api/degradation/models/{model['id']}/items",
+                        json={"name": "U3", "measurements": [{"t": 4, "y": 11}], "fleet_id": fleet["id"]})
+    assert first.status_code == 200
+    assert client.post(url, json={"fleet_id": fleet["id"]}).json() == {"added": 11}
+    items = client.get(f"/api/fleet/tracked/{fleet['id']}").json()["items"]
+    assert sorted(i["name"] for i in items) == sorted(f"U{k}" for k in range(12))
+    assert next(i for i in items if i["name"] == "U5")["n_measurements"] == 3
+    assert client.post(url, json={"fleet_id": fleet["id"]}).json() == {"added": 0}
+    assert client.post(url, json={"fleet_id": "nope"}).status_code == 404
+    # On a plan with room for fewer, none are saved, and it says how many fit.
+    monkeypatch.setattr(config, "BILLING_ENABLED", True)
+    monkeypatch.setattr(config, "FREE_MAX_TRACKED_ITEMS", 15)
+    other = client.post("/api/fleet/tracked", json={"name": "Circuit 8", "model_id": model["id"]}).json()
+    full = client.post(url, json={"fleet_id": other["id"]})
+    assert full.status_code == 402 and "only 3 more fit" in full.json()["detail"]
+    assert client.get(f"/api/fleet/tracked/{other['id']}").json()["items"] == []

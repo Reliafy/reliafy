@@ -5,7 +5,7 @@ import {
   processBLife, processLabel,
   bLives, bandLevel, bandWords, degradationAnswer, degradationTabs, hasResiduals, itemsWords, lowerBoundWords, meanAnswer,
   lifeBoundLevel, oneSidedLevel,
-  pathParams, pathRanking, reliabilityAt, resolveDegradationTab, routesCheck, scatterCheck, timeAtReliability,
+  pathParams, pathRanking, reliabilityAt, resolveDegradationTab, routesCheck, scatterCheck, timeAtReliability, crossingRows, notHeading, pathChosenText
 } from "./degradationFrame.js";
 
 // A straight-line curve from 1 at t = 0 to 0 at t = 1000, with a band 0.1
@@ -104,7 +104,7 @@ test("the answer line: the path, the life, B10 with its band, the mean and the d
     "Weibull life",
     "B10 100 hours (at least 0, 95% one-sided)",
     "mean 5,960 hours",
-    "3 items, 9 readings, 1 not yet at the threshold",
+    "3 items, 9 readings, 1 not heading to the threshold",
     "saved just now",
   ]);
   assert.equal(itemsWords({ n_units: 1, units: [] }), "1 item");
@@ -114,7 +114,7 @@ test("the answer line: the path, the life, B10 with its band, the mean and the d
   assert.equal(meanAnswer(noMean).kind, "none");
   // SurPyval warned the between-unit covariance is on its boundary (CMA-J08): B10's bound is marked.
   const clipped = degradationAnswer({ ...results, bounds_caveat: "…" });
-  assert.equal(clipped[3], "life bounds unreliable (between-unit covariance on its boundary)");
+  assert.equal(clipped[3], "life bounds unreliable: the readings scatter too much");
   assert.equal(clipped[2], "B10 100 hours (at least 0, 95% one-sided)");
 });
 
@@ -247,8 +247,20 @@ test("the two crossing figures say what each is based on (CMA-J01)", async () =>
   const { readFileSync } = await import("node:fs");
   const view = readFileSync(new URL("./components/DegradationResultView.jsx", import.meta.url), "utf8");
   const tracking = readFileSync(new URL("./views/StrategyTracking.jsx", import.meta.url), "utf8");
-  assert.match(view, /Crossing on its own line\{u\}/);
-  assert.match(view, /own fitted line, from all its readings in this dataset/);
+  assert.match(view, />Best estimate<\/th>.*>At least \(90%\)<\/th>/);
+  assert.match(view, />Its own line<\/th>/);
+  assert.match(view, /The own line is where the "\s*\+ "item's fitted line alone reaches the threshold/);
   assert.match(tracking, /\{TRACKED_BASIS\}/);
   assert.match(tracking, /readings registered here, starting from the spread of the model's/);
+});
+
+test("each item's time to the threshold, soonest first, with its lower bound; one that never gets there is last", () => {
+  const unit = (id, own, ahead, censored = false) => ({ id, censored, pseudo_failure_time: own, ahead, scatter: { x: [4, 12, 8], y: [1, 2, 3] } });
+  const r = { units: [unit("A", 22.4, { time: 24.7, lower: 22, level: 0.9 }), unit("B", 12, null, true), unit("C", 17.4, { time: 19.1, lower: 17.4, level: 0.9 })] };
+  assert.deepEqual(crossingRows(r).map((x) => [x.id, x.own, x.time, x.lower, x.last]),
+    [["C", 17.4, 19.1, 17.4, 12], ["A", 22.4, 24.7, 22, 12], ["B", null, null, null, 12]]);
+  assert.equal(notHeading(r), 1);
+  // Two readings an item: no range, so its own line orders them.
+  assert.deepEqual(crossingRows({ units: [unit("A", 22, null), unit("C", 17, null)] }).map((x) => x.id), ["C", "A"]);
+  assert.match(pathChosenText({ path_choice: { too_few: 2 }, path_selection: null }), /^the only shape two readings an item can settle/);
 });

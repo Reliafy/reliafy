@@ -12,6 +12,7 @@ from backend.db import get_session
 from backend.http_limits import read_upload
 from backend.fitting import DISTRIBUTIONS, FitError
 from backend.units import canonical_unit
+from backend.services import billing as billing_service
 from backend.services import datasets as datasets_service
 from backend.services import degradation as degradation_service
 from backend.services import samples as samples_service
@@ -394,6 +395,37 @@ def create_item(
     except FitError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
     return JSONResponse(content=_item_summary(item, ctx))
+
+
+@router.post("/degradation/models/{model_id}/items/from-readings")
+def track_fitted_items(
+    model_id: str,
+    fleet_id: str = Body(..., embed=True),
+    session=Depends(get_session),
+    ctx: AccessCtx = Depends(get_access),
+) -> JSONResponse:
+    """Track every item the model was fitted to that the fleet doesn't hold yet, each with its readings."""
+    denied = _creation_denied(session, ctx, "tracked_items")
+    if denied is not None:
+        return denied
+    doc = degradation_service.get_model(session, model_id, ctx.write_owner)
+    fleet = degradation_service.get_tracked_fleet(session, fleet_id, ctx.write_owner)
+    if doc is None or fleet is None or fleet.model_id != model_id:
+        return JSONResponse(status_code=404, content={"detail": "Model not found."})
+    try:
+        units = degradation_service.untracked_units(session, doc, fleet_id, ctx.write_owner)
+        room = billing_service.room_left(session, ctx.uid, "tracked_items") if ctx.is_personal else None
+        if room is not None and room < len(units) and not billing_service.is_admin_user(ctx.user):
+            return JSONResponse(status_code=402, content={
+                "detail": billing_service.cap_room_message(session, ctx.uid, "tracked_items", len(units)),
+                "code": "cap", "upgrade": True})
+        for u in units:
+            item = degradation_service.create_item(session, model_id, u["name"], u["measurements"], ctx.write_owner,
+                                                   fleet_id=fleet_id)
+            access_service.stamp_editor(session, "tracked_items", item.id, ctx)
+    except FitError as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+    return JSONResponse(content={"added": len(units)})
 
 
 @router.get("/degradation/models/{model_id}/items")

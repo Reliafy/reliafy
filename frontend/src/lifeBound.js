@@ -2,7 +2,7 @@
 // life (the time left, the crossing time). A degradation item's prediction carries a
 // two-sided interval at 1 - alpha_ci (equal tails), so its lower end is a one-sided
 // lower bound at 1 - alpha_ci / 2: an 80% interval's lower end is the 90% bound.
-import { formatBound } from "./format.js";
+import { formatBound, formatWithUnit } from "./format.js";
 
 import { levelPct } from "./levels.js";
 
@@ -31,9 +31,23 @@ export function rulBoundText(pred, unit = "") {
     { side: "lower", level: oneSidedLevel(pred.alpha_ci), unit, form: "sentence" });
 }
 
+// Its 90% lower bound alone, for a table's own column: "5.42 years", rounded down. "—" with none at 90%.
+export function rulLowerText(pred, unit = "") {
+  const lo = (pred?.rul_interval || [])[0];
+  if (lo == null || !atLevel(pred, 0.9)) return "—";
+  return formatWithUnit(Math.max(0, lo), unit, { round: "down" });
+}
+
 // The crossing's one-sided lower bound: {level ("90%"), lower} (the page labels it), or null.
 export function crossingBound(pred) {
   const lo = (pred?.failure_time_interval || [])[0];
   if (lo == null) return null;
   return { level: levelText(oneSidedLevel(pred.alpha_ci)), lower: lo };
 }
+
+// Tracked items by the life they have left, the least first: who needs attention is at the top, not whoever
+// was registered last. One with no prediction goes last.
+export const soonestFirst = (items) => [...(items || [])].sort((a, b) => {
+  const [x, y] = [a, b].map((it) => it.prediction?.rul ?? Infinity);
+  return x === y ? 0 : x - y;
+});

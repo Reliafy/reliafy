@@ -75,6 +75,7 @@
 .page-header.trk-header, .page-header.rbd-header { flex-wrap: nowrap; }
 .page-header.trk-header .ph-main, .page-header.rbd-header .ph-main { flex-basis: 0; }
 /* Register item: initial readings as a two-column grid of standard inputs. */
+.trk-item { white-space: nowrap; }
 .trk-readings { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2) var(--space-3); }
 .trk-readings-add { margin-top: var(--space-3); }
 .trk-readings-h { font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); font-weight: 500; }

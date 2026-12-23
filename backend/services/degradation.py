@@ -196,6 +196,11 @@ def current_results(db, doc: DegradationModelDoc, owner_id) -> dict:
     try:
         live = get_live_model(db, doc.id, owner_id)
         curves = degradation_fit.reliability_curves(live) if live is not None else None
+        units = results.get("units") or []
+        if live is not None and units and "ahead" not in units[0]:
+            # Saved before each item's own crossing came with its lower bound.
+            ahead = degradation_fit._json_safe(degradation_fit.crossings(live))
+            results = {**results, "units": [{**u, "ahead": ahead.get(str(u.get("id")))} for u in units]}
     except Exception:  # noqa: BLE001 - the stored curve still reads
         left_out("degradation.current_results")
         curves = None
@@ -276,6 +281,16 @@ def create_item(db, model_id: str, name: str, measurements, owner_id: str,
     item.prediction = _predict(db, model_id, owner_id, item.measurements)
     db.tracked_items.insert_one(to_doc(item))
     return item
+
+
+def untracked_units(db, doc: DegradationModelDoc, fleet_id: str, owner_id: str) -> list[dict]:
+    """The items the model was fitted to that the fleet doesn't track yet, by name: ``[{name, measurements}]``."""
+    _tracking_allowed(doc)
+    held = {it.name for it in list_items(db, doc.id, owner_id, fleet_id=fleet_id)}
+    return [
+        {"name": str(u["id"]), "measurements": [{"t": t, "y": y} for t, y in zip(u["scatter"]["x"], u["scatter"]["y"])]}
+        for u in (doc.results or {}).get("units") or [] if str(u.get("id")) not in held
+    ]
 
 
 def list_items(db, model_id: str, owner_id: str | list[str], hidden=frozenset(),

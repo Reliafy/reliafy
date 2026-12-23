@@ -96,6 +96,15 @@ export function createTrackedItem(modelId, { name, measurements, meta, fleetId }
   });
 }
 
+// Track every item the model was fitted to that the fleet doesn't hold yet, with its readings: { added }.
+export function trackFittedItems(modelId, fleetId) {
+  return request(`/api/degradation/models/${modelId}/items/from-readings`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fleet_id: fleetId }),
+  });
+}
+
 export function listTrackedItems(modelId) {
   return request(`/api/degradation/models/${modelId}/items`);
 }

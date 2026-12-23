@@ -179,9 +179,19 @@ def fit(
         model._app_cov_boundary = any(_COV_BOUNDARY.search(str(w.message)) for w in caught)
         return model
 
-    model = run(path)
     choice = None
-    if path == "best":
+    try:
+        model = run(path)
+    except FitError:
+        # Two or three readings an item leave no shape with anything to be scored on: a straight line,
+        # the one shape two readings can give, rather than a failure of the default choice.
+        fewest = min(len(np.unique(x[i == u])) for u in np.unique(i))
+        if path != "best" or not 2 <= fewest <= _FEW_READINGS:
+            raise
+        model = run("linear")
+        choice = {"rule": "too few readings an item to compare shapes", "left_out": [], "flagged": [],
+                  "too_few": int(fewest)}
+    if path == "best" and choice is None:
         model, choice = _heading_choice(model, run)
 
     payload = _build_payload(model, distribution_id, unit, measurement_unit)
@@ -190,6 +200,8 @@ def fit(
     return payload, store_live(model)
 
 
+#: At this many readings an item or fewer, "best" falls back to a straight line when no shape can be scored.
+_FEW_READINGS = 3
 #: How far past the data a path is followed to see whether it turns back (times the latest reading).
 _TURN_WINDOW = 2.0
 
@@ -269,11 +281,11 @@ _COV_BOUNDARY = re.compile(
     re.IGNORECASE,
 )
 
-#: What the results say when ``_COV_BOUNDARY`` warned: the method's own caveat, in the app's words.
+#: What the results say when ``_COV_BOUNDARY`` warned: what it means and what to do about it.
 BOUNDS_CAVEAT = (
-    "The between-unit covariance of the path parameters is on its boundary (a variance of zero or a "
-    "correlation of ±1 between path parameters), so the life bounds drawn from it are unreliable. "
-    "More items, or a path with fewer parameters, give it a better chance to be determined."
+    "How much the items really differ can't be told apart from the scatter of the readings, so the lower "
+    "bounds on life are unreliable. Check any readings that move away from the threshold first: one bad "
+    "reading can do this. More items, more readings on each, or a path with fewer parameters also help."
 )
 
 
@@ -367,6 +379,7 @@ def reliability_curves(model, alpha_ci: float = _DEFAULT_ALPHA) -> dict | None:
 
 def _build_payload(model, distribution_id: str, unit: str, measurement_unit: str) -> dict:
     units_payload = []
+    ahead = crossings(model)
     for idx, u in enumerate(model.units):
         mask = model.i == u
         ux = np.asarray(model.x[mask], dtype=float)
@@ -388,6 +401,7 @@ def _build_payload(model, distribution_id: str, unit: str, measurement_unit: str
             "residuals": _col(resid),
             "pseudo_failure_time": pft,
             "censored": censored,
+            "ahead": ahead.get(str(u)),
         })
 
     selection = None
@@ -468,6 +482,24 @@ def _build_payload(model, distribution_id: str, unit: str, measurement_unit: str
     if backwards:
         payload["against_wear"] = backwards
     return _json_safe(payload)
+
+
+def crossings(model) -> dict:
+    """When each fitted item reaches the threshold, from its own readings and the spread of all the items'
+    paths, as a tracked item's prediction is worked out (``predict_item``):
+    ``{item: {time, lower, level}}``, ``lower`` the 90% one-sided lower bound; None where the readings
+    leave no scatter to work a range from (two each) or most of its possible paths never get there."""
+    out: dict = {}
+    if not hasattr(model, "predict_rul"):
+        return out
+    for u in model.units:
+        mask = model.i == u
+        p = predict_item(model, model.x[mask], model.y[mask])
+        gets_there = p.get("method") == "bayesian" and (p.get("prob_never_fails") or 0) <= 0.5
+        lower = (p.get("failure_time_interval") or [None])[0]
+        out[str(u)] = ({"time": p["failure_time"], "lower": lower, "level": 1.0 - LIFE_ALPHA_CI / 2}
+                       if gets_there and p.get("failure_time") is not None and lower is not None else None)
+    return out
 
 
 # A tracked item's stored prediction: a two-sided 80% interval, whose lower end is the 90%

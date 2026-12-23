@@ -1,7 +1,7 @@
 // Run with: node --test src/
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { atLevel, crossingBound, levelText, oneSidedLevel, rulBoundText, twoSidedFor } from "./lifeBound.js";
+import { atLevel, crossingBound, levelText, oneSidedLevel, rulBoundText, twoSidedFor, rulLowerText, soonestFirst } from "./lifeBound.js";
 
 test("a tracked item's life left is a 90% one-sided lower bound, never a two-sided 95% range", () => {
   // Stored at the life-bound level: an 80% two-sided interval, its lower end the 90% bound.
@@ -24,4 +24,16 @@ test("the confidence picker's one-sided levels map to the two-sided interval ask
   assert.equal(atLevel({ alpha_ci: 0.2 }, 0.9), true);
   assert.equal(atLevel({ alpha_ci: 0.05 }, 0.9), false);
   assert.equal(levelText(0.975), "97.5%");
+});
+
+test("a table's own column has the 90% lower bound alone, never below 0", () => {
+  assert.equal(rulLowerText({ rul: 7.09, rul_interval: [5.427, 9], alpha_ci: 0.2 }, "years"), "5.42 years");
+  assert.equal(rulLowerText({ rul: 1, rul_interval: [-0.4, 3], alpha_ci: 0.2 }, "years"), "0 years");
+  for (const none of [null, { rul: 3 }, { rul: 3, rul_interval: [1, 5], alpha_ci: 0.1 }]) assert.equal(rulLowerText(none, "years"), "—");
+});
+
+test("tracked items by life left, the least first and the unknown last", () => {
+  const item = (name, rul) => ({ name, prediction: rul == null ? null : { rul } });
+  assert.deepEqual(soonestFirst([item("A", 9), item("B", null), item("C", 2.5), item("D", 0)]).map((x) => x.name), ["D", "C", "A", "B"]);
+  assert.deepEqual(soonestFirst(null), []);
 });

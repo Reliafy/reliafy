@@ -78,7 +78,8 @@ path for some item turns back before it gets there (a quadratic wall loss that
 curves up again) is left out, and Diagnostics names it and the items. Shapes
 with no AICc (Power, Logarithmic, Lloyd-Lipow and Michaelis-Menten aren't
 defined at time 0, so readings at 0 leave them out) are listed as not fitted,
-with the reason. **Linear** is the common case for steady wear; choose another
+with the reason. With only two or three readings an item there is nothing to
+compare the shapes on, and it fits a straight line. **Linear** is the common case for steady wear; choose another
 when the physics says wear accelerates or plateaus. Under **Advanced** (the
 defaults are fine) are the life distribution and the population method. What the model does is fit a path to each item, extrapolate each to the
 threshold, and then fit a life distribution to the resulting crossing times —
@@ -129,11 +130,13 @@ diagram follows it when you refit it. Tracked items need a path model, so
 
 The page has five tabs:
 
-- **Paths**: each item's readings and fitted path against the threshold, with
-  the path shape, the life model and the design life beside them.
+- **Paths**: each item's readings and fitted path against the threshold (paler
+  past the item's last reading), with the first items to reach it, the path
+  shape, the life model and the design life beside them.
 - **Calculator**: the population's reliability curve with its confidence band.
   Enter a reliability to get the time (the best estimate and the design life),
-  or a time to get the reliability. Change the confidence here too.
+  or a time to get the reliability. Change the confidence here too. These are for
+  an item with no readings yet: one with readings has its own time under **Data**.
 - **Model characteristics**: the mean life, the design life and the B-lives
   (B1, B5, B10, B50) with their band.
 - **Diagnostics**: can you trust it? *Do the two routes to a life agree?*
@@ -142,18 +145,21 @@ The page has five tabs:
   reading less its path: a curve or a funnel there says the path shape doesn't
   suit the readings. When the fit chose the path, *Which path shape fits the
   readings best?* ranks every shape it tried.
-- **Data**: what the model was fitted to, each item's crossing time and every
-  parameter. **Crossing on its own line** is where the item's own fitted line,
-  from all its readings in the dataset, reaches the threshold: a point, with no
-  range.
+- **Data**: what the model was fitted to, when each item reaches the threshold,
+  soonest first, and every parameter. **Best estimate** starts from the spread of
+  all the items' paths and moves to the item's own readings, with a 90% lower
+  bound beside it. **Its own line** is where the item's fitted line alone gets
+  there. With two readings an item there is no scatter to work a range from, so
+  only its own line is given.
 
 ## From population to individual
 
 The population model is useful, but the real payoff is per-asset.
 
 Under **Decisions → Risk →** [Condition monitoring](/risk) (or **Track items** on the model's page, which opens the model's fleet, or a new one on that model),
-register the individual assets you care about — Truck 07's front-left pad, specifically — and record measurements against
-them as you take them. Each new reading updates that asset's own projection: its
+**Track the model's items** brings in every item the model was fitted to, with its
+readings; **Register item** adds another one — Truck 07's front-left pad, specifically. Record measurements against
+them as you take them; the items with the least life left are at the top. Each new reading updates that asset's own projection: its
 current trajectory, when it's forecast to cross the threshold, and how much
 confidence to place in that. Each asset's remaining life comes with a 90% lower
 bound (the sample Truck 12 pad: *4,585 hours, at least 4,290 at 90%*), and its page shows
@@ -163,10 +169,9 @@ won't cross before that. Change the
 
 The tracked figure is worked out from the readings registered for that asset
 under Condition monitoring, starting from the spread of the model's paths. It
-isn't the **Crossing on its own line** on the model's **Data** tab, which uses
-only that item's own line through the dataset's readings, so the two differ
-when they're based on different readings (one registered reading against a
-dozen in the dataset, say).
+is worked out the same way as **Best estimate** on the model's **Data** tab, so
+the two differ only when they're based on different readings (one registered
+reading against a dozen in the dataset, say).
 
 That's the loop that makes condition monitoring worth the effort. A reading taken
 on Tuesday can change a replacement date by Wednesday, for one named asset,
