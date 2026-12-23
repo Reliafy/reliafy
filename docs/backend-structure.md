@@ -86,6 +86,7 @@ that replace that name stay as they are.
 | `backend/services/save_requests.py` | What a route that saves something new does first: `creation_denied`, `resolve_dataset`. |
 | `backend/services/time_zones.py` | A workspace's time zone and its "today". |
 | `backend/services/excel.py` | Reading uploaded workbooks and CSV files as plain tables. |
+| `backend/services/outbound.py` | Sending to an address someone typed in: `check`, `post`, and what counts as a public host (`public_ip`). |
 | `backend/services/text_tables.py` | A text table's first steps: `as_text` (bytes to text), `delimiter_of`. |
 | `backend/maintenance/core/` | Maintenance's own shared words, errors, limits and date and cost helpers. |
 
