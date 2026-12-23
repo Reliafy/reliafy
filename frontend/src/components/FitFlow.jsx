@@ -523,7 +523,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   // Whether this data can take a prior, and what the prior still needs.
   const priorBlock = !csv ? null
     : itemLives ? "A fit with a prior takes one row per unit; these rows follow items over time."
-    : priorBlocked(mapping, { hasCovariates, tvc });
+    : priorBlocked(mapping, { hasCovariates, tvc, foundBefore: summary?.left > 0 });
   const bayes = method === "bayes" && !priorBlock;
   const priorWanting = bayes ? priorProblem(prior, unit) : null;
   useEffect(() => {
@@ -873,7 +873,8 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
               <p className="text-muted m-0">
                 Times to failure, one per line, or copied from a spreadsheet.
                 Add a second column for units that haven't failed: <b>failed</b> or{" "}
-                <b>running</b>, or 0 and 1 (<b>0 = failed</b>, <b>1 = still running</b>).
+                <b>running</b>, or 0 and 1 (<b>0 = failed</b>, <b>1 = still running</b>). Or mark the time:{" "}
+                <b>1000+</b> still running at 1000, <b>&lt;50</b> failed before 50, <b>3*200</b> three units.
               </p>
               <div className="row m-0">
                 <Button onClick={usePasted} disabled={!!dataFull || loading || !pasted.trim()}

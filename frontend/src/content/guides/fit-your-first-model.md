@@ -102,6 +102,9 @@ write the lives as text, separated by commas:
 - one unit's repeated failures go on a line of their own, its id first:
   `P1: 120, 310, 1000+` (repairable data).
 
+The **Paste or type** box on a new model takes `1000+`, `<50` and `3*200` too.
+Windows, late entry and a unit's repeated failures need **Type it in**.
+
 **What can I type?** under the box lists the same. As you type, Reliafy says
 what it read (*4 units: 2 failed, 1 in a window 400–450, 1 still running at
 1,000*), the columns it will save, and its **Lifetimes**, one line per unit
