@@ -695,8 +695,8 @@ class PackageOps:
     def _cadence_fields(self, timing, every, unit, weekday, nth, day, anchor, month=None) -> dict:
         """A package's timing and cadence, checked: the payload's fields."""
         if timing not in self.PACKAGE_TIMINGS:
-            raise Invalid("timing is fixed (on set dates: every Saturday) or from_last_visit (the interval after "
-                          "the last visit closed).")
+            raise Invalid("The next one counts from the plan's dates (timing fixed: every Saturday) or the day it was "
+                          "done (timing from_last_visit: the interval after the last visit closed).")
         unit = _norm_unit(unit) or "weeks"
         if unit == "hours":
             # By operating hours (Nov 2026): every so many hours on the position's hours counter.
@@ -717,8 +717,8 @@ class PackageOps:
         pattern = {k: v for k, v in (("weekday", weekday), ("nth", nth), ("day", day), ("month", month))
                    if v not in (None, "")}
         if pattern and timing != "fixed":
-            raise Invalid("A pattern (weekday, nth, day, month) goes with fixed timing: counted from the last visit, the "
-                          "next is the close date plus the interval.")
+            raise Invalid("A pattern (weekday, nth, day, month) goes with the plan's dates (timing fixed): counted "
+                          "from the day it was done, the next is the close date plus the interval.")
         anchor = _day(anchor, "anchor date", self.today())
         try:
             cad = Cadence(int(n), unit, anchor, weekday=pattern.get("weekday"), nth=pattern.get("nth"),

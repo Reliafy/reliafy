@@ -727,6 +727,7 @@ class MeasurementOps:
             raise Invalid("A reading at last done is for a task by use (hours, cycles, km); this one goes by "
                           "the calendar.")
         self._emit("task.updated", {"id": task_id, "changes": changes})
+        self.plan_from_record(task_id)
         return self._task_view(self._get(task_id, "Task"))
 
     def due_tasks(self, horizon_days: int = 30) -> list[dict]:

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from backend.maintenance import how_often
+from backend.maintenance import how_often, plan_dates
 from backend.maintenance.rcm_decisions import norm_unit as _norm_unit
 from backend.maintenance.store import new_id
 from backend.maintenance.core.dates_costs import _WEEKDAY_NAMES, _checklist, _flag_value, _unit
@@ -369,7 +369,7 @@ class PackageProposalOps:
     WHILE_STORED = ("run", "pause")
 
     def _subject_checks(self, node: dict, unit: str, also_unit, failure_mode_id=None, while_stored=None,
-                        include_positions=None) -> dict:
+                        include_positions=None, planned: bool = False) -> dict:
         """The settings that depend on what a task is on, checked: an item's task may pause
         while the item is stored; a location's goes by the calendar (a place counts no use)
         and may list the positions there on its work orders; only a position's task can
@@ -387,6 +387,9 @@ class PackageProposalOps:
             if while_stored not in self.WHILE_STORED:
                 raise Invalid("while_stored is run (it keeps falling due) or pause (the days out of a "
                               "position don't count).")
+            if while_stored == "pause" and planned:
+                raise Invalid("This task counts from the plan's dates, which don't wait for its item: set it to count "
+                              "from the day it was done first.", agent="counts_from: 'done'")
             out["while_stored"] = while_stored
         if include_positions not in (None, ""):
             flag = _flag_value(include_positions, "include_positions")
@@ -427,7 +430,7 @@ class PackageProposalOps:
                     also_unit=None, point_id=None, instructions="", checklist=None, source="manual", reference="",
                     failure_mode_id=None, last_done=None, trade="", item_id=None, location_id=None,
                     while_stored=None, include_positions=None, failure_mode_ids=None, trigger=None,
-                    start=None, rule=None) -> dict:
+                    start=None, rule=None, counts_from=None) -> dict:
         """A scheduled task added directly (not an RCM decision's): from the maker's manual (source 'oem'),
         a law or standard ('statutory'), your own practice ('manual') or elsewhere
         ('other'). It's scheduled and raises work orders like a task from RCM. outcome
@@ -452,9 +455,13 @@ class PackageProposalOps:
 
         start: the date it first falls due (a summer task made in November, first due in
         October), then every interval after; left out, one interval from today (or from
-        last_done)."""
+        last_done).
+
+        counts_from: what the next one counts from: done (the default: the day it was done) or plan
+        (the plan's dates; plan_dates.py)."""
         node, ref = self._subject_ref("task", position_id, item_id, location_id)
         name = _text(name, "task's name", required=True)
+        want = plan_dates.choice(counts_from)
         checked_trigger = self._checked_trigger(trigger)
         if interval in (None, "") and checked_trigger and not checked_trigger.get("with_interval"):
             interval, unit = 12, "months"
@@ -479,7 +486,7 @@ class PackageProposalOps:
                    "trade": _text(trade, "trade")}
         payload |= {k: v for k, v in self._also_limit(also_interval, also_unit).items() if v is not None}
         payload |= self._subject_checks(node, unit, payload.get("also_unit"), failure_mode_id, while_stored,
-                                        include_positions)
+                                        include_positions, planned=want == "plan")
         payload |= self._first_due_of(start, unit, payload.get("also_unit"))
         if point_id:
             self._task_counter(point_id, node, (unit, payload.get("also_unit")))
@@ -509,6 +516,8 @@ class PackageProposalOps:
             self.set_task_rule(payload["id"], rule)
         if done:
             self.set_last_done(payload["id"], done)
+        if want == "plan":
+            self.set_task_counts_from(payload["id"], want)
         return self._task_view(self._get(payload["id"], "Task"))
 
     def update_task(self, task_id: str, name=None, interval=None, unit=None, also_interval=None,
@@ -547,7 +556,8 @@ class PackageProposalOps:
         elif "unit" in changes:
             _interval(task["interval"], changes["unit"])  # the interval must still make sense in the new unit
         new_unit, new_also = changes.get("unit", task["unit"]), changes.get("also_unit", task.get("also_unit"))
-        changes |= self._subject_checks(subject, new_unit, new_also, None, while_stored, include_positions)
+        changes |= self._subject_checks(subject, new_unit, new_also, None, while_stored, include_positions,
+                                        planned=task.get("counts_from") == "plan")
         if point_id is not None:
             use = next((u for u in (new_unit, new_also) if u and not _is_calendar(u)), None)
             if point_id:

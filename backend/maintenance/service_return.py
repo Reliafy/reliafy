@@ -156,7 +156,8 @@ class ServiceReturnOps:
         from backend.maintenance.schedule import Recurrence
 
         counted = self.restarted(task)
-        first = max(start, counted.get("last_done") or counted["start"])
+        plan = counted.get("plan_from") or {}
+        first = max(start, plan.get("through") or counted.get("last_done") or counted["start"])
         days = _between(first, back)
         if subject["label"] == "Item" and task.get("while_stored") == "pause":
             days -= self._out_of_service_days(subject["id"], first, back)

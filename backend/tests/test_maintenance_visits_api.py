@@ -186,3 +186,46 @@ def test_over_mcp(env):  # noqa: F811
     assert "visits.defer" in str(guide)
     enum = next(t for t in listed.tools if t.name == "maintenance").input_schema["properties"]["action"]["enum"]
     assert not [a for a in enum if a.startswith("visits.") or a == "get.visit"]  # guide-only
+
+
+def test_what_the_next_one_counts_from_over_rest(api):  # noqa: F811
+    c = api["client"]
+    pump, tid = _pump(c, source="statutory", counts_from="plan")
+    seen = c.get(f"{M}/visits/{tid}").json()
+    assert seen["due"] == _on(5)
+    job = c.post(f"{M}/work-orders", json={"type": "preventive", "task_id": tid, "due": _on(5)}).json()["id"]
+    after = c.get(f"{M}/work-orders/{job}/after-closing", params={"on": _on(0)}).json()
+    assert after["on"] == _on(0) and [x["task_id"] for x in after["later"]] == [tid]
+    assert after["later"][0]["text"].endswith(": 15 days after it was done.")
+    assert c.get(f"{M}/work-orders/{job}/after-closing", params={"on": "soon"}).status_code == 422
+    assert c.post(f"{M}/work-orders/{job}/close", json={"count_from_done": [tid]}).status_code == 200
+    changed = c.patch(f"{M}/tasks/{tid}", json={"counts_from": "plan"}).json()
+    assert changed["counts_from"]["value"] == "plan" and changed["next_due"] == _on(10)
+    bad = c.patch(f"{M}/tasks/{tid}", json={"counts_from": "sometimes"})
+    assert bad.status_code == 422 and "The next one counts from" in bad.json()["detail"]
+    assert c.patch(f"{M}/tasks/{tid}", json={"counts_from": None}).json()["counts_from"]["value"] == "done"
+    mode = c.post(f"{M}/positions/{pump}/failure-modes", json={"text": "Seat worn"}).json()["id"]
+    made = c.post(f"{M}/failure-modes/{mode}/tasks", json={"name": "Lift it", "interval": 6, "outcome": "on_condition",
+                                                           "counts_from": "plan"}).json()
+    assert made["counts_from"]["value"] == "plan"
+
+
+def test_what_the_next_one_counts_from_over_mcp(env):  # noqa: F811
+    async def flow(client):
+        pump = _ok(await _do(client, "maintenance", "positions.create", name="Pump 1"))
+        task = _ok(await _do(client, "maintenance", "tasks.create", position_id=pump["id"], name="Check", interval=10,
+                             unit="days", last_done=_on(-5), source="statutory", counts_from="plan"))
+        wo = _ok(await _do(client, "maintenance", "work_orders.open", title="Check", task_id=task["id"], type="preventive"))
+        read = _ok(await _get(client, "work_order", wo["id"]))
+        _ok(await _do(client, "maintenance", "work_orders.close", work_order_id=wo["id"],
+                      count_from_done=[x["task_id"] for x in read["next_by_plan"]]))
+        after = _ok(await _get(client, "task", task["id"]))
+        back = _ok(await _do(client, "maintenance", "tasks.update", task_id=task["id"], counts_from="plan"))
+        guide = _ok(await client.call_tool("maintenance", {"action": "guide", "topic": "plan"}))
+        return task, read, after, back, guide
+
+    task, read, after, back, guide = _session(env["token"], flow)
+    assert task["counts_from"]["value"] == "plan" and task["next_due"] == _on(5)
+    assert "15 days after it was done" in read["next_by_plan"][0]["text"]
+    assert after["task"]["counts_from"]["value"] == "done" and after["task"]["next_due"] == _on(10)
+    assert back["counts_from"]["value"] == "plan" and "counts_from" in str(guide)

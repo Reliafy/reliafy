@@ -8,8 +8,8 @@ package can say otherwise for itself (``non_working``): a Saturday round stays o
 the rest of the site's work moves to Monday.
 
 Only the day a visit is held moves. Its own date is kept beside it (visit_moves.py), it isn't late
-for having moved, and the next one counts from its own date. A date by use (the day a meter is
-expected to reach a reading) is an estimate and never moves.
+for having moved, and the plan's dates don't move with it (plan_dates.py). A date by use (the day a
+meter is expected to reach a reading) is an estimate and never moves.
 
 **Required by law.** A task that a law, a regulation or a standard requires (source ``statutory``), and
 a package's visit with one on it, never moves later: ``after`` is the working day before for it,

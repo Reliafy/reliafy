@@ -7,7 +7,7 @@ from backend.maintenance import (
     failure_costs as _failure_costs, purge as _purge, restart as _restart, restoration as _restoration,
     shutdowns as _shutdowns, supporting as _supporting, task_costs as _task_costs, task_season as _task_season,
     visit_costs as _visit_costs, package_overlap as _package_overlap, visit_moves as _visit_moves,
-    working_days as _working_days, service_return as _service_return, job_needs as _job_needs,
+    plan_dates as _plan_dates, working_days as _working_days, service_return as _service_return, job_needs as _job_needs,
     part_returns as _part_returns, follow_ups as _follow_ups,
     package_limits as _package_limits,
 )
@@ -336,6 +336,8 @@ PROJECTORS.update(_visit_costs.PROJECTORS)
 PROJECTORS.update(_shutdowns.PROJECTORS)
 # How a top package's visits relate to others on its asset (Dec 2026, package_overlap.py).
 PROJECTORS.update(_package_overlap.PROJECTORS)
+# What the next one counts from (Dec 2026, plan_dates.py).
+PROJECTORS.update(_plan_dates.PROJECTORS)
 # Visits put off and skipped, and working days and notice (Dec 2026, visit_moves.py, working_days.py).
 PROJECTORS.update(_visit_moves.PROJECTORS)
 PROJECTORS.update(_working_days.PROJECTORS)

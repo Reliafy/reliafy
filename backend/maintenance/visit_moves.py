@@ -4,8 +4,8 @@ A *visit* is the next time a task on its own, or a work package, is due: raised 
 or still to come. Two things can be done to it:
 
 * **defer**: it moves to a later date (or, for one due by use, a later reading), with a reason. The
-  next one counts as it always has: a task from when it's done, a package on fixed dates from its
-  pattern;
+  next one counts from what it always does (plan_dates.py): the day it's done, or the plan's dates,
+  which don't move;
 * **skip**: it isn't held, with a reason. The next one is the next in the pattern, counted from the
   date the skipped one was due. A job already raised for it is cancelled.
 
@@ -33,9 +33,7 @@ New events (older logs replay unchanged; who did it is the signed-in person):
   through_reading, missed, reason, on, by, work_order_id, approval}``;
 * ``visit.put_back {task_id | package_id, basis, was, due, on, by, work_order_id}``: the last of
   those taken back;
-* ``work_order.visit_set {id, visit}``: a job raised on another day than its visit's own;
-* ``task.counts_from_set {id, from, done}``: done on the day its visit had moved to (off a
-  non-working day), so the next one counts from the visit's own date.
+* ``work_order.visit_set {id, visit}``: a job raised on another day than its visit's own.
 
 They are kept in order on the task or package (``visit_changes``). ``basis`` is what the visit was
 counted from when the change was made (for a task, when it was last done, or a date it was set to
@@ -55,6 +53,7 @@ from backend.maintenance.core.measurements import (
     _estimate_reading, _is_calendar, _on_event_only, _readings, _subject, _task_point,
 )
 from backend.maintenance.core.terms import OPEN_STATUSES
+from backend.maintenance.plan_dates import counted_after
 from backend.maintenance.projectors.tasks import _first_due, _rule_due
 from backend.maintenance.store import GraphStore
 from backend.maintenance.working_days import LAW
@@ -110,12 +109,8 @@ def _work_order_visit_set(s: GraphStore, org: str, p: dict) -> None:
     s.patch_node(org, p["id"], {"visit": p["visit"]})
 
 
-def _task_counts_from_set(s: GraphStore, org: str, p: dict) -> None:
-    s.patch_node(org, p["id"], {"counts_from": {"from": p["from"], "done": p["done"]}})
-
-
 PROJECTORS = {"visit.deferred": _visit_deferred, "visit.skipped": _visit_skipped, "visit.put_back": _visit_put_back,
-              "work_order.visit_set": _work_order_visit_set, "task.counts_from_set": _task_counts_from_set}
+              "work_order.visit_set": _work_order_visit_set}
 
 
 # -- what the changes on a node come to
@@ -172,13 +167,11 @@ class VisitMoveOps:
     def with_visits(self, task: dict, counted: dict) -> dict:
         """``counted`` (a task as its schedule counts it: restart.py) with the visits skipped and put
         off since it was last done: a skipped visit counts as held on its date, for the next one's
-        sake only. ``deferral`` and ``skip`` on the answer say what stands."""
-        if task.get("visits_counted") or not (task.get("visit_changes") or task.get("counts_from")):
+        sake only. ``deferral`` and ``skip`` on the answer say what stands, and ``due_reading`` the
+        reading it was put off to."""
+        if task.get("visits_counted") or not task.get("visit_changes"):
             return counted
         fitted = counted.get("restarted_on")
-        moved = task.get("counts_from")
-        if moved and moved["done"] == task.get("last_done") and not fitted:
-            counted = {**counted, "last_done": moved["from"]}
         skip, deferrals = _in_force(task.get("visit_changes"), _task_basis(task))
         if fitted:  # a new item was fitted after the change: it counts from that
             skip = skip if skip and skip["on"] >= fitted else None
@@ -189,9 +182,8 @@ class VisitMoveOps:
         if deferrals:
             last = deferrals[-1]
             counted = {**counted, "deferral": {"original_due": deferrals[0]["original_due"], "to": last["to"],
-                                               "to_reading": last.get("to_reading"), "entries": deferrals}}
-            if last.get("to_reading") is not None:
-                counted["last_done_reading"] = last["to_reading"] - self._use_limit(task)[0]
+                                               "to_reading": last.get("to_reading"), "entries": deferrals},
+                       "due_reading": last.get("to_reading")}
         return {**counted, "visits_counted": True}
 
     @staticmethod
@@ -202,6 +194,10 @@ class VisitMoveOps:
             if interval and unit and not _is_calendar(unit):
                 return float(interval), unit
         return 0.0, None
+
+    def _put_off_reading(self, task: dict, unit) -> float | None:
+        """The reading a task's visit was put off to, when it's the limit in ``unit`` that goes by it."""
+        return task.get("due_reading") if unit == self._use_limit(task)[1] else None
 
     def _held_on(self, counted: dict, due: str | None, unit) -> tuple[str | None, str | None]:
         """The day a task's next visit is held, and why it isn't its schedule's own: "deferred",
@@ -216,7 +212,8 @@ class VisitMoveOps:
                 or (counted.get("rule") or {}).get("kind") == "shutdowns":
             return due, None
         day = self.working_date(_subject(self.s, self.org, counted), due, counted)
-        if day < due and (day < self.today() or day <= (counted.get("last_done") or "")):
+        last = max(counted.get("last_done") or "", (counted.get("plan_from") or {}).get("through") or "")
+        if day < due and (day < self.today() or day <= last):
             return due, None  # brought forward to a day that's gone, or has the last one: on its own date
         return day, "non_working" if day != due else None
 
@@ -368,7 +365,7 @@ class VisitMoveOps:
         ``last``: its last finished job. On fixed dates it's the first one owed (visits_owed.py), which
         knows the ones skipped; put off, it stays owed by its new date."""
         skip, _ = _in_force(root.get("visit_changes"), _package_basis(root, last))
-        counted = self._last_as_counted(root, last)
+        counted = last
         if skip and (root["timing"] != "fixed" or not work_management_on()):
             through = self._mark_day(root, skip.get("through_reading"), skip["through"])
             counted = {"closed": max(through, (last or {}).get("closed") or ""), "visit_on": through}
@@ -383,19 +380,6 @@ class VisitMoveOps:
             day = self._mark_day(root, skip["through_reading"] + float(root["every"]), "")
             return {"next_visit": day or None, "deferral": None, "skip": skip}
         return {"next_visit": self._first_visit(root, counted, tol, today), "deferral": None, "skip": skip}
-
-    def _last_as_counted(self, root: dict, last: dict | None) -> dict | None:
-        """The last finished job as the next visit counts from it: done on the day its visit had moved to
-        (off a non-working day), a package counted from its last visit goes from the visit's own date."""
-        visit = (last or {}).get("visit") or {}
-        if root["timing"] == "fixed" or root["unit"] == "hours" or visit.get("moved") != "non_working":
-            return last
-        own, held = visit["original_due"], visit["due"]
-        if not min(own, held) <= last["closed"] <= max(own, held):
-            return last
-        step = self._step(root, own)
-        after = step and max(step, self.working_date(self._package_subject(root), step, root))
-        return {**last, "closed": own} if after and after > last["closed"] else last
 
     def package_day(self, root: dict, day: str | None) -> str | None:
         """The day a top package's visit (by its own date) is held."""
@@ -578,23 +562,6 @@ class VisitMoveOps:
                 "deferrals": _shown(deferrals),
                 "by_law": None if deferrals else self.moved_by_law(self._package_subject(root), root, day, due)}
 
-    def count_from_own_date(self, w: dict, day: str) -> None:
-        """After a job is closed: done on the day its visit had moved to (off a non-working day), its task's
-        next one counts from the visit's own date, not the day it moved to."""
-        visit = w.get("visit") or {}
-        if visit.get("moved") != "non_working" or w.get("visit_on"):
-            return
-        own, held = visit["original_due"], visit["due"]
-        if not min(own, held) <= day <= max(own, held) or own == day:
-            return
-        for task in self.s.out(self.org, w["id"], "FOR"):
-            if task.get("last_done") != day or not any(_is_calendar(u) for u in (task["unit"], task.get("also_unit")) if u):
-                continue
-            counted = {**task, "last_done": own, "visits_counted": True}
-            due, unit = self._first_limit(counted)[:2]
-            if due and (self._held_on(counted, due, unit)[0] or "") > day:
-                self._emit("task.counts_from_set", {"id": task["id"], "from": own, "done": day})
-
     # -- the visit someone is about to move
 
     def _own_limits(self, task: dict) -> list[dict]:
@@ -610,6 +577,12 @@ class VisitMoveOps:
         dated = [(lim["next_due"], units[i], i) for i, lim in enumerate(limits) if lim["next_due"]]
         due, unit, i = min(dated) if dated else (None, task["unit"], 0)
         return due, unit, limits[i]
+
+    def _limit_due(self, task: dict, unit, counted: dict) -> str | None:
+        """When the limit of a task in ``unit`` falls due, with the task counted as given."""
+        main = unit == task["unit"]
+        return self._due_by(counted, task["interval"] if main else task["also_interval"], unit,
+                            task.get("rule") if main else None)["next_due"]
 
     def _visit_at(self, target_id) -> dict:
         """The next visit of a task, a package or an open job (its id), ready to be moved: what it's of,
@@ -704,6 +677,10 @@ class VisitMoveOps:
         following = None
         if task.get("rule") and task["rule"]["kind"] != "shutdowns":
             following = _rule_due({**counted, "last_done": max(own, self.today()), "first_due": None}, self)
+        elif counted.get("plan_from"):  # the plan's next date, or its next reading
+            after = counted_after(counted, max(own, self.today()) if _is_calendar(unit) else own,
+                                  max(reading["original"], lim["counter"]["reading"]) if reading else counted.get("last_done_reading"))
+            following = self._limit_due(task, unit, after)
         return {"kind": "task", "node": task, "name": task["name"], "counted": counted, "basis": _task_basis(task),
                 "original_due": own, "due": (wo or {}).get("due") or self._held_on(counted, due, unit)[0] or own,
                 "on_time_until": self._window_of(wo) or (own if wo else self._task_window(task, own, unit)),
@@ -826,8 +803,7 @@ class VisitMoveOps:
                 found = self._cadence(visit["node"]).date_of(value)
                 day = found and found.isoformat()
             else:
-                task = {**visit["counted"], "deferral": None, "last_done_reading": value - reading["interval"],
-                        "visits_counted": True}
+                task = {**visit["counted"], "deferral": None, "due_reading": value, "visits_counted": True}
                 day = self._due_by(task, reading["interval"], reading["unit"])["next_due"]
             if day is None:
                 raise Invalid("Nothing says when the meter gets to that reading: give a date instead.")
@@ -974,9 +950,7 @@ class VisitMoveOps:
         at = reading["original"] if reading else self._reading_through(counted, use_unit, through)
         missed = 0
         while True:
-            after = {**counted, "last_done": through, "last_done_reading": at, "first_due": None, "deferral": None,
-                     "visits_counted": True}
-            due, _, _ = self._first_limit(after)
+            due, _, _ = self._first_limit(counted_after(counted, through, at))
             if due is None or due >= today or missed >= MAX_MISSED:
                 return through, at, missed, due
             missed += 1

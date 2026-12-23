@@ -159,8 +159,8 @@ class ShutdownOps:
             if subject is None or subject["label"] != "Position":
                 raise _errors.Invalid("A shutdown is on a position (the plant or line it takes off-line), not a location.")
             if pkg["timing"] != "fixed" and not value.get("dates"):
-                raise _errors.Invalid("A shutdown is on set dates: give the package set dates, or list the shutdown's "
-                                 "dates.")
+                raise _errors.Invalid("A shutdown is on the plan's dates: count the package from those (timing fixed), "
+                                      "or list the shutdown's dates.")
             if value.get("scope"):
                 inside = {subject["id"]} | {p["id"] for p in self._positions_inside(subject["id"])}
                 for pid in value["scope"]:

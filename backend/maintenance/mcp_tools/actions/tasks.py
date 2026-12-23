@@ -48,6 +48,9 @@ def maintenance_tasks(action: _choice(TASKS), ctx: Context, task_id: str | None 
                       on_replace: Annotated[Literal["restart", "keep", ""] | None, Field(description=(
                           "update: when the item is replaced, restart the schedule (from the fitting) or "
                           "keep it; '' goes back to the default."))] = None,
+                      counts_from: Annotated[Literal["done", "plan"] | None, Field(description=(
+                          "create/update: what the next one counts from: done (default), the day it was done; plan, "
+                          "the plan's dates, so one done early or late keeps them."))] = None,
                       trade_rates: Annotated[dict[str, float | None] | None, Field(description=(
                           "set_resources: hourly rates by trade, e.g. {'Fitter': 95}; null clears "
                           "one."))] = None,
@@ -73,7 +76,7 @@ def maintenance_tasks(action: _choice(TASKS), ctx: Context, task_id: str | None 
                    also_unit, point_id, instructions or "", checklist, _d(source, "manual"), reference or "",
                    failure_mode_id, last_done, trade or "", item_id=item_id, location_id=location_id,
                    while_stored=while_stored, include_positions=include_positions,
-                   failure_mode_ids=failure_mode_ids, trigger=trigger, start=start, rule=rule)
+                   failure_mode_ids=failure_mode_ids, trigger=trigger, start=start, rule=rule, counts_from=counts_from)
     if action == "update":
         mode = "" if unlink_failure_mode else failure_mode_id
 
@@ -102,6 +105,8 @@ def maintenance_tasks(action: _choice(TASKS), ctx: Context, task_id: str | None 
                 view = m.set_task_support(task_id, support or None)
             if on_replace is not None:
                 view = m.set_task_on_replace(task_id, on_replace or None)
+            if counts_from is not None:
+                view = m.set_task_counts_from(task_id, counts_from)
             return view
         return run(update)
     if action == "link":

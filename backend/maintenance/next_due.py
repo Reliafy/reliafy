@@ -58,17 +58,19 @@ def _limit_next(task: dict, lim: dict, unit) -> dict:
     if _calendar(unit):
         first = lim.get("first_due") or task.get("first_due")
         pattern = rule and rule.get("kind") not in (None, "every", "shutdowns")
-        if not (done or first or pattern):
+        planned = lim.get("on_plan")  # its dates are the plan's, whenever it was last done
+        if not (done or first or pattern or planned):
             return _blank(NO_RECORD)
         if not lim.get("next_due"):
             return _blank(NO_RECORD)
         basis = ("Set to fall due on this date" if first and not done
                  else f"On its pattern: {lim['limit']}" if pattern and not done
+                 else f"On the plan's dates, every {lim['limit']}" if planned
                  else f"{lim['limit']} after the item there was fitted" if task.get("fitted_on")
                  else f"{lim['limit']} after it was last done")
         return {"on": lim["next_due"], "at_reading": None, "unit": None, "basis": basis, "why": None, "overdue": False}
     # By use: from the reading it was last done at.
-    if not done and task.get("last_done_reading") is None:
+    if not done and task.get("last_done_reading") is None and not lim.get("on_plan"):
         return _blank(NO_RECORD_USE)
     target = lim.get("due_at_reading")
     if target is None:

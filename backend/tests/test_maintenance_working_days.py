@@ -1,5 +1,5 @@
 """Working days, holidays and notice: a visit on a non-working day stays, or is held on the working day
-before or after, without being late for it and with the next one counting from its own date; how many
+before or after, without being late for it; how many
 days before it's due a job is raised. All synthetic data."""
 
 from datetime import date, timedelta
@@ -35,8 +35,10 @@ def _daily(m, **more):
     return daily.run(mongomock.MongoClient()["daily"], m.s, today=date.fromisoformat(m.today()), **more)["work_orders"]
 
 
-def test_new_years_day_moves_to_monday(m, clock):  # noqa: F811
+@pytest.mark.parametrize("counts, after", [("done", "2027-02-04"), ("plan", "2027-02-01")])
+def test_new_years_day_moves_to_monday(m, clock, counts, after):  # noqa: F811
     pump, tid = _task(m)
+    m.set_task_counts_from(tid, counts)
     assert _view(m, tid)["next_due"] == "2027-01-01"  # a Friday
     set_ = m.set_working_days(["Mon", "tue", "Wednesday", "Thu", "Fri"], NEW_YEAR)
     assert set_["days"][0] == "Monday" and set_["moves"] == "stay"
@@ -51,13 +53,15 @@ def test_new_years_day_moves_to_monday(m, clock):  # noqa: F811
     assert wo["due"] == "2027-01-04" and wo["visit"]["moved"] == "non_working" and not wo["overdue"]
     clock("2027-01-04")
     m.close_work_order(wo["id"], on="2027-01-04")
-    # Moving isn't late, and the next one counts from the original date.
-    assert _view(m, tid)["next_due"] == "2027-02-01" and _view(m, tid)["last_done"] == "2027-01-04"
+    # Moving isn't late, and the next one counts from the day it was done, or the plan's own date.
+    assert _view(m, tid)["next_due"] == after and _view(m, tid)["last_done"] == "2027-01-04"
     _same_after_rebuild(m)
 
 
-def test_the_day_before(m, clock):  # noqa: F811
+@pytest.mark.parametrize("counts, own, after", [("done", "2027-01-31", "2027-01-29"), ("plan", "2027-02-01", "2027-02-01")])
+def test_the_day_before(m, clock, counts, own, after):  # noqa: F811
     _, tid = _task(m)
+    m.set_task_counts_from(tid, counts)
     m.set_working_days(holidays=NEW_YEAR, moves="before")
     assert _view(m, tid)["next_due"] == "2026-12-31"
     clock("2026-12-20")
@@ -68,7 +72,8 @@ def test_the_day_before(m, clock):  # noqa: F811
     clock("2027-01-02")
     assert m.work_order(wo["id"])["overdue"] is True
     m.close_work_order(wo["id"], on="2026-12-31")
-    assert _view(m, tid)["next_due"] == "2027-02-01"
+    # 31 Jan is a Sunday: held on the Friday before it.
+    assert (m.visit(tid)["original_due"], _view(m, tid)["next_due"]) == (own, after)
     _same_after_rebuild(m)
 
 
@@ -373,7 +378,9 @@ def test_a_packages_visit_with_one_on_it_never_moves_later(m, clock, timing):  #
         m.check_item(wo["id"], i)
     m.close_work_order(wo["id"], on="2026-12-24")
     after = m.visit(pid)  # the plain task's own visit moves later, as the place says
-    assert (after["original_due"], after["due"], after["by_law"]) == ("2027-01-01", "2027-01-04", None)
+    # On set dates its own is Friday 1 Jan; counted from the last visit, a week from that Thursday.
+    assert (after["original_due"], after["due"], after["by_law"]) == (
+        ("2027-01-01", "2027-01-04", None) if timing == "fixed" else ("2026-12-31", "2026-12-31", None))
     _same_after_rebuild(m)
 
 

@@ -1197,7 +1197,8 @@ events that always carried them):
 | `visit.skipped` | task_id or package_id, basis, original_due, original_reading?, through, through_reading?, missed, reason, on, by, work_order_id?, approval | an entry on `visit_changes`; the job's `visit.skipped` (its cancelling is `work_order.cancelled`, after) |
 | `visit.put_back` | task_id or package_id, basis, was, due, on, by, work_order_id? | an entry on `visit_changes`; the open job's `due` and `visit` back |
 | `work_order.visit_set` | id, visit {original_due, due, on_time_until, moved, deferrals, by_law?} | `visit`, on a job raised for a visit that had already moved |
-| `task.counts_from_set` | id, from, done | `counts_from`: done on the day its visit moved to, the next one counts from the visit's own date |
+| `task.counts_from_set` | id, counts_from ("plan", or null: the day it was done), plan {on, date, first, reading, unit, point_id, first_due, rescheduled_on} | `counts_from` and `plan`, where the plan's dates and readings count from |
+| `task.done_for` | id, done, date, reading | `done_for`: done on `done`, ahead of the plan's date (or reading) its work order was for |
 | `workspace.working_days_set` / `workspace.working_days_cleared` | location_id (null: the workspace's), days, holidays, moves, on, by? | a `WorkingDays` node, or its `cleared` |
 | `task.non_working_set` / `package.non_working_set` | id, moves (null: as its place says) | `non_working` |
 | `task.notice_set` / `package.notice_set` | id, days (null: the usual 14) | `notice_days` |
@@ -1218,7 +1219,20 @@ of the original window, which `visit_history` judges it by. A skip counts as hel
 on its own date, for the next one's sake only (visits already past by then are
 missed with it; a fixed package's stay owed unless they're skipped too). Work
 raised by hand for a planned visit with a date after the visit's is a deferral,
-with its reason, its limit and its law (`raise_by_hand`). Working days are worked out on read, so changing them moves only
+with its reason, its limit and its law (`raise_by_hand`).
+
+**What the next one counts from.** A task counts from the day it was done, or,
+with `counts_from` "plan", from the plan's dates: every interval from `plan.date`
+(its `reading` for a limit by use), each worked out from that first one, so they
+don't drift (31 Jan, 28 Feb, 31 Mar). Choosing it keeps the date the task has;
+a date set for it since (`task.rescheduled`) is where they go on from. The next
+is the first of them after the last visit dealt with: done, skipped, or done
+early for it (on its own work order in the half interval before, `done_for`;
+else in the last tenth, read from the dates). `restarted` is the one place the
+answer is put together, so every read of a due date has it; a task in an active
+package goes by the package's `timing` instead. `plan_dates.py`.
+
+Working days are worked out on read, so changing them moves only
 visits still to come: a job already raised keeps its date. One required by law (a
 `statutory` task's, or a package's with one on it that day) never moves later:
 "after" is the working day before for it. A visit brought forward stays on its

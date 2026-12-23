@@ -408,7 +408,7 @@ FAILURE_MODES: Table = {
         failure_finding check finds it (left out: kept). notes: deprecated, added to the mode's notes (update
         notes). A decision the RCM decision diagram forbids for the mode is
         refused (guide topic plan). Returns it with the evidence check and any advice to relay."""),
-    "add_task": ("failure_mode_id name interval", "unit outcome instructions start", """Another task for the mode
+    "add_task": ("failure_mode_id name interval", "unit outcome instructions start counts_from", """Another task for the mode
         (an inspection plus a hard-time replacement): it joins the decision, checked and refused as decide is; its
         decision's stays first. start: the date it first falls due."""),
     "assign": ("failure_mode_id", "functional_failure_id function_id", "Put it under one of its position's "
@@ -522,7 +522,7 @@ PRODUCTS: Table = {
 TASKS: Table = {
     "create": ("name", "interval position_id item_id location_id unit outcome also_interval also_unit point_id "
                "instructions checklist source reference failure_mode_id failure_mode_ids last_done trade while_stored "
-               "include_positions trigger start rule", """A scheduled task added directly (not from an RCM decision), on exactly one subject:
+               "include_positions trigger start rule counts_from", """A scheduled task added directly (not from an RCM decision), on exactly one subject:
         position_id (the job: lubricate the pump), item_id (follows the serial number: calibration,
         certification, a rotable's overhaul, preserving a stored spare) or location_id (a round; calendar units
         only). unit (default months): days, weeks, months, years, or hours / cycles / km from a counter
@@ -536,7 +536,7 @@ TASKS: Table = {
     "update": ("task_id", "name interval unit also_interval also_unit point_id last_done_reading instructions "
                "checklist failure_mode_id unlink_failure_mode source reference outcome clear_outcome trade "
                "while_stored include_positions trigger clear_trigger start cost clear_cost restoration basis older_than "
-               "rule visit_cost support on_replace season excluding", """Rename it or change its interval, second limit (also_interval 0
+               "rule visit_cost support on_replace season excluding counts_from", """Rename it or change its interval, second limit (also_interval 0
         removes it), measurement (point_id, last_done_reading), instructions, checklist, trade ('' clears), failure mode link (unlink_failure_mode
         true removes it), source / reference / outcome (clear_outcome true) of a hand-made task, while_stored
         or include_positions, or its trigger (clear_trigger true: the interval alone again), or when it next
@@ -544,7 +544,8 @@ TASKS: Table = {
         each time, typed (in place of its LSA's labour at trade rates, spares and consumables; clear_cost true
         goes back to that); the RCM's calculators read it. visit_cost: a task in no package, its call-out and setup each
         time (-1 clears it). on_replace: when the item is replaced, restart the schedule or keep it ('' the
-        default: restart on its own, keep for a calendar pattern or in a package). Its subject can't change: move it, or retire it and
+        default: restart on its own, keep for a calendar pattern, the plan's dates or in a package). counts_from: what
+        the next one counts from, the day it was done (done) or the plan's dates (plan). Its subject can't change: move it, or retire it and
         create another."""),
     "link": ("task_id failure_mode_id", "", "The task also prevents that mode (on its position or one inside it); "
              "its other links stay."),
@@ -582,7 +583,7 @@ WORK_ORDERS: Table = {
         cancelled ones. readings records readings and settings taken at it now, linked to it (get.work_order
         reading_points lists what it asks for)."""),
     "status": ("work_order_id status", "note", "Move an open one along: planned, in_progress, waiting, or open."),
-    "close": ("work_order_id", "actions on notes readings not_done", """Close it with what was done (actions, in order).
+    "close": ("work_order_id", "actions on notes readings not_done count_from_done", """Close it with what was done (actions, in order).
         A replace ends the fitted item's time at the position (reason failure, planned or other; not given: a
         failure if a failure mode is named, else planned) and fits the new one: that builds the life data. Get the failure-mode ids from maintenance get.work_order
          first; if none fits, use failure_mode_text, never a failure as planned. An item's work

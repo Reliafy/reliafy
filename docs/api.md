@@ -842,7 +842,8 @@ recorded with `packages.set_overlap` (`PUT /api/maintenance/packages/{package_id
 theirs falls in its window), `joins` (it moves to their nearby visit), `needs`
 (done only at theirs, such as a shutdown), `early_days` (0 to 366; the late side
 is the package's `tolerance` in days) and `when_covered` (`restart`, `keep` or
-`by_timing`: fixed dates keep, counted from the last visit or by hours restart).
+`by_timing`: on the plan's dates keep, counted from the day it was done or by
+hours restart).
 Each call carries the whole setting: a field left out keeps what's stored, `[]`
 clears a list. A layer takes none, a package on a location takes no links, and
 links may not loop. A package read gains `overlap` (the lists with names and
@@ -872,6 +873,20 @@ the three ids) can be put off or skipped:
 | `GET /positions/{id}/service-return`, `/items/{id}/service-return` | `get service_return` | Each task on something out of service, with its date kept, carried on and started again |
 | `POST /positions/{id}/back-in-service`, `/items/{id}/back-in-service` | `positions.in_service`, `items.in_service` (`dates`, `task_dates`) | Back now: `choice` for every task (`keep`, the default, `carry_on`, `restart`), `tasks` `{task id: choice}` for the ones that differ |
 | `POST /first-dates/spread` | `visits.spread` | The same tasks or packages (`ids`) on several assets, begun evenly across their interval from `start`; `dry_run` (default true) |
+
+**What the next one counts from.** `counts_from` on a task (`tasks.create`,
+`tasks.update`, `failure_modes.add_task`, and a decision's `counts_from`):
+`done`, the default, the day it was done; `plan`, the plan's dates (or its
+readings), so one done early or late doesn't move them. A package's `timing`
+says the same: `fixed` is the plan's dates, `from_last_visit` the day it was
+done, and a task in a package follows it. A task's read has `counts_from`
+(`value`, `words`, whether there's a `choice` and `why` not, `later`). For a
+task a law, a regulation or a standard requires, `later` says when the plan's next
+date is more than an interval after the day it was done. Before closing its job,
+`GET /work-orders/{id}/after-closing?on=` says the same for that day (`next_by_plan`
+on `get work_order`, for today), and `count_from_done` on the close (task ids)
+counts them from the day it was done from then on. Deferring and skipping don't
+move the plan's dates.
 
 A reason is always needed. When a law, regulation or standard requires a task on
 the visit, both refuse without `legal_ok: true`. The original date is kept with

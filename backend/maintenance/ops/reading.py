@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from collections import Counter
 
-from backend.maintenance.core.dates_costs import add_interval, warranty_view
+from backend.maintenance import plan_dates
+from backend.maintenance.core.dates_costs import warranty_view
 from backend.maintenance.core.errors import Invalid, NotFound, work_management_on
 from backend.maintenance.core.helpers import _PRODUCT_MARKS, _add_status, _blank_status, _product_marks, _walk_down
 from backend.maintenance.core.measurements import _is_calendar, _manual_readings, _on_event_only
@@ -222,8 +223,8 @@ class ReadingOps:
             """Whether a fitting can move this task's schedule (restart.py's ``restarted``, from the
             bulk read): an item fitted above it since it was made (restart), or its last done a
             fitting at its own position (keep counts from its last real doing)."""
-            if t.get("visit_changes") or t.get("counts_from"):
-                return True  # a visit skipped, put off or moved (visit_moves.py)
+            if t.get("visit_changes") or t.get("counts_from") == "plan":
+                return True  # a visit skipped or put off (visit_moves.py), or on the plan's dates (plan_dates.py)
             subject = on.get(t["id"])
             done = t.get("last_done")
             if done and ((t.get("done_before_fit") or {}).get("fit_on") == done or done in fit_days.get(subject, ())):
@@ -418,7 +419,7 @@ class ReadingOps:
                     and not (subject_label == "Item" and task.get("while_stored") == "pause"):
                 due = self.seasonal_due(task, interval, unit)
             elif _is_calendar(unit) and not (subject_label == "Item" and task.get("while_stored") == "pause"):
-                due = _first_due(task) or add_interval(task.get("last_done") or task["start"], interval, unit)
+                due = _first_due(task) or plan_dates.interval_due(task, interval, unit)
             else:
                 due = self._due_by(task, interval, unit)["next_due"]
             if due:
@@ -1025,6 +1026,9 @@ class ReadingOps:
             # Permits, isolation, tools, parts, people and why, as copied when it was raised (job_needs.py).
             "needs": self._job_needs(w, task),
         }
+        if w["status"] in OPEN_STATUSES:
+            # Done today, its tasks required by law whose next date is more than an interval on (plan_dates.py).
+            out["next_by_plan"] = self.after_closing(id)["later"]
         if subject["label"] == "Item":
             out["item"] = {**self._item_brief(subject), **self.whereabouts(subject["id"])}
         # The positions inside its own (the seal inside the pump): an action may record a

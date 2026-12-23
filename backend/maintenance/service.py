@@ -91,6 +91,7 @@ from backend.maintenance import support_fit as _support_fit
 from backend.maintenance import visit_costs as _visit_costs
 from backend.maintenance import shutdowns as _shutdowns
 from backend.maintenance import package_overlap as _package_overlap
+from backend.maintenance import plan_dates as _plan_dates
 from backend.maintenance import visit_moves as _visit_moves
 from backend.maintenance import working_days as _working_days
 from backend.maintenance import service_return as _service_return
@@ -262,7 +263,7 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   _visit_lateness.VisitLatenessOps, _visits_owed.VisitsOwedOps, _package_limits.PackageLimitOps,
                   _firm_limits.FirmLimitOps, _package_drafts.PackageDraftOps,
                   _responses.ResponseOps, _restart.RestartOps, _support_fit.SupportFitOps, BulkSetupOps,
-                  _task_season.TaskSeasonOps, _visit_moves.VisitMoveOps, _working_days.WorkingDaysOps,
+                  _task_season.TaskSeasonOps, _plan_dates.PlanDateOps, _visit_moves.VisitMoveOps, _working_days.WorkingDaysOps,
                   _service_return.ServiceReturnOps, _first_dates.FirstDatesOps,
                   _job_needs.JobNeedsOps, _part_returns.PartReturnOps, _follow_ups.FollowUpOps):
     """One organisation's maintenance graph, acted on by one person."""

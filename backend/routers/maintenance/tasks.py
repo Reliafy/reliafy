@@ -53,6 +53,9 @@ def update_task(task_id: str, body: dict = Body(...), m: Maintenance = Depends(m
         if "on_replace" in body:
             # When the item is replaced: restart the schedule or keep it (restart.py); null: the default.
             view = m.set_task_on_replace(task_id, body["on_replace"])
+        if "counts_from" in body:
+            # What the next one counts from (plan_dates.py): done (the day it was done; null) or plan.
+            view = m.set_task_counts_from(task_id, body["counts_from"])
         if "visit_cost" in body:
             # A task in no package: its call-out and setup each time (null: none; visit_costs.py).
             view = m.set_task_visit_cost(task_id, body["visit_cost"])

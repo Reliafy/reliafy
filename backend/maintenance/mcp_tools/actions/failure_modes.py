@@ -39,12 +39,17 @@ def maintenance_failure_modes(action: _choice(FAILURE_MODES), ctx: Context, posi
                                   "for it). on_found: what's done when an on_condition or failure_finding "
                                   "check finds it ('Replace the bearing'; left out: kept). restoration (a "
                                   "fixed_interval decision or member): what its task leaves the item as, "
-                                  "as tasks.update's. notes: deprecated, "
+                                  "as tasks.update's. counts_from (a scheduled decision or member): as "
+                                  "tasks.create's. notes: deprecated, "
                                   "added to the mode's notes and rationale (one place: update notes)."))] = None,
                               cause_id: str | None = None, task_id: str | None = None,
                               name: str | None = None, interval: float | None = None,
                               unit: str | None = None, outcome: str | None = None,
-                              instructions: str | None = None, standard_id: str | None = None,
+                              instructions: str | None = None,
+                              counts_from: Annotated[Literal["done", "plan"] | None, Field(description=(
+                                  "add_task: what the next one counts from: done (default), the day it was "
+                                  "done; plan, the plan's dates."))] = None,
+                              standard_id: str | None = None,
                               standard_ids: list[str] | None = None, parameter: str | None = None,
                               comparator: str | None = None, value: float | str | None = None,
                               when: str | None = None, source: str | None = None,
@@ -157,7 +162,7 @@ def maintenance_failure_modes(action: _choice(FAILURE_MODES), ctx: Context, posi
         return rcm_graph.mode_status(_db(), mode, reader.read_owners, m=m)
     if action == "add_task":
         return run(m.add_mode_task, failure_mode_id, name, interval, _d(unit, "months"), outcome,
-                   instructions or "", start=start)
+                   instructions or "", start=start, counts_from=counts_from)
     if action == "assign":
         return run(m.assign_failure_mode, failure_mode_id, functional_failure_id, function_id)
     if action == "retire":

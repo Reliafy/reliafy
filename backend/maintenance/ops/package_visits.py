@@ -200,15 +200,15 @@ class PackageVisitOps:
     @staticmethod
     def _cadence_text(pkg: dict) -> str:
         """A package's cadence in words: "every Saturday", "the first Saturday of every
-        3 months", "every 2 weeks after the last visit"."""
+        3 months", "every 2 weeks, counted from the day it was done"."""
         n, unit, pattern = pkg["every"], pkg["unit"], pkg.get("pattern") or {}
         if unit == "hours":
             every = f"every {n:g} operating hour{'s' if n != 1 else ''}"
-            return f"{every} after the last visit" if pkg["timing"] == "from_last_visit" else every
+            return f"{every}, counted from the day it was done" if pkg["timing"] == "from_last_visit" else every
         every = f"every {unit[:-1]}" if n == 1 else f"every {n} {unit}"
         months = "every month" if n == 1 else f"every {n} months"
         if pkg["timing"] == "from_last_visit":
-            return f"{every} after the last visit"
+            return f"{every}, counted from the day it was done"
         if pattern.get("month") or pattern.get("nth") in (5, -5):
             # A named month each year, or a fifth weekday: the shared words (how_often.py).
             return how_often.describe(how_often.rule_of_package(pkg))

@@ -6,7 +6,8 @@ Each task has one setting, ``on_replace``:
 * **restart**: a new item fitted at the task's position, or at a position above it, restarts the
   schedule from the day it was fitted. The default for a task on its own (by the item's hours or age).
 * **keep**: the schedule runs on regardless. The default for a calendar-rule task (the first
-  Tuesday) and for a task done in a package (the package's visits set its dates).
+  Tuesday), for one that counts from the plan's dates (plan_dates.py) and for a task done in a package
+  (the package's visits set its dates).
 
 Where it matters:
 
@@ -67,9 +68,11 @@ class RestartOps:
     def task_on_replace(self, task: dict) -> dict:
         """{value (in force), set (as typed, or None), default, words, why}."""
         packaged = task["id"] in self._package_index()
-        default = "keep" if task.get("rule") or packaged else "restart"
+        planned = task.get("counts_from") == "plan"
+        default = "keep" if task.get("rule") or packaged or planned else "restart"
         why = ("in a package: its visits set the dates" if packaged else
                "a calendar pattern: it keeps its dates" if task.get("rule") else
+               "it counts from the plan's dates, and keeps them" if planned else
                "a task on its own: it counts from the item fitted")
         value = task.get("on_replace") or default
         return {"value": value, "set": task.get("on_replace"), "default": default, "words": WORDS[value],
@@ -137,11 +140,13 @@ class RestartOps:
                                                 "last_done_reading": task.get("last_done_reading")})
 
     def _renewed_by_fit(self, task: dict) -> bool:
-        """Its last done is a fitting at its own position (item.fitted renews them), not a real doing."""
+        """Its last done is a fitting at its own position (item.fitted renews them), not a real doing: its
+        own work order closed that day is one, whether or not it fitted the item."""
         from backend.maintenance import service as sv
 
         done = task.get("last_done")
-        if not done:
+        if not done or any(w.get("status") == "closed" and w.get("closed") == done
+                           for w in self.s.inn(self.org, task["id"], "FOR")):
             return False
         if (task.get("done_before_fit") or {}).get("fit_on") == done:
             return True
@@ -162,9 +167,12 @@ class RestartOps:
         return (max(closed) if closed else None), None
 
     def restarted(self, task: dict) -> dict:
-        """The task as its schedule counts it: from the item fitted (``_restarted``), and with the visits
-        skipped or put off since (visit_moves.py)."""
-        return self.with_visits(task, self._restarted(task))
+        """The task as its schedule counts it: from the item fitted (``_restarted``), with the visits skipped
+        or put off since (visit_moves.py), and on the plan's dates when it counts from those
+        (plan_dates.py)."""
+        if "plan_from" in task:
+            return task  # counted already
+        return self.on_plan(task, self.with_visits(task, self._restarted(task)))
 
     def _restarted(self, task: dict) -> dict:
         """From the item fitted: a restart task with an item fitted since it was last done

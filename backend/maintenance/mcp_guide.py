@@ -355,6 +355,18 @@ whichever comes first. outcome: fixed_interval, \
 failure_finding (a hidden function), on_condition, or none for routine work. source (oem, statutory, manual, \
 other) with reference; trade (who may do it); last_done.
 - When it first falls due: start (a date) on tasks.create / tasks.update / failure_modes.add_task; then every interval (a 12-monthly summer task made in November, start next October). Left out: one interval from today or last done; tasks.update start '' clears it. Calendar tasks only.
+- What the next one counts from: counts_from on tasks.create / tasks.update / failure_modes.add_task (a decision's or \
+member's counts_from; a worksheet's Next one counts from column). done (default): the day it was done. plan: the \
+plan's dates, or its readings: due at 100 h and done at 95 h or 130 h is next due at 200 h; due 2 Jan and done 31 Dec \
+or 9 Jan is next due 2 Jan a year on. Choosing plan keeps the date it has now and goes on from there; start moves it. \
+If more than one has passed there's one job, for the first, and the next is the first of its dates after the day it's \
+done. Done early counts for that date on its own work order in the half interval before it, otherwise in the last \
+tenth. Deferring or skipping never moves the plan's dates, and an item replaced keeps them unless on_replace is \
+restart. A task in a package follows the package's timing; a calendar pattern keeps its own dates; shutdown and event \
+tasks count from the day done (get.task counts_from: value, choice, why). The law doesn't fix it either way: ask \
+which. On plan, a task from a law, regulation or standard whose next date is more than an interval after it was done \
+says so (get.task counts_from.later; before closing, get.work_order next_by_plan): tell the user. work_orders.close \
+count_from_done [task ids] counts those from the day it was done from now on.
 - Raised by an event instead of (or as well as) the interval: trigger on tasks.create / tasks.update. A reading past a limit: {kind: 'reading', point_id: a condition point, above: 120} (after 120 mm of rain in 24 h, test and re-dose the pool: the rain gauge POOL-RAIN's reading of 128 raises the work order, dated the reading's day). A named event: {kind: 'event', event_type: 'Lightning strike'}, raised when someone logs it with maintenance positions.log_event (position_id, event_type, note, on) on the task's position or one above it. with_interval true keeps the interval running too; otherwise the task waits for the event (status 'Waiting for the event', never overdue). One work order per event: another reading or event while it's open raises nothing. clear_trigger true: the interval alone again.
 - How each task is done (LSA, the logistic support analysis: the RCM says what and why, the LSA says how): maintenance tasks.set_resources (task_id, resources). E.g. {labour: [{trade: 'Pool technician', people: 1, hours: 0.5}], tools: [{name: 'Photometer', point_id: '<the free-chlorine point>'}], spares: [{part_id: '<id>', qty: 1}], consumables: [{name: 'DPD tablets', qty: 2, unit: 'each'}], access: {downtime_hours: 0, permits: []}, method: 'Home kit'}. Each section sent replaces that one, null clears it. Which measuring point or channel an instrument reads goes on its tool line (point_id), not on the RCM decision. Task reads carry resources with labour_hours; list.packages gives each package's rollup (labour by trade, tools, spares, consumables): what a visit brings.
 - What a fixed-interval task leaves the item as (an RBD on the position reads it): tasks.update restoration {kind: 'kijima2', restores: 70, replace_every: 3, replacement_cost: 5000}: an overhaul that takes away 70% of its age, every 3rd a full replacement (kijima1: 70% of the age gained since the last task; as_new, the default, renews it). On a decision: decision.restoration (or a member's). basis 'operating' counts a calendar interval in running hours. A shutdown: packages.update shutdown {duration_hours: 72, cost?, scope?: [position ids]}; its tasks are done at each shut, tasks.update older_than {value: 18, unit: 'months'} only on an older item.
@@ -471,7 +483,8 @@ all of them are on or inside, worked out on read, so packages.add_task or remove
 was made (its hours counter and a shutdown go by that), asset the tree its tasks are all on.
   - create: name; exactly one of position_id (its tasks on it or positions inside it) or location_id (tasks at \
 it); tasks (task ids). A task has one home package: a job needed on two schedules is two tasks.
-  - When: timing fixed (default: set dates) or from_last_visit (the close date plus the interval). every + unit \
+  - When: timing is what the next one counts from: fixed (default: the plan's dates) or from_last_visit (the day it \
+was done: the close date plus the interval). every + unit \
 (days, weeks, months, years) from anchor (default today), with a pattern for fixed dates: weekday with weeks \
 (every Saturday: every 1, unit weeks, weekday saturday), weekday with nth and months (the first Saturday: unit \
 months, weekday saturday, nth 1), or day with months (the 15th). tolerance: days after the visit's date it's \
@@ -539,7 +552,7 @@ before it's due in the daily run; left out, the usual 14. work_orders.generate s
   - Working days: maintenance visits.set_working_days (weekdays, holidays [{from, to?, name?}], moves) for the \
 workspace, or a place's own with location_id (read: get.working_days). moves is what a visit on a non-working day \
 does: stay (default, nothing moves), before or after (the working day before or after; there's no nearest). A visit \
-moved this way isn't late for it, and the next one counts from its original date. visits.set_non_working (target_id, \
+moved this way isn't late for it. visits.set_non_working (target_id, \
 moves) sets one task's or package's own. A task a law, regulation or standard requires (source statutory), and a \
 package's visit with one on it, never moves later: after is the working day before for it, or its own date once that \
 day has gone, and its on_time_until is never later than its own date (with a package's window). get.visit's by_law says \
