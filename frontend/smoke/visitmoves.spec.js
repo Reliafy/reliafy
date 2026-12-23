@@ -48,6 +48,39 @@ for (const width of [1440, 400]) {
   });
 }
 
+for (const width of [1440, 400]) {
+  test(`cancelling a planned visit's work order keeps it due, or skips it, at ${width} px`, async ({ page, request, problems }) => {
+    const { tag, position, task } = await pump(request);
+    const raise = () => postOk(request, `${M}/work-orders`, { position_id: position.id, title: `Seal check ${tag}`, type: "preventive", task_id: task.id, due: day(10) });
+    const cancel = async (wo) => {
+      await open(page, `/maintenance/work-orders/${wo.id}`);
+      await page.getByRole("button", { name: /^More/ }).first().click();
+      await page.getByRole("menuitem", { name: /^Cancel/ }).click();
+      return page.getByRole("dialog", { name: `Cancel #${wo.number}` });
+    };
+    await page.setViewportSize({ width, height: 900 });
+    const kept = await raise();
+    let dialog = await cancel(kept);
+    await expect(dialog.getByText("It's still due: a new work order is raised on the next run.")).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel work order" }).click();
+    await expect(dialog).toHaveCount(0);
+    expect((await (await request.get(`${M}/visits/${task.id}`)).json()).due).toBe(day(10));
+
+    const again = await raise();
+    dialog = await cancel(again);
+    await dialog.getByText("Skip this visit", { exact: true }).click();
+    await expect(dialog.getByText("Say why.")).toBeVisible();
+    await dialog.getByLabel("Why").fill("Off for overhaul");
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await dialog.getByRole("button", { name: "Cancel and skip" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText(/was skipped: Off for overhaul/).first()).toBeVisible();
+    expect((await (await request.get(`${M}/visits/${task.id}`)).json()).due).toBe(day(40));
+    await expectHealthy(page, problems, { label: `cancelling a visit at ${width} px` });
+    await postOk(request, `${M}/positions/${position.id}/retire`, { reason: "smoke test" });
+  });
+}
+
 test("a package's next visit: defer it, and how early its job is raised", async ({ page, request, problems }) => {
   const { tag, position, task } = await pump(request);
   const pkg = await postOk(request, `${M}/packages`, { name: `Visit round ${tag}`, position_id: position.id, every: 1, unit: "months", tasks: [task.id] });

@@ -581,7 +581,11 @@ original date, every time it was put off, and what a skip would do. visits.defer
 date, or to_reading for a task by use) puts it off: lists and lateness go by the new date, and the record keeps the \
 original one with every deferral, who and why. On a fixed pattern it stays before the next one. visits.skip \
 (target_id, reason) doesn't hold it: the next is the next in its pattern, and an open job for it is cancelled; one \
-that's been started is closed instead. visits.put_back undoes the last of either. When a law, regulation or standard \
+that's been started is closed instead. A package's visits that have passed since (get.visit's passed) stay due unless \
+passed_too skips them with it. Cancelling a visit's work order doesn't settle the visit: the next generate raises \
+another, so skip it when it won't be held. work_orders.open for a planned task with a due date after its visit's is a \
+deferral: it needs a reason, stays before the next visit and asks for legal_ok the same way; an earlier or equal \
+date is free. visits.put_back undoes the last of either. When a law, regulation or standard \
 requires a task on it (get.visit's law), both refuse without legal_ok: ask the person responsible, never assume. \
 work_orders.update refuses a later due date on a planned visit (get.work_order's is_visit): defer it. An earlier one \
 is fine. get.visit_history lists the visits done, late and skipped by their original windows. A task in a package moves with \

@@ -6,8 +6,10 @@ next visit is the first one after the last dealt with, never just the first one 
 
 * **Dealt with** (``_visits_dealt_with``): raised on a work order that's now closed, whose close
   also covers the visits that passed while it was open. A visit is dealt with too when every task
-  due on it has been done since, on a job of its own. A cancelled work order deals with nothing:
-  its visit is owed again.
+  due on it has been done since, on a job of its own, and when it was skipped, with why
+  (visit_moves.py). A cancelled work order deals with nothing: its visit is owed again.
+* **Put off** (deferred, or moved to the working day after): still owed, by the day it's held
+  instead of its own. Raised once, for that day, and late from then.
 * **Never owed**: a visit before the package was made or restored or its timing last changed, one
   in a pause or out of season, and one while its equipment was out of service. The same for each
   task on it: only visits since it joined the package count for it.
@@ -97,8 +99,8 @@ class VisitsOwedOps:
 
     def _visits_dealt_with(self, root: dict, last: dict | None) -> DealtWith:
         """The visits of a top package dealt with so far (``last``: its last closed work order). A visit
-        settled one at a time (skipped, say) goes in ``visits``."""
-        out = DealtWith()
+        settled one at a time (skipped) goes in ``visits``."""
+        out = DealtWith(visits=set(self.skipped_marks(root)))
         if last is None:
             return out
         closed, visit_on = last["closed"], last.get("visit_on") or last["closed"]
@@ -160,7 +162,8 @@ class VisitsOwedOps:
         return next_day
 
     def _still_owed(self, root: dict, day: str) -> bool:
-        """Whether a visit that has passed (and no work order dealt with) is still to do."""
+        """Whether a visit that has passed (and no work order dealt with) is still to do. One that's held on
+        another day goes by that day: in a pause then, or its equipment out of service, it isn't."""
         if not self._in_season(root, day):
             return False
         tree = self._package_tree(root, active_only=True)
@@ -168,12 +171,15 @@ class VisitsOwedOps:
             due = self._on_marks(root, tree, day, owed=False)
             members = self._owing_members(root)
             return not due or not all((members[t["id"]].done or "") >= day for t, _, _ in due)
-        if _within([(a, b) for a, b, _ in self._pause_spans(root)], day):
+        if _within([(a, b) for a, b, _ in self._pause_spans(root)], self.held_to(root, day)):
             return False
         return bool(self._visit_lines(root, tree, day, 0, owed=False))
 
     def _in_window(self, root: dict, day: str) -> bool:
-        """Whether a passed visit is still inside its window: in days, or by the counter's last reading."""
+        """Whether a passed visit is still inside its window: the day it's held (put off, say) is still to
+        come, or in days, or by the counter's last reading."""
+        if self.held_to(root, day) >= self.today():
+            return True
         if (date.fromisoformat(day) + timedelta(days=self._tolerance_days(root))).isoformat() >= self.today():
             return True
         tol = self._meter_tolerance(root)
@@ -285,7 +291,8 @@ class VisitsOwedOps:
         if root["timing"] != "fixed" or day > self.today() or not work_management_on():
             return self._visit_tasks(root, tree, day, number, skip=skip, owed=owed)
         members = self._owing_members(root)
-        away = set() if self._in_window(root, day) else {tid for tid, x in members.items() if not x.on(day)}
+        held = self.held_to(root, day)
+        away = set() if self._in_window(root, day) else {tid for tid, x in members.items() if not x.on(held)}
         found = self._on_marks(root, tree, day, skip=set(skip) | away, owed=owed)
         if day == self.today():
             return found
@@ -325,13 +332,19 @@ class VisitsOwedOps:
 
     def _owed_visit(self, root: dict, day: str | None, today: str) -> dict | None:
         """A visit that has passed with no work order for it: {visit_on, hours, late, days_late,
-        visits_missed, on_time_until, by_meter}, late as its work order would be. None: none has."""
+        visits_missed, on_time_until, by_meter, moved_to (held on another day than its own)}, late as its
+        work order would be. None: none has (one put off passes on the day it was put off to)."""
         if day is None or day >= today or not work_management_on():
             return None
+        moved = self._package_visit(root, day)
+        if moved and moved["due"] >= today:
+            return None
         hours = self._visit_hours(root, day) if root.get("unit") == "hours" else None
-        state = self._lateness(root, day, self._tolerance_days(root), today, hours)
+        state = self.visit_lateness(root, {"visit_on": day, "visit_hours": hours, "visit": moved},
+                                    self._tolerance_days(root), today)
         return {"visit_on": day, "hours": hours, "by_meter": state.get("by_meter"),
-                **{k: state[k] for k in ("late", "days_late", "visits_missed", "on_time_until")}}
+                **{k: state[k] for k in ("late", "days_late", "visits_missed", "on_time_until")}} | (
+                    {"moved_to": moved["due"]} if moved and moved["due"] != day else {})
 
     def _hours_owed_from(self, root: dict, cad, hours: float) -> float:
         """The first reading a job for ``hours`` stands for: its own, or an earlier visit's nobody dealt with

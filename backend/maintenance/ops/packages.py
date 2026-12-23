@@ -338,14 +338,13 @@ class PackageOps:
                    default=None)
         state = {"open": open_wo, "last": last, "raised": len(wos) + self.visits_skipped(root), "tolerance_days": tol,
                  "next_visit": None, "owed": None, "on_open": set()}
-        memo[(root["id"], today)] = state
+        memo[(root["id"], today)] = state  # before it's filled in: how late a visit is asks for the day it's held
         if open_wo:
             state["on_open"] = {t["id"] for t in self.s.out(self.org, open_wo["id"], "FOR")}
             state |= self.visit_lateness(root, open_wo, tol, today)
         else:
             state |= self.next_package_visit(root, last, tol, today)  # visits put off or skipped: visit_moves.py
             state["owed"] = self._owed_visit(root, state["next_visit"], today)
-        memo[(root["id"], today)] = state
         return state
 
     def _first_visit(self, root: dict, last: dict | None, tol: int, today: str) -> str | None:
@@ -472,14 +471,15 @@ class PackageOps:
         until = (date.fromisoformat(self.today()) + timedelta(days=self._LOOKAHEAD_DAYS)).isoformat()
         coming = 0
         owed = state["owed"]
-        if owed and root["timing"] == "fixed":
-            # Passed with no work order: one job is still to do, for it and the visits passed since.
+        if day and not wo and day < self.today() and root["timing"] == "fixed" and work_management_on():
+            # Passed with no work order: one job is still to do, for it and the visits passed since (on the day
+            # it was put off to, when that's still to come).
             lines = self._visit_lines(root, tree, day, 0)
             on = {t["id"] for t, _, _ in lines}
             ids = on | {t["id"] for t, _, _ in self._lines_since(root, tree, day, on, frozenset())[0]}
-            out.append({"on": day, "task_ids": sorted(ids), "owed": True, "late": owed["late"],
-                        "visits_missed": owed["visits_missed"]}
-                       | ({"hours": owed["hours"]} if root["unit"] == "hours" else {}))
+            out.append({"on": day, "task_ids": sorted(ids)}
+                       | ({"owed": True, "late": owed["late"], "visits_missed": owed["visits_missed"]} if owed else {})
+                       | ({"hours": self._visit_hours(root, day)} if root["unit"] == "hours" else {}))
             coming, day = 1, self._after_visit(root, day)
         # The first is listed however far off it is (every 5 years; 500 h at an hour a day).
         while day and (day <= until or (coming == 0 and not wo)) and coming < count:

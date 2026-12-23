@@ -59,7 +59,10 @@ def maintenance_work_orders(
             "replace|repair|inspect|other, failure_mode_id? or failure_mode_text?, finding?: ok|degraded|"
             "found_failed, new_item? or item_id?, part_id?, notes?}."))] = None,
         key: Annotated[str | None, Field(description=(
-            "raise_follow_up: the finding, follow_ups[].key on maintenance get.work_order."))] = None) -> dict[str, Any]:
+            "raise_follow_up: the finding, follow_ups[].key on maintenance get.work_order."))] = None,
+        legal_ok: Annotated[bool | None, Field(description=(
+            "open, a task's visit put off (due later than it): a law, regulation or standard requires the task, and "
+            "the person responsible says it may be. Ask; never assume."))] = None) -> dict[str, Any]:
     """Work orders: the work itself, on a position, an item or a location, from open to closed with
     its labour, parts and costs. Closing one with a replace is what builds the life data. The whole
     flow is in maintenance guide topic run. Example, a pump that failed and was replaced:
@@ -68,8 +71,8 @@ def maintenance_work_orders(
     m = m_for(ctx)
     work_orders_gate()
     if action == "open":
-        return run(m.open_work_order, position_id, title, _d(type, "corrective"), task_id, due, notes or "",
-                   trade, item_id, location_id, include_positions)
+        return run(m.raise_by_hand, position_id, title, _d(type, "corrective"), task_id, due, notes or "",
+                   trade, item_id, location_id, include_positions, reason or "", bool(legal_ok))
     if action == "update":
         return run(m.update_work_order, work_order_id, title, due, notes, type, assignee, planned_for,
                    append_note, trade, readings or None)

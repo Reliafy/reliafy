@@ -81,7 +81,7 @@ export const deferralRows = (v) => (v?.deferrals || []).map((e, i) => ({
 
 // ---- the dialog
 
-export const newMove = () => ({ how: "date", to: "", reading: "", reason: "", ok: false });
+export const newMove = () => ({ how: "date", to: "", reading: "", reason: "", ok: false, passed: false });
 
 const plusDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 // The first and last days it can move to: after its date now, not in the past, before the next one.
@@ -112,7 +112,7 @@ const base = (v, form) => ({ reason: form.reason.trim(), ...(v.law?.length ? { l
 export const deferBody = (v, form) => ({
   ...(form.how === "reading" ? { to_reading: Number(form.reading) } : { to: form.to }), ...base(v, form),
 });
-export const skipBody = base;
+export const skipBody = (v, form) => ({ ...base(v, form), ...(v.passed && form.passed ? { passed_too: true } : {}) });
 
 // When it's due, as the dialog opens: "Due 5 Jan 2027 (at 4,000 h)." Off a non-working day, both days and why.
 export function dueText(v) {
@@ -130,14 +130,40 @@ export function deferEffect(v) {
   ].filter(Boolean).join(" ");
 }
 
-// What a skip does.
-export function skipEffect(v) {
+const nextOne = (on) => (on ? `The next one is due ${day(on)}.` : "The next one has no date yet.");
+
+// What a skip does. A package's that have passed since are visits of their own: still owed, unless they're
+// skipped with it (`form.passed`, passedText).
+export function skipEffect(v, form = null) {
+  const cancels = v.work_order ? `Job #${v.work_order.number} is cancelled.` : null;
+  if (v.passed) {
+    const since = `${v.passed.count} after it`;
+    return (form?.passed ? [`The one due ${day(v.due)} and the ${since} aren't held, and count as missed.`, nextOne(v.passed.after), cancels]
+      : [`The one due ${day(v.due)} isn't held, and counts as missed.`, cancels, `${passedText(v)} still due: a new work order is raised on the next run.`])
+      .filter(Boolean).join(" ");
+  }
   return [
     `The one due ${day(v.due)} isn't held, and counts as missed.`,
     v.skip_misses ? `${plural(v.skip_misses, "more has", "more have")} gone by since and ${v.skip_misses === 1 ? "is" : "are"} missed with it.` : null,
-    v.after_skip ? `The next one is due ${day(v.after_skip)}.` : "The next one has no date yet.",
-    v.work_order ? `Job #${v.work_order.number} is cancelled.` : null,
+    nextOne(v.after_skip),
+    cancels,
   ].filter(Boolean).join(" ");
+}
+
+// A package's visits that have passed since the one skipped: "The one since (2 Jan 2027) is", "The 2 since
+// (2 Jan 2027 to 3 Jan 2027) are".
+function passedText({ passed: { count, first, last } }) {
+  return count === 1 ? `The one since (${day(first)}) is` : `The ${count} since (${day(first)} to ${day(last)}) are`;
+}
+export const passedLabel = (v) => (v.passed ? `Skip the ${v.passed.count === 1 ? "one" : v.passed.count} since as well` : "");
+
+// Cancelling a planned visit's job doesn't settle the visit: when its next job is raised. `v`: the visit read,
+// or null when it couldn't be.
+export function stillDueText(v, today) {
+  if (!v) return "It's still due: a new work order is raised on the next run.";
+  const notice = v.settings?.notice_days ?? v.settings?.notice_default ?? 0;
+  const raised = plusDays(v.due, -notice);
+  return `It's still due: a new work order is raised on ${raised > today ? day(raised) : "the next run"}.`;
 }
 
 // The tasks a law requires, for the dialog's warning: "Pressure vessel inspection (AS/NZS 3788)", up to
@@ -150,7 +176,10 @@ export function lawTasks(v) {
 // What's said once it's done.
 export const deferredText = (before, after) => `${before.name} is deferred to ${
   after.reading != null && after.deferrals?.at(-1)?.to_reading != null ? reading(after.reading, after.unit) : day(after.due)}.`;
-export const skippedText = (before, after) => `Skipped the one due ${day(before.due)}.${after.due ? ` The next is due ${day(after.due)}.` : ""}`;
+export const skippedText = (before, after, form = null) => {
+  const more = form?.passed && before.passed ? ` and the ${before.passed.count} after it` : "";
+  return `Skipped the one due ${day(before.due)}${more}.${after.due ? ` The next is due ${day(after.due)}.` : ""}`;
+};
 
 // ---- notice and non-working days
 

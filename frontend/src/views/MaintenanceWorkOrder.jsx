@@ -2,15 +2,17 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import LoadFailed from "../components/LoadFailed.jsx";
 import {
-  addPartUsed, addWorkCost, cancelWorkOrder, checkWorkItem, closeWorkOrder, getWorkOrder, listMaintenanceLocations,
+  addPartUsed, addWorkCost, cancelWorkOrder, checkWorkItem, closeWorkOrder, getVisit, getWorkOrder, listMaintenanceLocations,
   listMaintenanceParts, logLabour, raiseFollowUp, removeWorkEntry,
-  setWorkStatus, updateWorkOrder,
+  setWorkStatus, skipVisit, updateWorkOrder,
 } from "../api.js";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import { Field, NotesCard, fmtDate } from "../components/MaintenanceParts.jsx";
 import FormModal from "../components/ui/FormModal.jsx";
 import MaintenancePhotos from "../components/MaintenancePhotos.jsx";
-import VisitActions, { MoveVisitDialog } from "../components/VisitMoves.jsx";
+import VisitActions, { MoveVisitDialog, SkipFields } from "../components/VisitMoves.jsx";
+import { newMove, skipBlocked, skipBody, skipMissing, stillDueText } from "../visitMoves.js";
+import { workspaceToday } from "../workspaceDate.js";
 import WorkOrderReadings from "../components/WorkOrderReadings.jsx";
 import PackageLines from "../components/PackageLines.jsx";
 import { JobNeeds, JobSafety } from "../components/JobNeeds.jsx";
@@ -27,6 +29,7 @@ import { reportLink } from "../failureReports.js";
 import { DateInput } from "../components/ui/DateTimeInput.jsx";
 import { Cluster } from "../components/ui/Layout.jsx";
 import Loading from "../components/ui/Loading.jsx";
+import ChoiceChips from "../components/ui/ChoiceChips.jsx";
 import { Checkbox, Select, TextInput } from "../components/ui/Controls.jsx";
 import QuantityInput from "../components/ui/QuantityInput.jsx";
 import { workspaceCurrency } from "../money.js";
@@ -240,16 +243,45 @@ function FollowUps({ wo, onChanged }) {
 
 
 
-// Cancel a work order (its reason optional): the work order page's ⋯ and an order row's ⋯ on Orders.
+// Cancel a work order (its reason optional): the work order page's ⋯ and an order row's ⋯ on Orders. Cancelling
+// a planned visit's job doesn't settle the visit, so the form asks what becomes of it: still due (a new job is
+// raised), or skipped, with why.
 export function CancelWorkOrder({ wo, onClose, onDone }) {
-  const [reason, setReason] = useState("");
+  const [f, setF] = useState(newMove);
+  const [how, setHow] = useState("due"); // "due" | "skip"
+  const [read, setRead] = useState({ visit: null, error: null });
+  useEffect(() => {
+    if (wo.is_visit) getVisit(wo.id).then((visit) => setRead({ visit, error: null }), (error) => setRead({ visit: null, error }));
+  }, [wo.id, wo.is_visit]);
+  const v = read.visit;
+  const reading = wo.is_visit && !v && !read.error;
+  const asks = v?.can && !skipBlocked(v);
+  const skipping = asks && how === "skip";
+  const missing = skipping ? skipMissing(v, f) : null;
   return (
-    <FormModal title={`Cancel #${wo.number}`} submitLabel="Cancel work order" cancelLabel="Keep it" onClose={onClose}
-               onSubmit={async () => onDone(await cancelWorkOrder(wo.id, reason))}>
+    <FormModal title={`Cancel #${wo.number}`} submitLabel={skipping ? "Cancel and skip" : "Cancel work order"} cancelLabel="Keep it" onClose={onClose}
+               canSubmit={!reading && !missing} missing={missing}
+               onSubmit={async () => {
+                 if (!skipping) return onDone(await cancelWorkOrder(wo.id, f.reason));
+                 await skipVisit(v.id, skipBody(v, f));
+                 return onDone(await getWorkOrder(wo.id));
+               }}>
       <p>For work that won't be done (a duplicate, raised by mistake). Work that was done is closed instead.
         The notes stay as they are.</p>
       {cancelNote(wo) && <Callout tone="warning" role={null}>{cancelNote(wo)}</Callout>}
-      <Field label="Why (optional)"><TextInput value={reason} placeholder="e.g. duplicate of #12" onChange={(e) => setReason(e.target.value)} /></Field>
+      {reading && <Loading shape="fields" rows={1} />}
+      {asks && (
+        <Field label="The visit">
+          <ChoiceChips label="The visit" value={how} onChange={setHow}
+                       options={[{ value: "due", label: "Keep it due" }, { value: "skip", label: "Skip this visit" }]} />
+        </Field>
+      )}
+      {skipping ? <SkipFields visit={v} form={f} onChange={setF} /> : (
+        <>
+          {wo.is_visit && !reading && (!v || v.can) && <p className="m-0" role="status">{stillDueText(v, workspaceToday())}</p>}
+          <Field label="Why (optional)"><TextInput value={f.reason} placeholder="e.g. duplicate of #12" onChange={(e) => setF({ ...f, reason: e.target.value })} /></Field>
+        </>
+      )}
     </FormModal>
   );
 }

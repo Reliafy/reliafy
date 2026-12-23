@@ -831,7 +831,10 @@ A visit that has passed with no work order raised for it stays the package's
 `on_time_until` and `by_meter`. It's on a package read, on each of its tasks
 (`package.owed_visit`) and on the first of `next_visits` (`owed`, `late`,
 `visits_missed`). `work_orders.generate` raises one work order for it, which
-covers any visits passed since. `list packages` counts it in `late`.
+covers any visits passed since. `list packages` counts it in `late`. Skipped, it's
+dealt with and isn't raised again; deferred (or moved to the working day after),
+it's owed only once its new date has passed, with `moved_to`. Cancelling its work
+order doesn't deal with it: the next run raises another.
 
 How a top package's visits relate to other top packages on the same asset is
 recorded with `packages.set_overlap` (`PUT /api/maintenance/packages/{package_id}/overlap`,
@@ -862,7 +865,7 @@ the three ids) can be put off or skipped:
 | `GET /visits/{target_id}` | `get visit` | When it's due, its original date, every deferral, what a skip would do, what a law requires on it, its notice and non-working days. `can` false, with `why`, when there's nothing to move (then only its `settings`, or a job's `record` of what moved it). Each change names who made it (`by_name`) |
 | `GET /visits/{target_id}/history?limit=` | `get visit_history` | Its visits, newest first: done, skipped or open, judged by the original window |
 | `POST /visits/{target_id}/defer` | `visits.defer` | `to` (a later date) or `to_reading` (by use), `reason`, `legal_ok` |
-| `POST /visits/{target_id}/skip` | `visits.skip` | `reason`, `legal_ok`. The next one is the next in its pattern; an open job is cancelled |
+| `POST /visits/{target_id}/skip` | `visits.skip` | `reason`, `legal_ok`, `passed_too`. The next one is the next in its pattern; an open job is cancelled. A package's visits that have passed since (`passed` on the visit read: `count`, `first`, `last`, `after`) stay due unless `passed_too` skips them with it |
 | `POST /visits/{target_id}/put-back` | `visits.put_back` | Undoes the last deferral or skip |
 | `PUT /visits/{target_id}/settings` | `visits.set_notice`, `visits.set_non_working` | `notice_days` (0 to 366; null: the usual 14) and `non_working` (`stay`, `before`, `after`; null: as its place says) |
 | `GET`, `PUT /working-days` | `get working_days`, `visits.set_working_days` | `days`, `holidays` (`[{from, to?, name?}]`), `moves` (`stay`, the default, `before` or `after`), for the workspace or `location_id`; `clear` |

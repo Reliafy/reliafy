@@ -8,7 +8,7 @@ import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { viewOnlyReason } from "../treeRowMenu.js";
 import {
   NON_WORKING, deferBody, deferEffect, deferMissing, deferralRows, deferredText, dueText, lastSkipText, lawTasks,
-  moveRange, movedText, movesText, newMove, settingsBody, settingsForm, settingsLaw, settingsProblem, settingsText, skipBlocked, skipBody,
+  moveRange, movedText, movesText, newMove, passedLabel, settingsBody, settingsForm, settingsLaw, settingsProblem, settingsText, skipBlocked, skipBody,
   skipEffect, skipMissing, skippedText, undoLabel,
 } from "../visitMoves.js";
 import { today as workspaceToday } from "./MaintenanceParts.jsx";
@@ -145,9 +145,9 @@ export function VisitDialog({ visit: v, what, onClose, onDone }) {
                canSubmit={!missing} missing={missing} onClose={onClose}
                onSubmit={async () => {
                  const after = await (skip ? skipVisit(v.id, skipBody(v, f)) : deferVisit(v.id, deferBody(v, f)));
-                 onDone(skip ? skippedText(v, after) : deferredText(v, after), after);
+                 onDone(skip ? skippedText(v, after, f) : deferredText(v, after), after);
                }}>
-      <p className="m-0">{skip ? skipEffect(v) : dueText(v)}</p>
+      {!skip && <p className="m-0">{dueText(v)}</p>}
       {rows.length > 0 && (
         <Section title="Deferred so far" count={rows.length}>
           <ul className="maint-list">
@@ -155,37 +155,70 @@ export function VisitDialog({ visit: v, what, onClose, onDone }) {
           </ul>
         </Section>
       )}
-      {law.length > 0 && (
-        <Callout tone="warning" role={null} title="A law, a regulation or a standard requires this">
-          <p className="m-0">{law.join("; ")}.</p>
-        </Callout>
+      {skip ? <SkipFields visit={v} form={f} onChange={setF} /> : <LawCallout law={law} />}
+      {!skip && (
+        <>
+          {v.reading != null && (
+            <Field label="Move it to">
+              <ChoiceChips label="Move it to" value={f.how} onChange={(how) => setF({ ...f, how })}
+                           options={[{ value: "date", label: "A date" }, { value: "reading", label: "A reading" }]} />
+            </Field>
+          )}
+          {f.how === "reading" ? (
+            <Field label="New reading">
+              <QuantityInput label="New reading" value={f.reading} suffix={v.unit === "hours" ? "h" : v.unit} chars={8}
+                             onChange={(reading) => setF({ ...f, reading })} />
+            </Field>
+          ) : (
+            <Field label="New date" help={v.before ? `Before ${formatDate(v.before)}, when the next one is due.` : null}>
+              <DateInput value={f.to} min={range.min} max={range.max}
+                         onChange={(e) => setF({ ...f, to: e.target.value })} />
+            </Field>
+          )}
+          <WhyMoved form={f} onChange={setF} law={law} verb="deferred"
+                    help="Kept with its original date. For example: waiting for the seal kit." />
+          <p className="text-muted m-0">{deferEffect(v)}</p>
+        </>
       )}
-      {!skip && v.reading != null && (
-        <Field label="Move it to">
-          <ChoiceChips label="Move it to" value={f.how} onChange={(how) => setF({ ...f, how })}
-                       options={[{ value: "date", label: "A date" }, { value: "reading", label: "A reading" }]} />
-        </Field>
-      )}
-      {!skip && (f.how === "reading" ? (
-        <Field label="New reading">
-          <QuantityInput label="New reading" value={f.reading} suffix={v.unit === "hours" ? "h" : v.unit} chars={8}
-                         onChange={(reading) => setF({ ...f, reading })} />
-        </Field>
-      ) : (
-        <Field label="New date" help={v.before ? `Before ${formatDate(v.before)}, when the next one is due.` : null}>
-          <DateInput value={f.to} min={range.min} max={range.max}
-                     onChange={(e) => setF({ ...f, to: e.target.value })} />
-        </Field>
-      ))}
-      <Field label="Why" help={skip ? "Kept on its record. For example: the unit is due out for overhaul." : "Kept with its original date. For example: waiting for the seal kit."}>
-        <TextInput value={f.reason} maxLength={500} onChange={(e) => setF({ ...f, reason: e.target.value })} />
+    </FormModal>
+  );
+}
+
+// What a task on the visit is required by, said before it's moved ("law": lawTasks).
+function LawCallout({ law }) {
+  if (!law.length) return null;
+  return (
+    <Callout tone="warning" role={null} title="A law, a regulation or a standard requires this">
+      <p className="m-0">{law.join("; ")}.</p>
+    </Callout>
+  );
+}
+
+// Why it moves, and with a task a law requires on it, the tick that it may.
+function WhyMoved({ form: f, onChange, law, verb, help }) {
+  return (
+    <>
+      <Field label="Why" help={help}>
+        <TextInput value={f.reason} maxLength={500} onChange={(e) => onChange({ ...f, reason: e.target.value })} />
       </Field>
       {law.length > 0 && (
-        <Checkbox checked={f.ok} onChange={(e) => setF({ ...f, ok: e.target.checked })}
-                  label={skip ? "I've checked that it may be skipped" : "I've checked that it may be deferred"} />
+        <Checkbox checked={f.ok} onChange={(e) => onChange({ ...f, ok: e.target.checked })} label={`I've checked that it may be ${verb}`} />
       )}
-      {!skip && <p className="text-muted m-0">{deferEffect(v)}</p>}
-    </FormModal>
+    </>
+  );
+}
+
+// Skipping the visit read, inside a form: what it does, the visits that have passed since, the law and why.
+// In the Skip dialog, and where a planned visit's job is cancelled. `form`: newMove's; checked by skipMissing.
+export function SkipFields({ visit: v, form: f, onChange }) {
+  const law = lawTasks(v);
+  return (
+    <>
+      <p className="m-0" role="status">{skipEffect(v, f)}</p>
+      {v.passed && <Checkbox checked={f.passed} onChange={(e) => onChange({ ...f, passed: e.target.checked })} label={passedLabel(v)} />}
+      <LawCallout law={law} />
+      <WhyMoved form={f} onChange={onChange} law={law} verb="skipped" help="Kept on its record. For example: the unit is due out for overhaul." />
+    </>
   );
 }
 

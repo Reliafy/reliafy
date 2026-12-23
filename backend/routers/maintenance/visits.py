@@ -67,8 +67,10 @@ def defer_visit(target_id: str, body: dict = Body(...), m: Maintenance = Depends
 @router.post("/visits/{target_id}/skip")
 def skip_visit(target_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write),
                who: _Names = Depends()) -> JSONResponse:
-    """Don't hold the next visit: {reason, legal_ok?}. The next one is the next in its pattern."""
-    return who.run(m.skip_visit, target_id, body.get("reason"), body.get("legal_ok") is True)
+    """Don't hold the next visit: {reason, legal_ok?, passed_too?}. The next one is the next in its
+    pattern. A package's others that have passed stay owed, unless passed_too."""
+    return who.run(m.skip_visit, target_id, body.get("reason"), body.get("legal_ok") is True,
+                   body.get("passed_too") is True)
 
 
 @router.post("/visits/{target_id}/put-back")

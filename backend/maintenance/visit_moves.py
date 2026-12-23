@@ -9,6 +9,11 @@ or still to come. Two things can be done to it:
 * **skip**: it isn't held, with a reason. The next one is the next in the pattern, counted from the
   date the skipped one was due. A job already raised for it is cancelled.
 
+A package's visit that has passed stays owed until it's done, or skipped (visits_owed.py): what's put
+off or skipped is the first one owed, not the next on the calendar. Skipping it leaves the ones that
+passed after it owed, unless they're skipped with it (``passed_too``). Put off, it's raised once, for
+its new date, with the lines of any that passed in between.
+
 The date the visit was due is always kept (``original_due``), with every deferral: from, to, why,
 when and who. Lists, counts, Home and the job go by the new date; the record on the job keeps
 whether it was done inside its original window (``in_window``).
@@ -42,7 +47,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from backend.maintenance.core.dates_costs import date_text
+from backend.maintenance.core.dates_costs import _flag_value, date_text
 from backend.maintenance.core.errors import Invalid, NotFound, work_management_on
 from backend.maintenance.core.helpers import _day, _number, _text
 from backend.maintenance.core.limits import MAX_AMOUNT
@@ -289,6 +294,69 @@ class VisitMoveOps:
                  "reason": e["reason"], "on": e["on"], "by": e.get("by")}
                 for e in _standing(root.get("visit_changes")) if e["what"] == "skipped"]
 
+    def skipped_marks(self, root: dict) -> set:
+        """The visits of a package on fixed dates that were skipped on the timing it has now, as the rule for
+        what's owed knows them (_visits_dealt_with): their days, or (by operating hours) their readings."""
+        memo = self._memo.setdefault("skipped_marks", {})
+        if root["id"] not in memo:
+            now = _package_basis(root, None)
+            out: set = set()
+            for e in _standing(root.get("visit_changes")) if root["timing"] == "fixed" else []:
+                if e["what"] != "skipped" or any(e["basis"].get(k) != v for k, v in now.items() if k != "after"):
+                    continue
+                if root["unit"] == "hours":
+                    if e.get("original_reading") is not None:
+                        out |= {float(e["original_reading"]) + i * float(root["every"])
+                                for i in range(int(e.get("missed") or 0) + 1)}
+                    continue
+                out.add(e["original_due"])
+                day = self._cadence(root).after(e["original_due"]) if e.get("missed") else None
+                while day is not None and day.isoformat() <= e["through"]:
+                    out.add(day.isoformat())
+                    day = self._cadence(root).after(day)
+            memo[root["id"]] = out
+        return memo[root["id"]]
+
+    def package_deferral(self, root: dict) -> dict | None:
+        """What a top package's next visit was put off to, on the days its readings fall now: {original_due,
+        to, to_reading, entries}. None when it hasn't been, or a job has been finished since."""
+        memo = self._memo.setdefault("package_deferral", {})
+        key = (root["id"], self.today())
+        if key not in memo:
+            _, entries = _in_force(root.get("visit_changes"), _package_basis(root, self._last_closed(root)))
+            memo[key] = None
+            if entries:
+                first, last = entries[0], entries[-1]
+                reading = last.get("to_reading")
+                memo[key] = {"original_due": self._mark_day(root, first.get("original_reading"), first["original_due"]),
+                             "to": last["to"] if reading is None else self._mark_day(root, reading, last["to"]),
+                             "to_reading": reading, "entries": entries}
+        return memo[key]
+
+    def _put_off(self, root: dict, day: str) -> dict | None:
+        """The deferral that moves a top package's visit due on ``day``: its own, or that of the one owed
+        before it (its job is for both, as both had passed when it was put off)."""
+        found = self.package_deferral(root)
+        if found and (day == found["original_due"] or found["original_due"] < day <= min(found["to"], self.today())):
+            return found
+        return None
+
+    def held_to(self, root: dict, day: str) -> str:
+        """The day a top package's visit is held, for whether it's owed once its own has passed: put off, or
+        moved to the working day after; its own when that's later."""
+        put_off = self._put_off(root, day)
+        if put_off:
+            return max(day, put_off["to"])
+        if root["unit"] == "hours" or not self._calendars():
+            return day
+        return max(day, self.working_date(self._package_subject(root), day, root, lambda: self._law_due(root, day)) or day)
+
+    def _law_due(self, root: dict, day: str) -> bool:
+        """Whether the visit rules put a task that's required by law on a top package's visit on ``day``."""
+        tree = self._package_tree(root, active_only=True)
+        return any(t.get("source") == LAW for t, _, _ in self._visit_tasks(
+            root, tree, day, self._visit_number(root, day, 0), owed=False, with_covered=True))
+
     def _mark_day(self, root: dict, reading, day: str) -> str:
         """The day of a visit named by its reading (a package by operating hours): where that reading
         falls now, else the day kept."""
@@ -297,21 +365,20 @@ class VisitMoveOps:
 
     def next_package_visit(self, root: dict, last: dict | None, tol: int, today: str) -> dict:
         """A top package's next visit with none open, by its own date: {next_visit, deferral, skip}.
-        ``last``: its last finished job."""
-        skip, deferrals = _in_force(root.get("visit_changes"), _package_basis(root, last))
+        ``last``: its last finished job. On fixed dates it's the first one owed (visits_owed.py), which
+        knows the ones skipped; put off, it stays owed by its new date."""
+        skip, _ = _in_force(root.get("visit_changes"), _package_basis(root, last))
         counted = self._last_as_counted(root, last)
-        if skip:
+        if skip and (root["timing"] != "fixed" or not work_management_on()):
             through = self._mark_day(root, skip.get("through_reading"), skip["through"])
             counted = {"closed": max(through, (last or {}).get("closed") or ""), "visit_on": through}
-        if deferrals:
-            first, to = deferrals[0], deferrals[-1]
-            original = self._mark_day(root, first.get("original_reading"), first["original_due"])
-            held = self._mark_day(root, to.get("to_reading"), to["to"]) if to.get("to_reading") is not None else to["to"]
-            window = (date.fromisoformat(original) + timedelta(days=tol)).isoformat()
-            # A fixed visit long past with nothing raised isn't made up, put off or not (_first_visit).
-            if root["timing"] != "fixed" or max(held, window) >= today:
-                return {"next_visit": original, "skip": skip,
-                        "deferral": {"original_due": original, "to": held, "entries": deferrals}}
+        deferral = self.package_deferral(root)
+        if deferral:
+            original = deferral["original_due"]
+            if root["timing"] != "fixed" or original >= today or (
+                    self._still_owed(root, original) if work_management_on() else
+                    max(deferral["to"], (date.fromisoformat(original) + timedelta(days=tol)).isoformat()) >= today):
+                return {"next_visit": original, "skip": skip, "deferral": deferral}
         if skip and root["timing"] == "from_last_visit" and root["unit"] == "hours":
             day = self._mark_day(root, skip["through_reading"] + float(root["every"]), "")
             return {"next_visit": day or None, "deferral": None, "skip": skip}
@@ -334,11 +401,8 @@ class VisitMoveOps:
         """The day a top package's visit (by its own date) is held."""
         if day is None:
             return None
-        state = self._package_state(root)
-        deferral = state.get("deferral")
-        if deferral and day == state["next_visit"]:
-            return deferral["to"]
-        return self._package_working_day(root, day)
+        put_off = self._put_off(root, day)
+        return put_off["to"] if put_off else self._package_working_day(root, day)
 
     def _package_working_day(self, root: dict, day: str, by_law=None) -> str:
         """The day a top package's visit is held by its working days alone, put off or not. ``by_law``: as
@@ -377,15 +441,16 @@ class VisitMoveOps:
             on = self._visit_tasks(root, tree, day, self._visit_number(root, day, raised), skip=own_open, owed=first,
                                    with_covered=True)
             on += self._catch_up(root, tree, day, own_open) if first else []
-            found = any(t.get("source") == LAW for t, _, _ in on)
+            # One that has passed: not a task done since, on a job of its own.
+            found = any(t.get("source") == LAW and (day >= self.today() or (t.get("last_done") or "") < day)
+                        for t, _, _ in on)
         memo[key] = found
         return found
 
     def _package_visit(self, root: dict, day: str) -> dict | None:
         """What moved a package's coming visit (by its own date), or None."""
         held = self.package_day(root, day)
-        state = self._package_state(root)
-        deferral = state.get("deferral") if day == state["next_visit"] else None
+        state, deferral = self._package_state(root), self._put_off(root, day)
         skip = state.get("skip") if day == state["next_visit"] else None
         if held == day and not deferral and not skip:
             return None
@@ -397,12 +462,8 @@ class VisitMoveOps:
 
     def package_task_due(self, root: dict, out: dict) -> dict:
         """A member's due date from its package (_package_due's answer) on the day its visit is held."""
-        own = out.get("next_due")
-        moved = own and self._package_visit(root, own)
-        if not moved:
-            return out
-        until = (date.fromisoformat(own) + timedelta(days=self._tolerance_days(root))).isoformat()
-        return {**out, "next_due": moved["due"], "overdue": max(moved["due"], until) < self.today(), "visit": moved}
+        moved = out.get("next_due") and self._package_visit(root, out["next_due"])
+        return {**out, "next_due": moved["due"], "visit": moved} if moved else out
 
     def package_visit_row(self, root: dict, row: dict) -> dict:
         """One of a package's visits to come (its page's list), on the day it's held."""
@@ -434,13 +495,21 @@ class VisitMoveOps:
         return (w.get("visit") or {}).get("due") or w.get("visit_on")
 
     def visit_lateness(self, root: dict, w: dict, tol: int, today: str) -> dict:
-        """How late a package's open job is (_lateness), by the day its visit moved to: it's on time until
-        then, or to the end of its own window when that's later."""
-        visit = w.get("visit")
-        if not visit:
-            return self._lateness(root, w["visit_on"], tol, today)
-        until = max(visit["due"], (date.fromisoformat(w["visit_on"]) + timedelta(days=tol)).isoformat())
-        return self._lateness(root, (date.fromisoformat(until) - timedelta(days=tol)).isoformat(), tol, today)
+        """How late a package's visit is (_lateness), its job open or still to raise ({visit_on, visit_hours,
+        visit}), by the day it moved to: it's on time until then, or to the end of its own window when
+        that's later. With a window in hours, put off to a reading, until the meter is past that."""
+        visit, hours = w.get("visit"), w.get("visit_hours")
+        if not visit or visit["due"] == w["visit_on"]:
+            return self._lateness(root, w["visit_on"], tol, today, hours)
+        to_reading = (visit.get("deferrals") or [{}])[-1].get("to_reading")
+        state = self._meter_lateness(root, w["visit_on"], hours, today, to_reading)
+        if state is None:
+            until = max(visit["due"], (date.fromisoformat(w["visit_on"]) + timedelta(days=tol)).isoformat())
+            return self._lateness(root, (date.fromisoformat(until) - timedelta(days=tol)).isoformat(), tol, today)
+        if to_reading is None and visit["due"] >= today:  # put off to a date: on time until then, whatever it reads
+            state |= {"late": False, "days_late": 0, "visits_missed": 0, "by_meter": None,
+                      "on_time_until": max(visit["due"], state["on_time_until"] or "")}
+        return state
 
     def job_late(self, w: dict) -> bool:
         """Whether an open job that isn't a package's visit is late: its due date has passed (moved off a
@@ -470,7 +539,12 @@ class VisitMoveOps:
         return max(own, self._held_on({**self.restarted(task), "deferral": None}, own, unit)[0] or own)
 
     def _package_window(self, root: dict, own: str, tol: int, by_law=None) -> str:
-        """The same for a package's visit, with the days its own window gives it."""
+        """The same for a package's visit, with the days its own window gives it (in hours: until the day the
+        meter is expected to be past it)."""
+        by_meter = self._meter_lateness(root, own, self._visit_hours(root, own), self.today()) \
+            if root["unit"] == "hours" else None
+        if by_meter:
+            return max(own, by_meter["on_time_until"] or own)
         return max((date.fromisoformat(own) + timedelta(days=tol)).isoformat(), self._package_working_day(root, own, by_law))
 
     def note_visit(self, work_order_id: str, root: dict | None = None, day: str | None = None,
@@ -563,7 +637,10 @@ class VisitMoveOps:
     def is_visit(self, w: dict) -> bool:
         """Whether an open job with a due date is a planned visit: a package's, or its task's on its dates.
         Its date goes later only by being deferred."""
-        if w.get("status") not in OPEN_STATUSES or not w.get("due"):
+        return bool(w.get("due")) and self._is_planned(w)
+
+    def _is_planned(self, w: dict) -> bool:
+        if w.get("status") not in OPEN_STATUSES:
             return False
         if self.s.out(self.org, w["id"], "RAISED_FROM"):
             return True
@@ -574,14 +651,18 @@ class VisitMoveOps:
     def check_new_due(self, w: dict, due: str | None) -> None:
         """Before a job's due date is changed by hand (update_work_order): a planned visit's doesn't go
         later, or away, except by Defer, which keeps the original date, why, and what the law says of it.
-        Earlier is fine, and so is back to its own date."""
-        if (due and due <= (w.get("due") or due)) or not self.is_visit(w):
+        Earlier is fine, and so is back to its own date. One raised with no date takes its visit's or an
+        earlier one."""
+        now = w.get("due")
+        if due == now or (due and now and due <= now) or not self._is_planned(w):
             return
         try:
             visit = self._visit_at(w["id"])
         except Invalid as err:  # paused, or out of service: Defer would say the same
+            if now is None:
+                return  # it has no date of its own to go past
             raise Invalid(f"Job #{w['number']} is a planned visit, and its date can't move later now. {err}") from None
-        if due and due <= visit["original_due"]:
+        if due and due <= (visit["original_due"] if now else max(visit["original_due"], visit["due"])):
             return
         what = "it keeps a due date. To move it later, use Defer" if due is None else "use Defer to move it later"
         raise Invalid(f"Job #{w['number']} is a planned visit: {what}, which keeps its original date and why it moved.",
@@ -659,17 +740,21 @@ class VisitMoveOps:
         following = None
         if root["timing"] == "fixed":
             following = self._next_root_visit(root, max(own, (wo or {}).get("covers_to") or own, self.today()))
-        if wo:
-            tasks = self.s.out(self.org, wo["id"], "FOR")
-        else:
-            number = self._visit_number(root, own, state["raised"])
-            tasks = [t for t, _, _ in self._visit_tasks(root, self._package_tree(root, active_only=True), own, number)]
+        # What's on its job, raised or not: the visits that have passed since are on it too.
+        tree = self._package_tree(root, active_only=True)
+        tasks = self.s.out(self.org, wo["id"], "FOR") if wo else [
+            t for t, _, _ in self._visit_lines(root, tree, own, self._visit_number(root, own, state["raised"]))]
+        if root["timing"] == "fixed":
+            tasks += [t for t, _, _ in self._lines_since(root, tree, (wo or {}).get("covers_to") or own,
+                                                         {t["id"] for t in tasks}, frozenset())[0]]
         # A job already raised doesn't move for working days set since: its own date and window stand.
-        until = self._window_of(wo) or ((date.fromisoformat(own) + timedelta(days=state["tolerance_days"])).isoformat()
-                                        if wo else self._package_window(root, own, state["tolerance_days"]))
+        until = self._window_of(wo) or (
+            (date.fromisoformat(own) + timedelta(days=state["tolerance_days"])).isoformat()
+            if wo and root["unit"] != "hours" else self._package_window(root, own, state["tolerance_days"]))
         return {"kind": "package", "node": root, "name": root["name"], "basis": _package_basis(root, state["last"]),
                 "original_due": own, "due": (wo or {}).get("due") or self.package_day(root, own), "on_time_until": until,
                 "reading": reading, "work_order": wo, "following": following, "deferrals": deferrals, "skip": skip,
+                "passed": self._passed_since(root, own, reading and reading["original"]),
                 "by_law": (wo.get("visit") or {}).get("by_law") if wo else
                 self.moved_by_law(self._package_subject(root), root, own, self.package_day(root, own)),
                 "law": [t for t in tasks if t.get("source") == LAW], "tasks": tasks, "schedule_due": own}
@@ -678,8 +763,27 @@ class VisitMoveOps:
         """The reading a package by operating hours has its visit on ``day`` at."""
         cad = self._cadence(root)
         if root["timing"] == "fixed" or state["last"] is None:
-            return cad.hours_on(day)
+            return (state["open"] or {}).get("visit_hours") or self._visit_hours(root, day)
         return cad.reading_on(state["last"]["closed"]) + cad.every
+
+    def _passed_since(self, root: dict, own: str, reading: float | None) -> list[tuple[str, float | None]]:
+        """The visits of a package on fixed dates after the one due on ``own`` that have passed too and are
+        still to do: [(day, its reading by operating hours)]. They go on its job, and stay owed when only
+        that one is skipped."""
+        today = self.today()
+        if root["timing"] != "fixed" or own >= today:
+            return []
+        if reading is not None:
+            coming = ((day.isoformat(), h) for _, h, day in self._cadence(root).marks() if h > reading + 1e-6)
+        else:
+            coming = ((day, None) for day in self._visits_since(root, own))
+        out: list[tuple[str, float | None]] = []
+        for day, hours in coming:
+            if day >= today or len(out) >= MAX_MISSED:
+                break
+            if self._still_owed(root, day):
+                out.append((day, hours))
+        return out
 
     # -- the two doors
 
@@ -743,6 +847,15 @@ class VisitMoveOps:
         why. Its original date is kept, with every deferral. Returns the visit as it is after."""
         self._need_work_management()
         visit = self._visit_at(target_id)
+        change, waiting = self._deferral_checked(visit, to, reason, to_reading, legal_ok)
+        if waiting is not None:
+            return {**self.visit(target_id), "waiting": waiting}
+        self._emit("visit.deferred", {**change, "work_order_id": visit["work_order"] and visit["work_order"]["id"]})
+        return self.visit(target_id)
+
+    def _deferral_checked(self, visit: dict, to, reason, to_reading, legal_ok) -> tuple[dict, dict | None]:
+        """Putting a visit off, checked: (the event, all but its job; who has to agree first, or None).
+        Refused, saying what to do, when it can't be."""
         reason = _text(reason, "reason", required=True)
         day, reading = self._new_date(visit, to, to_reading)
         self._law_check(visit, legal_ok, "put off")
@@ -751,24 +864,64 @@ class VisitMoveOps:
         over = self._past_limit("defer_visit", context)
         if over:
             raise Invalid(over)
-        waiting = self._approval_for("defer_visit", context)
+        return {**self._visit_ref(visit), "basis": visit["basis"], "original_due": visit["original_due"],
+                "original_reading": visit["reading"] and visit["reading"]["original"],
+                "on_time_until": visit["on_time_until"], "from": visit["due"], "to": day, "to_reading": reading,
+                "reason": reason, "number": len(visit["deferrals"]) + 1, "on": self.today(), "by": self.actor,
+                "approval": None}, self._approval_for("defer_visit", context)
+
+    # -- raising its job by hand
+
+    def raise_by_hand(self, position_id: str | None, title, type="corrective", task_id=None, due=None, notes="",
+                      trade=None, item_id=None, location_id=None, include_positions=None, reason="",
+                      legal_ok=False) -> dict:
+        """Open a work order as someone asked for it (open_work_order). For a task on its dates, one due later
+        than its visit puts that visit off: with the same checks and the same record as defer_visit, so it
+        needs a ``reason``, and ``legal_ok`` when a law requires the task. Its date or an earlier one is free."""
+        given = (position_id, title, type, task_id)
+        rest = (notes, trade, item_id, location_id, include_positions)
+        visit = self._visit_put_off_by(task_id, due)
+        if visit is None:
+            return self.open_work_order(*given, due, *rest)
+        if not str(reason or "").strip():
+            raise Invalid(f"{visit['name']} is due on {_long(visit['due'])}. A later date puts that visit off, which keeps "
+                          "its original date: say why it's later, or use its date.", agent="reason: why it's put off.")
+        change, waiting = self._deferral_checked(visit, due, reason, None, legal_ok)
+        wo = self.open_work_order(*given, visit["due"], *rest)
         if waiting is not None:
-            return {**self.visit(target_id), "waiting": waiting}
-        wo = visit["work_order"]
-        self._emit("visit.deferred", {
-            **self._visit_ref(visit), "basis": visit["basis"], "original_due": visit["original_due"],
-            "original_reading": visit["reading"] and visit["reading"]["original"],
-            "on_time_until": visit["on_time_until"], "from": visit["due"], "to": day, "to_reading": reading,
-            "reason": reason, "number": len(visit["deferrals"]) + 1, "on": self.today(), "by": self.actor,
-            "work_order_id": wo and wo["id"], "approval": None})
-        return self.visit(target_id)
+            return {**wo, "waiting": waiting}
+        self._emit("visit.deferred", {**change, "work_order_id": wo["id"]})
+        return self.work_order(wo["id"])
+
+    def _visit_put_off_by(self, task_id, due) -> dict | None:
+        """The visit that raising a task's job by hand for ``due`` would put off, or None: it's due no earlier,
+        has its job already, or isn't on dates. A task in a package goes no later than its package's visit."""
+        task = self.s.node(self.org, str(task_id or ""), "Task")
+        if task is None or due in (None, "") or not work_management_on():
+            return None
+        day, entry = _day(due, "due date"), self._package_index().get(task["id"])
+        if entry:
+            own = self._task_view(task)["next_due"] if entry["active"] else None
+            if own and day > own:
+                raise Invalid(f"{task['name']} is done on the visits of {entry['root']['name']}, next on {_long(own)}: pick "
+                              "that date or an earlier one, or put off that package's visit.",
+                              agent=f"visits.defer {{target_id: '{entry['root']['id']}', to, reason}}")
+            return None
+        if self._open_wo_for(self.s.inn(self.org, task["id"], "FOR")):
+            return None
+        try:
+            visit = self._visit_at(task["id"])
+        except Invalid:
+            return None
+        return visit if day > max(visit["due"], visit["original_due"]) else None
 
     # -- skipping
 
-    def skip_visit(self, target_id, reason="", legal_ok=False) -> dict:
+    def skip_visit(self, target_id, reason="", legal_ok=False, passed_too=False) -> dict:
         """Don't hold the next visit of a task, a package or an open job, with why: the next one is the
-        next in its pattern (one already passed is missed too), and a job raised for it is cancelled.
-        Returns the next visit, with ``skipped`` (what was)."""
+        next in its pattern, and a job raised for it is cancelled. A task's others that have passed are
+        missed with it. A package's stay owed: a new job is raised for them, unless they're skipped as
+        well (``passed_too``). Returns the next visit, with ``skipped`` (what was)."""
         self._need_work_management()
         visit = self._visit_at(target_id)
         reason = _text(reason, "reason", required=True)
@@ -776,7 +929,7 @@ class VisitMoveOps:
         wo = visit["work_order"]
         if wo and self._job_started(wo):
             raise Invalid(f"Job #{wo['number']} has been started: close it with what was done, and mark what wasn't.")
-        through, reading, missed, following = self._skip_through(visit)
+        through, reading, missed, following = self._skip_through(visit, _flag_value(passed_too, "passed_too"))
         context = {"kind": visit["kind"], "node": visit["node"], "tasks": visit["tasks"],
                    "original_due": visit["original_due"], "to": following, "reason": reason}
         over = self._past_limit("skip_visit", context)
@@ -808,13 +961,13 @@ class VisitMoveOps:
         return w["status"] in ("in_progress", "waiting") or bool(entries) or any(
             c.get("done") or c.get("mark") for c in w.get("checklist") or [])
 
-    def _skip_through(self, visit: dict) -> tuple[str, float | None, int, str | None]:
+    def _skip_through(self, visit: dict, passed_too: bool = False) -> tuple[str, float | None, int, str | None]:
         """What a skip counts from: (the last date passed over, its reading, how many more visits had
-        passed by then, the next visit). Visits after this one that are past already are missed too, so
-        the next one is still to come."""
+        passed by then, the next visit). A task's others that are past already are missed too, so the next
+        one is still to come; a package's only with ``passed_too``."""
         today = self.today()
         if visit["kind"] == "package":
-            return self._skip_package_through(visit, today)
+            return self._skip_package_through(visit, today, passed_too)
         counted, reading = visit["counted"], visit["reading"]
         through = visit["schedule_due"] if reading is None and visit["schedule_due"] else visit["original_due"]
         interval, use_unit = self._use_limit(counted)
@@ -836,23 +989,24 @@ class VisitMoveOps:
         meter = _task_point(self.s, self.org, task) if unit else None
         return _estimate_reading(_readings(self.s, self.org, meter, self.tz), day)[0] if meter else None
 
-    def _skip_package_through(self, visit: dict, today: str) -> tuple[str, float | None, int, str | None]:
+    def _skip_package_through(self, visit: dict, today: str,
+                              passed_too: bool) -> tuple[str, float | None, int, str | None]:
         root, reading = visit["node"], visit["reading"]
         through, at = visit["original_due"], reading and reading["original"]
         missed = 0
         if root["timing"] == "fixed":
-            wo = visit["work_order"]
-            floor = (date.fromisoformat(today) - timedelta(days=self._tolerance_days(root))).isoformat()
-            day = self._next_root_visit(root, through)
-            while day and day < floor and missed < MAX_MISSED:
-                missed += 1
-                through = day
-                day = self._next_root_visit(root, day)
-            if at is not None and missed:
-                at = self._cadence(root).hours_on(through)
-            if wo and (wo.get("covers_to") or through) > through:
-                through = wo["covers_to"]
-            return through, at, missed, day
+            passed = visit["passed"]
+            if passed and not passed_too:
+                return through, at, 0, passed[0][0]
+            yesterday = (date.fromisoformat(today) - timedelta(days=1)).isoformat()
+            following = self._next_root_visit(root, max(through, yesterday))
+            if not passed:
+                return through, at, 0, following
+            through, last = passed[-1]
+            # How many visits of its pattern that is, so each has its place whatever was never owed between.
+            if last is not None:
+                return through, last, round((last - (at or 0.0)) / float(root["every"])), following
+            return through, None, sum(1 for d in self._visits_since(root, visit["original_due"]) if d <= through), following
         while True:
             if at is not None:
                 day = self._mark_day(root, at + float(root["every"]), "") or None
@@ -891,7 +1045,9 @@ class VisitMoveOps:
         """The next visit of a task, a package or an open job, for the defer and skip dialogs: {can, why
         (when it can't be moved: then only that, ``record``, what moved a finished job, and ``settings``), kind, id, name, original_due, due, original_reading?, reading?, unit?,
         moved, deferrals, count, last_skipped, before (the next in its pattern: a new date comes
-        before it), after_skip (when the next one is if this is skipped), law: [{id, name, reference}],
+        before it), after_skip (when the next one is if this is skipped), skip_misses (how many have passed
+        since and are missed with it), passed (a package's that have passed since and stay owed unless they're
+        skipped too: {count, first, last, after: the next one then}), law: [{id, name, reference}],
         work_order, started, settings (visit_settings)}."""
         if not work_management_on():
             return {"can": False, "why": "Work orders are off in this workspace, so there are no visits to move."}
@@ -901,6 +1057,7 @@ class VisitMoveOps:
             return {"can": False, "why": str(err), **self._not_moving(str(target_id))}
         wo, reading, skip = visit["work_order"], visit["reading"], visit["skip"]
         _, _, missed, following = self._skip_through(visit)
+        passed = visit.get("passed") or []
         moved = "deferred" if visit["deferrals"] else "non_working" if visit["due"] != visit["original_due"] \
             and not (wo and not wo.get("visit")) else None
         return {"can": True, "why": None, "kind": visit["kind"], "id": visit["node"]["id"], "name": visit["name"],
@@ -912,6 +1069,8 @@ class VisitMoveOps:
                 "deferrals": _shown(visit["deferrals"]), "count": len(visit["deferrals"]),
                 "last_skipped": skip and {k: skip.get(k) for k in ("original_due", "reason", "on", "by", "missed")},
                 "before": visit["following"], "after_skip": following, "skip_misses": missed,
+                "passed": passed and {"count": len(passed), "first": passed[0][0], "last": passed[-1][0],
+                                      "after": self._skip_through(visit, True)[3]} or None,
                 "law": [{"id": t["id"], "name": t["name"], "reference": t.get("reference", "")} for t in visit["law"]],
                 "work_order": wo and {"id": wo["id"], "number": wo["number"]},
                 "started": bool(wo and self._job_started(wo)), "settings": self.visit_settings(visit["node"]["id"])}

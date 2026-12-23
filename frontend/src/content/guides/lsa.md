@@ -319,7 +319,8 @@ with, however late you find out: a meter reading typed in days after the 500 h
 service was reached, say. The package's page says *visit of Thu 10 Sep still to
 do*, how late it is and how many visits it has missed, and so do its tasks, Home
 and **Due soon**. Raising it makes one work order, for the first visit missed,
-with the tasks of any that have passed since.
+with the tasks of any that have passed since. If it won't be held, use
+**Skip…** beside it, or **Defer…** to give it a later date.
 
 A visit is never owed from before the package was made or its timing last
 changed, from a pause, from out of season, or from when its equipment was out of

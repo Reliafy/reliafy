@@ -570,11 +570,12 @@ PROPOSALS: Table = {
 }
 
 WORK_ORDERS: Table = {
-    "open": ("title", "position_id item_id location_id type task_id due notes trade include_positions", """A
+    "open": ("title", "position_id item_id location_id type task_id due notes trade include_positions reason legal_ok", """A
         work order on exactly one of position_id (the job and whatever's fitted), item_id (follows the serial
         number) or location_id (a round); with task_id alone, on the task's subject. type: corrective (default),
         preventive, inspection, other. trade: the licence or competency it needs (a task's by default).
-        include_positions: a location's checklist lists the positions there. Flags warranty."""),
+        include_positions: a location's checklist lists the positions there. Flags warranty. A task's, due later
+        than its next visit, puts that visit off: reason (and legal_ok) as visits.defer."""),
     "update": ("work_order_id", "title due notes type assignee planned_for append_note trade readings", """Change an
         open one's title, due ('' clears; a planned visit's goes later only by visits.defer), notes (replaces the whole
         note), type, assignee, planned_for or trade ('' clears). append_note adds a dated line, also on closed and
@@ -591,7 +592,8 @@ WORK_ORDERS: Table = {
         readings: values read or set during the work (a new chlorinator setting), linked to it. Nothing is saved
         if any action or reading is invalid."""),
     "cancel": ("work_order_id", "reason", """Cancel one that won't be done (a duplicate, raised by mistake);
-        reason kept as cancel_reason. Work that was done: close."""),
+        reason kept as cancel_reason. Work that was done: close. A planned visit's is still due, so the next daily
+        run raises it again: visits.skip instead when it won't be held."""),
     "generate": ("", "horizon_days package_id location_id", """Open a preventive work order for every task due within horizon_days
         (default 30, at most 366) that has none open, on the task's subject; one per work package visit (lines
         added to its open one instead); skipped: any it couldn't, and why. package_id: only that package's next
@@ -643,8 +645,8 @@ PACKAGES: Table = {
 VISITS: Table = {
     "defer": ("target_id reason", "to to_reading legal_ok", """Put the next visit of a task, a work package or an
         open job off to a later date (or reading). Its original date and every deferral are kept."""),
-    "skip": ("target_id reason", "legal_ok", """Don't hold the next visit: the next one is the next in its
-        pattern, and an open job for it is cancelled."""),
+    "skip": ("target_id reason", "legal_ok passed_too", """Don't hold the next visit: the next one is the next in its
+        pattern, and an open job for it is cancelled. A package's others that have passed stay due, unless passed_too."""),
     "put_back": ("target_id", "", "Undo the last deferral or skip of the next visit."),
     "set_notice": ("target_id", "days", "How many days before it's due a task's or package's job is raised."),
     "set_non_working": ("target_id", "moves", """What a task's or package's visit on a non-working day

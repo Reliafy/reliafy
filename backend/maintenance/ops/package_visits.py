@@ -111,22 +111,26 @@ class PackageVisitOps:
             return []
         wos = [w for w in self.s.inn(self.org, root["id"], "RAISED_FROM")
                if w["label"] == "WorkOrder" and w.get("status") != "cancelled"]
-        cad = self._cadence(root)
+        cad, settled, put_off = self._cadence(root), self._visits_dealt_with(root, None), self.package_deferral(root)
         out, seen = [], set()
         for start, end, full in self._pause_spans(root):
             if not full or end is None or end > day:
                 continue
             if any((w.get("covers_to") or w.get("visit_on") or "") >= start for w in wos):
                 continue
-            visit = cad.on_or_after(start)
+            due, visit = [], cad.on_or_after(start)
             while visit is not None and visit.isoformat() < end:
                 v = visit.isoformat()
-                if self._in_season(root, v):
-                    for x in self._visit_tasks(root, tree, v, cad.number(v), skip=skip):
-                        if x[0]["id"] not in seen:
-                            seen.add(x[0]["id"])
-                            out.append(x)
+                if self._in_season(root, v) and not all(settled.covers(v, h) for h in self._visit_marks(root, v)):
+                    due.append(v)
                 visit = cad.after(v)
+            if put_off and put_off["original_due"] < start <= put_off["to"] < end:
+                due.append(put_off["original_due"])  # put off to a day it then turned out to be paused on
+            for v in due:
+                for x in self._visit_tasks(root, tree, v, cad.number(v), skip=skip):
+                    if x[0]["id"] not in seen:
+                        seen.add(x[0]["id"])
+                        out.append(x)
         return out
 
     def raise_package_visit(self, package_id: str) -> dict:

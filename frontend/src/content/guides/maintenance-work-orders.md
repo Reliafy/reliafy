@@ -81,6 +81,10 @@ If a law, a regulation or a standard requires the task, the dialog says so, and
 you tick that you've checked it may be deferred or skipped. **Undo** takes the
 last one back.
 
+A package's visit that has passed stays due until it's done, skipped or
+deferred, and those that pass after it wait with it on one work order. **Skip…**
+skips the first; tick **Skip the 3 since as well** to skip them all.
+
 **Edit work order…** shows a planned visit's date with **Defer…** beside it, so a
 later date always keeps the original one and says why. Other work, like a repair,
 has a plain due date to change.
@@ -130,6 +134,10 @@ planned, in progress or waiting: from its page's **⋯** menu, or from its row's
 **⋯** on **Orders**. Cancel work that won't be done; close work that was.
 Cancelling records no work, so it says when some lines are already answered or
 parts have been taken from stock.
+
+Cancelling a planned visit's work order doesn't settle the visit. It's still
+due, and a new work order is raised on the next run. If it won't be held, choose
+**Skip this visit** in the cancel form and say why.
 
 ## Parts taken from stock
 

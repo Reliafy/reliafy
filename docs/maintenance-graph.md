@@ -1132,8 +1132,10 @@ When things are due, worked out on read (nothing about visits is projected):
   weeks, months or years from the anchor; a weekday every N weeks; the nth
   weekday or a day of every N months). The next visit is the first one after
   the last dealt with, not the first from today on (`visits_owed.py`). Dealt
-  with: raised on a work order that's closed (with the visits that passed while
-  it was open), or every task due on it done since. So a visit nobody raised
+  with: skipped, raised on a work order that's closed (with the visits that
+  passed while it was open), or every task due on it done since. A cancelled work
+  order deals with nothing. One put off, or moved to the working day after, is
+  owed from the day it's held. So a visit nobody raised
   (the daily run was down, a reading typed in days late) stays owed, late by
   the package's window, and is raised as one work order that also covers any
   passed since. Never owed: a visit before the package was made or restored or
@@ -1214,7 +1216,9 @@ deferral moves the visit's date and nothing else: lists, counts and lateness go
 by it, and the job's `visit` keeps the original date, every deferral and the end
 of the original window, which `visit_history` judges it by. A skip counts as held
 on its own date, for the next one's sake only (visits already past by then are
-missed with it). Working days are worked out on read, so changing them moves only
+missed with it; a fixed package's stay owed unless they're skipped too). Work
+raised by hand for a planned visit with a date after the visit's is a deferral,
+with its reason, its limit and its law (`raise_by_hand`). Working days are worked out on read, so changing them moves only
 visits still to come: a job already raised keeps its date. One required by law (a
 `statutory` task's, or a package's with one on it that day) never moves later:
 "after" is the working day before for it. A visit brought forward stays on its
