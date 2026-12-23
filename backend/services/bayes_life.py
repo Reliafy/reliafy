@@ -169,8 +169,9 @@ def about(value: float, low: float, high: float, positive: bool = True):
 
 
 def widened(low: float, high: float, built: tuple[float, float]) -> bool:
-    """Whether the range built (``about``) is wider than the one said, beyond rounding."""
-    return abs(built[0] - low) > 1e-3 * abs(low or 1) or abs(built[1] - high) > 1e-3 * abs(high or 1)
+    """Whether the range built (``about``) reads as wider than the one said: 1.58 to 3.063 is
+    1.58 to 3.06 in words, so there's nothing to say."""
+    return num(built[0]) != num(low) or num(built[1]) != num(high)
 
 
 def belief_note(base: dict) -> str:
