@@ -9,6 +9,7 @@
 // RCM grafted in, which position a row is on, what each row's menu offers
 // (right-click, ⋯ or Shift+F10), and the RCM chips.
 
+import { codeMatches } from "./outlineTree.js";
 import {
   COLUMN, COLUMNS, DEFAULT_COLUMNS, blank as rcmBlank, decidedWords, decisionCardLines, decisionRows, intervalText,
   isCombination, modeCounts, moreTasks, isHidden, rowText as rcmText, tasksOf, addModeTasks, addTasks, blankTasks,
@@ -704,7 +705,13 @@ export function linkChoices(whole, ffKey, direction) {
     const loose = p.kids.map((k) => rows.get(k)).filter((x) => x?.type === "unassigned")
       .flatMap((x) => x.kids).map((k) => rows.get(k)).filter((m) => m?.type === "mode")
       .map((m) => ({ id: m.ref.id, text: m.ref.text || "" }));
-    return { id: p.key, name: p.ref.name || "(no name)", depth: Math.max(0, depth), section, functions, items, loose };
+    // What it's inside, nearest last, less the tree's own top: "High-lift pump HLP-02 › Pump".
+    const above = [];
+    for (let at = p.ref.parent_id, seen = 0; at && isPos(at) && seen < 40; at = rows.get(at).ref.parent_id, seen += 1) above.unshift(rows.get(at));
+    return {
+      id: p.key, name: p.ref.name || "(no name)", tag: p.ref.tag || "", depth: Math.max(0, depth), section, functions, items, loose,
+      path: above.slice(1).map((r) => r.ref.name || "").join(" › "), above: above.map((r) => ({ name: r.ref.name || "", tag: r.ref.tag || "" })),
+    };
   });
 }
 
@@ -746,14 +753,18 @@ export function phonePositionLine(r) {
   return r.ref?.not_analysed && expected ? "Not analysed yet" : "";
 }
 
-// The groups narrowed to a typed filter (position, function or failure text):
-// a position whose own name matches keeps all its failures.
+// The groups narrowed to a typed filter (position, tag, function or failure text):
+// a position whose own name or tag matches, or one it's inside, keeps all its failures,
+// and shows with none (a new one can be written there).
 export function filterChoices(groups, query) {
   const q = String(query || "").trim().toLowerCase();
-  if (!q) return groups;
+  // Nothing typed: elsewhere on the tree, only the positions with something to tick.
+  if (!q) return groups.filter((g) => g.section !== "rest" || g.items.length);
   const has = (t) => String(t || "").toLowerCase().includes(q);
-  return groups.map((g) => (has(g.name) ? g : { ...g, items: g.items.filter((i) => has(i.text) || has(i.function)) }))
-    .filter((g) => g.items.length > 0);
+  const named = (x) => has(x.name) || has(x.tag) || codeMatches([x.tag, x.name], q);
+  return groups.map((g) => (named(g) || (g.above || []).some(named) ? g
+    : { ...g, items: g.items.filter((i) => has(i.text) || has(i.function)), partly: true }))
+    .filter((g) => !g.partly || g.items.length > 0);
 }
 
 // Would unlinking make the higher failure not analysed? It has no failure

@@ -22,7 +22,7 @@
     },
     "components/FailureLinks.jsx": {
       "lp-sec": 1,
-      "lp-pos": 3
+      "lp-pos": 2
     },
     "components/ForecastDetails.jsx": {
       "fc-enter-title": 2

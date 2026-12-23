@@ -426,6 +426,15 @@ test("the picker's filter matches the position, function or failure text", () =>
   assert.deepEqual(filterChoices(down, "motor").map((g) => g.name), ["Motor"]);
   assert.equal(filterChoices(down, "pump")[0].items.length, 2); // the position's name keeps all its failures
   assert.deepEqual(filterChoices(down, "zzz"), []);
+  // A position with no failures yet is found by its name or its tag, with what's inside it; nothing
+  // typed, it's listed only where a cause is likely (not elsewhere on the tree).
+  const bare = (id, name, section, over = {}) => ({ id, name, tag: "", section, items: [], above: [], ...over });
+  const groups = [bare("p1", "Pump", "here"), bare("s1", "Seal", "inside"),
+    bare("p2", "High-lift pump", "rest", { tag: "HLP-02" }), bare("s2", "Seal", "rest", { above: [{ name: "High-lift pump", tag: "HLP-02" }] })];
+  assert.deepEqual(filterChoices(groups, "").map((g) => g.id), ["p1", "s1"]);
+  assert.deepEqual(filterChoices(groups, "HLP-02").map((g) => g.id), ["p2", "s2"]);
+  assert.deepEqual(filterChoices(groups, "hlp02").map((g) => g.id), ["p2", "s2"]);
+  assert.deepEqual(filterChoices(groups, "seal").map((g) => g.id), ["s1", "s2"]);
 });
 
 test("unlinking asks only when it would leave the higher failure with nothing explaining it", () => {

@@ -257,7 +257,8 @@ export default function useTreeRcm({ on, prefetch = false, onTreeChanged, askTex
     // end (even when one is refused, so what was linked shows). Each item is
     // {effect, cause}, or, for a failure not written yet, {id, make, effect}
     // or {id, make, cause}: make is {position_id, function_id | function_text,
-    // text}, and the failure is written (its function too) and fills the end
+    // text, take, mode}, and the failure is written (its function and a first
+    // failure mode, `mode`, too) and fills the end
     // left out. `made` ({id: failure id}) remembers what was written, so trying
     // again after a refusal writes nothing twice. Returns how many were linked.
     async linkMany(items, made = {}) {
@@ -276,6 +277,7 @@ export default function useTreeRcm({ on, prefetch = false, onTreeChanged, askTex
               made[it.id] = (await addFunctionalFailure(fnId, { text: it.make.text })).id;
               // The position's failure modes under none yet, put under it when asked.
               for (const mode of it.make.take || []) await assignFailureMode(mode, made[it.id]);
+              if (it.make.mode) await addFailureMode(it.make.position_id, { text: it.make.mode, functional_failure_id: made[it.id] });
             }
             effect = effect || made[it.id];
             cause = cause || made[it.id];

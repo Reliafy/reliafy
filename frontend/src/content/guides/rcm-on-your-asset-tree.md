@@ -940,9 +940,10 @@ because the ground heaves links two functional failures on the same position.
 
 - **From the effect:** right-click the functional failure and choose **Link
   to a cause…**. The list starts with its own position and the positions
-  inside it, then the rest of the tree, branch by branch; type in the filter
-  box to search the whole tree. Tick the causes. If one isn't written yet, use
-  **New functional failure…** at the foot of the list: it is written and
+  inside it, then the rest of the tree, branch by branch; type a name, a tag or
+  a failure in the search box to search the whole tree. Tick the causes. If one
+  isn't written yet, press the position it's on: type its function, how it
+  fails to do it and, if you like, its failure mode. It is all written and
   linked together.
 - **From the cause:** right-click the functional failure and choose **Link to
   an effect…**. The list starts with its own position and the positions above

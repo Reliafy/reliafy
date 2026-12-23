@@ -998,6 +998,7 @@ test("a cause written from the picker takes the failure mode its position has un
   const post = (path, data) => postOk(request, `${M}${path}`, data);
   const pump = await post("/positions", { name: `Cause pump ${tag}` });
   const seal = await post("/positions", { name: `Cause seal ${tag}`, parent_id: pump.id });
+  const bearing = await post("/positions", { name: `Cause bearing ${tag}`, tag: `CB-${tag}`, parent_id: pump.id });
   const fn = await post(`/positions/${pump.id}/functions`, { text: `Pump water ${tag}` });
   const ff = await post(`/functions/${fn.id}/failures`, { text: `Delivers less ${tag}` });
   const worn = await post(`/positions/${seal.id}/failure-modes`, { text: `Seal faces worn ${tag}` }); // from its history
@@ -1009,16 +1010,25 @@ test("a cause written from the picker takes the failure mode its position has un
   await expect(picker).toContainText(`No functional failures yet; its failure mode “Seal faces worn ${tag}” isn't under one`);
   // The foot's button starts where a failure mode waits, not on the pump itself.
   await picker.getByRole("button", { name: "New functional failure…" }).click();
-  await expect(picker.getByRole("combobox", { name: "Position" })).toHaveText(`Cause seal ${tag}`);
+  await expect(picker.getByRole("group", { name: `New functional failure on Cause seal ${tag}` })).toBeVisible();
   await picker.getByRole("textbox", { name: "What must it do?" }).fill(`Keep the water in ${tag}`);
   await picker.getByRole("textbox", { name: "How does it fail to do it?" }).fill(`Leaks ${tag}`);
   await expect(picker.getByRole("checkbox", { name: `Put its failure mode “Seal faces worn ${tag}” under it` })).toBeChecked();
   await picker.getByRole("button", { name: "Add to the list" }).click();
-  await picker.getByRole("button", { name: "Link 1 cause" }).click();
+  // The bearing, found by its tag though it has no failures yet; its row, pressed, takes a new one with its
+  // failure mode, and Link writes both causes, the one still being typed included.
+  await picker.getByRole("searchbox").or(picker.getByPlaceholder(/^Search the tree/)).last().fill(`CB-${tag}`);
+  await picker.getByRole("button", { name: new RegExp(`^Cause bearing ${tag}`) }).click();
+  await picker.getByRole("textbox", { name: "What must it do?" }).fill(`Carry the shaft ${tag}`);
+  await expect(picker.getByRole("button", { name: "Link 1 cause" })).toBeEnabled();
+  await picker.getByRole("textbox", { name: "How does it fail to do it?" }).fill(`Runs rough ${tag}`);
+  await picker.getByRole("textbox", { name: /^Failure mode/ }).fill(`Spalls ${tag}`);
+  await picker.getByRole("button", { name: "Link 2 causes" }).click();
   await expect(picker).toHaveCount(0);
   const rcm = async (id) => (await (await request.get(`${M}/positions/${id}/rcm?scope=this`)).json()).positions[0];
   const there = await rcm(seal.id);
   expect(there.functions[0].failures[0].modes.map((m) => m.id)).toEqual([worn.id]);
-  expect((await rcm(pump.id)).functions[0].failures[0].causes.map((c) => c.text)).toEqual([`Leaks ${tag}`]);
+  expect((await rcm(pump.id)).functions[0].failures[0].causes.map((c) => c.text).sort()).toEqual([`Leaks ${tag}`, `Runs rough ${tag}`]);
+  expect((await rcm(bearing.id)).functions[0].failures[0].modes.map((m) => m.text)).toEqual([`Spalls ${tag}`]);
   await expectHealthy(page, problems, { label: "a cause that takes its mode" });
 });

@@ -13,7 +13,7 @@
 // (/items); the tree shows an item only where it sits.
 
 import { EXPLORER_PATH } from "./navigation.js";
-import { filterRows } from "./outlineTree.js";
+import { codeMatches, filterRows } from "./outlineTree.js";
 import { RCM_CHIPS, isRcmRow, rcmRowText } from "./explorerRcm.js";
 import { CHIPS as FMEA_CHIPS } from "./fmeaWorksheet.js";
 import { NOFAIL_HINT } from "./rcmWorksheet.js";
@@ -619,11 +619,9 @@ export function chipsFor({ tab = null, design = false } = {}) {
 
 // A tag, serial or part number found however its dashes and spaces are typed: dp1a is DP-1A
 // (backend/codes.py, the same rule as the search).
-const codeKey = (text) => String(text || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 function hasCode(r, q) {
-  const code = codeKey(q);
-  if (code.length < 3 || !/\d/.test(code) || isRcmRow(r) || !r.ref) return false;
-  return [r.ref.tag, r.ref.item?.serial, r.ref.serial, r.ref.part_number].some((t) => t && codeKey(t).includes(code));
+  if (isRcmRow(r) || !r.ref) return false;
+  return codeMatches([r.ref.tag, r.ref.item?.serial, r.ref.serial, r.ref.part_number], q);
 }
 
 // The filter: the rows that match the text and every chip that's on (and the
