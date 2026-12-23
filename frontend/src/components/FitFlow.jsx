@@ -1126,7 +1126,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
               ? "Covariates change over time — choose a covariate model. Each item's covariates follow its rows."
               : hasCovariates
               ? "Covariates detected — choose a regression model (proportional-hazards or accelerated-failure-time)."
-              : "Choose a parametric distribution or a non-parametric estimator."}
+              : "Choose the model to fit. Weibull is the most common; Best fit tries them all."}
           </p>
           {byMode ? (
             <CompetingRisksStep
