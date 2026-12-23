@@ -162,11 +162,12 @@ export function fleetSparesCsv(sp, { fleet = "", periodLabel = "periods" } = {})
 
 // The demand over the whole forecast in words: "about 2.4 over 12 months
 // (1–4 · 90% two-sided): 1.4 failures + 1 planned". The range is the 5th to the 95th
-// percentile, its level said beside it like every other range.
-export function yearText(y) {
+// percentile, its level said beside it like every other range. ``fromToday``: the forecast starts later, and
+// this counts from today, so its 98 isn't the forecast's 98.7.
+export function yearText(y, { fromToday = false } = {}) {
   if (!y || y.mean == null) return "";
   const span = `${y.periods} ${String(y.period_label || "periods").replace(/s$/i, "")}${y.periods === 1 ? "" : "s"}`;
-  let text = `${demandText(y.mean).replace("≈", "about")} over ${span} (${formatNumber(y.low ?? y.p10)}–${formatNumber(y.high ?? y.p90)} · ${y.low != null ? levelPct(y.level) : "80%"} two-sided)`;
+  let text = `${demandText(y.mean).replace("≈", "about")} over ${span}${fromToday ? " from today" : ""} (${formatNumber(y.low ?? y.p10)}–${formatNumber(y.high ?? y.p90)} · ${y.low != null ? levelPct(y.level) : "80%"} two-sided)`;
   if (y.planned > 0) text += `: ${formatNumber(y.failures, { sig: 3 })} failures + ${formatNumber(y.planned, { sig: 3 })} planned`;
   return text;
 }

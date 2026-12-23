@@ -45,6 +45,7 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
   const leadHint = leadTimeHint(sp.lead_time, label);
   const ok = answer?.status === "ok";
   const over = overText(answer?.repairable, answer?.review);
+  const fromToday = !!forecast && laterStart(forecast.start_date, workspaceToday());
   return (
     <Card className="mt-4" data-testid="fleet-spares">
       <CardHeader title="Spares: how many to hold"
@@ -100,16 +101,16 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
               },
             ]}
           />
-          {laterStart(forecast.start_date, workspaceToday()) && (
+          {fromToday && (
             <p className="text-muted sm" data-testid="fleet-spares-from-today">
               Counted from today, not from the start date ({formatDate(forecast.start_date)}): the stock to hold now.
             </p>
           )}
-          {answer.year && <YearAnswer year={answer.year} />}
+          {answer.year && <YearAnswer year={answer.year} fromToday={fromToday} />}
           <SparesWhatIf curve={answer.risk_curve} over={over} initial={answer.hold} idPrefix="fleet" />
           <Fold className="spares-by-period-fold" title={`Stock to hold by ${label.replace(/s$/i, "")}`}>
-            <div className="maint-scroll"><table className="table table-compact table-numbers">
-              <thead><tr><th>{label[0].toUpperCase() + label.slice(1).replace(/s$/i, "")}</th><th>Expected use over {over}</th><th>Hold</th><th>Reorder at</th></tr></thead>
+            <div className="table-scroll"><table className="table table-compact table-numbers">
+              <thead><tr><th>{label[0].toUpperCase() + label.slice(1).replace(/s$/i, "")}{fromToday ? " from today" : ""}</th><th>Expected use over {over}</th><th>Hold</th><th>Reorder at</th></tr></thead>
               <tbody>
                 {answer.per_period.map((p) => (
                   <tr key={p.period}><td>{p.period}</td><td className="num">{demandText(p.expected_demand)}</td>
@@ -132,15 +133,15 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
 // The answer for the whole forecast (spares for the year): the demand, what to
 // order now and what to buy over it, with the rule it follows. Prices stay in
 // your own budget: this gives the quantities.
-function YearAnswer({ year }) {
+function YearAnswer({ year, fromToday }) {
   const rows = [
-    ["Needed over the forecast", yearText(year)],
+    [fromToday ? "Needed" : "Needed over the forecast", yearText(year, { fromToday })],
     year.order_now != null && ["Order now", formatNumber(year.order_now)],
-    year.buy != null && ["Buy over the forecast", `${formatNumber(year.buy)} (high case ${formatNumber(year.buy_high_case)})`],
+    year.buy != null && [fromToday ? "Buy over the same time" : "Buy over the forecast", `${formatNumber(year.buy)} (high case ${formatNumber(year.buy_high_case)})`],
   ].filter(Boolean);
   return (
-    <div className="maint-scroll" data-testid="fleet-spares-year">
-      <table className="table table-compact table-numbers">
+    <div className="table-scroll" data-testid="fleet-spares-year">
+      <table className="table table-compact">
         <tbody>
           {rows.map(([k, v]) => <tr key={k}><th scope="row">{k}</th><td>{v}</td></tr>)}
         </tbody>

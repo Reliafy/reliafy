@@ -115,6 +115,9 @@ test("the answer for the whole forecast reads plainly and goes in the CSV", () =
   assert.equal(yearText(year), "about 2.4 over 12 months (1–4 · 90% two-sided): 1.4 failures + 1 planned");
   assert.equal(yearText({ ...year, planned: undefined, periods: 1, period_label: "years" }),
     "about 2.4 over 1 year (1–4 · 90% two-sided)");
+  // Under a forecast that starts later, the days it counts are said.
+  assert.equal(yearText(year, { fromToday: true }),
+    "about 2.4 over 12 months from today (1–4 · 90% two-sided): 1.4 failures + 1 planned");
   // A forecast worked out before the change still says its own level.
   assert.match(yearText({ periods: 1, period_label: "years", mean: 2.4, p10: 1, p90: 4 }), /80% two-sided/);
   assert.equal(yearText(null), "");
