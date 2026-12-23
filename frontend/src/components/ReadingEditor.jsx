@@ -4,7 +4,8 @@ import { dataStepNotes } from "../lifeData.js";
 import {
   ROLES, lifeMapping, likelyCounts, readingIssues, readingNotes, readingWaiting, setRole, toggleZ, valueKind, withZ, zLine, notUsedReason,
 } from "../datasetReading.js";
-import { READING_MAIN, READING_MORE, READINGS_MAIN, READINGS_MORE } from "../datasetReading.js";
+import { countsFailures } from "../datasetGuess.js";
+import { setOneStream, READING_MAIN, READING_MORE, READINGS_MAIN, READINGS_MORE } from "../datasetReading.js";
 import { defaultSecondUnit } from "../twoClocks.js";
 import Field from "./ui/Field.jsx";
 import InputGroup, { Addon } from "./ui/InputGroup.jsx";
@@ -79,14 +80,14 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
   const failedTick = (cMissing || (reading.all_failed && !reading.e)) && (
     <Checkbox className="xcn-tick" key="all-failed" checked={!!reading.all_failed} disabled={disabled}
               onChange={(e) => { const on = e.target.checked; update((cur) => ({ ...cur, all_failed: on })); }}
-              label="No status column: every row failed" />
+              label={countsFailures(reading.n) ? "No status column: each row counts its failures" : "No status column: every row failed"} />
   );
 
   // No item column: each row is its own unit, unless every row is one stream
   // of events (one fleet's replacements, one system's failures), said here.
   const streamTick = !readings && !reading.i && !reading.m && (
     <Checkbox className="xcn-tick" key="one-stream" checked={!!reading.one_stream} disabled={disabled}
-              onChange={(e) => { const on = e.target.checked; update((cur) => ({ ...cur, one_stream: on })); }}
+              onChange={(e) => { const on = e.target.checked; update((cur) => setOneStream(cur, on, facts)); }}
               label="No item column: every row is one stream of events (one fleet or one system)" />
   );
 

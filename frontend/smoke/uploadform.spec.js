@@ -433,14 +433,17 @@ test("a file of trials and failures fits as counts, and one with no system colum
   await form.getByLabel(/^No status column/).check();
   await expect(form.getByRole("button", { name: "Create dataset" })).toBeDisabled();
   await form.getByLabel(/^No item column/).check();
+  // One design's test: its failure modes are read, as a machine's would be.
+  await expect(form.getByRole("combobox", { name: /^Failure mode/ })).toContainText("failure_mode");
   await expect(form.getByRole("button", { name: "Create dataset" })).toBeEnabled();
 
   form = await pick("igniter.csv", "item,trials,failures\nigniter,20,8\nigniter,40,5\nigniter,60,4\nigniter,80,2\nigniter,100,2\n");
-  await form.getByLabel(/^No status column/).check();
+  await expect(form.getByLabel("No status column: each row counts its failures")).toBeChecked();
   await form.getByRole("button", { name: "Create dataset" }).click();
   await expect(page.getByRole("radio", { name: "Counts at inspections" })).toBeChecked();
   await page.getByRole("button", { name: /^Fit Crow/ }).click();
   await expect(page.getByText(/8\.37/).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("reliability now 88.0% a trial (78.6% to 93.3%, 90% two-sided)")).toBeVisible();
   await expectHealthy(page, problems, { label: "growth from trials", chart: true });
 });
 

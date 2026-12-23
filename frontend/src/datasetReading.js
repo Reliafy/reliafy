@@ -19,7 +19,7 @@
 import {
   EMPTY_MAPPING, dataStepIssues, guessMapping, guessStatus, issueRow, pickRange, pickValue, savedMapping, startingMapping,
 } from "./lifeData.js";
-import { guessUnit, isDateColumn, isNumeric, saysOutcome } from "./datasetGuess.js";
+import { countsFailures, guessUnit, isDateColumn, isNumeric, saysOutcome } from "./datasetGuess.js";
 import { guessTvc, tvcUnit } from "./tvcData.js";
 import { cleanUnit, defaultSecondUnit } from "./twoClocks.js";
 import { roleLetter, roleName, rolePlainName } from "./roleNames.js";
@@ -175,6 +175,12 @@ function complete(mapping, unit, columns, facts, nRows, timeVarying = false) {
     // A table of readings (an item measured again and again, no status): the measured value.
     r.m = columns.find((c) => !used.has(c) && isNumeric(facts[c]?.dtype) && VALUE_NAMES.test(words(c))) || "";
     if (r.m) used.add(r.m);
+  }
+  // Success or failure trials: each row counts its failures, so no status is needed, and with no item
+  // column it's one design's test, one stream.
+  if (r.unit === "Trials" && countsFailures(r.n) && !r.c && !r.e) {
+    r.all_failed = true;
+    r.one_stream = !r.i;
   }
   const lives = timeVarying ? [] : secondLives(columns, facts, r.x, used);
   const split = defaultZ(columns, facts, new Set([...used, ...lives]), nRows);
@@ -383,6 +389,16 @@ export function failedValues({ c_map: map, c_invert: invert } = {}) {
   return invert ? "1 = failed" : "";
 }
 
+// "No item column: every row is one stream" ticked or not. One machine's (or one design's) failures by
+// mode are read as an item's would be: a failure-mode column set aside takes its place.
+export function setOneStream(r, on, facts = {}) {
+  const next = { ...r, one_stream: on };
+  if (!on || r.e || r.i) return next;
+  const mode = [...(r.not_used || []), ...(r.z || [])].find((c) => facts[c] && !isNumeric(facts[c].dtype) && MODE_NAMES.test(words(c)));
+  if (!mode) return next;
+  return { ...next, e: mode, not_used: (r.not_used || []).filter((c) => c !== mode), z: (r.z || []).filter((c) => c !== mode) };
+}
+
 // The one-line summary: [{ key, label, letter, value }], each role by its name with its letter after it:
 // "Time to failure (x) = Age (hours) · Failed or still running (c) = Status · Item (i) = Tag ·
 // Failure mode = Mode · Covariates (Z): Load, Site". ``kind``: valueKind's answer.
@@ -395,7 +411,7 @@ export function readingParts(r, kind = valueKind(r, {}, 0)) {
   if (r.xr) add("xr", r.xr);
   if (r.c) add("c", r.c + (failedValues(r) ? ` (${failedValues(r)})` : ""));
   else if (r.e && !r.xl && !r.m) add("c", "none: a blank failure mode is still running");
-  else if (r.all_failed) add("c", "every row failed");
+  else if (r.all_failed) add("c", countsFailures(r.n) ? "each row counts its failures" : "every row failed");
   if (r.one_stream && !r.i) add("i", "none: every row is one stream");
   for (const k of ["n", "tl", "tr", "i", "m", "e", "s"]) {
     if (k === "i" && r.record_end > 0 && !r.tr) {

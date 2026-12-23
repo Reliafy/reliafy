@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  rateWords,
+  rateWords, trialsRange, trialsReliability, trialsShare,
   cvmCheck, duanePoints, fittedToData, growingCheck, logSlope, mtbfWords, planViews, recurrentAnswer, recurrentTabs,
   lastStep, resolveRecurrentTab, systemsCheck, trendCheck, poissonUpperTail, scaledParam,
   beyondDataWords, boundsWords, restoresRange, clippedPct, signedPct, dataText, fitSystemsHref, ratioCiText, familyOf, growthReading, orderedParams, paramLabel, pct, perUnit, ratioText, terminationText,
@@ -368,4 +368,19 @@ test("a cause was last seen at its curve's last step, not where the record ends"
   assert.equal(lastStep({ x: [10], mcf: [1] }), 10);
   assert.equal(lastStep({ x: [100], mcf: [0] }), null);
   assert.equal(lastStep(null), null);
+});
+
+test("on success or failure trials the rate is said as the reliability of a trial", () => {
+  const now = trialsReliability("Trials", 0.11942, 1, [0.0668, 0.214]);
+  assert.equal(trialsShare(now), "88.1%");
+  assert.equal(trialsRange(now), "78.6%–93.3%");
+  // Twenty trials ahead, 2.008 failures expected.
+  const next = trialsReliability("trials", 2.008, 20, [0.895, 3.28]);
+  assert.equal(trialsShare(next), "90.0%");
+  assert.equal(trialsRange(next), "83.6%–95.5%");
+  assert.equal(trialsReliability("hours", 0.12), null); // a rate per hour isn't a chance
+  assert.equal(trialsReliability("trials", 1.4), null); // nor is more than one failure a trial
+  assert.equal(trialsReliability("trials", null), null);
+  assert.equal(mtbfWords({ unit: "Trials", mtbf: 8.37, rocof: 0.11942, rocof_ci: [0.0668, 0.214], ci_level: 0.9 }),
+    "reliability now 88.1% a trial (78.6% to 93.3%, 90% two-sided)");
 });

@@ -143,6 +143,9 @@ const ID_WORDS = /\b(id|ids|no|number|serial|sn|s n|tag|asset|unit|item|equipmen
 // measure.
 const INDEX_WORDS = /^(trial|trials|trial no|run|run no|seq|sequence|obs|observation|order|rank|idx|test|test no|step)$/i;
 // How many failed in a row's block ("failures", "misfires"): a count, never the time.
+// Is this a count of failures by its name ("failures"), so that no status column is needed: each row says
+// how many failed?
+export const countsFailures = (name) => FAILED_COUNT.test(words(name).replace(/\s+/g, " "));
 const FAILED_COUNT = /^(failures?|failed|fails|faults?|defects?|crashes|misfires?)(?: (?:found|seen|in block))?$/i;
 // Tries counted up: the clock of success or failure trials.
 const TRIALS = /^(?:cumulative |cum |total )?(trials?|firings?|launches|demands|attempts)$/i;

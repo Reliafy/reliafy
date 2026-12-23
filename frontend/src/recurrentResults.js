@@ -1,7 +1,7 @@
 // Plain-words helpers for a fitted recurrent-event model (#65): parameter
 // names in full, the growth shape with its range, a rate with its unit, and
 // the model's family. Labelled numbers only: no reading of the outcome. Pure functions, so `node --test` covers them.
-import { formatBound, formatCount, formatNumber, formatRange, roundSig } from "./format.js";
+import { formatBound, formatCount, formatNumber, formatPercentDecimals, formatRange, roundSig } from "./format.js";
 import { ciLevelOf, ciPct, levelPct } from "./levels.js";
 import { checkFigure } from "./modelChecks.js";
 
@@ -400,10 +400,28 @@ const sig3 = (v) => formatNumber(v, { sig: 3 });
 const unitWord = (r) => String(r?.unit || "").trim().toLowerCase();
 const withUnitR = (v, r) => `${sig3(v)}${unitWord(r) ? ` ${unitWord(r)}` : ""}`;
 
+// Success or failure trials (the clock counts trials): the failures a trial are its chance of failing,
+// so the reliability is what's left of 1. { value, ci } as fractions, or null for any other clock, or a
+// rate that isn't a chance. ``failures`` over ``trials``; ``ci`` the two-sided range of the failures.
+export function trialsReliability(unit, failures, trials = 1, ci = null) {
+  const p = Number(failures) / Number(trials);
+  if (String(unit || "").trim().toLowerCase() !== "trials" || failures == null || !(p >= 0 && p <= 1)) return null;
+  const ok = ci && Number.isFinite(ci[0]) && Number.isFinite(ci[1]);
+  return { value: 1 - p, ci: ok ? [Math.max(0, 1 - ci[1] / trials), Math.max(0, 1 - ci[0] / trials)] : null };
+}
+const share = (v) => formatPercentDecimals(v, { decimals: 1 });
+export const trialsRange = (t) => (t?.ci ? `${share(t.ci[0])}–${share(t.ci[1])}` : null);
+export const trialsShare = (t) => (t ? share(t.value) : null);
+
 // "MTBF now 323 hours (at least 230, 90% one-sided)": the instantaneous MTBF at the end of
 // the data, with the demonstrated lower bound (or the interval, 90% two-sided).
 export function mtbfWords(r) {
   if (r?.mtbf == null || !Number.isFinite(r.mtbf)) return null;
+  const trial = (r.rates_by_group || []).length ? null : trialsReliability(r.unit, r.rocof, 1, r.rocof_ci);
+  if (trial) {
+    const range = trial.ci ? ` (${share(trial.ci[0])} to ${share(trial.ci[1])}, ${ciPct(r)} two-sided)` : "";
+    return `reliability ${r.from_params ? "at the horizon" : "now"} ${share(trial.value)} a trial${range}`;
+  }
   const dm = r.demonstrated_mtbf;
   const mtbfText = dm?.lower != null
     ? formatBound(withUnitR(r.mtbf, r), { lower: dm.lower }, { side: "lower", level: dm.confidence || 0.9, form: "sentence", fmt: sig3 })

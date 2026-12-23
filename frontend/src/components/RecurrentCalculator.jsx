@@ -8,7 +8,7 @@ import { formatBound, formatCount, formatNumber, roundSig } from "../format.js";
 import { unitInText } from "./unitText.js";
 import { calculateRecurrent, recurrentFromNow, recurrentNextFailure } from "../api.js";
 import { nextFailureLines } from "../recurrentNextFailure.js";
-import { covariateScale, growthCurve, rateWords } from "../recurrentResults.js";
+import { covariateScale, growthCurve, rateWords, trialsRange, trialsReliability, trialsShare } from "../recurrentResults.js";
 import { LEVEL_TEXT } from "../levels.js";
 import { SERVICE_LEVELS } from "../sparesPlan.js";
 import { csvFileName } from "../csv.js";
@@ -150,6 +150,8 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
   const yci = sp?.ci || null;
   const ylower = active === "mtbf" ? sp?.lower : null;
   const sWin = server?.window || null;
+  // Success or failure trials: the window's reliability, and no stock to hold.
+  const trialWin = nFrom != null && nt > nFrom && trialsReliability(unit, sWin?.expected ?? win?.n, nt - nFrom, sWin?.mean_ci);
   const traces = [fitLine({ x: gx, y: gy, name: active, connectgaps: false })];
   if (yv != null && Number.isFinite(yv)) {
     traces.push({ ...pointMarker(), x: [nt], y: [yv] });
@@ -246,11 +248,17 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
                 <>
                   <dl className="rec-window" aria-live="polite">
                     <div><dt>Expected failures</dt><dd>{fmt(sWin?.expected ?? win?.n)} <span className="text-muted xs">{(r.n_systems ?? 1) > 1 ? "per system" : ""}</span></dd></div>
-                    {sWin && <CountRows res={sWin} unit={ut} perSystem={(r.n_systems ?? 1) > 1} />}
+                    {trialWin && (
+                      <div title="1 − the failures expected ÷ the trials in the window, its range from the expected number's">
+                        <dt>Reliability, each trial</dt>
+                        <dd>{trialsShare(trialWin)}{trialWin.ci && <span className="text-muted xs"> ({trialsRange(trialWin)}, {LEVEL_TEXT} two-sided)</span>}</dd>
+                      </div>
+                    )}
+                    {sWin && <CountRows res={trialWin ? { ...sWin, stock: null } : sWin} unit={ut} perSystem={(r.n_systems ?? 1) > 1} />}
                     {win && <div><dt>Average failure rate</dt><dd>{rateWords(win.rate, ut).value}{rateWords(win.rate, ut).per ? <span className="text-muted xs"> {rateWords(win.rate, ut).per}</span> : null}</dd></div>}
                     {win && <div><dt>Average MTBF</dt><dd>{win.mtbf != null ? `${fmt(win.mtbf)}${ut ? ` ${ut}` : ""}` : "—"}</dd></div>}
                   </dl>
-                  {sWin?.stock && <LevelPicker value={level} onChange={setLevel} />}
+                  {sWin?.stock && !trialWin && <LevelPicker value={level} onChange={setLevel} />}
                   {sWin?.range_note && <p className="text-muted sm mt-1 mb-0">{sWin.range_note}</p>}
                   {sWin && !sWin.ci && sWin.note && <p className="text-muted sm mt-1 mb-0">{sWin.note}</p>}
                 </>

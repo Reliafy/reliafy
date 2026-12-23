@@ -518,7 +518,8 @@ export default function RecurrentNewPage() {
                         { value: "data", title: "Fit to event data",
                           body: "Get the MTBF of equipment that is repaired and runs again, and whether its failures are coming "
                             + "faster or slower. Upload its failure log or pick a saved dataset: it fits an MCF and a growth "
-                            + "model, with confidence bounds, trend tests and a goodness-of-fit test." },
+                            + "model, with confidence bounds, trend tests and a goodness-of-fit test. Or a design's growth "
+                            + "over success/fail trials: trials so far, and failures in each block." },
                         { value: "params", title: "From parameters",
                           body: "No data — enter a growth model's parameters (α, β) directly. A simple model for "
                             + "reliability-growth planning and repair-vs-replace decisions." },

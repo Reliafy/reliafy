@@ -583,6 +583,11 @@ _LIFE_NAMES = re.compile(r"\b(hours?|hrs?|hr|time|times|life|lives|lifetime|ttf|
                          re.IGNORECASE)
 
 
+def _counts_failures(column) -> bool:
+    """Is this a count of failures by its name ("failures")? Frontend ``countsFailures``."""
+    return bool(_FAILED_COUNT.match(" ".join(_words(column).split())))
+
+
 def second_lives(cols: list[dict], x: str, used) -> list[str]:
     """The numeric columns left over that look like another life of the
     unit whose first life is ``x`` (named like one, and x is too)."""
@@ -655,6 +660,10 @@ def guess(preview: dict) -> dict:
         if m:
             out["m"] = m
             used.add(m)
+    if out["unit"] == "Trials" and _counts_failures(out["n"]) and not out["c"] and not out["e"]:
+        # Success or failure trials: each row counts its failures, so no status is needed, and with no
+        # item column it's one design's test, one stream (frontend datasetReading.js ``complete``).
+        out["all_failed"], out["one_stream"] = True, not out["i"]
     lives = [] if tvc else second_lives(cols, out["x"], used)
     out["z"], out["not_used"] = default_z(columns, facts, used | set(lives), n_rows)
     out["not_used"] += lives
@@ -835,7 +844,7 @@ def summary(reading: dict) -> str:
         # A failure-mode column with no status column: its blanks are the units still running.
         parts.append("c: none, a blank failure mode is still running")
     elif reading.get("all_failed"):
-        parts.append("c: every row failed")
+        parts.append("c: each row counts its failures" if _counts_failures(reading.get("n")) else "c: every row failed")
     if reading.get("one_stream") and not reading.get("i"):
         parts.append("i: none, every row is one stream")
     if reading.get("record_end"):

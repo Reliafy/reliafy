@@ -10,7 +10,7 @@ import { SHEETS } from "./dataStepSheets.js";
 import { FAMILY_SHEETS } from "./dataStepFamilySheets.js";
 import { columnFacts, dataStepIssues, mappingFields, startingMapping } from "./lifeData.js";
 import {
-  datasetReading, emptyReading, fitFromReading, guessReading, itemRows, missingFor, notUsedReason, otherLives, readingIssues,
+  datasetReading, setOneStream, emptyReading, fitFromReading, guessReading, itemRows, missingFor, notUsedReason, otherLives, readingIssues,
   readingNotes, readingParts, readingPayload, readingText, readingWaiting, setRole, toggleZ, withoutColumn, zLine,
   READINGS_MAIN, READINGS_MORE, failedValues, lifeMapping,
 } from "./datasetReading.js";
@@ -462,4 +462,24 @@ test("an outcome in words beside an inspection range isn't a covariate", () => {
   assert.equal(notUsedReason("state", fact({ Running: 9, Idle: 11 }), 20), null); // a condition, not an outcome
   assert.equal(notUsedReason("state", fact({ Operating: 9, Active: 11 }), 20), null); // nothing says failed
   assert.equal(notUsedReason("Test result code", fact({ failed: 9, passed: 11 }), 20), null); // named a code: left to say
+});
+
+test("trials and their failures need no status and no item column", () => {
+  const facts = { trials: { dtype: "int64", nUnique: 5, whole: true }, failures: { dtype: "int64", nUnique: 4, whole: true },
+    item: { dtype: "str", nUnique: 1, values: { igniter: 5 } } };
+  const r = guessReading(["trials", "failures"], facts, 5);
+  assert.deepEqual([r.x, r.n, r.all_failed, r.one_stream], ["trials", "failures", true, true]);
+  assert.equal(readingParts(r).find((p) => p.key === "c").value, "each row counts its failures");
+  const named = guessReading(["item", "trials", "failures"], facts, 5);
+  assert.deepEqual([named.i, named.all_failed, named.one_stream], ["item", true, false]);
+});
+
+test("one stream's failure modes are read as an item's would be", () => {
+  const facts = { test_hours: { dtype: "float64", nUnique: 6 }, failure_mode: { dtype: "str", nUnique: 4, values: { A: 1, B: 1, C: 3, D: 1 } } };
+  const r = guessReading(["test_hours", "failure_mode"], facts, 6);
+  assert.deepEqual([r.e, r.not_used], ["", ["failure_mode"]]);
+  const one = setOneStream(r, true, facts);
+  assert.deepEqual([one.one_stream, one.e, one.not_used], [true, "failure_mode", []]);
+  // Taken off again, the column stays where it is on show: nothing is undone behind the reader's back.
+  assert.equal(setOneStream(one, false, facts).e, "failure_mode");
 });

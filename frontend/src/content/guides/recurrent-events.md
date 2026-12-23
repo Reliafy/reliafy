@@ -117,11 +117,10 @@ igniter,80,2
 igniter,100,2
 ```
 
-Tick **No status column: every row failed**, and Crow-AMSAA gives a shape b of 0.569 and a
-**Failure rate** of 0.12 per trial at the end of the data, so a reliability of about 0.88 a trial
-now. In the calculator, **Over a window** from 140 to 160 gives 2.0 expected
-failures: about 0.90 for the eighth version, if the fixes keep coming at the same
-pace. This model lets the failure rate keep falling, so it doesn't give a
+Crow-AMSAA gives a shape β of 0.569 and a **Reliability, each trial** of 88.0% at
+the end of the data (78.6% to 93.3%, 90% two-sided): 1 less the failure rate per trial. In the
+calculator, **Over a window** from 140 to 160 gives 2.0 expected failures in 20:
+90.0% for the eighth version, if the fixes keep coming at the same pace. This model lets the failure rate keep falling, so it doesn't give a
 reliability the design is levelling off at.
 
 Three optional columns add more:

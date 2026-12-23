@@ -578,7 +578,7 @@
   "x2": "",
   "c_invert": false,
   "c_map": null,
-  "all_failed": false,
+  "all_failed": true,
   "one_stream": false,
   "record_end": null,
   "unit": "Trials",

@@ -9,7 +9,7 @@ import Panel from "./Panel.jsx";
 import { boundText } from "./panel.js";
 import "./RecurrentAside.css";
 import Swatch from "./ui/Swatch.jsx";
-import {
+import { trialsRange, trialsReliability, trialsShare,
   endNumber,
   ciText, clippedPct, dataText, faultsReading, familyOf, growthReading, lastStep, pct, ratioText, restoresRange,
   rateWords, scaledParam,
@@ -104,11 +104,14 @@ function NowCard({ r, unit }) {
     dm?.lower != null ? boundWords(level, "lower", dm.lower, null, fmtT) : null,
     ciText(r.mtbf_ci) ? `${ciPct(r)} interval ${ciText(r.mtbf_ci)}` : null,
   ].filter(Boolean).join(". ");
+  const trial = trialsReliability(unit, r.rocof, 1, r.rocof_ci);
   const sub = at != null
     ? `at ${endNumber(at)}${unit ? ` ${unit}` : ""}${r.rates_at ? ", at the fleet's average covariates" : ""}` : null;
   return (
     <Panel mode="inline" compact className="life-card" title={r.from_params ? "At the horizon" : "Now"} sub={sub}
            facts={[
+             ...(trial ? [{ key: "trial", label: "Reliability, each trial", value: trialsShare(trial),
+                            bound: trial.ci ? `${trialsRange(trial)} · ${ciPct(r)} two-sided` : null }] : []),
              ...(r.rates_by_group || []).filter((g) => g.mtbf != null).map((g) => ({
                key: `g-${g.label}`, label: `MTBF, ${g.label}`, value: sig(g.mtbf),
                bound: g.mtbf_lower != null ? boundText({ lo: sig(g.mtbf_lower), level: 0.9, side: "lower" }) : null,
