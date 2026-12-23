@@ -122,7 +122,7 @@ export default function FitLifeModel({ position, start = {}, link = null, onClos
     setState((s) => ({ ...s, libCov: libCov.toSave, libMissing: libCov.missing.map((i) => i.label) }));
   }, [libSig]); // eslint-disable-line react-hooks/exhaustive-deps
   const [preview, setPreview] = useState({ data: null, refused: null, busy: false });
-  const [chart, setChart] = useState("sf");
+  const [chart, setChart] = useState(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(null);
   const seq = useRef(0);
@@ -151,7 +151,7 @@ export default function FitLifeModel({ position, start = {}, link = null, onClos
     return () => clearTimeout(t);
   }, [key, position.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // A plain fit opens on its probability plot; one with a prior on the reliability curve.
-  useEffect(() => setChart(eff.method === "mle" ? "paper" : "sf"), [eff.method]);
+  useEffect(() => setChart(eff.method === "mle" ? "paper" : null), [eff.method]);
 
   useEffect(() => { onSaving?.(saving); }, [saving]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = async () => {
