@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  attachAsk, checkPlanText, closingText, conversation, giveStart, isMe, keepRecorder, leavesApp, openNear, ownPart, positionPath, shortPath, sinceDays, standing, whoDidWhat, withFact, workRecorded, youOr,
+  attachAsk, checkPlanText, closingText, conversation, giveStart, isMe, keepRecorder, leavesApp, openNear, otherDay, ownPart, positionPath, shortPath, sinceDays, sitsIn, standing, whoDidWhat, withFact, workRecorded, youOr,
 } from "./reportHandover.js";
 
 const LEE = { uid: "u-lee", displayName: "Lee Carter", email: "lee@example.com" };
@@ -24,6 +24,9 @@ test("who has it: you or their name, by when, and who asked (the question is a c
   assert.deepEqual(withFact({ name: "Lee Carter", due: "2027-01-22", note: "Sign it off?", by: "Alex", on: "2027-01-19" }, LEE),
     { value: "You, by 2027-01-22", bound: "given by Alex, 2027-01-19" });
   assert.deepEqual(withFact({ name: "Robin", on: "2027-01-19" }, LEE), { value: "Robin", bound: "given by someone, 2027-01-19" });
+  // Past its day: said here as Home says it.
+  assert.equal(withFact({ name: "Lee Carter", due: "2027-01-22" }, null, (d) => d, "2027-02-01").value, "Lee Carter, was due 2027-01-22");
+  assert.equal(withFact({ name: "Lee Carter", due: "2027-01-22" }, null, (d) => d, "2027-01-22").value, "Lee Carter, by 2027-01-22");
 });
 
 test("a position with the names above it, so two of one name can be told apart", () => {
@@ -78,21 +81,29 @@ test("who did what, in the order it's done, with the day the work was done and n
   ]);
   // Handed on: who looked at it and passed it on, and to whom. That isn't taking it up.
   const handed = { ...REPORT, history: [REPORT.history[0], { change: "Given to Alex Reid, by 2027-01-20: Was it run dry?", by: "Jo Mason", at: "2027-01-18T06:20:00Z" }] };
-  assert.deepEqual(whoDidWhat(handed)[2], { step: "Passed on by", what: "To Alex Reid", who: "Jo Mason", on: "2027-01-18" });
-  assert.deepEqual(whoDidWhat(REPORT)[2], { step: "Passed on by", what: "To Robin Vale", who: "Alex Reid", on: "2027-01-19" });
+  assert.deepEqual(whoDidWhat(handed)[2], { step: "Passed on by", what: "To Alex Reid", who: "Jo Mason", on: "2027-01-18", at: "2027-01-18T06:20:00Z" });
+  assert.deepEqual(whoDidWhat(REPORT)[2], { step: "Passed on by", what: "To Robin Vale", who: "Alex Reid", on: "2027-01-19", at: "2027-01-19T09:00:00Z" });
   const moved = { ...REPORT, history: [REPORT.history[0], { change: "Investigating", by: "Alex Reid", at: "2027-01-19T09:00:00Z" }] };
-  assert.deepEqual(whoDidWhat(moved)[2], { step: "Taken up by", what: "Investigating", who: "Alex Reid", on: "2027-01-19" });
-  // Handed over, taken up, then handed on by each person who had it: everyone who passed it on is named once, in
-  // the order it happened, and after their own work of the same day.
+  assert.deepEqual(whoDidWhat(moved)[2], { step: "Reviewed and taken up by", what: "Investigating", who: "Alex Reid", on: "2027-01-19", at: "2027-01-19T09:00:00Z" });
+  // The moment is said for what's done in the app; a day somebody typed, or a report brought in with days alone, has none.
+  assert.equal("at" in whoDidWhat(REPORT).find((r) => r.step === "Done by"), false);
+  assert.equal("at" in whoDidWhat({ ...REPORT, history: [{ change: "Reported", by: "", at: "2027-01-18T00:00:00+00:00" }] })[1], false);
+  const signed = { ...REPORT, history: [...REPORT.history, { change: "Closed: No leak in 3,600 h", by: "Lee Carter", at: "2027-08-10T14:05:00Z" }] };
+  assert.equal(whoDidWhat(signed).at(-1).at, "2027-08-10T14:05:00Z");
+  // Handed over, taken up, then handed on by each person who had it: each time it was passed on is there, in
+  // the order it happened, and after that person's own work of the same day. The question put another way isn't one.
   const both = { ...REPORT, history: [REPORT.history[0], ...handed.history.slice(1),
     { change: "Investigating", by: "Alex Reid", at: "2027-01-18T09:00:00Z" }, { change: "Given to Robin Vale: Why?", by: "Alex Reid", at: "2027-01-18T09:01:00Z" },
-    { change: "Given to Lee Carter: Is it fixed?", by: "Robin Vale", at: "2027-01-22T09:01:00Z" }, { change: "Given to Jo Mason", by: "Alex Reid", at: "2027-01-23T09:01:00Z" }] };
-  assert.deepEqual(whoDidWhat(both).slice(2, 7).map((r) => [r.step, r.who, r.what]), [["Passed on by", "Jo Mason", "To Alex Reid"], ["Taken up by", "Alex Reid", "Investigating"],
+    { change: "Given to Lee Carter: Is it fixed?", by: "Robin Vale", at: "2027-01-22T09:01:00Z" }, { change: "Given to Lee Carter: Has it worked?", by: "Robin Vale", at: "2027-01-22T09:05:00Z" }, { change: "Given to Jo Mason", by: "Alex Reid", at: "2027-01-23T09:01:00Z" }] };
+  assert.deepEqual(whoDidWhat(both).slice(2, 7).map((r) => [r.step, r.who, r.what]), [["Passed on by", "Jo Mason", "To Alex Reid"], ["Reviewed and taken up by", "Alex Reid", "Investigating"],
     ["Passed on by", "Alex Reid", "To Robin Vale"], ["Cause found by", "Robin Vale", "Wear: Coating wears by 4,000 h"], ["Passed on by", "Robin Vale", "To Lee Carter"]]);
+  assert.deepEqual(whoDidWhat(both).filter((r) => r.step === "Passed on by" && r.who === "Alex Reid").map((r) => [r.on, r.what]), [["2027-01-18", "To Robin Vale"], ["2027-01-23", "To Jo Mason"]]);
   // Two hand-overs on the day the part went in: the one who fitted it passes it on after that, and the next after them.
   const sameDay = { ...REPORT, fitted_since: { from: "2027-01-18", recorded_by: "Jo Mason", item: { name: "Mechanical seal" } }, history: [REPORT.history[0],
     { change: "Given to Alex Reid", by: "Jo Mason", at: "2027-01-18T06:40:00Z" }, { change: "Given to Robin Vale", by: "Alex Reid", at: "2027-01-18T09:20:00Z" }] };
-  assert.deepEqual(whoDidWhat(sameDay).slice(2, 5).map((r) => [r.step, r.who]), [["Replaced by", "Jo Mason"], ["Passed on by", "Jo Mason"], ["Passed on by", "Alex Reid"]]);
+  assert.deepEqual(whoDidWhat(sameDay).slice(2, 5).map((r) => [r.step, r.who]), [["Replaced by", "Jo Mason"], ["Passed on by", "Jo Mason"], ["Reviewed and passed on by", "Alex Reid"]]);
+  // Who filed it taking it up isn't somebody reviewing it.
+  assert.equal(whoDidWhat({ ...moved, history: [REPORT.history[0], { ...moved.history[1], by: "Jo Mason" }] })[2].step, "Taken up by");
   // No day for when it was found: still first.
   assert.equal(whoDidWhat({ ...REPORT, occurred_on: null })[0].step, "Found by");
   // The part that went in: recorded on its position, so it isn't in the report's own changes.
@@ -112,6 +123,14 @@ test("who did what, in the order it's done, with the day the work was done and n
   assert.equal(whoDidWhat(waiting, "2027-02-05").find((r) => r.step === "Still to do").late, false);
   assert.equal(whoDidWhat(waiting).filter((r) => r.step === "Checked by").at(-1).what, "It worked\nOn P-302 only.");
   assert.deepEqual(whoDidWhat(null), []);
+});
+
+test("a picked position says where it sits, the nearest with its tag", () => {
+  const rows = [{ id: "a", name: "Raw materials" }, { id: "b", name: "Mixer 2", tag: "MX-2", parent_id: "a" }, { id: "c", name: "Gearbox", parent_id: "b" }];
+  assert.equal(sitsIn(rows, "c"), "Raw materials › Mixer 2 (MX-2)");
+  assert.equal(sitsIn(rows, "a"), "");
+  assert.equal(sitsIn(null, "c"), "");
+  assert.equal(sitsIn([{ id: "x", name: "X", parent_id: "y" }, { id: "y", name: "Y", parent_id: "x" }], "x"), "X › Y"); // a loop ends
 });
 
 test("who recorded the replacement stays on the page when a change answers without it", () => {
@@ -138,7 +157,7 @@ test("how long the closed ones took", () => {
   assert.equal(closingText({ closed: 3, median_days: 0, longest_days: 0 }), "3 failures closed, each on the day it was reported");
   assert.equal(closingText({ closed: 1, median_days: 0, longest_days: 0 }), "1 failure closed, on the day it was reported");
   assert.equal(closingText({ closed: 1, median_days: 1, longest_days: 1 }), "1 failure closed, 1 day from report to sign-off");
-  assert.equal(closingText({ closed: 3, median_days: 41, longest_days: 205 }), "3 failures closed, 41 days from report to sign-off (median; longest 205 days)");
+  assert.equal(closingText({ closed: 3, median_days: 41, longest_days: 205 }), "3 failures closed. From report to sign-off: median 41 days, longest 205 days");
 });
 
 test("an address pasted to attach, or words to look for", () => {
@@ -181,13 +200,21 @@ test("where a report stands: one cell a step, what's recorded at it, and which o
     actions: [{ status: "done" }, { status: "open", due: "2027-02-01" }, { status: "open", due: "2027-03-01" }, { status: "dropped" }],
     repeat_check: { since: "2027-01-19", repeats: 0 }, check: { due: "2027-04-19" },
   };
-  // A dropped action isn't one still to do; one past its day is counted, and marked late.
+  // A dropped action isn't one still to do, and is said; one past its day is counted, and marked late.
   const mid = standing(going, "2027-02-10");
-  assert.deepEqual([mid[2].value, mid[2].bound, mid[2].late, mid[2].now], ["1 of 3 done", "1 overdue", true, true]);
+  assert.deepEqual([mid[2].value, mid[2].bound, mid[2].late, mid[2].now], ["1 done, 1 dropped, 2 open", "1 overdue", true, true]);
   assert.equal(standing(going, "2027-01-25")[2].bound, "next by 2027-02-01");
   // The count runs from the day set, with work still to do or not: that's said beside it.
-  assert.equal(mid[3].bound, "0 repeat failures in 22 days · 2 actions still open, due 2027-02-01 · check on 2027-04-19");
-  assert.equal(standing({ ...going, actions: [{ status: "done" }] }, "2027-02-10")[3].bound, "0 repeat failures in 22 days · check on 2027-04-19");
+  assert.equal(mid[3].bound, "0 repeat failures in 22 days since 2027-01-19 · 2 of 4 actions still open · check on 2027-04-19");
+  assert.equal(standing({ ...going, actions: [{ status: "done" }] }, "2027-02-10")[3].bound, "0 repeat failures in 22 days since 2027-01-19 · check on 2027-04-19");
+  // The last action was in on another day than the one set: both days.
+  const late = { ...going, actions: [{ status: "done", done_on: "2027-01-17" }], repeat_check: { since: "2027-01-19", repeats: 0, set: true } };
+  assert.equal(standing(late, "2027-02-10")[3].bound,
+    "0 repeat failures in 22 days since 2027-01-19, the day set for the check · last action done 2027-01-17 · check on 2027-04-19");
+  assert.equal(otherDay({ ...late, repeat_check: { since: "2027-01-19" } }), null); // counted from the action itself
+  // The day somebody chose for the check, not the day of a fix: said.
+  assert.match(standing({ ...going, repeat_check: { since: "2027-01-19", repeats: 0, set: true } }, "2027-02-10")[3].bound,
+    /^0 repeat failures in 22 days since 2027-01-19, the day set for the check · 2 of 4 actions still open/);
   assert.equal(mid[3].late, false);
   assert.equal(standing(going, "2027-05-01")[3].late, true);
   assert.equal(mid[1].bound, "Robin, 2027-01-20");

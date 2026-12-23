@@ -22,7 +22,7 @@ export default function ModeFailureReports({ modeId, positionId }) {
   if (!link) return null;
   return (
     <p className="rw-mode-reports text-muted xs">
-      {link.words} · <Link to={explorerPath("positions", link.query)} title={link.title}>Open</Link>
+      {link.words} · <Link to={explorerPath("positions", link.query)} state={{ treeDetail: link.query.sel }} title={link.title}>Open</Link>
     </p>
   );
 }

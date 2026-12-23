@@ -53,7 +53,7 @@ export function buildSummary(scope) {
     id: params.get("report"),
     // Opening one is a step the browser's Back goes back over, to the list.
     open: (id) => (id ? pushQuery((q) => q.set("report", id), location.state && { ...location.state, fromTree: false }) : setQuery_((q) => q.delete("report"))),
-    onNew: (id, name, on) => setReportFor({ id, name, on, select: row?.key ?? id }),
+    onNew: (id, name, known) => setReportFor({ id, name, known, select: row?.key ?? id }),
     onChanged: load,
     viewOnly,
   };

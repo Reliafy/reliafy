@@ -135,8 +135,10 @@ def changed_reports(m, since, until) -> list[dict]:
 def open_reports(m, limit: int = 20, me: dict | None = None) -> list[dict]:
     """The open failure reports, newest first, those waiting on ``me`` ({uid, name, email}) before the rest:
     ``{id, name, path, position, status, actions (open), overdue (open actions, or the hand-over, past their date),
-    next_due, mine, asked, with, reported_by, reported_on, to_look_at, check}``. A report waits on the person it was
-    given to and on the owner of an open action; its dates are then their own, else the earliest there is."""
+    next_due, actions_all (done and dropped too), actions_late, actions_due (the first date among the open actions),
+    with_due (the hand-over's own date, ``{on, late}``), mine, asked, with, reported_by, reported_on, to_look_at,
+    check}``. A report waits on the person it was given to and on the owner of an open action; its dates are then their
+    own, else the earliest there is."""
     today = m.today()
     rows = []
     reports = [r for r in m.s.nodes(m.org, "FailureReport") if r.get("status") in OPEN_REPORT_STATUSES]
@@ -163,7 +165,10 @@ def open_reports(m, limit: int = 20, me: dict | None = None) -> list[dict]:
                      # Whoever has the report has all its actions to see to, their own or not.
                      "given": bool(own["given"]), "given_due": _due(given, today) if own["given"] else None,
                      "own_actions": [{"what": a["what"], "due": _due(a, today)} for a in own["actions"][:3]],
+                     "actions_all": len(r.get("actions") or []),
                      "actions_late": sum(1 for a in waiting if a.get("due") and a["due"] < today),
+                     "actions_due": min((a["due"] for a in waiting if a.get("due")), default=None),
+                     "with_due": _due(given, today),
                      "next_due": dues[0] if dues else None, "mine": mine[r["id"]], "asked": asked,
                      "with": given.get("name") or None, "reported_by": r["history"][0]["by"] or r.get("found_by") or None,
                      "reported_on": r.get("filed_on"), "to_look_at": bool(r.get("to_look_at")),

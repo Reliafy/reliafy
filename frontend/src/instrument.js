@@ -2,6 +2,7 @@
 // sparkline path, a stable per-model seed, and relative-time formatting.
 
 import { CATEGORY } from "./plotTheme.js";
+import { workspaceToday } from "./workspaceDate.js";
 
 // Accent colour per distribution family (keyed by the first word of the
 // backend's distribution name, so "Weibull PH" -> Weibull blue).
@@ -32,7 +33,8 @@ export function parseTimestamp(iso) {
   return new Date(iso);
 }
 
-// "5 days ago" style relative time from an ISO timestamp.
+// "5 days ago" style relative time from an ISO timestamp. From a day on, days are counted between the two dates in
+// the workspace's time zone: Monday morning, said on Wednesday morning, isn't "yesterday" for being under 48 hours.
 export function relativeTime(iso) {
   if (!iso) return "—";
   const then = parseTimestamp(iso).getTime();
@@ -41,7 +43,8 @@ export function relativeTime(iso) {
   if (secs < 60) return "just now";
   if (secs < 3600) return `${Math.floor(secs / 60)} min ago`;
   if (secs < day) return `${Math.floor(secs / 3600)} h ago`;
-  const days = Math.floor(secs / day);
+  const at = (ms) => Date.parse(workspaceToday(new Date(ms)));
+  const days = Math.max(1, Math.round((at(Date.now()) - at(then)) / (day * 1000)));
   if (days === 1) return "yesterday";
   if (days < 30) return `${days} days ago`;
   if (days < 365) return `${Math.floor(days / 30)} mo ago`;

@@ -40,7 +40,7 @@ import Button from "./ui/Button.jsx";
 // the position picked (a location or an item: which position, first).
 //
 // `reports` is the page's: {id (the report open), open(id | null), onNew
-// (positionId, name, on), onChanged (the tree read again), viewOnly}.
+// (positionId, name, known: what the history says of the failure already), onChanged (the tree read again), viewOnly}.
 //
 // On a product's page (a design's position, the product's own row included) the
 // list is the reports raised on the items built from the product, at the position
@@ -137,7 +137,8 @@ function Row({ r, scopeKind, today, onOpen }) {
 
 // Failures in the history here that nobody filed a report for (a part removed for a failure, a
 // repair that found one): a reader of the list would otherwise take them for never having happened.
-// "Report it…" opens the form on that position and day.
+// "Report it…" opens the form on that position, with what the history says already: the day, how it failed and who
+// recorded it.
 function Unreported({ data, rootId, onReport }) {
   if (data?.error) return <InlineError>Couldn't check for failures with no report: {data.error}</InlineError>;
   if (!data?.total) return null;
@@ -457,7 +458,7 @@ export default function FailureReportsPanel({ row, display, today, version, repo
       </div>
       )}
       {body}
-      {!error && <Unreported data={unreported} rootId={row.key} onReport={reports.viewOnly ? null : (x) => reports.onNew(x.position.id, positionPath(x.position), x.on)} />}
+      {!error && <Unreported data={unreported} rootId={row.key} onReport={reports.viewOnly ? null : (x) => reports.onNew(x.position.id, positionPath(x.position), x)} />}
       {picking && design && (
         <PickItemModal items={built || []} onClose={() => setPicking(false)}
                        onPick={(it) => { setPicking(false); fileOn(it); }} />

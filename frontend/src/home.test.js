@@ -402,6 +402,6 @@ test("a report you have says your own actions, then what you're asked, each with
   const day = (d) => dayText(d);
   assert.equal(row.detail, `Your action: Tell the night shift · was due ${day("2027-01-20")}\nYour action: Rewrite the procedure`
     + `\nFor you: Is it rewritten? · due ${day("2027-08-11")}`
-    + "\nMechanical seal · Corrective action · 4 open actions, 2 past their dates");
+    + "\nMechanical seal · Corrective action · 4 actions still open, 2 overdue");
   assert.equal(row.tone, "warning");
 });
