@@ -508,7 +508,8 @@ def test_the_routes(api):
     assert api.post(f"{M}/positions/{motor}/models", json={"model_type": "model", "model_id": model}).status_code == 200
     meters = api.post(f"{M}/products/{pid}/meters", json={"unit": "hours"}).json()["design_meters"]
     assert [(x["whole"], x["name"]) for x in meters] == [(True, "Hour meter")]
-    assert api.get(f"{M}/positions/{pid}/mission-measures", params={"tree": True}).json() ["as_today"] is True
+    asked = api.get(f"{M}/positions/{pid}/mission-measures", params={"tree": True}).json()
+    assert asked["as_today"] is True and asked["built"] == ["0007"]
     table = api.get(f"{M}/products/{pid}/readings").json()
     assert [(x["whole"], x["name"], x["unit"]) for x in table["meters"]] == [
         (True, "UAV Mk2", "hours"), (True, "UAV Mk2", "km"), (False, "Motor 1", "km")]

@@ -816,8 +816,9 @@ function Sparkline({ point }) {
 // Measurement points: counters (use: hours, cycles) and condition (vibration,
 // temperature), read by hand or fed automatically.
 // What's measured on a position or an item (target: {kind, id}), with its latest
-// readings: counters for tasks by use, condition with alarm limits.
-export function MeasurementsCard({ measurements, target, onChanged }) {
+// readings: counters for tasks by use, condition with alarm limits. `tree`: the address of the tree the item is
+// at the top of, whose parts can have meters of their own.
+export function MeasurementsCard({ measurements, target, tree = null, onChanged }) {
   const workOrders = useWorkManagementOn();
   const [modal, setModal] = useState(null);
   return (
@@ -829,7 +830,8 @@ export function MeasurementsCard({ measurements, target, onChanged }) {
         </div></>}>
       {measurements.length === 0 ? (
         <p className="text-muted">
-          Nothing measured. Add a counter (running hours, landings, cycles): it gives the parts here and
+          {tree ? <>Nothing measured on the item itself; its parts&apos; meters are on <Link to={tree}>its tree</Link>. </> : "Nothing measured. "}
+          Add a counter (running hours, landings, cycles): it gives the parts here and
           below their ages, and times tasks that go by use. Or add a measurement (vibration, temperature)
           with alarm limits. Either can be read by hand or fed automatically (Home Assistant, a PLC)
           through the ingest API.

@@ -72,6 +72,11 @@ export function getResiduals(path) {
   return request(path);
 }
 
+// A saved regression with one category, over its data: each group's curve and its own estimate.
+export function getGroupCurves(id) {
+  return request(`/api/models/${encodeURIComponent(id)}/group-curves`);
+}
+
 // Persist a fit. Same form fields as fitModel, plus a name.
 export function saveModel(
   name,

@@ -1,10 +1,11 @@
 // The RBD canvas: the diagram (React Flow), the common-cause button over a selection, the
-// right-click menu and the hint on how to connect. Its children are the dialogs drawn over it.
+// right-click menu and the hint on how to connect. ``nodes`` and ``edges`` are the diagram as it's drawn
+// (useFoldedUnits). Its children are the dialogs drawn over it.
 import { useMemo } from "react";
 import ReactFlow, { Background, Controls, MiniMap, Panel } from "reactflow";
 import "reactflow/dist/style.css";
 import RowMenu from "../../../components/RowMenu.jsx";
-import { RBD_NODE_TYPES } from "../../../components/RbdNodes.jsx";
+import { BUILDER_NODE_TYPES } from "../../../components/RbdUnitsNode.jsx";
 import { RBD_EDGE_TYPES } from "../../../components/NetworkLink.jsx";
 import { TipButton, TipText } from "../../../components/ui/Tip.jsx";
 import Button from "../../../components/ui/Button.jsx";
@@ -34,7 +35,7 @@ export default function EditorCanvas({
         nodes={flowNodes}
         defaultMarkerColor="var(--border-control)"
         edges={flowEdges}
-        nodeTypes={RBD_NODE_TYPES}
+        nodeTypes={BUILDER_NODE_TYPES}
         edgeTypes={RBD_EDGE_TYPES}
         onNodesChange={handleNodesChange}
         onEdgesChange={onEdgesChangeVotes}
@@ -83,7 +84,7 @@ export default function EditorCanvas({
         <Background gap={22} />
         <Controls showInteractive={false} onFitView={() => fitWhenMeasured()} />
         {/* Only for a large diagram (#314): on a small one it covers blocks. */}
-        {nodes.length > 15 && <MiniMap pannable zoomable />}
+        {nodes.filter((n) => !n.hidden).length > 15 && <MiniMap pannable zoomable />}
       </ReactFlow>
 
       {menu && (

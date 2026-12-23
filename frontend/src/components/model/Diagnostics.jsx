@@ -10,6 +10,7 @@ import Select from "../Select.jsx";
 import SegmentedControl from "../ui/SegmentedControl.jsx";
 import RegressionChecks from "../RegressionChecks.jsx";
 import { CheckCard, ChecksGrid } from "./ModelLayouts.jsx";
+import GroupCurvesCheck from "./GroupCurves.jsx";
 import Panel from "../Panel.jsx";
 import { getModelValidation, getResiduals, likelihoodContour } from "../../api.js";
 import { contourFigure } from "../../likelihoodContour.js";
@@ -24,6 +25,7 @@ import { unitInText } from "../unitText.js";
 import { levelPct } from "../../levels.js";
 import { valueAxisTitle } from "../../lifeData.js";
 import ColumnTip from "../ui/ColumnTip.jsx";
+import EmptyState from "../ui/EmptyState.jsx";
 
 const fmt5 = (v) => formatNumber(v, { sig: 5 });
 const tAxis = (unit) => ({ title: { text: valueAxisTitle(unit) }, rangemode: "tozero" });
@@ -406,11 +408,18 @@ function ResidualChecks({ result, name }) {
   const body = (draw) => (loading ? empty("Calculating the residuals…")
     : error ? empty(`Couldn't load the residuals: ${error}`)
     : !res ? empty("No residuals for this model.")
-    : !res.available ? empty(res.reason || "Not available for this model.")
     : draw());
   const sch = res?.schoenfeld || [];
   const s = sch[Math.min(which, sch.length - 1)];
   const odd = res?.available ? oddUnits(res.deviance) : null;
+  // None of the three can be drawn, for one reason: say it once, on one line.
+  if (res && !res.available) {
+    return (
+      <EmptyState inline className="rg-residuals">
+        <b>Residual plots (Schoenfeld, martingale, deviance).</b> {res.reason || "Not available for this model."}
+      </EmptyState>
+    );
+  }
   return (
     <>
       <CheckCard chart question="Does each effect stay constant over time?" term="Schoenfeld residuals, PH test"
@@ -559,10 +568,11 @@ function RegressionDiagnostics({ result, name, modelId }) {
     return <ChecksGrid toolbar={toolbar} side={stats}><AccuracyChecks result={result} modelId={modelId} /></ChecksGrid>;
   }
   return (
-    <ChecksGrid toolbar={toolbar}
+    <ChecksGrid toolbar={toolbar} className="rg-checks"
                 side={<><WarningCard result={result} />
                   <RegressionChecks diagnostics={result.diagnostics} modelId={modelId}
                                     residualsPath={result.functions?.residuals_path} unit={result.unit} /></>}>
+      <GroupCurvesCheck result={result} name={name} modelId={modelId} />
       {/* The residual plots are a Cox model's (and a proportional-hazards model's). */}
       {result.effect === "hazard" && !result.frailty ? <ResidualChecks result={result} name={name} /> : null}
       <ModelChecksCard checks={result.diagnostics?.model_checks} />

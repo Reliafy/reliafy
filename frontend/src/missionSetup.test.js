@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   builtStartLabel,
   DEFAULT_SETUP, boundText, lengthLine, rangeShort, clockOf, withClock, phaseShown, phaseStored, chanceOf, missionLength, calendarText, runsOnBody, runsOnOptions, sameSetup, setupBody,
-  assumedLines, builtOrder, togetherLabel, setupErrors, setupForm, pastBody, startBlocks, startLine, withPast, missionStale,
+  assumedLines, assumedShort, builtOrder, builtToo, togetherLabel, setupErrors, setupForm, pastBody, startBlocks, startLine, withPast, missionStale,
 } from "./missionSetup.js";
 
 test("a setup is checked field by field and sent with numbers as numbers", () => {
@@ -200,4 +200,18 @@ test("the parts that start new are listed once, in Starting ages", () => {
   const assumed = ["Starts new, with no age to read: Engine (nothing is fitted).", "Planned maintenance isn't counted yet."];
   assert.deepEqual(assumedLines({ setup: { from: "today" }, start_ages: [{ label: "Engine", age: null }], assumed }), [assumed[1]]);
   assert.deepEqual(assumedLines({ setup: { from: "today" }, assumed }), assumed);
+});
+
+test("a new mission on a design names the items that each get it", () => {
+  assert.equal(builtToo([]), "");
+  assert.equal(builtToo(["HT-01"]), "The item built from it, HT-01, gets this mission too, from its own ages.");
+  assert.equal(builtToo(["HT-01", "HT-02", "HT-03"]), "The 3 items built from it, HT-01, HT-02 and HT-03, each get this mission too, each from its own ages.");
+  assert.match(builtToo(["1", "2", "3", "4", "5", "6", "7"]), /^The 7 items built from it, 1, 2, 3, 4 and 3 more, each/);
+});
+
+test("how the answers were worked out, in a few words", () => {
+  assert.equal(assumedShort({ phases: 1, setup: { from: "new" } }), "1 phase, every block from new");
+  assert.equal(assumedShort({ phases: 3, setup: { from: "today" }, start_ages: [{ age: 10 }] }), "3 phases, from today's ages");
+  assert.equal(assumedShort({ phases: 3, setup: { from: "today" }, start_ages: [{ age: 10 }, { age: null }] }), "3 phases, from today's ages where there are any");
+  assert.equal(assumedShort({ phases: 1, setup: { from: "today", no_ages: true } }), "1 phase, every block from new");
 });

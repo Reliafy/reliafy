@@ -148,7 +148,7 @@ card's header. Then:
   With no duty and no hours counter, a life in hours is taken to run 24 h a
   day (since it was fitted and through the forecast), and the figure says so:
   set a duty in Operations, or record an hours reading, for a truer number. A life
-  in km or cycles goes by the km a day in the duty (**Other use**), else its
+  in km or cycles goes by the km a day in the duty (**Km or cycles**, or **Other use** beside its hours), else its
   counter's readings; with neither it's under **Not counted**, never assumed.
   When the labour hours or costs aren't recorded, **Failures expected** leads
   and the line under the tiles says what isn't counted. A certain line has none; in a total it's added to both ends of the
@@ -227,15 +227,17 @@ found**, on the Maintenance tab). The same
   through with no failure 94.8% of the time. With a check counted, it's the
   chance every failure there would have been is found in time.
 
-On **Spares**, **Spares: how many to hold** comes first. Put the part's lead time
-in **Hold for** (it's the forecast's window) and pick a **Service level** (the
-chance of not running out in it). **Running** beside them says the hours it rests
-on: the duty as you set it, the rate of the hours readings, or all the time
-where nothing says, with the link to change it. Fewer hours a year can mean one
-fewer to hold. It gives, for each part, the stock that reaches
-it, through each position's own plan. A part goes by its positions' name, with
-the part number of the items fitted, and the life model it's forecast from under
-it. With one part, a chart draws the chance of running out at each stock.
+On **Spares**, **Spares: how many to hold** comes first. It takes the time to
+**Hold for** and a **Service level** (the chance of not running out in that time).
+It opens on the page's window: for a part's lead time, type it (11 weeks, say) and
+press **Calculate**, and the rest of the page keeps its own window. **Running**
+beside them says the hours it rests on: the duty as you set it, the rate of the
+hours readings, or all the time where nothing says, with the link to change it.
+Fewer hours a year can mean one fewer to hold. It gives, for each part, the stock
+that reaches it, through each position's own plan. A part goes by its positions'
+name, with the part number of the items fitted, and the life model it's forecast
+from beside it. With one part, a chart draws the chance of running out at each
+stock, so you can see what one more or one fewer buys.
 For example, five laundry dryers' drum belts, each dryer on its own
 plan, 4.81 failures expected in the year: hold 7 for 95% (98.0% chance of
 enough; 6 gives 90.9%).
@@ -287,19 +289,20 @@ on weekday shifts with a nine-day harvest of 17-hour runs reads 288 h in
 October (18 h of shifts, 153 h of harvest, 117 h of shifts) and 189 h in
 November. Opened on something with no plan of its own, such as a fleet whose
 rigs each have their own, it shows each position's hours instead (up to four
-columns on screen). Where the lives go by distance or a count (door engines on
+columns on screen). Where the lives go by distance or a count (taxi clutches on
 a life in km, with the km a week in the operating plan), the table leads with
 the failures and gives each one's **Distance** in the month instead of hours
 nothing goes by. On **Spares** a chart above it shows the failures month by
-month. **Export CSV** saves the table with every column. Nothing
+month. A column with nothing in it (no tasks, no labour hours, no costs) is
+left out; **Export CSV** saves the table with every column. Nothing
 is written back to the Explorer.
 
 **Operating plan: what if** tries a different way of running without
 changing the real plan: pick the position (the one opened, or one inside it),
 set how it would run with the same **It runs** fields as Operations (a
 every week, a roster, a rate, runs only, all the time, with set runs
-first if you like), the distance or count it does under **Other use** (4,000 km
-a week in place of 3,220), and **What-if from** when it would take over, then
+first if you like), the distance or count it does under **Other use** (3,000 km
+a week in place of 2,400), and **What-if from** when it would take over, then
 **Compare**.
 A position with no plan of its own (a part that runs when its machine does) runs
 as the position above it until that day, then to the what-if.

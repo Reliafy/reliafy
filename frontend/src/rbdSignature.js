@@ -1,6 +1,12 @@
 // Signatures of an RBD, to tell when what was checked or calculated is no
 // longer the diagram on screen.
 
+// The diagram's own settings that change a repairable diagram's answer: its repair crews and maintenance groups,
+// its safety function, and the values its blocks' open covariates take. With one crew set, the answer for a crew at
+// every repair stayed on screen as if it were current.
+const SETTINGS = ["repair_crews", "maintenance_groups", "safety_function", "target_sil", "conditions"];
+const settingsOf = (graph) => Object.fromEntries(SETTINGS.filter((k) => (Array.isArray(graph[k]) ? graph[k].length : graph[k])).map((k) => [k, graph[k]]));
+
 // A structural signature of the diagram (ignoring node positions) so callers
 // can tell when it has changed since the last validation or calculation.
 export function graphSignature(graph) {
@@ -24,6 +30,7 @@ export function graphSignature(graph) {
     // the answer alike.
     ...(graph.repairable ? { repairable: true } : {}),
     ...(graph.ccf_groups?.length ? { ccf_groups: graph.ccf_groups } : {}),
+    ...settingsOf(graph),
   });
 }
 

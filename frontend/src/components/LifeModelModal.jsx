@@ -90,7 +90,7 @@ export function BlockNameField({ value, onChange, placeholder = "e.g. Supply fan
 export default function LifeModelModal({ initial, onClose, onSubmit, repairable = false, crews = 0,
                                          safety = false, capacity = false, jointBlock = false, conditions = [],
                                          nodeId = null, onEditPlan = null, onCrews = null, tree = null, onTreeLink = null,
-                                         canNeverFail = false, countKind = null, otherLives = null, units = null, together = null, togetherModels = 1,
+                                         canNeverFail = false, countKind = null, otherLives = null, units = null, together = null, togetherModels = 1, countAt = "",
                                          startSource = null, fresh = false, onPlan = null, blockType = null, onDesign = null }) {
   // A Series or Parallel (n identical) block: its count is here as well as on its menu.
   const [count, setCount] = useState(String(initial?.n ?? 2));
@@ -306,7 +306,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
       {/* A block on the canvas has a name; a design alternative's model doesn't. */}
       {initial?.label != null && <BlockNameField value={name} onChange={setName} autoFocus={fresh} />}
       {/* Units added together ("2 of 3"): one name and one model, on each of them. */}
-      {together && <p className="text-muted sm m-0">These settings go on each of the {together} blocks, in place of its own. Each keeps its name.
+      {together && <p className="text-muted sm m-0">These settings go on each of the {together} blocks, in place of its own. Each keeps its name.{countAt ? ` ${countAt}` : ""}
         {togetherModels > 1 && <b> They have {togetherModels} different failure models now: saving gives them all this one.</b>}</p>}
       {units && <p className="text-muted sm m-0">Each of the {units} blocks gets this model, named {name.trim() || "Unit"} 1 to {name.trim() || "Unit"} {units}. Open one later to change it on its own.</p>}
       {countKind && (

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { averagedOver, chanceText, chanceTitle, costBasis, downPerYear, runningCost, firstFailureStartsText, headlineMethod, noDowntimeText, plainWhy, routeLine, simulatedWindow, startChanceText, weakestLink, crewWork, windowDownUp, windowWords, downInWindow, simulatedAnswer } from "./availabilityText.js";
+import { averagedOver, chanceText, chanceTitle, costBasis, downPerYear, runningCost, firstFailureStartsText, headlineMethod, noDowntimeText, routeLine, simulatedWindow, startChanceText, weakestLink, crewsTaken, crewWork, windowDownUp, windowWords, downInWindow, simulatedAnswer, downText, plainWhy } from "./availabilityText.js";
 
 test("down per year comes from the long-run availability, not a short window (#1139)", () => {
   // ANA-CVR-08: a from-now week at 99.8676% read "≈ 11.6 h down per year"; the long run is
@@ -167,15 +167,58 @@ test("units drawn one by one, all alike, aren't told apart by name", () => {
   assert.equal(weakestLink({ importance: { ...units(32), ctrl: { label: "Controller", unavailability_criticality: 0.2 } } }).label, "Controller");
 });
 
+test("where every block is in the one group none of them is the weakest", () => {
+  const importance = Object.fromEntries(Array.from({ length: 32 }, (_, i) => [`u${i + 1}`, { label: `Unit ${i + 1}`, unavailability_criticality: 0.1 }]));
+  const group = { ids: Object.keys(importance), labels: Object.values(importance).map((i) => i.label) };
+  const groups = new Map(group.ids.map((id) => [id, group]));
+  assert.equal(weakestLink({ importance }, groups), null); // 32 blocks, 10% each: 320% said nothing
+  assert.equal(weakestLink({ importance }), null); // on a shared page too, which has no diagram beside the result
+  assert.equal(weakestLink({ importance: { ...importance, ctrl: { label: "Controller", unavailability_criticality: 0.02 } } }, groups).alike, 32);
+  // Simulated shares differ by chance; the blocks don't.
+  const per_node = group.ids.map((id, i) => ({ id, label: group.labels[i], share: 0.1 + i / 1000 }));
+  assert.equal(weakestLink({ importance: {}, per_node }, groups), null);
+  assert.equal(weakestLink({ importance: {}, per_node: [...per_node, { id: "ctrl", share: 0.01 }] }, groups).alike, 32);
+});
+
+test("downtime is said in the diagram's unit where it is two of them or more", () => {
+  assert.equal(downText(950.4, "Days"), "39.6 days");
+  assert.equal(downText(47, "Days"), "47 h");
+  assert.equal(downText(48, "Days"), "2 days");
+  assert.equal(downText(0.5, "Weeks"), "30 min");
+  assert.equal(downText(950.4, "Hours"), "950 h");
+  assert.equal(downText(950.4, "Cycles"), "950 h"); // no hours in a cycle: never reached from the page
+  assert.equal(downText(null, "Days"), null);
+});
+
+test("too many combinations of blocks for an exact chance is said without the name of the method", () => {
+  assert.equal(plainWhy("Its Markov chain has more than the 15,000 states it is solved for."),
+    "There are more than 15,000 combinations of blocks up and down, too many for the exact chance. The simulation gives it.");
+  assert.equal(plainWhy("A structure that is not a series follows the lives and repairs that are not exponential as phases, and the chain of "
+    + "components [“Compressor A”, “Compressor B”] would have more than the 400,000 states it is followed over (about 20,796,875)."),
+    "“Compressor A”, “Compressor B” back each other up, and following their lives and repairs exactly takes more than 400,000 combinations, too many to work out. The simulation gives it.");
+  assert.equal(plainWhy("With 1 repair crew for 32 repair jobs, a component can wait for a crew, and the exact long-run values come from a Markov chain "
+    + "of the components' states and the repair queue: here it has more than the 15,000 states it can be solved for. Simulate the system."),
+    "With 1 repair crew for 32 repair jobs, a block can wait for a crew, and the exact long-run figures need every combination of blocks up, down "
+    + "and waiting: here there are more than 15,000, too many to work out. The simulation gives them.");
+  const many = Array.from({ length: 36 }, (_, i) => `“Unit ${i + 1}”`).join(", ");
+  assert.match(plainWhy(`A structure that is not a series follows them as phases, and the chain of components [${many}] would have more than the 400,000 states it is followed over.`),
+    /^“Unit 1”, “Unit 2”, “Unit 3” and 33 more back each other up/);
+});
+
 test("the repair work that comes in, against the crews there are", () => {
   // 47 units failing 1.39 a day, each repaired in 2 days: 2.78 crews' work.
   assert.deepEqual(crewWork({ crews: 1, limited: true, failures: 1.39, work: 2.78 }, "Days"),
-    { value: "2.78 crews kept busy", note: "with every block running (1.39 failures a day) · 1 crew set" });
+    { value: "2.78 crews kept busy", note: "with every block running (1.39 failures a day)" });
   assert.equal(crewWork({ crews: 1, limited: true, failures: 0.5, work: 1 }, "Hours").value, "1 crew kept busy");
   assert.match(crewWork({ crews: 1, limited: true, failures: 0.058, work: 4 }, "Hours").note, /0\.058 failures an hour/);
   assert.equal(crewWork({ crews: 1, limited: true }, "Days"), null); // not known
   assert.equal(crewWork({ crews: 60, limited: false, work: 2.78 }, "Days"), null); // no repair waits
   assert.equal(crewWork(null), null);
+  // What the figure takes the crews to be, said for any diagram of several blocks.
+  assert.deepEqual(crewsTaken(null, 20), { value: "No limit", note: "no block waits for another's repair" });
+  assert.deepEqual(crewsTaken({ crews: 2, limited: true, blocks: 20 }, 20), { value: "2", note: "shared by the 20 blocks" });
+  assert.deepEqual(crewsTaken({ crews: 30, limited: false, blocks: 20 }, 20), { value: "30", note: "enough that no repair waits" });
+  assert.equal(crewsTaken(null, 1), null);
 });
 
 test("a chance of no stoppage too small to write in figures says so, with its value in the title", () => {

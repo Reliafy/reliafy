@@ -60,8 +60,8 @@ menu starts with four choices, next to that block:
 - **Copy of it beside it (a separate unit, in parallel)** does the same with a
   copy of the selected block (its model and settings, named "Pump 2"), for
   another of the same. The copy is a separate unit that fails on its own. Beside a
-  block that feeds a vote, the copy joins the vote: a spare inverter turns 28 of 32
-  into 28 of 33.
+  block that feeds a vote, the copy joins the vote: a spare forklift turns 4 of 5
+  into 4 of 6.
 - **Repeat it elsewhere (the same unit)** draws the same unit again, marked ↺,
   for you to wire in where it appears again: one power supply feeding two
   pump trains is drawn once in each train. It works or fails in every place at
@@ -130,6 +130,12 @@ To change several blocks at once, select them (Shift-click, or `Ctrl+A`, `⌘A`
 on a Mac, for all) and press **Edit … together**. Right-click one block and
 choose **Edit all … like it together** for every block with the same model.
 Each block keeps its name.
+
+Six or more identical blocks wired the same way are drawn as one box ("Taxi 1 to Taxi 20, × 20"), so 17 of 20
+reads as a small diagram. What you do to the box is done to all of them, and right-click adds one more or takes
+one out. **Show all 20**, on its right-click menu or in **⋯**, draws each block again, to give one its own model
+or settings; **Show the 20 as one** goes back. Only the drawing changes: every block is still in the diagram,
+saved and calculated on its own.
 
 ## Saving and undoing
 
@@ -315,7 +321,9 @@ has block types for the common cases:
 
   For a 2-of-3 of identical units from the start, add **Parallel (n identical)** and set **How many
   must work** to 2. The three units go in as blocks of their own, joined at a vote, and you type
-  their name and model once for all three.
+  their name and model once for all three. Double-click the vote to change either number later:
+  **units needed**, and **units in all**. More units go in as copies wired the same way; with
+  fewer, the last ones come out.
 - **Sub-system** — embeds another saved RBD as a single block, so you can build
   a diagram of pumping stations where each station is its own diagram. On a repairable
   diagram the sub-system must be repairable too ([how it's worked out](/guides/repairable-availability)). **Select a saved RBD**

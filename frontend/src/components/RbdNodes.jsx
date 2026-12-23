@@ -3,7 +3,7 @@ import { Handle, Position, useStore } from "reactflow";
 import { maintenanceChips } from "./RbdBlockCosts.jsx";
 import { unitInText } from "./unitText.js";
 import { blockConversion, needsUsageRate, normalizeUnit, rateWords } from "../unitConvert.js";
-import { formatChanceSig, formatNumber, formatPercent } from "../format.js";
+import { formatChanceSig, formatCount, formatNumber, formatPercent } from "../format.js";
 import { blockUnit, lifeLine, linkedModelName, repairLine } from "./rbdModelText.js";
 import { capacitySummary } from "../rbdCapacity.js";
 import { jointBlockLine } from "../joint.js";
@@ -200,7 +200,8 @@ function RepeatedNode({ id, data }) {
   return <ComponentCard id={source} nodeId={id} data={shown} repeat missing={!original} />;
 }
 
-function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false }) {
+// ``units``: how many identical units the card stands for (RbdUnitsNode.jsx), or null for one block.
+export function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false, units = null }) {
   const rbdUnit = useContext(RbdUnitContext);
   const counted = useContext(RbdCountedContext);
   const repairable = useContext(RbdRepairableContext);
@@ -227,7 +228,8 @@ function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false 
     repairable && data.repair && !data.instant_repair ? `Repair: ${modelSummary(data.repair)}` : null,
     repairable && data.instant_repair ? "Repaired instantly" : null,
   ].filter(Boolean).join("\n");
-  const title = [data.label, repeat ? repeatTitle : null, detail].filter(Boolean).join("\n");
+  const title = [data.label, repeat ? repeatTitle : null, detail,
+    units ? `${formatCount(units)} identical units, wired alike. Double-click to edit them together; right-click to show them all.` : null].filter(Boolean).join("\n");
   let body;
   if (missing) body = <div className="rbd-comp-empty warn">The block it repeats was removed</div>;
   // Marked as never failing (Status › Working): it needs no model, so nothing is missing.
@@ -255,10 +257,13 @@ function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false 
       <StatusBadge state={data.state} />
       {warn && <UnitWarn title={warn} />}
       {placeholder && <PlaceholderBadge />}
-      <NodeTitle nodeId={nodeId} label={data.label} className="rbd-comp-title">
-        {repeat && <span className="rbd-repeat-mark" aria-label="Repeated block">↺ </span>}
-        {data.label}
-      </NodeTitle>
+      {units ? <div className="rbd-comp-title">{data.label}</div> : (
+        <NodeTitle nodeId={nodeId} label={data.label} className="rbd-comp-title">
+          {repeat && <span className="rbd-repeat-mark" aria-label="Repeated block">↺ </span>}
+          {data.label}
+        </NodeTitle>
+      )}
+      {units && <div className="rbd-comp-model one-line">× {formatCount(units)}</div>}
       {linkedName && !missing && (
         <div className="rbd-comp-model one-line" title={`Uses the saved model “${linkedName}”`}>{linkedName}</div>
       )}

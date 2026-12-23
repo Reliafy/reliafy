@@ -291,6 +291,16 @@ export function startLine(answers) {
   return `Blocks start at their items' ages today, except ${names}: taken as new, with no age to read.`;
 }
 
+// How the answers were worked out in a few words, beside the folded line that says it all: how many
+// phases, and what its blocks start from.
+export function assumedShort(answers) {
+  const n = answers?.phases || 1;
+  const setup = answers?.setup || {};
+  const from = setup.from !== "today" || setup.no_ages ? "every block from new"
+    : (answers.start_ages || []).some((r) => r.age == null && !r.renewed) ? "from today's ages where there are any" : "from today's ages";
+  return `${n} phase${n === 1 ? "" : "s"}, ${from}`;
+}
+
 // What the answers assumed, without the line naming the blocks that start new: Starting ages lists
 // each of them, with why, right above it.
 export function assumedLines(answers) {
@@ -314,6 +324,15 @@ export function builtStartLabel(row) {
 export function builtOrder(items) {
   const rank = (r) => (r.chance == null ? 2 : r.taken_as_new?.length || r.no_ages ? 1 : 0);
   return [...(items || [])].sort((a, b) => rank(a) - rank(b) || (a.chance ?? 0) - (b.chance ?? 0));
+}
+
+// On a new mission's form, on a design with items built from it: that each of them gets it too, by serial.
+export function builtToo(serials) {
+  const n = serials?.length || 0;
+  if (!n) return "";
+  const names = n > 6 ? `${serials.slice(0, 4).join(", ")} and ${n - 4} more` : n === 1 ? serials[0] : `${serials.slice(0, -1).join(", ")} and ${serials[n - 1]}`;
+  return n === 1 ? `The item built from it, ${names}, gets this mission too, from its own ages.`
+    : `The ${n} items built from it, ${names}, each get this mission too, each from its own ages.`;
 }
 
 // Beside All N together: which of them count parts with no age recorded as new, or that it takes the

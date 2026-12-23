@@ -8,9 +8,9 @@ related_label: "Open your RBDs"
 order: 36
 ---
 
-An average can meet a guarantee that single months miss. A truck that fails
-every 120 hours on average and takes 8 hours to repair is available 93.75% of
-the time in the long run: 120 ÷ (120 + 8). A dealer who guarantees 92% *every
+An average can meet a guarantee that single months miss. An escalator that fails
+every 200 hours on average and takes 10 hours to repair is available 95.24% of
+the time in the long run: 200 ÷ (200 + 10). A service company that guarantees 93% *every
 month* still misses it often, because some months hold more breakdowns than
 others.
 
@@ -18,10 +18,10 @@ others.
 
 1. Go to **System models › RBDs** and press **New diagram**. Choose
    **Repairable**.
-2. Add a block for the truck. Under its life, give a mean time between failures
-   of 120 hours; under its repair, a mean of 8 hours.
+2. Add a block for the escalator. Under its life, give a mean time between failures
+   of 200 hours; under its repair, a mean of 10 hours.
 3. Open the **Calculator** tab and press **Calculate**. **In the long run** reads
-   93.75%.
+   95.24%.
 
 A machine with several parts works the same way: one block for each part that
 can stop it.
@@ -30,7 +30,7 @@ can stop it.
 
 1. In the answer, on the **Guaranteed availability** line, press **Check a target
    for each month or period**.
-2. Type the **Target availability** (92) and the **Contract period**: 720 hours
+2. Type the **Target availability** (93) and the **Contract period**: 720 hours
    for a 30-day month. Leave the penalty empty unless you want it priced.
 3. Press **Set target**. The availability stays as it was.
 
@@ -43,8 +43,8 @@ Nothing exact gives the spread from month to month, so the line now offers
 **Run simulation**. It plays out thousands of months and counts the ones below
 the target. A full run is Pro; a quick estimate is free a few times a day.
 
-The answer then reads **Chance a month falls below 92%**: about 27%, with its 90%
-one-sided upper bound, or a little over 3 months a year. Under it, the months are
+The answer then reads **Chance a month falls below 93%**: about 22%, with its 90%
+one-sided upper bound, or between 2 and 3 months a year. Under it, the months are
 drawn either side of the target, with the median month and its 90% band.
 
 Each month starts from the same state: every block new, or the blocks' states
