@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { comparePlan } from "../api.js";
-import { compareRows, hasHiddenWording, planDraftPath, planHours, planMoney } from "../maintenancePlans.js";
+import { PACKAGE_STATES, compareRows, hasHiddenWording, planDraftPath, planHours, planMoney } from "../maintenancePlans.js";
 import LoadFailed from "./LoadFailed.jsx";
 import { Field, TASK_SOURCES, fmtDate } from "./MaintenanceParts.jsx";
 import Panel from "./Panel.jsx";
@@ -89,7 +89,7 @@ function Compare({ plan, versions }) {
 
 function Found({ found, wording, onWording }) {
   const tasks = compareRows(found.tasks, TASK_SOURCES);
-  const packages = compareRows(found.packages);
+  const packages = compareRows(found.packages, {}, PACKAGE_STATES);
   if (!tasks.length && !packages.length) return <EmptyState inline>Nothing changed between them.</EmptyState>;
   return (
     <div className="stack gap-3">

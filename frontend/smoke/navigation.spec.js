@@ -189,12 +189,13 @@ test("switching roles in Settings: technician, then every role, then none", asyn
   await expect(more.getByRole("button", { name: "Modelling", exact: true })).toBeVisible();
   await expect(more.getByRole("button", { name: "Decisions", exact: true })).toBeVisible();
   // Maintenance has pages under it, so it opens its list in place: Orders
-  // (where it opens) first, then Packages and RCM studies.
+  // (where it opens) first, then Packages, Plans and RCM studies.
   const maintenance = mainMenu(page).getByRole("button", { name: "Maintenance", exact: true });
   await maintenance.click();
   await expect(maintenance).toHaveAttribute("aria-expanded", "true");
   await expect(mainMenu(page).getByRole("link", { name: "RCM studies", exact: true })).toBeVisible();
   await expect(mainMenu(page).getByRole("link", { name: "Packages", exact: true })).toBeVisible();
+  await expect(mainMenu(page).getByRole("link", { name: "Plans", exact: true })).toBeVisible();
   await mainMenu(page).getByRole("link", { name: "Orders", exact: true }).click();
   await expect(page).toHaveURL(/\/maintenance\/work-orders$/);
   await expect(page.getByRole("tab", { name: "Open" })).toHaveAttribute("aria-selected", "true");

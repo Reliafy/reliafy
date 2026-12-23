@@ -247,13 +247,13 @@ function ChangePackage({ pkg, onClose, onAdd }) {
     <FormModal title={`Change ${pkg.name}`} submitLabel={ADD} pendingLabel={PENDING} canSubmit={!missing} missing={missing} onClose={onClose}
                onSubmit={() => onAdd(ops)}>
       <Field label="Name" text={form.name}><TextInput value={form.name} onChange={set("name")} /></Field>
-      {!pkg.parent && !hours && (
-        <Checkbox checked={form.timing === "fixed"} onChange={(e) => setForm({ ...form, timing: e.target.checked ? "fixed" : "from_last_visit" })}
-                  label="On set dates, not counted from the last visit" />
-      )}
       <HowOften value={form.how} onChange={(how) => setForm({ ...form, how })} units={unitsFor(pkg)} patterns={fixed && !hours} problem={problem}
                 preview={problem || hours ? null : previewFor(form.how, { from: today(), anchor: pkg.cadence?.anchor || today(), fixed })}
                 datesNote={hours ? HOURS_PACKAGE_NOTE : ""} />
+      {!pkg.parent && !hours && (
+        <Checkbox checked={form.timing === "fixed"} onChange={(e) => setForm({ ...form, timing: e.target.checked ? "fixed" : "from_last_visit" })}
+                  label="Keep to set dates, whatever day a visit is done" />
+      )}
       <Field label="Trade" optional><TextInput value={form.trade} onChange={set("trade")} /></Field>
     </FormModal>
   );

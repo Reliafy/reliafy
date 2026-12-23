@@ -149,6 +149,9 @@ def test_somebody_changed_the_same_thing_so_it_must_be_previewed_again(m):
     logged = m.s.event_count(ORG)
     seen = m.preview_draft(d["id"], record=False)
     assert seen["conflicts"][0]["fields"] == [{"field": "interval", "then": 3, "now": 4, "draft": 6}]
+    # With how often in words, as a number alone doesn't say of what.
+    assert seen["conflicts"][0]["often"] == {"fields": ["interval"], "then": "every 3 months", "now": "every 4 months",
+                                             "draft": "every 6 months"}
     assert m.s.event_count(ORG) == logged and m.draft(d["id"])["conflicts"]
     # Previewed again: that is the new starting point.
     seen = m.preview_draft(d["id"])
@@ -156,6 +159,17 @@ def test_somebody_changed_the_same_thing_so_it_must_be_previewed_again(m):
     m.issue_draft(d["id"])
     assert _task(m, p["grease"])["interval"] == 6
     _same_after_rebuild(m)
+
+
+def test_a_package_changed_by_somebody_else_says_how_often_in_words(m):
+    p = _pump(m)
+    visit = m.create_package("Monthly visit", position_id=p["pump"], every=1, unit="months", anchor="2027-02-01",
+                             tasks=[{"task_id": p["check"]}])["id"]
+    d = m.open_draft("Every other month", [{"do": "packages.update", "args": {"package_id": visit, "every": 2}}])
+    m.update_package(visit, every=3, trade="Fitter")
+    found = m.preview_draft(d["id"], record=False)["conflicts"][0]
+    assert {f["field"] for f in found["fields"]} == {"every", "trade"}
+    assert found["often"] == {"fields": ["every"], "then": "every month", "now": "every 3 months", "draft": "every 2 months"}
 
 
 def test_work_done_meanwhile_is_not_a_change_to_the_plan(m):

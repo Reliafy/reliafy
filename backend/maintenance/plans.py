@@ -38,6 +38,9 @@ SUMMARY = 1
 #: Past this many tasks a version keeps its totals only, and comparing it rebuilds it.
 MAX_SUMMARY_TASKS = 3000
 NEXT_VISITS = 12
+#: The fields that say how often a task or a package is done, by the record's label.
+OFTEN = {"Task": ("interval", "unit", "also_interval", "also_unit", "rule", "season", "excluding", "trigger"),
+         "WorkPackage": ("every", "unit", "timing", "pattern")}
 MAX_PARTS = 2000
 
 # ---- the projectors ------------------------------------------------------------------
@@ -314,6 +317,16 @@ class PlanOps:
         said = _task_season.describe(task) if task.get("season") or task.get("excluding") else ""
         return f"{words}, {said}" if said else words
 
+    def _often_words(self, label: str, fields: dict) -> str | None:
+        """How often a task or package with these fields is done, in words; None when they don't say (a long
+        one is only kept as its fingerprint)."""
+        if any(isinstance(fields.get(k), dict) and set(fields[k]) == {"print"} for k in OFTEN.get(label, ())):
+            return None
+        try:
+            return self._plan_every(fields) if label == "Task" else self._cadence_text(fields)
+        except KeyError:
+            return None
+
     def plan_page(self, subject_id: str) -> dict:
         """The plan of an asset or place, whether or not it has a record: every task there and why it
         exists, its package, when it's next due, and what a year of it takes; the packages with their next
@@ -333,13 +346,13 @@ class PlanOps:
         index = self._rcm_index()
         modes = [fm | {"_on": pid} for pid in ids for fm in index["modes"].get(pid, [])]
         no_task = [{"id": fm["id"], "text": fm["text"], "consequence": fm.get("consequence"),
-                    "outcome": fm.get("outcome"), "position": self._subject_brief(index["positions"].get(fm["_on"]))}
+                    "outcome": fm.get("outcome"), "position": self._subject_brief(index["positions"].get(fm["_on"])) | {"within": self._within(fm["_on"])}}
                    for fm in modes if not index["tasks_of"].get(fm["id"])]
         places = sum(1 for i in ids if (self.s.node(self.org, i) or {}).get("label") == "Location")
         drafts = [d for d in self.drafts() if d["status"] in ("open", "sent")
                   and (d["plan_id"] == plan["id"] if plan else self._draft_is_here(d["id"], ids))]
         return {
-            "subject": self._subject_brief(node), "path": self._position_path(node["id"]),
+            "subject": self._subject_brief(node), "path": self._plan_path(node),
             "plan": self._plan_view(plan) if plan else None,
             "covered_by": {"id": over["id"], "name": over["name"],
                            "subject": self._subject_brief(self._plan_subject(over["id"]))} if over else None,
@@ -355,6 +368,15 @@ class PlanOps:
             "year_note": year_note,
             "next_visits": _next_visits(year), "drafts": drafts,
             "versions": self._plan_versions(plan["id"]) if plan else []}
+
+    def _plan_path(self, node: dict) -> list[dict]:
+        """What the asset or place is inside, top first: the places an asset is at, then the assets above it."""
+        path = self._position_path(node["id"])
+        if node["label"] != "Position":
+            return path
+        at = self._located(path[0]["id"] if path else node["id"])[0]
+        places = self._location_path(at["id"]) + [at] if at else []
+        return [{"id": x["id"], "name": x["name"], "kind": "Location"} for x in places] + path
 
     def _plan_parts(self, node: dict, ids: set[str]) -> list[dict]:
         """What a task here can be on: the asset or place itself, then what's inside it, by name (the first

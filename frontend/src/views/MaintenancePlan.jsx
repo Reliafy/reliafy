@@ -128,7 +128,7 @@ export default function MaintenancePlan() {
           {page.can_edit && plan && <button className="ovm-item danger" onClick={retire}>Retire the record…</button>}
         </>}
       />
-      {plan?.reason && <p className="mt-0">{plan.reason}</p>}
+      {plan?.reason && <p className="mt-3">{plan.reason}</p>}
       {page.covered_by && <p className="text-muted">Part of <Link to={planPath(page.covered_by.subject.id)}>{page.covered_by.name}</Link>, the plan above it.</p>}
       {page.covers.left_out.length > 0 && (
         <p className="text-muted">Left out, as each has a plan of its own: {page.covers.left_out.map((x, i) => (
@@ -137,12 +137,12 @@ export default function MaintenancePlan() {
       )}
       {draft && page.can_edit && (
         <Callout tone="info" title={`Adding to draft ${draft.number}: ${draft.title}`} className="mb-3"
-                 actions={<button className="ghost sm" onClick={() => setParam("draft", "")}>Stop adding to it</button>}>
+                 actions={<button className="secondary sm" onClick={() => setParam("draft", "")}>Stop adding to it</button>}>
           <p className="m-0">{draft.count ? `${plural(draft.count, "change")} in it so far.` : "Nothing in it yet."} Use a row&apos;s ⋯ to change it here. The plan stays as it is until the draft is issued.</p>
         </Callout>
       )}
       {drafts.length > 0 && <OpenDrafts drafts={drafts} canEdit={page.can_edit} onAdd={(d) => setParam("draft", d.id)} />}
-      {page.year ? (
+      {!page.tasks.length ? null : page.year ? (
         <ResultSummary className="mb-4" stats={yearTiles(page.year, { workOrders })}>
           The next 12 months, {fmtDate(page.year.from)} to {fmtDate(page.year.to)}, from the dates and figures in the plan.
           {page.year.not_on_dates.length > 0 && ` ${plural(page.year.not_on_dates.length, "task")} can't be put on a date, and ${page.year.not_on_dates.length === 1 ? "isn't" : "aren't"} counted.`}
@@ -193,7 +193,9 @@ function OpenDrafts({ drafts, canEdit, onAdd }) {
 
 // Why a task exists: the failure modes it prevents, else where it comes from.
 function Why({ task }) {
-  const from = [task.source && task.source !== "rcm" ? TASK_SOURCES[task.source] : null, task.reference].filter(Boolean).join(", ");
+  // "Own practice" is what's left when nothing else says why.
+  const plain = task.source === "rcm" || (task.source === "manual" && task.modes.length > 0);
+  const from = [task.source && !plain ? TASK_SOURCES[task.source] : null, task.reference].filter(Boolean).join(", ");
   return (
     <>
       {task.modes.length ? `Prevents ${task.modes.map((m) => m.text).join(", ")}` : <span className="text-muted">No failure mode</span>}

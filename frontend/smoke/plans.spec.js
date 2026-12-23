@@ -1,0 +1,53 @@
+// A maintenance plan changed through a draft: started on the asset's plan, a task's interval changed in it,
+// looked at, and issued. The plan stays as it was until then. At desktop width and on a phone.
+import { test, expect, open, expectHealthy, postOk } from "./health.js";
+
+for (const width of [1280, 400]) {
+  test(`a draft is started, filled and issued at ${width} px`, async ({ page, request, problems }) => {
+    const tag = `${width}-${Date.now() % 1000000}`;
+    const pump = await postOk(request, "/api/maintenance/positions", { name: `Smoke plan pump ${tag}` });
+    const task = await postOk(request, `/api/maintenance/positions/${pump.id}/tasks`, { name: `Grease ${tag}`, interval: 2, unit: "weeks", start_date: "2026-01-05" });
+    const plan = await postOk(request, "/api/maintenance/plans", { subject_id: pump.id, name: `Smoke plan ${tag}` });
+    const everyNow = async () => {
+      const read = await (await request.get(`/api/maintenance/plans/on/${pump.id}`)).json();
+      return read.tasks.find((t) => t.id === task.id).every;
+    };
+    const was = await everyNow();
+    await page.setViewportSize({ width, height: 900 });
+    const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+    await open(page, `/maintenance/plans/${pump.id}`);
+    await expect(page.getByRole("heading", { name: `Smoke plan ${tag}`, level: 1 })).toBeVisible();
+    await fits();
+    await page.getByRole("button", { name: "Start a draft" }).click();
+    let dialog = page.getByRole("dialog");
+    await dialog.getByLabel("What it's for").fill(`Grease less often ${tag}`);
+    await dialog.getByRole("button", { name: "Start the draft" }).click();
+    await expect(page.getByText(/Nothing in it yet/)).toBeVisible();
+
+    // The change goes in the draft, not on the plan.
+    await page.getByRole("button", { name: `Actions for Grease ${tag}` }).click();
+    await page.getByRole("menuitem", { name: "Change it…" }).click();
+    dialog = page.getByRole("dialog");
+    await dialog.getByRole("spinbutton").first().fill("4");
+    await dialog.getByRole("button", { name: "Add to the draft" }).click();
+    await expect(page.getByText(/1 change in it so far/)).toBeVisible();
+    expect(await everyNow()).toBe(was);
+
+    // What it does, then issued as the plan's first version.
+    await page.getByRole("button", { name: /^Review draft/ }).click();
+    await expect(page.getByRole("heading", { name: "The next 12 months" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("heading", { name: /^Tasks that move/ })).toBeVisible();
+    await fits();
+    await page.getByRole("button", { name: "Issue…" }).click();
+    dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Note (optional)").fill("Agreed on the smoke test");
+    await dialog.getByRole("button", { name: "Issue", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Issued" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("link", { name: "Version 1" })).toBeVisible();
+    expect(await everyNow()).not.toBe(was);
+    await expectHealthy(page, problems, { label: `issued draft at ${width} px` });
+    await postOk(request, `/api/maintenance/plans/${plan.id}/retire`, { reason: "smoke test" });
+    await postOk(request, `/api/maintenance/positions/${pump.id}/retire`, { reason: "smoke test" });
+  });
+}

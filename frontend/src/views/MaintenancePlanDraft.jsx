@@ -21,7 +21,7 @@ import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import Toast from "../components/ui/Toast.jsx";
 import { PageTitle } from "../components/usePageTitle.js";
 import {
-  JOB_CHOICES, PLANS_PATH, beforeAfterRows, changeWords, changedYearRows, conflictRows, draftMeta, draftStatus, jobLines, leavesOut, planPath, plural,
+  JOB_CHOICES, PACKAGE_STATES, PLANS_PATH, beforeAfterRows, changeWords, changedYearRows, conflictRows, draftMeta, draftStatus, jobLines, leavesOut, planPath, plural,
 } from "../maintenancePlans.js";
 import { workOrderPath } from "../maintenanceOrders.js";
 import { PLANS_LABEL } from "../navigation.js";
@@ -101,8 +101,8 @@ export default function MaintenancePlanDraft() {
     if (ok) { say("Withdrawn."); load(); }
   };
   // Why it can't be issued yet, in words; null when it can.
-  const why = !draft.count ? "There's nothing in it yet." : conflicts.length ? "Somebody has changed the plan since: preview it again first."
-    : preview && !preview.ok ? "A change in it can't be made: see below." : !preview ? "Its preview isn't ready." : null;
+  const why = !draft.count ? "Nothing in it yet" : conflicts.length ? "Preview it again first"
+    : preview && !preview.ok ? "A change can't be made" : !preview ? "No preview yet" : null;
 
   return (
     <div className="app">
@@ -119,7 +119,7 @@ export default function MaintenancePlanDraft() {
           </>
         ) : null}
       />
-      {draft.reason && <p className="mt-0">{draft.reason}</p>}
+      {draft.reason && <p className="mt-3">{draft.reason}</p>}
       {draft.status === "sent" && <Callout tone="info" className="mb-4">Sent for approval{draft.sent_on ? ` on ${fmtDate(draft.sent_on)}` : ""}. It can&apos;t be changed meanwhile.</Callout>}
       {draft.status === "issued" && <Issued draft={draft} />}
       {conflicts.length > 0 && <Conflicts rows={conflictRows(preview?.conflicts?.length ? preview.conflicts : conflicts)} canTake={open} busy={busy} onTake={() => load(true)} />}
@@ -186,7 +186,7 @@ function Conflicts({ rows, canTake, busy, onTake }) {
     <Callout tone="warning" role={null} title="Somebody has changed the same things since" className="mb-4"
              actions={canTake && <button className="secondary sm" disabled={busy} onClick={onTake}>{busy ? "Previewing…" : "Preview it again with these in"}</button>}>
       <div className="maint-scroll"><table className="table table-compact">
-        <thead><tr><th>What</th><th>Field</th><th>When this was saved</th><th>Now</th><th>With this draft</th></tr></thead>
+        <thead><tr><th>What</th><th>Field</th><th>When this was saved</th><th className="maint-nowrap">Now</th><th>With this draft</th></tr></thead>
         <tbody>{rows.map((r) => (
           <tr key={`${r.id}-${r.field}`}><td>{r.name}</td><td>{r.field || "—"}</td><td>{r.then || "—"}</td><td>{r.now}</td><td>{r.draft || "—"}</td></tr>
         ))}</tbody>
@@ -203,7 +203,7 @@ function Changes({ draft, preview, canEdit, home, onDrop }) {
           : <>Open an asset&apos;s plan from <Link className="link" to={PLANS_PATH}>Plans</Link> and choose Add to it.</>)}</EmptyState>
       ) : (
         <div className="maint-scroll"><table className="table">
-          <thead><tr><th>Change</th><th>To</th><th>Detail</th>{canEdit && <th><span className="sr-only">Actions</span></th>}</tr></thead>
+          <thead><tr><th>Change</th><th>Task or package</th><th>Detail</th>{canEdit && <th><span className="sr-only">Actions</span></th>}</tr></thead>
           <tbody>{draft.changes.map((op, i) => {
             const w = changeWords(op, draft.names, draft.changes);
             const failed = preview?.changes?.[i]?.status === "failed";
@@ -228,7 +228,7 @@ function Moved({ pair }) {
 
 function Year({ year, workOrders }) {
   const tasks = changedYearRows(year.tasks);
-  const packages = changedYearRows(year.packages);
+  const packages = changedYearRows(year.packages, PACKAGE_STATES);
   const note = leavesOut(year.after);
   return (
     <>
@@ -248,7 +248,7 @@ function Year({ year, workOrders }) {
               <th className="num">Cost<span className="th-unit">a year</span></th></tr></thead>
             <tbody>{tasks.map((t) => (
               <tr key={t.id}>
-                <td>{t.name}{t.state && <> <Chip tone={t.state === "New" ? "accent" : "neutral"}>{t.state}</Chip></>}<div className="text-muted sm">{t.on}</div></td>
+                <td>{t.name}{t.state && <> <Chip tone={t.tone}>{t.state}</Chip></>}<div className="text-muted sm">{t.on}</div></td>
                 <td className="maint-nowrap"><Moved pair={t.next} /></td><td className="num"><Moved pair={t.times} /></td>
                 <td className="num"><Moved pair={t.hours} /></td><td className="num"><Moved pair={t.cost} /></td>
               </tr>
@@ -261,7 +261,7 @@ function Year({ year, workOrders }) {
           <div className="maint-scroll"><table className="table">
             <thead><tr><th>Package</th><th>Next visit</th><th className="num">Visits<span className="th-unit">a year</span></th></tr></thead>
             <tbody>{packages.map((p) => (
-              <tr key={p.id}><td>{p.name}{p.state && <> <Chip tone={p.state === "New" ? "accent" : "neutral"}>{p.state}</Chip></>}</td>
+              <tr key={p.id}><td>{p.name}{p.state && <> <Chip tone={p.tone}>{p.state}</Chip></>}</td>
                 <td className="maint-nowrap"><Moved pair={p.next} /></td><td className="num"><Moved pair={p.times} /></td></tr>
             ))}</tbody>
           </table></div>
@@ -283,7 +283,7 @@ function Jobs({ jobs, canChoose, onChoose }) {
               <div className="text-muted sm">{[j.started ? `Started: ${j.started}` : "Not started", j.assignee].filter(Boolean).join(" · ")}</div></td>
             <td className="maint-nowrap">{fmtDate(j.due) || "—"}</td>
             <td className="plan-why">{jobLines(j).map((l) => <div key={l}>{l}</div>)}</td>
-            <td><SegmentedControl size="sm" label={`Work order ${j.number}`} options={JOB_CHOICES} value={j.choice} onChange={(c) => onChoose(j, c)} disabled={!canChoose} /></td>
+            <td className="maint-nowrap"><SegmentedControl size="sm" label={`Work order ${j.number}`} options={JOB_CHOICES} value={j.choice} onChange={(c) => onChoose(j, c)} disabled={!canChoose} /></td>
           </tr>
         ))}</tbody>
       </table></div>

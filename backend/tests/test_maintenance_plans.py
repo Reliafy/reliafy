@@ -112,6 +112,9 @@ def test_a_part_with_its_own_plan_is_left_out_of_the_one_above(m):
     assert m.plan_page(p["seal"])["covered_by"]["id"] == whole["id"]
     assert m.plan_page(p["other"])["covered_by"]["name"] == "North Plant"
     assert m.plan_page(p["pump"])["covered_by"] is None
+    # What it's inside: the place first, then the assets above it.
+    assert [(x["name"], x["kind"]) for x in m.plan_page(p["seal"])["path"]] == [("North Plant", "Location"), ("Feed pump A", "Position")]
+    assert m.plan_page(p["site"])["path"] == []
     # Without the motor's plan, the pump's covers it again.
     m.retire_plan(motor["id"])
     assert "Vibration check" in {t["name"] for t in m.plan_page(p["pump"])["tasks"]}
@@ -172,7 +175,8 @@ def test_the_plan_page_says_why_each_task_exists_and_what_is_missing(m):
     assert rows["Grease bearings"]["every"] == "every 3 months" and rows["Check for leaks"]["every"] == "every month"
     assert rows["Grease bearings"]["year"] == {"next": "2027-02-01", "count": 4, "hours": None, "cost": 480.0, "parts": None}
     assert rows["Vibration check"]["hours_each"] == 2 and rows["Vibration check"]["cost_each"] is None
-    assert [(x["text"], x["position"]["name"]) for x in page["modes_without_task"]] == [("Winding fails", "Motor")]
+    assert [(x["text"], x["position"]["within"], x["position"]["name"]) for x in page["modes_without_task"]] == [
+        ("Winding fails", "Feed pump A", "Motor")]
     assert page["modes"] == 2 and page["year"]["no_cost"] == 2 and page["year_note"] is None
     [pkg] = page["packages"]
     assert (pkg["name"], pkg["every"], pkg["tasks"], pkg["visits"], pkg["cost"], pkg["hours"]) == (

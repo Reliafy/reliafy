@@ -1236,6 +1236,37 @@ Not built yet: tolerance in hours, packages by use, shutdown packages, review
 flags when a member changes after packaging, planned hours, and turning rounds
 into packages.
 
+## Plans, drafts and versions
+
+The maintenance plan of an asset or place is its tasks and packages: nothing
+copies them (`plans.py`, `plan_drafts.py`, Dec 2026). Three nodes sit beside them:
+
+- `Plan` {name, owner, reason, review_every, review_unit, next_review,
+  last_review, version, issued_on, retired}, `PLAN_FOR` one position or location.
+  It covers everything below, except a part with a plan of its own. A workspace
+  with no `Plan` works the same.
+- `PlanVersion` {version, on, by, note, draft, summary}, `VERSION_OF` its plan: a
+  mark in the log, from `plan.issued` or a draft's issue. `summary` is the plan
+  in short as it was then, so comparing two versions reads two nodes. The changed
+  words of an instruction, or a version whose summary is missing or in an
+  earlier shape, are read by replaying the log up to the mark on a scratch store.
+- `PlanDraft` {number, title, reason, plan_id, changes, basis, jobs, status
+  (`open`, `sent`, `issued`, `withdrawn`)}, `DRAFT_OF` its plan if it has one.
+  `changes` is a list of the maintenance tool's own write actions; `basis` is the
+  records they write to as they were when it was last saved or previewed, which
+  is how a change made meanwhile is noticed.
+
+**Issuing is one event.** `plan_draft.issued` holds the events the changes came to
+(`events: [{type, payload}]`, each with the `draft_id`), as `op.applied` does for a
+device's change. One event is appended whole or not at all, so a restart can't
+leave half a draft written. Anything reading the log by event type must look
+inside both: `core/helpers.py` `_flat_events`.
+
+**Open work orders.** A change issued from a draft also emits
+`work_order.plan_changed` for each open job it touches: the lines added, changed
+and taken off with the reason, or, for a job that had been started and was left,
+only the note that the plan has changed (`plan_jobs.py`).
+
 ## LSA: task resources
 
 The RCM says what is done and why; the logistic support analysis (LSA) says

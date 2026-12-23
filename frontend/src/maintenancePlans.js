@@ -37,7 +37,7 @@ const leftOut = (n, what) => (n ? `Leaves out ${plural(n, "task")} with no ${wha
 export function yearTiles(year, { workOrders = true } = {}) {
   if (!year) return [];
   return [
-    { label: "Package visits", value: formatCount(year.visits), hint: `${plural(year.tasks, "task")} to do in all` },
+    { label: "Package visits", value: formatCount(year.visits), hint: `Tasks fall due ${plural(year.tasks, "time")} in all` },
     workOrders
       ? { label: "Work orders", value: formatCount(year.jobs), hint: "One a visit, and one for each task done on its own" }
       : null,
@@ -78,11 +78,14 @@ const pair = (before, after, key, fmt) => {
 };
 const day = (v) => formatDate(v) || MISSING;
 
+// What a package that has come in or gone says: it may go on elsewhere, with tasks that aren't this plan's.
+export const PACKAGE_STATES = ["Now in this plan", "Out of this plan"];
+
 // The tasks and packages whose year changes: what each was and will be.
-export function changedYearRows(rows = []) {
+export function changedYearRows(rows = [], [came, went] = ["New", "Taken out"]) {
   return rows.map((r) => ({
     id: r.id, name: r.name, on: r.position?.name || "",
-    state: !r.before ? "New" : !r.after ? "Taken out" : "",
+    state: !r.before ? came : !r.after ? went : "", tone: r.before ? "neutral" : "accent",
     times: pair(r.before, r.after, "count", formatCount), next: pair(r.before, r.after, "next", day),
     hours: pair(r.before, r.after, "hours", planHours), cost: pair(r.before, r.after, "cost", planMoney),
   }));
@@ -194,9 +197,13 @@ const TIMING_ARGS = new Set(["interval", "unit", "also_interval", "also_unit", "
   "anchor", "clear_pattern", "timing", "tolerance_unit", "name"]);
 
 // What an edit changes, in words: "every 6 weeks; who may do it".
+const SHORT = 40; // a longer value (instructions, notes) is named, not shown
 function editWords(args, what) {
   const said = [args.name && `renamed “${args.name}”`, timing(args),
-    ...Object.keys(args).filter((k) => k !== what && !TIMING_ARGS.has(k)).map((k) => ARG_WORDS[k] || k.replaceAll("_", " "))];
+    ...Object.keys(args).filter((k) => k !== what && !TIMING_ARGS.has(k)).map((k) => {
+      const words = ARG_WORDS[k] || k.replaceAll("_", " ");
+      return typeof args[k] === "string" && args[k] && args[k].length <= SHORT && !k.endsWith("_id") ? `${words}: ${args[k]}` : words;
+    })];
   return [...new Set(said.filter(Boolean))].join("; ");
 }
 
@@ -254,10 +261,14 @@ export function conflictRows(conflicts = []) {
     if (c.gone) return [{ id: c.id, name: c.name, field: "", then: "There", now: "Deleted", draft: "" }];
     if (c.new) return [{ id: c.id, name: c.name, field: "", then: "Not in this draft", now: "Changed by it now", draft: "" }];
     if (!c.fields.length) return [{ id: c.id, name: c.name, field: "", then: "", now: "Changed", draft: "" }];
-    return c.fields.map((f) => (f.field === "links"
+    // How often it's done in words, in one row: a number without its unit says nothing.
+    const { often } = c;
+    const said = often?.then && often.now && often.then !== often.now;
+    const rows = said ? [{ id: c.id, name: c.name, field: "How often", then: often.then, now: often.now, draft: often.draft || "" }] : [];
+    return rows.concat(c.fields.filter((f) => !said || !often.fields.includes(f.field)).map((f) => (f.field === "links"
       ? { id: c.id, name: c.name, field: `Linked to ${f.to?.name || "another record"}`, then: valueText(f.then), now: valueText(f.now), draft: "" }
       : { id: c.id, name: c.name, field: fieldWords(f.field), then: valueText(f.then), now: valueText(f.now),
-        draft: "draft" in f ? valueText(f.draft) : "" }));
+        draft: "draft" in f ? valueText(f.draft) : "" })));
   });
 }
 
@@ -266,10 +277,10 @@ export function conflictRows(conflicts = []) {
 const list = (rows) => rows.map((x) => x.name).join(", ");
 // What a change to the plan does to a work order already raised, a line each.
 export function jobLines(job) {
-  if (job.cancel) return [`Cancelled, as nothing is left on it: ${job.removed.map((r) => `${r.name} (${r.reason})`).join(", ")}`];
+  if (job.cancel) return [`Cancelled, as nothing is left on it: ${job.removed.map((r) => `${r.name}${whyGone(r.reason)}`).join(", ")}`];
   return [
     job.added?.length && `Adds ${list(job.added)}`,
-    ...(job.removed || []).map((r) => `Takes off ${r.name}: ${lower(r.reason)}`),
+    ...(job.removed || []).map((r) => `Takes off ${r.name}${whyGone(r.reason)}`),
     ...(job.changed || []).map((r) => `${r.name}: new ${r.what.join(", ")}`),
     job.renamed && `Renamed “${job.renamed}”`,
   ].filter(Boolean);
@@ -370,14 +381,14 @@ const shown = (field, v) => (v == null || v === "" ? "None" : field === "cost" ?
 
 // Two versions side by side, a row a difference: {id, name, on, what, was, now}. sources: the words for
 // where a task comes from.
-export function compareRows(found, sources = {}) {
+export function compareRows(found, sources = {}, [came, went] = ["Added", "Taken out"]) {
   const row = (r, what, was = "", now = "") => ({ id: r.id, name: r.name, on: r.on || "", what, was, now });
   const said = (f, v) => (f === "source" ? sources[v] || shown(f, v) : shown(f, v));
   const wording = (f, v) => (v === undefined ? null : f === "steps" ? (v.length ? v.join("\n") : "None") : f === "needs"
     ? (Object.keys(v || {}).join(", ").replaceAll("_", " ") || "None") : v || "None");
   return [
-    ...found.added.map((r) => row(r, "Added", "", r.every || "")),
-    ...found.removed.map((r) => row(r, "Taken out", r.every || "", "")),
+    ...found.added.map((r) => row(r, came, "", r.every || "")),
+    ...found.removed.map((r) => row(r, went, r.every || "", "")),
     ...found.changed.flatMap((r) => r.fields.map((f) => (f.wording
       ? row(r, fieldWords(f.field), wording(f.field, f.was) ?? "", wording(f.field, f.now) ?? "Changed")
       : row(r, fieldWords(f.field), said(f.field, f.was), said(f.field, f.now))))),

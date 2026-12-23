@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { formFromTask } from "./howOften.js";
 import { initialForm } from "./packagePage.js";
 import {
+  PACKAGE_STATES,
   beforeAfterRows, changeWords, changedYearRows, compareRows, conflictRows, draftMeta, draftStatus, hasHiddenWording, jobLines, listedDrafts,
   leavesOut, packageEditOps, planChangeNotes, planChoices, planDraftPath, planGaps, planMeta, planMoney, planPath, shownPlans, shownTasks, taskAddOps, taskEditOps,
   taskPackageOps, taskRetireOps, valueText, yearTiles,
@@ -60,6 +61,7 @@ test("the tasks whose year changes: new, taken out, or moved", () => {
   assert.ok(a.next.same && a.cost.same && a.cost.now === "—");
   assert.equal(b.state, "New");
   assert.deepEqual([b.times.was, b.next.now, b.cost.now], ["—", "1 Feb 2027", "$200"]);
+  assert.equal(changedYearRows([{ id: "k", name: "Monthly", before: { next: "2027-01-10", count: 12 }, after: null }], PACKAGE_STATES)[0].state, "Out of this plan");
 });
 
 test("the plans and drafts a list shows, and what can be opened", () => {
@@ -106,7 +108,7 @@ test("a draft's changes in words", () => {
   const names = { t: "Grease bearings", k: "Monthly service", p: "Pump A" };
   const said = (op, changes) => { const w = changeWords(op, names, changes); return [w.what, w.subject, w.detail]; };
   assert.deepEqual(said({ do: "tasks.update", args: { task_id: "t", interval: 6, unit: "weeks", trade: "Fitter" } }),
-    ["Change a task", "Grease bearings", "every 6 weeks; who may do it"]);
+    ["Change a task", "Grease bearings", "every 6 weeks; who may do it: Fitter"]);
   assert.deepEqual(said({ do: "tasks.update", args: { task_id: "t", interval: 2000, unit: "hours", also_interval: 1, also_unit: "years", rule: {} } })[2],
     "every 2,000 operating hours or every year, whichever comes first");
   assert.deepEqual(said({ do: "tasks.retire", args: { task_id: "t", reason: "Not needed" } }), ["Take a task off the plan", "Grease bearings", "Not needed"]);
@@ -129,13 +131,18 @@ test("what somebody else changed: what it was, is, and would be", () => {
   assert.equal(rows[2].now, "Deleted");
   assert.deepEqual([rows[3].field, rows[3].then, rows[3].now], ["Linked to Monthly", "No", "Yes"]);
   assert.equal(valueText(["a", "b"]), "a, b");
+  // How often it's done is one row in words, with the unit; anything else beside it keeps its own.
+  assert.deepEqual(conflictRows([{ id: "t", name: "Check", fields: [{ field: "interval", then: 2, now: 3, draft: 1 }, { field: "trade", then: "Fitter", now: "Operator", draft: "Fitter" }],
+    often: { fields: ["interval"], then: "every 2 weeks", now: "every 3 weeks", draft: "every month" } }]).map((r) => [r.field, r.then, r.now, r.draft]),
+  [["How often", "every 2 weeks", "every 3 weeks", "every month"], ["Who may do it", "Fitter", "Operator", "Fitter"]]);
 });
 
 test("what a change does to an open work order", () => {
   assert.deepEqual(jobLines({ added: [{ name: "Check belt" }], removed: [{ name: "Grease", reason: "Taken out of Monthly" }], changed: [{ name: "Inspect", what: ["steps"] }] }),
-    ["Adds Check belt", "Takes off Grease: taken out of Monthly", "Inspect: new steps"]);
+    ["Adds Check belt", "Takes off Grease (taken out of Monthly)", "Inspect: new steps"]);
   assert.deepEqual(jobLines({ cancel: true, added: [], removed: [{ name: "Grease", reason: "No longer in the plan" }], changed: [] }),
-    ["Cancelled, as nothing is left on it: Grease (No longer in the plan)"]);
+    ["Cancelled, as nothing is left on it: Grease"]);
+  assert.deepEqual(jobLines({ added: [], removed: [{ name: "Grease", reason: "No longer in the plan: Sealed for life" }], changed: [] }), ["Takes off Grease (Sealed for life)"]);
 });
 
 test("the note on the work order itself, newest first", () => {

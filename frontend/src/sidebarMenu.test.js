@@ -37,7 +37,7 @@ test("a group lists its entries; an entry lists exactly its children, never its 
   assert.deepEqual(labels(subItems(find(live, "strategy"))), ["Optimal replacement", "Compare two models", "Failure finding",
     "Overhaul and replace", "Test planning"]);
   // Maintenance opens on Orders and lists it first, then its other sub-pages.
-  assert.deepEqual(labels(subItems(find(live, "maintenance"))), ["Orders", "Packages", "RCM studies", "Requests"]);
+  assert.deepEqual(labels(subItems(find(live, "maintenance"))), ["Orders", "Packages", "Plans", "RCM studies", "Requests"]);
   assert.equal(subItems(find(live, "maintenance"))[0].to, "/maintenance/work-orders");
   assert.deepEqual(labels(subItems(find(live, "systems"))), ["RBDs", "Fault trees", "Simulation runs"]);
   assert.deepEqual(labels(subItems(find(live, "risk"))), ["Condition monitoring"]);
@@ -61,7 +61,7 @@ test("an entry whose landing page isn't available opens on its first child; with
   // With Reliafy Maintenance: Orders first (where it opens), then Packages and the RCM studies.
   const m2 = find(liveEntries(ALL), "maintenance");
   assert.equal(m2.to, "/maintenance/work-orders");
-  assert.deepEqual(labels(subItems(m2)), ["Orders", "Packages", "RCM studies"]);
+  assert.deepEqual(labels(subItems(m2)), ["Orders", "Packages", "Plans", "RCM studies"]);
   // Each sub-page's line is lit on its own pages and those under it.
   const lit = (path) => {
     const trail = activeTrail(liveEntries(ALL), path);

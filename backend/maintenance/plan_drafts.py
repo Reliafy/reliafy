@@ -35,6 +35,7 @@ from backend.maintenance import apply as _apply
 from backend.maintenance import plan_jobs as _plan_jobs
 from backend.maintenance import plan_year as _plan_year
 from backend.maintenance import rcm_decisions
+from backend.maintenance.plans import OFTEN
 from backend.maintenance.store import GraphStore, new_id, scratch_copy
 from backend.maintenance.core.errors import Changed, Invalid
 from backend.maintenance.core.helpers import _text
@@ -310,7 +311,7 @@ class PlanDraftOps:
 
     def _draft_conflicts(self, d: dict, trial: Trial | None = None) -> list[dict]:
         """What no longer matches the draft's starting point: ``[{id, kind, name, gone?, fields: [{field,
-        then, now, draft?}]}]``. With a trial, each field also says what the draft makes it, and a record
+        then, now, draft?}], often?}]``. With a trial, each field also says what the draft makes it, and a record
         the changes now write to that they didn't before is listed too."""
         basis = d.get("basis") or {}
         out = []
@@ -332,6 +333,11 @@ class PlanDraftOps:
                       | ({"draft": mine.get(k)} if trial is not None else {})
                       for k in sorted({*was, *now}) if _differs(was.get(k), now.get(k))]
             if fields:
+                often = [f["field"] for f in fields if f["field"] in OFTEN.get(node["label"], ())]
+                if often:  # an interval without its unit says nothing: the whole of it, in words
+                    said = {"then": was, "now": now} | ({"draft": mine} if trial is not None else {})
+                    row["often"] = {"fields": often,
+                                    **{k: self._often_words(node["label"], v) for k, v in said.items()}}
                 out.append({**row, "name": _name_of(node), "fields": fields})
         listed = {c["id"] for c in out}
         links: dict[str, list] = {}
