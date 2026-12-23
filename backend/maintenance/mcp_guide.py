@@ -818,7 +818,12 @@ A team can say that some changes wait for approval: a plan change at one plant, 
 anything to do with a task required by law. Its owner or an administrator sets that up in the app (Team settings, \
 Approvals): groups of people, and rules saying what waits, when, and who is asked, step by step. With no rules \
 nothing waits. A personal workspace has none.
-- A change a rule covers becomes a request. It keeps the steps it was sent with; the current plan carries on \
+- A change a rule covers isn't made. The answer is needs_approval: who would be asked, which rules, what would \
+change, and nothing written. Tell the user, and if they want it, send it: approvals.send (changes: the same \
+[{do, args}], reason: why it's wanted, for whoever approves it). now true makes it at once and has it approved after, \
+only where the answer's now is true. waiting names a request already waiting for the same thing: one at a time.
+- A dry run (apply, plans.preview_draft) says needs_approval too: check there before a big change.
+- Sent, it becomes a request. It keeps the steps it was sent with; the current plan carries on \
 until the last yes, and then the change is made.
 - Reading: maintenance list.approvals (status: waiting, approved, rejected, sent_back, withdrawn) and \
 get.approval (id: its steps, who has answered, who hasn't, and whether the change was made).

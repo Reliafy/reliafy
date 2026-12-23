@@ -37,6 +37,12 @@ def _same_change(r: dict, kind: str, context: dict, subject: dict, draft_id: str
     return not draft_id and not r["draft_id"] and r["subject"]["id"] == subject["id"] and r["kind"] == kind
 
 
+def _says_of(r: dict) -> list[str]:
+    """What a request changes, a line each."""
+    says = r["context"].get("says") or []
+    return [str(x)[:SAID] for x in ([says] if isinstance(says, str) else says)]
+
+
 class ApprovalOps(GateOps, ApprovalSetupOps):
 
     # ---- reading them ---------------------------------------------------------------
@@ -91,7 +97,7 @@ class ApprovalOps(GateOps, ApprovalSetupOps):
         """The requests about a task, package, job, asset or draft, newest first; those waiting come first."""
         if not is_team(self.org):
             return []
-        found = [r for r in self.s.inn(self.org, node_id, ABOUT) if r["label"] == "ApprovalRequest"]
+        found = self.s.inn(self.org, node_id, ABOUT, label="ApprovalRequest")
         found.sort(key=lambda r: r["number"], reverse=True)
         found.sort(key=lambda r: r["status"] != WAITING)
         return [self._request_row(r) for r in found[:20]]
@@ -99,7 +105,9 @@ class ApprovalOps(GateOps, ApprovalSetupOps):
     def approval_of_draft(self, draft_id: str) -> dict | None:
         """The latest request that sent a draft for approval, or None: while its status is "waiting",
         the draft is what people are being asked about, so it shouldn't change."""
-        found = [r for r in self.s.nodes(self.org, "ApprovalRequest") if r.get("draft_id") == draft_id]
+        if not is_team(self.org):
+            return None
+        found = [r for r in self.s.inn(self.org, draft_id, ABOUT, label="ApprovalRequest") if r.get("draft_id") == draft_id]
         return self._request_row(max(found, key=lambda r: r["number"])) if found else None
 
     def approval_request(self, request_id: str) -> dict:
@@ -112,8 +120,7 @@ class ApprovalOps(GateOps, ApprovalSetupOps):
         ways, mine = standing.ways(self.actor) if standing.step else [], self._sent_by_me(r)
         failed = bool(r["status"] == _requests.APPROVED and kind and kind.approved and not r["after"]
                       and not (r["carried"] or {}).get("ok"))
-        says = r["context"].get("says") or []
-        return {**self._request_row(r), "says": [str(x)[:SAID] for x in ([says] if isinstance(says, str) else says)[:MAX_SAYS]],
+        return {**self._request_row(r), "says": _says_of(r)[:MAX_SAYS],
                 "facts": _words.facts_texts(r["facts"], team.currency),
                 "rules": r["rules"], "steps": self._steps_view(r, groups, team),
                 "answers": [{**{k: a[k] for k in ("answer", "by", "for", "text", "on", "at")},
@@ -137,9 +144,10 @@ class ApprovalOps(GateOps, ApprovalSetupOps):
         supervisors, sent 3 Jan by Alex"."""
         kind, waiting = _kinds.KINDS.get(r["kind"]), r["status"] == WAITING
         standing = self._standing(r) if waiting else None
-        carried = r["carried"] or {}
+        carried, says = r["carried"] or {}, _says_of(r)
         return {"id": r["id"], "kind": r["kind"], "kind_label": kind.label if kind else r["kind"], "subject": r["subject"],
                 "draft_id": r["draft_id"], "reason": r["reason"], "asked_by": r["asked_by"], "on": r["on"],
+                "what": says[0] if says else None, "whats": len(says),
                 "status": r["status"], "status_label": _words.STATUS_WORDS[r["status"]],
                 "waiting_for": standing.waiting_for() if standing else None,
                 "since": r["steps"][r["step"]]["since"] if waiting else None,
@@ -230,8 +238,7 @@ class ApprovalOps(GateOps, ApprovalSetupOps):
         if after and not plan["after"]:
             raise Invalid("This can't be done before it's approved: a rule that covers it doesn't allow "
                           "“do it now, approve after”.")
-        same = next((r for r in self._waiting_requests() if r["id"] != (replaces or {}).get("id")
-                     and _same_change(r, kind, context, subject, draft_id)), None)
+        same = self._same_waiting(kind, context, subject, draft_id, but=(replaces or {}).get("id"))
         if same and not (after and same["after"]):
             raise Changed(f"{same['subject']['name']} is already waiting for approval, sent by "
                           f"{same['asked_by']['name']}. Withdraw that request first.")
@@ -265,6 +272,16 @@ class ApprovalOps(GateOps, ApprovalSetupOps):
         if after:
             self._do_now(id, do)
         return self.approval_request(id)
+
+    def _same_waiting(self, kind, context, subject: dict, draft_id, but: str | None = None) -> dict | None:
+        """The request already waiting for the same change, if there is one."""
+        return next((r for r in self._waiting_requests() if r["id"] != but
+                     and _same_change(r, kind, context, subject, draft_id)), None)
+
+    def _waits_already(self, kind, context, subject: dict, draft_id) -> dict | None:
+        """That request, as whoever is about to send another is told of it."""
+        same = self._same_waiting(kind, context, subject, draft_id)
+        return self._request_row(same) if same else None
 
     def _do_now(self, id: str, do) -> None:
         """Make a change whose approval comes after. One that can't be made takes its request back, so

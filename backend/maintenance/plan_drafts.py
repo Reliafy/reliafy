@@ -319,7 +319,9 @@ class PlanDraftOps:
         """{id: its name}, for every record the changes name: for people to read them by."""
         out = {}
         for op in changes:
-            for v in (op.get("args") or {}).values():
+            args = op.get("args") or {}
+            body = args.get("body")  # what a screen sent, beside the ids in its address
+            for v in (*args.values(), *(body.values() if isinstance(body, dict) else ())):
                 node = self.s.node(self.org, v) if isinstance(v, str) and v not in out else None
                 if node is not None:
                     out[v] = _name_of(node)
@@ -335,10 +337,12 @@ class PlanDraftOps:
 
     def draft(self, draft_id: str) -> dict:
         """One draft with its changes, and what somebody else has changed since it was saved or previewed
-        (conflicts: empty unless it's still to be issued)."""
+        (conflicts: empty unless it's still to be issued). ``approval``: the last request that sent it for
+        approval, and where that stands."""
         d = self._get(str(draft_id or ""), "PlanDraft")
         waiting = d["status"] in ("open", "sent")
-        return self._draft_view(d) | {"conflicts": self._draft_conflicts(d) if waiting else []}
+        return self._draft_view(d) | {"conflicts": self._draft_conflicts(d) if waiting else [],
+                                      "approval": self.approval_of_draft(d["id"])}
 
     def _draft_conflicts(self, d: dict, trial: Trial | None = None) -> list[dict]:
         """What no longer matches the draft's starting point: ``[{id, kind, name, gone?, fields: [{field,
@@ -593,6 +597,7 @@ class PlanDraftOps:
                                  "error": _in_words(trial.failed["error"])}
                 return out, None
             out["context"] = live._context_of(trial)
+            out["needs_approval"] = _gate.foresee(self, trial, d["changes"], d) if d["status"] == "open" else None
             basis = trial.basis()
             out |= live._draft_effects(trial, d)
             # One waiting for approval keeps the plan it was sent from: a change since then is said, not taken in.

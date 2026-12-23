@@ -203,8 +203,13 @@ def test_a_draft_a_rule_covers_is_sent_not_issued_and_the_last_yes_issues_it(cre
     with pytest.raises(Held, match="Bea or Cam, then Eli or Fay"):
         crew.on("alex").issue_draft(d)
     assert drafts.issued == [] and drafts.state(d)[0] == "open"
+    assert crew.on("alex").preview_draft(d)["needs_approval"]["who"].startswith("Bea or Cam, then")  # said before
     r = sent(lambda: crew.on("alex").issue_draft(d), "Two years of clean checks")
     assert r["subject"]["name"] == "Winter plan" and len(r["says"]) == 2 and drafts.state(d) == ("sent", r["id"])
+    # Where it stands is on the draft too; it isn't asked about twice.
+    seen = crew.on("alex").draft(d)["approval"]
+    assert (seen["id"], seen["status"], seen["what"], seen["whats"]) == (r["id"], "waiting", r["says"][0], 2)
+    assert crew.on("alex").preview_draft(d)["needs_approval"] is None
     # Nobody issues it on the way: not whoever made it, and not with an approval nobody has given.
     for approval in (None, r["id"], "made-up"):
         with pytest.raises(Invalid, match="waiting for approval"):
@@ -575,7 +580,11 @@ def test_taking_a_save_back_leaves_no_draft_behind(web, wired):
     draft = _gather(web, "PATCH", f"{M}/tasks/{wired['walk']}", {"interval": 3}).headers["X-Approval-Draft"]
     r = web.call("POST", f"{M}/plan-drafts/{draft}/issue", "alex", {}, headers={"X-Approval": "send"})
     request = r.json()["sent_for_approval"]
-    assert request["subject"]["name"].startswith("“Walk round”: every 3 months")
+    assert request["subject"] == {"id": wired["walk"], "name": "Walk round", "label": "Task"}
+    # It shows on the task, and a second change to it is told so before anything is typed.
+    assert [r["id"] for r in web.m().approvals_about(wired["walk"])] == [request["id"]]
+    held = web.call("PATCH", f"{M}/tasks/{wired['walk']}", "alex", {"interval": 4}).json()["needs_approval"]
+    assert (held["waiting"]["id"], held["waiting"]["waiting_for"]) == (request["id"], "Eli or Fay")
     assert web.call("POST", f"{M}/approvals/{request['id']}/withdraw", "alex", {"reason": "No"}).status_code == 200
     assert web.m().draft(draft)["status"] == "withdrawn"
 

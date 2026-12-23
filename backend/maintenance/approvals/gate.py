@@ -72,7 +72,7 @@ SCREENS: dict[str, Callable[[Any, dict], Any]] = {}
 
 class Held(Invalid):
     """A rule covers this change: nothing was written (HTTP 409). ``answer`` is what every way in gives:
-    ``{kind, rules: [{id, title}], steps: [[who, in words]], who, says, now, send}``."""
+    ``{kind, rules: [{id, title}], steps: [[who, in words]], who, facts, says, now, waiting, send}``."""
 
     status = 409
 
@@ -177,10 +177,12 @@ def decide(m, trial, changes: list[dict], write: Callable[[str | None], Any], dr
     context["says"] = (plan_lines(trial) if kind == "plan_change" else []) + [
         line for part in (context, *context.get("also", [])) for line in part.get("says") or []]
     title = (draft or {}).get("title") or title_of(context["says"], trial)
-    subject = {"id": draft["id"], "name": title, "label": "PlanDraft"} if draft else _subject(m, trial, title)
     # A draft only screens put changes in was opened to hold them (gather.py): it's one save, not a draft anyone keeps.
     context["one_change"] = draft is None or all(c["do"].startswith(f"{_classes.SCREEN_AREA}.") for c in changes)
+    subject = _subject(m, trial, title) if context["one_change"] else {"id": None, "name": title, "label": None}
     if draft:
+        if subject["id"] is None:
+            subject.update(id=draft["id"], label="PlanDraft")
         context["author_ids"] = m._draft_authors(draft)
 
     def send(reason: str) -> dict:
@@ -195,13 +197,16 @@ def decide(m, trial, changes: list[dict], write: Callable[[str | None], Any], dr
     return settle(m, kind, context, subject, go, send, draft_id=(draft or {}).get("id"), refused=refused)
 
 
-def foresee(m, trial, changes: list[dict]) -> dict | None:
-    """For a dry run: what :class:`Held` would say of these changes, or None when they'd be made."""
+def foresee(m, trial, changes: list[dict], draft: dict | None = None) -> dict | None:
+    """For a dry run: what :class:`Held` would say of these changes, or None when they'd be made (or
+    refused, which whoever makes them is told)."""
     token = ASKING.set(None)
     try:
-        decide(m, trial, changes, lambda approval: None)
+        decide(m, trial, changes, lambda approval: None, draft=draft)
     except Held as err:
         return err.answer
+    except Invalid:
+        return None
     finally:
         ASKING.reset(token)
     return None
@@ -218,7 +223,7 @@ def settle(m, kind: str, context: dict, subject: dict, write, send, draft_id=Non
             raise Invalid(NOT_NEEDED)
         return lambda: write(None)
     if asking is None:
-        raise Held(_held(m, kind, context, plan))
+        raise Held({**_held(m, kind, context, plan), "waiting": m._waits_already(kind, context, subject, draft_id)})
     asking.settled = True
 
     def now():
@@ -261,15 +266,20 @@ def title_of(says: list[str], trial) -> str:
 
 
 def _subject(m, trial, title: str) -> dict:
-    """What one change is to: the record it names, when it changes that and nothing else goes by it.
-    ``id`` None: its draft, once there is one."""
+    """What one change, or one save's changes, are to: the record every one of them names and changes.
+    ``id`` None: there isn't one, so it's their draft, once there is one."""
     touched = set(trial.touched())
-    if len(trial.ops) == 1:
-        for value in trial.ops[0]["args"].values():
+
+    def named(op: dict) -> str | None:
+        for value in op["args"].values():
             node = m.s.node(m.org, value) if isinstance(value, str) and value in touched else None
             if node is not None and node["label"] in ("Task", "WorkPackage", "FailureMode", "WorkOrder"):
-                return m._about(node["id"])
-    return {"id": None, "name": title, "label": None}
+                return node["id"]
+        return None
+
+    found = {named(op) for op in trial.ops}
+    only = found.pop() if len(found) == 1 else None
+    return m._about(only) if only else {"id": None, "name": title, "label": None}
 
 
 # ---- underneath --------------------------------------------------------------------------------------
