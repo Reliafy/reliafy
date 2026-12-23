@@ -43,7 +43,7 @@ export default function RcmPositionPanel({
               ))}
             </ul>
           ) : (
-            <p className="rw-inside text-muted sm">{NO_FUNCTIONS}</p>
+            <p className="rw-inside text-muted sm">{canAdd ? "No functions yet. Start with what it's there to do." : NO_FUNCTIONS}</p>
           )}
           {/* A double-click asks once (its second click is the dialog's, which ignores it). */}
           {canAdd && <button type="button" className="sm" onClick={(e) => { if (e.detail < 2) onAdd(); }}>Add function</button>}

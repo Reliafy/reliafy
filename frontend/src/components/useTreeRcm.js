@@ -23,10 +23,6 @@ import { formatCount } from "../format.js";
 const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
 const WORDS = {
-  // A function's text is kept short where it's typed (a counter, and a nudge
-  // to put the standard in its own field).
-  fn: { title: "Add a function", label: "What must this position do?", confirmLabel: "Add function",
-    limit: { max: FUNCTION_MAX, nudge: FUNCTION_NUDGE } },
   std: { title: "Add a performance standard", label: "One parameter and one limit, e.g. pH 7.2-7.8", confirmLabel: "Add performance standard" },
   fail: { title: "Add a functional failure", label: "How does it fail to do it?", confirmLabel: "Add functional failure" },
   mode: { title: "Add a failure mode", label: "What causes it?", confirmLabel: "Add failure mode" },
@@ -137,7 +133,7 @@ export default function useTreeRcm({ on, prefetch = false, onTreeChanged, askTex
         await after(Promise.resolve());
       }
     },
-    // Something new inside a row: a function on a position, a standard on a
+    // Something new inside a row (a function has its own dialog, addFunction): a standard on a
     // function, a functional failure on a function (breaching one of its
     // standards, `standardId`, or none), a failure mode on a functional failure
     // (or under none). Asks for its words and adds it from the dialog, which
@@ -151,6 +147,22 @@ export default function useTreeRcm({ on, prefetch = false, onTreeChanged, askTex
         run: (text) => make(kind, where, text),
       });
       return id || null;
+    },
+    // A function with what else was typed with it (AddFunctionModal): its standard, a functional failure
+    // that breaches it, and that failure's mode; `take`: the position's failure modes under none yet, put
+    // under it. Resolves the row to go on from: the failure mode to decide on (typed here, or the one
+    // taken), else the functional failure (to link to its causes), else the function.
+    async addFunction(positionId, { text, standard, failure, mode, take = [] }, made = {}) {
+      try {
+        if (!made.fn) made.fn = (await addPositionFunction(positionId, { text })).id;
+        if (standard && !made.std) made.std = (await addFunctionStandard(made.fn, { text: standard })).id;
+        if (failure && !made.fail) made.fail = (await addFunctionalFailure(made.fn, { text: failure, ...(made.std ? { standard_id: made.std } : {}) })).id;
+        if (made.fail) for (const id of take) await assignFailureMode(id, made.fail);
+        if (made.fail && mode && !made.mode) made.mode = (await addFailureMode(positionId, { text: mode, functional_failure_id: made.fail })).id;
+      } finally {
+        if (made.fn) await after(Promise.resolve());
+      }
+      return made.mode || (take.length === 1 ? take[0] : null) || made.fail || made.fn;
     },
     // The same, with its words already typed (the details' lists add in
     // place, with no dialog): written, then the RCM read again. Resolves the

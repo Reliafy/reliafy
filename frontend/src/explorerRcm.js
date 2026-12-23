@@ -701,10 +701,7 @@ export function linkChoices(whole, ffKey, direction) {
         });
       }
     }
-    // Its failure modes under no functional failure (found in history, say): one written here can take them.
-    const loose = p.kids.map((k) => rows.get(k)).filter((x) => x?.type === "unassigned")
-      .flatMap((x) => x.kids).map((k) => rows.get(k)).filter((m) => m?.type === "mode")
-      .map((m) => ({ id: m.ref.id, text: m.ref.text || "" }));
+    const loose = looseModes(whole, p.key);
     // What it's inside, nearest last, less the tree's own top: "High-lift pump HLP-02 › Pump".
     const above = [];
     for (let at = p.ref.parent_id, seen = 0; at && isPos(at) && seen < 40; at = rows.get(at).ref.parent_id, seen += 1) above.unshift(rows.get(at));
@@ -713,6 +710,14 @@ export function linkChoices(whole, ffKey, direction) {
       path: above.slice(1).map((r) => r.ref.name || "").join(" › "), above: above.map((r) => ({ name: r.ref.name || "", tag: r.ref.tag || "" })),
     };
   });
+}
+
+// A position's failure modes under no functional failure (found in history, say): one written there can take them.
+export function looseModes(whole, positionId) {
+  const rows = whole?.rows;
+  return (rows?.get(positionId)?.kids || []).map((k) => rows.get(k)).filter((x) => x?.type === "unassigned")
+    .flatMap((x) => x.kids).map((k) => rows.get(k)).filter((m) => m?.type === "mode")
+    .map((m) => ({ id: m.ref.id, text: m.ref.text || "" }));
 }
 
 // Where the picker's "New functional failure…" starts: for a cause, the first position inside with

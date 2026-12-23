@@ -9,10 +9,11 @@ import { bindingForRecord } from "../../covariate.js";
 import { isModelRow } from "../../explorerModels.js";
 import TreePane from "../../components/TreePane.jsx";
 import DecisionModal from "../../components/DecisionModal.jsx";
+import AddFunctionModal from "../../components/AddFunctionModal.jsx";
 import LinkFailurePicker from "../../components/FailureLinks.jsx";
 import RcmMoveModal from "../../components/RcmMoveModal.jsx";
 import { MeasurementMoveModal } from "../../components/TaskMeasurement.jsx";
-import { isRcmRow, workingsFor } from "../../explorerRcm.js";
+import { isRcmRow, looseModes, workingsFor } from "../../explorerRcm.js";
 import { failuresOn as fmeaFailuresOn } from "../../explorerFmea.js";
 import { RPN_MAX, rpnCount } from "../../fmeaWorksheet.js";
 import { AssignFailureModal } from "../../components/FmeaPanels.jsx";
@@ -34,7 +35,7 @@ export function explorerLayout(scope) {
     mode, title, heading, treeLabel, error, onWidth, collapsed, setCollapsed, query, setQuery, chips, setChips, rpnRaw, setRpnRaw, setLevelBy,
     scrollTo, modal, setModal, newParent, newAt, rowModal, setRowModal, reportFor, setReportFor, eventFor, setEventFor, buildFor, setBuildFor,
     headingRef, detailsHeading, frame, measModal, setMeasModal, modelModal, setModelModal, full, load, ops, rcm, setRcmFocus, setPanel, deciding,
-    setDeciding, linking, setLinking, options, assigning, setAssigning, say, message, setMessage, setToast, toast, moving, setMoving, measuring, spoken, meas, pmodels,
+    setDeciding, linking, setLinking, addingFn, setAddingFn, functionAdded, options, assigning, setAssigning, say, message, setMessage, setToast, toast, moving, setMoving, measuring, spoken, meas, pmodels,
     pops, pmissions, reloadModels, ptasks, whole, pinKey, display, pinNote, fmeaChipCount, rpnMin, filter, open, index, list, shownWidth, focus,
     selPos, setOpenSet, detailKey, pick, paneKind, openSheet, openBind, openRbd, pickRow, unpin, focusOn, dropFocus, clearFocus, checkMove, applyMove,
     undoMove, drag, designScope, openMeas, openModel, openMissionRow, openTaskRow, rowMenu, saveDecision, loadDecisionTasks, toggle, setLevel, onMode,
@@ -297,6 +298,10 @@ export function explorerLayout(scope) {
                               setRcmFocus(ffId);
                               say(`Assigned ${ids.length === 1 ? "the failure mode" : `${ids.length} failure modes`} to the functional failure.`);
                             }} />
+      )}
+      {addingFn && (
+        <AddFunctionModal position={addingFn} loose={looseModes(whole, addingFn.id)} onClose={() => setAddingFn(null)}
+                          onAdd={(values, made) => functionAdded(addingFn.id, values, made)} />
       )}
       {linking && (
         <LinkFailurePicker direction={linking.direction} row={linking.row} whole={whole} onLink={ops.linkMany}

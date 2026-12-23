@@ -78,6 +78,7 @@ export function useTableState(scope) {
   }, [expanded]); // eslint-disable-line react-hooks/exhaustive-deps
   const [addStart, setAddStart] = useState(null); // {key, list, at}: a row's list in its details opened on its add row (a row menu's Add …)
   const [linking, setLinking] = useState(null); // {row, direction}: the picker that links functional failures
+  const [addingFn, setAddingFn] = useState(null); // {id, name}: the position Add function… is open for
   const [options, setOptions] = useState(null);
   const [rprefs, setRprefs] = useState(() => loadPrefs());
   const [message, setMessage] = useState(null);
@@ -151,7 +152,7 @@ export function useTableState(scope) {
   Object.assign(scope, {
     confirm, leaveTask, deleteTree, deleteRcm, loadRcm, ops, rcm, rcmError, setSheetFor, sheetFor, sheetDirty, rcmFocus, setRcmFocus, focusBy, setFocusBy,
     notesAt, setNotesAt, panel, setPanel, missionJump, setMissionJump, missionAddRule, setMissionAddRule, editing, setEditing, deciding, setDeciding,
-    expanded, setExpanded, addStart, setAddStart, linking, setLinking, options, rprefs, setRprefs, message, setMessage, fprefs, setFprefs, fopts,
+    expanded, setExpanded, addStart, setAddStart, linking, setLinking, addingFn, setAddingFn, options, rprefs, setRprefs, message, setMessage, fprefs, setFprefs, fopts,
     fsort, setFsort, setTsort, tsort, excel, setExcel, assigning, setAssigning, picked, setPicked, setTfilters, tfilters, setTpicked, tpicked,
     tanchor, setTmode, tmode, pkgPane, setPkgPane, draftAt, setDraftAt, toast, moving, setMoving, measuring, setMeasuring, spoken,
   });

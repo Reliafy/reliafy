@@ -20,7 +20,7 @@ import { PRODUCTS_PATH } from "../../products.js";
 // An RCM row added, removed, deleted, linked and unlinked.
 export function rcmRowActions(scope) {
   const {
-    rootProp, navigate, root, rcmOn, pending, load, confirm, deleteTree, deleteRcm, loadRcm, ops, setRcmFocus, setPanel, setLinking, say, setToast,
+    rootProp, navigate, root, rcmOn, pending, load, confirm, deleteTree, deleteRcm, loadRcm, ops, setRcmFocus, setPanel, setLinking, setAddingFn, say, setToast,
     announce, whole, display,
   } = scope;
 
@@ -29,6 +29,7 @@ export function rcmRowActions(scope) {
   // read again.
   const runAdd = (r) => {
     const kind = r.ref.add;
+    if (kind === "fn") { setAddingFn({ id: r.ref.position_id, name: display.rows.get(r.ref.position_id)?.ref?.name || "" }); return; }
     ops.add(kind, {
       positionId: r.ref.position_id, functionId: r.ref.function_id, failureId: r.ref.functional_failure_id ?? null,
       standardId: r.ref.standard_id ?? null,
@@ -37,8 +38,18 @@ export function rcmRowActions(scope) {
         if (!id) return;
         pending.current = id;
         setPanel(true);
-        say(`Added the ${kind === "fn" ? "function" : kind === "std" ? "performance standard" : kind === "fail" ? "functional failure" : "failure mode"}.`);
+        say(`Added the ${kind === "std" ? "performance standard" : kind === "fail" ? "functional failure" : "failure mode"}.`);
       }, (e) => say(saveErrorText(e, { offline: navigator.onLine === false }), "error"));
+  };
+  // Add function…: the dialog's fields written together, then the row to go on from
+  // opened (ops.addFunction says which).
+  const functionAdded = async (positionId, values, made) => {
+    const id = await ops.addFunction(positionId, values, made);
+    pending.current = id;
+    setAddingFn(null);
+    setPanel(true);
+    const with_ = [values.standard && "performance standard", values.failure && "functional failure", values.mode && "failure mode"].filter(Boolean);
+    say(`Added the function${with_.length ? ` and its ${with_.join(", ").replace(/, ([^,]*)$/, " and $1")}` : ""}.`);
   };
   // Inside a function: a functional failure (under its one standard, else under none); inside a
   // standard's row: one that breaches it; inside the "No standard" row: one
@@ -117,7 +128,7 @@ export function rcmRowActions(scope) {
     }
     ops.unlink(effectId, causeId).then(() => say("Unlinked."), (e) => say(saveErrorText(e, { what: "unlink it", offline: navigator.onLine === false }), "error"));
   };
-  Object.assign(scope, { runAdd, addInside, removeRow, deleteTreeRow, openLink, unlinkPair });
+  Object.assign(scope, { runAdd, functionAdded, addInside, removeRow, deleteTreeRow, openLink, unlinkPair });
 }
 
 // The RCM and FME(C)A tabs' details beside the table.

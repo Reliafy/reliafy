@@ -133,8 +133,11 @@ you can add inside it, then **Open…** and the rest. Build from the top down:
 
 1. **Add function** in the position's row menu (right-click the row, press
    its **⋯** button, or Shift+F10). Type
-   what the position must do and press **Add function**.
-2. In the function's row menu, **Add a performance standard…** adds a performance
+   what the position must do and press **Add function**. If you know them
+   already, type its performance standard, how it fails to do it and what causes
+   that in the same dialog: they are all written together, and the row to go on
+   from opens.
+2. For more of them, in the function's row menu, **Add a performance standard…** adds a performance
    standard (one parameter and one limit), and **Add functional failure**
    adds a way it can fail. In a performance standard's row menu, **Add a functional
    failure…** adds one that breaches that performance standard, nested under it.

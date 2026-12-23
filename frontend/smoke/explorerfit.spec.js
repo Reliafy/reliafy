@@ -226,10 +226,10 @@ test("offline, a save says so in plain words and keeps what was typed: the dialo
   // Add function (the position's row menu): the dialog stays open with the text, and says what to do.
   await rcmRowMenu(page, `Yard pump ${tag}`, "Add function");
   const dialog = page.getByRole("dialog", { name: "Add a function" });
-  await dialog.getByRole("textbox").fill(`Hold the water ${tag}`);
+  await dialog.getByRole("textbox").first().fill(`Hold the water ${tag}`);
   await dialog.getByRole("button", { name: "Add function" }).click();
-  await expect(dialog.getByRole("alert")).toHaveText("Couldn't save. Check your connection and try again.");
-  await expect(dialog.getByRole("textbox")).toHaveValue(`Hold the water ${tag}`);
+  await expect(dialog.getByRole("alert")).toContainText("Couldn't save. Check your connection and try again.");
+  await expect(dialog.getByRole("textbox").first()).toHaveValue(`Hold the water ${tag}`);
   await expect(page.getByText("Failed to fetch")).toHaveCount(0);
   await shot(page, "offline-1-add-function");
   await dialog.getByRole("button", { name: "Cancel" }).click();

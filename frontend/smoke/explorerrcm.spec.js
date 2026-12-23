@@ -133,7 +133,7 @@ test("RCM: the tree and the RCM are one table; Summary: the tree and the page; t
 // The dialog that asks for a new row's words, answered.
 async function ask(page, title, text) {
   const d = page.getByRole("dialog", { name: title });
-  await d.getByRole("textbox").fill(text);
+  await d.getByRole("textbox").first().fill(text); // Add a function has optional boxes after it
   await d.getByRole("button", { name: title.replace(/^Add an? /, "Add ") }).click();
 }
 // A row menu's Add … opens the row's details on that list's add row: a new
@@ -740,7 +740,7 @@ test("adding, deleting and deciding go once: a double-click, three clicks at onc
   // Add function asks once; a double-click on the dialog's button adds once, saying so meanwhile.
   await add.click();
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("textbox").fill(`Double ${tag}`);
+  await dialog.getByRole("textbox").first().fill(`Double ${tag}`);
   await dialog.getByRole("button", { name: "Add function" }).dblclick();
   await expect(dialog.getByRole("button", { name: "Adding…" })).toBeDisabled();
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
@@ -748,12 +748,12 @@ test("adding, deleting and deciding go once: a double-click, three clicks at onc
   await expect(trow(page, `^Function: Double ${tag}`)).toHaveCount(1);
   // Three clicks in one go.
   await add.click();
-  await dialog.getByRole("textbox").fill(`Triple ${tag}`);
+  await dialog.getByRole("textbox").first().fill(`Triple ${tag}`);
   await dialog.getByRole("button", { name: "Add function" }).evaluate((b) => { b.click(); b.click(); b.click(); });
   await expect(dialog).toHaveCount(0);
   // Enter twice.
   await add.click();
-  await dialog.getByRole("textbox").fill(`Enter ${tag}`);
+  await dialog.getByRole("textbox").first().fill(`Enter ${tag}`);
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
   await expect(dialog).toHaveCount(0);
@@ -1031,4 +1031,48 @@ test("a cause written from the picker takes the failure mode its position has un
   expect((await rcm(pump.id)).functions[0].failures[0].causes.map((c) => c.text).sort()).toEqual([`Leaks ${tag}`, `Runs rough ${tag}`]);
   expect((await rcm(bearing.id)).functions[0].failures[0].modes.map((m) => m.text)).toEqual([`Spalls ${tag}`]);
   await expectHealthy(page, problems, { label: "a cause that takes its mode" });
+});
+
+test("a pump written up from nothing: its function, standard and failure in one dialog, its parts' causes in one window", async ({ page, request, problems }) => {
+  const tag = `w${Date.now()}`;
+  const post = (path, data) => postOk(request, `${M}${path}`, data);
+  const pump = await post("/positions", { name: `Write pump ${tag}` });
+  const seal = await post("/positions", { name: `Write seal ${tag}`, parent_id: pump.id });
+  const bearing = await post("/positions", { name: `Write bearing ${tag}`, parent_id: pump.id });
+  await post(`/positions/${seal.id}/failure-modes`, { text: `Faces worn ${tag}` }); // from its history
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${pump.id}&tab=rcm`);
+  await trow(page, `^Write pump ${tag}`).locator(".tt-tree").click();
+  const details = page.getByRole("complementary", { name: "Details" });
+  await details.getByRole("button", { name: "Add function" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a function" });
+  await dialog.getByRole("textbox", { name: "What must this position do?" }).fill(`Deliver water ${tag}`);
+  await dialog.getByRole("textbox", { name: /^Performance standard/ }).fill(`180 L/s ${tag}`);
+  // A cause with no functional failure to go under is said, not dropped.
+  await dialog.getByRole("textbox", { name: /^What causes that/ }).fill("x");
+  await expect(dialog).toContainText("Say how it fails too, or leave out what causes it.");
+  await dialog.getByRole("textbox", { name: /^What causes that/ }).fill("");
+  await dialog.getByRole("textbox", { name: /^How does it fail to do it/ }).fill(`Delivers less ${tag}`);
+  await page.keyboard.press("Enter");
+  await expect(dialog).toHaveCount(0);
+  // The functional failure is open, its causes next.
+  await expect(details.getByRole("heading", { level: 2 })).toHaveText(`Delivers less ${tag}`);
+  await details.getByRole("button", { name: "Link to a cause…" }).click();
+  const picker = page.getByRole("dialog", { name: /^Link a cause of/ });
+  for (const [name, does, fails, mode] of [["seal", "Hold the water in", "Leaks", null], ["bearing", "Carry the shaft", "Runs rough", "Spalls"]]) {
+    await picker.getByRole("button", { name: new RegExp(`^Write ${name} ${tag}`) }).click();
+    await picker.getByRole("textbox", { name: "What must it do?" }).fill(`${does} ${tag}`);
+    await picker.getByRole("textbox", { name: "How does it fail to do it?" }).fill(`${fails} ${tag}`);
+    if (mode) await picker.getByRole("textbox", { name: /^Failure mode/ }).fill(`${mode} ${tag}`);
+    else await picker.getByRole("button", { name: "Add to the list" }).click();
+  }
+  await picker.getByRole("button", { name: "Link 2 causes" }).click();
+  await expect(picker).toHaveCount(0);
+  const read = async (id) => (await (await request.get(`${M}/positions/${id}/rcm?scope=this`)).json()).positions[0].functions[0];
+  const fn = await read(pump.id);
+  expect(fn.standards.map((x) => x.text)).toEqual([`180 L/s ${tag}`]);
+  expect(fn.failures[0].causes).toHaveLength(2);
+  expect((await read(seal.id)).failures[0].modes.map((m) => m.text)).toEqual([`Faces worn ${tag}`]);
+  expect((await read(bearing.id)).failures[0].modes.map((m) => m.text)).toEqual([`Spalls ${tag}`]);
+  await expectHealthy(page, problems, { label: "a pump written up" });
 });
