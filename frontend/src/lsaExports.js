@@ -7,7 +7,8 @@
 // Each is its rows (needsRows, toolsRows, partsRows) as CSV; the rows go in one workbook too (supportSheets).
 // The table itself, a row a task with what it needs named in one cell, is lsaTab.js's lsaRows.
 import { csvNumber, toCsv } from "./csv.js";
-import { cellText, lsaRows, modeLine, yearlyCount } from "./lsaTab.js";
+import { SOURCE_WORDS, cellText, fromRcm, lsaRows, modeLine, yearlyCount } from "./lsaTab.js";
+import { costLabel, workspaceCurrency } from "./money.js";
 
 // Why a task has no yearly count, in the column that would hold it.
 export function timesAYear(t) {
@@ -35,25 +36,44 @@ function needLine(kind, x, t) {
 
 export const NEED_COLUMNS = ["Position", "In", "Failure mode", "Function › failure", "Task", "Kind", "Interval", "Times a year",
   "Need", "Part number", "Name", "Quantity", "Unit", "People", "Hours each", "Quantity a year", "Cost each time"];
+// After those, on each of a task's rows: what ties the row back to its task (its id, why it's done) and
+// what else doing it takes. Added at the end, so a file read by its columns' places still reads.
+export const needColumns = (currency = workspaceCurrency()) => [...NEED_COLUMNS,
+  costLabel("Labour cost each time", currency), "Task ID", "Reason", "Reference", "Permits", "Downtime (h)"];
 
-export function needsRows(tasks) {
+// Why a task is done: an RCM decision, or the reason given when it was added directly.
+export function reasonText(t) {
+  const why = fromRcm(t) ? "RCM decision" : SOURCE_WORDS[t.source] || "";
+  return why[0] ? why[0].toUpperCase() + why.slice(1) : "";
+}
+// Rates are matched by the trade's name, its capitals and spacing aside (backend task_costs.py trade_key).
+const tradeKey = (v) => String(v || "").trim().replace(/\s+/g, " ").toLowerCase();
+
+// rates: every trade's hourly rate ([{trade, rate}], GET /api/maintenance/trade-rates), which prices the
+// labour; a trade with none leaves its cost blank.
+export function needsRows(tasks, rates = []) {
+  const perHour = new Map((rates || []).filter((r) => r.rate != null).map((r) => [tradeKey(r.trade), r.rate]));
   const num = (v) => (typeof v === "number" ? csvNumber(v) : v ?? "");
   const rows = tasks.flatMap((t) => {
     const a = yearlyCount(t);
     const task = [t.subject?.name || "", t.subject?.within || "", (t.modes || []).map((m) => m.text).filter(Boolean).join("; "),
       modeLine(t.modes?.[0]), t.name || "", cellText(t, "kind"), cellText(t, "interval"), timesAYear(t)];
+    const of = [t.id || "", reasonText(t), t.reference || "", (t.resources?.access?.permits || []).join("; "),
+      num(t.resources?.access?.downtime_hours)];
     const lines = KINDS.flatMap(([kind, word]) => (t.resources?.[kind] || []).map((x) => {
       const l = needLine(kind, x, t);
       // A tool is used again next time: what a year asks of it is how often it's used (the tools list).
       const year = a == null || kind === "tools" ? "" : num(l.quantity * a);
-      return [...task, word, l.number || "", l.name, num(l.quantity), l.unit, l.people ?? "", num(l.hours), year, num(l.cost)];
+      const rate = kind === "labour" && l.quantity > 0 ? perHour.get(tradeKey(l.name)) : null;
+      return [...task, word, l.number || "", l.name, num(l.quantity), l.unit, l.people ?? "", num(l.hours), year, num(l.cost),
+        rate == null ? "" : num(l.quantity * rate), ...of];
     }));
     // A task with nothing recorded yet keeps a row, so it isn't lost from the hand-over.
-    return lines.length ? lines : [[...task, "Nothing recorded", ...Array(8).fill("")]];
+    return lines.length ? lines : [[...task, "Nothing recorded", ...Array(9).fill(""), ...of]];
   });
-  return [NEED_COLUMNS, ...rows];
+  return [needColumns(), ...rows];
 }
-export const needsCsv = (tasks) => toCsv(needsRows(tasks));
+export const needsCsv = (tasks, rates) => toCsv(needsRows(tasks, rates));
 
 // Each tool once, whatever its capitals: {name, qty (the most any one task needs), a year's uses, the
 // tasks with no yearly count, the tasks}.
@@ -113,11 +133,11 @@ export const partsCsv = (structure, tasks = null) => toCsv(partsRows(structure, 
 
 // Everything the tabs export of a position and what's inside it, a sheet each: the tasks, what they need,
 // the support equipment, the failure modes (the RCM's columns and the FME(C)A's, as either tab's file has
-// them) and, on a product, its parts list. `modes`: the worksheet's rows (rcmImport.js worksheetRows).
-export function supportSheets({ tasks, modes, structure = null }) {
+// them) and, on a product, its parts list. `modes`: the worksheet's rows (rcmImport.js worksheetRows). `rates`: each trade's.
+export function supportSheets({ tasks, modes, structure = null, rates = [] }) {
   return [
     { name: "Tasks", rows: lsaRows(tasks) },
-    { name: "Needs", rows: needsRows(tasks) },
+    { name: "Needs", rows: needsRows(tasks, rates) },
     { name: "Support equipment", rows: toolsRows(tasks) },
     { name: "RCM and FMECA", rows: modes },
     structure && { name: "Parts list", rows: partsRows(structure, tasks) },

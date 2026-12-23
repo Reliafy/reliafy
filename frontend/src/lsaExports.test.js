@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { needsCsv, NEED_COLUMNS, partsCsv, PART_COLUMNS, supportSheets, timesAYear, toolRows, toolsCsv, TOOL_COLUMNS } from "./lsaExports.js";
+import { needColumns, needsCsv, NEED_COLUMNS, needsRows, partsCsv, PART_COLUMNS, supportSheets, timesAYear, toolRows, toolsCsv, TOOL_COLUMNS } from "./lsaExports.js";
 import { cellText, lsaCsv, tradeText } from "./lsaTab.js";
 
 // A skid with two alike pump sets, five tasks each.
@@ -22,7 +22,8 @@ const table = (csv) => csv.split("\n").map((l) => l.split(","));
 
 test("needsCsv: one row for each thing each task needs, quantity and unit in their own columns", () => {
   const rows = table(needsCsv(skid));
-  assert.deepEqual(rows[0], NEED_COLUMNS);
+  assert.deepEqual(rows[0], needColumns());
+  assert.deepEqual(rows[0].slice(0, NEED_COLUMNS.length), NEED_COLUMNS); // what was there keeps its place
   const at = (row, col) => row[NEED_COLUMNS.indexOf(col)];
   const of = (need) => rows.slice(1).filter((r) => at(r, "Need") === need);
   // Each set: five labour lines, four tools, a spare and a consumable.
@@ -43,10 +44,26 @@ test("needsCsv: a task with nothing recorded keeps a row, and one by use or on a
   const rows = table(needsCsv([bare, byUse])).slice(1);
   assert.equal(rows.length, 3);
   assert.equal(rows[0][NEED_COLUMNS.indexOf("Need")], "Nothing recorded");
-  assert.ok(rows.every((r) => r.length === NEED_COLUMNS.length));
+  assert.ok(rows.every((r) => r.length === needColumns().length));
   assert.equal(rows[2][NEED_COLUMNS.indexOf("Quantity a year")], "");
   assert.equal(timesAYear(byUse), "by use");
   assert.equal(timesAYear({ on_event: true }), "on event");
+});
+
+test("needsCsv: each row carries its task's id, why it's done, its permits and downtime, and labour its cost at the trade's rate", () => {
+  const calibrate = { id: "t9", name: "Calibrate the flowmeter", interval: 12, unit: "months", source: "statutory", reference: "NMI R 117",
+    subject: { name: "Flowmeter" }, trade: "Technician",
+    resources: { labour: [{ people: 2, hours: 1.5 }, { trade: "Rigger", people: 1, hours: 1 }], tools: [{ name: "Prover" }],
+      access: { permits: ["Isolation permit", "Hot work"], downtime_hours: 2 } } };
+  const heads = needColumns("£");
+  assert.deepEqual(heads.slice(-6), ["Labour cost each time (£)", "Task ID", "Reason", "Reference", "Permits", "Downtime (h)"]);
+  const rows = needsRows([calibrate, { ...skid[0], source: "rcm" }], [{ trade: "technician ", rate: 95 }, { trade: "Rigger", rate: null }]);
+  const tail = (r) => r.slice(-6);
+  // Two people for 1.5 h at 95 an hour; the task's own trade where the line names none.
+  assert.deepEqual(tail(rows[1]), [285, "t9", "Law, regulation or standard", "NMI R 117", "Isolation permit; Hot work", 2]);
+  assert.equal(tail(rows[2])[0], ""); // a trade with no rate: not priced, never 0
+  assert.equal(tail(rows[3])[0], ""); // a tool isn't labour
+  assert.deepEqual(tail(rows[4]).slice(1), ["Pump set 1-Leak check", "RCM decision", "", "", ""]);
 });
 
 test("toolsCsv: each tool once, the tasks that use it and how many times a year", () => {

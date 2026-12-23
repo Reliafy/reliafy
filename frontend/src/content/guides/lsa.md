@@ -77,7 +77,9 @@ and below it (the heading's **…** has the first three too):
   in columns of their own. This is the layout a logistics database, or a
   customer's task analysis, usually asks for. *Times a year* comes from the
   task's interval; a task counted by use, or raised by an event, says so and
-  has no yearly quantity.
+  has no yearly quantity. The last columns tie each row to its task: what its
+  labour costs each time at your trade rates, the task's ID, why it's done and
+  the reference, its permits and its downtime.
 - **Support equipment**: each tool once, with the tasks that use it, how
   many are needed at once and how many times a year it's used.
 - **Parts list**: on a product, every part with how many go into one.

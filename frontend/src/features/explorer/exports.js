@@ -1,6 +1,6 @@
 // The Maintenance, RCM and FME(C)A tabs' Export menu, on the heading: what the tab's row, and everything
 // inside it, can be taken out as. The heading's "…" keeps the same exports among the row's actions.
-import { getPartStructure, getPositionRcm, getTaskTable, tablesWorkbook } from "../../api.js";
+import { getPartStructure, getPositionRcm, getTaskTable, listTradeRates, tablesWorkbook } from "../../api.js";
 import { explorerCmms } from "../../explorerTabs.js";
 import { partsCsv, supportSheets } from "../../lsaExports.js";
 import { exportFilename, worksheetRows } from "../../rcmImport.js";
@@ -28,8 +28,9 @@ function bound(scope) {
     .catch(fail);
   const all = () => {
     say("Making the workbook…", "ok");
-    return Promise.all([getTaskTable({ position_id: at }), getPositionRcm(at, "below"), part ? getPartStructure(part) : null])
-      .then(([table, sheet, structure]) => tablesWorkbook(supportSheets({ tasks: table.tasks, modes: worksheetRows(sheet), structure })))
+    return Promise.all([getTaskTable({ position_id: at }), getPositionRcm(at, "below"), listTradeRates(), part ? getPartStructure(part) : null])
+      .then(([table, sheet, priced, structure]) => tablesWorkbook(supportSheets({
+        tasks: table.tasks, modes: worksheetRows(sheet), structure, rates: priced.rates })))
       .then((blob) => {
         saveBlob(blob, exportFilename(name, { what: "Support data", ext: "xlsx", rev }));
         say("Downloaded everything as one Excel workbook.", "ok", { fade: true });
