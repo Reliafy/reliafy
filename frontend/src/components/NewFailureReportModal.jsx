@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createFailureReport, getMaintenancePosition, updateFailureReport } from "../api.js";
 import { failureModeBody, failureModeReady } from "../maintenanceModes.js";
 import { SHORT_TEXT, tooLong } from "../maintenanceText.js";
-import { CONSEQUENCES, defaultFoundBy, itemText } from "../failureReports.js";
+import { CONSEQUENCES, defaultFoundBy, itemOn, itemText } from "../failureReports.js";
 import { positionPath } from "../reportHandover.js";
 import { LONG_TEXT } from "./FailureReportForms.jsx";
 import { useAuth } from "../AuthProvider.jsx";
@@ -53,7 +53,7 @@ export default function NewFailureReportModal({ positionId, positionName, today,
   // A mode the report names that the position no longer lists (an ad-hoc one): kept as a choice.
   const extraMode = editing && report.failure_mode && !listed(report.failure_mode.id)
     ? [{ id: report.failure_mode.id, text: report.failure_mode.text }] : [];
-  const fitted = position?.fitted?.item || null;
+  const fitted = itemOn(position?.fitments, occurredOn);
   const itemLine = editing ? itemText(report.item) : fitted ? itemText({ ...fitted, exists: true }) : "";
 
   const canSubmit = !!title.trim() && !tooLong(title) && !!occurredOn && !tooLong(foundBy) && !tooLong(description, LONG_TEXT) && failureModeReady(mode);
@@ -121,7 +121,7 @@ export default function NewFailureReportModal({ positionId, positionName, today,
         <p className="fr-modal-item">
           {positionError ? <InlineError as="span">Couldn't read what's fitted: {positionError}</InlineError>
             : !position && !editing ? <Loading inline />
-            : itemLine || <span className="text-muted">Nothing fitted at this position. The report is kept at the position, with no item.</span>}
+            : itemLine || <span className="text-muted">{occurredOn && occurredOn !== today ? "Nothing was fitted here that day." : "Nothing fitted at this position."} The report is kept at the position, with no item.</span>}
         </p>
       </Field>
       <fieldset className="fr-radios">
