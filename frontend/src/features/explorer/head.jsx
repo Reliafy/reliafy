@@ -40,6 +40,8 @@ export function buildHead(scope) {
     });
     return items.map(bind);
   };
+  const openDuty = () => leavePane().then((ok) => ok && openPane("plan", { id: posRow.key, name: posRow.ref.name || "(no name)" }));
+  const dutyWord = pops.byId.get(posRow?.key)?.duty?.source === "own" ? "Change duty" : "Set duty";
   const head = phone ? null : opsOn ? posRow && (posRow.type === "pos" || posRow.type === "item") && (
     <SlimHeader display={whole} row={posRow} onSelect={reveal} onCrumb={(k) => crumbGo(k, reveal)} above={above}
                 headingRef={headingRef} fullScreenButton={fullButton} message={msg} heading={heading}
@@ -47,8 +49,15 @@ export function buildHead(scope) {
                   const line = posRow.type === "item" ? "Runs as the position it's fitted to" : opsHeadline(pops.byId.get(posRow.key));
                   return <span className="tt-rollup mt-rollup" title={typeof line === "string" ? line : undefined}>{line}</span>;
                 })() : null}
-                actions={posRow.type === "pos" && !designScope ? <ForecastLinks row={posRow} root={root || null} /> : null}
-                menu={headMenu(posRow, posRow.type === "pos" && !viewOnly ? [{ id: "ops-plan", label: "Operating plan…", onSelect: () => leavePane().then((ok) => ok && openPane("plan", { id: posRow.key, name: posRow.ref.name || "(no name)" })) }] : [])} />
+                actions={posRow.type === "pos" ? <>
+                  {!viewOnly && pops.data && (
+                    // The visible way to say how it runs (the persona runs, Dec 2026: the duty's grey text had to be guessed at).
+                    <button type="button" className="secondary sm" onClick={openDuty}
+                            aria-label={`${dutyWord} for ${posRow.ref.name || "this position"}`}>{dutyWord}…</button>
+                  )}
+                  {!designScope && <ForecastLinks row={posRow} root={root || null} />}
+                </> : null}
+                menu={headMenu(posRow, posRow.type === "pos" && !viewOnly ? [{ id: "ops-plan", label: "Operating plan…", onSelect: openDuty }] : [])} />
   ) : tasksOn ? taskHolder && (
     <SlimHeader display={whole} row={posRow} onSelect={reveal} onCrumb={(k) => crumbGo(k, reveal)} above={above}
                 headingRef={headingRef} fullScreenButton={fullButton} message={msg} heading={heading}
