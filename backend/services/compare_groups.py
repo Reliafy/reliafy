@@ -433,9 +433,14 @@ def auto_status(df: pd.DataFrame, *, time_column: str, group_column: str, censor
     if not found:
         return None, None, False
     invert = bool(_numeric_flags(df[found])) and one_means_failed(found)
-    return found, (f"“{found}” was read as which units failed and which were still running"
-                   f"{' (1 = failed)' if invert else ''}. If every row really is a failure, say so (all_failed) "
-                   "and it is left out."), invert
+    return found, status_note(found, invert), invert
+
+
+def status_note(column: str, invert: bool) -> str:
+    """Said when the caller named no status column and one was read anyway."""
+    return (f"“{column}” was read as which units failed and which were still running"
+            f"{' (1 = failed)' if invert else ''}. If every row really is a failure, say so (all_failed) "
+            "and it is left out.")
 
 
 def _numeric_flags(col: pd.Series) -> bool:
@@ -508,10 +513,11 @@ def from_dataset(
                 and said["c"] not in (time_column, group_column):
             # The status column the dataset's reading names, as every fit from it takes.
             censor_column, c_invert = said["c"], bool(said.get("c_invert"))
-        censor_column, hint, flip = auto_status(
+            hint = status_note(censor_column, c_invert)
+        censor_column, guessed, flip = auto_status(
             df, time_column=time_column, group_column=group_column, censor_column=censor_column or None,
             cause_column=cause_column or None, all_failed=all_failed)
-        c_invert = c_invert or flip
+        c_invert, hint = c_invert or flip, hint or guessed
         if not c_map and not c_invert and censor_column and said.get("c") == censor_column:
             c_map = said.get("c_map")  # what its words mean was said when the data came in
     elif not censor_column and not all_failed and (reading or {}).get("c") not in (None, "", group_column):

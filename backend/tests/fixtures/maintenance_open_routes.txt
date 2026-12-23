@@ -23,6 +23,7 @@ closed POST /api/maintenance/locations/{location_id}/tasks
 open POST /api/maintenance/positions/{position_id}/failure-modes
 open PATCH /api/maintenance/failure-modes/{mode_id}
 open GET /api/maintenance/failure-reports
+open GET /api/maintenance/failure-reports/unreported
 open GET /api/maintenance/failure-ranking
 open POST /api/maintenance/failure-reports
 open GET /api/maintenance/failure-reports/{report_id}
@@ -33,6 +34,13 @@ open POST /api/maintenance/failure-reports/{report_id}/actions
 open PATCH /api/maintenance/failure-reports/{report_id}/actions/{action_id}
 closed POST /api/maintenance/failure-reports/{report_id}/actions/{action_id}/work-order
 open PUT /api/maintenance/failure-reports/{report_id}/verification
+open PUT /api/maintenance/failure-reports/{report_id}/with
+open POST /api/maintenance/failure-reports/{report_id}/notes
+open POST /api/maintenance/failure-reports/{report_id}/links
+open DELETE /api/maintenance/failure-reports/{report_id}/links/{link_id}
+open PUT /api/maintenance/failure-reports/{report_id}/check
+open POST /api/maintenance/failure-reports/{report_id}/confirm
+open POST /api/maintenance/failure-reports/{report_id}/move
 open GET /api/maintenance/rcm
 open GET /api/maintenance/positions/{position_id}/rcm
 open GET /api/maintenance/positions/{position_id}/fmea.xlsx
