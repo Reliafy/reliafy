@@ -17,9 +17,10 @@ import { lastEditedText } from "../rbdSaveState.js";
 import Loading from "../components/ui/Loading.jsx";
 import Section from "../components/ui/Section.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
-import { IssueShareDialog, ReportShareDialog } from "../components/ShareDialog.jsx";
+import ReportShareDialog from "../components/ReportShare.jsx";
+import { IssueShareDialog } from "../components/ShareDialog.jsx";
 import ReportIssues, { IssueButton, useDeleteIssue, useReportIssues } from "../components/ReportIssues.jsx";
-import { issuedText, issueLine, issueName } from "../reportIssues.js";
+import { deleteBlocked, issuedText, issueLine, issueName, searchReport } from "../reportIssues.js";
 import { ANALYSIS_KINDS } from "../analysisKinds.js";
 
 const ReportComposer = lazy(() => import("../components/ReportComposer.jsx"));
@@ -75,7 +76,8 @@ function YourReports({ rows, error, onRetry, onNew, onShare, team }) {
                   action={<button type="button" onClick={onNew}><PlusIcon /> New report</button>} help={HELP} />
     );
   }
-  const shown = rows.filter((r) => matches(query, r.title, r.author, r.id));
+  const found = new Map(rows.map((r) => [r.id, searchReport(r, (...text) => matches(query, ...text))]));
+  const shown = rows.filter((r) => found.get(r.id).shown);
   const issued = rows.some((r) => r.issues);
   return (
     <>
@@ -98,6 +100,7 @@ function YourReports({ rows, error, onRetry, onNew, onShare, team }) {
                 <td>
                   <RowLink to={pathOf(r)}>{r.title || "Untitled report"}</RowLink>
                   {r.author && <div className="text-muted sm">{r.author}</div>}
+                  {found.get(r.id).by && <div className="text-muted sm">{found.get(r.id).by}</div>}
                 </td>
                 <td className="text-muted sm">{plural((r.sections || []).length, "item")}</td>
                 {issued && <td className="text-muted sm">{r.issues && issueLine(r.issues)}</td>}
@@ -279,7 +282,8 @@ function IssuePage({ reportId, issueId, canShare, onBack, onChanged }) {
                    <>
                      {canShare && <Button variant="secondary" size="sm" onClick={() => setSharing(true)}>Share</Button>}
                      <Button variant="secondary" size="sm" onClick={() => window.print()}>Print</Button>
-                     {!page.read_only && <RowMore name={`issue ${issue.number}`} deleteLabel="Delete…" onDelete={onDelete} />}
+                     <RowMore name={`issue ${issue.number}`} deleteLabel="Delete…" onDelete={onDelete}
+                              deleteReason={deleteBlocked(page.delete_blocked)} />
                    </>
                  )}
                  line={issue && issuedText(issue.date, page.by)} />
@@ -352,7 +356,8 @@ function OneReport({ reports, openId, editing, add, inTeam, onBack, onChanged })
         )}
       </Suspense>
       {sharing && report && (
-        <ReportShareDialog reportId={report.id} title={report.title} unsaved={editing && unsaved} onClose={() => setSharing(false)} />
+        <ReportShareDialog reportId={report.id} title={report.title} unsaved={editing && unsaved} onClose={() => setSharing(false)}
+                           onIssued={() => { issues.reload(); onChanged(); }} />
       )}
     </div>
   );
@@ -412,7 +417,7 @@ export default function ReportsPage() {
       <SharedLinks key={linksRead} reports={reports} inTeam={inTeam} />
       {sharing && (
         <ReportShareDialog reportId={sharing.id} title={sharing.title}
-                           onClose={() => { setSharing(null); setLinksRead((n) => n + 1); }} />
+                           onIssued={load} onClose={() => { setSharing(null); setLinksRead((n) => n + 1); }} />
       )}
     </div>
   );

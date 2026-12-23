@@ -24,6 +24,11 @@ export async function loadAllModels() {
   return modelRows({ life, degradation, alt, recurrent, joint });
 }
 
+// Where each type is kept, as a report's section names it (a condition and life model is with the life models).
+export const MODEL_COLLECTIONS = {
+  life: "models", joint: "models", degradation: "degradation_models", alt: "alt_models", recurrent: "recurrent_models",
+};
+
 export function deleteAnyModel(row) {
   if (row.type === "life") return deleteModel(row.id);
   if (row.type === "degradation") return deleteDegradationModel(row.id);

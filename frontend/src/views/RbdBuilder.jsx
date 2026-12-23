@@ -14,6 +14,7 @@ import { changedText, renamePrompt } from "../confirm.js";
 import { PYTHON_EXPORT_TIP, deleteRbd, downloadRbdPython } from "../api.js";
 import DownloadPythonItem from "../components/model/DownloadPythonItem.jsx";
 import { RBD_EVALUATE_AT_EVENT, RBD_PICTURE_EVENT } from "../rbdBuilderOps.js";
+import { keptInIssues } from "../issuesHolding.js";
 import { rbdDeleteConfirm, rbdDeleteLabel } from "../rbdDelete.js";
 import { SAVE_AS_NEW_HINT, lastEditedText } from "../rbdSaveState.js";
 
@@ -81,7 +82,7 @@ export default function RbdBuilder() {
   const [deleting, setDeleting] = useState(false);
   const onDelete = async () => {
     if (!meta.id || deleting) return;
-    if (!(await confirm(rbdDeleteConfirm(meta, SAMPLE_SUFFIX)))) return;
+    if (!(await confirm(rbdDeleteConfirm(meta, SAMPLE_SUFFIX, keptInIssues("rbds", meta.id))))) return;
     setRenameError(null);
     setDeleting(true);
     try {

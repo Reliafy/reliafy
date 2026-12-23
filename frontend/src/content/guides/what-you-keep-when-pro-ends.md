@@ -19,7 +19,7 @@ account is on Free again, with everything still in it.
   share them.
 - **Links you've shared.** They keep working, and show your later changes.
 - **Issues of your reports.** Each still opens as it was, and its links still work.
-  You can delete them.
+  You can delete them; a team's, once it has Pro again.
 - **Simulation runs made on Pro.** Each is kept for the time it was made with
   (90 days). Its page says **Kept until**, with the date.
 - **Your libraries.** You can read them and copy from them, make them private or

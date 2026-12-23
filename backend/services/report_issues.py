@@ -12,6 +12,8 @@ What is kept (one document per issue, so MongoDB's 16 MB a document is the limit
   works out as it's drawn. ``format`` says which shape it has, for code that reads it years later.
 * ``basis``: what it was made of (:mod:`backend.services.report_basis`), to say later whether
   the report has changed since.
+* ``holds``: the workspace's own work it shows or rests on, as ``"models:<id>"``, so the question
+  before one is deleted can say an issue keeps its own copy (:func:`holding`).
 
 What a reader may not see is left out when an issue is served and not when it's stored
 (:func:`page_of`), so a stricter rule covers the issues already made.
@@ -34,7 +36,7 @@ from typing import Callable
 from pymongo import ReturnDocument
 
 from backend.clock import utc_now as _now
-from backend.services import currency, public_links, report_basis, time_zones
+from backend.services import access, currency, public_links, report_basis, time_zones
 from backend.services import reports as reports_service
 from backend.services.reports import ReportError, _iso, _text
 
@@ -57,7 +59,12 @@ TOO_BIG = ("This report is too big to issue. Take out a section, or split it int
            "take the most room.")
 
 #: Everything about an issue but what's in it, for the lists.
-_HEADER = {"page": 0, "basis": 0}
+_HEADER = {"page": 0, "basis": 0, "holds": 0}
+
+#: A block's saved model by another kind's id ("repairable:<id>"), as its collection.
+_MODEL_KINDS = {"alt": "alt_models", "repairable": "recurrent_models"}
+#: What of an item says what it's built on (:func:`access.refs_of`): never a dataset's rows or a fit's curves.
+_BUILT_ON = {"dataset_id": 1, "model_id": 1, "model_kind": 1, "model_source": 1, "graph": 1}
 
 
 def _packed(value) -> bytes:
@@ -95,6 +102,31 @@ def _as_stored(db, page: dict, owner: str, today: date) -> dict:
     }
 
 
+def _rests_on(db, owner: str, made_of: dict) -> list[str]:
+    """The workspace's own items a report shows, and what those are built on (a model's dataset, a
+    diagram's models and the diagrams inside it), as ``"collection:id"``."""
+    todo = []
+    for s in made_of.get("sections") or []:
+        item = s["item"] or {}
+        inside = item.get("nested") or {}
+        todo += [(s["collection"], s["artifact_id"]), *(("rbds", ref) for ref in inside)]
+        todo += [("models", ref) for part in (item, *inside.values()) for ref in (part or {}).get("models") or {}]
+    held: set[str] = set()
+    while todo:
+        collection, item = todo.pop()
+        kind, _, rest = item.partition(":")
+        if rest and kind in _MODEL_KINDS:
+            collection, item = _MODEL_KINDS[kind], rest
+        if f"{collection}:{item}" in held:
+            continue
+        doc = db[collection].find_one({"_id": item, "owner_id": owner}, _BUILT_ON)
+        if doc is None:
+            continue  # gone, or a sample, which nobody deletes
+        held.add(f"{collection}:{item}")
+        todo += access.refs_of("models" if collection == "alt_models" else collection, doc)
+    return sorted(held)
+
+
 def make(db, owner: str, report: dict, page: dict, made_of: dict, note, today: date, by: dict | None) -> dict:
     """Issue ``report`` as ``page`` reads now (built for ``owner``, its workspace), keeping what it was
     ``made_of`` beside it. The note is checked and the page packed before a number is taken, so a
@@ -124,6 +156,7 @@ def make(db, owner: str, report: dict, page: dict, made_of: dict, note, today: d
         "format": FORMAT,
         "page": kept,
         "basis": basis,
+        "holds": _rests_on(db, owner, made_of),
         "size": len(kept) + len(basis),
     }
     db[COLLECTION].insert_one(doc)
@@ -144,15 +177,29 @@ def get_owned(db, owner: str, report_id: str, issue_id: str) -> dict | None:
 
 
 def latest(db, owner: str, report_ids: list[str]) -> dict:
-    """``{report id: {"count", "number", "date"}}`` for the reports that have been issued: how many
-    issues each keeps, and its last one."""
+    """``{report id: {"count", "number", "date", "named"}}`` for the reports that have been issued: how
+    many issues each keeps, its last one, and what each is called (``named``: number, title and note,
+    newest first), so a report is found by the words it was sent under."""
     out: dict[str, dict] = {}
     rows = db[COLLECTION].find({"owner_id": owner, "report_id": {"$in": report_ids}},
-                               {"report_id": 1, "number": 1, "date": 1}).sort("number", 1)
+                               {"report_id": 1, "number": 1, "date": 1, "name": 1, "note": 1}).sort("number", -1)
     for d in rows:
-        out[d["report_id"]] = {"count": out.get(d["report_id"], {}).get("count", 0) + 1,
-                               "number": d["number"], "date": d["date"]}
+        of = out.setdefault(d["report_id"], {"count": 0, "number": d["number"], "date": d["date"], "named": []})
+        of["count"] += 1
+        of["named"].append({"number": d["number"], "title": d.get("name") or "", "note": d.get("note") or ""})
     return out
+
+
+def holding(db, owner: str, collection: str, item: str) -> list[dict]:
+    """The issues of this workspace's reports that show an item or rest on it, newest first: ``{"report_id",
+    "title", "number"}``, ``title`` being the report's as it's called now. One look-up by index each for the
+    issues and the reports, as it's asked while a question is open."""
+    rows = list(db[COLLECTION].find({"owner_id": owner, "holds": f"{collection}:{item}"},
+                                    {"report_id": 1, "number": 1}).sort("created_at", -1))
+    names = {r["_id"]: r.get("name") or "" for r in db[reports_service.COLLECTION].find(
+        {"_id": {"$in": sorted({d["report_id"] for d in rows})}, "owner_id": owner}, {"name": 1})}
+    return [{"report_id": d["report_id"], "title": names[d["report_id"]], "number": d["number"]}
+            for d in rows if d["report_id"] in names]
 
 
 def changed_since(db, owner: str, report_id: str, made_of: Callable[[], dict]) -> dict | None:

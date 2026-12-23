@@ -8,6 +8,7 @@ import { SectionHeader } from "../components/SectionPage.jsx";
 import UnsavedFitReminder from "../components/UnsavedFitReminder.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
+import { keptInIssues } from "../issuesHolding.js";
 import { StorageCapNotice } from "../components/StorageCap.jsx";
 import Callout from "../components/ui/Callout.jsx";
 
@@ -21,7 +22,7 @@ export default function ModellingHome() {
 
   const confirm = useConfirm();
   const onDelete = async (m) => {
-    if (!(await confirm(deleteOrRemoveConfirm(m, "model", { name: itemName(m) })))) return;
+    if (!(await confirm(deleteOrRemoveConfirm(m, "model", { name: itemName(m), also: keptInIssues("models", m.id) })))) return;
     try {
       await deleteModel(m.id);
       refresh();

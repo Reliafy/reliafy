@@ -108,6 +108,86 @@ test("a report is issued, changes, and its issue stays as it was", async ({ page
   expect((await request.get(`/api/public/${new URL(url).pathname.split("/").pop()}`)).status()).toBe(404);
 });
 
+test("what an issue keeps is said where a report is edited, shared and looked for, and where its items are deleted", async ({ page, request }) => {
+  const name = tag();
+  const { model, report } = await aReport(request, name);
+  const march = `Fan review ${name}`;
+  const edit = `/reports?open=${report.id}&edit=1`;
+  const title = page.getByLabel("Title", { exact: true });
+
+  // No link and no issue: only the report changes.
+  await open(page, edit);
+  await title.fill(`${march}, draft`);
+  await expect(page.getByText("Save your changes to update the report.", { exact: true })).toBeVisible();
+
+  // Share: Issue… is there, and what it makes is what's shared.
+  await open(page, `/reports?open=${report.id}`);
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Issue…" }).click();
+  const issuing = page.getByRole("dialog", { name: "Issue this report" });
+  await issuing.getByLabel("Note (optional)").fill("Sent to the plant in March");
+  await issuing.getByRole("button", { name: "Issue", exact: true }).click();
+  const share = page.getByRole("dialog", { name: `Share — ${march}, issue 1` });
+  await expect(share.getByText(/These links open issue 1, as it was on/)).toBeVisible();
+  await share.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("region", { name: "Issues" }).getByRole("row", { name: /Issue 1 .*Sent to the plant in March/ })).toBeVisible();
+
+  // Edited with only the issue out: the shared page isn't what changes.
+  await open(page, edit);
+  await title.fill(`Fan review ${name}, June`);
+  await expect(page.getByText(/^Save your changes to update the report\. Issue 1 \(\d{1,2} \w{3} \d{4}\) doesn't change\.$/)).toBeVisible();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText(/^Saved\. .* Issue 1 \(.*\) doesn't change\.$/)).toBeVisible();
+  // With a live link too, both are said.
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  const live = page.getByRole("dialog", { name: `Share — Fan review ${name}, June` });
+  await live.getByRole("button", { name: "Create public link" }).click();
+  await expect(live.locator(".pl-link")).toContainText("Live report");
+  await live.getByRole("button", { name: "Share issue 1…" }).click();
+  await share.getByRole("button", { name: "Done" }).click();
+  await title.fill(`Fan review ${name}, June again`);
+  await expect(page.getByText(/^Save your changes to update the shared page\. Issue 1 \(.*\) doesn't change\.$/)).toBeVisible();
+
+  // Found by the words it was sent under, which are said.
+  await open(page, "/reports");
+  const search = page.getByRole("searchbox", { name: "Search the reports…" });
+  await search.fill("plant in march");
+  await expect(page.getByRole("row", { name: new RegExp(`^Fan review ${name}, June .*Issue 1: ${march} · Sent to the plant in March`) })).toBeVisible();
+
+  // The question before its model is deleted. It can be answered while that's still being looked up.
+  let answer;
+  const held = new Promise((go) => { answer = go; });
+  await page.route("**/api/reports/issues/holding**", async (route) => { await held; await route.continue(); });
+  await open(page, `/models/m/${model.id}`);
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.locator(".ovm-item", { hasText: /^Delete/ }).click();
+  const ask = page.getByRole("alertdialog", { name: "Delete this model?" });
+  await expect(ask.getByRole("button", { name: "Delete model" })).toBeEnabled();
+  await expect(ask.getByText(/keeps its own copy/)).toHaveCount(0);
+  answer();
+  await expect(ask.getByText(`Issue 1 of “Fan review ${name}, June” keeps its own copy of what it shows.`)).toBeVisible();
+  await ask.getByRole("button", { name: "Cancel" }).click();
+});
+
+test("in a read-only team, an issue's Delete is greyed and says why", async ({ page, request }) => {
+  const { report } = await aReport(request, tag());
+  const issue = await postOk(request, `/api/reports/${report.id}/issues`, { note: "" });
+  // The app without sign-in has no teams: the server's answer for one whose owner's Pro has ended.
+  const readOnly = { can_issue: false, can_delete: false, read_only: true, delete_blocked: "team_frozen" };
+  await page.route(`**/api/reports/${report.id}/issues**`, async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, json: { ...(await answer.json()), ...readOnly } });
+  });
+  for (const at of ["", `&issue=${issue.id}`]) {
+    await open(page, `/reports?open=${report.id}${at}`);
+    await page.getByRole("button", { name: "Actions for issue 1" }).click();
+    const del = page.getByRole("menuitem", { name: /^Delete…/ });
+    await expect(del).toBeDisabled();
+    await expect(page.getByText("The team owner's Pro plan has ended, so this team is read-only. Its issues can be deleted once it's renewed.")).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
+});
+
 test("looking for approval or a version finds issuing a report, said as a copy", async ({ page }) => {
   await open(page, "/home");
   await page.getByRole("button", { name: "Search everything" }).click();

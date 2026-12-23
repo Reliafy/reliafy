@@ -91,20 +91,24 @@ stays live. The Share box says which of the two a link opens.
 Once something in the report has changed, it says **Changed since issue 2** and
 names what: its words, an item added or taken out, a refitted model, an edited
 dataset or diagram. Running a simulation again on the same diagram doesn't count.
+Search the Reports list for an issue's title or note to find the report it came
+from, whatever the report is called now.
 
-An issue isn't an approval. It says who made it, on the report and on the issue
-in the app; its link and its printout don't. If somebody has to approve or sign,
-have them sign the printed issue.
+An issue isn't an approval or a sign-off. It says who issued it, on the report and
+on the issue in the app; its link and its printout don't. If somebody has to
+approve or sign, have them sign the printed issue.
 
 An issue keeps its own copy of the data, so deleting a model or a dataset doesn't
-take it out of an issue. Deleting the issue does (**Delete…** in its **⋯**): its
+take it out of an issue. The question before one is deleted names the issues that
+keep it. Deleting the issue does (**Delete…** in its **⋯**): its
 links stop working and its number isn't used again. Deleting a report deletes its
 issues too. Nothing in an issue is worked out again, so its Calculator reads the
 curves it kept and offers no new confidence bounds.
 
 Issuing is part of Pro. If Pro ends, the issues you've made still open, their links
 still work, and you can still delete them. In a team, any member who can edit the
-report can issue it.
+report can issue it. A team is read-only once its owner's Pro has ended: its issues
+still open, and can be deleted when it's renewed.
 
 ### Everything you've shared, in one place
 

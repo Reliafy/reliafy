@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { deleteReportIssue, issueReport, listReportIssues } from "../api.js";
 import { formatDate } from "../dates.js";
-import { issueName, sinceText } from "../reportIssues.js";
+import { deleteBlocked, issueName, sinceText } from "../reportIssues.js";
 import { reportHref } from "../reportComposer.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { RowActions, RowLink, rowOpen } from "./LibRows.jsx";
@@ -42,7 +42,7 @@ export function useReportIssues(reportId) {
 }
 
 // Issue…: the page as it reads now, kept with the next number, today's date and a note.
-function IssueDialog({ reportId, onClose, onIssued }) {
+export function IssueDialog({ reportId, onClose, onIssued }) {
   const [note, setNote] = useState("");
   return (
     <FormModal title="Issue this report" submitLabel="Issue" pendingLabel="Issuing…" submitOnEnter className="modal-sm" onClose={onClose}
@@ -89,7 +89,7 @@ export function useDeleteIssue(reportId) {
   });
 }
 
-function IssueRow({ issue, reportId, canDelete, canShare, onShare, onDelete }) {
+function IssueRow({ issue, reportId, blocked, canShare, onShare, onDelete }) {
   const navigate = useNavigate();
   const to = reportHref({ open: reportId, issue: issue.id });
   return (
@@ -100,7 +100,7 @@ function IssueRow({ issue, reportId, canDelete, canShare, onShare, onDelete }) {
       <td className="rc-issue-note">{issue.note}</td>
       <RowActions name={`issue ${issue.number}`} to={to}
                   actions={canShare ? [{ id: "share", label: "Share…", onSelect: () => onShare(issue) }] : []}
-                  onDelete={canDelete ? () => onDelete(issue) : undefined} />
+                  onDelete={() => onDelete(issue)} deleteReason={deleteBlocked(blocked)} />
     </tr>
   );
 }
@@ -146,7 +146,7 @@ export default function ReportIssues({ reportId, issues, expected = 0, canShare,
               </thead>
               <tbody>
                 {shown.map((issue) => (
-                  <IssueRow key={issue.id} issue={issue} reportId={reportId} canDelete={data.can_delete} canShare={canShare}
+                  <IssueRow key={issue.id} issue={issue} reportId={reportId} blocked={data.delete_blocked} canShare={canShare}
                             onShare={setSharing} onDelete={onDelete} />
                 ))}
               </tbody>

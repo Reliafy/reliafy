@@ -6,12 +6,11 @@ import Button from "./ui/Button.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import {
   createShare, listShares, revokeShare,
-  createPublicLink, listPublicLinks, updatePublicLink, revokePublicLink, getRbd, getRbdCalc, setRbdCalc, viewReport,
+  createPublicLink, listPublicLinks, updatePublicLink, revokePublicLink, getRbd, getRbdCalc, setRbdCalc,
 } from "../api.js";
 import Chip from "./ui/Chip.jsx";
 import { reportTimeText } from "../features/rbd/calculator/calcInputs.js";
 import { sharedChanged } from "../sharedChanged.js";
-import { noTimeChosen } from "../rbdCalcText.js";
 import { unitInText } from "./unitText.js";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { formatDate } from "../dates.js";
@@ -192,8 +191,8 @@ function DiagramTime({ rbdId, saveRef }) {
 // label, expiry and password, each revocable on its own. A report's Share
 // uses it too (`openable` adds an "Open page" link to each). `onReport`: put it in a report instead, where it
 // can have a title and a note. `about`: what's said about the links in place of the usual words, and `of`, what each
-// one opens (a report's are to the live report; an issue's to that issue).
-export function PublicLinks({ collection, artifactId, onError, onReport = null, openable = false, about = null, of = null }) {
+// one opens (a report's are to the live report; an issue's to that issue). `below`: what goes under those words.
+export function PublicLinks({ collection, artifactId, onError, onReport = null, openable = false, about = null, of = null, below = null }) {
   const [links, setLinks] = useState(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(null); // token
@@ -276,6 +275,7 @@ export function PublicLinks({ collection, artifactId, onError, onReport = null, 
         analyses it relies on too, always as they are now: your later changes appear on it. You can revoke a link at any
         time.</>}
       </p>
+      {below}
       {collection === "rbds" && <DiagramTime rbdId={artifactId} saveRef={saveTime} />}
 
       {(links || []).map((link) => (
@@ -445,36 +445,6 @@ export default function ShareDialog({ collection, artifactId, name, notice, onCl
           </div>
         )}
       </div>
-    </Modal>
-  );
-}
-
-// A report's Share: its public links alone (a report has no sharing by email). Beside Print on the report
-// and in its row's ⋯ on Reports.
-export function ReportShareDialog({ reportId, title, unsaved = false, onClose }) {
-  const [error, setError] = useState(null);
-  // The diagrams whose readers see no reliability, said before the link is made. Without an answer, nothing is.
-  const [noTime, setNoTime] = useState([]);
-  useEffect(() => {
-    let live = true;
-    viewReport(reportId).then((r) => { if (live) setNoTime((r.sections || []).filter(noTimeChosen).map((s) => s.name)); }).catch(() => {});
-    return () => { live = false; };
-  }, [reportId]);
-  return (
-    <Modal title={`Share — ${title || "Untitled report"}`} className="modal-sm share-modal" onClose={onClose}
-           footer={<><span /><Button variant="secondary" onClick={onClose}>Done</Button></>}>
-      {unsaved && <Callout tone="warning">Your last changes aren't saved, so a link doesn't show them yet.</Callout>}
-      {noTime.length > 0 && (
-        <Callout title="No reliability among the key figures" className="mt-2">
-          <p>No running time is chosen for {noTime.join(" or ")}, so the report leads with its lives there. To show its
-            reliability, set the time your reader needs under Edit.</p>
-        </Callout>
-      )}
-      {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
-      <PublicLinks collection="reports" artifactId={reportId} onError={setError} openable of="Live report" about={<>
-        These links open the live report. Anyone with a link can view it, no account needed, and can't change it. It shows the analyses
-        it relies on too, always as they are now: your later changes appear on it. For a link that always shows the same page,
-        issue the report and share the issue. You can revoke a link at any time.</>} />
     </Modal>
   );
 }

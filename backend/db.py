@@ -154,6 +154,7 @@ def init_db() -> None:
     # A report's issues, one of each number (the count is on the report: services/report_issues.py).
     db.report_issues.create_index([("report_id", 1), ("number", 1)], unique=True)
     db.report_issues.create_index([("owner_id", 1), ("created_at", -1)])
+    db.report_issues.create_index([("owner_id", 1), ("holds", 1)])
     # Fixed-window request limits (backend/services/rate_limit.py).
     db.rate_limits.create_index([("expires_at", 1)], expireAfterSeconds=0)
     db.api_tokens.create_index([("token_hash", 1)], unique=True)

@@ -15,6 +15,7 @@ import { itemName } from "../components/LibRows.jsx";
 import { relativeTime } from "../instrument.js";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
+import { keptInIssues } from "../issuesHolding.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
@@ -40,7 +41,7 @@ export default function DegradationModelPage() {
   const confirm = useConfirm();
   const askText = useAskText();
   const onDelete = async () => {
-    if (!(await confirm(deleteOrRemoveConfirm(model, "model", { name: itemName(model), extra: "with its tracked items" })))) return;
+    if (!(await confirm(deleteOrRemoveConfirm(model, "model", { name: itemName(model), extra: "with its tracked items", also: keptInIssues("degradation_models", id) })))) return;
     try {
       await deleteDegradationModel(id);
       navigate("/models/degradation");

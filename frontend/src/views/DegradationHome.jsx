@@ -7,6 +7,7 @@ import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/
 import { SectionHeader, SectionList } from "../components/SectionPage.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
+import { keptInIssues } from "../issuesHolding.js";
 import { StorageCapNotice } from "../components/StorageCap.jsx";
 import Callout from "../components/ui/Callout.jsx";
 
@@ -35,7 +36,7 @@ export default function DegradationHome() {
 
   const confirm = useConfirm();
   const onDelete = async (m) => {
-    if (!(await confirm(deleteOrRemoveConfirm(m, "model", { name: itemName(m), extra: "with its tracked items" })))) return;
+    if (!(await confirm(deleteOrRemoveConfirm(m, "model", { name: itemName(m), extra: "with its tracked items", also: keptInIssues("degradation_models", m.id) })))) return;
     try {
       await deleteDegradationModel(m.id);
       refresh();

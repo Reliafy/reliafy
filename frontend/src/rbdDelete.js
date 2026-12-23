@@ -6,9 +6,10 @@ export function rbdDeleteLabel(meta) {
   return meta?.readOnly ? "Remove from my view…" : "Delete…";
 }
 
-// The confirm for it: the same words as the RBDs list row's (`suffix`: the sample marker in a name).
-export function rbdDeleteConfirm(meta, suffix = null) {
+// The confirm for it: the same words as the RBDs list row's (`suffix`: the sample marker in a name; `also`: what
+// an issue of a report keeps, issuesHolding.js).
+export function rbdDeleteConfirm(meta, suffix = null, also = undefined) {
   const raw = String(meta?.name || "Untitled RBD");
   const name = suffix ? raw.replace(suffix, "") : raw;
-  return deleteOrRemoveConfirm({ name, read_only: !!meta?.readOnly, is_sample: !!suffix && suffix.test(raw) }, "diagram", { name });
+  return deleteOrRemoveConfirm({ name, read_only: !!meta?.readOnly, is_sample: !!suffix && suffix.test(raw) }, "diagram", { name, also });
 }

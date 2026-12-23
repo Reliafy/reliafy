@@ -697,6 +697,46 @@ def test_numbers_count_up_and_a_deleted_one_isn_t_used_again(client):
     assert row["issues"]["count"] == 3 and row["issues"]["number"] == 4 and "issues_made" not in row
 
 
+def test_what_an_issue_holds_is_found_before_it_is_deleted(client):
+    client.act_as(A)
+    data, model, spare = _own_copy(client.db, "datasets", SAMPLES["datasets"]), _fit_model(client), _fit_model(client, "Unused")
+    client.db.models.update_one({"_id": model}, {"$set": {"dataset_id": data}})
+    diagram = _own_copy(client.db, "rbds", SAMPLES["rbds"])
+    block = next(n for n in client.db.rbds.find_one({"_id": diagram})["graph"]["nodes"] if n.get("type") == "component")
+    client.db.rbds.update_one({"_id": diagram, "graph.nodes.id": block["id"]}, {"$set": {"graph.nodes.$.data.model": {
+        "source": "saved", "kind": "distribution", "modelId": model, "distribution_id": "weibull", "params": [1000, 2]}}})
+    # Two reports, one on the model and one on the diagram whose block reads it.
+    first = _report(client, [{"collection": "models", "artifact_id": model}, {"collection": "datasets", "artifact_id": SAMPLES["datasets"]}]).json()["id"]
+    second = _report(client, [{"collection": "rbds", "artifact_id": diagram}], title="Station").json()["id"]
+
+    def holding(collection, item, **headers):
+        r = client.get("/api/reports/issues/holding", params={"collection": collection, "artifact_id": item}, headers=headers)
+        assert r.status_code == 200, r.text
+        return [(i["title"], i["number"]) for i in r.json()["issues"]]
+
+    assert holding("models", model) == []  # in a report isn't in an issue
+    _issue(client, first)
+    _issue(client, second)
+    assert holding("models", model) == holding("datasets", data) == [("Station", 1), ("Pump reliability review", 1)]
+    assert holding("rbds", diagram) == [("Station", 1)] and holding("models", spare) == []
+    assert holding("datasets", SAMPLES["datasets"]) == []  # a sample isn't anybody's to delete
+    # By the report's name now, and still once the report has dropped it.
+    assert client.put(f"/api/reports/{first}", json={"title": "Renamed", "sections": [
+        {"collection": "models", "artifact_id": spare}]}).status_code == 200
+    _issue(client, first, "Sent in June")
+    assert holding("models", model) == [("Station", 1), ("Renamed", 1)] and holding("models", spare) == [("Renamed", 2)]
+    # Only whoever can see the report is told of it.
+    client.act_as(B)
+    assert holding("models", model) == []
+    client.act_as(A)
+    assert "holds" not in json.dumps(_issues(client, first))
+    named = next(r for r in client.get("/api/reports").json()["reports"] if r["id"] == first)["issues"]["named"]
+    assert named == [{"number": 2, "title": "Renamed", "note": "Sent in June"},
+                     {"number": 1, "title": "Pump reliability review", "note": ""}]
+    assert client.delete(f"/api/reports/{second}").status_code == 200
+    assert holding("rbds", diagram) == []
+
+
 def test_two_people_issuing_at_once_get_two_numbers(client):
     """Both read the report before either took a number: the count and the number are one step."""
     from datetime import date
@@ -1027,7 +1067,8 @@ def test_issuing_is_pro_and_what_was_issued_outlives_it(client, monkeypatch):
     assert _issue(client, rep)["number"] == 3
 
 
-def test_a_team_s_members_share_its_issues_and_they_go_with_the_team(client):
+def test_a_team_s_members_share_its_issues_and_they_go_with_the_team(client, monkeypatch):
+    from backend import config
     from backend.services import teams
 
     client.act_as(A)
@@ -1054,6 +1095,21 @@ def test_a_team_s_members_share_its_issues_and_they_go_with_the_team(client):
     assert set(rows) == {"Team report, issue 1", "Team report, issue 2"}
     assert rows["Team report, issue 2"]["url"] == f"/reports?open={rep}&issue={second.json()['id']}"
     assert rows["Team report, issue 2"]["by"] == "Bob" and rows["Team report, issue 2"]["type"] == "Report issue"
+
+    # The owner's Pro ends: the team is read-only, so its issues open, none is made or deleted, and the
+    # answers say why. A member without Pro of their own can't either, and it's their plan that's said.
+    monkeypatch.setattr(config, "BILLING_ENABLED", True)
+    monkeypatch.setattr(config, "ADMIN_EMAILS", set())
+    one = f"/api/reports/{rep}/issues/{second.json()['id']}"
+    listed, page = client.get(f"/api/reports/{rep}/issues", headers=here).json(), client.get(one, headers=here).json()
+    assert len(listed["issues"]) == 2 and listed["delete_blocked"] == page["delete_blocked"] == "team_frozen"
+    assert page["read_only"] and not listed["can_delete"] and not listed["can_issue"] and not listed["pro_needed"]
+    refused = client.delete(one, headers=here)
+    assert refused.status_code == 402 and refused.json()["code"] == "team_frozen"
+    client.db.users.update_one({"_id": A}, {"$set": {"plan": "pro", "subscription_status": "active"}}, upsert=True)
+    assert client.get(one, headers=here).json()["delete_blocked"] is None
+    client.act_as(B)
+    assert client.get(one, headers=here).json()["delete_blocked"] == "member_pro_required"
 
     teams.delete_team(client.db, client.db.teams.find_one({"_id": team["_id"]}))
     assert client.db.report_issues.count_documents({}) == 0

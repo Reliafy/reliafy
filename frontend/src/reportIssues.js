@@ -32,6 +32,46 @@ export function sinceText(changed) {
   return { title: `Changed since issue ${changed.number}`, names: shown.join(", ") + (more ? ` and ${more} more` : "") };
 }
 
+// Before an item is deleted: the issues that show it or rest on it stay whole. `issues`: [{report_id, title,
+// number}], newest first; null for none.
+export function keptText(issues) {
+  if (!issues.length) return null;
+  const reports = new Set(issues.map((i) => i.report_id)).size;
+  const own = issues.length === 1 ? "keeps its own copy of what it shows." : "keep their own copies of what they show.";
+  if (reports > 1) return `${issues.length} issues of ${reports} reports ${own}`;
+  const of = `of “${issues[0].title || "Untitled report"}”`;
+  if (issues.length === 1) return `Issue ${issues[0].number} ${of} ${own}`;
+  const numbers = issues.map((i) => i.number).sort((a, b) => a - b);
+  return issues.length > 3 ? `${issues.length} issues ${of} ${own}`
+    : `Issues ${numbers.slice(0, -1).join(", ")} and ${numbers.at(-1)} ${of} ${own}`;
+}
+
+// Under a report being edited: what saving changes, and what it doesn't. `links`: how many open the live report
+// (null while that's read); `issues`: the list's own {count, number, date}, or null.
+export function savingText({ dirty, links, issues }) {
+  const last = issues && `issue ${issues.number} (${formatDate(issues.date)})`;
+  const stay = !issues ? "" : issues.count === 1 ? ` ${last.replace(/^i/, "I")} doesn't change.` : ` Its issues don't change; the last is ${last}.`;
+  if (!dirty) return `Saved. Use Share above to make a link anyone can open.${stay}`;
+  return `Save your changes to update the ${links ? "shared page" : "report"}.${stay}`;
+}
+
+// Whether a search finds a report, by its own words or an issue's title and note: a report called "June" now is still
+// found by "March". `found(...text)` is the list's match; `by` names the issue when only that has the words.
+export function searchReport(report, found) {
+  if (found(report.title, report.author, report.id)) return { shown: true, by: null };
+  const hit = (report.issues?.named || []).find((i) => found(i.title, i.note));
+  if (!hit) return { shown: false, by: null };
+  return { shown: true, by: `${issueName(hit)}: ${[hit.title !== report.title && hit.title, hit.note].filter(Boolean).join(" · ")}` };
+}
+
+// Why an issue can't be deleted here (the server's code for it), under a greyed Delete; undefined when it can.
+export function deleteBlocked(code) {
+  if (!code) return undefined;
+  return code === "team_frozen"
+    ? "The team owner's Pro plan has ended, so this team is read-only. Its issues can be deleted once it's renewed."
+    : "Deleting in a team needs a Pro plan of your own.";
+}
+
 // The question before a report is deleted: its issues go with it, and so does every link to it or them.
 export function deleteReportText(count) {
   if (!count) return "Its links stop working too. You can't undo this.";

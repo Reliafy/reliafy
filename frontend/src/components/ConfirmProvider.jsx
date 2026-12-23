@@ -31,6 +31,7 @@ import Loading from "./ui/Loading.jsx";
 // a quiet `note`, an amber `warning`. When the server has to be asked first (a
 // dry run), `load` (and `loadingLabel`) fills those in once the dialog is open;
 // `blocked` in its answer, or a refusal, keeps the button greyed with the reason.
+// `also` adds details the answer doesn't need, when they come: the button never waits for them.
 // `typeToConfirm` ({label, value}): the button waits for the name typed exactly.
 // `other` ({label, value}): a third button, the way that loses nothing ("Save…"); the dialog
 // resolves to its value.
@@ -100,7 +101,8 @@ function ConfirmDialog({ request: asked, onAnswer }) {
   // A dry run first: its details, or why it couldn't be read.
   const [loaded, setLoaded] = useState(asked.load ? null : {});
   const [loadFailed, setLoadFailed] = useState(null);
-  const request = loaded ? { ...asked, ...loaded } : asked;
+  const [added, setAdded] = useState(null); // what `also` found, once it's in
+  const request = { ...asked, ...loaded, ...added };
   const answered = useRef(false); // set at once, before React draws the dialog again
   const cancel = useCallback(() => {
     if (answered.current) return;
@@ -123,6 +125,13 @@ function ConfirmDialog({ request: asked, onAnswer }) {
     Promise.resolve().then(() => asked.load())
       .then((d) => { if (live) setLoaded(confirmDetails(d || {})); })
       .catch((err) => { if (live) setLoadFailed(saveErrorText(err, { what: "check what goes with it", offline: navigator.onLine === false })); });
+    return () => { live = false; };
+  }, [asked]);
+
+  useEffect(() => {
+    if (!asked.also) return undefined;
+    let live = true;
+    Promise.resolve().then(() => asked.also()).then((d) => { if (live) setAdded(confirmDetails(d || {})); }).catch(() => {});
     return () => { live = false; };
   }, [asked]);
 

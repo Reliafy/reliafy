@@ -63,7 +63,7 @@ def _with_access(ctx: AccessCtx, payload: dict, saved_by: dict | None = None) ->
 @router.get("")
 def list_reports(session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> dict:
     """The active workspace's reports, newest first; one that has been issued with how many issues
-    it keeps and its last one (``issues``: count, number, date)."""
+    it keeps, its last one and what each is called (``issues``: count, number, date, named)."""
     docs = reports_service.list_reports(session, ctx.write_owner)
     issued = issues_service.latest(session, ctx.write_owner, [d["_id"] for d in docs])
     return {"reports": [{**_with_access(ctx, reports_service.public(session, d), d.get("updated_by")),
@@ -190,15 +190,31 @@ def delete_report(report_id: str, session=Depends(get_session),
 
 # ---- issues: numbered copies that never change -----------------------------------
 
+def _read_only_code(ctx: AccessCtx) -> str | None:
+    """Why nothing in this workspace can be changed by this member, as the refusal's code; None when it can."""
+    denial = access_service.workspace_write_denial(ctx)
+    return denial[1]["code"] if denial else None
+
+
+@router.get("/issues/holding")
+def issues_holding(collection: str, artifact_id: str, session=Depends(get_session),
+                   ctx: AccessCtx = Depends(get_access)) -> dict:
+    """The issues of this workspace's reports that keep a copy of an item, for the question before it's
+    deleted. Nothing for an item no issue here holds, whoever's it is."""
+    return {"issues": issues_service.holding(session, ctx.write_owner, collection, artifact_id)}
+
+
 @router.get("/{report_id}/issues")
 def list_issues(report_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
     """The report's issues, newest first; ``changed``, what has changed in the report since the last one
-    (None with no issue); and whether this member can issue it (``can_issue``), or needs Pro to."""
+    (None with no issue); whether this member can issue it (``can_issue``), or needs Pro to; and why they can't delete one
+    (``delete_blocked``: "team_frozen", the team owner's Pro has ended; "member_pro_required")."""
     report = reports_service.get_owned(session, ctx.write_owner, report_id)
     if report is None:
         return JSONResponse(status_code=404, content=_NOT_FOUND)
     allowed = billing_service.report_issues_allowed(session, ctx.user)
-    can_edit = access_service.workspace_write_denial(ctx) is None
+    blocked = _read_only_code(ctx)
+    can_edit = blocked is None
     return JSONResponse(content={
         "issues": [issues_service.public(d) for d in issues_service.of_report(session, ctx.write_owner, report_id)],
         "changed": issues_service.changed_since(session, ctx.write_owner, report_id,
@@ -206,6 +222,7 @@ def list_issues(report_id: str, session=Depends(get_session), ctx: AccessCtx = D
         "can_issue": can_edit and allowed,
         "pro_needed": can_edit and not allowed,
         "can_delete": can_edit,
+        "delete_blocked": blocked,
     })
 
 
@@ -237,8 +254,10 @@ def view_issue(report_id: str, issue_id: str, session=Depends(get_session),
     doc = issues_service.get_owned(session, ctx.write_owner, report_id, issue_id)
     if doc is None:
         return JSONResponse(status_code=404, content=_NO_ISSUE)
-    return JSONResponse(content={**issues_service.page_of(doc, shared=False), "id": doc["_id"],
-                                 "report_id": report_id, "by": issues_service.public(doc)["by"], "read_only": access_service.workspace_write_denial(ctx) is not None})
+    blocked = _read_only_code(ctx)
+    return JSONResponse(content={**issues_service.page_of(doc, shared=False), "id": doc["_id"], "report_id": report_id,
+                                 "by": issues_service.public(doc)["by"], "read_only": blocked is not None,
+                                 "delete_blocked": blocked})
 
 
 @router.delete("/{report_id}/issues/{issue_id}")
