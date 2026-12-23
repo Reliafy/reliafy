@@ -12,6 +12,7 @@ from fastapi import APIRouter, Body, Depends, File, Form, Query, UploadFile
 from fastapi.responses import JSONResponse, Response
 
 from backend.auth import get_current_user
+from backend.config import SAMPLE_OWNER
 from backend.db import get_session
 from backend.services import billing as billing_service
 from backend.routers import excel as excel_router
@@ -222,19 +223,30 @@ def rbd_import_template(user: dict = Depends(get_current_user)) -> Response:
 
 
 def import_links(session, ctx: AccessCtx):
-    """``(saved_model, saved_rbd)``: id -> the saved model / diagram the
-    importing user can open, else None (see
-    :func:`backend.services.rbd_import.link_references`)."""
+    """``(saved_model, saved_rbd, named)``: id -> the saved model / diagram in the
+    active workspace (or a sample), else None, and a name -> the ids of the
+    workspace's models called that (see
+    :func:`backend.services.rbd_import.link_references`).
+
+    This workspace's only, whatever else the person can open: a diagram brought
+    from one team into another kept its links to the first one's models, which
+    nobody in the second could see and the block's own list didn't show."""
     from backend.services import models as models_service
 
+    owners = [ctx.write_owner, SAMPLE_OWNER]
+
     def saved_model(model_id: str):
-        return models_service.get_model(session, model_id, ctx.read_owners)
+        return models_service.get_model(session, model_id, owners)
 
     def saved_rbd(rbd_id: str):
-        rbd = rbds_service.get_rbd(session, rbd_id, ctx.read_owners)
+        rbd = rbds_service.get_rbd(session, rbd_id, owners)
         return rbd if rbd is not None and rbd.id not in ctx.hidden else None
 
-    return saved_model, saved_rbd
+    def named(name: str) -> list[str]:
+        found = session.models.find({"name": name, "owner_id": ctx.write_owner}, {"_id": 1})
+        return [d["_id"] for d in found.sort("created_at", -1).limit(20)]
+
+    return saved_model, saved_rbd, named
 
 
 @router.post("/rbds/import")
@@ -262,12 +274,12 @@ def import_rbd_file(
             kwargs["excel_mapping"] = json.loads(mapping)
         except ValueError:
             return JSONResponse(status_code=422, content={"detail": "The column mapping isn't valid JSON."})
-    saved_model, saved_rbd = import_links(session, ctx)
+    saved_model, saved_rbd, named = import_links(session, ctx)
 
     def parse():
         found = rbd_import.import_file(data, file.filename or "", **kwargs)
         # RePyability JSON from Reliafy: links back to what this user can open.
-        rbd_import.link_references(found, saved_model, saved_rbd)
+        rbd_import.link_references(found, saved_model, saved_rbd, named)
         return found
 
     try:
