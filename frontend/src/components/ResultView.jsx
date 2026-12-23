@@ -10,6 +10,8 @@ import { sourceTimeWords } from "../modelAdjust.js";
 import PerDemandChart from "./PerDemandChart.jsx";
 import NoMaximumNotice from "./NoMaximumNotice.jsx";
 import { OneFailureFit } from "./FewFailures.jsx";
+import { PeriodNote } from "./OnePeriod.jsx";
+import { onePeriodNote } from "../onePeriod.js";
 import { oneFailureFit } from "../fewFailures.js";
 import CompetingRisksResult from "./CompetingRisksResult.jsx";
 import TwoClockResult from "./TwoClockResult.jsx";
@@ -204,7 +206,8 @@ export default function ResultView(props) {
 }
 
 function LifeResult({ result, modelId = null, name = null, split = null, compare = null, onPick = null,
-                     datasetId = null, tab: wanted = undefined, onTab = null, onPrior = null, onPerDemand = null }) {
+                     datasetId = null, tab: wanted = undefined, onTab = null, onPrior = null, onPerDemand = null,
+                     onePeriod = result.one_period, onAnswerPeriod = null }) {
   const isRegression = result.kind === "regression";
   const tabs = modelTabs(result) || [];
   const [own, setOwn] = useState(() => resolveTab(tabs, wanted));
@@ -334,8 +337,11 @@ function LifeResult({ result, modelId = null, name = null, split = null, compare
       onChange={setTab}
       before={result.no_finite_maximum ? (
         <div className="mf-before"><NoMaximumNotice notice={result.no_finite_maximum} style={{ margin: 0 }} /></div>
-      ) : oneFailureFit(result, split) && (
-        <div className="mf-before"><OneFailureFit result={result} split={split} onPrior={onPrior} onPerDemand={onPerDemand} /></div>
+      ) : (oneFailureFit(result, split) || onePeriodNote(onePeriod)) && (
+        <div className="mf-before stack gap-2">
+          <OneFailureFit result={result} split={split} onPrior={onPrior} onPerDemand={onPerDemand} />
+          <PeriodNote state={onePeriod} onAnswer={onAnswerPeriod} />
+        </div>
       )}
     >
       {body}

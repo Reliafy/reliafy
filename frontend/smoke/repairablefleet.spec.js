@@ -76,7 +76,13 @@ for (const width of [1440, 400]) {
       { x: "hours", c: "status", c_map: { failed: 0, running: 1 }, unit: "hours" });
     await open(page, `/models/new?dataset=${ds.id}`);
     await expect(page.locator(".ds-summary")).toContainText("26,700 hours in all");
-    await page.getByText("Do the rows cover one period only").click();
+    // Three of the five are still running: the question stands open, and the fit says while it's unanswered.
+    const asked = page.getByRole("radiogroup", { name: /^Do the rows cover one period only/ });
+    await expect(asked).toBeVisible();
+    await page.getByRole("button", { name: "Fit Weibull" }).click();
+    await expect(page.getByText("Not answered: do the rows cover one period only?")).toBeVisible({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Answer it" }).click();
+    await asked.getByRole("radio", { name: "Yes, one period" }).click();
     await page.getByLabel("Run in the period, all units together").fill("9000");
     await expect(page.getByText("The rows add up to 26,700 hours; 9,000 hours were run in the period.")).toBeVisible();
     expect(await sideways(page)).toBeLessThanOrEqual(0);

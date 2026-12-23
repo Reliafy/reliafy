@@ -7,7 +7,7 @@ import {
   guessStatusMeaning, guessUnit, guessUnitColumn, holdsDates, isNumeric, likelyStatusColumns, looksLikeDate, timeUnitOf,
   unitlessTimeName,
 } from "./datasetGuess.js";
-import { formatCount, formatDecimals, formatNumber } from "./format.js";
+import { formatCount, formatDecimals } from "./format.js";
 import { roleName, roleNames } from "./roleNames.js";
 
 // ``e`` names each failure's mode and ``g`` the groups to compare (#177):
@@ -78,24 +78,6 @@ export function rowsTotal(mapping, facts) {
   if (!mapping?.x || mapping.n || mapping.xl || mapping.xr || mapping.tl) return null;
   const total = facts?.[mapping.x]?.total;
   return total > 0 ? total : null;
-}
-
-// The rows' total against what all the units ran in the one period they cover: { over, title, text }, or null until
-// both are known. Well past it, units had already lasted that long before the period began.
-export function onePeriodWords(total, run, unit = "") {
-  const ran = Number(run);
-  if (!(total > 0) || !(ran > 0)) return null;
-  const amount = (v) => `${formatNumber(v, { sig: 6 })}${unit ? ` ${unit}` : ""}`;
-  if (total <= ran * 1.05) {
-    return { over: false, text: `The rows add up to ${amount(total)}, no more than the period’s ${amount(ran)}.` };
-  }
-  return {
-    over: true,
-    title: `The rows add up to ${amount(total)}; ${amount(ran)} were run in the period.`,
-    text: `The other ${amount(total - ran)} were run before it, by units that had lasted. The ones that failed then aren’t in the data, so counting `
-      + "every unit from new makes the life too long. Give each unit’s age at the start of the period (0 for one installed since) in a column, "
-      + "and read it as Observed from (tl).",
-  };
 }
 
 // Why a column can't be the count (n), or null when it can (#434): a count

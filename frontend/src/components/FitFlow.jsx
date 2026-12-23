@@ -54,7 +54,8 @@ import { pastedAsCsv } from "../readingChecks.js";
 import { rowFromDetail } from "../libraryPicker.js";
 import NewDatasetModal from "./NewDatasetModal.jsx";
 import ReadingSummary, { ReadingChange } from "./ReadingSummary.jsx";
-import OnePeriod from "./OnePeriod.jsx";
+import OnePeriod, { PeriodNote } from "./OnePeriod.jsx";
+import { couldBeOnePeriod, periodState } from "../onePeriod.js";
 import { useDatasetReading } from "../useDatasetReading.js";
 import { datasetReading, detailColumns, fitFromReading, knownUnit, otherLives, pastedReading, readingIssues, valueKind } from "../datasetReading.js";
 
@@ -507,6 +508,12 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
     : statusSummary(mapping, facts, csv.n_rows);
   // What every row's time adds up to, where a row is one unit from new: said beside the counts.
   const timeTotal = summary && !inspection && !hasCovariates ? rowsTotal(mapping, facts) : null;
+  // Rows that may be one period's failures and what was in service at its end: asked before the fit, and said beside
+  // the life until it's answered. Kept for the dataset it was answered for.
+  const [periodSaid, setPeriodSaid] = useState({ id: null });
+  const period = periodSaid.id === datasetId ? periodSaid : { said: "", run: "" };
+  const periodAsked = !inspection && !hasCovariates && couldBeOnePeriod(mapping, summary);
+  const periodNow = periodAsked || timeTotal != null ? periodState(periodAsked, period, timeTotal) : null;
   // A status column named "failed" read as 0 = failed (a column of zeros then counts every unit as
   // failed): said beside the count, with the flip one click away. The data itself is never changed.
   const flagClash = detail && csv && !tvc && !itemLives && !inspection
@@ -640,6 +647,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
     ...(itemLives ? { itemLives: true } : {}),
     // Read another way for this fit only: the dataset doesn't take it from the saved model.
     ...(datasetId && rd.source === "once" ? { readingOnce: true } : {}),
+    ...(periodNow ? { onePeriod: periodNow } : {}),
     ...(hasCovariates
       ? { ...(advanced ? { formula } : { covariates, covariateUnits: covUnits }), ...coxFit }
       : byMode ? {} : { fitOptions: plainFitOpts }),
@@ -709,7 +717,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
     try {
       if (priorResult) {
         // Saved as a Bayesian model: its prior (what it was, how far it was trusted) kept with it.
-        const saved = await askPrior({ save: true, name: as });
+        const saved = await askPrior({ save: true, name: as, ...(periodNow ? { one_period: periodNow } : {}) });
         if (saved.refused) throw new Error(refusalWords(saved.refused));
         leave.current.kept = priorResult;
         keepHeld(saved.id);
@@ -1010,8 +1018,9 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
               {timeTotal != null && <>: <b>{formatNumber(timeTotal, { sig: 6 })}</b> {unit ? `${String(unit).trim().toLowerCase()} ` : ""}in all</>}
             </p>
           )}
-          {!rd.editing && timeTotal != null && summary?.running > 0 && (
-            <OnePeriod key={datasetId} total={timeTotal} unit={unit} onChange={rd.startChange} />
+          {!rd.editing && (periodAsked || (timeTotal != null && summary?.running > 0)) && (
+            <OnePeriod key={datasetId} open={periodAsked} total={timeTotal} unit={unit} onChange={rd.startChange}
+                       value={period} onValue={(v) => setPeriodSaid({ ...v, id: datasetId })} />
           )}
           {!rd.editing && flagClash && (
             <div className="fit-flag-warn" role="status">
@@ -1220,6 +1229,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
             // A fit with a prior: the prior's curve dashed under the fitted one with its credible
             // band, as the Explorer shows it (PriorFit.jsx).
             <div className="fit2-out fit-prior-out">
+              <PeriodNote state={periodNow} onAnswer={goBack} />
               <FitOutcome d={priorResult} priorKind={prior.priorKind} unit={(priorResult.unit || "").toLowerCase()}
                           chart={chart} onChart={setChart} download={name || "Life model"}
                           age={prior.age} onAge={(v) => setP("age", v)}
@@ -1248,6 +1258,8 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
               onUse={saveForUse}
               onPrior={priorBlock ? null : () => { pickMethod("bayes"); setStep(3); }}
               onPerDemand={onPerDemand || null}
+              onePeriod={periodNow}
+              onAnswerPeriod={goBack}
             />
           </ModelFrame>
           </>

@@ -904,6 +904,8 @@ def save(db, owner_id: str, model, result: dict, priors, name: str | None = None
     }
     if result.get("data_range"):
         results["data_range"] = result["data_range"]
+    if result.get("one_period") in models_service.ONE_PERIOD:
+        results["one_period"] = result["one_period"]
     if results["plot"] is None:
         results["plot_note"] = plot_note(result["counts"]["failures"])
     life = life_bounds.life_for(model)

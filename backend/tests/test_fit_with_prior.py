@@ -257,3 +257,17 @@ def test_the_answer_and_the_saved_model_say_how_an_around_prior_was_spread(web):
     # 1.645 standard deviations either side of ln 1000 reach 500 and 2000. 1.5 to 2.7 isn't even about 2, so the
     # prior takes the wider side: ln(2.7 / 2) / 1.645.
     assert "As given: alpha log-normal, spread 0.421 on the log scale; beta log-normal, spread 0.182 on the log scale" in words
+
+
+def test_a_fit_keeps_whether_its_rows_are_one_periods(web):
+    """The fit page's question, unanswered or answered yes, goes with the saved model; no figure moves."""
+    _, dsid = _fitted_model(web)
+    kept = {}
+    for said in (None, "unanswered", "yes", "something else"):
+        got = web.post("/api/models/fit-with-prior", json=_body(dataset_id=dsid, save=True, name="P", one_period=said)).json()
+        plain = web.post("/api/models", data={"name": "Q", "dataset_id": dsid, "x": "time", "c": "c", "distribution": "weibull",
+                                              **({"one_period": said} if said else {})}).json()
+        kept[said] = (got["results"].get("one_period"), plain["results"].get("one_period"))
+        assert plain["results"]["params"] == web.post("/api/models", data={
+            "name": "R", "dataset_id": dsid, "x": "time", "c": "c", "distribution": "weibull"}).json()["results"]["params"]
+    assert kept == {None: (None, None), "unanswered": ("unanswered",) * 2, "yes": ("yes",) * 2, "something else": (None, None)}
