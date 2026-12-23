@@ -70,6 +70,11 @@
 .ft-hold-level { max-width: 54rem; margin-bottom: var(--space-3); }
 .ft-runs { flex-direction: column; align-items: flex-start; justify-content: center; }
 .ft-hold .table thead th.num { white-space: normal; }
-/* Parts worked out here: a part's name opens it, and wraps from the left on a phone. */
+/* Parts worked out here: a part's name opens it, and wraps from the left on a phone. The cells sit closer there, so
+   the chance of running out, the hold and the stock are seen without a swipe. */
+.ft-short { margin: var(--space-3) 0; font-size: var(--fs-14); line-height: var(--lh-14); }
+@media (max-width: 720px) {
+  .spares-parts .table :where(th, td) { padding-inline: var(--space-2); }
+}
 .spares-parts th[scope="row"] { white-space: normal; min-width: 8em; }
 .spares-parts th[scope="row"] button { text-align: left; }
