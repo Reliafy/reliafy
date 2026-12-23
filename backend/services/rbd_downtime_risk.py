@@ -119,6 +119,27 @@ def _share(hit: np.ndarray, antithetic: bool, side: str) -> dict:
             "level": LEVEL}
 
 
+def _periods(availability: np.ndarray, target: float, bars: int = 24) -> dict:
+    """The periods' availabilities as bars, for a chart against the target: ``edges`` (one more than
+    ``shares``, the target always one of them, so no bar straddles it) and each bar's share of the
+    periods. The worst half a percent go in the first bar when they'd stretch the axis
+    (``first_and_below``)."""
+    top = 1.0
+    low = min(float(np.percentile(availability, 0.5)), target)
+    width = max((top - low) / bars, 1e-6)
+    below = max(1, math.ceil((target - low) / width - 1e-9))
+    # A 100% target: the periods with no downtime get a bar of their own, just past it.
+    above = max(1, math.ceil((top - target) / width - 1e-9))
+    edges = target + width * np.arange(-below, above + 1)
+    edges = np.clip(edges, 0.0, top if target < top else None)
+    edges[below] = target
+    edges = np.unique(edges)
+    which = np.clip(np.searchsorted(edges, availability + 1e-12, side="right") - 1, 0, edges.size - 2)
+    counts = np.bincount(which, minlength=edges.size - 1)
+    return {"edges": [float(e) for e in edges], "shares": [float(c) / availability.size for c in counts],
+            "first_and_below": bool(np.any(availability < edges[0] - 1e-12))}
+
+
 def downtime_risk(res, t_sim: float, downtime_rate: Optional[float], threshold: Optional[float],
                   antithetic: bool) -> Optional[dict]:
     """The spread of the window's downtime (and its cost), from the run's per-simulation up
@@ -184,6 +205,7 @@ def contract_risk(rbd, contract: dict, res, t_sim: float, antithetic: bool, over
         "expected_penalty": float(np.mean(penalty)),
         "penalty_upper": float(np.percentile(penalty, 95)),
         "expected_payment": float(np.mean(pay)),
+        "periods": _periods(availability, target),
     }
     if contract["bonus_per_point"] > 0:
         out["expected_bonus"] = float(np.mean(np.maximum(pay, 0.0)))

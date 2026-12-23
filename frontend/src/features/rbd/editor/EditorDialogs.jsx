@@ -125,8 +125,9 @@ export default function EditorDialogs({
           onPick={pickSubsystem}
         />
       )}
-      {modal === "costs" && (
+      {(modal === "costs" || modal === "contract") && (
         <RbdCostsModal
+          only={modal === "contract" ? "contract" : null}
           initial={diagramCosts}
           unit={rbdUnit}
           onClose={() => setModal(null)}

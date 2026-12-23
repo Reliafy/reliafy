@@ -68,22 +68,69 @@ export function downtimeRiskNote(risk, unit) {
   return parts.join(" ");
 }
 
+// What a contract's period is called: a month of 28 to 31 days, a week, a quarter… else "period"
+// ("months a year", not "periods"). ``year``: how many of them a year holds (null when the
+// period is a year or more, or the unit isn't a time).
+const SPANS = [["day", 24, 24, 365], ["week", 168, 168, 52], ["month", 672, 744, 12], ["quarter", 2160, 2208, 4], ["year", 8736, 8784, null]];
+export function periodName(period, hoursPerUnit) {
+  const h = Number(period) * hoursPerUnit;
+  if (!(h > 0)) return { one: "period", many: "periods", year: null };
+  const s = SPANS.find(([, lo, hi]) => h >= lo - 1e-6 && h <= hi + 1e-6);
+  const one = s ? s[0] : "period";
+  return { one, many: `${one}s`, year: s ? s[3] : 8760 / h >= 1.5 ? 8760 / h : null };
+}
+
+// The contract's answer in one line, beside the availability: { label, value, detail }. Null until simulated.
+export function contractAnswer(c, unit, hoursPerUnit = null) {
+  if (!c?.met || c.met.probability == null) return null;
+  const pct = (v) => formatChanceSig(v, { sig: 3 });
+  const name = periodName(c.period, hoursPerUnit);
+  const below = 1 - c.met.probability;
+  const target = `${formatNumber(c.target, { sig: 4 })}%`;
+  return {
+    label: `Chance a ${name.one} falls below ${target}`,
+    value: pct(below),
+    detail: [
+      c.met.lower == null ? null : formatBound(below, { upper: 1 - c.met.lower }, { side: "upper", level: c.met.level, fmt: pct }),
+      name.year != null && `≈ ${formatNumber(below * name.year, { sig: 2 })} ${name.many} a year`,
+      name.one === "period" ? `over ${time(c.period, unit)}` : `a ${name.one} of ${time(c.period, unit)}`,
+    ].filter(Boolean).join(" · "),
+  };
+}
+
+// The simulated periods as bars, below the target and at or above it: [{ name, x, y, width }] in
+// percent. Null without them (a result saved before they were kept).
+export function contractBars(c) {
+  const e = c?.periods?.edges;
+  const s = c?.periods?.shares;
+  if (!e?.length || e.length !== s?.length + 1) return null;
+  const target = c.target / 100;
+  const bars = s.map((y, i) => ({ x: 50 * (e[i] + e[i + 1]), y: 100 * y, width: 100 * (e[i + 1] - e[i]), below: e[i + 1] <= target + 1e-9 }));
+  const pick = (below, name) => {
+    const b = bars.filter((x) => x.below === below);
+    return { name, below, x: b.map((v) => v.x), y: b.map((v) => v.y), width: b.map((v) => v.width) };
+  };
+  const t = `${formatNumber(c.target, { sig: 4 })}%`;
+  return [pick(true, `Below ${t}`), pick(false, `${t} or more`)].filter((x) => x.x.length);
+}
+
 // The contract tiles: the chance a period meets the target (90% one-sided lower bound), the
 // expected penalty (and bonus) per period, and the availability per period with its 90% band.
-export function contractStats(c) {
+export function contractStats(c, hoursPerUnit = null) {
   if (!c?.met) return [];
+  const { one } = periodName(c.period, hoursPerUnit);
   const pct = (v) => formatChanceSig(v, { sig: 3 });
   const target = `${formatNumber(c.target, { sig: 4 })}%`;
   const below = c.met.probability == null ? null : 1 - c.met.probability;
   const stats = [
     {
-      label: `Chance a period meets ${target}`,
+      label: `Chance a ${one} meets ${target}`,
       value: pct(c.met.probability),
       hint: formatBound(c.met.probability, { lower: c.met.lower }, { side: "lower", level: c.met.level, fmt: pct }),
     },
     // The other side, with its upper bound (FLT-J07: how often a month falls short of 92%).
     {
-      label: `Chance a period falls below ${target}`,
+      label: `Chance a ${one} falls below ${target}`,
       value: pct(below),
       hint: c.met.lower == null ? undefined
         : formatBound(below, { upper: 1 - c.met.lower }, { side: "upper", level: c.met.level, fmt: pct }),
@@ -91,27 +138,30 @@ export function contractStats(c) {
   ];
   // A target with no penalty (a guarantee to check, not a contract to price) shows no penalty.
   if (c.penalty_per_point > 0) {
-    stats.push({ label: "Expected penalty per period", value: money(c.expected_penalty),
+    stats.push({ label: `Expected penalty per ${one}`, value: money(c.expected_penalty),
                  hint: `95th percentile ${money(c.penalty_upper)}` });
   }
-  if (c.expected_bonus != null) stats.push({ label: "Expected bonus per period", value: money(c.expected_bonus) });
-  stats.push({ label: "Availability per period, median", value: pct(c.availability.median),
+  if (c.expected_bonus != null) stats.push({ label: `Expected bonus per ${one}`, value: money(c.expected_bonus) });
+  stats.push({ label: `Availability per ${one}, median`, value: pct(c.availability.median),
                hint: band(c.availability, { fmt: pct }) });
   return stats;
 }
 
 // The method note under the contract tiles: the terms, then how they're priced.
-export function contractNote(c, unit) {
+export function contractNote(c, unit, hoursPerUnit = null) {
   if (!c?.met) return "";
+  const { one, many, year } = periodName(c.period, hoursPerUnit);
+  const priced = c.penalty_per_point > 0 || c.bonus_per_point > 0;
   const terms = [
     `${formatNumber(c.target, { sig: 4 })}% over ${time(c.period, unit)}${c.period_basis === "window" ? " (the window)" : ""}`,
     c.penalty_per_point > 0 ? `${money(c.penalty_per_point)} a point short` : "no penalty",
     c.bonus_per_point > 0 && `${money(c.bonus_per_point)} a point over`,
-    c.cap != null && `at most ${money(c.cap)} a period`,
+    c.cap != null && `at most ${money(c.cap)} a ${one}`,
   ].filter(Boolean).join(", ");
-  return `Terms: ${terms}. Simulated: ${formatCount(c.n_simulations)} periods, from the same start as the window above; `
-    + "a point is one percentage point of availability, part points pay in proportion, and the payment per period is RePyability's. "
-    + `Expected payment per period, bonus less penalty: ${money(c.expected_payment)}. Not discounted.`;
+  return `Terms: ${terms}. Simulated: ${formatCount(c.n_simulations)} ${many}, each from the same start as the availability above.`
+    + (year != null ? ` The number a year takes all ${formatNumber(year, { sig: 3 })} ${many} as like this one.` : "")
+    + (priced ? " A point is one percentage point of availability, and part points pay in proportion. "
+      + `Expected payment per ${one}, bonus less penalty: ${money(c.expected_payment)}. Not discounted.` : "");
 }
 
 // A share of the time down (the planned vs unplanned split) with its time a year beside it, where the

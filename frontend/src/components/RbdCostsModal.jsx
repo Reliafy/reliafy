@@ -5,6 +5,8 @@ import { costLabel, workspaceCurrency } from "../money.js";
 import { InlineError } from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
+import { hoursPerUnit } from "./rbdModelText.js";
+import { formatNumber } from "../format.js";
 import { contractFieldsMissing, costsFromForm, isBlank, nonNegative } from "../rbdCostsForm.js";
 
 // Diagram-level costs of a repairable RBD (#99): what an hour (unit) of system
@@ -18,7 +20,9 @@ import { contractFieldsMissing, costsFromForm, isBlank, nonNegative } from "../r
 // A discount rate is % a year, so the diagram's unit must be a calendar one.
 const CALENDAR = /^(s|secs?|seconds?|mins?|minutes?|h|hrs?|hours?|d|days?|wks?|weeks?|mo|mths?|months?|y|yrs?|years?)$/i;
 
-export default function RbdCostsModal({ initial, unit, onClose, onSubmit }) {
+// ``only="contract"``: opened from the Calculator to check a guaranteed availability: the contract's
+// fields alone, the other costs kept as they are.
+export default function RbdCostsModal({ initial, unit, onClose, onSubmit, only = null }) {
   const [rate, setRate] = useState(initial?.downtime_rate ?? "");
   const [horizon, setHorizon] = useState(initial?.horizon ?? "");
   const [discount, setDiscount] = useState(initial?.discount_rate ?? "");
@@ -35,12 +39,19 @@ export default function RbdCostsModal({ initial, unit, onClose, onSubmit }) {
   const contractMissing = contractFieldsMissing(contract);
   const valid = rateOk && horizonOk && discountOk && calendarOk && thresholdOk && !contractMissing;
 
+  // A 30-day month in the diagram's unit, for the period's help ("e.g. 720 for a 30-day month").
+  const hpu = hoursPerUnit(unit);
+  const month = hpu ? formatNumber(720 / hpu, { sig: 4 }) : null;
+  const target = only === "contract";
+
   const submit = () => onSubmit(costsFromForm({ rate, horizon, discount, threshold, contract }));
 
   return (
-    <FormModal title="Diagram costs" submitLabel="Set costs" canSubmit={valid}
-               missing={valid ? null : "Fix the costs listed above to set them."} note="Block costs: double-click a block."
+    <FormModal title={target ? "Guaranteed availability" : "Diagram costs"} submitLabel={target ? "Set target" : "Set costs"} canSubmit={valid}
+               missing={valid ? null : `Fix the ${target ? "figures" : "costs"} listed above to set them.`}
+               note={target ? "Then calculate again and run the simulation." : "Block costs: double-click a block."}
                onClose={onClose} onSubmit={submit}>
+      {!target && <>
       <p className="text-muted mt-0">
         Price the system's downtime to weigh repairs, maintenance and spare units against the
         production they save. Costs are in {workspaceCurrency()} (set under Settings › Currency); with a discount rate the total
@@ -61,6 +72,7 @@ export default function RbdCostsModal({ initial, unit, onClose, onSubmit }) {
         </Field>
       </div>
       <div className="ds-section-h mt-3">Availability contract</div>
+      </>}
       <p className="text-muted sm mt-0">
         A target availability over each period (a contract month, say), with an optional penalty for every
         percentage point short. The Calculator's simulation gives the chance a period meets it and the chance it
@@ -79,7 +91,7 @@ export default function RbdCostsModal({ initial, unit, onClose, onSubmit }) {
         <Field label={costLabel("Cap per period", workspaceCurrency())} help="optional: the most one period can charge or pay" size="compact">
           <TextInput type="number" inputMode="decimal" step="any" min="0" value={contract.cap ?? ""} placeholder="—" onChange={setTerm("cap")} />
         </Field>
-        <Field label="Contract period" help={`${unit || "time"} · blank: the Calculator's window`} size="compact">
+        <Field label="Contract period" help={`${unit || "time"}${month ? ` · e.g. ${month} for a 30-day month` : ""} · blank: the Calculator's window`} size="compact">
           <TextInput type="number" inputMode="decimal" step="any" min="0" value={contract.period ?? ""} placeholder="—" onChange={setTerm("period")} />
         </Field>
       </div>

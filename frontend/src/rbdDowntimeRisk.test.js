@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { contractNote, contractStats, downtimeRiskNote, downtimeRiskStats, windowWord } from "./rbdDowntimeRisk.js";
+import { contractAnswer, contractBars, contractNote, contractStats, downtimeRiskNote, downtimeRiskStats, periodName, windowWord } from "./rbdDowntimeRisk.js";
 
 const RISK = {
   window: 100, n_simulations: 8000, level: 0.9, basis: "simulation",
@@ -84,4 +84,34 @@ test("the worst 1 year in 10: the 90th percentile of the simulated windows", () 
   assert.equal(windowWord(8760, "cycles"), "window");
   // A run saved before p90 existed: no tile.
   assert.equal(downtimeRiskStats(RISK, "Hours").length, 4);
+});
+
+test("a contract's period is called a month, a week or a quarter where it is one", () => {
+  assert.deepEqual(periodName(720, 1), { one: "month", many: "months", year: 12 });
+  assert.deepEqual(periodName(30, 24), { one: "month", many: "months", year: 12 });
+  assert.equal(periodName(168, 1).one, "week");
+  assert.deepEqual(periodName(8760, 1), { one: "year", many: "years", year: null });
+  assert.deepEqual(periodName(876, 1), { one: "period", many: "periods", year: 10 });
+  assert.deepEqual(periodName(100, null), { one: "period", many: "periods", year: null });
+});
+
+test("a guarantee's answer: the chance a month falls below it, and the months a year", () => {
+  const month = { ...CONTRACT, target: 92, penalty_per_point: 0, period: 720, period_basis: "set", met: { probability: 0.739, lower: 0.723, level: 0.9 } };
+  const a = contractAnswer(month, "Hours", 1);
+  assert.equal(a.label, "Chance a month falls below 92%");
+  assert.equal(a.value, "26.1%");
+  assert.equal(a.detail, "≤ 27.7% · 90% one-sided · ≈ 3.1 months a year · a month of 720 hours");
+  assert.equal(contractAnswer({ target: 92 }, "Hours", 1), null);
+  assert.equal(contractStats(month, 1)[1].label, "Chance a month falls below 92%");
+  const note = contractNote(month, "Hours", 1);
+  assert.match(note, /takes all 12 months as like this one/);
+  assert.doesNotMatch(note, /payment|RePyability/);
+});
+
+test("the simulated periods are drawn either side of the target", () => {
+  const c = { target: 92, periods: { edges: [0.88, 0.9, 0.92, 0.96, 1], shares: [0.1, 0.15, 0.35, 0.4] } };
+  const bars = contractBars(c);
+  assert.deepEqual(bars.map((b) => b.name), ["Below 92%", "92% or more"]);
+  assert.deepEqual(bars.map((b) => Math.round(b.y.reduce((s, v) => s + v, 0))), [25, 75]);
+  assert.equal(contractBars({ target: 92 }), null);
 });

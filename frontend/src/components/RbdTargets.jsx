@@ -265,6 +265,7 @@ export default function RbdTargets({ graph, onBuild, needsLife = [], kept = null
     <div className="rbd-targets">
       <p className="text-muted rbd-targets-intro">
         Set a target for the whole system and see what each block needs to meet it. Exact, and free.
+        {repairable && <> To check a guarantee month by month, use <b>Guaranteed availability</b> on the Calculator tab.</>}
       </p>
 
       <div className="calc-controls rbd-targets-controls">

@@ -154,3 +154,27 @@ def test_a_target_alone_gives_the_chance_a_month_falls_below_it():
     assert c["penalty_per_point"] == 0.0 and c["expected_penalty"] == 0.0
     below = 1 - c["met"]["probability"]
     assert 0.2 < below < 0.36
+
+
+def test_the_periods_are_split_at_the_target_and_add_up():
+    """The bars behind the chart: an edge at the target, every period in one bar, and the bars below
+    the target hold the share that misses it."""
+    truck = _node("truck", 200, 0, model=_exp(1 / 120), repair=_exp(1 / 8))
+    r = ra.analyze_availability(_series(truck, costs={"contract": {"target": 92, "period": 720}}), t_simulation=720, n_simulations=N)
+    c = r["contract"]
+    edges, shares = c["periods"]["edges"], c["periods"]["shares"]
+    assert len(edges) == len(shares) + 1 and edges == sorted(edges) and edges[-1] == pytest.approx(1.0)
+    assert 0.92 in edges and sum(shares) == pytest.approx(1.0)
+    missed = sum(s for s, hi in zip(shares, edges[1:]) if hi <= 0.92 + 1e-12)
+    assert missed == pytest.approx(1 - c["met"]["probability"], abs=1e-9)
+    # Renewal argument, checked apart: about 27% of 720 h months from new fall below 92%.
+    assert missed == pytest.approx(0.269, abs=0.02)
+
+
+@pytest.mark.parametrize("target", [100.0, 50.0, 0.5])
+def test_the_periods_hold_every_target(target):
+    import numpy as np
+    got = rbd_downtime_risk._periods(np.array([0.4, 0.9, 0.95, 1.0, 1.0]), target / 100)
+    assert sum(got["shares"]) == pytest.approx(1.0) and target / 100 in got["edges"]
+    below = sum(s for s, hi in zip(got["shares"], got["edges"][1:]) if hi <= target / 100 + 1e-12)
+    assert below == pytest.approx({100.0: 0.6, 50.0: 0.2, 0.5: 0.0}[target])

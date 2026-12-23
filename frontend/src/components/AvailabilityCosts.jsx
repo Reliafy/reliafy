@@ -7,8 +7,11 @@ import { levelPct } from "../levels.js";
 import { pointsAt } from "./availabilityPrecision.js";
 import ColumnTip from "./ui/ColumnTip.jsx";
 import ResultSummary from "./ui/ResultSummary.jsx";
+import Plot from "./Plot.jsx";
+import { ACCENT, DANGER, SURFACE, referenceShape } from "../plotTheme.js";
+import { hoursPerUnit } from "./rbdModelText.js";
 import { costBasis } from "../features/rbd/calculator/availabilityText.js";
-import { contractNote, contractStats, downtimeRiskNote, downtimeRiskStats, shareWithYearly } from "../rbdDowntimeRisk.js";
+import { contractBars, contractNote, contractStats, downtimeRiskNote, downtimeRiskStats, periodName, shareWithYearly } from "../rbdDowntimeRisk.js";
 
 // Cost of ownership (#99) and the failures/maintenance downtime split (#100)
 // in a repairable diagram's availability results. Shown only when the diagram
@@ -208,14 +211,45 @@ export function PlanEffect({ result, unit }) {
   );
 }
 
-// Downtime risk and an availability contract (gap 4.6): the spread of the window's downtime with
-// every simulation (its cost and threshold once set under ⋯ › Costs…), and the contract priced per
-// simulated period. Labelled numbers
-// (rbdDowntimeRisk.js); only with a simulation.
+// Each simulated period's availability against the contract's target (a guarantee), in view under the
+// answer: the tiles, and the periods drawn either side of the target. Only with a simulation.
+export function ContractResult({ result, unit }) {
+  const c = result.contract;
+  if (!c) return null;
+  const hpu = hoursPerUnit(unit);
+  const name = periodName(c.period, hpu);
+  const bars = contractBars(c);
+  const target = `${formatNumber(c.target, { sig: 4 })}%`;
+  return (
+    <section className="rbd-costs stack" aria-label="Availability contract" data-testid="rbd-contract">
+      <div className="ds-section-h">Availability against {target} <span className="rbd-basis simulation">simulated</span></div>
+      <ResultSummary stats={contractStats(c, hpu)}>{contractNote(c, unit, hpu)}</ResultSummary>
+      {bars && (
+        <Plot
+          download={`Availability per ${name.one} against ${target}`}
+          data={bars.map((b) => ({
+            type: "bar", x: b.x, y: b.y, width: b.width, name: b.name,
+            marker: { color: b.below ? DANGER : ACCENT, line: { color: SURFACE, width: 1 },
+                      ...(b.below ? { pattern: { shape: "/", size: 6, solidity: 0.35 } } : {}) },
+            hovertemplate: `%{x:.4~g}%: %{y:.3~g}% of ${name.many}<extra>${b.name}</extra>`,
+          }))}
+          layout={{
+            height: 260, barmode: "overlay", bargap: 0, showlegend: true,
+            xaxis: { title: { text: `Availability in a ${name.one}${c.periods.first_and_below ? " (the first bar holds the worst too)" : ""}` }, ticksuffix: "%" },
+            yaxis: { title: { text: `Share of ${name.many}` }, ticksuffix: "%", rangemode: "tozero" },
+            shapes: [referenceShape({ x: c.target })],
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+// Downtime risk (gap 4.6): the spread of the window's downtime with every simulation (its cost and
+// threshold once set under ⋯ › Costs…). Labelled numbers (rbdDowntimeRisk.js).
 export function DowntimeRisk({ result, unit }) {
   const risk = result.downtime_risk;
-  const c = result.contract;
-  if (!risk && !c && !result.downtime_risk_error) return null;
+  if (!risk && !result.downtime_risk_error) return null;
   return (
     <div className="rbd-costs stack">
       {result.downtime_risk_error && <p className="text-muted m-0" role="note">! {result.downtime_risk_error}</p>}
@@ -223,12 +257,6 @@ export function DowntimeRisk({ result, unit }) {
         <>
           <div className="ds-section-h">Downtime risk <span className="rbd-basis simulation">simulated</span></div>
           <ResultSummary stats={downtimeRiskStats(risk, unit)}>{downtimeRiskNote(risk, unit)}</ResultSummary>
-        </>
-      )}
-      {c && (
-        <>
-          <div className="ds-section-h">Availability contract <span className="rbd-basis simulation">simulated</span></div>
-          <ResultSummary stats={contractStats(c)}>{contractNote(c, unit)}</ResultSummary>
         </>
       )}
     </div>

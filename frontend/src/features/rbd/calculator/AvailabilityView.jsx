@@ -3,7 +3,7 @@
 // Also used by the public read-only view.
 import Fold from "../../../components/ui/Fold.jsx";
 import { Link } from "react-router-dom";
-import AvailabilityCosts, { DowntimeRisk, DowntimeSplit, PlanEffect, fmtMoney, per } from "../../../components/AvailabilityCosts.jsx";
+import AvailabilityCosts, { ContractResult, DowntimeRisk, DowntimeSplit, PlanEffect, fmtMoney, per } from "../../../components/AvailabilityCosts.jsx";
 import AvailabilityPolicies, { SafetyNotes } from "../../../components/AvailabilityPolicies.jsx";
 import RbdSafetyShares from "../../../components/RbdSafetyShares.jsx";
 import { availabilityPct, precisionNote } from "../../../components/availabilityPrecision.js";
@@ -27,6 +27,7 @@ import { pctOf, headlineMethod, hoursText, weakestLink, methodLine, noDowntimeTe
 import { DowntimeBars, AvailabilityChart, SimulatedChart } from "./AvailabilityCharts.jsx";
 import { AnswerCard, SifAnswer, AtTimeAnswer } from "./AvailabilityAnswers.jsx";
 import { SimulationActions, QuickTag } from "./SimulationActions.jsx";
+import { contractAnswer } from "../../../rbdDowntimeRisk.js";
 import { meanMovesText } from "../../../rbdImportance.js";
 
 // Per-block importance columns for a repairable diagram. Birnbaum / share of
@@ -153,6 +154,25 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
   const split = horizonOn && exact.downtime != null ? windowDownUp(exact.window, exact.downtime, unit) : null;
   const weakest = weakestLink(result);
   const spend = runningCost(result.costs, hpu);
+  // A guaranteed availability in each period (graph.costs.contract): its answer here once
+  // simulated; until then why the simulation is needed, or the way to set one.
+  const guarantee = Number(graph?.costs?.contract?.target) || null;
+  const met = contractAnswer(result.contract, unit, hpu);
+  const each = !safety && (met ? {
+    label: met.label,
+    value: <><b>{met.value}</b><span className="text-muted sm"> {met.detail}</span></>,
+  } : guarantee && !hasSim ? {
+    label: `Periods below ${formatNumber(guarantee, { sig: 4 })}%`,
+    value: (
+      <>
+        <span className="text-muted">The average can meet a target while single periods miss it. The simulation counts them.</span>
+        <SimulationActions {...simulateProps} />
+      </>
+    ),
+  } : !guarantee && onCosts && {
+    label: "Guaranteed availability",
+    value: <Button variant="link" size="sm" onClick={() => onCosts("contract")}>Check a target for each month or period</Button>,
+  });
   let best = null;
   if (top && top.lever) {
     const d = top.lever.effect?.availability;
@@ -246,6 +266,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
             </>
           ),
         },
+        each,
         noDown && noStop?.status !== "ok" && {
           label: `No downtime at all ${simOver}`,
           value: <><b>{noDown.value}</b><span className="text-muted sm"> {noDown.detail}</span></>,
@@ -373,6 +394,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
       {/* Production availability (#122), for a diagram with capacities: a
           second answer, so it sits under the first. */}
       {production}
+      <ContractResult result={result} unit={unit} />
       {chart}
       {!needsSim && improve}
       {/* Compare with another design, in view rather than at the foot of Details. */}

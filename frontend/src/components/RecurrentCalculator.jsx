@@ -17,6 +17,8 @@ import { constantRateText, countRange, levelOptions, meanRange, runoutText } fro
 import Panel from "./Panel.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
+import ExtrapolationNote from "./ui/ExtrapolationNote.jsx";
+import { recordExtrapolation } from "../extrapolation.js";
 import { TextInput } from "./ui/Controls.jsx";
 import "./CalcRail.css";
 
@@ -233,6 +235,7 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
               ))}
             </div>
           )}
+          <ExtrapolationNote words={renewal || !fitted_ ? null : recordExtrapolation(r.end_of_observation, nt, ut)} />
           {calcNote({ r, modelId, server, serverError, active, renewal, regression, fitted: fitted_ })}
           <Plot fill data={traces} layout={layout} download={`${name || "Repairable model"} — ${yTitle}`}
                 csv={{ rows: () => calcCurveCsvRows({ x: gx, y: gy, fn: active, unit }), filename: csvFileName(name || "Repairable model", yTitle) }} />
