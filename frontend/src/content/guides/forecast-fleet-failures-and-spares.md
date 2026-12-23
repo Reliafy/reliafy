@@ -140,10 +140,13 @@ hold 0, order none now and buy 1 over the year (high case 2). Reliafy gives
 the quantities. Turn them into money with your own prices: the CSV columns are
 plain numbers, ready for a spreadsheet.
 
-**Export CSV** downloads the forecast for a purchasing system or a budget sheet:
-each item's expected failures and chance of failing, the fleet's expectation and
-its range, and each month's expectation and range with its first and last day.
-The end of the file says what it is: the forecast's name, its model, its start
+**Export CSV** downloads the forecast in one of two forms. **For a spreadsheet**
+gives tables under plain headings with their units, named **Month by month**,
+**Whole horizon**, **Year by year** and **Items**: the ones to copy into a budget
+sheet. **For a script** gives each item's expected failures and chance of failing,
+the fleet's expectation and its range, and each month's expectation and range with
+its first and last day, under short names a purchasing system can read, then the
+same tables. The end of the file says what it is: the forecast's name, its model, its start
 date, horizon and period, how failures were counted, and when it was exported.
 
 ## Build your own forecast

@@ -15,6 +15,7 @@ import { noTimeChosen } from "../rbdCalcText.js";
 import { unitInText } from "./unitText.js";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { formatDate } from "../dates.js";
+import { sameAtAnyTime } from "../oneShot.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { RowMore } from "./LibRows.jsx";
 import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
@@ -143,8 +144,9 @@ function DiagramTime({ rbdId, saveRef }) {
   useEffect(() => {
     let live = true;
     Promise.all([getRbd(rbdId), getRbdCalc(rbdId)]).then(([rbd, kept]) => {
-      if (!live) return;
-      setFound({ graph: rbd.graph || {}, kept });
+      const graph = rbd.graph || {};
+      if (!live || (!graph.repairable && sameAtAnyTime(graph.nodes))) return; // one figure, whatever the time
+      setFound({ graph, kept });
       setTyped(kept.evaluate_at ? String(kept.evaluate_at) : "");
     }).catch(() => {});
     return () => { live = false; };

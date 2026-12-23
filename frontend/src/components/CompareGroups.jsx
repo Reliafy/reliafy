@@ -8,7 +8,7 @@ import { LEVEL_TEXT } from "../levels.js";
 import Plot from "./Plot.jsx";
 import { COLORWAY, bandPair, referenceShape, withAlpha } from "../plotTheme.js";
 import { compareGroups, datasetsByGroup } from "../api.js";
-import { downloadCsv } from "../csv.js";
+import { csvFileName, downloadCsv } from "../csv.js";
 import { unitInText, unitsNamed } from "./unitText.js";
 import { guessCompareColumns, guessUnit } from "../datasetGuess.js";
 import { statusFromReading, statusMeaning, statusValues, statusValuesWithBlank } from "../lifeData.js";
@@ -220,7 +220,7 @@ export default function CompareGroups({ dataset, splitBy, onCompared = null, onC
         </h2>
         <div className="actions">
           {result && (
-            <Button variant="secondary" size="sm" onClick={() => downloadCsv(comparisonRows(result), `${itemName(dataset)} by ${result.group_column}.csv`)}>
+            <Button variant="secondary" size="sm" onClick={() => downloadCsv(comparisonRows(result), csvFileName(itemName(dataset), `by ${result.group_column}`))}>
               Download CSV
             </Button>
           )}
@@ -476,7 +476,7 @@ function CompareGroupsResult({ result, dataset, reference, onReference, onUpTo, 
           <Button variant="link" size="sm" disabled={busy} onClick={() => onUpTo("")}>As far as every group has data</Button>
         )}
       </div>
-      <Plot data={traces} layout={layout} download={`${itemName(dataset)} by ${result.group_column}`} />
+      <Plot data={traces} layout={layout} download={`${itemName(dataset)} — reliability by ${result.group_column || "group"}`} />
       {chartNote(result, bands.length, fits.length) && <p className="text-muted sm m-0">{chartNote(result, bands.length, fits.length)}</p>}
       {result.swaps?.length > 0 && (
         <div className="text-muted cg-window" data-testid="cg-swaps">

@@ -12,7 +12,7 @@ import { relativeTime } from "../instrument.js";
 import Chip from "../components/ui/Chip.jsx";
 import { SectionHeader, SectionList } from "../components/SectionPage.jsx";
 import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/LibRows.jsx";
-import { formatNumber } from "../format.js";
+import { formatExpected } from "../format.js";
 import { notListedText } from "../fleetAssumptions.js";
 import { modelFromSearch, plainName } from "../modelNext.js";
 import ClassForecastList from "../components/ClassForecastList.jsx";
@@ -24,8 +24,7 @@ import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, TextInput } from "../components/ui/Controls.jsx";
 import Field from "../components/ui/Field.jsx";
 import Callout from "../components/ui/Callout.jsx";
-import { capReason } from "../plan.js";
-import { NewCapNotice, StorageCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import { CapDialog, LastPlaceNote, NewCapNotice, StorageCapNotice, usePlaces } from "../components/StorageCap.jsx";
 
 // A forecast's row figure: "≈ 40.3 in 12 months" as last worked out (the list works nothing out:
 // opening a forecast does), or why there isn't one.
@@ -40,7 +39,7 @@ function expectedCell(f) {
   const periods = f.settings?.periods ?? 12;
   const label = String(f.settings?.period_label || "months");
   const word = Number(periods) === 1 ? label.replace(/s$/i, "") : label;
-  const figure = `≈ ${formatNumber(f.expected)} in ${periods} ${word}`;
+  const figure = `${formatExpected(f.expected, { approx: true })} in ${periods} ${word}`;
   if (!f.figure_at) return figure;
   return (
     <>
@@ -242,7 +241,7 @@ export default function FleetForecasts() {
       />
 
       {error && <Callout tone="danger">{error}</Callout>}
-      <StorageCapNotice kind="fleets" one="fleet forecast" many="fleet forecasts" refreshKey={fleets} />
+      <StorageCapNotice kind="fleets" one="fleet forecast" many="fleet forecasts" rows={fleets} />
 
       {/* The fleets are the page's list, on the page (ListPage.md); with Maintenance the position
           classes follow as a second list, a Section of their own. */}
@@ -302,19 +301,22 @@ export default function FleetForecasts() {
 
       <ClassForecastList />
 
-      {modalOpen && (
+      {modalOpen && full && (
+        <CapDialog title="New fleet forecast" onClose={closeCreate}><NewCapNotice kind="fleets" hit={full} /></CapDialog>
+      )}
+      {modalOpen && !full && (
         <FormModal
           title="New fleet forecast"
           onClose={closeCreate}
           submitLabel="Create forecast"
           pendingLabel="Creating…"
-          canSubmit={!full && !!name.trim() && !!modelId}
-          missing={full ? capReason("fleets", full) : !name.trim() ? "Name the forecast to create it." : !modelId ? "Choose the model to forecast with." : ""}
-          note={last}
+          canSubmit={!!name.trim() && !!modelId}
+          missing={!name.trim() ? "Name the forecast to create it." : !modelId ? "Choose the model to forecast with." : ""}
           submitOnEnter
           onSubmit={onCreate}
         >
-          <NewCapNotice kind="fleets" hit={full} />
+          <NewCapNotice kind="fleets" hit={null} />
+          <LastPlaceNote last={last} />
           <Field label="Name">
             <TextInput
               autoFocus

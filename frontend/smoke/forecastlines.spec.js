@@ -121,7 +121,7 @@ test("the Hours forecast leads with the hours it runs: their total, bars by mont
   await expect(page.locator(".ft-result").getByRole("heading", { name: "Hours forecast" })).toHaveCount(0); // the page's title says it
   await expect(page.getByRole("img", { name: "Operating hours each month" }).or(page.locator('[aria-label="Operating hours each month"]')).first()).toBeVisible();
   // Twelve months from mid-month: the first and last rows both say what part of theirs the window covers.
-  await page.getByText("By month", { exact: true }).click();
+  await expect(page.getByRole("button", { name: "By month" })).toHaveAttribute("aria-expanded", "true"); // open, for a year
   const rows = page.locator(".ft-result table").last().locator("tbody tr");
   await expect(rows).toHaveCount(new Date().getUTCDate() === 1 ? 12 : 13);
   if (new Date().getUTCDate() !== 1) {
@@ -234,7 +234,7 @@ for (const width of [1440, 400]) {
     expect((await hold.boundingBox()).y).toBeLessThan((await page.getByText(/Nothing here is written back/).boundingBox()).y);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     // Nothing here has hours, costs or tasks: no columns of gaps for them.
-    await expect(page.locator(".ft-lines").getByRole("columnheader")).toHaveText(["Task or failure", "Times", "Spares", "How it's counted"]);
+    await expect(page.locator(".ft-lines").getByRole("columnheader")).toHaveText(["Task or failure", "Timesin 12 months", "Spares", "How it's counted"]);
     // A lead time is put where the stock is read: its number and unit first, then Calculate. The page's own window stays.
     await hold.getByLabel("Hold for", { exact: true }).fill("14");
     await choose(hold.getByRole("combobox", { name: "Unit of the time to hold for" }), "weeks");
@@ -245,7 +245,7 @@ for (const width of [1440, 400]) {
     await hold.getByRole("button", { name: "Calculate" }).click();
     await expect(hold).toContainText("For 14 weeks", { timeout: 30_000 });
     await expect(hold.locator(".is-stale")).toHaveCount(0);
-    await expect(hold.getByRole("img", { name: "Chance of running out over 14 weeks, by how many are held" })).toBeVisible();
+    await expect(hold.getByRole("application", { name: "Chance of running out over 14 weeks, by how many are held" })).toBeVisible();
     await expect(page.getByLabel("Next", { exact: true })).toHaveValue("12");
     await hold.getByRole("button", { name: "Use the page's window" }).click();
     await expect(hold).toContainText("For 12 months");

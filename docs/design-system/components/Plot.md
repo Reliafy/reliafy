@@ -10,13 +10,21 @@ Every trace takes its colour and style from the role helpers in `plotTheme.js`; 
 
 ## Its name
 
-Every chart is one image to a screen reader, named by `Plot.jsx`: `label`, else `download`, else its axis titles ("Reliability, R(t) against t (Hours)"), then its lines. A chart whose axes don't say what it shows passes `label`.
+Every chart is one thing to a screen reader, named by `Plot.jsx`: `label`, else `download`, else its axis titles ("Reliability, R(t) against t (Hours)"), then its lines. A chart whose axes don't say what it shows passes `label`.
+
+## Its numbers, without a mouse
+
+- A chart whose points a pointer can read is one stop for Tab. Left and right go along a line, up and down change line, Page up and Page down take a tenth of it, Home and End go to its ends and Escape puts the label away. The label shown is the pointer's own, and it is read out. While the keyboard is on the chart, its bottom right corner says which keys do this.
+- **Table**, first of the buttons at its corner, lists the numbers drawn in a dialog, a column a line, with a CSV of them all. It comes with `download`, so give every chart a `download` name. A trace whose drawn numbers aren't its own (probability paper; a bar on a date axis, whose length is in milliseconds) says them in `meta.columns`: `[{ name, sub, cells, tickformat }]`, a cell a point, with the unit in the name. The table, its CSV and the arrow keys read those.
+- Both are read out of the traces (`chartNumbers.js`). A line whose hover is turned off (a guide line, a limit) is left out. On probability paper, where a point's place isn't its value, a point needs `text`: "18 hours · 25% failed".
+- A `label` says what the chart is; don't write a table of a chart's own numbers beside it unless they are the answer.
 
 ## Downloads
 
-- A download icon with PNG, SVG (and CSV when given), over the chart's top right corner. With a mouse the icon alone shows until the pointer is on the chart or the keyboard reaches the buttons; on a touch screen they always show, icon first.
+- A download icon with Table, PNG, SVG (and CSV when given), over the chart's top right corner. With a mouse the icon alone shows until the pointer is on the chart or the keyboard reaches the buttons; on a touch screen they always show, icon first.
 - When legend text reaches that corner, or on a narrow or touch screen, they take a slim row of their own above the chart; the chart gives up that height, so the frame is no taller.
 - The saved image is on white, 1000 px wide, titled with the chart's name, and its `caption` under the title: a probability plot carries its parameters, B10 life, data, fit method and where its points sit, so it can go straight into a report.
+- Every downloaded file, CSV or picture, is named one way (`csvFileName` in `src/csv.js`): what it's of, then what it is, in plain words: "Pump life probability plot.png", "Pump life parameters.csv". A chart's `download` name splits at its last " — ". The generated Python script is the exception: its name must be importable.
 - The drawn fault tree isn't a chart, but it takes the same icon and quiet PNG and SVG buttons, always shown, at the right of its tools. Its picture is built from the tree's own layout (`faultTreePicture.js`).
 - A block diagram's picture (⋯ › Download picture) is read off the canvas as drawn and saved the same way (`diagramPicture.js`): the diagram's name, its kind and unit above it, and its outlines dark enough to print.
 

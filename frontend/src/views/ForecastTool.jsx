@@ -25,12 +25,12 @@ import SparesRiskChart from "../components/SparesRiskChart.jsx";
 import Plot from "../components/Plot.jsx";
 import { ACCENT, INK } from "../plotTheme.js";
 import { costLabel, formatCost, workspaceCurrency } from "../money.js";
-import { downloadCsv } from "../csv.js";
+import { csvFileName, downloadCsv } from "../csv.js";
 import { unitInText } from "../components/unitText.js";
 import { VIEWS, backLink, fromParam, parseAges, viewOf, whenNext, whenText } from "../sparesForecast.js";
 import {
   ageless, BLANK, BLANK_WORK, CALENDAR_WINDOW, EFFECTS, HOURS_WINDOW, ON_REPLACE, PART_UNITS, RUNNING, WHATIFS, WORK_UNITS, answerOf, noFailureTile,
-  changeText, formWindowWords, isCalendar, heldFor, isHours, kindWords, lineCells, problems, requestOf, seriesOf, viewKey, windowUnits, windowWords,
+  changeText, formWindowWords, isCalendar, heldFor, isHours, kindWords, lineCells, problems, requestOf, seriesOf, viewKey, windowUnits, windowToWords, windowWords, nextDueText,
 } from "../quickForecast.js";
 import { formatCount, formatDecimals, formatNumber, formatRange, roundSig } from "../format.js";
 import usePhone from "../usePhone.js";
@@ -96,22 +96,33 @@ function Lines({ out, view, money }) {
   );
 }
 
-function Chart({ out, view }) {
+// A view's figure in words: "12 h", "$640", "3".
+const valueText = (key, money) => (key === "hours" ? (v) => `${sig3(v)} h` : key === "cost" ? money : sig3);
+
+function Chart({ out, view, money }) {
   const s = seriesOf(out, view);
   const y = s.map((r) => r.value);
   if (!y.some((v) => v > 0)) return null;
   const label = String(out.period_label).replace(/s$/, "");
   const key = viewKey(view);
   const per = `a ${label}`;
-  const what = key === "hours" ? `Labour hours ${per}` : key === "cost" ? costLabel(`Cost ${per}`, workspaceCurrency()) : `Spares used ${per}`;
+  const name = key === "hours" ? "Labour hours" : key === "cost" ? "Cost" : "Spares used";
+  const what = key === "cost" ? costLabel(`${name} ${per}`, workspaceCurrency()) : `${name} ${per}`;
+  const fmt = valueText(key, money);
   return (
     <>
+      <CardHeader level={3} spaced title={`${name} by ${label}`} />
       <Plot
+        download={`${name} by ${label}`}
         data={[{
-          type: "bar", x: s.map((r) => r.period), y, marker: { color: ACCENT },
-          error_y: { type: "data", symmetric: false, color: INK, thickness: 1, width: 3,
-            array: s.map((r) => Math.max(0, r.high - r.value)), arrayminus: s.map((r) => Math.max(0, r.value - r.low)) },
-          hovertemplate: key === "cost" ? "%{y:,.0f}<extra></extra>" : "%{y:.3s}<extra></extra>",
+          type: "bar", name, x: s.map((r) => r.period), y, marker: { color: ACCENT },
+          // A period with none has no bar: its 0 is written, as in the table, or it reads as missing.
+          text: s.map((r) => (r.value > 0 || r.high > 0 ? "" : "0")), textposition: "outside", cliponaxis: false,
+          // Whiskers only where there's a range: certain work has none.
+          ...(out.part ? { error_y: { type: "data", symmetric: false, color: INK, thickness: 1, width: 3,
+            array: s.map((r) => Math.max(0, r.high - r.value)), arrayminus: s.map((r) => Math.max(0, r.value - r.low)) } } : {}),
+          customdata: s.map((r) => fmt(r.value)),
+          hovertemplate: "%{customdata}<extra></extra>",
         }]}
         layout={{ height: 220, bargap: 0.35,
           xaxis: { title: { text: label[0].toUpperCase() + label.slice(1) }, tick0: 1, dtick: Math.max(1, Math.ceil(y.length / 12)) },
@@ -125,7 +136,7 @@ function Chart({ out, view }) {
 function ByPeriod({ out, view, money }) {
   const key = viewKey(view);
   const s = seriesOf(out, view);
-  const fmt = key === "hours" ? (v) => `${sig3(v)} h` : key === "cost" ? money : sig3;
+  const fmt = valueText(key, money);
   const label = String(out.period_label).replace(/s$/, "");
   return (
     <ScrollCue className="maint-scroll ft-scroll">
@@ -136,7 +147,7 @@ function ByPeriod({ out, view, money }) {
           {/* A column of ranges at one level: the level once, under the header (format.md, "A column of bounds"). */}
           {out.part && <th scope="col" className="num">Likely range<span className="th-unit">{LEVEL_TEXT} two-sided</span></th>}</tr></thead>
         <tbody>{s.map((r) => (
-          <tr key={r.period}><td className="num">{r.period}</td><td className="num">{sig3(r.work)}</td>
+          <tr key={r.period}><th scope="row">{r.period}</th><td className="num">{sig3(r.work)}</td>
             {out.part && <td className="num">{countText(r.failures)}</td>}<td className="num">{fmt(r.value)}</td>
             {out.part && <td className="num">{formatRange(r.low, r.high, fmt)}</td>}</tr>
         ))}</tbody>
@@ -156,6 +167,7 @@ function csvOf(out, view) {
     ...(key === "cost" ? [["cost_unit", workspaceCurrency()]] : []),
     ["units_forecast", out.units],
     ["window", windowWords(out)],
+    ...(out.start && out.end ? [["first_day", out.start], ["last_day", out.end]] : []),
     ["interval_level", LEVEL],
     ["exported_at", new Date().toISOString()]];
 }
@@ -173,6 +185,7 @@ function Answer({ out, view, money, held = false }) {
   if (fail && fail.owner && fail.owner !== "The part") notes.push(`${fail.owner}.`);
   if (work?.number === "certain" && !fail) notes.push("From the schedule: no chance involved.");
   if (work?.number === "certain") notes.push("Assumes it was just done.");
+  if (nextDueText(out)) notes.push(nextDueText(out));
   // The no-failure time is a tile where there's room (four at most), else a labelled figure in the note.
   const free = noFailureTile(out);
   const tiles = free && a.tiles.length < 4 ? [...a.tiles, free] : a.tiles;
@@ -780,7 +793,7 @@ function ByPeriodRecords({ out, money, hoursView = false, costsView = false }) {
       <div className="ft-period-actions actions items-baseline justify-between">
         {!all.length && use.length > 0 && <span className="text-muted sm">{use[0].label.split(/[,:]/)[0]} from {(out.use_basis || []).map((t) => t.replace(/^\S+ from /, "")).slice(0, 2).join("; ")}.</span>}
         {all.length > 0 && <span className="text-muted sm">{all.length > cols.length ? `Hours for the first ${cols.length} of ${all.length} positions with hours of their own; all are in the CSV. ` : ""}Operating hours from {all[0].key === "own" ? "this position's" : "each position's"} operating plan or hours counter.</span>}
-        <button type="button" className="secondary sm" onClick={() => downloadCsv(byPeriodCsv(out), `forecast-by-${word}.csv`)}>Export CSV</button>
+        <button type="button" className="secondary sm" onClick={() => downloadCsv(byPeriodCsv(out), csvFileName("Forecast", `by ${word}`))}>Export CSV</button>
       </div>
       <ScrollCue className="maint-scroll ft-scroll ft-periods">
         <table className="table table-pin">
@@ -1196,8 +1209,8 @@ function SentenceTool({ view }) {
         <Card ref={held ? undefined : answerRef} className={"ft-result" + (run.busy || stale ? " is-busy" : "")} aria-busy={run.busy || undefined}>
           <CardHeader title={held ? `Spares used over ${windowWords(out)}` : view.title}
                       subtitle={stale ? "Inputs changed: Calculate again to update this answer."
-                        : `${formatCount(out.units)} ${out.units === 1 ? "unit" : "units"}${held ? "" : ` · ${windowWords(out)}`}`}
-                      actions={<button type="button" className="secondary sm" onClick={() => downloadCsv(csvOf(out, view.value), `${view.title.toLowerCase().replace(/ /g, "-")}.csv`)}>Export CSV</button>} />
+                        : `${formatCount(out.units)} ${out.units === 1 ? "unit" : "units"} · ${held ? `to ${formatDate(out.end)}` : windowToWords(out)}`}
+                      actions={<button type="button" className="secondary sm" onClick={() => downloadCsv(csvOf(out, view.value), csvFileName(view.title))}>Export CSV</button>} />
           <Answer out={out} view={view.value} money={money} held={held} />
           <WhatIf out={out} view={view.value} money={money} />
           {!lone && <Lines out={out} view={view.value} money={money} />}

@@ -144,6 +144,17 @@ export const jobStatusText = jobStatusLine;
 // "~3 s" from a quick-run offer's seconds.
 export const quickSeconds = (offer) => (offer ? roundSig(Number(offer.seconds), 2) : 3);
 
+// Blocks given a state on the diagram change every figure, so the answer says it, beside the number: "with
+// Pump A set as failed", "with 3 blocks set as failed and Pump B set as working". ``blocks``: [{ label, pinned }].
+// Null with none set.
+export function setBlocksText(blocks) {
+  const said = ["failed", "working"].map((state) => {
+    const names = (blocks || []).filter((b) => b.pinned === state).map((b) => b.label);
+    return names.length ? `${names.length > 2 ? `${names.length} blocks` : names.join(" and ")} set as ${state}` : null;
+  }).filter(Boolean);
+  return said.length ? `with ${said.join(" and ")}` : null;
+}
+
 // "year", "5 years", "730 hours": the window, in words, after "the first" or "the simulated".
 export function windowWords(window, unit, label = null) {
   if (label) return label.replace(/^1 /, "");

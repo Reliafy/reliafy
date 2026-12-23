@@ -3,6 +3,7 @@ import { viewReport } from "../api.js";
 import ReportView from "../views/PublicReport.jsx";
 import { itemPath } from "../navigation.js";
 import { installPrintFit } from "../printFit.js";
+import { drawChartAt } from "../chartRedraw.js";
 import { Body } from "../views/PublicArtifact.jsx";
 import "./ReportComposer.css";
 import Loading from "./ui/Loading.jsx";
@@ -34,7 +35,7 @@ export default function ReportPreview({ id }) {
   // While it shows, printing prints the report only.
   useEffect(() => {
     document.body.classList.add("printing-report");
-    const unfit = installPrintFit(".rc-view"); // its charts and diagrams fitted to the paper
+    const unfit = installPrintFit(".rc-view", drawChartAt); // its charts and diagrams fitted to the paper
     return () => { unfit(); document.body.classList.remove("printing-report"); };
   }, []);
 

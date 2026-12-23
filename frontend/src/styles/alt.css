@@ -116,15 +116,6 @@
   padding: var(--space-2) var(--space-3); margin-top: var(--space-3); border: 1px solid var(--accent-border);
   background: var(--accent-wash); border-radius: var(--radius-lg); font-size: var(--fs-14); line-height: var(--lh-14);
 }
-/* The importance columns in words, folded under the table. */
-.rbd-imp-help { margin-top: var(--space-1-5); }
-.rbd-imp-help dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: var(--space-2) 0 0; }
-.rbd-imp-help dt { font-weight: 600; color: var(--text); }
-.rbd-imp-help dd { margin: 0; }
-@media (max-width: 720px) {
-  .rbd-imp-help dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .rbd-imp-help dd { margin-bottom: var(--space-1-5); }
-}
 
 /* Repeated blocks (#102): a linked copy of a component, drawn again */
 .rbd-comp.repeat:not(.state-working):not(.state-failed) {

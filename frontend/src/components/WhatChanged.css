@@ -25,6 +25,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* What the short list leaves out of the sentence's count. */
+.wc-left-out {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+.wc-sentence + .wc-left-out {
+  padding-top: 0;
+}
+
 .wc-list {
   list-style: none;
   margin: 0;
@@ -32,6 +42,7 @@
 }
 
 .wc-sentence + .wc-list,
+.wc-list + .wc-left-out,
 .wc-list li + li {
   border-top: 1px solid var(--border-subtle);
 }

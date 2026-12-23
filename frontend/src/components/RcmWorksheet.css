@@ -808,7 +808,7 @@ span.rim-tname.rim-r1-body { display: block; }
   .rw-sg, .rw-sgwrap > .rw-sg { grid-template-columns: minmax(0, 1fr); }
   .rw-sg > .rw-sc { border-top: 0; padding-top: var(--space-0-5); }
   .rw-sg > .rw-sl { padding-bottom: 0; }
-  .choice-chips.sm .choice-chip { min-height: 36px; }
+  .choice-chips.sm .choice-chip { min-height: var(--control-lg); }
 }
 /* A failure mode's Rationale row, the grid's foot: "Based on:" its evidence as citations,
    the status at the right, then the notes (Derryn, 9 Nov 2026). */

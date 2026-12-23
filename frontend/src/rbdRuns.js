@@ -136,8 +136,8 @@ export function lastRunText(run, window = null) {
   return `Last simulation: ${relativeTime(run.created_at)}${window ? `, over ${window}` : ""}.`;
 }
 
-// The runs list's one quiet line on how long runs are kept (#282): the
-// server's words, with an upgrade link on the free plan. Null until loaded.
+// How long runs are kept (#282; components/RunsKept.jsx): the server's words, and whether they go with the
+// Pro notice (on the free plan). Null until loaded.
 export function keptLine(data) {
   const r = data?.retention;
   // A run made on Pro keeps its own days when Pro ends: "7 days" under a list of those alone read as

@@ -21,7 +21,7 @@ export function topEventAnswer(result, unitWord) {
   const cuts = result.cut_sets || {};
   const lead = cuts.basis !== "low_order" && cuts.basis !== "none" ? cuts.listed?.[0] : null;
   const leadLabel = lead ? [...lead.events.map((id) => events[id]?.label || id),
-                            ...(lead.not_occurred || []).map((id) => `not ${events[id]?.label || id}`)].join(" + ") : null;
+                            ...(lead.not_occurred || []).map((id) => `not ${events[id]?.label || id}`)].join(" · ") : null;
   const prime = cuts.basis === "prime_implicants";
   const range = result.top_event_range;
   const sim = result.simulation;

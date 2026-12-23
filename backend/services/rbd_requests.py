@@ -367,8 +367,8 @@ def availability_payload(
 
 #: Why the time to the first failure needs the simulation: a Pro feature, as every simulation.
 FIRST_FAILURE_PRO_MESSAGE = (
-    "The simulation runs thousands of histories: it's part of Pro. Subscribe to Pro, or download the diagram "
-    "and run it locally with RePyability."
+    "The full simulation is part of Pro: it runs to a precision target, for as long as its time budget allows. "
+    "Subscribe to Pro, or download the diagram and run it yourself with RePyability."
 )
 
 

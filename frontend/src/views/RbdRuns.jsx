@@ -6,7 +6,7 @@ import { SectionHeader } from "../components/SectionPage.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import { formatDate, formatDateTime } from "../dates.js";
 import { relativeTime } from "../instrument.js";
-import { availabilityText, byText, keptLine, runtimeText, statusChip, viaText } from "../rbdRuns.js";
+import { availabilityText, byText, runtimeText, statusChip, viaText } from "../rbdRuns.js";
 import "../components/RbdRuns.css";
 import { RBDS_PATH, SYSTEM_MODELS_LABEL } from "../navigation.js";
 import { RowActions, RowLink, rowOpen } from "../components/LibRows.jsx";
@@ -15,7 +15,7 @@ import { Checkbox } from "../components/ui/Controls.jsx";
 import SectionToolbar, { ListFilter } from "../components/SectionToolbar.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
-import { ProLink } from "../components/ui/ProPrompt.jsx";
+import RunsKept from "../components/RunsKept.jsx";
 import Reason from "../components/ui/Reason.jsx";
 
 const MAX_COMPARE = 6;
@@ -54,7 +54,6 @@ export default function RbdRuns() {
   }, [active, data, rbdId]);
 
   const runs = data?.runs || [];
-  const kept = keptLine(data);
   const diagram = diagrams.find((d) => d.rbd_id === rbdId);
   const toggle = (id) =>
     setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id].slice(-MAX_COMPARE)));
@@ -167,13 +166,7 @@ export default function RbdRuns() {
         </div>
       )}
 
-      {/* How long runs are kept: 7 days free, 90 on Pro (#282). */}
-      {kept && (
-        <p className="rbd-runs-kept text-muted sm">
-          {kept.text}
-          {kept.upgrade && <>{" "}<ProLink /></>}
-        </p>
-      )}
+      <RunsKept data={data} />
     </div>
   );
 }

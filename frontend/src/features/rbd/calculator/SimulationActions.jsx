@@ -1,6 +1,6 @@
 // The simulation's actions beside an availability answer (run, quick run, cancel, the job's
 // status) and the Pro offer shown where a simulation is asked for without Pro.
-import { useState } from "react";
+import { forwardRef, useEffect, useRef, useState } from "react";
 import RbdRunsQuote from "../../../components/RbdRunsQuote.jsx";
 import Chip from "../../../components/ui/Chip.jsx";
 import ProTag from "../../../components/ProTag.jsx";
@@ -17,6 +17,9 @@ export function SimulationActions({ canSimulate, onSimulate, simulating, graph, 
                              onQuick = null, job = null, primary = false, tMax = null, currentState = null,
                              rbdId = null, onCancel = null }) {
   const [upgrade, setUpgrade] = useState(false);
+  // At the foot of a long page the offer opened with its buttons under the screen's edge.
+  const offerRef = useRef(null);
+  useEffect(() => { if (upgrade) offerRef.current?.scrollIntoView?.({ block: "nearest" }); }, [upgrade]);
   if (!onSimulate) return null;
   const canQuick = !canSimulate && !!onQuick && quick && quick.remaining_today > 0 && !capMessage;
   const seconds = quickSeconds(quick);
@@ -60,7 +63,7 @@ export function SimulationActions({ canSimulate, onSimulate, simulating, graph, 
           )}
         </div>
       )}
-      {upgrade && !canSimulate && <AvailabilityUpgrade graph={graph} />}
+      {upgrade && !canSimulate && <AvailabilityUpgrade graph={graph} ref={offerRef} />}
     </div>
   );
 }
@@ -79,7 +82,7 @@ export function QuickTag() {
 // feature; a quick, time-capped one is free a few times a day (#147). While one
 // is left (``offer``, the 402's) it's the next step to the answer and is led by
 // that, Pro a line under it; with none left, or none on offer, it's the Pro offer.
-export function AvailabilityUpgrade({ graph, offer = null, capMessage = null, onQuick = null, running = false, what = "availability" }) {
+export const AvailabilityUpgrade = forwardRef(function AvailabilityUpgrade({ graph, offer = null, capMessage = null, onQuick = null, running = false, what = "availability" }, ref) {
   const exportDiagram = () => {
     // RbdBuilder listens for this event and downloads the saved diagram as a
     // standalone SurPyval + RePyability script (free for every viewer).
@@ -91,6 +94,7 @@ export function AvailabilityUpgrade({ graph, offer = null, capMessage = null, on
   if (canQuick) {
     return (
       <Callout
+        ref={ref}
         tone="info"
         role="status"
         title={`Next: run a quick simulation, free, for this diagram's ${what}.`}
@@ -110,8 +114,8 @@ export function AvailabilityUpgrade({ graph, offer = null, capMessage = null, on
     );
   }
   return (
-    <ProPrompt title={capMessage ? null : "The simulation runs thousands of histories — it's part of Pro."} actions={download}>
-      {capMessage || "You can still download it and run it yourself."}
+    <ProPrompt ref={ref} title={capMessage ? null : "The full simulation is part of Pro."} actions={download}>
+      {capMessage || "It runs to a precision target, for as long as its time budget allows; a quick run stops after a few seconds. You can also download the diagram and run it yourself."}
     </ProPrompt>
   );
-}
+});

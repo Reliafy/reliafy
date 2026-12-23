@@ -207,6 +207,24 @@ test("parts worked out one after another sit in one table, and the form comes ba
   await expectHealthy(page, problems, { label: "parts worked out here" });
 });
 
+test("hours: the window says its last day, a job due the day after it, and months with none read 0", async ({ page, problems }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await open(page, "/forecasts/hours");
+  await choose(page.getByRole("combobox", { name: "Running" }), "All the time");
+  await label(page, "Every").fill("2190");
+  await label(page, "Hours each time").fill("2");
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  const result = page.locator(".ft-result");
+  await expect(result.locator(".stat", { hasText: "Times done" })).toContainText("3", { timeout: 30_000 });
+  await expect(result).toContainText(/1 unit · the next 12 months, to \d+ \w+ \d{4}/);
+  await expect(result).toContainText(/The next one falls due on \d+ \w+ \d{4}, the day after this forecast ends: it isn’t counted\./);
+  await expect(result.getByRole("heading", { name: "Labour hours by month" })).toBeVisible();
+  // Nine months with none, each with its 0, as in the table.
+  await expect.poll(() => result.locator(".js-plotly-plot .bartext").evaluateAll((els) => els.filter((e) => e.textContent === "0").length)).toBe(9);
+  await shot(page, "hours-none-reads-0");
+  await expectHealthy(page, problems, { label: "hours forecast" });
+});
+
 test("a list of parts pasted from a spreadsheet is worked out in one go, before any part is typed", async ({ page, problems }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, "/forecasts/spares");
