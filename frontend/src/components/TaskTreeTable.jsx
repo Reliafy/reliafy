@@ -16,6 +16,7 @@ import { cadenceWords, ordinal, packageScope, taskOnText } from "../lsaTab.js";
 import "./LsaPanel.css";
 import "./TaskTreeTable.css";
 import { formatCount } from "../format.js";
+import { addedNote } from "../packageLimits.js";
 import Loading from "./ui/Loading.jsx";
 import Callout from "./ui/Callout.jsx";
 import LoadFailed from "./LoadFailed.jsx";
@@ -270,11 +271,13 @@ function AddToPackage({ asset, tasks, display, onClose, onDone }) {
     if (chosen) setRules(Object.fromEntries(tasks.map((t) => [t.id, visitFor(chosen.pkg, t).every_nth || 1])));
   }, [chosen?.pkg.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const submit = async () => {
+    let last = null;
     for (const t of tasks) {
       const n = Number(rules[t.id]) || 1;
-      await addPackageTask(chosen.pkg.id, { task_id: t.id, ...(n > 1 ? { visit_rule: "nth", every_nth: n } : { visit_rule: "every" }) });
+      last = await addPackageTask(chosen.pkg.id, { task_id: t.id, ...(n > 1 ? { visit_rule: "nth", every_nth: n } : { visit_rule: "every" }) });
     }
-    onDone(`Added ${plural(tasks.length, "task")} to ${chosen.pkg.name}.`, chosen.pkg.id);
+    onDone([`Added ${plural(tasks.length, "task")} to ${chosen.pkg.name}.`, addedNote(last, tasks.map((t) => t.id))]
+      .filter(Boolean).join(" "), chosen.pkg.id);
   };
   const fits = ranked ? ranked.filter((x) => !x.why).length : 0;
   return (

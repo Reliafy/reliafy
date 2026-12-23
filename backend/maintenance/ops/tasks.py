@@ -430,6 +430,13 @@ class TaskOps:
             out["next_due"] = min(out["next_due"] or carried["due"], carried["due"])
             out["overdue"] = True
             out["overdue_before_package"] = {"due": carried["due"], "since": carried.get("on")}
+        # Left off a visit and not done since: due from that visit still (visit_lateness.py).
+        out["next_due"], out["overdue"], left = self._with_left_off(task, entry, out["next_due"], out["overdue"])
+        if left:
+            out["left_off"] = left
+        if entry:
+            # Its own limits, a check on the package's visits (package_limits.py).
+            out |= self._package_check(task, entry, limits)
         # On something out of service: not due (nor late) until it's back.
         held = subject and not task.get("retired") and self._out_of_service_on(subject["id"], self.today())
         if held:

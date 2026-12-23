@@ -260,6 +260,8 @@ class ReadingOps:
                 if not due and not _on_event_only(t):
                     # Can't be put on a date yet: by use with no counter (or no readings) to count from.
                     on_node(subject)["unscheduled"] += 1
+            if packaged and not (out_of_service(subject) or subject in designs):
+                due, overdue, _ = self._with_left_off(t, packaged, due, overdue)
             if due:
                 st = on_node(subject)
                 st["next_due"] = min(st["next_due"] or due, due)

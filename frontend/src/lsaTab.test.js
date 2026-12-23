@@ -21,7 +21,7 @@ test("scope, cadence and visit rules in words", () => {
   assert.equal(visitRuleText({ visit_rule: "every" }), "every visit");
 });
 
-test("late: the open work order says; with none, a visit past its tolerance", () => {
+test("late: the open work order says, or the visit still to do; with neither, a visit past its tolerance", () => {
   assert.equal(daysLate(pkg({ open_work_order: { late: true, days_late: 3 } }), "2026-11-20"), 3);
   assert.equal(daysLate(pkg({ open_work_order: { late: false } }), "2026-11-20"), 0);
   const due = pkg({ next_visit: "2026-11-14", tolerance: { amount: 1, enforced: true } });
@@ -33,8 +33,24 @@ test("late: the open work order says; with none, a visit past its tolerance", ()
   assert.equal(daysLate(moved, "2026-11-20"), 0);
   assert.equal(daysLate(moved, "2026-11-22"), 2);
   assert.equal(daysLate({ ...moved, tolerance: { amount: 14, enforced: true } }, "2026-11-22"), 0);
-  assert.equal(lateText(1), "Late by 1 day");
-  assert.equal(lateText(0), "");
+  assert.equal(lateText(due, "2026-11-16"), "Late by 1 day");
+  assert.equal(lateText(due, "2026-11-15"), "");
+  // Its visit of 14 Nov passed with no work order raised for it.
+  const owed = pkg({ next_visit: "2026-11-14", owed_visit: { visit_on: "2026-11-14", late: true, days_late: 6, visits_missed: 1 } });
+  assert.equal(lateText(owed, "2026-11-20"), "Late by 6 days");
+  assert.equal(daysLate({ ...owed, owed_visit: { ...owed.owed_visit, late: false, days_late: 0 } }, "2026-11-20"), 0);
+});
+
+test("late by its hour meter, it's said in hours", () => {
+  const by_meter = { due_at: 500, late_after: 550, over: 10, known: true };
+  assert.equal(lateText(pkg({ open_work_order: { late: true, days_late: 1, by_meter } }), "2026-11-20"), "Late by 10 h");
+  assert.equal(lateText(pkg({ owed_visit: { late: true, days_late: 0, by_meter: { ...by_meter, over: 1250.5 } } }), "2026-11-20"), "Late by 1,250.5 h");
+  assert.equal(lateText(pkg({ open_work_order: { late: false, by_meter: { ...by_meter, over: 0 } } }), "2026-11-20"), "");
+});
+
+test("the Interval cell has both limits, as the task reads", () => {
+  assert.equal(cellText({ interval: 1000, unit: "hours", also_interval: 6, also_unit: "months" }, "interval"), "1,000 hours or 6 months");
+  assert.equal(cellText({ interval: 1, unit: "months", rule_text: "the first Saturday of every month" }, "interval"), "the first Saturday of every month");
 });
 
 test("the proposal table: tick, rename, batch", () => {
@@ -55,6 +71,10 @@ test("the proposal table: tick, rename, batch", () => {
   assert.equal(batch[1].tolerance, undefined);
   assert.equal(proposalProblem(renameRow(rows, "p2", " ")), "Give every ticked package a name.");
   assert.deepEqual(freeTasks({ drafts }).map((t) => t.name), ["Clean cell", "Skim"]);
+  // Adding to one package: only its kind, by operating hours or by the calendar.
+  const both = [{ tasks: [{ id: "o", name: "Oil", unit: "hours" }, { id: "s", name: "Skim", unit: "weeks" }] }];
+  assert.deepEqual(freeTasks({ drafts: both }, pkg()).map((t) => t.name), ["Skim"]);
+  assert.deepEqual(freeTasks({ drafts: both }, pkg({ cadence: { unit: "hours" } })).map((t) => t.name), ["Oil"]);
 });
 
 test("the Summary's next visit", () => {
