@@ -1,6 +1,7 @@
 /* DesignApplyPane.jsx: Apply to built items in the Explorer's table room (TablePane.css). Everything
    wraps; wide tables scroll inside maint-scroll, so nothing scrolls sideways at 400 px. */
 .dap { padding: var(--space-3) var(--space-4) var(--space-4); overflow: auto; min-width: 0; }
+.dap .psec + .psec { margin-top: var(--space-4); } /* the space above the line between two sections */
 .dap-form { min-width: 0; max-width: 46rem; }
 .dap-fields { min-width: 0; }
 .dap-field-rev .ctl { width: 8rem; }
