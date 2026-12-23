@@ -76,6 +76,11 @@ def every_words(n: float, unit: str) -> str:
     return f"every {unit[:-1]}" if n == 1 and unit.endswith("s") else f"every {amount_words(n, unit)}"
 
 
+def nth_word(n: int) -> str:
+    """"2nd", "3rd", "12th"."""
+    return f"{n}" + ("th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th"))
+
+
 def own_limits(task: dict) -> list[dict]:
     """A task's own limits as {n, unit, i} (``i``: its place in the task view's limits): its interval (a
     pattern's step), then its second limit. None for an interval at shutdowns: it waits for one."""
@@ -368,10 +373,9 @@ class PackageLimitOps:
 
     @staticmethod
     def _often_view(limits: list[dict], visits: dict, member: dict, to: int) -> dict:
-        words = {1: "st", 2: "nd", 3: "rd"}.get(to % 10 if to % 100 not in (11, 12, 13) else 0, "th")
         own = " or ".join(amount_words(lim["n"], lim["unit"]) for lim in limits)
         return {"text": f"It's due every {own}, and visited {every_words(visits['n'], visits['unit'])}",
-                "every_nth": to, "offer": f"every {to}{words} visit",
+                "every_nth": to, "offer": f"every {nth_word(to)} visit",
                 # Ready for packages.update (tasks): the visit rule that does it.
                 "setting": {"task_id": member["task_id"], "visit_rule": "nth", "every_nth": to,
                             **({"suppresses": list(member["suppresses"])} if member.get("suppresses") else {})}}

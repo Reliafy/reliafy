@@ -27,7 +27,7 @@ from backend.maintenance.core.errors import Invalid
 from backend.maintenance.core.helpers import shortened
 from backend.maintenance.core.limits import LATEST_DAY, _DAYS_PER
 from backend.maintenance.core.measurements import _counter_on, _is_calendar, _on_event_only, _subject, _task_point
-from backend.maintenance.package_limits import MAX_NTH, plus_days, compare, every_words, late_words, own_limits
+from backend.maintenance.package_limits import MAX_NTH, compare, every_words, late_words, nth_word, own_limits, plus_days
 from backend.maintenance.rcm_decisions import norm_unit
 from backend.maintenance.schedule import Cadence
 
@@ -208,7 +208,7 @@ class PackageDraftOps:
         rows, members, warnings = [], [], []
         for x, nth, late in kept:
             rows.append({**x["row"], "why": f"{every_words(x['task']['interval'], 'hours')}: "
-                                            + ("every visit" if nth == 1 else f"every {_nth(nth)} visit")})
+                                            + ("every visit" if nth == 1 else f"every {nth_word(nth)} visit")})
             members.append(x["row"]["id"] if nth == 1 else {"task_id": x["row"]["id"], "visit_rule": "nth",
                                                             "every_nth": nth})
             if late:
@@ -270,11 +270,6 @@ class PackageDraftOps:
 
 def _brief(row: dict) -> dict:
     return {k: row[k] for k in ("id", "name", "subject")}
-
-
-def _nth(n: int) -> str:
-    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
-    return f"{n}{suffix}"
 
 
 def _apart_words(row: dict, words: tuple[str, str]) -> str:
