@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { urlAsk } from "../urlAsks.js";
 import { Link, useLocation } from "react-router-dom";
 import CounterCheck from "./CounterCheck.jsx";
+import { calculationReplaces, evidenceGone, goneLines, goneSaid, notesWith } from "../evidenceGone.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { saveErrorText } from "../confirm.js";
 import { DEFAULT_OUTCOMES, INTERVAL_UNITS, TASK_ORDER, allowedChoices, modeAnswers, startUnit, worthLine } from "../decisionCheck.js";
@@ -11,7 +12,7 @@ import {
 } from "../rcmWorksheet.js";
 import { getFailureModeIntervalInputs, getStrategyAnalysis, getTaskLsa, saveStrategyAnalysis, updateMaintenanceTask } from "../api.js";
 import { basisAction, basisLine } from "../intervalBasis.js";
-import { appendNotes, calculatorFor } from "../rcmIntervals.js";
+import { calculatorFor } from "../rcmIntervals.js";
 import IntervalCalculator from "./IntervalCalculator.jsx";
 import { asksInterval, triggerBody, triggerState, triggerWhy } from "../taskTrigger.js";
 import TriggerFields from "./TriggerFields.jsx";
@@ -156,15 +157,17 @@ export async function applyInterval({ r, ops, task, fill = null, onSaid }, { val
   const mine = d ? taskEvidence(d, task?.id) : null;
   const member = !isCombination(d) || d.outcomes.some((o) => o.task_id === task?.id);
   let linked = false;
+  let gone = [];
   if (d && member && (!mine || mine.type === "strategy_analysis")) {
     const kept = await saveStrategyAnalysis(analysis.name, analysis.kind, analysis.inputs);
-    await ops.decide(r, { consequence: r.ref.consequence || null, decision: decisionWithTaskEvidence(d, task?.id, { type: "strategy_analysis", id: kept.id }) });
+    await ops.decide(r, { consequence: r.ref.consequence || null, decision: decisionWithTaskEvidence(d, task?.id, { type: "strategy_analysis", id: kept.id }) }, { noted: true });
+    gone = calculationReplaces(d, task?.id, analysis.name);
     linked = true;
   }
   if (fill) fill(value, unit);
   else await ops.editTask(task.id, { interval: value, unit });
-  await ops.set(r, "notes", appendNotes(r.ref.notes, line));
-  onSaid?.(`${fill ? "Put the interval in the form" : "Saved the interval"} and added how it was worked out to the notes${linked ? ", with the calculation" : ""}.`);
+  await ops.set(r, "notes", notesWith(r.ref.notes, [...goneLines(gone), line]));
+  onSaid?.(`${fill ? "Put the interval in the form" : "Saved the interval"} and added how it was worked out to the notes${linked ? ", with the calculation" : ""}.${goneSaid(gone)}`);
 }
 
 function useIntervalCalc({ r, ops, can, busy = false, onSaid }) {
@@ -297,7 +300,7 @@ export default function RcmModeTasks({
     if (target === undefined) return;
     const decision = target ? decisionWithOutcome(d, tasks, target, next.rtfBasis) : null;
     const going = tasksDropped(d, tasks, target);
-    const said = target ? "Saved the decision." : "Cleared the decision.";
+    const said = (target ? "Saved the decision." : "Cleared the decision.") + goneSaid(evidenceGone(d, decision));
     if (going.length) {
       const ok = await confirm({
         title: target ? "Change the decision?" : "Clear the decision?",
@@ -528,8 +531,8 @@ function TaskCosts({ tasks, decision, positionId }) {
       {shown.map((t) => (
         <p key={t.id} className="text-muted rim-cost">
           {taskCostLine(t, money)} <Link to={open(t)}>{t.cost.amount == null ? "Set it" : "Change"}</Link>
-        </p>
           {needsRate(t.cost) && <> · <Link to={explorerHere(location.pathname, location.search, { sel: t.position_id || positionId, tab: "maintenance", rates: "1" })}>Trade rates…</Link></>}
+        </p>
       ))}
       {changed.map((c) => (
         <p key={`${c.task_id}:${c.analysis_id}`} className="rim-cost rim-cost-changed" role="note">{costChangedText(c, money)}</p>
@@ -660,6 +663,7 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
       const made = asksDue && due.trim() ? madeTask(before, out, member.task) : null;
       if (made) await ops.editTask(made.id, startBody(due));
       let said = use === "existing" && scheduled ? "Linked the task." : "Added the task.";
+      const gone = goneSaid(evidenceGone(d, out?.decision));
       if (canWork && worked && worked.value === n && worked.unit === unit) {
         const task = madeTask(before, out, member.task);
         // The task is made whatever happens here: what couldn't be kept is said, not refused.
@@ -668,7 +672,7 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
             (err) => `Added the task. Its calculation wasn't kept: ${saveErrorText(err, { offline: navigator.onLine === false })}`);
       }
       if (alive.current) setBusy(false);
-      onDone?.(said);
+      onDone?.(said + gone);
     } catch (err) {
       if (!alive.current) return;
       setBusy(false);
@@ -965,7 +969,7 @@ export function KindChip({ mode, task, kind, ops = null, can = false, onSaid = n
     try {
       if (decision) await ops.decide(mode, { consequence: mode.ref.consequence || null, decision });
       else await ops.editTask(task.id, { outcome: next });
-      onSaid?.(`Made “${task.name}” ${String(OUTCOME_LABEL[next] || next).toLowerCase()}.`);
+      onSaid?.(`Made “${task.name}” ${String(OUTCOME_LABEL[next] || next).toLowerCase()}.${decision ? goneSaid(evidenceGone(d, decision)) : ""}`);
     } catch (e) {
       setFailed(saveErrorText(e, { offline: navigator.onLine === false }));
     } finally {

@@ -9,6 +9,7 @@ import {
 } from "../api.js";
 import { COLUMN, FUNCTION_MAX, FUNCTION_NUDGE, decisionBody, tasksOf } from "../rcmWorksheet.js";
 import { itemWrites } from "../explorerRcm.js";
+import { evidenceGone, goneLines, notesWith } from "../evidenceGone.js";
 import { FIELDS as FMEA_FIELDS } from "../fmeaWorksheet.js";
 import { formatCount } from "../format.js";
 
@@ -302,10 +303,17 @@ export default function useTreeRcm({ on, prefetch = false, onTreeChanged, askTex
       }
       return n;
     },
-    decide(r, { hidden, consequence, decision }) {
-      return after(decideFailureMode(r.ref.id, {
-        ...(hidden !== undefined ? { hidden } : {}), consequence: consequence || null, decision,
-      }));
+    // Evidence the change takes off the decision (it holds one) is named in the notes; `noted`: the
+    // caller writes the notes itself. Resolves the failure mode as saved.
+    decide(r, { hidden, consequence, decision }, { noted = false } = {}) {
+      const save = async () => {
+        const out = await decideFailureMode(r.ref.id, {
+          ...(hidden !== undefined ? { hidden } : {}), consequence: consequence || null, decision,
+        });
+        const gone = noted || decision === undefined ? [] : evidenceGone(r.ref.decision, decision);
+        return gone.length ? { ...out, notes: (await updateFailureMode(r.ref.id, { notes: notesWith(r.ref.notes, goneLines(gone)) })).notes } : out;
+      };
+      return after(save());
     },
     // A failure mode's tasks (the dialog's Tasks section): the tasks it has and
     // the ones on its position, or above it, that could serve it; another task

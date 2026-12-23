@@ -20,6 +20,7 @@ import {
   ANALYSIS_KIND, TASK_COST_FIELD, TIME_UNITS, analysisName, taskCostWords, answerUnitWords, calculatorFor, foundPct, currentOf, isUseUnit, leftToActLabel, meterUnit, money, num, pct, pfStartUnit, pfUnits, rationale, roundDown, roundedWords, taskUnit, withUnit,
 } from "../rcmIntervals.js";
 import { notesPf } from "../intervalBasis.js";
+import { calculationReplaces, goesSaid } from "../evidenceGone.js";
 import { roundSig } from "../format.js";
 import { wholeYear } from "../strategyTools.js";
 import Loading from "./ui/Loading.jsx";
@@ -282,6 +283,8 @@ export default function IntervalCalculator({ r, task, kind, onClose, onUse, inli
     }
   };
 
+  // What the decision's evidence is now, when using this answer takes it off (a decision holds one).
+  const replaces = use ? goesSaid(calculationReplaces(r.ref.decision, task?.id, analysisName(r.ref.text, calc.key))) : "";
   const useIt = (
     <Button onClick={() => apply()} disabled={!use || busy} aria-busy={busy || undefined}
             reason={!use && !busy ? "Calculate it first." : undefined}>
@@ -314,6 +317,7 @@ export default function IntervalCalculator({ r, task, kind, onClose, onUse, inli
         <div ref={answer}>
           <Result k={calc.key} out={result.out} task={task} use={use} leftOut={result.leftOut} meter={meter}
                   acts={inline && (use || cheapest) ? <>{use && useIt}{useCheapest}</> : null} />
+          {replaces && <p className="field-help mt-2" role="note">{replaces}</p>}
           {use && <CounterCheck positionId={task?.position_id || r.ref.position_id} unit={use.unit} className="mt-2" />}
         </div>
       )}

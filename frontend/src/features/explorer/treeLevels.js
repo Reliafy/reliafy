@@ -9,6 +9,7 @@ import {
 } from "../../assetTree.js";
 import { keepLevel, levelUnder } from "../../outlineTree.js";
 import { levelMatches, pinCoversAll } from "../../treePin.js";
+import { evidenceGone, goneSaid } from "../../evidenceGone.js";
 
 // The decision saved, a row opened or closed, the level the tree is open to, the arrangement switched, and the view reset.
 export function useTreeLevels(scope) {
@@ -27,7 +28,7 @@ export function useTreeLevels(scope) {
     const made = cost != null ? madeTask(before, out, answer.decision?.task) : null;
     if (made) await ops.editTask(made.id, { cost });
     setDeciding(null);
-    say(cost != null && !made ? "Saved the decision. No task was made, so the cost wasn't kept." : "Saved the decision.");
+    say(cost != null && !made ? "Saved the decision. No task was made, so the cost wasn't kept." : `Saved the decision.${goneSaid(evidenceGone(deciding.ref.decision, answer.decision))}`);
   };
   const loadDecisionTasks = useCallback(() => (deciding ? ops.modeTasks(deciding) : Promise.resolve({ available: [] })), [deciding]); // eslint-disable-line react-hooks/exhaustive-deps
 

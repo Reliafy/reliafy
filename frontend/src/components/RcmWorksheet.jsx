@@ -1221,7 +1221,7 @@ function EvidenceDialog({ r, at = null, options, workings, ops, onClose, onDone 
     const evidence = evidenceBody(value);
     try {
       await ops.decide(r, { consequence: r.ref.consequence || null,
-        decision: member ? decisionWithMemberEvidence(d, at, evidence) : decisionBody(d, { evidence }) });
+        decision: member ? decisionWithMemberEvidence(d, at, evidence) : decisionBody(d, { evidence }) }, { noted: true }); // chosen here, in sight of the one before
     } catch (e) {
       throw new Error(saveErrorText(e, { offline: navigator.onLine === false }));
     }

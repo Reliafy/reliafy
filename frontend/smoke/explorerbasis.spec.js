@@ -4,7 +4,7 @@
 // at the end of the section, a working written before (standard_basis) read
 // inside the notes, and nothing scrolling sideways on a phone. Makes its own
 // plant through the API. With SMOKE_SHOTS_DIR set, screenshots are saved there.
-import { test, expect, open, postOk } from "./health.js";
+import { test, expect, open, expectHealthy, postOk } from "./health.js";
 
 const M = "/api/maintenance";
 const SHOTS = process.env.SMOKE_SHOTS_DIR || "";
@@ -117,4 +117,53 @@ test("a working written before reads in the notes, on a phone too, and nothing s
   expect(await overflow(page)).toBeLessThanOrEqual(0);
   await shot(page, "06-phone-edit");
   expect(problems).toEqual([]);
+});
+
+// A decision holds one piece of evidence: what a change takes off it is said, and named in the failure
+// mode's notes and rationale.
+test("a changed decision names the evidence it no longer rests on; a calculation says what it replaces", async ({ page, request, problems }) => {
+  const tag = `eg${Date.now()}`;
+  const model = await postOk(request, "/api/models/from-params", { name: `Seal life ${tag}`, distribution: "weibull", params: [480, 2.3], unit: "days" });
+  const pump = await postOk(request, `${M}/positions`, { name: `Lift pump ${tag}` });
+  const fm = await postOk(request, `${M}/positions/${pump.id}/failure-modes`, { text: `Seal leaks ${tag}` });
+  const decide = async (decision) => {
+    const res = await request.put(`${M}/failure-modes/${fm.id}/decision`, { data: { hidden: false, consequence: "operational", decision } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    return res.json();
+  };
+  const notes = async () => (await (await request.get(`${M}/failure-modes/${fm.id}/interval-inputs`)).json()).notes;
+  await decide({ outcome: "rtf", rtf_basis: "random", evidence: { type: "model", id: model.id } });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const at = `/asset-register/explorer?arrange=positions&root=${pump.id}&sel=${pump.id}&tab=rcm&fm=`;
+  await open(page, `${at}${fm.id}`);
+  const panel = page.getByRole("complementary", { name: "Details" });
+
+  // Run to failure on the model → a check: the model goes with the old decision, by name.
+  await panel.getByRole("radio", { name: /^Task\(s\) worth doing/ }).click();
+  await panel.getByRole("radio", { name: "On condition" }).click();
+  await panel.getByRole("textbox", { name: "Task", exact: true }).fill(`Leak check ${tag}`);
+  await panel.getByRole("spinbutton", { name: /How often|Every|Interval/ }).first().fill("2");
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText(`“Seal life ${tag}” is no longer its evidence: named in the notes.`).first()).toBeVisible();
+  await shot(page, "evidence-gone-said-1440");
+  expect(await notes()).toMatch(new RegExp(`^Evidence until \\d{1,2} \\w{3} \\d{4} \\(run to failure\\): “Seal life ${tag}”, a life model\\.$`));
+
+  // A comparison linked to the check, then the calculator's own answer used: it says what it replaces.
+  const analysis = await postOk(request, "/api/strategy/analyses", { name: `Seal comparison ${tag}`, kind: "on_condition_interval", inputs: { pf_interval: 40, pf_unit: "days" } });
+  const now = (await (await request.get(`${M}/positions/${pump.id}`)).json()).tasks[0];
+  await decide({ outcomes: [{ outcome: "on_condition", task_id: now.id }], evidence: { type: "strategy_analysis", id: analysis.id } });
+  await open(page, `${at}${encodeURIComponent(`T:${fm.id}:${now.id}`)}`);
+  await panel.getByRole("button", { name: /^Change: how often/ }).click();
+  await panel.getByRole("spinbutton", { name: "P-F interval" }).fill("30");
+  await panel.getByRole("button", { name: /^Calculate/ }).last().click();
+  await expect(panel.getByText(`Using it replaces “Seal comparison ${tag}” as the evidence; the notes keep its name.`)).toBeVisible();
+  await shot(page, "evidence-gone-calc-1440");
+  await page.setViewportSize({ width: 400, height: 860 });
+  await panel.getByText(/^Using it replaces/).scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
+  await shot(page, "evidence-gone-calc-400");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await panel.getByRole("button", { name: /^Use 2 weeks$/ }).click();
+  await expect.poll(notes).toMatch(new RegExp(`Evidence until .* \\(on condition\\): “Seal comparison ${tag}”, an analysis\\.\\n\\nInterval from the P-F calculator`));
+  await expectHealthy(page, problems, { label: "evidence replaced" });
 });
