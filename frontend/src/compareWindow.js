@@ -91,6 +91,30 @@ export function readAsText(r) {
   return `Read as ${formatCount(r.failed)} failed, ${formatCount(r.running)} still running${from}${many}${late}.`;
 }
 
+// Units the data says were first watched part-way through life, counted from new because "Observed from" was
+// cleared: a caution beside the answer, or null.
+export function fromNewText(r) {
+  const aside = r?.entry_set_aside;
+  if (!aside) return null;
+  return `${formatCount(aside.entered_late)} units entered late in this data (“${aside.column}”) and are counted here from new, `
+    + "as if they had been watched from age 0: failure rates come out lower than they were.";
+}
+
+// Failed and still-running units under the status meanings chosen, for the line beside the settings:
+// { failed, running, units }. With a count column the units each value stands for (``totals``, the dataset's
+// profile), or the rows where it doesn't say, marked by ``units`` false. null while a value has no meaning.
+export function statusCounts(values, meaningOf, totals = null, counted = false) {
+  const out = { failed: 0, running: 0, units: !counted || !!totals };
+  for (const v of values) {
+    const m = meaningOf(v.label);
+    const k = totals ? Number(totals[v.label] ?? 0) : v.rows;
+    if (m === 0) out.failed += k;
+    else if (m === 1) out.running += k;
+    else return null;
+  }
+  return out;
+}
+
 // Where a reliability chart starts: at 0, or just under the lowest curve when every curve stays above a half.
 export function chartFloor(groups) {
   const low = Math.min(1, ...(groups || []).flatMap((g) => g.curve?.R || []));

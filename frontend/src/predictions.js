@@ -234,24 +234,41 @@ export function fmtQuantity(q) {
   return Number.isInteger(n) ? formatCount(n) : formatNumber(n, { sig: 4 });
 }
 
-// A prediction beside what the field shows (getFieldRate), each rate per million hours, in FIT and as an MTBF:
-// [{ key, label, sub, million, fit, mtbf }], each cell { value, range }. The last row is the field over the
-// prediction. The MTBF's ends are the rate's turned over; with no failures it has only a lower one.
+// A prediction beside what the field shows (getFieldRate): { failures, hours, rows }, each row a way the rate is
+// quoted: { key, label, unit, predicted, field: { value, range } }, then the field over the prediction. The
+// MTBF's ends are the rate's turned over; with no failures it has only a lower one. A year's failures per 100
+// units is the annualised rate a fleet's drives and boards are judged on.
+const YEAR_HOURS = 8766;
 export function againstField(results, field) {
   const predicted = Number(results?.failure_rate_per_million_hours);
-  if (!(predicted > 0) || !field) return [];
+  if (!(predicted > 0) || !field) return null;
   const { rate_per_million_hours: rate, lower, upper } = field;
-  const cell = (v, range = null) => ({ value: v, range });
-  const span = (k, fmt) => formatRange(lower * k, upper * k, fmt);
   const sig4 = (v) => formatNumber(v, { sig: 4 });
-  const many = formatCount(field.failures);
-  return [
-    { key: "predicted", label: "Predicted", sub: "parts count", million: cell(sig4(predicted)), fit: cell(fmtFit(predicted)), mtbf: cell(fmtHours(1e6 / predicted)) },
-    { key: "field", label: "Field", sub: `${many} ${field.failures === 1 ? "failure" : "failures"} in ${formatNumber(field.hours, { sig: 12 })} hours`,
-      million: cell(sig4(rate), span(1, sig4)), fit: cell(fmtFit(rate), span(1000, sig4)),
-      mtbf: rate > 0 ? cell(fmtHours(1e6 / rate), formatRange(1e6 / upper, 1e6 / lower, fmtHours)) : cell("—", `≥ ${fmtHours(1e6 / upper)}`) },
-    { key: "ratio", label: "Field ÷ predicted", sub: null, million: cell(sig4(rate / predicted), span(1 / predicted, sig4)), fit: null, mtbf: null },
-  ];
+  const scaled = (key, label, unit, k, fmt = sig4) => ({
+    key, label, unit, predicted: fmt(predicted * k), field: { value: fmt(rate * k), range: formatRange(lower * k, upper * k, fmt) },
+  });
+  return {
+    failures: `${formatCount(field.failures)} ${field.failures === 1 ? "failure" : "failures"}`,
+    hours: `${formatNumber(field.hours, { sig: 12 })} hours`,
+    rows: [
+      scaled("million", "Per million hours", null, 1),
+      scaled("fit", "FIT", "per billion hours", 1000, (v) => formatNumber(v, { sig: 4 })),
+      scaled("year", "A year, per 100 units", "running all the time", YEAR_HOURS / 1e4, (v) => formatNumber(v)),
+      { key: "mtbf", label: "MTBF", unit: "hours", predicted: fmtHours(1e6 / predicted),
+        field: rate > 0 ? { value: fmtHours(1e6 / rate), range: formatRange(1e6 / upper, 1e6 / lower, fmtHours) }
+          : { value: "—", range: `≥ ${fmtHours(1e6 / upper)}` } },
+      { key: "ratio", label: "Field ÷ predicted", unit: null, predicted: "",
+        field: { value: sig4(rate / predicted), range: formatRange(lower / predicted, upper / predicted, sig4) } },
+    ],
+  };
+}
+
+// The field's failures and hours as a constant-rate model, filled in on the "Enter parameters" page: its address,
+// or null with no failures (no rate to enter, only a limit on it).
+export function fieldModelPath(field, name = "") {
+  if (!(field?.failures > 0)) return null;
+  return `/models/new?${new URLSearchParams({ mode: "params", failures: String(field.failures), hours: String(field.hours),
+    ...(name ? { name: `${name}: field rate` } : {}) })}`;
 }
 
 // The one-line answer: "112 failures per million hours (1.12e-4 per hour) ·

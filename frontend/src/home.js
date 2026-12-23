@@ -4,7 +4,7 @@
 // list draws (components/WhatChanged.jsx), so the three lists look alike.
 import { rcmDetail } from "./changes.js";
 import { dayText } from "./dates.js";
-import { formatNumber } from "./format.js";
+import { formatCount, formatNumber } from "./format.js";
 import { datasetPath } from "./navigation.js";
 
 import { partsPath, partsShown } from "./redirects.js";
@@ -36,7 +36,7 @@ export function startersPlace(ownCount) {
 // "20 Oct 2026" for a workspace date ("2026-10-20"), read as a calendar day (dates.js).
 export { dayText };
 
-const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const plural = (n, one, many = `${one}s`) => `${typeof n === "number" ? formatCount(n) : n} ${n === 1 ? one : many}`;
 
 // Reliafy Maintenance's work, from its overview: every open work order,
 // however it was raised (from a task, a package's visit or by hand), and the
@@ -204,7 +204,8 @@ const MAINTENANCE_KIND = { package: "Maintenance package", task: "Maintenance ta
   failure_report: "Failure report" };
 
 export function recentRows({
-  models = [], datasets = [], rbds = [], forecasts = [], analyses = [], tracked = [], maintenance = [], opened = [],
+  models = [], datasets = [], rbds = [], forecasts = [], analyses = [], tracked = [], predictions = [], maintainability = [], reports = [],
+  maintenance = [], opened = [],
 } = {}) {
   const own = (xs) => (xs || []).filter((x) => !x.is_sample);
   const rows = [
@@ -220,6 +221,12 @@ export function recentRows({
       url: `/strategy/analyses/${a.id}`, detail: a.headline || null, at: when(a) })),
     ...own(tracked).map((f) => ({ key: `track-${f.id}`, kind: "Tracked fleet", name: f.name,
       url: `/risk/${f.id}`, detail: f.model_name || null, at: when(f) })),
+    ...own(predictions).map((p) => ({ key: `pred-${p.id}`, kind: "Reliability prediction", name: p.name,
+      url: `/predictions/${p.id}`, detail: null, at: when(p) })),
+    ...own(maintainability).map((p) => ({ key: `maint-pred-${p.id}`, kind: "Maintainability prediction", name: p.name,
+      url: `/maintainability/${p.id}`, detail: null, at: when(p) })),
+    ...own(reports).map((r) => ({ key: `report-${r.id}`, kind: "Report", name: r.title, url: `/reports?open=${r.id}`,
+      detail: r.sections ? plural(r.sections.length, "section") : null, at: when(r) })),
     // Packages and tasks for a viewer with Maintenance, assets and failure reports with the tree alone.
     ...(maintenance || []).filter((r) => MAINTENANCE_KIND[r.kind]).map((r) => ({
       key: `mnt-${r.kind}-${r.id}`, kind: MAINTENANCE_KIND[r.kind], name: r.name, url: r.path,

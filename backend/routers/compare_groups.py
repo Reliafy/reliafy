@@ -57,6 +57,8 @@ def compare_groups_endpoint(
             df, time_column=time_column, group_column=group_column, censor_column=censor_column or None,
             cause_column=cause_column or None, all_failed=all_failed)
         reading, _ = dataset_reading.for_dataset_db(session, dataset, ctx.read_owners, ctx.hidden)
+        aside = compare_service.entry_set_aside(reading, df, time_column=time_column, group_column=group_column) \
+            if entry_column == "" else None
         count_column, entry_column = compare_service.read_as_the_data_is(
             reading, time_column=time_column, group_column=group_column, count_column=count_column,
             entry_column=entry_column)
@@ -66,6 +68,8 @@ def compare_groups_endpoint(
             c_invert=c_invert or flip,
             c_map=c_map or None)
         data["status_hint"] = hint
+        if aside:
+            data["read_as"]["entry_set_aside"] = aside
         result = compare_service.compare_groups(
             data, groups=groups, reference=reference or None, tau=tau, unit=unit, group_column=group_column)
     except ValueError as exc:

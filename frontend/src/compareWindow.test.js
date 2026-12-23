@@ -91,3 +91,21 @@ test("the chart starts at 0 unless every curve stays well above a half", async (
   assert.equal(chartFloor([{ curve: { R: [1, 0.3] } }]), 0);
   assert.equal(chartFloor([{ curve: { R: [1, 0.55] } }]), 0.5);
 });
+
+test("late entry switched off is said beside the answer, with how many units it changes", async () => {
+  const { fromNewText } = await import("./compareWindow.js");
+  assert.equal(fromNewText({ entry_column: "entry" }), null);
+  assert.equal(fromNewText(null), null);
+  assert.match(fromNewText({ entry_set_aside: { column: "entry_age_days", entered_late: 84067 } }),
+    /^84,067 units entered late in this data \(“entry_age_days”\) and are counted here from new/);
+});
+
+test("the settings count units where a row stands for many, and say rows where the units aren't known", async () => {
+  const { statusCounts } = await import("./compareWindow.js");
+  const values = [{ label: "1", rows: 3294 }, { label: "0", rows: 83301 }];
+  const meaning = (label) => (label === "1" ? 0 : 1);
+  assert.deepEqual(statusCounts(values, meaning), { failed: 3294, running: 83301, units: true });
+  assert.deepEqual(statusCounts(values, meaning, { 1: 3396, 0: 116604 }, true), { failed: 3396, running: 116604, units: true });
+  assert.equal(statusCounts(values, meaning, null, true).units, false);
+  assert.equal(statusCounts(values, () => null), null);
+});

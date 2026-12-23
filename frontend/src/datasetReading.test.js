@@ -10,7 +10,7 @@ import { SHEETS } from "./dataStepSheets.js";
 import { FAMILY_SHEETS } from "./dataStepFamilySheets.js";
 import { columnFacts, dataStepIssues, mappingFields, startingMapping } from "./lifeData.js";
 import {
-  datasetReading, setOneStream, emptyReading, fitFromReading, eventsReading, guessReading, itemRows, missingFor, notUsedReason, otherLives, readingIssues,
+  datasetReading, setOneStream, emptyReading, fitFromReading, eventsReading, guessReading, lateEntryNote, itemRows, missingFor, notUsedReason, otherLives, readingIssues,
   readingNotes, readingParts, readingPayload, readingText, readingWaiting, setRole, toggleZ, withoutColumn, zLine,
   READINGS_MAIN, READINGS_MORE, failedValues, lifeMapping,
 } from "./datasetReading.js";
@@ -502,4 +502,16 @@ test("a row number isn't a covariate, and a plain defect log is ready for a repa
   const sheet = { ...DEFECTS, columns: ["severity", "test_hours_when_found"], n_unique: [4, 77], values: [{ 1: 20, 2: 30, 3: 20, 4: 15 }, null] };
   const g = columnFacts(sheet);
   assert.equal(eventsReading(guessReading(sheet.columns, g, 85), g, 85).one_stream, false);
+});
+
+test("an entry age left out is pointed out, with the reading that uses it silent", () => {
+  const sheet = { columns: ["entry_age_days", "exit_age_days", "failed"], dtypes: ["float64", "float64", "int64"], blanks: [0, 0, 0],
+    values: [null, null, { 0: 80, 1: 20 }], n_unique: [90, 95, 2], whole: [false, false, true], preview: [[10, 400, 1]] };
+  const f = columnFacts(sheet);
+  const r = guessReading(sheet.columns, f, 100);
+  assert.equal(r.tl, "entry_age_days");
+  assert.equal(lateEntryNote(r, sheet.columns, f), null);
+  const off = setRole(r, "tl", "", f, 100);
+  assert.deepEqual([lateEntryNote(off, sheet.columns, f).col, lateEntryNote(off, sheet.columns, f).row], ["entry_age_days", "tl"]);
+  assert.equal(lateEntryNote(off, ["exit_age_days", "failed"], f), null);
 });

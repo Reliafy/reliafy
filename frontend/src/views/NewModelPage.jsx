@@ -167,7 +167,7 @@ export default function NewModelPage() {
 
       {mode === "params" && (
         <ParamsPanel
-          initialName={forFleet ? `${forFleet}: life` : ""}
+          initialName={forFleet ? `${forFleet}: life` : query.get("name") || ""}
           onCreated={openModel}
           onCancel={() => start(null)}
           onPerDemand={() => start("perdemand")}

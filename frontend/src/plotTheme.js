@@ -492,3 +492,11 @@ export function resetZoomUpdate(axes, initial) {
   }
   return update;
 }
+
+// Probability paper's marks as the fitting library labels them: in percent, but with the sign only from 2% up
+// ("0.5", "1.0", "2%"). Every one gets it, so 0.5% isn't read as a half.
+export function percentTicks(labels) {
+  const all = (labels || []).map((l) => String(l).trim());
+  if (!all.some((l) => l.endsWith("%"))) return labels;
+  return all.map((l) => (/^\d+(\.\d+)?$/.test(l) ? `${Number(l)}%` : l));
+}

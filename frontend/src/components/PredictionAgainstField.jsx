@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { getFieldRate } from "../api.js";
 import { countsProblem, totalTime } from "../constantRate.js";
-import { againstField } from "../predictions.js";
+import { againstField, fieldModelPath } from "../predictions.js";
+import { keepField, lastField } from "../fieldMemory.js";
 import { LEVEL_TEXT } from "../levels.js";
 import Button from "./ui/Button.jsx";
 import Field from "./ui/Field.jsx";
@@ -12,10 +13,13 @@ import { InlineError } from "./ui/Callout.jsx";
 
 // Under a saved prediction: the failures seen in the field over the running time they were seen in, beside the
 // predicted rate in the same units (per million hours, FIT, MTBF), with the field's exact interval. What was
-// typed is kept in the address (?failures=11&hours=9100000), so a link or Back shows it again; nothing is saved.
-export default function PredictionAgainstField({ results }) {
+// typed is kept in the address (?failures=11&hours=9100000) and for this browser tab, so a link, Back or the menu
+// shows it again; nothing is saved.
+export default function PredictionAgainstField({ results, name = "", id = null }) {
   const [params, setParams] = useSearchParams();
-  const asked = { failures: params.get("failures") || "", time: params.get("hours") || "" };
+  // The address first; without it (back through the menu), what was last compared in this tab.
+  const [kept] = useState(() => (params.get("failures") ? null : lastField(id)));
+  const asked = { failures: params.get("failures") || kept?.failures || "", time: params.get("hours") || kept?.hours || "" };
   const [typed, setTyped] = useState(asked);
   const [field, setField] = useState(null);
   const [error, setError] = useState(null);
@@ -28,12 +32,12 @@ export default function PredictionAgainstField({ results }) {
     setError(null);
     try {
       const got = await getFieldRate(failures, hours);
-      if (n === last.current) setField(got);
+      if (n === last.current) { setField(got); keepField(id, { failures: String(failures), hours: String(hours) }); }
     } catch (e) {
       if (n === last.current) { setField(null); setError(e.message); }
     }
     if (n === last.current) setBusy(false);
-  }, []);
+  }, [id]);
   useEffect(() => {
     if (asked.failures && asked.time) work(asked.failures, asked.time);
   }, [asked.failures, asked.time, work]);
@@ -49,7 +53,8 @@ export default function PredictionAgainstField({ results }) {
     next.set("hours", String(hours));
     setParams(next, { replace: true });
   };
-  const rows = againstField(results, field);
+  const seen = againstField(results, field);
+  const model = fieldModelPath(field, name);
   return (
     <section className="pred-block stack gap-3" aria-label="Against the field" data-testid="prediction-field">
       <h3 className="m-0">Against the field</h3>
@@ -64,23 +69,23 @@ export default function PredictionAgainstField({ results }) {
         <Button type="submit" variant="secondary" size="sm" disabled={!ready || busy}>{busy ? "Comparing…" : "Compare"}</Button>
       </form>
       {error && <InlineError>{error}</InlineError>}
-      {rows.length > 0 && (
+      {seen && (
         <>
-          <div className="pred-scroll">
+          <div className="maint-scroll pred-field-scroll">
             <table className="table table-numbers">
               <thead>
                 <tr>
-                  <th>Failure rate</th><th>Per million hours</th><th>FIT<span className="th-unit">per billion hours</span></th>
-                  <th>MTBF<span className="th-unit">hours</span></th>
+                  <th>Failure rate</th>
+                  <th>Predicted<span className="th-unit">parts count</span></th>
+                  <th>Field<span className="cell-range">{seen.failures} in {seen.hours}</span></th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
+                {seen.rows.map((r) => (
                   <tr key={r.key}>
-                    <td>{r.label}{r.sub && <span className="text-muted sm pred-field-sub">{r.sub}</span>}</td>
-                    {[r.million, r.fit, r.mtbf].map((c, i) => (
-                      <td key={i}>{c ? <>{c.value}{c.range && <span className="text-muted sm"> ({c.range})</span>}</> : ""}</td>
-                    ))}
+                    <th scope="row">{r.label}{r.unit && <span className="text-muted sm cell-range">{r.unit}</span>}</th>
+                    <td>{r.predicted}</td>
+                    <td>{r.field.value}{r.field.range && <span className="text-muted sm cell-range">({r.field.range})</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -88,7 +93,7 @@ export default function PredictionAgainstField({ results }) {
           </div>
           <p className="text-muted sm m-0">
             In brackets: exact {LEVEL_TEXT} two-sided intervals (chi-square), for a constant rate watched for a set time. The predicted rate has no interval.
-            {" "}To use the field rate in a diagram or a forecast, <Link to="/models/new?mode=params">enter it as a model</Link>.
+            {model && <>{" "}To use the field rate in a diagram or a forecast, <Link to={model}>enter it as a model</Link>.</>}
           </p>
         </>
       )}

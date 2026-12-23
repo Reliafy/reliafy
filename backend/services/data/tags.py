@@ -10,7 +10,7 @@ import json
 import numpy as np
 import pandas as pd
 
-from backend.fitting import FitError
+from backend.fitting import FitError, _few_values, _value_totals, _whole_column
 from backend.fitting import read_dataframe
 from backend.schema import Dataset, DatasetPart
 from backend.services.data import tables as _tables
@@ -452,12 +452,15 @@ def profile(dataset: Dataset) -> dict:
     holds life data and readings together — how it would ``split``."""
     df = _tables.load_dataframe(dataset)
     distinct = {str(c): int(df[c].nunique(dropna=True)) for c in df.columns}
+    totals = _value_totals(df, [_few_values(df[c]) for c in df.columns], [_whole_column(df[c]) for c in df.columns])
     return {
         "distinct": distinct,
         # A few-valued column's values and their rows ({"Failed": 35, ...}), so
         # Compare groups can say what each status value means, as the fit does.
         "values": {str(c): {_value_label(v): int(k) for v, k in df[c].value_counts(dropna=True).items()}
                    for c in df.columns if 0 < distinct[str(c)] <= 12},
+        # A status's units by each count column, as the upload preview gives them ({"units": {"Failed": 3396}}).
+        "value_totals": {str(c): t for c, t in zip(df.columns, totals) if t},
         "status_column": status_column(df),
         "repeated_units": repeated_units(df),
         "split": None if dataset.measurements is not None else split_plan(df),

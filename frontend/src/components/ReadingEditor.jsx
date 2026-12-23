@@ -2,7 +2,7 @@ import { useState } from "react";
 import ColumnMapper from "./ColumnMapper.jsx";
 import { dataStepNotes } from "../lifeData.js";
 import {
-  ROLES, lifeMapping, likelyCounts, readingIssues, readingNotes, readingWaiting, setRole, toggleZ, valueKind, withZ, zLine, notUsedReason,
+  ROLES, lateEntryNote, lifeMapping, likelyCounts, readingIssues, readingNotes, readingWaiting, setRole, toggleZ, valueKind, withZ, zLine, notUsedReason,
 } from "../datasetReading.js";
 import { countsFailures } from "../datasetGuess.js";
 import { setOneStream, READING_MAIN, READING_MORE, READINGS_MAIN, READINGS_MORE } from "../datasetReading.js";
@@ -70,8 +70,11 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
     ...(maybeCounts.length === 1 && !disabled
       ? { action: { label: "Use it as the count", onClick: () => update((cur) => setRole(cur, "n", maybeCounts[0], facts, nRows)) } } : {}),
   };
+  const lateNote = readings ? null : lateEntryNote(reading, columns, facts);
   const notes = [...(reading.x && !reading.m ? dataStepNotes(lifeMapping(reading), facts) : []), ...readingNotes(reading),
-    ...(countNote ? [countNote] : [])];
+    ...(countNote ? [countNote] : []),
+    ...(lateNote ? [{ ...lateNote, ...(disabled ? {} : { action: { label: "Use it as Observed from",
+      onClick: () => update((cur) => setRole(cur, "tl", lateNote.col, facts, nRows)) } }) }] : [])];
   const range = !!(reading.xl || reading.xr);
   // A failure-mode column with no status column says it itself: a blank mode is a unit still running.
   const cMissing = !readings && !reading.c && !range && !reading.m && !reading.e;

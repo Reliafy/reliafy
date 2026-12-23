@@ -11,6 +11,7 @@ import ExponentialLifeField from "./ExponentialLifeField.jsx";
 import { exponentialRate } from "../explorerModels.js";
 import { NO_COUNTS, countsRate, totalTime } from "../constantRate.js";
 import { paramLabel } from "../paramLabels.js";
+import { positiveAsk } from "../urlAsks.js";
 import { InlineError } from "./ui/Callout.jsx";
 
 import Card from "./ui/Card.jsx";
@@ -20,16 +21,20 @@ import Card from "./ui/Card.jsx";
 // ``onCreated`` with the saved model and ``onCancel`` to back out.
 export default function ParamsPanel({ onCreated, onCancel, onPerDemand, initialName = "" }) {
   const [dists, setDists] = useState([]);
-  const [distribution, setDistribution] = useState("weibull");
+  // Failures in a running time from a prediction's field comparison (?failures=11&hours=9100000): filled in, as a
+  // constant rate.
+  const [seen] = useState(() => (positiveAsk("failures") && positiveAsk("hours")
+    ? { failures: positiveAsk("failures"), time: positiveAsk("hours"), stopped: false } : null));
+  const [distribution, setDistribution] = useState(seen ? "exponential" : "weibull");
   const [values, setValues] = useState({}); // { paramName: string }
   // An exponential's figure (#1010): an MTBF first (what a data sheet gives), or a failure rate.
-  const [expAs, setExpAs] = useState("mtbf");
+  const [expAs, setExpAs] = useState(seen ? "counts" : "mtbf");
   // ...or the failures seen in a total running time, which bound the rate exactly.
-  const [counts, setCounts] = useState(NO_COUNTS);
+  const [counts, setCounts] = useState(seen || NO_COUNTS);
   const [extras, setExtras] = useState({}); // { gamma|p|f0: string }
   const [advanced, setAdvanced] = useState(false);
   const [name, setName] = useState(initialName);
-  const [unit, setUnit] = useState("");
+  const [unit, setUnit] = useState(seen ? "Hours" : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 

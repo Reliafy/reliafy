@@ -25,6 +25,9 @@ ENDPOINTS = {
     "fleets": "/api/fleet/fleets",
     "strategy_analyses": "/api/strategy/analyses",
     "tracked_fleets": "/api/fleet/tracked",
+    "predictions": "/api/predictions",
+    "maintainability_predictions": "/api/maintainability/predictions",
+    "reports": "/api/reports",
     "changes": "/api/changes",
     "maintenance_overview": "/api/maintenance/overview?tree=false",
 }

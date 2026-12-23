@@ -1,6 +1,6 @@
 import { useState } from "react";
 import Plot from "./Plot.jsx";
-import { COLORWAY, GRID, SURFACE, lineDash, seriesSymbol } from "../plotTheme.js";
+import { COLORWAY, GRID, SURFACE, lineDash, percentTicks, seriesSymbol } from "../plotTheme.js";
 import AltCalculator, { initAltCalc } from "./AltCalculator.jsx";
 import NoMaximumNotice from "./NoMaximumNotice.jsx";
 import { ModelTabs } from "./model/ModelFrame.jsx";
@@ -133,7 +133,7 @@ function ProbabilityTab({ results, name }) {
     },
     yaxis: {
       title: { text: "Unreliability, F(t)" },
-      tickvals: prob.y_ticks?.vals, ticktext: prob.y_ticks?.labels,
+      tickvals: prob.y_ticks?.vals, ticktext: percentTicks(prob.y_ticks?.labels),
     },
     showlegend: true,
     ...(key.title ? { legend: { title: { text: key.title, side: "top" } } } : {}),

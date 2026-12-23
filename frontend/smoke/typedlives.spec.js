@@ -98,9 +98,9 @@ test("an exponential from failures in a total running time has its bounds, and a
   await field.getByLabel("Failures seen").fill("11");
   await field.getByLabel("Total running time").fill("9.1 million");
   await field.getByRole("button", { name: "Compare" }).click();
-  await expect(field.getByRole("row", { name: /^Predicted/ })).toContainText("412");
-  await expect(field.getByRole("row", { name: /^Field 11 failures/ })).toContainText("1,209 (677.9–2,001)");
-  await expect(field.getByRole("row", { name: /^Field ÷ predicted/ })).toContainText("2.934 (1.645–4.856)");
+  await expect(field.getByRole("row", { name: /^FIT/ })).toContainText("4121,209(677.9–2,001)");
+  await expect(field.getByRole("row", { name: /^A year, per 100 units/ })).toContainText("0.3611.06(0.594–1.75)");
+  await expect(field.getByRole("row", { name: /^Field ÷ predicted/ })).toContainText("2.934(1.645–4.856)");
   // The address keeps it: a reload shows the same table.
   await page.reload();
   await expect(page.getByTestId("prediction-field").getByRole("table")).toContainText("1,209");
@@ -109,6 +109,13 @@ test("an exponential from failures in a total running time has its bounds, and a
     expect(await sidewaysPx(page)).toBeLessThanOrEqual(width);
   }
   await expectHealthy(page, problems, { label: "Prediction beside the field", chart: true });
+  // Back through the menu, without the address: still there. Then the counts become a model without typing them again.
+  await open(page, new URL(page.url()).pathname);
+  await expect(page.getByTestId("prediction-field").getByRole("table")).toContainText("1,209");
+  await page.getByRole("link", { name: "enter it as a model" }).click();
+  await expect(page.getByLabel("Failures", { exact: true })).toHaveValue("11");
+  await expect(page.getByText(/MTBF 827,273 hours/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create model" })).toBeEnabled();
 });
 
 test("New model › Enter parameters: an exponential takes its MTBF first and warns a rate that can't be meant", async ({ page, problems }) => {

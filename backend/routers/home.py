@@ -30,7 +30,7 @@ from fastapi import APIRouter, Depends, Response
 from backend.db import get_session
 from backend.maintenance.access import allowed, tree_allowed
 from backend.maintenance.recent_work import open_reports, recent_assets, recent_work
-from backend.routers import alt, degradation, fleet, joint, models, rbds, recurrent, strategy
+from backend.routers import alt, degradation, fleet, joint, maintainability, models, predictions, rbds, recurrent, reports, strategy
 from backend.routers import maintenance as maintenance_router
 from backend.routers import workspace_changes as changes_router
 from backend.services.access import AccessCtx, get_access
@@ -70,6 +70,9 @@ def _parts(session, ctx: AccessCtx, maintenance_on: bool, rcm=None, horizon_days
         "fleets": lambda: fleet.list_fleets(session=session, ctx=ctx),
         "strategy_analyses": lambda: strategy.list_analyses(session=session, ctx=ctx),
         "tracked_fleets": lambda: fleet.list_tracked_fleets(session=session, ctx=ctx),
+        "predictions": lambda: predictions.list_predictions(session=session, ctx=ctx),
+        "maintainability_predictions": lambda: maintainability.list_predictions(session=session, ctx=ctx),
+        "reports": lambda: reports.list_reports(session=session, ctx=ctx),
         "changes": lambda: changes_router.changes_payload(session, ctx, rcm_all=_shared(ctx, rcm)),
     }
     if maintenance_on:

@@ -19,7 +19,7 @@
 import {
   EMPTY_MAPPING, dataStepIssues, guessMapping, guessStatus, issueRow, pickRange, pickValue, savedMapping, startingMapping,
 } from "./lifeData.js";
-import { countsFailures, guessUnit, isDateColumn, isNumeric, saysOutcome } from "./datasetGuess.js";
+import { countsFailures, guessLateEntry, guessUnit, isDateColumn, isNumeric, saysOutcome } from "./datasetGuess.js";
 import { guessTvc, tvcUnit } from "./tvcData.js";
 import { cleanUnit, defaultSecondUnit } from "./twoClocks.js";
 import { roleLetter, roleName, rolePlainName } from "./roleNames.js";
@@ -378,6 +378,17 @@ export function readingWaiting(reading, facts, nRows, opts = {}) {
 // What the reading notes without stopping the save: [{ col, row, text }].
 // A failure mode beside inspection ranges or late entry: kept with the
 // dataset, but a fit by failure mode needs one exact value per unit.
+// A column named like the age each unit was first watched at, left unused: said beside "Observed from", with
+// a way to use it. { col, row, text } or null. Units that entered late counted from new halve a fleet's rate.
+export function lateEntryNote(r, columns, facts) {
+  if (!r?.x || r.tl || r.xl || r.m) return null;
+  const used = ROLES.map((k) => r[k]).filter(Boolean);
+  const col = guessLateEntry((columns || []).map((name) => ({ name, dtype: facts[name]?.dtype })), used);
+  return col ? { col, row: "tl",
+    text: `“${col}” reads as the age each unit was first watched at. Left out, units that entered late count as watched from new, `
+      + "and failure rates come out lower than they were." } : null;
+}
+
 export function readingNotes(r) {
   // Said beside i, so the fold holding it stays open while it's ticked.
   const stream = r?.one_stream && !r.i ? [{

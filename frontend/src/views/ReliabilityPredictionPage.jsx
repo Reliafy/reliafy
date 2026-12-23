@@ -11,6 +11,7 @@ import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import { createModelFromParams, deletePrediction, getPrediction, listModels } from "../api.js";
 import { deleteOrRemoveConfirm } from "../confirm.js";
+import { reportHref } from "../reportComposer.js";
 import { PREDICTIONS_LABEL, PREDICTIONS_PATH, newPredictionPath, predictionAsModel } from "../predictions.js";
 import { productPath } from "../products.js";
 import { tabPlace } from "../explorerTabs.js";
@@ -94,9 +95,16 @@ export default function ReliabilityPredictionPage() {
         id={doc.id}
         primary={<button onClick={() => navigate(newPredictionPath({ from: doc.id }))}>{doc.read_only ? "Edit a copy" : "Edit"}</button>}
         menu={
-          <button type="button" className="ovm-item" onClick={onDelete}>
-            {doc.read_only ? "Remove from my view" : "Delete"}
-          </button>
+          <>
+            {/* A prediction has no link of its own: a report holds it, to print or share. */}
+            <button type="button" className="ovm-item"
+                    onClick={() => navigate(reportHref({ add: { collection: "reliability_predictions", artifact_id: doc.id } }))}>
+              Add to a report…
+            </button>
+            <button type="button" className="ovm-item danger" onClick={onDelete}>
+              {doc.read_only ? "Remove from my view" : "Delete"}
+            </button>
+          </>
         }
       >
         {doc.inputs?.position?.id && maintenance && (
@@ -115,7 +123,7 @@ export default function ReliabilityPredictionPage() {
       </PageHeader>
 
       <Card>
-        <PredictionResult results={doc.results} name={itemName(doc)} against={<PredictionAgainstField results={doc.results} />} />
+        <PredictionResult results={doc.results} name={itemName(doc)} against={<PredictionAgainstField results={doc.results} name={itemName(doc)} id={doc.id} />} />
         {predictionAsModel(doc) && (
           <div className="row" style={{ gap: "0.8rem", alignItems: "center", flexWrap: "wrap" }} data-testid="prediction-spares">
             <button className="secondary" onClick={onSpares} disabled={sizing}>

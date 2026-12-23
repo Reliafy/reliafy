@@ -99,6 +99,12 @@ test("a fit with no finite maximum quotes no headline figures (ANA-DAT-01)", () 
   assert.ok(!parts.some((p) => /β|B10|mean/.test(p)));
 });
 
+test("a mean past the data's oldest age says so in the answer line", () => {
+  const far = { ...weibull, data_range: { first_failure: 100, last_seen: 900 } };
+  assert.ok(answerParts(far).includes("mean 1,270 hours (at least 1,150, 90% one-sided), past the data's oldest age of 900 hours"));
+  assert.ok(answerParts({ ...weibull, data_range: { last_seen: 5000 } }).includes("mean 1,270 hours (at least 1,150, 90% one-sided)"));
+});
+
 test("no mean life where it can be infinite", () => {
   const lfp = { ...weibull, extras: { p: 0.6 }, life: { ...weibull.life, mttf: { value: null } } };
   assert.ok(!answerParts(lfp).some((p) => p.startsWith("mean")));

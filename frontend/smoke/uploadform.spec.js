@@ -460,7 +460,7 @@ test("a supplier column leads from the fit to a comparison, kept on coming back 
   await expect(card.getByText("Log-rank p-value")).toBeVisible({ timeout: 30_000 });
   // A shorter window, compared: that's the comparison to come back to.
   await card.getByLabel("Window").fill("30");
-  await card.getByRole("button", { name: "Compare", exact: true }).click();
+  await card.getByRole("button", { name: "Compare again" }).click();
   await expect(card.getByText(/Failed by 30 months, B/).first()).toBeVisible({ timeout: 30_000 });
   await page.getByRole("link", { name: "Reports" }).first().click();
   await expect(page).toHaveURL(/\/reports/);
@@ -506,8 +506,10 @@ test("comparing groups counts each unit from the age it was first watched, and s
   const before = await card.getByTestId("cg-weibull").innerText();
   await card.getByRole("combobox", { name: "Observed from" }).click();
   await page.getByRole("option", { name: "— all from new —" }).click();
-  await card.getByRole("button", { name: "Compare", exact: true }).click();
+  await card.getByRole("button", { name: "Compare again" }).click();
   await expect(line).not.toContainText("each watched from", { timeout: 30_000 });
+  // How many units that counts from new, beside the answer.
+  await expect(card.getByText(/entered late in this data/)).toBeVisible();
   expect(await card.getByTestId("cg-weibull").innerText()).not.toBe(before);
   await expectHealthy(page, problems, { label: "compare with entry ages", chart: true });
 });

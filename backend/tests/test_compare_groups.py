@@ -658,6 +658,22 @@ def test_the_dataset_s_own_entry_and_count_columns_are_used_unless_turned_off(cl
     off = client.post(f"/api/datasets/{did}/compare-groups", json={**body, "entry_column": "", "count_column": ""}).json()
     assert off["read_as"]["entry_column"] is None and off["read_as"]["count_column"] is None
     assert off["groups"][0]["units"] == int((df["make"] == "A").sum())
+    # Counting every unit from new halves a rate, so the answer says how many units entered late; nothing is said
+    # when the entry ages are used, or for data with none.
+    assert res["read_as"].get("entry_set_aside") is None
+    assert off["read_as"]["entry_set_aside"] == {"column": "entry_age", "entered_late": 2 * int((df["entry_age"] > 0).sum())}
+    plain = client.post("/api/datasets/paste", json={"name": "New", "content": df.drop(columns="entry_age").to_csv(index=False)}).json()["id"]
+    assert client.post(f"/api/datasets/{plain}/compare-groups", json={**body, "entry_column": ""}).json()["read_as"].get("entry_set_aside") is None
+
+
+def test_the_profile_gives_a_status_s_units_by_the_count_column(client):
+    """The settings' "Read as" counts units, as the answer does, not the file's rows."""
+    client.act_as("user-a")
+    did = client.post("/api/datasets/paste", json={"name": "Grouped", "content":
+                      "age,failed,units,make\n100,1,3,A\n200,0,40,A\n150,1,2,B\n220,0,55,B\n"}).json()["id"]
+    profile = client.get(f"/api/datasets/{did}").json()["profile"]
+    assert profile["values"]["failed"] == {"0": 2, "1": 2}
+    assert profile["value_totals"]["failed"]["units"] == {"0": 95, "1": 5}
 
 
 def test_a_reading_s_columns_are_used_only_with_its_own_time():

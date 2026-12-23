@@ -507,13 +507,15 @@ def compare_groups(
         df = datasets_service.load_dataframe(dataset)
         label = group_column
         url = _url(f"/data/{dataset.id}?compare={quote(group_column)}")
-    hint = None
+    hint = aside = None
     if data is None:
         censor_column, hint, flip = compare_groups_service.auto_status(
             df, time_column=time_column, group_column=group_column, censor_column=censor_column,
             cause_column=cause_column, all_failed=all_failed)
         c_invert = c_invert or flip
         reading, _ = dataset_reading.for_dataset_db(db, dataset, _auth._owners(user["uid"]))
+        aside = compare_groups_service.entry_set_aside(reading, df, time_column=time_column, group_column=group_column) \
+            if trunc_left_column == "" else None
         count_column, trunc_left_column = compare_groups_service.read_as_the_data_is(
             reading, time_column=time_column, group_column=group_column, count_column=count_column,
             entry_column=trunc_left_column)
@@ -524,6 +526,8 @@ def compare_groups(
         # Inline data: errors name the arguments, not the frame's columns (#211).
         names={"c": "`censored`", "n": "`counts`", "e": "`cause`", "tl": "`trunc_left`"} if data is not None else None)
     prepared["status_hint"] = hint
+    if aside:
+        prepared["read_as"]["entry_set_aside"] = aside
     result = compare_groups_service.compare_groups(
         prepared, groups=groups, reference=reference, tau=tau, unit=unit, group_column=label)
     verdict = result["verdict"]

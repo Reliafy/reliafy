@@ -255,3 +255,11 @@ test("on a phone a legend drawn inside the plot goes above it, clear of the poin
   // One already placed outside stays where its chart put it.
   assert.equal(themedLayout({ legend: { y: -0.2 } }, { narrow: true }).legend.y, -0.2);
 });
+
+test("every mark on probability paper carries its percent sign", async () => {
+  const { percentTicks } = await import("./plotTheme.js");
+  assert.deepEqual(percentTicks(["0.02", "0.5", "1.0", "2%", "50%"]), ["0.02%", "0.5%", "1%", "2%", "50%"]);
+  // Labels that aren't in percent, or none, are left as they are.
+  assert.deepEqual(percentTicks(["0.1", "0.5"]), ["0.1", "0.5"]);
+  assert.equal(percentTicks(undefined), undefined);
+});

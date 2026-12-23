@@ -1,5 +1,5 @@
 import Plot from "./Plot.jsx";
-import { GRID, band, dataPoints, fitLine, probabilityHoverText as hoverText, legendBg } from "../plotTheme.js";
+import { GRID, band, dataPoints, fitLine, probabilityHoverText as hoverText, legendBg, percentTicks } from "../plotTheme.js";
 import { levelPct } from "../levels.js";
 import { valueAxisTitle } from "../lifeData.js";
 import { formatDecimals } from "../format.js";
@@ -66,7 +66,7 @@ export default function ProbabilityPlot({ plot, unit, download = null, fill = fa
       title: { text: "Unreliability, F(t)" },
       range: y_range,
       tickvals: y_ticks.vals,
-      ticktext: y_ticks.labels,
+      ticktext: percentTicks(y_ticks.labels),
     },
   };
 

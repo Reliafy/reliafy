@@ -22,6 +22,7 @@
      .is-highlighted   the row the arrow keys are on in a picker (tr)
      tfoot             a totals row: bold, a line over it
      .th-unit          a column's unit on its own line under its heading
+     .cell-range       a figure's interval on its own line under it
      .table-scroll     the wrapper a wide table scrolls inside (never the page) */
 
 :root {
@@ -182,6 +183,7 @@ button.link.lib-name:is(:hover, :focus-visible):not(:disabled) { color: var(--ac
 /* A column's unit on its own line under the heading ("Failure rate" / "per
    million hours"), so a long unit never looks like a clipped heading. */
 .th-unit { display: block; font-weight: 400; white-space: nowrap; }
+.cell-range { display: block; font-weight: 400; }
 
 /* A wide table scrolls inside its card on a phone, not the page. */
 .table-scroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }

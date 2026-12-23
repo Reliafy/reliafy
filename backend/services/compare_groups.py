@@ -186,6 +186,21 @@ def read_as_the_data_is(reading: Optional[dict], *, time_column: str, group_colu
     return count_column or None, entry_column or None
 
 
+def entry_set_aside(reading: Optional[dict], df: pd.DataFrame, *, time_column: str, group_column: str) -> Optional[dict]:
+    """The entry-age column the dataset is read with and how many units it says entered late, when a comparison was
+    asked to count every unit from new instead: ``{"column", "entered_late"}``, for the answer to say so (it can
+    change a group's failure rate by half). None when the data has none."""
+    count, column = read_as_the_data_is(reading, time_column=time_column, group_column=group_column,
+                                        count_column=None, entry_column=None)
+    if not column or column not in df.columns:
+        return None
+    ages = pd.to_numeric(df[column], errors="coerce").to_numpy(dtype=float)
+    n = (pd.to_numeric(df[count], errors="coerce").to_numpy(dtype=float) if count and count in df.columns
+         else np.ones(len(df)))
+    late = int(round(float(np.nansum(np.where(ages > 0, n, 0.0)))))
+    return {"column": column, "entered_late": late} if late else None
+
+
 def _entry_ages(df: pd.DataFrame, column: str, x: np.ndarray, keep: np.ndarray, called: str) -> np.ndarray:
     """Each row's entry age, blank for a unit watched from new. One at or past the row's own time is refused, as
     every life fit refuses it: the unit was never seen running."""

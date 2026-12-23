@@ -129,6 +129,19 @@ const RECENT = recentRows({
   forecasts: [{ id: "f1", name: "Trucks", n_items: 40, created_at: "2026-10-06" }],
 });
 
+test("a prediction or a report alone is work of your own: Home lists it", () => {
+  const rows = recentRows({
+    predictions: [{ id: "p1", name: "PSU board", created_at: "2026-10-03" }],
+    maintainability: [{ id: "q1", name: "Pump repairs", updated_at: "2026-10-04" }],
+    reports: [{ id: "x1", title: "Design review", sections: [{}, {}], updated_at: "2026-10-05" }],
+  });
+  assert.deepEqual(rows.map((r) => [r.kind, r.name, r.url, r.detail]), [
+    ["Report", "Design review", "/reports?open=x1", "2 sections"],
+    ["Maintainability prediction", "Pump repairs", "/maintainability/q1", null],
+    ["Reliability prediction", "PSU board", "/predictions/p1", null],
+  ]);
+});
+
 test("role cards: each recent card shows its kind, and the rest stays in Recent", () => {
   assert.deepEqual(recentFor("recent-models", RECENT).map((r) => r.url), ["/models/m/m1"]);
   assert.deepEqual(recentFor("recent-data", RECENT).map((r) => r.url), ["/data/d1"]);
