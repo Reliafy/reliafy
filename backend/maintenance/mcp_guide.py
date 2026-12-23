@@ -394,8 +394,10 @@ position_id=… with csv (the text) or an upload_id (change upload_create, purpo
 unmapped_values: consequence or decision words it didn't recognise). Fix those with mapping {consequence_map, \
 outcome_map} (the column mapping guessed from the header stays unless mapping.mapping is given) and preview again; \
 show the user, then the same call with dry_run false. It only adds (same-text functions and functional failures \
-are reused, modes already there are left alone), so importing again adds nothing and changes nothing already \
-there (decide those modes instead); with errors nothing is written.
+are reused; a mode already there with no decision takes the sheet's, and a decided one is left alone), so \
+importing again adds nothing; with errors nothing is written. A Position column (name, tag or path: 'HLP-02 › \
+Pump › Mechanical seal') puts each row on that position inside position_id; a like position's sheet (HLP-01's, \
+imported onto HLP-02) goes on the same places there.
 - RCM put on the wrong position or under the wrong thing: maintenance failure_modes.move_function (the function \
 with its standards, functional failures, modes and their tasks), move_functional_failure (under another \
 function, on the same position or another, with its modes and their tasks; the standard it breached stays with \

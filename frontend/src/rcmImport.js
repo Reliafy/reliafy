@@ -28,6 +28,8 @@ export function importSummary(counts) {
     c.failures ? n(c.failures, "functional failure") : null,
     // A plain plan (tasks with no failure mode): "6 tasks · 0 failure modes".
     c.modes || c.plain_tasks ? n(c.modes || 0, "failure mode") : null,
+    // A failure mode already there with nothing decided takes the sheet's decision.
+    c.modes_decided ? n(c.modes_decided, "decision on a failure mode already there", "decisions on failure modes already there") : null,
     c.tasks || c.plain_tasks ? n((c.tasks || 0) + (c.plain_tasks || 0), "task") : null,
     c.combinations ? n(c.combinations, "combination of tasks", "combinations of tasks") : null,
     c.links ? n(c.links, "link between functional failures", "links between functional failures") : null,
@@ -35,11 +37,11 @@ export function importSummary(counts) {
   const there = [
     c.functions_existing ? n(c.functions_existing, "function") : null,
     c.failures_existing ? n(c.failures_existing, "functional failure") : null,
-    c.modes_existing ? n(c.modes_existing, "failure mode") : null,
+    (c.modes_existing || 0) - (c.modes_decided || 0) ? n(c.modes_existing - (c.modes_decided || 0), "failure mode") : null,
     c.plain_tasks_existing ? n(c.plain_tasks_existing, "task") : null,
     c.links_existing ? n(c.links_existing, "link between functional failures", "links between functional failures") : null,
   ].filter(Boolean);
-  return { adds, there, nothing: !c.functions && !c.failures && !c.modes && !c.links && !c.plain_tasks };
+  return { adds, there, nothing: !c.functions && !c.failures && !c.modes && !c.modes_decided && !c.links && !c.plain_tasks };
 }
 
 // The Maintenance tab's Import maintenance plan…: the same import, reading only a
