@@ -180,10 +180,11 @@ fields, then the quieter things at the foot:
   line of the notes and rationale. A task kind with no task yet shows a small
   form: the task's name and how often (and, for a check, what's done when it
   finds it), or an existing task. **+ Add a task** adds another (see below);
-  the new task's row is picked once it's saved. Once it's decided, its
-  **Rationale** comes first: the evidence it's based on (**Link…** or
-  **Change…** picks it), whether that backs the decision, and your notes on
-  why. Beside the table, the steps you've answered then fold to one line each,
+  the new task's row is picked once it's saved. At the foot, its
+  **Rationale**: the evidence it's based on (**Link…** or **Change…** picks
+  it), whether that backs the decision, and your notes on why. Evidence that
+  contradicts the decision also says why at the top, under the name. Beside the
+  table, the steps you've answered fold to one line each once it's decided,
   with the answer on it; press one to open it.
 - a task: its title is its name (click it to change it; a task that serves
   several failure modes changes for all of them). Its rows read like a failure

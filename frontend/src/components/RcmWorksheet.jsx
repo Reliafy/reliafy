@@ -746,9 +746,11 @@ export function Details({
   // is a task card, or the task form while it has none: RcmModeTasks).
   const ownBlock = r.type === "mode" && !readOnly && d?.outcome === "rtf" && COLUMN.task.can(r)
     ? field("What's done on failure", "task", { area: true, optional: true, labelHidden: true, placeholder: "Corrective action on failure" }) : null;
-  const decidedMode = r.type === "mode" && cmms && !!d && !fmea?.on;
+  // Evidence that contradicts the decision says why under the title, beside its chip; the rest of what it's
+  // based on is at the foot, with the rationale.
+  const against = r.type === "mode" && d?.status === "contradicted" ? d.reason || d.summary : null;
   const rationale = r.type === "mode" && cmms && (
-    <section className={"rw-sg rw-rationale" + (decidedMode ? " rw-steps-first" : "")} aria-label="Rationale">
+    <section className="rw-sg rw-rationale" aria-label="Rationale">
       <StepLabel>Rationale</StepLabel>
       <div className="rw-sc">
         <RcmNotes key={`${r.key}:notes`} r={r} readOnly={readOnly} bare lead={basedOn}
@@ -801,7 +803,8 @@ export function Details({
              {chips.map((c) => <Chip key={c.text} tone={c.tone} title={c.title}>{c.text}</Chip>)}
              {d?.status && shownStatus(d.status) && <RcmStatusBadge status={d.status} kind={d.evidence_kind} />}
              <SavedMark saved={saved.name} />
-           </> : null}>
+           </> : null}
+           answer={against}>
       {((r.type === "mode" && (r.ref.advice || ops)) || (cmms && hasNotesField(r) && r.type !== "mode")) && <Panel.Section className="rw-lead">
         {/* The note the guide promises on a decision the rules wouldn't make now (and a hidden
             mode's missing category): kept as saved, with what to look at. */}
@@ -851,7 +854,6 @@ export function Details({
             Decide dialog, where the choice is made; the decision is one card. */}
         {/* A failure mode on the RCM tab: its three steps as one grid, "step | choice", a row
             per question (Derryn, 9 Nov 2026). Each step is still a region of its own. */}
-        {decidedMode && rationale}
         {r.type === "mode" && !fmea?.on && (
           folded.effects ? stepFold("effects", 1, "Failure effects", effectsSaid, effectsField, saved.effects) : (
             <section className="rw-sg rw-steps-first" aria-label="Failure effects">
@@ -888,9 +890,8 @@ export function Details({
           </section>
         )}
         {/* The foot of a failure mode's grid: its rationale, based on its evidence (Derryn,
-            9 Nov 2026), in place of the notes over the steps and the separate Evidence row. Once
-            it's decided it leads instead (above): the answer, and why. */}
-        {r.type === "mode" && cmms && !decidedMode && rationale}
+            9 Nov 2026), in place of the notes over the steps and the separate Evidence row. */}
+        {rationale}
         {/* A task (the tree's fifth level): what it is and how often, what's done when its check
             finds it, its instructions, then its evidence, the failure modes it serves and what doing
             it needs (its LSA record, changed on the LSA tab). */}

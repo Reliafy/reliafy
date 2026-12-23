@@ -418,10 +418,10 @@ test("one order at every level: its notes under the title and chips, what's insi
     await expect(panel(page).getByRole("heading", { level: 2, name: `Seal leaks ${tag}` })).toBeVisible();
     // The FME(C)A's groups (scores, criticality) are on its own tab, not this one. Its three steps,
     // each a region, then its rationale, together one grid: what happens, how bad, what we do, why.
-    // On a failure mode the notes and rationale are a row of the grid (Derryn, 9 Nov 2026), "Based
-    // on:" its evidence first; no separate Evidence row. Decided, that row leads: what was decided and
-    // why; the step answered under it is one line (its effects have none, so they stay open).
-    expect(await blocks(page)).toEqual(["Rationale", "Failure effects", "rw-stepline", "rw-sg", "Proactive task or default action"]); // the line of step 2, and its responses
+    // On a failure mode the notes and rationale are the grid's foot (Derryn, 9 Nov 2026), "Based
+    // on:" its evidence first; no separate Evidence row. Decided, a step answered is one line (its
+    // effects have none, so they stay open).
+    expect(await blocks(page)).toEqual(["Failure effects", "rw-stepline", "rw-sg", "Proactive task or default action", "Rationale"]); // the line of step 2, and its responses
     await expect(panel(page).locator(".rw-stepfold")).toHaveText([/2 · ConsequenceEvident · Operational/]);
     await panel(page).getByRole("button", { name: /^2 · Consequence/ }).click();
     expect(await notesFirst(page)).toBe(false);
@@ -434,8 +434,8 @@ test("one order at every level: its notes under the title and chips, what's insi
     // Under the consequence, one read-only line each for what's done if it fails and, with an
     // on-condition task on it, if an inspection finds it: they're tasks on the Maintenance tab, edited
     // there with the cost of the failure (Derryn, 23 Nov 2026).
-    await expect(panel(page).locator(".rw-sl")).toHaveText(["Rationale", "1 · Failure effects", "2 · Hidden failure?", "Consequence",
-      "Responses", "3 · Task worth doing?", "Tasks"]);
+    await expect(panel(page).locator(".rw-sl")).toHaveText(["1 · Failure effects", "2 · Hidden failure?", "Consequence",
+      "Responses", "3 · Task worth doing?", "Tasks", "Rationale"]);
     const ifFails = panel(page).locator(".mresp-line[data-kind=failure]");
     await expect(ifFails).toContainText("No response if it fails");
     await expect(ifFails.getByRole("link", { name: "Add in Maintenance ›" })).toHaveAttribute("href", /tab=maintenance.*respond=failure|respond=failure.*tab=maintenance/);
