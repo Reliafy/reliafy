@@ -2,7 +2,7 @@
 // (menuStandard.js), and renaming a block in place.
 import { useCallback, useMemo, useState } from "react";
 import { buildMenu } from "../../../menuStandard.js";
-import { blockName, connectMenuItems, connectTargets, copyBesideLabel, splitIdentical, voteFedBy } from "../../../rbdBuilderOps.js";
+import { blockName, connectMenuItems, connectTargets, copyBesideLabel, splitIdentical, togetherWith, voteFedBy } from "../../../rbdBuilderOps.js";
 import { isRepeat, originalId } from "../../../rbdRepeats.js";
 import { treePositionPath } from "../../../rbdTreePlan.js";
 import { inputCounts } from "../../../rbdVotes.js";
@@ -13,6 +13,7 @@ export default function useCanvasMenu({
   fitWhenMeasured, setConnectHint, network, repairable, treePlan, pane, navigate, addComponent, addKNode, addBlock,
   askCount, autoLayout, deleteNode, deleteEdge, connectTo, setConnectFrom, setNodeState, repeatNode, cloneNode, addInPlaceRef,
   setModal, setModalNodeId, setKnodeCtx, setCountCtx, setStandbyCtx, setLoadshareCtx, setSubsystemNodeId,
+  editTogether,
 }) {
   // The canvas's menus, to the standard (menuStandard.js), drawn by the shared RowMenu: a block's
   // Open in the tree and Rename… on top, its edits in the middle, Delete… last after a line; the
@@ -90,6 +91,7 @@ export default function useCanvasMenu({
     const id = menu.id;
     const node = nodes.find((nd) => nd.id === id);
     const t = menu.nodeType;
+    const group = togetherWith(nodes, id); // the selected blocks, or those just like this one
     const planned = treePlan?.blocks?.[originalId(nodes, id)];
     const path = planned ? treePositionPath(planned.position.id, repairable ? "maintenance" : "models") : null;
     const openTree = () => {
@@ -108,6 +110,8 @@ export default function useCanvasMenu({
           // A repairable diagram's block has a failure model and a repair time (#1205 review).
           label: `${repairable ? "Edit failure and repair" : "Edit non-repairable model"}${menu.repeat ? " (original)" : ""}`,
           onSelect: () => { setModalNodeId(originalId(nodes, id)); setModal("lifemodel"); } }] : []),
+        ...(group.ids.length ? [{ id: "node-together", onSelect: () => editTogether(group.ids),
+          label: group.selected ? `Edit the ${group.ids.length} selected together` : `Edit all ${group.ids.length} like it together` }] : []),
         ...(t === "series" || t === "parallel" ? [{ id: "node-count", label: "Set count (n)…",
           onSelect: () => { setCountCtx({ nodeId: id, kind: node?.type, label: node?.data.label, n: node?.data.n ?? 2 }); setModal("count"); } },
           splitItem(id, node)] : []),

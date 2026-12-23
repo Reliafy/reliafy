@@ -124,6 +124,11 @@ time, this guide), **Repairable** (availability) or **Network**. The **Safety
 function** switch is there too. The **⋯** menu at the right holds the rest,
 including **Auto-arrange** to tidy the layout.
 
+To change several blocks at once, select them (Shift-click, or `Ctrl+A`, `⌘A`
+on a Mac, for all) and press **Edit … together**. Right-click one block and
+choose **Edit all … like it together** for every block with the same model.
+Each block keeps its name.
+
 ## Saving and undoing
 
 Press **Save…** once to name a new diagram. From then on it **saves itself** a

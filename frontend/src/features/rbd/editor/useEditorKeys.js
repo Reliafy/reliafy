@@ -1,5 +1,5 @@
 // The RBD builder's keys: F2 renames the selected block, Ctrl/⌘-Z and Ctrl/⌘-Shift-Z undo and
-// redo, F toggles full screen, and (in the Explorer's pane) Delete removes the selection.
+// redo, Ctrl/⌘-A selects every block, F toggles full screen, and (in the Explorer's pane) Delete removes the selection.
 // C, which connects the selection, is useConnectBlocks'.
 import { useEffect } from "react";
 import { hasOpenLayer, isFullScreenKey, isTyping } from "../../../fullScreen.js";
@@ -7,7 +7,7 @@ import { historyKey } from "../../../rbdHistory.js";
 
 export default function useEditorKeys({
   embedded, network, tab, modal, menu, renaming, rename, ownsKey, liveRef, clickOrder, shellRef, stepHistory, toggleFull,
-  getNodes, getEdges, deleteElements,
+  getNodes, getEdges, setNodes, deleteElements,
 }) {
   useEffect(() => {
     if (tab !== "builder" || modal || renaming) return undefined;
@@ -40,6 +40,21 @@ export default function useEditorKeys({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [tab, modal, renaming, ownsKey, stepHistory]);
+
+  // Ctrl/⌘-A selects every block (the page's own would select its text), to edit, move or delete them together.
+  useEffect(() => {
+    if (tab !== "builder" || modal || menu || renaming) return undefined;
+    const onKey = (e) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "a") return;
+      if (isTyping(e) || !ownsKey(e) || hasOpenLayer(document)) return;
+      const ends = (n) => n.type === "input" || n.type === "output";
+      if (getNodes().every(ends)) return;
+      e.preventDefault();
+      setNodes((nds) => nds.map((n) => (!!n.selected === !ends(n) ? n : { ...n, selected: !ends(n) })));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [tab, modal, menu, renaming, ownsKey, getNodes, setNodes]);
 
   // F toggles full screen, on the same terms as C (not while typing, nor with
   // a menu or dialog open, nor with a modifier down: Cmd/Ctrl+F still finds).

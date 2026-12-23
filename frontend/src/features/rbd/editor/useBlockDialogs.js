@@ -14,6 +14,7 @@ export default function useBlockDialogs({
   const [menu, setMenu] = useState(null); // { kind, x, y, flow?, id? }
   const [modal, setModal] = useState(null); // 'lifemodel'|'knode'|'count'|...|null
   const [modalNodeId, setModalNodeId] = useState(null);
+  const [togetherIds, setTogetherIds] = useState(null); // blocks edited together: the dialog's answer goes on each, names kept
   const [unitIds, setUnitIds] = useState(null); // units added together ("2 of 3"): the open block's model goes on each
   const [connectFrom, setConnectFrom] = useState(null); // Connect to › Another block…: the block the line starts at
   const [knodeCtx, setKnodeCtx] = useState(null); // { mode, flowPos?, nodeId?, n, k }
@@ -167,14 +168,23 @@ export default function useBlockDialogs({
       const fill = (data) => applyBlockExtras({
         ...data, model, ...(repair !== undefined ? { repair } : {}), ...(label ? { label } : {}), ...(n != null ? { n } : {}),
       }, extras);
-      setNodes((nds) => (unitIds ? fillUnits(nds, unitIds, label || "Unit", fill)
+      setNodes((nds) => (togetherIds ? nds.map((node) => (togetherIds.includes(node.id) ? { ...node, data: fill(node.data) } : node))
+        : unitIds ? fillUnits(nds, unitIds, label || "Unit", fill)
         : nds.map((node) => (node.id === modalNodeId ? { ...node, data: fill(node.data) } : node))));
       setModal(null);
       setModalNodeId(null);
       setUnitIds(null);
+      setTogetherIds(null);
     },
-    [setNodes, modalNodeId, unitIds]
+    [setNodes, modalNodeId, unitIds, togetherIds]
   );
+
+  // Edit several blocks in one go: the dialog opens on the first one's figures.
+  const editTogether = useCallback((ids) => {
+    setTogetherIds(ids);
+    setModalNodeId(ids[0]);
+    setModal("lifemodel");
+  }, []);
 
   const closeMenu = useCallback(() => setMenu(null), []);
 
@@ -225,7 +235,7 @@ export default function useBlockDialogs({
   return {
     menu, setMenu, closeMenu, modal, setModal, modalNodeId, setModalNodeId, connectFrom, setConnectFrom,
     knodeCtx, setKnodeCtx, countCtx, setCountCtx, standbyCtx, setStandbyCtx, loadshareCtx, setLoadshareCtx,
-    subsystemNodeId, setSubsystemNodeId, saveFromTab, openBlockModel, unitIds, setUnitIds, placeNewRef, placeVoteRef, submitKnode, submitCount,
+    subsystemNodeId, setSubsystemNodeId, saveFromTab, openBlockModel, unitIds, setUnitIds, togetherIds, setTogetherIds, editTogether, placeNewRef, placeVoteRef, submitKnode, submitCount,
     askCount, submitStandby, submitLoadshare, pickSubsystem, setNodeModel, onNodeDoubleClick,
   };
 }

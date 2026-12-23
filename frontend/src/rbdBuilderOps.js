@@ -1,5 +1,6 @@
 // Pure helpers behind the RBD builder's toolbar and shortcuts (#299), kept
 // out of the component so they can be tested on their own.
+import { isRepeat } from "./rbdRepeats.js";
 import { voteLabel } from "./rbdVotes.js";
 
 // The order blocks were clicked in, from React Flow's selection changes:
@@ -795,4 +796,18 @@ export function fillUnits(nodes, ids, name, fill) {
     for (let j = 2; taken.has(label); j += 1) label = `${name} ${i + 1} (${j})`;
     return { ...n, data: { ...fill(n.data), label } };
   });
+}
+
+// The blocks an edit "together" is for, from the one asked about: the selected ones when it is among
+// several, or else every block with the same model and repair as it (fifty units placed one by one).
+// None when it stands alone. Repeats are their original, so they aren't counted.
+export function togetherWith(nodes, id) {
+  const blocks = nodes.filter((n) => n.type === "component" && !isRepeat(n));
+  const me = blocks.find((n) => n.id === id);
+  if (!me) return { ids: [], selected: false };
+  const chosen = blocks.filter((n) => n.selected);
+  if (me.selected && chosen.length > 1) return { ids: chosen.map((n) => n.id), selected: true };
+  const key = (n) => JSON.stringify([n.data?.model ?? null, n.data?.repair ?? null, !!n.data?.instant_repair]);
+  const like = me.data?.model ? blocks.filter((n) => key(n) === key(me)) : [];
+  return { ids: like.length > 1 ? like.map((n) => n.id) : [], selected: false };
 }

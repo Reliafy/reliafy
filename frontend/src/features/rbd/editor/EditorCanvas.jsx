@@ -15,7 +15,7 @@ import { CCF_TIP, EDGE_OPTIONS, PARALLEL_HINT, fitOptionsFor, unwiredText } from
 export default function EditorCanvas({
   wrapper, canvasSized, canvasH, embedded, network, nodes, edges, unwired, handleNodesChange, onEdgesChangeVotes,
   onSelectionChange, onConnect, onPaneContextMenu, onNodeContextMenu, onNodeDoubleClick, onEdgeContextMenu,
-  closeMenu, movedRef, fitWhenMeasured, menu, canvasMenuFor, ccfOffered, openCcfForSelection, selectedComponentIds,
+  closeMenu, movedRef, fitWhenMeasured, menu, canvasMenuFor, ccfOffered, openCcfForSelection, editTogether, selectedComponentIds,
   ccfTip, onSafety = null, idle = [], children,
 }) {
   const bare = nodes.every((n) => n.type === "input" || n.type === "output"); // nothing to connect yet
@@ -60,14 +60,21 @@ export default function EditorCanvas({
         proOptions={{ hideAttribution: true }}
       >
         <Panel position="top-center" className="rbd-float-panel">
-        {ccfOffered && (
+        {selectedComponentIds.length > 1 && !network && (
           <div className="rbd-toolbar-float rbd-ccf-float">
             <div className="cluster">
-              <button className="secondary sm ccf" onClick={openCcfForSelection}
-                      title="Couple these redundant components by a shared failure cause">
-                ⚭ Common-cause group ({selectedComponentIds.length})
+              <button className="secondary sm" onClick={() => editTogether(selectedComponentIds)}>
+                Edit {selectedComponentIds.length} together
               </button>
-              <TipButton tip={CCF_TIP} about="Common-cause groups" state={ccfTip} />
+              {ccfOffered && (
+                <>
+                  <button className="secondary sm ccf" onClick={openCcfForSelection}
+                          title="Couple these redundant components by a shared failure cause">
+                    ⚭ Common-cause group ({selectedComponentIds.length})
+                  </button>
+                  <TipButton tip={CCF_TIP} about="Common-cause groups" state={ccfTip} />
+                </>
+              )}
             </div>
             {ccfTip.open && <div className="rbd-ccf-tip"><TipText tip={CCF_TIP} state={ccfTip} className="m-0" /></div>}
           </div>
