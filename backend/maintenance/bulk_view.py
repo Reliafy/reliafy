@@ -67,17 +67,17 @@ class BulkView:
             return self._store.nodes(org, label)
         return _copy(self._labels[label])
 
-    def _ends(self, org: str, at: str, type: str, index: dict, ask) -> list[dict]:
+    def _ends(self, org: str, at: str, type: str, index: dict, ask, *label) -> list[dict]:
         if org != self._org or type not in self._types or not isinstance(at, str):
-            return ask(org, at, type)
+            return ask(org, at, type, *label)
         ids = index.get((at, type), ())
         ends = [self._nodes.get(i) for i in ids]
         if any(n is None for n in ends):
-            return ask(org, at, type)  # an end of a label not read here
-        return _copy(ends)
+            return ask(org, at, type, *label)  # an end of a label not read here
+        return _copy([n for n in ends if n["label"] in label] if any(label) else ends)
 
     def out(self, org: str, src: str, type: str) -> list[dict]:
         return self._ends(org, src, type, self._out, self._store.out)
 
-    def inn(self, org: str, dst: str, type: str) -> list[dict]:
-        return self._ends(org, dst, type, self._inn, self._store.inn)
+    def inn(self, org: str, dst: str, type: str, label: str | None = None) -> list[dict]:
+        return self._ends(org, dst, type, self._inn, self._store.inn, label)
