@@ -9,7 +9,9 @@ from backend.maintenance.core.dates_costs import UNKNOWN, _flag_value, date_rang
 from backend.maintenance.core.errors import Invalid
 from backend.maintenance.core.helpers import _day
 from backend.maintenance.core.limits import MAX_REPORT_LIST
-from backend.maintenance.core.measurements import _is_calendar, _readings, _use_chain, _use_counter_at
+from backend.maintenance.core.measurements import (
+    _carrier_counter, _is_calendar, _readings, _use_chain, _use_counter_at,
+)
 from backend.maintenance.core.terms import (
     NOT_FAILURE_STATUSES, OPEN_REPORT_STATUSES, REPORT_CONSEQUENCES, REPORT_SORTS, REPORT_STATUSES,
     REPORT_STATUS_WORDS,
@@ -530,9 +532,11 @@ class FailureReportReadOps:
 
     def _use_counter(self, position_id: str, unit: str) -> dict | None:
         """The counter that counts a position's use in ``unit``: its own, else the nearest
-        position (or item) above it with one. A propeller runs whenever its air vehicle
-        flies, so its flight hours are the air vehicle's."""
-        return _use_counter_at(self.s, self.org, position_id, unit)
+        position (or item) above it with one, else the one on the item it's inside (a truck's
+        hour meter kept on its serial). A propeller runs whenever its air vehicle flies, so its
+        flight hours are the air vehicle's."""
+        return (_use_counter_at(self.s, self.org, position_id, unit)
+                or _carrier_counter(self.s, self.org, position_id, unit))
 
     def life_units(self, position_class: str) -> list[str]:
         """The units a class's lives can be counted in: days, and the unit of every use

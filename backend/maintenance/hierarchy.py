@@ -672,7 +672,9 @@ class _Plan:
         self.header = list(header)
         if "path" not in cols and "name" not in cols:
             self.problem(HIERARCHY, None, "There's no column with the positions' names: call it Path (Plant 1 > "
-                                          "Unit 2 > Feed pump A), Name or Equipment.")
+                                          "Unit 2 > Feed pump A), Name or Equipment. Two columns that place it "
+                                          "between them (unit and door) go in one Path, joined with >. An age or a "
+                                          "meter goes in Counter (its unit, km), Reading and Read on.")
             return
         for n, raw in rows:
             r = _Row(n, raw)

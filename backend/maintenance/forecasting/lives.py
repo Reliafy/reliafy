@@ -218,8 +218,11 @@ def _task_effects(m: Maintenance, fetch, pos: dict, mode_ids, life_unit: str, us
                 continue
             every = _in_life_unit(task["interval"], task["unit"], life_unit)
             if every is None:
-                not_credited.append({"task": brief, "reason": f"its interval is in {task['unit']} and the life in "
-                                                              f"{life_unit}: not counted in the forecast yet"})
+                same = svc._norm_unit(task["unit"]) == life_unit
+                not_credited.append({"task": brief, "reason": (
+                    f"a replacement by {life_unit} isn't counted in the forecast yet, only one by operating hours or "
+                    "calendar time: its failures are as without it" if same else
+                    f"its interval is in {task['unit']} and the life in {life_unit}: not counted in the forecast yet")})
                 continue
             renew.append((every, task))
             if x.get("assumed"):

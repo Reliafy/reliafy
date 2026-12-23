@@ -140,7 +140,8 @@ items. Under **Life model**:
   **Use it here**, so the same supplier's figure isn't saved twice.
 - **Use on several positions…** on a life model's row puts the same model on
   other positions too: tick them, or type a name such as `Motor *` and tick
-  every match. It's one model, kept once, so a supplier's figure is typed once
+  every match. Attaching a life to one position offers it at once, as **Use it
+  on other positions too…**. It's one model, kept once, so a supplier's figure is typed once
   for eight motors. A life model belongs to the position (the job), not the
   item fitted there; an item's page says so and links to it.
 - **From the data library…** attaches a published record (Models ›

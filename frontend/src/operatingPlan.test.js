@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dailyRuns, dayRuns, formFromPlan, hoursByDay, hoursWords, parseRuns, planFromForm, planWords, typicalWeek } from "./operatingPlan.js";
+import { dailyRuns, dayRuns, formFromPlan, hoursByDay, hoursWords, parseRuns, planFromForm, planWords, typicalWeek, otherUseWords } from "./operatingPlan.js";
 
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
 
@@ -79,6 +79,11 @@ test("other use at a rate (400 km a day) goes with the plan and back", () => {
   assert.equal(problem, undefined);
   assert.deepEqual(plan.meters, [{ meter: "km", amount: 400, per: "day" }]);
   assert.equal(planWords(plan), "Monday to Friday, 06:00 to 22:00; about 400 km a day");
+  // Where the people count in km, the km leads and when it runs follows.
+  assert.equal(otherUseWords(plan), "About 400 km a day");
+  assert.equal(planWords(plan, { use: false }), "Monday to Friday, 06:00 to 22:00");
+  assert.equal(otherUseWords({ meters: [{ meter: "km", amount: 3220, per: "week" }, { meter: "landings", amount: 40, per: "day" }] }), "About 3,220 km a week, 40 landings a day");
+  assert.equal(otherUseWords({}), "");
   assert.deepEqual(formFromPlan({ plan }, "2026-11-23").use, { amount: "400", meter: "km", per: "day" });
   assert.match(planFromForm({ ...form, use: { amount: "400", meter: "", per: "day" } }).problem, /what the other use counts/);
   assert.match(planFromForm({ ...form, use: { amount: "5", meter: "starts", per: "day" } }).problem, /come from how it runs/);

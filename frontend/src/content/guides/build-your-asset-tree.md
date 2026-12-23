@@ -208,8 +208,8 @@ counter…**. A position's **Summary** has the same under **Measurements**, for 
 counter of its own (a position's own page has **Add a counter** under
 **Measurements** too, and its dialog takes an optional **First reading** and the
 day it was **Read on**, saved as the counter's first reading). It asks what it counts (running hours, flight hours,
-landings, starts, cycles, km and so on; running hours and flight hours are the
-same clock) and its first reading: the value on a day, 0 on
+landings, starts, cycles, km and so on, starting on the unit the lives there are
+in; running hours and flight hours are the same clock) and its first reading: the value on a day, 0 on
 the day a new unit went in. Type numbers as 2,900 or 2900. It says which parts
 it ages: every part here and below with a life model in that unit, unless one
 has a nearer counter in the same unit, and names any part whose life is in
@@ -219,7 +219,9 @@ a landings counter too").
 Each part's **Summary** then shows its age under **Life model**, in its life's
 unit and read on the counter that counts it ("Age now: 400 flight hours, from
 Airframe flight hours on Survey aircraft"). A part with no counter of its own
-says which of the asset's counters it's counted on.
+says which of the asset's counters it's counted on. An item's own hour meter
+(added on the truck built from a product, say) ages the parts inside it the same
+way, for as long as that item is the only one its place has held.
 
 For later readings, or earlier ones from a logbook, press **Readings…** beside
 the counter: give the value and the day it was read (today or any day before),
@@ -235,6 +237,11 @@ counter's last goes on that counter; the same reading again changes nothing, and
 earlier one is left alone (the preview says so).
 
 ### Item classes
+
+The Explorer's **Classes** arrangement goes by the class of the item fitted, not
+the position's own class. Positions with nothing fitted, or an item with no
+class, are under **No item class**; its Summary lists the position classes they
+have, each a link to that class's page.
 
 An import makes the item classes the file names, and an Excel export has a Classes sheet.
 An item class nobody uses any more (one an import made by mistake, say) can be

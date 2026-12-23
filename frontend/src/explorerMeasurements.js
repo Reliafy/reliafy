@@ -22,10 +22,11 @@ export const isMeasRow = (r) => r?.type === MEAS_TYPE;
 // A measurement row's key in the tree (a point's id could be any row's key).
 export const measKey = (rowKey) => `M:${rowKey}`;
 
-// Adding under a position: a measuring point, a setting, a consumable, a sensor
-// channel ([] for any other row). `viewOnly`: the reason the workspace can't be
+// Adding under a position: a counter (an hour meter, km, landings), a measuring point, a setting, a
+// consumable, a sensor channel ([] for any other row). `viewOnly`: the reason the workspace can't be
 // changed (each greyed with it), else null.
 export const MEAS_ADDS = [
+  { id: "meas-add-counter", label: "Add a counter…" },
   { id: "meas-add-point", label: "Add a measuring point…" },
   { id: "meas-add-setting", label: "Add a setting…" },
   { id: "meas-add-consumable", label: "Add a consumable…" },

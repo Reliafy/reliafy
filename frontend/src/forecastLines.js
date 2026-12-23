@@ -5,7 +5,7 @@
 // (worked out, with ranges), a total, and what's not counted with where to fix it. Pure parts,
 // tested in forecastLines.test.js; drawn by views/ForecastTool.jsx.
 
-import { formatBound, formatDecimals, formatNumber, roundSig } from "./format.js";
+import { formatBound, formatCount, formatDecimals, formatNumber, roundSig } from "./format.js";
 import { LEVEL_TEXT } from "./levels.js";
 import { formatDate, formatDateTime, formatDay } from "./dates.js";
 import { typedNumber } from "./typedNumber.js";
@@ -139,7 +139,11 @@ export function headline(out, view, given = (v) => `$${sig(v, 4)}`) {
         hint: formatBound(likes.expected, { lower: likes.interval[0], upper: likes.interval[1] }, { fmt: countText }) || undefined });
     }
     for (const c of certain) tiles.push({ label: c.name, value: countText(c.expected), hint: "From the schedule" });
-    if (!tiles.length) tiles.push({ label: "Spares", value: "None recorded" });
+    if (!tiles.length) {
+      // A life here that couldn't be forecast isn't "none": what it needs is under Not counted.
+      const missing = (out.lines?.not_counted || []).some((x) => x.kind === "not_forecast");
+      tiles.push(missing ? { label: "Spares", value: "Not known", hint: "See Not counted" } : { label: "Spares", value: "None recorded" });
+    }
     return withNoFailure(out, { tiles, known: sp.known !== false, leavesOut: sp.leaves_out || [] });
   }
   // Nothing here to forecast from (no task, no item fitted with a life): never a bare "0 h" or "$0".
@@ -227,12 +231,50 @@ export function metaLine(out) {
     const same = lives.length && oneUnit && lives.every((x) => x.a === lives[0].a);
     const withUnit = (a, u) => `${sig(a, 4)}${u ? ` ${u}` : ""}`;
     const listed = same ? `${lives.length === 1 ? "" : "each "}${withUnit(lives[0].a, lives[0].u)}`
+      // A fleet's (over 6): the youngest and the oldest, not every age.
+      : oneUnit && lives.length > 6 ? `${sig(Math.min(...lives.map((x) => x.a)), 4)} to ${withUnit(Math.max(...lives.map((x) => x.a)), lives[0].u)}`
       : oneUnit ? `${lives.map((x) => sig(x.a, 4)).join(", ")}${lives[0].u ? ` ${lives[0].u}` : ""}`
       : lives.map((x) => withUnit(x.a, x.u)).join(", ");
     bits.push(`${lives.length} ${lives.length === 1 ? "life" : "lives"}${lives.length ? ` (${listed})` : ""}`);
   }
-  if (out.hours_basis) bits.push(out.hours_basis);
+  // Lives in km (or another use that isn't hours): what lays them on dates. The hours are said when a
+  // life or a task goes by them.
+  for (const text of (out.use_basis || []).slice(0, 2)) bits.push(text[0].toUpperCase() + text.slice(1));
+  if (out.hours_basis && !(out.use_only && !(out.tasks || []).some((t) => t.by_use))) bits.push(out.hours_basis);
   return bits.join(" · ");
+}
+
+// What's not counted, one line for each reason: over three positions left out for the same reason are one
+// line (512 door engines with no km a day), with the first of them to open and `items`, each position with
+// its own link. [{text, link, fix, n, items?}]
+export function notCountedLines(rows) {
+  return byReason(rows, (x) => `${x.fix || ""}|${afterName(x)}`).flatMap((all) => {
+    if (all.length === 1) return [{ text: all[0].text, link: all[0].link || null, fix: all[0].fix || null, n: 1 }];
+    const first = all[0];
+    return [{ text: `${positionsText(all)}: ${afterName(first)}`,
+      link: first.link || null, fix: first.link && first.fix ? `${first.fix} the first` : null, n: all.length,
+      items: all.map((x) => ({ name: x.position.name, link: x.link || null, fix: x.fix || null })) }];
+  });
+}
+
+// What's said of a position after its name ("Door engine D01: nothing fitted here"); null when the row
+// names none, or its words start another way.
+const afterName = (x) => {
+  const name = x.position?.name;
+  return name && String(x.text).startsWith(`${name}: `) ? x.text.slice(name.length + 2) : null;
+};
+// "512 positions (Door engine D01 and 511 more)".
+export const positionsText = (rows) => `${formatCount(rows.length)} positions (${rows[0].position.name} and ${formatCount(rows.length - 1)} more)`;
+// Rows on positions, together where over three say the same thing (`words`, null: on its own); three or
+// fewer stay apart, each in its place. [[row]]
+export function byReason(rows, words) {
+  const groups = new Map();
+  for (const x of rows || []) {
+    const said = afterName(x) == null && x.text != null ? null : words(x);
+    const key = said == null ? Symbol("own") : `${x.kind || ""}|${said}`;
+    groups.set(key, [...(groups.get(key) || []), x]);
+  }
+  return [...groups.values()].flatMap((all) => (all.length > 3 ? [all] : all.map((x) => [x])));
 }
 
 // The operating hours beside By month: the opened position's own (its plan or its hours counter),
@@ -370,16 +412,6 @@ export function assumes24hText(a) {
   if (!a?.lives) return null;
   const who = a.lives < a.of ? `${a.lives} of the ${a.of} lives here` : a.of === 1 ? "The life here" : `All ${a.of} lives here`;
   return `${who} ${a.lives === 1 ? "is" : "are"} counted at 24 h a day: no duty or hours counter is set.`;
-}
-
-// Not counted, with the same gap on many positions as one entry: {text, items} (each position and its own
-// link) past three with no life model; the rest one by one as they came. [{text, link, fix} | {text, items}]
-export function notCountedRows(list = []) {
-  const bare = list.filter((x) => x.kind === "no_life_model");
-  if (bare.length <= 3) return list;
-  return [...list.filter((x) => x.kind !== "no_life_model"),
-    { text: `${bare.length} positions with no life model, so their failures are not forecast`,
-      items: bare.map((x) => ({ name: x.position?.name || x.text, link: x.link, fix: x.fix })) }];
 }
 
 // The window's last day ("2026-12-24") from its first day and {value, unit} (days, weeks, months), as the

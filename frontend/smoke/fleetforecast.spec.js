@@ -206,12 +206,13 @@ test("forecast: its spares answer is on the shared page, and it changes to a ref
   await open(page, `/p/${(await link.json()).token}`);
   const spares = page.getByTestId("shared-spares");
   await expect(spares.getByText("0 → 4", { exact: true })).toBeVisible();
-  await expect(spares.getByText("$0 → $1,680")).toBeVisible();
-  await expect(spares.getByText("Lead time 1 month · $420 each")).toBeVisible();
+  await expect(spares.getByText("Lead time 1 month")).toBeVisible();
+  await expect(spares.getByText(/\$/)).toHaveCount(0); // what a part costs stays in the app
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, `/forecasts/${fid}`);
+  await expect(page.getByTestId("fleet-spares").getByText("$0 → $1,680")).toBeVisible();
   await page.getByRole("button", { name: "More actions" }).last().click();
   await page.getByRole("button", { name: /^Change model…/ }).click();
   const dialog = page.getByRole("dialog", { name: "Change the model" });

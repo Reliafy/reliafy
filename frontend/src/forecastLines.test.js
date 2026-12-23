@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assumes24hText, byPeriodCsv, cells, countText, headline, holdAt, holdRows, hourColumns, metaLine, notCountedRows, percentText, planCompareRows, RANGE_NOTE, spanToDay, tableRows, windowLastDay, windowNote, windowProblem } from "./forecastLines.js";
+import { assumes24hText, byPeriodCsv, cells, countText, headline, holdAt, holdRows, hourColumns, metaLine, notCountedLines, percentText, planCompareRows, RANGE_NOTE, spanToDay, tableRows, windowLastDay, windowNote, windowProblem } from "./forecastLines.js";
 
 // The conveyor gearbox (planning values): one shift as now against two shifts from 1 March.
 test("an unsaved what-if plan beside the plan as it is: hours, failures, the chance of none, costs, services", () => {
@@ -277,17 +277,6 @@ test("24 h a day is said once, with how many lives rest on it", () => {
   assert.equal(assumes24hText({ lives: 1, of: 1 }), "The life here is counted at 24 h a day: no duty or hours counter is set.");
 });
 
-test("not counted: many positions with no life model are one entry, each with its own link inside", () => {
-  const bare = (n) => Array.from({ length: n }, (_, i) => ({ kind: "no_life_model", position: { name: `Idler ${i + 1}` }, text: "x", fix: "Link a model", link: `/${i}` }));
-  const other = { kind: "no_response", text: "Seal: no response if it fails", fix: "Add", link: "/a" };
-  assert.deepEqual(notCountedRows([...bare(3), other]), [...bare(3), other]);
-  const rows = notCountedRows([...bare(30), other]);
-  assert.equal(rows.length, 2);
-  assert.deepEqual(rows[0], other);
-  assert.equal(rows[1].text, "30 positions with no life model, so their failures are not forecast");
-  assert.deepEqual(rows[1].items[29], { name: "Idler 30", link: "/29", fix: "Link a model" });
-});
-
 test("the window's last day, and a window to a last day (a campaign of 14 to 24 Dec)", () => {
   assert.equal(windowLastDay("2026-12-14", { value: "11", unit: "days" }), "2026-12-24");
   assert.equal(windowLastDay("2026-12-01", { value: "2", unit: "weeks" }), "2026-12-14");
@@ -356,4 +345,38 @@ test("a plan what-if compares the position's own hours on both sides, and each p
   assert.equal(rows.hours.change, "");
   assert.equal(rows["part:Pump"].label, "Pump: failures expected");
   assert.equal(rows["part:Pump"].change, "+0.15");
+});
+
+test("lives in km: the line under the header says what lays them on dates, not the hours; a fleet's ages as a range", () => {
+  const km = "km from the operating plan (All the time; about 3,220 km a week, from Class fleet)";
+  const group = (ages) => ({ kind: "failures", unit: "km", ages });
+  const out = { use_basis: [km], use_only: true, hours_basis: "All the time (24 h a day)", lines: { lines: [group([357900, 189300])] } };
+  assert.equal(metaLine(out), "2 lives (357,900, 189,300 km) · Km from the operating plan (All the time; about 3,220 km a week, from Class fleet)");
+  assert.match(metaLine({ ...out, use_only: false }), / · All the time \(24 h a day\)$/);
+  assert.match(metaLine({ ...out, tasks: [{ by_use: true }] }), / · All the time \(24 h a day\)$/);
+  const fleet = { ...out, lines: { lines: [group([45000, 1, 2, 3, 4, 5, 512000].map((x) => x + 1000))] } };
+  assert.match(metaLine(fleet), /^7 lives \(1,001 to 513,000 km\) · Km from/);
+});
+
+test("not counted: over three positions left out for one reason are one line, and the rest stay their own", () => {
+  const engine = (n, reason = "this life is in km: nothing gives its km a day") => (
+    { kind: "not_forecast", position: { id: `e${n}`, name: `Door engine D0${n}` }, text: `Door engine D0${n}: ${reason}`, link: `/maintenance/explorer?id=e${n}`, fix: "Open" });
+  const pump = { kind: "no_response", position: { id: "p", name: "Pump" }, text: "Seal worn: no response if it fails", fix: "Add", link: "/p" };
+  const got = notCountedLines([engine(1), pump, engine(2), engine(3), engine(4)]);
+  assert.deepEqual(got[0].items[3], { name: "Door engine D04", link: "/maintenance/explorer?id=e4", fix: "Open" });
+  delete got[0].items;
+  assert.deepEqual(got, [
+    { text: "4 positions (Door engine D01 and 3 more): this life is in km: nothing gives its km a day", link: "/maintenance/explorer?id=e1", fix: "Open the first", n: 4 },
+    { text: pump.text, link: "/p", fix: "Add", n: 1 }]);
+  // Three or fewer are listed, and another reason is another line.
+  assert.equal(notCountedLines([engine(1), engine(2), engine(3)]).length, 3);
+  assert.equal(notCountedLines([engine(1), engine(2), engine(3), engine(4, "nothing fitted here")]).length, 4);
+  assert.deepEqual(notCountedLines(undefined), []);
+});
+
+test("spares: a life that couldn't be forecast is not known, never none recorded", () => {
+  const out = (notCounted) => ({ of: { months: 12 }, totals: {}, lines: { lines: [], not_counted: notCounted, totals: { spares: { items: [], like_items: null } } } });
+  const tile = (o) => headline(o, "spares").tiles.find((t) => t.label === "Spares");
+  assert.equal(tile(out([{ kind: "not_forecast", text: "Engine: this life is in km" }])).value, "Not known");
+  assert.equal(tile(out([])).value, "None recorded");
 });

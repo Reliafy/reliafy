@@ -1,6 +1,6 @@
 // The Explorer by Classes on one asset's tree, and a class's one tab. Two
 // assets carry items of one item class; opened on one of them (?root=), the
-// class tree, its count, "No class" and the class's fleet cover only the
+// class tree, its count, "No item class" and the class's fleet cover only the
 // positions inside that asset, while the whole Explorer covers both. A class
 // row has a tab bar with one tab, Condition monitoring: its fleet. Choosing
 // Classes with a row of an asset picked (an asset opened from the Assets page)
@@ -98,10 +98,10 @@ test("Classes on one asset's tree covers only that asset; a class opens on Condi
   await expect(page.getByRole("tree", { name: "Classes" })).toBeVisible();
   await expect(classRow.locator(".tp-cnt")).toHaveText("2 positions");
   await expect(row(page, `South pump 1 ${tag}`)).toHaveCount(0);
-  // "No class": the asset's own top position, and nothing from the rest of the register.
-  const noClass = row(page, "No class");
+  // "No item class": the asset's own top position, and nothing from the rest of the register.
+  const noClass = row(page, "No item class");
   await expect(noClass).toBeVisible();
-  await expect(page.getByRole("treeitem")).toHaveCount(5); // the class, its two positions, No class, the top
+  await expect(page.getByRole("treeitem")).toHaveCount(5); // the class, its two positions, No item class, the top
   await classRow.click();
   await expect(page.locator(".cf-answer")).toContainText("2 positions");
   const fleet = page.getByRole("region", { name: "Risk now" });
@@ -176,7 +176,7 @@ test("an asset opened from Assets, then Classes: only that asset's classes, coun
   await expect(sharedRow.locator(".tp-cnt")).toHaveText("2 positions");
   await expect(row(page, `Pool pump ${tag}`)).toHaveCount(0);
   await expect(row(page, `Pool pump 1 ${tag}`)).toHaveCount(0);
-  await expect(page.getByRole("treeitem")).toHaveCount(5); // the class, its two pumps, No class, the plant
+  await expect(page.getByRole("treeitem")).toHaveCount(5); // the class, its two pumps, No item class, the plant
   await sharedRow.click();
   await expect(page.locator(".cf-answer")).toContainText("2 positions");
   const fleet = page.getByRole("region", { name: "Risk now" });

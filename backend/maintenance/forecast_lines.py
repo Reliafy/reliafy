@@ -98,6 +98,23 @@ def _convolve(a: dict, b: dict) -> dict | None:
     return dict(out)
 
 
+def _count_sum(pmfs) -> np.ndarray:
+    """The chance of 0, 1, 2… failures in all over independent lives, each with its own (pmf): worked out
+    exactly. Whole counts, so a fleet's hundreds of lives take a moment (``_convolve`` takes any amounts)."""
+    mass = np.ones(1)
+    for p in pmfs:
+        mass = np.convolve(mass, np.clip(np.asarray(p, dtype=float), 0, None))
+    return mass
+
+
+def _same_amount(parts) -> float | None:
+    """What each failure comes to when it's the same in every part and none is found first; else None."""
+    if any(part[0] == "joint" or part[1] > 0 for part in parts):
+        return None
+    amounts = {part[2] for part in parts}
+    return amounts.pop() if len(amounts) == 1 else None
+
+
 def _quantiles(dist: dict) -> tuple[float, float, float]:
     xs = np.array(sorted(dist))
     ps = np.array([dist[x] for x in xs])
@@ -130,6 +147,11 @@ def _chance_sum(parts) -> dict | None:
     """{expected, interval, method} of the sum over failure lines' amounts; None with none."""
     if not parts:
         return None
+    each = _same_amount(parts)
+    if each is not None:
+        got = {round(n * each, 6): float(p) for n, p in enumerate(_count_sum([x[0] for x in parts]))} if each else {0.0: 1.0}
+        mean, lo, hi = _quantiles(got)
+        return {"expected": mean, "interval": [lo, hi], "method": "worked out"}
     dist: dict | None = {0.0: 1.0}
     for part in parts:
         if part[0] == "joint":
@@ -156,25 +178,11 @@ HOLD_LEVEL = 0.95  # the service level a part's "how many to hold" is given at; 
 
 def _count_cdf(pmfs: list[list[float]]) -> list[float] | None:
     """The chance of that many or fewer, for 0, 1, 2… of a count summed over independent lives (each
-    one's pmf): worked out exactly, else sampled (seeded). Cut once it reaches 0.99999, so any service
-    level up to 99.9% can be read off it. None with nothing to go on."""
+    one's pmf): worked out exactly. Cut once it reaches 0.99999, so any service level up to 99.9% can
+    be read off it. None with nothing to go on."""
     if not pmfs:
         return None
-    dist: dict | None = {0.0: 1.0}
-    for p in pmfs:
-        dist = _convolve(dist, {float(n): float(q) for n, q in enumerate(p) if q > 0}) if dist is not None else None
-    if dist is not None:
-        top = int(round(max(dist)))
-        mass = np.zeros(top + 1)
-        for x, px in dist.items():
-            mass[int(round(x))] += px
-    else:
-        rng = np.random.default_rng(20261201)
-        total = np.zeros(SAMPLES, dtype=int)
-        for p in pmfs:
-            q = np.clip(np.asarray(p, dtype=float), 0, None)
-            total += rng.choice(q.size, size=SAMPLES, p=q / q.sum())
-        mass = np.bincount(total).astype(float)
+    mass = _count_sum(pmfs)
     cdf = np.minimum(np.cumsum(mass) / mass.sum(), 1.0)
     cut = int(np.searchsorted(cdf, 0.99999 - 1e-12))
     return [round(float(c), 6) for c in cdf[: min(cut + 1, len(cdf))]]
@@ -217,6 +225,10 @@ def build(m, fc: dict, model_rows: list[dict], tree, root) -> dict:
     lines: list[dict] = []
     gaps = {"hours": [], "cost": [], "spares": []}
     not_counted: list[dict] = []
+    if fc.get("truncated"):
+        from backend.maintenance.forecasting.windows import cut_short
+
+        not_counted.append({"kind": "truncated", "text": cut_short(), "fix": "", "link": ""})
     support_of: dict = {}
     for r in model_rows:
         for c in r["row"].get("tasks_not_counted") or []:

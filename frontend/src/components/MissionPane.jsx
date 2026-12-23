@@ -4,7 +4,7 @@ import RedundancyAsk from "./RedundancyAsk.jsx";
 import { arrangementsFrom, askProblem, groupBodiesFrom } from "../redundancyAsk.js";
 import MissionSetup from "./MissionSetup.jsx";
 import MissionAnswers, { OutOfDate } from "./MissionAnswers.jsx";
-import { builtStartLabel, DEFAULT_SETUP, NEW_LENGTH, phaseShown, phaseStored, runsOnBody, sameButStartingState, sameSetup, missionStale, setupBody, setupErrors, setupForm, startBlocks, whatIfBody, whatIfToSend } from "../missionSetup.js";
+import { builtOrder, builtStartLabel, DEFAULT_SETUP, NEW_LENGTH, phaseShown, phaseStored, runsOnBody, sameButStartingState, sameSetup, missionStale, setupBody, setupErrors, setupForm, startBlocks, togetherLabel, whatIfBody, whatIfToSend } from "../missionSetup.js";
 import Field from "./ui/Field.jsx";
 import PhaseCovValue from "./PhaseCovValue.jsx";
 import TablePane from "./TablePane.jsx";
@@ -75,6 +75,11 @@ function DesignLinks({ detail }) {
   return null;
 }
 
+// A built item's weakest part in the mission, and its share of the failures.
+function Weakest({ part }) {
+  return part ? <>{part.label} <span className="text-muted sm">{fmt(part.share * 100)}%</span></> : "—";
+}
+
 // A product design's mission on each item built from it (#909): each item's chance of completing from
 // its own starting state, the design's from-new figure, and all of them together (independent). Labelled
 // numbers only; each item's row opens its own copy of the mission.
@@ -90,6 +95,7 @@ function BuiltItems({ detail }) {
     return () => { live = false; };
   }, [rbdId, missionId, detail.rbd?.updated_at]);
   const data = got.data;
+  const weak = !!data?.items?.some((r) => r.weakest);
   return (
     <Section className="mission-sec" title="Built items">
       {got.busy && <Loading inline as="p" label="Working out each built item's mission…" />}
@@ -102,6 +108,7 @@ function BuiltItems({ detail }) {
                 <tr>
                   <th>Item</th>
                   <th>Chance of completing</th>
+                  {weak && <th className="lbl">Weakest part <ColumnTip about="Weakest part">The part behind most of the item&apos;s failures in this mission, and its share of them</ColumnTip></th>}
                   <th className="lbl">Starting state</th>
                 </tr>
               </thead>
@@ -109,14 +116,16 @@ function BuiltItems({ detail }) {
                 <tr>
                   <td>The design</td>
                   <td>{data.design?.chance != null ? pct(data.design.chance) : "—"}</td>
+                  {weak && <td className="lbl"><Weakest part={data.design?.weakest} /></td>}
                   <td className="lbl">New</td>
                 </tr>
-                {data.items.map((r) => (
+                {builtOrder(data.items).map((r) => (
                   <tr key={r.rbd_id}>
                     <td><Link to={missionHref({ top: r.top_position_id, position: r.position_id, rbdId: r.rbd_id })}>{r.serial || r.name}</Link></td>
-                    <td>{r.chance != null ? pct(r.chance) : "—"}</td>
+                    <td className={r.no_ages ? "text-muted" : undefined}>{r.chance != null ? pct(r.chance) : "—"}</td>
+                    {weak && <td className="lbl">{r.no_ages ? "—" : <Weakest part={r.weakest} />}</td>}
                     <td className="lbl wrap-anywhere">
-                      {builtStartLabel(r)}
+                      {r.taken_as_new?.length ? <Chip tone="warning">{builtStartLabel(r)}</Chip> : builtStartLabel(r)}
                       {r.renewed?.length ? `, renewed: ${r.renewed.join(", ")}` : ""}
                     </td>
                   </tr>
@@ -127,7 +136,8 @@ function BuiltItems({ detail }) {
                   <tr>
                     <td>All {data.items.length} together</td>
                     <td>{pct(data.all_together.chance)}</td>
-                    <td className="lbl">Independent</td>
+                    {weak && <td />}
+                    <td className="lbl wrap-anywhere">{togetherLabel(data.all_together)}</td>
                   </tr>
                 </tfoot>
               )}
@@ -374,6 +384,13 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
     }
   };
 
+  // Readings entered under the answers: the mission is worked out again from the ages they give.
+  const readingsIn = async (text) => {
+    const whatIf = setupOn && !simple ? whatIfToSend(setup, savedSetup) : null;
+    await Promise.all([loadAnswers(setup.from === savedSetup.from ? null : setup.from, whatIf), calculate()]);
+    onSaved?.(text);
+  };
+
   const showRbd = async (key) => {
     if (shown === key) return setShown(null);
     setShown(key);
@@ -465,17 +482,19 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
             {onOpenRbd && <button type="button" className="secondary sm" onClick={onOpenRbd}>Open the RBD</button>}</p>
         </section>
       )}
-      <Section className="mission-sec" id="mission-answers-h" title="Answers">
+      {/* A design's items first: their figures are what's asked for, and the design's own is a row there. */}
+      {detail.built_copies?.length > 0 && <BuiltItems detail={detail} />}
+      <Section className="mission-sec" id="mission-answers-h" title={detail.built_copies?.length ? "Answers for the design" : "Answers"}>
         {calc.needs?.length && !calc.stale ? (
           <MissionNeedsModels blocks={calc.needs} readOnly={readOnly} onOpenRbd={onOpenRbd}
                               onLeaveOut={(ids) => change((rs) => leaveOut(rs, ids))} />
         ) : (
           <MissionAnswers answers={dirty || whatIfWaiting ? null : ans.data} busy={ans.busy} error={dirty ? null : ans.error} onOpenRbd={onOpenRbd}
                           waiting={whatIfWaiting && !dirty ? "starting" : "phases"}
-                          onRefresh={readOnly ? null : refresh} refreshing={refreshing} builtCopies={detail.built_copies} />
+                          onRefresh={readOnly ? null : refresh} refreshing={refreshing} builtCopies={detail.built_copies}
+                          position={position} onReadings={readOnly ? null : readingsIn} />
         )}
       </Section>
-      {detail.built_copies?.length > 0 && <BuiltItems detail={detail} />}
       <Section className="mission-sec" id="mission-phases-h" title="Phases">
         {rows.length === 0 ? <EmptyState inline>No phases yet. Add the first: a start-up, steady running, a peak…</EmptyState> : (
           <div className="maint-scroll mission-phase-scroll">

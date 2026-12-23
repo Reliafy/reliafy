@@ -39,11 +39,12 @@ under the tree's **⋯** open the way down to the rows that match.
   point's chart and readings, a setting's changes, a channel's spectrum, a
   consumable's additions. Expand them across the table, or close them.
 - **Add one:** **Add a measuring point…** is beside the position's name, for
-  the position picked. Or right-click a position's row (or press its **⋯**):
-  its menu starts with **Add a measuring point…**, **Add a setting…**, **Add a
-  consumable…** and **Add a sensor channel…** for that position. The panel's
-  **…** menu has the same four for the position picked, with **Columns…** and
-  **Export CSV**.
+  the position picked, and so is **Add a counter…** while nothing is measured
+  there. Or right-click a position's row (or press its **⋯**): its menu starts
+  with **Add a counter…**, **Add a measuring point…**, **Add a setting…**,
+  **Add a consumable…** and **Add a sensor channel…** for that position. The
+  panel's **…** menu has the same five for the position picked, with
+  **Columns…** and **Export CSV**.
 - **A setting's history** shows what it's been over time: a step chart, a
   line such as *Set 3 times since 1 Apr 2026, between 45% and 60%*, and each
   change with who set it (a work order, or by hand) and how long it held.

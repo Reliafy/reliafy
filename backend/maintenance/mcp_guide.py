@@ -228,8 +228,8 @@ name (grease, clean, adjust...): restores none, shown as assumed.
 keeps its dates; a date set by hand comes first; overdue shows at the start) and rests_on: on the calendar, or \
 the hours map it went by. hours_basis says where the position's hours come from: its operating plan (own or \
 inherited, anchored on the hours counter's latest reading) or the counter's recent rate.
-- models: the life model in use on each position with an item fitted (non-repairable, in operating hours or \
-calendar time), its age, cost per failure (the position class's failure cost, else replacement cost) and \
+- models: the life model in use on each position with an item fitted (non-repairable, in operating hours, \
+calendar time, or a unit of use (km, landings) at the rate its plan.meters or its counter's readings give: use_basis), its age, cost per failure (the position class's failure cost, else replacement cost) and \
 rests_on; placeholder true when its parameters were typed in, not fitted from data; assumes_24h true (and on \
 totals) when no duty and no hours counter, so it runs 24 h a day: say so with the number. not_forecast and \
 not_on_dates say what was left out and why; states say what to do (no plan and no readings; an ended plan; a \
@@ -978,7 +978,7 @@ products.build copies them: the item carries its own copy (list.locations produc
 position), its positions placed the same way, wherever the item is kept. Deleting a design location (retire \
 cascade) keeps the positions placed there, with no place.
 - Reading: maintenance list.products (part, rev, items built, open reports); list.product_items (product_id: \
-each item's serial, rev, built_on, hours when an hours counter is on the item or its tree's top, open reports); \
+each item's serial, rev, built_on, built (its date and precision: unknown when nobody knows), hours when an hours counter is on the item or its tree's top, open reports); \
 get.design_rollup (id = a design position or the product: the items implementing it, what's fitted there on \
 each, the life data of everything fitted there pooled (x days, c 0 failed / 1 censored / 2 interval, as \
 class_life_data), and the failure reports there and below with the item's serial); list.items_overview (every \

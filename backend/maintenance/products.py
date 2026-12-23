@@ -472,6 +472,17 @@ class ProductOps:
         item = self._top_item(top["id"])
         return (item or {}).get("serial") or top.get("built_serial") or ""
 
+    def _built_when(self, top: dict) -> dict:
+        """The day an item was built as far as anyone knows: {on, precision}, from the fitment that put its
+        serial in service there (precision "unknown": built with Date unknown, on or before that day), else
+        the day its tree was made."""
+        serial = _key(top.get("built_serial"))
+        for f in sorted(self._fitments_at(top["id"]), key=lambda f: f.get("from") or ""):
+            item = self.s.inn(self.org, f["id"], "IN")
+            if serial and item and _key(item[0].get("serial")) == serial:
+                return {"on": f.get("from"), "precision": f.get("from_precision") or "exact"}
+        return {"on": top.get("created"), "precision": "exact"}
+
     def _open_report_ids(self, top_id: str | None = None, item_id: str | None = None) -> set[str]:
         """The open failure reports anywhere in a built tree (top_id), and those
         involving an item (item_id)."""
@@ -535,7 +546,7 @@ class ProductOps:
 
     def product_items(self, product_id: str) -> dict:
         """The items built from a product, by serial: each with its revision, the day
-        it was built, where it is, its hours (when it has an hours counter), open
+        it was built (built: {on, precision}, precision "unknown" when nobody knows), where it is, its hours (when it has an hours counter), open
         failure reports in its tree, its tree's top position and the item."""
         design = self._get(product_id, "Position")
         if not design.get("design"):
@@ -548,6 +559,7 @@ class ProductOps:
             where = self._location_view(top["id"])
             rows.append({
                 "serial": self._built_serial(top), "rev": top.get("design_rev", ""), "built_on": top.get("created"),
+                "built": self._built_when(top),
                 "item": {k: item.get(k) for k in ("id", "name", "serial")} if item else None,
                 "top_position_id": top["id"], "name": top["name"],
                 "location": where and {"id": where["id"], "name": where["name"], "display": where["display"]},

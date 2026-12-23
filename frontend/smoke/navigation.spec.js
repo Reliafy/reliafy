@@ -259,7 +259,7 @@ const EMPTY = {
   strategy_analyses: { analyses: [] },
   maintenance_overview: {
     summary: { positions: 0, items: 0, tasks: 0 }, time_zone: null, today: "2026-10-16", due: [],
-    open_work_orders: [], proposals: [], critical_spares: [],
+    open_work_orders: [], proposals: [], critical_spares: [], critical_marked: 0,
   },
   // Packages and tasks changed lately count as work of one's own (other specs make some on this server).
   maintenance_recent: [],
@@ -280,7 +280,7 @@ test("Home for a user with no data, every role's cards", async ({ page, request,
   for (const text of [
     "No models of your own yet.", "No datasets of your own yet.", "No block diagrams of your own yet.",
     ...(workOrdersOff ? [] : ["Nothing due in the next 30 days.", "No open work orders."]),
-    "Every critical spare is stocked.", "No fleets of your own yet.",
+    "No critical spares marked yet, so there's no stock to check.", "No fleets of your own yet.",
   ]) {
     await expect(page.getByText(text).first()).toBeVisible();
   }

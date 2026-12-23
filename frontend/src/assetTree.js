@@ -33,7 +33,7 @@ export {
 export const ARRANGEMENTS = [
   { value: "positions", label: "Positions", title: "What each position does, inside what", tree: "Positions" },
   { value: "locations", label: "Locations", title: "Where things are", tree: "Locations" },
-  { value: "classes", label: "Classes", title: "What kind of thing is fitted: the item classes, each with its positions", tree: "Classes" },
+  { value: "classes", label: "Classes", title: "What kind of thing is fitted: the item classes (not the positions' own classes), each with its positions", tree: "Classes" },
 ];
 const MODES = new Set(ARRANGEMENTS.map((a) => a.value));
 
@@ -308,15 +308,28 @@ export function panelRow(r) {
 }
 
 // The last group in Classes: positions with nothing fitted, or whose item has
-// no item class.
-export const NO_CLASS = { name: "No class", note: "Positions with nothing fitted, or whose item has no item class" };
+// no item class. It says "item class": a position may well have a position class.
+export const NO_CLASS = { name: "No item class", note: "Positions with nothing fitted, or whose item has no item class. "
+  + "Classes here are the items'; a position's own class is separate." };
+
+// The position classes of the positions in a row's group, most positions first: [{name, n}]. The way
+// from "No item class" to the class someone gave the positions.
+export function positionClassesIn(row, rows) {
+  const n = new Map();
+  for (const k of row?.kids || []) {
+    const name = rows.get(k)?.ref?.position_class;
+    if (name) n.set(name, (n.get(name) || 0) + 1);
+  }
+  return [...n].map(([name, count]) => ({ name, n: count })).sort((a, b) => b.n - a.n || byName(a, b));
+}
 
 // An item class's row key in the Classes arrangement (a class id alone could
 // be mistaken for a position's).
 export const classKey = (id) => `cls:${id}`;
 
 // Rows with the same name as another row of their kind (four "Hydraulic pump"s, one in each rig)
-// carry `where`: the name of the row they sit in, shown after the name so a click lands on the
+// carry `where`: the name of the row they sit in (by Classes, of the position they're inside: 32 units'
+// "Door engine D01"s are all in one class), shown after the name so a click lands on the
 // right one (persona runs, Dec 2026). Rows named uniquely carry none.
 export function markTwins(rows) {
   const seen = new Map();
@@ -329,7 +342,8 @@ export function markTwins(rows) {
   for (const same of seen.values()) {
     if (same.length < 2) continue;
     for (const r of same) {
-      const up = r.parent != null ? rows.get(r.parent) : null;
+      const over = r.parent != null ? rows.get(r.parent) : null;
+      const up = over && (over.type === "cls" || over.key === "G:noclass") ? rows.get(r.ref?.parent_id) : over;
       if (up?.ref?.name) r.where = up.ref.name;
     }
   }

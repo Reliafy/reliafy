@@ -14,7 +14,15 @@ const unitText = (u) => String(u || "").trim().toLowerCase();
 // `here`: the position's id, so its own counter isn't said to be somewhere else.
 export function ageText(row, here = null) {
   if (!row) return "";
-  if (row.age == null) return row.reason ? `No age yet: ${row.reason}.` : "";
+  if (row.age == null) {
+    // Nothing fitted here, but a counter counts its use: the age its missions start from.
+    const taken = row.mission_age;
+    if (taken?.age != null && taken.counter) {
+      const at = taken.counter.on && taken.counter.on.id !== here ? ` on ${taken.counter.on.name}` : "";
+      return `${`${num(taken.age)} ${unitText(row.unit)}`.trim()}, from ${taken.counter.name}${at}. Nothing is fitted here, so it's counted from that counter's 0.`;
+    }
+    return row.reason ? `No age yet: ${row.reason}.` : "";
+  }
   const unit = unitText(row.unit);
   const value = `${num(row.age)} ${unit}`.trim();
   const c = row.counter;
@@ -33,7 +41,7 @@ export function ageText(row, here = null) {
 export function countedFrom(ages, here) {
   const seen = new Map();
   for (const a of ages || []) {
-    const c = a?.counter;
+    const c = a?.counter || a?.mission_age?.counter;
     if (c?.id && c.on && c.on.id !== here && !seen.has(c.id)) seen.set(c.id, c);
   }
   return [...seen.values()];

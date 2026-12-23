@@ -102,7 +102,14 @@ export function buildHead(scope) {
   ) : measOn ? posRow && posRow.type === "pos" && (
     <SlimHeader display={whole} row={posRow} onSelect={reveal} onCrumb={(k) => crumbGo(k, reveal)} above={above}
                 headingRef={headingRef} fullScreenButton={fullButton} message={msg} heading={heading}
-                meta={meas.data ? <span className="tt-rollup mt-rollup">{measRollup(posRow, false) || "Nothing measured here yet"}</span> : null}
+                meta={meas.data ? (
+                  <span className="tt-rollup mt-rollup">
+                    {measRollup(posRow, false) || (viewOnly || designScope ? "Nothing measured here yet" : (
+                      <span className="mt-rollup-in"><span className="mt-rollup-text">Nothing measured here yet{" · "}</span>
+                        <button type="button" className="link mt-add-mission" onClick={() => measAdd(posRow, "add-counter")}>Add a counter…</button></span>
+                    ))}
+                  </span>
+                ) : null}
                 actions={!viewOnly ? (
                   // The visible way to add one: only in the ⋯, it went unfound, as Add task… had.
                   <button type="button" className="secondary sm" onClick={() => measAdd(posRow, "add-point")}

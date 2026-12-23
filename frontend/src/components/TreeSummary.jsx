@@ -10,7 +10,7 @@ import { FailedLine, OpenReports } from "./ReportedFailure.jsx";
 import { TreeCapNotice } from "./StorageCap.jsx";
 import OperatingContextCard from "./OperatingContextCard.jsx";
 import ForecastLinks from "./ForecastLinks.jsx";
-import { byName, insideWords, summaryStatus } from "../assetTree.js";
+import { byName, insideWords, positionClassesIn, summaryStatus } from "../assetTree.js";
 import { safeHref } from "../maintenanceFields.js";
 import { positionClassPath } from "../redirects.js";
 import { dueBasisText, taskDueText } from "../taskTrigger.js";
@@ -257,6 +257,17 @@ function Facts({ r, display, fittedFrom, fitments = null, lives = null, reports 
   // Marked as never failing (the Models tab): no life model is wanted.
   if (r.type === "pos" && p.never_fails) rows.push(["Life", "Doesn't fail (always works)"]);
   if (r.type === "group" && p.note) rows.push(["What", p.note]);
+  const own = r.type === "group" ? positionClassesIn(r, display.rows) : [];
+  if (own.length) {
+    rows.push(["Position classes", (
+      <ul className="td-before">
+        {own.slice(0, 6).map((c) => (
+          <li key={c.name}><Link to={positionClassPath(c.name)}>{c.name}</Link> <span className="text-muted sm">{formatCount(c.n)} here</span></li>
+        ))}
+        {own.length > 6 && <li className="text-muted sm">and {formatCount(own.length - 6)} more</li>}
+      </ul>
+    )]);
+  }
   if (r.kids.length) rows.push(["Inside", insideWords(r) || quiet("No positions")]);
   if (!rows.length) return null;
   return (

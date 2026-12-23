@@ -282,7 +282,7 @@ def test_fault_tree_cut_set_share_alone_and_the_overlap_note(env):
     assert "share_alone" in action_schema("analyse.rbd_fault_tree")["does"]
 
 
-def test_rebuilt_interval_that_overflows_is_null_not_inf():
+def test_rebuilt_interval_that_overflows_is_null_not_inf(monkeypatch):
     """A coefficient tiny next to its standard error (the insulating-fluid
     sample's inverse-power ``a``, about 5e-26) can overflow on the log scale:
     the end is sent as null, so the model page's JSON stays valid."""
@@ -290,9 +290,12 @@ def test_rebuilt_interval_that_overflows_is_null_not_inf():
 
     from fastapi.testclient import TestClient
 
+    from backend import config
     from backend.auth import get_current_user
     from backend.main import app
 
+    # The samples are its data, whatever another test did to the shared database.
+    monkeypatch.setattr(config, "SEED_SAMPLES", True)
     app.dependency_overrides[get_current_user] = lambda: {"uid": "u-alt-inf", "email": "a@example.org", "name": "A"}
     try:
         with TestClient(app) as c:

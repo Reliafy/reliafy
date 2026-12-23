@@ -11,7 +11,7 @@
 // come first, then a line, then these items (addsFirst, tabMenu): Failure
 // reports puts Add failure report… first; the LSA tab Package the tasks here…
 // (lsaLead: the drafts open in the panel beside the tree); Measurements its
-// four adds (explorerMeasurements.js measAddActions); RCM, FME(C)A, Modelling
+// five adds (explorerMeasurements.js measAddActions); RCM, FME(C)A, Modelling
 // and Missions build their own menus (explorerRcm.js, explorerFmea.js,
 // explorerModels.js, explorerMissions.js). Where a tab has nothing of its own
 // for a row (a design's row on the LSA tab: a design has no packages; a place

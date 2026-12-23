@@ -19,7 +19,7 @@ CONTINUOUS_NOTE = svc.CONTINUOUS_TEXT
 # Said on a failures figure that rests on running all the time (#1010: 1.94 read as the answer).
 ASSUMES_24H = "assuming it runs 24 h a day: no duty or hours counter set"
 MAX_ROWS = 400  # periods in one read (a year by day; ten years by week is too many)
-MAX_POSITIONS = 500  # positions under the one opened, forecast in one read
+MAX_POSITIONS = 1000  # positions under the one opened, forecast in one read (a fleet of 32 units, 16 doors each: 545)
 MAX_TASKS = 2000
 RANGE_LEVEL = 0.90
 RANGE_WORDS = "90% range: the 5th to 95th percentile of outcomes"
@@ -100,6 +100,12 @@ def _subtree(m: Maintenance, position_id: str, within: set | None = None) -> lis
         kids = [c for c in m.s.inn(m.org, node["id"], "PART_OF") if c["label"] == "Position" and not c.get("retired")]
         stack.extend((c, depth + 1) for c in sorted(kids, key=lambda c: c.get("name", "").lower(), reverse=True))
     return out
+
+
+def cut_short() -> str:
+    """Said beside a forecast that stopped at MAX_POSITIONS, never left silent."""
+    return (f"Only the first {MAX_POSITIONS:,} positions here are counted. Open a part of it to forecast what's in "
+            "that part")
 
 
 def _num(v, digits: int = 4):

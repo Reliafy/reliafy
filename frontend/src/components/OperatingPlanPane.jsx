@@ -4,7 +4,7 @@ import { saveErrorText } from "../confirm.js";
 import { formatDate } from "../dates.js";
 import {
   PLAN_KINDS, RATE_PER, WEEKDAYS, dailyRuns, formFromPlan, hoursByDay, hoursShort, hoursWords, overnightTimes, parseRuns, planFromForm, planWords,
-  typicalWeek,
+  typicalWeek, otherUseWords,
 } from "../operatingPlan.js";
 import { today as workspaceToday } from "./MaintenanceParts.jsx";
 import { timeZoneOptions } from "../workspaceDate.js";
@@ -324,7 +324,8 @@ export default function OperatingPlanPane({ position, root = null, phone = false
             {plan ? (
               <>
                 <p className="op-answer">
-                  <strong>{planWords(plan.plan)}</strong>
+                  {/* A fleet that counts in km reads its km first, then when it runs and its hours. */}
+                  {otherUseWords(plan.plan) ? <><strong>{otherUseWords(plan.plan)}</strong> · {planWords(plan.plan, { use: false })}</> : <strong>{planWords(plan.plan)}</strong>}
                   {plan.hours_per_week != null && <> · {hoursWords(plan.hours_per_week)}</>}
                 </p>
                 {data.inherited_from ? (
@@ -336,7 +337,7 @@ export default function OperatingPlanPane({ position, root = null, phone = false
                   <>
                     <CardHeader level={3} spaced title={<>The next two weeks · {hoursShort(data.days.reduce((t, d) => t + d.hours, 0))}</>} />
                     <Strip days={data.days} />
-                    <p className="text-muted">Real hours in {plan.time_zone || "the site's"} time{data.hours_basis ? `: ${data.hours_basis}` : ""}. Usage tasks go on dates from these hours.</p>
+                    <p className="text-muted">Real hours in {plan.time_zone || "the site's"} time{data.hours_basis ? `: ${data.hours_basis}` : ""}. Usage tasks go on dates from these hours.{plan.plan.meters?.length ? ` A life in ${plan.plan.meters.map((m) => m.meter).join(" or ")} goes on dates by that rate instead.` : ""}</p>
                   </>
                 )}
                 {data.against_actual && (
@@ -385,7 +386,7 @@ export default function OperatingPlanPane({ position, root = null, phone = false
               <PlanKind form={form} set={set} disabled={saving} fresh={!plan} />
               <div className="op-kinds op-use" role="group" aria-labelledby="op-use-label">
                 <span className="op-label" id="op-use-label">Other use <span className="field-opt">optional</span></span>
-                <p className="text-muted op-hint op-text">Distance or counts it does in a day, week, month or year, so a model in km or cycles can be read against dates.</p>
+                <p className="text-muted op-hint op-text">Distance or counts it does in a day, week, month or year, so a life in km or cycles goes on dates: its forecasts, spares and ages.</p>
                 <div className="op-row">
                   <span>About</span>
                   <TextInput className="op-num" type="number" min="0" step="any" inputMode="decimal" value={form.use.amount}
@@ -419,6 +420,7 @@ export default function OperatingPlanPane({ position, root = null, phone = false
                 {!plan && <p className="text-muted sm">Not saved yet: a preview of what you&apos;ve entered.</p>}
                 <ReadsAs>{planWords(preview)}</ReadsAs>
                 <p className="op-answer">
+                  {otherUseWords(preview) && <><strong>{otherUseWords(preview)}</strong>{" · "}</>}
                   <strong>{week != null ? hoursWords(week)[0].toUpperCase() + hoursWords(week).slice(1) : "Runs only when listed"}</strong>
                   {" · "}{hoursShort(total)} in the next two weeks
                 </p>
