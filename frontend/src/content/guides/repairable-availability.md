@@ -159,7 +159,7 @@ Then switch to **Calculator**. It asks two questions, each with its own input:
   0 to t and the failures and downtime by t under it.
 
 Times are in the diagram's unit (hours, unless you set another). Press
-**Calculate**. Both answers are exact, worked out from the failure and repair
+**Calculate**. **Times the system fails** counts the whole system stopping, not each block's failures. Both answers are exact, worked out from the failure and repair
 models with no simulation, so they carry no sampling range; **What to improve**
 shows how the fitted models' own uncertainty widens them (90% two-sided).
 
@@ -257,15 +257,18 @@ band on the curve is two-sided 90%.
 ![Availability results: 99.384% in the long run, the weakest link and the largest single gain](/guides/img/availability-07-results.png)
 
 The headline is the **long-run availability** — the fraction of time the system
-is up — with the downtime it means in hours a year. For the example, a
+is up — with the downtime it means in a year, in the diagram's unit or in hours. For the example, a
 controller in series with two redundant pumps, that's **99.384%**, about
 **54 hours down a year**. The chart under it is availability over time, A(t),
 settling from 100% when everything is new to its long-run value.
 
+Change the diagram and calculate again, and **Before** shows the answer it had just before, beside the new one,
+with what changed (*MTTR 1.2 d, not 2 d, on 32 blocks*). It's one earlier answer, kept in this browser tab only.
+
 **Weakest link** names the block behind most of the downtime: here the
 **controller, with 97%**, because it sits alone in series while the pumps cover
-for each other. **Largest single gain** names the change from **What to improve**
-with the largest effect: a 10% shorter mean repair
+for each other. It's left out where every block is alike, as none is weaker than the rest. **Largest single gain** names the change from **What to improve**
+with the largest effect (**Largest gain** where that's alike blocks moved together): a 10% shorter mean repair
 time on the controller lifts availability to 99.444% and saves about 5 hours of
 downtime a year.
 
@@ -275,7 +278,9 @@ crew. Blocks replaced together in a maintenance group have one interval
 lever for the group, moved together, so the group's stop is never split. A
 lever whose step changes nothing is listed as **No effect**, not ranked. Blocks that are
 alike and joined the same way (32 identical units at one vote) are one row: *any one of
-the 32*. On a
+the 32*. **All 32 together** beside it is the same step on every one of them, worked out as one
+change to the diagram: a 10% shorter repair on 32 units (one failure every 23 days, 2 days to repair, 28 needed)
+lifts 89.15% to 92.12%, where on one of them it adds 0.1 points. On a
 simulated diagram, a step the simulation can't tell from no change goes the
 way the lever helps (a longer life, a shorter repair) and ranks below the
 gains it can tell. In the example the pumps' levers are worth about a thirtieth of the

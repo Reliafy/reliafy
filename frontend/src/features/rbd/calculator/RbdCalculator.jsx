@@ -40,6 +40,10 @@ import { CovariatesUsed, Results } from "./Results.jsx";
 import { AsOfToggle, AsOfPanel, CalculateAction, ReliabilityInputs, WindowControl } from "./Inputs.jsx";
 import { autoWindowText, covNodesOf, currentStatePayload, presetAt, stateBlocksOf, windowLabelOf } from "./calcInputs.js";
 import LastRun from "./LastRun.jsx";
+import { shownAnswer } from "./shownAnswer.js";
+import { quickExact } from "./quickExact.js";
+import { useAnswerBefore } from "./useAnswerBefore.js";
+import { LastAnswer, beforeFigure } from "./BeforeAnswer.jsx";
 import { askedOf, keepAsked } from "../../../calcMemory.js";
 import { useBoundNeeds, usePlaceholderNote, useSimulationJob, useTreeAges } from "./hooks.js";
 
@@ -245,6 +249,13 @@ export default function RbdCalculator({
     }
   })();
   const sentWindowLabel = windowLabelOf(sentT, hpu, graph.unit);
+  // The answer the diagram had before its last change, beside its own (this browser tab only).
+  const { before, last } = useAnswerBefore({
+    graph, sig: graphSig, rbdId, view: relView ? "reliability" : "availability",
+    shown: stale ? null : shownAnswer(result, {
+      unit: graph.unit, windowLabel: sentWindowLabel, t: evalT === "" ? null : Number(evalT), survived: result?.conditional_age || 0,
+    }),
+  });
 
   // ``simulate`` asks for the (paid) simulation; ``exact`` for the exact
   // figures of a diagram above the automatic size cap. A plain Calculate of a
@@ -294,8 +305,8 @@ export default function RbdCalculator({
                 simulate: simulate || force || quick,
                 quick,
                 currentState: now,
-                // Keep large diagrams' exact figures once asked for.
-                exact: exact || result?.exact?.status === "ok",
+                // Asked for unasked where they're quick (quickExact.js); a large diagram's are kept once asked for.
+                exact: exact || quickExact(graph) || result?.exact?.status === "ok",
                 runToken: token,
                 times: atTimeSent != null ? [atTimeSent] : null,
               }
@@ -643,7 +654,8 @@ export default function RbdCalculator({
       {!result && !relView && rbdId && phase === "idle" && !checking && !job && <LastRun rbdId={rbdId} />}
 
       {result && stale && phase !== "calculating" && !checking && (
-        <p className="text-muted">The diagram has changed since these results: recalculate to update them.</p>
+        last ? <LastAnswer last={last} />
+          : <p className="text-muted">The diagram has changed since it was calculated. Calculate again for its answer now.</p>
       )}
 
       {cancelNote && phase !== "calculating" && (
@@ -714,6 +726,7 @@ export default function RbdCalculator({
           onFixVote={onFixVote}
           onCosts={onCosts}
           windowLabel={sentWindowLabel}
+          before={before}
           top={top}
           improve={<WhatToImprove graph={graph} rbdId={rbdId} result={result} onTop={setTop} />}
           tMax={tSent}
@@ -747,6 +760,7 @@ export default function RbdCalculator({
           bandAsked={result.band ? true : runBand ? runBand.asked : false}
           bandReason={runBand?.reason ?? null}
           covUsed={covUsed}
+          before={beforeFigure(before)}
           graphNodes={graph.nodes}
           voteNodes={validation?.vote_nodes}
           onFixVote={onFixVote}

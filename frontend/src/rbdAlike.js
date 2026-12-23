@@ -5,6 +5,10 @@ import { formatCount } from "./format.js";
 
 const OWN = new Set(["label", "name", "position_id", "item_id", "serial", "note"]);
 
+// A block's settings without the ones that only say which block it is: the same text for blocks that are alike.
+export const blockSettings = (data) =>
+  JSON.stringify(Object.entries(data || {}).filter(([k]) => !OWN.has(k)).sort(([a], [b]) => (a < b ? -1 : 1)));
+
 // Map of node id → { ids, labels }: only for blocks with at least one other like them.
 export function alikeGroups(graph) {
   const { nodes = [], edges = [], ...rest } = graph || {};
@@ -13,8 +17,7 @@ export function alikeGroups(graph) {
   const groups = new Map();
   for (const n of nodes) {
     if (n.type !== "component" || settings.includes(`"${n.id}"`)) continue; // named in a setting of its own (common cause, say)
-    const data = JSON.stringify(Object.entries(n.data || {}).filter(([k]) => !OWN.has(k)).sort(([a], [b]) => (a < b ? -1 : 1)));
-    const key = [data, ends(n.id, "target", "source"), ends(n.id, "source", "target")].join("\n");
+    const key = [blockSettings(n.data), ends(n.id, "target", "source"), ends(n.id, "source", "target")].join("\n");
     if (!groups.has(key)) groups.set(key, { ids: [], labels: [] });
     groups.get(key).ids.push(String(n.id));
     groups.get(key).labels.push(n.data?.label || String(n.id));
@@ -46,4 +49,25 @@ export function leversOnce(levers, groups) {
   const place = new Map((levers || []).map((l, i) => [l.id, i]));
   let rank = 0;
   return out.sort((a, b) => place.get(a.id) - place.get(b.id)).map((r) => (r.rank == null ? r : { ...r, rank: (rank += 1) }));
+}
+
+// The same table with each group's blocks moved all at once ("All 32 together": what a faster repair, or a better
+// unit, bought for them all gains), each beside the single levers where its own gain puts it. The server works
+// those out from the diagram with every one of them moved (``together``): a group's gain isn't one block's times 32.
+export function withTogether(levers, together, order = "benefit") {
+  // The server's own order (rbd_sensitivity._rank).
+  const place = (r) => {
+    if (r.benefit == null) return [3, 0];
+    if (r.distinguishable === false || r.benefit <= 0) return [2, -r.benefit];
+    return order === "benefit_per_cost" && r.benefit_per_cost != null ? [0, -r.benefit_per_cost] : [1, -r.benefit];
+  };
+  const before = (a, b) => a[0] - b[0] || a[1] - b[1];
+  const out = [...levers];
+  for (const lever of together || []) {
+    const row = { ...lever, block: lever.block.replace(/^[ab]/, (c) => c.toUpperCase()), together: lever.block_ids?.length };
+    const at = out.findIndex((r) => before(place(row), place(r)) < 0);
+    out.splice(at < 0 ? out.length : at, 0, row);
+  }
+  if (out.length === levers.length) return levers;
+  return out.map((r, i) => ({ ...r, rank: i + 1 }));
 }

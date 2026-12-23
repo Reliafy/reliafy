@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alikeGroups, alikeWords, leversOnce } from "./rbdAlike.js";
+import { alikeGroups, alikeWords, leversOnce, withTogether } from "./rbdAlike.js";
 import { weakestLink } from "./features/rbd/calculator/availabilityText.js";
 
 const unit = (i, data = {}) => ({ id: `u${i}`, type: "component", data: { label: `Unit ${i}`, model: { m: 1 }, repair: { r: 2 }, ...data } });
@@ -35,6 +35,21 @@ test("what to improve lists a change to alike blocks once, numbered again", () =
   // One with a cost typed for it is the row, so its gain per cost stays.
   const costed = leversOnce([lever("u2", "repair", 0.05, 1), { ...lever("u3", "repair", 0.05, 2), cost_to_change: 40 }], groups);
   assert.deepEqual([costed.length, costed[0].id], [1, "u3|repair"]);
+});
+
+test("all of them moved together is a row beside any one of them, where its own gain puts it", () => {
+  const row = (id, benefit, more = {}) => ({ id, block: id, benefit, ...more });
+  const single = [row("ctrl", 0.05, { rank: 1 }), row("one", 0.001, { rank: 2 }), row("beta", 0, { rank: 3 }), row("gone", null, { rank: 4 })];
+  const all = [row("all|repair", 0.03, { block: "all 32 together (Unit 1 to Unit 32)", block_ids: Array(32).fill("u") }),
+    row("all|life", 0.02, { block: "both together (A, B)", block_ids: ["a", "b"] })];
+  const rows = withTogether(single, all);
+  assert.deepEqual(rows.map((r) => [r.rank, r.block, r.together]), [[1, "ctrl", undefined], [2, "All 32 together (Unit 1 to Unit 32)", 32],
+    [3, "Both together (A, B)", 2], [4, "one", undefined], [5, "beta", undefined], [6, "gone", undefined]]);
+  assert.equal(withTogether(single, undefined), single); // none alike: the ranking as it is
+  // Ranked by gain per cost, the levers with a cost lead; one the simulation can't tell from no change comes after the gains it can.
+  assert.equal(withTogether([row("one", 0.001, { benefit_per_cost: 0.1 })], all, "benefit_per_cost")[0].id, "one");
+  assert.equal(withTogether([row("one", 0.001, { benefit_per_cost: 0.1 })], [{ ...all[0], benefit_per_cost: 0.3 }], "benefit_per_cost")[0].id, "all|repair");
+  assert.deepEqual(withTogether(single, [{ ...all[0], distinguishable: false }]).map((r) => r.id), ["ctrl", "one", "all|repair", "beta", "gone"]);
 });
 
 test("a simulated weakest link among alike blocks is their mean, never the unluckiest one", () => {

@@ -27,10 +27,19 @@ export const chanceTitle = (v) => (v > 0 && v < 1e-6 ? `${formatReadable(100 * v
 // "106 h", "17.3 min": downtime in hours, small values in minutes (rbdCalcText).
 export const hoursText = downtimeText;
 
+// "39.6 days", "18.2 h": hours down in the diagram's own unit where they are two of it or more, as its lives and
+// repairs are read in it; in hours (or minutes) where the unit would make a small fraction of them.
+export function downText(hours, unit) {
+  const hpu = hoursPerUnit(unit);
+  if (!(hpu > 1) || !(hours >= 2 * hpu)) return hoursText(hours);
+  return `${formatNumber(hours / hpu, { sig: 3 })} ${unitInText(unit)}`;
+}
+
 // The block with the largest share of system downtime (the failure-oriented
 // criticality, exact at the long-run availabilities) — the one "weakest link"
 // view kept (#313).
 // ``groups``: the diagram's alike blocks (rbdAlike.js). A simulation ranks those by chance, so their mean is given.
+// Null where every block is in the one group: there is no weakest among them.
 export function weakestLink(result, groups = null) {
   let best = null;
   const shares = new Map(); // a block's units counted once
@@ -48,6 +57,8 @@ export function weakestLink(result, groups = null) {
   if (best) {
     const alike = [...shares.values()].filter((x) => Math.abs(x.share - best.share) <= 1e-6 * best.share);
     if (alike.length < 2) return best;
+    // Every block in one group: each one's share says nothing of which to look at (32 of them, 10% each).
+    if (groups?.get(String(best.id))?.ids.length === shares.size) return null;
     return { id: null, share: best.share, alike: alike.length,
              label: alike.length <= 3 ? alike.map((x) => x.label).join(", ") : `${formatCount(alike.length)} blocks alike` };
   }
@@ -61,6 +72,7 @@ export function weakestLink(result, groups = null) {
   }
   const group = best && groups?.get(String(best.id));
   if (!group) return best;
+  if (group.ids.length === (result.per_node || []).length) return null;
   const share = (result.per_node || []).filter((n) => group.ids.includes(String(n.id))).reduce((a, n) => a + (n.share || 0), 0) / group.ids.length;
   return { id: null, share, simulated: true, alike: group.ids.length, label: alikeWords(group).replace(/^a/, "A") };
 }
@@ -70,6 +82,22 @@ export function headlineMethod(result, { simulatedOnly = false, horizonOn = fals
   const route = horizonOn ? result.exact?.method?.mission_availability : result.long_run_method?.route;
   if (simulatedOnly || result.availability_basis === "simulation" || ["simulated", "simulation", "refused"].includes(route)) return "simulated";
   return route === "numerical" ? "numerical" : "exact";
+}
+
+// The headline availability of a repairable diagram's result and what it's over: { a, over } with how it was
+// found (``method``), its simulated range and the simulation's own reading (``played``, simulatedAnswer).
+// ``horizonOn``: a horizon was asked for and its figures are exact, so they are the headline.
+export function headline(result, unit, windowLabel = null) {
+  const exact = result.exact?.status === "ok" ? result.exact : null;
+  const fromNow = result.exact?.from === "now" || !!result.current_state;
+  const simulatedOnly = result.availability_basis === "simulation";
+  const horizonOn = !simulatedOnly && !!windowLabel && exact?.mission_availability != null;
+  const played = simulatedOnly ? simulatedAnswer(result, unit, windowLabel) : null;
+  const method = headlineMethod(result, { simulatedOnly, horizonOn });
+  const base = { played, simulatedOnly, horizonOn, fromNow, method, range: played?.range || null };
+  if (played) return { ...base, a: played.a, over: fromNow && !played.longRun ? played.over.replace("the first", "the next") : played.over };
+  if (horizonOn) return { ...base, a: exact.mission_availability, over: `${fromNow ? "over the next" : "over the first"} ${windowWords(exact.window, unit, windowLabel)}` };
+  return { ...base, a: result.steady_state_availability, over: "in the long run" };
 }
 
 // The word beside a cost or a downtime split: "simulated", or what the headline says of the same route
@@ -237,13 +265,22 @@ export function simulatedAnswer(result, unit, windowLabel = null) {
 // RePyability's reason in the reader's words where it's one of the usual ones.
 const FIGURES = {
   mean_availability: "Long-run availability", point_availability: "Availability at a time",
-  mission_availability: "Average availability over the window", expected_failures: "Expected failures",
+  mission_availability: "Average availability over the window", expected_failures: "Expected system failures",
   expected_events: "Each block's failures, repairs and maintenance", expected_cost: "Expected cost",
   first_failure_sf: "Chance of no failure to a time", availability: "Spread from run to run",
 };
 const HOW = { exact: "exact", numerical: "calculated, not simulated", simulated: "simulated", refused: "not available" };
+// "“A”, “B”, “C” and 33 more": a refusal names every block it covers.
+const firstFew = (names) => {
+  const all = names.split(/, (?=“)/);
+  return all.length > 4 ? `${all.slice(0, 3).join(", ")} and ${formatCount(all.length - 3)} more` : names;
+};
 // The library's usual phrases, each in the reader's words; a reason may join several.
 const PHRASES = [
+  [/A structure that is not a series follows .* as phases, and the chain of components \[(.*?)\] would have more than the ([\d,]+) states it is followed over(?: \(about [\d,]+\))?/,
+    (_, names, most) => `${firstFew(names)} back each other up, and following their lives and repairs exactly takes more than ${most} combinations, too many to work out. The simulation gives it`],
+  [/Its Markov chain has more than the ([\d,]+) states it is (?:solved for|followed over)/,
+    "There are more than $1 combinations of blocks up and down, too many for the exact chance. The simulation gives it"],
   [/The structure function over the components' long-run availabilities, exactly/,
     "The diagram worked out from each block's long-run availability"],
   [/, and over each common-cause group's members' joint states \(a Markov chain\)/,

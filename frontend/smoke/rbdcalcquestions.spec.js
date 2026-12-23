@@ -31,13 +31,55 @@ test("the repairable calculator answers out to a horizon and at a time", async (
     const at = page.locator(".rbd-at-time").first();
     await expect(at).toContainText("90.95", { timeout: 30_000 });
     await expect(at).toContainText("Exact");
-    await expect(page.locator(".rbd-answer").first()).toContainText(/Failures over the first 200/);
+    await expect(page.locator(".rbd-answer").first()).toContainText(/Times the system fails over the first 200/);
     await shot(page, `rbd-calc-questions-${width}`);
     expect(await sideways(page)).toBeLessThanOrEqual(1);
   }
   await expectHealthy(page, problems, { label: "repairable calculator questions" });
   await request.delete(`/api/rbds/${id}`);
 });
+
+// A change and a second Calculate keep the answer from before it. Two pumps, either enough, each failing every
+// 100 h: down (10 / 110)^2 of the time with a 10 h repair, (5 / 105)^2 with 5 h.
+for (const [width, height] of [[1440, 900], [400, 860]]) {
+  test(`the answer from before a change stays beside the new one, at ${width} px`, async ({ page, request, problems }) => {
+    const graph = (repair) => ({
+      repairable: true, unit: "Hours",
+      nodes: [{ id: "input", type: "input", position: { x: 0, y: 0 }, data: { label: "Input" } },
+              ...["Pump A", "Pump B"].map((label, i) => ({ id: `p${i}`, type: "component", position: { x: 200, y: i * 100 }, data: { label, model: exp(0.01), repair: exp(repair) } })),
+              { id: "output", type: "output", position: { x: 400, y: 0 }, data: { label: "Output" } }],
+      edges: [0, 1].flatMap((i) => [{ id: `a${i}`, source: "input", target: `p${i}` }, { id: `b${i}`, source: `p${i}`, target: "output" }]),
+    });
+    const name = `Smoke answer before ${width}`;
+    const { id } = await (await request.post("/api/rbds", { data: { name, graph: graph(0.1) } })).json();
+    await page.setViewportSize({ width, height });
+    const answer = page.locator(".rbd-answer").first();
+    const calculate = async () => {
+      await open(page, `/systems/b/${id}?tab=calc`);
+      await page.getByRole("radiogroup", { name: "Out to (the horizon)" }).getByRole("radio", { name: "Long run" }).click();
+      await page.getByRole("button", { name: /^Calculate/ }).first().click();
+    };
+    await calculate();
+    await expect(answer).toContainText("99.17%", { timeout: 30_000 });
+    await expect(answer).not.toContainText("Before");
+    await request.post("/api/rbds", { data: { id, name, graph: graph(0.2) } });
+    await calculate();
+    await expect(answer).toContainText("99.77%", { timeout: 30_000 });
+    await expect(answer).toContainText(/Before\s*99\.17%.*in the long run.*Changed since: MTTR 5 h, not 10 h, on 2 blocks/);
+    await shot(page, `rbd-calc-before-${width}`);
+    // Over a window the figures beside the answer are folded, their values on the line.
+    await page.getByRole("radio", { name: /^1 y/ }).click();
+    await page.getByRole("button", { name: /^Calculate/ }).first().click();
+    await expect(answer).toContainText("over the first year", { timeout: 30_000 });
+    const more = answer.getByRole("button", { name: /More figures.*in the long run/ });
+    await expect(answer).not.toContainText("available once it has settled");
+    await more.click();
+    await expect(answer).toContainText("available once it has settled");
+    expect(await sideways(page)).toBeLessThanOrEqual(1);
+    await expectHealthy(page, problems, { label: "answer before" });
+    await request.delete(`/api/rbds/${id}`);
+  });
+}
 
 // The Reliability view beside Availability: the time to the first system failure, laid out as a
 // non-repairable diagram's Calculator. One block in series: no repair before the first stoppage, so

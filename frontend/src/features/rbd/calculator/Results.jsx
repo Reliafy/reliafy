@@ -175,7 +175,7 @@ function FirstFailureMethod({ result }) {
 // vote nodes and the builder's fix, for "Make it 1 of 2" beside a 2-of-2 warning.
 export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBandTargets = null, onRankAt = null, ranking = false,
                           bandAsked = null, bandReason = null, timeChosen = true, graphNodes = null, voteNodes = null, onFixVote = null,
-                          covUsed = null }) {
+                          covUsed = null, before = null }) {
   const x = result.time;
   const [active, setActive] = useState("sf");
   const answered = useRef({ result: null, t: null }); // the last time this result answered at
@@ -279,7 +279,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   const figures = rbdKeyFigures({
     kind: result.kind, unit, now, survived: cond ? conditionalAge : 0, t: tTold, r: rAtT,
     bound: hasBand(band) && rAtT != null ? reliabilityBoundOf(band, (ys) => (anyTime ? ys[0] : exactAt(x, ys, tTold))) : null,
-    ccf: result.ccf, mttf: result.mttf, blife: result.blife, band, designLife: result.design_life, counts, anyTime, timeChosen,
+    ccf: result.ccf, mttf: result.mttf, blife: result.blife, band, designLife: result.design_life, counts, anyTime, timeChosen, before,
     shot: shot?.sf_lower && rAtT != null ? { low: anyTime ? shot.sf_lower[0] : exactAt(x, shot.sf_lower, tTold), blocks: shot.blocks || [], level: shot.level } : null,
   });
 

@@ -9,7 +9,7 @@ import { formatBound, formatCount, formatNumber } from "../format.js";
 import { intervalWords } from "../levels.js";
 import { hasCapacity } from "../rbdCapacity.js";
 import { meanMovesText } from "../rbdImportance.js";
-import { alikeGroups, leversOnce } from "../rbdAlike.js";
+import { alikeGroups, leversOnce, withTogether } from "../rbdAlike.js";
 import Callout from "./ui/Callout.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
@@ -176,9 +176,10 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
     });
   }, [jobId]);
 
-  // Blocks that are alike are one row: any one of them does the same, and ranking them ranks nothing.
+  // Blocks that are alike are one row: any one of them does the same, and ranking them ranks nothing. All of them
+  // moved together is a row beside it.
   const alike = useMemo(() => alikeGroups(graph), [graph]);
-  const rows = useMemo(() => (data?.status === "ok" ? leversOnce(data.levers, alike) : []), [data, alike]);
+  const rows = useMemo(() => (data?.status === "ok" ? withTogether(leversOnce(data.levers, alike), data.together, data.order) : []), [data, alike]);
   const ranked = rows.filter((r) => r.effect);
   const visible = showAll ? rows : ranked.slice(0, SHOWN);
   const withCosts = rows.some((r) => r.cost_to_change);
@@ -201,6 +202,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
   const hasSentCosts = positive(sentCosts);
   const hasTypedCosts = positive(costs);
   const basis = data?.basis;
+  const windowText = `${WINDOW_TEXT}${data?.together?.length ? " Alike blocks moved together are worked out again with them moved." : ""}`;
   const sim = basis === "simulation" && data?.status === "ok";
   const topLever = ranked.find((r) => r.rank === 1) || ranked[0] || null;
   const busy = phase === "running" || !!job;
@@ -335,13 +337,13 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
                   <th>
                     <span className="rbd-improve-wide">{data.of === "window" ? "Mean PFD change" : "PFDavg change"}</span>
                     <span className="rbd-improve-narrow">PFD</span>
-                    <ColumnTip about="PFD change">{`Change in the average probability of failure on demand (PFD = 1 − availability; lower is better). ${data.of === "window" && !sim ? WINDOW_TEXT : BASIS_TEXT[basis] || ""}`}</ColumnTip>
+                    <ColumnTip about="PFD change">{`Change in the average probability of failure on demand (PFD = 1 − availability; lower is better). ${data.of === "window" && !sim ? windowText : BASIS_TEXT[basis] || ""}`}</ColumnTip>
                   </th>
                 ) : (
                   <th>
                     <span className="rbd-improve-wide">{gainHead}</span>
                     <span className="rbd-improve-narrow">{byTime ? "Any output (pp)" : "Avail. (pp)"}</span>
-                    <ColumnTip about="Availability change">{`Change in ${byTime ? "the share of time with any output at all" : "availability"}, in percentage points (pp). ${data.of === "window" && !sim ? WINDOW_TEXT : BASIS_TEXT[basis] || ""}`}</ColumnTip>
+                    <ColumnTip about="Availability change">{`Change in ${byTime ? "the share of time with any output at all" : "availability"}, in percentage points (pp). ${data.of === "window" && !sim ? windowText : BASIS_TEXT[basis] || ""}`}</ColumnTip>
                   </th>
                 )}
                 {priced && (

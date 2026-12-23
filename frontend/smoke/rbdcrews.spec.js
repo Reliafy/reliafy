@@ -32,9 +32,9 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
       await expect(run).toBeVisible({ timeout: 30_000 });
       await run.click();
       await expect(answer).toContainText(over, { timeout: 90_000 });
-      await expect(answer).toContainText("Any one of the 32 (Unit 1 to Unit 32)");
+      await expect(answer).not.toContainText("Weakest link"); // all 32 are alike: none of them is
     }
-    await expect(answer).toContainText(/1\.\d+%.*h down in that time/);
+    await expect(answer).toContainText(/1\.\d+%.*days down in that time/);
     await expect(answer).not.toContainText("down per year");
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/rbd-crews-${width}.png` });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
@@ -43,14 +43,17 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
   });
 }
 
-test("identical units at one vote are one row in What to improve", async ({ page, request, problems }) => {
+test("identical units at one vote are moved together, and any one of them, in What to improve", async ({ page, request, problems }) => {
   const { id } = await (await request.post("/api/rbds", { data: { name: "Smoke free crews", graph: fleet(0) } })).json();
   await open(page, `/systems/b/${id}?tab=calc`);
   await page.getByRole("button", { name: /^Calculate/ }).first().click();
   await expect(page.locator(".rbd-answer").first()).toContainText("89.15%", { timeout: 30_000 });
   const rows = page.locator(".rbd-improve tbody tr");
-  await expect(rows).toHaveCount(2, { timeout: 60_000 });
-  await expect(rows.first()).toContainText("Any one of the 32 (Unit 1 to Unit 32) · Mean repair time (MTTR)");
+  await expect(rows).toHaveCount(4, { timeout: 60_000 });
+  // At least 28 of 32 up, each up 23 / (23 + 1.8) of the time: 92.12%, from 89.15%.
+  await expect(rows.first()).toContainText("All 32 together (Unit 1 to Unit 32) · Mean repair time (MTTR)");
+  await expect(rows.nth(2)).toContainText("Any one of the 32 (Unit 1 to Unit 32) · Mean repair time (MTTR)");
+  await expect(page.locator(".rbd-answer").first()).toContainText("89.151% → 92.119%");
   await expectHealthy(page, problems, { label: "alike units" });
   await request.delete(`/api/rbds/${id}`);
 });
