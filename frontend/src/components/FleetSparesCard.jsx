@@ -13,6 +13,7 @@ import { LENGTH_UNITS, SERVICE_LEVELS, fleetSparesCsv, leadTimeHint, lengthUnit,
 import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
+import Fold from "./ui/Fold.jsx";
 import { workspaceToday } from "../workspaceDate.js";
 
 const blank = (v) => v === null || v === undefined || v === "";
@@ -60,12 +61,6 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
                   subtitle={sp.repairable
                     ? "For a part that's repaired: the pool that covers the repair turnaround at your service level, from this forecast's own distribution."
                     : "For the replacement part: the stock that covers the lead time at your service level, from this forecast's own distribution."} />
-      <p className="text-muted fleet-spares-use" data-testid="fleet-spares-when-to-use" style={{ margin: "0 0 0.6rem" }}>
-        Use this for a fleet of individual items with known ages and a life model, with a lead time. For a stream of
-        replacements counted as one process, such as a fleet's replacements against fleet hours, open
-        a <Link to="/models/recurrent">repairable model</Link>&apos;s Calculator and enter a start under
-        Over a window: it gives the stock to hold for that window.
-      </p>
       {/* First: it decides whether a lead time or a repair turnaround is asked for. */}
       <Checkbox checked={!!sp.repairable} disabled={readOnly}
                 onChange={(e) => set("repairable", e.target.checked || null)}
@@ -85,7 +80,7 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
         {field("stock", "In stock now", {}, "parts")}
         {field("unit_cost", costLabel("Cost each", workspaceCurrency()))}
       </div>
-      {!readOnly && leadHint && !sp.repairable && <p className="text-muted" data-testid="fleet-spares-lead-hint" style={{ margin: "0.4rem 0 0" }}>Lead time: {leadHint}.</p>}
+      {!readOnly && leadHint && !sp.repairable && <p className="text-muted mt-0 mb-3" data-testid="fleet-spares-lead-hint">Lead time: {leadHint}.</p>}
       {dirty && runWord && <p className="text-muted">{runWord} to update the answer.</p>}
       {!dirty && !answer && (
         <p className="text-muted">Set {sp.repairable ? "how long a repair takes" : "the replacement part’s lead time"}{runWord ? <>, then {runWord}</> : ": the answer follows"}.</p>
@@ -94,7 +89,9 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
       {ok && (
         <>
           <SparesAnswer forecast={forecast}>
-            <YearRule year={answer.year} fitToo={!!forecast.fit_uncertainty} pool={!!answer.repairable} />
+            {answer.year && !answer.repairable && answer.year.buy == null && answer.year.order_now == null && (
+              <p className="text-muted">Enter what’s in stock now to see what to order and buy.</p>
+            )}
             <SparesWhatIf curve={answer.risk_curve} over={over} initial={answer.hold} idPrefix="fleet" />
           </SparesAnswer>
           <div className="mt-2">
@@ -104,21 +101,27 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
           <p className="text-muted sm mt-1 mb-0">{answer.basis} {answer.repairable ? "One site: every unit sent for repair comes back." : ""}</p>
         </>
       )}
+      {/* There before an answer too: which tool to use is asked first. */}
+      <Fold className="mt-2" title={ok ? "When to use this, and how it's worked out" : "When to use this"}>
+        <p className="text-muted fleet-spares-use mt-0" data-testid="fleet-spares-when-to-use">
+          Use this for a fleet of individual items with known ages and a life model, with a lead time. For a stream of
+          replacements counted as one process, such as a fleet&apos;s replacements against fleet hours, open
+          a <Link to="/models/recurrent">repairable model</Link>&apos;s Calculator and enter a start under
+          Over a window: it gives the stock to hold for that window.
+        </p>
+        {ok && <YearRule year={answer.year} fitToo={!!forecast.fit_uncertainty} pool={!!answer.repairable} />}
+      </Fold>
     </Card>
   );
 }
 
-// What to enter to see what to buy, and the rule the figures for the whole forecast follow. A repair
-// pool has neither: it isn't bought by the year.
+// The rule the figures for the whole forecast follow. A repair pool has none: it isn't bought by the year.
 function YearRule({ year, fitToo, pool }) {
   if (!year) return null;
   const chance = "That range is chance only, taking the model as right; the forecast’s likely range at the top adds the fit’s uncertainty.";
   if (pool) return fitToo ? <p className="text-muted">{chance}</p> : null;
   return (
-    <>
-      {year.buy == null && year.order_now == null && <p className="text-muted">Enter what’s in stock now to see what to order and buy.</p>}
-      <p className="text-muted">{year.rule} The high case uses the top of the demand’s {LEVEL_TEXT} two-sided range, and never less than the expected.
-        {fitToo && ` ${chance}`}</p>
-    </>
+    <p className="text-muted">{year.rule} The high case uses the top of the demand’s {LEVEL_TEXT} two-sided range, and never less than the expected.
+      {fitToo && ` ${chance}`}</p>
   );
 }

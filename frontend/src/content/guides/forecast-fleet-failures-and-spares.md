@@ -108,9 +108,9 @@ replacements against fleet hours, use **Stock to hold** in the Calculator of a
 
 Press **Save & forecast**. For the delivery trucks with a two-month lead time,
 the tiles read **Hold: 11** (the stock that covers the 2-month lead time at a
-95% service level), **Reorder at: one for one** (replace each as it's used) and
-the **Expected use** over the lead time. With 5 in stock now, a fourth tile,
-**Runs out with 5**, gives the chance of running out (close to 100%) and how
+95% service level) and **Reorder at: one for one** (replace each as it's used),
+with the **Expected use** over the lead time under them. With 5 in stock now, another
+tile, **Runs out with 5**, gives the chance of running out (close to 100%) and how
 many to order (6). The figures come from simulating the fleet, so they count
 replacements that fail again. When items wearing out need more stock in a later
 period, the Hold tile's hint says so ("rising to 3 from quarter 2"), and **Stock to hold by month** (or

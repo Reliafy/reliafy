@@ -57,6 +57,11 @@ test("forecast: every still-running unit in the model's data is forecast", async
   const n = Number((await answer.innerText()).match(/≈ ([\d,]+)/)[1].replace(/,/g, ""));
   expect(n).toBeGreaterThan(680);
   expect(n).toBeLessThan(780);
+  // Worked out, its settings fold to the line that says them, so the answer is the first thing on the page.
+  await expect(page.getByLabel(/^Usage per month/)).toHaveCount(0);
+  await expect(page.locator('[data-wt="fleet-assume"]')).toContainText("1 month of use a month per item · 6 months");
+  await page.getByRole("button", { name: "Change settings" }).click();
+  await expect(page.getByLabel(/^Usage per month/)).toHaveValue("1");
   // Share is a button on the page, as on a model's and a diagram's.
   await page.getByRole("button", { name: "Share", exact: true }).click();
   await expect(page.getByRole("dialog", { name: `Share — Warranty fleet ${tag}` })).toBeVisible();

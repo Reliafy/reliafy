@@ -121,7 +121,7 @@ export default function FleetForecastPage() {
   useLeaveGuard(() => dirty, () => confirm(leaveConfirm("forecast")));
   const askText = useAskText();
   const full = usePlaces("fleets").hit; // the Free plan's places: a duplicate needs one
-  // The assumptions line opens into its form (#311); a new forecast starts open.
+  // The assumptions line opens into its form (#311); a new forecast starts open, and folds once it's worked out.
   const [editing, setEditing] = useState(false);
   const [pickingModel, setPickingModel] = useState(false);
   // Adding items in bulk: "paste", "file" or "model" (the model's running units).
@@ -304,6 +304,8 @@ export default function FleetForecastPage() {
         setItems(fresh.items || []);
         setPeriodNote(null);
         setDirty(false);
+        // Worked out: the answer comes up under the line that says its settings, which opens them again.
+        if (fresh.forecast?.status === "ok" && (fresh.items || []).length && !itemsWithoutUsage(fresh.settings, fresh.items)) setEditing(false);
       }
     } catch (err) {
       if (err.code === "conflict") { setError(err.message); setConflict(true); }

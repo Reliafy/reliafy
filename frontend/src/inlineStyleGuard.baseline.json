@@ -6,7 +6,7 @@
   "components/DistributionStep.jsx": 3,
   "components/ErrorBoundary.jsx": 1,
   "components/FailureLinks.jsx": 4,
-  "components/FleetSparesCard.jsx": 3,
+  "components/FleetSparesCard.jsx": 1,
   "components/FleetStrategy.jsx": 1,
   "components/GoodnessOfFit.jsx": 2,
   "components/LoadFailed.jsx": 1,
