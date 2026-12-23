@@ -255,7 +255,7 @@ export default function LinkFailurePicker({ direction, row, whole, onLink, onClo
                     <span>{g.name}</span>
                     {g.tag && !g.name.includes(g.tag) && <span className="text-muted xs">{g.tag}</span>}
                     {g.section === "rest" && g.path && <span className="text-muted xs">in {g.path}</span>}
-                    {!g.items.length && <span className="text-muted xs">No functional failures yet{g.loose.length ? `; ${looseWords(g.loose)}` : ""}</span>}
+                    {!g.items.length && <span className="text-muted xs">No {g.section === "here" ? "other " : ""}functional failures yet{g.loose.length ? `; ${looseWords(g.loose)}` : ""}</span>}
                     <span className="lp-new">New…</span>
                   </button>
                 </h4>
