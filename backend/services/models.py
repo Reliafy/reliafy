@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 import numpy as np
 import surpyval
 
-from backend import fitting, regression_bands
+from backend import fitting, life_bounds, regression_bands
 from backend.services import access
 from backend.db import from_doc, to_doc
 from backend.schema import Model
@@ -579,8 +579,9 @@ def public_results(model: Model) -> dict:
         # Cox PH has none, and says why.
         if results.get("method") == "bayesian_update":
             # Credible intervals, not confidence bounds: the same paths answer with the posterior's
-            # cri / quantile_cri (life_bounds, fitting.confidence_bounds), and the note says what they are.
-            functions["bands_note"] = results.get("ci_note") or "A Bayesian update has credible intervals, not confidence bounds."
+            # cri / quantile_cri (life_bounds, fitting.confidence_bounds), and the note says what they are
+            # at whatever level is asked (the stored ``ci_note`` is the parameters', at 90%).
+            functions["bands_note"] = life_bounds.CREDIBLE_CURVE_NOTE
             functions["confidence_path"] = f"/api/models/{model.id}/confidence"
             functions["life_path"] = f"/api/models/{model.id}/life"
         elif model.kind in ("distribution", "discrete", "nonparametric", fitting.more_models.FLEXIBLE_KIND) or \
@@ -888,8 +889,6 @@ def life(db, model_id: str, body: dict, owner_id) -> dict:
     reliabilities (#288), of a saved model — see
     :func:`backend.life_bounds.answer`. Re-fits on demand like
     :func:`confidence`; a fit with no finite maximum gets values only."""
-    from backend import life_bounds
-
     model = get_model(db, model_id, owner_id)
     if model is None:
         raise ModelNotFound(model_id)

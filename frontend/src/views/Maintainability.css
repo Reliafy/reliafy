@@ -1,8 +1,5 @@
 /* Maintainability prediction: the lines table, the results' bars. */
 
-/* A wide table scrolls on its own (as .maint-scroll in Maintenance.css, which these pages don't load). */
-.mp-lines.maint-scroll, .mp-result .maint-scroll { overflow-x: auto; position: relative; max-width: 100%; }
-
 .mp-settings {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));

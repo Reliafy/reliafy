@@ -324,7 +324,7 @@
   .mf-l3-side .mf-check-body { max-height: none; }
   .mf-l3-side, .mf-l5-side { overflow: visible; }
   .detail-panel.mf-l6 { display: flex; flex-direction: column; overflow: visible; }
-  .mf-scroll { max-height: 60vh; }
+  .mf-scroll { max-height: 60vh; overscroll-behavior: auto; }
   .mf-l1 .mf-effects-card { max-height: none; }
   .mf-body .calc-side-rail { overflow: visible; }
   .detail-panel.mf-joint-risk, .detail-panel.mf-joint-risk-table { display: flex; flex-direction: column; }
@@ -362,7 +362,9 @@ button.use-model-primary { white-space: nowrap; }
    query, so it follows the frame, whether the menu is open or folded. */
 .mf-result { container: mfresult / inline-size; }
 @container mfresult (max-width: 680px) {
-  .card.mf-body { overflow-y: auto; overscroll-behavior: contain; }
+  /* No overscroll containment: on a phone the card is as tall as what's in it, and a swipe that starts
+     on it has to scroll the page. */
+  .card.mf-body { overflow-y: auto; }
   .card.mf-body > * { flex: 0 0 auto; }
   .plot-fill { flex: none; height: 360px; min-height: 300px; }
   .detail-panel.mf-l1 { flex-direction: column; }

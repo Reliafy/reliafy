@@ -122,7 +122,8 @@ from backend.fitting.files import (
 )
 from backend.fitting.censoring import (
     CENSOR_INVERT_HINT, CENSOR_CONVENTION, CENSOR_INVERT_KEY, CENSOR_MAP_KEY, _CENSOR_CODES, map_censor_column,
-    status_words_map, invert_censor_column, failure_count, check_fittable,
+    status_words_map, invert_censor_column, failure_count, check_fittable, uses_codes,
+    PER_CHECK_WAY, PRIOR_WAY,
 )
 from backend.fitting.messages import (
     _short_reason, data_warnings, below_zero_warning, _rows_phrase, outside_support_message,

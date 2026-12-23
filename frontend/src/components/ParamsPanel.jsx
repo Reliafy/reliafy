@@ -107,7 +107,7 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand, initialN
             value={distribution}
             onChange={(v) => (v === "__perdemand" ? onPerDemand?.() : setDistribution(v))}
             options={[
-              ...(onPerDemand ? [{ value: "__perdemand", label: "Per-demand (Binomial)" }] : []),
+              ...(onPerDemand ? [{ value: "__perdemand", label: "Per check or demand (Binomial)" }] : []),
               ...dists.map((d) => ({ value: d.id, label: d.name })),
             ]}
           />

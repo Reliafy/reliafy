@@ -283,6 +283,8 @@ export function startingTime(curves, times) {
 export const STARTING_WORDS = {
   median: "Starts at the middle failure time in the data.",
   b10: "Starts at the B10 life (reliability 90%).",
+  // A Bayesian update: the curve is the average over the posterior, the B10 the posterior's median.
+  average: "Starts where the average over the posterior is about 90%. The B10 above is the posterior's median.",
 };
 
 // Which way "good" runs for each function: reliability (and density, which

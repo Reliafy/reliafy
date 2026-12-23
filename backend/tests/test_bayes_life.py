@@ -188,7 +188,10 @@ def test_a_saved_update_is_a_normal_model_that_rebuilds(db):
     summary = _model_summary(saved, ctx)
     assert summary["method"] == "bayesian_update" and "params_only" not in summary
     public = models_service.public_results(saved)
-    assert "credible" in public["functions"]["bands_note"]
+    note = public["functions"]["bands_note"]
+    # The level is the one asked for on the Calculator, never the stored 90%, and which figure is which is said.
+    assert "credible" in note and "90% credible" not in note and "the level shown" in note
+    assert "averaged over the posterior" in note and "posterior's median" in note
     # The calculator's bands and B-lives come from the posterior's credible intervals.
     assert public["functions"]["confidence_path"].endswith("/confidence")
     band = models_service.confidence(db, doc.id, {"on": "sf", "alpha_ci": 0.1, "bound": "lower"}, OWNERS)
@@ -316,3 +319,6 @@ def test_a_b10_belief_is_centred_on_the_b10_said():
     even = bl.baseline_from(None, OWNERS, set(), {"b10": {"value": 12000, "low": 8000, "high": 18000}, "unit": "hours"})
     assert bl.belief_note(even) == ""
     assert bl.about(12000, 8000, 18000)[1] == pytest.approx((8000, 18000))
+    # 2.2 between 1.58 and 3.06 is built as 1.58 to 3.063: the same in words, so nothing is said of it.
+    assert not bl.widened(1.58, 3.06, bl.about(2.2, 1.58, 3.06)[1])
+    assert bl.widened(4000, 8000, bl.about(6000, 4000, 8000)[1])

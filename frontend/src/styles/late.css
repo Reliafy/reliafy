@@ -88,9 +88,6 @@
 .joint-readings textarea { font-family: var(--font-mono, monospace); }
 .joint-block-src > .field { max-width: 320px; }
 .rbd-joint-note { margin: var(--space-1) 0; }
-/* Wide tables scroll on their own on a phone (as .maint-scroll in Maintenance.css,
-   which these pages don't load). */
-.joint-new .maint-scroll { overflow-x: auto; position: relative; max-width: 100%; }
 
 /* One template for every section's pages (components/SectionPage.jsx). */
 /* A list's toolbar (.section-tablebar) and its rows on a phone: components/SectionList.css. */

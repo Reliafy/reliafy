@@ -24,8 +24,8 @@ const N_SAMPLES = 3;
 // Dedicated page for building a new model. First question: where does the
 // model come from — data (a saved dataset, values pasted in or a file: one
 // choice, the fit flow's source step), known parameters, or one of the
-// built-in sample datasets. Per-demand (Binomial) is reachable from the
-// parameters panel and from the fit-to-data source step.
+// built-in sample datasets, or counts of checks or demands (Per-demand,
+// Binomial; also reached from the parameters panel and the fit flow).
 //
 // ?mode=: saved (the fit flow on the saved-data list), paste, upload (also
 // "data", the older name for it), params, perdemand.
@@ -75,7 +75,15 @@ export default function NewModelPage() {
   const openModel = (model) => navigate(forFleet === null ? `/models/m/${model.id}`
     : `/forecasts?${new URLSearchParams({ new: "1", model: model.id, ...(forFleet ? { name: forFleet } : {}) })}`);
 
+  // The counts a fit with one failure or none sends to the per-check form (FewFailures.jsx).
+  const [counts, setCounts] = useState(null);
+  const perDemand = (c = null) => {
+    setCounts(c);
+    setMode("perdemand");
+  };
+
   const start = (next, dsId = null) => {
+    setCounts(null);
     setDatasetId(dsId);
     setMode(next);
   };
@@ -83,12 +91,12 @@ export default function NewModelPage() {
   const fitting = !!FIT_SOURCE[mode];
   const heading =
     mode === "params" ? "From parameters"
-    : mode === "perdemand" ? "Per-demand"
+    : mode === "perdemand" ? "Per check or demand"
     : fitting ? "Fit to data"
     : "New model";
   const sub =
     mode === "params" ? "Enter known parameters to build the model."
-    : mode === "perdemand" ? "Reliability per demand, from a demands/failures count."
+    : mode === "perdemand" ? "The chance of a finding at a check, or of failing on demand, from how many there were and how many failed."
     : fitting ? "Pick the data, choose a model and fit, then review and save."
     : "Where does the model come from?";
 
@@ -107,7 +115,7 @@ export default function NewModelPage() {
           points — none of them needs a file. */}
       {mode === null && (
         <Card>
-          <ChoiceTile label="How do you want to build the model?" columns={2} moveOnly value={null}
+          <ChoiceTile label="How do you want to build the model?" columns={3} moveOnly value={null}
                       onChange={(v) => start(v)}
                       options={[
                         { value: "saved", title: "Fit to data",
@@ -116,6 +124,9 @@ export default function NewModelPage() {
                         { value: "params", title: "Enter parameters",
                           body: "Already know the shape and scale — a handbook or report value, or a fit done elsewhere? "
                             + "Enter them for the reliability functions and life metrics." },
+                        { value: "perdemand", title: "Count checks or demands",
+                          body: "Each check finds something or doesn't; each demand works or fails. From how many, and how "
+                            + "many failed, the chance per check with exact bounds." },
                       ]} />
           {samples?.length !== 0 && <div className="new-model-sample">
             <h3 className="new-model-sample-h">Try a sample dataset</h3>
@@ -157,7 +168,7 @@ export default function NewModelPage() {
           key={`${mode}-${datasetId || ""}`}
           onSaved={openModel}
           onCancel={() => start(null)}
-          onPerDemand={() => start("perdemand")}
+          onPerDemand={perDemand}
           initialDatasetId={datasetId}
           autoFit={autoFit}
           initialSource={FIT_SOURCE[mode]}
@@ -170,12 +181,12 @@ export default function NewModelPage() {
           initialName={forFleet ? `${forFleet}: life` : query.get("name") || ""}
           onCreated={openModel}
           onCancel={() => start(null)}
-          onPerDemand={() => start("perdemand")}
+          onPerDemand={perDemand}
         />
       )}
 
       {mode === "perdemand" && (
-        <PerDemandPanel onCreated={openModel} onBack={() => start(null)} />
+        <PerDemandPanel initial={counts} onCreated={openModel} onBack={() => start(null)} />
       )}
     </div>
   );

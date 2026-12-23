@@ -52,7 +52,7 @@ const baselineOf = (result) => ({
 // the one-sided reliability bound and, from several batches, the batches.
 // What a per-demand figure is for. Failure finding takes a non-repairable model over
 // time, not a per-demand probability, so do not point there.
-const PER_DEMAND_USE = "For one-shot and protective equipment: the chance it works when called on. "
+const PER_DEMAND_USE = "For one-shot and protective equipment, the chance it works when called on; for a check, the chance it finds nothing. "
   + "A failure-finding interval needs a non-repairable model over time instead.";
 
 export function PerDemandPanel({ result }) {
@@ -72,6 +72,7 @@ export function PerDemandPanel({ result }) {
           <div className="value">{pct(d.p)}</div>
           <div className="name">failure probability / demand</div>
           {d.ci && <div className="param-ci text-muted xs">{level} two-sided: {pct(d.ci[0])} to {pct(d.ci[1])}</div>}
+          {exact && d.p_upper != null && <div className="param-ci text-muted xs">at most {pct(d.p_upper)}, {c}% one-sided</div>}
         </div>
         <div className="stat">
           <div className="value">{pct(d.reliability)}</div>

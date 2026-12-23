@@ -1057,7 +1057,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
                            ageWindow ? `Time past the age now: ages ${ageWindow}.` : null,
                            tCheck.note || null,
                            !tCheck.note && state.tFrom && STARTING_WORDS[state.tFrom] && String(t) === String(state.tStart)
-                             ? STARTING_WORDS[state.tFrom] : null,
+                             ? STARTING_WORDS[credible && state.tFrom === "b10" ? "average" : state.tFrom] : null,
                            tCheck.ok && !cond && sourceWords ? sourceWords(tCheck.value) : null,
                            !tCheck.note && calendarUnit(unit) ? "A unit works too, e.g. 6 months or 1 year." : null,
                          ].filter(Boolean);

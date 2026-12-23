@@ -11,7 +11,7 @@ import { FAMILY_SHEETS } from "./dataStepFamilySheets.js";
 import { columnFacts, dataStepIssues, mappingFields, startingMapping } from "./lifeData.js";
 import {
   datasetReading, setOneStream, withItem, emptyReading, fitFromReading, eventsReading, guessReading, lateEntryNote, itemRows, missingFor, notUsedReason, otherLives, readingIssues,
-  readingNotes, readingParts, readingPayload, readingText, readingWaiting, setRole, toggleZ, withoutColumn, zLine,
+  oneUnitNote, readingNotes, readingParts, readingPayload, readingText, readingWaiting, setRole, toggleZ, withoutColumn, zLine,
   READINGS_MAIN, READINGS_MORE, failedValues, lifeMapping,
 } from "./datasetReading.js";
 
@@ -269,6 +269,23 @@ test("a dataset keeps failure modes beside ranges: a note, not a block", () => {
   assert.equal(readingNotes(r).length, 1);
   assert.equal(readingNotes(r)[0].row, "e");
   assert.deepEqual(readingNotes({ ...r, xl: "", xr: "" }), []);
+});
+
+test("repeated readings with no item: said to be read as one unit's, with the column that looks like it", () => {
+  const cols = { columns: ["gearbox_id", "hours", "wear_mm"], preview: [["G-1", 100, 0.2]], n_rows: 24, dtypes: ["object", "int64", "float64"],
+    blanks: [0, 0, 0], values: [null, null, null], n_unique: [6, 4, 24], whole: [null, true, false] };
+  const f = columnFacts(cols);
+  const r = { ...emptyReading(), x: "hours", m: "wear_mm", unit: "Hours", not_used: ["gearbox_id"] };
+  const note = oneUnitNote(r, f, 24);
+  assert.equal(note.row, "i");
+  assert.equal(note.col, "gearbox_id");
+  assert.match(note.text, /^With no Item \(i\) column, all 24 readings are read as one unit's\./);
+  // It doesn't stop the save: one unit watched is a dataset too.
+  assert.deepEqual(readingIssues(r, f, 24), []);
+  // A number that never repeats is the row's own, not a unit's.
+  assert.equal(oneUnitNote(r, { ...f, gearbox_id: { ...f.gearbox_id, nUnique: 24 } }, 24).col, "");
+  assert.equal(oneUnitNote({ ...r, i: "gearbox_id" }, f, 24), null);
+  assert.equal(oneUnitNote({ ...r, m: "" }, f, 24), null);
 });
 
 // A replacement log of one fleet: a date, the fleet's hours, the set it was

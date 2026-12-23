@@ -158,12 +158,7 @@
   margin-top: var(--space-3);
 }
 
-/* A wide table scrolls on its own on a phone. Positioned, so screen-reader-only
-   labels (absolutely positioned) stay inside it instead of widening the page. */
-.maint-scroll {
-  overflow-x: auto;
-  position: relative;
-}
+/* .maint-scroll, the box a wide table scrolls inside, is in table.css, so every page has it. */
 
 /* A part of a card: the class forecast's positions, spares and budget. */
 /* A part of a page or card headed by a CardHeader (the Classes page's position classes, item

@@ -148,6 +148,12 @@ test("fit a new model with a prior and save it with its prior", async ({ page, p
   await expect(page.getByRole("status").filter({ hasText: "Posterior B10:" })).toContainText("90% one-sided credible", { timeout: 30_000 });
   await expect(page.getByText("90% credible band")).toBeVisible();
   await expectHealthy(page, problems, { label: "fit with a prior", chart: true });
+  // Its numbers scroll inside their own box on a phone, never the page.
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 400, height: 850 });
+  await expect(page.getByRole("columnheader", { name: /^Fitted: posterior median/ })).toBeAttached();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.setViewportSize(size);
   await page.getByRole("textbox", { name: "Model name" }).fill("Smoke bearings with a prior");
   await page.getByRole("button", { name: "Save this model", exact: true }).click();
   await page.waitForURL(/\/models\/m\/[0-9a-f]{32}$/, { timeout: 30_000 });
@@ -158,6 +164,27 @@ test("fit a new model with a prior and save it with its prior", async ({ page, p
     expect(model.results.bayes.baseline.source).toBe("params");
   } finally {
     await page.request.delete(`/api/models/${id}`);
+  }
+});
+
+// One failure among many: the Model step offers what the same rows can still answer, and the chance
+// per check opens with their counts already in it.
+test("one failure in the data: the Model step offers a prior and the chance per check", async ({ page, problems }) => {
+  const rows = Array.from({ length: 12 }, (_, i) => `${500 + 10 * i},${i ? 1 : 0}`).join("\n");
+  const made = await (await page.request.post("/api/datasets/paste", { data: { name: "Smoke one failure", content: `hours,status\n${rows}`,
+    reading: { x: "hours", c: "status", unit: "hours" } } })).json();
+  try {
+    await open(page, `/models/new?dataset=${made.id}`);
+    const offers = page.getByRole("group", { name: "One failure or none" });
+    await expect(offers).toContainText("One failure among 12");
+    await expect(offers.getByRole("button", { name: "Fit with a prior" })).toBeVisible();
+    await offers.getByRole("button", { name: "Chance per check (1 in 12)" }).click();
+    await expect(page.getByRole("heading", { name: "Per check or demand" })).toBeVisible();
+    await expect(page.getByLabel("Checks or demands")).toHaveValue("12");
+    await expect(page.getByLabel("Failures or findings")).toHaveValue("1");
+    await expectHealthy(page, problems, { label: "chance per check from one failure" });
+  } finally {
+    await page.request.delete(`/api/datasets/${made.id}`);
   }
 });
 
