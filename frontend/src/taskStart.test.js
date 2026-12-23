@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dueText, madeTask, startBody, startWhy, takesStart } from "./taskStart.js";
+import { dueText, lastWorkCost, lastWorkDone, madeTask, startBody, startWhy, takesStart } from "./taskStart.js";
 
 test("dueText says the first due date set for a task, else the next due date", () => {
   assert.equal(dueText({ first_due: "2027-10-01", next_due: "2027-10-01" }), "first due 1 Oct 2027");
@@ -11,6 +11,16 @@ test("dueText says the first due date set for a task, else the next due date", (
   assert.equal(dueText(late, { plan: true }), "next planned 6 Aug 2026, 12 months after the item there was fitted");
   assert.equal(dueText({ next_due: null }), "");
   assert.equal(dueText(null), "");
+});
+
+test("the last work order that did a task says when, and what the whole of it came to", () => {
+  const work = { work_order: { id: "w1", number: 1 }, on: "2026-02-06", problem: true, tasks: 2, hours: 2, cost: 200 };
+  assert.equal(lastWorkDone(work), "did it on 6 Feb 2026 and found a problem.");
+  assert.equal(lastWorkDone({ ...work, problem: false }), "did it on 6 Feb 2026.");
+  assert.match(lastWorkCost(work), /^The visit took 2 h and cost \S*200 for its 2 tasks\.$/);
+  assert.match(lastWorkCost({ ...work, tasks: 1, hours: null }), /^It cost \S*200\.$/);
+  assert.equal(lastWorkCost({ ...work, tasks: 1, hours: 1.25, cost: null }), "It took 1.3 h.");
+  assert.equal(lastWorkCost({ ...work, hours: null, cost: null }), "");
 });
 
 test("only a calendar task takes a start date", () => {

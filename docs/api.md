@@ -744,7 +744,9 @@ task read carries `resources` (with `labour_hours`, `people`,
 trade, tools, spares, consumables: what a visit brings). The app's routes are
 `PATCH /api/maintenance/tasks/{id}` with `resources`, and
 `GET /api/maintenance/tasks/{id}/lsa` (the task, the failure modes it serves,
-and the points, channels and parts its lines can pick from).
+the points, channels and parts its lines can pick from, and `last_work`: the last
+work order that did it, `{work_order, on, problem, tasks, hours, cost}`, its hours
+and cost the whole work order's, or null).
 
 A work order keeps a copy of what its tasks need as they were when it was
 raised: `get.work_order` (`GET /api/maintenance/work-orders/{id}`) gives

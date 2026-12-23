@@ -348,7 +348,8 @@ class TaskResourceOps:
         """One task's LSA page: the task (with its resources), the failure modes it
         serves (each with its function › functional failure), and what its lines can
         pick from: the measuring points and signal channels on what it's on and inside
-        it (for a tool line's point_id), and the parts on those positions' parts lists."""
+        it (for a tool line's point_id), and the parts on those positions' parts lists.
+        ``last_work``: the last work order that did it, and what it came to (job_lines.py)."""
         task = self._get(task_id, "Task")
         view = self._task_view(task)
         index = self._rcm_index()
@@ -381,7 +382,8 @@ class TaskResourceOps:
                 if listing["part"]["id"] not in seen:
                     seen.add(listing["part"]["id"])
                     parts.append({**listing["part"], "role": listing["role"], "quantity": listing["quantity"]})
-        return {"task": view, "modes": modes, "points": points, "parts": parts}
+        return {"task": view, "modes": modes, "points": points, "parts": parts,
+                "last_work": self.last_work(task["id"])}
 
     def _raise_for_trigger(self, task: dict, day: str, why: str) -> dict | None:
         """The task's work order, opened on ``day`` with what raised it in its notes;

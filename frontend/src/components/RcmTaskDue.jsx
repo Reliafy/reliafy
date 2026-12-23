@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getTaskLsa } from "../api.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { dueText, startWhy } from "../taskStart.js";
+import LastWork from "./LastWork.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 import Loading from "./ui/Loading.jsx";
@@ -15,11 +16,18 @@ import Loading from "./ui/Loading.jsx";
 // whatever was fitted since, its package or its pattern. So the date is read from the task itself
 // (`getTaskLsa`), as Maintenance and Orders have it; the light one stands only if that can't be read.
 // Read again when what it counts from changes, the date on show kept until the new one is in.
-export default function RcmTaskDue({ task: light, can, busy, onSave }) {
+// Under it, the last work order that did it and what it came to; for a task by use alone (`dated` false:
+// it falls due on its counter), only that.
+export default function RcmTaskDue({ task: light, can, busy, onSave, dated = true }) {
   const [view, setView] = useState(null); // the task's whole record; {} when it can't be read
+  const [work, setWork] = useState(null);
   useEffect(() => {
     let on = true;
-    getTaskLsa(light.id).then((d) => on && setView(d.task || {}), () => on && setView({}));
+    getTaskLsa(light.id).then((d) => {
+      if (!on) return;
+      setView(d.task || {});
+      setWork(d.last_work || null);
+    }, () => on && setView({}));
     return () => { on = false; };
   }, [light.id, light.interval, light.unit, light.rule_text, light.also_interval, light.season_text, light.first_due, light.next_due]);
   const task = view?.id ? view : light;
@@ -30,14 +38,18 @@ export default function RcmTaskDue({ task: light, can, busy, onSave }) {
   // Work management off (workManagement.js): the plan's planned date, not a due date.
   const plan = !useWorkManagementOn();
   const text = view ? dueText(task, { plan }) : "";
+  if (!dated) return <LastWork work={work} />;
   if (!open) {
     if (!view) return <Loading inline label="Reading when it's due…" />;
-    if (!text && !can) return null;
+    if (!text && !can) return <LastWork work={work} />;
     return (
-      <p className="text-muted sm rim-tdue wrap-anywhere">
-        {text ? text.charAt(0).toUpperCase() + text.slice(1) : plan ? "No planned date yet" : "No due date yet"}
-        {can && <> · <button type="button" className="link" disabled={busy} onClick={() => { setValue(task.first_due || task.next_due || ""); setOpen(true); }}>Change…</button></>}
-      </p>
+      <>
+        <p className="text-muted sm rim-tdue wrap-anywhere">
+          {text ? text.charAt(0).toUpperCase() + text.slice(1) : plan ? "No planned date yet" : "No due date yet"}
+          {can && <> · <button type="button" className="link" disabled={busy} onClick={() => { setValue(task.first_due || task.next_due || ""); setOpen(true); }}>Change…</button></>}
+        </p>
+        <LastWork work={work} />
+      </>
     );
   }
   const submit = (e) => {

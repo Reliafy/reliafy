@@ -1068,8 +1068,8 @@ export function RcmTaskSections({ r, mode, ops, readOnly = false, onSaid, basis 
                            })} />
             ) : <span className="rim-tevery">{every(t) || "No interval yet"}</span>}
           </div>
-          {!eventOnly && takesStart(t) && (
-            <RcmTaskDue key={t.id} task={t} can={can} busy={busy}
+          {!eventOnly && (
+            <RcmTaskDue key={t.id} task={t} can={can} busy={busy} dated={takesStart(t)}
                      onSave={(value) => save(startBody(value), value ? "Saved when it's first due." : "Back to one interval from when it was last done.", "interval")} />
           )}
           {/* What raises it besides its interval (a reading past a limit, an event someone logs) is

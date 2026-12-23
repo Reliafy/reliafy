@@ -36,8 +36,8 @@ PROJECTORS = {"work_order.line_taken_off": _line_taken_off}
 
 
 class JobLineOps:
-    """Mixed into :class:`~backend.maintenance.service.Maintenance`: whether a work order has started, and
-    a task's line taken off one that hasn't."""
+    """Mixed into :class:`~backend.maintenance.service.Maintenance`: whether a work order has started, a
+    task's line taken off one that hasn't, and the last work order that did a task."""
 
     def _job_started(self, wo: dict) -> str | None:
         """Why an open work order counts as started, in words ("it's in progress"), or None. Being
@@ -66,6 +66,31 @@ class JobLineOps:
             return []
         return sorted((w for w in self.s.inn(self.org, task_id, "FOR")
                        if w["label"] == "WorkOrder" and w.get("status") in OPEN_STATUSES), key=lambda w: w["number"])
+
+    def last_work(self, task_id: str) -> dict | None:
+        """The last closed work order that did a task, and what it came to: {work_order: {id, number}, on,
+        problem (its line was marked with one), tasks (how many it did), hours, cost}. The hours and cost are
+        the whole work order's, None when none were recorded. None when no work order did it, or they're off."""
+        if not work_management_on(self):
+            return None
+        task = self._get(task_id, "Task")
+        done = {w["id"]: (w["closed"], w) for w in self.s.inn(self.org, task_id, "FOR")
+                if w["label"] == "WorkOrder" and w.get("status") == "closed" and w.get("closed")}
+        for credit in task.get("credits") or []:  # done as well, on a job raised for something else
+            w = self.s.node(self.org, (credit.get("cause") or {}).get("work_order_id") or "", "WorkOrder")
+            if w and w.get("status") == "closed":
+                done[w["id"]] = (credit["on"], w)
+        if not done:
+            return None
+        day, w = max(done.values(), key=lambda x: (x[0], x[1]["number"]))
+        line = next((c for c in w.get("checklist") or [] if c.get("task_id") == task_id and not c.get("step")), None)
+        came_to = self._wo_costs(w["id"])
+        totals = came_to["totals"]
+        priced = totals["total"] or came_to["parts"] or came_to["other_costs"]
+        return {"work_order": {"id": w["id"], "number": w["number"]}, "on": day,
+                "problem": bool(line and self._line_state(line) == "problem"),
+                "tasks": sum(t["label"] == "Task" for t in self.s.out(self.org, w["id"], "FOR")) or 1,
+                "hours": totals["hours"] or None, "cost": totals["total"] if priced else None}
 
     def take_line_off(self, work_order_id: str, task_id: str, reason="") -> dict:
         """Take a task's line off an open work order that hasn't started: the plan changed, so it

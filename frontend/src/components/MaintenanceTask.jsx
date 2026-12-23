@@ -16,6 +16,7 @@ import { PanelFooter, PanelHead } from "./Panel.jsx";
 import Select from "./Select.jsx";
 import { formatDate } from "../dates.js";
 import LoadFailed from "./LoadFailed.jsx";
+import LastWork from "./LastWork.jsx";
 import Loading from "./ui/Loading.jsx";
 import TaskSchedule from "./TaskSchedule.jsx";
 import { useRoles } from "../RolesProvider.jsx";
@@ -502,6 +503,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
                            onChange={(e) => setF((x) => ({ ...x, lastDone: e.target.value }))} />
               </Field>
             )}
+            {task && <LastWork work={loaded.data?.last_work} className="field-help mt-due-line" />}
             {task && <DueBasis task={task} positionId={task.subject?.kind === "position" ? task.subject.id : null}
                                root={new URLSearchParams(location.search).get("root")} />}
             {task?.package && <PackageLimits own pkg={task.package} tasks={[{ ...task, task_id: task.id }]} onChanged={limitsSaved} />}

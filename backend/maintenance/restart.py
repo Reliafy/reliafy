@@ -141,11 +141,12 @@ class RestartOps:
                                                 "last_done_reading": task.get("last_done_reading")})
 
     def _renewed_by_fit(self, task: dict) -> bool:
-        """Its last done is a fitting at its own position (item.fitted renews them), not a real doing."""
+        """Its last done is a fitting at its own position (item.fitted renews them), not a real doing: no work
+        order did it that day (one that fits the new item and does its tasks does both)."""
         from backend.maintenance import service as sv
 
         done = task.get("last_done")
-        if not done:
+        if not done or self._done_on_a_job(task, done):
             return False
         if (task.get("done_before_fit") or {}).get("fit_on") == done:
             return True
@@ -153,6 +154,12 @@ class RestartOps:
         if subject is None or subject.get("label") != "Position":
             return False
         return any(str(f.get("from"))[:10] == done for f in self._fitments_at(subject["id"]) if not f.get("voided"))
+
+    def _done_on_a_job(self, task: dict, day: str) -> bool:
+        """Whether a work order that did it was closed on ``day``, one raised for it or for other work."""
+        return any(x.get("on") == day for x in task.get("credits") or []) or any(
+            w.get("label") == "WorkOrder" and w.get("status") == "closed" and w.get("closed") == day
+            for w in self.s.inn(self.org, task["id"], "FOR"))
 
     def _last_real_doing(self, task: dict) -> tuple[str | None, float | None]:
         """When it was last really done, before the fitting that renewed it: from task.done_before_fit,
@@ -164,6 +171,15 @@ class RestartOps:
                   if w.get("label") == "WorkOrder" and w.get("status") == "closed" and w.get("closed")
                   and w["closed"] <= task["last_done"]]
         return (max(closed) if closed else None), None
+
+    def last_doing(self, task: dict) -> dict:
+        """``{last_done, last_done_reading}`` as shown: the day and the reading it was last done at. A new item
+        fitted isn't a doing of a task that keeps its schedule, so there it's the doing before the fitting (one
+        that restarts counts from the fitting, and says so)."""
+        if task.get("last_done") and self.task_on_replace(task)["value"] == "keep" and self._renewed_by_fit(task):
+            done, reading = self._last_real_doing(task)
+            return {"last_done": done, "last_done_reading": reading}
+        return {k: task.get(k) for k in ("last_done", "last_done_reading")}
 
     def restarted(self, task: dict) -> dict:
         """The task as its schedule counts it: as :meth:`_counted`, or from a later restart by a job or

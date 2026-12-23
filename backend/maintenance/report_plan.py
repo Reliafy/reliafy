@@ -187,8 +187,10 @@ class ReportPlanOps:
         for tid in plan["made"]["task_ids"]:
             t = self.s.node(self.org, tid, "Task")
             if t:
-                tasks.append({"id": tid, "name": t["name"], "how_often": words(t), "last_done": t.get("last_done"),
-                              "done_since": bool(t.get("last_done") and t["last_done"] > plan["made"]["on"]),
+                # Really done: a new item fitted counts a task from that day, and nobody did it.
+                done = self._last_real_doing(t)[0] if self._renewed_by_fit(t) else t.get("last_done")
+                tasks.append({"id": tid, "name": t["name"], "how_often": words(t), "last_done": done,
+                              "done_since": bool(done and done > plan["made"]["on"]),
                               "retired": bool(t.get("retired"))})
         return {**out, "tasks": tasks}
 

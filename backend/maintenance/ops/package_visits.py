@@ -529,7 +529,7 @@ class PackageVisitOps:
                          "rule_text": task.get("rule") and how_often.describe(task["rule"]),
                          "visit_rule": member.get("visit_rule", "every"), "every_nth": member.get("every_nth"),
                          "suppresses": list(member.get("suppresses") or []), "retired": bool(task.get("retired")),
-                         "last_done": task.get("last_done"), "next_due": view["next_due"],
+                         "last_done": view["last_done"], "next_due": view["next_due"],
                          "overdue": view["overdue"], "owed": self._owed(task),
                          "overdue_before_package": view.get("overdue_before_package"),
                          "left_off": view.get("left_off"),
