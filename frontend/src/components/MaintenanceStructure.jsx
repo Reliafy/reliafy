@@ -23,8 +23,14 @@ import EmptyState from "./ui/EmptyState.jsx";
 import Button from "./ui/Button.jsx";
 import { RowMore } from "./LibRows.jsx";
 import Section from "./ui/Section.jsx";
+import { explorerPath } from "../assetTree.js";
+import { itemPagePath, productViewPath } from "../products.js";
 
 const partLink = (id) => `/asset-register/parts/${id}`;
+// A task on its Maintenance tab: the product's page for a design's, the Explorer for an asset's.
+const taskPath = (t) => (t.design ? productViewPath(t.design.id, "maintenance", { sel: t.on.id, mtask: t.id })
+  : t.on_kind === "item" ? itemPagePath(t.on.id)
+  : explorerPath(t.on_kind === "location" ? "locations" : "positions", { sel: t.on.id, tab: "maintenance", mtask: t.id }));
 
 // ---- the tree ------------------------------------------------------------------------
 
@@ -108,10 +114,11 @@ export function RollupCard({ structure, design = false }) {
 // ---- where used --------------------------------------------------------------------------
 
 export function WhereUsedCard({ used }) {
-  const nothing = !used.parents.length && !used.positions.length && !used.items.length;
+  const tasks = used.tasks || [];
+  const nothing = !used.parents.length && !used.positions.length && !used.items.length && !tasks.length;
   return (
     <Panel.Section title="Where used" headingLevel={2} page>
-      {nothing ? <EmptyState inline>Not in any other part's structure, on any position's parts list, or fitted anywhere.</EmptyState> : (
+      {nothing ? <EmptyState inline>Not in any other part's structure, on any position's parts list, in any task's spares, or fitted anywhere.</EmptyState> : (
         <>
           {used.parents.length > 0 && (
             <Section className="ruled" title="In these parts">
@@ -122,6 +129,19 @@ export function WhereUsedCard({ used }) {
                     {a.level && <> <span className="maint-badge">{a.level}</span></>}
                     <span className="text-muted"> · {qtyNumber(a.total)} in one{a.direct ? "" : " (further up)"}
                       {a.direct && (used.parents.find((p) => p.id === a.id)?.ref) ? ` · ${used.parents.find((p) => p.id === a.id).ref}` : ""}</span>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+          {tasks.length > 0 && (
+            <Section className="ruled" title="Tasks that use it" count={used.tasks_total}>
+              <ul className="maint-list">
+                {tasks.map((t) => (
+                  <li key={t.id}>
+                    <Link to={taskPath(t)}>{t.name}</Link>
+                    <span className="text-muted"> · {[...t.on.path, t.on.name].join(" › ")} · {qtyNumber(t.quantity)} each time
+                      {t.failure_modes.length > 0 && ` · for ${t.failure_modes.map((m) => m.text).join(", ")}`}</span>
                   </li>
                 ))}
               </ul>

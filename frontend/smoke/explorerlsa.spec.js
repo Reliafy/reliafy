@@ -94,6 +94,34 @@ test("the heading's menu exports the tasks, what each needs one per row, and the
   await expectHealthy(page, problems, { label: "Maintenance exports" });
 });
 
+// The trace from a part to the work that uses it, and the ways in and out of a part.
+test("a part says which tasks use it and for what, an item's part opens the part, and a new part is made where it's listed", async ({ page, request, problems }) => {
+  const tag = `u${Date.now()}`;
+  const product = await postOk(request, `${M}/products`, { name: `Skid ${tag}`, part_number: `SK-${tag}`, rev: "A" });
+  const pump = await postOk(request, `${M}/positions`, { name: `Pump set ${tag}`, parent_id: product.id });
+  const part = await postOk(request, `${M}/parts`, { part_number: `CE-${tag}`, name: "Coupling element" });
+  const task = await postOk(request, `${M}/positions/${pump.id}/tasks`, { name: `Replace coupling ${tag}`, interval: 12, unit: "months" });
+  await request.patch(`${M}/tasks/${task.id}`, { data: { resources: { spares: [{ part_id: part.id, qty: 1 }] } } });
+  const built = await postOk(request, `${M}/products/${product.id}/build`, { serial: `S-${tag}`, dry_run: false, date_unknown: true });
+  await open(page, `/asset-register/items/${built.item.id}`);
+  await page.getByRole("link", { name: `SK-${tag}` }).click();
+  await expect(page).toHaveURL(new RegExp(`/asset-register/parts/${product.part.id}$`));
+  await open(page, `/asset-register/parts/${part.id}`);
+  await page.getByRole("link", { name: `Replace coupling ${tag}` }).first().click(); // the design's task
+  await expect(page).toHaveURL(new RegExp(`/products/${product.id}\\?.*mtask=${task.id}`));
+  await expect(nameRow(page, `Replace coupling ${tag}`)).toBeVisible();
+  await open(page, `/asset-register/positions/${pump.id}`);
+  await page.getByRole("button", { name: "Add part" }).click();
+  const dialog = page.getByRole("dialog", { name: `Add a part to Pump set ${tag}` });
+  await dialog.getByRole("combobox", { name: "Part", exact: true }).click();
+  await page.getByRole("option", { name: "New part…" }).click();
+  await dialog.getByLabel("Part number").fill(`NP-${tag}`);
+  await dialog.getByLabel("Name", { exact: true }).fill("Seal kit");
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText(`NP-${tag}`).first()).toBeVisible();
+  await expectHealthy(page, problems, { label: "a part's uses" });
+});
+
 test("Next due follows a task's first due date (start)", async ({ page, request, problems }) => {
   const tag = `s${Date.now()}`;
   const pool = await postOk(request, `${M}/positions`, { name: `Start pool ${tag}` });

@@ -7,6 +7,7 @@ from backend.maintenance.core.dates_costs import _key
 from backend.maintenance.core.errors import Invalid, LimitReached
 from backend.maintenance.core.helpers import _list, _number, _text
 from backend.maintenance.core.limits import MAX_AMOUNT, MAX_PART_LISTINGS, SHORT_TEXT
+from backend.maintenance.core.measurements import _subject
 from backend.maintenance.projectors.structure import (
     DEFAULT_PART_LEVELS, MAX_PART_LEVELS, MAX_TREE_NODES, _ref_labels, part_levels_node, structure_heights,
     structure_path,
@@ -280,7 +281,8 @@ class StructureOps:
         """Where a part is used: the parts it's in (parents, one level up, with quantity
         and ref; assemblies, every part above it with how many go into one), the positions
         whose parts list names it or with an item of it fitted, and the items of it in the
-        register (linked to it, or with its part number typed in)."""
+        register (linked to it, or with its part number typed in). ``tasks``: the tasks that
+        use it (their LSA's spares), with the failure modes each serves, designs first."""
         pt = self._get(part_id, "Part")
         parents = [{**self._structure_part(a), "qty": props.get("qty"), "ref": props.get("ref", "")}
                    for a, props in self._used_in(part_id)]
@@ -311,10 +313,33 @@ class StructureOps:
         positions.sort(key=lambda r: ([n.lower() for n in r["position"]["path"]], r["position"]["name"].lower(),
                                       r["how"]))
         items.sort(key=lambda r: (not r["linked"], r["name"].lower(), r["serial"].lower()))
+        tasks = self._tasks_using(part_id)
         return {"part": self._structure_part(pt), "parents": parents, "assemblies": assemblies,
+                "tasks": tasks[:self.MAX_WHERE_USED], "tasks_total": len(tasks),
                 "positions": positions[:self.MAX_WHERE_USED], "items": items[:self.MAX_WHERE_USED],
                 "counts": {"parents": len(parents), "assemblies": len(assemblies), "positions": len(positions),
                            "items": len(items)}}
+
+    def _tasks_using(self, part_id: str) -> list[dict]:
+        """The live tasks whose LSA names a part among its spares: how many each time, what the
+        task is on, the product it's in the design of (None: an asset's), and the failure modes it serves."""
+        out = []
+        for task in self.s.nodes(self.org, "Task"):
+            qty = sum(float(x.get("qty") or 0) for x in (task.get("resources") or {}).get("spares") or []
+                      if x.get("part_id") == part_id)
+            if not qty or task.get("retired"):
+                continue
+            on = _subject(self.s, self.org, task)
+            if on is None or on.get("retired"):
+                continue
+            at = on["label"] == "Position"
+            design = self._design_root_of(on["id"]) if at else None
+            out.append({"id": task["id"], "name": task["name"], "quantity": qty,
+                        "on": self._position_brief(on) if at else {"id": on["id"], "name": on["name"], "path": []},
+                        "on_kind": on["label"].lower(), "design": design and {"id": design["id"], "name": design["name"]},
+                        "failure_modes": [{"id": x["id"], "text": x["text"]} for x in self._task_modes(task["id"])]})
+        return sorted(out, key=lambda t: (t["design"] is None, [n.lower() for n in t["on"]["path"]],
+                                          t["on"]["name"].lower(), t["name"].lower()))
 
     def positions_from_structure(self, part_id: str, parent_id=None, levels=None, dry_run: bool = True) -> dict:
         """Make positions from a part's structure, under a position (parent_id; an item for

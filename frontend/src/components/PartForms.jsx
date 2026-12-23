@@ -1,16 +1,13 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
 import { addPositionPart, createMaintenancePart, listMaintenanceParts, updatePositionPart } from "../api.js";
 import { Field, PositionPicker } from "./MaintenanceParts.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import { ClassPicker } from "./MaintenanceItemClasses.jsx";
 import { PART_ROLES } from "../maintenanceSpares.js";
-import { partsPath } from "../redirects.js";
 import Loading from "./ui/Loading.jsx";
 import { Checkbox, Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { workspaceCurrency } from "../money.js";
-import EmptyState from "./ui/EmptyState.jsx";
 
 // The parts forms, one copy each wherever they're used (Derryn, 9 Nov 2026: "use the same
 // components so a change in one place appears in the other"): New part (the Parts tab; the
@@ -71,7 +68,9 @@ export function NewPartModal({ kinds = {}, onClose, onDone, place = null }) {
 
 // Add a catalogue part to a position's parts list, or change an entry on it. `p` {id, name,
 // parts_list}. `positions` [{id, name, depth, parts_list}]: also ask which position it goes "On"
-// (a branch's positions; `p` is the one picked first).
+// (a branch's positions; `p` is the one picked first). A part the catalogue hasn't got is made here:
+// "New part…" in the list (the only choice while the catalogue is empty) asks for its number and name.
+const NEW_PART = "+new";
 export function PartEntryModal({ p, entry, onClose, onDone, positions = null }) {
   const [catalogue, setCatalogue] = useState(null);
   const [onId, setOnId] = useState(p.id);
@@ -81,9 +80,19 @@ export function PartEntryModal({ p, entry, onClose, onDone, positions = null }) 
     part_id: "", role: entry?.role || roleFor(p),
     quantity: entry?.quantity ?? 1, critical: !!entry?.critical, min: entry?.min_on_hand ?? "", notes: entry?.notes || "",
   });
+  const [fresh, setFresh] = useState({ part_number: "", name: "", unit_cost: "" });
+  const made = useRef(null); // the new part once it's in the catalogue, so a second try doesn't make it again
   useEffect(() => {
     if (!entry) listMaintenanceParts().then((d) => setCatalogue(d.parts)).catch(() => setCatalogue([]));
   }, [entry]);
+  const making = !entry && catalogue !== null && (f.part_id === NEW_PART || catalogue.length === 0);
+  const ready = entry || (making ? !!fresh.part_number.trim() && !!fresh.name.trim() : !!f.part_id);
+  const partId = async () => {
+    if (!making) return f.part_id;
+    made.current = made.current || await createMaintenancePart({ part_number: fresh.part_number, name: fresh.name,
+      unit_cost: fresh.unit_cost === "" ? null : Number(fresh.unit_cost) });
+    return made.current.id;
+  };
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const listed = new Set((here.parts_list || []).map((x) => x.part.id));
   const body = {
@@ -98,27 +107,38 @@ export function PartEntryModal({ p, entry, onClose, onDone, positions = null }) 
   return (
     <FormModal title={entry ? `${entry.part.part_number} on ${p.name}` : `Add a part to ${positions ? "a parts list" : p.name}`}
                submitLabel={entry ? "Save" : "Add"} onClose={onClose}
-               canSubmit={!!(entry || f.part_id) && Number(f.quantity) > 0}
+               canSubmit={!!ready && Number(f.quantity) > 0}
                onSubmit={async () => onDone(entry ? await updatePositionPart(entry.id, body)
-                 : await addPositionPart(here.id, { ...body, part_id: f.part_id }))}>
+                 : await addPositionPart(here.id, { ...body, part_id: await partId() }))}>
       {!entry && positions && (
         <Field label="On (the position whose parts list it goes on)">
           <PositionPicker positions={positions} value={onId} onChange={pickOn} emptyLabel={null} aria-label="On" />
         </Field>
       )}
-      {!entry && (
+      {!entry && !(making && catalogue.length === 0) && (
         <Field label="Part">
-          {catalogue === null ? <Loading inline /> : catalogue.length === 0 ? (
-            <EmptyState inline as="span">The catalogue is empty: add parts on the <Link to={partsPath()}>Parts and stock</Link> page first.</EmptyState>
-          ) : (
+          {catalogue === null ? <Loading inline /> : (
             <Select autoFocus value={f.part_id} onChange={set("part_id")} aria-label="Part">
               <option value="">Choose…</option>
+              <option value={NEW_PART}>New part…</option>
               {catalogue.filter((pt) => !listed.has(pt.id)).map((pt) => (
                 <option key={pt.id} value={pt.id}>{pt.part_number}: {pt.name}{pt.superseded_by ? " (superseded)" : ""}</option>
               ))}
             </Select>
           )}
         </Field>
+      )}
+      {making && (
+        <>
+          <Field label="Part number" help={catalogue.length === 0 ? "The catalogue is empty: this is its first part." : null}>
+            <TextInput autoFocus value={fresh.part_number} onChange={(e) => setFresh({ ...fresh, part_number: e.target.value })} />
+          </Field>
+          <Field label="Name"><TextInput value={fresh.name} placeholder="e.g. Drive tyre 18 in" onChange={(e) => setFresh({ ...fresh, name: e.target.value })} /></Field>
+          <Field label="Cost each" optional>
+            <QuantityInput label="Cost each" min="0" value={fresh.unit_cost} suffix={workspaceCurrency()} chars={8}
+                           onChange={(v) => setFresh({ ...fresh, unit_cost: v })} />
+          </Field>
+        </>
       )}
       <Field label="Role">
         <Select value={f.role} onChange={set("role")}>
