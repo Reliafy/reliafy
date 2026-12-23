@@ -261,6 +261,7 @@ def decide_failure_mode(mode_id: str, body: dict = Body(...), session=Depends(ge
     {kind: yearly, month: 9, weekday: Monday, nth: 1}), also_interval and also_unit (whichever comes first), season,
     excluding, start (the date it first falls due), point_id (the counter it goes by) and trigger. Left out, each is
     kept as the task has it; null clears it. A field the decision doesn't take is refused.
+    package_fit in the answer: a task whose package doesn't visit it as it's now wanted, with fixes for /settle.
     on_found: what's done when an on-condition or failure-finding check finds it ("" clears it; left out, it is
     kept while the kind of task stays). decision.notes is deprecated: it is added to the failure mode's notes
     and rationale (PATCH the failure mode's notes instead); reads return the mode's notes there."""
@@ -275,9 +276,10 @@ def decide_failure_mode(mode_id: str, body: dict = Body(...), session=Depends(ge
             old = m.rcm_mode(mode_id).get("decision")
             access_service.check_references(session, ctx, rcm_graph.evidence_refs(body["decision"]),
                                             keep=rcm_graph.evidence_refs(old))
-        return m.decide_failure_mode(mode_id, body["consequence"] if "consequence" in body else ...,
-                                     body["decision"] if "decision" in body else ..., task_id=body.get("task_id"),
-                                     hidden=body["hidden"] if "hidden" in body else ...)
+        out = m.decide_failure_mode(mode_id, body["consequence"] if "consequence" in body else ...,
+                                    body["decision"] if "decision" in body else ..., task_id=body.get("task_id"),
+                                    hidden=body["hidden"] if "hidden" in body else ...)
+        return m.with_package_fit(out, *(t["id"] for t in m._mode_tasks(mode_id))) if body.get("decision") else out
     try:
         return _rcm_read(session, ctx, go, m=m)
     except access_service.UnreadableReference as exc:

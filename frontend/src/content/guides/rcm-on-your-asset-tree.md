@@ -325,7 +325,9 @@ no schedule (run-to-failure, redesign, accept) retires it.
 When the task is in a work package, or on an open work order, Reliafy says
 what the change touches before it saves. An oil change moved from 500 to 1,000
 hours in a 500 hour service is still visited every 500 hours, so it offers to
-do it on every 2nd visit, move it to another package or take it out. A work
+do it on every 2nd visit, move it to another package or take it out. Ask for
+every 250 hours instead and the service doesn't come round often enough, so
+moving it or taking it out is picked for you. A work
 order that hasn't started can lose the task's line. One that has started keeps
 it, and says why.
 

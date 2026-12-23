@@ -806,7 +806,7 @@ For each task touched it answers `what` (`changed`, `retired`, `new`, `kept`),
 `before` and `after` (how often in words, next due, its package, `times` over
 `months`, default 12), `fit` (its package visits it more or less often than it's
 wanted, by hours when it's wanted by the calendar, or not on its pattern) with
-`fixes`, `jobs` (the open work orders it's on: `started` and `why`, `needed`,
+`fixes` (the `suggested` one gives the interval asked for), `jobs` (the open work orders it's on: `started` and `why`, `needed`,
 `can_take_off`) and `modes` (the other failure modes it's done for). `totals` has
 the planned times, labour hours and cost before and after, for these tasks and
 those on the same visits.
@@ -818,6 +818,14 @@ work orders its line comes off, with a `reason`). A work order that was only for
 that task is cancelled. One that has started (in progress or waiting, a line
 ticked, or labour, parts, costs or readings recorded) is left alone, and the
 call says why. All of it happens, or none. Neither is in the tool's action list.
+
+A change made without asking first is still made. When a package then doesn't
+visit the task as it's wanted, the answer says so in `package_fit`: `task`,
+`package`, `text` ("It's wanted every 250 hours, but “500 hour service” visits
+it only every 500 hours…") and `fixes` for `tasks.settle`. That's the answer to
+`tasks.update` with a new timing, `failure_modes.decide`, an accepted proposal,
+Optimise's interval taken, a calculated interval saved with its evidence, and
+`failure_reports.make_change`.
 
 A corrective action on a failure report can change the plan. `failure_reports.propose_change`
 (`POST /api/maintenance/failure-reports/{report_id}/plan-changes`) keeps the `change` on an

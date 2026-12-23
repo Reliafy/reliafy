@@ -191,8 +191,9 @@ def rcm_apply_interval(m, failure_mode_id: str, task_id, action: str, inputs: di
                 linked = True
             except Invalid:
                 linked = False  # a decision the rules now refuse keeps its evidence as it was
-    return {"task_id": task["id"], "interval": rec["value"], "unit": rec["unit"], "notes_added": line,
-            "analysis": {"id": analysis_id, "name": name, "kind": kind}, "evidence_linked": linked}
+    return m.with_package_fit(
+        {"task_id": task["id"], "interval": rec["value"], "unit": rec["unit"], "notes_added": line,
+         "analysis": {"id": analysis_id, "name": name, "kind": kind}, "evidence_linked": linked}, task["id"])
 
 
 def _db_handle():

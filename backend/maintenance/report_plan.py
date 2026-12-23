@@ -172,7 +172,7 @@ class ReportPlanOps:
             tasks = [tid for tid in now if tid not in was] if kind == "task" else now
         self._emit("failure_report.plan_made", {"id": report_id, "action_id": action_id, "task_ids": tasks,
                                                 **self._report_stamp(by)})
-        return self.failure_report(report_id)
+        return self.with_package_fit(self.failure_report(report_id), *tasks)
 
     def _action_plan_view(self, plan: dict) -> dict:
         """An action's change to the plan as it's read: proposed or made, what it's about, from and to in

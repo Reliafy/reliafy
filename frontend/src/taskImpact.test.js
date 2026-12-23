@@ -14,7 +14,7 @@ const OIL = {
   before: { how_often: "every 500 hours", unit: "hours", next_due: "2026-12-28", times: 8, package: PKG },
   after: { how_often: "every 1,000 hours", unit: "hours", next_due: "2026-12-28", times: 8, package: PKG },
   fit: { kind: "more_often", text: "It's wanted every 1,000 hours…" },
-  fixes: [{ do: "every_nth", every_nth: 2, text: "Do it on every 2nd visit", gives: "every 1,000 hours" },
+  fixes: [{ do: "every_nth", every_nth: 2, text: "Do it on every 2nd visit", gives: "every 1,000 hours", suggested: true },
     { do: "move", package_id: "p2", every_nth: 1, text: "Move it to 1,000 hour service", gives: "every 1,000 hours" },
     { do: "own", text: "Take it out of the package", gives: "every 1,000 hours", next_due: "2027-02-11" }],
   jobs: [JOB], modes: [],
@@ -60,7 +60,7 @@ test("nothing is asked where the package still suits it and its work orders stil
   assert.equal(toAsk({ tasks: [{ ...OIL, fit: null, fixes: [], jobs: [{ ...JOB, started: true, can_take_off: false }] }] }).length, 1);
 });
 
-test("the fixes offered: every 2nd visit is picked, moving it or taking it out never is", () => {
+test("the fixes offered, the one the server suggests picked", () => {
   assert.deepEqual(fixChoices(OIL).map((c) => c.label),
     ["Do it on every 2nd visit", "Move it to 1,000 hour service", "Take it out of the package", "Leave it as it is in “500 hour service”"]);
   assert.equal(fixChoices(OIL)[2].hint, "every 1,000 hours, next due 11 Feb 2027");
@@ -68,12 +68,21 @@ test("the fixes offered: every 2nd visit is picked, moving it or taking it out n
   assert.equal(fixChoices(late)[0].hint, "every 13 months, overdue since 2 Feb 2026");
   assert.equal(startFix(OIL), "0");
   assert.equal(startFix({ ...OIL, fixes: OIL.fixes.slice(1) }), "");
+  assert.equal(fixChoices(OIL)[3].hint, "every 500 hours");
   assert.deepEqual(fixBody(OIL, "0"), { do: "every_nth", every_nth: 2 });
   assert.deepEqual(fixBody(OIL, "1"), { do: "move", every_nth: 1, package_id: "p2" });
   assert.equal(fixBody(OIL, ""), null);
   assert.deepEqual(withFixes({ task_id: "oil", interval: 1000 }, [OIL], { oil: "0" }),
     [{ task_id: "oil", interval: 1000 }, { task_id: "oil", package: { do: "every_nth", every_nth: 2 }, take_off: ["w1"] }]);
   assert.equal(withFixes([{ task_id: "a" }, { task_id: "b" }], [OIL], { oil: "" }, { w1: false }).length, 2);
+});
+
+test("asked for more often than its package visits: what gives that is picked, and leaving it says it doesn't", () => {
+  const rare = { ...OIL, after: { ...OIL.after, how_often: "every 250 hours" }, fit: { kind: "less_often", text: "It's wanted every 250 hours…" },
+    fixes: [{ do: "own", text: "Take it out of the package", gives: "every 250 hours", next_due: "2027-01-12", suggested: true }] };
+  assert.equal(startFix(rare), "0");
+  assert.deepEqual(fixBody(rare, "0"), { do: "own" });
+  assert.deepEqual(fixChoices(rare).map((c) => c.hint), ["every 250 hours, next due 12 Jan 2027", "every 500 hours: less often than every 250 hours"]);
 });
 
 test("the question opens on the answer with its fix picked, read until the lines that come off agree", async () => {

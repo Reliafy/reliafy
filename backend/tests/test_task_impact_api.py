@@ -41,7 +41,8 @@ def test_the_impact_and_the_follow_up(pump):
     out = ok(client.post(f"{M}/tasks/{oil}/impact", json={"interval": 3, "unit": "months", "months": 6}))
     row = out["tasks"][0]
     assert out["months"] == 6 and row["fit"]["kind"] == "more_often"
-    assert row["fixes"][0] == {"do": "every_nth", "every_nth": 3, "text": "Do it on every 3rd visit", "gives": "every 3 months"}
+    assert row["fixes"][0] == {"do": "every_nth", "every_nth": 3, "text": "Do it on every 3rd visit",
+                               "gives": "every 3 months", "suggested": True}
     ok(client.patch(f"{M}/tasks/{oil}", json={"interval": 3, "unit": "months"}))
     done = ok(client.post(f"{M}/tasks/{oil}/settle", json={"package": row["fixes"][0]}))
     assert done["package"]["visits"] == "every 3rd visit"
@@ -55,6 +56,20 @@ def test_the_impact_and_the_follow_up(pump):
     assert client.post(f"{M}/tasks/{oil}/settle", json={"take_off": ["nope"]}).status_code == 404
 
 
+def test_a_change_its_package_doesn_t_follow_is_made_and_said(pump):
+    client, ok, oil = pump["client"], pump["ok"], pump["oil"]
+    out = ok(client.patch(f"{M}/tasks/{oil}", json={"interval": 2, "unit": "weeks"}))
+    (row,) = out["package_fit"]
+    assert row["kind"] == "less_often" and "visits it only every month" in row["text"]
+    assert [f["do"] for f in row["fixes"] if f.get("suggested")] == ["own"]
+    assert "package_fit" not in ok(client.patch(f"{M}/tasks/{oil}", json={"name": "Change the pump's oil"}))
+    decided = ok(client.put(f"{M}/failure-modes/{pump['mode']}/decision", json={"decision": {
+        "outcome": "fixed_interval", "task": "Change the oil", "interval": 1, "interval_unit": "weeks"}}))
+    assert decided["package_fit"][0]["text"].startswith("It's wanted every week, but")
+    ok(client.post(f"{M}/tasks/{oil}/settle", json={"package": row["fixes"][-1]}))
+    assert "package_fit" not in ok(client.patch(f"{M}/tasks/{oil}", json={"interval": 2, "unit": "weeks"}))
+
+
 def test_a_report_proposes_a_change_and_says_what_came_of_it(pump):
     client, ok, oil = pump["client"], pump["ok"], pump["oil"]
     rid = ok(client.post(f"{M}/failure-reports", json={"position_id": pump["pos"], "title": "Bearing seized"}))["id"]
@@ -63,7 +78,9 @@ def test_a_report_proposes_a_change_and_says_what_came_of_it(pump):
     action = r["actions"][0]
     assert action["owner"] == "Priya" and action["plan"]["proposed"]["by"] == "L"
     path = f"{M}/failure-reports/{rid}/plan-changes/{action['id']}"
-    made = ok(client.post(f"{path}/make", json={}))["actions"][0]["plan"]
+    answer = ok(client.post(f"{path}/make", json={}))
+    assert answer["package_fit"][0]["kind"] == "less_often"
+    made = answer["actions"][0]["plan"]
     assert made["state"] == "made" and made["tasks"][0]["how_often"] == "every 2 weeks"
     assert client.delete(path).status_code == 422
     assert client.post(f"{M}/failure-reports/{rid}/plan-changes", json={"change": {"task_id": oil}}).status_code == 422
@@ -124,6 +141,14 @@ def test_over_mcp(env):
                              change={"task_id": oil, "interval": 5}))
         back = _ok(await _do(client, "maintenance", "failure_reports.withdraw_change", report_id=report["id"],
                              action_id=more["actions"][1]["id"]))
+        often = _ok(await _do(client, "maintenance", "tasks.update", task_id=oil, interval=1, unit="weeks"))
+        named = _ok(await _do(client, "maintenance", "tasks.update", task_id=oil, name="Change the oil and filter"))
+        decided = _ok(await _do(client, "maintenance", "failure_modes.decide", failure_mode_id=fm["id"], decision={
+            "outcome": "fixed_interval", "task": "Change the oil", "interval": 2, "interval_unit": "weeks"}))
+        for answer in (often, decided):  # made as asked, and the package that doesn't follow it said
+            assert answer["package_fit"][0]["kind"] == "less_often"
+            assert [f["do"] for f in answer["package_fit"][0]["fixes"] if f.get("suggested")] == ["own"]
+        assert "package_fit" not in named
         return touched, r, fixed, back
 
     touched, r, fixed, back = _session(env["token"], flow)

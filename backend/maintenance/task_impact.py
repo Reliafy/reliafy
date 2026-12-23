@@ -43,6 +43,8 @@ SETTLE = ("package", "take_off", "reason")
 DECISION = ("consequence", "decision", "hidden", "add_task")
 CHANGE = ("task_id", "failure_mode_id", "proposal_id", "retire", *UPDATE, *SEASON, "trigger", *DECISION, *SETTLE)
 
+# The fields of a task change that say when it's done.
+WHEN = ("interval", "unit", "also_interval", "also_unit", "rule", "start", "point_id", *SEASON, "trigger")
 # What a task's own timing is, on its node.
 _TIMING = ("interval", "unit", "also_interval", "also_unit", "rule", "season", "excluding", "first_due", "start",
            "trigger", "point_id", "last_done", "retired")
@@ -321,18 +323,25 @@ def fit_of(m, view: dict, entry: dict | None) -> dict | None:
 def fixes_for(copy, task_id: str, view: dict, entry: dict, fit: dict) -> list[dict]:
     """The ways to put right a package that no longer suits the task, best first, each as ``settle_task``'s
     ``package`` plus words: every Nth visit where that fits, another package on the same asset, on its own.
-    ``copy`` is a throwaway: the task is taken out of its package on it to ask which others would take it."""
-    pkg, out = entry["package"], []
+    One is ``suggested``. Visited too often: every Nth visit, where that's on offer (it stays in its package;
+    left alone, it's only done early). Not often enough: the first that gives the interval wanted, as leaving
+    it wouldn't. ``copy`` is a throwaway: the task is taken out of its package on it to ask which others would take it."""
+    pkg, out, exact = entry["package"], [], False
     if fit["kind"] in ("more_often", "less_often"):
         n = max(1, math.floor(_times_longer(view, pkg) + _CLOSE))
         if n != _nth(entry) and _times_longer(view, pkg) >= 1 - _CLOSE:
             out.append({"do": "every_nth", "every_nth": n, "text": f"Do it on {_visits_text(n)}",
                         "gives": _every(pkg["every"] * n, pkg["unit"])})
+            exact = _same(_times_longer(view, pkg, n))
     copy.remove_package_task(pkg["id"], task_id)
     out += _other_packages(copy, task_id, view, pkg["id"])
     alone = copy._task_view(copy._get(task_id, "Task"))
     out.append({"do": "own", "text": "Take it out of the package", "gives": words(alone),
                 "next_due": (due := _own_due(alone)[0]), "overdue": bool(due and due < copy.today())})
+    if fit["kind"] == "less_often":
+        next(f for f in out if f["do"] != "every_nth" or exact)["suggested"] = True
+    elif out[0]["do"] == "every_nth":
+        out[0]["suggested"] = True
     return out
 
 
@@ -538,6 +547,20 @@ class TaskImpactOps:
                 self._get(tid, "Task")
         return compare(self, lambda copy: [mode for x in todo for mode in make(copy, x)], months)
 
+    def with_package_fit(self, out: dict, *task_ids: str) -> dict:
+        """The answer to a change to these tasks' timing, for a caller nothing asked first (the API, MCP): with
+        ``package_fit``, a row for each whose package doesn't visit it as it's wanted ({task, package, kind,
+        text, fixes}; settle_task takes a fix). ``out`` as it was when they all do."""
+        rows = []
+        for tid in dict.fromkeys(task_ids) if self.cmms else ():
+            entry, task = self._package_index().get(tid), self.s.node(self.org, tid, "Task")
+            view = self._task_view(task) if entry and task and not task.get("retired") else None
+            fit = fit_of(self, view, entry) if view else None
+            if fit:
+                rows.append({"task": {"id": tid, "name": task["name"]}, "package": _package_brief(self, entry), **fit,
+                             "fixes": fixes_for(copy_of(self), tid, view, entry, fit)})
+        return {**out, "package_fit": rows} if rows else out
+
     def settle_task(self, task_id: str, package: dict | None = None, take_off=None, reason="") -> dict:
         """The follow-up to a change: how a task sits in its package (``package``: {do: every_nth, every_nth},
         {do: move, package_id, every_nth?} or {do: own}) and the open work orders to take its line off
@@ -562,7 +585,7 @@ class TaskImpactOps:
 
     def _settle_package(self, task_id: str, package: dict) -> None:
         if not isinstance(package, dict) or package.get("do") not in ("every_nth", "move", "own") \
-                or set(package) - {"do", "every_nth", "package_id", "text", "gives", "next_due", "overdue"}:
+                or set(package) - {"do", "every_nth", "package_id", "text", "gives", "next_due", "overdue", "suggested"}:
             raise Invalid("package is {do: every_nth, every_nth: 2} (on every 2nd visit; 1 for every visit), {do: "
                           "move, package_id, every_nth?} or {do: own} (out of the package).")
         entry = self._package_index().get(task_id)

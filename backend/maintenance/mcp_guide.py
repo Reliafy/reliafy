@@ -506,7 +506,8 @@ unit, ...} or {retire: true}; or changes, a list, an RCM decision {failure_mode_
 it touches, before and after: its package (fit: visited more or less often than it's wanted, with fixes), open \
 work orders (started or not), other failure modes, and the year's times, hours and cost. Show the user, make the \
 change, then maintenance tasks.settle (task_id; package {do: every_nth | move | own}; take_off: work order ids, not \
-ones that have started). Both answer but aren't in the tool's action list.
+ones that have started). A change whose answer has package_fit is made, but the task's package doesn't visit it as \
+it's wanted: tell the user its text and settle with the fix they pick. Both answer but aren't in the tool's action list.
   - add_task / remove_task (a removed task is raised on its own again), update (cadence, tolerance, members' visit \
 rules with tasks: [{task_id, visit_rule, every_nth, suppresses}]), retire (with its layers; not while its work \
 order is open) / restore.

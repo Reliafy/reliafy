@@ -155,9 +155,10 @@ def maintenance_failure_modes(action: _choice(FAILURE_MODES), ctx: Context, posi
                 old = m.rcm_mode(failure_mode_id).get("decision")
                 access_service.check_references(_db(), reader, rcm_graph.evidence_refs(decision),
                                                 keep=rcm_graph.evidence_refs(old))
-            return m.decide_failure_mode(failure_mode_id, consequence if consequence is not None else ...,
-                                         decision if decision is not None else ..., task_id=task_id,
-                                         hidden=hidden if hidden is not None else ...)
+            out = m.decide_failure_mode(failure_mode_id, consequence if consequence is not None else ...,
+                                        decision if decision is not None else ..., task_id=task_id,
+                                        hidden=hidden if hidden is not None else ...)
+            return m.with_package_fit(out, *(t["id"] for t in m._mode_tasks(failure_mode_id))) if decision else out
         try:
             mode = run(go)
         except access_service.UnreadableReference as err:

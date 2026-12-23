@@ -128,7 +128,8 @@ class LoopOps:
                 self.retire_task(task["id"], "accepted proposal: " + (pr.get("reason") or "")[:200])
         self._emit("proposal.decided", {"id": proposal_id, "decision": "accepted" if accept else "rejected",
                                         "on": self.today(), "note": _text(note, "note")})
-        return next(p for p in self.proposals(None) if p["id"] == proposal_id)
+        return self.with_package_fit(next(p for p in self.proposals(None) if p["id"] == proposal_id),
+                                     *([task["id"]] if accept else []))
 
     def explain_task(self, task_id: str) -> dict:
         """Why a task is what it is now: where it came from, every change to it and the

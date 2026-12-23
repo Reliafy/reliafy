@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 
 from backend.db import get_session
 from backend.maintenance.service import Invalid, Maintenance
+from backend.maintenance.task_impact import WHEN
 from backend.services.access import AccessCtx, get_access
 from backend.routers.maintenance._base import maintenance, maintenance_write, tree_maintenance_write, router, _run
 
@@ -15,7 +16,8 @@ from backend.routers.maintenance._base import maintenance, maintenance_write, tr
 def update_task(task_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     """Set when it was last done (a plan input; "none" clears it), and/or change its name, interval or unit, when it next falls due
     (start; null or '' goes back to one interval from last done), its trigger or what doing it
-    needs (resources: its LSA record)."""
+    needs (resources: its LSA record). A new timing its package doesn't follow: package_fit in the
+    answer says so, with fixes for /settle."""
     def go():
         view = None
         if body.get("last_done"):
@@ -73,7 +75,7 @@ def update_task(task_id: str, body: dict = Body(...), m: Maintenance = Depends(m
             view = m.set_task_older_than(task_id, body["older_than"])
         if view is None:
             raise Invalid("Nothing to change.")
-        return view
+        return m.with_package_fit(view, task_id) if any(k in body for k in WHEN) else view
     return _run(go)
 
 

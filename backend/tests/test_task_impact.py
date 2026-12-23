@@ -51,6 +51,11 @@ def _one(out):
     return out["tasks"][0]
 
 
+def _only(rows):
+    assert len(rows) == 1
+    return rows[0]
+
+
 def _count(m):
     return len(m.s.events(ORG, 5000))
 
@@ -164,9 +169,71 @@ def test_a_visit_rule_too_far_apart_goes_back_to_every_visit(x):
     assert row["fit"]["kind"] == "less_often"
     assert row["fixes"][0]["text"] == "Do it on every visit" and row["fixes"][0]["every_nth"] == 1
     m.update_task(x["oil"], interval=500)
+    assert row["fixes"][0]["suggested"]  # it's in a package that can: every visit is every 500 h
     m.settle_task(x["oil"], package=row["fixes"][0])  # as it came back
     assert m._package_index()[x["oil"]]["member"]["visit_rule"] == "every"
     _rebuilds_the_same(m)
+
+
+def _suggested(row):
+    return [f["do"] for f in row["fixes"] if f.get("suggested")]
+
+
+def test_visited_too_rarely_the_fix_that_gives_the_interval_wanted_is_suggested(x):
+    m = x["m"]
+    # Nothing else visits it every 250 h: on its own.
+    assert _suggested(_one(m.task_impact(x["oil"], {"interval": 250}))) == ["own"]
+    # Another package on the compressor does.
+    m.create_package("250 hour check", position_id=x["pos"], every=250, unit="hours", anchor_reading=0)
+    row = _one(m.task_impact(x["oil"], {"interval": 250}))
+    assert _suggested(row) == ["move"] and row["fixes"][0]["text"] == "Move it to “250 hour check”"
+    m.update_task(x["oil"], interval=250)
+    m.settle_task(x["oil"], package=row["fixes"][0])  # as it came back
+    assert m._package_index()[x["oil"]]["package"]["name"] == "250 hour check"
+    _rebuilds_the_same(m)
+
+
+def test_every_visit_that_isn_t_the_interval_wanted_is_offered_not_suggested(x):
+    m = x["m"]
+    m.update_task(x["oil"], **THOUSAND)
+    m.settle_task(x["oil"], package={"do": "every_nth", "every_nth": 2})
+    row = _one(m.task_impact(x["oil"], {"interval": 750}))  # every visit would be every 500 h
+    assert [(f["do"], f["gives"]) for f in row["fixes"]] == [("every_nth", "every 500 hours"), ("own", "every 750 hours")]
+    assert _suggested(row) == ["own"]
+
+
+def test_visited_more_often_than_needed_only_every_nth_visit_is_suggested(x):
+    m = x["m"]
+    assert _suggested(_one(m.task_impact(x["oil"], THOUSAND))) == ["every_nth"]
+    m.create_package("750 hour check", position_id=x["pos"], every=750, unit="hours", anchor_reading=0)
+    row = _one(m.task_impact(x["oil"], {"interval": 750}))
+    assert [f["do"] for f in row["fixes"]] == ["move", "own"] and _suggested(row) == []
+
+
+def test_a_change_nothing_asked_about_says_how_its_package_visits_it(x):
+    """Over the API and MCP the change is made, and the answer says the package didn't follow it."""
+    m = x["m"]
+    task = m.update_task(x["oil"], interval=250)
+    said = m.with_package_fit(task, x["oil"])
+    assert {k: v for k, v in said.items() if k != "package_fit"} == task
+    row = _only(said["package_fit"])
+    assert row["task"] == {"id": x["oil"], "name": "Change the oil"} and row["kind"] == "less_often"
+    assert row["text"] == ("It's wanted every 250 hours, but “500 hour service” visits it only every 500 hours: less "
+                           "often than it needs.")
+    assert row["package"]["visited"] == "every 500 hours" and _suggested(row) == ["own"]
+    assert m._package_index()[x["oil"]]["package"]["id"] == x["pkg"]  # still where it was
+    m.settle_task(x["oil"], package=row["fixes"][0])
+    assert m.with_package_fit(task, x["oil"], x["air"]) is task  # nothing to say
+
+
+def test_an_accepted_proposal_says_so_too(x):
+    m = x["m"]
+    pid = "pr1"
+    m._emit("proposal.made", {"id": pid, "task_id": x["oil"], "kind": "interval", "current": {"interval": 500, "unit": "hours"},
+                              "proposed": {"interval": 250, "unit": "hours"}, "reason": "Lowest cost", "on": TODAY,
+                              "class_name": "Compressor"})
+    out = m.decide_proposal(pid, accept=True)
+    assert out["status"] == "accepted" and _only(out["package_fit"])["kind"] == "less_often"
 
 
 # ---- open work orders ----------------------------------------------------------------------------

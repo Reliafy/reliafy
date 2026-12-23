@@ -149,6 +149,9 @@ test("A failure report proposes a change to the plan, makes it, and says what ca
   await plan.getByRole("button", { name: /^Make the change/ }).click();
   const make = page.getByRole("dialog", { name: "Make this change to the plan?" });
   await expect(make).toContainText("visits it only every 500 hours");
+  // Nothing in its package gives every 250 hours: out of it is picked, and leaving it says it doesn't.
+  await expect(make.getByRole("radio", { name: /Take it out of the package.*every 250 hours, next due/ })).toBeChecked();
+  await expect(make.getByRole("radio", { name: /Leave it as it is.*every 500 hours: less often than every 250 hours/ })).toBeVisible();
   await expect.poll(() => sideways(page)).toBe(0);
   await shot(page, "report-make-400");
   await make.getByRole("button", { name: "Make the change" }).click();
@@ -158,5 +161,6 @@ test("A failure report proposes a change to the plan, makes it, and says what ca
   await plan.scrollIntoViewIfNeeded();
   await shot(page, "report-made-400");
   expect((await read(request, `/positions/${p.pos.id}`)).tasks.find((t) => t.id === p.oil).interval).toBe(250);
+  expect(JSON.stringify((await read(request, `/packages/${p.pkg.id}`)).tasks)).not.toContain(p.oil);
   await expectHealthy(page, problems, { label: "a report's change to the plan, at 400 px", root: ".tx-detail" });
 });

@@ -78,19 +78,20 @@ export function modesNote(row, named = false) {
 export function fixChoices(row) {
   if (!row?.fit) return [];
   const pkg = row.after?.package?.name ? `“${row.after.package.name}”` : "its package";
+  const visited = row.after?.package?.visited || "";
   return [
     ...(row.fixes || []).map((f, i) => ({
       value: String(i), label: f.text,
       hint: [f.gives, f.next_due ? `${f.overdue ? "overdue since" : "next due"} ${dayText(f.next_due)}` : ""].filter(Boolean).join(", "),
     })),
-    { value: "", label: `Leave it as it is in ${pkg}`, hint: row.after?.package?.visited || "" },
+    { value: "", label: `Leave it as it is in ${pkg}`, hint: visited && row.fit.kind === "less_often" ? `${visited}: less often than ${row.after.how_often}` : visited },
   ];
 }
 
-// Picked to start with: the fix that keeps it in its package at the interval wanted; never one that
-// takes it out or moves it without being asked.
+// Picked to start with: the fix the server suggests. Visited too often, every Nth visit (left alone, it's
+// only done early); not often enough, whatever gives the interval asked for, even out of its package.
 export function startFix(row) {
-  const i = (row?.fixes || []).findIndex((f) => f.do === "every_nth");
+  const i = (row?.fixes || []).findIndex((f) => f.suggested);
   return i < 0 ? "" : String(i);
 }
 

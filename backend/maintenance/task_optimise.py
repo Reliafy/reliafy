@@ -790,12 +790,13 @@ def use(m, db, owners, hidden, owner_id: str, task_id: str, failure_mode_id: str
 
             clock = running_clock.for_position(m, row["position_id"])
             status = rcm_decisions.resolve_decision(decision, evidence_fetcher(db, owners, hidden), clock).get("status")
-    return {"task_id": task_id, "failure_mode_id": failure_mode_id, "interval": row["use"]["value"],
+    out = {"task_id": task_id, "failure_mode_id": failure_mode_id, "interval": row["use"]["value"],
             "unit": row["use"]["unit"], "words": row.get("words"), "notes_added": line,
             **({"rule": row["use_rule"]["rule"], "rule_text": row["use_rule"]["words"]} if as_rule else {}),
             "analysis": {"id": saved.id, "name": saved.name, "kind": saved.kind},
             "model": {k: life.get(k) for k in ("type", "id", "name", "path")} if life and life.get("id") else None,
             "evidence_linked": linked, **({"evidence_not_linked": why} if why else {}), "evidence_status": status}
+    return m.with_package_fit(out, task_id)
 
 
 def _link_evidence(m, mode_id: str, task_id: str, evidence: dict, Invalid) -> tuple[bool, str | None]:

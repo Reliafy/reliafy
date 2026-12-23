@@ -107,7 +107,8 @@ def maintenance_tasks(action: _choice(TASKS), ctx: Context, task_id: str | None 
                 view = m.set_task_support(task_id, support or None)
             if on_replace is not None:
                 view = m.set_task_on_replace(task_id, on_replace or None)
-            return view
+            when = (interval, unit, also_interval, also_unit, point_id, start, rule, season, excluding, trigger)
+            return view if all(v is None for v in when) and not clear_trigger else m.with_package_fit(view, task_id)
         return run(update)
     if action == "link":
         return run(m.link_task, task_id, failure_mode_id)
