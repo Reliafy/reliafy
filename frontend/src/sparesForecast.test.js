@@ -63,3 +63,21 @@ test("when next: the period each of the first spares is likely used, from the ex
   assert.equal(answerText({ ...fc, periods: 1 }).horizon, "1 month");
   assert.equal(rowsOf(fc).length, 4);
 });
+
+test("the asset a position is in: the top of its tree", async () => {
+  const { assetOf } = await import("./sparesForecast.js");
+  const rows = [{ id: "a", parent_id: null }, { id: "a1", parent_id: "a" }, { id: "a2", parent_id: "a1" }, { id: "b" }, { id: "b1", parent_id: "b" }];
+  assert.equal(assetOf(rows, "a2"), "a");
+  assert.equal(assetOf(rows, "b"), "b");
+  assert.equal(assetOf(rows, "b1"), "b");
+  assert.equal(assetOf(rows, "gone"), null);
+});
+
+test("the way back from a position's forecast is to the tab it was opened from", async () => {
+  const { backLink } = await import("./sparesForecast.js");
+  const link = "/asset-register/explorer?arrange=positions&tab=maintenance&sel=p1&root=a";
+  assert.equal(backLink({ kind: "position", link }, "operations"), "/asset-register/explorer?arrange=positions&tab=operations&sel=p1&root=a");
+  assert.equal(backLink({ kind: "position", link }, null), link);
+  assert.equal(backLink({ kind: "task", link }, "operations"), link); // a task is on the Maintenance tab
+  assert.equal(backLink({ kind: "position", link }, "a&b=1"), link);
+});

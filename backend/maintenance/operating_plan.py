@@ -383,7 +383,7 @@ def describe(plan: dict) -> str:
     runs = sum(len(s["runs"]) for s in plan.get("specific") or [])
     if runs:
         end = max(s["covers"][1] for s in plan["specific"])
-        text += f"; {runs} set run{'s' if runs != 1 else ''} first, to {moment_words(end)}"
+        text += f"; {runs} set run{'s' if runs != 1 else ''} on top, to {moment_words(end)}"
     return text
 
 

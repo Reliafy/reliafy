@@ -141,7 +141,7 @@ from backend.fitting.covariance import (
     _params_with_uncertainty,
 )
 from backend.fitting.curves import (
-    _EPS, failure_positions_mask, _expo_weibull_paper_y, _empirical_points, plot_data, _shape_plot, FUNCTIONS,
+    _EPS, failure_positions_mask, _expo_weibull_paper_y, _empirical_points, _running_points, plot_data, _shape_plot, FUNCTIONS,
     _OUTSIDE_SUPPORT, _eval_functions, _function_curves,
 )
 from backend.fitting.metrics import _life_table, _life_metrics, _randomness_verdict, _goodness_of_fit

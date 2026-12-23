@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  ancestorsOf, depthOf, filterOpen, filterRows, findByPrefix, flatten, keepLevel, levelSet, visiblePick,
+  ancestorsOf, depthOf, filterOpen, filterRows, findByPrefix, flatten, keepFilterOpen, keepLevel, levelSet, levelUnder, visiblePick, withShown,
 } from "./outlineTree.js";
 
 // A small outline: a → (b → (c, d), e); f.
@@ -146,5 +146,36 @@ test("the level the open rows are at, for the level buttons; null once opened by
   assert.equal(openLevel(d, new Set(), [1, 2, 3]), 1);
   assert.equal(openLevel(d, levelSet(d, Infinity), [1, 2]), Infinity);
   assert.equal(openLevel(d, new Set(["b"]), [1, 2, 3]), null);
-  assert.equal(openLevel(d, new Set(["a"]), [1, 2], new Set(["a"])), 2);
+  assert.equal(openLevel(d, new Set(["a"]), [1, 2], { keep: new Set(["a"]), match: new Set() }), 2);
+});
+
+test("a filter read again after a save keeps what was open, and opens the way to new matches only", () => {
+  const d = outline();
+  const was = filterRows(d, (r) => r.ref.name === "bravo");
+  const open = new Set([...filterOpen(was), "b"]); // b opened by hand, to work on what's inside it
+  assert.equal(keepFilterOpen(open, was, filterRows(d, (r) => r.ref.name === "bravo")), open); // nothing moves
+  const more = filterRows(d, (r) => ["bravo", "charlie"].includes(r.ref.name));
+  assert.deepEqual([...keepFilterOpen(new Set(["a"]), was, more)].sort(), ["a", "b"]);
+  // Closed by hand: the same matches read again don't open it.
+  assert.deepEqual([...keepFilterOpen(new Set(), was, was)], []);
+  assert.deepEqual([...keepFilterOpen(null, null, was)], ["a"]);
+});
+
+test("a row kept on show under a filter it doesn't match shows with the way down to it, and isn't a match", () => {
+  const d = outline();
+  const f = filterRows(d, (r) => r.ref.name === "echo");
+  const g = withShown(d, f, ["d", "gone"]);
+  assert.deepEqual(flatten(d, new Set(["a", "b"]), g).list.map((v) => v.key), ["a", "b", "d", "e"]);
+  assert.deepEqual([...g.match], ["e"]);
+  assert.equal(withShown(d, f, ["e"]), f);
+  assert.equal(withShown(d, null, ["d"]), null);
+});
+
+test("a level chosen under a filter opens what's inside a match too, not only the way down to it", () => {
+  const d = outline();
+  const f = filterRows(d, (r) => r.ref.name === "alpha");
+  assert.deepEqual([...levelUnder(d, Infinity, f)].sort(), ["a", "b"]);
+  assert.deepEqual(flatten(d, levelUnder(d, Infinity, f), f).list.map((v) => v.key), ["a", "b", "c", "d", "e"]);
+  assert.deepEqual([...levelUnder(d, 2, f)], ["a"]);
+  assert.deepEqual([...levelUnder(d, Infinity)].sort(), ["a", "b"]);
 });

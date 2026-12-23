@@ -57,12 +57,24 @@ test("import a worksheet onto a position from the RCM tab, then again: nothing m
   const result = d.getByTestId("rcm-import-result");
   await expect(result).toContainText("Adds 2 functions · 3 functional failures · 4 failure modes · 3 tasks");
   await expect(d.locator(".import-pane-note")).toHaveText("Adds 2 functions · 3 functional failures · 4 failure modes · 3 tasks.");
-  await expect(d.getByText("Severity", { exact: true }).first()).toBeVisible(); // kept in the notes
+  // Every column matched by name: one line says so, and opens to change them.
+  const columns = d.getByRole("button", { name: /^Columns/ });
+  await expect(columns).toContainText(/All \d+ matched by name/);
+  await expect(d.getByText("Severity", { exact: true })).toHaveCount(0);
+  await columns.click();
+  await expect(d.getByText("Severity", { exact: true }).first()).toBeVisible();
   await result.scrollIntoViewIfNeeded();
   await shot(page, "rcm-import-2-preview-1280");
   await d.getByRole("button", { name: `Add to “${name}”` }).click();
   await expect(d).toHaveCount(0);
-  await expect(page.locator(".tt-msg")).toContainText(`Added 2 functions, 3 functional failures, 4 failure modes, 3 tasks to “${name}”.`);
+  // Too long for the heading's one line: cut short there, over no row, and read whole with Show all.
+  const said = `Added 2 functions, 3 functional failures, 4 failure modes, 3 tasks to “${name}”.`;
+  await expect(page.locator(".tt-msg")).toContainText(said);
+  await expect(page.locator(".toast-msg")).toHaveCount(0);
+  await shot(page, "rcm-import-3-said-1280");
+  await page.locator(".tt-msg").getByRole("button", { name: "Show all" }).click();
+  await expect(page.locator(".toast-msg")).toHaveText(said);
+  await page.locator(".toast-screen").getByRole("button", { name: "Dismiss" }).click();
 
   // The rows are on the RCM tab, the position opened down to its failure modes.
   await expect(trow(page, "^Function: Move grain from the pit to the silo")).toBeVisible();
@@ -101,7 +113,9 @@ test("import a worksheet onto a position from the RCM tab, then again: nothing m
     + "Action status,Failure rate,Time unit,Rate source,Mode ratio,Loss probability,Operating time,Mode criticality,Severity class";
   expect(text.split("\n")[0]).toBe("Position,Function,Function notes,Performance standard,Standard notes,Standard working,Functional failure,"
     + "Functional failure notes,Caused by (below),Failure mode,Effects,"
-    + `Consequence,${fmea},Decision,Run-to-failure basis,Task,Interval,Interval unit,On found,Evidence check,Failure mode notes,Evidence,What the evidence shows`);
+    + `Consequence,${fmea},Decision,Run-to-failure basis,Task,Interval,Interval unit,On found,Evidence check,Failure mode notes,Evidence,What the evidence shows,`
+    + "Labour hours,Trade,Tools,Spares,Consumables,Permits,Downtime hours,Cost each time,"
+    + "Measuring point,Measuring unit,Alarm above,Alarm below,P-F interval,Time to act,Cost worked out,Not in that cost");
   // The sheet's Severity column is read as the score now (7), not kept as a note.
   expect(text).toContain(`${name},Move grain from the pit to the silo,,At least 40 t/h,,,Moves no grain,,,Belt torn,Line stops,`
     + `Operational,,,,,7${",".repeat(17)}On condition,,Walk the belt and look for damage,1,weeks,,`);
@@ -131,6 +145,8 @@ test("a pump's exported RCM goes on a like pump, each row at the same place insi
   await page.getByRole("button", { name: `Actions for Pump set 2 ${tag}` }).first().click();
   const direct = page.getByRole("menuitem", { name: "Import worksheet…" });
   if (!(await direct.count())) await page.getByRole("menuitem", { name: "More", exact: true }).hover();
+  // The entry says it takes the other pump's export.
+  await expect(direct).toContainText("a like position's export");
   await direct.click();
   await page.locator("input[type=file][aria-label='Worksheet file']").setInputFiles({ name: "Pump set 1 RCM.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
   const said = page.getByTestId("rcm-import-result");
@@ -144,6 +160,66 @@ test("a pump's exported RCM goes on a like pump, each row at the same place insi
   const first = await (await request.get(`/api/maintenance/positions/${pumps[0].seal.id}`)).json();
   expect(first.tasks).toEqual([]);
   await expectHealthy(page, problems, { label: "a like pump's RCM" });
+});
+
+test("a like position's checks: what isn't brought is said, and its own measuring points are added from there", async ({ page, request, problems }) => {
+  const tag = `v${Date.now()}`;
+  const [one, two] = [`P-01 Pump ${tag}`, `P-02 Pump ${tag}`];
+  const from = await postOk(request, `${M}/positions`, { name: one });
+  const to = await postOk(request, `${M}/positions`, { name: two });
+  const fn = await postOk(request, `${M}/positions/${from.id}/functions`, { text: "Pump water" });
+  const ff = await postOk(request, `${M}/functions/${fn.id}/failures`, { text: "Delivers none" });
+  const mode = await postOk(request, `${M}/positions/${from.id}/failure-modes`, { text: "Bearing wears", functional_failure_id: ff.id });
+  const worked = await postOk(request, "/api/strategy/analyses", { name: `Bearing: check interval ${tag}`, kind: "on_condition_interval",
+    inputs: { pf_interval: 8, pf_unit: "weeks", act_time: 1 } });
+  expect((await request.put(`${M}/failure-modes/${mode.id}/decision`, { data: { consequence: "operational", decision: {
+    outcome: "on_condition", task: "Vibration check", interval: 4, interval_unit: "weeks", evidence: { type: "strategy_analysis", id: worked.id } } } })).ok()).toBeTruthy();
+  const point = await postOk(request, `${M}/positions/${from.id}/points`, { name: "P-01-VIB", kind: "condition", unit: "mm/s", alarm_above: 7.1 });
+  const taskOn = async (id) => (await (await request.get(`${M}/positions/${id}`)).json()).tasks[0];
+  const check = await taskOn(from.id);
+  expect((await request.patch(`${M}/tasks/${check.id}`, { data: { resources: { tools: [{ name: "P-01-VIB", qty: 1, note: "", point_id: point.id }] } } })).ok()).toBeTruthy();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${from.id}&tab=rcm`);
+  const [download] = await Promise.all([page.waitForEvent("download"), (await headItem(page, "Export CSV")).click()]);
+  const csv = readFileSync(await download.path(), "utf8");
+  expect(csv).toContain("P-01-VIB,mm/s,7.1,,8 weeks,1 week");
+
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${to.id}&tab=rcm`);
+  await (await headItem(page, "Import worksheet…")).click();
+  const d = await chooseFile(page, two, { name: `${one} RCM.csv`, mimeType: "text/csv", buffer: Buffer.from(csv) });
+  const left = d.getByTestId("rcm-import-left");
+  await expect(left).toContainText("P-01-VIB, alarm above 7.1 mm/s — read by “Vibration check”");
+  await expect(left).toContainText(`Bearing: check interval ${tag}`);
+  await left.scrollIntoViewIfNeeded();
+  await shot(page, "rcm-import-8-left-1440");
+  await page.setViewportSize({ width: 400, height: 860 });
+  await left.scrollIntoViewIfNeeded();
+  await shot(page, "rcm-import-8-left-400");
+  await d.getByRole("button", { name: /^Add to “P-02/ }).click();
+  await expect(d.getByRole("textbox", { name: "Name" })).toHaveValue("P-02-VIB");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
+  await shot(page, "rcm-import-9-points-400");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(d.getByRole("button", { name: "Not now" })).toBeVisible();
+  await shot(page, "rcm-import-9-points-1440");
+  expect((await (await request.get(`${M}/positions/${to.id}`)).json()).measurement_points || []).toEqual([]); // nothing by itself
+  await d.getByRole("button", { name: "Add 1 measuring point" }).click();
+  await expect(d).toHaveCount(0);
+  const lsa = await (await request.get(`${M}/tasks/${(await taskOn(to.id)).id}/lsa`)).json();
+  expect(lsa.points.map((p) => [p.name, p.unit])).toEqual([["P-02-VIB", "mm/s"]]);
+  expect(lsa.task.resources.tools.map((t) => [t.name, t.point_id])).toEqual([["P-02-VIB", lsa.points[0].id]]);
+
+  // The copied check says how its interval was worked out, from the notes that came with it.
+  const copied = (await (await request.get(`${M}/tasks/${(await taskOn(to.id)).id}/lsa`)).json());
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${to.id}&tab=rcm&fm=T:${copied.modes[0].id}:${copied.task.id}`);
+  await expect(page.getByRole("group", { name: "Interval based on" })).toContainText("Every 4 weeks · from a P-F interval of 8 weeks, time to act 1 week, in its notes");
+  await expect(page.getByText("Reads: P-02-VIB, mm/s")).toBeVisible();
+  await page.getByRole("group", { name: "Interval based on" }).scrollIntoViewIfNeeded();
+  await shot(page, "rcm-import-10-basis-1440");
+  await page.getByRole("button", { name: /^Calculate: how often/ }).click(); // started from those notes
+  await expect(page.getByRole("spinbutton", { name: "P-F interval" }).or(page.getByRole("textbox", { name: "P-F interval" }))).toHaveValue("8");
+  await expectHealthy(page, problems, { label: "a like position's measuring points", root: ".tx" });
 });
 
 test("a phone: the row's ⋯ menu imports a workbook, and the pane fits 400 px", async ({ page, request, problems }) => {

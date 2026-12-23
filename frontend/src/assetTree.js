@@ -13,7 +13,7 @@
 // (/items); the tree shows an item only where it sits.
 
 import { EXPLORER_PATH } from "./navigation.js";
-import { filterRows } from "./outlineTree.js";
+import { codeKey, codeMatches, filterRows } from "./outlineTree.js";
 import { RCM_CHIPS, isRcmRow, rcmRowText } from "./explorerRcm.js";
 import { CHIPS as FMEA_CHIPS } from "./fmeaWorksheet.js";
 import { NOFAIL_HINT } from "./rcmWorksheet.js";
@@ -617,18 +617,17 @@ export function chipsFor({ tab = null, design = false } = {}) {
   return CHIPS.filter((c) => (!c.rcmOnly || (tab && (!c.tab || c.tab === tab))) && !(design && c.asset));
 }
 
-// A tag, serial or part number found however its dashes and spaces are typed: dp1a is DP-1A
-// (backend/codes.py, the same rule as the search).
 // The tag said quietly after a position's name in the tree: "" when it has none, or its name says it.
 export function rowTag(r) {
   const tag = r.type === "pos" && !r.ref?.via ? String(r.ref?.tag || "").trim() : "";
   return tag && !codeKey(r.ref.name).includes(codeKey(tag)) ? tag : "";
 }
-const codeKey = (text) => String(text || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+// A tag, serial or part number found however its dashes and spaces are typed: dp1a is DP-1A
+// (backend/codes.py, the same rule as the search).
 function hasCode(r, q) {
-  const code = codeKey(q);
-  if (code.length < 3 || !/\d/.test(code) || isRcmRow(r) || !r.ref) return false;
-  return [r.ref.tag, r.ref.item?.serial, r.ref.serial, r.ref.part_number].some((t) => t && codeKey(t).includes(code));
+  if (isRcmRow(r) || !r.ref) return false;
+  return codeMatches([r.ref.tag, r.ref.item?.serial, r.ref.serial, r.ref.part_number], q);
 }
 
 // The filter: the rows that match the text and every chip that's on (and the
@@ -735,7 +734,7 @@ export function statusWords(r) {
 }
 
 // What would put a position's own unschedulable tasks on dates, from why each
-// has no date (its limits' notes, e.g. "needs a hours counter on the
+// has no date (its limits' notes, e.g. "needs an hours counter on the
 // position"): "add an hours counter", "record its counter readings", or null
 // when there's no one fix for them all. `tasks`: the position's tasks (and its
 // item's) as the position read gives them.
@@ -852,7 +851,7 @@ export function clampWidth(width, windowWidth) {
 // keeps the usual width, so the columns keep theirs. rows: [{depth, text}].
 // (The second review, Nov 2026: at 1440 px the RCM's long failure-mode names were still
 // cut, so the share and the cap went up from 0.36 and 600.)
-export const TREE_FIT = { charPx: 7, extraPx: 72, cap: 660, share: 0.43, from: 1400 };
+export const TREE_FIT = { charPx: 6.5, extraPx: 72, cap: 660, share: 0.43, from: 1400 };
 export function fitTreeWidth(rows, windowWidth) {
   if (!(windowWidth >= TREE_FIT.from)) return PANE.initial;
   let need = 0;

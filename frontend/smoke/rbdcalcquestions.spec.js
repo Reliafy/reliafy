@@ -199,3 +199,31 @@ test("a fault tree's drawing grows with the tree", async ({ page, problems }) =>
   await shot(page, "fault-tree-grown");
   await expectHealthy(page, problems, { label: "a new fault tree" });
 });
+
+// A block set as failed changes the answer, so the answer says it, in both views; and the chart has a title
+// and its numbers as a table.
+test("the answer says a block is set as failed, and the availability chart gives its numbers", async ({ page, request, problems }) => {
+  const pump = (id, y, data = {}) => ({ id, type: "component", position: { x: 200, y }, data: { label: `Pump ${id}`, model: exp(0.01), repair: exp(0.1), ...data } });
+  const graph = {
+    repairable: true, unit: "Hours",
+    nodes: [{ id: "input", type: "input", position: { x: 0, y: 40 }, data: { label: "Input" } },
+            pump("A", 0), pump("B", 80, { state: "failed" }),
+            { id: "output", type: "output", position: { x: 400, y: 40 }, data: { label: "Output" } }],
+    edges: ["A", "B"].flatMap((p) => [{ id: `i${p}`, source: "input", target: p }, { id: `o${p}`, source: p, target: "output" }]),
+  };
+  const { id } = await (await request.post("/api/rbds", { data: { name: "Smoke one set as failed", graph } })).json();
+  await open(page, `/systems/b/${id}`);
+  await page.getByRole("tab", { name: "Calculator" }).click();
+  await page.getByRole("radio", { name: /^1 year/ }).click();
+  await page.getByRole("button", { name: /^Calculate/ }).first().click();
+  const answer = page.locator(".rbd-answer").first();
+  await expect(answer).toContainText("with Pump B set as failed · over the first year", { timeout: 30_000 });
+  await shot(page, "rbd-calc-set-as-failed");
+  await expect(page.getByText("Availability over time", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Show Availability over time as a table" }).click();
+  const table = page.getByRole("dialog", { name: "Availability over time" });
+  await expect(table.getByRole("columnheader").first()).toHaveText("Time from new (Hours)");
+  await table.getByRole("button", { name: "Done" }).click();
+  await expectHealthy(page, problems, { label: "a block set as failed" });
+  await request.delete(`/api/rbds/${id}`);
+});

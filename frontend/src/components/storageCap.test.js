@@ -1,6 +1,7 @@
 // ---- The Free plan's limits, where something new is saved -------------------------
 // A save that's going to be refused is greyed with the reason, never offered and then
-// refused (docs/design-system/components/ProPrompt.md). This names the forms that save
+// refused, and a dialog that could only be refused shows the ways on instead of its form (CapDialog)
+// (docs/design-system/components/ProPrompt.md). This names the forms that save
 // something a plan counts, and what each reads to know there's no place left.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -28,7 +29,17 @@ test("every form that saves something new knows when there's no place left, and 
   for (const [file, hook] of Object.entries(SAVES)) {
     const src = read(file);
     assert.ok(src.includes(hook), `${file} doesn't read ${hook}`);
-    assert.match(src, /capReason\(/, `${file} doesn't say why`);
+    assert.match(src, /capReason\(|<CapDialog /, `${file} doesn't say why`);
+  }
+});
+
+test("the save that takes the last place says so with the one notice, never its own line", () => {
+  for (const file of Object.keys(SAVES)) {
+    const src = read(file);
+    assert.doesNotMatch(src, /note=\{[^}]*\blast\}|<(p|span)[^>]*>\{(room\.)?last\}/, `${file}: use LastPlaceNote`);
+  }
+  for (const file of ["components/RbdSaveModal.jsx", "components/NewDatasetModal.jsx", "views/FaultTreeEditor.jsx", "views/FleetForecasts.jsx"]) {
+    assert.match(read(file), /<LastPlaceNote last=/, file);
   }
 });
 
@@ -55,6 +66,7 @@ test("in a team this person can only view, the same saves are greyed with why th
   const src = read("components/StorageCap.jsx");
   assert.match(src, /viewOnly \? \{ hit: \{ viewOnly \}, last: null, known: true \} : places/);
   assert.match(src, /if \(!hit \|\| hit\.viewOnly\) return null;/, "a list page says nothing about a limit there");
+  assert.match(read("components/RbdSaveModal.jsx"), /list=\{full\.viewOnly \? null :/, "deleting one makes no place there");
   // What adds or starts something and isn't one of the forms above: greyed from the same reason.
   assert.match(read("components/FirstRun.jsx"), /viewOnly && s\.saves/);
   assert.match(read("views/RbdBuilder.jsx"), /onClick=\{meta\.saveAsNew\} disabled=\{!!viewOnly\}/);

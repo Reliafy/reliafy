@@ -327,11 +327,6 @@ export function linesCsv(results) {
   return toCsv([head, ...rows]);
 }
 
-export function csvFileName(name) {
-  const slug = String(name || "prediction").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  return `${slug || "prediction"}-parts-count.csv`;
-}
-
 // A saved prediction's rate as a model the forecasts can use (spares sizing):
 // a constant failure rate in hours, named so it says where it came from. Null
 // when the prediction has no rate (no part has one yet).

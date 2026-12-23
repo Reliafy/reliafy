@@ -139,13 +139,14 @@ def shutdown_windows(position_id: str, start: str | None = None, end: str | None
 
 
 @router.get("/{kind}/{target_id}/operating-plan")
-def get_operating_plan(kind: str, target_id: str, root: str | None = None,
+def get_operating_plan(kind: str, target_id: str, root: str | None = None, days_from: str | None = None,
                        m: Maintenance = Depends(maintenance)) -> JSONResponse:
     """How a position (or the item fitted to one) runs: its own plan, or the nearest above it
-    inside root (the asset opened). Also over MCP and the CLI: maintenance get.operating_plan."""
+    inside root (the asset opened). days_from: the first of the 14 days given day by day (default today).
+    Also over MCP and the CLI: maintenance get.operating_plan."""
     if kind not in ("positions", "items"):
         raise HTTPException(status_code=404, detail="Not found.")
-    return _run(m.operating_plan, target_id, root or None)
+    return _run(m.operating_plan, target_id, root or None, days_from or None)
 
 
 @router.get("/positions/{position_id}/forecast-start")

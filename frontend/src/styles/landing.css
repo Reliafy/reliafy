@@ -568,6 +568,11 @@
 @media (max-width: 720px) {
   .public-artifact { padding: var(--space-4) var(--space-4) 36px; }
 }
+/* On a phone the page has one side margin, as in the app: its own and the content's together left the
+   charts and tables 32px narrower. */
+@media screen and (max-width: 720px) {
+  .public-artifact > .app { margin-inline: calc(-1 * var(--space-4)); }
+}
 
 /* Public RBD: a read-only canvas that pans/zooms inside its own box (the page
    scrolls around it) followed by the same results the builder's Calculator

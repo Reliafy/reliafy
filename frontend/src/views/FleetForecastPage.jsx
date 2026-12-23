@@ -10,15 +10,16 @@ import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { afterRename, changedText, deleteOrRemoveConfirm, leaveConfirm, renamePrompt } from "../confirm.js";
 import { useLeaveGuard } from "../useLeaveGuard.js";
 import { deleteFleet, duplicateFleet, getFleet, putFleetItems, renameFleet } from "../api.js";
-import { fleetForecastCsv } from "../fleetCsv.js";
-import { saveBlob } from "../download.js";
+import { fleetForecastRows, fleetForecastTableRows } from "../fleetCsv.js";
+import OverflowMenu from "../components/OverflowMenu.jsx";
+import { csvFileName, downloadCsv } from "../csv.js";
 import { workspaceCurrency } from "../money.js";
 import { rangeLevelText } from "../levels.js";
 import Chip from "../components/ui/Chip.jsx";
 import Card, { CardHeader } from "../components/ui/Card.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import ResultSummary, { ResultDetails } from "../components/ui/ResultSummary.jsx";
-import { formatCount, formatFailureChance, formatNumber, formatPercent } from "../format.js";
+import { expectedTitle, formatCount, formatExpected, formatFailureChance, formatNumber, formatPercent, formatRange } from "../format.js";
 import { PlusIcon, itemName } from "../components/LibRows.jsx";
 import { unitInText } from "../components/unitText.js";
 import { convertPeriod, horizonCheck, itemsWithoutUsage, periodDays, periodsText, periodWord as periodName, usageInputValue } from "../fleetUsage.js";
@@ -26,7 +27,7 @@ import ScrollCue from "../components/ui/ScrollCue.jsx";
 import FleetSparesCard from "../components/FleetSparesCard.jsx";
 import FleetModelModal from "../components/FleetModelModal.jsx";
 import FleetStrategyCard, { FailureCostField, FleetStrategyFields } from "../components/FleetStrategy.jsx";
-import FleetItemsImport, { runningUnitsLabel, useRunningUnits } from "../components/FleetItemsImport.jsx";
+import FleetItemsImport, { runningUnitsLabel, runningUnitsWhose, useRunningUnits } from "../components/FleetItemsImport.jsx";
 import { MAX_ITEMS, mergeItems, patchSelected, removeSelected, unitTotal } from "../fleetItemsImport.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import Loading from "../components/ui/Loading.jsx";
@@ -41,8 +42,9 @@ import { formatDate } from "../dates.js";
 import { modelChangedText } from "../modelChanged.js";
 import { capReason } from "../plan.js";
 import { usePlaces } from "../components/StorageCap.jsx";
-import { forecastAssumptions, itemChanceText, enteredUseText, equalUseText, carriedUseText, warrantyLeftOutText } from "../fleetAssumptions.js";
+import { forecastAssumptions, itemChanceText, enteredUseText, equalUseText, carriedUseText, modelDataText, warrantyLeftOutText } from "../fleetAssumptions.js";
 import ForecastChart from "../components/ForecastChart.jsx";
+import { chartBars } from "../fleetStrategy.js";
 import ForecastPeriods from "../components/ForecastPeriods.jsx";
 import { workspaceToday } from "../workspaceDate.js";
 import { laterStart } from "../fleetUsage.js";
@@ -128,7 +130,7 @@ function FleetForecast({ id }) {
   useLeaveGuard(() => dirty, () => confirm(leaveConfirm("forecast")));
   const askText = useAskText();
   const full = usePlaces("fleets").hit; // the Free plan's places: a duplicate needs one
-  // The assumptions line opens into its form (#311); a new forecast starts open.
+  // The assumptions line opens into its form (#311); a new forecast starts open, and folds once it's worked out.
   const [editing, setEditing] = useState(false);
   const [pickingModel, setPickingModel] = useState(false);
   // Adding items in bulk: "paste", "file" or "model" (the model's running units).
@@ -311,6 +313,8 @@ function FleetForecast({ id }) {
         setItems(fresh.items || []);
         setPeriodNote(null);
         setDirty(false);
+        // Worked out: the answer comes up under the line that says its settings, which opens them again.
+        if (fresh.forecast?.status === "ok" && (fresh.items || []).length && !itemsWithoutUsage(fresh.settings, fresh.items)) setEditing(false);
       }
     } catch (err) {
       if (err.code === "conflict") { setError(err.message); setConflict(true); }
@@ -351,14 +355,13 @@ function FleetForecast({ id }) {
     }
   };
 
-  const exportCsv = () => {
-    const text = fleetForecastCsv({ items, perItem, fields, defaultRate: settings.default_rate,
-                                    covariateDefault: fleetDefault, forecast, repairable, name: fleet.name,
-                                    unit, currency: workspaceCurrency(),
-                                    warranty: warrantyOn ? { periods: settings.warranty_periods, use: settings.warranty_use, unit } : null });
-    // The byte-order mark, as downloadCsv: Excel reads "—" and "°C" right with it.
-    const blob = new Blob(["\ufeff" + text], { type: "text/csv;charset=utf-8" });
-    saveBlob(blob, `${fleet.name.replace(/[^\w\- ]+/g, "").trim() || "fleet-forecast"}.csv`, { append: false, revokeAfterMs: null });
+  // ``script``: under short names, in the order a script written for it reads.
+  const exportCsv = (script) => {
+    const rows = (script ? fleetForecastRows : fleetForecastTableRows)({ items, perItem, fields, defaultRate: settings.default_rate,
+                                     covariateDefault: fleetDefault, forecast, repairable, name: fleet.name,
+                                     unit, currency: workspaceCurrency(),
+                                     warranty: warrantyOn ? { periods: settings.warranty_periods, use: settings.warranty_use, unit } : null });
+    downloadCsv(rows, csvFileName(fleet.name, "forecast"));
   };
 
   // Whether its periods have dates ("Jul 2027"): a period with no calendar length is numbered.
@@ -384,7 +387,7 @@ function FleetForecast({ id }) {
   const computed = (fleet.items || []).length > 0;
   const showAnswer = computed && forecast.status === "ok" && savedNoUsage === 0;
   const [lo, hi] = forecast.interval || [];
-  const range = lo != null && hi != null ? `${formatNumber(lo, { sig: 3 })}–${formatNumber(hi, { sig: 3 })}` : null;
+  const range = lo != null && hi != null ? formatRange(lo, hi, formatExpected) : null;
   const counted = repairable
     ? ", including repeat failures after repair"
     : forecast.strategy?.kind === "age" ? ", with planned replacement as well"
@@ -437,6 +440,7 @@ function FleetForecast({ id }) {
             <Link to={modelUrl} className="link">
               {forecast.model_name || "the linked model"}
             </Link>
+            {modelDataText(forecast.model_split)}
             {forecast.model_kind === "alt" ? " (ALT)" : forecast.model_kind === "regression" ? " (regression)" : ""}
             {unit ? ` · time in ${unitInText(unit)}` : ""}
             {fleet.updated_by ? ` · last edited by ${fleet.updated_by}` : ""}
@@ -447,7 +451,14 @@ function FleetForecast({ id }) {
             <ShareButton collection="fleets" artifactId={fleet.id} name={fleet.name} readOnly={readOnly} />
             {/* Greyed until the figures are the settings' own (it gave the last forecast's under the new name). */}
             {computed && savedNoUsage === 0 && (
-              <button className="secondary" disabled={saving || dirty} onClick={exportCsv}>Export CSV</button>
+              <OverflowMenu label="Export CSV" look="secondary" disabled={saving || dirty}>
+                <button type="button" className="ovm-item" onClick={() => exportCsv(false)}>
+                  For a spreadsheet<span className="ovm-why">Plain headings, with units</span>
+                </button>
+                <button type="button" className="ovm-item" onClick={() => exportCsv(true)}>
+                  For a script<span className="ovm-why">Short names, then the same tables</span>
+                </button>
+              </OverflowMenu>
             )}
           </>
         }
@@ -672,11 +683,11 @@ function FleetForecast({ id }) {
             stats={[
               { label: returns ? `Expected warranty returns, ${windowText}`
                 : single && !repairable ? `Expected items failing, ${windowText}` : `Expected failures, ${windowText}`,
-                value: `≈ ${formatNumber(forecast.expected)}`, hint: counted ? sentence(counted.replace(/^, /, "")) : undefined },
+                value: formatExpected(forecast.expected, { approx: true }), title: expectedTitle(forecast.expected), hint: counted ? sentence(counted.replace(/^, /, "")) : undefined },
               range && { label: `Likely range (${rangeLevelText(forecast.interval_level)} two-sided)`, value: range, hint: rangeHint },
               forecast.periods > 1 && {
                 label: `Average a ${periodWord}`,
-                value: `≈ ${formatNumber(forecast.expected / forecast.periods)}`,
+                value: formatExpected(forecast.expected / forecast.periods, { approx: true }), title: expectedTitle(forecast.expected / forecast.periods),
               },
             ]}
           >
@@ -684,6 +695,7 @@ function FleetForecast({ id }) {
           </ResultSummary>
           {(forecast.per_period || []).some((v) => v > 0) && (
             <>
+              <CardHeader level={3} spaced title={`Expected ${returns ? "returns" : chartBars(forecast).planned ? "failures and planned replacements" : "failures"} per ${chartBars(forecast).word}`} />
               <ForecastChart forecast={forecast} returns={returns} ranges />
               {dated && equalUseText(forecast.period_label) && <p className="text-muted sm mt-1 mb-0" data-testid="fleet-equal-use">{equalUseText(forecast.period_label)}</p>}
               <ForecastPeriods forecast={forecast} returns={returns} />
@@ -727,14 +739,16 @@ function FleetForecast({ id }) {
         {items.length === 0 ? (
           !importMode && (
             <EmptyState card={false} title="No items yet"
-                        body={`Paste a list from Excel, upload a file${runningUnits?.running ? ", use the units in the model's data" : ""}, or add each in-service unit with its accumulated use. A forecast holds ${MAX_ITEMS} rows, and one row can be a batch of identical units.`}
+                        body={<>
+                          Add each unit in service with its accumulated use, paste a list from Excel or upload a file. A forecast
+                          holds {MAX_ITEMS} rows, and one row can be a batch of identical units.
+                          {runningUnits?.running > 0 && ` ${runningUnitsWhose(runningUnits)}`}
+                        </>}
                         action={!readOnly && <>
-                          {runningUnits?.running > 0 && <button onClick={takeModelUnits}>{runningUnitsLabel(runningUnits)}</button>}
-                          <button className={runningUnits?.running ? "secondary" : undefined} onClick={() => setImportMode("paste")}>
-                            Paste from Excel
-                          </button>
+                          <button onClick={addItem}><PlusIcon /> Add item</button>
+                          <button className="secondary" onClick={() => setImportMode("paste")}>Paste from Excel</button>
                           <button className="secondary" onClick={() => setImportMode("file")}>Upload file</button>
-                          <button className="secondary" onClick={addItem}><PlusIcon /> Add item</button>
+                          {runningUnits?.running > 0 && <button className="secondary" onClick={takeModelUnits}>{runningUnitsLabel(runningUnits)}</button>}
                         </>} />
           )
         ) : (
@@ -834,8 +848,9 @@ function FleetForecast({ id }) {
                       <td className="num fleet-expected"
                           title={r.history && r.rate_factor != null && !itemFiguresStale
                             ? `${r.history.system}: ${formatNumber(r.history.failures)} failures where the fleet model expects ${formatNumber(r.history.expected, { sig: 3 })}, so ×${formatNumber(r.rate_factor, { sig: 2 })} the fleet rate`
-                            : r.from_new && !itemFiguresStale ? "Not in the model's data: taken as run since new with no failure yet" : undefined}>
-                        {r.expected === undefined || itemFiguresStale ? "—" : formatNumber(r.expected, { sig: 3 })}
+                            : r.from_new && !itemFiguresStale ? "Not in the model's data: taken as run since new with no failure yet"
+                            : itemFiguresStale ? undefined : expectedTitle(r.expected)}>
+                        {r.expected === undefined || itemFiguresStale ? "—" : formatExpected(r.expected)}
                         {!itemFiguresStale && r.rate_factor != null && Math.abs(r.rate_factor - 1) >= 0.1 && (
                           <div className="text-muted">×{formatNumber(r.rate_factor, { sig: 2 })} fleet rate</div>
                         )}
@@ -939,6 +954,12 @@ function FleetForecast({ id }) {
           <p className="text-muted sm mt-1 mb-0">Every item is more than 95% likely to fail within the horizon.</p>
         )}
       </Card>
+
+      {/* Not worked out yet: the spares' settings are asked for with the items, so one Save gives both answers.
+          Once there's an answer the card sits under it, above. */}
+      {!readOnly && !computed && items.length > 0 && !importMode && (
+        <FleetSparesCard fleet={fleet} settings={settings} forecast={forecast} dirty first onChange={(v) => setSetting("spares", v)} />
+      )}
 
       {atRisk.length > 0 && (
         <Card className="mt-4">

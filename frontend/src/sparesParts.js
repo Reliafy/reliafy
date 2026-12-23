@@ -52,6 +52,6 @@ export function shortCount(list) {
 }
 
 export function partsCsv(list) {
-  return [["part", "units", "lead time", "expected use", "hold", "in stock", "short by", "chance of running out with the stock"],
-    ...byRisk(list).map((r) => [partName(r), r.units, r.repairable ? `${r.wait} (repair)` : r.wait, r.expected, r.hold, r.stock ?? "", r.short ?? "", r.risk ?? ""])];
+  return [["part", "short by", "chance of running out with the stock", "hold", "in stock", "expected use", "units", "lead time"],
+    ...byRisk(list).map((r) => [partName(r), r.short ?? "", r.risk ?? "", r.hold, r.stock ?? "", r.expected, r.units, r.repairable ? `${r.wait} (repair)` : r.wait])];
 }

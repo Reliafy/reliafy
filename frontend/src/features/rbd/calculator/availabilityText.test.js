@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { averagedOver, chanceText, chanceTitle, costBasis, downPerYear, runningCost, firstFailureStartsText, headlineMethod, noDowntimeText, routeLine, simulatedWindow, startChanceText, weakestLink, crewsTaken, crewWork, windowDownUp, windowWords, downInWindow, simulatedAnswer, downText, plainWhy } from "./availabilityText.js";
+import { averagedOver, chanceText, chanceTitle, costBasis, downPerYear, runningCost, firstFailureStartsText, headlineMethod, noDowntimeText, routeLine, simulatedWindow, startChanceText, weakestLink, crewsTaken, crewWork, windowDownUp, windowWords, downInWindow, simulatedAnswer, downText, plainWhy, setBlocksText } from "./availabilityText.js";
 
 test("down per year comes from the long-run availability, not a short window (#1139)", () => {
   // ANA-CVR-08: a from-now week at 99.8676% read "≈ 11.6 h down per year"; the long run is
@@ -226,4 +226,13 @@ test("a chance of no stoppage too small to write in figures says so, with its va
   assert.deepEqual([chanceText(year), chanceTitle(year)], ["< 0.0001%", "1.98 × 10⁻³⁰%"]);
   assert.deepEqual([chanceText(0.002454), chanceTitle(0.002454)], ["0.2454%", undefined]);
   assert.equal(chanceText(0), "0.0000%");
+});
+
+test("blocks set as failed or working are said beside the answer", () => {
+  const b = (label, pinned) => ({ label, pinned });
+  assert.equal(setBlocksText([b("Pump A", "failed"), b("Pump B", null)]), "with Pump A set as failed");
+  assert.equal(setBlocksText([b("Pump B", "working"), b("Pump A", "failed"), b("Fan", "failed")]), "with Pump A and Fan set as failed and Pump B set as working");
+  assert.equal(setBlocksText(["A", "B", "C"].map((x) => b(x, "failed"))), "with 3 blocks set as failed");
+  assert.equal(setBlocksText([b("Pump A", undefined)]), null);
+  assert.equal(setBlocksText(undefined), null);
 });

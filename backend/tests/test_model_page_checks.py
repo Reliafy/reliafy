@@ -44,6 +44,21 @@ def test_distribution_plot_carries_the_failures_on_the_time_scale():
     assert emp["model_F"][0] == pytest.approx(1 - np.exp(-((4.0 / alpha) ** beta)), rel=1e-6)
 
 
+def test_distribution_plot_carries_the_units_still_running():
+    plot = fit("weibull", _df(PUMPS), {"x": "months", "c": "censored"})["plot"]
+    # Three units still running at 36 months: one mark on the plot's own axis (Weibull paper's is a log).
+    assert plot["running"] == {"t": [36.0], "x": [pytest.approx(np.log(36.0))], "n": [3], "total": 3}
+    failed_only = fit("weibull", _df("months\n4\n7\n9\n11\n"), {"x": "months"})["plot"]
+    assert failed_only["running"] is None
+
+
+def test_many_ages_still_running_are_marked_by_an_even_pick():
+    rows = "".join(f"{v},0\n" for v in range(10, 40)) + "".join(f"{100 + v},1\n" for v in range(500))
+    running = fit("weibull", _df("hours,censored\n" + rows), {"x": "hours", "c": "censored"})["plot"]["running"]
+    assert running["total"] == 500 and len(running["t"]) == 200
+    assert (running["t"][0], running["t"][-1]) == (100.0, 599.0)
+
+
 # Inspection data: every failure lies between two checks, none is seen exactly.
 INSPECTIONS = "last_ok,found_failed,count\n0,100,2\n100,200,5\n200,300,8\n300,400,4\n400,,6\n"
 
@@ -65,6 +80,8 @@ def test_interval_censored_fit_plots_its_turnbull_points():
     assert emp["F"] == pytest.approx(np.asarray(d["F"])[d["failed"]].tolist())
     assert emp["x"] == pytest.approx([100.0, 200.0, 300.0, 400.0])
     assert len(plot["scatter"]["x"]) == 4
+    # The 6 that passed the last check are marked where they were last seen.
+    assert plot["running"]["t"] == [400.0] and plot["running"]["n"] == [6]
 
 
 def test_offset_fit_points_are_on_the_raw_time_scale():

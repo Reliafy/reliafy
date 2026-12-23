@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import ToolPage, { RunButton } from "../components/ToolPage.jsx";
-import { NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import { LastPlaceNote, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
 import { capReason } from "../plan.js";
 import Button from "../components/ui/Button.jsx";
 import Card from "../components/ui/Card.jsx";
@@ -19,7 +19,7 @@ import {
 import { formatNumber } from "../format.js";
 import {
   ELEMENTS, MAINTAINABILITY_GUIDE, MAINTAINABILITY_PATH, RATE_UNITS, UNITS, emptyForm, emptyLine, formProblem,
-  fromInputs, hasElements, isBlank, lineColumns, lineMttr, mttrIsSum, linesFromProduct, parsePartsList, rateUnitText, toInputs,
+  fromInputs, hasElements, isBlank, leftOutText, lineColumns, lineMttr, mttrIsSum, linesFromProduct, parsePartsList, rateUnitText, startLevel, toInputs,
 } from "../maintainability.js";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { leaveConfirm } from "../confirm.js";
@@ -30,6 +30,8 @@ import Reason from "../components/ui/Reason.jsx";
 import ColumnTip from "../components/ui/ColumnTip.jsx";
 
 const HELP = { guide: MAINTAINABILITY_GUIDE };
+// "6 lines": the product's still listed, so removing one is counted.
+const linesText = (n) => `${n} line${n === 1 ? "" : "s"}`;
 
 // Modelling › Maintainability prediction › New: a parts list (a product's,
 // pasted, or typed), each line's repair time by element and its failure
@@ -65,6 +67,7 @@ export default function MaintainabilityNewPage() {
   }, [anyElements]);
 
   const problem = useMemo(() => formProblem(form), [form]);
+  const leftOut = useMemo(() => leftOutText(form), [form]);
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const setLine = (i, patch) => setForm((f) => {
     const lines = f.lines.map((l, k) => (k === i ? { ...l, ...patch } : l));
@@ -84,25 +87,29 @@ export default function MaintainabilityNewPage() {
   const replaceLines = (lines) => setForm((f) => ({ ...f, lines: [...lines, emptyLine()] }));
 
   // level: which of its parts are the lines, an indenture level ("LRU") or "" for the lowest.
-  const pickProduct = async (id, level = "") => {
+  // Picked for the first time (null): the units changed on site (LRUs), when its parts list has that level.
+  const pickProduct = async (id, level = null) => {
     const product = (products || []).find((p) => p.id === id) || null;
     setProductNote(null);
     setLevels(null);
     if (!product) {
-      set({ product: null });
+      set({ product: null, rated: null });
       return;
     }
     try {
-      const data = await getProductMaintainabilityLines(id, level);
+      let data = await getProductMaintainabilityLines(id, level || "");
+      const at = level ?? startLevel(data.levels);
+      if (level === null && at) data = await getProductMaintainabilityLines(id, at);
       // At another level, a part listed before keeps what was typed for it.
       const typedFor = new Map((id === form.product?.id ? form.lines : []).filter((l) => l.ref).map((l) => [l.ref, l]));
       const lines = linesFromProduct(data).map((l) => typedFor.get(l.ref) || l);
-      if (data.levels?.length > 1) setLevels({ options: data.levels, value: level });
-      set({ product: { id: product.id, name: product.name }, lines: [...lines, emptyLine()] });
-      if (data.note) setProductNote(data.note);
+      if (data.levels?.length > 1 || at) setLevels({ options: data.levels, value: at });
+      set({ product: { id: product.id, name: product.name }, rated: new Set(Object.keys(data.rates?.by_ref || {})), lines: [...lines, emptyLine()] });
+      const refs = new Set(lines.map((l) => l.ref));
+      if (data.note) setProductNote({ text: data.note });
       else if (data.rates?.source === "reliability_prediction") {
-        setProductNote(`${lines.length} lines from ${product.name}'s parts list; the parts count “${data.rates.prediction?.name}” has a failure rate for ${data.rates.matched} of them, matched by part number. Leave a line's rate blank to take it from the parts count, or type your own.`);
-      } else setProductNote(`${lines.length} lines from ${product.name}'s parts list. Type each line's repair times; add failure rates to weight them.`);
+        setProductNote({ refs, text: ` from ${product.name}'s parts list; the parts count “${data.rates.prediction?.name}” has a failure rate for ${data.rates.matched} of them, matched by part number. Leave a line's rate blank to take it from the parts count, or type your own.` });
+      } else setProductNote({ refs, text: ` from ${product.name}'s parts list. Type each line's repair times; add failure rates to weight them.` });
     } catch (e) {
       setError(e.message);
     }
@@ -163,7 +170,7 @@ export default function MaintainabilityNewPage() {
         </td>
       );
     }
-    if (col === "ref") return <td className="mp-cell"><TextInput size="compact" aria-label={`Line ${i + 1} ref`} value={l.ref} onChange={(ev) => setLine(i, { ref: ev.target.value })} placeholder="Part no." /></td>;
+    if (col === "ref") return <td className="mp-ref"><TextInput size="compact" aria-label={`Line ${i + 1} ref`} value={l.ref} onChange={(ev) => setLine(i, { ref: ev.target.value })} placeholder="Part no." /></td>;
     if (col === "name") return <td className="mp-text"><TextInput size="compact" aria-label={`Line ${i + 1} name`} value={l.name} onChange={(ev) => setLine(i, { name: ev.target.value })} placeholder="What can fail" /></td>;
     if (col === "assembly") return <td className="mp-text"><TextInput size="compact" aria-label={`Line ${i + 1} assembly`} value={l.assembly} onChange={(ev) => setLine(i, { assembly: ev.target.value })} placeholder="Propulsion › Arm 1" /></td>;
     if (col === "quantity") return <td className="mp-cell mp-qty"><TextInput size="compact" inputMode="decimal" aria-label={`Line ${i + 1} quantity`} value={l.quantity} onChange={(ev) => setLine(i, { quantity: ev.target.value })} /></td>;
@@ -213,7 +220,7 @@ export default function MaintainabilityNewPage() {
           {!form.lines.some((l) => !isBlank(l)) && <span className="text-muted">…or type the lines below.</span>}
           {form.product && <span className="text-muted">Product: <Link to={`/products/${encodeURIComponent(form.product.id)}`}>{form.product.name}</Link></span>}
         </div>
-        {productNote && <p className="text-muted">{productNote}</p>}
+        {productNote && <p className="text-muted">{productNote.refs ? linesText(form.lines.filter((l) => l.ref && productNote.refs.has(l.ref)).length) : ""}{productNote.text}</p>}
 
         <div className="mp-settings">
           <Field label="Repair times in" help="Every time below, and the results.">
@@ -263,7 +270,9 @@ export default function MaintainabilityNewPage() {
           </span>
         </div>
 
-        <RunButton onClick={run} busy={busy} reason={problem || null} />
+        <RunButton onClick={run} busy={busy} reason={problem || null}>
+          {!problem && leftOut && <span className="text-muted sm" role="status">{leftOut}</span>}
+        </RunButton>
 
         {error && <Callout tone="danger">{error}</Callout>}
 
@@ -303,8 +312,9 @@ export default function MaintainabilityNewPage() {
 
       {saving && (
         <FormModal title="Save this prediction" className="modal-sm" submitLabel="Save" submitOnEnter
-                   canSubmit={!!saving.name.trim()} missing={saving.name.trim() ? null : "Give the prediction a name to save it."} note={room.last}
+                   canSubmit={!!saving.name.trim()} missing={saving.name.trim() ? null : "Give the prediction a name to save it."}
                    onClose={() => setSaving(null)} onSubmit={onSave}>
+          <LastPlaceNote last={room.last} />
           <Field label="Name">
             <TextInput value={saving.name} autoFocus onChange={(e) => setSaving({ name: e.target.value })} />
           </Field>

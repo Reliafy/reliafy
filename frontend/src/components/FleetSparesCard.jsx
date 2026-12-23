@@ -3,6 +3,7 @@
 // when to reorder and the chance the stock in hand runs out, read off the
 // forecast's own distribution.
 import { Link } from "react-router-dom";
+import { csvFileName } from "../csv.js";
 import { LEVEL_TEXT } from "../levels.js";
 import Card, { CardHeader } from "./ui/Card.jsx";
 import Fold from "./ui/Fold.jsx";
@@ -13,12 +14,13 @@ import SparesWhatIf from "./SparesWhatIf.jsx";
 import { fleetSparesCsv, leadTimeHint, overText, saveText } from "../sparesPlan.js";
 import { workspaceToday } from "../workspaceDate.js";
 
-const fileName = (name) => `${String(name).replace(/[^\w\- ]+/g, "").trim() || "fleet"} — spares plan.csv`;
+const fileName = (name) => csvFileName(name || "Fleet", "spares plan");
 
 // A fleet's spares question and answer: the replacement part's lead time and
 // service level (saved with the fleet, in its periods) → how many to hold.
-// `runWord`: what updates the answer ("Save & forecast" on a saved fleet).
-export default function FleetSparesCard({ fleet, settings, forecast, readOnly, dirty, onChange, runWord = "Save & forecast" }) {
+// `runWord`: what updates the answer ("Save & forecast" on a saved fleet). `first`: nothing is worked out yet,
+// the fields filled in with the items.
+export default function FleetSparesCard({ fleet, settings, forecast, readOnly, dirty, onChange, runWord = "Save & forecast", first = false }) {
   const sp = settings.spares || {};
   const label = String(settings.period_label || "periods");
   const answer = !dirty ? forecast.spares : null;
@@ -28,32 +30,36 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
   return (
     <Card className="mt-4" data-testid="fleet-spares">
       <CardHeader title="Spares: how many to hold"
-                  subtitle="For the replacement part: the stock that covers the lead time at your service level, from this forecast's own distribution." />
-      <p className="text-muted fleet-spares-use" data-testid="fleet-spares-when-to-use">
-        Use this for a fleet of individual items with known ages and a life model, with a lead time. For a stream of
-        replacements counted as one process, such as a fleet's replacements against fleet hours, open
-        a <Link to="/models/recurrent">repairable model</Link>&apos;s Calculator and enter a start under
-        Over a window: it gives the stock to hold for that window.
-      </p>
-      <div className="cluster gap-3 items-end">
-        <SparesField name="lead_time" {...field} placeholder={sp.repairable ? "not used" : "required"} chars={9} />
+                  subtitle={sp.repairable
+                    ? "For a part that's repaired: the pool that covers the repair turnaround at your service level, from this forecast's own distribution."
+                    : "For the replacement part: the stock that covers the lead time at your service level, from this forecast's own distribution."} />
+      {/* First: it decides whether a lead time or a repair turnaround is asked for. */}
+      <SparesField name="repairable" {...field} />
+      <div className="cluster gap-3 items-end mt-2 mb-4">
+        {sp.repairable ? <SparesField name="turnaround" {...field} placeholder={first ? "" : "required"} chars={9} />
+          : <SparesField name="lead_time" {...field} placeholder={first ? "" : "required"} chars={9} />}
         <SparesField name="service_level" {...field} />
-        <SparesField name="review" {...field} placeholder="0" />
+        {!sp.repairable && <SparesField name="review" {...field} placeholder="0" />}
         <SparesField name="per_failure" {...field} placeholder="1" />
         <SparesField name="stock" {...field} />
         <SparesField name="unit_cost" {...field} />
       </div>
-      {!readOnly && leadHint && <p className="text-muted mt-2 mb-0" data-testid="fleet-spares-lead-hint">Lead time: {leadHint}.</p>}
-      <div className="cluster gap-3 items-end mt-3 mb-4">
-        <SparesField name="repairable" {...field} />
-        {sp.repairable && <SparesField name="turnaround" {...field} placeholder="required" chars={9} />}
-      </div>
-      {dirty && runWord && <p className="text-muted">{runWord} to update the answer.</p>}
+      {!readOnly && leadHint && !sp.repairable && <p className="text-muted mt-0 mb-3" data-testid="fleet-spares-lead-hint">Lead time: {leadHint}.</p>}
+      {dirty && runWord && <p className="text-muted">{first ? `Optional: set ${sp.repairable ? "how long a repair takes" : "the lead time"} and it's worked out with the forecast, on ${runWord}.` : `${runWord} to update the answer.`}</p>}
       {!dirty && !answer && (
         <p className="text-muted">Set {sp.repairable ? "how long a repair takes" : "the replacement part’s lead time"}, then {runWord}.</p>
       )}
       {answer && !ok && <p className="text-muted">{answer.summary || answer.reason}</p>}
       {ok && <SparesOut forecast={forecast} name={fleet.name} />}
+      {/* There before an answer too: which tool to use is asked first. */}
+      <Fold className="mt-2" title="When to use this">
+        <p className="text-muted fleet-spares-use mt-0 mb-0" data-testid="fleet-spares-when-to-use">
+          Use this for a fleet of individual items with known ages and a life model, with a lead time. For a stream of
+          replacements counted as one process, such as a fleet&apos;s replacements against fleet hours, open
+          a <Link to="/models/recurrent">repairable model</Link>&apos;s Calculator and enter a start under
+          Over a window: it gives the stock to hold for that window.
+        </p>
+      </Fold>
     </Card>
   );
 }
@@ -74,7 +80,7 @@ export function SparesOut({ forecast, name, overall = true }) {
       </SparesAnswer>
       <Fold title="How it’s worked out">
         <YearRule year={answer.year} fitToo={!!forecast.fit_uncertainty} pool={!!answer.repairable} />
-        <p className="text-muted sm mt-1 mb-0">{answer.basis} {answer.waiting?.note ? `${answer.waiting.note} ` : ""}{answer.repairable ? "One site: every unit sent for repair comes back." : ""}</p>
+        <p className="text-muted sm mt-1 mb-0">{answer.basis} {answer.waiting?.note ? `${answer.waiting.note} ` : ""}{answer.repairable ? "One site, counting every unit sent for repair as coming back, so none scrapped." : ""}</p>
       </Fold>
       <div className="mt-2">
         <button type="button" className="secondary" onClick={() => saveText(fleetSparesCsv(answer, { fleet: name, periodLabel: label, today: workspaceToday() }),

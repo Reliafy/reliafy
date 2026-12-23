@@ -52,7 +52,7 @@ export default function ReliabilityPredictions() {
 
       {error && <Callout tone="danger">{error}</Callout>}
       <StorageCapNotice kind="reliability_predictions" one="saved reliability prediction"
-        many="saved reliability predictions" refreshKey={rows} />
+        many="saved reliability predictions" rows={rows} />
 
       <SectionList
         loadError={loadError}

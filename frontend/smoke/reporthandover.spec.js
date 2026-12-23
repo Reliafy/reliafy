@@ -399,3 +399,34 @@ test("the list saves as a sheet, nobody-reported failures and all; the ranking's
   await expect(page).not.toHaveURL(/fview|window=/);
   await expectHealthy(page, problems, { label: "failure list and ranking" });
 });
+
+test("at 400 px the list's filters are behind a button, and something to look at isn't called decided", async ({ page, request, problems }) => {
+  const tag = `f${Date.now()}`;
+  const { seal } = await plant(request, tag);
+  await report(request, seal, { title: "Rattles on starting", occurred_on: daysAgo(1), to_look_at: true });
+  await page.setViewportSize({ width: 400, height: 860 });
+  await open(page, `/asset-register/explorer?arrange=positions&tab=reports&sel=${seal.id}`);
+  const panel = page.locator(".fr-panel");
+  await expect(panel.locator(".fr-counts")).toContainText("1 open · 1 in all (1 to look at), at this position");
+  const search = panel.getByRole("searchbox", { name: "Search failure reports" }).or(panel.getByRole("textbox", { name: "Search failure reports" }));
+  const button = panel.getByRole("button", { name: /^Search and filter/ });
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+  await expect(search).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: /Rattles on starting/ })).toBeInViewport();
+  await shot(page, "handover-phone-list");
+  await button.click();
+  await search.fill("no such words");
+  await expect(panel).toContainText("Nothing matches these filters.");
+  await button.click();
+  await expect(search).toHaveCount(0);
+  await expect(button).toHaveText("Search and filter (1 on)"); // folded, and still said
+  await fits(page, 400);
+  await panel.getByRole("button", { name: "Show open reports" }).click();
+  await expect(panel.getByRole("button", { name: /Rattles on starting/ })).toBeVisible();
+  await expect(button).toHaveText("Search and filter");
+  // Wider: they're all there, with no button.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(search).toBeVisible();
+  await expect(button).toHaveCount(0);
+  await expectHealthy(page, problems, { label: "the list of reports at 400 px", root: ".tx" });
+});

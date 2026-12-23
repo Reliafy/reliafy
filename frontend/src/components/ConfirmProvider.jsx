@@ -9,6 +9,8 @@ import { InlineError } from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import Loading from "./ui/Loading.jsx";
+import IconButton from "./ui/IconButton.jsx";
+import { CloseIcon } from "./icons.jsx";
 
 // The app's own confirm dialog (replaces window.confirm and window.prompt).
 // Mounted once near the root; any component asks with
@@ -207,6 +209,8 @@ function ConfirmDialog({ request: asked, onAnswer }) {
       >
         <div className="modal-head">
           <h3 id={`${id}-title`}>{request.title}</h3>
+          {/* A form like the others (Modal.jsx); a question is answered with its buttons. */}
+          {asking && <IconButton className="modal-close" onClick={cancel} disabled={busy} label="Close"><CloseIcon /></IconButton>}
         </div>
         {hasBody && (
           <div className="modal-body">

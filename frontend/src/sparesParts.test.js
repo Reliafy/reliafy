@@ -35,7 +35,7 @@ test("the CSV has a row a part, in the table's order", () => {
   const rows = partsCsv([partRow(out({ stock: 1, to_order: 0, risk_at_stock: 0.045 }), typed("Gearbox")),
     partRow(out({ stock: 0, to_order: 1, risk_at_stock: 0.25 }), typed(""))]);
   assert.equal(rows[0].length, 8);
-  assert.deepEqual(rows[1], ["Not named", 6, "26 weeks", 0.29, 1, 0, 1, 0.25]);
+  assert.deepEqual(rows[1], ["Not named", 1, 0.25, 1, 0, 0.29, 6, "26 weeks"]);
   assert.equal(rows[2][0], "Gearbox");
 });
 

@@ -330,6 +330,7 @@ class FailureReportReadOps:
             counts["open"] += r["status"] in OPEN_REPORT_STATUSES
         closing = self._closing([r for r in reports if counts_as_failure(r)])
         not_failures = sum(1 for r in reports if not counts_as_failure(r))  # so the count can be squared with the ranking's
+        undecided = sum(1 for r in reports if r.get("to_look_at") and r["status"] in OPEN_REPORT_STATUSES)  # of those
         if status == "open":
             reports = [r for r in reports if r["status"] in OPEN_REPORT_STATUSES]
         elif status not in (None, "all"):
@@ -349,7 +350,8 @@ class FailureReportReadOps:
             reports.sort(key=lambda r: " › ".join(n for n in brief(r)["level"] if n).lower())
         page = reports[offset:offset + limit]
         return {"reports": [brief(r) for r in page], "total": len(reports),
-                "counts": counts, "scope": scope, "closing": closing, "not_failures": not_failures}
+                "counts": counts, "scope": scope, "closing": closing, "not_failures": not_failures,
+                "undecided": undecided}
 
     @staticmethod
     def _closing(reports: list[dict]) -> dict:

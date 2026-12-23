@@ -84,6 +84,8 @@ import IconButton from "./ui/IconButton.jsx";
 // Presentational: the page (AssetExplorer) holds the state.
 
 const HEAD_H = 30;
+// A title longer than this (a product's name) goes on two smaller lines beside the arrangement switch.
+const LONG_TITLE = 14;
 // The tree column's header on the RCM tab: what its rows are.
 // The table's vertical scrollbar (styled 12 px wide in AssetExplorer.css).
 const SCROLLBAR_W = 12;
@@ -352,7 +354,7 @@ function TreeBit({ r, v, open, phone, query, rcm, pinRoot, onGoto, info = null }
       })()}
       {/* A check's task: what's done when it finds it, quietly after its name (the rows are one line high). */}
       {r.type === "task" && r.ref.on_found && !phone && (
-        <span className="tp-on text-muted xs tp-found" title={`${ROLE[r.ref.outcome]?.then || "Then, if found:"} ${r.ref.on_found}`}>
+        <span className="tp-on text-muted xs" title={`${ROLE[r.ref.outcome]?.then || "Then, if found:"} ${r.ref.on_found}`}>
           {ROLE[r.ref.outcome]?.then || "Then, if found:"} {r.ref.on_found}
         </span>
       )}
@@ -448,7 +450,7 @@ function Row({ v, r, top, height, open, focused, dim, pinned, pinGap = false, un
       // once (its second click isn't another toggle).
       if (e.target.closest(".tp-chev")) {
         if (!(table && e.detail > 1)) onToggle(r.key);
-      } else onPick(r.key, { go: true });
+      } else onPick(r.key, { go: true, cell: !!e.target.closest(".rw-c.can") });
     },
     // The RCM table (a wide screen): a double-click on the name of a function,
     // performance standard, functional failure or failure mode opens its
@@ -640,7 +642,7 @@ function Row({ v, r, top, height, open, focused, dim, pinned, pinGap = false, un
               ? <CellEditor col={c} r={cr} onCommit={(raw) => table.onCommit(r, c.id, raw)} onCancel={table.onCancel}
                             onTab={tabFrom(c.id)} onLost={table.onLost} onPasteCells={pasteFrom(c.id)} />
               : (rcmRow || cr.sum.modes) ? <Cell col={c} r={r.type === "pos" ? { ...cr, type: "fn" } : cr} query={query} readOnly={table.readOnly}
-                                               onDecision={table.onDecision} linkChecks
+                                               onDecision={table.onDecision} onToDecide={table.onToDecide && !pinned ? () => table.onToDecide(r.key) : null} linkChecks
                                                onWorking={table.onNotes ? (id) => table.onNotes({ type: "fn", key: id }) : null} /> : null}
           </div>
         );
@@ -994,11 +996,13 @@ export default function TreePane({ pane, tree, rows, tools, arrange, pin, slots 
   // height on every tab (a phone keeps it only where the switch shows).
   const line2 = wide || canArrange ? ((wide && status) || (lockWhy ? <Reason className="tt-line2" title={lockWhy}>{lockWhy}</Reason>
     : <span className="tt-line2" aria-hidden="true" />)) : null;
+  const titleClass = "tp-title" + (typeof title === "string" && title.length > LONG_TITLE ? " is-long" : "");
   const titleRow = (
     <div className={"tp-title-row" + (line2 ? " has-line2" : "")}>
-      {/* Cut short where the pane is narrow (the switch keeps its words): the whole title in its tooltip. */}
-      {wide ? <div className="tt-title"><TitleTag className="tp-title" title={typeof title === "string" ? title : undefined}>{title}</TitleTag></div>
-        : <TitleTag className="tp-title" title={typeof title === "string" ? title : undefined}>{title}</TitleTag>}
+      {/* A long name (a product's) takes two smaller lines in the same height; longer still, or where the pane is
+          narrow, it is cut short (the switch keeps its words): the whole title in its tooltip. */}
+      {wide ? <div className="tt-title"><TitleTag className={titleClass} title={typeof title === "string" ? title : undefined}>{title}</TitleTag></div>
+        : <TitleTag className={titleClass} title={typeof title === "string" ? title : undefined}>{title}</TitleTag>}
       {canArrange && <ArrangeSwitch value={mode} options={arrangements || arrangementsOffered()} onChange={onMode} locked={lockWhy ? true : arrangeLocked} />}
       {/* Folding is for the Summary tab; on the RCM and FME(C)A tabs the tree
           is the table's first column, so the button stays, greyed, and says
@@ -1146,9 +1150,9 @@ export default function TreePane({ pane, tree, rows, tools, arrange, pin, slots 
                         // A column sorted lowest first, then highest (Next due: soonest, then latest), then none.
                         ? `${c.label}: sort${sorted === 1 ? ` ${c.sortWords[1]}` : sorted === -1 ? ": back to the tree's order" : ` ${c.sortWords[0]}`}`
                         : `${c.label}: sort${sorted === -1 ? " lowest first" : sorted === 1 ? ": back to the worksheet's order" : " highest first"}`}>
-                {c.label}{sorted ? <span className="tt-sortarrow" aria-hidden="true">{sorted === -1 ? "▼" : "▲"}</span> : null}
+                {c.head || c.label}{sorted ? <span className="tt-sortarrow" aria-hidden="true">{sorted === -1 ? "▼" : "▲"}</span> : null}
               </button>
-            ) : <span className="tt-h-lbl">{c.label}</span>}
+            ) : <span className="tt-h-lbl">{c.head || c.label}</span>}
             {tfilter && tfilter.facetsFor(c.id).length > 0 && (
               <ColumnFilter label={c.label} facets={tfilter.facetsFor(c.id)} chosen={tfilter.chosen} onChange={tfilter.onChange}
                             onClear={() => tfilter.onClearCol(c.id)} />

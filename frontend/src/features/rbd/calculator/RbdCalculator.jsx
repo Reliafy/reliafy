@@ -30,11 +30,10 @@ import { readPercents } from "../../../percentForms.js";
 import Field from "../../../components/ui/Field.jsx";
 import QuantityInput from "../../../components/ui/QuantityInput.jsx";
 import Callout from "../../../components/ui/Callout.jsx";
-import { ProLink } from "../../../components/ui/ProPrompt.jsx";
 import { savedOn } from "./availabilityText.js";
 import ReportTime, { useReportTime } from "./ReportTime.jsx";
 import { sameAtAnyTime } from "../../../oneShot.js";
-import { AvailabilityUpgrade } from "./SimulationActions.jsx";
+import { AvailabilityUpgrade, SimulationActions } from "./SimulationActions.jsx";
 import { AvailabilityView } from "./AvailabilityView.jsx";
 import { CovariatesUsed, Results } from "./Results.jsx";
 import { AsOfToggle, AsOfPanel, CalculateAction, ReliabilityInputs, WindowControl } from "./Inputs.jsx";
@@ -57,7 +56,7 @@ const VIEWS = [
 export default function RbdCalculator({
   graph, validation, stale: checkStale, onValidate = null, rbdId = null, name = null, onBuild, onProduction = null,
   onNodeData = null, onConditions = null, onCurrentState = null, onTime = null, savedTime = null, onOpenBlock = null,
-  onFixVote = null, onCosts = null, kept = null,
+  onFixVote = null, onCosts = null, onTargets = null, kept = null,
 }) {
   const [calculated, setResult] = useState(null);
   // The diagram the shown result is for. A result is never shown as current
@@ -752,9 +751,11 @@ export default function RbdCalculator({
         <div className="rbd-saved-note text-muted sm rbd-quick-note" role="status">
           <span>
             A quick estimate
-            {quickOffer ? ` · ${quickOffer.remaining_today} of ${quickOffer.per_day} free runs left today` : ""}.
+            {quickOffer ? ` · ${quickOffer.remaining_today} of ${quickOffer.per_day} free runs left today` : ""}. The full simulation gives a tighter one.
           </span>
-          <ProLink>Pro runs the full simulation for a tighter estimate</ProLink>
+          <SimulationActions canSimulate={!!result.can_simulate} onSimulate={() => runCalculation(false, { simulate: true })}
+                             simulating={phase === "calculating" && busy === "simulate"} graph={graph} tMax={tSent}
+                             currentState={statePayload()} rbdId={rbdId} />
         </div>
       )}
 
@@ -777,6 +778,7 @@ export default function RbdCalculator({
           // Rank at the time in the box: it becomes a typed time, then the run uses it.
           onRankAt={(at) => { setEvalTAuto(false); calculate(false, { evaluateAt: at }); }}
           ranking={phase === "calculating"}
+          onTargets={onTargets}
         />
       )}
       {result && !stale && result.kind !== "repairable" && timed && (

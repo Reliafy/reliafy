@@ -6,6 +6,8 @@ import logging
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 
+from dateutil.relativedelta import relativedelta
+
 from backend.maintenance import how_often
 from backend.maintenance.store import new_id
 from backend.services import time_zones
@@ -321,15 +323,14 @@ class OperatingPlanOps:
         memo[key] = out
         return out
 
-    def operating_plan(self, position_id: str, root: str | None = None) -> dict:
+    def operating_plan(self, position_id: str, root: str | None = None, days_from=None) -> dict:
         """How a position (or the item fitted to one) runs: its own plan today, or the
         nearest above it inside the asset opened (``root``), saying where it came from;
         its own plans past and planned; the hours from it in a typical week and a strip of
         the next 14 days (RePyability's UsageForecast, in the plan's time zone: real hours,
-        and where set runs hand over to a rate, only the time they leave, pro rata); and,
-        with an hours counter here, plan against actual over the last 90 days."""
-        from backend.maintenance import operating_plan as op
-
+        and where set runs hand over to a rate, only the time they leave, pro rata), or from
+        ``days_from``; its hours each month for 12 months, this month whole; and, with an hours
+        counter here, plan against actual over the last 90 days."""
         today = self.today()
         asked = self._any(position_id)
         holder, current, source = self._plan_source(position_id, root)
@@ -338,22 +339,47 @@ class OperatingPlanOps:
                "plan": current and self._plan_brief(current, today),
                "inherited_from": source,
                "own": [self._plan_brief(p, today) for p in own],
-               "time_zone": self.time_zone, "today": today, "days": [], "against_actual": None}
+               "time_zone": self.time_zone, "today": today, "days": [], "months": [], "against_actual": None}
         if asked["label"] == "Item":
             out["note"] = "An item runs as the position it's fitted to." if holder else \
                 "Not fitted anywhere: it runs to no plan."
         out["meter"] = self._meter_brief(holder) if holder else None
         duty = self.duty_of(position_id, root) if current else None
         if current and duty:
-            start = date.fromisoformat(today)
+            start = date.fromisoformat(_day(days_from, "days_from", today) if days_from not in (None, "") else today)
             usage = duty["plan"].forecast(start, start + timedelta(days=14))
             hours = usage.by_period("day").usage.get("hours") or ()
             out["days"] = [{**d, "hours": round(float(hours[k]) if k < len(hours) else d["hours"], 2)}
-                           for k, d in enumerate(op.hours_by_day(current["plan"], start, 14))]
+                           for k, d in enumerate(self._plan_days(duty["records"], start, 14))]
             out["hours_basis"] = usage.describe()
+            out["months"] = self._plan_months(duty, date.fromisoformat(today))
             if holder is not None and asked["label"] == "Position":
                 out["against_actual"] = self._plan_against_actual(position_id, duty)
         return out
+
+    def _plan_days(self, records: list[dict], start: date, days: int) -> list[dict]:
+        """Each day's runs (op.day_runs) by the plan in force that day; none on a day before the first."""
+        from backend.maintenance import operating_plan as op
+
+        out = []
+        for day in (start + timedelta(days=k) for k in range(days)):
+            on = day.isoformat()
+            rec = next((r for r in reversed(records) if r["from"] <= on and not (r.get("until") and r["until"] <= on)), None)
+            out.append(op.day_runs(rec["plan"], day) if rec else {"date": on, "spread": 0, "runs": [], "hours": 0})
+        return out
+
+    def _plan_months(self, duty: dict, today: date, months: int = 12) -> list[dict]:
+        """The plan's hours in each of 12 calendar months from this one, the days gone included (a campaign
+        that has passed is still this month's running): [{start, hours}]. The first starts on the plan's
+        own first day when that's later in the month."""
+        first = today.replace(day=1)
+        starts = [first + relativedelta(months=k) for k in range(months + 1)]
+        # Hours added up to each month's end, so nothing is lost where one meets the next.
+        usage = duty["plan"].forecast(first, starts[-1])
+        upto = [0.0] + [float(usage.at(s).get("hours") or 0.0) for s in starts[1:]]
+        began = date.fromisoformat(min(r["from"] for r in duty["records"]))
+        return [{"start": max(s, min(began, today)).isoformat() if k == 0 else s.isoformat(),
+                 "hours": round(upto[k + 1] - upto[k], 2)} for k, s in enumerate(starts[:-1])]
 
     def _meter_brief(self, position_id: str) -> dict | None:
         """The hours counter a position's ages and dates by use count on (its own, else the nearest

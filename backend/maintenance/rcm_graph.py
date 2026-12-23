@@ -53,7 +53,7 @@ def resolve(db, worksheet: dict, owner_id, hidden=frozenset(), m=None, rates: bo
             # On the reader's graph, running hours meet the task's calendar interval at the
             # position's duty (else all the time): running_clock.
             clock = running_clock.for_position(m, p["id"]) if m is not None else None
-            resolved = rcm_decisions.resolve_decision(decision, fetch, clock)
+            resolved = rcm_decisions.resolve_decision(decision, fetch, clock, running_clock.for_built(m, p["id"]))
             changes = cost_changes(mode, decision, fetch)
             if changes:
                 resolved = {**resolved, "cost_changed": changes}
@@ -230,7 +230,8 @@ def mode_status(db, mode: dict, owner_id, hidden=frozenset(), m=None, position_i
         except Exception:  # noqa: BLE001 - a mode off any position: checked as off one
             position_id = None
     clock = running_clock.for_position(m, position_id) if m is not None and position_id else None
-    resolved = rcm_decisions.resolve_decision(decision, fetch, clock)
+    built = running_clock.for_built(m, position_id) if clock is not None else None
+    resolved = rcm_decisions.resolve_decision(decision, fetch, clock, built)
     changes = cost_changes(mode, decision, fetch)
     return {**mode, "decision": {**decision, **resolved, **({"cost_changed": changes} if changes else {})}}
 

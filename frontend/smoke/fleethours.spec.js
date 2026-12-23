@@ -42,7 +42,7 @@ for (const width of [1440, 400]) {
     await expect(card).not.toContainText("No ages recorded");
     await expect(page.getByText("8,000 hours, from its Hour meter").first()).toBeVisible();
     // Which part it comes from, as bars, and how it's worked out folded to a line.
-    await expect(page.getByRole("img", { name: /^Each part's share of the chance of not completing/ })).toBeVisible();
+    await expect(page.getByRole("application", { name: /^Each part's share of the chance of not completing/ })).toBeVisible();
     const how = page.getByRole("button", { name: "How it's worked out" });
     await expect(how).toContainText("1 phase, from today's ages");
     await how.click();
@@ -130,7 +130,7 @@ test("a life in km: spares by the duty's km a week, and one line where nothing s
   await expect(gaps).not.toContainText("5 positions");
   // A chart of the failures each month, and the months themselves, open for a year: the failures first, then the
   // km, never the hours.
-  await expect(page.getByRole("img", { name: /Failures expected each month/ })).toBeVisible();
+  await expect(page.getByRole("application", { name: /Failures expected each month/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "By month" })).toHaveAttribute("aria-expanded", "true");
   const months = page.locator("table", { has: page.getByRole("columnheader", { name: "Distance, each" }) });
   await expect(months.getByRole("columnheader")).toHaveText(["Month", "Failures", "Distance, each"]);
@@ -175,7 +175,7 @@ test("a use a week with nothing said of when it runs: why Save is greyed, beside
   await page.getByLabel("How much").fill("3220");
   await choose(page.getByRole("combobox", { name: "Per", exact: true }), "week");
   await expect(page.getByText("460 km a day · 3,220 km a week · 14,000 km a month · 168,000 km a year")).toBeVisible();
-  await expect(page.getByRole("img", { name: "km in each of the next 12 months" })).toBeVisible();
+  await expect(page.getByRole("application", { name: "km in each of the next 12 months" })).toBeVisible();
   await expect(page.locator(".op-strip")).toHaveCount(0);
   expect(await sideways(page)).toBeLessThanOrEqual(0);
   await page.reload();
@@ -185,7 +185,7 @@ test("a use a week with nothing said of when it runs: why Save is greyed, beside
   await row.getByRole("button", { name: "It runs all the time" }).click();
   await row.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("About 3,220 km a day").first()).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("img", { name: "km in each of the next 12 months" })).toBeVisible();
+  await expect(page.getByRole("application", { name: "km in each of the next 12 months" })).toBeVisible();
   expect(await sideways(page)).toBeLessThanOrEqual(0);
   await expectHealthy(page, problems);
 });

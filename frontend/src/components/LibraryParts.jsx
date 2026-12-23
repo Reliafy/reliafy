@@ -11,7 +11,6 @@ import { useAppConfig } from "../ConfigProvider.jsx";
 import Modal from "./Modal.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import Button from "./ui/Button.jsx";
-import ProTag from "./ProTag.jsx";
 import { LibrariesProDialog, LIBRARIES_PRO_TITLE, useLibrariesLocked } from "./LibrariesPro.jsx";
 import Field from "./ui/Field.jsx";
 import { Checkbox, Select, TextArea, TextInput } from "./ui/Controls.jsx";
@@ -20,7 +19,7 @@ import {
 } from "../libraryModels.js";
 import Loading from "./ui/Loading.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
-import { ProLink } from "./ui/ProPrompt.jsx";
+import ProPrompt from "./ui/ProPrompt.jsx";
 
 // The library's shared pieces: the two actions a handbook record has on its pages (Use as a model…
 // and Use as a prior…), New library… / Edit…, and Add to library…. Picking a record inside a dialog is "Pick a library record" (LibraryRecordPicker.jsx), a modal of its own.
@@ -399,9 +398,7 @@ export function LibraryChoice({ value, onChange, disabled = false }) {
     // Without Pro: say where the choice went, quietly, instead of a control that would be refused.
     return (
       <section className="stack gap-1-5" aria-label="Also add to a library">
-        <p className="rw-fhelp text-muted xs">
-          Also add to a library <ProTag always /> {LIBRARIES_PRO_TITLE}. <ProLink />
-        </p>
+        <ProPrompt role={null}>Adding it to a library too is part of Pro. {LIBRARIES_PRO_TITLE}.</ProPrompt>
       </section>
     );
   }

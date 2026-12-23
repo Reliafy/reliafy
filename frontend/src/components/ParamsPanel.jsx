@@ -10,6 +10,7 @@ import { getDistributions, createModelFromParams } from "../api.js";
 import ExponentialLifeField from "./ExponentialLifeField.jsx";
 import { exponentialRate } from "../explorerModels.js";
 import { NO_COUNTS, countsRate, totalTime } from "../constantRate.js";
+import { unitFromWords } from "../modelPickerSource.js";
 import { paramLabel } from "../paramLabels.js";
 import { positiveAsk } from "../urlAsks.js";
 import { InlineError } from "./ui/Callout.jsx";
@@ -36,6 +37,15 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand, onFit, i
   const [advanced, setAdvanced] = useState(false);
   const [name, setName] = useState(initialName);
   const [unit, setUnit] = useState(seen || asCounts ? "Hours" : "");
+  // The unit a rate's own words gave ("25 per million hours"), while the unit box was empty: it follows the words
+  // until a unit is picked by hand.
+  const [wordsUnit, setWordsUnit] = useState("");
+  const takeUnit = (text, as) => {
+    if (unit && unit !== wordsUnit) return;
+    const said = unitFromWords(text, as === "rate" ? "rate" : "mean") || "";
+    if (said !== unit) setUnit(said);
+    setWordsUnit(said);
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -64,7 +74,8 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand, onFit, i
     : whyCantCreate({
       name, unit,
       missing: exp
-        ? (Number.isFinite(saveValue("failure_rate")) ? [] : [{ rate: "the failure rate", counts: "the failures and the total running time" }[expAs] || "the MTBF"])
+        // Something typed and no unit to read it in: the unit is what's missing, not the figure.
+        ? (Number.isFinite(saveValue("failure_rate")) || (values.failure_rate && !unitSettled(unit)) ? [] : [{ rate: "the failure rate", counts: "the failures and the total running time" }[expAs] || "the MTBF"])
         : paramNames.filter((p) => !num(values[p])).map((p) => paramLabel(distribution, p)),
     });
 
@@ -130,7 +141,7 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand, onFit, i
         <div className="mt-3">
           <ExponentialLifeField value={values.failure_rate ?? ""} as={expAs} unit={unit} counts={counts}
                                 onChange={({ value, as, counts: seen }) => {
-                                  setExpAs(as); setValues({ failure_rate: value }); if (seen) { setCounts(seen); setExtras({}); }
+                                  setExpAs(as); setValues({ failure_rate: value }); if (as !== "counts") takeUnit(value, as); if (seen) { setCounts(seen); setExtras({}); }
                                 }} />
         </div>
       ) : (

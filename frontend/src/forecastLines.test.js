@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assumes24hText, byPeriodCsv, cells, countText, headline, holdAt, holdRows, holdSpan, hourColumns, metaLine, notCountedLines, percentText, planCompareRows, RANGE_NOTE, runningWords, spanToDay, tableRows, windowLastDay, windowNote, windowProblem, hoursCount, countedColumns, countedText, enoughText } from "./forecastLines.js";
+import { assumes24hText, byPeriodCsv, cells, countText, headline, holdAt, holdGap, holdRows, holdSpan, hourColumns, metaLine, notCountedLines, percentText, planCompareRows, RANGE_NOTE, runningWords, spanToDay, tableRows, windowLastDay, windowNote, windowProblem, hoursCount, countedColumns, countedText, enoughText } from "./forecastLines.js";
 
 // The conveyor gearbox (planning values): one shift as now against two shifts from 1 March.
 test("an unsaved what-if plan beside the plan as it is: hours, failures, the chance of none, costs, services", () => {
@@ -93,12 +93,15 @@ test("the headline: labelled tiles, the total with its 90% two-sided range, then
   assert.equal(sp.label, "Like items to replace failures");
   assert.equal(sp.value, "1.65");
   assert.match(sp.hint, /^0–3 · 90% two-sided$/);
-  assert.equal(metaLine(OUT), "3 lives (each 900 h) · Hours from the operating plan (About 12 hours a week)");
+  assert.equal(metaLine(OUT), "3 lives (age now 900 h each) · Hours from the operating plan (About 12 hours a week)");
   // Each life in its own line's unit: a model in days beside one in hours (they read "221, 234, 900 h").
   const mixed = { lines: { lines: [{ kind: "failures", unit: "days", ages: [221, 234] }, { kind: "failures", unit: "hours", ages: [900] }] } };
-  assert.equal(metaLine(mixed), "3 lives (221 days, 234 days, 900 h)");
+  assert.equal(metaLine(mixed), "3 lives (ages now 221 days, 234 days, 900 h)");
   const days = { lines: { lines: [{ kind: "failures", unit: "days", ages: [221, 234] }] } };
-  assert.equal(metaLine(days), "2 lives (221, 234 days)");
+  assert.equal(metaLine(days), "2 lives (ages now 221, 234 days)");
+  // One part is named, and the figure said to be its age.
+  const one = { lines: { lines: [{ kind: "failures", unit: "hours", ages: [2986], where: "Impeller" }] } };
+  assert.equal(metaLine(one), "Impeller, age now 2,986 h");
 });
 
 test("the failures figure says when it assumes running 24 h a day (#1010)", () => {
@@ -257,6 +260,21 @@ test("the headline's failures carry their 90% two-sided range; one rounding for 
   assert.deepEqual(headline({ ...out, lines: { ...out.lines, lines: [] } }, "hours").tiles[0], { label: "Labour hours", value: "Not recorded" });
 });
 
+test("the Hours forecast leads with the hours it runs, where they're its own", () => {
+  const out = { of: { months: 12 }, hours_source: "plan", totals: { failures: 0.827, hours: 4176 }, rows: [{ hours: 112 }, { hours: 4064 }],
+    lines: { lines: [{ id: "c", kind: "corrective", times: { expected: 0.827, interval: [0, 2] } }],
+      totals: { hours: { expected: 0, known: false }, cost: { expected: 11582, known: true } } } };
+  assert.deepEqual(headline(out, "hours").tiles[0], { label: "Operating hours", value: "4,176 h", hint: "From its operating plan" });
+  assert.equal(headline({ ...out, hours_source: "rate" }, "hours").tiles[0].hint, "At its readings' rate");
+  assert.equal(headline(out, "costs").tiles[0].label, "Cost");
+  // Nothing in it to forecast: the hours it runs are still there to read.
+  const bare = { ...out, totals: { hours: 4176 }, lines: { lines: [], totals: { hours: { expected: 0 }, cost: { expected: 0 } } } };
+  assert.deepEqual(headline(bare, "hours").tiles.map((t) => t.label), ["Operating hours"]);
+  // Positions with hours of their own and none here: no one figure for them all.
+  const many = { ...out, rows: [{ hours: null }], hours_by_position: [{ position: { id: "a", name: "A" }, hours: [10], total: 10 }] };
+  assert.equal(headline(many, "hours").tiles[0].label, "Failures expected");
+});
+
 test("nothing to forecast from is said, never a bare 0 h (a rig with no duty and nothing fitted)", () => {
   const out = { of: { months: 12 }, totals: { failures: null },
     lines: { lines: [], not_counted: [{ kind: "not_forecast", text: "Hydraulic pump: nothing fitted here" }],
@@ -404,11 +422,11 @@ test("lives in km: the line under the header says what lays them on dates, not t
   const km = "km from the operating plan (All the time; about 3,220 km a week, from Class fleet)";
   const group = (ages) => ({ kind: "failures", unit: "km", ages });
   const out = { use_basis: [km], use_only: true, hours_basis: "All the time (24 h a day)", lines: { lines: [group([357900, 189300])] } };
-  assert.equal(metaLine(out), "2 lives (357,900, 189,300 km) · Km from the operating plan (All the time; about 3,220 km a week, from Class fleet)");
+  assert.equal(metaLine(out), "2 lives (ages now 357,900, 189,300 km) · Km from the operating plan (All the time; about 3,220 km a week, from Class fleet)");
   assert.match(metaLine({ ...out, use_only: false }), / · All the time \(24 h a day\)$/);
   assert.match(metaLine({ ...out, tasks: [{ by_use: true }] }), / · All the time \(24 h a day\)$/);
   const fleet = { ...out, lines: { lines: [group([45000, 1, 2, 3, 4, 5, 512000].map((x) => x + 1000))] } };
-  assert.match(metaLine(fleet), /^7 lives \(1,001 to 513,000 km\) · Km from/);
+  assert.match(metaLine(fleet), /^7 lives \(ages now 1,001 to 513,000 km\) · Km from/);
 });
 
 test("not counted: over three positions left out for one reason are one line, and the rest stay their own", () => {
@@ -432,6 +450,40 @@ test("spares: a life that couldn't be forecast is not known, never none recorded
   const tile = (o) => headline(o, "spares").tiles.find((t) => t.label === "Spares");
   assert.equal(tile(out([{ kind: "not_forecast", text: "Engine: this life is in km" }])).value, "Not known");
   assert.equal(tile(out([])).value, "None recorded");
+});
+
+test("nothing to hold: which positions have a life and nothing fitted, and where to fit an item", () => {
+  const link = (id) => `/asset-register/explorer?arrange=positions&root=r&sel=${id}&tab=models`;
+  const slot = (id, name) => ({ kind: "not_forecast", position: { id, name }, text: `${name}: nothing fitted here`, fix: "Open", link: link(id) });
+  const bare = (id, name) => ({ kind: "no_life_model", position: { id, name }, text: `${name}: no life model, so its failures are not forecast`, fix: "Link a model", link: link(id) });
+  const out = (...rows) => ({ lines: { not_counted: rows } });
+  // A built item: its couplings carry the design's life, and nothing says what is in them.
+  assert.deepEqual(holdGap(out(bare("s", "Pump set"), slot("c", "Coupling"))), {
+    text: "Nothing to hold for yet: Coupling has a life model and no item fitted, so there's no age to count failures from.",
+    link: "/asset-register/explorer?arrange=positions&root=r&sel=c&tab=summary", fix: "Fit an item" });
+  assert.equal(holdGap(out(slot("c", "Coupling 1"), slot("d", "Coupling 2"))).text,
+    "Nothing to hold for yet: 2 positions have a life model and no item fitted, so there's no age to count failures from.");
+  assert.equal(holdGap(out(slot("c", "Coupling 1"), slot("d", "Coupling 2"))).fix, "Fit an item at Coupling 1");
+  assert.equal(holdGap(out(bare("s", "Pump set"))).text, "Nothing to hold for yet: Pump set has no life model, so no failures are counted.");
+  assert.equal(holdGap(out()).link, null);
+  // Nothing fitted and no life on it or in it (the server lists neither): where a life goes on.
+  const from = { kind: "position", name: "Drive tyre 1", link: "/asset-register/explorer?arrange=positions&tab=maintenance&sel=c&root=r" };
+  assert.deepEqual(holdGap({ ...out(), from }), {
+    text: "Nothing to hold for yet: Drive tyre 1 has no life model on it or on anything inside it, so no failures are counted.",
+    link: "/asset-register/explorer?arrange=positions&tab=models&sel=c&root=r", fix: "Add a life model" });
+  // Lives that count failures but give no stock are another matter: not said to have none.
+  assert.equal(holdGap({ from, lines: { not_counted: [], lines: [{ kind: "failures" }] } }).link, null);
+  // The list below it goes to the same place, not to the life model that's already there.
+  assert.equal(notCountedLines([slot("c", "Coupling")])[0].fix, "Fit an item");
+  assert.match(notCountedLines([slot("c", "Coupling")])[0].link, /tab=summary$/);
+});
+
+test("a task every one week reads 1 week", () => {
+  const line = (how_often) => ({ id: "t", kind: "planned", owner_kind: "task", owner: "Leak check", number: "certain", how_often, position: { name: "Pump set 1" }, times: { expected: 53 } });
+  const meta = (how) => tableRows({ lines: [line(how)] })[0].meta;
+  assert.equal(meta("1 weeks"), "1 week · Pump set 1");
+  assert.equal(meta("3 months"), "3 months · Pump set 1");
+  assert.equal(meta("the first Saturday of every month"), "the first Saturday of every month · Pump set 1");
 });
 
 test("how the lives run, beside the stock to hold: one way as it is, several with how many each", () => {

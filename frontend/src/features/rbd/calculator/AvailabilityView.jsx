@@ -18,13 +18,13 @@ import { hoursPerUnit } from "../../../components/rbdModelText.js";
 import { failureFrequencyText } from "../../../rbdCalcText.js";
 import { VoteFix } from "../../../components/RbdValidation.jsx";
 import ScrollCue from "../../../components/ui/ScrollCue.jsx";
-import { importanceRows } from "../../../rbdImportance.js";
+import { blockLabel, importanceRows } from "../../../rbdImportance.js";
 import { intervalWords } from "../../../levels.js";
 import ColumnTip from "../../../components/ui/ColumnTip.jsx";
 import Card from "../../../components/ui/Card.jsx";
 import Button from "../../../components/ui/Button.jsx";
 import MethodTag from "../../../components/MethodTag.jsx";
-import { averagedOver, chanceText, chanceTitle, pctOf, headline, downText, weakestLink, methodLine, noDowntimeText, simulatedWindow, windowDownUp, windowWords, startChanceText, downPerYear, plainWhy, crewWork, crewsTaken, routeLine, runningCost, downInWindow } from "./availabilityText.js";
+import { averagedOver, chanceText, chanceTitle, pctOf, headline, downText, weakestLink, methodLine, noDowntimeText, simulatedWindow, windowDownUp, windowWords, startChanceText, downPerYear, plainWhy, crewWork, crewsTaken, routeLine, runningCost, downInWindow, setBlocksText } from "./availabilityText.js";
 import { DowntimeBars, AvailabilityChart, SimulatedChart } from "./AvailabilityCharts.jsx";
 import { AnswerCard, SifAnswer, AtTimeAnswer } from "./AvailabilityAnswers.jsx";
 import { SimulationActions, QuickTag } from "./SimulationActions.jsx";
@@ -128,6 +128,11 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
     currentState,
     rbdId,
   };
+
+  // Blocks set as failed or working on the diagram: said with the number, not only under What to improve.
+  const given = setBlocksText(["failed", "working"].flatMap((state) => (result.pinned?.[state] || [])
+    .map((id) => ({ label: blockLabel(result, id), pinned: state }))));
+  const withSet = given && <><b>{given}</b> · </>;
 
   // The headline availability and what it's over.
   const { a, over, played, horizonOn, method: headMethod } = headline(result, unit, windowLabel);
@@ -250,7 +255,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
             <span className="rbd-answer-big cluster inline-flex items-baseline">
               <b>{made.value}</b>
               <MethodTag method="exact" />
-              <span className="text-muted sm">{made.of}, {made.over}</span>
+              <span className="text-muted sm">{withSet}{made.of}, {made.over}</span>
             </span>
           ),
         },
@@ -268,7 +273,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
               <b>{pctOf(a)}</b>
               {!(result.quick && simulatedOnly) && <MethodTag method={headMethod} />}
               <span className="text-muted sm">
-                {over}{simRange && <> · {simRange}</>}{downYear && <> · ≈ {downYear} down per year{downYearWords}</>}
+                {!made && withSet}{over}{simRange && <> · {simRange}</>}{downYear && <> · ≈ {downYear} down per year{downYearWords}</>}
                 {inWindow != null && <> · ≈ {downText(inWindow, unit)} down in that time</>}
               </span>
               {result.quick && simulatedOnly && <QuickTag />}

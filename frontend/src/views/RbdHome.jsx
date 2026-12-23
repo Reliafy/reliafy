@@ -181,14 +181,13 @@ export default function RbdHome() {
         />
       ) : (
       <>
-      <SafetyStarterCard />
-
       <ErrorNotice error={error} />
       {/* At the Free limit: what it is and the upgrade link (the refusal card
           above says the same after a refused copy, so one card at a time). */}
       {!isCapRefusal(error) && (
-        <StorageCapNotice kind="rbds" one="saved RBD" many="saved RBDs" refreshKey={rbds} />
+        <StorageCapNotice kind="rbds" one="saved RBD" many="saved RBDs" rows={rbds} />
       )}
+      <SafetyStarterCard />
 
       {imported && (
         <Card>

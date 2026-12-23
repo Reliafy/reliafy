@@ -133,7 +133,9 @@ class TaskUseOps:
                "last_done_reading": task.get("last_done_reading"),
                "last_done_reading_estimated": bool(task.get("last_done_reading_estimated")),
                "chosen": bool(task.get("point_id") or task.get("meter_id")),
-               "measurement": None, "fits": True, "choices": [], "suggested_point_id": None}
+               "measurement": None, "fits": True, "choices": [], "suggested_point_id": None,
+               # The unit nothing here, above or below counts: the task has no date until something does.
+               "needs_counter": None}
         if at is not None:
             out["position"] = self._subject_brief(at)
         if not unit or place is None or place["label"] == "Location":
@@ -150,6 +152,8 @@ class TaskUseOps:
         out["choices"] = self._measurement_choices(place, unit, task.get("last_done"))
         own = _counter_on(self.s, self.org, place["id"], unit)
         out["suggested_point_id"] = own["id"] if own else (out["choices"][0]["id"] if out["choices"] else None)
+        if not out["measurement"] and not out["choices"] and place["label"] == "Position" and place["id"] not in self._design_ids():
+            out["needs_counter"] = unit
         return out
 
     def task_measurement(self, task_id: str, position_id=None) -> dict:
@@ -165,6 +169,16 @@ class TaskUseOps:
             if at is None:
                 raise Invalid("There's no position with that id in this workspace: pick one from the asset tree.")
         return self._measurement_view(task, at)
+
+    def counter_need(self, position_id: str, unit: str) -> dict:
+        """Whether an interval in ``unit`` here would get a due date: {position, unit, needs_counter},
+        needs_counter the unit when it's one of use and nothing here, above or below counts it. Asked
+        while an interval is being set, before there is a task to read."""
+        position = self._get(position_id, "Position")
+        unit = _norm_unit(unit)
+        counted = not unit or _is_calendar(unit) or position["id"] in self._design_ids() \
+            or _counter_on(self.s, self.org, position["id"], unit) or self._measurement_choices(position, unit, None)
+        return {"position": self._subject_brief(position), "unit": unit, "needs_counter": None if counted else unit}
 
     def _reading_then(self, task: dict, day: str) -> tuple[float | None, bool]:
         """The reading a task by use (as ``task`` says: its point_id and unit) would
@@ -659,6 +673,9 @@ class TaskUseOps:
                 | ({"restorations": t["restorations"]} if t.get("restorations") else {})
                 # A supporting task (supporting.py): what it supports and its impact, for the RCM.
                 | ({"support": t["support"]} if t.get("support") else {})
+                # How it's done, when that's recorded: its trade and its LSA record (its cost is added
+                # with where it came from: _rcm_mode_view).
+                | {k: t[k] for k in ("trade", "resources") if t.get(k)}
                 | Maintenance._calendar_due(t) for t in tasks]
 
     @staticmethod
@@ -767,10 +784,16 @@ class TaskUseOps:
             cost = self._task_cost(t)
             costs[t["id"]] = {"amount": cost["amount"], "source": cost["source"],
                               "complete": cost["source"] in ("typed", "class") or cost["lsa"]["complete"],
-                              **({"class": cost["class"]} if cost["source"] == "class" else {})}
+                              **({"class": cost["class"]} if cost["source"] == "class" else {}),
+                              # What the amount leaves out: hours of a trade with no rate, parts with no price.
+                              **({k: cost["lsa"][k] for k in ("unpriced_labour", "missing_prices") if cost["lsa"].get(k)}
+                                 if cost["source"] not in ("typed", "class") else {})}
+        reads = {t["id"]: self._task_reads(t) for t in tasks if t.get("resources")}
         for row in [*brief, *((decision or {}).get("tasks") or [])]:
             if row.get("id") in costs:
                 row["cost"] = dict(costs[row["id"]])
+            if reads.get(row.get("id")):
+                row["reads"] = dict(reads[row["id"]])
         # A task raised by an event: the worksheet shows "on event: …" in place of its interval.
         triggers = {t["id"]: self._trigger_view(t.get("trigger")) for t in tasks if t.get("trigger")}
         if triggers:

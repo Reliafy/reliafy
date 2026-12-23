@@ -406,33 +406,45 @@ export function otherDrivers(row) {
   return (row?.drivers || []).slice(1).filter((d) => Number(d.share) >= 0.01);
 }
 
-// Where each phase's name goes on the mission curve, so no two collide: each label runs right from its
-// boundary (left of it near the chart's right edge), on the lowest of `rows` lines where it clears the
-// labels already there; a label with no room on any line is left off (its dashed line stays, and the
-// phase table names it). Widths are estimated from the characters at the chart's 11px label font.
-// ``boundaries``: missionCurve's; ``span``: the x-axis length in the diagram's unit; ``plotPx``: the
-// plot area's width in pixels. Returns [{...boundary, row, side: "right" | "left"}] for the labels that fit.
+// Where the phases' names go on the mission curve: above the plot, on up to ``rows`` lines, each at its
+// boundary's own dashed line, which runs up to it (``row`` lines). They're placed from the last phase back,
+// a later one on a lower line, so they read top to bottom in the order they happen and no line runs through
+// a name. A name runs right from its line, or left of it at the chart's right edge when that doesn't reach
+// the phase before. When one doesn't fit (a phone), every phase takes its number instead, and the chart's
+// key says which is which. Widths are estimated from the characters at the chart's 11px label font.
+// ``boundaries``: [{t, next}], the first phase at 0 among them; ``span``: the x-axis length in the diagram's
+// unit; ``plotPx``: the plot area's width in pixels. Returns { labels: [{...boundary, text, row, side}],
+// numbered }; a number with no room either is left off (its line stays, and the key names it).
 export const PHASE_LABEL_CHAR_PX = 6.2;
-export function placePhaseLabels(boundaries, span, plotPx, { rows = 3, gapPx = 8 } = {}) {
+export function phaseLabels(boundaries, span, plotPx, { rows = 3, gapPx = 8 } = {}) {
   const s = Number(span);
   const px = Number(plotPx);
-  if (!(s > 0) || !(px > 0)) return [];
-  const taken = Array.from({ length: rows }, () => []);
-  const clear = (row, a, z) => taken[row].every(([p, q]) => z + gapPx <= p || a >= q + gapPx);
-  const out = [];
-  for (const b of [...(boundaries || [])].sort((a, c) => a.t - c.t)) {
-    const x = (Number(b.t) / s) * px;
-    const w = String(b.next ?? "").length * PHASE_LABEL_CHAR_PX + 3;
-    const side = x + w <= px ? "right" : "left";
-    const [a, z] = side === "right" ? [x, x + w] : [x - w, x];
-    if (a < 0) continue;
-    const row = taken.findIndex((_, r) => clear(r, a, z));
-    if (row < 0) continue;
-    taken[row].push([a, z]);
-    out.push({ ...b, row, side });
-  }
-  return out;
+  if (!(s > 0) || !(px > 0)) return { labels: [], numbered: false };
+  const phases = [...(boundaries || [])].sort((a, c) => a.t - c.t).map((b, i) => ({ ...b, n: i + 1, x: (Number(b.t) / s) * px }));
+  const place = (textOf) => {
+    const taken = Array.from({ length: rows }, () => []);
+    const clear = (row, a, z) => taken[row].every(([p, q]) => z + gapPx <= p || a >= q + gapPx);
+    const out = [];
+    for (const { n, x, ...b } of [...phases].reverse()) {
+      const text = textOf(b, n);
+      const w = text.length * PHASE_LABEL_CHAR_PX + 3;
+      const side = x + w <= px ? "right" : "left";
+      const [a, z] = side === "right" ? [x, x + w] : [x - w, x];
+      if (side === "left" && a < (phases[n - 2]?.x ?? 0) + gapPx) continue;
+      const row = taken.findIndex((_, r) => clear(r, a, z));
+      if (row < 0) continue;
+      taken[row].push([a, z]);
+      for (let r = 0; r < row; r += 1) taken[r].push([x, x]); // its line, up through the names below
+      out.unshift({ ...b, text, row, side });
+    }
+    return out;
+  };
+  const named = place((b) => String(b.next ?? ""));
+  return named.length === phases.length ? { labels: named, numbered: false } : { labels: place((_, n) => String(n)), numbered: true };
 }
+
+// The key to a chart's numbered phases: "1 Start-up, 2 Commissioning, 3 Full production".
+export const phaseKey = (boundaries) => boundaries.map((b, i) => `${i + 1}\u00a0${b.next}`).join(", ");
 
 // A check whose blocks are counted only by the phases of a mission (landings, with no usage rate):
 // the Calculator's answers over time have nothing to count them by, so it asks for none (the server

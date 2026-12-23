@@ -46,8 +46,8 @@ row each, the way an FMEA worksheet reads.
 
 The columns beside the tree are the worksheet:
 
-- **Cause** — what brings the failure mode about: *bearing wear from dust
-  ingress*.
+- **Cause** — what brings the failure mode about: *leaves carried in
+  from the pond*.
 - **Local effect**, **Next higher effect**, **End effect** — what happens at the
   position itself, at the assembly above it, and to the whole system or
   mission.
@@ -157,8 +157,8 @@ on a Mac) brings it all back as it was, scores and all.
 
 ## Take the worksheet out
 
-**Export CSV** and **Export Excel**, in the panel's **⋯** menu, write the position's worksheet (it and
-everything inside it) one row per failure mode, with every column above.
+**Export**, in the panel's heading, writes the position's worksheet (it and
+everything inside it) as CSV or Excel, one row per failure mode, with every column above.
 **Print view** opens the same worksheet as one plain page for printing or a PDF.
 
 ## If you also have the RCM tab

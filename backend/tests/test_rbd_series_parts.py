@@ -115,3 +115,14 @@ def test_pinned_blocks_and_a_survived_age_are_taken_in():
     i = _at(aged, 1000)
     assert math.prod(p["sf"][i] for p in aged["parts"]) == pytest.approx(aged["system"]["sf"][i], abs=1e-9)
     assert aged["parts"][0]["sf"][i] == pytest.approx(math.exp(-0.1), abs=1e-9)  # a constant rate doesn't age
+
+
+def test_the_answer_says_which_blocks_are_set_working_or_failed():
+    """A block set on the diagram changes the figures: each node carries it, so a page can say so beside them."""
+    a, b = [n["id"] for n in TUTORIAL["nodes"] if n["type"] == "component"][:2]
+    states = {a: "working", b: "failed"}
+    graph = {**TUTORIAL, "nodes": [{**n, "data": {**n["data"], "state": states[n["id"]]}} if n["id"] in states else n
+                                   for n in TUTORIAL["nodes"]]}
+    said = {n["id"]: n.get("pinned") for n in rbd_analysis.analyze(graph, None, evaluate_at=1000)["nodes"]}
+    assert (said[a], said[b]) == ("working", "failed")
+    assert not any("pinned" in n for n in rbd_analysis.analyze(TUTORIAL, None, evaluate_at=1000)["nodes"])

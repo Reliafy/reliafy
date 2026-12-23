@@ -409,6 +409,40 @@ test("a class whose positions carry their own models: its Spares tab and its add
   expect(await sideways(page)).toBeLessThanOrEqual(0);
 });
 
+// A new item class is named where an item's class is picked, and Save makes it: no button between the two to miss.
+test("an item's page: a class named there is made by Save", async ({ page, request, problems }) => {
+  const tag = `k${Date.now()}`;
+  const pos = await postOk(request, `${M}/positions`, { name: `Drive ${tag}` });
+  const fit = await postOk(request, `${M}/positions/${pos.id}/fit`, { new_item: { name: `Controller ${tag}` }, on: "2025-06-02" });
+  await page.setViewportSize({ width: 400, height: 850 });
+  await open(page, `/asset-register/items/${fit.fitted.item.id}`);
+  await page.getByRole("button", { name: "Class, model and maker" }).click();
+  const form = page.getByRole("dialog");
+  await form.getByRole("combobox").nth(1).click();
+  await page.getByRole("option", { name: "New item class…" }).click();
+  await expect(form.getByRole("button", { name: "Save" })).toBeDisabled();
+  await expect(form.getByText("Name the new item class, or cancel it.")).toBeVisible();
+  await form.getByLabel("New item class").fill(`Motor controller ${tag}`);
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form).toHaveCount(0);
+  await expect(page.locator(".maint-plate").getByText(`Motor controller ${tag}`)).toBeVisible();
+  await expectHealthy(page, problems, { label: "an item's new class" });
+});
+
+// A built position's class is its place on the design. The class typed there is said beside it, so it isn't
+// taken for lost (or for another class) on the built item.
+test("a built position says the class typed on its design", async ({ page, request, problems }) => {
+  const tag = `bc${Date.now()}`;
+  const product = await postOk(request, `${M}/products`, { name: `Tractor ${tag}`, part_number: tag, rev: "A" });
+  await postOk(request, `${M}/positions`, { name: "Drive tyre 1", parent_id: product.id, position_class: `Drive tyre ${tag}` });
+  const built = await postOk(request, `${M}/products/${product.id}/build`, { serial: `S-${tag}`, date_unknown: true, dry_run: false });
+  const tree = await (await request.get(`${M}/positions/${built.top_position_id}`)).json();
+  const tyre = tree.children.find((c) => c.name === "Drive tyre 1");
+  await open(page, `/asset-register/explorer?arrange=positions&root=${built.top_position_id}&sel=${tyre.id}`);
+  await expect(page.getByText(`From its product's design, where its class reads Drive tyre ${tag}`)).toBeVisible();
+  await expectHealthy(page, problems, { label: "a built position's class" });
+});
+
 test("a class with no life model: its Spares tab opens the quick Spares forecast with the part's name and how many are fitted", async ({ page, request }) => {
   const tag = `n${Date.now()}`;
   const cls = await postOk(request, `${M}/item-classes`, { name: `Drive bearing ${tag}` });
@@ -419,6 +453,10 @@ test("a class with no life model: its Spares tab opens the quick Spares forecast
     await postOk(request, `${M}/item-classes/assign`, { target_id: fit.fitted.item.id, item_class_id: cls.id });
   }
   await page.goto(`/asset-register/explorer?arrange=classes&root=${top.id}&sel=cls%3A${cls.id}&tab=spares`);
+  // Where the stock is kept, too: a position's own parts list, which the page opens at.
+  await page.getByRole("link", { name: `Parts of Bearing 1 ${tag}` }).click();
+  await expect(page.getByRole("heading", { name: "Parts", exact: true })).toBeInViewport({ timeout: 20_000 });
+  await page.goBack();
   await page.getByRole("link", { name: `Spares forecast for Bearing duty ${tag}` }).click();
   await expect(page.locator("#ft-partName")).toHaveValue(`Bearing duty ${tag}`);
   await expect(page.getByLabel("Units", { exact: true })).toHaveValue("2");

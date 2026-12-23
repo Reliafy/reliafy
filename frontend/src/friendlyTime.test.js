@@ -95,6 +95,6 @@ test("a typed duty sets the calendar reading: 2,000 h at 6,000 h a year is about
 
 test("dutyBasis says what the calendar reading assumes", () => {
   assert.equal(dutyBasis(6000, "hours"), "at 6,000 hours a year");
-  assert.equal(dutyBasis(null, "hours"), "running continuously");
-  assert.equal(dutyBasis(0, "hours"), "running continuously");
+  assert.equal(dutyBasis(null, "hours"), "if it runs all the time");
+  assert.equal(dutyBasis(0, "hours"), "if it runs all the time");
 });

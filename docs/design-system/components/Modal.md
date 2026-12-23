@@ -35,6 +35,6 @@ The agent chat's confirm (a tool asking for the go-ahead) is the one exception: 
 
 ## Look
 
-`radius-lg`, `shadow-lg`, over the `scrim`. The close button is the × at the top right.
+`radius-lg`, `shadow-lg`, over the `scrim`. The close button is the × at the top right, on every dialog with something to fill in or read: a name asked for with `useAskText()` ("Rename this diagram") has it too. A question (`useConfirm()`) is answered with its buttons and has none. A dialog that only asks for a name before a save (Save RBD, Save fault tree, a rename) is `modal-sm`, with any notice first and then the "Name" field.
 
 Source: `frontend/src/components/Modal.jsx`.

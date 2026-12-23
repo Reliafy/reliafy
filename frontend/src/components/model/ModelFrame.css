@@ -431,7 +431,13 @@ tr.risk-row > td.joint-risk-why { white-space: normal; min-width: 240px; }
 html.print-layout .mf-result { max-width: 680px; }
 html.print-layout .mf-result .plot-fill { min-height: 0; flex: none; }
 html.print-layout .app.model-frame { height: auto !important; overflow: visible !important; }
+/* The page signed in: the printed column's width, as the shared page's (PublicPage.css). */
+html.print-layout .content .app.model-frame { width: 186mm; padding: 0; }
 @media print {
+  body:has(.content .model-frame) :is(.navbar, .sidebar, .sidebar-backdrop, .skip-link, .chat-panel, .toast-region) { display: none !important; }
+  body:has(.content .model-frame) :is(.layout, .content) { display: block; margin: 0; padding: 0; }
+  .content .model-frame :is(.head-actions, .tabs-strip, .plot-dl, .modebar-container, .csv-btn, .life-help) { display: none !important; }
+  .content .model-frame :is(.plot-frame, .js-plotly-plot, tr) { break-inside: avoid; }
   .app.model-frame, .app.model-frame:not(.mf-embedded) { height: auto !important; overflow: visible !important; }
   .model-frame > .mf-content, .mf-result, .mf-body, .mf-l1, .mf-l3, .mf-l5, .mf-l6 { height: auto !important; overflow: visible !important; }
   .mf-scroll, .mf-side, .mf-l3-side, .mf-l5-side { overflow: visible !important; max-height: none !important; }

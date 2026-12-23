@@ -66,5 +66,5 @@ export default function RulChart({ item, threshold, unit, measurementUnit }) {
     annotations,
   };
 
-  return <Plot data={traces} layout={layout} />;
+  return <Plot data={traces} layout={layout} download={`${item.name || "Tracked item"} — path to the limit`} />;
 }

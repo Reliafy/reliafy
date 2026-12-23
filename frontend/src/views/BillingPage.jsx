@@ -8,7 +8,7 @@ import Chip from "../components/ui/Chip.jsx";
 import Card, { CardHeader } from "../components/ui/Card.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import ScrollCue from "../components/ui/ScrollCue.jsx";
-import { CAPPED_KINDS, whenProEnds } from "../plan.js";
+import { CAPPED_KINDS, PRO_FEATURES, whenProEnds } from "../plan.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { formatCount } from "../format.js";
@@ -107,6 +107,7 @@ export default function BillingPage() {
     data.run_days && data.run_days.free !== data.run_days.pro && {
       label: "Simulation runs kept for", free: `${num(data.run_days.free)} days`, pro: `${num(data.run_days.pro)} days`,
     },
+    ...PRO_FEATURES,
     {
       label: mcpOn ? "Use Reliafy from AI agents (MCP)" : "Use Reliafy from AI agents (MCP connector, on request)",
       free: data.mcp_free_monthly_calls > 0

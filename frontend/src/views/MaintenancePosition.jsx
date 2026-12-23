@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import RedundancyAsk from "../components/RedundancyAsk.jsx";
 import { arrangementsFrom, askProblem } from "../redundancyAsk.js";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import LoadFailed from "../components/LoadFailed.jsx";
 import {
   addFailureMode,
@@ -569,6 +569,9 @@ function PartsListCard({ p, onChanged }) {
   const navigate = useNavigate();
   const [modal, setModal] = useState(null); // {} to add, or the entry to change
   const [error, setError] = useState(null);
+  // A link to the parts (#parts, from a class's Spares tab) opens the page at them.
+  const { hash } = useLocation();
+  useEffect(() => { if (hash === "#parts") document.getElementById("parts")?.scrollIntoView({ block: "center" }); }, [hash]);
   const list = p.parts_list || [];
   const confirm = useConfirm();
   const remove = async (entry) => {
@@ -577,7 +580,7 @@ function PartsListCard({ p, onChanged }) {
     try { await removePositionPart(entry.id); onChanged(); } catch (e) { setError(e.message); }
   };
   return (
-    <Panel.Section title="Parts" headingLevel={2} page aside={<><ShowMe help={{ guide: "superseded-and-obsolete-parts" }} asHelp />
+    <Panel.Section id="parts" title="Parts" headingLevel={2} page aside={<><ShowMe help={{ guide: "superseded-and-obsolete-parts" }} asHelp />
         <button className="secondary" onClick={() => setModal({})}><PlusIcon /> Add part</button></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       {list.length === 0 ? (
@@ -925,7 +928,7 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
           <option value="setting">Setting (output %, hours a day, a setpoint)</option>
         </Select>
       </Field>
-      <Field label="Name" text={f.name} optional={counter} help={counter ? `Blank: ${counterName(unit) || "named for what it counts"}.` : null}><TextInput value={f.name} placeholder={counter ? "e.g. Hour meter" : setting ? "e.g. Chlorinator output" : "e.g. Vibration"} onChange={set("name")} /></Field>
+      <Field label="Name" text={f.name} optional={counter} help={counter ? `Blank: ${counterName(unit) || "named for what it counts"}.` : null}><TextInput value={f.name} placeholder={counter ? "e.g. Engine hours" : setting ? "e.g. Heater setting" : "e.g. Vibration"} onChange={set("name")} /></Field>
       {counter ? (
         <>
           <Field label="Counts"><Select value={unit} onChange={set("unit")}>

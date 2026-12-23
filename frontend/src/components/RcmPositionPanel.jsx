@@ -3,6 +3,7 @@ import Panel from "./Panel.jsx";
 import { panelMode } from "./panel.js";
 import { NO_FUNCTIONS } from "./TreePane.jsx";
 import "./RcmPositionPanel.css";
+import { functionModesText } from "../explorerRcm.js";
 import { formatCount } from "../format.js";
 
 const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
@@ -35,7 +36,7 @@ export default function RcmPositionPanel({
                     <span className="rp-fn-meta text-muted sm">
                       {plural(f.standards, "performance standard")}
                       {" · "}{plural(f.failures, "functional failure")}
-                      {" · "}{f.modes ? `${plural(f.modes, "failure mode")}, ${f.decided} decided` : "no failure modes yet"}
+                      {" · "}{functionModesText(f)}
                     </span>
                     {f.standardTexts.length > 0 && <span className="rp-fn-std text-muted sm">{f.standardTexts.join("; ")}</span>}
                   </button>
@@ -43,7 +44,7 @@ export default function RcmPositionPanel({
               ))}
             </ul>
           ) : (
-            <p className="rw-inside text-muted sm">{NO_FUNCTIONS}</p>
+            <p className="rw-inside text-muted sm">{canAdd ? "No functions yet. Start with what it's there to do." : NO_FUNCTIONS}</p>
           )}
           {/* A double-click asks once (its second click is the dialog's, which ignores it). */}
           {canAdd && <button type="button" className="sm" onClick={(e) => { if (e.detail < 2) onAdd(); }}>Add function</button>}

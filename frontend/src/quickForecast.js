@@ -10,6 +10,7 @@
 import { parseAges } from "./sparesForecast.js";
 import { typedNumber } from "./typedNumber.js";
 import { expectedTitle, formatBound, formatCount, formatDecimals, formatExpected, formatNumber, formatPercent } from "./format.js";
+import { formatDate } from "./dates.js";
 import { LEVEL_TEXT } from "./levels.js";
 import { lengthUnit } from "./sparesPlan.js";
 
@@ -194,6 +195,13 @@ export const horizonWords = (months) => {
 };
 // A result's window in words: as given ("the next 300 landings (60 days)"), else its months.
 export const windowWords = (out) => out?.window?.text || horizonWords(out?.months);
+// The same with its last day: "the next 12 months, to 22 Dec 2027".
+export const windowToWords = (out) => windowWords(out) + (out?.end ? `, to ${formatDate(out.end)}` : "");
+// A job due the day after the window ends isn't counted in it: said, with its date. Null for none.
+export function nextDueText(out) {
+  const next = out?.lines?.find((l) => l.owner_kind === "task" && l.next_due)?.next_due;
+  return next ? `The next one falls due on ${formatDate(next)}, the day after this forecast ends: it isn’t counted.` : null;
+}
 // The window as typed, before a result: "the next 60 days".
 export function formWindowWords(f) {
   const hu = f.horizonUnit || "months";
