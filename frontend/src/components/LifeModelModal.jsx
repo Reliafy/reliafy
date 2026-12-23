@@ -353,7 +353,8 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
         <Panel.Section title="Repair" fold={false}>
           <Checkbox className="rbd-instant-repair" title="Parts swapped much faster than the timescale you're studying, or no repair-time data: the block still fails and costs, but is never down."
                     checked={instant} onChange={(e) => setInstant(e.target.checked)}
-                    label={<>Repaired instantly <span className="text-muted">— still fails and costs, never down</span></>} />
+                    label={<>Repaired instantly <span className="text-muted">{safety
+                      ? "— once a proof test finds the failure" : "— still fails and costs, never down"}</span></>} />
           {!instant && (
             <>
               <ModelPicker

@@ -350,6 +350,28 @@ def proof_tested_labels(graph: dict) -> list[str]:
             if isinstance((n.get("data") or {}).get("inspection"), dict)]
 
 
+def untested_labels(graph: dict) -> list[str]:
+    """The labels of a safety function's blocks that add nothing to its PFDavg: no proof test, and
+    repaired instantly, so a failure on one is never down. (A block that never fails is meant to add
+    nothing, and one with a repair time adds that.)"""
+    return [(n.get("data") or {}).get("label") or n.get("id") for n in (graph or {}).get("nodes") or []
+            if n.get("type") in ("component", "series", "parallel") and _adds_nothing(n.get("data") or {})]
+
+
+def _adds_nothing(data: dict) -> bool:
+    return bool(data.get("instant_repair")) and not isinstance(data.get("inspection"), dict) \
+        and not data.get("state") and not data.get("repeat_of")
+
+
+def untested_message(labels: list[str]) -> str:
+    """What a PFDavg leaves out when only some of its blocks are proof-tested, naming them."""
+    names = ", ".join(f"“{x}”" for x in labels[:6]) + (f" and {len(labels) - 6} more" if len(labels) > 6 else "")
+    one = len(labels) == 1
+    return (f"{names} {'has' if one else 'have'} no proof test and {'is' if one else 'are'} repaired instantly, so "
+            f"the PFDavg counts nothing for {'it' if one else 'them'}. Add a proof test, or a repair time if "
+            f"{'its' if one else 'their'} failures show at once.")
+
+
 def proof_test_note(graph: dict) -> Optional[str]:
     """One line on why A(t) saw-tooths (#265): it falls between proof tests as
     hidden failures build up and recovers at each test."""
@@ -368,6 +390,8 @@ def safety_notes(graph: dict, payload: dict) -> dict:
     * no block proof-tested: ``NO_PROOF_TESTS`` in ``warnings`` and in
       ``safety.warning``, with ``safety.proof_tests: "none"`` and, when a
       band is given, ``safety.sil_optimistic`` and its note;
+    * some blocks proof-tested and others neither tested nor ever down: ``untested_message`` in the
+      same two places, with ``safety.untested`` (their labels) and the band flagged as above;
     * common-cause groups: ``safety.common_cause_included`` at the top of the
       safety summary;
     * any proof-tested block: ``proof_test_note`` (A(t) oscillates).
@@ -390,6 +414,16 @@ def safety_notes(graph: dict, payload: dict) -> dict:
         warnings = list(out.get("warnings") or [])
         if NO_PROOF_TESTS not in warnings:
             out["warnings"] = [NO_PROOF_TESTS, *warnings]
+    elif untested_labels(graph):
+        said = untested_message(untested_labels(graph))
+        safety["untested"] = untested_labels(graph)
+        safety["warning"] = said
+        if safety.get("sil") is not None:
+            safety["sil_optimistic"] = True
+            safety["sil_note"] = "The SIL band is optimistic: " + said
+        warnings = list(out.get("warnings") or [])
+        if said not in warnings:
+            out["warnings"] = [said, *warnings]
     common = safety.get("common_cause")
     if isinstance(common, dict):
         # Lead the summary with it: is the PFDavg (and SIL) with common cause?
@@ -550,4 +584,6 @@ def validation_warnings(graph: dict) -> list[str]:
     # (rbd_analysis.common_cause_left_out).
     if graph.get("safety_function") and graph.get("repairable") and not proof_tested_labels(graph):
         warnings.append(NO_PROOF_TESTS)
+    elif graph.get("safety_function") and graph.get("repairable") and untested_labels(graph):
+        warnings.append(untested_message(untested_labels(graph)))
     return warnings

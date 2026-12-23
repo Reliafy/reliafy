@@ -83,8 +83,10 @@ export function SifAnswer({ safety, peak = null }) {
     },
     hft && { label: "Fault tolerance (HFT)", value: <HftValue hft={hft} /> },
   ];
-  const note = (noTests || ccfLeftOut) && (
+  const note = (noTests || ccfLeftOut || safety.untested?.length > 0) && (
     <>
+      {/* Some blocks tested, others not: named, as "met" alone read as though they had been counted. */}
+      {safety.untested?.length > 0 && <p>{safety.warning}</p>}
       {noTests && (
         <p>
           No block is proof-tested, so this PFDavg treats every failure as revealed and repaired at once. Give
