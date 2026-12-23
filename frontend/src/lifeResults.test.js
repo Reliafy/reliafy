@@ -42,6 +42,8 @@ test("boundWords: one-sided and two-sided bounds as labels", () => {
   const pct = (v) => `${Math.round(v * 100)}%`;
   assert.equal(boundWords(90, "lower", 0.38, null, pct), "at least 38% (90% one-sided)");
   assert.equal(boundWords(95, "upper", null, 0.6, pct), "at most 60% (95% one-sided)");
+  // A fit with a prior: its bounds are credible ones, and say so.
+  assert.equal(boundWords(95, "upper", null, 0.6, pct, "", true), "at most 60% (95% one-sided credible)");
   assert.equal(boundWords(95, "two-sided", 0.29, 0.57, pct), "29% to 57% (95% two-sided)");
   assert.equal(boundWords(90, "lower", null, null, pct), "");
   assert.equal(boundWords(97.5, "lower", 3, null, String, "B10"), "B10: at least 3 (97.5% one-sided)");

@@ -21,15 +21,31 @@ export const PRIOR_CHOICES = [
   { value: "model", label: "A saved model" },
   { value: "library", label: "A library record" },
   { value: "params", label: "Numbers I know" },
-  { value: "around", label: "Around a value, between two bounds" },
+  { value: "around", label: "Numbers, each with its own range or spread" },
   { value: "b10", label: "A B10 I believe" },
 ];
+
+// The numbers typed under one kind of prior, for the other that asks for the same ones: nothing is typed twice.
+// The changes to make to the state (none where there's nothing to carry).
+export function carryNumbers(s, kind) {
+  const dist = s.distribution === "best" ? "weibull" : s.distribution;
+  const names = (AROUND_PARAMS[dist] || []).map(([k]) => k);
+  if (kind === "around") {
+    const typed = names.filter((k) => num(s.params?.[k]) != null && !s.around?.[k]?.about);
+    return typed.length ? { around: { ...s.around, ...Object.fromEntries(typed.map((k) => [k, { ...s.around?.[k], about: s.params[k] }])) } } : {};
+  }
+  if (kind === "params") {
+    const typed = names.filter((k) => num(s.around?.[k]?.about) != null && !s.params?.[k]);
+    return typed.length ? { params: { ...s.params, ...Object.fromEntries(typed.map((k) => [k, s.around[k].about])) } } : {};
+  }
+  return {};
+}
 
 // Trust (a weight or a width) applies where the prior is evidence or numbers; around/between and a
 // B10 state their own ranges.
 export const showsTrust = (kind) => ["class", "model", "params"].includes(kind);
 
-// "Around a value, between two bounds": the rows for each distribution (a parameter left empty is
+// "Numbers, each with its own range or spread": the rows for each distribution (a parameter left empty is
 // the data's alone; an exponential's by its mean life or its rate).
 export const AROUND_PARAMS = {
   weibull: [["alpha", "Characteristic life (alpha)"], ["beta", "Shape (beta)"]],

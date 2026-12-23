@@ -1,5 +1,6 @@
 import Plot from "./Plot.jsx";
 import ProbabilityPlot from "./ProbabilityPlot.jsx";
+import Button from "./ui/Button.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import { Select, TextInput } from "./ui/Controls.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
@@ -10,7 +11,7 @@ import ExtrapolationNote from "./ui/ExtrapolationNote.jsx";
 import ResultSummary from "./ui/ResultSummary.jsx";
 import { timeExtrapolation } from "../extrapolation.js";
 import { TRUST_CHOICES, priorEntry, trustMeans } from "../bayesUpdate.js";
-import { AROUND_BY, AROUND_PARAMS, countsWords, libraryPriorWords, spreadBounds } from "../fitDialog.js";
+import { AROUND_BY, AROUND_PARAMS, carryNumbers, countsWords, libraryPriorWords, spreadBounds } from "../fitDialog.js";
 import { fmt, rangeBound } from "../explorerModels.js";
 import "./RcmWorksheet.css";
 import "./FitLifeModel.css";
@@ -54,6 +55,8 @@ export function Range({ p }) {
 export function PriorFields({ state, set, kind, kinds = null, onKind, trust = true, models = null, modelFallback = null,
                              record = null, libCov = null, onPickRecord, pickArea = null, unit = null }) {
   const dist = state.distribution === "best" ? "weibull" : state.distribution;
+  // What was typed under one kind is there under the other.
+  const pickKind = (k) => { Object.entries(carryNumbers(state, k)).forEach(([key, v]) => set(key, v)); onKind(k); };
   const bySpread = state.aroundBy === "spread";
   const unitField = unit
     ? <span className="fit2-unit-fixed text-muted sm">in {unit}</span>
@@ -61,7 +64,7 @@ export function PriorFields({ state, set, kind, kinds = null, onKind, trust = tr
   return (
     <>
       {kinds && (
-        <Select aria-label="Prior" value={kind} onChange={(e) => onKind(e.target.value)}>
+        <Select aria-label="Prior" value={kind} onChange={(e) => pickKind(e.target.value)}>
           {kinds.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
         </Select>
       )}
@@ -95,7 +98,7 @@ export function PriorFields({ state, set, kind, kinds = null, onKind, trust = tr
         </>
       )}
       {kind === "around" && (
-        <div className="fit2-around stack gap-1" role="group" aria-label="Around a value, between two bounds">
+        <div className="fit2-around stack gap-1" role="group" aria-label="Numbers, each with its own range or spread">
           <SegmentedControl size="sm" label="How sure, given as" value={bySpread ? "spread" : "bounds"} options={AROUND_BY}
                             onChange={(v) => set("aroundBy", v)} />
           <div className="fit2-around-head" aria-hidden="true">
@@ -140,6 +143,10 @@ export function PriorFields({ state, set, kind, kinds = null, onKind, trust = tr
           {PARAM_NAMES[dist].map((k) => priorEntry(k, state.params[k], (unit || state.unit || "").toLowerCase())?.note).filter(Boolean).map((note) => (
             <p key={note} className="fit2-sum text-muted xs">{note}</p>
           ))}
+          {kinds?.some((p) => p.value === "around") && PARAM_NAMES[dist].length > 1 && (
+            <p className="fit2-sum text-muted xs">One trust goes for both numbers.{" "}
+              <Button variant="link" size="sm" onClick={() => pickKind("around")}>Give each its own range or spread</Button></p>
+          )}
         </div>
       )}
       {kind === "b10" && (

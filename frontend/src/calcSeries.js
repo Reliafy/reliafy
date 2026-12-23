@@ -52,6 +52,18 @@ export function autoRangeEnd(functions, asked) {
   return Math.ceil(want / step) * step;
 }
 
+// Where the chart stops for a time ``asked`` that sits at the very start of the curves (within their first
+// tenth: 6,000 hours on a curve drawn to 120,000 is a dot in the corner): about four times it, a round number.
+// Null when the time is far enough along to read, or when the curves can't be worked out again.
+export function nearRangeEnd(functions, asked) {
+  const x = functions?.curves?.x;
+  if (!functions?.evaluate_path || !x?.length || !(asked > 0) || !Number.isFinite(asked)) return null;
+  if (asked >= x[x.length - 1] / 10) return null;
+  const want = asked * 4;
+  const step = 10 ** (Math.floor(Math.log10(want)) - 1);
+  return Math.round(want / step) * step;
+}
+
 // The values for a new covariate combination ("Compare another"): the last
 // combination's, with its first category covariate moved to a value no
 // combination uses yet, so one click compares design B with design A rather
