@@ -9,7 +9,8 @@ import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { afterRename, changedText, deleteOrRemoveConfirm, leaveConfirm, renamePrompt } from "../confirm.js";
 import { useLeaveGuard } from "../useLeaveGuard.js";
 import { deleteFleet, duplicateFleet, getFleet, putFleetItems, renameFleet } from "../api.js";
-import { fleetForecastRows } from "../fleetCsv.js";
+import { fleetForecastRows, fleetForecastTableRows } from "../fleetCsv.js";
+import OverflowMenu from "../components/OverflowMenu.jsx";
 import { csvFileName, downloadCsv } from "../csv.js";
 import { workspaceCurrency } from "../money.js";
 import { rangeLevelText } from "../levels.js";
@@ -42,6 +43,7 @@ import { capReason } from "../plan.js";
 import { usePlaces } from "../components/StorageCap.jsx";
 import { forecastAssumptions, itemChanceText, enteredUseText, equalUseText, carriedUseText, warrantyLeftOutText } from "../fleetAssumptions.js";
 import ForecastChart from "../components/ForecastChart.jsx";
+import { chartBars } from "../fleetStrategy.js";
 import ForecastPeriods from "../components/ForecastPeriods.jsx";
 import { workspaceToday } from "../workspaceDate.js";
 import { laterStart } from "../fleetUsage.js";
@@ -350,8 +352,9 @@ function FleetForecast({ id }) {
     }
   };
 
-  const exportCsv = () => {
-    const rows = fleetForecastRows({ items, perItem, fields, defaultRate: settings.default_rate,
+  // ``script``: under short names, in the order a script written for it reads.
+  const exportCsv = (script) => {
+    const rows = (script ? fleetForecastRows : fleetForecastTableRows)({ items, perItem, fields, defaultRate: settings.default_rate,
                                      covariateDefault: fleetDefault, forecast, repairable, name: fleet.name,
                                      unit, currency: workspaceCurrency(),
                                      warranty: warrantyOn ? { periods: settings.warranty_periods, use: settings.warranty_use, unit } : null });
@@ -444,7 +447,14 @@ function FleetForecast({ id }) {
             <ShareButton collection="fleets" artifactId={fleet.id} name={fleet.name} readOnly={readOnly} />
             {/* Greyed until the figures are the settings' own (it gave the last forecast's under the new name). */}
             {computed && savedNoUsage === 0 && (
-              <button className="secondary" disabled={saving || dirty} onClick={exportCsv}>Export CSV</button>
+              <OverflowMenu label="Export CSV" look="secondary" disabled={saving || dirty}>
+                <button type="button" className="ovm-item" onClick={() => exportCsv(false)}>
+                  For a spreadsheet<span className="ovm-why">Plain headings, with units</span>
+                </button>
+                <button type="button" className="ovm-item" onClick={() => exportCsv(true)}>
+                  For a script<span className="ovm-why">Short names, then the same tables</span>
+                </button>
+              </OverflowMenu>
             )}
           </>
         }
@@ -683,6 +693,7 @@ function FleetForecast({ id }) {
           </ResultSummary>
           {(forecast.per_period || []).some((v) => v > 0) && (
             <>
+              <CardHeader level={3} spaced title={`Expected ${returns ? "returns" : chartBars(forecast).planned ? "failures and planned replacements" : "failures"} per ${chartBars(forecast).word}`} />
               <ForecastChart forecast={forecast} returns={returns} ranges />
               {dated && equalUseText(forecast.period_label) && <p className="text-muted sm mt-1 mb-0" data-testid="fleet-equal-use">{equalUseText(forecast.period_label)}</p>}
               <ForecastPeriods forecast={forecast} returns={returns} />

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fleetForecastCsv, fleetForecastTables } from "./fleetCsv.js";
+import { toCsv } from "./csv.js";
+import { fleetForecastCsv, fleetForecastTableRows, fleetForecastTables } from "./fleetCsv.js";
 
 const table = (args, title) => fleetForecastTables(args).find((t) => t.title === title)?.rows;
 const about = (args, name) => table(args, "About this forecast").find((r) => r[0] === name)?.[1];
@@ -36,6 +37,11 @@ test("the file starts as scripts know it, then has the tables under plain headin
   assert.deepEqual(lines.slice(plain + 1, plain + 5), [
     "", "Month by month", 'Month,First day,Last day,"Failures, expected","Failures, 5% (low)","Failures, 95% (high)"', "1,2027-07-01,2027-07-31,1,0,2",
   ]);
+  // The file for a spreadsheet is those tables alone.
+  const alone = toCsv(fleetForecastTableRows({ items: [{ id: "a", name: "A", current_use: 0 }], perItem: { a: { prob_any: 0.5, expected: 0.7 } }, defaultRate: 5, forecast })).split("\n");
+  assert.equal(alone[0], "Month by month");
+  assert.deepEqual(alone.slice(0, 8), lines.slice(plain + 2, plain + 10));
+  assert.ok(!alone.some((l) => /_p5|per_period|fleet_expected/.test(l)));
   // Each table: an empty line, its name, then its headings.
   const at = lines.indexOf("Items");
   assert.equal(lines[at - 1], "");

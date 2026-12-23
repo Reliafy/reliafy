@@ -3,6 +3,7 @@
 // field forecast about 720 returns in six months (not the first 500's). A model typed from parameters has
 // no running units, and its forecast page logs no error. A horizon that isn't a whole number of a new
 // period stays as typed, and the page says why. Each test makes its own model through the API.
+import { readFileSync } from "node:fs";
 import { test, expect, open, expectHealthy } from "./health.js";
 
 // (age in months, returned, still in the field): six monthly shipments.
@@ -326,4 +327,23 @@ test("forecast: what's typed after Duplicate and Rename is what's saved", async 
   const saved = await (await request.get(`/api/fleet/fleets/${copy}`)).json();
   expect([saved.name, saved.settings.periods]).toEqual([`Budget ${tag}`, 24]);
   await expectHealthy(page, problems, { label: "a renamed copy of a forecast" });
+});
+
+test("forecast: its CSV is for a spreadsheet or for a script, and its name has no long dash", async ({ page, request, problems }) => {
+  const { fleets } = await (await request.get("/api/fleet/fleets")).json();
+  const sample = fleets.find((f) => f.is_sample);
+  await open(page, `/forecasts/${sample.id}`);
+  const file = async (item) => {
+    await page.getByRole("button", { name: "Export CSV" }).click();
+    const [got] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: item }).click()]);
+    return { name: got.suggestedFilename(), text: readFileSync(await got.path(), "utf8") };
+  };
+  const sheet = await file(/^For a spreadsheet/);
+  expect(sheet.name).toMatch(/^[ -~]+forecast\.csv$/);
+  expect(sheet.text).toContain("Month by month");
+  expect(sheet.text).not.toMatch(/_p5|rate_per_period/);
+  const script = await file(/^For a script/);
+  expect(script.text.replace("\ufeff", "")).toMatch(/^item,/);
+  expect(script.text).toContain(sheet.text.replace("\ufeff", "").trim().slice(0, 400));
+  await expectHealthy(page, problems, { label: "a forecast's CSV" });
 });

@@ -177,10 +177,14 @@ function firstTables({ items = [], perItem = {}, fields = [], defaultRate, covar
   return rows;
 }
 
+const plainRows = (args) => fleetForecastTables(args).flatMap(({ title, rows }, i) => [...(i ? [[]] : []), [title], ...rows]);
+
+// The file for a spreadsheet: the plain tables alone, each under its name.
+export const fleetForecastTableRows = (args) => plainRows(args);
+
 // The whole file's rows: the tables scripts know, then the plain ones, each after an empty line and its name.
 export function fleetForecastRows(args) {
-  return [...firstTables(args), [], ["The same forecast under plain headings, with units"],
-    ...fleetForecastTables(args).flatMap(({ title, rows }) => [[], [title], ...rows])];
+  return [...firstTables(args), [], ["The same forecast under plain headings, with units"], [], ...plainRows(args)];
 }
 
 export function fleetForecastCsv(args) {
