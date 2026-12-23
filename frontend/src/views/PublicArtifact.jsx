@@ -6,7 +6,7 @@ import { useAuth } from "../AuthProvider.jsx";
 import ResultView from "../components/ResultView.jsx";
 import JointResultView from "../components/JointResultView.jsx";
 import ModelFrame, { AnswerLine } from "../components/model/ModelFrame.jsx";
-import { answerParts } from "../modelFrame.js";
+import { answerParts, sharedFigures } from "../modelFrame.js";
 import AltResultView from "../components/AltResultView.jsx";
 import FaultTreeResult from "../components/FaultTreeResult.jsx";
 import PredictionResult from "../components/PredictionResult.jsx";
@@ -85,9 +85,16 @@ const KIND_LABEL = {
   reports: "Report",
 };
 
-// The answer line: the model's figures and bounds, labelled (no sentence reading them).
+// The model's figures and bounds, labelled (no sentence reading them): the lives first and large, in words, since
+// whoever was sent the link may not know a B10; the distribution, its shape and the data on the line under them.
 function ModelAnswer({ result, split = null }) {
-  return <AnswerLine parts={answerParts(result, { split })} />;
+  const { stats, rest } = sharedFigures(answerParts(result, { split }));
+  return (
+    <>
+      {stats.length > 0 && <ResultSummary className="mt-3 mb-2" stats={stats} />}
+      <AnswerLine parts={rest} />
+    </>
+  );
 }
 
 const art = (data) => data.artifact || {};

@@ -34,8 +34,9 @@ the report" — the link *is* the report, and unlike a PDF it doesn't go stale i
 someone's inbox: reopen it later and it reflects the current state of the
 analysis.
 
-A shared model opens on its **Calculator**, the reliability by age, with the
-probability plot a tab away. The page also shows the data the model was fitted to.
+A shared model leads with two lives in words, the age **1 in 10 failed by** (the B10
+life) and the **average life**, then opens on its **Calculator**, the reliability by age,
+with the probability plot a tab away. The page also shows the data the model was fitted to.
 
 Treat the URL as the access control. Anyone holding it can view, so share it as
 deliberately as you'd share the file itself. For something sensitive, tick **Require
@@ -48,8 +49,8 @@ can be revoked on its own, and you can make several, one per audience.
 
 When the story needs more than one item — the fitted model, the diagram built
 on it and the replacement interval that follows — put them in one report. In
-the Share dialog, choose **Add to a report…** at the bottom: Reports opens on a
-new report with that item in it (or choose **Add it to** an existing one). Give the report a
+the Share dialog, choose **Send it with a note, in a report…** beside **Create public
+link**: Reports opens on a new report with that item in it (or choose **Add it to** an existing one). Give the report a
 **Title** and an **Author or organisation**, write an **Introduction**, and add
 the other items under **Sections** with **Add an item**: type part of a name in
 the search box or pick a kind (each item shows its kind and when it was saved),

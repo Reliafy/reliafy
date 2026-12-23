@@ -261,6 +261,23 @@ export function answerFigure(part) {
   return m ? [m[1], m[2], m[3]] : null;
 }
 
+// The same phrases for a page someone was sent: the lives as tiles named in words, for a reader who doesn't know
+// "B10", and what's left for the line under them. { stats: [{ label, value, hint }], rest: [phrase] }.
+const IN_WORDS = [
+  { start: /^B10 (?=\d)/, label: "1 in 10 failed by (B10 life)" },
+  { start: /^mean (?=\d)/, label: "Average life (mean)" },
+];
+export function sharedFigures(parts) {
+  const stats = [], rest = [];
+  for (const p of (parts || []).filter(Boolean)) {
+    const [figure, hint, after] = answerFigure(p) || [String(p), null, ""];
+    const words = IN_WORDS.find((w) => w.start.test(figure));
+    if (words) stats.push({ label: words.label, value: figure.replace(words.start, ""), hint: hint ? `${hint}${after}` : null });
+    else rest.push(p);
+  }
+  return { stats, rest };
+}
+
 // The three or four numbers that answer "what does this model say?", as
 // short phrases for the line under the model's name. ``saved`` (a phrase,
 // e.g. "saved 3 min ago") ends it.

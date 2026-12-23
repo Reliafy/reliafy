@@ -66,6 +66,9 @@ test("a shared model opens its page, figures first", async ({ page, problems }) 
   // The page shows the model as it is now, so it dates its figures.
   await expect(page.getByText(/^Figures last changed \d{1,2} \w{3} \d{4}$/)).toBeVisible();
   await expect(page.getByTestId("plain-answer")).toHaveCount(0);
+  // The lives first, named in words for a reader who doesn't know a B10.
+  await expect(page.locator(".stat", { hasText: "1 in 10 failed by (B10 life)" })).toContainText(/at least [\d,.]+/);
+  await expect(page.locator(".stat", { hasText: "Average life (mean)" })).toBeVisible();
   // It opens on the reliability by age; the probability plot is a tab away.
   await expect(page.getByRole("tab", { name: "Calculator" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText(/^Reliability R\(t\) at/).first()).toBeVisible();

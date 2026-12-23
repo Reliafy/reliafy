@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   SHARED_SHAPE_NOTE, answerFigure, answerParts, baseLevels, bothWaysRows, chartRow, countsSummary, sharesShape, curveSummary, dataWords, effectText, forestRows, hazardShape, modelTabs,
-  groupTestWords, intervalLevel, listN, nextTabIndex, oddUnits, ppSummary, ratioSign, resolveTab, termName,
+  groupTestWords, intervalLevel, listN, nextTabIndex, oddUnits, ppSummary, ratioSign, resolveTab, sharedFigures, termName,
 } from "./modelFrame.js";
 
 const labels = (tabs) => tabs.map((t) => t.label);
@@ -411,4 +411,15 @@ test("a phrase of the answer line splits into its figure and its range", () => {
   // No figure before the bracket, no bracket, or several: the phrase stays whole.
   for (const p of ["Crow-AMSAA (NHPP)", "11 failed, 4 running", "record ends at the last failure (983 days): failure-terminated",
     "inland vs coastal: 0.5 (0.4 to 0.6); coastal vs inland: 2 (1.6 to 2.5)", null]) assert.equal(answerFigure(p), null);
+});
+
+test("a shared page names the lives in words, and keeps the rest for the line under them", () => {
+  const { stats, rest } = sharedFigures(["Weibull", "shape β 3.62 (2.1 to 5.2, 90% two-sided)", "B10 2,810 hours (at least 2,180, 90% one-sided)",
+    "mean 4,710 hours (at least 4,170, 90% one-sided)", "9 failed, 3 running"]);
+  assert.deepEqual(stats, [
+    { label: "1 in 10 failed by (B10 life)", value: "2,810 hours", hint: "at least 2,180, 90% one-sided" },
+    { label: "Average life (mean)", value: "4,710 hours", hint: "at least 4,170, 90% one-sided" }]);
+  assert.deepEqual(rest, ["Weibull", "shape β 3.62 (2.1 to 5.2, 90% two-sided)", "9 failed, 3 running"]);
+  // A life that isn't a figure stays as it's said.
+  assert.deepEqual(sharedFigures(["B10 never reached"]), { stats: [], rest: ["B10 never reached"] });
 });
