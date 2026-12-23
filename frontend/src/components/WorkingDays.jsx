@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { getWorkingDays, setWorkingDays } from "../api.js";
-import { viewOnlyReason } from "../treeRowMenu.js";
 import { NON_WORKING } from "../visitMoves.js";
 import {
   WEEK, holidayProblem, newHoliday, takenText, workingDaysBody, workingDaysForm, workingDaysProblem, workingDaysText,
@@ -8,6 +7,7 @@ import {
 import { useCmms } from "../RolesProvider.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import LoadFailed from "./LoadFailed.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 import Button from "./ui/Button.jsx";
 import Card, { CardHeader } from "./ui/Card.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
@@ -40,7 +40,7 @@ export function WorkingDaysCard({ team = null }) {
 
 // `locationId`: a place's (its own, or whose it takes); without one, the workspace's.
 export default function WorkingDays({ locationId = null }) {
-  const viewOnly = viewOnlyReason(useWorkspace()?.activeTeam);
+  const viewOnly = useViewOnly();
   const [read, setRead] = useState({ view: null, error: null });
   const [attempt, setAttempt] = useState(0);
   const [editing, setEditing] = useState(false);

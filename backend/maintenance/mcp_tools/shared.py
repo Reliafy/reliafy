@@ -34,7 +34,8 @@ def _not_yours() -> ToolError:
 
 def m_for(ctx: Context) -> Maintenance:
     # Inside a batch, every operation acts on the batch's Maintenance (the dry
-    # pass's throwaway copy, then the live one).
+    # pass's throwaway copy, then the live one). Whoever started the batch, or
+    # the draft these actions are run for (write_actions.py), was let in then.
     active = apply_mod.ACTIVE_M.get()
     if active is not None:
         return active

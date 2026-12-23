@@ -14,7 +14,7 @@ from typing import Any, Callable
 
 import anyio
 
-from backend.maintenance import mcp_guide
+from backend.maintenance import mcp_guide, plan_tables
 from backend.maintenance.mcp_tables import HEAVY_CALLS, PRO_FIT_CALLS, WORK_MANAGEMENT_ACTIONS
 from backend.mcp_actions import Table, check
 
@@ -39,7 +39,7 @@ GUIDE_ONLY = frozenset({"products.changes", "products.apply", "products.undo", "
                         "failure_reports.give", "failure_reports.add_note", "failure_reports.attach", "failure_reports.detach",
                         "failure_reports.plan_check", "failure_reports.propose_change", "failure_reports.make_change",
                         "failure_reports.withdraw_change",
-                        "work_orders.raise_follow_up"})
+                        "work_orders.raise_follow_up", *plan_tables.GUIDE_ONLY})
 # The one tool's table, as the REST layer and guide(action=...) read it: {"maintenance": (selector, table)}.
 TOOL_TABLES: dict = {}
 # Each area function (maintenance positions.…, ...): (function, selector or None, table or None, read?).
@@ -185,7 +185,7 @@ def register() -> None:
     TOOL_NAMES.append("maintenance")
     args_tool("maintenance", _WRITE, "Reliafy Maintenance", "action", intro, table, run_action,
               call_key=lambda kwargs: keys.get(kwargs.get("action"), "maintenance"),
-              scope_of=scope_of, tables=TOOL_TABLES)
+              scope_of=scope_of, tables=TOOL_TABLES, hide=GUIDE_ONLY)
     # With work management turned off, its actions aren't listed either (they'd only refuse).
     wo_actions = frozenset(a for a in table if a in WORK_MANAGEMENT_ACTIONS or a.startswith("work_orders."))
     intro_no_wo = intro.replace(" work orders,", "")

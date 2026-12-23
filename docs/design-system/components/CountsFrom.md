@@ -13,7 +13,7 @@ A `Field` ("The next one counts from") holding two `ChoiceChips`, **The day it w
 
 Leave it out where there's nothing to choose: a calendar pattern has its own dates, and a task done at shutdowns or raised by an event counts from the day it was done.
 
-Where it goes: on a task, inside **More scheduling options**, before **When the item is replaced**; its summary line says when it's the plan's dates. On a package, straight under **How often**. In the RCM, under the task's interval.
+Where it goes: on a task, inside **More scheduling options**, before **When the item is replaced**; its summary line says when it's the plan's dates. On a package, straight under **How often**. In the RCM, under the task's interval. In a draft of changes (Maintenance › Plans), under How often, in the dialog that changes or adds a task or a package.
 
 ## LaterNote
 

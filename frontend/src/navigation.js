@@ -27,7 +27,7 @@
 //
 // Pure data and functions (no React): the Sidebar draws it, section headers
 // take their breadcrumbs from it, Home reads the roles, and the tests check it.
-import { ORDERS_PATH, PACKAGES_PATH } from "./maintenanceOrders.js";
+import { ORDERS_PATH, PACKAGES_PATH, PLANS_PATH } from "./maintenanceOrders.js";
 
 // System models' block diagrams: the menu's word, the list page's title
 // (so the two agree) and its address. Change them here, in this one place.
@@ -43,6 +43,7 @@ export const MODELS_LABEL = "Models";
 // Maintenance's sub-pages: the menu's words (each page's title) and addresses.
 export const ORDERS_LABEL = "Orders";
 export const PACKAGES_LABEL = "Packages";
+export const PLANS_LABEL = "Plans";
 export { ORDERS_PATH, PACKAGES_PATH };
 
 // The Explorer, Assets' tree pane over the register: its name on the page and
@@ -108,6 +109,7 @@ export const ENTRIES = [
     children: [
       { to: ORDERS_PATH, label: ORDERS_LABEL, needs: "work_orders" },
       { to: PACKAGES_PATH, label: PACKAGES_LABEL, needs: "maintenance" },
+      { to: PLANS_PATH, label: PLANS_LABEL, needs: "maintenance" },
       // Standalone RCM worksheets, for every account: without Reliafy
       // Maintenance, "Maintenance" opens on them.
       { to: "/maintenance/rcm", label: "RCM studies" },

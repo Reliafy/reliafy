@@ -504,7 +504,7 @@ _MAINTENANCE_AREAS = frozenset({
     "failure-modes", "failure-reports", "first-dates", "fitments", "follow-design", "functional-failures",
     "functions", "graph", "groups", "hierarchy", "import", "interfaces", "item-classes",
     "items", "locations", "manufacturers", "packages", "parts", "photo-links", "photos", "plan",
-    "points", "position-models", "position-parts", "positions", "products", "proposals",
+    "plan-drafts", "plans", "points", "position-models", "position-parts", "positions", "products", "proposals",
     "rbd-ages-now", "rbd-tree-plan", "rcm", "readings", "restarts", "schedule", "settings", "setup",
     "signals", "standards", "stock-counts", "tasks", "trade-rates", "visits", "webhooks",
     "work-entries", "work-orders", "working-days",

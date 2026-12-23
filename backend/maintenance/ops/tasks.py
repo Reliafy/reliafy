@@ -92,7 +92,7 @@ class TaskOps:
         return {"built": {"id": top["id"], "name": top["name"], "serial": self._built_serial(top)}}
 
     def _tasks_on(self, position_id: str) -> list[dict]:
-        return [t for t in self.s.inn(self.org, position_id, "ON") if t["label"] == "Task" and not t.get("retired")]
+        return [t for t in self.s.inn(self.org, position_id, "ON", "Task") if not t.get("retired")]
 
     def _due_by(self, task: dict, interval: float, unit: str, rule: dict | None = None) -> dict:
         """When one limit of a task falls due: on the calendar, or by use from its

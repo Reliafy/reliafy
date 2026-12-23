@@ -137,6 +137,37 @@ def test_bulk_view_gives_the_stores_ends_in_its_order(m):
     assert view.node(ORG, pump)["name"] == "Plant 0 pump"
 
 
+def test_ends_of_one_label_are_the_ends_with_the_others_left_out(m):
+    """``inn(..., label)``: from the store, from a bulk view, and inside an event, where what it has just
+    written counts."""
+    _register(m, 1)
+    pumps = [p["id"] for p in m.s.nodes(ORG, "Position")]
+    # One view with the measurement points read, one that has to ask the store for them.
+    few = tuple(x for x in Maintenance.BULK_LABELS if x != "MeasurementPoint")
+    views = [BulkView(m.s, ORG, labels, Maintenance.BULK_TYPES) for labels in (Maintenance.BULK_LABELS, few)]
+    seen = set()
+    for pid in pumps:
+        every = m.s.inn(ORG, pid, "ON")
+        for label in ("Task", "MeasurementPoint", "WorkOrder", "Reading"):
+            wanted = [n for n in every if n["label"] == label]
+            seen |= {label} if wanted else set()
+            assert all(at.inn(ORG, pid, "ON", label) == wanted for at in (m.s, *views))
+    assert seen == {"Task", "MeasurementPoint", "WorkOrder"}
+
+    found = {}
+
+    def project(s, org, p):
+        s.put_node(org, "new", "Task", {"name": "New"})
+        s.put_edge(org, "ON", "new", p["id"])
+        found.update({label: [n["id"] for n in s.inn(org, p["id"], "ON", label)] for label in ("Task", "WorkOrder")})
+
+    s = GraphStore(":memory:", {**PROJECTORS, "test.wrote": project})
+    top = Maintenance(s, ORG, "tester").create_position("Pump")["id"]
+    old = Maintenance(s, ORG, "tester").open_work_order(top, "Leak")["id"]
+    s.apply(ORG, "test.wrote", {"id": top})
+    assert found == {"Task": ["new"], "WorkOrder": [old]}
+
+
 def test_the_list_is_kept_until_the_graph_changes(m):
     """A second load in the same day is the kept answer, asking the store nothing; any
     change works it out again."""

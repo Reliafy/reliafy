@@ -14,6 +14,7 @@ import VisitActions, { MoveVisitDialog, SkipFields } from "../components/VisitMo
 import { newMove, skipBlocked, skipBody, skipMissing, stillDueText } from "../visitMoves.js";
 import { workspaceToday } from "../workspaceDate.js";
 import WorkOrderReadings from "../components/WorkOrderReadings.jsx";
+import PlanChangeNotes from "../components/PlanChangeNotes.jsx";
 import PackageLines from "../components/PackageLines.jsx";
 import { JobNeeds, JobSafety } from "../components/JobNeeds.jsx";
 import { mergeValues, progressText, readingRows, readingsToSend } from "../workOrderReadings.js";
@@ -107,6 +108,7 @@ export default function MaintenanceWorkOrder() {
         <p className="text-muted">For the place <Link to={subjectPath(wo.subject)}>{wo.subject.name}</Link>: a round or area
           inspection. A replacement is recorded on a position's own work order.</p>
       )}
+      <PlanChangeNotes wo={wo} />
       {wo.task && <p className="text-muted">From the task “{wo.task.name}”.</p>}
       {wo.raised_from && (
         <p className="text-muted">Raised from <Link to={workOrderPath(wo.raised_from.id)}>#{wo.raised_from.number} {wo.raised_from.title}</Link>,

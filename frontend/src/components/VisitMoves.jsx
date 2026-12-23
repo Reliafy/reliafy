@@ -4,13 +4,12 @@ import { saveErrorText } from "../confirm.js";
 import { formatDate } from "../dates.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { useCmms } from "../RolesProvider.jsx";
-import { useWorkspace } from "../WorkspaceProvider.jsx";
-import { viewOnlyReason } from "../treeRowMenu.js";
 import {
   NON_WORKING, deferBody, deferEffect, deferMissing, deferralRows, deferredText, dueText, lastSkipText, lawTasks,
   moveRange, movedText, movesText, newMove, passedLabel, settingsBody, settingsForm, settingsLaw, settingsProblem, settingsText, skipBlocked, skipBody,
   skipEffect, skipMissing, skippedText, undoLabel,
 } from "../visitMoves.js";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 import { today as workspaceToday } from "./MaintenanceParts.jsx";
 import LoadFailed from "./LoadFailed.jsx";
 import Panel from "./Panel.jsx";
@@ -42,7 +41,7 @@ import "../views/Maintenance.css";
 export default function VisitActions({ targetId, stamp = "", settings = false, title = null, onChanged = null }) {
   const cmms = useCmms();
   const on = useWorkManagementOn() && cmms;
-  const viewOnly = viewOnlyReason(useWorkspace()?.activeTeam);
+  const viewOnly = useViewOnly();
   const [read, setRead] = useState({ id: null, visit: null, error: null });
   const [open, setOpen] = useState(null); // "defer" | "skip" | "settings"
   const [busy, setBusy] = useState(false);
@@ -84,7 +83,7 @@ export default function VisitActions({ targetId, stamp = "", settings = false, t
   const text = v.can ? [movedText(v), lastSkipText(v)].filter(Boolean).join(" ") : movedText(v.record);
   const set = settings ? v.settings : null;
   if (!v.can && !text && !set) return null;
-  const why = viewOnly || (v.can ? skipBlocked(v) : null);
+  const why = v.can ? skipBlocked(v) : null; // that it's view only is said once, under the page's heading
   const undoes = v.can ? undoLabel(v) : null;
   return framed(
     <Stack className="visit-moves">
@@ -93,9 +92,9 @@ export default function VisitActions({ targetId, stamp = "", settings = false, t
       {v.can && (
         <Actions>
           <Button variant="secondary" size="sm" disabled={!!viewOnly || busy} onClick={() => setOpen("defer")}>Defer…</Button>
-          <Button variant="secondary" size="sm" disabled={!!why || busy} onClick={() => setOpen("skip")}>Skip…</Button>
+          <Button variant="secondary" size="sm" disabled={!!viewOnly || !!why || busy} onClick={() => setOpen("skip")}>Skip…</Button>
           {undoes && <Button variant="ghost" size="sm" disabled={!!viewOnly || busy} onClick={undo}>{busy ? "Undoing…" : undoes}</Button>}
-          {why && <Reason>{why}</Reason>}
+          {why && !viewOnly && <Reason>{why}</Reason>}
         </Actions>
       )}
       {failed && <InlineError>{failed}</InlineError>}

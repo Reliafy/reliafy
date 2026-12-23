@@ -1445,6 +1445,48 @@ read when it was fitted). A feed's readings stay in the time series as sent.
 | `point.meter_replaced` | id, point_id, on, last_reading, first_reading, started_at, last_id?, first_id?, note, by | a `swaps` entry and the two readings |
 | `point.meter_replacement_corrected` | id, point_id, last_reading, first_reading, started_at, corrected_on, reason, by | the entry, its readings and the offsets after it |
 | `point.meter_replacement_undone` | id, point_id, on, reason, by | the entry gone, its readings struck out |
+## Plans, drafts and versions
+
+The maintenance plan of an asset or place is its tasks and packages: nothing
+copies them (`plans.py`, `plan_drafts.py`, Dec 2026). Four nodes sit beside them:
+
+- `Plan` {name, owner, reason, review_every, review_unit, next_review,
+  last_review, version, issued_on, retired}, `PLAN_FOR` one position or location.
+  It covers everything below, except a part with a plan of its own. A workspace
+  with no `Plan` works the same.
+- `PlanVersion` {version, on, by, note, draft, summary}, `VERSION_OF` its plan: a
+  mark in the log, from `plan.issued` or a draft's issue. `summary` is the plan
+  in short as it was then, so comparing two versions reads two nodes.
+- `PlanWords` {plan_id, said}: an instruction, a list of steps or what a task needs,
+  as some version had it. Its id is the plan's and the text's fingerprint, which the
+  summaries hold, so a text is kept once however many versions it stays the same in.
+  A version whose summary or words weren't kept (an earlier shape, or too large) is
+  read by replaying the log up to its mark on a scratch store, for a log of up to
+  25,000 events; past that the comparison says it can't.
+- `PlanDraft` {number, title, reason, plan_id, changes, basis, jobs, status
+  (`open`, `sent`, `issued`, `withdrawn`)}, `DRAFT_OF` its plan if it has one.
+  `changes` is a list of the maintenance tool's own write actions; `basis` is the
+  records they write to as they were when it was last saved or previewed, which
+  is how a change made meanwhile is noticed.
+
+**Issuing is one event.** `plan_draft.issued` holds the events the changes came to
+(`events: [{type, payload}]`, each with the `draft_id`), as `op.applied` does for a
+device's change. One event is appended whole or not at all, so a restart can't
+leave half a draft written. Anything reading the log by event type must look
+inside both: `core/helpers.py` `_flat_events`.
+
+**Long work, short lock.** `GraphStore.exclusive()` holds one lock for the whole
+process: every workspace's writes, and its reads too, since each request first brings
+the graph up to date under it. Trying a draft's changes can take seconds, so
+`long_work.py` does it with nothing locked: it notes the last event the graph holds,
+works the change out, then takes the lock, and writes only if this workspace has had no
+event since. Otherwise it's worked out again, three times at most, and then refused
+(409). Use it for any change that takes long to work out.
+
+**Open work orders.** A change issued from a draft also emits
+`work_order.plan_changed` for each open job it touches: the lines added, changed
+and taken off with the reason, or, for a job that had been started and was left,
+only the note that the plan has changed (`plan_jobs.py`).
 
 ## LSA: task resources
 

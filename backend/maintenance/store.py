@@ -429,6 +429,11 @@ class GraphStore:
         rows = self._all("SELECT value FROM meta WHERE key = 'applied'", ())
         return int(rows[0]["value"]) if rows else 0
 
+    def applied(self) -> int:
+        """The last event of the log this graph holds (any organisation's): what's in the
+        log after it hasn't been read here yet."""
+        return self._applied()
+
     def _set_applied(self, seq: int) -> None:
         self._set_meta("applied", str(seq))
 
@@ -752,13 +757,15 @@ class GraphStore:
             "WHERE e.org = ? AND e.src = ? AND e.type = ?", (org, src, type))
         return [self._node(r) for r in rows]
 
-    def inn(self, org: str, dst: str, type: str) -> list[dict]:
-        """Nodes at the start of ``dst``'s incoming ``type`` edges."""
+    def inn(self, org: str, dst: str, type: str, label: str | None = None) -> list[dict]:
+        """Nodes at the start of ``dst``'s incoming ``type`` edges (``label``: only these: what's on
+        a position is mostly its past work orders, so asking for its tasks or meters says so)."""
         if not isinstance(dst, str):
             return []
+        only, args = (" AND n.label = ?", (label,)) if label else ("", ())
         rows = self._all(
             "SELECT n.id, n.label, n.props FROM edges e JOIN nodes n ON n.id = e.src AND n.org = e.org "
-            "WHERE e.org = ? AND e.dst = ? AND e.type = ?", (org, dst, type))
+            "WHERE e.org = ? AND e.dst = ? AND e.type = ?" + only, (org, dst, type, *args))
         return [self._node(r) for r in rows]
 
     def pairs(self, org: str, type: str) -> list[tuple[str, str]]:

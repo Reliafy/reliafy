@@ -11,7 +11,7 @@ from backend.maintenance import (
     plan_dates as _plan_dates, working_days as _working_days, service_return as _service_return, job_needs as _job_needs,
     part_returns as _part_returns, follow_ups as _follow_ups, workspace_settings as _workspace_settings,
     job_lines as _job_lines, report_plan as _report_plan,
-    package_limits as _package_limits,
+    package_limits as _package_limits, plan_drafts as _plan_drafts, plan_jobs as _plan_jobs, plans as _plans,
 )
 from backend.maintenance.captures import PROJECTORS as _CAPTURE_PROJECTORS
 from backend.maintenance.imports import events as _import_events, profiles as _import_profiles
@@ -363,6 +363,9 @@ PROJECTORS.update(_workspace_settings.PROJECTORS)
 PROJECTORS.update(_restart_links.PROJECTORS)
 # A counter's meter replaced: its use goes on from the old one's (Dec 2026, meter_swap.py).
 PROJECTORS.update(_meter_swap.PROJECTORS)
+# Plan records and their versions, drafts of changes written in one go, and what a change does to jobs
+# already raised (Dec 2026, plans.py, plan_drafts.py, plan_jobs.py).
+PROJECTORS.update(_plans.PROJECTORS | _plan_drafts.PROJECTORS | _plan_jobs.PROJECTORS)
 
 # Records the walkthroughs found wrong (Nov 2026): an inspection's found-failed finding on
 # the fitment it found (its life-data row is interval censored from the last good check),

@@ -281,8 +281,8 @@ def _use_unit(task: dict) -> str | None:
 
 def _counter_on(s: GraphStore, org: str, node_id: str, unit: str) -> dict | None:
     """A position's (or item's) use counter in ``unit``: the first by name."""
-    points = [mp for mp in s.inn(org, node_id, "ON")
-              if mp["label"] == "MeasurementPoint" and mp.get("kind") == "counter" and not mp.get("retired")
+    points = [mp for mp in s.inn(org, node_id, "ON", "MeasurementPoint")
+              if mp.get("kind") == "counter" and not mp.get("retired")
               and _norm_unit(mp["unit"]) == _norm_unit(unit)]
     return sorted(points, key=lambda mp: mp["name"].lower())[0] if points else None
 
