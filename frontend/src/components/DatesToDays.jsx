@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { addDays, repeatedItem } from "../datesToDays.js";
+import { addDays, inBefore, repeatedItem } from "../datesToDays.js";
 import { formatDate } from "../dates.js";
 import { parseDayText } from "../dateFields.js";
+import { formatCount } from "../format.js";
 import { workspaceToday } from "../workspaceDate.js";
 import Button from "./ui/Button.jsx";
 import Card, { CardHeader } from "./ui/Card.jsx";
@@ -33,6 +34,7 @@ export default function DatesToDays({ text, noHeader = false, dates, picked = ""
     : others.length ? FROM_COLUMN + others[0].name : "start";
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
+  const [record, setRecord] = useState("");
   const [until, setUntil] = useState(() => workspaceToday());
   const today = years ? workspaceToday().slice(0, 4) : workspaceToday();
   const upTo = years ? until.slice(0, 4) : until;
@@ -44,13 +46,16 @@ export default function DatesToDays({ text, noHeader = false, dates, picked = ""
   const fromCol = kind === "column" ? dates.find((d) => FROM_COLUMN + d.name === source) : null;
   const either = [col, fromCol].some((d) => d?.order === null);
   const order = col.order || fromCol?.order || (monthFirst ? "mdy" : "dmy");
+  // Units already in service before the first one came out: others may have come and gone before the file starts.
+  const before = useMemo(() => (kind === "column" && !years && !readings && fromCol
+    ? inBefore(text, { date: shown, column: fromCol.name, order, noHeader }) : null), [text, noHeader, kind, years, readings, shown, fromCol, order]);
   const set = (fn) => (v) => { setProblem(null); fn(v); };
   const add = () => {
     const out = addDays(text, {
       date: shown, order, noHeader, years,
       from: kind === "column" ? { kind, column: fromCol.name } : kind === "start" ? { kind, day: start } : { kind, item: item?.column || "" },
       end: kind === "start" && !readings ? end : "",
-      until: kind === "column" && col.blanks > 0 && !readings ? upTo : "",
+      until: kind === "column" && col.blanks > 0 && !readings ? upTo : "", record: before?.n ? record : "",
     });
     if (out.problem) setProblem(out.problem);
     else onAdd(out, { item: item?.column || "", kind, years });
@@ -95,6 +100,11 @@ export default function DatesToDays({ text, noHeader = false, dates, picked = ""
             {when(upTo, setUntil)}
           </Field>
         )}
+        {before?.n > 0 && (
+          <Field label="First day of the record" optional help={`If units that came out before then aren't in the file. Each unit's age that day goes in “Observed from” (late entry).`}>
+            {when(record, setRecord)}
+          </Field>
+        )}
       </div>
       <p className="text-muted sm m-0">
         {readings ? "Each reading's age: how long the item had been in service when it was taken."
@@ -102,6 +112,11 @@ export default function DatesToDays({ text, noHeader = false, dates, picked = ""
           : kind === "start" ? "For something repaired and put back to work: its failures along one time line (a repairable model)."
           : "Each gap between failures is read as a life of its own, as if every repair left it as new (a non-repairable model)."}
       </p>
+      {before?.n > 0 && (
+        <p className="text-muted sm m-0" role="note" data-testid="d2d-in-before">
+          Went in before the first {shown} on file ({say(before.first)}): {formatCount(before.n)} of {formatCount(before.of)}.
+        </p>
+      )}
       {/* A planned day read as if it had come: the row would count time that hasn't run. */}
       {String(col.last) > today && (
         <p className="text-muted sm m-0" role="note" data-testid="d2d-after-today">

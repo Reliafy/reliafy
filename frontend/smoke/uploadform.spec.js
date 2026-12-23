@@ -87,6 +87,23 @@ test("fitted and failed dates become each unit's life, and no failure date is st
   await expectHealthy(page, problems, { label: "lives from dates" });
 });
 
+test("units in service before the first removal on file are counted, and read as late entries", async ({ page, problems }) => {
+  await open(page, "/models/new?mode=data");
+  await page.getByText("Upload a file", { exact: true }).first().click();
+  await page.locator('input[type="file"]').first().setInputFiles(csv("removals.csv",
+    "Unit,Installed,Removed\nA,2025-01-01,2026-01-11\nB,2025-12-22,2026-02-01\nC,2026-01-21,2026-03-02\nD,2024-06-01,2026-03-20"));
+  const dialog = page.getByRole("dialog");
+  const days = panel(dialog);
+  await expect(days.getByTestId("d2d-in-before")).toHaveText("Went in before the first Removed on file (11 Jan 2026): 3 of 4.", { timeout: 20_000 });
+  await days.getByLabel("First day of the record").fill("1/1/2026");
+  await days.getByLabel("First day of the record").press("Tab");
+  await days.getByRole("button", { name: "Add the days" }).click();
+  await expect(dialog.getByText("and “Observed from (days)”: 3 in service before the record started")).toBeVisible({ timeout: 20_000 });
+  await expect(dialog.getByRole("columnheader", { name: /Observed from \(days\)/ })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Create dataset" })).toBeEnabled();
+  await expectHealthy(page, problems, { label: "late entries from dates" });
+});
+
 test("days since the one before: the life fit says they're all one machine, and the repairable fit adds them up", async ({ page, request, problems }) => {
   await open(page, "/models/new?mode=data");
   await page.getByText("Upload a file", { exact: true }).first().click();

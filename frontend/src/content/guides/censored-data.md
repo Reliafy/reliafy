@@ -154,6 +154,11 @@ start. A row whose time is above its **Observed up to**, a unit still running at
 below its **Observed from** is shown beside **Observed up to (tr)** with the rows, to
 correct before the fit.
 
+A file with the dates units went in and came out has no such column. **Get the days
+from the dates** counts the units that went in before the first one came out, and
+takes the **First day of the record**: it adds each unit's age that day and reads it
+as **Observed from (tl)**.
+
 ## Counts
 
 If one row stands for several identical units — "5 pumps, all failed at 1,000
