@@ -334,7 +334,7 @@ function AddToLibrary({ modelId = null, modelName = "", collection = "models", d
           )}
           <Field label="Where it came from" optional help="Kept with the entry, for whoever uses it next: whose records, and over what dates.">
             <TextInput value={source} onChange={(e) => setSource(e.target.value)} maxLength={300}
-                       placeholder="e.g. Tyre removals at another airport, 2024 to 2026" />
+                       placeholder="e.g. Step chain changes at the city stations, 2023 to 2025" />
           </Field>
           {datasetId && models.length > 0 && (
             <Field as="fieldset" className="lib-model-pick" label="With its models" help="Each ticked model goes in as its own entry, so the next project gets the fit as well as the data.">

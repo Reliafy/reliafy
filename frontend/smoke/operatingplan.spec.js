@@ -24,13 +24,13 @@ test("operating plan: set in the pane, inherited below, kept inside the asset", 
   // Nothing is picked until asked; Every week starts from day shifts. The "Reads as" line says what's
   // entered, live; the date reads day first whatever the browser's language.
   await pane.getByRole("radio", { name: "Every week" }).click();
-  await expect(pane.getByText("Monday to Friday, 06:00 to 22:00", { exact: true })).toBeVisible();
+  await expect(pane.getByText("Monday to Friday, 08:00 to 17:00", { exact: true })).toBeVisible();
   await pane.getByRole("checkbox", { name: "Sat" }).check();
   await pane.getByRole("checkbox", { name: "Sun" }).check();
-  await pane.getByLabel("Shift 1: start").fill("8");
+  await pane.getByLabel("Shift 1: start").fill("9");
   await pane.getByLabel("Shift 1: start").blur();
-  await expect(pane.getByLabel("Shift 1: start")).toHaveValue("08:00");
-  await expect(pane.getByText("Every day, 08:00 to 22:00", { exact: true })).toBeVisible();
+  await expect(pane.getByLabel("Shift 1: start")).toHaveValue("09:00");
+  await expect(pane.getByText("Every day, 09:00 to 17:00", { exact: true })).toBeVisible();
   await expect(pane.getByLabel("From", { exact: true })).toHaveValue(/^\d{1,2} [A-Z][a-z]{2} \d{4}$/);
   await pane.getByRole("radio", { name: "Rate", exact: true }).click();
   await pane.getByLabel("Hours", { exact: true }).fill("3");

@@ -423,7 +423,7 @@ function EditPane({ pkg, phone, onClose, onSaved }) {
           <QuantityInput label="Each visit's call-out and setup, besides its tasks" min="0" value={form.visitCost} suffix={workspaceCurrency()} chars={8}
                          onChange={(v) => setForm((f) => ({ ...f, visitCost: v }))} />
         </Field>
-        <Field label="Trade (optional)" text={form.trade}><TextInput value={form.trade} maxLength={200} onChange={set("trade")} placeholder="e.g. Fitter" /></Field>
+        <Field label="Trade (optional)" text={form.trade}><TextInput value={form.trade} maxLength={200} onChange={set("trade")} placeholder="e.g. Welder" /></Field>
         <Field label="Notes (optional)" text={form.notes} max={2000}>
           <TextArea rows={3} value={form.notes} maxLength={2000} onChange={set("notes")} />
         </Field>

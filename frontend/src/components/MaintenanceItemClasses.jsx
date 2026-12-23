@@ -176,7 +176,7 @@ function ItemKindModal({ item, kinds, onClose, onDone }) {
       {making !== null && (
         <div className="maint-row">
           <Field label="New item class">
-            <TextInput autoFocus value={making} maxLength={120} placeholder="e.g. Dredge impeller"
+            <TextInput autoFocus value={making} maxLength={120} placeholder="e.g. Escalator handrail"
                    onChange={(e) => setMaking(e.target.value)} />
           </Field>
           <button type="button" className="secondary" onClick={() => setMaking(null)}>Cancel the new class</button>

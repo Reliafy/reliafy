@@ -140,7 +140,7 @@ function AddTaskModal({ subject, modes, counters, onClose, onDone }) {
                  ...(kind === "location" ? { include_positions: f.include_positions } : {}),
                }))}>
       <Field label="Task" text={f.name} hint={TASK_HINT}><TextInput autoFocus value={f.name} onChange={set("name")}
-             placeholder={kind === "item" ? "e.g. Calibrate, Statutory inspection, Overhaul"
+             placeholder={kind === "item" ? "e.g. Statutory inspection, Overhaul"
                : kind === "location" ? "e.g. Area walkdown, Ex inspection" : "e.g. Replace sacrificial anode"} /></Field>
       <HowOften value={how} onChange={setHow} units={units} withAlso problem={how.every !== "" ? howOftenProblem(how) : null}
                 {...preview(how, null, subject, f.last_done)} />

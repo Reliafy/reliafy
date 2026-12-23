@@ -103,7 +103,7 @@ export function NewPositionModal({ positions, parentId = null, parentName = "", 
       <Field label="Name" text={name} hint={DESCRIPTION_HINT} help="What it does, such as Hot water system or Pump A.">
         <TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
-      <Field label="Inside" help="The position it's part of: the pump an impeller sits in.">
+      <Field label="Inside" help="The position it's part of: the escalator a handrail drive sits in.">
         <PositionPicker positions={positions} value={parent} onChange={setParent} emptyLabel={emptyLabel}
                         current={parentId && parentName ? { id: parentId, name: parentName } : null} />
       </Field>

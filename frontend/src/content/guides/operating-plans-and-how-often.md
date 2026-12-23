@@ -22,7 +22,7 @@ tree with each position's operations beside it, one row a position:
 
 - **Duty**: how it runs, in words (*Monday to Friday, 06:00 to 22:00 · about
   80 hours a week*), or *All the time (no duty set)*.
-- **Booked runs**: set times booked on top of the duty, such as a campaign or a
+- **Booked runs**: set times booked on top of the duty, such as a busy week or a
   night's pumping (*14 runs, 4 Jan 2027 to 17 Jan 2027 · 224 h*). On those days
   only these times run; the duty applies again after them.
 - **From**: *Own* when the duty is set on the position, or *From Site A* when it
@@ -89,15 +89,15 @@ Two optional parts:
   readings.
   Hours and starts come from how it runs, so they are not entered here.
 - **Add runs on top (optional)** takes the runs you already know about, such
-  as a campaign or today's and tomorrow's runs. From the start of the first
+  as a busy week or today's and tomorrow's runs. From the start of the first
   run's day to the end of the last, they are all the running there is. Before
   and after them the plan you picked runs as usual, with no gap, and no hours
-  appear or vanish at the handover. For example, a pump on day shifts (Every
-  week, Monday to Friday 06:00 to 22:00) with a dredging campaign from 06:00
-  to 02:00 every day from 7 to 20 December: pick **Every week** for the day
-  shifts, then fill in **Every day from** 7 Dec **to** 20 Dec **running**
-  06:00 **to** 02:00 and press **Add 14 runs**: the 14 campaign runs go in
-  the box, one a line, each ending at 02:00 the next morning. You can also
+  appear or vanish at the handover. For example, a laundry dryer on early shifts (Every
+  week, Monday to Friday 04:00 to 12:00) with a festival week of nights, 20:00
+  to 05:00 every day from 10 to 16 March: pick **Every week** for the early
+  shifts, then fill in **Every day from** 10 Mar **to** 16 Mar **running**
+  20:00 **to** 05:00 and press **Add 7 runs**: the seven nights go in
+  the box, one a line, each ending at 05:00 the next morning. You can also
   type, paste or import runs there. **Runs** on its own
   is for a position that runs only when you list it.
 
@@ -248,8 +248,8 @@ unit, and offers two ways to use it: the plain interval, or the nearest rule
 like the one it has (*every 8 weeks on Monday* in place of *every Monday*).
 When the life is in operating hours and the task goes by the calendar, the
 best age is put on the calendar through the position's operating plan as it
-runs from today, not its yearly average: 1,390 h on weekday shifts with a
-fortnight's campaign first is 111.5 days (to 12:00 on 22 Mar 2027), and the
+runs from today, not its yearly average: 600 h from 10 March on that dryer's
+early shifts, its week of nights first, is 100.3 days (to 06:00 on 18 Jun 2027), and the
 answer says what the average would have given. Optimal replacement opened
 from a position (**Open in › Optimise**) does the same.
 

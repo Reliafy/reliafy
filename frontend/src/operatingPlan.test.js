@@ -20,8 +20,15 @@ test("specific runs hand over to the background with no extra hours (the server 
   for (const d of Object.values(days)) close(d.hours, d.runs.reduce((t, r) => t + r.to - r.from, 0) + d.spread);
 });
 
+// Two shifts a day, Monday to Friday: 80 hours a week.
+const LONG_DAYS = [{ days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], start: "06:00", stop: "22:00" }];
+
+test("a week starts from 08:00 to 17:00, Monday to Friday", () => {
+  assert.equal(planWords(planFromForm({ ...formFromPlan(null, "2026-11-14"), kind: "shifts" }).plan), "Monday to Friday, 08:00 to 17:00");
+});
+
 test("a repeating week: 80 hours, clipped where set runs cover, overnight shifts carry over", () => {
-  const form = { ...formFromPlan(null, "2026-11-14"), kind: "shifts" };
+  const form = { ...formFromPlan(null, "2026-11-14"), kind: "shifts", shifts: LONG_DAYS };
   const { plan } = planFromForm(form);
   assert.equal(typicalWeek(plan), 80);
   assert.equal(hoursWords(typicalWeek(plan)), "about 80 hours a week");
@@ -74,7 +81,7 @@ test("a plan keeps its utilisation through the form and says it", () => {
 });
 
 test("other use at a rate (400 km a day) goes with the plan and back", () => {
-  const form = { ...formFromPlan(null, "2026-11-23"), kind: "shifts", use: { amount: "400", meter: "km", per: "day" } };
+  const form = { ...formFromPlan(null, "2026-11-23"), kind: "shifts", shifts: LONG_DAYS, use: { amount: "400", meter: "km", per: "day" } };
   const { plan, problem } = planFromForm(form);
   assert.equal(problem, undefined);
   assert.deepEqual(plan.meters, [{ meter: "km", amount: 400, per: "day" }]);
@@ -145,7 +152,7 @@ test("a campaign of the same run every day fills the runs box, one line a day", 
 
 test("hours by month: this month whole, a campaign that has passed still in it; a plan that starts later from its own day", () => {
   const { lines } = dailyRuns({ from: "2026-12-07", to: "2026-12-20", start: "06:00", stop: "02:00" });
-  const form = { ...formFromPlan(null, "2026-12-23"), kind: "shifts", specific: lines.join("\n") };
+  const form = { ...formFromPlan(null, "2026-12-23"), kind: "shifts", shifts: LONG_DAYS, specific: lines.join("\n") };
   const { plan } = planFromForm(form);
   const months = hoursByMonth(plan, { from: "2026-12-01", today: "2026-12-23" });
   assert.equal(months.length, 12);

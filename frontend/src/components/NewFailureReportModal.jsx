@@ -104,7 +104,7 @@ export default function NewFailureReportModal({ positionId, positionName, today,
         </Field>
       )}
       <Field label="What happened" text={title} max={SHORT_TEXT} hint={DESCRIPTION_HINT}>
-        <TextInput autoFocus value={title} placeholder="e.g. Seal leaking at the drive end" onChange={(e) => setTitle(e.target.value)} />
+        <TextInput autoFocus value={title} placeholder="e.g. Handrail slipping on the way up" onChange={(e) => setTitle(e.target.value)} />
       </Field>
       <Field label="Details" optional text={description} max={LONG_TEXT} help="What was seen, what was running, what was done at the time.">
         <TextArea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />

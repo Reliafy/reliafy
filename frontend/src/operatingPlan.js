@@ -22,7 +22,7 @@ export const PLAN_KINDS = [
   ["shifts", "Every week", "The same clock times every week, on the days you tick"],
   ["roster", "Roster", "A run of days on, then days off, over and over"],
   ["rate", "Rate", "A rough amount of running, spread over each day"],
-  ["runs", "Runs", "Only the runs you list, each an on and an off time, and off between them. For a campaign on top of a weekly plan, pick Every week and use Add runs on top below it"],
+  ["runs", "Runs", "Only the runs you list, each an on and an off time, and off between them. For a busy week on top of a weekly plan, pick Every week and use Add runs on top below it"],
   ["continuous", "All the time", "Around the clock, every day"],
 ];
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -97,7 +97,7 @@ export function dailyRuns({ from, to, start, stop } = {}) {
   const b = day(to);
   if (!Number.isFinite(a) || !Number.isFinite(b)) return { problem: "Give the first and last days." };
   if (b < a) return { problem: "The last day is before the first." };
-  if (!time(start) || !time(stop)) return { problem: "Give the start and stop times, like 06:00 and 02:00." };
+  if (!time(start) || !time(stop)) return { problem: "Give the start and stop times, like 08:30 and 17:00." };
   if (start === stop) return { problem: "The stop time is the start time: give it a length." };
   const n = Math.round((b - a) / 86400000) + 1;
   if (n > 366) return { problem: "At most a year of days at once." };
@@ -122,7 +122,7 @@ export function formFromPlan(brief, today) {
   return {
     kind: bg.kind,
     shifts: bg.kind === "shifts" ? bg.shifts.map((s) => ({ ...s, days: [...s.days] }))
-      : [{ days: WEEKDAYS.slice(0, 5), start: "06:00", stop: "22:00" }],
+      : [{ days: WEEKDAYS.slice(0, 5), start: "08:00", stop: "17:00" }],
     roster: bg.kind === "roster" ? { on: String(bg.on), off: String(bg.off), anchor: bg.anchor, start: bg.start, stop: bg.stop }
       : { on: "4", off: "4", anchor: today, start: "07:00", stop: "19:00" },
     rate: bg.kind === "rate" ? { amount: String(bg.amount), per: bg.per } : { amount: "3", per: "day" },
@@ -152,7 +152,7 @@ export function planFromForm(form) {
     if (!form.shifts.length) return { problem: "Add a shift." };
     for (const [i, s] of form.shifts.entries()) {
       if (!s.days.length) return { problem: `Shift ${i + 1}: tick the days it runs.` };
-      if (!CLOCK.test(s.start) || !CLOCK.test(s.stop)) return { problem: `Shift ${i + 1}: times are like 06:00.` };
+      if (!CLOCK.test(s.start) || !CLOCK.test(s.stop)) return { problem: `Shift ${i + 1}: times are like 08:30.` };
       if (s.start === s.stop) return { problem: `Shift ${i + 1}: the start and stop are the same. For all day, pick All the time.` };
     }
     background = { kind: "shifts", shifts: form.shifts.map((s) => ({ days: WEEKDAYS.filter((d) => s.days.includes(d)), start: s.start, stop: s.stop })) };

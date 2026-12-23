@@ -81,7 +81,7 @@ export function NewPartFields({ part, onChange, first = false }) {
       <Field label="Part number" help={first ? "The catalogue is empty: this is its first part." : null}>
         <TextInput autoFocus value={part.part_number} onChange={(e) => onChange({ ...part, part_number: e.target.value })} />
       </Field>
-      <Field label="Name"><TextInput value={part.name} placeholder="e.g. Drive tyre 18 in" onChange={(e) => onChange({ ...part, name: e.target.value })} /></Field>
+      <Field label="Name"><TextInput value={part.name} placeholder="e.g. Handrail 30 m" onChange={(e) => onChange({ ...part, name: e.target.value })} /></Field>
       <Field label="Cost each" optional>
         <QuantityInput label="Cost each" min="0" value={part.unit_cost} suffix={workspaceCurrency()} chars={8}
                        onChange={(v) => onChange({ ...part, unit_cost: v })} />

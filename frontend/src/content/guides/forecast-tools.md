@@ -213,19 +213,19 @@ with a gap says it's the **known** total; nothing is guessed.
 The window is from today: 12 months unless you set another number of days,
 weeks or months, or **operating hours**. **From** sets a later first day, to
 ask about a window in the future on its own: the chance of getting through a
-two-week campaign that starts next Monday, say. **to** shows the window's last
-day; pick a date there to set the window in days, so a campaign from 14 to
-24 Dec is asked by its dates (From 14 Dec, to 24 Dec: 11 days). The length
-takes a number only: a date typed there ("29 Dec") is refused as you type, with
+ten-day harvest that starts next Monday, say. **to** shows the window's last
+day; pick a date there to set the window in days, so a harvest from 3 to
+13 Feb is asked by its dates (From 3 Feb, to 13 Feb: 11 days). The length
+takes a number only: a date typed there ("13 Feb") is refused as you type, with
 the reason, and nothing is forecast until it's a number. A window that starts
 later is cut out of the forecast from today: it counts the failures and the
 work that fall inside it, so it adds up to the same as those months in a
 forecast from today. An item that fails before the window starts is replaced
 then, and the one that replaced it runs in the window. The line under each life
-says the age today's item would start the window at ("2,610 h … 64 h more by the
-window's start on 7 Dec 2026, so 2,674 h then"). To ask instead for the chance of
-getting through the window given everything starts it working (a campaign you
-check the plant for on the day), tick **Take every item fitted today as working
+says the age today's item would start the window at ("1,240 h … 90 h more by the
+window's start on 3 Feb 2027, so 1,330 h then"). To ask instead for the chance of
+getting through the window given everything starts it working (a harvest you
+check the machine for on the day), tick **Take every item fitted today as working
 when the window starts**. For a window in **operating hours** ("the next 2,000 running
 hours"), pick *operating hours* in the unit list beside the number. They go on
 dates through the position's own duty, else the rate of its hours readings,
@@ -239,10 +239,10 @@ month** (by week for a window under about four months) gives the tasks, labour h
 for each month, with a total row. Beside them are the **operating hours** each
 month: the position's own, from its operating plan as it really is (its set
 runs first, then the general pattern) or its hours counter, so you can check
-the map from dates to hours before trusting anything built on it. A dredge pump
-on weekday shifts with a fortnight's campaign of 20-hour runs reads 488 h in
-December (64 h of shifts, 280 h of campaign, 144 h of shifts) and 336 h in
-January. Opened on something with no plan of its own, such as a fleet whose
+the map from dates to hours before trusting anything built on it. A laundry dryer
+on weekday shifts of 8 hours, with seven nights of 9 hours from 10 to 16 March, reads
+206 h in March (56 h of shifts, 63 h of nights, 87 h of shifts) and 176 h in
+April. Opened on something with no plan of its own, such as a fleet whose
 rigs each have their own, it shows each position's hours instead (up to four
 columns on screen). Where the lives go by distance or a count (door engines on
 a life in km, with the km a week in the operating plan), the table leads with

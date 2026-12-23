@@ -77,7 +77,7 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   await dialog.getByRole("textbox", { name: /What happened/ }).fill(`Seal leaking at the drive end ${tag}`);
   await dialog.getByRole("radio", { name: "Safety" }).check();
   await choose(dialog.getByRole("combobox"), "new");
-  await dialog.getByPlaceholder("e.g. Seal leaking", { exact: true }).fill("Mechanical seal leak");
+  await dialog.getByPlaceholder("e.g. Handrail split", { exact: true }).fill("Mechanical seal leak");
   await shot(page, "reports-desktop-new");
   await dialog.getByRole("button", { name: "Report it" }).click();
   await expect(dialog).toHaveCount(0);

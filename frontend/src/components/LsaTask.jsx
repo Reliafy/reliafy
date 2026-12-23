@@ -196,7 +196,7 @@ export default function LsaTask({ taskId, onBack, onChanged, backLabel = "← Al
         <Rows label="Labour lines" rows={draft.labour} onRows={(v, now) => set("labour", v, now)} blank={{ trade: t.trade || "", people: "1", hours: "" }} addLabel="+ Add labour"
               render={(x, patch, i) => (
                 <>
-                  <Cell label="Trade" className="lsa-wide"><TextInput aria-label={`Trade, line ${i + 1}`} placeholder="e.g. Fitter" value={x.trade} maxLength={200} onChange={(e) => patch({ trade: e.target.value })} /></Cell>
+                  <Cell label="Trade" className="lsa-wide"><TextInput aria-label={`Trade, line ${i + 1}`} placeholder="e.g. Welder" value={x.trade} maxLength={200} onChange={(e) => patch({ trade: e.target.value })} /></Cell>
                   <Cell label="People" className="lsa-num"><TextInput type="number" min="1" step="1" inputMode="numeric" aria-label={`People, line ${i + 1}`} value={x.people} onChange={(e) => patch({ people: e.target.value })} /></Cell>
                   <Cell label="Hours each" className="lsa-num"><QuantityInput label={`Hours each, line ${i + 1}`} min="0" value={x.hours} onChange={(v) => patch({ hours: v })} suffix="h" chars={4} /></Cell>
                 </>
@@ -210,7 +210,7 @@ export default function LsaTask({ taskId, onBack, onChanged, backLabel = "← Al
         <Rows label="Tool lines" rows={draft.tools} onRows={(v, now) => set("tools", v, now)} blank={{ name: "", qty: "", note: "", point_id: "" }} addLabel="+ Add a tool"
               render={(x, patch, i) => (
                 <>
-                  <Cell label="Tool" className="lsa-wide"><TextInput aria-label={`Tool, line ${i + 1}`} placeholder="e.g. Torque wrench" value={x.name} maxLength={200} onChange={(e) => patch({ name: e.target.value })} /></Cell>
+                  <Cell label="Tool" className="lsa-wide"><TextInput aria-label={`Tool, line ${i + 1}`} placeholder="e.g. Grease gun" value={x.name} maxLength={200} onChange={(e) => patch({ name: e.target.value })} /></Cell>
                   <Cell label="How many" className="lsa-num"><TextInput type="number" min="0" step="1" inputMode="numeric" aria-label={`How many, line ${i + 1}`} value={x.qty} onChange={(e) => patch({ qty: e.target.value })} /></Cell>
                   {data.points.length > 0 && (
                     <Cell label="Reads" className="lsa-wide"><Select aria-label={`Reads, line ${i + 1}`} value={x.point_id} onChange={(e) => patch({ point_id: e.target.value })}>
@@ -259,7 +259,7 @@ export default function LsaTask({ taskId, onBack, onChanged, backLabel = "← Al
           <Field label="Permits (comma between)" size="compact">
             <TextInput value={draft.access.permits} placeholder="e.g. Hot work, Confined space" onChange={(e) => set("access", { ...draft.access, permits: e.target.value })} /></Field>
           <Field label="Isolation" size="compact">
-            <TextInput value={draft.access.isolation} maxLength={200} placeholder="e.g. Lock out the pump starter" onChange={(e) => set("access", { ...draft.access, isolation: e.target.value })} /></Field>
+            <TextInput value={draft.access.isolation} maxLength={200} placeholder="e.g. Lock out the escalator drive" onChange={(e) => set("access", { ...draft.access, isolation: e.target.value })} /></Field>
           <Field label="Access equipment" size="compact">
             <TextInput value={draft.access.access_equipment} maxLength={200} placeholder="e.g. Scaffold, EWP" onChange={(e) => set("access", { ...draft.access, access_equipment: e.target.value })} /></Field>
         </div>

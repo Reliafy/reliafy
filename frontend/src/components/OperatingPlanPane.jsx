@@ -237,10 +237,10 @@ export function SetRunsFirst({ form, set, disabled }) {
   if (form.kind === "runs") return null;
   const add = (lines) => set({ specific: [form.specific.trim(), ...lines].filter(Boolean).join("\n") });
   return (
-    <ResultDetails summary="Add runs on top (optional): a campaign or runs you know about" open={!!form.specific.trim()}>
+    <ResultDetails summary="Add runs on top (optional): a busy week or runs you know about" open={!!form.specific.trim()}>
       <EveryDay onAdd={add} disabled={disabled} />
       <RunsBox label="Runs on top of the plan" value={form.specific} onChange={(v) => set({ specific: v })} disabled={disabled}
-               hint="A two-week campaign over day shifts, say: one run a line. From the start of the first run's day to the end of the last, they're all the running there is; before and after, the plan you picked above runs as usual, with no gap." />
+               hint="A week of nights over the usual shifts, say: one run a line. From the start of the first run's day to the end of the last, they're all the running there is; before and after, the plan you picked above runs as usual, with no gap." />
     </ResultDetails>
   );
 }
@@ -476,7 +476,7 @@ export default function OperatingPlanPane({ position, root = null, phone = false
                   {(form.timeZone && !zones.includes(form.timeZone) ? [form.timeZone, ...zones] : zones).map((z) => <option key={z} value={z}>{z}</option>)}
                 </Select>
                 <label htmlFor="op-name">Name <span className="field-opt">optional</span></label>
-                <TextInput id="op-name" className="op-name" value={form.name} maxLength={200} placeholder="e.g. Day shifts" onChange={(e) => set({ name: e.target.value })} disabled={saving} />
+                <TextInput id="op-name" className="op-name" value={form.name} maxLength={200} placeholder="e.g. Winter timetable" onChange={(e) => set({ name: e.target.value })} disabled={saving} />
               </div>
             </div>
             {built?.empty ? null : built?.problem ? <p className="field-error op-result" role="alert">{built.problem}</p> : (

@@ -19,7 +19,7 @@ export function classNames(classes) {
     .sort((a, b) => a.localeCompare(b));
 }
 
-export default function PositionClassInput({ value, onChange, disabled = false, autoFocus = false, placeholder = "e.g. Dredge impeller" }) {
+export default function PositionClassInput({ value, onChange, disabled = false, autoFocus = false, placeholder = "e.g. Escalator handrail" }) {
   const id = `pc-${useId()}`;
   const [classes, setClasses] = useState([]);
   useEffect(() => {
