@@ -664,7 +664,8 @@ function EconomicsCard({ name, label = name, modelUnit = "days" }) {
 // the periods, the positions most at risk, the spares and the budget. `show`
 // "spares": the spares and their stock levels alone (an item class's Spares tab
 // in the Explorer), with `note` (what the demand counts) under the heading.
-export function ForecastCard({ name, label = name, show = "all", note = null }) {
+// `refused`: shown under a refusal (where else its positions are counted).
+export function ForecastCard({ name, label = name, show = "all", note = null, refused = null }) {
   const sparesOnly = show === "spares";
   const [period, setPeriod] = useState("month");
   const [periods, setPeriods] = useState(12);
@@ -697,6 +698,7 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
         <button className="secondary" onClick={load}>Forecast</button>
       </div>
       {error && <Callout tone="danger">{error}</Callout>}
+      {error && refused}
       {data === null && !error && <Loading inline as="p" label="Calculating…" />}
       {/* Fitted on other records than today's: said beside every number it feeds (never refitted for them). */}
       {data?.model?.out_of_date && (
