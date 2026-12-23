@@ -1057,23 +1057,33 @@ def _correlated_script(model: Model, df: pd.DataFrame) -> str:
         "print_value(\"Log-likelihood\", ll() if callable(ll) else ll)",
         "print_value(\"AIC\", model.aic())",
         "",
-        "# At each life's own B10 and median: the joint reliability (every life survives its time) with its",
-        "# 90% one-sided lower bound, and every life failed by its time (the joint CDF) with its 90% one-sided",
-        "# upper bound, each beside the product of the lives' own figures (what it would be if unrelated).",
-        "for label, p in ((\"B10\", 0.10), (\"median\", 0.50)):",
-        "    at = [float(np.ravel(m.qf(p))[0]) for m in model.margins]",
+        "",
+        "def joint_at(when, short, at):",
+        "    \"\"\"One time per life: the joint reliability (every life survives its time) with its 90% one-sided",
+        "    lower bound, and every life failed by its time (the joint CDF) with its 90% one-sided upper bound,",
+        "    each beside the product of the lives' own figures (what it would be if unrelated).\"\"\"",
         "    each = [float(np.ravel(m.sf(t))[0]) for m, t in zip(model.margins, at)]",
         "    r = float(np.ravel(model.sf([at]))[0])",
         "    r_low = float(np.ravel(model.cb([at], on=\"sf\", bound=\"lower\", alpha_ci=0.10))[0])",
         "    f = float(np.ravel(model.ff([at]))[0])",
         "    f_up = float(np.ravel(model.cb([at], on=\"ff\", bound=\"upper\", alpha_ci=0.10))[0])",
-        "    print(f\"Each life at its own {label}: \" + \", \".join(f\"{n} {fmt(t)}\" for n, t in zip(LIVES, at))"
+        "    print(f\"{when}: \" + \", \".join(f\"{n} {fmt(t)}\" for n, t in zip(LIVES, at))"
         " + (f\" {UNIT}\" if UNIT else \"\"))",
-        "    print_bound(f\"Joint reliability at the {label}s\", r, r_low)",
-        "    print_value(f\"Product of each life's reliability at the {label}s\", float(np.prod(each)))",
-        "    print_bound(f\"Every life failed at the {label}s\", f, f_up, side=\"upper\")",
-        "    print_value(f\"Product of each life's failure probability at the {label}s\","
+        "    print_bound(f\"Joint reliability at {short}\", r, r_low)",
+        "    print_value(f\"Product of each life's reliability at {short}\", float(np.prod(each)))",
+        "    print_bound(f\"Every life failed at {short}\", f, f_up, side=\"upper\")",
+        "    print_value(f\"Product of each life's failure probability at {short}\","
         " float(np.prod([1 - e for e in each])))",
+        "",
+        "",
+        "for name, p in ((\"B10\", 0.10), (\"median\", 0.50)):",
+        "    joint_at(f\"Each life at its own {name}\", f\"the {name}s\", [float(np.ravel(m.qf(p))[0]) for m in model.margins])",
+        "",
+        "# At times of your own: one time per life, in the order above. For example, every life at 1,000:",
+        "# ASKED = [[1000] * len(LIVES)]",
+        "ASKED = []",
+        "for i, at in enumerate(ASKED, 1):",
+        "    joint_at(f\"Your times {i}\", f\"your times {i}\", [float(t) for t in at])",
     ]
     what = (f"{len(data['names'])} correlated lives ({', '.join(cl.MARGINS[m]['name'] for m in margins)}) joined "
             f"by a {cl.FAMILIES[family]['name']} copula.")

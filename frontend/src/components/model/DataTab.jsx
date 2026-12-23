@@ -4,6 +4,7 @@
 // with its interval.
 import { extraParamView } from "../../paramLabels.js";
 import { modelRateReadings } from "../../constantRate.js";
+import { everyParameter } from "../../correlatedLives.js";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import CiNote from "../CiNote.jsx";
@@ -268,7 +269,7 @@ function Parameters({ result }) {
       </ScrollCard>
     );
   }
-  const params = result.params || [];
+  const params = result.kind === "correlated_lives" ? everyParameter(result) : result.params || [];
   const extra = result.extra_params || [];
   const coefs = result.coefficients || [];
   if (!params.length && !extra.length && !coefs.length) {

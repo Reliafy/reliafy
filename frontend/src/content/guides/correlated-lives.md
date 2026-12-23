@@ -52,17 +52,30 @@ many.
 
 ## What you get
 
-**Joint reliability** opens on a chart of every life surviving to the same
-time *t*, with its 90% one-sided lower bound, and the product of each life's
-reliability as a dashed line for comparison. Beside it, type a time for each
-life and choose **Calculate**: you get the **Joint reliability** with its 90%
-one-sided lower bound, **Both fail by t** (**All fail by t** for three or more
-lives: the chance every life has failed by its own time) with its 90% one-sided
-upper bound, the **Product of each life's reliability** and the **Product of
-each life's failure probability** (each figure as it would be if the lives were
-unrelated). Under them, **Life on its own** lists each life's own reliability
-and failure probability at its time. A table gives the joint reliability with
-every life at its own B10 life and at its own median.
+**Joint reliability** has a time for each life, beside the chart: type them (the
+same time for both, or one each) and choose **Calculate**. They start on each
+life's own B10. You get:
+
+- **Both survive to** those times (**All survive** for three or more lives),
+  with its 90% one-sided lower bound, and **if unrelated**, the lives' own
+  reliabilities multiplied together;
+- **Both fail by** those times, the chance every life has failed, with its 90%
+  one-sided upper bound, and **if unrelated** the same way;
+- each life **on its own** at its time.
+
+The times stay with the model when you save it, and in the page's address: copy
+it to send a colleague the same answer.
+
+The chart shows one of three things:
+
+- **Both survive**: every life surviving to the same time, with its bound;
+- **Both fail**: every life failed by the same time, with its bound;
+- **Each unit**: one life against the other, a dot for each unit. For two lives,
+  the solid outlines hold 50% and 90% of units by the fitted model. A unit with
+  a life still running is an open circle, at how long that life had run. With
+  three or more lives, choose which two to draw.
+
+The dashed line on each is what you'd have if the lives were unrelated.
 
 **Model characteristics** lists:
 
@@ -73,11 +86,14 @@ every life at its own B10 life and at its own median.
   (0 means no relation), with its 90% two-sided interval;
 - each life's distribution, its parameters with their 90% two-sided intervals,
   and its B10 and B50 lives with the B10's 90% one-sided lower bound;
-- with **Best**, every copula's AIC.
+- both chances with every life at its own B10 life, and at its own median;
+- the copulas compared by AIC, with a row for **None: lives unrelated**, each
+  life's own fit and no copula. **Best** lists every copula; a copula you chose
+  is listed beside that row.
 
 ## Reading it
 
-- **Joint reliability above the product**: the lives tend to fail together, so
+- **Both survive above "if unrelated"**: the lives tend to fail together, so
   both surviving is likelier than for unrelated lives. Both failing is likelier
   too, which matters for redundancy: two "independent" brakes, pumps or seals
   give less protection than the product suggests.
@@ -88,8 +104,9 @@ every life at its own B10 life and at its own median.
   round: Survival Gumbel and Survival Joe in early failures, Survival Clayton
   in long lives. Clayton, Gumbel and Joe (and their Survival turns) model
   positive dependence only; Frank, Gaussian and Student-t take either sign.
-- Kendall's τ near 0, or a Gaussian ρ whose interval includes 0, means the data
-  show little relation: the product of the lives is then a fair answer.
+- Kendall's τ near 0, a Gaussian ρ whose interval includes 0, or **None: lives
+  unrelated** with the lowest AIC, means the data show little relation: the
+  "if unrelated" figures are then a fair answer.
 
 ## How it's fitted
 
@@ -105,4 +122,7 @@ number comes from SurPyval's copula models. The tools take the same fit:
 each life and the copula with SurPyval from the data, and prints the same
 figures: each life's parameters, the copula's parameter and Kendall's τ with
 their intervals, and at each life's B10 and median the joint reliability and
-the chance every life has failed, with their bounds and products.
+the chance every life has failed, with their bounds and products. For times of
+your own, change the script's `ASKED` line. From the API or the command line,
+`analyse reliability_at` with the saved model takes `times` (every life at each
+of them), or one time per life with `each_life`.

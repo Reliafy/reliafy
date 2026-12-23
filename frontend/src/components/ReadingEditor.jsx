@@ -5,7 +5,7 @@ import {
   ROLES, lateEntryNote, lifeMapping, likelyCounts, readingIssues, readingNotes, readingWaiting, setRole, toggleZ, valueKind, withZ, zLine, notUsedReason,
 } from "../datasetReading.js";
 import { countsFailures } from "../datasetGuess.js";
-import { setOneStream, READING_MAIN, READING_MORE, READINGS_MAIN, READINGS_MORE } from "../datasetReading.js";
+import { otherLives, setOneStream, READING_MAIN, READING_MORE, READINGS_MAIN, READINGS_MORE } from "../datasetReading.js";
 import { defaultSecondUnit } from "../twoClocks.js";
 import Field from "./ui/Field.jsx";
 import InputGroup, { Addon } from "./ui/InputGroup.jsx";
@@ -181,7 +181,10 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
               <li key={c} className="reading-z-item off">
                 <Checkbox className="reading-z-pick" title="Not used: tick to include it as a covariate" checked={false} disabled={disabled}
                           onChange={() => update((cur) => toggleZ(cur, c))} label={c} />
-                <span className="text-muted sm">not used: {notUsedReason(c, facts[c], nRows) || "left out"}</span>
+                <span className="text-muted sm">
+                  {otherLives(reading).includes(c) ? "another life of each unit: Correlated lives fits the two together"
+                    : `not used: ${notUsedReason(c, facts[c], nRows) || "left out"}`}
+                </span>
               </li>
             ))}
           </ul>

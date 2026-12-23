@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { correlatedOption, correlatedProblem, eachLifeRows, familiesFor, jointTiles, parseJointTimes } from "./correlatedLives.js";
+import { addressOfTimes, correlatedOption, correlatedProblem, eachLifeRows, everyParameter, familiesFor, jointTiles, jointViews, pairPoints, parseJointTimes,
+  timesOfAddress, timesWords } from "./correlatedLives.js";
 import { answerParts, forestRows, modelTabs } from "./modelFrame.js";
 
 test("the option sent fills a distribution per life and drops blank lives", () => {
@@ -31,15 +32,14 @@ test("typed times are numbers of zero or more, one per life", () => {
   assert.equal(parseJointTimes(["10", "-1"], ["left", "right"]).error, "The time for right can't be negative.");
 });
 
-test("the answer is labelled numbers: the joint reliability with its one-sided lower bound", () => {
+test("the answer is labelled numbers: both surviving with its one-sided lower bound", () => {
   const tiles = jointTiles({ at: [50, 150], reliability: 0.7578, lower: 0.7263, independent: 0.70, each: [0.8, 0.875] },
     [{ column: "left" }, { column: "right" }], "hours");
   assert.equal(tiles.length, 4);
-  assert.equal(tiles[0].label, "Joint reliability");
+  assert.equal(tiles[0].label, "Both survive to 50 and 150 hours");
   assert.match(tiles[0].hint, /^≥ 72\.6% · 90% one-sided$/);
-  assert.equal(tiles[1].label, "Product of each life's reliability");
+  assert.equal(tiles[1].label, "Both survive, if unrelated");
   assert.equal(tiles[2].label, "left reliability");
-  assert.equal(tiles[0].title, "left 50 hours, right 150 hours");
 });
 
 test("a correlated-lives model has its own tabs and answer line", () => {
@@ -69,21 +69,55 @@ test("a cure regression's coefficients keep their own ratio and part", () => {
   assert.match(answerParts({ ...r, distribution: "Weibull cure regression" })[1], /^z: odds ratio of ever failing 4\.4/);
 });
 
-test("both fail by t sits beside the joint reliability, with its one-sided upper bound (DSC-J04)", () => {
+test("both failing and both surviving each name the time, beside what unrelated lives would give", () => {
   const answer = { at: [4000, 4000], reliability: 0.576, lower: 0.535, independent: 0.519, each: [0.628, 0.827],
     all_fail: 0.121, all_fail_upper: 0.142, all_fail_independent: 0.0644 };
   const lives = [{ column: "seal" }, { column: "bearing" }];
   const tiles = jointTiles(answer, lives, "hours");
-  assert.deepEqual(tiles.map((t) => t.label), ["Joint reliability", "Both fail by t", "Product of each life's reliability",
-    "Product of each life's failure probability"]);
-  assert.equal(tiles[1].value, "12.1%");
-  assert.match(tiles[1].hint, /^≤ 14\.2% · 90% one-sided$/);
+  assert.deepEqual(tiles.map((t) => t.label), ["Both survive to 4,000 hours", "Both survive, if unrelated",
+    "Both fail by 4,000 hours", "Both fail, if unrelated"]);
+  assert.equal(tiles[2].value, "12.1%");
+  assert.match(tiles[2].hint, /^≤ 14\.2% · 90% one-sided$/);
   assert.equal(tiles[3].value, "6.44%");
-  assert.equal(jointTiles({ ...answer, at: [1, 2, 3], each: [0.9, 0.9, 0.9] }, [], "")[1].label, "All fail by t");
-  const rows = eachLifeRows(answer, lives, "hours");
-  assert.deepEqual(rows[0], { life: "seal", at: "4,000 hours", reliability: "62.8%", failure: "37.2%" });
+  assert.equal(jointTiles({ ...answer, at: [1, 2, 3], each: [0.9, 0.9, 0.9] }, [], "")[2].label, "All fail by 1, 2 and 3");
+  const rows = eachLifeRows(answer, lives);
+  assert.deepEqual(rows[0], { life: "seal", at: "4,000", reliability: "62.8%", failure: "37.2%" });
   // An older answer (no joint failure) keeps the earlier tiles and no rows.
   const { all_fail, ...old } = answer;
   assert.equal(jointTiles(old, lives)[2].label, "seal reliability");
   assert.deepEqual(eachLifeRows(old, lives), []);
+});
+
+test("the times are in words, and in the address a copied link opens on", () => {
+  assert.equal(timesWords([4000, 4000], "hours"), "4,000 hours");
+  assert.equal(timesWords([1669.8, 2982.4], "hours"), "1,669.8 and 2,982.4 hours");
+  assert.equal(timesWords([5, 5]), "5");
+  assert.equal(addressOfTimes([4000, 4000]), "4000");
+  assert.equal(addressOfTimes([1000, 2000]), "1000,2000");
+  assert.deepEqual(timesOfAddress("4000", 2), [4000, 4000]);
+  assert.deepEqual(timesOfAddress("1000,2000", 2), [1000, 2000]);
+  for (const bad of [null, "", "1000,2000", "abc", "-5", "1000,"]) assert.equal(timesOfAddress(bad, 3), null);
+});
+
+test("the Data tab lists each life's parameters, then the copula's", () => {
+  const r = { lives: [{ column: "seal", params: [{ name: "alpha", value: 6270, ci: [1, 2] }] }, { column: "bearing", params: [{ name: "beta", value: 2 }] }],
+    copula: { params: [{ name: "theta", value: 2.84, ci: [2.4, 3.4], words: "dependence" }] } };
+  assert.deepEqual(everyParameter(r).map((p) => [p.name, p.value]), [["seal alpha", 6270], ["bearing beta", 2], ["copula theta", 2.84]]);
+  assert.deepEqual(everyParameter({}), []);
+});
+
+test("a model has the charts its results hold: an older one, both surviving only", () => {
+  const lives = [{}, {}];
+  const curve = { x: [0, 1], joint: [1, 0.9] };
+  assert.deepEqual(jointViews({ lives, curve }).map((v) => v.value), ["survive"]);
+  const full = { lives, curve: { ...curve, all_fail: [0, 0.1] }, pairs: { x: [[1], [2]] } };
+  assert.deepEqual(jointViews(full).map((v) => v.label), ["Both survive", "Both fail", "Each unit"]);
+  assert.equal(jointViews({ ...full, lives: [{}, {}, {}] })[1].label, "All fail");
+  assert.deepEqual(jointViews({}), []);
+});
+
+test("a unit with a life still running is drawn apart from those that failed", () => {
+  const pairs = { x: [[1, 2, 3], [4, 5, 6], [7, 8, 9]], running: [[0, 0, 0], [0, 1, 0], [0, 0, 1]] };
+  assert.deepEqual(pairPoints(pairs), { failed: { x: [1, 3], y: [4, 6] }, running: { x: [2], y: [5] } });
+  assert.deepEqual(pairPoints(pairs, 0, 2), { failed: { x: [1, 2], y: [7, 8] }, running: { x: [3], y: [9] } });
 });

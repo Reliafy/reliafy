@@ -65,3 +65,10 @@ def test_the_script_prints_the_pages_figures(client, tmp_path, copula):
     close(printed["Every life failed at the B10s"]["value"], b10["all_fail"])
     close(printed["Every life failed at the B10s"]["bound"], b10["all_fail_upper"], rel=1e-4)
     close(printed["Product of each life's failure probability at the B10s"]["value"], b10["all_fail_independent"])
+    # Times of one's own, one per life, by changing one line.
+    assert script.text.count("ASKED = []") == 1
+    asked = run(script.text.replace("ASKED = []", "ASKED = [[60, 150]]"), tmp_path, "asked.py")
+    at = client.post(f"/api/models/{saved['id']}/joint-reliability", json={"at": [60, 150]}).json()
+    close(asked["Joint reliability at your times 1"]["value"], at["reliability"])
+    close(asked["Every life failed at your times 1"]["value"], at["all_fail"])
+    close(asked["Every life failed at your times 1"]["bound"], at["all_fail_upper"], rel=1e-4)

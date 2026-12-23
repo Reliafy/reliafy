@@ -190,7 +190,7 @@ export default function ResultView(props) {
   }
   // Correlated lives (a copula over two or more lives): the joint reliability, in tabs of its own.
   if (props.result.kind === "correlated_lives") {
-    return <CorrelatedLivesResult result={props.result} split={props.split || null}
+    return <CorrelatedLivesResult result={props.result} modelId={props.modelId || null} split={props.split || null}
                                   datasetId={props.datasetId || null} tab={props.tab} onTab={props.onTab || null} />;
   }
   return <LifeResult {...props} />;
