@@ -118,7 +118,9 @@ With **In stock now** filled in, the card also answers for the whole forecast,
 which is what a budget needs:
 
 - **Needed over the forecast**: about how many parts the items will use, with
-  the likely range (90% two-sided: the 5th to the 95th percentile). With a replacement age set (see
+  the likely range (90% two-sided: the 5th to the 95th percentile). Stock is held from now, so
+  under a forecast that starts later it counts the same number of months from today, and says so:
+  its figure isn't the headline's. With a replacement age set (see
   *Run to failure, or replace at an age?* below), it splits them into failures
   and planned replacements.
 - **Order now**: the stock to hold less what's in stock now.
