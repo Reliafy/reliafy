@@ -1,5 +1,5 @@
 import { RunButton } from "./ToolPage.jsx";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import ModelPicker from "./ModelPicker.jsx";
 import ReplacementResult from "./ReplacementResult.jsx";
@@ -29,7 +29,8 @@ import { QuantityInput } from "./ui/QuantityInput.jsx";
 // model" passes ?model= alone).
 // In the Explorer's table pane (a model's Strategy on a position): `modelId` the position's saved model,
 // `planned` / `unplanned` its class's costs where known, `extraInputs` kept with a Save (the model's row).
-export default function OptimalReplacement({ modelId = null, planned = null, unplanned = null, extraInputs = null } = {}) {
+// `onInputs` hears the model, the costs and the unit as they stand, for the page's other modes to start from.
+export default function OptimalReplacement({ modelId = null, planned = null, unplanned = null, extraInputs = null, onInputs = null } = {}) {
   const [params] = useSearchParams();
   const [model, setModel] = useState(null);
   const [cp, setCp] = useState(() => (planned ?? params.get("planned") ?? "") + "");
@@ -54,6 +55,8 @@ export default function OptimalReplacement({ modelId = null, planned = null, unp
   // A saved model brings its unit (shown, not copied: a unit carried over
   // from the saved model picked first must not label typed parameters).
   const pickModel = (m) => setModel(m);
+
+  useEffect(() => { onInputs?.({ model, planned: cp, unplanned: cu, unit }); }, [onInputs, model, cp, cu, unit]);
 
   const isRegression = model?.kind === "regression";
   // The rows behind a saved model, when a repairable fit can take them (one compressor's gaps).
