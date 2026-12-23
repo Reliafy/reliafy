@@ -184,7 +184,7 @@ export default function MaintenanceAssets() {
         title="Assets"
         purpose={fromExplorer != null ? pickAssetText(fromExplorer)
           : "The places and equipment you look after, and everything in each."}
-        help={HELP} primary={newAsset} menu={menu} pane={sheetPane} note={!sheet && <><MaintenanceNote proSaid={!!full} />{full && <TreeCapNotice hit={full} />}</>}
+        help={HELP} primary={newAsset} menu={menu} pane={sheetPane} note={!sheet && <MaintenanceNote limit={full ? <TreeCapNotice hit={full} /> : null} />}
         loadError={error} onRetry={reload} rows={all} noun={["asset", "assets"]} filter={filters}
         keep={type ? (p) => p.kind === type : null}
         count={assetsSummary(view)} search={(p) => [p.name, p.tag, p.description, p.kind === "unplaced" ? "not at a place yet" : ""]}

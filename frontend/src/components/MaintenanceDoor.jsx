@@ -30,13 +30,13 @@ export function ViewOnlyNote({ tree = false }) {
   return <ProPrompt role={null}>{access.code === "maintenance_ended" ? access.why : why}</ProPrompt>;
 }
 
-// Under the heading of a page everyone has (Assets): what Pro adds to it for someone Pro would open the rest
-// to; else why it can only be read, where that's so (ViewOnlyNote). `proSaid`: another notice on the page
-// already leads to Pro (the tree's limit), so this one isn't a second.
-export function MaintenanceNote({ proSaid = false }) {
+// Under the heading of a page everyone has (Assets), one notice: why it can only be read, where that's so
+// (ViewOnlyNote); else `limit`, the Free plan's limit when it's reached; else what Pro adds to the page.
+export function MaintenanceNote({ limit = null }) {
   const { access } = useRoles();
-  if (doorOf(access) === "pro") return proSaid ? null : <ProPrompt role={null}>{PRO_ADDS}</ProPrompt>;
-  return <ViewOnlyNote />;
+  const why = useViewOnly();
+  if (why) return <ViewOnlyNote />;
+  return limit || (doorOf(access) === "pro" ? <ProPrompt role={null}>{PRO_ADDS}</ProPrompt> : null);
 }
 
 // A part of a page that only makes changes (a form, a checklist, a work order's costs): greyed as a whole

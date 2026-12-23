@@ -296,7 +296,7 @@ function Shell() {
                 order's page; their addresses land on Packages (the plan). They're kept, only hidden. */}
             {maintenanceEnabled && (
               <Route path="/maintenance/work-orders"
-                     element={<MaintenanceDoor title="Work orders" workOrders><MaintenanceOrders /></MaintenanceDoor>} />
+                     element={<MaintenanceDoor title="Orders" workOrders><MaintenanceOrders /></MaintenanceDoor>} />
             )}
             {maintenanceEnabled && (
               <Route path="/maintenance/packages"

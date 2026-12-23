@@ -43,14 +43,17 @@ export default function WorkOrdersSetting({ team = null, className = "" }) {
     }
     setSaving(false);
   };
-  const why = settings.can_set_work_orders ? null
-    : access.edit ? "Only the team's owner can change this." : access.why;
+  // A member's page says how it's set, as with the team's time zone; an owner who can't change it, why.
+  const member = !!team && team.role !== "owner";
+  const why = settings.can_set_work_orders ? null : access.why;
   return (
     <Card className={className}>
       <CardHeader title="Work orders"
                   subtitle={team ? WHAT : <>{WHAT} A team&apos;s is on its <Link to="/team">Team page</Link>.</>} />
       {elsewhere ? (
         <p className="text-muted m-0">You&apos;re in {activeTeam?.name || "a team"}. Switch to your personal workspace to change this.</p>
+      ) : member ? (
+        <p className="text-muted m-0">{settings.work_orders ? "On" : "Off"} · the team owner sets it.</p>
       ) : (
         <>
           <div className="cluster">

@@ -62,7 +62,6 @@ export default function RegisterList({
   return (
     <div className={"app reg-page" + (className ? ` ${className}` : "")}>
       <SectionHeader title={title} purpose={purpose} help={help} primary={primary} actions={actions} menu={menu} />
-      {note}
       {pane}
       {note}
       {error && <Callout tone="danger">{error}</Callout>}

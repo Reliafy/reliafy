@@ -7,7 +7,7 @@ What a Maintenance page shows someone who may read it and not change it (a team'
 - **A page of the rest of Maintenance** (work orders, packages, parts, products, field reports): wrap its route in `MaintenanceDoor` (`AppShell.jsx`). Someone Pro would open it to gets the page's title, what Pro adds and the way to their assets; everyone else gets the page.
 - **Any page with something to change:** `ViewOnlyNote` straight under its heading, and `useViewOnly()` for its buttons.
 - **The asset tree and its failure reports** (positions, items, locations, failure modes): `useViewOnly({ tree: true })`. They still change after a person's own Pro ends, within the Free limits; everything else is `useViewOnly()`.
-- **Assets**, which everyone has: `MaintenanceNote` under the heading (what Pro adds, or why it's view only).
+- **Assets**, which everyone has: `MaintenanceNote` under the heading. One notice at a time: why it's view only, else the Free plan's limit when it's reached (`limit`), else what Pro adds.
 
 ## useViewOnly
 
