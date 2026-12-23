@@ -796,6 +796,9 @@ tool's action list (its size cap); `guide(action=…)` gives their arguments.
 `tasks.set_restarts` (`PUT /api/maintenance/tasks/{task_id}/restarts`; `restarts` there is `links`)
 sets what finishing a task restarts: `[{kind: "task" | "package", id}]`, or `everything` on its
 asset; only when it was really done, unless `on_problem` or `on_not_done`; one step, never a chain.
+`everything` leaves out a task required by law (`source: "statutory"`), and a whole package with one in
+it: they're in `kept`, with `why` and `by_law: true`. One named on purpose restarts, and its row (and its
+entry in the links and `candidates`) has a `note`: a restart doesn't record it as done.
 A task in a package with `on_replace: "restart"` restarts when its item (or one above it) is
 replaced, and visits that would come too soon leave it off. `work_orders.close_preview` (`POST
 /api/maintenance/work-orders/{id}/close/preview`) takes a close's `actions`, `on`, `not_done` and

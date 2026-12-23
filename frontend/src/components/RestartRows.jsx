@@ -6,7 +6,8 @@ import "./Restarts.css";
 
 // What a restart moves (restarts.js), one row a task or package: its name and where it is, the date
 // it had and the one it takes. A package adds its next visits; a task in a package adds which visits
-// it's left off and goes on, and the choice when no visit is on time for it. Shared by the close form
+// it's left off and goes on, and the choice when no visit is on time for it. One required by law says
+// what a restart doesn't do (`note`). Shared by the close form
 // (CloseRestarts.jsx) and the restart dialog (RestartDialog.jsx).
 //
 //   rows       a preview's `restarted`
@@ -38,6 +39,7 @@ function Row({ row, choice, onChoice }) {
               : <>{from && <><span className="sr-only">from </span><span className="text-muted">{from}</span><span aria-hidden="true"> → </span><span className="sr-only"> to </span></>}<strong>{to}</strong></>}
         </span>
       </div>
+      {row.note && <p className="text-muted sm m-0">{row.note}</p>}
       {coming.length > 1 && (varied ? (
         <ul className="rst-list text-muted sm" aria-label={`${row.name}'s next visits`}>
           {coming.map((v) => <li key={v.key}>{v.when}: {v.tasks || "nothing due"}</li>)}

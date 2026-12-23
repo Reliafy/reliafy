@@ -461,6 +461,164 @@ def test_credits_that_cant_be_given(m, today):
         m.close_work_order(third["id"], [{"kind": "repair"}], on="2027-01-10", restarts={"also_did": [x["inspect"]]})
 
 
+# ---- tasks required by law -------------------------------------------------------------------------
+
+KEPT = "Required by law: it keeps its dates until it's done."
+NAMED = "Required by law. A restart doesn't record it as done."
+PACKAGE_KEPT = "Pressure test, in it, is required by law: the package keeps its dates until it's done."
+PACKAGE_NAMED = "Pressure test, in it, is required by law. A restart doesn't record it as done."
+
+
+def _vessel(m):
+    """An engine with an air receiver's yearly certificate on its own, and a yearly package with a
+    pressure test required by law in it, beside plain work."""
+    x = _engine(m)
+    cert = m.create_task(x["engine"], "Receiver certificate", 1, "years", source="statutory", reference="AS/NZS 3788",
+                         last_done="2026-12-23")["id"]
+    test = m.create_task(x["engine"], "Pressure test", 1, "years", source="statutory")["id"]
+    clean = m.create_task(x["engine"], "Clean the receiver", 1, "years")["id"]
+    pkg = m.create_package("Receiver visit", position_id=x["engine"], every=1, unit="years", anchor="2027-06-30",
+                           tasks=[test, clean])["id"]
+    belt = m.create_task(x["top"], "Check the belt", 1, "months")["id"]
+    plain = m.create_package("Belt round", position_id=x["top"], every=1, unit="months", tasks=[belt])["id"]
+    return x | {"cert": cert, "test": test, "clean": clean, "pkg": pkg, "belt": belt, "plain": plain}
+
+
+def _overhaul_done(m, today, x, day="2027-04-01", **kw):
+    """The overhaul's job, previewed and closed: (its preview, what it restarted)."""
+    today.set(day)
+    wo = m.open_work_order(None, None, task_id=x["overhaul"], type="preventive")
+    shown = m.close_preview(wo["id"], [{"kind": "repair"}], restarts=kw.get("restarts"))
+    return shown, m.close_work_order(wo["id"], [{"kind": "repair"}], **kw)["restarts"]
+
+
+def _laws(out):
+    return {k["name"]: k["why"] for k in out["kept"] if k.get("by_law")}
+
+
+def _notes(out):
+    return {r["name"]: r["note"] for r in out["restarted"] if r.get("note")}
+
+
+def test_everything_leaves_out_what_the_law_requires(m, today):
+    x = _vessel(m)
+    m.set_restart_links(x["overhaul"], everything=True)
+    shown, out = _overhaul_done(m, today, x)
+    for got in (shown, out):
+        assert _laws(got) == {"Receiver certificate": KEPT, "Receiver visit": PACKAGE_KEPT}
+        assert sorted(r["name"] for r in got["restarted"]) == ["Belt round", "Inspect engine"] and not _notes(got)
+    assert _due(m, x["cert"]) == "2027-12-23" and m.package(x["pkg"])["next_visit"] == "2027-06-30"
+    assert _due(m, x["test"]) == _due(m, x["clean"]) == "2027-06-30"  # the package's plain task stays with it
+    assert _due(m, x["inspect"]) == "2027-10-01"
+    _same_after_rebuild(m)
+
+
+def test_a_package_with_a_layer_required_by_law_stays_whole(m, today):
+    x = _engine(m)
+    oil = m.create_task(x["engine"], "Change oil", 1, "months")["id"]
+    guard = m.create_task(x["engine"], "Guard inspection", 1, "years", source="statutory")["id"]
+    top = m.create_package("Monthly", position_id=x["engine"], every=1, unit="months", tasks=[oil])["id"]
+    m.create_package("Yearly", parent_id=top, every=12, unit="months", tasks=[guard])
+    m.set_restart_links(x["overhaul"], everything=True)
+    _, out = _overhaul_done(m, today, x)
+    assert _laws(out) == {"Monthly": PACKAGE_KEPT.replace("Pressure test", "Guard inspection")}
+    assert [r["name"] for r in out["restarted"]] == ["Inspect engine"]
+
+
+def test_everything_on_a_position_by_hand_leaves_them_out_too(m, today):
+    x = _vessel(m)
+    shown = m.restart_schedule("position", x["top"], None, dry_run=True)
+    assert _laws(shown) == {"Receiver certificate": KEPT, "Receiver visit": PACKAGE_KEPT}
+    out = m.restart_schedule("position", x["top"], "New set")
+    assert _laws(out) == _laws(shown) and not _notes(out)
+    assert _due(m, x["cert"]) == "2027-12-23" and m.package(x["pkg"])["next_visit"] == "2027-06-30"
+    # An open job of one that's left out isn't offered, so it can't be cancelled on the way.
+    job = m.open_work_order(None, None, task_id=x["cert"], type="inspection")
+    assert m.restart_schedule("position", x["top"], None, dry_run=True)["open_jobs"] == []
+    with pytest.raises(Invalid, match="Only an open job of something this restarts"):
+        m.restart_schedule("position", x["top"], "New set", cancel=[{"work_order_id": job["id"]}])
+    # Nothing else there: refused, saying why.
+    shed = m.create_position("Shed")["id"]
+    m.create_task(shed, "Fire check", 1, "years", source="statutory")
+    with pytest.raises(Invalid, match="Fire check isn't restarted. Required by law: it keeps its dates"):
+        m.restart_schedule("position", shed, "x")
+    _same_after_rebuild(m)
+
+
+def test_a_link_that_names_one_required_by_law_restarts_it_and_says_so(m, today):
+    x = _vessel(m)
+    got = m.set_restart_links(x["overhaul"], [{"kind": "task", "id": x["cert"]}, {"kind": "package", "id": x["pkg"]},
+                                              {"kind": "task", "id": x["inspect"]}])
+    # The same words where it's set: on the link, and beside each one that could be picked.
+    assert {k["name"]: k.get("note") for k in got["links"]} == {
+        "Receiver certificate": NAMED, "Receiver visit": PACKAGE_NAMED, "Inspect engine": None}
+    assert {t["name"]: t["note"] for t in got["candidates"]["tasks"] if "note" in t} == {
+        "Receiver certificate": NAMED, "Pressure test": NAMED}
+    assert {p["name"]: p.get("note") for p in got["candidates"]["packages"]} == {
+        "Receiver visit": PACKAGE_NAMED, "Belt round": None}
+    shown, out = _overhaul_done(m, today, x)
+    assert _notes(shown) == _notes(out) == {"Receiver certificate": NAMED, "Receiver visit": PACKAGE_NAMED}
+    assert not _laws(out) and _due(m, x["cert"]) == "2028-04-01" and m.package(x["pkg"])["next_visit"] == "2028-04-01"
+    assert _view(m, x["cert"])["last_done"] == "2026-12-23"  # restarted, not done
+    _same_after_rebuild(m)
+
+
+def test_one_required_by_law_restarted_by_hand_says_so(m, today):
+    x = _vessel(m)
+    today.set("2027-02-01")
+    assert _notes(m.restart_schedule("task", x["cert"], None, dry_run=True)) == {"Receiver certificate": NAMED}
+    assert _notes(m.restart_schedule("task", x["cert"], "New certificate date")) == {"Receiver certificate": NAMED}
+    assert _notes(m.restart_schedule("package", x["pkg"], "Moved with the shutdown")) == {"Receiver visit": PACKAGE_NAMED}
+    assert not _notes(m.restart_schedule("package", x["plain"], "Moved with the shutdown"))
+    assert _due(m, x["cert"]) == "2028-02-01" and _view(m, x["cert"])["last_done"] == "2026-12-23"
+    _same_after_rebuild(m)
+
+
+def test_its_open_job_is_cancelled_only_when_ticked(m, today):
+    x = _vessel(m)
+    m.set_restart_links(x["overhaul"], [{"kind": "task", "id": x["cert"]}])
+    today.set("2027-03-01")
+    job = m.open_work_order(None, None, task_id=x["cert"], type="inspection", due="2027-12-23")
+    shown, out = _overhaul_done(m, today, x)
+    assert [j["number"] for j in shown["open_jobs"]] == [j["number"] for j in out["open_jobs"]] == [job["number"]]
+    assert out["cancelled"] == [] and m.work_order(job["id"])["status"] == "open"
+    out = m.restart_schedule("task", x["cert"], "New certificate date", on="2027-04-01")
+    assert out["cancelled"] == [] and m.work_order(job["id"])["status"] == "open"
+    out = m.restart_schedule("task", x["cert"], "New certificate date", on="2027-04-01",
+                             cancel=[{"work_order_id": job["id"]}])
+    assert [j["number"] for j in out["cancelled"]] == [job["number"]] and m.work_order(job["id"])["status"] == "cancelled"
+    _same_after_rebuild(m)
+
+
+def test_a_new_item_restarts_a_task_required_by_law_as_any_other(m, today):
+    """A new vessel comes with its own certificate."""
+    x = _seal(m)
+    m.update_task(x["change"], source="statutory")
+    m.update_task(x["check"], source="statutory")
+    m.set_task_on_replace(x["check"], "restart")
+    _visit_done(m, today, x, "2026-12-23")
+    today.set("2027-11-23")
+    wo = m.open_work_order(x["pump"], "Pump replaced")
+    out = m.close_work_order(wo["id"], [{"kind": "replace", "new_item": {"name": "Pump P2"}}])["restarts"]
+    assert [(r["kind"], r["name"]) for r in out["restarted"]] == [("package", "Yearly visit")]
+    assert not _notes(out) and not _laws(out) and _visits(m, x) == [("2028-11-23", True)]
+    _same_after_rebuild(m)
+
+
+def test_one_required_by_law_that_the_job_did_counts_from_it(m, today):
+    """"This also did" records it as done, and then nothing holds its package back."""
+    x = _vessel(m)
+    m.set_restart_links(x["overhaul"], everything=True)
+    shown, out = _overhaul_done(m, today, x, restarts={"also_did": [x["cert"], x["test"]]})
+    assert not _laws(shown) and not _laws(out) and not _notes(out)
+    assert {r["name"]: r["how"] for r in out["restarted"]} == {
+        "Receiver certificate": "done", "Pressure test": "done", "Inspect engine": "restarted",
+        "Belt round": "restarted", "Receiver visit": "restarted"}
+    assert _view(m, x["cert"])["last_done"] == _view(m, x["test"])["last_done"] == "2027-04-01"
+    assert _due(m, x["cert"]) == "2028-04-01" and m.package(x["pkg"])["next_visit"] == "2028-04-01"
+    _same_after_rebuild(m)
+
+
 # ---- open jobs -------------------------------------------------------------------------------------
 
 def test_an_open_job_of_a_restarted_task_is_offered_for_cancelling(m, today):

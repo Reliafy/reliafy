@@ -1257,6 +1257,13 @@ new item's fitting when it's read, with no event).
   job raised on its limit, which is also what happens when nobody chose.
 - **A package** restarts from a day (or an hours reading) at a step of its
   rhythm, and its layers with it.
+- **A task required by law** (`source: "statutory"`) isn't pushed later by work
+  that didn't do it. "Everything" on an asset or a position leaves it out, and
+  the whole package it's in, layers included; the answer lists both under
+  `kept`. Named in a link or restarted by hand it does restart, and the preview
+  says that doesn't record it as done. A replacement restarts it as any other
+  task (a new item comes with its own certificate), and "This also did" records
+  it as done.
 - **A copy keeps its links to itself.** Copying a branch, and building an item
   from its design, gives each task's copy the links to the copies of the tasks
   in the branch. Links to tasks outside it, and to packages (never copied), are

@@ -14,6 +14,11 @@ Four things restart a schedule:
 * **By hand**: a task, a package or everything on a position and inside it, from a day or a reading,
   a package at a step of its rhythm, with a reason.
 
+A task required by law (its ``source`` is statutory) isn't pushed later by work that didn't do it:
+"everything" leaves it out, and a whole package with one in it. Restarting it on purpose, by name, is
+allowed and says what it means. A new item comes with its own certificate, so a replacement restarts
+it like any other.
+
 One step only: a restart never sets off another. A restarted task isn't recorded as done, so its last
 done stays as it was and its history says what restarted it. Its open job (or its line on one) can be
 cancelled at the same time, with the restart as the reason. What will move is shown first by running
@@ -153,6 +158,21 @@ def cause_words(cause: dict | None, reason: str = "") -> str:
     return f"by hand: {reason}" if reason else "by hand"
 
 
+def _law_words(kind: str, names: list[str], kept: bool) -> str:
+    """What's said beside a task required by law, or a package with some in it (``names``): why
+    "everything" leaves it as it is (``kept``), or what restarting it doesn't do."""
+    one = len(names) == 1
+    who = ""
+    if kind == "package":
+        some = names if len(names) < 4 else [*names[:2], f"{len(names) - 2} more"]
+        listed = some[0] if one else f"{', '.join(some[:-1])} and {some[-1]}"
+        who = f"{listed}, in it, {'is' if one else 'are'} required by law"
+    done = "it's done" if one else "they're done"
+    if kept:
+        return f"{who or 'Required by law'}: {'the package' if who else 'it'} keeps its dates until {done}."
+    return f"{who or 'Required by law'}. A restart doesn't record {'it' if one else 'them'} as done."
+
+
 def _unique(rows: list[dict]) -> list[dict]:
     seen, out = set(), []
     for r in rows:
@@ -260,7 +280,8 @@ class RestartLinkOps:
                 continue
             on = self._package_subject(node) if x["kind"] == "package" else next(
                 iter(self.s.out(self.org, node["id"], "ON")), None)
-            links.append({"kind": x["kind"], "id": node["id"], "name": node["name"], "subject": self._subject_brief(on)})
+            links.append({"kind": x["kind"], "id": node["id"], "name": node["name"], "subject": self._subject_brief(on),
+                          **self._law_note(x["kind"], node)})
         top = self._links_asset(task)
         words = (f"everything on {top['name'] if top else 'its asset'}" if setting["everything"]
                  else ", ".join(x["name"] for x in links))
@@ -335,8 +356,8 @@ class RestartLinkOps:
 
     def task_restarts(self, task_id: str) -> dict:
         """A task's restarts for its page: what finishing it restarts, what could be listed (the live
-        tasks and top packages on its asset), what its dates count from now, and its history (newest
-        first: restarted, or done with another job)."""
+        tasks and top packages on its asset; ``note`` on one required by law), what its dates count from
+        now, and its history (newest first: restarted, or done with another job)."""
         task = self._get(task_id, "Task")
         entry = self._package_index().get(task["id"])
         top = self._links_asset(task)
@@ -346,12 +367,13 @@ class RestartLinkOps:
             for t in self._planned_tasks(inside):
                 if t["id"] != task["id"]:
                     on = next(iter(self.s.out(self.org, t["id"], "ON")))
-                    tasks.append({"id": t["id"], "name": t["name"], "subject": self._subject_brief(on)})
+                    tasks.append({"id": t["id"], "name": t["name"], "subject": self._subject_brief(on),
+                                  **self._law_note("task", t)})
             for pkg in self._top_packages():
                 on = self._package_subject(pkg)
                 if on and on["id"] in inside and not (entry and entry["root"]["id"] == pkg["id"]):
                     packages.append({"id": pkg["id"], "name": pkg["name"], "subject": self._subject_brief(on),
-                                     "cadence": self._cadence_text(pkg)})
+                                     "cadence": self._cadence_text(pkg), **self._law_note("package", pkg)})
         links = self._links_view(task)
         return {"task": {"id": task["id"], "name": task["name"], "packaged": bool(entry),
                          "in_design": any(x["id"] in self._design_ids() for x in self.s.out(self.org, task["id"], "ON"))},
@@ -404,16 +426,44 @@ class RestartLinkOps:
         return [p for p in self.s.nodes(self.org, "WorkPackage") if not p.get("retired")
                 and not self._package_parent(p["id"])]
 
+    def _by_law(self, kind: str, node: dict, did=()) -> list[str]:
+        """The names of the tasks required by law that restarting this would move: the task itself, or
+        those in a package and its layers. ``did``: the tasks this job did, which count from it anyway."""
+        tasks = [node] if kind == "task" else [
+            t for p in self._package_tree(node) for x in p.get("members") or []
+            if (t := self.s.node(self.org, x["task_id"], "Task")) and not t.get("retired")]
+        return sorted(t["name"] for t in tasks if t.get("source") == "statutory" and t["id"] not in did)
+
+    def _law_note(self, kind: str, node: dict, did=()) -> dict:
+        """{note}: what restarting something required by law on purpose means; {} for anything else."""
+        names = self._by_law(kind, node, did)
+        return {"note": _law_words(kind, names, kept=False)} if names else {}
+
     def _restarted_with(self, position_id: str, skip_tasks, skip_roots) -> dict:
         """Everything on a position and inside it, to restart: the packages that live there, and the
-        tasks in none of them. {tasks, packages, kept: [{id, name, why}]}."""
+        tasks in none of them. {tasks, packages, kept: [{kind, id, name, why, by_law?}]}: a task set to
+        keep its dates, one required by law, and a package with one of those in it, stay as they are."""
         inside = self._live_inside(position_id)
-        roots = [p["id"] for p in self._top_packages() if p["id"] not in skip_roots
-                 and (on := self._package_subject(p)) and on["id"] in inside]
-        tasks, kept = [], []
+        roots, tasks, kept = [], [], []
+        whole = set(skip_roots)  # packages settled as a whole: their tasks aren't looked at one by one
+        for p in self._top_packages():
+            on = self._package_subject(p)
+            if p["id"] in whole or not on or on["id"] not in inside:
+                continue
+            whole.add(p["id"])
+            names = self._by_law("package", p, skip_tasks)
+            if names:
+                kept.append({"kind": "package", "id": p["id"], "name": p["name"], "by_law": True,
+                             "why": _law_words("package", names, kept=True)})
+            else:
+                roots.append(p["id"])
         for t in self._planned_tasks(inside):
             entry = self._package_index().get(t["id"])
-            if t["id"] in skip_tasks or entry and entry["root"]["id"] in {*roots, *skip_roots}:
+            if t["id"] in skip_tasks or entry and entry["root"]["id"] in whole:
+                continue
+            if self._by_law("task", t):
+                kept.append({"kind": "task", "id": t["id"], "name": t["name"], "by_law": True,
+                             "why": _law_words("task", [t["name"]], kept=True)})
                 continue
             if t.get("on_replace") == "keep":
                 kept.append({"kind": "task", "id": t["id"], "name": t["name"], "why": "It keeps its dates (its own setting)."})
@@ -446,7 +496,7 @@ class RestartLinkOps:
                       job_roots: set[str], day: str) -> dict:
         """What a job restarts, worked out before anything is written. ``done``: how each of its tasks
         went (done, problem, not_done); ``replaced``: the positions a new item went into. {targets:
-        [{kind, id, cause}], by_itself, kept, skipped, quiet: [{task, why}]}."""
+        [{kind, id, cause, note?}], by_itself, kept, skipped, quiet: [{task, why}]}."""
         targets: dict[str, dict] = {}
         out: dict = {"by_itself": [], "kept": [], "skipped": [], "quiet": []}
         finished = {tid for tid, how in done.items() if how != "not_done"} | set(credited)
@@ -461,7 +511,9 @@ class RestartLinkOps:
             if why:
                 out["skipped"].append({"kind": kind, "id": ref, "name": node["name"], "why": why})
             else:
-                targets[ref] = {"kind": kind, "id": ref, "cause": cause}
+                # A new item comes with its own certificate; a link named by hand says what it doesn't do.
+                note = self._law_note(kind, node, finished) if cause["kind"] == "task" else {}
+                targets[ref] = {"kind": kind, "id": ref, "cause": cause, **note}
 
         for tid, how in [*done.items(), *((t, "done") for t in credited)]:
             task = self.s.node(self.org, tid, "Task")
@@ -726,6 +778,8 @@ class RestartLinkOps:
         tasks = [*plan["credited"], *(t["id"] for t in plan["targets"] if t["kind"] == "task"), *plan["by_itself"]]
         rows = [{**self._restart_row("task", tid), "how": "done" if tid in plan["credited"] else "restarted"} for tid in tasks]
         rows += [{**self._restart_row("package", t["id"]), "how": "restarted"} for t in plan["targets"] if t["kind"] == "package"]
+        notes = {t["id"]: t["note"] for t in plan["targets"] if t.get("note")}
+        rows = [r | ({"note": notes[r["id"]]} if r["id"] in notes else {}) for r in rows]
         return {"restarted": rows, "cancelled": dropped,
                 "open_jobs": [x for x in plan["offered"] if (x["work_order_id"], x["task_id"]) not in gone],
                 "kept": plan["kept"], "skipped": plan["skipped"]}
@@ -801,8 +855,9 @@ class RestartLinkOps:
                 else:
                     plan["targets"].append({"kind": k, "id": ref, "cause": cause})
             if not plan["targets"]:
+                first = next(iter([*plan["skipped"], *plan["kept"]]), None)
                 raise Invalid(f"Nothing on {node['name']} can restart from {_day_words(day)}" + (
-                    f": {plan['skipped'][0]['name']}: {plan['skipped'][0]['why']}" if plan["skipped"]
+                    f". {first['name']} isn't restarted. {first['why']}" if first
                     else ": it has no planned tasks of its own, nor inside it."))
         else:
             if kind == "package":
@@ -812,7 +867,7 @@ class RestartLinkOps:
             why = self._restart_refusal(kind, node, day, int(step), reading)
             if why:
                 raise Invalid(why)
-            plan["targets"].append({"kind": kind, "id": node["id"], "cause": cause})
+            plan["targets"].append({"kind": kind, "id": node["id"], "cause": cause, **self._law_note(kind, node)})
         choices, drop = self._choices_arg(choices), self._drop_arg(cancel)
         offered = self._open_jobs_of([t["id"] for t in plan["targets"] if t["kind"] == "task"],
                                      [t["id"] for t in plan["targets"] if t["kind"] == "package"])
@@ -893,7 +948,7 @@ class RestartLinkOps:
 
     def close_preview(self, work_order_id: str, actions=(), on=None, not_done=(), restarts=None) -> dict:
         """What closing a job would restart, before it's closed (nothing is written): {day, restarted:
-        [{kind, id, name, how, before, after, visits?, coming?}], also_did (the planned tasks there
+        [{kind, id, name, how, before, after, visits?, coming?, note?}], also_did (the planned tasks there
         that aren't on the job, to tick), open_jobs, kept, skipped, quiet, error (why it can't be closed
         as it stands; the rest is then what can be said without it)}."""
         from backend.maintenance.core.helpers import _day, _dicts

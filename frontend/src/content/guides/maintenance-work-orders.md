@@ -107,6 +107,11 @@ To set that up, open the overhaul on the Explorer's **Maintenance** tab and use
 everything on the asset. It works only when the job was really done, not when
 it's marked not done or finds a problem, unless you tick that too.
 
+A task required by law (**Where it comes from** says law, regulation or
+standard) keeps its dates until it's done: restarting everything leaves it out,
+and any package it's in. You can still restart it by picking it by name, but
+that doesn't record it as done.
+
 A task can also restart when its item is replaced (**When the item is
 replaced**, under How often). In a package, the task is then left off the visits
 that come too soon.

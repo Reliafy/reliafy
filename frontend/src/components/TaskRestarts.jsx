@@ -11,7 +11,7 @@ import ListSearch from "./ListSearch.jsx";
 import LoadFailed from "./LoadFailed.jsx";
 import { Checkbox, Radio } from "./ui/Controls.jsx";
 import RestartDialog from "./RestartDialog.jsx";
-import { LINK_KINDS, linkChoices, linksBody, linksForm, linksProblem, linksSentence } from "../restarts.js";
+import { LEFT_OUT, LINK_KINDS, linkChoices, linksBody, linksForm, linksProblem, linksSentence } from "../restarts.js";
 
 // "Restarts" in the task pane: what finishing the task restarts (Change…), what its own dates count
 // from when it was restarted, Restart… by hand, and its history. Each is saved on its own, not with
@@ -87,7 +87,10 @@ function RestartLinksDialog({ data, onClose, onDone }) {
         {rows.map((r) => (
           <Checkbox key={r.key} checked={f.picked.includes(r.key)}
                     onChange={(e) => set({ picked: e.target.checked ? [...f.picked, r.key] : f.picked.filter((k) => k !== r.key) })}
-                    label={<>{r.name}{r.meta && <span className="text-muted sm"> · {r.meta}</span>}</>} />
+                    label={<>
+                      {r.name}{r.meta && <span className="text-muted sm"> · {r.meta}</span>}
+                      {r.note && <><br /><span className="text-muted sm">{r.note}</span></>}
+                    </>} />
         ))}
       </div>
     </Field>
@@ -113,7 +116,7 @@ function RestartLinksDialog({ data, onClose, onDone }) {
           {packages.length + tasks.length === 0 && <EmptyState inline>Nothing matches “{find}”.</EmptyState>}
         </>
       ))}
-      {f.what === "everything" && <p className="text-muted m-0">Every planned task and package on it and inside it, except tasks set to keep their dates.</p>}
+      {f.what === "everything" && <p className="text-muted m-0">Every planned task and package on it and inside it, except {LEFT_OUT}.</p>}
       {f.what !== "none" && (
         <Field as="fieldset" label="Also restart them when">
           <div className="stack gap-1">

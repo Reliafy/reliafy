@@ -503,7 +503,9 @@ answer but aren't in the tool's action list.
   - Restarts: maintenance tasks.set_restarts (task_id; restarts: [{kind: 'task' or 'package', id}] or everything \
 true; on_problem, on_not_done) sets what finishing a task restarts: an inspection every 6 months due 23 Jun is due \
 1 Oct after an overhaul done on 1 Apr. One step only, and never a task not done or that found a problem unless \
-those say so. A packaged task with on_replace restart restarts when its item is replaced: visits that come too \
+those say so. A task required by law (source statutory), and a package with one in it, isn't restarted by \
+everything: it's in kept, with why. Named, it is, and its row's note says a restart doesn't record it as done: tell \
+the user. A packaged task with on_replace restart restarts when its item is replaced: visits that come too \
 soon leave it off; when no visit fits its own limit it waits (choice wait), stays on the earlier visit (visit) or \
 gets a job of its own (own_job, the default). maintenance tasks.restart (reason; one of task_id, package_id, \
 position_id; on or reading; step; dry_run) does it by hand; run it with dry_run true first and show the user what \

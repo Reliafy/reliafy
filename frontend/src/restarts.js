@@ -117,14 +117,24 @@ export const alsoDidOpen = (wo, rows) => wo?.type === "corrective" || (rows || [
 export const alsoDidSummary = (rows, ticked) => (ticked.length ? `${ticked.length} ticked`
   : `${plural((rows || []).length, "planned task")} here ${rows?.length === 1 ? "isn't" : "aren't"} on this job`);
 
+// Names in a line: "A", "A and B", "A, B, C and 2 more".
+const namesWords = (names) => (names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`
+  : names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]);
+
 const QUIET = { not_done: "it's marked not done", problem: "it found a problem" };
-// What stays as it is and why: tasks that keep their dates, ones that can't restart from that day, and
-// a finished task whose links don't count this time.
+// What stays as it is and why: tasks that keep their dates, those required by law (one line for the
+// tasks, one for each package with some in it), ones that can't restart from that day, and a finished
+// task whose links don't count this time.
 export function restNotes(shown) {
-  const kept = (shown?.kept || []).map((k) => k.name);
+  const own = (shown?.kept || []).filter((k) => !k.by_law).map((k) => k.name);
+  const law = (shown?.kept || []).filter((k) => k.by_law);
+  const tasks = law.filter((k) => k.kind !== "package");
   return [
     ...(shown?.quiet || []).map((q) => `${q.task.name} restarts nothing this time: ${QUIET[q.why] || "it wasn't done"}.`),
-    kept.length ? `${kept.length > 3 ? `${kept.slice(0, 3).join(", ")} and ${kept.length - 3} more keep` : `${kept.join(", ")} ${kept.length === 1 ? "keeps" : "keep"}`} ${kept.length === 1 ? "its" : "their"} dates.` : null,
+    own.length === 1 ? `${own[0]} keeps its dates.` : own.length ? `${namesWords(own)} keep their dates.` : null,
+    tasks.length === 1 ? `${tasks[0].name} isn't restarted. ${tasks[0].why}`
+      : tasks.length ? `${namesWords(tasks.map((k) => k.name))} aren't restarted. Required by law: they keep their dates until they're done.` : null,
+    ...law.filter((k) => k.kind === "package").map((k) => `${k.name} isn't restarted. ${k.why}`),
     ...(shown?.skipped || []).map((s) => `${s.name} isn't restarted: ${s.why}`),
   ].filter(Boolean);
 }
@@ -193,6 +203,9 @@ export function linksBody(f) {
 
 export const linksProblem = (f) => (f.what === "links" && f.picked.length === 0 ? "Pick at least one task or package." : null);
 
+// What "everything" leaves as it is, under it in the links dialog and the restart dialog.
+export const LEFT_OUT = "tasks set to keep their dates, and tasks required by law with the packages they're in";
+
 // The candidates in two groups, those matching what's typed, with anything already linked that's no
 // longer on the asset kept in so it can be unticked.
 export function linkChoices(data, find = "") {
@@ -202,7 +215,7 @@ export function linkChoices(data, find = "") {
     const known = new Set(list.map((x) => x.id));
     const more = data.links.filter((x) => x.kind === kind && !known.has(x.id));
     return [...list, ...more].filter(fits)
-      .map((x) => ({ key: `${kind}:${x.id}`, name: x.name, meta: [x.subject?.name, x.cadence].filter(Boolean).join(" · ") }));
+      .map((x) => ({ key: `${kind}:${x.id}`, name: x.name, meta: [x.subject?.name, x.cadence].filter(Boolean).join(" · "), note: x.note || "" }));
   };
   return { packages: group("package", data.candidates.packages), tasks: group("task", data.candidates.tasks) };
 }

@@ -13,7 +13,7 @@ import { DateInput } from "./ui/DateTimeInput.jsx";
 import { Select, TextInput } from "./ui/Controls.jsx";
 import RestartRows, { OpenJobs } from "./RestartRows.jsx";
 import {
-  chooseVisit, restartBody, restartForm, restartProblem, restNotes, stepOptions, stillOffered, tickCancel,
+  LEFT_OUT, chooseVisit, restartBody, restartForm, restartProblem, restNotes, stepOptions, stillOffered, tickCancel,
 } from "../restarts.js";
 
 // Restart by hand: a task, a package (at a step of its rhythm) or everything on a position and
@@ -29,7 +29,7 @@ const TITLES = { task: "Restart", package: "Restart", position: "Restart everyth
 const WHAT = {
   task: "It counts again from here. It isn't recorded as done: its history says it was restarted, and why.",
   package: "Its visits count again from here. Nothing is recorded as done: its history says it was restarted, and why.",
-  position: "Every planned task and package here and inside it counts again from this day, except tasks set to keep their dates. Nothing is recorded as done.",
+  position: `Every planned task and package here and inside it counts again from this day, except ${LEFT_OUT}. Nothing is recorded as done.`,
 };
 const BY = [{ value: "day", label: "A day" }, { value: "reading", label: "A reading" }];
 

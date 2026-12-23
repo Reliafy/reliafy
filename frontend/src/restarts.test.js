@@ -93,8 +93,22 @@ test("what stays as it is, and why", () => {
     skipped: [{ name: "Oil", why: "it was done on 2 Apr 2027." }] }),
   ["Overhaul restarts nothing this time: it's marked not done.", "Statutory test keeps its dates.", "Oil isn't restarted: it was done on 2 Apr 2027."]);
   assert.deepEqual(restNotes({ kept: ["A", "B", "C", "D", "E"].map((name) => ({ name })) }), ["A, B, C and 2 more keep their dates."]);
+  assert.deepEqual(restNotes({ kept: ["A", "B", "C"].map((name) => ({ name })) }), ["A, B and C keep their dates."]);
   assert.equal(hasRestarts({ restarted: [] }), false);
   assert.equal(hasRestarts({ restarted: [{}] }), true);
+});
+
+test("what the law requires stays as it is: one line for its tasks, one for each package with some in it", () => {
+  const task = (name) => ({ kind: "task", name, by_law: true, why: "Required by law: it keeps its dates until it's done." });
+  const visit = { kind: "package", name: "Yearly visit", by_law: true,
+    why: "Pressure test, in it, is required by law: the package keeps its dates until it's done." };
+  assert.deepEqual(restNotes({ kept: [task("Vessel certificate"), { kind: "task", name: "Oil" }, visit] }), [
+    "Oil keeps its dates.",
+    "Vessel certificate isn't restarted. Required by law: it keeps its dates until it's done.",
+    "Yearly visit isn't restarted. Pressure test, in it, is required by law: the package keeps its dates until it's done."]);
+  assert.deepEqual(restNotes({ kept: ["A", "B", "C", "D"].map(task) }),
+    ["A, B, C and 1 more aren't restarted. Required by law: they keep their dates until they're done."]);
+  assert.equal(hasRestarts({ restarted: [], kept: [visit] }), true);
 });
 
 test("the visits a package can restart at", () => {
@@ -141,6 +155,11 @@ test("what finishing a task restarts, in words and as sent", () => {
 test("the tasks and packages to pick from, found by name or place", () => {
   assert.deepEqual(linkChoices(DATA, "oil eng").tasks.map((x) => x.name), ["Change oil"]);
   assert.equal(linkChoices(DATA).packages[0].meta, "Generator · every 3 months");
+  // One required by law says so beside its tick box; the rest say nothing.
+  const note = "Required by law. A restart doesn't record it as done.";
+  const [first, ...rest] = DATA.candidates.tasks;
+  const rows = linkChoices({ ...DATA, candidates: { ...DATA.candidates, tasks: [{ ...first, note }, ...rest] } }).tasks;
+  assert.deepEqual(rows.map((x) => x.note), [note, ...rest.map(() => "")]);
   // One linked earlier that isn't on the asset any more can still be unticked.
   assert.ok(linkChoices({ ...DATA, links: [...DATA.links, { kind: "task", id: "t7", name: "Old task" }] }).tasks.some((x) => x.key === "task:t7"));
 });
