@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   columnTypeLabel, looksLikeDate, censorInverted, guessSplit, guessCompareColumns, dtypeLabel, nameSaysDistribution, parsePreview, fileStem,
-  guessLifeColumns, guessStatusMeaning, guessUnit, firstRowIsData, withGenericHeader, splitCells, sizeLines,
+  guessLifeColumns, guessStatusMeaning, guessUnit, unitAfter, firstRowIsData, withGenericHeader, splitCells, sizeLines,
 } from "./datasetGuess.js";
 
 // #434: the upload that started it had no header, so "300" and "544966.3125"
@@ -229,6 +229,7 @@ test("status words: Failed / Running, F / S, yes / no by the column's name", () 
 test("a unit from the time column's name", () => {
   assert.equal(guessUnit("Operating Hours"), "Hours");
   assert.equal(guessUnit("hrs"), "Hours");
+  assert.equal(guessUnit("fleet_fh_at_removal"), "Hours"); // flight hours
   assert.equal(guessUnit("age_days"), "Days");
   assert.equal(guessUnit("Odometer km"), "Kilometres");
   assert.equal(guessUnit("cycles"), "Cycles");
@@ -332,4 +333,12 @@ test("success or failure trials: the trials are the clock and the failures of ea
   assert.deepEqual(guessLifeColumns([int("failures"), { name: "level", dtype: "float64" }]), { x: "level", c: "", n: "", unit: "" });
   assert.deepEqual(guessLifeColumns([int("failures"), int("hours")]), { x: "hours", c: "", n: "", unit: "Hours" });
   assert.equal(guessLifeColumns([int("failures")]).x, "failures"); // the only number there is
+});
+
+test("the unit follows the time column's name, and stays where the new name says none", () => {
+  assert.equal(unitAfter("Hours", "tsn_hours", "cycles_at_failure"), "Cycles");
+  assert.equal(unitAfter("Hours", "tsn_hours", "at_removal"), "Hours"); // emptied before: rates read per "time unit"
+  assert.equal(unitAfter("", "", "run_days"), "Days");
+  assert.equal(unitAfter("", "", "at_removal"), "");
+  assert.equal(unitAfter("Flight hours", "tsn_hours", "days_run"), "Flight hours"); // typed: kept
 });
