@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { besideTable, chartTop, targetCsvRows, targetMtbf, targetStats, targetText, targetValue, targetWords, timeRange } from "./mtbfTarget.js";
+import { besideTable, chartTop, rangeName, targetCsvRows, targetMtbf, targetStats, targetText, targetValue, targetWords, timeRange } from "./mtbfTarget.js";
 
 test("a target is an MTBF in the clock's unit, or on trials a reliability in %", () => {
   assert.equal(targetMtbf("Hours", "570"), 570);
@@ -53,8 +53,13 @@ test("beside another model, both at the end of this one's data and at the target
   assert.deepEqual(targetCsvRows(fit, "Hours", { other: plan })[1], [1000, 320, 200, 500, 330]);
 });
 
-test("an upper bound that runs away doesn't squash the curve", () => {
-  assert.ok(Math.abs(chartTop(fit, "Hours") - 912) < 1e-9);
+test("an upper bound that runs away doesn't squash the curve, and the legend says the range goes on", () => {
+  assert.ok(Math.abs(chartTop(fit, "Hours") - 1254) < 1e-9);
+  assert.equal(rangeName(fit, "Hours"), "90% range, continues above the chart");
+  const near = { ...fit, curve: { ...fit.curve, upper: [500, 1100] } };
+  assert.ok(chartTop(near, "Hours") > 1100); // the whole range is on the chart
+  assert.equal(rangeName(near, "Hours"), "90% range");
+  assert.equal(rangeName(fit, "Trials"), "90% range");
   assert.equal(chartTop(fit, "Trials"), 1.02);
   assert.equal(chartTop({ curve: { mtbf: [100] } }, "Hours"), 108);
 });

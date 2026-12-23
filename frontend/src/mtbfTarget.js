@@ -77,8 +77,15 @@ export function besideTable(res, other, unit, names) {
 export function chartTop(res, unit, other = null) {
   const main = Math.max(...[...(res?.curve?.mtbf || []), ...(other?.curve?.mtbf || []), res?.reach?.target ?? 0].filter(Number.isFinite), 0);
   if (targetWords(unit).trials) return 1.02;
-  const upper = Math.max(...(res?.curve?.upper || [0]).filter(Number.isFinite), 0);
-  return Math.min(Math.max(main * 1.08, upper * 1.02), main * 1.6) || 1;
+  return Math.min(Math.max(main * 1.08, topOf(res) * 1.02), main * 2.2) || 1;
+}
+
+const topOf = (res) => Math.max(...(res?.curve?.upper || [0]).filter(Number.isFinite), 0);
+
+// The range's name in the legend, saying so where its top is off the chart.
+export function rangeName(res, unit, other = null) {
+  const cut = !targetWords(unit).trials && topOf(res) > chartTop(res, unit, other);
+  return `${levelPct(res.level)} range${cut ? ", continues above the chart" : ""}`;
 }
 
 // The chart as rows for a CSV.

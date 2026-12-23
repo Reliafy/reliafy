@@ -1,9 +1,8 @@
 import Plot from "./Plot.jsx";
-import { ACCENT, BAND_FILL, INK, bandPair, fitLine, legendBg, optimumMarker, referenceShape } from "../plotTheme.js";
+import { ACCENT, BAND_FILL, INK, bandPair, fitLine, optimumMarker, referenceShape } from "../plotTheme.js";
 import { formatWithUnit } from "../format.js";
-import { levelPct } from "../levels.js";
 import { csvFileName } from "../csv.js";
-import { chartTop, targetCsvRows, targetText, targetValue, targetWords } from "../mtbfTarget.js";
+import { chartTop, rangeName, targetCsvRows, targetText, targetValue, targetWords } from "../mtbfTarget.js";
 
 // The MTBF against test time (a growth curve): the model's line and range, the target it is after and where it gets
 // there, where the data or the plan ends, and another model's line beside it. On success or failure trials the
@@ -15,7 +14,7 @@ export default function MtbfPlot({ res, unit = "", name = "This model", other = 
   const { reach, end } = res;
   const reached = reach?.at != null;
   const traces = [
-    ...(c.lower ? bandPair(c.t, y(c.lower), y(c.upper), { name: `${levelPct(res.level)} range`, fillcolor: BAND_FILL }) : []),
+    ...(c.lower ? bandPair(c.t, y(c.lower), y(c.upper), { name: rangeName(res, unit, other), fillcolor: BAND_FILL }) : []),
     other && fitLine({ x: other.curve.t, y: y(other.curve.mtbf), name: otherName || "The other model", line: { color: INK, dash: "dash", width: 1.5 } }),
     fitLine({ x: c.t, y: y(c.mtbf), name, line: { color: ACCENT, width: 2 } }),
     reached && optimumMarker({ x: [reach.at], y: [targetValue(unit, reach.target)], name: "Target", showlegend: false,
@@ -35,7 +34,7 @@ export default function MtbfPlot({ res, unit = "", name = "This model", other = 
           layout={{
             ...(height ? { height } : {}),
             showlegend: true,
-            legend: { orientation: "v", x: 0.985, xanchor: "right", y: 0.03, yanchor: "bottom", bgcolor: legendBg() },
+            legend: { orientation: "h", x: 0, y: 1.02, yanchor: "bottom" },
             xaxis: { title: { text: w.axis }, rangemode: "tozero" },
             yaxis: { title: { text: w.trials ? w.figure : `MTBF${w.unit ? ` (${w.unit})` : ""}` },
               ...(w.trials ? { tickformat: ".0%" } : {}),
