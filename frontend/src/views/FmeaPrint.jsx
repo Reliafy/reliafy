@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { getPositionRcm } from "../api.js";
 import usePageTitle from "../components/usePageTitle.js";
-import { ORDERS, printMeta, printTable } from "../fmeaPrint.js";
+import { ORDERS, printLabel, printMeta, printTable } from "../fmeaPrint.js";
 import { formatDay } from "../dates.js";
 import { fmt3 } from "../fmea.js";
 import { explorerPath } from "../assetTree.js";
@@ -67,7 +67,7 @@ export default function FmeaPrint() {
         <div className="maint-scroll">
           <table className="table table-compact table-sticky">
             <thead>
-              <tr>{columns.map((h) => <th key={h} scope="col" className={NUMERIC.has(h) ? "num" : undefined}>{h}</th>)}</tr>
+              <tr>{columns.map((h) => <th key={h} scope="col" className={NUMERIC.has(h) ? "num" : undefined}>{printLabel(h)}</th>)}</tr>
             </thead>
             <tbody>
               {rows.map((r, i) => (
@@ -84,7 +84,7 @@ export default function FmeaPrint() {
             </tbody>
           </table>
         </div>
-        {left.length > 0 && <p className="text-muted sm">Not filled in, so not shown: {left.join(", ")}.</p>}
+        {left.length > 0 && <p className="text-muted sm">Not filled in, so not shown: {left.map(printLabel).join(", ")}.</p>}
         </>
       )}
     </div>

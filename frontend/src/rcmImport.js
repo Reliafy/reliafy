@@ -7,7 +7,7 @@
 import { toCsv } from "./csv.js";
 import { OUTCOME_LABEL, checkLabel, consequenceText, onEventOnly, triggerText } from "./rcmWorksheet.js";
 import { AP_LABEL, CLASS_LABEL, SOURCE_LABEL, STATUS_LABEL as ACTION_STATUS_LABEL, cmOf, rpnOf } from "./fmea.js";
-import { formatCount } from "./format.js";
+import { formatCount, roundSig } from "./format.js";
 
 // The files the import takes: an Excel workbook or a CSV file.
 export const WORKSHEET_ACCEPT = ".xlsx,.xlsm,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv";
@@ -116,7 +116,7 @@ export function fmeaCells(m) {
     v(m.cause), v(m.effect_local), v(m.effect_next), v(m.detection_method), v(m.severity), v(m.occurrence), v(m.detection),
     rpn ?? "", AP_LABEL[m.ap] || "", v(m.action), v(m.action_owner), v(m.action_due), ACTION_STATUS_LABEL[m.action_status] || "",
     v(m.failure_rate), m.failure_rate != null ? m.time_unit || "hours" : v(m.time_unit), SOURCE_LABEL[m.rate_source] || "",
-    v(m.mode_ratio), v(m.loss_probability), v(m.operating_time), cm ?? "", CLASS_LABEL[m.severity_class] ? m.severity_class : "",
+    v(m.mode_ratio), v(m.loss_probability), v(m.operating_time), cm == null ? "" : roundSig(cm, 6), CLASS_LABEL[m.severity_class] ? m.severity_class : "",
   ];
 }
 

@@ -109,8 +109,11 @@
   .fm-print-acts, body:has(.fm-print) :is(.nav, .sidebar, header, nav, .nav-help-btn) { display: none !important; }
   .fm-print { padding: 0; page: fmea-worksheet; }
   .fm-print table { font-size: var(--fs-12); line-height: var(--lh-12); }
-  .fm-print thead th { position: static; white-space: normal; }
-  .fm-print th, .fm-print td { padding: var(--space-1) var(--space-1-5); min-width: 0 !important; }
+  .fm-print thead th, .fm-print thead th.num { position: static; white-space: normal; }
+  /* Every column on the page, whatever its paper: a figure's heading wraps too, and the narrower of the
+     two papers (US Letter) no longer cuts off the last columns. Only a word longer than its column breaks. */
+  .fm-print th, .fm-print td { padding: var(--space-1) var(--space-0-5); min-width: 0 !important; overflow-wrap: break-word; }
+  .fm-print table { width: 100%; }
   .fm-print tr { break-inside: avoid; }
   .fm-print .maint-scroll { overflow: visible; }
 }

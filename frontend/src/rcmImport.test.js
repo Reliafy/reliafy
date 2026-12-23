@@ -194,6 +194,10 @@ test("the FME(C)A's columns: scores, effects, the action, the criticality figure
   assert.deepEqual([at(rows[2], "Functional failure"), at(rows[2], "Failure mode")], ["No thrust", "Prop breaks"]);
   assert.deepEqual(FMEA_HEADER.map((h) => at(rows[1], h)), ["Dust", "Shaft locks", "Thrust lost", "Vibration", 9, 4, 6, 216, "High", "Seal the bearing", "Design",
     "2026-12-01", "In progress", 8e-5, "hours", "From own data", 0.5, 1, 100, 0.004, "I"]);
+  // A product of four figures, without floating point's tail: 0.012, not 0.012000000000000002.
+  const long = positionRcmRows({ positions: [{ id: "p", name: "UAV", depth: 0, unassigned: [], functions: [
+    { id: "f", text: "Provide thrust", failures: [], modes: [{ ...m, cm: 0.012000000000000002 }] }] }] });
+  assert.equal(at(long[1], "Mode criticality"), 0.012);
   // Not scored: RPN, AP and Cm blank, never 0 or NaN.
   assert.deepEqual(["Severity", "RPN", "Action priority", "Mode criticality"].map((h) => at(rows[2], h)), ["", "", "", ""]);
   assert.equal(exportFilename("UAV", { what: "FMECA", ext: "xlsx" }), "UAV FMECA.xlsx");

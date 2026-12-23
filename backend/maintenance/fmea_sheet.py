@@ -83,7 +83,8 @@ def _scores(m: dict) -> list:
         _AP.get(m.get("ap") or "", ""), m.get("action") or "", m.get("action_owner") or "", m.get("action_due") or "",
         (m.get("action_status") or "").replace("_", " "), _rate(m), m.get("time_unit") or "",
         _rate_source(m), m.get("mode_ratio"), m.get("loss_probability"), m.get("operating_time"),
-        m.get("cm"), m.get("severity_class") or "",
+        # A product of four figures: 0.012, not the 0.012000000000000002 of floating point.
+        m.get("cm") if m.get("cm") is None else float(f"{m['cm']:.6g}"), m.get("severity_class") or "",
     ]
 
 
