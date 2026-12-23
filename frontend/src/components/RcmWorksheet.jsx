@@ -26,6 +26,7 @@ import RcmFunctionStandards from "./RcmFunctionStandards.jsx";
 import { COMPARATORS, COMPARATOR_LABEL, addedFailureText, limitReads, limitWords, onlyStandard } from "../rcmStandards.js";
 import RcmModeTasks, { IntervalBasis, RcmTaskSections, StepLabel, removeTaskFromMode } from "./RcmModeTasks.jsx";
 import ModeResponseLinks from "./ModeResponseLinks.jsx";
+import { foundNote } from "../failureCosts.js";
 import TaskExtras from "./TaskExtras.jsx";
 import { costWords, labourWords, partWords } from "../taskExtras.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
@@ -805,7 +806,7 @@ export function Details({
           <section className="rw-sg" aria-label="Failure consequences">
             {consequenceRows}
             {/* What's done if it fails (and when it's found), read-only: edited on the Maintenance tab. */}
-            {ops && r.ref.id && <ModeResponseLinks key={`${r.key}:resp`} modeId={r.ref.id} positionId={r.ref.position_id} />}
+            {ops && r.ref.id && <ModeResponseLinks key={`${r.key}:resp`} modeId={r.ref.id} positionId={r.ref.position_id} noted={foundNote(r.ref.decision)} />}
           </section>
         )}
         {(r.type === "mode" || isTask) && linkingEvidence && (isTask ? modeRow?.ref.decision : d) && (
