@@ -49,7 +49,9 @@ export default function ForecastChart({ forecast, returns = false, ranges = fals
       {(bands || byYear) && (
         <p className="text-muted sm mt-1 mb-0">
           {bands && <>Whiskers: each {word}’s likely range ({rangeLevelText(forecast.interval_level)}){simulated ? ", simulated" : ""}.</>}
-          {byYear && ` Drawn by year; each ${String(forecast.period_label || "period").replace(/s$/i, "")} is in the table below.`}
+          {byYear && " Drawn by year."}
+          {/* The table is folded, so it isn't on paper. */}
+          {byYear && <span className="screen-only"> Each {String(forecast.period_label || "period").replace(/s$/i, "")} is in the table below.</span>}
         </p>
       )}
     </>

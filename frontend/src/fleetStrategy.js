@@ -25,7 +25,7 @@ export function periodBands(forecast) {
 
 // More bars than this can't be told apart, so a long horizon is drawn by year (its periods are in the table
 // under the chart), when it makes enough years to show a shape.
-const MOST_BARS = 36;
+export const MOST_BARS = 36;
 const LEAST_YEARS = 3;
 
 // The years of a horizon: [{ from, to, expected, range }], from the forecast's own by-year answer, or its
