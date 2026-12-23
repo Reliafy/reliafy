@@ -79,7 +79,9 @@ const byTier = (a, b) => a.tier - b.tier;
 export const SYNONYMS = {
   "/home": ["dashboard", "start"],
   "/products": ["designs", "bom", "bom import", "import a bom", "bill of materials", "parts list", "parts",
-    "parts and stock", "part number", "serial numbers", "build items", "revision"],
+    // A part's stock, lead time and cost are on its own page, opened from a product's parts list.
+    "parts and stock", "part number", "stock", "stocking settings", "lead time", "stock of a part", "part cost", "inventory",
+    "serial numbers", "build items", "revision"],
   "/asset-register": ["asset register", "sites", "equipment", "hierarchy", "register", "explorer"],
   "/maintenance/work-orders": ["work orders", "jobs", "due work", "overdue"],
   "/maintenance/packages": ["work packages", "maintenance plan", "planned maintenance", "pm"],
@@ -129,7 +131,8 @@ export const SYNONYMS = {
     "provisioning", "initial provisioning list", "initial spares", "recommended spares", "stock level",
     "rotable pool", "repair pool", "depot", "deliveries", "fleet entering service"],
   "/forecasts/spares": ["spares", "spare parts", "critical spares", "spares to hold", "how many to hold", "stock to hold", "stock on hand", "lead time",
-    "repair turnaround", "spares availability", "minimum stock"],
+    "repair turnaround", "spares availability", "minimum stock", "stock", "stocking", "stock levels", "stocking level", "reorder", "reorder level",
+    "reorder point", "when to reorder", "service level"],
   "/risk": ["condition monitoring", "remaining life", "rul", "alarms", "tracked items"],
   "/reports": ["report", "share", "export", "evidence", "evidence pack", "design review", "gate review",
     "customer", "print"],

@@ -247,6 +247,15 @@ test("a support-data standard finds what can be taken out, and says it isn't tha
   assert.ok(!searchFeatures(featureList({ live: liveEntries({}), has: {} }), "S3000L").results.length);
 });
 
+test("stock and lead times lead to the Spares forecast and a product's parts, never first to a tab that needs classes", () => {
+  const list = featureList({ live: liveEntries(ALL), has: ALL });
+  const paths = (q) => searchFeatures(list, q).results.map((r) => r.path);
+  for (const q of ["stock", "lead time"]) assert.deepEqual(paths(q).slice(0, 2).sort(), ["/forecasts/spares", "/products"], q);
+  for (const q of ["stocking", "reorder level", "reorder point", "service level"]) assert.equal(paths(q)[0], "/forecasts/spares", q);
+  assert.equal(paths("stocking settings")[0], "/products");
+  assert.equal(paths("inventory")[0], "/products");
+});
+
 test("someone after a way to copy an RCM finds the guide's section that says how, with Maintenance on", () => {
   const list = featureList({ live: liveEntries(ALL), has: ALL });
   for (const q of ["copy RCM", "same analysis", "like pump", "duplicate rcm"]) {
