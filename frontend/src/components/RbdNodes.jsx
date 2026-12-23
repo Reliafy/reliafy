@@ -424,8 +424,9 @@ export function StructureNode({ id, data: nodeData, type }) {
     body = data.model && repairs ? (
       // On a repairable diagram, as a single block: a unit's life, then its repair.
       <>
-        <div className="rbd-block-model one-line">{lifeLine(data.model, lineUnit(data.model, rbdUnit), { short: true, repairable: true, rate })}{count > 1 && " each"}</div>
-        {rep ? <div className="rbd-block-model one-line">{rep}</div> : <div className="rbd-comp-empty warn">No repair time — double-click</div>}
+        {/* "each" on the shorter line: on the life's it was cut off, and the shape with it. */}
+        <div className="rbd-block-model one-line">{lifeLine(data.model, lineUnit(data.model, rbdUnit), { short: true, repairable: true, rate })}{count > 1 && !rep && " each"}</div>
+        {rep ? <div className="rbd-block-model one-line">{rep}{count > 1 && " each"}</div> : <div className="rbd-comp-empty warn">No repair time — double-click</div>}
       </>
     ) : data.model ? (
       // The life is one unit's, not the group's: "MTTF 2,000 h each".

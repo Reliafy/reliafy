@@ -358,6 +358,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         onShowAll={clearSelection}
         onCrewsAndGroups={() => setModal("crews")}
         onClose={() => togglePlan(false)}
+        onChooseAges={embedded || network ? null : () => setTab("design")}
         tree={treePlan}
         onTreeLink={pane?.onOpenFull || null}
         onExpand={expandSubsystems}

@@ -1,7 +1,7 @@
 // The Design tab's interval chooser (components/RbdIntervals.jsx): which blocks have an interval to
 // choose, and a chosen plan written on the canvas.
 import { splitIdentical } from "./rbdBuilderOps.js";
-import { unitsOf, withTaskBasis } from "./rbdMaintenancePlan.js";
+import { dutyWords, hasDuty, unitsOf, withTaskBasis } from "./rbdMaintenancePlan.js";
 
 const KINDS = new Set(["component", "series", "parallel"]);
 
@@ -12,17 +12,24 @@ export function maintainedBlocks(graph) {
   for (const n of graph.nodes || []) {
     if (!KINDS.has(n.type) || n.data?.repeat_of) continue;
     const d = n.data || {};
+    if (unfinishedAge(d)) continue; // in unplannedBlocks, with what's still missing
     if (d.preventive && (d.preventive.policy || "age") === "age") out.replacement.push(n);
     else if (d.inspection) out.proof_test.push(n);
   }
   return out;
 }
 
-// The blocks that fail, are repaired and have no planned work yet: an age can be chosen for them once
-// their planned job's time or cost is known.
+const blank = (v) => v == null || String(v).trim() === "";
+// "Replace at age" picked in the Maintenance plan and nothing typed yet: no age, time or cost. There's
+// nothing to choose its age by, so it's asked for with the blocks that have no planned work.
+export const unfinishedAge = (d = {}) => !!d.preventive && (d.preventive.policy || "age") === "age"
+  && ["interval", "duration", "cost"].every((k) => blank(d.preventive[k]));
+
+// The blocks that fail, are repaired and have no planned work yet (or none of its figures): an age can
+// be chosen for them once their planned job's time or cost is known.
 export function unplannedBlocks(graph) {
   return (graph.nodes || []).filter((n) => KINDS.has(n.type) && !n.data?.repeat_of && n.data?.model && n.data?.repair
-    && !n.data.preventive && !n.data.inspection);
+    && (!n.data.preventive || unfinishedAge(n.data)) && !n.data.inspection);
 }
 
 // The groups the Design tab doesn't work on (a repairable diagram), named: "Pumps, Motors stay as drawn:
@@ -56,15 +63,22 @@ const amount = (v) => (String(v ?? "").trim() !== "" && Number(v) > 0 ? Number(v
 const hasJob = (job) => amount(job?.duration) != null || amount(job?.cost) != null;
 
 // The diagram with the planned jobs typed for its unplanned blocks ({id: {duration, cost}}), each an
-// age replacement with its age left blank for the search to choose; and the ids of those blocks.
+// age replacement with its age left blank for the search to choose; and the ids of those blocks. An
+// unfinished task left blank here runs to failure, as the table says.
 export function withPlannedJobs(graph, jobs) {
-  const ids = unplannedBlocks(graph).filter((n) => hasJob(jobs[n.id])).map((n) => n.id);
-  if (!ids.length) return { graph, ids };
+  const asked = unplannedBlocks(graph);
+  const ids = asked.filter((n) => hasJob(jobs[n.id])).map((n) => n.id);
+  const without = asked.filter((n) => n.data.preventive && !ids.includes(n.id)).map((n) => n.id);
+  if (!ids.length && !without.length) return { graph, ids };
   const nodes = graph.nodes.map((n) => {
+    if (without.includes(n.id)) {
+      const { preventive: _none, ...data } = n.data;
+      return { ...n, data };
+    }
     if (!ids.includes(n.id)) return n;
     const duration = amount(jobs[n.id].duration);
     const cost = amount(jobs[n.id].cost);
-    return { ...n, data: { ...n.data, preventive: { policy: "age", interval: "", ...(duration != null ? { duration } : {}), ...(cost != null ? { cost } : {}) } } };
+    return { ...n, data: { ...n.data, preventive: { ...n.data.preventive, policy: "age", interval: "", ...(duration != null ? { duration } : {}), ...(cost != null ? { cost } : {}) } } };
   });
   return { graph: { ...graph, nodes }, ids };
 }
@@ -78,6 +92,11 @@ export function savedOn(never, fig) {
 
 // How many units a block stands for (n of an n-identical block, else 1).
 export const unitCount = (n) => (n.type === "component" ? 1 : unitsOf(n.data));
+
+// How the blocks drawn as several identical units are taken to run, beside the ages chosen for them:
+// "Transfer pumps: 2 units, each runs all the time". (Standby groups aren't chosen for here.)
+export const unitsRunning = (graph) => (graph?.nodes || []).filter((n) => KINDS.has(n.type) && unitCount(n) > 1)
+  .map((n) => `${n.data?.label || n.id}: ${unitCount(n)} units, each ${dutyWords(hasDuty(n.data) ? n.data.duty : null).replace(/^R/, "r")}`);
 
 // The rows a plan can't write here: a block inside a sub-system is set in that diagram.
 export const setElsewhere = (rows) => rows.filter((r) => r.inside);
