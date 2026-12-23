@@ -5,7 +5,7 @@ import {
   addableOutcomes, cardLineText, decisionCardLines, decisionRows, decisionWithMember, decisionWithoutMember, memberEvidenceText,
   COLUMN, COLUMNS, DEFAULT_COLUMNS, FUNCTION_MAX, NAME_COLUMN, functionCount, buildRcmDisplay, checkValue, chipCounts, computeFilter,
   insideWords, intervalText, loadPrefs, savePrefs, siblingOrder, decisionBody, decisionText, hasTask, isCombination, memberEvidenceLine, memberLine, modeCounts, moreTasks, rowText, tasksOf,
-  tasksTip, LEVEL_OF, decisionWithMemberEvidence, taskRowWords, taskKindText, checkLabel, checkCounts, TO_LOOK_AT, taskEvidence, decisionWithTaskEvidence } from "./rcmWorksheet.js";
+  tasksTip, LEVEL_OF, decisionWithMemberEvidence, taskRowWords, taskKindText, checkLabel, checkCounts, TO_LOOK_AT, taskEvidence, decisionWithTaskEvidence, everyText, whenText } from "./rcmWorksheet.js";
 
 // A house pool pump's RCM, as the server sends it back (decisions resolved).
 const RCM = [
@@ -533,4 +533,17 @@ test("taskEvidence and decisionWithTaskEvidence keep each task's working its own
   assert.deepEqual(again.outcomes.map((o) => o.evidence?.id), ["pf2", "or1"]);
   // A plain decision: its one task's is the decision's.
   assert.deepEqual(decisionWithTaskEvidence({ outcome: "on_condition", task_id: "t1", interval: 60, interval_unit: "hours" }, "t1", pf).evidence, pf);
+});
+
+test("a task's timing reads in full: a pattern, a second limit, a season", () => {
+  const monday = { interval: 1, unit: "years", rule_text: "the first Monday of September, every year" };
+  assert.equal(everyText(monday), "the first Monday of September, every year");
+  assert.equal(whenText({ ...monday, unit: undefined, interval_unit: "years" }), "the first Monday of September, every year");
+  const both = { interval: 500, unit: "hours", also_interval: 6, also_unit: "months" };
+  assert.equal(everyText(both), "every 500 hours or 6 months, whichever comes first");
+  assert.equal(whenText(both), "500 hours or 6 months");
+  assert.equal(everyText({ ...monday, also_interval: 500, also_unit: "hours" }),
+    "the first Monday of September, every year, or every 500 hours, whichever comes first");
+  assert.equal(whenText({ interval: 1, unit: "months", season_text: "June to August only" }), "1 month; June to August only");
+  assert.equal(everyText({ interval: 6, unit: "months" }), "every 6 months"); // a plain interval as it was
 });

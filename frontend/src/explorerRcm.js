@@ -10,7 +10,7 @@
 // (right-click, ⋯ or Shift+F10), and the RCM chips.
 
 import {
-  COLUMN, COLUMNS, DEFAULT_COLUMNS, blank as rcmBlank, decidedWords, decisionCardLines, decisionRows, intervalText,
+  COLUMN, COLUMNS, DEFAULT_COLUMNS, blank as rcmBlank, decidedWords, decisionCardLines, decisionRows, everyText, intervalText,
   isCombination, modeCounts, moreTasks, isHidden, rowText as rcmText, tasksOf, addModeTasks, addTasks, blankTasks,
   INTERVAL_DIFFERS, TO_LOOK_AT,
 } from "./rcmWorksheet.js";
@@ -561,9 +561,11 @@ export function taskWithInterval(r) {
   const d = r.ref.decision;
   const own = tasksOf(r.ref)[0];
   const task = String(d?.task || own?.text || "").trim();
-  const every = intervalText(d) || (own?.interval != null && own.unit ? intervalText({ interval: own.interval, interval_unit: own.unit }) : "");
+  // Its timing in words, a pattern or a second limit included; what an event raises is its own column's.
+  const timed = (x) => (x ? everyText({ ...x, trigger: null }) || (x.interval ? `every ${intervalText(x)}` : "") : "");
+  const every = timed(d) || (own?.interval != null && own.unit ? timed(own) : "");
   const more = moreTasks(r.ref);
-  const main = !every ? task : task ? `${task} · every ${every}` : `Every ${every}`;
+  const main = !every ? task : task ? `${task} · ${every}` : `${every[0].toUpperCase()}${every.slice(1)}`;
   return [main, more].filter(Boolean).join(" · ");
 }
 

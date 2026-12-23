@@ -11,6 +11,8 @@ import { COLUMN, FUNCTION_MAX, FUNCTION_NUDGE, decisionBody, tasksOf } from "../
 import { itemWrites } from "../explorerRcm.js";
 import { FIELDS as FMEA_FIELDS } from "../fmeaWorksheet.js";
 import { formatCount } from "../format.js";
+import { decisionTouches, timingChange } from "../taskImpact.js";
+import { useTaskChange } from "./TaskChange.jsx";
 
 // The RCM in the Explorer's tree (the RCM tab): every position's functions,
 // functional failures and failure modes, read once when the tab opens and
@@ -89,6 +91,14 @@ export default function useTreeRcm({ on, prefetch = false, onTreeChanged, askTex
     return made.id;
   }, [after]);
 
+  // A decision, or a task's timing, first asked about when it touches a package or an open work order
+  // (TaskChange.jsx); `ask`: a confirm's options, for one that asks first anyway.
+  const change = useTaskChange();
+  const decideWith = useCallback((r, body, ask = null) => change({
+    change: decisionTouches(r.ref, body.decision) ? { failure_mode_id: r.ref.id, ...body } : null,
+    run: () => after(decideFailureMode(r.ref.id, body)), ask,
+  }), [change, after]);
+
   const ops = useMemo(() => ({
     // One cell changed (the value checked as the server checks it).
     set(r, col, value) {
@@ -115,7 +125,7 @@ export default function useTreeRcm({ on, prefetch = false, onTreeChanged, askTex
       if (col === "dnotes") return after(updateFailureMode(id, { notes: value }));
       if (col === "consequence") return after(decideFailureMode(id, { consequence: value || null }));
       if (col === "hidden") return after(decideFailureMode(id, { hidden: value ?? null }));
-      return after(decideFailureMode(id, { decision: decisionBody(r.ref.decision, { [COLUMN[col].field]: value }) }));
+      return decideWith(r, { decision: decisionBody(r.ref.decision, { [COLUMN[col].field]: value }) });
     },
     // A row's fields saved from its details (values checked by checkValue):
     // its writes in order, then the RCM and the tree read again once, also
@@ -286,10 +296,8 @@ export default function useTreeRcm({ on, prefetch = false, onTreeChanged, askTex
       }
       return n;
     },
-    decide(r, { hidden, consequence, decision }) {
-      return after(decideFailureMode(r.ref.id, {
-        ...(hidden !== undefined ? { hidden } : {}), consequence: consequence || null, decision,
-      }));
+    decide(r, { hidden, consequence, decision }, { ask = null } = {}) {
+      return decideWith(r, { ...(hidden !== undefined ? { hidden } : {}), consequence: consequence || null, decision }, ask);
     },
     // A failure mode's tasks (the dialog's Tasks section): the tasks it has and
     // the ones on its position, or above it, that could serve it; another task
@@ -302,13 +310,16 @@ export default function useTreeRcm({ on, prefetch = false, onTreeChanged, askTex
     addTask(r, body) {
       return after(addFailureModeTask(r.ref.id, body));
     },
-    editTask(taskId, body) {
-      return after(updateMaintenanceTask(taskId, body));
+    // `first`: what's saved before it, once it's agreed (the calculation behind a new interval).
+    editTask(taskId, body, { first = null } = {}) {
+      return change({ change: timingChange(taskId, body),
+        run: async () => { await first?.(); return after(updateMaintenanceTask(taskId, body)); } });
     },
-    removeTask(r, task) {
-      return after(task.shared_with
-        ? unlinkTaskFailureMode(task.id, r.ref.id)
-        : retireMaintenanceTask(task.id, "Taken off its failure mode."));
+    removeTask(r, task, { ask = null } = {}) {
+      return change({ change: task.shared_with ? null : { task_id: task.id, retire: true }, ask,
+        run: () => after(task.shared_with
+          ? unlinkTaskFailureMode(task.id, r.ref.id)
+          : retireMaintenanceTask(task.id, "Taken off its failure mode.")) });
     },
     linkTask(r, taskId) {
       return after(linkTaskFailureMode(taskId, r.ref.id));
@@ -328,7 +339,7 @@ export default function useTreeRcm({ on, prefetch = false, onTreeChanged, askTex
       if (dryRun) return applyRcm(operations, { dryRun: true });
       return after(applyRcm(operations));
     },
-  }), [after, askText, make]);
+  }), [after, askText, make, change, decideWith]);
 
   return { rcm, error, setError, load, ops };
 }

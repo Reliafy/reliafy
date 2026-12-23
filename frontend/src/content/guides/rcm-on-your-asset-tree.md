@@ -183,9 +183,11 @@ fields, then the quieter things at the foot:
 - a task: its title is its name (click it to change it; a task that serves
   several failure modes changes for all of them). Its rows read like a failure
   mode's, one line each: **Kind** (a chip, offering only the kinds the
-  decision diagram allows); **Interval** (*every N unit*, typed where it's
-  shown and kept on Enter; a task by use also says what it counts, in one line
-  with **Change…**); **Interval based on**, what the interval rests on in one
+  decision diagram allows); **Interval**, how often in words, with
+  **Change…** to set it: every so many hours, days, weeks or months, a second
+  limit (*whichever comes first*), a calendar pattern (*the first Monday of
+  September, every year*), planned shutdowns, or only part of the year. A task
+  by use also says what it counts; **Interval based on**, what the interval rests on in one
   line (*Check every 60 hours · from a P-F interval of 120 hours*) with its
   evidence's status and **Calculate…** or **Change…**, which opens the
   calculation in place (see Working out the interval); **Then, if found**
@@ -319,6 +321,13 @@ too. Reliafy doesn't check them against the decision, it only links them.
 A decision with an interval becomes a scheduled task on the position, shown in
 the **Task** column. Change the decision and the task follows; a decision with
 no schedule (run-to-failure, redesign, accept) retires it.
+
+When the task is in a work package, or on an open work order, Reliafy says
+what the change touches before it saves. An oil change moved from 500 to 1,000
+hours in a 500 hour service is still visited every 500 hours, so it offers to
+do it on every 2nd visit, move it to another package or take it out. A work
+order that hasn't started can lose the task's line. One that has started keeps
+it, and says why.
 
 ### Combine tasks in one decision
 

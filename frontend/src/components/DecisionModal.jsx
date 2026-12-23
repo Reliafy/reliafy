@@ -6,7 +6,7 @@ import Select from "./Select.jsx";
 import TaskChoice from "./TaskChoice.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import Button from "./ui/Button.jsx";
-import { FOUND_EMPTY, ROLE, findsSomething } from "../rcmWorksheet.js";
+import { FOUND_EMPTY, ROLE, everyText, findsSomething } from "../rcmWorksheet.js";
 import { workspaceCurrency } from "../money.js";
 import { decisionExtrasCheck } from "../decisionCheck.js";
 
@@ -56,7 +56,7 @@ const EVIDENT_HIDDEN = [
 // first task also asks what's done if the check finds it, and what the task
 // costs each time (kept on the task, as the Maintenance tab keeps it; sent back
 // as `cost` beside the decision).
-export default function DecisionModal({ options, mode, onSave, onClose, limits = false, workings = [], loadTasks = null }) {
+export default function DecisionModal({ options, mode, onSave, onClose, limits = false, workings = [], loadTasks = null, submitLabel = "Apply" }) {
   const id = useId();
   const existing = mode.decision || {};
   // The decision's own task, when it also serves other failure modes: it keeps
@@ -82,6 +82,8 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
   const [rtfBasis, setRtfBasis] = useState(existing.rtf_basis || null);
   const [task, setTask] = useState(existing.task || own?.text || own?.name || "");
   const [interval, setInterval_] = useState(existing.interval ?? own?.interval ?? "");
+  // Its task's timing when it's more than "every N" (a calendar rule, a second limit, a season).
+  const timed = ["rule_text", "also_interval", "season_text"].some((k) => own?.[k]) ? everyText({ ...own, trigger: null }) : "";
   // The decision's own unit, else its task's, else the one chosen last on this device, else hours.
   const [intervalUnit, setIntervalUnit] = useState(() => startUnit(existing.interval_unit ? existing : { interval_unit: own?.unit }));
   const [evidence, setEvidence] = useState(existing.evidence || null);
@@ -206,6 +208,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
     try {
       await onSave({ hidden, consequence, decision, ...(typedCost != null ? { cost: typedCost } : {}) });
     } catch (e) {
+      if (e?.cancelled) throw e; // the question about its work orders was closed: the dialog stays, as typed
       throw new Error(saveErrorText(e, { offline: navigator.onLine === false }));
     }
   };
@@ -215,7 +218,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
       title={`Decision — ${mode.text || "failure mode"}`}
       onClose={onClose}
       className="decision-modal"
-      submitLabel="Apply"
+      submitLabel={submitLabel}
       onSubmit={save}
       canSubmit={canSave}
       missing={check.blockers.join(" ")}
@@ -315,6 +318,11 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
               </Field>
             )}
           </div>
+          {timed && fields.includes("interval") && (
+            <p className="option-hint text-muted xs" role="note">
+              Done {timed} now. That stays unless the interval here changes; the other ways to say how often are on the task.
+            </p>
+          )}
           {sharedNote && outcome !== "rtf" && <p className="option-hint text-muted xs decision-shared" id={`${id}-shared`} role="note">{sharedNote}</p>}
           {check.notice && <p className="option-hint text-muted xs decision-notice" role="note">{check.notice}</p>}
           {fields.includes("interval") && expectedEvidence && (

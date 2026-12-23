@@ -343,7 +343,7 @@ export function memberLine(o) {
   const label = OUTCOME_LABEL[o.outcome] || o.outcome;
   if (o.outcome === "redesign") return `${label} (until the change is made)`;
   if (!o.task_id && !o.task) return `${label}: no task now`;
-  return `${label}: ${[o.task, o.interval != null ? `every ${intervalText(o)}` : null].filter(Boolean).join(" · ")}`;
+  return `${label}: ${[o.task, o.interval != null ? everyText(o) || `every ${intervalText(o)}` : null].filter(Boolean).join(" · ")}`;
 }
 
 // A combination's member's evidence as a line (the worksheet's Evidence card):
@@ -779,21 +779,31 @@ export function triggerText(trigger) {
 }
 // Raised only by its trigger: the interval is kept but doesn't run.
 export const onEventOnly = (x) => !!(x?.trigger && !x.trigger.with_interval);
+// The timing besides an event: the interval, or its calendar pattern in the server's words
+// (`rule_text`: "the first Monday of September every year"), then a second limit, then when in the
+// year it's done (`season_text`). `lead`: a word before a plain interval ("every ").
+function timedText(x, lead, after = "") {
+  const every = x.interval != null && x.interval !== "" ? intervalText({ interval: x.interval, interval_unit: x.interval_unit ?? x.unit }) : "";
+  const first = x.rule_text || (every ? `${lead}${every}` : "");
+  if (!first) return "";
+  const also = Number(x.also_interval) > 0 ? `${x.rule_text ? ", or every" : " or"} ${intervalText({ interval: x.also_interval, interval_unit: x.also_unit })}${after}` : "";
+  return `${first}${also}${x.season_text ? `; ${x.season_text}` : ""}`;
+}
 // When a task (or a decision: interval_unit for unit) is done, as the
-// worksheet's Interval column says it: "6 months", "on event: 120 mm on
-// POOL-RAIN", or both ("6 months or on event: …").
+// worksheet's Interval column says it: "6 months", "the first Monday of September
+// every year", "500 hours or 6 months", "on event: 120 mm on POOL-RAIN", or both
+// ("6 months or on event: …").
 export function whenText(x) {
   if (!x) return "";
   if (onEventOnly(x)) return triggerText(x.trigger);
-  const every = intervalText({ interval: x.interval, interval_unit: x.interval_unit ?? x.unit });
-  return [every, triggerText(x.trigger)].filter(Boolean).join(" or ");
+  return [timedText(x, ""), triggerText(x.trigger)].filter(Boolean).join(" or ");
 }
-// The same with "every" before an interval: a task card's chip.
+// The same with "every" before an interval: a task card's chip. Two limits say how they work
+// together ("every 500 hours or 6 months, whichever comes first").
 export function everyText(x) {
   if (!x) return "";
   if (onEventOnly(x)) return triggerText(x.trigger);
-  const every = x.interval != null && (x.interval_unit ?? x.unit)
-    ? `every ${intervalText({ interval: x.interval, interval_unit: x.interval_unit ?? x.unit })}` : "";
+  const every = x.interval_unit ?? x.unit ? timedText(x, "every ", ", whichever comes first") : "";
   return [every, triggerText(x.trigger)].filter(Boolean).join(" or ");
 }
 
