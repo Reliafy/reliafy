@@ -17,7 +17,7 @@ import Section from "./ui/Section.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import RedundancyAsk from "./RedundancyAsk.jsx";
 import { arrangementsFrom, askProblem } from "../redundancyAsk.js";
-import { fmtDate } from "./MaintenanceParts.jsx";
+import { fmtDate, fmtDated } from "./MaintenanceParts.jsx";
 import { RollupCard, StructureTree } from "./MaintenanceStructure.jsx";
 import { BuildItemModal, DesignReports } from "./ProductPanels.jsx";
 import TreeSummary from "./TreeSummary.jsx";
@@ -103,7 +103,8 @@ function BuiltItems({ product, version, onBuild }) {
                   <tr key={r.top_position_id}>
                     <td>{r.item ? <Link to={itemPagePath(r.item.id)}>{r.serial || "(no serial)"}</Link> : (r.serial || "(no serial)")}
                       <div className="text-muted sm"><Link to={itemTreePath(r.top_position_id)}>Its tree</Link>
-                        {r.built_on && ` · built ${fmtDate(r.built_on)}`}</div></td>
+                        {r.built?.precision === "unknown" ? " · build date unknown"
+                          : r.built_on && ` · built ${fmtDated(r.built?.on || r.built_on, r.built?.precision)}`}</div></td>
                     <td data-label="Revision">{r.rev || <span className="text-muted sm">—</span>}</td>
                     <td className="num" data-label="Behind the design">{behind.get(r.top_position_id)
                       ? <button type="button" className="plain link" onClick={() => openApply(r.top_position_id)}>

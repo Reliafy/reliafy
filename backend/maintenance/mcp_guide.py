@@ -976,7 +976,7 @@ products.build copies them: the item carries its own copy (list.locations produc
 position), its positions placed the same way, wherever the item is kept. Deleting a design location (retire \
 cascade) keeps the positions placed there, with no place.
 - Reading: maintenance list.products (part, rev, items built, open reports); list.product_items (product_id: \
-each item's serial, rev, built_on, hours when an hours counter is on the item or its tree's top, open reports); \
+each item's serial, rev, built_on, built (its date and precision: unknown when nobody knows), hours when an hours counter is on the item or its tree's top, open reports); \
 get.design_rollup (id = a design position or the product: the items implementing it, what's fitted there on \
 each, the life data of everything fitted there pooled (x days, c 0 failed / 1 censored / 2 interval, as \
 class_life_data), and the failure reports there and below with the item's serial); list.items_overview (every \

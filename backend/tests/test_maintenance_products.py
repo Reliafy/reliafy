@@ -610,9 +610,13 @@ def test_build_date_dates_the_item_and_its_positions(m):
     assert m.current_fitment(top)["from"] == "2025-06-02"
     assert {p.get("created") for p in m._tree_positions(top)} == {"2025-06-02"}
     [row] = m.product_items(ids["root"])["items"]
-    assert row["built_on"] == "2025-06-02"
+    assert row["built_on"] == "2025-06-02" and row["built"] == {"on": "2025-06-02", "precision": "exact"}
     rough = m.build_item(ids["root"], "0008", dry_run=False, date_unknown=True, require_date=True)
     assert m.current_fitment(rough["top_position_id"]).get("from_precision") == "unknown"
+    # The list says nobody knows when it was built, never that it was built today; a date found later shows.
+    assert m.product_items(ids["root"])["items"][1]["built"] == {"on": m.today(), "precision": "unknown"}
+    m.correct_fitment(m.current_fitment(rough["top_position_id"])["id"], start="2024-03")
+    assert m.product_items(ids["root"])["items"][1]["built"] == {"on": "2024-03-01", "precision": "month"}
     with pytest.raises(Invalid, match="after today"):
         m.build_item(ids["root"], "0009", dry_run=False, on="2199-01-01")
     with pytest.raises(Invalid, match="Say when it was built"):
