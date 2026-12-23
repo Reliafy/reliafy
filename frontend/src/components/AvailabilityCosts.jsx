@@ -6,6 +6,7 @@ import { formatBound, formatChanceSig, formatCount, formatNumber, formatPercent,
 import { levelPct } from "../levels.js";
 import { pointsAt } from "./availabilityPrecision.js";
 import ColumnTip from "./ui/ColumnTip.jsx";
+import Fold from "./ui/Fold.jsx";
 import ResultSummary from "./ui/ResultSummary.jsx";
 import Plot from "./Plot.jsx";
 import { ACCENT, DANGER, SURFACE, referenceShape } from "../plotTheme.js";
@@ -230,9 +231,13 @@ export function ContractResult({ result, unit, capacities }) {
       {parts.map(({ by, c }) => {
         const bars = contractBars(c);
         const { head, axis } = AGAINST[by];
+        const title = <>{head} against {target} <span className="rbd-basis simulation">simulated</span></>;
+        // By output and by hours: the output is what's guaranteed on such a diagram, the hours are beside the answer already.
+        const second = by === "hours" && parts.length > 1;
+        const Box = second ? Fold : "section";
         return (
-          <section className="stack" key={by || "availability"} aria-label={`${head} against ${target}`}>
-            <div className="ds-section-h">{head} against {target} <span className="rbd-basis simulation">simulated</span></div>
+          <Box key={by || "availability"} {...(second ? { title, label: `${head} against ${target}` } : { className: "stack", "aria-label": `${head} against ${target}` })}>
+            {!second && <div className="ds-section-h">{title}</div>}
             <ResultSummary stats={contractStats(c, hpu, by)}>{contractNote(c, unit, hpu, by)}</ResultSummary>
             {bars && (
               <Plot
@@ -251,7 +256,7 @@ export function ContractResult({ result, unit, capacities }) {
                 }}
               />
             )}
-          </section>
+          </Box>
         );
       })}
     </section>

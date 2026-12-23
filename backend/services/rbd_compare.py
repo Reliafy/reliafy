@@ -236,6 +236,7 @@ def compare_availability(
     t_simulation: Optional[float] = None,
     n_simulations: Optional[int] = None,
     exact: bool = True,
+    periods: Optional[int] = None,
 ) -> dict:
     """Design B against design A: the difference in the window's mean
     availability (B − A) — exact where both designs have exact values over
@@ -248,7 +249,8 @@ def compare_availability(
     ``t_simulation`` is given. ``n_simulations`` runs exactly that many
     simulations of each instead of running to the precision target, and,
     like ``exact=False`` (``compare``'s ``control_variate=False``), simulates
-    every quantity."""
+    every quantity. ``periods``: the simulated periods a guarantee is counted
+    on by output (:func:`.rbd_compare_output.output_comparison`)."""
     a = _design(graph_a, resolve_model_a)
     b = _design(graph_b, resolve_model_b)
     t_chosen, capped = ra.chosen_horizon(t_simulation, graph_a, graph_b)
@@ -262,7 +264,7 @@ def compare_availability(
     simulate_all = bool(n_simulations) or not exact
     exacts = {} if simulate_all else _exact_window(a, b, t_sim, quantities)
     if all(q in exacts for q in quantities):
-        return _result(a, b, graph_a, t_sim, capped, exacts, None)
+        return _result(a, b, graph_a, t_sim, capped, exacts, None, periods)
     # Pilot: time paired replications (and learn whether the blocks' draws
     # can be replayed for common random numbers at all). A chosen window is
     # probed with a couple first, and the pilot batch skipped when it alone
@@ -346,7 +348,7 @@ def compare_availability(
         "common_random_numbers": paired,
         "shortened": shortened,
     }
-    return _result(a, b, graph_a, t_sim, capped, exacts, run)
+    return _result(a, b, graph_a, t_sim, capped, exacts, run, periods)
 
 
 def _differing(fa: list, fb: list) -> int:
@@ -443,7 +445,7 @@ def _window_value(design: dict, t_sim: float, quantity: str) -> float:
 
 
 def _result(a: dict, b: dict, graph_a: dict, t_sim: float, capped: bool, exact: dict,
-            run: Optional[dict]) -> dict:
+            run: Optional[dict], periods: Optional[int] = None) -> dict:
     """The comparison: each quantity exact where :func:`_exact_window` found
     it, else from the paired simulation ``run`` (None: nothing simulated)."""
     sims = (run or {}).get("simulated") or {}
@@ -503,7 +505,7 @@ def _result(a: dict, b: dict, graph_a: dict, t_sim: float, capped: bool, exact: 
             row["window_running_cost"] = ra._f(row["window_cost"] - design["acquisition"])
         designs[key] = row
     # What each delivers, where the blocks have capacities: availability alone counts any output as up.
-    output = rbd_compare_output.output_comparison(a, b, float(t_sim))
+    output = rbd_compare_output.output_comparison(a, b, float(t_sim), periods)
     return {
         "kind": "repairable_comparison",
         "unit": (graph_a.get("unit") or "").strip(),
@@ -545,7 +547,7 @@ def _cost_simulated(a: dict, b: dict, ca: np.ndarray, cb: np.ndarray, paired: bo
 
 
 def compare_graphs(db, graph_a: dict, graph_b: dict, owners_a, owners_b,
-                   t_simulation: Optional[float] = None) -> dict:
+                   t_simulation: Optional[float] = None, periods: Optional[int] = None) -> dict:
     """:func:`compare_availability` with each diagram's saved-model references
     resolved in its own scope (as :func:`backend.services.rbds.analyze_graph`
     resolves them)."""
@@ -555,5 +557,5 @@ def compare_graphs(db, graph_a: dict, graph_b: dict, owners_a, owners_b,
         return lambda model_id: models_service.get_live_model(db, model_id, owners)
 
     return compare_availability(
-        graph_a, graph_b, resolver(owners_a), resolver(owners_b), t_simulation=t_simulation,
+        graph_a, graph_b, resolver(owners_a), resolver(owners_b), t_simulation=t_simulation, periods=periods,
     )

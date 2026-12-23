@@ -158,6 +158,7 @@ test("the repair work that comes in, against the crews there are", () => {
   assert.deepEqual(crewWork({ crews: 1, limited: true, failures: 1.39, work: 2.78 }, "Days"),
     { value: "2.78 crews kept busy", note: "with every block running (1.39 failures a day) · 1 crew set" });
   assert.equal(crewWork({ crews: 1, limited: true, failures: 0.5, work: 1 }, "Hours").value, "1 crew kept busy");
+  assert.match(crewWork({ crews: 1, limited: true, failures: 0.058, work: 4 }, "Hours").note, /0\.058 failures an hour/);
   assert.equal(crewWork({ crews: 1, limited: true }, "Days"), null); // not known
   assert.equal(crewWork({ crews: 60, limited: false, work: 2.78 }, "Days"), null); // no repair waits
   assert.equal(crewWork(null), null);

@@ -17,6 +17,7 @@ import ProPrompt from "./ui/ProPrompt.jsx";
 import Reason from "./ui/Reason.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
 import { downtimeSplitRows } from "../rbdCompareSplit.js";
+import { lessWords, thisLessOther } from "../rbdCompareSides.js";
 import RbdCompareOutput from "./RbdCompareOutput.jsx";
 
 // "Compare with…" on a repairable diagram's availability results (#104): pick
@@ -41,7 +42,7 @@ const QUANTITIES = [
     label: "Availability",
     longRun: "Long-run availability",
     window: "Over the window",
-    diffLabel: "Difference (B − A), points",
+    diffUnit: ", points",
     designValue: (d) => d.steady_state_availability,
     windowValue: (d) => d.window_availability,
     digits: (spread) => pctDigits(spread),
@@ -55,7 +56,6 @@ const QUANTITIES = [
     label: "Cost",
     longRun: "Running cost per unit time",
     window: "Owning it for the window",
-    diffLabel: "Difference (B − A)",
     designValue: (d) => d.cost_rate,
     windowValue: (d) => d.window_cost,
     digits: () => 0,
@@ -102,11 +102,11 @@ function SafetyTable({ designs, nameA, nameB, unit }) {
           ))}
           {a && b && (
             <tr className="rbd-compare-diff">
-              <td className="rbd-compare-name">Difference (B − A)</td>
-              <td>{less(a.pfd_avg, b.pfd_avg)}</td>
+              <td className="rbd-compare-name">{lessWords(nameA, nameB)}</td>
+              <td>{less(b.pfd_avg, a.pfd_avg)}</td>
               <td />
-              <td>{a.pfd_avg > 0 && b.pfd_avg > 0 ? less(1 / a.pfd_avg, 1 / b.pfd_avg) : "—"}</td>
-              {peak && <td>{less(a.peak_pfd?.value, b.peak_pfd?.value)}</td>}
+              <td>{a.pfd_avg > 0 && b.pfd_avg > 0 ? less(1 / b.pfd_avg, 1 / a.pfd_avg) : "—"}</td>
+              {peak && <td>{less(b.peak_pfd?.value, a.peak_pfd?.value)}</td>}
             </tr>
           )}
         </tbody>
@@ -161,7 +161,8 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
     setNeedsPro(false);
     try {
       const nameB = other?.id === rbdId ? `${other.name} (saved version)` : other?.name;
-      setComparison(await compareRbds(graph, otherId, { name: THIS, otherName: nameB, tMax }));
+      setComparison(thisLessOther(await compareRbds(graph, otherId, { name: THIS, otherName: nameB, tMax,
+        periods: availability?.contract?.output?.n_simulations })));
     } catch (err) {
       setComparison(null);
       if (err.status === 402 && err.code === "pro_required") setNeedsPro(true);
@@ -285,7 +286,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
                     <td>{q.value(q.windowValue(b), d)}</td>
                   </tr>
                   <tr className="rbd-compare-diff">
-                    <td className="rbd-compare-name">{q.diffLabel}</td>
+                    <td className="rbd-compare-name">{lessWords(nameA, nameB)}{q.diffUnit}</td>
                     {longRun && <td>{q.exactDiff(diff.exact, d)}</td>}
                     <td>
                       {q.diff(diff.estimate, d)}
@@ -300,7 +301,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
             {q.key === "cost" ? (
               <p className="text-muted m-0">
                 Owning each design for {windowText} from new: its purchase prices
-                {diff.acquisition ? ` (${signed(diff.acquisition, fmtMoney)} for ${nameB})` : ""} plus its running
+                {diff.acquisition ? ` (${signed(diff.acquisition, fmtMoney)} for ${nameA})` : ""} plus its running
                 costs{diff.method === "exact"
                   ? ", exact"
                   : `, from the same paired simulations as the availability${c.common_random_numbers ? " (common random numbers)" : ""}`}.
@@ -368,7 +369,7 @@ function DowntimeSplitTable({ comparison, nameA, nameB, unit }) {
               </tr>
             ))}
             <tr className="rbd-compare-diff">
-              <td className="rbd-compare-name">{rows.diffLabel}</td>
+              <td className="rbd-compare-name">{lessWords(nameA, nameB)}</td>
               <td>{rows.diff.unplanned}</td>
               <td>{rows.diff.planned}</td>
               <td>{rows.diff.total}</td>

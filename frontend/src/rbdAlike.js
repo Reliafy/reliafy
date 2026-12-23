@@ -19,6 +19,13 @@ export function alikeGroups(graph) {
     groups.get(key).ids.push(String(n.id));
     groups.get(key).labels.push(n.data?.label || String(n.id));
   }
+  // The units of one block of n identical, which the server ranks one by one ("inv/1" to "inv/4").
+  for (const n of nodes) {
+    const units = Number(n.data?.n);
+    if (!["series", "parallel"].includes(n.type) || !(units > 1)) continue;
+    const each = Array.from({ length: units }, (_, i) => i + 1);
+    groups.set(`units of ${n.id}`, { ids: each.map((i) => `${n.id}/${i}`), labels: each.map((i) => `${n.data?.label || n.id} ${i}`) });
+  }
   return new Map([...groups.values()].filter((g) => g.ids.length > 1).flatMap((g) => g.ids.map((id) => [id, g])));
 }
 

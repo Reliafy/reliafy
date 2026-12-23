@@ -1,7 +1,7 @@
 // Availability results for a repairable RBD: the headline uptime, up/down-time
 // figures, and each component's share of downtime (what drags uptime down).
 // Also used by the public read-only view.
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import Fold from "../../../components/ui/Fold.jsx";
 import { Link } from "react-router-dom";
 import AvailabilityCosts, { ContractResult, DowntimeRisk, DowntimeSplit, PlanEffect, fmtMoney, per } from "../../../components/AvailabilityCosts.jsx";
@@ -73,16 +73,18 @@ const SIM_COLS = new Set(["failure_criticality", "restoration_criticality"]);
 // run; ``top``: What to improve's top lever ({lever, of}, {pending} while it
 // works, null for none);
 // ``improve`` and ``more`` are rendered after the chart and inside Details.
-// Also used by the public read-only view.
+// Also used by the public read-only view, which gives the diagram as ``drawn`` (to tell blocks alike), not as the
+// ``graph`` being worked on.
 
 export function AvailabilityView({ result, unit, graph = null, onSimulate = null, onCompute = null, busy = null,
                                   onQuick = null, capMessage = null, job = null, windowLabel = null, top = null,
                                   improve = null, more = null, production = null, tMax = null, currentState = null,
                                   rbdId = null, onCancel = null, voteNodes = null, onFixVote = null, onCosts = null,
-                                  output = null }) {
+                                  output = null, drawn = graph }) {
   const u = unit ? ` ${unitInText(unit)}` : "";
   const hpu = hoursPerUnit(unit);
-  const alike = useMemo(() => alikeGroups(graph), [graph]);
+  const alike = useMemo(() => alikeGroups(drawn), [drawn]);
+  const [ranking, setRanking] = useState(false); // the changes ranked, folded where they aren't about the output
   // A result saved before #154 is a simulation result (no has_simulation flag).
   const hasSim = result.has_simulation !== false;
   const exact = result.exact || null;
@@ -169,6 +171,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
   const met = contractAnswers(result.contract, unit, hpu, { capacities });
   const each = safety ? [] : met.length ? met.map((m) => ({
     label: m.label,
+    by: m.by,
     value: m.note ? <span className="text-muted">{m.note}</span>
       : <><b>{m.value}</b><span className="text-muted sm"> {m.detail}</span></>,
   })) : [guarantee && (!hasSim || result.contract_due) ? {
@@ -246,6 +249,12 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
             </span>
           ),
         },
+        // What the blocks deliver is one answer and the hours another: everything by output, then the hours.
+        ...each.filter((r) => made && r?.by === "output"),
+        made?.worst && {
+          label: "Weakest link, by output",
+          value: <><b>{made.worst.label}</b> — {formatChanceSig(made.worst.share, { sig: 2 })} of the output lost</>,
+        },
         {
           label: made ? "Availability, any output" : "Availability",
           value: (
@@ -264,7 +273,8 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           label: "In the long run",
           value: <span className="text-muted">{played.missing}</span>,
         },
-        simRow && {
+        // Beside an output answer it's a third figure of the hours: with the details then.
+        simRow && !made && {
           label: `Simulated ${simOver}`,
           value: (
             <>
@@ -277,8 +287,14 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
         crewRow,
         // Out to the horizon: what the window holds besides its average (exact, so no range).
         horizonOn && exact.expected_failures != null && {
-          label: `Failures ${over}`,
-          value: <><b title={expectedTitle(exact.expected_failures)}>{formatExpected(exact.expected_failures)}</b> expected</>,
+          // The whole system's, not its blocks': with capacities it's only down once nothing is delivered.
+          label: `System failures ${over}`,
+          value: (
+            <>
+              <b title={expectedTitle(exact.expected_failures)}>{formatExpected(exact.expected_failures)}</b> expected
+              {made && <span className="text-muted sm"> times nothing at all is delivered</span>}
+            </>
+          ),
         },
         // The chance of no stoppage at all (#936): exact where the structure allows, else why only the simulation gives it.
         horizonOn && noStop?.status === "ok" && {
@@ -300,7 +316,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
             </>
           ),
         },
-        ...each,
+        ...each.filter((r) => !(made && r?.by === "output")),
         noDown && noStop?.status !== "ok" && {
           label: `No downtime at all ${simOver}`,
           value: <><b>{noDown.value}</b><span className="text-muted sm"> {noDown.detail}</span></>,
@@ -332,10 +348,6 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
             </>
           ),
         },
-        made?.worst && {
-          label: "Weakest link, by output",
-          value: <><b>{made.worst.label}</b> — {formatChanceSig(made.worst.share, { sig: 2 })} of the output lost</>,
-        },
         weakest && {
           label: made ? "Weakest link, by downtime" : "Weakest link",
           value: (
@@ -345,7 +357,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
             </>
           ),
         },
-        top?.pending
+        made && !ranking ? null : top?.pending
           ? { label: gainLabel, value: <span className="text-muted">Calculating…</span> }
           : best && { label: gainLabel, value: best },
       ]}
@@ -372,6 +384,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
 
   const pct3 = (v) => pctOf(v);
   const kpis = [
+    made && simRow && { label: `Availability, any output, simulated ${simOver}`, value: [simRow.value, simRow.range, simRow.runs && `· ${simRow.runs}`].filter(Boolean).join(" ") },
     !safety && !simulatedOnly && steady != null && windowLabel && { label: "Long-run availability", value: pctOf(steady) },
     safety && { label: played && !played.longRun ? "Availability (window)" : "Long-run availability", value: pctOf(simulatedOnly ? a : steady) },
     { label: "Unavailability", value: pct3(simulatedOnly ? (a == null ? null : 1 - a) : result.unavailability), raw: simulatedOnly ? a : result.unavailability },
@@ -433,12 +446,15 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           )}
         </Card>
       )}
-      {/* Production availability (#122), for a diagram with capacities: a
-          second answer, so it sits under the first. */}
-      {production}
+      {/* The guarantee's periods first: they're what was asked. Then what the blocks deliver (#122). */}
       <ContractResult result={result} unit={unit} capacities={capacities} />
-      {chart}
-      {!needsSim && improve}
+      {production}
+      {/* With capacities the curve is the hours', the second of the two answers. */}
+      {made && chart ? <Fold title="Availability over time, any output">{chart}</Fold> : chart}
+      {/* Ranked by time with any output, which on a diagram with capacities can name the block that costs the least output. */}
+      {!needsSim && improve && (made
+        ? <Fold title="What to improve, by time with any output" open={ranking} onToggle={setRanking}>{improve}</Fold>
+        : improve)}
       {/* Compare with another design, in view rather than at the foot of Details. */}
       {more}
 

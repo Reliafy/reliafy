@@ -74,7 +74,7 @@ The dashed line is the demand: every bar left of it is a shortfall.
 
 The two views rank the blocks differently. Plain availability puts all of
 the downtime on the transformer, because losing one inverter never stops
-the farm, so **What to improve** ranks the inverters last. **Output lost to**,
+the farm, so **What to improve, by time with any output** (folded, further down) ranks the inverters last. **Output lost to**,
 under Production, ranks the blocks by output: one inverter down for 2.6% of
 the time is 150 kW short each time. Use it when output is what you are paid
 for.

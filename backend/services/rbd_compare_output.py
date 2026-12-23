@@ -66,16 +66,21 @@ def _target(a: dict, b: dict) -> tuple[Optional[dict], Optional[str]]:
     return None, None
 
 
-def _chance(a: dict, b: dict, window: float) -> Optional[dict]:
+def _chance(a: dict, b: dict, window: float, periods: Optional[int] = None) -> Optional[dict]:
     """The chance a period's output falls below the target in each design, and the difference (B − A)
-    over the periods they share, with its 90% interval. None without a target."""
+    over the periods they share, with its 90% interval. None without a target.
+
+    ``periods``: as many as design A's own answer was counted on, which are the first ones here, so the
+    two say the same; each design then has that answer's own time to play them."""
     contract, side = _target(a, b)
     if contract is None:
         return None
     period = float(contract["period"] or window)
     target = contract["target"] / 100.0
-    made = [rbd_downtime_risk.output_shares(d["graph"], d["resolve_model"], None, period, MAX_PERIODS, d["overrides"],
-                                            budget=rbd_downtime_risk.OUTPUT_TIME_BUDGET / 2) for d in (a, b)]
+    n = min(max(int(periods), 2), MAX_PERIODS) if periods else MAX_PERIODS
+    budget = rbd_downtime_risk.OUTPUT_TIME_BUDGET / (1 if periods else 2)
+    made = [rbd_downtime_risk.output_shares(d["graph"], d["resolve_model"], None, period, n, d["overrides"],
+                                            budget=budget) for d in (a, b)]
     counted = [m["delivered"] for m in made if m and "delivered" in m]
     if not counted:
         return None
@@ -101,7 +106,7 @@ def _chance(a: dict, b: dict, window: float) -> Optional[dict]:
     return out
 
 
-def output_comparison(a: dict, b: dict, window: float) -> Optional[dict]:
+def output_comparison(a: dict, b: dict, window: float, periods: Optional[int] = None) -> Optional[dict]:
     """``{"a", "b", "difference", "same_basis", "chance"}`` for two of :mod:`.rbd_compare`'s designs, or
     None where neither has capacities. ``same_basis``: both shares are of the same amount, so their
     difference means something; otherwise only the outputs' is given."""
@@ -114,5 +119,5 @@ def output_comparison(a: dict, b: dict, window: float) -> Optional[dict]:
     return {
         "a": sides[0], "b": sides[1], "same_basis": same,
         "difference": {k: _less(right.get(k), left.get(k)) if same or k.endswith("output") else None for k in keys},
-        "chance": _chance(a, b, window),
+        "chance": _chance(a, b, window, periods),
     }

@@ -1,6 +1,6 @@
 // The planned/unplanned downtime split of two compared repairable diagrams (MNE-AVL-01), as the
 // rows of Compare with…'s table: each design's unplanned, planned and total downtime as a share of
-// the time, with the time a year where the diagram's unit is a time, and the difference (B − A).
+// the time, with the time a year where the diagram's unit is a time, and this diagram's less the other's.
 import { formatWithUnit } from "./format.js";
 import { pointsAt } from "./components/availabilityPrecision.js";
 import { shareWithYearly } from "./rbdDowntimeRisk.js";
@@ -29,7 +29,6 @@ export function downtimeSplitRows(comparison, unit) {
     yearly: perYear > 0,
     a: row(a),
     b: row(b),
-    diffLabel: "Difference (B − A)",
-    diff: Object.fromEntries(PARTS.map((k) => [k, diffText(b[k] - a[k], perYear, unit)])),
+    diff: Object.fromEntries(PARTS.map((k) => [k, diffText(a[k] - b[k], perYear, unit)])),
   };
 }

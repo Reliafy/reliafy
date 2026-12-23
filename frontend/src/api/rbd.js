@@ -231,7 +231,8 @@ export function optimiseIntervals({ graph, rbdId = null, schedule = null, blocks
 // difference in the window's mean availability (B − A) with its interval, from
 // common random numbers, plus both exact long-run availabilities. Paid like
 // the availability simulation (402 ``pro_required``).
-export function compareRbds(graph, otherId, { name = null, otherName = null, tMax = null } = {}) {
+// ``periods``: how many simulated periods the diagram's own answer counted its guarantee on, so both say the same.
+export function compareRbds(graph, otherId, { name = null, otherName = null, tMax = null, periods = null } = {}) {
   return request("/api/rbds/compare", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -241,6 +242,7 @@ export function compareRbds(graph, otherId, { name = null, otherName = null, tMa
       name,
       other_name: otherName,
       t_max: tMax ?? null,
+      periods: periods ?? null,
     }),
   });
 }

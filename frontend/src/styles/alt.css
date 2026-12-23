@@ -144,6 +144,7 @@
   /* The names wrap, so the first figures are beside them: a phone showed the names alone. */
   .rbd-compare .rbd-avail-imp-scroll .table { min-width: 0; }
   .rbd-compare .rbd-avail-imp-scroll .table :is(th, td):not(:first-child) { min-width: 6.5rem; }
+  .rbd-compare-figures :is(th, td) { white-space: normal; padding-inline: var(--space-1-5); vertical-align: top; }
   .rbd-compare .rbd-compare-name { white-space: normal; min-width: 7.5rem; max-width: 9rem; overflow-wrap: anywhere; }
 }
 .rbd-compare-diff td { font-weight: 600; border-top: 1px solid var(--border); }

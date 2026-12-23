@@ -114,6 +114,7 @@ export function contractAnswers(contract, unit, hoursPerUnit = null, { capacitie
   const rows = parts.map(({ by, c }) => {
     const below = 1 - c.met.probability;
     return {
+      by,
       label: label + said(by),
       value: pct(below),
       detail: [
@@ -126,7 +127,7 @@ export function contractAnswers(contract, unit, hoursPerUnit = null, { capacitie
     };
   });
   const why = contract.output?.note;
-  return why ? [{ label: label + said("output"), note: why }, ...rows] : rows;
+  return why ? [{ by: "output", label: label + said("output"), note: why }, ...rows] : rows;
 }
 
 // The simulated periods as bars, below the target and at or above it: [{ name, x, y, width }] in

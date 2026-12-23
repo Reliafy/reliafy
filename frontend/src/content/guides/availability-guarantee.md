@@ -70,6 +70,10 @@ The answer then has two chances, each saying what it counts:
 - **Chance a year falls below 97%, by hours**: the hours with any output at all.
   An hour at half output counts in full.
 
+The years are drawn by output; **Hours with any output against 97%**, under them, opens the
+same picture by hours. **Compare with…** counts the chance on the same simulated years as the answer, so
+this diagram's figure is the same in both.
+
 They can be far apart. Four inverters failing every 4,380 hours and repaired in
 66.7, feeding a transformer that fails every 43,800 hours and is repaired in
 87.8, miss 97% in about 8.4% of years by output and about 1.2% by hours. A

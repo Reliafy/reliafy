@@ -79,7 +79,11 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     await expect(answer).toContainText("any output counts as up");
     const months = page.getByTestId("rbd-contract");
     await expect(months.getByRole("region", { name: "Output against 95%", exact: true }).locator(".js-plotly-plot")).toBeVisible();
+    // The hours' own months are folded under the output's, and so is their curve over time.
+    await expect(months.locator(".js-plotly-plot")).toHaveCount(1);
+    await months.getByRole("button", { name: /^Hours with any output against 95%/ }).click();
     await expect(months.getByRole("region", { name: "Hours with any output against 95%" }).locator(".js-plotly-plot")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Availability over time, any output" })).toBeVisible();
     if (SHOTS) { await months.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${SHOTS}/rbd-guarantee-output-${width}.png` }); }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
     await expectHealthy(page, problems, { label: "guaranteed output" });
@@ -88,7 +92,7 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
 }
 
 // The same pumps repaired in 4 h: the output rises, the hours with any output hardly move, so Compare with…
-// starts with the output. On a phone the first figures are beside the names, with an arrow to the rest.
+// starts with the output. On a phone the output's figures are a row each, so nothing of them is off the screen.
 for (const [width, height] of [[1440, 900], [400, 860]]) {
   test(`two designs with capacities are compared on output at ${width} px`, async ({ page, request, problems }) => {
     const costs = { contract: { target: 95, period: 720 } };
@@ -106,10 +110,13 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     await expect(table).toContainText("+5.515 points");
     await expect(table).toContainText("Chance a month falls below 95%, by output");
     await expect(page.locator(".rbd-compare")).toContainText("Long-run availability, any output");
+    await page.getByRole("button", { name: "What to improve, by time with any output" }).click();
     await expect(page.locator(".rbd-improve-q")).toHaveText("Which change gains most in time with any output?");
     if (width < 720) {
-      const cell = await table.getByText("88.235%").boundingBox();
-      expect(cell.x + cell.width).toBeLessThanOrEqual(width);
+      for (const words of ["88.235%", "93.750%", "+5.515 points"]) {
+        const cell = await table.getByText(words).boundingBox();
+        expect(cell.x + cell.width).toBeLessThanOrEqual(width);
+      }
       await expect(page.locator(".rbd-compare").getByRole("button", { name: "Scroll the comparison right" }).first()).toBeVisible();
     }
     if (SHOTS) { await table.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${SHOTS}/rbd-compare-output-${width}.png` }); }

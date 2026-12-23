@@ -227,7 +227,7 @@ function ProductionDetails({ p, cu }) {
             {[...p.levels].reverse().map((l, i) => (
               <tr key={i}>
                 <td>{l.capacity == null ? "No limit" : formatNumber(l.capacity)}</td>
-                <td>{l.probability < 1e-4 ? l.probability.toExponential(2) : `${formatNumber(l.probability * 100, { sig: 4 })}%`}</td>
+                <td>{formatChanceSig(l.probability, { sig: 4 })}</td>
               </tr>
             ))}
           </tbody>
