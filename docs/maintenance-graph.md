@@ -921,6 +921,38 @@ their agent acts on it with the ordinary tools and marks it `parsed`, then
 Events: `capture.created`, `capture.media_added`, `capture.status`,
 `capture.kept`, `capture.expired`.
 
+## Approvals: a team's own say on which changes wait
+
+Off until a team adds a rule. The code is `backend/maintenance/approvals/`
+(its `__init__` says what the rest of Maintenance calls); `projectors.py`
+lists the events and what each carries. All are new types, so an older log
+replays unchanged.
+
+- `ApprovalGroup` {name, people} and `ApprovalRule` {what, when, steps, own,
+  remind_days, then_ask, after}: patched `removed`, never deleted, so a
+  request can still name them. Both events carry the values before, for the
+  settings' history. `rev` counts saves: a save sent with an old one is
+  refused.
+- `ApprovalStandIn` {person, stand_in, from, to}: days in the workspace's zone.
+- `ApprovalRequest`: the change asked for (`kind`, `context`, `draft_id`), the
+  `steps` as they were when it was sent (a later change to a rule doesn't move
+  a request on its way), `authors`, `answers`, `reminders`, `status` and,
+  once approved, whether the change was made. `APPROVAL_FOR` goes to each
+  task, package, job or position it's about.
+- One `ApprovalInbox` per workspace, `WAITING_APPROVAL` to each request still
+  waiting: counting what waits reads those and nothing else.
+- Who may answer now is worked out on read from the groups, the team and the
+  stand-ins of the day, never stored: someone who leaves the team is no longer
+  asked. A step nobody can answer is reported to the owner and waits.
+  Silence is never a yes.
+- An event records who was signed in (`by`), taken from the session. An answer
+  from anything but a signed-in person is refused before it reaches the log.
+- The daily run works out who is due a reminder and records it
+  (`approval.reminded`), so each is given once. It sends nothing.
+- `backend/maintenance/write_classes.py` says what each write is for this:
+  a change to the plan, a record of what happened, work, set-up, or not
+  controlled. A test fails on a new action or event type that isn't in it.
+
 ## Products: design trees and the items built from them
 
 For a user who designs and builds things, not only runs a plant. A product is

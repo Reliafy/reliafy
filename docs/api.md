@@ -751,6 +751,39 @@ recorded only: due dates, visits, work orders and forecasts don't use them.
 Both actions answer over MCP, REST and the CLI but aren't in the maintenance
 tool's action list (its size cap); `guide(action=…)` gives their arguments.
 
+### Approvals
+
+A team can say that some maintenance changes wait for a yes, and whose. With no rules nothing waits.
+`maintenance list.approvals` (`status`: `waiting`, `approved`, `rejected`, `sent_back`, `withdrawn`)
+and `maintenance get.approval` (`id`) read the requests, and `maintenance approvals.withdraw`
+(`request_id`, `reason`) takes back one of your own. **Only a person signed in to the app can
+answer**: with an API token, over MCP or from the command line `approvals.answer` is refused and
+says so. Setting up the rules is for people too: the workspace's owner, or an administrator where
+the app is self-hosted.
+
+The app's own routes, for a team's workspace (`X-Workspace-Id`):
+
+- `GET /api/maintenance/approvals/settings`: `groups`, `rules`, `stand_ins`, the `people` of the
+  team, the `kinds` of change a rule can cover with the conditions each takes, and `can_change`. A
+  rule's `problems` name a step nobody can answer. In a personal workspace `team` is null and `why`
+  says why.
+- `POST /api/maintenance/approvals/groups {name, people: [uid]}`, `PUT .../groups/{id}` with `rev`,
+  `DELETE .../groups/{id}`; `POST /api/maintenance/approvals/rules {rule}`, `PUT .../rules/{id}`,
+  `DELETE .../rules/{id}`. A rule is `{name, what: [kind], when: {at: [id], by_law, safety,
+  cost_from, deferred_days_from, job_types}, steps: [{group_id} or {people: [uid]}, with need: "any",
+  "all" or a number], own, remind_days, then_ask, after}`; everything in `when` must be true. One that
+  could never be met is refused, with why.
+- `POST /api/maintenance/approvals/try {kind, context, rule?, author?}`: the rules a made-up change would
+  meet and who would be asked, with a rule that isn't saved yet if you give one. It changes nothing.
+- `POST /api/maintenance/approvals/stand-ins {stand_in, from, to}`, `DELETE .../stand-ins/{id}`:
+  who answers for you while you're away.
+- `GET /api/maintenance/approvals/waiting` (what waits for you; `count=true` for the number),
+  `GET /api/maintenance/approvals?status=`, `GET .../approvals/{id}`, `GET .../approvals/about/{id}`
+  (the requests about one task, package or job) and `GET .../approvals/history`.
+- `POST /api/maintenance/approvals/{id}/answer {answer, text, for_person}` (`approve`, `reject` or
+  `send_back`; the last two need `text`), `.../withdraw`, `.../again` (a new request with today's
+  rules) and `.../retry` (approved, but the change couldn't be made).
+
 ### Things only the API can do
 
 MCP tool calls carry JSON, not files, and an agent calls an action when it wants it done, not later. These

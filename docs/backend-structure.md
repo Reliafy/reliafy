@@ -20,6 +20,7 @@ read it before adding a module or a helper.
 | `backend/maintenance/service.py` | Puts the domain together: builds `Maintenance` from the mixins and re-exports every shared name. |
 | `backend/maintenance/ops/` | The methods of `Maintenance`, one mixin per area (`PositionOps`, `WorkOrderOps`...). |
 | `backend/maintenance/core/` | What the mixins and projectors share: words, errors, limits, helpers. A limit tests replace is read as `_limits.NAME` where it's used, and replaced on `core/limits.py`. |
+| `backend/maintenance/approvals/` | A team's approval rules and requests: its kinds of change, rules, projectors and methods in one package. A part that adds a kind registers it with `add_kind` and `on_approved`. |
 | `backend/maintenance/projectors/` | One module per area, and `registry.py` with `PROJECTORS` (event type → function). |
 | `backend/mcp/` | The core MCP tools: the server (`server.py`, `http.py`), sign-in and plans (`auth.py`, `plans.py`), what actions share (`context.py`), the action registry (`registry.py`, `schemas.py`), and `tools.py` with `_A`, the one table of every action. |
 | `backend/mcp/actions/` | The actions, one module per family (`fitting.py`, `fleets.py`, `rbd_build.py`...). |
