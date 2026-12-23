@@ -98,6 +98,20 @@ export function readEntry(text, unit = "", kind = null) {
   return rate > 0 ? { value: 1 / rate, note: `${t} = a mean life of ${formatNumber(1 / rate, { sig: 5 })} ${u}` } : null;
 }
 
+// The unit a figure's own words carry, for a form whose unit box is still empty: "40 per million hours" and
+// "412 FIT" are in hours, "0.002 per cycle" in cycles, a mean of "12 years" in years. null for a bare number,
+// or words that name none of these (half a word while it's typed).
+const WORDED_UNITS = { hour: "Hours", day: "Days", week: "Weeks", month: "Months", year: "Years", cycle: "Cycles", start: "Starts",
+  landing: "Landings", kilometre: "Kilometres", km: "Kilometres", mile: "Miles", operation: "Operations", round: "Rounds" };
+export function unitFromWords(text, kind = "rate") {
+  const m = /^[\d.,]*\d(?:e[+-]?\d+)? ?([a-z/][a-z\d ^/]*)\.?$/i.exec(String(text ?? "").trim());
+  if (!m) return null;
+  const words = m[1].toLowerCase().replace(/\s+/g, " ").trim();
+  if (MILLION.test(words) || BILLION.test(words)) return "Hours";
+  const named = PER.exec(words)?.[1] || (kind === "rate" ? null : words);
+  return (named && WORDED_UNITS[singular(named)]) || null;
+}
+
 // A lognormal's log-mean box from a median typed (24, or "1 day"), "" while it isn't one; and the
 // median a log-mean gives, as the box shows it.
 export function logMeanOf(median, unit = "") {

@@ -177,6 +177,16 @@ test("forecast: from a typed shape and scale to a month-by-month table", async (
   await page.getByRole("dialog").getByRole("link", { name: "a failure rate" }).click();
   await expect(page.getByLabel(/^Failure rate/)).toBeVisible();
   await expect(page.getByLabel(/^Shape/)).toHaveCount(0);
+  // The rate's own words give the unit; a bare number asks for it by name.
+  await page.getByLabel("Model name").fill(`Controller ${Date.now()}`);
+  const create = page.getByRole("button", { name: "Create model" });
+  await page.getByLabel(/^Failure rate/).fill("40");
+  await expect(create).toBeDisabled();
+  await expect(page.getByText("Enter the failure rate (a number).")).toHaveCount(0);
+  await page.getByLabel(/^Failure rate/).fill("40 per million hours");
+  await expect(page.getByRole("combobox", { name: "Unit of the times" })).toHaveValue("Hours");
+  await expect(page.getByText("MTBF 25,000 hours")).toBeVisible();
+  await expect(create).toBeEnabled();
 });
 
 // A repair pool isn't bought by the year: nothing asks for its lead time or calls its demand a need.

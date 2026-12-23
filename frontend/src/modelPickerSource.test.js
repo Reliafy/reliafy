@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { exponentialMean, meanLooksLikeRate, numberEntryError, pickerStartSource, smallRateText, sourceLikeOthers, readEntry, typicalLife } from "./modelPickerSource.js";
-import { logMeanOf, medianOf, stillToEnter, typedModel } from "./modelPickerSource.js";
+import { logMeanOf, medianOf, stillToEnter, typedModel, unitFromWords } from "./modelPickerSource.js";
 
 test("the picker reopens on the tab the user chose, not Mean (NET-J04)", () => {
   // A new RBD block: Mean first, as before.
@@ -142,4 +142,12 @@ test("a lognormal's log-mean from the median people have, and back", () => {
   assert.equal(logMeanOf("soon", "Hours"), "");
   assert.equal(medianOf(3.1780538), "24");
   assert.equal(medianOf(null), "");
+});
+
+test("a rate's own words carry its unit, for a form whose unit box is empty", () => {
+  for (const t of ["40 per million hours", "40 per million", "412 FIT", "0.00004 per hour"]) assert.equal(unitFromWords(t), "Hours", t);
+  assert.equal(unitFromWords("0.002 per cycle"), "Cycles");
+  assert.equal(unitFromWords("12 years", "mean"), "Years");
+  assert.equal(unitFromWords("12 years"), null); // a rate isn't a time
+  for (const t of ["", "40", "40 per", "40 per c", "40 per widget"]) assert.equal(unitFromWords(t), null, t);
 });
