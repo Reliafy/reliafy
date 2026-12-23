@@ -11,7 +11,7 @@ import { windowLabelOf } from "../features/rbd/calculator/calcInputs.js";
 import { pctDigits } from "../components/availabilityPrecision.js";
 import { unitInText } from "../components/unitText.js";
 import { formatCount, formatDecimals, formatNumber } from "../format.js";
-import { formatDateTime } from "../dates.js";
+import { formatDate, formatDateTime } from "../dates.js";
 import { levelPct } from "../levels.js";
 import { byText, jobStatusLine, runsPath, runtimeVsQuote, statusChip, viaText } from "../rbdRuns.js";
 import "../components/RbdRuns.css";
@@ -19,6 +19,8 @@ import { RBDS_PATH, SYSTEM_MODELS_LABEL } from "../navigation.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
+import ProPrompt from "../components/ui/ProPrompt.jsx";
+import { errorText } from "../plan.js";
 
 import Card from "../components/ui/Card.jsx";
 const when = (iso) =>
@@ -87,7 +89,7 @@ export default function RbdRunsDetail() {
       const out = await rerunRbdRun(runId);
       navigate(`/systems/runs/${out.run_id}`);
     } catch (err) {
-      setError(err.message);
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -124,6 +126,7 @@ export default function RbdRunsDetail() {
     inputs.time_budget_s ? { label: "Time limit", value: `${formatNumber(inputs.time_budget_s)} s` } : null,
     { label: "Started from", value: inputs.current_state ? "The blocks' states then (as of now)" : "Every block new" },
     { label: "Diagram", value: `${inputs.blocks} blocks${inputs.diagram_changed_since ? ", changed since this run" : ""}` },
+    run.kept_until ? { label: "Kept until", value: formatDate(run.kept_until) } : null,
     { label: "Engines", value: engines || "Not recorded" },
   ];
 
@@ -164,7 +167,8 @@ export default function RbdRunsDetail() {
         )}
       </PageHeader>
 
-      {error && <Callout tone="danger">{error}</Callout>}
+      {error?.code === "pro_required" ? <ProPrompt role="alert">{error.message}</ProPrompt>
+        : error && <Callout tone="danger">{errorText(error)}</Callout>}
 
       {(run.status === "queued" || run.status === "running") && (
         <Card className="text-muted" role="status" aria-live="polite">

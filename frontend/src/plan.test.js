@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  CAPPED_KINDS, FREE_CAPS, capPhrase, capReason, errorText, freeStorageLines, isCapRefusal, showProTags,
+  CAPPED_KINDS, FREE_CAPS, capPhrase, capReason, errorText, freeStorageLines, isCapRefusal, overCapText, whenProEnds, showProTags,
 } from "./plan.js";
 import { noSubsystemNote } from "./plan.js";
 
@@ -91,6 +91,9 @@ test("freeStorageLines names every capped kind once, in plain words", () => {
 test("isCapRefusal and errorText", () => {
   const cap = Object.assign(new Error("You've reached the free-plan limit of 1 saved RBD."), { code: "cap", status: 402 });
   assert.equal(isCapRefusal(cap), true);
+  // A member on Free saving in a team's workspace; not one whose team is held by the owner's plan.
+  assert.equal(isCapRefusal(Object.assign(new Error("x"), { code: "member_pro_required" })), true);
+  assert.equal(isCapRefusal(Object.assign(new Error("x"), { code: "team_frozen" })), false);
   assert.equal(isCapRefusal(Object.assign(new Error("x"), { code: "pro_required" })), false);
   assert.equal(isCapRefusal("You've reached the limit"), false);
   assert.equal(isCapRefusal(null), false);
@@ -111,4 +114,18 @@ test("a save greyed at the limit says what the plan keeps and what's there", () 
   assert.equal(capReason("rbds", { used: 1, cap: 1 }), "The Free plan keeps 1 RBD, and you have 1");
   assert.equal(capReason("models", { used: 4, cap: 3 }), "The Free plan keeps 3 models, and you have 4");
   assert.equal(capReason("models", null), "");
+});
+
+test("over the limit after Pro: how many to delete, and that the rest stay", () => {
+  assert.equal(overCapText({ used: 3, cap: 3 }), "delete one you no longer need to save another");
+  assert.equal(overCapText({ used: 4, cap: 3 }),
+    "delete 2 you no longer need to save another. You have 4, and they all stay");
+});
+
+test("what stays when Pro ends: the live limits and days, and nothing where there are none", () => {
+  const lines = whenProEnds({ caps: { datasets: 3, models: 3, rbds: 1 }, run_days: { free: 7, pro: 90 } });
+  assert.match(lines[0], /^Everything you've saved stays\./);
+  assert.ok(lines.some((l) => l.includes("3 datasets, 3 models and 1 RBD")));
+  assert.ok(lines.some((l) => l.includes("kept for its 90 days")));
+  assert.ok(!whenProEnds({}).some((l) => l.includes("undefined")));
 });

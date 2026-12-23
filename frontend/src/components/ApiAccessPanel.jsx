@@ -103,6 +103,7 @@ export default function ApiAccessPanel() {
         <ProPrompt role={null} link={!!billing} title="The programmatic API is a Pro feature.">
           With a token your own scripts and cron jobs can push meter readings, measurements and failure data to
           Reliafy, and run the app's calculations.
+          {tokens?.length > 0 && " Your tokens are kept, but don't work until you have Pro again."}
         </ProPrompt>
       )}
 
@@ -159,6 +160,7 @@ export default function ApiAccessPanel() {
                   label={<><b>{s.label}</b> — {s.hint}</>}
                 />
               ))}
+              <p className="text-muted">It works in your personal workspace only, never in a team's.</p>
               <p className="text-muted">A script that uploads data and fits saved models needs Read and Write.</p>
               {scopes.length === 0 && <p className="text-muted">Pick at least one.</p>}
             </fieldset>

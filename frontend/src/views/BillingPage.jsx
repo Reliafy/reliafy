@@ -8,7 +8,7 @@ import Chip from "../components/ui/Chip.jsx";
 import Card, { CardHeader } from "../components/ui/Card.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import ScrollCue from "../components/ui/ScrollCue.jsx";
-import { CAPPED_KINDS } from "../plan.js";
+import { CAPPED_KINDS, whenProEnds } from "../plan.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { formatCount } from "../format.js";
@@ -210,7 +210,10 @@ export default function BillingPage() {
             {ARTIFACTS.map(([label, key]) => (
               <li key={key}>
                 <span>{label}</span>
-                <span className="bill-usage-n text-muted">{num(usage[key])} / {noCaps || myCaps[key] == null ? "Unlimited" : num(myCaps[key])}</span>
+                <span className="bill-usage-n text-muted">
+                  {num(usage[key])} / {noCaps || myCaps[key] == null ? "Unlimited" : num(myCaps[key])}
+                  {!noCaps && usage[key] > myCaps[key] ? ` (${num(usage[key] - myCaps[key])} over, all kept)` : ""}
+                </span>
               </li>
             ))}
           </ul>
@@ -245,6 +248,16 @@ export default function BillingPage() {
             </p>
           )}
         </Card>
+
+        {/* Said before paying and while on Pro, not found out by opening each thing after it ends. */}
+        {data.billing_enabled && !isAdmin && !isAgent && (
+          <Card className="stack gap-3">
+            <CardHeader title={isPro ? "If your Pro plan ends" : "If you take Pro and it ends"} />
+            <ul className="stack gap-2 m-0">
+              {whenProEnds(data).map((line) => <li key={line}>{line}</li>)}
+            </ul>
+          </Card>
+        )}
 
         {/* MCP use against a quota: Free's monthly allowance or the
             grandfathered Agent plan's daily quota. Pro and operators have

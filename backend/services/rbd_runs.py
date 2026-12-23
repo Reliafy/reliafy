@@ -409,6 +409,8 @@ def summary(job: dict, ctx_uid: str, names: Optional[dict] = None) -> dict:
         "created_at": _iso(job.get("created_at")),
         "started_at": _iso(job.get("started_at")),
         "finished_at": _iso(job.get("finished_at")),
+        # Set by the plan the run was made on: one made on Pro is kept its longer time after Pro ends.
+        "kept_until": _iso(job.get("expires_at")),
         "by": {"you": mine, "name": run_by.get("name") if not mine else None},
         "via": _via(job),
         "method": _method(job),
