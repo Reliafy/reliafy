@@ -366,6 +366,8 @@ def test_a_package_by_operating_hours(m, clock):
     assert out["due"] == "2027-01-24" and m.package(pid)["next_visit"] == "2027-01-24"
     # Skipped by its reading: the meter running slower doesn't bring it back.
     assert m.skip_visit(pid, "x")["original_reading"] == 1300
+    skipped = m.skipped_visits(m._get(pid, "WorkPackage"))
+    assert [(v["reading"], v["through_reading"]) for v in skipped] == [(1100, 1100)]
     clock("2027-01-14")
     m.record_reading(meter, 1040, on="2027-01-14")
     assert m.visit(pid)["original_reading"] == 1300
@@ -419,3 +421,20 @@ def test_a_products_own_task_has_no_visit_to_move(m):
     task = m.create_task(root, "Service", 3, "months")["id"]
     seen = m.visit(task)
     assert seen["can"] is False and "settings" not in seen
+
+
+def test_a_packages_skipped_visits_are_read_by_date(m):
+    """Which visits were dealt with by a skip, off the package's node: each by its own date (whatever it had
+    been put off to), gone once it's put back."""
+    *_, pid = _weekly(m)
+    assert m.skipped_visits(m._get(pid, "WorkPackage")) == []
+    m.defer_visit(pid, "2027-01-12", "Wet")
+    m.skip_visit(pid, "Closed that week")
+    found = m.skipped_visits(m._get(pid, "WorkPackage"))
+    assert [(v["visit_on"], v["through"], v["missed"], v["reading"]) for v in found] == [("2027-01-08", "2027-01-08", 0, None)]
+    assert found[0]["reason"] == "Closed that week" and found[0]["on"] == m.today()
+    m.skip_visit(pid, "And the next")
+    assert [v["visit_on"] for v in m.skipped_visits(m._get(pid, "WorkPackage"))] == ["2027-01-08", "2027-01-15"]
+    m.put_visit_back(pid)
+    assert [v["visit_on"] for v in m.skipped_visits(m._get(pid, "WorkPackage"))] == ["2027-01-08"]
+    _same_after_rebuild(m)

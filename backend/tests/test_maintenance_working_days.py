@@ -213,3 +213,50 @@ def test_the_usual_notice_is_14_days(m, clock):  # noqa: F811
     assert _daily(m) == 0
     clock((due - timedelta(days=14)).isoformat())
     assert _daily(m) == 1
+
+
+def _weekdays(m):
+    m.set_working_days(["Mon", "Tue", "Wed", "Thu", "Fri"], NEW_YEAR, "after")
+
+
+@pytest.mark.parametrize("done, outcome", [("2027-01-04", "on_time"), ("2027-01-05", "late")])
+def test_done_on_the_day_it_moved_to_is_on_time_on_the_record(m, clock, done, outcome):  # noqa: F811
+    """Due New Year's Day, held Mon 4 Jan: moving isn't late, on the job's record or in the history."""
+    _weekdays(m)
+    _, tid = _task(m)
+    assert m.visit(tid)["on_time_until"] == "2027-01-04"
+    wo = m.generate(40)["work_orders"][0]
+    assert m.visit(wo["id"])["on_time_until"] == "2027-01-04"
+    clock(done)
+    closed = m.close_work_order(wo["id"], on=done)
+    assert closed["visit"]["in_window"] is (outcome == "on_time")
+    history = m.visit_history(tid)
+    assert (history["on_time"], history["late"]) == ((1, 0) if outcome == "on_time" else (0, 1))
+    assert history["visits"][0]["original_due"] == "2027-01-01"  # the original date is still kept
+    _same_after_rebuild(m)
+
+
+@pytest.mark.parametrize("raised", [False, True])
+def test_deferring_one_that_moved_keeps_the_day_it_moved_to_as_its_window(m, clock, raised):  # noqa: F811
+    _weekdays(m)
+    _, tid = _task(m)
+    target = m.generate(40)["work_orders"][0]["id"] if raised else tid
+    seen = m.defer_visit(target, "2027-01-12", "The rig is booked")
+    assert (seen["original_due"], seen["due"], seen["on_time_until"]) == ("2027-01-01", "2027-01-12", "2027-01-04")
+    wo = target if raised else m.generate(45)["work_orders"][0]["id"]
+    clock("2027-01-12")
+    assert m.close_work_order(wo, on="2027-01-04")["visit"]["in_window"] is True
+    _same_after_rebuild(m)
+
+
+def test_a_packages_visit_done_on_the_day_it_moved_to_is_on_time_on_the_record(m, clock):  # noqa: F811
+    _weekdays(m)
+    pump = m.create_position("Pump 1")["id"]
+    look = m.create_task(pump, "Look", 1, "weeks")["id"]
+    pid = m.create_package("Friday round", position_id=pump, every=1, unit="weeks", anchor="2027-01-01", tasks=[look])["id"]
+    assert m.visit(pid)["on_time_until"] == "2027-01-04"
+    wo = m.generate(40)["work_orders"][0]
+    clock("2027-01-04")
+    closed = m.close_work_order(wo["id"], not_done=[{"task_id": look, "reason": "x"}], on="2027-01-04")
+    assert closed["visit"]["in_window"] is True and m.visit_history(pid)["late"] == 0
+    _same_after_rebuild(m)

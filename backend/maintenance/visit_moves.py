@@ -276,7 +276,16 @@ class VisitMoveOps:
 
     def visits_skipped(self, root: dict) -> int:
         """How many of a package's visits were skipped, ever: each still takes its number."""
-        return sum(1 + int(e.get("missed") or 0) for e in _standing(root.get("visit_changes")) if e["what"] == "skipped")
+        return sum(1 + e["missed"] for e in self.skipped_visits(root))
+
+    def skipped_visits(self, root: dict) -> list[dict]:
+        """A package's visits dealt with by being skipped, oldest first, from its node: [{visit_on (the
+        visit's own date), reading (by operating hours, else None), through, through_reading (the last one
+        passed over with it: the same when missed is 0), missed, reason, on, by}]. One put back isn't in it."""
+        return [{"visit_on": e["original_due"], "reading": e.get("original_reading"), "through": e["through"],
+                 "through_reading": e.get("through_reading"), "missed": int(e.get("missed") or 0),
+                 "reason": e["reason"], "on": e["on"], "by": e.get("by")}
+                for e in _standing(root.get("visit_changes")) if e["what"] == "skipped"]
 
     def _mark_day(self, root: dict, reading, day: str) -> str:
         """The day of a visit named by its reading (a package by operating hours): where that reading
@@ -326,6 +335,10 @@ class VisitMoveOps:
         deferral = state.get("deferral")
         if deferral and day == state["next_visit"]:
             return deferral["to"]
+        return self._package_working_day(root, day)
+
+    def _package_working_day(self, root: dict, day: str) -> str:
+        """The day a top package's visit is held by its working days alone, put off or not."""
         if root["unit"] == "hours" or not self._calendars():
             return day
         held = self.working_date(self._package_subject(root), day, root)
@@ -410,19 +423,28 @@ class VisitMoveOps:
             out["in_window"] = w["closed"] <= visit["on_time_until"]
         return out
 
+    def _task_window(self, task: dict, own: str, unit) -> str:
+        """The last day a task's visit is on time on the record: its own date, or the working day it was
+        moved to when that's later (moving for a non-working day isn't late), whatever it's put off to."""
+        return max(own, self._held_on({**self.restarted(task), "deferral": None}, own, unit)[0] or own)
+
+    def _package_window(self, root: dict, own: str, tol: int) -> str:
+        """The same for a package's visit, with the days its own window gives it."""
+        return max((date.fromisoformat(own) + timedelta(days=tol)).isoformat(), self._package_working_day(root, own))
+
     def note_visit(self, work_order_id: str, root: dict | None = None, day: str | None = None,
                    task: dict | None = None) -> None:
         """After a job is raised: when its visit is held on another day than its own, say so on it."""
         w = self._get(work_order_id, "WorkOrder")
         if root is not None:
             moved = self._package_visit_at_raise(root, day, w["due"])
-            until = (date.fromisoformat(day) + timedelta(days=self._tolerance_days(root))).isoformat()
+            until = self._package_window(root, day, self._tolerance_days(root))
         else:
             if not task or not w.get("due"):
                 return
             moved = self.task_visit(task, self._own_limits(task))
             moved = moved if moved and moved["due"] == w["due"] else None
-            until = moved and moved["original_due"]
+            until = moved and self._task_window(task, moved["original_due"], self._first_limit(task)[1])
         if moved and moved["moved"]:
             self._emit("work_order.visit_set", {"id": w["id"], "visit": {
                 "original_due": moved["original_due"], "due": moved["due"], "on_time_until": until,
@@ -532,9 +554,15 @@ class VisitMoveOps:
             following = _rule_due({**counted, "last_done": max(own, self.today()), "first_due": None}, self)
         return {"kind": "task", "node": task, "name": task["name"], "counted": counted, "basis": _task_basis(task),
                 "original_due": own, "due": (wo or {}).get("due") or self._held_on(counted, due, unit)[0] or own,
-                "on_time_until": own, "reading": reading, "work_order": wo, "following": following,
+                "on_time_until": self._window_of(wo) or (own if wo else self._task_window(task, own, unit)),
+                "reading": reading, "work_order": wo, "following": following,
                 "deferrals": deferral["entries"] if deferral else [], "skip": counted.get("skip"),
                 "law": [task] if task.get("source") == LAW else [], "tasks": [task], "schedule_due": due}
+
+    @staticmethod
+    def _window_of(wo: dict | None) -> str | None:
+        """The end of a raised job's original window, kept on it when its visit moved."""
+        return ((wo or {}).get("visit") or {}).get("on_time_until")
 
     def _package_visit_ctx(self, root: dict) -> dict:
         root = self._live_package(root["id"])
@@ -563,7 +591,9 @@ class VisitMoveOps:
         else:
             number = self._visit_number(root, own, state["raised"])
             tasks = [t for t, _, _ in self._visit_tasks(root, self._package_tree(root, active_only=True), own, number)]
-        until = (date.fromisoformat(own) + timedelta(days=state["tolerance_days"])).isoformat()
+        # A job already raised doesn't move for working days set since: its own date and window stand.
+        until = self._window_of(wo) or ((date.fromisoformat(own) + timedelta(days=state["tolerance_days"])).isoformat()
+                                        if wo else self._package_window(root, own, state["tolerance_days"]))
         return {"kind": "package", "node": root, "name": root["name"], "basis": _package_basis(root, state["last"]),
                 "original_due": own, "due": (wo or {}).get("due") or self.package_day(root, own), "on_time_until": until,
                 "reading": reading, "work_order": wo, "following": following, "deferrals": deferrals, "skip": skip,
