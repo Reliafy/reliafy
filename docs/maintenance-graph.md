@@ -1239,6 +1239,10 @@ new item's fitting when it's read, with no event).
   job raised on its limit, which is also what happens when nobody chose.
 - **A package** restarts from a day (or an hours reading) at a step of its
   rhythm, and its layers with it.
+- **A copy keeps its links to itself.** Copying a branch, and building an item
+  from its design, gives each task's copy the links to the copies of the tasks
+  in the branch. Links to tasks outside it, and to packages (never copied), are
+  left out. Changing a design's links later doesn't reach items already built.
 - **Only a replacement from then on.** A packaged task set to restart follows
   replacements recorded with their own event, so a log written before replays to
   the same dates.
