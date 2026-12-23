@@ -165,28 +165,45 @@ class _Saved:
         d = ImportedDiagram(self.name or stem, {}, [], "Reliafy (RePyability JSON)")
         d.graph, d.warnings = self.portable(None, None)
 
-        def links(saved_model: Optional[Callable], saved_rbd: Optional[Callable]) -> None:
-            d.graph, d.warnings = self.portable(saved_model, saved_rbd)
+        def links(saved_model: Optional[Callable], saved_rbd: Optional[Callable],
+                  named: Optional[Callable] = None) -> None:
+            d.graph, d.warnings = self.portable(saved_model, saved_rbd, named)
 
         d.links = links
         return d
 
     # -- links to the importing user's saved models and diagrams ---------
-    def portable(self, saved_model, saved_rbd) -> tuple[dict, list[str]]:
+    def portable(self, saved_model, saved_rbd, named=None) -> tuple[dict, list[str]]:
         """The stored graph, keeping only the links ``saved_model`` /
-        ``saved_rbd`` (id -> the user's readable saved model / diagram, or
-        None) confirm; the rest are cut (a block keeps its own parameters, a
-        sub-system is drawn in place)."""
+        ``saved_rbd`` (id -> the workspace's saved model / diagram, or
+        None) confirm. A model copied into the workspace has another id:
+        ``named`` (a name -> the ids of the workspace's models called that)
+        finds it, and it's linked when its parameters are the block's too. The
+        rest are cut (a block keeps its own parameters, a sub-system is drawn
+        in place), and the notes name every block either way."""
         notes: list[str] = []
         unlinked: list[str] = []
-        graph = self._relink(self.graph, saved_model, saved_rbd, unlinked, notes, frozenset())
+        matched: list[str] = []
+
+        def copied(model: dict, label: str) -> Optional[dict]:
+            for model_id in (named(str(model.get("name") or "")) if named and model.get("name") else []):
+                found = {**{k: v for k, v in model.items() if k != "model_id"}, "modelId": model_id}
+                if _same_saved_model(found, saved_model):
+                    matched.append(label)
+                    return found
+            return None
+
+        graph = self._relink(self.graph, saved_model, saved_rbd, copied, unlinked, notes, frozenset())
         if unlinked:
             notes.insert(0, (
-                f"{_names(unlinked)} used saved models you can't open here (or that were refit since): "
+                f"{_names(unlinked)} used saved models that aren't in this workspace (or were refit since): "
                 "they keep the parameters in the file, without the link."))
+        if matched:
+            notes.insert(0, f"{_names(matched)}: linked to this workspace's model of the same name, "
+                            "which has the same parameters.")
         return graph, notes
 
-    def _relink(self, graph, saved_model, saved_rbd, unlinked, notes, visited) -> dict:
+    def _relink(self, graph, saved_model, saved_rbd, copied, unlinked, notes, visited) -> dict:
         graph = json.loads(json.dumps(graph))  # a private copy
         nodes: list[dict] = []
         more_edges: list[dict] = []
@@ -207,8 +224,10 @@ class _Saved:
                 model = rbd_standby.get_path(data, path)
                 if isinstance(model, dict) and (model.get("modelId") or model.get("model_id")):
                     if not _same_saved_model(model, saved_model):
-                        rbd_standby.set_path(data, path, _unlinked(model))
-                        unlinked.append(label)
+                        found = copied(model, label)
+                        rbd_standby.set_path(data, path, found or _unlinked(model))
+                        if not found:
+                            unlinked.append(label)
             ref = data.get("rbd")
             if node.get("type") == "subsystem" and isinstance(ref, dict) and ref.get("id"):
                 sub_id = str(ref["id"])
@@ -216,14 +235,14 @@ class _Saved:
                     sub = self.subsystems.get(sub_id)
                     if sub is None or sub_id in visited or len(visited) >= MAX_DEPTH:
                         raise RbdImportError(f"“{label}”: its sub-system diagram is missing from the file.")
-                    inner = self._relink(sub["graph"], saved_model, saved_rbd, unlinked, notes,
+                    inner = self._relink(sub["graph"], saved_model, saved_rbd, copied, unlinked, notes,
                                          visited | {sub_id})
                     new_nodes, new_edges, new_ccf, ends[str(node.get("id"))] = _inline(node, inner)
                     nodes.extend(new_nodes)
                     more_edges.extend(new_edges)
                     more_ccf.extend(new_ccf)
-                    notes.append(f"“{label}” linked the sub-system “{sub['name']}”, which you can't open here "
-                                 "(or which has changed since): its diagram is drawn in place.")
+                    notes.append(f"“{label}” linked the sub-system “{sub['name']}”, which isn't in this workspace "
+                                 "(or has changed since): its diagram is drawn in place.")
                     if data.get("state") == "working":
                         notes.append(f"“{label}” was pinned working; the pin was dropped when its diagram was "
                                      "drawn in place.")

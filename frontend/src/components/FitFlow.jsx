@@ -45,6 +45,7 @@ import LibraryRecordPicker from "./LibraryRecordPicker.jsx";
 import { useRecordCovariates } from "./LibraryParts.jsx";
 import { FitOutcome, PriorFields } from "./PriorFit.jsx";
 import { fitAsks } from "../fitMethods.js";
+import { priorNames } from "../bayesUpdate.js";
 import { METHOD_CHOICES, METHOD_LINE, initialFit, refusalWords, showsTrust } from "../fitDialog.js";
 import {
   DATASET_PRIOR_CHOICES, priorAsksDistribution, priorBlocked, priorProblem, priorRequest,
@@ -179,12 +180,17 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   const [method, setMethod] = useState("mle");
   const [prior, setPrior] = useState(() => initialFit({ method: "bayes", priorKind: "model" }));
   const setP = (k, v) => setPrior((s) => ({ ...s, [k]: v }));
+  // A prior starts on the distribution chosen for the plain fit, when one can be typed for it.
+  const takePrior = () => {
+    setMethod("bayes");
+    if (priorNames(distribution).length) setP("distribution", distribution);
+  };
   const [priorModels, setPriorModels] = useState(null);
   const [record, setRecord] = useState(null);
   const [pickingRecord, setPickingRecord] = useState(false);
   const pickArea = useRef(null);
   const [priorResult, setPriorResult] = useState(null);
-  const [chart, setChart] = useState("sf");
+  const [chart, setChart] = useState(null);
   const libCov = useRecordCovariates(method === "bayes" ? prior.recordId : null);
   const libSig = JSON.stringify([libCov.toSave, libCov.missing.map((i) => i.label)]);
   useEffect(() => {
@@ -777,7 +783,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
           </>
         ) : (
           <span className="text-muted m-0">
-            {dataFull ? "Choose Saved data to continue" : source === "paste" ? "Paste your values to continue" : "Upload a CSV or Excel file to continue"}
+            {dataFull ? "Choose Saved data to continue" : source === "paste" ? (pasted.trim() ? "Use these values, above, to continue" : "Paste your values to continue") : "Upload a CSV or Excel file to continue"}
           </span>
         )}
       </>
@@ -1064,7 +1070,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
             <ZeroFailureBound file={file} datasetId={datasetId} mapping={fitMapping} unit={unit} />
           )}
           {!bayes && !hasCovariates && !byMode && (
-            <FewFailures split={summary} onPrior={priorBlock ? null : () => setMethod("bayes")} onPerDemand={onPerDemand || null} />
+            <FewFailures split={summary} onPrior={priorBlock ? null : takePrior} onPerDemand={onPerDemand || null} />
           )}
           <div className="fit-method cluster gap-3" role="group" aria-label="Method">
             <span className="fit-method-l">Method</span>
@@ -1072,7 +1078,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
               label="Method"
               className="sm"
               value={bayes ? "bayes" : "mle"}
-              onChange={(v) => v && !(v === "bayes" && priorBlock) && setMethod(v)}
+              onChange={(v) => v && (v !== "bayes" ? setMethod(v) : !priorBlock && takePrior())}
               options={METHOD_CHOICES.map((o) => (o.value === "bayes" && priorBlock
                 ? { ...o, disabled: true, title: priorBlock } : o))}
             />
@@ -1126,7 +1132,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
               ? "Covariates change over time — choose a covariate model. Each item's covariates follow its rows."
               : hasCovariates
               ? "Covariates detected — choose a regression model (proportional-hazards or accelerated-failure-time)."
-              : "Choose a parametric distribution or a non-parametric estimator."}
+              : "Choose the model to fit. Weibull is the most common; Best fit tries them all."}
           </p>
           {byMode ? (
             <CompetingRisksStep

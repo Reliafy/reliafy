@@ -6,6 +6,7 @@ import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { Select, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
+import Button from "./ui/Button.jsx";
 
 import { demandPct, successRunReliability } from "../perDemand.js";
 import Card from "./ui/Card.jsx";
@@ -17,8 +18,8 @@ const pct = demandPct;
 // batches of demands (sites, lots of different sizes, test campaigns) pooled
 // into one failure probability with exact bounds (#233) -- entered here or
 // read from a dataset with one row per batch. Rendered as a page panel; calls
-// onCreated with the saved model. `initial`: { demands, failures } to start from.
-export default function PerDemandPanel({ onCreated, onBack, initial = null }) {
+// onCreated with the saved model. `initial`: { demands, failures } to start from; `onCounts`: opens a rate per hour instead.
+export default function PerDemandPanel({ onCreated, onBack, initial = null, onCounts = null }) {
   const [name, setName] = useState("");
   const [source, setSource] = useState("enter"); // "enter" | "dataset"
   const [rows, setRows] = useState([{ label: "", demands: String(initial?.demands ?? ""), failures: String(initial?.failures ?? "") }]);
@@ -93,6 +94,8 @@ export default function PerDemandPanel({ onCreated, onBack, initial = null }) {
         batch (sites, lots, test campaigns), which are pooled into one chance
         per check or demand. Bounds are <b>exact</b> at your confidence; with{" "}
         <b>zero failures</b> the lower bound is the success-run demonstration.
+        {onCounts && <> For a failure rate per hour from tests a set time apart,{" "}
+          <Button variant="link" size="sm" onClick={onCounts}>count failures in a running time</Button> instead.</>}
       </p>
 
       <Field label="Model name">

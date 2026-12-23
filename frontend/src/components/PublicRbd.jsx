@@ -15,12 +15,36 @@ import useFullScreen from "./useFullScreen.js";
 import FullScreenButton from "./FullScreenButton.jsx";
 import { bandDefault, publicEvalTime, timeWasChosen } from "../rbdCalcText.js";
 import { NOT_BLOCKS } from "../rbdGraph.js";
+import { blockList } from "../rbdBlocks.js";
+import ScrollCue from "./ui/ScrollCue.jsx";
 
 import Card from "./ui/Card.jsx";
 // Read-only rendering of a publicly linked RBD: the diagram on a non-editable
 // React Flow canvas (pan/zoom only, no drag/connect/select) using the builder's
 // own node components (RbdDiagramView.jsx), followed by the analysis the server computed — the same
 // results panels the builder's Calculator tab shows.
+
+// Where each block's figures came from, as typed on it: it was only on the block's tip, which a phone and
+// paper don't show.
+function BlockSources({ graph }) {
+  const blocks = blockList(graph);
+  if (!blocks.some((b) => b.source)) return null;
+  return (
+    <Card className="mt-4">
+      <h2>Where the figures came from</h2>
+      <ScrollCue className="table-scroll">
+        <table className="table">
+          <thead><tr><th>Block</th><th>{graph.repairable ? "Life and repair" : "Life"}</th><th>Source</th></tr></thead>
+          <tbody>
+            {blocks.map((b) => (
+              <tr key={b.id}><th scope="row">{b.name}</th><td>{b.life}</td><td>{b.source || "—"}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </ScrollCue>
+    </Card>
+  );
+}
 
 export default function PublicRbd({ a }) {
   const graph = a.graph || {};
@@ -57,7 +81,7 @@ export default function PublicRbd({ a }) {
           <Card className="p-3">
             <div ref={fullRef} className={"public-rbd-canvas-wrap" + (full ? " is-full" : "")}>
               <div className="rbd-canvas public-rbd-canvas">
-                <RbdDiagramCanvas graph={graph} full={full} />
+                <RbdDiagramCanvas graph={graph} full={full} fitted />
               </div>
               <FullScreenButton ref={fullBtnRef} full={full} onClick={toggle} shortcut="" compact />
             </div>
@@ -116,6 +140,7 @@ export default function PublicRbd({ a }) {
                        bandReason={bandDefault(graph.nodes).reason === "hand" ? "shared-hand" : "shared"} />
             </Card>
           )}
+          <BlockSources graph={graph} />
         </RbdCcfContext.Provider>
       </RbdSafetyContext.Provider>
       </RbdRepairableContext.Provider>

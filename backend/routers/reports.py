@@ -46,15 +46,17 @@ def _write_denied(ctx: AccessCtx) -> JSONResponse | None:
     return JSONResponse(status_code=status, content=payload)
 
 
-def _with_access(ctx: AccessCtx, payload: dict) -> dict:
-    """A report as the app shows it, with whether this member may change it."""
-    return {**payload, "read_only": access_service.workspace_write_denial(ctx) is not None}
+def _with_access(ctx: AccessCtx, payload: dict, saved_by: dict | None = None) -> dict:
+    """A report as the app shows it, with whether this member may change it and who last saved it
+    (``saved_by``, its ``updated_by``). Never part of its public page."""
+    return {**payload, "read_only": access_service.workspace_write_denial(ctx) is not None,
+            "updated_by": (saved_by or {}).get("name")}
 
 
 @router.get("")
 def list_reports(session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> dict:
     """The active workspace's reports, newest first."""
-    return {"reports": [_with_access(ctx, reports_service.public(session, d))
+    return {"reports": [_with_access(ctx, reports_service.public(session, d), d.get("updated_by"))
                         for d in reports_service.list_reports(session, ctx.write_owner)]}
 
 
@@ -75,7 +77,7 @@ def create_report(body: dict = Body(...), session=Depends(get_session),
     except reports_service.ReportError as exc:
         return _refuse(exc)
     access_service.stamp_editor(session, reports_service.COLLECTION, doc["_id"], ctx)
-    return JSONResponse(content=_with_access(ctx, reports_service.public(session, doc)))
+    return JSONResponse(content=_with_access(ctx, reports_service.public(session, doc), access_service.editor_of(ctx)))
 
 
 @router.post("/draft")
@@ -131,7 +133,7 @@ def get_report(report_id: str, session=Depends(get_session),
     doc = reports_service.get_owned(session, ctx.write_owner, report_id)
     if doc is None:
         return JSONResponse(status_code=404, content=_NOT_FOUND)
-    return JSONResponse(content=_with_access(ctx, reports_service.public(session, doc)))
+    return JSONResponse(content=_with_access(ctx, reports_service.public(session, doc), doc.get("updated_by")))
 
 
 @router.get("/{report_id}/view")
@@ -144,7 +146,8 @@ def view_report(report_id: str, session=Depends(get_session),
     doc = reports_service.get_owned(session, ctx.write_owner, report_id)
     if doc is None:
         return JSONResponse(status_code=404, content=_NOT_FOUND)
-    return JSONResponse(content=_with_access(ctx, report_view.build(session, doc, ctx.write_owner, with_ids=True)))
+    return JSONResponse(content=_with_access(ctx, report_view.build(session, doc, ctx.write_owner, with_ids=True),
+                                             doc.get("updated_by")))
 
 
 @router.put("/{report_id}")
@@ -161,7 +164,7 @@ def update_report(report_id: str, body: dict = Body(...), session=Depends(get_se
     if doc is None:
         return JSONResponse(status_code=404, content=_NOT_FOUND)
     access_service.stamp_editor(session, reports_service.COLLECTION, report_id, ctx)
-    return JSONResponse(content=_with_access(ctx, reports_service.public(session, doc)))
+    return JSONResponse(content=_with_access(ctx, reports_service.public(session, doc), access_service.editor_of(ctx)))
 
 
 @router.delete("/{report_id}")

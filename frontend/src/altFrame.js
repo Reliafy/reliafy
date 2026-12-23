@@ -283,7 +283,7 @@ export function altAnswerParts(results, { saved = null } = {}) {
   const parts = [];
   const add = (p) => p && parts.push(p);
   add(r.life_model ? `${r.life_model} model${r.distribution ? ` (${r.distribution})` : ""}` : r.distribution);
-  add(shapeWords(r));
+  add(shapeWords(r) && `shape ${shapeWords(r)}`);
   const lives = (r.levels || []).map((l) => l.characteristic_life).filter((v) => Number.isFinite(v));
   if (lives.length > 1) {
     add(`life ${formatNumber(Math.min(...lives))}–${withUnit(Math.max(...lives), r.unit)} across ${lives.length} tested levels`);

@@ -18,6 +18,11 @@ import { explorerPath } from "./assetTree.js";
 import { TEST_PLAN_TABS, TEST_PLANNING_PATH } from "./testPlanning.js";
 import { formatDate } from "./dates.js";
 
+// The words people use for one of Test planning's tabs, beside the page's own.
+const TEST_PLAN_WORDS = {
+  growth: ["growth plan", "growth curve", "growth test", "planned growth", "duane", "crow-amsaa", "mil-hdbk-189", "target mtbf", "hours to reach an mtbf"],
+};
+
 // ---- ranking (the server's, word for word) --------------------------------------------------
 
 const SPLIT = /[\s›/,;:()[\]·|]+/;
@@ -89,12 +94,15 @@ export const SYNONYMS = {
   "/models": ["all models", "fit"],
   "/models/life": ["non-repairable models", "life models", "weibull", "fit a distribution", "b10", "b-life",
     "lognormal", "exponential", "best fit", "kaplan-meier", "survival curve", "regression", "covariates", "cox", "proportional hazards",
-    "proof test results", "failure rate from proof tests",
+    "proof test results",
     "chance per check", "check findings", "probability of failure per demand", "per demand", "one-shot",
     "competing risks", "stress-strength", "adjust for conditions", "acceleration factor", "shelf life", "accelerated ageing", "accelerated aging", "q10", "time to failure", "warranty",
     "prior", "bayesian", "few failures", "no failures"],
+  "/models/new?mode=params&life=counts": ["failure rate from proof tests", "constant failure rate", "failures in a running time",
+    "failures per million hours", "field failure rate", "dangerous failure rate", "lambda du", "fit rate", "proof test failures"],
   "/models/recurrent": ["repairable models", "recurrent", "crow-amsaa", "reliability growth", "mcf", "repeat failures",
-    "success/fail trials", "go/no-go trials", "trials", "lloyd-lipow", "growth plan", "duane",
+    "success/fail trials", "success or failure trials", "go/no-go trials", "pass/fail trials", "trials", "firings", "lloyd-lipow",
+    "growth plan", "growth curve", "duane",
     "mtbf", "mean time between failures", "failure rate", "keeps failing", "failure log", "breakdowns",
     "removal rate", "removals", "unscheduled removals", "unscheduled removal rate", "mtbur", "mean time between unscheduled removals",
     "mtbr", "mean time between removals", "alert level", "alert limit", "removal alert", "expected removals",
@@ -160,6 +168,7 @@ export const SYNONYMS = {
 // The account and help pages the router has beyond the menu, with the condition each needs.
 const OTHER_PAGES = [
   { label: "Compare groups", path: "/data?compare=1", context: "Data" },
+  { label: "Failure rate from a count of failures", path: "/models/new?mode=params&life=counts", context: "Models › New model" },
   { label: "Settings", path: "/settings" },
   { label: "API access", path: "/settings?tab=api", context: "Settings" },
   { label: "Connected apps", path: "/settings?tab=apps", context: "Settings" },
@@ -204,7 +213,7 @@ export function featureList({ live = [], has = {}, billing = false, team = false
   }
   if (seen.has("/strategy")) {
     for (const t of TEST_PLAN_TABS.slice(1)) {
-      add({ label: t.label, path: t.path, context: "Strategy › Test planning", words: ["test planning", "test plan"] });
+      add({ label: t.label, path: t.path, context: "Strategy › Test planning", words: ["test planning", "test plan", ...(TEST_PLAN_WORDS[t.id] || [])] });
     }
   }
   // Home's "Critical spares short" card is there with Maintenance alone.

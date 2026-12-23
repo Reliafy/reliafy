@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  awayWords, distinctCount, guessMeasurementUnit, guessTimeUnit, readingAway, readingKey, readingLeftOut, readingsFor, usableForDegradation,
+  awayWords, canLeaveOut, distinctCount, guessMeasurementUnit, guessTimeUnit, readingAway, readingKey, readingLeftOut, readingsFor, usableForDegradation,
 } from "./degradation.js";
 
 // The brake-pad sample: 48 rows, six pads, but its first rows are all pad-01.
@@ -84,4 +84,8 @@ test("the readings that move away from the threshold: named, and left out by key
   assert.equal(readingLeftOut(check.moving_away[0]), "SP-06 at 8 (12.28)");
   assert.deepEqual(readingsFor(check, [readingKey(check.moving_away[1])]), [{ item: "SP-32", time: 8, value: 12.58 }]);
   assert.deepEqual(readingsFor(null, []), []);
+  // One an item can't be fitted without isn't offered.
+  const some = { moving_away: [{ ...check.moving_away[0], needed: true }, check.moving_away[1]] };
+  assert.deepEqual(canLeaveOut(some), [check.moving_away[1]]);
+  assert.deepEqual(canLeaveOut(null), []);
 });

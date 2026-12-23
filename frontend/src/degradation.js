@@ -158,6 +158,8 @@ export function degradationIssues(csv, mapping) {
 
 // One reading of one item, as a key and as the fit is told it ({ item, time, value }).
 export const readingKey = (r) => JSON.stringify([r.item, r.time, r.value]);
+// The readings that may be left out: not one an item needs, when it would have readings at only one time left.
+export const canLeaveOut = (check) => (check?.moving_away || []).filter((r) => !r.needed);
 export const readingsFor = (check, keys) => (check?.moving_away || []).filter((r) => keys.includes(readingKey(r)))
   .map(({ item, time, value }) => ({ item, time, value }));
 

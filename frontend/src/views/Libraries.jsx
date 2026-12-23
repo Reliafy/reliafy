@@ -20,7 +20,7 @@ import { EntryList, LibraryAbout, LibraryCard, LibraryChips, useRobots } from ".
 import { PageTitle } from "../components/usePageTitle.js";
 import { LibrarySource } from "./LibraryPages.jsx";
 import {
-  LIBRARIES_PATH, VISIBILITY_WORDS, addWorkspaceId, countsText, groupLibraries, namedWorkspaces, libraryMatches, otherWorkspaceOf, libraryPath, sharingProblems,
+  LIBRARIES_PATH, VISIBILITY_WORDS, addWorkspaceId, countsText, groupLibraries, namedWorkspaces, libraryMatches, otherWorkspaceOf, libraryPath, sharingProblems, splitShared,
   visibilityBody,
 } from "../libraries.js";
 import "./LibraryPages.css";
@@ -28,6 +28,7 @@ import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import Section from "../components/ui/Section.jsx";
+import Fold from "../components/ui/Fold.jsx";
 import Button from "../components/ui/Button.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import Card, { CardHeader } from "../components/ui/Card.jsx";
@@ -40,9 +41,11 @@ import { useWorkspace } from "../WorkspaceProvider.jsx";
 
 const HELP = { guide: "build-and-share-a-library" };
 const CRUMBS = [{ label: "Libraries", to: LIBRARIES_PATH }];
+const ELSEWHERE = "From your other workspaces";
 const SECTIONS = [
   { key: "yours", title: "Yours" },
-  { key: "shared", title: "From your other workspaces or shared with you" },
+  { key: "elsewhere", title: ELSEWHERE },
+  { key: "shared", title: "Shared with you" },
   { key: "public", title: "Public" },
 ];
 
@@ -82,8 +85,11 @@ export default function LibrariesHome() {
     listLibraries().then((x) => live && setD(x), (e) => live && setError(e));
     return () => { live = false; };
   }, [attempt]);
-  const groups = useMemo(() => groupLibraries((d?.libraries || []).filter((l) => libraryMatches(l, q))), [d, q]);
-  const shownCount = groups.yours.length + groups.shared.length + groups.public.length;
+  const groups = useMemo(() => {
+    const g = groupLibraries((d?.libraries || []).filter((l) => libraryMatches(l, q)));
+    return { ...g, ...splitShared(g.shared, here) };
+  }, [d, q, here]);
+  const shownCount = groups.yours.length + groups.elsewhere.length + groups.shared.length + groups.public.length;
   // Making a library is Pro (public libraries are free to use): without it New library… carries the
   // Pro tag and opens the upgrade prompt.
   const locked = d?.signed_in === true && d?.can_make === false;
@@ -113,16 +119,28 @@ export default function LibrariesHome() {
               );
             }
             if (!cards.length) return null;
+            const list = (
+              <div className="lib-sources">
+                {cards.map((l) => <LibraryCard key={l.id} lib={l} to={l.url || libraryPath(l.id)} from={otherWorkspaceOf(l.made_in, here)} />)}
+              </div>
+            );
+            // On a team's page they're folded: one client's names don't stand on another's screen.
+            if (key === "elsewhere" && here.activeTeam) {
+              return (
+                <Fold key={key} id={`lib-${key}`} className="libs-section" title={title}
+                      summary={`${cards.length === 1 ? "1 library" : `${cards.length} libraries`}. Others in ${here.activeTeam.name} see one only if it's shared with them.`}>
+                  {list}
+                </Fold>
+              );
+            }
             return (
               <Section key={key} id={`lib-${key}`} className="libs-section" headingLevel={2} title={title}>
-                <div className="lib-sources">
-                  {cards.map((l) => <LibraryCard key={l.id} lib={l} to={l.url || libraryPath(l.id)} from={otherWorkspaceOf(l.made_in, here)} />)}
-                </div>
+                {list}
               </Section>
             );
           })}
           <WorkspaceIdLine id={d.workspace_id}>Give it to a library’s owner to have it shared with you.</WorkspaceIdLine>
-          {q && !groups.yours.length && !groups.shared.length && !groups.public.length && (
+          {q && !shownCount && (
             <EmptyState inline>No library matches “{q}”.</EmptyState>
           )}
         </>
@@ -149,6 +167,13 @@ export function LibraryEntriesPage({ type }) {
   }, [type, attempt]);
   const isModel = type === "model";
   const title = isModel ? "Models" : "Data";
+  const here = useWorkspace();
+  // On a team's page the entries of your other workspaces' libraries are folded, as All libraries has them:
+  // one client's names and figures don't stand on another's screen.
+  const { elsewhere, shared: entries } = useMemo(() => (here.activeTeam
+    ? splitShared(d?.entries || [], here, (e) => e.library?.made_in) : { elsewhere: [], shared: d?.entries || [] }), [d, here]);
+  const where = elsewhere.length ? "this workspace’s libraries" : "any library you can see";
+  const kind = elsewhere.length === 1 ? (isModel ? "model" : "dataset") : (isModel ? "models" : "datasets");
   return (
     <div className="app">
       <PageTitle name={`${title} in libraries`} />
@@ -168,12 +193,18 @@ export function LibraryEntriesPage({ type }) {
           </p>
         )}
         {d === null && !error ? <Loading /> : d && (
-          <EntryList entries={d.entries || []} showLibrary showKind={false}
+          <EntryList entries={entries} showLibrary showKind={false}
                      emptyText={isModel
-                       ? "No models in any library you can see yet. Add one with Add to library… in a model’s ⋯ menu."
-                       : "No data in any library you can see yet. Add one with Add to library… in a dataset’s ⋯ menu."} />
+                       ? `No models in ${where} yet. Add one with Add to library… in a model’s ⋯ menu.`
+                       : `No data in ${where} yet. Add one with Add to library… on a dataset’s own page.`} />
         )}
       </Card>
+      {elsewhere.length > 0 && (
+        <Fold id="lib-elsewhere" className="libs-section" title={ELSEWHERE}
+              summary={`${elsewhere.length} ${kind}. Others in ${here.activeTeam.name} see one only if its library is shared with them.`}>
+          <Card as="section"><EntryList entries={elsewhere} showLibrary showKind={false} /></Card>
+        </Fold>
+      )}
     </div>
   );
 }
@@ -451,8 +482,8 @@ export function LibraryPage() {
             {canEdit && !(lib.entries || []).length ? (
               <EmptyState inline>
                 Nothing in this library yet. Choose <strong>Add…</strong> › <strong>Upload data…</strong>, or open a{" "}
-                <Link to="/data">dataset</Link> or a <Link to="/models">model</Link> and choose <strong>Add to library…</strong> from
-                its ⋯ menu. The library keeps a copy as it is then.
+                <Link to="/data">dataset</Link> or a <Link to="/models">model</Link> and choose <strong>Add to library…</strong>
+                there. The library keeps a copy as it is then.
               </EmptyState>
             ) : (
               <EntryList libraryId={lib.id} entries={lib.entries || []} canEdit={canEdit}

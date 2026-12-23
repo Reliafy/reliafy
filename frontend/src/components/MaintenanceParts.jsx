@@ -469,7 +469,7 @@ export function FailureModePicker({ modes = [], aboveModes = [], classModes = []
         <option value="new">Something else (describe it)…</option>
       </FormSelect>
       {v.choice === "new" && (
-        <TextInput id={typedId} autoFocus value={v.typed || ""} placeholder="e.g. Seal leaking" className="mt-1-5"
+        <TextInput id={typedId} autoFocus value={v.typed || ""} placeholder="e.g. Belt snapped" className="mt-1-5"
                    aria-label="Describe the failure mode" onChange={(e) => onChange({ ...v, typed: e.target.value })} />
       )}
     </>

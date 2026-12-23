@@ -238,11 +238,11 @@ stoppage, and the simulation. Each is worked out for every way the blocks can st
 or not, then weighted by how likely that is, so a figure that was exact stays exact.
 The answer lists the blocks under **Starts on demand**.
 
-For example, two generator sets, either one enough, each with an MTBF of 1,000 h
-and a mean repair of 12 h. The mains fail now, set B is 6 h into a repair and set A
-must start, with a 98% chance. Over the next 72 h the chance of power throughout is
-**96.73%**: the 98.71% it would be if A always started, times A's 98%. Power is on
-for **99.73%** of the 72 h, on average.
+For example, a plant nursery's two frost heaters, either one enough, each with an
+MTBF of 600 h and a mean repair of 8 h. The frost comes now, heater B is 3 h into a
+repair and heater A must light, with a 95% chance. Over the next 48 h the chance of
+heat throughout is **93.62%**: the 98.55% it would be if A always lit, times A's
+95%. The heat is on for **99.46%** of the 48 h, on average.
 
 Spares that may not start when a running unit fails are a standby group's
 **Chance a spare starts** instead: that one counts at every switch-over.
@@ -261,10 +261,10 @@ life model ([how](/guides/condition-based-risk)).
 
 Repairs count: one pump can fail and be repaired while its partner keeps the system up, so a redundant system
 lasts longer than the same diagram without repairs. In series no repair can come before the first stoppage, so
-the answer is the non-repairable one for the same lives. For example, a pump set (a controller with an MTBF of
-20,000 h and a mean repair of 8 h, then two pumps, either one enough, each with an MTBF of 2,000 h and a mean
-repair of 24 h), the chance of a week with no stoppage is **99.00%** from new, and **97.85%** with pump B 10 h
-into a repair.
+the answer is the non-repairable one for the same lives. For example, a drying room (a thermostat with an MTBF of
+30,000 h and a mean repair of 6 h, then two dehumidifiers, either one enough, each with an MTBF of 1,500 h and a
+mean repair of 36 h), the chance of 30 days with no stoppage is **95.65%** from new, and **93.50%** with
+dehumidifier B 12 h into a repair.
 
 The note under the answer says how it was worked out. Blocks in series (any life models) or exponential lives and
 repairs are exact and free. Anything else is simulated, from thousands of histories: that's Pro, and the Free plan

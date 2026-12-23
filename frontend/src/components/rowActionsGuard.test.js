@@ -78,6 +78,12 @@ const WORDS = /^(?:edit|remove|delete|rename|duplicate|revoke|unlink)(?:…|\.\.
 const ICON_LABEL = /\b(?:aria-label|title)=\{?["'`](?:Edit|Delete)\b/;
 const CROSS = /^[×✕]$/;
 
+// The text with its tags taken out, again until none is left: taking one out can join the ends of another.
+function withoutTags(text) {
+  const out = text.replace(/<[^>]*>/g, "");
+  return out === text ? out : withoutTags(out);
+}
+
 // The inline row buttons in a file's text: [{line, label}].
 export function inlineRowButtons(text) {
   const found = [];
@@ -91,7 +97,7 @@ export function inlineRowButtons(text) {
     const close = text.indexOf(`</${m[1]}>`, end);
     if (close < 0) continue;
     const inner = text.slice(end + 1, close);
-    const visible = inner.replace(/\{[^{}]*\}/g, "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+    const visible = withoutTags(inner.replace(/\{[^{}]*\}/g, "")).replace(/\s+/g, " ").trim();
     const hit = WORDS.test(visible) || (!visible && ICON_LABEL.test(attrs));
     if (!hit || CROSS.test(visible)) continue;
     const before = text.slice(0, m.index);

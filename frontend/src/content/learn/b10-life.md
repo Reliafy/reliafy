@@ -4,6 +4,7 @@ description: "B10 life is the time by which 10% of a population has failed. Here
 cta_text: "Reliafy reports B10 (and any B-life) with confidence bounds on every fitted model — from your own failure data, suspensions included."
 cta_label: "Calculate your B10 from real data"
 cta_href: "/weibull-analysis-software"
+cta_start: "/models/new?mode=paste"
 ---
 
 **B10 life is the time by which 10% of a population is expected to have

@@ -126,10 +126,10 @@ def adjust_model(
         "Known hazard ratio: this many times the hazard at every age, same shape (1.5 harsher, 0.8 "
         "milder). Or life_scale."))] = None,
     life_scale: Annotated[Optional[float], Field(gt=0, description=(
-        "Lasts this many times as long, bounds included: 0.67 about 2/3 as long; 8 for an ageing test whose "
-        "acceleration factor to use is taken as 8. Any distribution but the Beta."))] = None,
+        "Lasts this many times as long, bounds included: 0.67 about 2/3 as long; 16 for an ageing test whose "
+        "acceleration factor to use is taken as 16. Any distribution but the Beta."))] = None,
     reason: Annotated[Optional[str], Field(description=(
-        "Where the factor comes from, kept on the model: 'rate doubles every 10 °C, 55 to 25 °C'."))] = None,
+        "Where the factor comes from, kept on the model: 'rate doubles every 10 °C, 60 to 20 °C'."))] = None,
     name: Annotated[Optional[str], Field(description="Name; default '<name> (×1.5 hazard)'.")] = None,
     save: Annotated[bool, Field(description="False: preview only, nothing saved.")] = True,
 ) -> dict[str, Any]:

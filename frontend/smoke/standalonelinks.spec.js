@@ -51,3 +51,29 @@ test("stand-alone links are quiet: no underline until hover (links.allow.json ma
   if (fixed.length) test.info().annotations.push({ type: "fixed", description: `Fewer than allowed: lower links.allow.json: ${fixed.join("; ")}` });
   expect(over, "a link standing alone is `link quiet` (docs/design-system/components/Link.md)").toEqual([]);
 });
+
+// Home's "Show all 7" and "Show fewer" are there only when more needs attention than fits, which
+// depends on what else the workspace holds: here it always does.
+test("Home's Show all and Show fewer are quiet links", async ({ page }) => {
+  await page.route("**/api/home/summary", async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    body.sections.open_reports = Array.from({ length: 7 }, (_, i) => ({
+      id: `r${i}`, name: `Pump report ${i + 1}`, path: `/reports/failures/r${i}`, position: "Pump", status: "reported",
+      actions: 0, overdue: 0, next_due: null, mine: false,
+    }));
+    await route.fulfill({ response: res, json: body });
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page, "/home");
+  const list = page.locator("[data-card='home-attention']");
+  await list.getByRole("button", { name: /^Show all \d+$/ }).click();
+  await page.mouse.move(0, 0);
+  const fewer = list.getByRole("button", { name: "Show fewer" });
+  await expect(fewer).toBeVisible();
+  await expect(fewer).toHaveCSS("text-decoration-line", "none");
+  await fewer.click();
+  await page.mouse.move(0, 0);
+  const all = list.getByRole("button", { name: /^Show all \d+$/ });
+  await expect(all).toHaveCSS("text-decoration-line", "none");
+});

@@ -58,7 +58,7 @@ fit is worthless).
 | # | Failure mode | Functional failure | What the data shows |
 |---|---|---|---|
 | M1 | Bearing wear-out (spalling) | FF1b → FF1a | Weibull β ≈ 2.8, η ≈ 19,000 h — clear wear-out |
-| M2 | Mechanical seal face wear | FF2a | Weibull β ≈ 2.1, η ≈ 14,000 h — wear-out, wide scatter |
+| M2 | Mechanical seal face wear | FF2a | Weibull β ≈ 1.7, η ≈ 11,000 h — wear-out, wide scatter |
 | M3 | Motor winding insulation failure | FF1a | β ≈ 1.0 — random; no age pattern in 11 events |
 | M4 | Impeller erosion (silt seasons) | FF1b | Gradual, measurable as falling discharge head |
 | M5 | Standby fails to start (seized/control fault) | FF3a | Hidden — only revealed on demand or test |
@@ -87,7 +87,7 @@ with renewal on alert. Either is defensible; pick one and *cite the
 analysis*. Decision: **fixed-interval renewal at 8,500 h**, evidence: the
 replacement-interval analysis on the bearing model.
 
-**M2 — Seal wear (β ≈ 2.1, wide scatter).** Wear-out, but the scatter makes
+**M2 — Seal wear (β ≈ 1.7, wide scatter).** Wear-out, but the scatter makes
 a fixed interval wasteful — you'd replace many good seals to catch the few
 early ones. Seal distress telegraphs itself (flush-line temperature, drip
 rate). Decision: **on-condition task** — weekly visual + flush monitoring,
@@ -121,7 +121,7 @@ ageing on both units.
 | Mode | Pattern (evidence) | Consequence | Decision | Interval |
 |---|---|---|---|---|
 | M1 Bearing wear | Wear-out, β 2.8 (non-repairable model + cost analysis) | Operational | Fixed-interval renewal | 8,500 h |
-| M2 Seal wear | Wear-out, β 2.1, high scatter (non-repairable model) | Env./operational | On-condition (flush + visual) | Weekly check |
+| M2 Seal wear | Wear-out, β 1.7, high scatter (non-repairable model) | Env./operational | On-condition (flush + visual) | Weekly check |
 | M3 Motor windings | Random, β 1.0 (non-repairable model) | Operational | Run to failure | — |
 | M4 Impeller erosion | Measurable degradation (head trend) | Operational | On-condition (head trend) | Quarterly / monthly in season |
 | M5 Standby start | Hidden (demand data) | Hidden → operational | Failure-finding test (alternate duty) | Monthly |

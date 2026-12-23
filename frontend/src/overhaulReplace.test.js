@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { modelUnit, overhaulReplaceBody, overhaulReplaceInputs, overhaulReplaceMissing, savingPctText, startsReplaceOnly, vsBestPct, vsBestWords } from "./overhaulReplace.js";
+import { formatCost } from "./money.js";
+import { modelUnit, nearBestText, overhaulReplaceBody, overhaulReplaceInputs, overhaulReplaceMissing, savingPctText, startsReplaceOnly, vsBestAYear, vsBestPct, vsBestWords } from "./overhaulReplace.js";
 
 const saved = { source: "saved", modelId: "r1", name: "Gearbox", form: "crow_amsaa",
   params: [{ name: "alpha", value: 100 }, { name: "beta", value: 2.5 }], unit: "Flight hours" };
@@ -53,4 +54,17 @@ test("a unit that's only repaired and replaced needs two costs, and sends nothin
   assert.ok(startsReplaceOnly({ cost_repair: 1, cost_replace: 5 }));
   assert.ok(!startsReplaceOnly({ cost_replace: 5 }));
   assert.ok(!startsReplaceOnly(f));
+});
+
+test("a plan's cost a year is said beside the best plan's, and the intervals that cost nearly the same as a range", () => {
+  const money = (v) => formatCost(v, "$");
+  // $8.904 against $8.101 an hour, 8,000 hours a year: $6,424 a year more.
+  assert.equal(vsBestAYear(8.904, 8.101, 8000, money), "$6,420 more");
+  assert.equal(vsBestAYear(7.852, 8.101, 8000, money), "$1,990 less");
+  assert.equal(vsBestAYear(8.101, 8.101, 8000, money), "the same");
+  assert.equal(vsBestAYear(null, 8.101, 8000, money), null);
+  assert.equal(vsBestAYear(8.904, 8.101, null, money), null);
+  assert.equal(nearBestText({ pct: 1, from: 13477.4, to: 18154.4 }, "h"), "13,500–18,200 h");
+  assert.equal(nearBestText({ pct: 1, from: null, to: 18154.4 }, "h"), null);
+  assert.equal(nearBestText(null, "h"), null);
 });

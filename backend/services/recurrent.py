@@ -393,6 +393,8 @@ def run_projection(db, doc: RecurrentModelDoc, *, fef, bc=None, test_end=None,
                    mode_column: str | None = None) -> dict:
     df = _dataset_frame(db, doc)
     mapping = _projection_mapping(doc, mode_column)
+    if test_end is None:  # "from the data": the end of test the model was fitted to, typed or its dataset's
+        df, mapping = recurrent_fit.with_record_end(*recurrent_fit.one_stream(df, mapping), (doc.spec or {}).get("record_end"))
     unit = (doc.results or {}).get("unit") or (doc.spec or {}).get("unit", "")
     return recurrent_fit.growth_projection(df, mapping, fef, bc=bc, test_end=test_end, unit=unit,
                                            saved_model=saved_model_kind(doc))

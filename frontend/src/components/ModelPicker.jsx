@@ -87,10 +87,10 @@ export default function ModelPicker({ label, value: stored, onChange, rbdBlock =
                                       preferSaved = false, wanted = null, autoPick = true, initialSavedId = "", wt,
                                       joint = null, onSource = null, repairableModels = false,
                                       degradationModels = false, typeEntry = false, layout = "stack",
-                                      children = null, initialSource = null,
+                                      children = null, initialSource = null, rateFirst = false,
                                       oneShot = false, wear = false, otherLives = null, onMissing = null }) {
   const value = useMemo(() => typedModel(stored), [stored]);
-  const [source, setSource] = useState(() => pickerStartSource({ value, initialSource, oneShot, wear, joint, initialSavedId, preferSaved, meanEntry }));
+  const [source, setSource] = useState(() => pickerStartSource({ value, initialSource, oneShot, wear, joint, initialSavedId, preferSaved, meanEntry, rateFirst }));
 
   const [dists, setDists] = useState([]);
   const [saved, setSaved] = useState([]);
@@ -340,7 +340,10 @@ export default function ModelPicker({ label, value: stored, onChange, rbdBlock =
   const grid = layout === "grid";
   // A repair time's exponential rate is a repair rate, not a failure rate (NET-J07).
   const rateWord = (l) => (repairEntry ? l.replace(/^Failure rate/, "Repair rate") : l);
-  const paramFieldLabel = (p) => rateWord(paramLabel(distId, p, unit));
+  const constant = distId === "exponential" && rateFirst; // λDU: what a certificate or a data sheet gives
+  const paramFieldLabel = (p) => { const l = rateWord(paramLabel(distId, p, unit)); return constant ? l.replace(/^Failure rate λ/, "Rate λDU") : l; };
+  const paramHelp = (p) => readEntry(pvals[p], unit, boxKind(distId, p))?.note
+    || (constant && !String(pvals[p] ?? "").trim() ? "As quoted: 6e-7 per hour, 0.6 per million hours or 600 FIT." : null);
   // A lognormal's log-mean from the median people have ("half are back within 24 h"): typed here, it
   // fills the log-mean in, and a log-mean typed shows its median.
   const medianBox = (
@@ -397,7 +400,7 @@ export default function ModelPicker({ label, value: stored, onChange, rbdBlock =
           { value: "saved", label: "Saved model" },
           { value: "params", label: "Type parameters" },
           ...(meanEntry ? [{ value: "mean", label: "Mean" }] : []),
-          ...(wear ? [{ value: "wear", label: "Wear", title: "Wear that builds up to a limit (a liner worn to 12 mm): its life from the wear measured today" }] : []),
+          ...(wear ? [{ value: "wear", label: "Wear", title: "Wear that builds up to a limit (a floor coating worn by 3 mm): its life from the wear measured today" }] : []),
           ...(oneShot ? [{ value: "oneshot", label: "Fixed reliability", title: "A chance of working that isn't a life: 98% for the mission, or one-shot, each time it's called on (an igniter, a relay)" }] : []),
           ...(joint ? [{ value: "joint", label: "Condition and life", title: "One unit of a condition and life model (remaining life from its readings)" }] : []),
         ]}
@@ -423,7 +426,7 @@ export default function ModelPicker({ label, value: stored, onChange, rbdBlock =
             <Field label={`${meanEntry}${u ? ` (${u})` : ""}`} size="compact" className="param-mean" error={numberEntryError(meanVal, unit, "mean")}
                    // Before anything's typed: that it takes a figure as the supplier quotes it.
                    help={readEntry(meanVal, unit, "mean")?.note || (String(meanVal).trim() ? null
-                     : repairEntry ? "As quoted: 8, 30 min or 2 days." : "As quoted: 60,000, 12 years, 5e-4 per hour or 35 per million hours.")}>
+                     : repairEntry ? "As quoted: 8, 30 min or 2 days." : "As quoted: 26,500, 11 years, 5e-4 per hour or 85 per million hours.")}>
               <TextInput
                 type="text" inputMode="decimal"
                 value={meanVal}
@@ -501,7 +504,7 @@ export default function ModelPicker({ label, value: stored, onChange, rbdBlock =
             {distId === "lognormal" && medianBox}
             {(dist?.params || []).map((p) => (
               <Field label={paramFieldLabel(p)} key={p} size="compact" error={numberEntryError(pvals[p], unit, boxKind(distId, p))}
-                     help={readEntry(pvals[p], unit, boxKind(distId, p))?.note}>
+                     help={paramHelp(p)}>
                 <TextInput
                   type="text" inputMode="decimal"
                   value={pvals[p] ?? ""}

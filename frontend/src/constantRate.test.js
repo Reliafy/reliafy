@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { countsRate, countsReading, evidenceWords, failuresProblem, modelRateReadings, rateReadings, totalTime } from "./constantRate.js";
+import { countsRate, countsReading, evidenceWords, failuresProblem, modelRateReadings, rateReadings, ratesTogether, totalTime } from "./constantRate.js";
 
 test("a total time is read as people write it", () => {
   for (const t of ["9100000", "9,100,000", "9.1e6", "9.1 million", "9.1 million hours", "9.1M"]) assert.equal(Math.round(totalTime(t, "hours")), 9100000, t);
@@ -28,6 +28,22 @@ test("a constant rate reads per million hours and, when it's small, in FIT", () 
   assert.deepEqual(rateReadings(0.001, null, "hours").map((r) => r.key), ["per-million"]); // a pump: 1,000 per million hours
   assert.equal(rateReadings(0.001 * 24, null, "days")[0].value, "1,000");
   assert.deepEqual(rateReadings(0.001, null, "cycles"), []);
+});
+
+test("a constant rate with a prior: the prior's, the data's own and the two together, in one unit", () => {
+  // 7 failures in 1,000 unit-days: 0.007 a day, 291.7 per million hours.
+  const d = { method: "bayes", prior: [{ name: "failure_rate", median: 0.0048, lower: 0.0024, upper: 0.0096 }, { name: "B10", median: 20 }],
+    posterior: [{ name: "failure_rate", median: 0.006, lower: 0.004, upper: 0.0088 }], data_rate: { value: 0.007, lower: 0.0033, upper: 0.0131 } };
+  const got = ratesTogether(d, "days");
+  assert.equal(got.label, "Failure rate (per million hours)");
+  assert.deepEqual(got.rows.map((r) => r.name), ["The prior", "The data alone", "The two together"]);
+  assert.deepEqual(got.rows.map((r) => r.text), ["200 (100–400)", "291.7 (137.5–545.8)", "250 (166.7–366.7)"]);
+  // A unit that isn't time stays as it is, and data with no failures has no rate of its own.
+  const cycles = ratesTogether({ ...d, data_rate: null }, "cycles", "The class's own fit");
+  assert.equal(cycles.label, "Failure rate (per cycle)");
+  assert.deepEqual(cycles.rows.map((r) => r.text), ["0.0048 (0.0024–0.0096)", "0.006 (0.004–0.0088)"]);
+  assert.equal(ratesTogether({ ...d, posterior: [{ name: "alpha" }] }, "days"), null);
+  assert.equal(ratesTogether({ ...d, method: "mle" }, "days"), null);
 });
 
 test("only a plain exponential has rate readings, and a rate from counts says what it came from", () => {

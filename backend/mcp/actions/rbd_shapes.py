@@ -163,7 +163,7 @@ class BlockModel(BaseModel):
         "f0 (zero-inflated), hr."))
     # kind per_demand: a one-shot block.
     reliability: Optional[float] = Field(None, gt=0, le=1, description=(
-        "kind per_demand: the chance it works on each demand (0.9995)."))
+        "kind per_demand: the chance it works on each demand (0.998)."))
     demands: Optional[int] = Field(None, ge=0, description=(
         "kind per_demand (or a saved per-demand fit): demands over the mission (default 1)."))
     demand_rate: Optional[float] = Field(None, ge=0, description=(

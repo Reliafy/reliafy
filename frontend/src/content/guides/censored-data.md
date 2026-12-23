@@ -48,7 +48,7 @@ uses `1` for a failure, tick **my column uses 1 = failed**. A header that says
 which way round it is (*failed*, *event*, *Failed (1=yes)*, *censored*) is read
 that way; a bare *status* doesn't say, so it's read Reliafy's way and the line
 under it shows each code's count to check: units when there's a count column
-(*0 = failed (329 units in 21 rows) · 1 = still running (5,621 units in 6
+(*0 = failed (214 units in 15 rows) · 1 = still running (3,786 units in 5
 rows)*), rows otherwise. A column of words
 such as `Failed` and `Running` is read for you, and the line under it shows
 how (*Failed → 0, Running → 1*), with a switch to flip any one. So a file works

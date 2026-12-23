@@ -174,8 +174,8 @@ added to no total; the work's cost stays on the work, the failures on the part.
 
 **What if it's** stretched to a longer interval, or not done, shows the answer
 with that change beside the plan: not done, the failure rate × 2 the whole
-time; stretched from every 250 h to every 500 h, it's overdue half the time,
-so the failure rate is × 1.5 on average. A shorter interval than the one the
+time; stretched from every 4 weeks to every 6, it's overdue a third of the time,
+so the failure rate is × 1.33 on average. A shorter interval than the one the
 life assumes has no modelled benefit, and says so. When the interval is more
 than a fifth of the part's mean life, the averaged rate is a rough guide and
 the answer says **Approximate**. **Grace** (under More options) is how far
@@ -219,12 +219,12 @@ found**, on the Maintenance tab). The same
   two-sided range; on **Costs** it splits into planned, follow-on and
   corrective. Hours or costs with nothing recorded read **not known**, never
   0. **Failures expected** shows its 90% two-sided range beside it, such as
-  0.803 (0 to 2).
+  0.624 (0 to 2).
 - **No failure at all** is the chance that nothing here fails in the window:
   each life's chance of none, multiplied. With several positions that assumes
-  they fail independently, and the answer says so. A flood pump set booked for
-  ten nights, its engine 2.9% likely to fail and its pump end 6.9%, gets
-  through with no failure 90.5% of the time. With a check counted, it's the
+  they fail independently, and the answer says so. A snow-making machine booked
+  for six nights, its motor 1.1% likely to fail and its fan 4.2%, gets
+  through with no failure 94.8% of the time. With a check counted, it's the
   chance every failure there would have been is found in time.
 
 On **Spares**, **Spares: how many to hold** comes first. Put the part's lead time
@@ -236,9 +236,9 @@ fewer to hold. It gives, for each part, the stock that reaches
 it, through each position's own plan. A part goes by its positions' name, with
 the part number of the items fitted, and the life model it's forecast from under
 it. With one part, a chart draws the chance of running out at each stock.
-For example, four drill rigs' hydraulic pumps, each rig on its own
-plan, 2.65 failures expected in the year: hold 5 for 95% (97.9% chance of
-enough; 4 gives 91.7%).
+For example, five laundry dryers' drum belts, each dryer on its own
+plan, 4.81 failures expected in the year: hold 7 for 95% (98.0% chance of
+enough; 6 gives 90.9%).
 
 **Not counted** lists every gap with a link to where it's fixed: a failure mode
 with no cost of a failure (its failures are still counted, their cost isn't), a
@@ -256,24 +256,24 @@ with a gap says it's the **known** total; nothing is guessed.
 The window is from today: 12 months unless you set another number of days,
 weeks or months, or **operating hours**. **From** sets a later first day, to
 ask about a window in the future on its own: the chance of getting through a
-two-week campaign that starts next Monday, say. **to** shows the window's last
-day; pick a date there to set the window in days, so a campaign from 14 to
-24 Dec is asked by its dates (From 14 Dec, to 24 Dec: 11 days). The length
+nine-day harvest that starts next Monday, say. **to** shows the window's last
+day; pick a date there to set the window in days, so a harvest from 5 to
+13 Oct is asked by its dates (From 5 Oct, to 13 Oct: 9 days). The length
 takes a number only: a date typed there ("29 Dec") is refused as you type, with
 the reason, and nothing is forecast until it's a number. A window that starts
 later is cut out of the forecast from today: it counts the failures and the
 work that fall inside it, so it adds up to the same as those months in a
 forecast from today. An item that fails before the window starts is replaced
 then, and the one that replaced it runs in the window. The line under each life
-says the age today's item would start the window at ("2,610 h … 64 h more by the
-window's start on 7 Dec 2026, so 2,674 h then"). To ask instead for the chance of
+says the age today's item would start the window at ("1,340 h … 18 h more by the
+window's start on 5 Oct 2026, so 1,358 h then"). To ask instead for the chance of
 getting through the window given everything starts it working (a campaign you
 check the plant for on the day), tick **Take every item fitted today as working
-when the window starts**. For a window in **operating hours** ("the next 2,000 running
+when the window starts**. For a window in **operating hours** ("the next 500 running
 hours"), pick *operating hours* in the unit list beside the number. They go on
 dates through the position's own duty, else the rate of its hours readings,
-and the line under the window gives the sum ("2,000 h ≈ 547 days at 3.66 h a
-day, so the window runs to the end of Tue 30 May 2028"). Like "12 months to
+and the line under the window gives the sum ("500 h ≈ 209 days at 2.39 h a
+day, so the window runs to the end of Tue 27 Apr 2027"). Like "12 months to
 30 Nov", the window ends on its last whole day. A position with neither a duty
 nor hours readings is refused for a window in hours, with the reason, rather
 than assumed to run all day; set its duty or pick days, weeks or months. The running hours come from the position's duty, else the rate of its hours
@@ -282,10 +282,10 @@ month** (by week for a window under about four months) gives the tasks, labour h
 for each month, with a total row. Beside them are the **operating hours** each
 month: the position's own, from its operating plan as it really is (its set
 runs first, then the general pattern) or its hours counter, so you can check
-the map from dates to hours before trusting anything built on it. A dredge pump
-on weekday shifts with a fortnight's campaign of 20-hour runs reads 488 h in
-December (64 h of shifts, 280 h of campaign, 144 h of shifts) and 336 h in
-January. Opened on something with no plan of its own, such as a fleet whose
+the map from dates to hours before trusting anything built on it. A cider press
+on weekday shifts with a nine-day harvest of 17-hour runs reads 288 h in
+October (18 h of shifts, 153 h of harvest, 117 h of shifts) and 189 h in
+November. Opened on something with no plan of its own, such as a fleet whose
 rigs each have their own, it shows each position's hours instead (up to four
 columns on screen). Where the lives go by distance or a count (door engines on
 a life in km, with the km a week in the operating plan), the table leads with
@@ -306,10 +306,10 @@ as the position above it until that day, then to the what-if.
 The forecast with that plan sits beside the plan as recorded, with the
 change: operating hours, failures expected, the chance of no failure at all,
 the costs, and each task's dates (a service by operating hours moves with the
-hours). For example, an extruder screw on one day shift: 2,088 h, 0.205
-failures and $4,516 a year, services on 7 May and 29 Oct; with two shifts
-from 1 March, 3,664 h, 0.386 failures and $8,500, and three services from
-2 Apr. **By month: as planned and what if** shows both month by month.
+hours). For example, a dough mixer on one day shift: 2,349 h, 0.284
+failures and $2,274 a year, services on 4 Jan, 26 Apr and 16 Aug; with two
+shifts from 1 March, 3,427 h, 0.452 failures and $3,613, and four services,
+the second on 1 Apr. **By month: as planned and what if** shows both month by month.
 Nothing is saved, and the plan as recorded is unchanged. A what-if that
 changes nothing says why, for example that it starts after the window ends.
 

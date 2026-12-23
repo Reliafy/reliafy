@@ -2,12 +2,14 @@ import { Link } from "react-router-dom";
 import PublicNav from "../components/PublicNav.jsx";
 import PublicFooter from "../components/PublicFooter.jsx";
 import { useAuth } from "../AuthProvider.jsx";
+import { startPath } from "../signIn.js";
 
 // Shared layout for the SEO product pages (content in productPages.jsx).
-// Reuses the landing hero/band sections and the blog prose styles.
+// Reuses the landing hero/band sections and the blog prose styles. ``page.start`` is the tool the page is
+// about: Get started leads there, by way of signing up for somebody new.
 export default function ProductPage({ page }) {
   const { user } = useAuth();
-  const primaryHref = user ? "/home" : "/login?signup";
+  const primaryHref = startPath(user, page.start);
 
   return (
     <div className="landing">

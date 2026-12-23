@@ -100,6 +100,12 @@ export function recurrentNextFailure(id, { age, within = null, quantiles = null 
   });
 }
 
+// The MTBF against time with its 90% range, and when it gets to ``target``. ``until``: how far the curve goes;
+// ``at``: a time to give the MTBF at too. Read-only.
+export function recurrentMtbfTarget(id, { target = null, until = null, at = null } = {}) {
+  return postJson(`/api/recurrent/models/${id}/mtbf-target`, { target, until, at });
+}
+
 // Optimal overhaul interval (minimal repair between overhauls) — read-only.
 // Overhaul every X, replace after N overhauls (Strategy › Overhaul and replace): `recurrent_model_id`
 // (a saved repairable model) or `form` + `params`, the costs, overhaul_restores (%), optional

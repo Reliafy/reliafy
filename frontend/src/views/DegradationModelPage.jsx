@@ -62,7 +62,7 @@ export default function DegradationModelPage() {
       crumbs={[{ label: "Models", to: "/models" }, { label: "Degradation", to: "/models/degradation" }]}
       title={model ? itemName(model) : error ? "Degradation model" : "Model"}
       badges={model?.is_sample && <Chip>Sample</Chip>}
-      answer={model ? degradationAnswer(model.results, { saved: `saved ${relativeTime(model.updated_at || model.created_at)}` }) : null}
+      answer={model ? degradationAnswer(model.results, { timeZero: model.time_zero, saved: `saved ${relativeTime(model.updated_at || model.created_at)}` }) : null}
       id={model?.id}
       primary={model && model.results?.model_type !== "process" && (
         <button type="button" onClick={() => navigate(`/risk?model=${encodeURIComponent(model.id)}`)}
@@ -93,7 +93,8 @@ export default function DegradationModelPage() {
         // A model this page can't draw shows a card here, not the whole-app error page.
         <ErrorBoundary key={model.id} fallback={<ModelDrawFailed />}>
           <DegradationResultView results={model.results} modelId={model.id || id} name={model.name}
-                                 datasetId={model.dataset_id} tab={tab} onTab={(t) => setTab(t, "paths")} />
+                                 datasetId={model.dataset_id} timeZero={model.time_zero} readOnly={model.read_only}
+                                 tab={tab} onTab={(t) => setTab(t, "paths")} />
         </ErrorBoundary>
       ) : missing ? <ModelNotFound id={id} kind="degradation" />
         : !error && <div className="mf-body mf-single"><Loading /></div>}

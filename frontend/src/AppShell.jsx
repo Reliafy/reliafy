@@ -350,6 +350,7 @@ function Shell() {
             <Route path="/strategy/test-planning/life" element={<StrategyTestPlanning />} />
             <Route path="/strategy/test-planning/accelerated" element={<StrategyTestPlanning />} />
             <Route path="/strategy/test-planning/comparison" element={<StrategyTestPlanning />} />
+            <Route path="/strategy/test-planning/growth" element={<StrategyTestPlanning />} />
             <Route path="/strategy/analyses/:id" element={<StrategyAnalysisPage />} />
             {/* Reliability prediction: the saved parts counts, the builder and each one's page. */}
             <Route path="/predictions" element={<ReliabilityPredictions />} />

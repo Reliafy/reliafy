@@ -45,13 +45,15 @@ _JointLink = Annotated[Literal[tuple(joint_fit.LINKS)], Field(description=(
 _JointExposure = Annotated[Optional[float], Field(description=(
     "link cumulative only: count the exposure above this reading level (it is taken off every reading, at the "
     "fit and in predictions), e.g. hours above a temperature limit. Leave out to count from 0."))]
+_JointLate = Annotated[bool, Field(description=(
+    "Fit without the readings taken after their unit's own age, which are refused otherwise; the notes name them."))]
 _JOINT_WAIT_S = 25.0
 
 
 def _joint_body(name, dataset_id, unit_id_column, age_column, censor_column,
                 reading_unit_column, reading_age_column, reading_value_column, age_right_column,
                 entry_age_column, hazard_covariates, path_covariates, path_model, unit, marker, marker_unit,
-                c_invert, link="value", exposure_above=None) -> dict:
+                c_invert, link="value", exposure_above=None, leave_out_late=False) -> dict:
     hazard = list(hazard_covariates or [])
     path = list(path_covariates or [])
     covariates = list(dict.fromkeys(hazard + path))
@@ -70,7 +72,7 @@ def _joint_body(name, dataset_id, unit_id_column, age_column, censor_column,
         "path_covariates": path if covariates else None,
         "path_model": path_model, "link": link or "value", "exposure_above": exposure_above,
         "unit": unit or "", "marker": marker or reading_value_column,
-        "marker_unit": marker_unit or "", "c_invert": c_invert,
+        "marker_unit": marker_unit or "", "c_invert": c_invert, "leave_out_late": leave_out_late,
     }
 
 
@@ -159,6 +161,7 @@ def fit_joint(
     marker: Annotated[Optional[str], Field(description="What the readings are, e.g. 'vibration'.")] = None,
     marker_unit: Annotated[Optional[str], Field(description="The readings' unit, e.g. 'mm/s'.")] = None,
     c_invert: _FitInvert = False,
+    leave_out_late: _JointLate = False,
 ) -> dict[str, Any]:
     """Fit a condition and life (joint) model: how a reading drifts with age and how it raises the failure rate,
     from one dataset of life data with measurements; reports parameters with 90% CIs, hazard ratios and the riskiest
@@ -167,7 +170,7 @@ def fit_joint(
     body = _joint_body(None, dataset_id, unit_id_column, age_column, censor_column,
                        reading_unit_column, reading_age_column, reading_value_column, age_right_column,
                        entry_age_column, hazard_covariates, path_covariates, path_model, unit, marker,
-                       marker_unit, c_invert, link, exposure_above)
+                       marker_unit, c_invert, link, exposure_above, leave_out_late)
     return _joint_fit(ctx, body, save=False)
 
 
@@ -200,6 +203,7 @@ def fit_joint_model(
     marker: Annotated[Optional[str], Field(description="What the readings are, e.g. 'vibration'.")] = None,
     marker_unit: Annotated[Optional[str], Field(description="The readings' unit, e.g. 'mm/s'.")] = None,
     c_invert: _FitInvert = False,
+    leave_out_late: _JointLate = False,
 ) -> dict[str, Any]:
     """Fit and save a condition and life (joint) model, as analyse fit_joint does, for
     analyse predict_joint and RBD blocks. Pro."""
@@ -207,7 +211,7 @@ def fit_joint_model(
     body = _joint_body(name, dataset_id, unit_id_column, age_column, censor_column,
                        reading_unit_column, reading_age_column, reading_value_column, age_right_column,
                        entry_age_column, hazard_covariates, path_covariates, path_model, unit, marker,
-                       marker_unit, c_invert, link, exposure_above)
+                       marker_unit, c_invert, link, exposure_above, leave_out_late)
     return _joint_fit(ctx, body, save=True)
 
 

@@ -58,6 +58,8 @@ test("the pages come from the live menu, so a page this workspace lacks isn't of
   assert.equal(searchFeatures(plain, "which supplier").results[0].path, "/data?compare=1");
   assert.equal(searchFeatures(plain, "PFDavg formula").results[0].path, "/systems/rbds");
   assert.equal(searchFeatures(plain, "proof test results").results[0].path, "/models/life");
+  // Failures and hours added up: the form that takes them, not the list of models.
+  assert.equal(searchFeatures(plain, "failure rate from proof tests").results[0].path, "/models/new?mode=params&life=counts");
   // One entry per page: RBDs and System models share one.
   assert.equal(features.filter((f) => f.path === "/systems/rbds").length, 1);
 });
@@ -83,6 +85,7 @@ test("a feature is found by the words people use for it", () => {
   const features = featureList({ live: liveEntries(ALL), has: ALL, billing: true });
   const top = (q) => searchFeatures(features, q).results[0];
   assert.equal(top("test planning").path, "/strategy/test-planning");
+  assert.equal(top("target mtbf").path, "/strategy/test-planning/growth");
   for (const q of ["critical spares", "stock on hand", "spares availability"]) assert.equal(top(q)?.id, "/forecasts/spares", q);
   for (const q of ["spares short", "critical spares short"]) assert.equal(top(q)?.path, "/home", q); // its card
   assert.ok(!searchFeatures(featureList({ live: liveEntries({}), has: {} }), "spares short").results.some((r) => r.path === "/home"));

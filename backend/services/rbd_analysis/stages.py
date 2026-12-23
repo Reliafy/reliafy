@@ -74,11 +74,32 @@ def _copies(node: dict) -> dict:
     return {}
 
 
+def _one_unit(rbd, own: list, grid, s: float, set_by_hand: set) -> Optional[list]:
+    """One unit's own reliability where a part is several alike side by side (a block of n, or n blocks with the
+    same life), so what the redundancy adds can be read; None where they differ, or share a load."""
+    if set_by_hand & set(own):
+        return None
+    models: list = [rbd.reliabilities.get(b) for b in own]
+    if len(models) == 1:
+        units: list = (getattr(models[0], "models", None) or []) if getattr(models[0], "kind", "") == "parallel" else []
+        if len({id(m) for m in units}) != 1:
+            return None
+        models = units[:1]
+    try:
+        curves = [np.clip(np.nan_to_num(_conditional_sf(m, grid, s)), 0.0, 1.0) for m in models]
+    except Exception:  # noqa: BLE001 - one figure beside the part's, which stands without it
+        left_out("rbd_analysis.stages._one_unit")
+        return None
+    if not all(np.allclose(c, curves[0], rtol=0, atol=1e-9) for c in curves):
+        return None
+    return [round(float(v), 12) for v in curves[0]]
+
+
 def series_parts(rbd, graph: dict, node_types: dict, grid, s: float, working: set, broken: set,
                  system_sf) -> Optional[list[dict]]:
     """The parts in series and each one's reliability over ``grid``: ``[{"blocks", "name", "need",
-    "of", "sf"}]``, or None for a diagram that is one part, has too many, or whose parts don't
-    multiply to its answer."""
+    "of", "sf", "unit_sf"}]`` (``unit_sf``: one unit's own, where a part is several alike), or None for a diagram
+    that is one part, has too many, or whose parts don't multiply to its answer."""
     try:
         nodes = {n.get("id"): n for n in graph.get("nodes") or [] if isinstance(n, dict)}
         votes = {}
@@ -98,8 +119,10 @@ def series_parts(rbd, graph: dict, node_types: dict, grid, s: float, working: se
             name = str((nodes[p["vote"]].get("data") or {}).get("label") or "").strip() if p["vote"] else ""
             count = _copies(nodes[p["blocks"][0]]) if len(own) == 1 else \
                 {"need": p["need"], "of": len(own)} if p["need"] else {}
+            alone = _one_unit(rbd, p["blocks"], grid, s, working | broken) if count.get("of", 1) > 1 else None
             out.append({"blocks": p["blocks"], "name": "" if name == p["vote"] or _STAMPED.match(name) else name,
-                        **count, "sf": [round(float(v), 12) for v in np.clip(sf, 0.0, 1.0)]})
+                        **count, **({"unit_sf": alone} if alone else {}),
+                        "sf": [round(float(v), 12) for v in np.clip(sf, 0.0, 1.0)]})
         return out if np.allclose(product, np.nan_to_num(system_sf), rtol=0, atol=1e-9) else None
     except Exception:  # noqa: BLE001 - a breakdown beside the answer, never a reason for it to fail
         left_out("rbd_analysis.stages.series_parts")

@@ -3,8 +3,9 @@
 // first guesses for the two tables' columns, the covariate parts, the risk
 // table's words and a block's one line. `node --test src/` covers them.
 import { censorInverted, guessLifeColumns, guessUnit, isNumeric } from "./datasetGuess.js";
-import { formatCount, formatDecimals, formatNumber, formatPercent, formatPercentDecimals } from "./format.js";
+import { formatCount, formatDecimals, formatNumber, formatPercent, formatPercentDecimals, formatWithUnit } from "./format.js";
 import { LEVEL_TEXT } from "./levels.js";
+import { unitInText } from "./components/unitText.js";
 import { pickValue } from "./lifeData.js";
 import { roleName, roleNames } from "./roleNames.js";
 
@@ -480,4 +481,12 @@ export function exposureUnit(markerUnit, unit) {
 export function timeWord(unit) {
   const t = String(unit || "").trim().toLowerCase();
   return !t ? "time unit" : t.endsWith("s") ? t.slice(0, -1) : t;
+}
+
+// Said with a prediction entered at an age before the last one in the data ("Fitted to data up to 12,000 hours…"):
+// the model already knows what happened after it, so as a look back it isn't what was known then. "" otherwise.
+export function fittedPastAge(view, unit = "") {
+  const to = Number(view?.fitted_to);
+  if (view?.fitted_to == null || !Number.isFinite(to) || !(Number(view.age) < to)) return "";
+  return `Fitted to data up to ${formatWithUnit(to, unitInText(unit))}. For what was known at this age, fit a dataset that stops at it.`;
 }

@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
 import Select from "./Select.jsx";
-import ScrollCue from "./ui/ScrollCue.jsx";
 import { analyzeRbd, getRbd, listRbds } from "../api.js";
-import { formatReliability, timeInWords } from "../rbdCalcText.js";
-import { bestOf, covariatesFor, designRow, unitClash } from "../rbdCompareDesigns.js";
-import { unitInText } from "./unitText.js";
-import { formatNumber } from "../format.js";
+import { timeInWords } from "../rbdCalcText.js";
+import { covariatesFor, singlePoints, unitClash } from "../rbdCompareDesigns.js";
+import { designOf, typedTarget } from "../reportDesigns.js";
+import DesignsSideBySide from "./DesignsSideBySide.jsx";
 import Callout from "./ui/Callout.jsx";
 import Reason from "./ui/Reason.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
@@ -13,16 +12,17 @@ import ColumnTip from "./ui/ColumnTip.jsx";
 // "Compare with other designs" on a non-repairable diagram's Calculator
 // results: this diagram (as it is in the builder) beside up to four saved
 // non-repairable diagrams — the reliability at the time asked about, MTTF and
-// B-lives, each worked out exactly as the Calculator works it out. Free, like
-// the Calculator: nothing is simulated. ``covariates`` ({nodeId: {name: value}}) are the
+// B-lives, against the target typed on its Targets tab (``kept``, the diagram's
+// tab_settings), the blocks that differ and the curves on one chart, each worked
+// out exactly as the Calculator works it out. Free, like the Calculator: nothing
+// is simulated. ``covariates`` ({nodeId: {name: value}}) are the
 // Calculator's values for this diagram's covariate blocks, and ``covariatesText`` says them
 // ("Pump A: flow 300 · …"); saved designs are worked out at their covariates' defaults.
 
 const MAX_OTHERS = 4;
 
-export default function RbdCompareDesigns({ graph, rbdId = null, t = null, anyTime = false, covariates = null, covariatesText = null }) {
+export default function RbdCompareDesigns({ graph, rbdId = null, t = null, anyTime = false, kept = null, covariates = null, covariatesText = null }) {
   const [rbds, setRbds] = useState(null);
-  const [pick, setPick] = useState("");
   const [chosen, setChosen] = useState([]); // [{id, name}]
   const [rows, setRows] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -48,31 +48,44 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null, anyTi
     .filter((d) => !chosen.some((c) => c.id === d.id))
     .map((d) => ({ value: d.id, label: d.name, hint: d.is_sample ? "sample" : undefined }));
 
-  const add = () => {
-    const d = (rbds || []).find((x) => x.id === pick);
+  // Choosing one adds it: it took an Add as well, and a design chosen but not added was left out of the
+  // comparison with nothing said.
+  const add = (id) => {
+    const d = (rbds || []).find((x) => x.id === id);
     if (!d || chosen.length >= MAX_OTHERS) return;
-    setChosen((c) => [...c, { id: d.id, name: d.name }]);
-    setPick("");
-    setRows(null);
+    const next = [...chosen, { id: d.id, name: d.name }];
+    setChosen(next);
+    run(next);
   };
   const remove = (id) => {
-    setChosen((c) => c.filter((x) => x.id !== id));
-    setRows(null);
+    const next = chosen.filter((x) => x.id !== id);
+    setChosen(next);
+    if (rows) run(next);
   };
 
-  const run = async () => {
-    if (!hasT || !chosen.length) return;
+  const run = async (others = chosen) => {
+    setRows(null);
+    if (!hasT || !others.length) return;
     setBusy(true);
     setError(null);
     try {
       const analyse = (g, current = false) =>
         analyzeRbd(g, null, covariatesFor(current, covariates), null, { evaluateAt: time });
-      const others = await Promise.all(chosen.map(async (c) => {
-        const doc = await getRbd(c.id);
-        return designRow(doc.name || c.name, await analyse(doc.graph || {}), { id: c.id, anyTime });
-      }));
-      const mine = designRow("This diagram", await analyse(graph, true), { id: "this", current: true, anyTime });
-      setRows([mine, ...others]);
+      // Asked with no running time (every block here is one-shot), a design with lives has no reliability
+      // to show: it says it needs a time.
+      const design = (name, g, result, i) => {
+        const d = designOf({ graph: g, analysis: result, evaluated_at: anyTime ? null : time }, name, i);
+        if (d && anyTime && !result.any_time) d.figures = [{ key: "answer", label: "Reliability", value: "needs a running time" }, ...d.figures];
+        return d && { ...d, singlePoints: singlePoints(result.structure) };
+      };
+      const found = await Promise.all([
+        analyse(graph, true).then((r) => design("This diagram", graph, r, 0)),
+        ...others.map(async (c, i) => {
+          const doc = await getRbd(c.id);
+          return design(doc.name || c.name, doc.graph, await analyse(doc.graph || {}), i + 1);
+        }),
+      ]);
+      setRows(found.filter(Boolean));
     } catch (err) {
       setRows(null);
       setError(err.message);
@@ -81,31 +94,29 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null, anyTi
   };
 
   const unit = graph.unit || "";
-  const u = unit ? ` (${unitInText(unit)})` : "";
-  const best = rows ? bestOf(rows, "reliability") : null;
 
   return (
     <div className="rbd-compare">
       <div className="ds-section-h">Compare with other designs</div>
       <p className="text-muted m-0">
         Put this diagram beside other saved non-repairable designs: each one&rsquo;s reliability
-        {anyTime ? "" : hasT ? ` over ${timeInWords(time, unit)}` : " at the Running time"}, MTTF and B-lives, worked out exactly.
+        {anyTime ? "" : hasT ? ` over ${timeInWords(time, unit)}` : " at the Running time"}, MTTF and B-lives, worked out exactly,
+        and the blocks that differ.
       </p>
       <div className="rbd-compare-bar cluster">
         <Select
-          value={pick}
-          onChange={setPick}
+          value=""
+          onChange={add}
           options={options}
           placeholder={rbds == null ? "Loading diagrams…" : options.length ? "Choose a saved design…" : "No other saved non-repairable diagrams"}
-          disabled={!options.length || chosen.length >= MAX_OTHERS}
+          disabled={!options.length || chosen.length >= MAX_OTHERS || busy || !hasT}
           title="Another saved non-repairable diagram to compare with this one"
         />
-        <button type="button" className="secondary" onClick={add} disabled={!pick || chosen.length >= MAX_OTHERS}>
-          Add
-        </button>
-        <button type="button" onClick={run} disabled={!chosen.length || !hasT || busy}>
-          {busy ? "Comparing…" : "Compare"}
-        </button>
+        {chosen.length > 0 && !rows && (
+          <button type="button" onClick={() => run()} disabled={!hasT || busy}>
+            {busy ? "Comparing…" : "Compare"}
+          </button>
+        )}
         {!hasT && <Reason>Type a Running time first</Reason>}
       </div>
       {chosen.length > 0 && (
@@ -127,34 +138,13 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null, anyTi
               These diagrams use different time units, so their figures aren&rsquo;t on the same scale.
             </p>
           )}
-          <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="table table-numbers">
-              <thead>
-                <tr>
-                  <th>Design</th>
-                  {anyTime ? <th>Reliability</th>
-                    : <th>R({timeInWords(time, unit)}) <ColumnTip about="R">System reliability over the time asked about</ColumnTip></th>}
-                  <th>MTTF{u}</th>
-                  <th>B10{u}</th>
-                  <th>B50{u}</th>
-                  <th>Single points of failure <ColumnTip about="Single points of failure">Blocks whose one failure takes the system down. A block with copies (×n, standby) isn’t one</ColumnTip></th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.id}>
-                    <td className="rbd-compare-name">{r.name}</td>
-                    <td>{r.needsTime ? <span className="text-muted">needs a running time</span>
-                      : r.id === best ? <b>{formatReliability(r.reliability)}</b> : formatReliability(r.reliability)}</td>
-                    <td>{formatNumber(r.mttf, { sig: 4 })}</td>
-                    <td>{formatNumber(r.b10, { sig: 4 })}</td>
-                    <td>{formatNumber(r.b50, { sig: 4 })}</td>
-                    <td>{r.singlePoints}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </ScrollCue>
+          <DesignsSideBySide
+            designs={rows}
+            target={anyTime ? null : typedTarget(kept, time)}
+            extra={[{ key: "single", label: <>Single points of failure <ColumnTip about="Single points of failure">Blocks whose one failure takes the system down. A block with copies (×n, standby) isn’t one</ColumnTip></>,
+              cells: rows.map((r) => ({ value: r.singlePoints })) }]}
+            download="This diagram beside other designs"
+          />
           <p className="text-muted m-0">
             Point values from each diagram&rsquo;s exact analysis (no confidence band). This diagram is as it is
             in the builder, saved or not.
