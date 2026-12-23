@@ -263,7 +263,7 @@ ones by the fans' age alone. The result lists the readings it was judged on.
 The block's reliability runs from the unit's age now, given its readings, and
 the results say so: *Pump P8 (runs from age 120 days)*. They also say what it
 was judged on: its readings up to its age now, or, when the latest reading is
-older than the unit (readings stopped at 20 months on a fan now 28 months
+older than the unit (readings stopped at 9 months on a fan now 14 months
 old), how old that reading is. Its condition since then is projected from the
 readings' trend by the model, not measured, so take a new reading to judge it
 on today's condition. Two worn pumps in

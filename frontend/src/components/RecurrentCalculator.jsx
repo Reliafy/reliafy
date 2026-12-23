@@ -365,12 +365,12 @@ function NextFailure({ modelId, unit, start, ageLabel = "A system's age now", tr
     <Panel mode="inline" compact className="calc-rail-panel" title="Next failure">
       <div className="calc-eval-body">
         <Field size="compact" label={ageLabel}>
-          <QuantityInput min={0} placeholder="e.g. 8000" suffix={ut || null} chars={8} value={age}
+          <QuantityInput min={0} placeholder="e.g. 6400" suffix={ut || null} chars={8} value={age}
                          onChange={setAge} onKeyDown={onKey} />
         </Field>
         <Field size="compact" label="The next">
           <span className="row gap-2 m-0">
-            <QuantityInput min={0} placeholder="e.g. 1000" suffix={ut || null} chars={8} value={ahead}
+            <QuantityInput min={0} placeholder="e.g. 600" suffix={ut || null} chars={8} value={ahead}
                            onChange={setAhead} onKeyDown={onKey} />
             <button type="button" className="btn" onClick={run} disabled={busy || !ok}>
               {busy ? "Calculating…" : "Calculate"}
@@ -439,7 +439,7 @@ function FromNow({ modelId, unit, renewal, software = false, trials = false }) {
       <div className="calc-eval-body">
         <Field size="compact" label="The next" help={trials ? "From the end of the data." : "From where each system is now."}>
           <span className="row gap-2 m-0">
-            <QuantityInput min={0} placeholder="e.g. 8000" suffix={ut || null} chars={8} value={h}
+            <QuantityInput min={0} placeholder="e.g. 6400" suffix={ut || null} chars={8} value={h}
                            onChange={setH} onKeyDown={(e) => { if (e.key === "Enter") run(); }} />
             <button type="button" className="btn" onClick={() => run()} disabled={busy || !(Number(h) > 0)}>
               {busy ? (renewal ? "Simulating…" : "Calculating…") : "Calculate"}

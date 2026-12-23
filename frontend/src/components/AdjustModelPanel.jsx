@@ -98,7 +98,7 @@ export default function AdjustModelPanel({ model, onSaved, onCancel, onDirty, on
       )}
       {mode === "life" && (
         <Field label="Here it lasts" error={ask.error && !ask.waiting ? ask.error : null}
-               help="0.67 is about 2/3 as long. An acceleration factor of 8 is 8 times as long in use as in the test.">
+               help="0.67 is about 2/3 as long. An acceleration factor of 5 is 5 times as long in use as in the test.">
           <QuantityInput label="How many times as long it lasts" type="text" suffix="times as long" value={scale}
                          onChange={(text) => { setScale(text); touch(); }} />
         </Field>

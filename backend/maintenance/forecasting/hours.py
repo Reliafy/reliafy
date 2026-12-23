@@ -100,6 +100,19 @@ def _hours_map(m: Maintenance, pos: dict, root, start: date, end_excl: date, str
     return None
 
 
+def runs_words(basis: dict) -> dict:
+    """How a position runs ahead, as a fact beside the figures that rest on it: {kind, text}, from its map's
+    ``basis``: its duty ("About 7,000 hours a year"), its hours counter's rate, or all the time, 24 h a day."""
+    kind = basis.get("kind")
+    if kind == "plan":
+        text = basis["plan"] + (f", until {_short(basis['ended'])}" if basis.get("ended") else "")
+    elif kind == "rate" and basis.get("rate_per_day"):
+        text = f"About {basis['rate_per_day']:,.3g} h a day, from the hours readings (no duty set)"
+    else:
+        text = "All the time, 24 h a day (no duty set)"
+    return {"kind": kind or "continuous", "text": text}
+
+
 # ---- the map between dates and a unit of use that isn't hours (km, cycles, landings) -----------
 
 def _amount_a_day(per_day: float, unit: str) -> str:

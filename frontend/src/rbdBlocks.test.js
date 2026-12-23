@@ -13,7 +13,7 @@ test("a diagram's blocks in words, with where their figures came from", () => {
     { id: "e", type: "component", data: { label: "Frame", state: "working" } }));
   assert.deepEqual(list.map((b) => [b.name, b.life.replace(/\u00a0/g, " "), b.source]), [
     ["Motor", "MTTF 60,000 h", "Maker's datasheet, p. 4"], ["Seal", "2 in parallel · MTTF 25,000 h each", ""],
-    ["Pump", "cold · 1 spare · MTTF 40,000 h each", ""], ["Frame", "never fails", ""]]);
+    ["Pump", "1 spare · cold · MTTF 40,000 h each", ""], ["Frame", "never fails", ""]]);
   assert.deepEqual(blockList(null), []);
 });
 

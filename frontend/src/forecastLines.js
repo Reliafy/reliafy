@@ -5,7 +5,7 @@
 // (worked out, with ranges), a total, and what's not counted with where to fix it. Pure parts,
 // tested in forecastLines.test.js; drawn by views/ForecastTool.jsx.
 
-import { formatBound, formatCount, formatDecimals, formatNumber, roundSig } from "./format.js";
+import { formatBound, formatCount, formatDecimals, formatNumber, formatPercentDecimals, roundSig } from "./format.js";
 import { LEVEL_TEXT } from "./levels.js";
 import { formatDate, formatDateTime, formatDay } from "./dates.js";
 import { typedNumber } from "./typedNumber.js";
@@ -203,6 +203,17 @@ export function percentText(p) {
   if (n < 0.001) return "under 0.1%";
   if (n > 0.999 && n < 1) return "over 99.9%";
   return `${formatNumber(n * 100)}%`;
+}
+
+// A stock's chance of being enough beside a service level: one decimal, more where rounding would put it on the
+// other side of the level (one fewer's 94.96% isn't "95.0%" at 95%).
+export function enoughText(p, level) {
+  const n = Number(p);
+  if (p == null || !Number.isFinite(n) || n < 0.001 || n > 0.999) return percentText(p ?? NaN);
+  const shows = (d) => Math.round(n * 100 * 10 ** d) / 10 ** d >= level * 100 - 1e-9;
+  let decimals = 1;
+  while (decimals < 6 && shows(decimals) !== n >= level - 1e-9) decimals += 1;
+  return formatPercentDecimals(n, { decimals });
 }
 
 // The chance of no failure at all across every life here as a tile (the server's own rounding,
@@ -411,7 +422,9 @@ export function planCompareRows(side, given = (v) => `$${sig(v, 4)}`) {
 // How many to hold, per part, at a service level (the chance of not running out over the window), read off
 // each part's count distribution the server sends (cdf: the chance of 0, 1, 2… or fewer), as the server's
 // hold_at: the smallest stock whose chance reaches the level. [{key, name, where, expected, hold, enough,
-// oneLess}]; the parts first, then all like items together when there's more than one part.
+// oneLess, cdf}]; the parts first, then all like items together when there's more than one part. A row is named as
+// the storeroom would (the name its positions share, or their class, with the items' part number), and the life
+// model or failure mode it's forecast from is said under it.
 export function holdAt(cdf, level) {
   if (!cdf || !cdf.length) return null;
   let at = cdf.findIndex((c) => c >= level - 1e-9);
@@ -431,14 +444,21 @@ const countWord = (n, word) => `${formatNumber(n, { sig: 6 })} ${word}${Number(n
 
 export function holdRows(spares, level = 0.95) {
   const rows = [];
-  for (const [k, p] of (spares?.parts || []).entries()) {
+  const parts = spares?.parts || [];
+  for (const [k, p] of parts.entries()) {
     const h = holdAt(p.cdf, level);
-    if (h) rows.push({ key: `p${k}`, name: p.name, where: p.where || (p.positions > 1 ? `${p.positions} positions` : ""), expected: p.expected, ...h });
+    if (!h) continue;
+    // Two failure modes of one part are two rows: each says its own.
+    const named = p.part && parts.filter((x) => x.part === p.part).length === 1;
+    const at = p.positions > 1 ? `${p.positions} positions` : "";
+    rows.push({ key: `p${k}`, expected: p.expected, cdf: p.cdf, ...h,
+      ...(named ? { name: p.part_number ? `${p.part} (${p.part_number})` : p.part, where: [at, p.name === p.part ? "" : p.name].filter(Boolean).join(" · ") }
+        : { name: p.name, where: p.where || at }) });
   }
   const all = spares?.like_items;
   if (rows.length > 1 && all?.cdf) {
     const h = holdAt(all.cdf, level);
-    if (h) rows.push({ key: "all", name: "All like items", where: "if one stock covers every part", expected: all.expected, ...h, total: true });
+    if (h) rows.push({ key: "all", name: "All like items", where: "if one stock covers every part", expected: all.expected, cdf: all.cdf, ...h, total: true });
   }
   return rows;
 }
@@ -448,7 +468,16 @@ export function holdRows(spares, level = 0.95) {
 export function assumes24hText(a) {
   if (!a?.lives) return null;
   const who = a.lives < a.of ? `${a.lives} of the ${a.of} lives here` : a.of === 1 ? "The life here" : `All ${a.of} lives here`;
-  return `${who} ${a.lives === 1 ? "is" : "are"} counted at 24 h a day: no duty or hours counter is set.`;
+  return `${who} ${a.lives === 1 ? "is" : "are"} counted at 24 h a day: no duty is set, and no hours counter has the two readings a rate needs.`;
+}
+
+// How the lives here run, a fact beside the stock to hold: [text], the most common first (three at most, then how many
+// more ways); each with its lives where they differ. [] where none is counted by its hours or use.
+export function runningWords(running) {
+  const ways = running?.ways || [];
+  if (ways.length <= 1) return ways.map((w) => w.text);
+  const said = ways.slice(0, 3).map((w) => `${w.lives === 1 ? "1 life" : `${formatCount(w.lives)} lives`}: ${w.text[0].toLowerCase()}${w.text.slice(1)}`);
+  return ways.length > 3 ? [...said, `and ${countWord(ways.length - 3, "other way")} of running`] : said;
 }
 
 // The window's last day ("2026-12-24") from its first day and {value, unit} (days, weeks, months), as the
@@ -487,11 +516,13 @@ export function spanToDay(first, last) {
 
 // The line under the Explorer forecast's window: an hours window's sum ("2,000 h ≈ 547 days at 3.66 h a
 // day, ..."), said where the window is set; otherwise that the window can be in operating hours, so it's
-// found without opening the unit list. Nothing while a refusal says why instead.
+// found without opening the unit list. Nothing while a refusal says why instead, or where nothing here goes by
+// hours (doors that wear by the km).
 export function windowNote(span, out, refused) {
   if (refused) return "";
   const conv = out?.of?.window?.conversion;
   if (span.unit === "operating hours") return conv || "Operating hours go on dates by this position's operating plan, else its hours readings' rate.";
+  if (out && !hoursCount(out)) return "";
   return "The window can also be in operating hours: pick it beside the number.";
 }
 

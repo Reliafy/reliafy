@@ -26,12 +26,17 @@ def create_position(body: dict = Body(...), m: Maintenance = Depends(tree_mainte
 def get_position(position_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access),
                  m: Maintenance = Depends(tree_maintenance)) -> JSONResponse:
     """A position, with ``ages``: each attached life's fitted item's age now in its own unit (from the
-    nearest counter in that unit, the asset's included; position_models.ages_now)."""
-    from backend.maintenance import position_models as pm
+    nearest counter in that unit, the asset's included; position_models.ages_now), and ``recorded_by`` on
+    ``fitted``: the name of who recorded that item going in (None when the log doesn't say)."""
+    from backend.maintenance import failure_ranking as fr, position_models as pm
+    from backend.maintenance.report_requests import named
 
     def go():
         out = m.position(position_id)
         out["ages"] = pm.ages_now(m, pm.fetcher(session, ctx.read_owners, ctx.hidden), position_id)
+        if out["fitted"]:
+            who = fr.put_in(m, {out["fitted"]["id"]}).get(out["fitted"]["id"])
+            out["fitted"] = {**out["fitted"], "recorded_by": named(session, ctx, who) if who else None}
         return out
     return _run(go)
 
@@ -68,10 +73,11 @@ def fit(position_id: str, body: dict = Body(...), m: Maintenance = Depends(tree_
 @router.post("/setup/add-several")
 def add_several(body: dict = Body(...), m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """Add several (#1007): positions inside parent_id named from pattern ("Motor {n}") x count, from
-    start; position_class, tag_pattern optional. dry_run (default true) only lists the names."""
+    start; or from names, a list ("Engine", "Pump"). position_class, tag_pattern optional. dry_run (default
+    true) only lists the names."""
     return _run(m.add_several_positions, body.get("parent_id"), body.get("pattern"), body.get("count"),
                 body.get("start", 1), body.get("position_class") or "", body.get("tag_pattern") or "",
-                body.get("dry_run", True) is not False)
+                body.get("dry_run", True) is not False, body.get("names"))
 
 
 @router.post("/setup/add-several/undo")

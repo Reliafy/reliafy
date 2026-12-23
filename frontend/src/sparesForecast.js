@@ -10,11 +10,14 @@ import { formatCount, formatNumber, roundSig } from "./format.js";
 
 export const VIEWS = [
   { value: "spares", label: "Spares", path: "/forecasts/spares", title: "Spares forecast",
-    purpose: "How many spares a set of units will use over a horizon, and how many to hold: a quick forecast, not saved." },
+    purpose: "How many spares a set of units will use over a horizon, and how many to hold: a quick forecast, not saved.",
+    ofRecords: "How many spares this will use over a window, and how many to hold, from its records." },
   { value: "hours", label: "Hours", path: "/forecasts/hours", title: "Hours forecast",
-    purpose: "The maintenance hours a set of units will need over a horizon: planned task hours plus corrective hours. A quick forecast, not saved." },
+    purpose: "The maintenance hours a set of units will need over a horizon: planned task hours plus corrective hours. A quick forecast, not saved.",
+    ofRecords: "The maintenance hours this will need over a window, from its records: planned task hours plus corrective hours." },
   { value: "costs", label: "Costs", path: "/forecasts/costs", title: "Cost forecast",
-    purpose: "What a set of units will cost to maintain over a horizon: planned work, corrective work and spares. A quick forecast, not saved." },
+    purpose: "What a set of units will cost to maintain over a horizon: planned work, corrective work and spares. A quick forecast, not saved.",
+    ofRecords: "What this will cost to maintain over a window, from its records: planned work, corrective work and spares." },
 ];
 export const viewOf = (pathname) => VIEWS.find((v) => pathname.startsWith(v.path)) || VIEWS[0];
 

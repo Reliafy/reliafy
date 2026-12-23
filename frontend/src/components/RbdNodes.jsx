@@ -3,11 +3,11 @@ import { Handle, Position, useStore } from "reactflow";
 import { maintenanceChips } from "./RbdBlockCosts.jsx";
 import { unitInText } from "./unitText.js";
 import { blockConversion, needsUsageRate, normalizeUnit, rateWords } from "../unitConvert.js";
-import { formatChanceSig, formatNumber, formatPercent } from "../format.js";
+import { formatChanceSig, formatCount, formatNumber, formatPercent } from "../format.js";
 import { blockUnit, lifeLine, linkedModelName, repairLine } from "./rbdModelText.js";
 import { capacitySummary } from "../rbdCapacity.js";
 import { jointBlockLine } from "../joint.js";
-import { describeStandby, hasOwnUnits, kindOf, standbyCounts } from "../standbyWords.js";
+import { describeStandby, hasOwnUnits, kindOf, standbyCounts, standbyWaiting } from "../standbyWords.js";
 import { endName } from "../rbdBuilderOps.js";
 import { junctionTip, voteLabel, voteNeed, voteNote, voteState, voteWords } from "../rbdVotes.js";
 import { TextInput } from "./ui/Controls.jsx";
@@ -200,7 +200,8 @@ function RepeatedNode({ id, data }) {
   return <ComponentCard id={source} nodeId={id} data={shown} repeat missing={!original} />;
 }
 
-function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false }) {
+// ``units``: how many identical units the card stands for (RbdUnitsNode.jsx), or null for one block.
+export function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false, units = null }) {
   const rbdUnit = useContext(RbdUnitContext);
   const counted = useContext(RbdCountedContext);
   const repairable = useContext(RbdRepairableContext);
@@ -227,7 +228,8 @@ function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false 
     repairable && data.repair && !data.instant_repair ? `Repair: ${modelSummary(data.repair)}` : null,
     repairable && data.instant_repair ? "Repaired instantly" : null,
   ].filter(Boolean).join("\n");
-  const title = [data.label, repeat ? repeatTitle : null, detail].filter(Boolean).join("\n");
+  const title = [data.label, repeat ? repeatTitle : null, detail,
+    units ? `${formatCount(units)} identical units, wired alike. Double-click to edit them together; right-click to show them all.` : null].filter(Boolean).join("\n");
   let body;
   if (missing) body = <div className="rbd-comp-empty warn">The block it repeats was removed</div>;
   // Marked as never failing (Status › Working): it needs no model, so nothing is missing.
@@ -255,10 +257,13 @@ function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false 
       <StatusBadge state={data.state} />
       {warn && <UnitWarn title={warn} />}
       {placeholder && <PlaceholderBadge />}
-      <NodeTitle nodeId={nodeId} label={data.label} className="rbd-comp-title">
-        {repeat && <span className="rbd-repeat-mark" aria-label="Repeated block">↺ </span>}
-        {data.label}
-      </NodeTitle>
+      {units ? <div className="rbd-comp-title">{data.label}</div> : (
+        <NodeTitle nodeId={nodeId} label={data.label} className="rbd-comp-title">
+          {repeat && <span className="rbd-repeat-mark" aria-label="Repeated block">↺ </span>}
+          {data.label}
+        </NodeTitle>
+      )}
+      {units && <div className="rbd-comp-model one-line">× {formatCount(units)}</div>}
       {linkedName && !missing && (
         <div className="rbd-comp-model one-line" title={`Uses the saved model “${linkedName}”`}>{linkedName}</div>
       )}
@@ -427,8 +432,9 @@ export function StructureNode({ id, data: nodeData, type }) {
     body = data.model && repairs ? (
       // On a repairable diagram, as a single block: a unit's life, then its repair.
       <>
-        <div className="rbd-block-model one-line">{lifeLine(data.model, lineUnit(data.model, rbdUnit), { short: true, repairable: true, rate })}{count > 1 && " each"}</div>
-        {rep ? <div className="rbd-block-model one-line">{rep}</div> : <div className="rbd-comp-empty warn">No repair time — double-click</div>}
+        {/* "each" on the shorter line: on the life's it was cut off, and the shape with it. */}
+        <div className="rbd-block-model one-line">{lifeLine(data.model, lineUnit(data.model, rbdUnit), { short: true, repairable: true, rate })}{count > 1 && !rep && " each"}</div>
+        {rep ? <div className="rbd-block-model one-line">{rep}{count > 1 && " each"}</div> : <div className="rbd-comp-empty warn">No repair time — double-click</div>}
       </>
     ) : data.model ? (
       // The life is one unit's, not the group's: "MTTF 2,000 h each". Units side by side say how many must work.
@@ -442,12 +448,16 @@ export function StructureNode({ id, data: nodeData, type }) {
       <div className="rbd-block-sub">No failure data — double-click</div>
     );
   } else if (data.kind === "standby") {
-    // "cold · 1 spare" ("4 running + 3 cold spares"), then a line each for the unit's life and (repairable,
-    // #156) each failed unit's repair.
+    // "4 running + 3 spares", how they wait ("cold · starts 98%"), then a line each for the unit's life and
+    // (repairable, #156) each failed unit's repair.
     body = (
       <>
-        <div className="rbd-block-sub one-line" title={describeStandby(data)}>
+        {/* The stock held is what's read here: a long count wraps, never ends in an ellipsis. */}
+        <div className="rbd-block-sub" title={describeStandby(data)}>
           {standbyCounts(data)}
+        </div>
+        <div className="rbd-block-sub one-line">
+          {standbyWaiting(data)}
           {/* A spare's chance of starting is part of the answer: shown on the block (cold always,
               warm or hot once it's set below 100%). */}
           {kindOf(data) === "cold" || (!repairable && startWords(data.startProb) !== "100%")

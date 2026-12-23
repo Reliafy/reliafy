@@ -489,14 +489,14 @@ test("a supplier column leads from the fit to a comparison, kept on coming back 
   const card = page.locator(".cg-card");
   await expect(card.getByText("Log-rank p-value")).toBeVisible({ timeout: 30_000 });
   // A shorter window, compared: that's the comparison to come back to.
-  await card.getByLabel("Window").fill("30");
+  await card.getByLabel("Compare up to").fill("30");
   await card.getByRole("button", { name: "Compare again" }).click();
   await expect(card.getByText(/Failed by 30 months, B/).first()).toBeVisible({ timeout: 30_000 });
   await page.getByRole("link", { name: "Reports" }).first().click();
   await expect(page).toHaveURL(/\/reports/);
   await page.goBack();
   await expect(card.getByText(/Failed by 30 months, B/).first()).toBeVisible({ timeout: 30_000 });
-  await expect(card.getByLabel("Window")).toHaveValue("30");
+  await expect(card.getByLabel("Compare up to")).toHaveValue("30");
   await page.getByRole("button", { name: "More actions" }).first().click();
   await page.locator(".ovm-item", { hasText: "Share" }).first().click();
   await expect(page.getByRole("dialog")).toContainText("The comparison isn't included");
@@ -532,7 +532,7 @@ test("comparing groups counts each unit from the age it was first watched, and s
   await expect(line).toContainText("with “count” units a row, each watched from “entry_age_days”", { timeout: 30_000 });
   // A model's drives run side by side: the column is their group, not one unit's stretches of life.
   await expect(card.getByText("has several rows here")).toHaveCount(0);
-  await expect(card.getByRole("columnheader", { name: "Failures a year (90% CI)" })).toBeVisible();
+  await expect(card.getByRole("rowheader", { name: /^Failures a year\s*\(90% CI\)$/ })).toBeVisible();
   const before = await card.getByTestId("cg-weibull").innerText();
   await card.getByRole("combobox", { name: "Observed from" }).click();
   await page.getByRole("option", { name: "— all from new —" }).click();
@@ -561,7 +561,8 @@ test("groups whose failures were found at inspections are compared by the window
   const card = page.locator(".cg-card");
   await expect(card.getByText("Read as 72 found failed between “km_last_clear” and “km_found_cracked”, 8 still running.")).toBeVisible({ timeout: 30_000 });
   await expect(card.getByText("Log-rank p-value")).toBeVisible();
-  await expect(card.getByRole("columnheader", { name: /Average life/ })).toHaveCount(0);
+  await expect(card.getByRole("rowheader", { name: /^Failed by/ }).first()).toBeVisible();
+  await expect(card.getByRole("rowheader", { name: /Average life/ })).toHaveCount(0);
   await expectHealthy(page, problems, { label: "compare inspections", chart: true });
   // By the found age alone, the boxes still running have none: the answer says how many it left out.
   await card.getByRole("combobox", { name: "Found failed by" }).click();

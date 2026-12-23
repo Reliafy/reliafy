@@ -339,7 +339,7 @@ function EditPane({ pkg, phone, onClose, onSaved }) {
   const heading = useRef(null);
   useEffect(() => { heading.current?.focus(); }, []);
   useEffect(() => {
-    const onKey = (e) => { if (e.key === "Escape" && !busy) onClose(); };
+    const onKey = (e) => { if (e.key === "Escape" && !e.defaultPrevented && !busy) onClose(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [busy, onClose]);

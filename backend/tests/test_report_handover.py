@@ -5,7 +5,7 @@ from datetime import date, timedelta
 import pytest
 
 from backend.maintenance.core.errors import Invalid, LimitReached, NotFound
-from backend.maintenance.failure_ranking import unreported_failures
+from backend.maintenance.failure_ranking import put_in, unreported_failures
 from backend.maintenance.ops.report_handover import same_person
 from backend.maintenance.recent_work import open_reports
 from backend.tests.test_maintenance_failure_reports import UID, _file, _plant, api, m  # noqa: F401 - fixtures
@@ -64,6 +64,14 @@ def test_your_open_actions_are_yours_on_home_and_come_first(m):  # noqa: F811
     assert row["own_actions"] == [{"what": "Fit the cut-out", "due": {"on": "2026-02-05", "late": True}}]
     # Nobody named: every action's dates, as before.
     assert open_reports(m)[1]["next_due"] == "2026-01-20" and open_reports(m)[1]["overdue"] == 2
+    # The hand-over's date is its own, never one more action: one action late, and the report too.
+    m.add_corrective_action(mine, "Tell the night shift", owner="Alex Reid", due="2030-02-01")
+    for a in m.failure_report(mine)["actions"][:1]:
+        m.update_corrective_action(mine, a["id"], status="done")
+    m.give_failure_report(mine, "Lee Carter", "agree it", due="2026-01-22")
+    row = next(r for r in open_reports(m) if r["id"] == mine)
+    assert (row["actions"], row["actions_all"], row["actions_late"], row["actions_due"]) == (2, 3, 1, "2026-01-20")
+    assert row["with_due"] == {"on": "2026-01-22", "late": True} and row["overdue"] == 2
 
 
 @pytest.mark.parametrize("name, uid, same", [
@@ -246,6 +254,7 @@ def test_what_went_in_since_and_the_failures_nobody_reported(m):  # noqa: F811
     m.replace(ids["pump"], new_item={"name": "Pump unit 8", "serial": "MU-8"}, on="2026-01-18", reason="failure")
     since = m.failure_report(r["id"])["fitted_since"]
     assert (since["item"]["serial"], since["from"]) == ("MU-8", "2026-01-18")
+    assert put_in(m, {since["fitment_id"]}) == {since["fitment_id"]: m.actor}  # who recorded it, from the log
     m.replace(ids["pump"], new_item={"name": "Pump unit 9", "serial": "MU-9"}, on="2026-03-01", reason="failure",
               failure_mode_text="Leaks")
     # Asked at the area above it: the one nobody reported, not the one FR-1 is about.
@@ -279,6 +288,32 @@ def test_something_to_look_at_goes_out_and_comes_back_in_a_sheet_as_no_failure(m
     assert m.s.snapshot() == before
 
 
+def test_a_failure_from_the_history_is_reported_on_the_item_that_failed(m):  # noqa: F811
+    """A later item is fitted now; the failures were on the ones before it, swapped the same day."""
+    pos = m.create_position("Fan belt")["id"]
+    m.fit(pos, new_item={"name": "Belt", "serial": "B-1"}, on="2025-01-01")
+    m.replace(pos, new_item={"name": "Belt", "serial": "B-2"}, on="2025-06-16", reason="failure", failure_mode_text="Snaps")
+    m.replace(pos, new_item={"name": "Belt", "serial": "B-3"}, on="2026-01-14", reason="failure", failure_mode_text="Snaps")
+    rows = unreported_failures(m, pos)["failures"]
+    mode = m.position(pos)["failure_modes"][0]["id"]
+    assert [(x["on"], x["serial"], x["failure_mode_id"]) for x in rows] == [("2026-01-14", "B-2", mode), ("2025-06-16", "B-1", mode)]
+    for x in rows:
+        r = m.file_failure_report(pos, "Snapped", occurred_on=x["on"], failure_mode_id=x["failure_mode_id"])
+        assert r["item"]["serial"] == x["serial"] == r["life_data"]["item"]["serial"]
+        assert r["failure_mode"]["text"] == "Snaps"
+    assert unreported_failures(m, pos)["total"] == 0
+    # Another day: the item that was there then. Moved to here, the same rule.
+    later = m.file_failure_report(pos, "Slipping", occurred_on="2025-06-17")
+    assert later["item"]["serial"] == "B-2"
+    other = m.create_position("Motor")["id"]
+    rid = m.file_failure_report(other, "Snapped again", occurred_on="2026-01-14")["id"]
+    assert m.move_failure_report(rid, pos)["item"]["serial"] == "B-2"
+    # Swapped on a planned visit, not for a failure: what fails that day is the one that went in.
+    m.replace(pos, new_item={"name": "Belt", "serial": "B-4"}, on="2026-02-01", reason="planned")
+    assert m.file_failure_report(pos, "Squeals", occurred_on="2026-02-01")["item"]["serial"] == "B-4"
+    _rebuilt(m)
+
+
 def test_the_routes(api):  # noqa: F811
     M = "/api/maintenance"
     top = api.post(f"{M}/positions", json={"name": "Pump"}).json()["id"]
@@ -296,6 +331,13 @@ def test_the_routes(api):  # noqa: F811
     db._db.datasets.insert_one({"_id": "d2", "name": "Private", "owner_id": "someone-else"})
     link = api.post(f"{at}/links", json={"url": "/data/d1?compare=cleaned&run=1"}).json()["links"][0]
     assert (link["title"], link["kind"]) == ("Milk pump seals: compared by cleaned", "comparison")
+    # A plan for a test says it's one: its name can read as a result.
+    db._db.strategy_analyses.insert_one({"_id": "s1", "name": "3,500 hours shows it worked", "kind": "demonstration_test", "owner_id": UID})
+    db._db.strategy_analyses.insert_one({"_id": "s2", "name": "When to replace it", "kind": "optimal_replacement", "owner_id": UID})
+    plans = [api.post(f"{at}/links", json={"url": f"/strategy/analyses/{x}"}).json()["links"][-1] for x in ("s1", "s2")]
+    assert [x["kind"] for x in plans] == ["test_plan", "analysis"]
+    for x in plans:
+        api.delete(f"{at}/links/{x['id']}")
     refused = api.post(f"{at}/links", json={"url": "/data/d2"})
     assert refused.status_code == 422 and "isn't in this workspace" in refused.json()["detail"] and "Private" not in refused.text
     tool = api.post(f"{at}/links", json={"url": "/strategy/optimal-replacement?eta=100", "title": "Seals"}).json()["links"][1]
@@ -315,6 +357,11 @@ def test_the_routes(api):  # noqa: F811
     assert seen["you"] == seen["history"][0]["by"]
     (x,) = api.get(f"{M}/failure-reports/unreported", params={"position_id": fan}).json()["failures"]
     assert x["by"] == api.get(f"{M}/failure-reports/{r['id']}").json()["history"][0]["by"] and x["by"] != UID
+    # What's fitted now: who recorded it going in, on the position and on a report of the failure before it.
+    assert api.get(f"{M}/positions/{fan}").json()["fitted"]["recorded_by"] == x["by"]
+    before = api.post(f"{M}/failure-reports", json={"position_id": fan, "title": "Fan stopped", "occurred_on": "2026-02-01",
+                                                    "item_id": unit}).json()
+    assert api.get(f"{M}/failure-reports/{before['id']}").json()["fitted_since"]["recorded_by"] == x["by"]
 
 
 def test_a_team_member_is_found_by_name_or_email(api):  # noqa: F811

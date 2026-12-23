@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import Select from "./Select.jsx";
 import RefLink from "./RefLink.jsx";
 import { CRITERION_CHOICES, CRITERION_HELP, FRAILTY_FAMILIES, MORE_DESCRIPTIONS, familyApplies,
-  pickerGroups, pickerOption } from "../moreModels.js";
+  inspectionWindows, pickerGroups, pickerOption } from "../moreModels.js";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import { paramLabel } from "../paramLabels.js";
@@ -191,6 +191,12 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
       <Field label="Model">
         <Select value={value} onChange={onChange} options={selectOptions} />
       </Field>
+      {isCovariateList && inspectionWindows(mapping) && (
+        <p className="dist-blurb text-muted">
+          Failures found at inspections: Cox and the shared-frailty models need each failure's exact age, so they
+          can't be fitted. <b>Compare groups</b>, on the dataset, tests the groups with no distribution assumed.
+        </p>
+      )}
       {isMixture && (
         <p className="dist-blurb text-muted">
           Several copies of one distribution fitted at once, for data holding more

@@ -8,6 +8,7 @@ import Field from "../../../components/ui/Field.jsx";
 import { TextInput } from "../../../components/ui/Controls.jsx";
 import ChoiceChips from "../../../components/ui/ChoiceChips.jsx";
 import { fmtMoney, per } from "../../../components/AvailabilityCosts.jsx";
+import { formatCount } from "../../../format.js";
 import { Caret, SlidersIcon } from "./icons.jsx";
 import { useKeepOnScreen } from "./ToolbarMenu.jsx";
 
@@ -23,9 +24,10 @@ const KIND_HELP = {
 };
 
 // The diagram's own settings (its properties, not actions), in one popover off the toolbar:
-// the time unit, the kind, Safety function and, on a repairable diagram, the Maintenance plan
-// table and what lost production costs. The trigger says what they are now ("Hours · Repairable").
-export default function DiagramSettings({ unit, onUnit, kind, onKind, network, safety, onSafety, sil, onSil, repairable, planOpen, onPlan, downtimeRate = null, onCosts }) {
+// the time unit, the kind, Safety function and, on a repairable diagram, the repair crews every block
+// shares, the Maintenance plan table and what lost production costs. The trigger says what they are now
+// ("Hours · Repairable · 1 repair crew"): a limit on crews can decide the answer, and no block shows it.
+export default function DiagramSettings({ unit, onUnit, kind, onKind, network, safety, onSafety, sil, onSil, repairable, planOpen, onPlan, downtimeRate = null, onCosts, crews = 0, onCrews }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const popRef = useRef(null);
@@ -34,7 +36,9 @@ export default function DiagramSettings({ unit, onUnit, kind, onKind, network, s
   useMenuDismiss(open, close, ref, { leavePx: Infinity });
   useKeepOnScreen(open, popRef);
   const kindLabel = KIND_OPTIONS.find((o) => o.value === kind)?.label || "";
-  const summary = [unit || "No unit", kindLabel, safety ? "Safety function" : null].filter(Boolean).join(" · ");
+  // A safety function is always repairable: with a crew limit to name too, that's the word there's no room for.
+  const summary = [unit || "No unit", safety && crews ? null : kindLabel, safety ? "Safety function" : null,
+    crews ? `${formatCount(crews)} repair crew${crews === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ");
   return (
     <div className="ovm rbd-tb-menu rbd-settings-menu" ref={ref}>
       <button
@@ -43,7 +47,7 @@ export default function DiagramSettings({ unit, onUnit, kind, onKind, network, s
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`Diagram settings: ${summary}`}
-        title="Diagram settings: time unit, kind, safety function"
+        title={`Diagram settings: time unit, kind, ${repairable ? "repair crews, " : ""}safety function`}
         onClick={() => setOpen((o) => !o)}
       >
         <SlidersIcon />
@@ -78,6 +82,14 @@ export default function DiagramSettings({ unit, onUnit, kind, onKind, network, s
           <p className="text-muted sm m-0">
             Common cause (β): close this, select two or more like blocks on the diagram, then Common-cause group.
           </p>
+        )}
+        {repairable && onCrews && (
+          <div className="cluster">
+            <Chip onClick={() => { setOpen(false); onCrews(); }}
+                  title="How many repairs can run at once, shared by every block. With fewer crews than failed blocks, a block waits, down, until one is free. Maintenance groups are set here too.">
+              {crews ? `Repair crews: ${formatCount(crews)}` : "Repair crews: no limit"}
+            </Chip>
+          </div>
         )}
         {repairable && (
           <div className="cluster" data-wt="rbd-plan-chip">

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bodyOf, dataOptions, effective, previewKey, priorChoices, problem, refusalWords } from "./fitDialog.js";
+import { bodyOf, carryNumbers, dataOptions, effective, previewKey, priorChoices, problem, refusalWords } from "./fitDialog.js";
 
 const base = { data: "position", method: "mle", priorKind: "class", distribution: "weibull", trust: "guide", modes: [], exclude: [],
   unit: "hours", params: {}, b10: {}, shape: {} };
@@ -64,6 +64,35 @@ test("Data and Prior as dropdowns, and a prior around a value between two bounds
   assert.match(problem({ ...s, around: {} }), /at least one/);
   const e = { ...s, distribution: "exponential", around: { mean: { lo: "100", hi: "300" }, failure_rate: { lo: "0.001", hi: "0.01" } } };
   assert.match(problem(e), /not both/);
+});
+
+test("a prior around a value with a spread on the log scale: the 90% range it means", async () => {
+  const { aroundParams, spreadBounds } = await import("./fitDialog.js");
+  const [lo, hi] = spreadBounds("alpha", "45000", "0.3");
+  assert.ok(Math.abs(lo - 27473.6) < 1 && Math.abs(hi - 73707) < 2, `${lo} ${hi}`);
+  // mu is a log already: its range is either side of it, and it can be below 0.
+  assert.deepEqual(spreadBounds("mu", "-2", "0.5").map((v) => Math.round(v * 1000) / 1000), [-2.822, -1.178]);
+  for (const [about, spread] of [["", "0.3"], ["45000", ""], ["45000", "0"], ["-1", "0.3"], ["x", "0.3"]]) {
+    assert.equal(spreadBounds("alpha", about, spread), null);
+  }
+  const s = { ...base, method: "bayes", priorKind: "around", aroundBy: "spread",
+    around: { alpha: { about: "45000", spread: "0.3" }, beta: { about: "2.2", spread: "0.2" } } };
+  assert.equal(problem(s), null);
+  assert.deepEqual(aroundParams(s).params.alpha, { about: 45000, between: [lo, hi] });
+  assert.match(problem({ ...s, around: { alpha: { about: "45000" } } }), /its value and a spread above 0/);
+  // Bounds typed before are kept, and not sent, while the spread is asked for.
+  assert.match(problem({ ...s, around: { alpha: { lo: "1", hi: "2" } } }), /at least one/);
+});
+
+test("numbers typed under one kind of prior are there under the other that takes them", () => {
+  const s = { ...base, distribution: "weibull", params: { alpha: "45000", beta: "2.2" }, around: {} };
+  assert.deepEqual(carryNumbers(s, "around"), { around: { alpha: { about: "45000" }, beta: { about: "2.2" } } });
+  // What's already typed there stays, with its spread.
+  assert.deepEqual(carryNumbers({ ...s, around: { alpha: { about: "40000", spread: "0.3" }, beta: { spread: "0.2" } } }, "around"),
+    { around: { alpha: { about: "40000", spread: "0.3" }, beta: { spread: "0.2", about: "2.2" } } });
+  assert.deepEqual(carryNumbers({ ...s, params: {}, around: { alpha: { about: "45000", spread: "0.3" } } }, "params"), { params: { alpha: "45000" } });
+  assert.deepEqual(carryNumbers(s, "library"), {});
+  assert.deepEqual(carryNumbers({ ...s, params: {} }, "around"), {});
 });
 
 test("a library record as the prior", async () => {

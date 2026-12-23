@@ -11,11 +11,13 @@ from backend.maintenance.core import limits as _limits
 from backend.maintenance.core.errors import Invalid, LimitReached, NotFound
 from backend.maintenance.core.helpers import _day, _text
 from backend.maintenance.core.limits import LONG_TEXT
+from backend.maintenance.core.terms import counts_as_failure
 from backend.maintenance.ops.failure_reports import one_at_a_time
 from backend.maintenance.store import new_id
 
 # What an attached address opens (for its label); anything else is a plain "link".
-LINK_KINDS = ("model", "comparison", "dataset", "diagram", "forecast", "analysis", "report", "document", "link")
+LINK_KINDS = ("model", "comparison", "dataset", "diagram", "forecast", "analysis", "test_plan", "report", "document",
+              "link")
 MAX_URL = 2000  # a comparison's address carries its settings
 
 
@@ -149,13 +151,21 @@ class ReportHandoverOps:
         return [self._report_ref(x["id"]) | {"found_by": x.get("found_by") or ""}
                 for x in sorted(found, key=lambda x: x["number"])]
 
+    def _earlier_here(self, r: dict, reports: list[dict]) -> dict:
+        """The failures reported at the same position before this one: {count, latest: the last three, newest first}."""
+        when = (r["occurred_on"], r["number"])
+        before = sorted((x for x in reports if x["id"] != r["id"] and x.get("position_id") == r["position_id"]
+                         and counts_as_failure(x) and (x["occurred_on"], x["number"]) < when),
+                        key=lambda x: (x["occurred_on"], x["number"]), reverse=True)
+        return {"count": len(before), "latest": [{**self._report_ref(x["id"]), "occurred_on": x["occurred_on"]} for x in before[:3]]}
+
     def _fitted_since(self, r: dict) -> dict | None:
-        """What went in at the report's position after the item it's about: {item, from}; None when that item (or
+        """What went in at the report's position after the item it's about: {item, from, fitment_id}; None when that item (or
         nothing) is still there."""
         for f in sorted(self._fitments_at(r["position_id"]), key=lambda f: f["from"]):
             item = self.s.inn(self.org, f["id"], "IN")
             if item and f["from"] >= r["occurred_on"] and item[0]["id"] != r.get("item_id"):
-                return {"item": self._item_brief(item[0]), "from": f["from"]}
+                return {"item": self._item_brief(item[0]), "from": f["from"], "fitment_id": f["id"]}
         return None
 
     def report_waits_on(self, r: dict, user: dict | None) -> dict:

@@ -39,7 +39,7 @@ export default function AssetSearchResults({ query, shown }) {
     return (
       <EmptyState inline status className="section-nomatch">
         {shown ? "No position or item matches either."
-          : `Nothing matches “${query}”. Search by an asset's name, a position's name or tag (P-101), or an item's serial.`}
+          : `Nothing matches “${query}”. Search by an asset's name, a position's name or tag (FAN-12), or an item's serial.`}
       </EmptyState>
     );
   }

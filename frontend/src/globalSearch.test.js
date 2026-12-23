@@ -58,6 +58,8 @@ test("the pages come from the live menu, so a page this workspace lacks isn't of
   assert.equal(searchFeatures(plain, "which supplier").results[0].path, "/data?compare=1");
   assert.equal(searchFeatures(plain, "PFDavg formula").results[0].path, "/systems/rbds");
   assert.equal(searchFeatures(plain, "proof test results").results[0].path, "/models/life");
+  // Failures and hours added up: the form that takes them, not the list of models.
+  assert.equal(searchFeatures(plain, "failure rate from proof tests").results[0].path, "/models/new?mode=params&life=counts");
   // One entry per page: RBDs and System models share one.
   assert.equal(features.filter((f) => f.path === "/systems/rbds").length, 1);
 });
@@ -89,7 +91,8 @@ test("a feature is found by the words people use for it", () => {
   assert.ok(!searchFeatures(featureList({ live: liveEntries({}), has: {} }), "spares short").results.some((r) => r.path === "/home"));
   assert.equal(top("spares to hold").path, "/forecasts/spares");
   assert.equal(top("spares").tier, 0);
-  assert.ok(["/forecasts", "tab:spares"].includes(top("spares").id));
+  // The page that opens as it is, before the Explorer's Spares tab, which needs an item class picked first.
+  for (const q of ["spares", "stock", "inventory"]) assert.equal(top(q).id, "/forecasts/spares", q);
   // An airline's words for repeat failures, and a check's findings.
   for (const q of ["removal rate", "unscheduled removals", "MTBUR", "mean time between unscheduled removals"]) assert.equal(top(q).path, "/models/recurrent", q);
   assert.equal(top("chance per check").path, "/models/life");
@@ -180,7 +183,7 @@ import { featureList as featuresFor } from "./globalSearch.js";
 test("a tab only an item class has says so in its context line", () => {
   const tabs = featuresFor({ has: { maintenance: true } }).filter((f) => f.tab);
   const spares = tabs.find((f) => f.tab === "spares");
-  assert.equal(spares.context, "Tab in the Explorer, on an item class (an asset arranged by Classes)");
+  assert.equal(spares.context, "Tab in the Explorer, on an item class (an asset arranged by Classes) whose positions have a position class");
   assert.equal(tabs.find((f) => f.tab === "rcm").context, "Tab in the Explorer, on an asset");
   // Tabs switched off (Parts and stock, Classes) aren't offered at all.
   assert.ok(!tabs.some((f) => f.tab === "parts" || f.tab === "classes"));

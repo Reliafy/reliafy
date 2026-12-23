@@ -466,7 +466,7 @@ test("the roll-up over the tab counts the missions below at every depth, and how
   assert.equal(today([{ ...links[links.length - 1], missions: [asToday] }]), "1 mission here · worked out as today when opened · Add a mission");
   assert.equal(today([{ ...links[links.length - 1], missions: [...links[links.length - 1].missions, asToday] }]),
     "2 missions here · 1 of 1 worked out · 1 worked out as today when opened · Add a mission");
-  assert.equal(completesText(asToday), "As today");
+  assert.equal(completesText(asToday), "Open to work out");
   // Nothing here or below: the row's own words.
   assert.equal(headRollupText(d.rows.get("battery")), "No missions yet · needs a life model or positions inside");
 });

@@ -72,15 +72,21 @@ export function getResiduals(path) {
   return request(path);
 }
 
+// A saved regression with one category, over its data: each group's curve and its own estimate.
+export function getGroupCurves(id) {
+  return request(`/api/models/${encodeURIComponent(id)}/group-curves`);
+}
+
 // Persist a fit. Same form fields as fitModel, plus a name.
 export function saveModel(
   name,
   distribution,
   file,
   mapping,
-  { covariates, covariateUnits, formula, unit, datasetId, fitOptions, itemLives, readingOnce } = {}
+  { covariates, covariateUnits, formula, unit, datasetId, fitOptions, itemLives, readingOnce, onePeriod } = {}
 ) {
   const form = new FormData();
+  if (onePeriod) form.append("one_period", onePeriod);
   if (datasetId) form.append("dataset_id", datasetId);
   if (readingOnce) form.append("reading_once", "true");
   else if (file) form.append("file", file);

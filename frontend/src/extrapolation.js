@@ -4,14 +4,16 @@
 // accelerated life model's use stress (outside the tested stresses).
 import { formatNumber } from "./format.js";
 
-const RESTS = "The answer comes from the fitted curve's shape alone, not from failures seen there: "
+const rests = (from) => `The answer comes from ${from}, not from failures seen there: `
   + "treat it as a rough guide, and quote it with that caveat.";
 
 // A life model's answer against where its data sit in time. ``range``:
 // { first_failure, last_seen } from the fit (data_range); ``lo`` / ``hi``: the
 // earliest and latest times the answer stands on (a time typed, a time found,
-// or the bound on it); ``unit``: the time unit in words. Null when inside.
-export function timeExtrapolation(range, lo, hi, unit = "") {
+// or the bound on it); ``unit``: the time unit in words; ``prior``: a fit with a prior, whose answer
+// there is the prior's too. Null when inside.
+export function timeExtrapolation(range, lo, hi, unit = "", { prior = false } = {}) {
+  const RESTS = rests(prior ? "the prior and the fitted curve's shape" : "the fitted curve's shape alone");
   const first = Number(range?.first_failure);
   const last = Number(range?.last_seen);
   const u = unit ? ` ${unit}` : "";

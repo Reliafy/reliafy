@@ -94,10 +94,12 @@ export const SYNONYMS = {
   "/models": ["all models", "fit"],
   "/models/life": ["non-repairable models", "life models", "weibull", "fit a distribution", "b10", "b-life",
     "lognormal", "exponential", "best fit", "kaplan-meier", "survival curve", "regression", "covariates", "cox", "proportional hazards",
-    "proof test results", "failure rate from proof tests",
+    "proof test results",
     "chance per check", "check findings", "probability of failure per demand", "per demand", "one-shot",
     "competing risks", "stress-strength", "adjust for conditions", "acceleration factor", "shelf life", "accelerated ageing", "accelerated aging", "q10", "time to failure", "warranty",
     "prior", "bayesian", "few failures", "no failures"],
+  "/models/new?mode=params&life=counts": ["failure rate from proof tests", "constant failure rate", "failures in a running time",
+    "failures per million hours", "field failure rate", "dangerous failure rate", "lambda du", "fit rate", "proof test failures"],
   "/models/recurrent": ["repairable models", "recurrent", "crow-amsaa", "reliability growth", "mcf", "repeat failures",
     "success/fail trials", "success or failure trials", "go/no-go trials", "pass/fail trials", "trials", "firings", "lloyd-lipow",
     "growth plan", "growth curve", "duane",
@@ -111,7 +113,7 @@ export const SYNONYMS = {
   "/predictions": ["parts count", "handbook", "217f", "failure rate prediction", "mtbf"],
   "/maintainability": ["mttr", "repair time", "availability"],
   "/systems/rbds": ["rbd", "reliability block diagram", "availability", "system reliability", "redundancy", "missions", "phases",
-    "standby", "k of n", "k-out-of-n", "2oo3", "common cause", "beta factor", "safety function", "sil", "pfd", "pfdavg", "pfdavg formula",
+    "standby", "standby spares", "shelf spares", "spares on the shelf", "system availability with spares", "k of n", "k-out-of-n", "2oo3", "common cause", "beta factor", "safety function", "sil", "pfd", "pfdavg", "pfdavg formula",
     "probability of failure on demand", "sif", "sis", "hipps", "iec 61508", "iec 61511", "risk reduction factor", "rrf", "block diagram",
     "production availability", "energy availability", "availability guarantee", "energy guarantee", "guaranteed energy",
     "guaranteed output", "output guarantee", "output", "capacity", "derated",
@@ -134,7 +136,7 @@ export const SYNONYMS = {
   "/forecasts": ["fleet forecast", "forecast", "spares", "spare parts", "demand", "how many failures", "warranty returns", "financial year", "budget",
     "provisioning", "initial provisioning list", "initial spares", "recommended spares", "stock level",
     "rotable pool", "repair pool", "depot", "deliveries", "fleet entering service"],
-  "/forecasts/spares": ["critical spares", "spares to hold", "how many to hold", "stock to hold", "stock on hand", "lead time",
+  "/forecasts/spares": ["spares", "stock", "inventory", "critical spares", "spares to hold", "how many to hold", "stock to hold", "stock on hand", "lead time",
     "repair turnaround", "spares availability", "minimum stock"],
   "/risk": ["condition monitoring", "remaining life", "rul", "alarms", "tracked items"],
   "/reports": ["report", "share", "export", "evidence", "evidence pack", "design review", "gate review", "sign off", "approve", "approval",
@@ -166,6 +168,7 @@ export const SYNONYMS = {
 // The account and help pages the router has beyond the menu, with the condition each needs.
 const OTHER_PAGES = [
   { label: "Compare groups", path: "/data?compare=1", context: "Data" },
+  { label: "Failure rate from a count of failures", path: "/models/new?mode=params&life=counts", context: "Models › New model" },
   { label: "Settings", path: "/settings" },
   { label: "API access", path: "/settings?tab=api", context: "Settings" },
   { label: "Connected apps", path: "/settings?tab=apps", context: "Settings" },
@@ -226,8 +229,9 @@ export function featureList({ live = [], has = {}, billing = false, team = false
         kind: "feature", id: `tab:${t.id}`, label: t.label, tab: t.id, path: explorerPath(arrange, { tab: t.id }),
         // A tab only an item class has (Forecast, Spares) says so: on an asset's positions there's no such tab
         // (SPC-J07 looked for Spares there).
+        classOnly: !t.kinds.includes("pos"),
         context: t.kinds.includes("pos") ? "Tab in the Explorer, on an asset"
-          : "Tab in the Explorer, on an item class (an asset arranged by Classes)",
+          : "Tab in the Explorer, on an item class (an asset arranged by Classes) whose positions have a position class",
         words: [...(SYNONYMS[`tab:${t.id}`] || [])], about: t.title,
       });
     }
@@ -240,10 +244,13 @@ export function searchFeatures(features, q, limit = 5) {
   const hits = [];
   features.forEach((f, i) => {
     const tier = matchTier(q, [f.label, ...(f.words || [])], [f.context, f.about]);
-    // On a tie, a page named so beats one that only has it among its other words.
-    if (tier != null) hits.push({ ...f, name: f.label, tier, i, named: matchTier(q, [f.label]) === tier ? 0 : 1 });
+    // On a tie: a page that opens as it is, before a tab that needs an item class picked first; one named so, before
+    // one that only has it among its other words; then the one whose name is nearer to it.
+    if (tier == null) return;
+    const label = matchTier(q, [f.label]) ?? 9;
+    hits.push({ ...f, name: f.label, tier, i, last: f.classOnly ? 1 : 0, named: label === tier ? 0 : 1, byName: label });
   });
-  hits.sort((a, b) => a.tier - b.tier || a.named - b.named || a.i - b.i);
+  hits.sort((a, b) => a.tier - b.tier || a.last - b.last || a.named - b.named || a.byName - b.byName || a.i - b.i);
   return { kind: "feature", label: "Pages and tabs", total: hits.length, results: hits.slice(0, limit) };
 }
 

@@ -283,7 +283,7 @@ test("Home for a user with no data, every role's cards", async ({ page, request,
   for (const text of [
     "No models of your own yet.", "No datasets of your own yet.", "No block diagrams of your own yet.",
     ...(workOrdersOff ? [] : ["Nothing due in the next 30 days.", "No open work orders."]),
-    "No critical spares marked yet, so there's no stock to check.", "No fleets of your own yet.",
+    "No critical spares marked yet, so there's no stock to check.", "No fleet forecasts of your own yet.",
   ]) {
     await expect(page.getByText(text).first()).toBeVisible();
   }

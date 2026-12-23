@@ -8,7 +8,7 @@ import { unitInText } from "./components/unitText.js";
 // again (an RBD block's Two failure modes ticked, then unticked) keeps the tab the user chose
 // (NET-J04: it used to fall back to Mean, so a failure rate typed next was taken as an MTBF).
 export function pickerStartSource({ value = null, initialSource = null, oneShot = false, wear = false, joint = null,
-  initialSavedId = "", preferSaved = false, meanEntry = null } = {}) {
+  initialSavedId = "", preferSaved = false, meanEntry = null, rateFirst = false } = {}) {
   if (initialSource) return initialSource;
   value = typedModel(value);
   const hasParams = value?.source === "params" && (value.params || []).length > 0;
@@ -19,8 +19,9 @@ export function pickerStartSource({ value = null, initialSource = null, oneShot 
   // An exponential where Mean is offered reopens as its mean (MTBF or MTTR), the form it was most
   // likely typed in (NET-J07: a repair saved as MTTR 240 reopened as "Failure rate λ", so 72 typed
   // next was saved as a rate, MTTR 0.0139 h).
-  if (hasParams && meanEntry && exponentialMean(value) != null) return "mean";
-  return hasParams || !meanEntry ? "params" : "mean";
+  // ``rateFirst``: a safety function's block, whose constant rate (λDU) is what a certificate gives.
+  if (hasParams && meanEntry && !rateFirst && exponentialMean(value) != null) return "mean";
+  return hasParams || !meanEntry || rateFirst ? "params" : "mean";
 }
 
 // A model written by a script or another tool may hold a distribution and its parameters without
@@ -34,14 +35,22 @@ export function typedModel(value) {
 // A block with no model yet starts on the form the diagram's last filled block used: a diagram of
 // one-shot chances asked for the same choice again on every block. null where no other
 // block says. ``nodes``: the diagram's, ``id``: the block being filled.
-export function sourceLikeOthers(nodes, id, meanEntry = null) {
+export function sourceLikeOthers(nodes, id, meanEntry = null, rateFirst = false) {
   const block = (nodes || []).find((n) => n.id === id);
   if (!block || block.data?.model) return null;
   const last = (nodes || []).filter((n) => n.id !== id && n.type === block.type && n.data?.model && !n.data?.repeat_of).at(-1);
   const model = last?.data.model;
   if (!model || !["params", "saved"].includes(model.source)) return null;
   if (model.kind && !["distribution", "per_demand"].includes(model.kind)) return null;
-  return pickerStartSource({ value: model, oneShot: true, meanEntry });
+  return pickerStartSource({ value: model, oneShot: true, meanEntry, rateFirst });
+}
+
+// A block given another life keeps the note of where the last one's figures came from until it's changed: said beside
+// the note, so a datasheet isn't named as the source of a rate from the field. null when nothing needs checking.
+export function staleSource({ source, before, model, wasModel }) {
+  const life = (m) => (m ? JSON.stringify([m.source, m.modelId, m.distribution_id, (m.params || []).map((p) => [p.name, Number(p.value)])]) : null);
+  if (!String(source || "").trim() || source !== before || !model || !wasModel || life(model) === life(typedModel(wasModel))) return null;
+  return "This was given for the life the block had before: change it if the new one came from somewhere else.";
 }
 
 // The mean (1/λ) of a typed exponential model, else null.

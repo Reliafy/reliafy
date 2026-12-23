@@ -357,7 +357,7 @@ class AddCcfOp(_Op):
     alpha: Optional[list[float]] = Field(None, description=(
         "Instead of beta: the alpha factors as common-cause data sources publish them, [alpha_1, …, alpha_m], one "
         "per member — alpha_k is the share of the group's failure events that failed exactly k members — adding up "
-        "to 1, e.g. [0.95, 0.035, 0.015] for 3."))
+        "to 1, e.g. [0.96, 0.03, 0.01] for 3."))
     testing: Optional[Literal["staggered", "non-staggered"]] = Field(None, description=(
         "With alpha: how the alpha factors were counted, staggered (default; members tested one after another) or "
         "non-staggered (all at once). Use the scheme the source gives."))

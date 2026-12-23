@@ -22,8 +22,8 @@ SEP = " > "
 #: The Built items sheet's columns: (field, heading, what it is).
 BUILT_COLUMNS = [
     ("id", "ID", "Reliafy's id for the position. Leave it as exported: it's how a row finds its position."),
-    ("path", "Path", "The built item, then where the part sits in it (Haul truck · HT-01 > Engine). An item's serial "
-                     "does for its name (HT-01 > Engine). It's read to find the position, never to move it."),
+    ("path", "Path", "The built item, then where the part sits in it (Forklift · FL-03 > Mast). An item's serial "
+                     "does for its name (FL-03 > Mast). It's read to find the position, never to move it."),
     ("serial", "Item serial", "The built item's serial number, for reference."),
     ("counter", "Counter", "What the meter counts, its unit (hours, cycles, km, starts). With a Reading, a counter "
                            "read by hand is added where the position has none in that unit."),
@@ -136,6 +136,15 @@ def counted(m: Maintenance, position_id: str) -> bool:
     meters = Meters(m)
     return any(meters.at(pid) for t in m._built_tops(top["id"]) if not t.get("retired")
                for pid in m._unit_map(t["id"]).values())
+
+
+def built_serials(m: Maintenance, position_id: str) -> list[str]:
+    """The serials (a name where one has none) of the items built from a position's design, in order: a
+    mission made on the design is worked out for each of them too. Empty where it's in no design."""
+    top = m._top_of(position_id)
+    if not top.get("design"):
+        return []
+    return sorted((m._built_serial(t) or t["name"] for t in m._built_tops(top["id"]) if not t.get("retired")), key=str.lower)
 
 
 def _in_order(m: Maintenance, top_id: str) -> list[tuple[dict, list[str]]]:

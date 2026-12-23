@@ -13,8 +13,8 @@ order: 25
 
 Your asset tree has three kinds of thing in it:
 
-- **Places** (an asset and the areas inside it): a site, a pumping station, a
-  pump hall. Where things physically are.
+- **Places** (an asset and the areas inside it): a site, a greenhouse, a
+  boiler room. Where things physically are.
 - **Positions**: the jobs that need doing at a place, each a slot something
   fills. "Duty pump", "Standby pump", the motor inside each. A position keeps
   its history whatever is fitted to it.
@@ -24,11 +24,11 @@ Your asset tree has three kinds of thing in it:
 ## Start with an asset
 
 1. Open **Assets** and choose **New asset**. Give it the name
-   of the site (for example "Riverside pumping station").
+   of the site (for example "North Road greenhouses").
 2. The asset's page opens. Its main button is **Add a position here**: add the
-   first position (for example "Pump set 1"). Its **Location** is filled with
+   first position (for example "Greenhouse 2 fan"). Its **Location** is filled with
    the asset, so it shows at the site straight away.
-3. Add the areas inside the asset (a pump hall, a valve pit) with
+3. Add the areas inside the asset (a boiler room, a packing shed) with
    **Location inside**, if you want them. A position can be at any of them.
 
 Choose an asset's name on the **Assets** page and the **Explorer** opens on
@@ -43,7 +43,7 @@ yet", beside the places. Choose it to open its tree in the **Explorer**; use
 place, choose **Set a place…** from its row's ⋯ menu.
 
 To find something without knowing which asset it's in, type in the search box
-on **Assets**: an asset's name, a position's name or tag (P-101), or an item's
+on **Assets**: an asset's name, a position's name or tag (FAN-12), or an item's
 name or serial. Under the assets that match, it lists the positions and items
 that match, each with the asset it's at. Choose one to open its page.
 
@@ -60,19 +60,24 @@ To split it off again, choose **Make this its own asset…** from its row's menu
 
 ## Add positions inside positions
 
-A pump set has a pump and a motor inside it. Open its asset from **Assets**
-(it opens in the **Explorer**), pick the pump set and choose **New
+A fan unit has a fan and a motor inside it. Open its asset from **Assets**
+(it opens in the **Explorer**), pick the fan unit and choose **New
 position inside** from its row's menu (right-click, or its **⋯**). A position
 inside another is wherever that one is, unless you give it a place of its own.
-After you add one, the pump set stays picked and the new row is marked under
+After you add one, the fan unit stays picked and the new row is marked under
 it, so choosing **New position inside** again adds another beside it, not
 inside the one you just made.
 
-Eight motors or four legs alike? **Add several…**, under **Directly inside**
-on a position's Summary, makes them from a name and a count: `Motor {n}` × 8
-makes Motor 1 to Motor 8. **Check** shows the names first, a name already there
-is skipped, and **Undo** takes them back. The tree's last row has it too,
-beside **New position inside**.
+Several parts at once? **Add several…**, under **Directly inside** on a
+position's Summary and beside **New position inside** in the tree's last row,
+takes **A list of parts**: one a row, typed or pasted from a spreadsheet, each
+with its Weibull scale and shape if you know its life. One **Add** makes the
+positions and puts a life model on each part that has one. **Undo** takes them
+all back.
+
+Eight motors or four legs alike? Choose **Like parts, numbered** there: a name
+and a count, so `Motor {n}` × 8 makes Motor 1 to Motor 8. **Check** shows the
+names first, and a name already there is skipped.
 
 ### Add a backup
 
@@ -135,7 +140,7 @@ adding positions one by one.
    Excel…**, then **Download Excel**. Even an empty tree gives you the file with
    the right columns, and its **Read me** sheet explains each one.
 2. Fill in the **Hierarchy** sheet, one row per position. The **Path** says
-   where it sits, every level from the top: `Plant 1 > Unit 2 > Feed pump A`.
+   where it sits, every level from the top: `Site 1 > Greenhouse 2 > Fan A`.
    Add its **Tag**, **Position class**, **Location** and the **Fitted item**
    (with its serial, part number and **Installed on** date) if you know them.
    A newly fitted item needs its **Installed on**: a date, a month or a year,
@@ -174,7 +179,7 @@ Items built from a product's design are on a sheet of
 their own, **Built items**: every position of each one, with its counters and
 their last readings. Type new readings there and import the file to record them.
 A built item's row is found by its **ID**, or by a **Path** that starts with its
-name or its serial (`HT-01 > Engine`), on that sheet or on Hierarchy. An import
+name or its serial (`FL-03 > Mast`), on that sheet or on Hierarchy. An import
 records readings on a built item and nothing else: its parts, names and classes
 come from its design, so change them there. The export leaves out the designs
 themselves, tasks, failure modes and history.
@@ -232,7 +237,7 @@ Each part's **Summary** then shows its age under **Life model**, in its life's
 unit and read on the counter that counts it ("Age now: 400 flight hours, from
 Airframe flight hours on Survey aircraft"). A part with no counter of its own
 says which of the asset's counters it's counted on. An item's own hour meter
-(added on the truck built from a product, say) ages the parts inside it the same
+(added on the forklift built from a product, say) ages the parts inside it the same
 way, for as long as that item is the only one its place has held.
 
 For later readings, or earlier ones from a logbook, press **Readings…** beside

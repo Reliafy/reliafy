@@ -206,7 +206,7 @@ _ROneStream = Annotated[Optional[bool], Field(description="No i column: every ro
 _RUnit = Annotated[Optional[str], Field(description="x's unit (hours, cycles, km, any unit).")]
 _RMUnit = Annotated[Optional[str], Field(description="m's unit (mm, %, mm/s…).")]
 _RRecordEnd = Annotated[Optional[float], Field(gt=0, description=(
-    "Repairable data: where observation stopped, one number in x's unit (216000 fleet hours). Later fits use "
+    "Repairable data: where observation stopped, one number in x's unit (90000 fleet hours). Later fits use "
     "it as the end of test unless they give their own; a column of ends is tr_col."))]
 _RZUnits = Annotated[Optional[dict[str, str]], Field(description="Units of covariates, {column: unit} (optional).")]
 

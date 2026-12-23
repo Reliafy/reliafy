@@ -195,7 +195,8 @@ export default function MaintenanceItem() {
                      + "inspection or certificate, a calibration, warranty servicing, an overhaul every so many hours, or "
                      + "preserving it while it's a spare. Work on the job it does belongs on its position."} />
         <WorkOrdersCard workOrders={item.work_orders || []} />
-        <MeasurementsCard measurements={item.measurements || []} target={{ kind: "item", id: item.id }} onChanged={refresh} />
+        <MeasurementsCard measurements={item.measurements || []} target={{ kind: "item", id: item.id }} onChanged={refresh}
+                          tree={item.product?.top_position_id ? itemTreePath(item.product.top_position_id) : null} />
       </>}
 
       <Panel.Section title="Where it has been" headingLevel={2} page>

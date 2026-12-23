@@ -3,6 +3,8 @@
 // what it's doing in the middle, and its state and the rest on the right (saved, the check, Full
 // screen, ⋯). One row at every width: as space runs short Full screen, then Undo and Redo, move
 // into ⋯ and the status and check show their icon alone.
+import { useCallback, useRef } from "react";
+import useMenuDismiss from "../../../components/useMenuDismiss.js";
 import { CloseIcon } from "../../../components/icons.jsx";
 import { groupSummary } from "../../../ccfModels.js";
 import { unitInText } from "../../../components/unitText.js";
@@ -13,7 +15,7 @@ import FullScreenButton from "../../../components/FullScreenButton.jsx";
 import IconButton from "../../../components/ui/IconButton.jsx";
 import { formatPercent } from "../../../format.js";
 import { canRedo, canUndo } from "../../../rbdHistory.js";
-import { SAMPLE_SUFFIX, TIME_UNITS } from "./constants.js";
+import { SAMPLE_SUFFIX, TIME_UNITS, crewLimit } from "./constants.js";
 import DiagramSettings from "./DiagramSettings.jsx";
 import { RedoIcon, SaveIcon, UndoIcon } from "./icons.jsx";
 import ValidationStatus from "./ValidationStatus.jsx";
@@ -26,6 +28,10 @@ export default function EditorToolbar({
   validationStale, validating, runValidate, openBlockModel, makeRepeatOf, keepSeparate, keepAllNeeded, autosave,
   quickSave, fullBtnRef, toggleFull, pane,
 }) {
+  // The common-cause list closes like every menu here: a click outside, Escape, or the mouse moved away.
+  const ccfMenu = useRef(null);
+  const closeCcfList = useCallback(() => setCcfListOpen(false), [setCcfListOpen]);
+  useMenuDismiss(ccfListOpen, closeCcfList, ccfMenu);
   return (
     <div className="rbd-toolbar">
       <div className="rbd-tb-tools">
@@ -51,10 +57,12 @@ export default function EditorToolbar({
         onPlan={togglePlan}
         downtimeRate={diagramCosts?.downtime_rate ?? null}
         onCosts={() => setModal("costs")}
+        crews={repairable ? crewLimit(policies) : 0}
+        onCrews={() => setModal("crews")}
       />
         {/* Common-cause groups: a chip that drops the list beneath it. */}
         {ccfGroups.length > 0 && (
-          <div className="rbd-ccf-menu">
+          <div className="rbd-ccf-menu" ref={ccfMenu}>
             <Chip
               className={ccfListOpen ? "open" : ""}
               onClick={() => setCcfListOpen((o) => !o)}
@@ -67,9 +75,9 @@ export default function EditorToolbar({
                 <div className="rbd-ccf-list-h">Common-cause groups</div>
                 {ccfGroups.map((g) => (
                   <div className="rbd-ccf-row" key={g.id}>
-                    <span className="rbd-ccf-row-members" title={(g.members || []).map(labelFor).join(", ")}>
+                    <button type="button" className="rbd-ccf-row-members" onClick={() => editCcf(g)} title={(g.members || []).map(labelFor).join(", ")}>
                       {(g.members || []).map(labelFor).join(" · ")}
-                    </span>
+                    </button>
                     <button className="rbd-ccf-row-beta" onClick={() => editCcf(g)} title="Edit the group's model">{groupSummary(g, unitInText(rbdUnit || ""), formatPercent)}</button>
                     <button className="rbd-ccf-row-x" onClick={() => removeCcf(g.id)} title="Ungroup" aria-label="Ungroup">×</button>
                   </div>

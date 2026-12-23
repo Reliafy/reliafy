@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { exponentialMean, meanLooksLikeRate, numberEntryError, pickerStartSource, smallRateText, sourceLikeOthers, readEntry, typicalLife } from "./modelPickerSource.js";
-import { logMeanOf, medianOf, stillToEnter, typedModel } from "./modelPickerSource.js";
+import { logMeanOf, medianOf, staleSource, stillToEnter, typedModel } from "./modelPickerSource.js";
 
 test("the picker reopens on the tab the user chose, not Mean (NET-J04)", () => {
   // A new RBD block: Mean first, as before.
@@ -40,6 +40,28 @@ test("a typed exponential reopens as its mean where Mean is offered (NET-J07)", 
   assert.equal(pickerStartSource({ meanEntry: "Mean", value: repair, initialSource: "params" }), "params");
   assert.equal(exponentialMean({ source: "params", distribution_id: "weibull", params: [] }), null);
   assert.equal(exponentialMean({ source: "params", distribution_id: "exponential", params: [{ name: "failure_rate", value: 0 }] }), null);
+});
+
+test("a safety function's block opens on its failure rate, the figure a certificate gives", () => {
+  const rate = { source: "params", distribution_id: "exponential", params: [{ name: "failure_rate", value: 3e-6 }] };
+  assert.equal(pickerStartSource({ meanEntry: "Mean time to a dangerous failure", rateFirst: true }), "params");
+  assert.equal(pickerStartSource({ meanEntry: "Mean time to a dangerous failure", rateFirst: true, value: rate }), "params");
+  assert.equal(pickerStartSource({ meanEntry: "Mean", rateFirst: true, value: { source: "saved", modelId: "m1" } }), "saved");
+  // A new block beside others with a rate typed: the rate too.
+  const nodes = [{ id: "a", type: "component", data: { model: rate } }, { id: "b", type: "component", data: {} }];
+  assert.equal(sourceLikeOthers(nodes, "b", "mean", true), "params");
+  assert.equal(sourceLikeOthers(nodes, "b", "mean"), "mean");
+});
+
+test("a source given for another life is asked about, until it's changed", () => {
+  const was = { source: "params", distribution_id: "exponential", params: [{ name: "failure_rate", value: 3e-6 }] };
+  const now = { source: "saved", modelId: "m1" };
+  const at = (more) => staleSource({ source: "Valve datasheet", before: "Valve datasheet", wasModel: was, model: now, ...more });
+  assert.match(at(), /for the life the block had before/);
+  assert.equal(at({ source: "Proof tests 2024 to 2026" }), null);
+  assert.equal(at({ model: { ...was, distribution: "Exponential" } }), null); // the same life, opened again
+  assert.equal(at({ source: "", before: "" }), null);
+  assert.equal(at({ wasModel: null }), null);
 });
 
 test("a half-typed number is refused, never read as the last number", () => {
