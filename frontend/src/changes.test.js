@@ -88,3 +88,11 @@ test("a teammate's new item says who made it, or who saved it last", () => {
   assert.equal(detail({ by: "Tom", saved_again: false }), "by Tom");
   assert.equal(detail({ by: "Tom", saved_again: true }), "last saved by Tom");
 });
+
+test("a changed failure report says its last change on a line, the day in the page's words", () => {
+  const last = `Given to Alex Reid, by 2027-08-11: Alex, I can't sign this off.\n${"Please write the day it went back. ".repeat(8)}`;
+  const [row] = changeRows({ failure_reports: [{ id: "r1", name: "FR-4 · Seal leaking", url: "/asset-register?report=r1", position: "Mechanical seal", changes: 2, by: ["Lee Carter"], last, at: "2027-08-09T15:00:00+00:00" }] });
+  assert.ok(row.detail.startsWith("Mechanical seal · 2 changes by Lee Carter · last: Given to Alex Reid, by 11 Aug 2027: Alex, I can't sign this off. Please"), row.detail);
+  assert.ok(row.detail.endsWith("…"));
+  assert.ok(!row.detail.includes("\n"));
+});

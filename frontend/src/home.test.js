@@ -400,8 +400,8 @@ test("a report you have says your own actions, then what you're asked, each with
     asked: "Is it rewritten?", overdue: 1, next_due: "2027-01-20", given_due: { on: "2027-08-11", late: false },
     own_actions: [{ what: "Tell the night shift", due: { on: "2027-01-20", late: true } }, { what: "Rewrite the procedure", due: null }], actions: 4, actions_late: 2 }]);
   const day = (d) => dayText(d);
-  assert.equal(row.detail, `Your action: Tell the night shift, was due ${day("2027-01-20")} · Your action: Rewrite the procedure`
-    + ` · For you: Is it rewritten? · due ${day("2027-08-11")}`
-    + " · Mechanical seal · Corrective action · 4 open actions, 2 past their dates");
+  assert.equal(row.detail, `Your action: Tell the night shift · was due ${day("2027-01-20")}\nYour action: Rewrite the procedure`
+    + `\nFor you: Is it rewritten? · due ${day("2027-08-11")}`
+    + "\nMechanical seal · Corrective action · 4 open actions, 2 past their dates");
   assert.equal(row.tone, "warning");
 });

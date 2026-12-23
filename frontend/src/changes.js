@@ -1,5 +1,7 @@
 // "What changed" (#41): the server computes every fact (GET /api/changes);
 // this turns them into rows for the panel, the page and the assistant.
+import { dayText } from "./dates.js";
+import { changeText } from "./failureReports.js";
 import { formatNumber, formatPercent } from "./format.js";
 
 export const PERIODS = [
@@ -91,11 +93,17 @@ export function simulationDetail(s) {
   return `${runs}; ${move}${s.diagram_changed ? " (the diagram was edited too)" : ""}`;
 }
 
+// A line of text on one line, cut at `max`.
+export const shortened = (text, max) => {
+  const t = String(text).replace(/\s+/g, " ").trim();
+  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
+};
+
 // "P-302 · 3 changes by Lee Carter and Alex Reid · last: Action added: …" for a failure report.
 export function reportDetail(r) {
   const by = r.by || [];
   const who = by.length > 1 ? `${by.slice(0, -1).join(", ")} and ${by.at(-1)}` : by[0] || "";
-  return [r.position, `${r.changes} ${r.changes === 1 ? "change" : "changes"}${who ? ` by ${who}` : ""}`, r.last && `last: ${r.last}`].filter(Boolean).join(" · ");
+  return [r.position, `${r.changes} ${r.changes === 1 ? "change" : "changes"}${who ? ` by ${who}` : ""}`, r.last && `last: ${shortened(changeText(r.last, dayText), 160)}`].filter(Boolean).join(" · ");
 }
 
 // Every fact as one row, most important first:
