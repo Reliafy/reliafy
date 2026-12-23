@@ -385,15 +385,19 @@ function postJson(url, body) {
   });
 }
 
-// Whether the signed-in user may use Reliafy Maintenance (in development):
-// asked once per page load.
-let maintenanceAccess = null;
-export function getMaintenanceAccess() {
-  if (!maintenanceAccess) {
-    maintenanceAccess = shellRead("maintenance_access", () => request("/api/maintenance/access"))
-      .catch(() => ({ allowed: false }));
+// What the signed-in user may do with Reliafy Maintenance in the active workspace
+// (maintenanceAccess.js): asked once for each workspace they open, and `again` after a change
+// to it (work orders turned on or off).
+let maintenanceAccess = null; // { workspace, answer }
+export function getMaintenanceAccess({ again = false } = {}) {
+  if (again || maintenanceAccess?.workspace !== workspaceId) {
+    maintenanceAccess = {
+      workspace: workspaceId,
+      answer: shellRead("maintenance_access", () => request("/api/maintenance/access"))
+        .catch(() => ({ allowed: false })),
+    };
   }
-  return maintenanceAccess;
+  return maintenanceAccess.answer;
 }
 
 function patchJson(url, body) {

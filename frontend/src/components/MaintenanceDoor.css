@@ -1,0 +1,2 @@
+/* The group a view-only page's fields and buttons sit in: it greys them and takes no room of its own. */
+.view-only-fields { display: contents; }

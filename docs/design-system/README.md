@@ -205,7 +205,7 @@ Write like an engineer briefing a manager: **the figures first, then the detail.
 
 A hover title (`title`) never shows on a phone or to the keyboard, so it never carries something the user needs:
 
-- **A greyed control says why on the page:** a short muted line beside or under it, `Reason` or `Button`'s `reason` (`components/Reason.md`), like `FormModal`'s `missing`. In a menu, the menu's own reason line; in a dialog, the footer's note.
+- **A greyed control says why on the page:** a short muted line beside or under it, `Reason` or `Button`'s `reason` (`components/Reason.md`), like `FormModal`'s `missing`. In a menu, the menu's own reason line; in a dialog, the footer's note. A Maintenance page someone may only read says why once, under its heading (`components/ViewOnly.md`).
 - **A column's help** is a `ColumnTip`, the "?" `Tip` after the heading's words (`components/ColumnTip.md`).
 - **`title` stays for** the whole value of text cut short (an ellipsis, a shortened heading) and on an icon-only button beside its `aria-label`.
 - Never a popover or a hover card for help; the `Tip` shows its words on press.
