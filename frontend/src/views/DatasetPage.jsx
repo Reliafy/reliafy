@@ -31,6 +31,7 @@ import ReadingSummary, { ReadingChange } from "../components/ReadingSummary.jsx"
 import { useDatasetReading } from "../useDatasetReading.js";
 import LifetimesView from "../components/LifetimesView.jsx";
 import { formatCount } from "../format.js";
+import { unitsNamed } from "../components/unitText.js";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import Loading from "../components/ui/Loading.jsx";
@@ -208,7 +209,7 @@ export default function DatasetPage() {
           <>
             {/* The list's count ("20 bearings · 14 failed") and time unit first. */}
             {ds.summary && <>{ds.summary} · </>}
-            {ds.time_unit && <>{ds.time_unit}s · </>}
+            {ds.time_unit && <>{unitsNamed(ds.time_unit)} · </>}
             {datasetMeta(ds)}
             {!ds.is_sample && <> · added {relativeTime(ds.created_at)}</>}
           </>

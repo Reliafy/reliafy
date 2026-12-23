@@ -11,6 +11,10 @@ const PICKER_UNITS = new Set([
   "cycles", "kilometres", "miles", "operations", "rounds",
 ]);
 
+// The unit a dataset's column names say ("hour", "kilometer") as the text beside a figure has it: "hours",
+// "kilometres", the spelling the pickers and the fitted models use.
+export const unitsNamed = (word) => (word ? `${String(word).toLowerCase().replace(/meter$/, "metre")}s` : "");
+
 export function unitInText(unit) {
   const text = String(unit ?? "").trim();
   return PICKER_UNITS.has(text.toLowerCase()) ? text.toLowerCase() : text;
