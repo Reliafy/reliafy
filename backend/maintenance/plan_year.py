@@ -132,11 +132,13 @@ def _line(t: dict | None) -> dict | None:
             "cost": None if t["cost_each"] is None else round(t["cost_each"] * t["count"], 2)}
 
 
-def coming(t: dict) -> list[str]:
-    """The dates a task is shown on: when it's next due, then the forecast's after that."""
+def coming(t: dict, package: dict | None = None) -> list[str]:
+    """The dates a task is shown on: when it's next due, then the forecast's after that. One that was
+    already late when it went into its package is done on the package's next visit."""
     if t["next"] is None:
         return t.get("dates") or []
-    return [t["next"], *(d for d in (t.get("dates") or [])[1:] if d > t["next"])]
+    first = max(t["next"], (package or {}).get("next") or "")
+    return [first, *(d for d in (t.get("dates") or [])[1:] if d > first)]
 
 
 def before_after(before: dict, after: dict) -> dict:

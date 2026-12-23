@@ -394,12 +394,19 @@ def test_a_task_has_one_next_due_wherever_a_plan_is_shown(m, clock):
     assert due[p["job"]] == "2027-01-07" and due[p["late job"]] == "2026-12-20" and due[p["moved job"]] == "2027-01-30"
     assert due[p["alone"]] == "2027-07-04" and due[p["years off"]] == "2032-01-04" and due[p["waits"]] is None
     assert due[p["back in March"]] == "2027-03-01" and due[p["late"]] and due[p["late"]] < "2027-01-04"
-    # Every task that comes round this year is in the next visits on its Next due, late ones marked so.
-    listed = {(v["id"], v["on"]): v["overdue"] for v in plans._next_visits(plan_year.year_of(m, m.subtree_ids(p["pump"])))}
+    # Every task that comes round this year is in the next visits on its Next due, late ones marked so. One
+    # that was late before it went into its package is on the package's next visit, which isn't late.
+    year = plan_year.year_of(m, m.subtree_ids(p["pump"]))
+    listed = {(v["id"], v["on"]): v["overdue"] for v in plans._next_visits(year)}
     package = {t["id"]: (t["package"] or {}).get("id") for t in page["tasks"]}
     last = max(on for _, on in listed)
     for tid, on in due.items():
+        if on and package[tid]:
+            on = max(on, year["packages"][package[tid]]["next"])
         assert on is None or on > last or (package[tid] or tid, on) in listed, page["tasks"]
+    assert {pid: min(on for key, on in listed if key == pid) for pid in year["packages"]} == \
+        {pid: entry["next"] for pid, entry in year["packages"].items()}
+    assert not listed[(package[p["late"]], "2027-02-01")]
     assert listed[(p["late job"], "2026-12-20")] and not listed[(p["job"], "2027-01-07")]
     # A draft that touches them all, and changes how often some are done.
     changes = [{"do": "tasks.update", "args": {"task_id": tid, "name": f"{t['name']}, revised"}}

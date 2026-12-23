@@ -651,13 +651,13 @@ def _window(overlap: dict | None) -> str | None:
 
 def _next_visits(year: dict) -> list[dict]:
     """What comes next, soonest first: each package's visits (with how many tasks are done on it) and the
-    tasks done on their own. Each task's first date here is its Next due."""
+    tasks done on their own, first on its Next due."""
     if not year.get("to"):
         return []  # too many to add up
     rows: dict[tuple, dict] = {}
     for t in [*year["tasks"].values(), *year["undated"].values()]:
         package = year["packages"].get(t.get("package_id"))
-        for on in plan_year.coming(t)[:NEXT_VISITS]:
+        for on in plan_year.coming(t, package)[:NEXT_VISITS]:
             if on > year["to"]:
                 break
             row = rows.setdefault((on, package["id"] if package else t["id"]), {
