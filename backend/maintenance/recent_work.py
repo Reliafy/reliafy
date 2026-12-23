@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
+from backend.maintenance.core.helpers import _flat_events
+
 #: How many of the workspace's newest events are read, and how many things come back.
 SCAN = 3000
 LIMIT = 8
@@ -23,7 +25,7 @@ def recent_work(m, actor: str, limit: int = LIMIT, scan: int = SCAN) -> list[dic
     (kind "package") and task (kind "task") ``actor`` changed among the newest
     ``scan`` events."""
     latest: dict[str, str] = {}
-    for e in m.s.events(m.org, scan):  # newest first
+    for e in _flat_events(m.s.events(m.org, scan)):  # newest first
         if e.get("actor") != actor or not str(e.get("type") or "").startswith(_KINDS):
             continue
         payload = e.get("payload") or {}

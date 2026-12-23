@@ -23,14 +23,15 @@ from backend.services import time_zones
 
 
 def m_for(ctx: Context) -> Maintenance:
-    user = _caller(ctx)
-    if not allowed(user):
-        raise ToolError("Reliafy Maintenance isn't available on your account yet.")
     # Inside a batch, every operation acts on the batch's Maintenance (the dry
-    # pass's throwaway copy, then the live one).
+    # pass's throwaway copy, then the live one). Whoever started the batch, or
+    # the draft these actions are run for (write_actions.py), was let in then.
     active = apply_mod.ACTIVE_M.get()
     if active is not None:
         return active
+    user = _caller(ctx)
+    if not allowed(user):
+        raise ToolError("Reliafy Maintenance isn't available on your account yet.")
     return Maintenance(get_store(), user["uid"], user["uid"], time_zone=time_zones.of_owner(_db(), user["uid"]))
 
 

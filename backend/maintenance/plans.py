@@ -1,0 +1,559 @@
+"""The maintenance plan of one asset or place: who owns it, when it's reviewed, and its versions.
+
+A plan (node ``Plan``, ``PLAN_FOR`` a position or a location) covers every task and package on what it's
+for and everything below. It holds none of them: they're read from the asset, so there's only ever one
+answer to "what's the plan". An asset with tasks and no plan record works exactly as it did.
+
+**One plan covers each thing.** A part inside with a plan of its own is left out of the plan above it, and
+an asset's own plan comes before its place's.
+
+**Versions.** Issuing a draft for the plan (plan_drafts.py), or marking it as it stands, gives the plan its
+next number, with the date, who and a note (``plan.issued``). A version is a place in the log, not a copy:
+the plan as it was then can be rebuilt from the events up to it. What people compare most (each task's and
+package's name, timing, hours and cost) is kept with the version as a summary, so two versions are compared
+without replaying anything; the wording of instructions, steps and needs is kept as a fingerprint, which
+says that it changed, and is read from a rebuild when somebody asks to see it.
+
+New events (older logs replay unchanged): ``plan.created``, ``plan.updated``, ``plan.retired``,
+``plan.issued``.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+
+from backend.maintenance import how_often, plan_year
+from backend.maintenance import task_season as _task_season
+from backend.maintenance.store import GraphStore, new_id
+from backend.maintenance.core.dates_costs import add_interval
+from backend.maintenance.core.errors import Invalid, NotFound
+from backend.maintenance.core.helpers import _day, _text
+from backend.maintenance.core.measurements import _on_event_only, _subject
+
+REVIEW_UNITS = ("months", "years")
+MAX_PLANS = 5000
+#: The summary's shape. One stored in an earlier shape is worked out again from the log.
+SUMMARY = 1
+#: Past this many tasks a version keeps its totals only, and comparing it rebuilds it.
+MAX_SUMMARY_TASKS = 3000
+NEXT_VISITS = 12
+
+# ---- the projectors ------------------------------------------------------------------
+
+
+def _created(s: GraphStore, org: str, p: dict) -> None:
+    s.put_node(org, p["id"], "Plan", {
+        "name": p["name"], "owner": p.get("owner") or "", "reason": p.get("reason") or "",
+        "review_every": p.get("review_every"), "review_unit": p.get("review_unit"),
+        "next_review": p.get("next_review"), "last_review": None, "version": 0, "issued_on": None,
+        "created": p["on"], "by": p.get("by"), "retired": False})
+    s.put_edge(org, "PLAN_FOR", p["id"], p["subject"]["id"])
+
+
+def _updated(s: GraphStore, org: str, p: dict) -> None:
+    s.patch_node(org, p["id"], {**p["changes"], "updated_on": p["on"], "updated_by": p.get("by")})
+
+
+def _retired(s: GraphStore, org: str, p: dict) -> None:
+    s.patch_node(org, p["id"], {"retired": True, "retired_on": p["on"], "retired_reason": p.get("reason") or ""})
+
+
+def _version_id(plan_id: str, version: int) -> str:
+    return f"{plan_id}-v{version}"
+
+
+def _issued(s: GraphStore, org: str, p: dict) -> None:
+    nid = _version_id(p["id"], p["version"])
+    if s.node(org, nid) is not None:
+        return  # marked twice at the same moment: the first in the log counts
+    s.put_node(org, nid, "PlanVersion", {
+        "plan_id": p["id"], "version": p["version"], "on": p["on"], "by": p.get("by"), "note": p.get("note") or "",
+        "draft": p.get("draft"), "summary": p.get("summary")})
+    s.put_edge(org, "VERSION_OF", nid, p["id"])
+    s.patch_node(org, p["id"], {"version": p["version"], "issued_on": p["on"]})
+
+
+PROJECTORS = {"plan.created": _created, "plan.updated": _updated, "plan.retired": _retired, "plan.issued": _issued}
+
+# ---- a version's summary --------------------------------------------------------------------
+
+#: What two versions are compared by, in the order they're shown.
+TASK_FIELDS = ("name", "on", "every", "package", "kind", "source", "reference", "trade", "hours", "cost")
+PACKAGE_FIELDS = ("name", "every", "window", "trade", "status", "tasks")
+#: Long ones: kept as a fingerprint, read in full from a rebuild.
+WORDING = ("instructions", "steps", "needs")
+
+
+def _print(value) -> str | None:
+    if value in (None, "", [], {}):
+        return None
+    return hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode()).hexdigest()[:12]
+
+
+def _compared(was: list[dict], now: list[dict], fields, prints=()) -> dict:
+    """What's in one list and not the other, and what differs in both."""
+    a, b = {x["id"]: x for x in was}, {x["id"]: x for x in now}
+    changed = []
+    for rid in a.keys() & b.keys():
+        x, y = a[rid], b[rid]
+        rows = [{"field": f, "was": x.get(f), "now": y.get(f)} for f in fields if x.get(f) != y.get(f)]
+        rows += [{"field": f, "wording": True} for f in prints
+                 if (x.get("prints") or {}).get(f) != (y.get("prints") or {}).get(f)]
+        if rows:
+            changed.append({"id": rid, "name": y["name"], "on": y.get("on"), "fields": rows})
+
+    def tidy(rows):
+        return sorted(({k: v for k, v in r.items() if k != "prints"} for r in rows),
+                      key=lambda r: (str(r["name"]).lower(), r["id"]))
+
+    return {"added": tidy(b[r] for r in b.keys() - a.keys()), "removed": tidy(a[r] for r in a.keys() - b.keys()),
+            "changed": tidy(changed)}
+
+
+class _LogUpTo:
+    """A workspace's own events up to a version, numbered from 1: a log a scratch graph is built from."""
+
+    def __init__(self, org: str, events: list[dict]):
+        self._events = [{**e, "org": org, "seq": i} for i, e in enumerate(events, 1)]
+
+    def since(self, seq: int, limit: int | None = None) -> list[dict]:
+        return self._events[seq:seq + limit if limit else None]
+
+    def count(self, org: str) -> int:
+        return len(self._events)
+
+    def recent(self, org: str, limit: int, since: int | None = None, type: str | None = None) -> list[dict]:
+        return [e for e in reversed(self._events) if (since is None or e["seq"] > since)
+                and (type is None or e["type"] == type)][:limit]
+
+    def next_number(self, org: str, kind: str, floor: int = 0) -> int:
+        return floor + 1
+
+
+def _marks(event: dict, plan_id: str, version: int) -> bool:
+    """Whether this event gave the plan that version: on its own, or among a draft's."""
+    inner = event["payload"].get("events") or [] if event["type"] == "plan_draft.issued" else [event]
+    return any(e["type"] == "plan.issued" and e["payload"].get("id") == plan_id
+               and e["payload"].get("version") == version for e in inner)
+
+
+class PlanOps:
+    """Mixed into :class:`~backend.maintenance.service.Maintenance`: plan records and their versions."""
+
+    # -- which plan covers what --------------------------------------------------------------
+
+    def _plans_live(self) -> list[tuple[dict, dict]]:
+        """Every plan in use, with what it's for (one whose asset has been retired isn't in use)."""
+        memo = self._memo.get("plans_live")
+        if memo is None:
+            memo = []
+            for plan in self.s.nodes(self.org, "Plan"):
+                on = [] if plan.get("retired") else self.s.out(self.org, plan["id"], "PLAN_FOR")
+                if on and not on[0].get("retired"):
+                    memo.append((plan, on[0]))
+            self._memo["plans_live"] = memo
+        return memo
+
+    def _plan_of_node(self, node_id: str) -> dict | None:
+        return next((plan for plan, on in self._plans_live() if on["id"] == node_id), None)
+
+    def _plan_over(self, node: dict) -> dict | None:
+        """The plan that covers a position or place: its own, else the nearest above it in the assets,
+        else its place's."""
+        up = [node["id"], *self._ancestor_ids(node["id"])]
+        if node["label"] == "Position":
+            place = self._located(node["id"])[0]
+            if place is not None:
+                up += [place["id"], *self._ancestor_ids(place["id"])]
+        return next((plan for plan in (self._plan_of_node(nid) for nid in up) if plan), None)
+
+    def _plan_scope(self, node: dict) -> tuple[set[str], list[dict]]:
+        """What a plan on ``node`` covers: the ids of the positions and places, and the parts left out
+        because they have a plan of their own ([{plan, subject}])."""
+        ids, read = self._subtree(node["id"])
+
+        def below(on):
+            found = set(self.positions_inside(on["id"], read)) | {on["id"]}
+            return found | set(self._location_ids_in(on["id"])) if on["label"] == "Location" else found
+
+        left_out = []
+        for plan, on in self._plans_live():
+            if on["id"] == node["id"]:
+                continue
+            # A part inside; or, for a place, an asset with its own plan that has only some positions there.
+            if on["id"] in ids or (node["label"] == "Location" and on["label"] == "Position"):
+                theirs = below(on)
+                if theirs & ids:
+                    ids -= theirs
+                    left_out.append({"plan": {"id": plan["id"], "name": plan["name"]},
+                                     "subject": self._subject_brief(on)})
+        return ids, sorted(left_out, key=lambda x: x["subject"]["name"].lower())
+
+    # -- the record ------------------------------------------------------------------------------
+
+    def _plan_node(self, plan_id: str) -> dict:
+        plan = self._get(str(plan_id or ""), "Plan")
+        if plan.get("retired"):
+            raise Invalid("That plan has been retired.")
+        return plan
+
+    def _plan_view(self, plan: dict) -> dict:
+        on = self.s.out(self.org, plan["id"], "PLAN_FOR")
+        due = plan.get("next_review")
+        return {k: plan.get(k) for k in ("id", "name", "owner", "reason", "review_every", "review_unit", "next_review",
+                                         "last_review", "version", "issued_on", "created", "by")} | {
+            "subject": self._subject_brief(on[0]) if on else None, "retired": bool(plan.get("retired")),
+            "review_due": bool(due and due <= self.today())}
+
+    def plans(self) -> list[dict]:
+        """Every plan in use, by name."""
+        return sorted((self._plan_view(plan) for plan, _ in self._plans_live()),
+                      key=lambda p: (p["name"].lower(), p["id"]))
+
+    def plan(self, plan_id: str) -> dict:
+        """One plan's record with its versions, newest first (each without its summary)."""
+        plan = self._get(str(plan_id or ""), "Plan")
+        return self._plan_view(plan) | {"versions": self._plan_versions(plan["id"])}
+
+    def _plan_versions(self, plan_id: str) -> list[dict]:
+        found = sorted(self.s.inn(self.org, plan_id, "VERSION_OF"), key=lambda v: v["version"], reverse=True)
+        return [{k: v.get(k) for k in ("version", "on", "by", "note", "draft")}
+                | {"year": (v.get("summary") or {}).get("year")} for v in found]
+
+    def _review(self, every, unit) -> dict:
+        if every in (None, "", 0):
+            return {"review_every": None, "review_unit": None}
+        try:
+            n = float(every)
+        except (TypeError, ValueError):
+            n = 0.0
+        unit = str(unit or "months")
+        if isinstance(every, bool) or not n.is_integer() or not 1 <= n <= 120 or unit not in REVIEW_UNITS:
+            raise Invalid("A plan is reviewed every so many months or years: a whole number from 1 to 120.")
+        return {"review_every": int(n), "review_unit": unit}
+
+    def create_plan(self, subject_id: str, name: str = "", owner: str = "", reason: str = "", review_every=None,
+                    review_unit: str = "months", next_review=None) -> dict:
+        """Start a plan record for an asset, a part of one, or a place. Nothing else changes: its tasks and
+        packages are the ones already there. name: what it's for, when left out. next_review: a date;
+        left out, one review interval from today."""
+        node = self.s.node(self.org, str(subject_id or ""))
+        if node is None or node["label"] not in ("Position", "Location"):
+            raise NotFound(subject_id)
+        if node.get("retired"):
+            raise Invalid(f"{node['name']} has been retired: restore it first.")
+        if node["id"] in self._design_ids() or node.get("design_of"):
+            raise Invalid(f"{node['name']} is in a product's design: make the plan on an item built from it.")
+        if self._plan_of_node(node["id"]):
+            raise Invalid(f"{node['name']} has a plan already.")
+        review = self._review(review_every, review_unit)
+        due = _day(next_review, "next review") if next_review else (
+            add_interval(self.today(), review["review_every"], review["review_unit"]) if review["review_every"] else None)
+        self._quota("Plan", MAX_PLANS, what="plans")
+        pid = new_id()
+        self._emit("plan.created", {
+            "id": pid, "subject": {"kind": node["label"].lower(), "id": node["id"]},
+            "name": _text(name, "name") or node["name"], "owner": _text(owner, "owner"),
+            "reason": _text(reason, "reason"), **review, "next_review": due, "by": self.actor, "on": self.today()})
+        return self.plan(pid)
+
+    def update_plan(self, plan_id: str, name=None, owner=None, reason=None, review_every=..., review_unit=None,
+                    next_review=..., reviewed: bool = False) -> dict:
+        """Change a plan's record. reviewed: it was reviewed today, so the next is one interval on (unless
+        next_review says when)."""
+        plan = self._plan_node(plan_id)
+        changes: dict = {}
+        if name is not None:
+            changes["name"] = _text(name, "name", required=True)
+        if owner is not None:
+            changes["owner"] = _text(owner, "owner")
+        if reason is not None:
+            changes["reason"] = _text(reason, "reason")
+        if review_every is not ... or review_unit is not None:
+            changes |= self._review(plan.get("review_every") if review_every is ... else review_every,
+                                    review_unit or plan.get("review_unit"))
+        if reviewed:
+            changes["last_review"] = self.today()
+            now = {**plan, **changes}
+            changes["next_review"] = add_interval(self.today(), now["review_every"], now["review_unit"]) \
+                if now.get("review_every") else None
+        if next_review is not ...:
+            changes["next_review"] = _day(next_review, "next review") if next_review else None
+        changes = {k: v for k, v in changes.items() if v != plan.get(k)}
+        if changes:
+            self._emit("plan.updated", {"id": plan["id"], "changes": changes, "by": self.actor, "on": self.today()})
+        return self.plan(plan["id"])
+
+    def retire_plan(self, plan_id: str, reason: str = "") -> dict:
+        """Take a plan record away. Its tasks and packages stay as they are, under the plan above it, if any."""
+        plan = self._plan_node(plan_id)
+        waiting = [d for d in self.s.nodes(self.org, "PlanDraft")
+                   if d.get("plan_id") == plan["id"] and d["status"] in ("open", "sent")]
+        if waiting:
+            raise Invalid(f"Draft {waiting[0]['number']} (“{waiting[0]['title']}”) is still to be issued for this "
+                          "plan: issue or withdraw it first.")
+        self._emit("plan.retired", {"id": plan["id"], "reason": _text(reason, "reason"), "by": self.actor,
+                                    "on": self.today()})
+        return {"retired": plan["id"], "name": plan["name"]}
+
+    # -- the plan as it is ------------------------------------------------------------------------------
+
+    def _plan_every(self, task: dict) -> str:
+        """How often a task is done, in words, from its own settings."""
+        if _on_event_only(task):
+            return f"On event: {(self._trigger_view(task.get('trigger')) or {}).get('text') or ''}".strip(": ")
+        if task.get("rule"):
+            words = how_often.describe(task["rule"])
+        else:
+            words = _every(task["interval"], task["unit"])
+        if task.get("also_interval") and task.get("also_unit"):
+            words += f" or {_every(task['also_interval'], task['also_unit'])}, whichever comes first"
+        said = _task_season.describe(task) if task.get("season") or task.get("excluding") else ""
+        return f"{words}, {said}" if said else words
+
+    def plan_page(self, subject_id: str) -> dict:
+        """The plan of an asset or place, whether or not it has a record: every task there and why it
+        exists, its package, when it's next due, and what a year of it takes; the packages with their next
+        visits; failure modes with no task, tasks with no failure mode or no package; the drafts and
+        versions. A figure nobody has entered is None, and counted in ``year`` (no_cost, no_hours)."""
+        node = self.s.node(self.org, str(subject_id or ""))
+        if node is None or node.get("retired") or node["label"] not in ("Position", "Location"):
+            raise NotFound(subject_id)
+        ids, left_out = self._plan_scope(node)
+        plan = self._plan_of_node(node["id"])
+        over = None if plan else self._plan_over(node)
+        year = plan_year.year_of(self, ids)
+        tasks = self._plan_tasks(node, ids, year)
+        packages = self._plan_packages(ids, year, {t["package"]["id"] for t in tasks if t["package"]})
+        index = self._rcm_index()
+        modes = [fm | {"_on": pid} for pid in ids for fm in index["modes"].get(pid, [])]
+        no_task = [{"id": fm["id"], "text": fm["text"], "consequence": fm.get("consequence"),
+                    "outcome": fm.get("outcome"), "position": self._subject_brief(index["positions"].get(fm["_on"]))}
+                   for fm in modes if not index["tasks_of"].get(fm["id"])]
+        places = sum(1 for i in ids if (self.s.node(self.org, i) or {}).get("label") == "Location")
+        drafts = [d for d in self.drafts() if d["status"] in ("open", "sent")
+                  and (d["plan_id"] == plan["id"] if plan else self._draft_is_here(d["id"], ids))]
+        return {
+            "subject": self._subject_brief(node), "path": self._position_path(node["id"]),
+            "plan": self._plan_view(plan) if plan else None,
+            "covered_by": {"id": over["id"], "name": over["name"],
+                           "subject": self._subject_brief(self.s.out(self.org, over["id"], "PLAN_FOR")[0])} if over else None,
+            "covers": {"positions": len(ids) - places, "places": places, "left_out": left_out},
+            "tasks": tasks, "packages": packages, "modes": len(modes),
+            "modes_without_task": sorted(no_task, key=lambda x: (x["position"]["name"].lower(), x["text"].lower())),
+            "item_tasks": self._plan_item_tasks(ids),
+            "year": {**year["totals"], "from": year["from"], "to": year["to"], "no_cost": year["no_cost"],
+                     "no_hours": year["no_hours"], "not_on_dates": year["not_on_dates"]},
+            "next_visits": _next_visits(year), "drafts": drafts,
+            "versions": self._plan_versions(plan["id"]) if plan else []}
+
+    def _draft_is_here(self, draft_id: str, ids: set[str]) -> bool:
+        """Whether a draft for no plan in particular changes something among ``ids``."""
+        from backend.maintenance.plan_drafts import _places
+
+        d = self.s.node(self.org, draft_id)
+        if d.get("plan_id"):
+            return False
+        for nid in (d.get("basis") or {}).get("records") or {}:
+            node = self.s.node(self.org, nid)
+            if node is not None and any(p["id"] in ids for p in _places(self, node)):
+                return True
+        return any(isinstance(v, str) and v in ids for op in d.get("changes") or [] for v in (op.get("args") or {}).values())
+
+    def _plan_tasks(self, node: dict, ids: set[str], year: dict) -> list[dict]:
+        out = []
+        for row in self.task_table(position_id=node["id"])["tasks"]:
+            if row["subject"]["id"] not in ids:
+                continue
+            task, y = self.s.node(self.org, row["id"]), year["tasks"].get(row["id"])
+            line = plan_year._line(y) if y else None
+            out.append({k: row[k] for k in ("id", "name", "subject", "modes", "kind", "source", "reference", "package",
+                                            "trade", "next_due", "overdue", "next", "why_not", "on_event", "support")} | {
+                "every": self._plan_every(task), "year": line and {**line, "parts": _parts(y)},
+                "hours_each": y["hours_each"] if y else None, "cost_each": (row["cost"] or {}).get("amount")})
+        return out
+
+    def _plan_packages(self, ids: set[str], year: dict, holding: set[str]) -> list[dict]:
+        """The packages that live here, or hold a task that's here: top packages with their layers after."""
+        out = []
+        for pkg in self.s.nodes(self.org, "WorkPackage"):
+            if pkg.get("retired"):
+                continue
+            home = self._package_subject(pkg)
+            if not (home and home["id"] in ids) and pkg["id"] not in holding:
+                continue
+            brief = self._package_brief(pkg)
+            root = self._package_chain(pkg)[-1]
+            visits = year["packages"].get(root["id"]) if root["id"] == pkg["id"] else None
+            mine = [t for t in year["tasks"].values() if t["package_id"] == root["id"]]
+            out.append({
+                "id": pkg["id"], "name": pkg["name"], "status": brief["status"], "every": brief["cadence"]["text"],
+                "subject": brief["subject"], "parent": brief["parent"], "trade": brief["trade"],
+                "tasks": brief["task_count"], "next_visit": brief["next_visit"], "shutdown": bool(brief["shutdown"]),
+                "open_work_order": brief["open_work_order"], "window": _window(brief["overlap"]),
+                "visits": len(visits["dates"]) if visits else None,
+                "hours": _sum(mine, "hours_each") if visits else None,
+                "cost": _sum(mine, "cost_each", plan_year.visit_costs(self, mine)) if visits else None})
+        tops = {p["id"]: p["name"] for p in out}
+        return sorted(out, key=lambda p: ((tops.get((p["parent"] or {}).get("id")) or p["name"]).lower(),
+                                          p["parent"] is not None, p["name"].lower(), p["id"]))
+
+    def _plan_item_tasks(self, ids: set[str]) -> list[dict]:
+        """Tasks on the items fitted here: they follow the item when it moves, so they aren't the plan's."""
+        out = []
+        for task in self.s.nodes(self.org, "Task"):
+            item = None if task.get("retired") else _subject(self.s, self.org, task)
+            if item is not None and item["label"] == "Item" and not item.get("retired") \
+                    and self._work_position(item) in ids:
+                out.append({"id": task["id"], "name": task["name"], "item": self._subject_brief(item),
+                            "every": self._plan_every(task)})
+        return sorted(out, key=lambda t: (t["name"].lower(), t["id"]))
+
+    # -- versions -----------------------------------------------------------------------------------------
+
+    def _plan_summary(self, node: dict, wording: bool = False) -> dict:
+        """The plan on ``node`` as a version keeps it. wording: the long texts in full too (a rebuild)."""
+        ids, _ = self._plan_scope(node)
+        year = plan_year.year_of(self, ids)
+        tasks = []
+        for tid, row in ((t["id"], t) for t in self._plan_tasks(node, ids, year)):
+            task = self.s.node(self.org, tid)
+            texts = {"instructions": task.get("instructions") or "", "steps": list(task.get("checklist") or []),
+                     "needs": task.get("resources") or {}}
+            tasks.append({
+                "id": tid, "name": row["name"], "on": row["subject"]["name"], "every": row["every"],
+                "package": row["package"]["name"] if row["package"] else None, "kind": row["kind"],
+                "source": row["source"], "reference": row["reference"], "trade": row["trade"],
+                "hours": row["hours_each"], "cost": row["cost_each"],
+                "prints": {k: _print(v) for k, v in texts.items()}} | ({"texts": texts} if wording else {}))
+        packages = [{k: p[k] for k in ("id", "name", "every", "window", "trade", "status", "tasks")}
+                    for p in self._plan_packages(ids, year, set())]
+        full = wording or len(tasks) <= MAX_SUMMARY_TASKS
+        return {"format": SUMMARY, "tasks": tasks if full else None, "packages": packages if full else None,
+                "count": len(tasks), "year": {**{k: year["totals"][k] for k in ("visits", "jobs", "labour_hours", "cost")},
+                                              "from": year["from"], "to": year["to"]}}
+
+    def _issue_version(self, plan: dict, note: str, draft: dict | None = None) -> int:
+        """Give the plan its next number, as it is now."""
+        version = int(plan.get("version") or 0) + 1
+        node = self.s.out(self.org, plan["id"], "PLAN_FOR")[0]
+        self._emit("plan.issued", {
+            "id": plan["id"], "version": version, "note": note, "by": self.actor, "on": self.today(),
+            "draft": {k: draft[k] for k in ("id", "number", "title")} if draft else None,
+            "summary": self._plan_summary(node)})
+        return version
+
+    def mark_plan_version(self, plan_id: str, note: str = "") -> dict:
+        """Name the plan as it stands: its next version, with no draft."""
+        note = _text(note, "note", max_len=2000)
+        with self.s.exclusive():
+            self._issue_version(self._plan_node(plan_id), note)
+        return self.plan(plan_id)
+
+    def _plan_version(self, plan: dict, version) -> dict:
+        try:
+            nid = _version_id(plan["id"], int(version))
+        except (TypeError, ValueError):
+            raise Invalid("A version is its number, or now for the plan as it is.") from None
+        node = self.s.node(self.org, nid, "PlanVersion")
+        if node is None:
+            raise Invalid(f"{plan['name']} has no version {version}.")
+        return node
+
+    def _plan_as_at(self, plan: dict, version: int):
+        """A Maintenance on the workspace as it was when the plan got that version, rebuilt from the log on
+        a graph of its own."""
+        events = []
+        for e in reversed(self.s.events(self.org, self.s.event_count(self.org))):
+            events.append(e)
+            if _marks(e, plan["id"], version):
+                break
+        else:
+            raise Invalid(f"Version {version} isn't in the log any more.")
+        store = GraphStore(":memory:", self.s._projectors, log=_LogUpTo(self.org, events), series=self.s.series,
+                           snapshots=self.s.snapshots, version=getattr(self.s, "version", 1))
+        store.sync()
+        day = next(e["payload"]["on"] for e in reversed(
+            [x for e in events[-1:] for x in (e["payload"].get("events") or [e])]) if e["type"] == "plan.issued")
+        return type(self)(store, self.org, self.actor, time_zone=self.time_zone, as_of=day)
+
+    def _version_summary(self, plan: dict, version, wording: bool) -> tuple[dict, dict, bool]:
+        """(the version as listed, its summary, whether it had to be rebuilt). "now": the plan as it is."""
+        if version in (None, "", "now"):
+            node = self.s.out(self.org, plan["id"], "PLAN_FOR")[0]
+            return {"version": None, "on": self.today()}, self._plan_summary(node, wording), False
+        found = self._plan_version(plan, version)
+        listed = {k: found.get(k) for k in ("version", "on", "by", "note")}
+        kept = found.get("summary") or {}
+        if not wording and kept.get("format") == SUMMARY and kept.get("tasks") is not None:
+            return listed, kept, False
+        then = self._plan_as_at(plan, found["version"])
+        return listed, then._plan_summary(then.s.out(self.org, plan["id"], "PLAN_FOR")[0], wording), True
+
+    def compare_plan_versions(self, plan_id: str, a, b="now", wording: bool = False) -> dict:
+        """What changed in a plan between two versions (``b`` "now": the plan as it is): tasks and packages
+        added, taken out and changed, field by field, and the year each came to. wording: also the words of
+        instructions, steps and needs that changed, which rebuilds each version from the log."""
+        plan = self._plan_node(plan_id)
+        one, was, r1 = self._version_summary(plan, a, wording)
+        two, now, r2 = self._version_summary(plan, b, wording)
+        tasks = _compared(was["tasks"] or [], now["tasks"] or [], TASK_FIELDS, WORDING)
+        if wording:
+            texts = [{t["id"]: t["texts"] for t in side["tasks"] or []} for side in (was, now)]
+            for row in tasks["changed"]:
+                for f in row["fields"]:
+                    if f.get("wording"):
+                        f["was"], f["now"] = (side[row["id"]][f["field"]] for side in texts)
+            for rows in (tasks["added"], tasks["removed"]):
+                for row in rows:
+                    row.pop("texts", None)
+        return {"plan": {"id": plan["id"], "name": plan["name"]}, "a": {**one, "year": was["year"]},
+                "b": {**two, "year": now["year"]}, "tasks": tasks,
+                "packages": _compared(was["packages"] or [], now["packages"] or [], PACKAGE_FIELDS),
+                "rebuilt": r1 or r2}
+
+
+# ---- helpers -------------------------------------------------------------------------------------------------
+
+
+def _every(interval, unit: str) -> str:
+    n = float(interval)
+    return f"every {unit[:-1] if unit.endswith('s') else unit}" if n == 1 else f"every {n:,.6g} {unit}"
+
+
+def _sum(tasks: list[dict], what: str, visits: float = 0.0) -> float | None:
+    """What some tasks come to in a year, with their visits' own costs; None when no figure is entered."""
+    known = [t[what] * t["count"] for t in tasks if t[what] is not None] + ([visits] if visits else [])
+    return round(sum(known), 2) if known else None
+
+
+def _parts(y: dict) -> float | None:
+    """What a task's parts and consumables come to in a year; None when none are priced."""
+    return round(y["materials_each"] * y["count"], 2) if y["materials_each"] else None
+
+
+def _window(overlap: dict | None) -> str | None:
+    """How early and late a visit may be, in words; None when neither is set (or for a layer)."""
+    if not overlap or not (overlap["early_days"] or overlap["late_days"]):
+        return None
+
+    def days(n):
+        return f"{n} day{'s' if n != 1 else ''}"
+
+    return f"{days(overlap['early_days'])} early, {days(overlap['late_days'])} late"
+
+
+def _next_visits(year: dict) -> list[dict]:
+    """What comes next, soonest first: each package's visits (with how many tasks are done on it) and the
+    tasks done on their own."""
+    rows = []
+    for p in year["packages"].values():
+        for on in p["dates"][:NEXT_VISITS]:
+            due = sum(1 for t in year["tasks"].values() if t["package_id"] == p["id"] and on in t["dates"])
+            rows.append({"on": on, "kind": "package", "id": p["id"], "name": p["name"], "tasks": due})
+    for t in year["tasks"].values():
+        if not t["package_id"]:
+            rows += [{"on": on, "kind": "task", "id": t["id"], "name": t["name"], "position": t["position"], "tasks": 1}
+                     for on in t["dates"][:NEXT_VISITS]]
+    return sorted(rows, key=lambda r: (r["on"], r["name"].lower(), r["id"]))[:NEXT_VISITS]
