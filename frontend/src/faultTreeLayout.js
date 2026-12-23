@@ -160,6 +160,11 @@ export function layout(root, textOf = null) {
   return placed;
 }
 
+// Which gate holds what, as one string: it changes when the tree is edited, never when it's
+// recalculated at another time or a gate is folded.
+export const treeShape = (result) =>
+  (result?.gates || []).map((g) => `${g.id}:${g.inputs.map((i) => i.id).join(",")}`).join(";");
+
 // Start with as much of the tree as fits a readable budget, breadth first;
 // the gates beyond it start collapsed.
 export function initialCollapsed(result) {

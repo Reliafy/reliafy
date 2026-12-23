@@ -121,3 +121,39 @@ for (const width of [1440, 400]) {
     await expectHealthy(page, problems, { label: `simulation run at ${width}` });
   });
 }
+
+// A fault tree built by hand: its drawing keeps the whole tree in view as gates and events are
+// added (it kept the first frame, so the bottom boxes were cut off). 0.05 or (0.08 and 0.5) = 0.088.
+test("a fault tree's drawing grows with the tree", async ({ page, problems }) => {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await open(page, "/systems/fault-trees/new");
+  const event = async (chance) => {
+    await page.getByRole("button", { name: "Add basic event", exact: true }).click();
+    await page.getByRole("radio", { name: "Fixed probability" }).click();
+    await page.getByLabel(/Probability it has occurred/).fill(chance);
+  };
+  const row = (words) => page.locator(".ft-rows .ft-row-label").filter({ hasText: words }).first();
+  await event("0.05");
+  const canvas = page.locator(".ft-canvas");
+  await expect(canvas.locator(".react-flow__node")).toHaveCount(2);
+  const short = (await canvas.boundingBox()).height;
+  await row("Top event").click();
+  await page.getByRole("button", { name: "Add gate", exact: true }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Both feeds lost");
+  await page.getByRole("combobox", { name: "Gate type" }).click();
+  await page.getByRole("option", { name: /^AND/ }).click();
+  await event("0.08");
+  await row("Both feeds lost").click();
+  await event("0.5");
+  await expect(canvas.locator(".react-flow__node")).toHaveCount(5);
+  await expect(page.getByText("0.088", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Chance it doesn't occur", { exact: true })).toBeVisible();
+  await expect.poll(async () => (await canvas.boundingBox()).height).toBeGreaterThan(short + 100);
+  const frame = await canvas.boundingBox();
+  for (const box of await canvas.locator(".react-flow__node").all()) {
+    const b = await box.boundingBox();
+    expect(b.y + b.height).toBeLessThanOrEqual(frame.y + frame.height);
+  }
+  await shot(page, "fault-tree-grown");
+  await expectHealthy(page, problems, { label: "a new fault tree" });
+});

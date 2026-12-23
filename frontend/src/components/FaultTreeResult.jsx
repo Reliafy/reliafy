@@ -30,7 +30,8 @@ export function topEventAnswer(result, unitWord) {
       value: formatProbability(p),
       hint: range ? formatBound(p, { lower: range.low, upper: range.high }, { level: range.level, fmt: formatProbability })
         : timed ? "chance it has occurred by then" : "chance it occurs" },
-    { label: "Reliability", value: p == null ? "—" : formatProbability(1 - p), hint: "1 − the top event probability" },
+    // A chance per demand or per year isn't a reliability: it's said as what it is.
+    { label: timed ? "Reliability" : "Chance it doesn't occur", value: p == null ? "—" : formatProbability(1 - p), hint: "1 − the top event probability" },
     sim && { label: "Seed", value: String(sim.seed), hint: `${formatCount(sim.samples)} simulations in ${sim.batches} batches` },
     cuts.basis !== "none" && (prime
       ? { label: "Prime implicants", value: formatCount(cuts.count), hint: "smallest groups of events occurring and not occurring that cause it" }

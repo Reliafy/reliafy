@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildTree, gateText, layout, wrapWords } from "./faultTreeLayout.js";
+import { buildTree, gateText, layout, treeShape, wrapWords } from "./faultTreeLayout.js";
 import { faultTreeSvg, pngScale } from "./faultTreePicture.js";
 
 const event = (id, probability) => ({ id, label: id === "a" ? "Valve <A> & seat" : `Pump ${id}`, probability });
@@ -27,6 +27,14 @@ test("the picture holds every box, its probability and the answer, with names ma
   // Everything is drawn inside the picture.
   for (const [, x, y] of svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)"/g)) assert.ok(Number(x) + 184 <= width && Number(y) + 62 <= height);
   assert.ok(!/NaN|undefined|null/.test(svg));
+});
+
+test("the drawing is framed again when a gate or event is added, not when the figures change", () => {
+  const changed = (edit) => { const r = structuredClone(result); edit(r); return treeShape(r) !== treeShape(result); };
+  assert.ok(changed((r) => r.gates[1].inputs.push({ kind: "event", id: "a" })));
+  assert.ok(changed((r) => r.gates[0].inputs.pop()));
+  assert.ok(!changed((r) => { r.gates[0].probability = 0.5; r.events[0].probability = 0.4; r.t = 9; }));
+  assert.equal(treeShape(null), "");
 });
 
 test("a folded gate stays folded in the picture and says what's under it", () => {

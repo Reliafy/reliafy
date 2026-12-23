@@ -14,7 +14,7 @@ import { diagramGap } from "../rbdReadiness.js";
 import { formatCount, formatPercent, formatPlain, formatProbability, roundSig } from "../format.js";
 import { shareText } from "../faultTree.js";
 import {
-  AND_PATH, NODE_H, NODE_W, OR_PATH, allGateKeys, buildTree, gateText, initialCollapsed, layout,
+  AND_PATH, NODE_H, NODE_W, OR_PATH, allGateKeys, buildTree, gateText, initialCollapsed, layout, treeShape,
 } from "../faultTreeLayout.js";
 import { faultTreeSvg, savePicture } from "../faultTreePicture.js";
 import "./RbdFaultTree.css";
@@ -170,7 +170,11 @@ export function TreeCanvas({ result, name, active }) {
   const [ready, setReady] = useState(false);
   const [frameRequest, setFrameRequest] = useState(1);
   const [height, setHeight] = useState(null);
-  const framed = useRef(0);
+  const framed = useRef(null);
+  // A gate or an event added or taken away in the editor frames the tree again (its drawing used to
+  // keep the first frame, and a tree that grew was cut off at the bottom). Folding a gate doesn't.
+  const shape = useMemo(() => treeShape(result), [result]);
+  const frame = `${frameRequest}|${shape}`;
   const box = useRef(null);
   const { setViewport } = useReactFlow();
 
@@ -217,7 +221,7 @@ export function TreeCanvas({ result, name, active }) {
   // tree leaves no empty area under it.
   useEffect(() => {
     const el = box.current;
-    if (!ready || !active || framed.current === frameRequest || !el?.clientWidth) return;
+    if (!ready || !active || framed.current === frame || !el?.clientWidth) return;
     const W = el.clientWidth;
     let minX = Infinity;
     let maxX = -Infinity;
@@ -233,8 +237,8 @@ export function TreeCanvas({ result, name, active }) {
     const cx = fit >= MIN_FRAME_ZOOM ? (minX + maxX) / 2 : top.position.x + NODE_W / 2;
     setHeight(Math.round(Math.min(CANVAS_MAX, Math.max(CANVAS_MIN, maxY * zoom + 2 * CANVAS_MARGIN))));
     setViewport({ x: W / 2 - cx * zoom, y: CANVAS_MARGIN, zoom });
-    framed.current = frameRequest;
-  }, [ready, active, frameRequest, nodes, setViewport]);
+    framed.current = frame;
+  }, [ready, active, frame, nodes, setViewport]);
 
   // The tree as it's drawn now (folded gates stay folded), as a picture. Nothing needs saving first.
   const title = `${name || "System"} fault tree`;
