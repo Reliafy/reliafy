@@ -699,6 +699,13 @@ export function linkChoices(whole, ffKey, direction) {
   });
 }
 
+// Where the picker's "New functional failure…" starts: for a cause, the first position inside with
+// failure modes under no functional failure (they're what's waiting to be linked), else the first listed.
+export function newFailureAt(groups, direction) {
+  const waiting = direction === "cause" ? groups.find((g) => g.section === "inside" && g.loose.length) : null;
+  return (waiting || groups[0])?.id;
+}
+
 // The heading over a group of the picker where its section starts: the
 // failure's own position, those inside (or above) it, then the rest of the tree.
 export function linkSectionTitle(g, before, where) {

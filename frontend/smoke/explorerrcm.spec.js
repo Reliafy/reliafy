@@ -1006,7 +1006,9 @@ test("a cause written from the picker takes the failure mode its position has un
   await details.getByRole("button", { name: "Link to a cause…" }).click();
   const picker = page.getByRole("dialog", { name: /^Link a cause of/ });
   await expect(picker).toContainText(`No functional failures yet; its failure mode “Seal faces worn ${tag}” isn't under one`);
-  await picker.getByRole("button", { name: "New…" }).last().click();
+  // The foot's button starts where a failure mode waits, not on the pump itself.
+  await picker.getByRole("button", { name: "New functional failure…" }).click();
+  await expect(picker.getByRole("combobox", { name: "Position" })).toHaveText(`Cause seal ${tag}`);
   await picker.getByRole("textbox", { name: "What must it do?" }).fill(`Keep the water in ${tag}`);
   await picker.getByRole("textbox", { name: "How does it fail to do it?" }).fill(`Leaks ${tag}`);
   await expect(picker.getByRole("checkbox", { name: `Put its failure mode “Seal faces worn ${tag}” under it` })).toBeChecked();

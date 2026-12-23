@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildDisplay, computeFilter, flatten, levelSet, markersOf } from "./assetTree.js";
 import {
-  NARROW_TABLE, TASK_WITH_INTERVAL, functionSummary, causeKey, cellRow, failureRows, failureStatusWords, itemWrites, legacyKey, newStandardRows, noStdKey, opensItem, opensPanel, filterChoices, fitWidths, graftRcm, linkChoices, linkSectionTitle, unlinkEmptiesFailure, hasLinkedEvidence, isRcmRow, openFor, positionOf, rowActions, secondTaskHint, standardKeys, tableCols,
+  NARROW_TABLE, TASK_WITH_INTERVAL, functionSummary, causeKey, cellRow, failureRows, failureStatusWords, itemWrites, legacyKey, newStandardRows, noStdKey, opensItem, opensPanel, filterChoices, fitWidths, graftRcm, linkChoices, linkSectionTitle, unlinkEmptiesFailure, hasLinkedEvidence, isRcmRow, openFor, positionOf, rowActions, secondTaskHint, newFailureAt, standardKeys, tableCols,
   taskWithInterval, usualCols, withTableCols, modeTaskRows, taskKey, taskServes,
 } from "./explorerRcm.js";
 import { isolateOpen, levelsBelow } from "./treeIsolate.js";
@@ -904,4 +904,15 @@ test("the Task cell counts each task once, however many failure modes it serves,
   assert.equal(COLUMN.task.text(cell("plant")), "3 tasks");
   assert.equal(COLUMN.task.sort(cell("plant")), 3);
   assert.match(taskSumTip(cell("plant")), /^3 tasks serve 5 failure modes here\. A task that serves several failure modes is counted once/);
+});
+
+test("a new cause is written first where failure modes wait for a functional failure", () => {
+  const groups = [
+    { id: "pump", section: "here", loose: [{ id: "a" }] }, { id: "motor", section: "inside", loose: [] },
+    { id: "seal", section: "inside", loose: [{ id: "b" }] }, { id: "fan", section: "rest", loose: [{ id: "c" }] },
+  ];
+  assert.equal(newFailureAt(groups, "cause"), "seal");
+  assert.equal(newFailureAt(groups, "effect"), "pump");
+  assert.equal(newFailureAt(groups.slice(0, 2), "cause"), "pump");
+  assert.equal(newFailureAt([], "cause"), undefined);
 });

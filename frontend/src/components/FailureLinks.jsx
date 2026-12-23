@@ -2,7 +2,7 @@ import { useId, useMemo, useRef, useState } from "react";
 import Modal from "./Modal.jsx";
 import { PlusIcon } from "./icons.jsx";
 import { saveErrorText } from "../confirm.js";
-import { filterChoices, linkChoices, linkSectionTitle } from "../explorerRcm.js";
+import { filterChoices, linkChoices, linkSectionTitle, newFailureAt } from "../explorerRcm.js";
 import { FUNCTION_MAX } from "../rcmWorksheet.js";
 import "./FailureLinks.css";
 import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
@@ -309,7 +309,7 @@ export default function LinkFailurePicker({ direction, row, whole, onLink, onClo
           </div>
         ) : (
           <div className="lp-newrow">
-            <button type="button" className="link lp-newbtn" onClick={() => openForm(shown[0]?.id || groups[0].id)} disabled={busy}>
+            <button type="button" className="link lp-newbtn" onClick={() => openForm(newFailureAt(shown.length ? shown : groups, direction))} disabled={busy}>
               New functional failure…
             </button>
           </div>
