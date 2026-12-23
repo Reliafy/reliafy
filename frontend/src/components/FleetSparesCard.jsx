@@ -23,8 +23,8 @@ const fileName = (name) => `${String(name).replace(/[^\w\- ]+/g, "").trim() || "
 // service level (saved with the fleet, in its periods) → how many to hold.
 // `runWord`: what updates the answer (null: it follows the inputs as you type, the quick tool; "Save & forecast" on a saved fleet; "Forecast" on the quick,
 // unsaved forecast tool). `ownUnits`: each length of time is typed in a unit of its own (the quick tool), not
-// in the forecast's periods.
-export default function FleetSparesCard({ fleet, settings, forecast, readOnly, dirty, onChange, runWord = "Save & forecast", ownUnits = false }) {
+// in the forecast's periods. `first`: nothing is worked out yet, the fields filled in with the items.
+export default function FleetSparesCard({ fleet, settings, forecast, readOnly, dirty, onChange, runWord = "Save & forecast", ownUnits = false, first = false }) {
   const sp = settings.spares || {};
   const label = String(settings.period_label || "periods");
   const answer = !dirty ? forecast.spares : null;
@@ -66,8 +66,8 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
                 onChange={(e) => set("repairable", e.target.checked || null)}
                 label="Repairable: failed ones are repaired and come back" />
       <div className="row mb-4 mt-2" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap" }}>
-        {sp.repairable ? length("turnaround", "Repair turnaround", { placeholder: "required", chars: 9 })
-          : length("lead_time", "Lead time", { placeholder: "required", chars: 9 })}
+        {sp.repairable ? length("turnaround", "Repair turnaround", { placeholder: first ? "" : "required", chars: 9 })
+          : length("lead_time", "Lead time", { placeholder: first ? "" : "required", chars: 9 })}
         <Field label="Service level" className="fleet-fld-spares">
           <Select value={sp.service_level ?? ""} disabled={readOnly}
                   onChange={(e) => set("service_level", e.target.value === "" ? "" : Number(e.target.value))}>
@@ -81,7 +81,7 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
         {field("unit_cost", costLabel("Cost each", workspaceCurrency()))}
       </div>
       {!readOnly && leadHint && !sp.repairable && <p className="text-muted mt-0 mb-3" data-testid="fleet-spares-lead-hint">Lead time: {leadHint}.</p>}
-      {dirty && runWord && <p className="text-muted">{runWord} to update the answer.</p>}
+      {dirty && runWord && <p className="text-muted">{first ? `Optional: set ${sp.repairable ? "how long a repair takes" : "the lead time"} and it's worked out with the forecast, on ${runWord}.` : `${runWord} to update the answer.`}</p>}
       {!dirty && !answer && (
         <p className="text-muted">Set {sp.repairable ? "how long a repair takes" : "the replacement part’s lead time"}{runWord ? <>, then {runWord}</> : ": the answer follows"}.</p>
       )}

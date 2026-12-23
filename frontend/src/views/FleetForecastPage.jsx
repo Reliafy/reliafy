@@ -940,6 +940,12 @@ export default function FleetForecastPage() {
         )}
       </Card>
 
+      {/* Not worked out yet: the spares' settings are asked for with the items, so one Save gives both answers.
+          Once there's an answer the card sits under it, above. */}
+      {!readOnly && !computed && items.length > 0 && !importMode && (
+        <FleetSparesCard fleet={fleet} settings={settings} forecast={forecast} dirty first onChange={(v) => setSetting("spares", v)} />
+      )}
+
       {atRisk.length > 0 && (
         <Card className="mt-4">
           <CardHeader

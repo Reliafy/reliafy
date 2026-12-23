@@ -189,6 +189,25 @@ test("forecast: from a typed shape and scale to a month-by-month table", async (
   await expect(create).toBeEnabled();
 });
 
+// The stock settings are there with the items, before the first save, so one Save gives both answers.
+test("forecast: a new one asks for its spares with its items", async ({ page, request, problems }) => {
+  const made = await request.post("/api/models/from-params", { data: { name: `New fleet life ${Date.now()}`, distribution: "weibull", unit: "hours",
+    params: [{ name: "alpha", value: 3000 }, { name: "beta", value: 2.2 }] } });
+  const fid = await fleetOn(request, (await made.json()).id, `New fleet ${Date.now()}`);
+  await open(page, `/forecasts/${fid}`);
+  const spares = page.getByTestId("fleet-spares");
+  await expect(spares).toHaveCount(0); // nothing to stock for yet
+  await page.getByLabel(/^Usage per month/).fill("125");
+  await page.getByRole("button", { name: "Add item" }).click();
+  await page.getByPlaceholder("e.g. Truck 07").fill("Drive tyres");
+  await expect(spares.getByText("Optional: set the lead time and it's worked out with the forecast, on Save & forecast.")).toBeVisible();
+  await spares.getByLabel(/^Lead time/).fill("1");
+  await page.getByRole("button", { name: "Save & forecast" }).click();
+  await expect(spares.getByText("Reorder at", { exact: true }).first()).toBeVisible();
+  await expect(spares).toHaveCount(1);
+  await expectHealthy(page, problems, { label: "a new fleet forecast's spares" });
+});
+
 // A repair pool isn't bought by the year: nothing asks for its lead time or calls its demand a need.
 test("forecast: a repair pool's spares are what goes for repair", async ({ page, request, problems }) => {
   const res = await request.post("/api/models/from-params", { data: { name: `Exchange cells ${Date.now()}`, distribution: "weibull", unit: "hours",
