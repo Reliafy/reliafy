@@ -53,6 +53,7 @@ _STATUS = {"supported": "Supported", "contradicted": "Contradicted", "inconclusi
 _LINKED = {"report": "Report linked", "working": "Notes linked", "history": "History linked",
            "point": "Readings linked", "failure_report": "Failure report linked"}
 _AP = fmea.AP_LABELS
+_STATUS = {x["id"]: x["label"] for x in fmea.ACTION_STATUS_OPTIONS}
 _FILENAME_BAD = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
 
 
@@ -88,7 +89,7 @@ def _scores(m: dict) -> list:
         m.get("detection_method") or "", m.get("severity"), m.get("occurrence"), m.get("detection"), m.get("rpn"),
         _AP.get(m.get("ap") or "", ""), m.get("action") or "", m.get("action_owner") or "", m.get("action_due") or "",
         # An action nobody has given a status is still to do: open, as the tab counts it.
-        (m.get("action_status") or ("open" if m.get("action") else "")).replace("_", " "), _rate(m), m.get("time_unit") or "",
+        _STATUS.get(m.get("action_status") or ("open" if m.get("action") else ""), ""), _rate(m), m.get("time_unit") or "",
         _rate_source(m), m.get("mode_ratio"), m.get("loss_probability"), m.get("operating_time"),
         # A product of four figures: 0.012, not the 0.012000000000000002 of floating point.
         m.get("cm") if m.get("cm") is None else float(f"{m['cm']:.6g}"), m.get("severity_class") or "",

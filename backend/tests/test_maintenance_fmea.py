@@ -346,7 +346,7 @@ def test_an_exported_action_with_no_status_reads_open_and_comes_back_unchanged(m
     m.score_failure_mode(m.add_failure_mode(pump["id"], "Seal leaks", functional_failure_id=ff["id"])["id"], {"severity": 4})
     header, *body = fmea_sheet.rows(m.rcm_worksheet(pump["id"], "this"))
     mode, status = header.index("Failure mode"), header.index("Action status")
-    assert {r[mode]: r[status] for r in body} == {"Impeller worn": "open", "Seal leaks": ""}  # as the tab says it
+    assert {r[mode]: r[status] for r in body} == {"Impeller worn": "Open", "Seal leaks": ""}  # as the tab says it
     table = rcm_sheet.read_table(_xlsx(header, body), "pump.xlsx")
     opts = rcm_sheet.default_options(table)
     assert opts["mapping"]["action_status"] == "Action status"
