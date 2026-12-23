@@ -1,11 +1,14 @@
 import { Link, useParams } from "react-router-dom";
 import PublicNav from "../components/PublicNav.jsx";
 import PublicFooter from "../components/PublicFooter.jsx";
+import { useAuth } from "../AuthProvider.jsx";
 import { getArticle, renderMarkdown } from "../learn.js";
+import { startPath } from "../signIn.js";
 
-// One learn article. Ends with a single contextual CTA to the product page
-// it supports (from frontmatter) — no popups, no gates.
+// One learn article. Ends with a contextual CTA (from frontmatter) — no popups, no gates: the tool the article is
+// about where it names one (``cta_start``), with a link to the product page it supports beside it, else that page.
 export default function LearnArticle() {
+  const { user } = useAuth();
   const { slug } = useParams();
   const article = getArticle(slug);
 
@@ -43,8 +46,11 @@ export default function LearnArticle() {
 
         {article.cta && (
           <aside className="learn-cta">
-            <p>{article.cta.text}</p>
-            <Link className="cta cta-solid" to={article.cta.href}>{article.cta.label}</Link>
+            <p>
+              {article.cta.text}
+              {article.cta.start && <>{" "}<Link to={article.cta.href}>What it does</Link></>}
+            </p>
+            <Link className="cta cta-solid" to={article.cta.start ? startPath(user, article.cta.start) : article.cta.href}>{article.cta.label}</Link>
           </aside>
         )}
 
