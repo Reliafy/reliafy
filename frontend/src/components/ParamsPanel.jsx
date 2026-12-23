@@ -128,7 +128,7 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand, initialN
 
       <div className="fitopts mt-3">
         <button type="button" className="plain fitopts-toggle" onClick={() => setAdvanced((a) => !a)}>
-          {advanced ? "▾" : "▸"} Advanced (offset, share that can ever fail, share failed at the start)
+          {advanced ? "▾" : "▸"} More: a share that can fail, an offset
         </button>
         {advanced && (
           <Card size="inner" pad="sm" className="fitopts-body stack">
