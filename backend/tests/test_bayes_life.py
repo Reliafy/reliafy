@@ -60,6 +60,24 @@ def test_no_data_leaves_the_baseline_as_given():
     assert "stands as given" in result["words"]
 
 
+def test_a_rates_prior_says_how_many_failures_it_weighs():
+    """An updated rate's first question: how much of it is the datasheet. The posterior is the two
+    pooled, prior failures over prior time with the data's."""
+    base = {"source": "params", "name": "the datasheet", "distribution": "exponential", "unit": "days",
+            "params": {"failure_rate": 7.2e-5}}
+    rows = bl.given_rows([365] * 120, [0] * 4 + [1] * 116)
+    weights = {}
+    for trust in ("close", "guide", "start"):
+        _, result, _ = bl.update(base, trust, rows)
+        n = weights[trust] = result["prior_failures"]
+        pooled = (n + 4) / (n / 7.2e-5 + 120 * 365)
+        assert result["posterior"][0]["median"] == pytest.approx(pooled, rel=0.02)
+        assert f"weighs as much as about {bl.num(n, 2)} failures; the data has 4." in result["words"]
+    assert weights["guide"] == pytest.approx(39.3, rel=0.01) and weights["close"] > weights["guide"] > weights["start"]
+    weibull = {"source": "params", "name": "OEM", "distribution": "weibull", "unit": "hours", "params": {"alpha": 3000.0, "beta": 2.0}}
+    assert bl.update(weibull, "guide", rows)[1]["prior_failures"] is None
+
+
 def test_an_early_failure_pulls_the_life_in_and_the_result_gives_labelled_numbers():
     base = {"source": "params", "name": "the class model", "distribution": "weibull", "unit": "hours",
             "params": {"alpha": 3000.0, "beta": 2.0}}

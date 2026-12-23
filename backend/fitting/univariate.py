@@ -167,7 +167,7 @@ def _fit_distribution(
     # Explicit flag for programmatic callers: the headline numbers above come
     # from a fit that didn't converge (fit_warning says why).
     result["fit_ok"] = not fit_warning
-    notes = data_warnings(kwargs)
+    notes = data_warnings(kwargs, distribution)
     below = below_zero_warning(model, dist, entry["name"], kwargs, unit)
     if below:
         notes = [*notes, below]

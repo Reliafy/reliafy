@@ -23,7 +23,7 @@ export function priorBlocked(mapping = {}, { hasCovariates = false, tvc = null }
 // What stops the fit with a prior asking yet (null once it can): the data's unit, then the prior's.
 export function priorProblem(state, unit) {
   if (!String(unit || "").trim()) return "Give the data's unit first (Change on the reading): the prior is read in it.";
-  return problem({ ...state, method: "bayes", data: "position" });
+  return problem({ ...state, method: "bayes", data: "position", unit: String(unit).toLowerCase() });
 }
 
 // The request: the data (a saved dataset, or the table's CSV text), its columns, and the prior.

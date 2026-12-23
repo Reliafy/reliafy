@@ -6,7 +6,7 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { PickedRecord } from "./LibraryRecordPicker.jsx";
 import { RecordCovariatesField } from "./LibraryParts.jsx";
 import { ACCENT, BAND_FILL, MUTED } from "../plotTheme.js";
-import { TRUST_CHOICES } from "../bayesUpdate.js";
+import { TRUST_CHOICES, priorEntry } from "../bayesUpdate.js";
 import { AROUND_PARAMS, countsWords, libraryPriorWords } from "../fitDialog.js";
 import { fmt, rangeBound } from "../explorerModels.js";
 import "./RcmWorksheet.css";
@@ -115,6 +115,10 @@ export function PriorFields({ state, set, kind, kinds = null, onKind, trust = tr
           {PARAM_NAMES[dist].map((k) => (
             <TextInput key={k} inputMode="decimal" aria-label={PARAM_WORDS[k]} placeholder={PARAM_WORDS[k]} value={state.params[k] || ""}
                        onChange={(e) => set("params", { ...state.params, [k]: e.target.value })} />
+          ))}
+          {/* A number typed with its own unit, read back in the data's. */}
+          {PARAM_NAMES[dist].map((k) => priorEntry(k, state.params[k], (unit || state.unit || "").toLowerCase())?.note).filter(Boolean).map((note) => (
+            <p key={note} className="fit2-sum text-muted xs">{note}</p>
           ))}
         </div>
       )}

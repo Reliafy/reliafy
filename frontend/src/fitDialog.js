@@ -4,7 +4,7 @@
 // prior: the class's history, a saved model, numbers you know or a B10 you believe). These are the
 // dialog's rules and the request it sends; the arithmetic is the server's (fit_life.py).
 
-import { baselineOf } from "./bayesUpdate.js";
+import { baselineOf, priorEntryError, priorNames } from "./bayesUpdate.js";
 import { formatNumber, formatRange } from "./format.js";
 
 export const DATA_CHOICES = [
@@ -94,6 +94,8 @@ export function problem(s) {
     return null;
   }
   if (method === "bayes" && priorKind !== "class" && !baselineOf({ ...s, kind: priorKind })) {
+    const typed = priorKind === "params" && priorNames(s.distribution).map((k) => priorEntryError(k, s.params?.[k], s.unit)).find(Boolean);
+    if (typed) return typed;
     return priorKind === "model" ? "Pick the model to use as the prior." : priorKind === "params"
       ? "Give the prior's numbers." : "Give the B10 with the values you'd be surprised under and over.";
   }
