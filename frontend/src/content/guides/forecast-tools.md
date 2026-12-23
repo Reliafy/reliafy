@@ -114,9 +114,10 @@ list runs as **Running** in the form says, at the form's service level. An MTBF
 on its own is a constant failure rate, so no ages are asked for.
 
 **Parts worked out here** has a row for each part, pasted or worked out in the
-form under it: the chance of running out with what's in stock, the highest
-first, then how many to hold, how many are in stock and how many short. Above
-it, **Short: 2 of 4 parts** counts the parts with fewer in stock than the hold.
+form under it: how many it's short by (tagged when it's any), the chance of
+running out with what's in stock, the highest first, then how many to hold and
+how many are in stock. Above it, **Short: 2 of 4 parts** counts the parts with
+fewer in stock than the hold.
 **+ Another part** clears the form for the next one, a part's name opens it
 again, and **Export CSV** saves the table. It's kept until the browser tab is
 closed, not saved to the workspace.

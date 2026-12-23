@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import Card, { CardHeader } from "./ui/Card.jsx";
 import Button from "./ui/Button.jsx";
+import Chip from "./ui/Chip.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import IconButton from "./ui/IconButton.jsx";
@@ -43,18 +44,18 @@ export default function SparesParts({ rows, current = null, like, start, onAdd, 
           <table className="table">
             <caption className="sr-only">Parts worked out here, highest chance of running out first</caption>
             <thead><tr>
-              <th scope="col">Part</th>
+              <th scope="col">Part</th><th scope="col" className="num">Short by</th>
               <th scope="col" className="num">Runs out <ColumnTip about="Runs out">The chance of running out over the lead time (or the repair) with what&apos;s in stock now</ColumnTip></th>
-              <th scope="col" className="num">Hold</th><th scope="col" className="num">In stock</th><th scope="col" className="num">Short by</th>
+              <th scope="col" className="num">Hold</th><th scope="col" className="num">In stock</th>
               <th scope="col" className="num">Expected use</th><th scope="col" className="num">Units</th><th scope="col">Lead time</th><th scope="col"><span className="sr-only">Remove</span></th>
             </tr></thead>
             <tbody>{byRisk(rows).map((r) => (
               <tr key={r.name.toLowerCase()} aria-current={r.name === current ? "true" : undefined}>
                 <th scope="row"><Button variant="link" size="sm" onClick={() => onOpen(r)}>{partName(r)}</Button></th>
+                <td className="num">{r.short == null ? "—" : r.short > 0 ? <Chip tone="danger">{formatNumber(r.short)}</Chip> : formatNumber(r.short)}</td>
                 <td className="num">{r.risk == null ? "—" : riskText(r.risk)}</td>
                 <td className="num"><b>{formatNumber(r.hold)}</b></td>
                 <td className="num">{r.stock == null ? "—" : formatNumber(r.stock)}</td>
-                <td className="num">{r.short == null ? "—" : <b>{formatNumber(r.short)}</b>}</td>
                 <td className="num">{demandText(r.expected)}</td>
                 <td className="num">{formatCount(r.units)}</td>
                 <td>{r.wait}{r.repairable ? " to repair" : ""}</td>
