@@ -15,14 +15,15 @@ export function rangeText(block, fmt = String) {
 }
 
 // The forecast's first year as a budget reads it: { when: "2027–28 (Jul to Jun)", failures, cost } (each a block
-// with its range; cost null without one), or null where the horizon is a year or less.
+// with its range; cost null without one; planned where items are replaced at an age), or null where the horizon is a year or less.
 export function firstYear(forecast) {
   const years = (forecast?.strategy?.yearly || []).filter(Boolean);
   if (years.length < 2) return null;
   const [y] = years;
   const short = shortYear(periodRange(forecast.start_date, forecast.period_label, y.from_period, y.to_period));
   return { when: short ? `${short.name}${short.months ? ` (${short.months})` : ""}` : `year 1 (${yearDetail(forecast, y)})`,
-           failures: y.failures || null, cost: y.cost || null };
+           failures: y.failures || null, cost: y.cost || null,
+           ...(forecast.strategy.kind === "age" && y.planned ? { planned: y.planned } : {}) };
 }
 
 // Each period's 90% range: the forecast's own, else the one its strategy's failures carry. Null without.
@@ -44,7 +45,8 @@ const LEAST_YEARS = 3;
 function yearSpans(forecast) {
   const own = (forecast?.strategy?.yearly || []).filter(Boolean);
   if (own.length) {
-    return own.map((y) => ({ from: y.from_period, to: y.to_period, expected: y.failures?.expected, range: y.failures?.interval || null }));
+    return own.map((y) => ({ from: y.from_period, to: y.to_period, expected: y.failures?.expected, range: y.failures?.interval || null,
+      planned: y.planned?.expected ?? null }));
   }
   const months = periodStep(forecast?.period_label)?.months;
   if (!months || months === 12) return null;
@@ -56,7 +58,12 @@ function yearSpans(forecast) {
   });
 }
 
-// A forecast's chart: { byYear, word, values, ranges, x, xaxis }, a bar for each period, or for each year of
+// The planned replacements beside the failures, where the plan replaces items at an age: null without, or when a
+// shared copy doesn't have them.
+const plannedBars = (forecast, values) =>
+  (forecast?.strategy?.kind === "age" && values.length > 0 && values.every((v) => v != null) ? values : null);
+
+// A forecast's chart: { byYear, word, values, planned, ranges, x, xaxis }, a bar for each period, or for each year of
 // a long horizon. ``word`` is what a bar covers ("month", "year"), ``ranges`` each one's 90% range (null
 // without them). A year is named as in the years table ("2027–28"), or by the day it starts.
 export function chartBars(forecast) {
@@ -70,6 +77,7 @@ export function chartBars(forecast) {
     const dated = periodLabels(start, label, values.length);
     const title = label[0].toUpperCase() + label.slice(1);
     return { byYear: false, word: label.replace(/s$/i, "").toLowerCase(), values, ranges: periodBands(forecast),
+      planned: plannedBars(forecast, (forecast?.strategy?.per_period || []).map((r) => r.planned?.expected)),
       ...(dated ? { x: dated, xaxis: periodAxis(dated, title) } : axis(title, values.length)) };
   }
   const last = years[years.length - 1];
@@ -80,7 +88,7 @@ export function chartBars(forecast) {
     const day = periodBounds(start, label, years[i].from);
     return day && `${formatDate(day[0])}${part && i === years.length - 1 ? ", part year" : ""}`;
   });
-  return { byYear: true, word: "year", values: years.map((y) => y.expected),
+  return { byYear: true, word: "year", values: years.map((y) => y.expected), planned: plannedBars(forecast, years.map((y) => y.planned)),
     ranges: years.every((y) => y.range) ? years.map((y) => y.range) : null,
     ...(x[0] ? { x, xaxis: periodAxis(x, whole ? "Year" : "Year from") } : axis("Year", years.length)) };
 }

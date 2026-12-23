@@ -123,6 +123,8 @@ function FleetView({ a, inApp }) {
         <ResultSummary
           className="mt-4"
           stats={[
+            year?.planned && { label: `Planned replacements, ${year.when}`, value: formatExpected(year.planned.expected, { approx: true }),
+                               hint: rangeText(year.planned, formatExpected) && `${level}: ${rangeText(year.planned, formatExpected)}` },
             year?.failures && { label: `Failures, ${year.when}`, value: formatExpected(year.failures.expected, { approx: true }),
                                 hint: rangeText(year.failures, formatExpected) && `${level}: ${rangeText(year.failures, formatExpected)}` },
             inApp && year?.cost && { label: `Cost, ${year.when}`, value: `≈ ${money(year.cost.expected)}`, hint: `${level}: ${rangeText(year.cost, money)}` },
@@ -146,7 +148,7 @@ function FleetView({ a, inApp }) {
       {f.status === "ok" && (f.warnings || []).map((w) => <Callout key={w} tone="warning" role={null}>{w}</Callout>)}
       {f.status === "ok" && (f.per_period || []).some((v) => v > 0) && (
         <Card className="mt-4">
-          <h2>Expected {returns ? "returns" : "failures"} per {chartBars(f).word}</h2>
+          <h2>Expected {returns ? "returns" : chartBars(f).planned ? "failures and planned replacements" : "failures"} per {chartBars(f).word}</h2>
           <ForecastChart forecast={f} returns={returns} height={300} />
           <ForecastPeriods forecast={f} returns={returns} />
         </Card>

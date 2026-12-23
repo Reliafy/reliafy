@@ -71,6 +71,21 @@ test("a long horizon's chart is drawn by year, a short one by period", () => {
   assert.deepEqual([cycles.byYear, cycles.x[0], cycles.xaxis.title.text], [false, 1, "Cycles"]);
 });
 
+test("planned replacements have their own bars, by period and by year", () => {
+  const block = (failures, planned) => ({ failures: { expected: failures, interval: [0, 2] }, planned: { expected: planned } });
+  const strategy = { kind: "age", per_period: Array.from({ length: 12 }, (_, k) => block(0.01, k ? 0 : 14.1)) };
+  const f = { period_label: "months", start_date: "2027-07-01", per_period: Array(12).fill(0.01), strategy };
+  assert.deepEqual(chartBars(f).planned.slice(0, 2), [14.1, 0]);
+  // Run to failure has none, and a copy that doesn't carry them draws the failures alone.
+  assert.equal(chartBars({ ...f, strategy: { ...strategy, kind: "run_to_failure" } }).planned, null);
+  assert.equal(chartBars({ ...f, strategy: { kind: "age" } }).planned, null);
+  const yearly = Array.from({ length: 4 }, (_, k) => ({ year: k + 1, from_period: k * 12 + 1, to_period: k * 12 + 12, ...block(0.1, k ? 0 : 15) }));
+  const four = { ...f, per_period: Array(48).fill(0.01), strategy: { ...strategy, yearly } };
+  assert.deepEqual(chartBars(four).planned, [15, 0, 0, 0]);
+  assert.deepEqual(firstYear(four).planned, { expected: 15 });
+  assert.ok(!("planned" in firstYear({ ...four, strategy: { ...four.strategy, kind: "run_to_failure" } })));
+});
+
 test("the first year, as a budget reads it: only where the horizon has more than one", () => {
   const cost = { expected: 307000, interval: [0, 714000] };
   const yearly = [{ year: 1, from_period: 1, to_period: 12, complete: true, failures: { expected: 3.01 }, cost },
