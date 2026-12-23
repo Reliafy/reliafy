@@ -17,6 +17,14 @@ from backend.tests.test_rbd_costs import _exp  # noqa: E402
 YEAR = 8760.0
 
 
+@pytest.fixture(autouse=True, scope="module")
+def _time_for_every_period():
+    """A busy machine plays fewer periods in the output's time budget: here every one asked for is played."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(rbd_downtime_risk, "OUTPUT_TIME_BUDGET", 3600.0)
+        yield
+
+
 def _plant(repair_h=66.7, *, target=97.0, demand=None, capacity=25, units=4, pump_only=False, period=None):
     """Four inverters side by side (25 each, MTBF 4,380 h), one enough to have some output, then a
     transformer (MTBF 43,800 h, repair 87.8 h)."""

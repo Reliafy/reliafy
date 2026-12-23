@@ -253,7 +253,10 @@ numerical or simulated). Two tools add the spread:
   copy with one change (a faster repair, a spare unit). Where both allow
   it, the difference is exact; otherwise both are simulated with the same
   random numbers, so the interval measures the change itself. It compares
-  over the window you calculated (1 year, say).
+  over the window you calculated (1 year, say). Where the blocks have
+  capacities it starts with what each design delivers: its production
+  availability, the average output, and, with a guarantee set, the chance a
+  period's output falls below it.
 
 For a non-repairable diagram, the **Confidence band** on the Calculator
 carries the fitted blocks' uncertainty through to the system: see

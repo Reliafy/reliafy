@@ -439,7 +439,8 @@ over_time, shares, joint, rate or uncertainty. Quote `top` with its basis.
 availability / PFDavg / SIL, or a cost cap), each in its task's unit (basis operating: running hours), and \
 returns edit_rbd_ops to apply with change rbd_edit. rbd_cheapest_design: \
 the redundancy with the lowest total cost (needs block acquisition prices, a horizon and a downtime_rate; \
-trains copy whole chains). rbd_compare: design B against A (change rbd_clone A, edit, compare). rbd_allocate_targets: \
+trains copy whole chains). rbd_compare: design B against A (change rbd_clone A, edit, compare); with capacities, output has \
+each one's production availability and, with a contract set, the chance its output falls below the target. rbd_allocate_targets: \
 what each block needs for a system target. rbd_fault_tree: ranked cut sets with common causes. These answer only; apply a choice \
 with change rbd_edit.
 - rbd_system_history: observed availability from the diagram's outage log. rbd_export_python: a standalone script \

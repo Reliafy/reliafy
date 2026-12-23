@@ -222,17 +222,16 @@ def contract_risk(rbd, contract: dict, res, t_sim: float, antithetic: bool, over
     return out
 
 
-def contract_output(graph: dict, resolve_model, state: Optional[dict], contract: dict, overrides: dict,
-                    seed: Optional[int] = None, budget: Optional[float] = None) -> Optional[dict]:
-    """The contract's target counted on output: the chance a period delivers at least that share of
-    the demand (of the full output with no demand set). None where no block has a capacity;
-    ``{"note"}`` where the output can't be counted.
+def output_shares(graph: dict, resolve_model, state: Optional[dict], period: float, n: int, overrides: dict,
+                  seed: Optional[int] = None, budget: Optional[float] = None) -> Optional[dict]:
+    """Each simulated period's output as a share of the demand (of the full output with no demand
+    set): ``{"delivered" (an array), "pair", "against", "of", "unit"}``. None where no block has a
+    capacity; ``{"note"}`` where the output can't be counted.
 
-    ``contract`` is :func:`contract_risk`'s answer. Its periods are played again, from the same seed,
-    with the blocks' capacities on: a run draws the same failures and repairs with or without them,
-    so both chances are of the same simulated periods, and nothing already reported moves. Slower
-    than the plain run, so it has a time ``budget`` in seconds and counts fewer of the periods
-    (``n_simulations``) when they don't all fit."""
+    A seeded run draws the same failures and repairs with the capacities on as without, so its
+    periods are the ones the availability run counted from that seed, and two designs' runs share
+    the draws of the blocks they have in common. Slower than the plain run, so it has a time
+    ``budget`` in seconds and plays fewer than ``n`` periods when they don't all fit."""
     from backend.services import rbd_analysis as ra
     from backend.services import rbd_capacity
     from backend.services.rbd_analysis.current_state import _start_mixed
@@ -240,26 +239,43 @@ def contract_output(graph: dict, resolve_model, state: Optional[dict], contract:
 
     if not rbd_capacity.has_capacity(graph):
         return None
-    period = float(contract["period"])
     try:
         rbd, labels, *_ = ra._build_repairable_rbd(
             graph, resolve_model, state=state, capacity=rbd_capacity.graph_capacities(graph))
         against, of = rbd_capacity.measured_against(rbd, graph, overrides)
         run, pair, _ = _quick_simulation(
-            _start_mixed(rbd, graph, state, labels, resolve_model), period, overrides,
-            OUTPUT_TIME_BUDGET if budget is None else float(budget), int(contract["n_simulations"]),
+            _start_mixed(rbd, graph, state, labels, resolve_model), float(period), overrides,
+            OUTPUT_TIME_BUDGET if budget is None else float(budget), int(n),
             ra._AVAIL_SEED if seed is None else seed, demand=against)
     except (rbd_capacity.CapacityError, NotImplementedError, ValueError) as exc:
         return {"note": f"The output of each period can't be counted: {client_message(exc)}"}
     if getattr(run, "delivered", None) is None:
         return {"note": "The most this diagram can deliver has no limit: set a demand to count each period's output."}
-    delivered = np.clip(np.asarray(run.delivered, dtype=float), 0.0, 1.0)
+    return {"delivered": np.clip(np.asarray(run.delivered, dtype=float), 0.0, 1.0), "pair": pair,
+            "against": float(run.demand), "of": of,
+            "unit": rbd_capacity.parse_production(graph.get("production")).get("unit") or ""}
+
+
+def met(shares: np.ndarray, target: float, pair: bool) -> dict:
+    """The chance a period's share is at least ``target`` (a fraction), with its 90% lower bound."""
+    return _share(shares >= target - 1e-9, pair, "lower")
+
+
+def contract_output(graph: dict, resolve_model, state: Optional[dict], contract: dict, overrides: dict,
+                    seed: Optional[int] = None, budget: Optional[float] = None) -> Optional[dict]:
+    """The contract's target counted on output (:func:`output_shares`), on the periods of
+    :func:`contract_risk`'s answer ``contract``: the chance a period delivers at least that share.
+    None without capacities, ``{"note"}`` where it can't be counted."""
+    made = output_shares(graph, resolve_model, state, contract["period"], contract["n_simulations"], overrides,
+                         seed, budget)
+    if made is None or "note" in made:
+        return made
+    delivered = made["delivered"]
     target = contract["target"] / 100.0
     return {
-        "counts": "output", "against": float(run.demand), "of": of,
-        "unit": rbd_capacity.parse_production(graph.get("production")).get("unit") or "",
+        "counts": "output", "against": made["against"], "of": made["of"], "unit": made["unit"],
         "n_simulations": int(delivered.size), "level": LEVEL, "basis": "simulation",
         "share": _spread(delivered),
-        "met": _share(delivered >= target - 1e-9, pair, "lower"),
+        "met": met(delivered, target, made["pair"]),
         "periods": _periods(delivered, target),
     }

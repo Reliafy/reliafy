@@ -139,6 +139,13 @@
 .rbd-compare-verdict { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); font-size: var(--fs-14); line-height: var(--lh-14); background: var(--bg-subtle); border-left: 3px solid var(--text-secondary); }
 .rbd-compare-verdict.b_higher { border-left-color: var(--success); }
 .rbd-compare-name { white-space: nowrap; }
+.rbd-compare .rbd-avail-imp-scroll .table th { white-space: normal; vertical-align: bottom; }
+@media (max-width: 720px) {
+  /* The names wrap, so the first figures are beside them: a phone showed the names alone. */
+  .rbd-compare .rbd-avail-imp-scroll .table { min-width: 0; }
+  .rbd-compare .rbd-avail-imp-scroll .table :is(th, td):not(:first-child) { min-width: 6.5rem; }
+  .rbd-compare .rbd-compare-name { white-space: normal; min-width: 7.5rem; max-width: 9rem; overflow-wrap: anywhere; }
+}
 .rbd-compare-diff td { font-weight: 600; border-top: 1px solid var(--border); }
 .rbd-compare-tag { display: inline-block; min-width: 16px; margin-right: var(--space-1-5); font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 600; text-align: center; color: var(--text-secondary); border: 1px solid var(--border); border-radius: var(--radius-md); }
 /* "What to improve" on repairable results (#225) */

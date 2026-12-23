@@ -84,3 +84,35 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     await request.delete(`/api/rbds/${id}`);
   });
 }
+
+// The same pumps repaired in 4 h: the output rises, the hours with any output hardly move, so Compare with…
+// starts with the output. On a phone the first figures are beside the names, with an arrow to the rest.
+for (const [width, height] of [[1440, 900], [400, 860]]) {
+  test(`two designs with capacities are compared on output at ${width} px`, async ({ page, request, problems }) => {
+    const costs = { contract: { target: 95, period: 720 } };
+    const faster = structuredClone(pumps);
+    faster.nodes[1].data.repair = exp(1 / 4);
+    const made = await Promise.all([["today", pumps], ["faster", faster]].map(async ([name, g]) =>
+      (await (await request.post("/api/rbds", { data: { name: `Smoke compare ${name} ${width}`, graph: { ...g, costs } } })).json()).id));
+    await page.setViewportSize({ width, height });
+    // The address calculates and compares on its own.
+    await open(page, `/systems/b/${made[0]}?tab=calc&compare=${made[1]}`);
+    const table = page.locator(".rbd-compare table").first();
+    // By hand: each pump up 60/68 of the time, and 60/64 when it's repaired in 4 h.
+    await expect(table).toContainText("88.235%", { timeout: 60_000 });
+    await expect(table).toContainText("93.750%");
+    await expect(table).toContainText("+5.515 points");
+    await expect(table).toContainText("Chance a month falls below 95%, by output");
+    await expect(page.locator(".rbd-compare")).toContainText("Long-run availability, any output");
+    await expect(page.locator(".rbd-improve-q")).toHaveText("Which change gains most in time with any output?");
+    if (width < 720) {
+      const cell = await table.getByText("88.235%").boundingBox();
+      expect(cell.x + cell.width).toBeLessThanOrEqual(width);
+      await expect(page.locator(".rbd-compare").getByRole("button", { name: "Scroll the comparison right" }).first()).toBeVisible();
+    }
+    if (SHOTS) { await table.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${SHOTS}/rbd-compare-output-${width}.png` }); }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    await expectHealthy(page, problems, { label: "comparison on output" });
+    for (const id of made) await request.delete(`/api/rbds/${id}`);
+  });
+}
