@@ -122,6 +122,9 @@ test("guides: the drawer's filter, near spellings of a title, title matches firs
   // Only mentioned: the one that says most about it comes first.
   const said = [{ slug: "once", title: "A", body: "a cox model" }, { slug: "often", title: "B", body: "cox, then cox again" }];
   assert.deepEqual(searchGuides(said, "cox").results.map((g) => g.slug), ["often", "once"]);
+  // The word itself comes before one that only starts with it.
+  const near = [{ slug: "priority", title: "A", task: "Get an action priority", body: "Priority. Priorities." }, { slug: "prior", title: "B", body: "Use a prior." }];
+  assert.deepEqual(searchGuides(near, "prior").results.map((g) => g.slug), ["prior", "priority"]);
 });
 
 const g = (kind, tiers) => ({ kind, label: kind, total: tiers.length, results: tiers.map((tier, i) => ({ id: `${kind}${i}`, tier })) });
@@ -186,4 +189,12 @@ test("a guaranteed output or energy finds the block diagrams, whose Targets hold
   for (const q of ["energy guarantee", "guaranteed energy", "output guarantee", "guaranteed output"]) {
     assert.equal(searchFeatures(featureList({ live: liveEntries(ALL), has: ALL }), q).results[0]?.path, "/systems/rbds", q);
   }
+});
+
+test("words from aviation find the page that does the work", () => {
+  const list = featureList({ live: liveEntries(ALL), has: ALL });
+  const first = (q) => searchFeatures(list, q).results[0]?.path;
+  for (const q of ["soft life", "opportunity", "shop visit"]) assert.equal(first(q), "/strategy/replacement", q);
+  assert.equal(first("alert level"), "/models/recurrent");
+  assert.equal(first("prior"), "/models/life");
 });

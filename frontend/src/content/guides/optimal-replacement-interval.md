@@ -174,6 +174,9 @@ more, and age replacement at 298 days, ignoring the shuts, about 13% more.
 failures, and the schedule below it lists the coming shuts by date with the
 chance that each one will need a change.
 
+Airlines call that age a **soft life**: past it, the unit stays on until the next
+opportunity (a shop visit, a check) and is changed then.
+
 **One unit now** answers the question for the part in service today. Enter its
 age and Reliafy compares replacing it now, at each coming shut (the next, the
 one after, and on), between shuts, or running it to failure, with the chance it

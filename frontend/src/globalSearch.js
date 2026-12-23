@@ -90,12 +90,13 @@ export const SYNONYMS = {
     "lognormal", "exponential", "best fit", "kaplan-meier", "survival curve", "regression", "covariates", "cox", "proportional hazards",
     "proof test results", "failure rate from proof tests",
     "chance per check", "check findings", "probability of failure per demand", "per demand", "one-shot",
-    "competing risks", "stress-strength", "adjust for conditions", "acceleration factor", "shelf life", "accelerated ageing", "accelerated aging", "q10", "time to failure", "warranty"],
+    "competing risks", "stress-strength", "adjust for conditions", "acceleration factor", "shelf life", "accelerated ageing", "accelerated aging", "q10", "time to failure", "warranty",
+    "prior", "bayesian", "few failures", "no failures"],
   "/models/recurrent": ["repairable models", "recurrent", "crow-amsaa", "reliability growth", "mcf", "repeat failures",
     "success/fail trials", "go/no-go trials", "trials", "lloyd-lipow", "growth plan", "duane",
     "mtbf", "mean time between failures", "failure rate", "keeps failing", "failure log", "breakdowns",
     "removal rate", "removals", "unscheduled removals", "unscheduled removal rate", "mtbur", "mean time between unscheduled removals",
-    "mtbr", "mean time between removals",
+    "mtbr", "mean time between removals", "alert level", "alert limit", "removal alert", "expected removals",
     "software reliability", "software defects", "bugs", "defects left", "faults left", "release time", "when to release", "goel-okumoto"],
   "/models/alt": ["accelerated life testing", "alt", "stress", "arrhenius"],
   "/models/degradation": ["degradation", "wear", "p-f"],
@@ -113,7 +114,8 @@ export const SYNONYMS = {
   "/libraries": ["library", "handbooks", "generic failure rates", "published rates"],
   "/strategy": ["saved analyses", "decisions"],
   "/strategy/replacement": ["preventive replacement", "replacement interval", "age replacement", "block replacement", "pm interval",
-    "when to replace", "cost of failure"],
+    "when to replace", "cost of failure", "soft life", "soft time", "opportunity", "opportunistic replacement",
+    "opportunistic maintenance", "shop visit", "shutdown", "turnaround"],
   "/strategy/compare": ["compare models", "a or b"],
   "/data?compare=1": ["compare suppliers", "which supplier", "compare sites", "compare designs", "before and after", "log-rank",
     "supplier comparison", "difference between groups"],
@@ -256,11 +258,16 @@ export function searchGuides(guides, q, limit = 4) {
     if (tier != null) {
       // Among guides that only mention it, the one that says most about it.
       const said = queryWords(q).length ? Math.min(...queryWords(q).map((w) => norm(g.body).split(w).length - 1)) : 0;
-      hits.push({ said, kind: "guide", id: g.slug, slug: g.slug, name: g.title, context: g.task || "Guide", tier, i,
+      const words = norm([g.title, g.task, g.body].join(" ")).split(/[^\p{L}\p{N}-]+/u);
+      const whole = queryWords(q).length ? Math.min(...queryWords(q).map((w) => words.filter((t) => t === w).length)) : 0;
+      hits.push({ said, whole, kind: "guide", id: g.slug, slug: g.slug, name: g.title, context: g.task || "Guide", tier, i,
         body: !inFilter.has(g.slug) || matchTier(q, [g.title], [g.task]) == null });
     }
   });
-  hits.sort((a, b) => a.tier - b.tier || Number(a.body) - Number(b.body) || (a.body ? b.said - a.said : 0) || a.i - b.i);
+  // A guide with the word itself comes before one whose title or task only has a longer word that starts with it
+  // ("prior" isn't "priority"). With no guide saying the word, it's one still being typed.
+  if (hits.some((h) => h.whole)) hits.filter((h) => !h.whole && h.tier === 2).forEach((h) => Object.assign(h, { tier: 3, body: true }));
+  hits.sort((a, b) => a.tier - b.tier || Number(a.body) - Number(b.body) || (a.body ? b.whole - a.whole || b.said - a.said : 0) || a.i - b.i);
   return { kind: "guide", label: "Guides", total: hits.length, results: hits.slice(0, limit) };
 }
 
