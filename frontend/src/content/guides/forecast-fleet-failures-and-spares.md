@@ -114,7 +114,8 @@ tile, **Runs out with 5**, gives the chance of running out (close to 100%) and h
 many to order (6). The figures come from simulating the fleet, so they count
 replacements that fail again. When items wearing out need more stock in a later
 period, the Hold tile's hint says so ("rising to 3 from quarter 2"), and **Stock to hold by month** (or
-quarter) lists each period. **Export spares plan (CSV)** downloads the plan.
+quarter) lists the periods it changes, with every one a press away. **Export spares plan (CSV)**
+downloads the plan, every period with when to reorder.
 
 ### Spares for the year: what to order and buy
 

@@ -211,6 +211,15 @@ test("forecast: its spares answer is on the shared page, and it changes to a ref
   const saved = await request.put(`/api/fleet/fleets/${fid}/items`, { data: { items: [{ name: "Drive tyres", current_use: 0, count: 32 }],
     settings: { periods: 60, period_label: "months", default_rate: 125, spares: { lead_time: 1, service_level: 0.95, unit_cost: 420 } } } });
   expect(saved.ok(), await saved.text()).toBeTruthy();
+  // Its stock by month: only the months it changes, with every month a press away, and "one for one" as the tile says.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/forecasts/${fid}`);
+  const stock = page.getByTestId("fleet-spares").locator(".spares-by-period-fold");
+  await stock.getByRole("button", { name: "Stock to hold by month" }).click();
+  expect(await stock.locator("tbody tr").count()).toBeLessThan(8);
+  await expect(stock.locator("tbody tr").last()).toContainText("one for one");
+  await stock.getByRole("button", { name: "Show every month" }).click();
+  await expect(stock.locator("tbody tr")).toHaveCount(60);
   const link = await request.post("/api/public-links", { data: { collection: "fleets", artifact_id: fid } });
   await page.setViewportSize({ width: 400, height: 850 });
   await open(page, `/p/${(await link.json()).token}`);

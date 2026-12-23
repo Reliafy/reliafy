@@ -14,6 +14,7 @@ Used on the forecast's own page (inside `FleetSparesCard`, under its inputs) and
 - **A repair pool isn't reordered**: no "Reorder at", in the tiles or by period, and its card asks for the repair turnaround in place of a lead time and a review.
 - **Two ranges on one page say how they differ.** The demand over the forecast is chance only; when the forecast's own range allows for the fit too, the demand's says "chance only".
 - **No tile stands alone on a row**: the figures for the whole forecast join the first row while the two make four tiles or fewer, else they have a row of their own. The expected use over the lead time is the line under the tiles.
+- **The table by period shows the periods the stock changes**, with "Show every month" beside it (six or fewer are all shown). When to reorder reads as in its tile (`reorderText`): "one for one", never a level equal to the hold.
 - Figures are `ResultSummary` tiles, never a table of one row a figure: at 400 px a long range would scroll the page.
 - The shared copy says the lead time, turnaround and price it was worked out for (`sparesTermsText`): nobody there can see the settings.
 
