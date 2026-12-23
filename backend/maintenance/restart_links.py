@@ -321,6 +321,17 @@ class RestartLinkOps:
             self._emit("restart.links_set", {"id": task["id"], **want, "on": self.today()})
         return self.task_restarts(task["id"])
 
+    def _copy_restart_links(self, copies: dict[str, str]) -> None:
+        """The tasks of a copied branch (or of an item built from its design; ``copies``: {task id: its
+        copy's}) restart the copies of what theirs do. A task outside the branch, or a package (never
+        copied), is left out."""
+        for old, new in copies.items():
+            setting = (self.s.node(self.org, old, "Task") or {}).get("restarts_on_done") or {}
+            links = [{"kind": "task", "id": copies[x["id"]]} for x in setting.get("links") or []
+                     if x["kind"] == "task" and x["id"] in copies]
+            if links or setting.get("everything"):
+                self._emit("restart.links_set", {**setting, "id": new, "links": links, "on": self.today()})
+
     def task_restarts(self, task_id: str) -> dict:
         """A task's restarts for its page: what finishing it restarts, what could be listed (the live
         tasks and top packages on its asset), what its dates count from now, and its history (newest
@@ -341,7 +352,8 @@ class RestartLinkOps:
                     packages.append({"id": pkg["id"], "name": pkg["name"], "subject": self._subject_brief(on),
                                      "cadence": self._cadence_text(pkg)})
         links = self._links_view(task)
-        return {"task": {"id": task["id"], "name": task["name"], "packaged": bool(entry)},
+        return {"task": {"id": task["id"], "name": task["name"], "packaged": bool(entry),
+                         "in_design": any(x["id"] in self._design_ids() for x in self.s.out(self.org, task["id"], "ON"))},
                 "links": (links or {}).get("links", []), "everything": bool(links and links["everything"]),
                 "on_problem": bool(links and links["on_problem"]), "on_not_done": bool(links and links["on_not_done"]),
                 "words": (links or {}).get("words", ""), "asset": top and {"id": top["id"], "name": top["name"]},
@@ -855,7 +867,7 @@ class RestartLinkOps:
 
         copy = scratch_copy(self.s, self.org)
         copy.series = self.s.series
-        return Maintenance(copy, self.org, self.actor, limited=False, time_zone=self.time_zone, as_of=self.today())
+        return Maintenance(copy, self.org, self.actor, limited=self.limited, time_zone=self.time_zone, as_of=self.today())
 
     def _with_before(self, after: dict) -> dict:
         """A preview's rows with what each is due next now, beside what it would be."""

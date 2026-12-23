@@ -37,6 +37,8 @@ import { formatCost, workspaceCurrency } from "../money.js";
 import Panel from "../components/Panel.jsx";
 import { formatDecimals } from "../format.js";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import RestartDialog from "../components/RestartDialog.jsx";
+import { RestartHistory } from "../components/TaskRestarts.jsx";
 
 import Card, { cardClass } from "../components/ui/Card.jsx";
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -103,6 +105,7 @@ export default function MaintenancePackage() {
     <>
       {pkg.status === "active" && !backFromPause && <button className="ovm-item" onClick={() => setModal("pause")}>Pause…</button>}
       {(pkg.status === "paused" || backFromPause) && <button className="ovm-item" onClick={() => run("resume", "Resumed.")}>Resume</button>}
+      {live && !pkg.parent && <button className="ovm-item" onClick={() => setModal("restart")}>Restart…</button>}
       {live && (
         <button className="ovm-item danger" onClick={() => setModal("retire")} disabled={!!pkg.open_work_order}>
           Retire…
@@ -144,6 +147,11 @@ export default function MaintenancePackage() {
               setSaid(e.message);
             }
           }} />
+          {pkg.restarts?.length > 0 && (
+            <Panel.Section page headingLevel={2} title="Restarts" count={pkg.restarts.length} defaultOpen={false} summary={pkg.restarts[0].words}>
+              <RestartHistory rows={pkg.restarts} />
+            </Panel.Section>
+          )}
           <Tasks pkg={pkg} workOrders={workOrders} />
           {workOrders && <WorkOrders pkg={pkg} navigate={navigate} />}
         </div>
@@ -153,6 +161,10 @@ export default function MaintenancePackage() {
         )}
       </div>
 
+      {modal === "restart" && (
+        <RestartDialog kind="package" record={pkg} steps={pkg.steps} unit={pkg.cadence?.unit === "hours" ? "h" : null} onClose={() => setModal(null)}
+                       onDone={async () => changed(await getPackage(pkg.id), "Restarted.")} />
+      )}
       {modal === "pause" && <PauseDialog pkg={pkg} onClose={() => setModal(null)} onDone={changed} />}
       {modal === "retire" && <RetireDialog pkg={pkg} onClose={() => setModal(null)} onDone={changed} />}
     </div>

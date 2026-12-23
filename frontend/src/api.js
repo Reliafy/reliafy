@@ -48,6 +48,7 @@ export * from "./api/maintenance/conditions.js";
 export * from "./api/joint.js";
 export * from "./api/maintainability.js";
 export * from "./api/maintenance/packages.js";
+export * from "./api/maintenance/restarts.js";
 export * from "./api/maintenance/fieldReports.js";
 export * from "./api/maintenance/positionModels.js";
 export * from "./api/dataLibrary.js";

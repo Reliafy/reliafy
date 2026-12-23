@@ -185,7 +185,7 @@ export function chartTime(r) {
 // on to `today`, with its allowed range (`range`) in place of alarm limits.
 export function chartData(point, today = null) {
   const live = liveReadings(point?.readings).filter((r) => r.value != null && (r.at || r.on));
-  const pts = live.map((r) => ({ x: chartTime(r), y: Number(r.value), label: readingDate(r) }))
+  const pts = live.map((r) => ({ x: chartTime(r), y: Number(r.life ?? r.value), label: readingDate(r) }))
     .sort((a, b) => (a.x < b.x ? -1 : a.x > b.x ? 1 : 0));
   const limits = [
     point?.alarm_above != null && { value: Number(point.alarm_above), label: `Alarm above ${numberText(point.alarm_above)}` },

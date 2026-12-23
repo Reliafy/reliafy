@@ -18,6 +18,7 @@ import {
   pointState, readingDue, recentValues, withUnit,
 } from "./measurementsTab.js";
 import { typedNumber } from "./typedNumber.js";
+import { canReplaceMeter, meterReading } from "./restarts.js";
 
 export { nextSort, sortParam };
 
@@ -196,8 +197,10 @@ export function checkValue(text, point) {
     if (point.range_min != null && v < point.range_min) return { error: `Lowest allowed is ${withUnit(point.range_min, point.unit || "")}` };
     if (point.range_max != null && v > point.range_max) return { error: `Highest allowed is ${withUnit(point.range_max, point.unit || "")}` };
   }
-  if (point.kind === "counter" && point.reading != null && v < point.reading) {
-    return { error: `A counter only goes up: the last was ${withUnit(readingValueText(point.reading), point.unit || "")}` };
+  // As the meter there now shows it (its use goes on past one that's been replaced).
+  const last = meterReading(point);
+  if (point.kind === "counter" && last != null && v < last) {
+    return { error: `A counter only goes up: the last was ${withUnit(readingValueText(last), point.unit || "")}. New meter? Pick Meter replaced… from its ⋯` };
   }
   return { value: v };
 }
@@ -227,13 +230,14 @@ export function rowMenu(r) {
     { id: "page", label: "Open" },
     manual ? { id: "record", label: record }
       : { id: "record", label: record, disabled: true, reason: p.derived ? "Worked out from a signal channel" : `Read by a feed${p.tag ? ` (${p.tag})` : ""}` },
+    canReplaceMeter(p) && { id: "meter", label: "Meter replaced…" },
     { id: "limits", label: p.kind === "condition" ? "Edit limits…" : "Edit…" },
     p.derived ? { id: "move", label: "Move…", disabled: true, reason: "Stays with its signal channel" }
       : !p.position?.id ? { id: "move", label: "Move…", disabled: true, reason: "An item's point travels with the item" }
         : { id: "move", label: "Move…" },
     p.derived ? { id: "retire", label: "Retire…", disabled: true, reason: "Stop watching the band on its channel instead", danger: true }
       : { id: "retire", label: "Retire…", danger: true },
-  ];
+  ].filter(Boolean);
 }
 
 // The rows shown, as CSV: every column in words, with the value and unit apart.

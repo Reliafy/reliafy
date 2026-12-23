@@ -1,0 +1,6 @@
+/* What a restart moves (RestartRows.jsx): a plain list, a quiet line between rows. The name and the
+   dates sit side by side and wrap (cluster), so it fits a dialog, a pane and a phone alike. */
+.rst-list { list-style: none; margin: 0; padding: 0; }
+.rst-row { padding: var(--space-2) 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.rst-row:first-child { border-top: 0; }
+.rst-move { font-variant-numeric: tabular-nums; }

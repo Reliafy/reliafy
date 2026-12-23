@@ -705,3 +705,28 @@ def test_the_projection_version_is_unchanged_and_old_graphs_carry_nothing_new(m,
     _visit_done(m, today, x, "2026-12-23")
     for nid in (x["change"], x["pkg"]):
         assert not {"restart", "restarts", "credits", "restarts_on_done"} & set(m.s.node(m.org, nid))
+
+
+# ---- copies --------------------------------------------------------------------------------------
+
+def test_a_copy_takes_its_links_to_its_own_tasks(m):
+    """A copied branch, and an item built from its design: each copy's links go to the copies."""
+    x = _engine(m)
+    outside = m.create_task(x["top"], "Check the belt", 1, "months")["id"]
+    m.set_restart_links(x["overhaul"], [{"kind": "task", "id": x["inspect"]}, {"kind": "task", "id": outside}], on_problem=True)
+    copy = m.copy_position(x["engine"], "Engine 2", x["top"])["id"]
+    made = {t["name"]: t["id"] for t in m._tasks_on(copy)}
+    links = m.task_restarts(made["Overhaul engine"])
+    assert [k["id"] for k in links["links"]] == [made["Inspect engine"]] and links["on_problem"]
+    assert m.task_restarts(made["Inspect engine"])["links"] == []
+    product = m.create_product("Pump set", part_number="PS-1")
+    big = m.create_task(product["id"], "Overhaul", 5, "years")["id"]
+    small = m.create_task(product["id"], "Inspect", 6, "months")["id"]
+    out = m.set_restart_links(big, [{"kind": "task", "id": small}])
+    assert out["task"]["in_design"]
+    with pytest.raises(Invalid, match="in a product's design"):
+        m.restart_schedule("task", small, "Swapped")
+    built = m.build_item(product["id"], "S1", dry_run=False)
+    made = {t["name"]: t["id"] for t in m._tasks_on(built["top_position_id"])}
+    assert [k["id"] for k in m.task_restarts(made["Overhaul"])["links"]] == [made["Inspect"]]
+    _same_after_rebuild(m)

@@ -35,6 +35,7 @@ import { AGE_NOTE, lengthNote, tooLong } from "../maintenanceText.js";
 import { explorerHere } from "../products.js";
 import { workspaceCurrency } from "../money.js";
 import TaskTwins from "./TaskTwins.jsx";
+import TaskRestarts from "./TaskRestarts.jsx";
 import NeedsBody, { LabourRows, SparesRows, needsTotals, useNeeds } from "./TaskNeeds.jsx";
 import { every } from "../taskOptimise.js";
 import { restorationBody, restorationForm, restorationProblem, RESTORE_CHOICES } from "../taskRestoration.js";
@@ -324,6 +325,9 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   }, can);
   const [twinCheck, setTwinCheck] = useState(null);
 
+  // The task as it is now, what's typed in the form kept.
+  const freshTask = () => getTaskLsa(task.id).then((d) => setLoaded((x) => (x.key === key ? { ...x, task: d.task } : x))).catch(() => {});
+
   const retire = async () => {
     const ok = await confirm({
       title: "Retire this task?", body: `“${task.name}” stops falling due and raising work orders. It stays in the history.`,
@@ -404,7 +408,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
     node: (
       <Field label="When the item is replaced" help={task.on_replace?.restarted_on && (f.onReplace || task.on_replace.default) === "restart"
         ? `Restarted when the item was fitted on ${formatDate(task.on_replace.restarted_on)}.`
-        : `Restart counts again from the new item; keep runs on.${task.on_replace?.why ? ` Default here: ${task.on_replace.why}.` : ""}`}>
+        : `Restart counts again from the new item${task.package ? ", and leaves it off its package's visits that come too soon" : ""}; keep runs on.${task.on_replace?.why ? ` Default here: ${task.on_replace.why}.` : ""}`}>
         <Select value={f.onReplace} onChange={(v) => setF((x) => ({ ...x, onReplace: v }))} options={onReplaceOptions(task)}
                 ariaLabel="When the item is replaced" className="mt-onreplace" />
       </Field>
@@ -472,6 +476,8 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
             {f.outcome === "fixed_interval" && <More summary="How replace at age is counted">{AGE_NOTE}</More>}
           </Section>
         )}
+        {/* What finishing it restarts, and Restart… by hand: each saved on its own, not with Save below. */}
+        {task && !resp && <TaskRestarts task={task} disabled={send.busy} onChanged={freshTask} onRestarted={() => { freshTask(); onDone(`Restarted ${task.name}.`, task.id); }} />}
         {supportable && (
           <SupportFields f={f} setF={setF} task={task} problem={supportIssue}
                          modes={rcm ? (task.failure_modes || []) : modes.filter((m) => f.modes.has(m.id))} />

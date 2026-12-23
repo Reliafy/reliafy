@@ -58,6 +58,8 @@ import { PageTitle } from "../components/usePageTitle.js";
 import { productPath } from "../products.js";
 import { fitInsideNote } from "../fittingRequest.js";
 import { useDeleteTree } from "../components/DeleteTree.jsx";
+import RestartDialog from "../components/RestartDialog.jsx";
+import { meterReading } from "../restarts.js";
 import { explorerPath } from "../assetTree.js";
 import { ASSETS_LIST_PATH } from "../maintenanceAssets.js";
 import { NO_PARTS_TEXT, partsCatalogueLinked, partsPath } from "../redirects.js";
@@ -113,6 +115,7 @@ export default function MaintenancePosition() {
         menu={
           <>
             <button className="ovm-item" onClick={() => setModal("edit")}>Edit position</button>
+            {!p.in_design && <button className="ovm-item" onClick={() => setModal("restart")}>Restart everything here…</button>}
             <button className="ovm-item danger" onClick={async () => {
               // Gone from the tree with everything inside it: the Explorer shows the toast with Undo.
               const done = await deleteTree({ kind: "position", id: p.id, name: p.name });
@@ -271,6 +274,7 @@ export default function MaintenancePosition() {
       )}
 
       {modal === "location" && <LocationModal p={p} onClose={() => setModal(null)} onDone={() => { setModal(null); refresh(); }} />}
+      {modal === "restart" && <RestartDialog kind="position" record={p} onClose={() => setModal(null)} onDone={() => { setModal(null); refresh(); }} />}
       {modal === "edit" && <EditPositionModal p={p} onClose={() => setModal(null)} onDone={() => { setModal(null); refresh(); }} />}
       {modal?.mode && <FailureModeModal p={p} mode={modal.mode} onClose={() => setModal(null)}
                                         onDone={() => { setModal(null); refresh(); }} />}
@@ -952,7 +956,7 @@ export function PointReadingModal({ point, onClose, onDone }) {
                onSubmit={async () => onDone(await recordMeasurementReading(point.id, typedNumber(value), on, time ? workspaceMoment(on, time) : undefined))}>
       <Field label={setting ? "Set to" : "Reading"}>
         <QuantityInput label={setting ? "Set to" : "Reading"} type="text" autoFocus value={value} suffix={point.unit || null} chars={8}
-                       placeholder={point.reading != null ? `${setting ? "now" : "last"}: ${point.reading}` : ""} onChange={setValue} />
+                       placeholder={meterReading(point) != null ? `${setting ? "now" : "last"}: ${meterReading(point)}` : ""} onChange={setValue} />
       </Field>
       <Field label={setting ? "Changed on" : "Read on"}><DateInput value={on} max={today()} onChange={(e) => pickDay(e.target.value)} /></Field>
       <Field label={`At, ${zone} time (clear it if not known)`} help={readingSavedAs(on ? fmtDate(on) : "", time, zone)}>

@@ -56,8 +56,9 @@ export function closeBlocker(lines) {
 }
 
 // The close body: what was done, and on a package's work order, each line not done with its reason.
-export function closePayload({ actions = [], on, notes = "", readings = [], lines = null }) {
-  const body = { actions, on, notes, readings };
+// `restarts`: what was ticked and chosen about other planned work (restarts.js), only when something was.
+export function closePayload({ actions = [], on, notes = "", readings = [], lines = null, restarts }) {
+  const body = { actions, on, notes, readings, ...(restarts ? { restarts } : {}) };
   if (lines) {
     body.not_done = lines.filter((l) => l.state === "not_done")
       .map((l) => ({ task_id: l.task_id, reason: l.reason || "" }));

@@ -18,6 +18,8 @@ import {
 } from "../measuringPoint.js";
 import { ACCENT, DANGER, MUTED } from "../plotTheme.js";
 import { PointReadingModal } from "../views/MaintenancePosition.jsx";
+import MeterReplacedDialog, { MeterHistory } from "./MeterReplaced.jsx";
+import { canReplaceMeter, meterReading } from "../restarts.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import "../views/Maintenance.css";
 import "./MeasurementViews.css";
@@ -190,7 +192,7 @@ export function LinkReadingTaskModal({ point, onClose, onDone }) {
   );
 }
 
-export function pointViewMenu(point, { onRead, onLimits, onMove, onLinkTask }) {
+export function pointViewMenu(point, { onRead, onLimits, onMove, onLinkTask, onMeter }) {
   if (!point) return [];
   const readable = canEditReadings(point) && !point.retired;
   const why = point.derived ? "Worked out from a signal channel" : point.source === "automated"
@@ -198,6 +200,7 @@ export function pointViewMenu(point, { onRead, onLimits, onMove, onLinkTask }) {
   const move = pointMoveItem(point);
   return [
     { id: "point-read", label: isSetting(point) ? "Record a change…" : "Add reading…", onSelect: onRead, disabled: !readable, title: readable ? "" : why },
+    onMeter && canReplaceMeter(point) && { id: "point-meter", label: "Meter replaced…", onSelect: onMeter },
     !point.retired && { id: "point-limits", label: editLabel(point), onSelect: onLimits },
     !point.retired && { id: "point-move", label: "Move…", onSelect: onMove, disabled: !!move.disabled, title: move.reason || "" },
     onLinkTask && canLinkReadingTask(point) && { id: "point-link-task", label: "Link a reading task…", onSelect: onLinkTask },
@@ -209,7 +212,7 @@ export function PointView({ id, onMenu = null, onChanged }) {
   const workOrders = useWorkManagementOn();
   const [point, setPoint] = useState(null);
   const [error, setError] = useState(null);
-  const [modal, setModal] = useState(null); // "read" | "limits" | "move" | "task"
+  const [modal, setModal] = useState(null); // "read" | "limits" | "move" | "task" | "meter"
   const [moved, setMoved] = useState(null); // what the last Move… said
   const load = useCallback(() => {
     setError(null);
@@ -218,7 +221,7 @@ export function PointView({ id, onMenu = null, onChanged }) {
   useEffect(() => { setPoint(null); load(); }, [load]);
   usePanelMenu(onMenu, pointViewMenu(point, {
     onRead: () => setModal("read"), onLimits: () => setModal("limits"), onMove: () => setModal("move"),
-    onLinkTask: () => setModal("task"),
+    onLinkTask: () => setModal("task"), onMeter: () => setModal("meter"),
   }));
 
   if (error && !point) {
@@ -253,6 +256,7 @@ export function PointView({ id, onMenu = null, onChanged }) {
       <Panel.Facts label="Latest reading and limits" facts={[
         { key: "latest", label: isSetting(point) ? "Set to" : "Latest",
           value: point.reading != null ? `${readingValueText(point.reading)}${unit}` : "No reading yet", bound: latestWhen || null },
+        point.meter && { key: "meter", label: "The meter shows", value: `${readingValueText(meterReading(point))}${unit}`, bound: `replaced ${dayText(point.meter.since)}` },
         isSetting(point) && { key: "range", label: "Allowed range", value: rangeFact(point).text, bound: rangeFact(point).detail || null },
         point.kind === "condition" && {
           key: "limits", label: "Alarm limits",
@@ -318,6 +322,9 @@ export function PointView({ id, onMenu = null, onChanged }) {
         )}
       </Panel.Section>
 
+      <MeterHistory point={point} onChanged={(p) => { setPoint(p); onChanged?.(); }} />
+
+      {modal === "meter" && <MeterReplacedDialog point={point} onClose={() => setModal(null)} onDone={done} />}
       {modal === "read" && <PointReadingModal point={point} onClose={() => setModal(null)} onDone={done} />}
       {modal === "limits" && <LimitsModal point={point} onClose={() => setModal(null)} onDone={done} />}
       {modal === "task" && <LinkReadingTaskModal point={point} onClose={() => setModal(null)} onDone={done} />}

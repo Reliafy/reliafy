@@ -5,6 +5,7 @@ import {
 import Chip from "./ui/Chip.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import { ChannelPane, LimitsModal, PointView } from "./MeasurementViews.jsx";
+import MeterReplacedDialog from "./MeterReplaced.jsx";
 import { AddConsumableModal, ConsumablePane, ConsumableUseModal, UseBars } from "./ConsumableViews.jsx";
 import Panel from "./Panel.jsx";
 import { panelMode } from "./panel.js";
@@ -208,6 +209,7 @@ export function MeasDialogs({ modal, onClose, onDone, onSaid }) {
     case "consumable": return <AddConsumableModal position={modal.position} onClose={onClose} onDone={done} />;
     case "channel": return <NewChannel target={modal.target.kind === "item" ? { itemId: modal.target.id } : { positionId: modal.target.id }} onCancel={onClose} onDone={() => done()} />;
     case "read": return <PointReadingModal point={modal.item} onClose={onClose} onDone={() => done()} />;
+    case "meter": return <MeterReplacedDialog point={modal.item} onClose={onClose} onDone={() => done()} />;
     case "limits": return <LimitsModal point={modal.item} onClose={onClose} onDone={() => done()} />;
     case "move": return <PointMoveModal point={modal.item} onClose={onClose} onDone={(r) => done(`${r.name} moved to ${r.position?.name || "its new position"}.${r.note ? ` ${r.note}` : ""}`)} />;
     case "use": return <ConsumableUseModal consumable={modal.item} onClose={onClose} onDone={() => done()} />;

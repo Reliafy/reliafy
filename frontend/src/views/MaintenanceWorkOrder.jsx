@@ -15,6 +15,7 @@ import PackageLines from "../components/PackageLines.jsx";
 import { mergeValues, progressText, readingRows, readingsToSend } from "../workOrderReadings.js";
 import { partChoices } from "../maintenanceSpares.js";
 import { followUps, itemAtText, subjectPath } from "../maintenanceSubjects.js";
+import JobRestarts from "../components/JobRestarts.jsx";
 import WorkDoneForm, { KINDS, StockPicker, mostStock, partLabel } from "../components/WorkDoneForm.jsx";
 import "./Maintenance.css";
 import { tooLong } from "../maintenanceText.js";
@@ -171,6 +172,7 @@ export default function MaintenanceWorkOrder() {
             </ul>
           )}
           {wo.close_notes && <p className="maint-notes">{wo.close_notes}</p>}
+          <JobRestarts wo={wo} />
           <FollowUps wo={wo} />
         </Panel.Section>
       ) : (
