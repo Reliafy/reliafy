@@ -846,6 +846,24 @@ def test_every_unit_with_a_reading_out_of_place_is_named():
     assert any(n.endswith(f"averaged with it: {b} (2 at {first['age']:g}).") for n in summary["notes"])
 
 
+def test_reading_ages_rounded_for_some_units_only_are_pointed_out():
+    life = pd.DataFrame({"unit": ["A", "B", "C"], "age": [4000, 3811, 4000], "status": [0, 1, 1]})
+    every = [(u, a) for u in "AB" for a in range(500, 4000, 500)]
+    rows = every + [("C", round(a / 1000) * 1000) for a in range(500, 4001, 500)]
+    readings = pd.DataFrame([{"unit": u, "age": a, "value": 1 + a / 1000} for u, a in rows])
+    maps = ({"id": "unit", "x": "age", "c": "status"}, {"id": "unit", "age": "age", "value": "value"})
+    said = "Every reading age of C is a multiple of 1,000; the other units' aren't all."
+    _, summary = joint.build_items(life, readings, *maps)
+    assert said in summary["notes"] and any("averaged" in n for n in summary["notes"])
+    # Said with the refusal too, where a rounded age puts a reading after its unit's own.
+    readings.loc[readings["unit"] == "B", "age"] = [1000, 1000, 2000, 2000, 3000, 3000, 4000]
+    with pytest.raises(joint.LateReadings, match="Every reading age of B; C is a multiple of 1,000"):
+        joint.build_items(life, readings, *maps)
+    # Every unit read on round ages: nothing to say.
+    even = readings.assign(age=(readings["age"] / 1000).round() * 1000).query("age <= 3000")
+    assert not any("multiple of" in n for n in joint.build_items(life, even, *maps)[1]["notes"])
+
+
 def test_the_risk_over_a_stretch_of_your_own(client):
     client.act_as(PRO)
     mid = client.post("/api/joint/models", json=_body(client)).json()["model_id"]

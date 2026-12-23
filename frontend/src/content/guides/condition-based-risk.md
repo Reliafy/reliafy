@@ -161,8 +161,10 @@ Name what is read (vibration, say), and press
 **Check data**. It counts the units, failures, running units and readings, and
 says if anything doesn't line up. A reading taken after its unit's own age stops
 the fit, as one of the two is wrong: put it right in the dataset, or press
-**Leave those readings out** to fit without them (the dataset keeps them). Then
-press **Fit model**. A small fleet takes
+**Leave those readings out** to fit without them (the dataset keeps them). Several
+readings of a unit at one age are averaged, and the check names the unit; where all
+its ages are rounder than the other units' (every one a multiple of 1,000), it says
+that too. Then press **Fit model**. A small fleet takes
 a few seconds and one with 500 readings can take minutes: the page says how long
 one of your size usually takes, and how long this one has been going.
 

@@ -248,6 +248,32 @@ def _some(names: list[str], limit: int = 8) -> str:
     return "; ".join(names[:limit]) + (f" and {len(names) - limit} more" if len(names) > limit else "")
 
 
+def _round_step(ages) -> int:
+    """The largest power of ten every one of ``ages`` is a multiple of (0 when they aren't whole numbers)."""
+    ages = np.asarray(ages, dtype=float)
+    step = 1
+    if not (ages == np.round(ages)).all() or not ages.any():
+        return 0
+    while (ages % (step * 10) == 0).all():
+        step *= 10
+    return step
+
+
+def coarse_ages(frame: pd.DataFrame, units: list[str]) -> str:
+    """Of ``units`` (doubled or late readings), the ones whose reading ages are all rounder than the rest of the
+    readings' ages, in words: what a rounded column looks like. "" when there are none."""
+    others = frame.loc[~frame["id"].isin(units), "age"].to_numpy()
+    rest = _round_step(others)
+    found: dict[int, list[str]] = {}
+    for uid in units if len(others) else []:
+        ages = frame.loc[frame["id"] == uid, "age"].to_numpy()
+        step = _round_step(ages) if len(ages) >= 3 else 0  # two could be round by chance
+        if step >= 10 and step > rest:
+            found.setdefault(step, []).append(uid)
+    return " ".join(f"Every reading age of {_some(ids)} is a multiple of {step:,}; the other units' aren't all."
+                    for step, ids in sorted(found.items()))
+
+
 class LateReadings(FitError):
     """Units with a reading after their own age: ``build_items(leave_out_late=True)`` fits without those."""
     code = "late_readings"
@@ -352,6 +378,8 @@ def build_items(
     # Which units those are: an age rounded in the sheet puts three readings on one, and only the reader can tell.
     times = frame.groupby(["id", "age"], sort=False).size()
     twice = _some([f"{uid} ({int(n)} at {age:g})" for (uid, age), n in times[times > 1].items()])
+    odd = list(dict.fromkeys(uid for uid, _ in times[times > 1].index))
+    read = frame
     frame = frame.groupby(["id", "age"], sort=True, as_index=False)["value"].mean()
     grouped = {k: g[["age", "value"]].to_numpy(dtype=float).tolist() for k, g in frame.groupby("id", sort=False)}
     known = set(ids)
@@ -401,15 +429,17 @@ def build_items(
         after = [m for m in markers if m[0] > end + 1e-9 * max(1.0, abs(end))]
         if after:
             late.append(f"{uid} (a reading at {after[-1][0]:g}, its age is {end:g})")
+            odd.append(uid)
             n_late += len(after)
             markers = markers[:-len(after)]
         rec["markers"] = markers
         items.append(rec)
+    coarse = coarse_ages(read, list(dict.fromkeys(odd))) if odd else ""
     if late and not leave_out_late:
         raise LateReadings("A unit's readings are those taken while it was in service: these units have a reading "
                        f"after their age: {_some(late)}. Check the ages, or extend a running unit's age to its "
                        "last reading." + (f" Also check the units with several readings at one age: {twice}."
-                                          if twice else ""))
+                                          if twice else "") + (f" {coarse}" if coarse else ""))
     if not items:
         raise FitError("No units are left to fit.")
     with_readings = sum(1 for it in items if it["markers"])
@@ -436,6 +466,8 @@ def build_items(
     if late:
         summary["n_late_left_out"] = n_late
         notes.append(f"{n_late} reading(s) after their unit's age left out: {_some(late)}.")
+    if coarse:
+        notes.append(coarse)
     if blank:
         notes.append(f"{blank} reading row(s) with no id, age or value were skipped.")
     if summary["n_failed"] == 0:
