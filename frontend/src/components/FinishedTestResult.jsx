@@ -57,7 +57,7 @@ export default function FinishedTestResult({ result, actions = null }) {
         {more && <> {more.label}: <b>{more.value}</b>.</>}
       </ResultSummary>
       {actions && <div className="rs-actions">{actions}</div>}
-      <Plot data={traces} layout={layout} />
+      <Plot data={traces} layout={layout} download={`Finished test — ${mtbf ? "MTBF" : "reliability"} shown at each confidence`} />
       <ResultDetails rows={rows}>
         <CardHeader level={3} spaced title="At other confidences" />
         <div className="demo-table-wrap mt-4">

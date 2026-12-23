@@ -296,7 +296,7 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
 // Results
 // ---------------------------------------------------------------------------
 
-function TimelineChart({ history, labels }) {
+function TimelineChart({ history, labels, name }) {
   const unit = history.unit || "";
   const sec = unitSeconds(unit);
   const origin = history.window_dates?.start ? new Date(history.window_dates.start + "Z") : null;
@@ -356,6 +356,7 @@ function TimelineChart({ history, labels }) {
     <div className="outage-chart">
       <Plot
         label="Outages by block over time, with the system up or down"
+        download={`${name || "System"} — outages by block`}
         data={data}
         layout={{
           height,
@@ -406,6 +407,7 @@ function OutageTable({ history }) {
               <th>#</th>
               <th>Down</th>
               <th>Duration ({unit || "unit"})</th>
+              <th className="lbl">Kind</th>
               <th className="lbl">Caused by <ColumnTip about="Caused by">The block whose outage took the system down (RePyability's attribution)</ColumnTip></th>
               <th className="lbl">Also down <ColumnTip about="Also down">Other blocks already down when the system went down</ColumnTip></th>
             </tr>
@@ -418,8 +420,8 @@ function OutageTable({ history }) {
                 <td>
                   {formatNumber(o.duration, { sig: 4 })}
                   {o.ongoing && <Chip tone="danger" style={{ marginLeft: 6 }}>Still down</Chip>}
-                  {o.planned && <Chip style={{ marginLeft: 6 }}>Planned</Chip>}
                 </td>
+                <td className="lbl">{o.planned ? "Planned" : "Unplanned"}</td>
                 <td className="lbl"><b>{o.cause_label}</b></td>
                 <td className="lbl">{o.down_with_labels.join(", ") || "—"}</td>
               </tr>
@@ -614,7 +616,7 @@ function FitPanel({ rbdId, logId, readOnly, onApplyModels }) {
   );
 }
 
-function HistoryView({ history, labels }) {
+function HistoryView({ history, labels, name }) {
   const k = history.kpis;
   const unit = history.unit || "";
   const u = unit ? ` ${unitInText(unit)}` : "";
@@ -635,7 +637,7 @@ function HistoryView({ history, labels }) {
         <div className="alt-metric"><span className="k">Mean downtime</span><span className="v">{formatNumber(k.mean_downtime, { sig: 4 })}{k.mean_downtime != null ? u : ""}</span></div>
         <div className="alt-metric" title="Uptime per system failure"><span className="k">Observed MTBF</span><span className="v">{formatNumber(k.mtbf, { sig: 4 })}{k.mtbf != null ? u : ""}</span></div>
       </div>
-      <TimelineChart history={history} labels={labels} />
+      <TimelineChart history={history} labels={labels} name={name} />
       <OutageTable history={history} />
       <Ranking history={history} />
       {history.notes?.length > 0 && (
@@ -800,7 +802,7 @@ export default function OutageHistory({ rbdId, graph, readOnly, onApplyModels, o
               />
             </div>
           )}
-          <HistoryView history={history} labels={labels} />
+          <HistoryView history={history} labels={labels} name={logs?.find((l) => l.id === activeId)?.name} />
           <FitPanel rbdId={rbdId} logId={active.id} readOnly={readOnly} onApplyModels={onApplyModels} />
         </>
       )}
