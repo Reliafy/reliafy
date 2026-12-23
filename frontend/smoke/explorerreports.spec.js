@@ -78,7 +78,7 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   await dialog.getByRole("textbox", { name: /What happened/ }).fill(`Seal leaking at the drive end ${tag}`);
   await choose(dialog.getByRole("combobox", { name: "Consequence" }), "safety");
   await choose(dialog.getByRole("combobox", { name: "Failure mode" }), "new");
-  await dialog.getByPlaceholder("e.g. Seal leaking", { exact: true }).fill("Mechanical seal leak");
+  await dialog.getByPlaceholder("e.g. Belt snapped", { exact: true }).fill("Mechanical seal leak");
   await shot(page, "reports-desktop-new");
   await dialog.getByRole("button", { name: "Report it" }).click();
   await expect(dialog).toHaveCount(0);
@@ -95,6 +95,9 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   await expect(detail(page)).toContainText(`Report unit ${tag} · serial RU-${tag}`);
   await expect(detail(page)).toContainText("Mechanical seal leak");
   await expect(detail(page)).toContainText("Safety");
+  // A changed part is recorded on the pump's own page: the report says where, and links it.
+  await expect(detail(page).getByRole("link", { name: `Report circulation ${tag} › Report pump ${tag}`, exact: true }))
+    .toHaveAttribute("href", new RegExp(`arrange=positions&sel=${p.pump.id}$`));
   await expect(row(page, `Report pump ${tag}`).locator(".tp-mini")).toHaveCount(0); // row markers are hidden (TREE_ROW_MARKERS)
   await expect(row(page, `Report pool ${tag}`).locator(".tp-mini")).toHaveCount(0);
   const reportId = query(page).get("report");
@@ -112,8 +115,13 @@ test("Failure reports: file one from the row menu, see it under the parent, and 
   await detail(page).getByRole("textbox", { name: "Why 2" }).fill("It ran dry during the shutdown");
   await detail(page).getByRole("button", { name: "Save investigation" }).click();
   await expect(said(page)).toHaveText("Investigation saved.");
-  await detail(page).getByRole("button", { name: "Who did what, and when", exact: true }).click();
+  await detail(page).getByRole("button", { name: "Every change", exact: true }).click();
   await expect(detail(page)).toContainText("Investigated: Seal faces worn through");
+  // The tab pressed again goes back to its list, as the × does.
+  await pickTab(page, "History");
+  await expect.poll(() => query(page).get("report")).toBeNull();
+  await page.getByRole("list", { name: "Failure reports" }).getByRole("button", { name: /Seal leaking at the drive end/ }).first().click();
+  await expect(detail(page)).toBeVisible();
 
   // The parent's list: the report with its level under the parent, and the counts.
   await detail(page).getByRole("button", { name: "Back to the list of reports" }).click();

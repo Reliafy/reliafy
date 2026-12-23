@@ -31,6 +31,8 @@ export function useTabSwitch(scope) {
   };
   const setTabNow = (t, { view = null } = {}) => {
     if (t === tab) {
+      // The tab pressed again with a report open on it: back to its list.
+      if (t === "reports" && params.get("report")) setQuery_((q) => q.delete("report"));
       if (EXPLORER_PANEL_TABS && (params.get("mview") || null) !== view) {
         setQuery_((q) => {
           if (view) q.set("mview", view);

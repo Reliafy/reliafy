@@ -329,6 +329,10 @@ export function actionWhoText(action, fmt = (d) => d) {
   return parts.join(" · ");
 }
 
+// The days in the log's own words, before the ":" (what somebody wrote after it stays as they wrote it).
+export const changeText = (change, fmt = (d) => d) => String(change || "")
+  .replace(/^(?:Given to|Changed what|What will show it worked)[^:]*/, (words) => words.replace(/\d{4}-\d{2}-\d{2}/g, (d) => fmt(d)));
+
 // History, newest first, in the page's words (the log says "unclear" for "Too early to say", and
 // "by 2027-01-22" when a report is given to somebody). `fmt`: how the page writes a day. `actions`: the
 // report's, so an action recorded late says the day it was done too, not only the day it was typed.
@@ -341,7 +345,7 @@ export function historyRows(history, fmt = (d) => d, actions = []) {
       const a = actions.find((x) => x.status === "done" && x.done_on && x.ended?.on === day && (x.what.startsWith(said) || said.startsWith(x.what)));
       return a && a.done_on !== day ? { ...h, change: `${h.change} · done on ${fmt(a.done_on)}` } : h;
     }
-    const change = String(h.change || "").replace(/^(Given to [^:]*?, by |Changed what [^:]*? is asked, by )(\d{4}-\d{2}-\d{2})/, (_, w, d) => w + fmt(d));
+    const change = changeText(h.change, fmt);
     return change === h.change ? h : { ...h, change };
   });
 }

@@ -76,6 +76,8 @@ test("the words: consequence, item line, repeat check, sign-off", () => {
   assert.deepEqual(historyRows([{ change: "a" }, { change: "b" }]).map((h) => h.change), ["b", "a"]);
   const given = [{ change: "Given to Robin Vale, by 2027-01-22: Look by 2027-01-20?" }, { change: "Given to Lee: By 2027-01-22" }];
   assert.deepEqual(historyRows(given, (d) => `day ${d}`).map((h) => h.change), ["Given to Lee: By 2027-01-22", "Given to Robin Vale, by day 2027-01-22: Look by 2027-01-20?"]);
+  assert.equal(historyRows([{ change: "What will show it worked, counted from 2027-02-12, to look at on 2027-08-06: Dry from 2027-02-12" }], (d) => `day ${d}`)[0].change,
+    "What will show it worked, counted from day 2027-02-12, to look at on day 2027-08-06: Dry from 2027-02-12");
   assert.equal(defaultFoundBy({ displayName: "Dev User", email: "dev@local" }), "Dev User");
   assert.equal(defaultFoundBy({ email: "dev@local" }), "dev@local");
   assert.equal(defaultFoundBy(null), "");

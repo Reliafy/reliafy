@@ -2,15 +2,18 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { listFailureReports, listMaintenanceWorkOrders } from "../api.js";
 import { workOrderPath } from "../maintenanceOrders.js";
+import { shortened } from "../changes.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import {
   ACTION_STATUSES, MAX_WHYS, RESULTS, ROOT_CAUSES, actionWhoText, closeBlock, consequenceLabel, fmtWhen, investigationBody, itemText, repeatSentence,
   reportLink, resultLabel, rootCauseLabel,
 } from "../failureReports.js";
 import { LINK_LABELS, checkPlanText, leavesApp, ownPart, positionPath, sinceDays, whoDidWhat } from "../reportHandover.js";
+import { formatCount } from "../format.js";
 import { SHORT_TEXT, tooLong } from "../maintenanceText.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { explorerCmms } from "../explorerTabs.js";
+import usePhone from "../usePhone.js";
 import { Field, fmtDate } from "./MaintenanceParts.jsx";
 import { LONG_TEXT, PersonField } from "./FailureReportForms.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
@@ -61,6 +64,7 @@ export function Standing({ steps, onGo = null }) {
 export function ReportFacts({ report, position = false }) {
   const fm = report.failure_mode;
   const item = itemText(report.item);
+  const earlier = report.earlier_here;
   return (
     <Panel.Facts className="fr-facts" facts={[
       { key: "when", label: "Happened", value: fmtDate(report.occurred_on), bound: report.filed_on !== report.occurred_on ? `reported ${fmtDate(report.filed_on)}` : null },
@@ -71,6 +75,9 @@ export function ReportFacts({ report, position = false }) {
       { key: "mode", label: "Failure mode", value: fm ? fm.text : "Not known",
         bound: fm ? [fm.on && `analysed on ${fm.on.name}`, fm.ad_hoc && "not in the RCM"].filter(Boolean).join(" · ") || null : null },
       { key: "consequence", label: "Consequence", value: consequenceLabel(report.consequence) },
+      // The same position's failures before this one: only the old reports said there had been a repeat.
+      earlier?.count > 0 && { key: "earlier", label: "Earlier failures here", value: formatCount(earlier.count), bound: earlier.latest.map((d, i) => (
+        <span key={d.id}>{i > 0 && " · "}<span className="fr-nowrap"><Link to={reportLink(d)} title={d.title}>{d.label}</Link> {fmtDate(d.occurred_on)}</span></span>)) },
       report.duplicates?.length > 0 && { key: "also", label: "Also reported as", value: report.duplicates.map((d, i) => (
         <span key={d.id}>{i > 0 && ", "}<Link to={reportLink(d)}>{d.label} {d.title}</Link>{d.found_by ? ` (${d.found_by})` : ""}</span>)) },
     ].filter(Boolean)} />
@@ -364,7 +371,9 @@ export function Actions({ report, editable, today, members, onAdd, onUpdate, onR
           </Field>
           <div className="actions justify-end">
             {said && <Said message={said} />}
-            {owner.uid && <span className="text-muted sm">It goes on their Home page, and stays there until it's done.</span>}
+            {(owner.uid || (owner.name.trim() && !members?.length)) && (
+              <span className="text-muted sm">{owner.uid ? "It goes" : "If they use this workspace, it goes"} on their Home page until it's done. Reliafy doesn't send an email.</span>
+            )}
             {adding && <Button variant="ghost" onClick={() => setAdding(false)} disabled={busy}>Cancel</Button>}
             <button type="button" onClick={add} disabled={busy || !what.trim() || tooLong(what, LONG_TEXT) || tooLong(owner.name) || tooLong(ref)}>
               {busy ? "Adding…" : "Add action"}
@@ -391,6 +400,8 @@ function CheckFacts({ v, label = "Verification" }) {
 export function Verification({ report, editable, today, onSave, onPlan, busy, said }) {
   const v = report.verification;
   const plan = checkPlanText(report.check, fmtDate);
+  const words = report.check?.text;
+  const dates = checkPlanText({ ...report.check, text: "" }, fmtDate);
   const check = report.repeat_check;
   const repeat = repeatSentence(check, fmtDate, today);
   const days = sinceDays(check, today);
@@ -409,10 +420,14 @@ export function Verification({ report, editable, today, onSave, onPlan, busy, sa
     <>
       <div className="cluster items-start justify-between gap-3">
         <Panel.Facts label="What will show it worked" facts={[
-          { key: "plan", label: "What will show it worked", text: true, value: plan || "Not said", bound: plan && report.check.by ? `said by ${report.check.by}, ${fmtDate(report.check.on)}` : null },
+          { key: "plan", label: "What will show it worked", text: true, value: words ? <span className="fr-pre">{words}</span> : dates || "Not said",
+            bound: [words && dates, plan && report.check.by && `said by ${report.check.by}, ${fmtDate(report.check.on)}`].filter(Boolean).join(" · ") || null },
         ]} />
         {editable && <Button variant="secondary" size="sm" onClick={onPlan} disabled={busy}>{plan ? "Change it…" : "Say what will show it worked…"}</Button>}
       </div>
+      {editable && !plan && (
+        <p className="text-muted sm m-0"><Link to="/strategy/test-planning">Test planning</Link> works out how long it must run without another failure.</p>
+      )}
       {repeat && <p className="fr-repeat">{repeat}{days && !check.repeats ? ` ${days} so far.` : ""}</p>}
       {(report.earlier_checks || []).map((c, i) => <CheckFacts key={i} v={c} label={`Check ${i + 1}`} />)}
       {v && <CheckFacts v={v} />}
@@ -450,14 +465,37 @@ export function Verification({ report, editable, today, onSave, onPlan, busy, sa
 }
 
 // Who did what and when, as one table: what a person signing it off reads first (and the printed page's).
-export function WhoDidWhat({ report, today, asked = true }) {
+// On a phone what was done goes under who did it: as a fourth column it was off the edge. `brief`: each step on a
+// line or so, for the printed page, which holds the cause, the actions and the checks in full below; the
+// sign-off's own words are nowhere else, so they stay whole.
+export function WhoDidWhat({ report, today, brief = false }) {
+  const phone = usePhone();
+  const rows = whoDidWhat(report, today).map((r) => (brief && !/^(Signed off|No fault found|Rejected) by/.test(r.step) ? { ...r, what: shortened(r.what.replace(/\n+/g, " · "), 120) } : r));
+  const when = (r) => (
+    <td className="fr-nowrap">
+      {r.on ? fmtDate(r.on) : r.due ? <span className={r.late ? "maint-overdue" : undefined}>due {fmtDate(r.due)}{r.late ? (phone ? <div>overdue</div> : " (overdue)") : ""}</span> : "—"}
+      {r.recorded && <div className="text-muted sm">recorded {fmtDate(r.recorded)}</div>}
+    </td>
+  );
+  if (phone) {
+    return (
+      <div className="fr-who"><table className="table table-compact">
+        <thead><tr><th>Who did what</th><th>When</th></tr></thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i}><td><span className="text-muted sm">{r.step}</span> {r.who}{r.what && <div className="fr-pre">{r.what}</div>}</td>{when(r)}</tr>
+          ))}
+        </tbody>
+      </table></div>
+    );
+  }
   return (
-    <div className="maint-scroll">
+    <div className="maint-scroll fr-who">
       <table className="table table-compact">
         <thead><tr><th>Step</th><th>Who</th><th>When</th><th>What</th></tr></thead>
         <tbody>
-          {whoDidWhat(report, today, { asked }).map((r, i) => (
-            <tr key={i}><td className="fr-nowrap">{r.step}</td><td>{r.who}</td><td className="fr-nowrap">{r.on ? fmtDate(r.on) : r.due ? <span className={r.late ? "maint-overdue" : undefined}>due {fmtDate(r.due)}{r.late ? " (overdue)" : ""}</span> : "—"}{r.recorded && <div className="text-muted sm">recorded {fmtDate(r.recorded)}</div>}</td><td className="fr-action-what"><div className="fr-pre">{r.what || "—"}</div></td></tr>
+          {rows.map((r, i) => (
+            <tr key={i}><td className="fr-nowrap">{r.step}</td><td className="fr-nowrap">{r.who}</td>{when(r)}<td className="fr-action-what"><div className="fr-pre">{r.what || "—"}</div></td></tr>
           ))}
         </tbody>
       </table>
@@ -495,7 +533,7 @@ function Close({ report, user, today, onClose, onGive, busy }) {
       {!look && !block && <WhoDidWhat report={report} today={today} />}
       {!block && (
         <Field label={look ? "What was found or done" : "Sign-off note"} optional={!look} text={note} max={LONG_TEXT}>
-          <TextArea rows={2} value={note} placeholder={look ? "e.g. One loose bolt on the guard, tightened" : "e.g. Coupling replaced and aligned; no leak in 60 days"}
+          <TextArea rows={2} value={note} placeholder={look ? "e.g. A blown lamp in the panel, changed" : "e.g. Belt and pulleys changed; no stop in 60 days"}
                     onChange={(e) => setNote(e.target.value)} />
         </Field>
       )}

@@ -424,6 +424,26 @@ def test_verification_and_the_repeat_check(m):
                                                      "latest": "2026-10-12"}
 
 
+def test_a_report_names_the_failures_reported_before_it_at_the_same_position(m):
+    ids = _plant(m)
+    first = _file(m, ids["pump"], "Seal leaking", occurred_on="2026-05-24")
+    assert first["earlier_here"] == {"count": 0, "latest": []}
+    for title, day in (("Leaking again", "2026-07-01"), ("Third leak", "2026-08-01"), ("Fourth leak", "2026-09-01")):
+        _file(m, ids["pump"], title, occurred_on=day)
+    # Not a failure, another position, and one after it: none of them came before it here.
+    rejected = _file(m, ids["pump"], "Not a failure", occurred_on="2026-09-02")["id"]
+    m.set_failure_report_status(rejected, "rejected", note="Planned stop")
+    _file(m, ids["fan"], "Belt snapped", occurred_on="2026-06-01")
+    last = _file(m, ids["pump"], "Fifth leak", occurred_on="2026-09-10")
+    _file(m, ids["pump"], "After it", occurred_on="2026-10-01")
+    earlier = m.failure_report(last["id"])["earlier_here"]
+    assert earlier["count"] == 4
+    assert [(x["title"], x["occurred_on"]) for x in earlier["latest"]] == [
+        ("Fourth leak", "2026-09-01"), ("Third leak", "2026-08-01"), ("Leaking again", "2026-07-01")]
+    assert earlier["latest"][0]["position_id"] == ids["pump"]
+    assert m.failure_report(first["id"])["earlier_here"]["count"] == 0
+
+
 def test_history_names_who_and_when_for_every_change(m):
     ids = _plant(m)
     rid = _file(m, ids["pump"], "Seal leaking", by="Sam")["id"]

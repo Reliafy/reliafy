@@ -32,6 +32,7 @@ const detail = (page) => page.locator(".fr-detail");
 const said = (page) => page.locator(".fr-msg");
 const fits = async (page, width) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 const openReport = (page, seal, id) => open(page, `/asset-register/explorer?arrange=positions&tab=reports&sel=${seal.id}&report=${id}`);
+const WORKED = "Back on line 2 with both fixes in, then 3,500 running hours with no seal leak. At 20 hours a day that's 175 days, about six months; count the hours it really runs.";
 const fold = (page, name) => detail(page).getByRole("button", { name, exact: true });
 
 test("a failure report handed on: given to somebody, noted, with its analysis, and done on the day it was done", async ({ page, request, problems }) => {
@@ -96,10 +97,13 @@ test("a failure report handed on: given to somebody, noted, with its analysis, a
   await expect(detail(page).locator(".fr-repeat")).toContainText("90 days so far.");
   await detail(page).getByRole("button", { name: "Say what will show it worked…" }).click();
   const plan = page.getByRole("dialog", { name: "What will show it worked" });
-  await plan.getByRole("textbox", { name: /How long/ }).fill("Six months without a leak");
+  await plan.getByRole("textbox", { name: /How long/ }).fill(WORKED);
   await plan.getByRole("button", { name: "Save" }).click();
   await expect(plan).toHaveCount(0);
-  await expect(detail(page)).toContainText("Six months without a leak");
+  // All of it, wrapped beside its button and not off the card's edge.
+  const worked = detail(page).getByText(WORKED);
+  const words = await worked.boundingBox();
+  expect(words.x + words.width).toBeLessThanOrEqual(pane.x + pane.width);
   await shot(page, "handover-report", { fullPage: true });
 
   // Home leads with it for the person it was given to.
@@ -265,11 +269,17 @@ test("something to look at isn't a failure until it's confirmed; at 400 px nothi
   await give.getByRole("textbox", { name: /What you're asking/ }).fill(`${question} Today, please.`);
   await give.getByRole("button", { name: "Save" }).click();
   await expect(asked).toHaveText(`${question} Today, please.`);
-  await fold(page, "Who did what, and when").click();
+  await fold(page, "Every change").click();
   await expect(detail(page).locator(".fr-history")).toContainText(`Changed what Robin Vale is asked: ${question} Today, please.`);
   await detail(page).getByRole("button", { name: "It was a failure" }).click();
   await expect(said(page)).toHaveText("It counts as a failure now.");
   await expect(detail(page)).not.toContainText("Something to look at.");
+  // The table whole on a phone: what was done is under who did it, not off the edge.
+  await fold(page, "Who did what, and when").click();
+  const did = detail(page).locator("#fr-history table");
+  await expect(did).toContainText("Passed on by");
+  expect(await did.evaluate((t) => t.getBoundingClientRect().right)).toBeLessThanOrEqual(400);
+  await shot(page, "handover-phone-who", { fullPage: true });
   await expectHealthy(page, problems, { label: "a report to look at, at 400 px", root: ".tx-detail" });
   // Back to the list, a report opened from it, then "‹ Explorer": the tree itself, not this page again.
   await detail(page).getByRole("button", { name: /^(‹ )?Back/ }).click();

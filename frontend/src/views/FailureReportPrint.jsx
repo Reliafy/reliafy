@@ -17,6 +17,9 @@ import "./Maintenance.css";
 import "../components/FmeaPanels.css";
 import "../components/FailureReports.css";
 
+// What somebody was asked is printed whole with the notes: here, only that the report was handed on.
+const withoutAsked = (change) => String(change || "").replace(/^((?:Given to|Changed what)[^:]*): [\s\S]*$/, "$1");
+
 // One failure report on paper (/asset-register/failure-reports/:id/print): who has it and where it stands,
 // what happened, then everything the report holds, all of it open, for somebody with no account here (an
 // auditor, a supplier). Opened from the report's ⋯ menu; Print prints it, or saves it as a PDF.
@@ -64,7 +67,7 @@ export default function FailureReportPrint() {
             <ReportFacts report={report} />
             {life && <p className="text-muted m-0">{life}</p>}
           </Section>
-          <Section title="Who did what, and when"><WhoDidWhat report={report} today={today} asked={notes} /></Section>
+          <Section title="Who did what, and when"><WhoDidWhat report={report} today={today} brief /></Section>
           <Section title="Investigation"><Investigation report={report} /><Attached report={report} /></Section>
           <Section title="Corrective actions"><Actions report={report} today={today} /></Section>
           <Section title="Verification"><Verification report={report} today={today} /></Section>
@@ -72,7 +75,7 @@ export default function FailureReportPrint() {
           {notes && <Section title="Every change, newest first">
             <ul className="fr-history">
               {historyRows(report.history, fmtDate, report.actions).map((h, i) => (
-                <li key={i}><span className="text-muted sm">{fmtWhen(h.at)}{h.by ? ` · ${h.by}` : ""} · </span>{h.change}</li>
+                <li key={i}><span className="text-muted sm">{fmtWhen(h.at)}{h.by ? ` · ${h.by}` : ""} · </span>{withoutAsked(h.change)}</li>
               ))}
             </ul>
           </Section>}

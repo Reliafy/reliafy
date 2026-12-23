@@ -7,11 +7,12 @@ import {
 import {
   OPEN_STATUSES, fmtWhen, historyRows, isOpen, lifeDataText, reportLink, rootCauseLabel, signOffText, stageOf, statusLabel,
 } from "../failureReports.js";
-import { conversation, isMe, positionPath, standing, withFact } from "../reportHandover.js";
+import { conversation, isMe, keepRecorder, positionPath, shortPath, standing, whoDidWhat, withFact } from "../reportHandover.js";
 import { useAuth } from "../AuthProvider.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import MaintenancePhotos from "./MaintenancePhotos.jsx";
 import { explorerCmms } from "../explorerTabs.js";
+import { explorerPath } from "../assetTree.js";
 import { fmtDate } from "./MaintenanceParts.jsx";
 import { Actions, Attached, Finish, Investigation, Notes, ReportFacts, Said, Standing, Verification, WhoDidWhat } from "./FailureReportCards.jsx";
 import { AttachModal, CheckModal, DoneModal, EditActionModal, GiveModal, MoveModal, useTeamMembers } from "./FailureReportForms.jsx";
@@ -69,6 +70,10 @@ function Stage({ report, onMove, busy }) {
   );
 }
 
+// The parts opened or folded on each report, while the app is open: back from an analysis attached to it, they
+// were all as they started.
+const FOLDED = new Map();
+
 export default function FailureReportDetail({ id, today, viewOnly, onBack, onStatusChanged }) {
   const confirm = useConfirm();
   const { user: signedIn } = useAuth();
@@ -83,7 +88,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
   const [dialog, setDialog] = useState(null);
   const members = useTeamMembers();
   const navigate = useNavigate();
-  const [folds, setFolds] = useState({});
+  const [folds, setFolds] = useState(() => FOLDED.get(id) || {});
   const heading = useRef(null);
   const phone = usePhone();
 
@@ -93,10 +98,11 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
   }, [id]);
   useEffect(() => {
     setReport(null);
-    setFolds({});
+    setFolds(FOLDED.get(id) || {});
     setDialog(null);
     load();
-  }, [load]);
+  }, [load, id]);
+  useEffect(() => { FOLDED.set(id, folds); }, [id, folds]);
   useEffect(() => {
     if (report && heading.current) heading.current.focus({ preventScroll: true });
   }, [report?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -122,7 +128,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
     try {
       const before = report?.status;
       const view = await fn();
-      setReport(view);
+      setReport((was) => keepRecorder(was, view));
       say(typeof text === "function" ? text(view) : text, "ok", card);
       if (tree || view.status !== before) onStatusChanged?.();
       if (!card) showHead();
@@ -144,7 +150,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
   // A dialog's own save (its error shows in it): the report as it now is, and what happened.
   const saved = (view, text, card = null) => {
     setDialog(null);
-    setReport(view);
+    setReport((was) => keepRecorder(was, view));
     say(text, "ok", card);
     if (!card) showHead();
   };
@@ -206,6 +212,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
   const duplicate = report.rejected?.duplicate_report;
   const history = historyRows(report.history, fmtDate, report.actions);
   const last = history[0];
+  const did = whoDidWhat(report, today).filter((r) => r.on).at(-1);
   const more = [
     { id: "print", label: "Print or save as PDF…", onSelect: () => navigate(`/asset-register/failure-reports/${report.id}/print`) },
     editable && { id: "move", label: "Move to another position…", onSelect: () => setDialog({ what: "move" }) },
@@ -271,7 +278,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
       {!askedMe && askedCard}
       {report.to_look_at ? (
         <Panel.Section className="fr-card">
-          <p className="m-0"><strong>Something to look at.</strong> It isn't counted as a failure unless it's confirmed as one.</p>
+          <p className="m-0"><strong>Something to look at.</strong> {open ? "It isn't counted as a failure unless it's confirmed as one." : "It isn't counted as a failure."}</p>
           {editable && (
             <div className="actions justify-end">
               <Button variant="secondary" disabled={busy} onClick={() => run(() => confirmFailureReport(report.id), "It counts as a failure now.", { tree: true })}>It was a failure</Button>
@@ -283,9 +290,22 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
         {report.description && <p className="fr-pre m-0">{report.description}</p>}
         <ReportFacts report={report} />
         {lifeText && <p className="text-muted sm m-0">{lifeText}</p>}
+        {/* A changed part is recorded on the part's own page, and nothing here said so. */}
+        {editable && !report.to_look_at && !report.fitted_since && p.id && report.item && (
+          <p className="text-muted sm m-0">
+            Changed it? Record that with Replace… on <Link to={explorerPath("positions", { sel: p.id })}>{shortPath(p)}</Link>.
+          </p>
+        )}
       </Panel.Section>
 
       <div className="fr-loop">
+        {/* First, not last: who has done what so far is what each new person reads before they add to it. */}
+        {!report.to_look_at && (
+          <Fold id="history" title="Who did what, and when" summary={did ? [`${did.step} ${did.who}`, fmtDate(did.on)].join(", ") : ""}
+                open={!isFolded("history")} onToggle={toggle}>
+            <WhoDidWhat report={report} today={today} />
+          </Fold>
+        )}
         <Fold id="notes" title="Notes and questions" summary={talk.length ? `${talk.length}, the last by ${talk.at(-1).by || "somebody"}` : "None yet"}
               open={!isFolded("notes")} onToggle={toggle}>
           <Notes notes={talk} canAdd={!viewOnly} busy={busy} said={saidBy("notes")}
@@ -318,11 +338,8 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
                   onNoFault={(note, testedWith) => run(() => setFailureReportStatus(report.id, { status: "no_fault_found", note, tested_with: testedWith || undefined }), `${report.label}: no fault found.`)}
                   onReject={(note, duplicateOf) => run(() => setFailureReportStatus(report.id, { status: "rejected", note, duplicate_of: duplicateOf }), `Rejected ${report.label}.`)} />
         </Fold>}
-
-        <Fold id="history" title="Who did what, and when" summary={last ? `${history.length} ${history.length === 1 ? "change" : "changes"}, the last by ${last.by || "somebody"}, ${fmtWhen(last.at)}` : "None yet"}
-              open={!isFolded("history")} onToggle={toggle}>
-          {!report.to_look_at && <WhoDidWhat report={report} today={today} />}
-          <p className="m-0 text-muted sm">Every change, newest first:</p>
+        <Fold id="changes" title="Every change" summary={last ? `${history.length} ${history.length === 1 ? "change" : "changes"}, the last by ${last.by || "somebody"}, ${fmtWhen(last.at)}` : "None yet"}
+              open={!isFolded("changes")} onToggle={toggle}>
           <ul className="fr-history">
             {history.map((h, i) => (
               <li key={i}><span className="text-muted sm">{fmtWhen(h.at)}{h.by ? ` · ${h.by}` : ""} · </span>{h.change}</li>
