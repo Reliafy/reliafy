@@ -141,6 +141,18 @@ test("Optimise… on a supporting task gives its break-even, not an interval", a
   await expectHealthy(page, problems, { label: "optimise break-even" });
 });
 
+test("a response on a position with no failure modes goes to its RCM tab to add one", async ({ page, request, problems }) => {
+  const top = await postOk(request, `${M}/positions`, { name: `Bare drive ${Date.now()}` });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${top.id}&sel=${top.id}&tab=maintenance&addtask=${top.id}&respond=failure`);
+  const form = page.getByRole("form", { name: "Add what's done if it fails" });
+  await expect(form).toContainText("This position has no failure modes yet.", { timeout: 30_000 });
+  await form.getByRole("link", { name: "Add one on its RCM tab" }).click();
+  await expect(page).toHaveURL(new RegExp(`sel=${top.id}.*tab=rcm`));
+  await expect(page.getByRole("tab", { name: "RCM", exact: true })).toHaveAttribute("aria-selected", "true", { timeout: 20_000 });
+  await expectHealthy(page, problems, { label: "response with no failure modes" });
+});
+
 for (const width of [1440, 400]) {
   test(`the Spares forecast leads with the stock to hold, says 24 h a day and keeps its window (${width} px)`, async ({ page, request, problems }) => {
     const tag = `h${Date.now()}`;
@@ -154,13 +166,16 @@ for (const width of [1440, 400]) {
     await open(page, `/forecasts/spares?from=position%3A${top.id}&root=${top.id}`);
     const hold = page.locator(".ft-hold");
     await expect(hold).toContainText(`4 positions: Pulley bearing ${tag}`, { timeout: 30_000 });
-    await expect(hold.getByRole("columnheader")).toHaveText(["Part", "Hold", "Chance of enough", "With one fewer", "Failures expected"]);
+    await expect(hold.getByRole("columnheader")).toHaveText(["Part", "Hold for 12 months", "Chance of enough", "With one fewer", "Failures expected"]);
     // The stock to hold comes before the lines it adds up from, its column on the page at any width.
     expect((await hold.boundingBox()).y).toBeLessThan((await page.locator(".ft-lines").boundingBox()).y);
-    const column = await hold.getByRole("columnheader", { name: "Hold", exact: true }).boundingBox();
+    const column = await hold.getByRole("columnheader", { name: "Hold for 12 months", exact: true }).boundingBox();
     expect(column.x + column.width).toBeLessThanOrEqual(width);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
-    await page.getByLabel("Next", { exact: true }).fill("10");
+    // A lead time is put where the stock is read, and it's the page's window.
+    await hold.getByLabel("Hold for", { exact: true }).fill("10");
+    await expect(page.getByLabel("Next", { exact: true })).toHaveValue("10");
+    await expect(hold.getByRole("columnheader", { name: "Hold for 10 months", exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/counted at 24 h a day: no duty or hours counter is set/)).toBeVisible();
     await page.getByRole("link", { name: "Set a duty in Operations" }).click();
     await expect(page.getByText("No operating plan here or above it.")).toBeVisible({ timeout: 20_000 });
