@@ -101,3 +101,13 @@ test("a saved demonstration test lists its plan, or what a finished one saw, and
   assert.deepEqual(reopenLink("demonstration_test", { method: "mtbf" }, "a1"),
     { to: "/strategy/test-planning?saved=a1", label: "Open in Test planning" });
 });
+
+test("a saved release time lists its costs and opens again on the model, worked out", () => {
+  const inputs = { model_id: "m 1", model_name: "Firmware", unit: "Hours", data_end: 800, test_cost: 62.5, fix_cost: 400, field_cost: 4500, reliability: 0.95, mission: 24 };
+  const rows = Object.fromEntries(inputRows("release_time", inputs, "$").map((r) => [r.label, r.value]));
+  assert.equal(rows["Testing, per hour"], "$62.5");
+  assert.equal(rows["Tested so far"], "800 hours");
+  assert.equal(rows["Reliability target"], "95% over 24 hours");
+  assert.equal(reopenLink("release_time", inputs).to,
+    "/models/recurrent/m%201?tab=release&testing=62.5&fixing=400&in_use=4500&target=0.95&mission=24");
+});

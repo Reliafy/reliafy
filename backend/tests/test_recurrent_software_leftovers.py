@@ -102,6 +102,28 @@ def test_release_time_is_the_closed_form_with_surpyvals_bounds():
     assert plan["binding"] == "cost" and plan["band"][0] < best < plan["band"][1]
 
 
+def test_releasing_now_is_priced_beside_the_least_cost():
+    """The cost curve at the end of testing and at the least cost, with what is spent by then either way."""
+    live = GoelOkumoto.fit(np.sort(_defects().test_hours.to_numpy(dtype=float)), c=None)
+    a, b = (float(v) for v in live.params)
+    plan = software.release_plan(live, 50, 10, 500, data_end=300)
+    for point, at in ((plan["now"], 300.0), (plan["at_release"], plan["time"])):
+        found = a * -np.expm1(-b * at)
+        assert point["left"] == pytest.approx(a - found)
+        assert point["cost"] == pytest.approx(10 * found + 500 * (a - found) + 50 * at)
+        assert point["rate"] == pytest.approx(a * b * np.exp(-b * at))
+    assert plan["at_release"]["cost"] == pytest.approx(plan["cost"])
+    assert plan["spent"] == pytest.approx(10 * plan["now"]["found"] + 50 * 300)
+    assert software.release_plan(live, 50, 10, 500)["now"] is None  # no end of testing known
+
+
+def test_a_least_cost_time_of_zero_has_no_range():
+    live = GoelOkumoto.fit(np.sort(_defects().test_hours.to_numpy(dtype=float)), c=None)
+    plan = software.release_plan(live, 1e6, 10, 500, data_end=400)
+    assert plan["time"] == 0 and plan["reached"] is True and plan["ci"] is None
+    assert "start of testing" in plan["ci_reason"]
+
+
 def test_release_time_refusals_are_in_words():
     musa = MusaOkumoto.from_params([0.5, 0.05])
     with pytest.raises(rec.FitError, match="how long the software stays in use"):
@@ -160,7 +182,21 @@ def test_prediction_check_is_surpyvals(monkeypatch):
         assert rows[mid]["u_distance"] == pytest.approx(ref.u_plot(name)[0])
         assert rows[mid]["predicted"] == int(ref.predicted(name).sum())
     assert out["rows"][0]["delta"] == 0 and out["common"] == int(ref.common.sum())
+    assert out["n_scored"] == 3 and all(r["scored"] for r in out["rows"])
     assert out["failures"] == 45 and out["start"] == 10
+
+
+def test_a_model_that_never_predicted_doesnt_blank_every_score():
+    """Scored on the steps the models share: one that predicted nothing left none, and no score for any."""
+    n = 75
+    late = np.arange(n) >= 49
+    made = {"a": np.ones(n, dtype=bool), "b": late, "never": np.zeros(n, dtype=bool), "last": np.arange(n) >= 72}
+    names, shared = software._scored(made)
+    assert names == ["a", "b"] and int(shared.sum()) == 26
+    assert software._scored({"a": made["a"], "never": made["never"]})[0] == []  # nothing to compare with
+    short = np.array([True, True, False, True])
+    names, shared = software._scored({"a": np.ones(4, dtype=bool), "b": short})
+    assert names == ["a", "b"] and int(shared.sum()) == 3
 
 
 def test_prediction_check_needs_one_stream_of_enough_failures():
@@ -212,6 +248,30 @@ def test_release_time_over_rest(api):
     bad = api.post(f"/api/recurrent/models/{mid}/release-time", json={"test_cost": 50, "fix_cost": 600,
                                                                        "field_cost": 500})
     assert bad.status_code == 422 and "must cost more" in bad.json()["detail"]
+
+
+def test_a_release_time_is_saved_from_the_model_and_goes_in_a_report(api):
+    """Worked out again on the server from the saved fit (its range needs the fit), and kept with the model's
+    name, unit and where its testing stops."""
+    mid = _save(api, "goel_okumoto")
+    costs = {"test_cost": 50, "fix_cost": 10, "field_cost": 500}
+    live = api.post(f"/api/recurrent/models/{mid}/release-time", json=costs).json()
+    r = api.post("/api/strategy/analyses", json={"name": "When to release", "kind": "release_time",
+                                                 "inputs": {"model_id": mid, **costs, "time": 5}})
+    assert r.status_code == 200, r.text
+    doc = r.json()
+    assert doc["results"]["time"] == pytest.approx(live["time"]) and doc["results"]["ci"] == pytest.approx(live["ci"])
+    assert doc["inputs"] == {**costs, "model_id": mid, "model_name": "PLC firmware", "unit": "Hours", "data_end": 400.0}
+    assert doc["headline"] == "Least-cost release time: before the 400 hours tested"  # 171 hours: passed already
+    later = api.post("/api/strategy/analyses", json={"name": "Dear faults", "kind": "release_time", "inputs": {
+        "model_id": mid, **costs, "field_cost": 50000}}).json()
+    assert later["headline"].startswith("Release time: ") and later["headline"].endswith(" hours")
+    rep = api.post("/api/reports", json={"title": "Release", "sections": [
+        {"collection": "strategy_analyses", "artifact_id": doc["id"]}]})
+    assert rep.status_code == 200, rep.text
+    for bad, status in (({"model_id": "nope", **costs}, 404), (costs, 404), ({"model_id": mid, "test_cost": 5}, 422)):
+        got = api.post("/api/strategy/analyses", json={"name": "x", "kind": "release_time", "inputs": bad})
+        assert got.status_code == status, got.text
 
 
 @pytest.mark.usefixtures("mcp_on")

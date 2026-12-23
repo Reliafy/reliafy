@@ -17,22 +17,13 @@ import Loading from "../components/ui/Loading.jsx";
 import Section from "../components/ui/Section.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import { ReportShareDialog } from "../components/ShareDialog.jsx";
+import { ANALYSIS_KINDS } from "../analysisKinds.js";
 
 const ReportComposer = lazy(() => import("../components/ReportComposer.jsx"));
 const ReportPreview = lazy(() => import("../components/ReportPreview.jsx"));
 
 const HELP = { guide: "share-your-work" };
 
-const ANALYSIS_KIND = {
-  optimal_replacement: "Optimal replacement",
-  compare_two: "Two-model comparison",
-  failure_finding: "Failure finding",
-  demonstration_test: "Demonstration test",
-  sequential_test: "Sequential test",
-  comparison_test: "Comparison test plan",
-  on_condition_interval: "Check interval (P-F)",
-  failure_finding_interval: "Test interval",
-};
 
 const LINK_KIND = {
   models: "Non-repairable model",
@@ -155,7 +146,7 @@ function SavedAnalyses() {
                     <td>
                       <RowLink to={`/strategy/analyses/${a.id}`}>{itemName(a)}</RowLink>
                     </td>
-                    <td className="lib-opt">{ANALYSIS_KIND[a.kind] || a.kind}</td>
+                    <td className="lib-opt">{ANALYSIS_KINDS[a.kind] || a.kind}</td>
                     <td className="text-muted sm">{a.headline}</td>
                     <td className="text-muted sm lib-opt">{relativeTime(a.updated_at || a.created_at)}</td>
                     <RowActions item={a} to={`/strategy/analyses/${a.id}`} />

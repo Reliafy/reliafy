@@ -448,6 +448,26 @@ def _analysis_summary(doc, ctx: AccessCtx) -> dict:
     }
 
 
+def _growth_model(session, ctx: AccessCtx, model_id) -> tuple | None:
+    """A saved repairable model the caller can read: the fitted model, and what a saved release time keeps of
+    it (its id, name, unit and where its data stop); None when there's none."""
+    from backend.schema import RecurrentModelDoc
+    from backend.services import recurrent as recurrent_service
+
+    if not isinstance(model_id, str) or not model_id:
+        return None
+    doc, _ = access_service.fetch_readable(session, "recurrent_models", RecurrentModelDoc, model_id, ctx)
+    if doc is None or doc.id in ctx.hidden:
+        return None
+    try:
+        live = recurrent_service.get_live_model(session, doc.id, [*ctx.read_owners, doc.owner_id])
+    except recurrent_service.ModelNotFound:
+        return None
+    results = doc.results or {}
+    return live, {"model_id": doc.id, "model_name": doc.name, "unit": results.get("unit") or "",
+                  "data_end": results.get("end_of_observation")}
+
+
 @router.post("/analyses")
 def save_analysis(
     name: str = Body(...),
@@ -471,7 +491,14 @@ def save_analysis(
             # A saved model's fit gives the optimum its 90% interval; kept with the inputs, so it recomputes the same.
             inputs = {**(inputs or {}), **_covariance(session, ctx, (inputs or {}).get("model_id"),
                                                       (inputs or {}).get("distribution_id"), (inputs or {}).get("params"))}
-        doc = strategy_store.save_analysis(session, name, kind, inputs, ctx.write_owner)
+        live = None
+        if kind == "release_time":
+            found = _growth_model(session, ctx, (inputs or {}).get("model_id"))
+            if found is None:
+                return JSONResponse(status_code=404, content={"detail": "Repairable model not found."})
+            live, about = found
+            inputs = {**{k: v for k, v in inputs.items() if k in strategy_store.RELEASE_INPUTS}, **about}
+        doc = strategy_store.save_analysis(session, name, kind, inputs, ctx.write_owner, live)
         access_service.stamp_editor(session, "strategy_analyses", doc.id, ctx)
     except StrategyError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})

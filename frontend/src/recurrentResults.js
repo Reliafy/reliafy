@@ -657,10 +657,27 @@ export function predictionRows(p) {
   if (!p?.rows?.length) return null;
   return p.rows.map((row) => ({
     id: row.id, name: row.name, predicted: row.predicted, steps: p.steps, failedReason: row.failed_reason,
-    delta: row.delta,
+    // A result kept before models were left out of the score has no "scored": its delta says.
+    delta: row.delta, scored: row.scored ?? row.delta != null,
     u: row.u_distance == null ? null : { d: row.u_distance, crit: row.u_critical, beyond: row.u_beyond, side: row.u_side },
     y: row.y_distance == null ? null : { d: row.y_distance, crit: row.y_critical, beyond: row.y_beyond },
   }));
+}
+
+// What the check found, as labelled facts: { finding, steps }. ``finding`` names the highest likelihood only
+// where models were scored: with no step they shared, the first row is only the first listed.
+export function predictionWords(p) {
+  const rows = predictionRows(p);
+  if (!rows) return null;
+  const top = rows.find((r) => r.scored && r.delta === 0);
+  const out = rows.filter((r) => !r.scored).map((r) => r.name);
+  const steps = `Predictions from failure ${p.start + 1} of ${p.failures}.`;
+  return {
+    finding: top ? `Highest prequential likelihood: ${top.name}` : "No likelihood to compare: too few predictions the models share",
+    steps: top
+      ? `${steps} Likelihoods compared over the ${formatNumber(p.common)} steps ${out.length ? "the models scored all" : "every model"} predicted.${out.length ? ` Not scored, too few predictions: ${out.join(", ")}.` : ""}`
+      : steps,
+  };
 }
 
 // Whether the prediction check applies: a saved fit to one stream of failure

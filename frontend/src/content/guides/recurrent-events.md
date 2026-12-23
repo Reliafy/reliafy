@@ -202,7 +202,9 @@ parameters, so a model pays for each parameter it adds. Lower is better;
 models under 2 apart fit about equally well, and the data can't choose
 between them. The saved model is the winner. **Diagnostics › Which repairable
 model fits best?** shows the ranking with each model's k and its distance from
-the best. It lists any model that couldn't be fitted, with why in plain words
+the best, and, for the software growth models, the faults each expects to be
+left and the testing time by which it expects 95% of them found: models close
+in AIC can differ widely there. It lists any model that couldn't be fitted, with why in plain words
 (imperfect repair and renewal need each system watched without a break, and
 a time above 0 between failures, so two failures at the same time are named).
 It also lists the models it leaves out: Duane, which is Crow-AMSAA written
@@ -334,7 +336,9 @@ The **Diagnostics** tab holds the checks, each titled with its question:
   on how well it predicted the next failure. It takes up to a minute and is
   kept with the model. The table gives each model's steps predicted, its
   prequential log-likelihood below the highest (Δ; a difference of 0.69 is a
-  likelihood ratio of 2), the **u-plot** distance (whether the failures came
+  likelihood ratio of 2). Models are scored over the steps they all predicted,
+  so one whose fit was refused at most of them is left out and marked **not
+  scored**. It also gives the **u-plot** distance (whether the failures came
   sooner or later than predicted, against its 5% limit) and the **y-plot**
   distance (a bias that changes over the test).
 - **Is repair as good as new, or as bad as old?** (imperfect repair) The repair
@@ -403,7 +407,15 @@ the model at that tool.
   long the software stays in use (Musa-Okumoto needs it: its failures never
   stop) and a reliability target with its mission. The answer gives the
   release time with its 90% two-sided range, the testing still to do past the
-  data, the expected total cost, and the times within 1% of the least cost.
+  data, the expected total cost, and the times within 1% of the least cost. A
+  table sets **Release now** beside **At the least cost**: the expected cost,
+  how much of it is still to come (the testing done and the faults found by now
+  are spent either way), the faults left for use and the failure rate then. If
+  the least-cost time is before the testing already done, it's labelled so and
+  only releasing now is shown. The testing cost is per unit of the model's
+  clock: for a clock in hours, divide a week's cost by the hours tested in a
+  week. **Save analysis** keeps the answer under Strategy, where you can share
+  it or put it in a report.
 - **Overhaul interval** (minimal repair): if you're deciding whether to keep
   repairing or overhaul or replace, the cost-optimal interval from the
   **Repair cost per failure** and the **Overhaul or replacement cost** (either

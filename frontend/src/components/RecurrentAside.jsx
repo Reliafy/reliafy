@@ -144,14 +144,16 @@ function FaultsCard({ r, unit }) {
              { key: "left", label: "Left", value: sig(f.remaining), bound: twoSided(f.remaining_ci, r),
                title: "The faults expected to be left: the expected total less those expected by the end of the test." },
              { key: "total", label: "Expected in all", value: sig(f.total), bound: twoSided(f.total_ci, r),
-               title: f.total_floor != null ? "The range starts no lower than the faults already found." : undefined },
+               title: `${f.total_floor != null ? "The range starts no lower than the faults already found. " : ""}Each range is worked out on its own: they don't add up.` },
              { key: "found", label: "Found", value: formatNumber(f.found, { sig: f.per_system ? 3 : 6 }),
                bound: f.share_found != null ? `${pct(f.share_found)} of the expected total` : null },
              to.at != null && {
                key: "to", label: `${share} found by${unit ? ` (${unit})` : ""}`, value: sig(to.at),
                bound: twoSided(to.ci, r) || (to.reached ? "inside the test" : null),
-               title: to.reached ? `${share} of all faults were expected to be found within the test.`
-                 : `${formatNumber(to.more, { sig: 3 })}${unit ? ` ${unit}` : ""} more testing than so far.`,
+               title: to.reached ? `${share} of all faults were expected to be found within the test.` : "Testing time from the start.",
+             },
+             to.at != null && !to.reached && to.more != null && {
+               key: "more", label: `More testing for ${share}${unit ? ` (${unit})` : ""}`, value: sig(to.more),
              },
            ]} />
   );

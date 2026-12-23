@@ -242,8 +242,12 @@ def data_notes(df: pd.DataFrame, mapping: dict) -> list[dict]:
         out.append(gap)
     dup = fails & pd.DataFrame({"i": ids, "x": x}).duplicated(keep=False)
     if dup.any():
-        pairs = pd.DataFrame({"i": ids[dup], "x": x[dup]}).drop_duplicates().head(_LISTED_ROWS)
-        named = "; ".join(f"{r.i} at {r.x:,.6g}" for r in pairs.itertuples())
+        ties = pd.DataFrame({"i": ids[dup], "x": x[dup]}).drop_duplicates()
+        one = ties["i"].nunique() == 1 and ids[fails].nunique() == 1  # one system: its times, without its name each
+        named = ("at " if one else "") + "; ".join(
+            f"{r.x:,.6g}" if one else f"{r.i} at {r.x:,.6g}" for r in ties.head(_LISTED_ROWS).itertuples())
+        if len(ties) > _LISTED_ROWS:
+            named += f" and {len(ties) - _LISTED_ROWS} more"
         out.append({"id": "same_time_failures",
                     "text": (f"Two or more failures of one system at the same time ({named}). The fit counts each; "
                              "if one is a duplicate row, remove it.")})

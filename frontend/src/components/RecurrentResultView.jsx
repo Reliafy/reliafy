@@ -138,7 +138,8 @@ export default function RecurrentResultView({
       before={(
         <>
           {r.fit_warning && <div className="mf-before life-reading caveat" role="note">{r.fit_warning}</div>}
-          {(r.warnings || []).map((w) => (
+          {/* Tied times are a note about the data: beside the fit, its checks and its data, not on every tab. */}
+          {(r.warnings || []).filter((w) => w.id !== "same_time_failures" || !["calc", "plan"].includes(tab)).map((w) => (
             <div key={w.id} className="mf-before life-reading caveat" role="note">{w.text}</div>
           ))}
           {tab === "plan" && plans.length > 1 && (

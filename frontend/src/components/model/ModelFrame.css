@@ -181,9 +181,10 @@
    to nothing on a laptop screen. */
 .mf-l3-side > .mf-check { flex: none; }
 .mf-l3-side > .mf-check > .mf-check-body { flex: none; }
-/* Except the ranking of other distributions (a long table): it gives way to share the column, its
-   table scrolling inside the card, so the card's edge is never cut by the column's bottom. */
-.mf-l3-side > .mf-check.mf-check-compare { flex: 0 1 auto; min-height: 240px; }
+/* Except the ranking of other models (a long table): its table scrolls inside the card. The card keeps the
+   room for about seven rows, and the column scrolls to the rest: shrunk to share a full column, it showed one
+   row in a strip. */
+.mf-l3-side > .mf-check.mf-check-compare { flex: none; max-height: 380px; }
 .mf-l3-side > .mf-check.mf-check-compare > .mf-check-body { flex: 1 1 auto; min-height: 0; }
 .mf-check-foot { flex: none; padding-top: var(--space-1-5); }
 .mf-check-foot .text-muted { margin: 0; }

@@ -85,3 +85,13 @@ test("a short word counts at a word's start, and whole words in the title lead",
   ] };
   assert.deepEqual(filterGuideGroups([group], "pro")[0].items.map((g) => g.slug), ["ends", "products"]);
 });
+
+test("a life model's page opens the guide about its kind of model", async () => {
+  const { lifeModelGuide } = await import("./guideFilter.js");
+  const { existsSync } = await import("node:fs");
+  for (const kind of ["distribution", "competing_risks", "regression", "per_demand", "joint", "two_clock", "alt", undefined]) {
+    const slug = lifeModelGuide({ kind });
+    assert.ok(existsSync(new URL(`./content/guides/${slug}.md`, import.meta.url)), `${kind}: ${slug}`);
+  }
+  assert.equal(lifeModelGuide({ kind: "regression" }), "covariates-and-regression");
+});

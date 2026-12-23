@@ -197,7 +197,9 @@ def _recurrent_extras(r: dict) -> dict:
         out["fit_best"] = {
             "criterion": sel.get("criterion"), "note": sel.get("note"),
             "ranking": [{"model": c["name"], "k": c["k"], "aic": _sig(c["aic"]), "bic": _sig(c.get("bic")),
-                         "delta_aic": _sig(c["delta"])} for c in sel.get("candidates") or []],
+                         "delta_aic": _sig(c["delta"]),
+                         **({"faults_left": _sig(c["faults_left"]), "found_95pct_by": _sig(c.get("faults_found_by"))}
+                            if c.get("faults_left") is not None else {})} for c in sel.get("candidates") or []],
             "failed": [{"model": f["name"], "reason": f["reason"]} for f in sel.get("failed") or []],
             "left_out": [{"model": f["name"], "reason": f["reason"]} for f in sel.get("left_out") or []]}
     bc = r.get("by_cause")

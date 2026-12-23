@@ -56,3 +56,12 @@ export function guideForPath(guides = [], pathname = "", search = "", pageSlug =
   }
   return best;
 }
+
+// The guide about reading a saved life model, by what it is (its result). Without one the "?" on a model's
+// page matched only "/models", the guide about sharing.
+export function lifeModelGuide(result) {
+  return {
+    competing_risks: "competing-risks", regression: "covariates-and-regression", per_demand: "one-shot-devices",
+    joint: "condition-based-risk", two_clock: "two-clocks", alt: "accelerated-life-testing",
+  }[result?.kind] || "b-lives-and-confidence-bounds";
+}

@@ -155,6 +155,7 @@ STRATEGY_LABELS = {
     "on_condition_interval": "Check interval (P-F)", "failure_finding_interval": "Test interval",
     "calendar_replacement": "Shutdown calendar", "overhaul_replace": "Overhaul and replace",
     "sequential_test": "Test plan (sequential test)", "comparison_test": "Test plan (comparison)",
+    "release_time": "Release time",
 }
 
 # (kind, collection, the page a record opens on, what it is in words, extra words to match).

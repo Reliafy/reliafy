@@ -268,9 +268,15 @@ def fit_best(df: pd.DataFrame, mapping: dict, unit: str = "", gof_test: bool = T
         if not np.isfinite(gof.get(BEST_CRITERION, np.nan)):
             failed.append({"id": cid, "name": name, "reason": "no finite AIC (no likelihood to rank it by)"})
             continue
-        ranking.append({"id": cid, "name": name, "model_id": model_id, "options": opts,
-                        "k": len(payload.get("params") or []), "aic": gof["aic"], "bic": gof.get("bic"),
-                        "neg_ll": gof.get("neg_ll")})
+        row = {"id": cid, "name": name, "model_id": model_id, "options": opts,
+               "k": len(payload.get("params") or []), "aic": gof["aic"], "bic": gof.get("bic"),
+               "neg_ll": gof.get("neg_ll")}
+        faults = payload.get("faults") or {}
+        if faults.get("finite"):
+            # Models an AIC point or two apart can leave very different numbers of faults: kept with each.
+            row["faults_left"] = faults.get("remaining")
+            row["faults_found_by"] = (faults.get("to_share") or {}).get("at")
+        ranking.append(row)
     if not ranking:
         reasons = "; ".join(f"{f['name']}: {f['reason']}" for f in failed[:3])
         raise FitError(f"None of the repairable models could be fitted to this data ({reasons}).")

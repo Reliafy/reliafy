@@ -12,7 +12,7 @@ import { CompareCheck, FitStatsCard } from "./model/Diagnostics.jsx";
 import { DATA_INK, REFERENCE, dataPoints, fitLine, legendBg, logTicks } from "../plotTheme.js";
 import { formatDecimals, formatNumber } from "../format.js";
 import {
-  cvmCheck, dataText, duanePoints, fitSystemsHref, growingCheck, predictionCheckApplies, predictionRows, systemsCheck,
+  cvmCheck, dataText, duanePoints, fitSystemsHref, growingCheck, predictionCheckApplies, predictionRows, predictionWords, systemsCheck,
   trendCheck,
 } from "../recurrentResults.js";
 import { recurrentPredictionCheck } from "../api.js";
@@ -158,12 +158,13 @@ function PredictionCheck({ r, modelId }) {
   };
   const rows = predictionRows(p);
   const dist = (v) => (v ? `${formatNumber(v.d, { sig: 2 })} (5% limit ${formatNumber(v.crit, { sig: 2 })})${v.beyond ? " · past it" : ""}` : "—");
-  const finding = rows ? `Highest prequential likelihood: ${rows[0].name}` : busy ? "Refitting every model at every failure…" : null;
+  const words = predictionWords(p);
+  const finding = words ? words.finding : busy ? "Refitting every model at every failure…" : null;
   return (
     <CheckCard question="Which software model predicts best?" term="prequential likelihood" finding={finding}
                footer={(
                  <>
-                   {p && <p className="text-muted">{p.method} Predictions from failure {p.start + 1} of {p.failures}; {p.common} steps every model predicted.</p>}
+                   {p && <p className="text-muted">{words?.steps} {p.method}</p>}
                    {modelId && (
                      <button type="button" className="secondary" onClick={run} disabled={busy}>
                        {busy ? "Checking… (up to a minute)" : p ? "Run the check again" : "Run the prediction check"}
@@ -181,7 +182,7 @@ function PredictionCheck({ r, modelId }) {
                 <tr key={row.id} className={row.id === r.model?.id ? "is-selected" : undefined}>
                   <td>{row.name}{row.id === r.model?.id && <span className="text-muted xs"> · this model</span>}</td>
                   <td title={row.failedReason || undefined}>{row.predicted} of {row.steps}</td>
-                  <td>{row.delta == null ? "—" : row.delta === 0 ? "0 (highest)" : `−${formatDecimals(row.delta, { min: 2, max: 2 })}`}</td>
+                  <td>{row.delta == null ? (row.scored ? "—" : "not scored") : row.delta === 0 ? "0 (highest)" : `−${formatDecimals(row.delta, { min: 2, max: 2 })}`}</td>
                   <td>{dist(row.u)}</td>
                   <td>{row.u ? (row.u.side === "sooner" ? "sooner than predicted" : "later than predicted") : "—"}</td>
                   <td>{dist(row.y)}</td>

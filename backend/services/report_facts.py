@@ -154,6 +154,13 @@ def _strategy(payload: dict) -> list[str]:
         # A one-parameter model's bound is the interval at the rate's bound (no sensitivity check).
         _add(lines, "Check interval, cautious (90% one-sided)",
              _with_unit((r.get("interval_bound") or {}).get("interval"), unit))
+    if r.get("binding"):  # the best release time
+        _add(lines, "More testing", _with_unit(r.get("more"), unit))
+        ci = r.get("ci") or []
+        _add(lines, "Release time, 90% two-sided",
+             f"{num(ci[0])} to {_with_unit(ci[1], unit)}" if len(ci) == 2 else None)
+        _add(lines, "Expected total cost", num(r.get("cost")))
+        _add(lines, "Faults left at release", num((r.get("at_release") or {}).get("left")))
     # A target as typed: 99.5% never reads as 100%.
     _add(lines, "Target availability", pct(r.get("target_availability"), 10))
     return lines

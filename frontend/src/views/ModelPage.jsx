@@ -9,6 +9,8 @@ import { ParamsModal } from "../components/ModelTable.jsx";
 import { enteredOfModel } from "../explorerModels.js";
 import { AddToLibraryDialog } from "../components/LibraryParts.jsx";
 import ProTag from "../components/ProTag.jsx";
+import { usePageGuide } from "../components/HelpButton.jsx";
+import { lifeModelGuide } from "../guideFilter.js";
 import FromLibrary from "../components/FromLibrary.jsx";
 import { ShareButton } from "../components/ShareDialog.jsx";
 import { compareModel, getModel, deleteModel, downloadModelPython, renameModel } from "../api.js";
@@ -45,6 +47,7 @@ export default function ModelPage() {
   const navigate = useNavigate();
   const [model, setModel] = useState(null);
   const [error, setError] = useState(null);
+  usePageGuide(model?.results ? lifeModelGuide(model.results) : null); // the top bar's "?"
   // Not on this list (404): ModelNotFound looks in the others.
   const [missing, setMissing] = useState(false);
   // Edit fit opens as a pane beside the model's tabs (a sheet on a phone), not a dialog.

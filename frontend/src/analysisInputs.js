@@ -5,6 +5,7 @@
 import { formatNumber, formatTarget, roundSig } from "./format.js";
 import { formatCost } from "./money.js";
 import { savedPlanLink } from "./savedPlans.js";
+import { releaseAsk } from "./releaseResult.js";
 
 const blank = (v) => v === null || v === undefined || v === "";
 
@@ -99,6 +100,16 @@ export function inputRows(kind, inputs, currency = "$") {
     add("Hours down per replacement", blank(i.downtime_replace) ? null : formatNumber(i.downtime_replace, { sig: 4 }));
     add("Cost of an hour down", blank(i.downtime_cost) ? null : formatCost(i.downtime_cost, currency));
     add("Most overhauls searched", blank(i.max_overhauls) ? null : formatNumber(i.max_overhauls, { sig: 4 }));
+  } else if (kind === "release_time") {
+    const each = unit ? unit.replace(/s$/, "") : "unit of time";
+    add("Model", i.model_name);
+    add("Time unit", i.unit);
+    add("Tested so far", withUnit(i.data_end, unit));
+    add(`Testing, per ${each}`, blank(i.test_cost) ? null : formatCost(i.test_cost, currency));
+    add("A fault fixed in testing", blank(i.fix_cost) ? null : formatCost(i.fix_cost, currency));
+    add("A fault found in use", blank(i.field_cost) ? null : formatCost(i.field_cost, currency));
+    add("Use ends at", withUnit(i.life, unit));
+    add("Reliability target", blank(i.reliability) ? null : `${formatTarget(i.reliability)} over ${withUnit(i.mission, unit)}`);
   } else if (kind === "calendar_replacement") {
     add("Model", modelText(i));
     add("Time unit", i.unit);
@@ -156,6 +167,9 @@ export function reopenLink(kind, inputs, id = null) {
   if (plan) return { to: plan, label: "Open in Test planning" };
   const i = inputs || {};
   if (!i.model_id) return null;
+  if (kind === "release_time") {
+    return { to: `/models/recurrent/${encodeURIComponent(i.model_id)}?${releaseAsk(i)}`, label: "Open on the model" };
+  }
   const q = new URLSearchParams({ model: i.model_id });
   if (kind === "optimal_replacement") {
     if (!blank(i.planned_cost)) q.set("planned", String(i.planned_cost));

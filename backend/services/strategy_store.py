@@ -25,7 +25,10 @@ from backend.clock import utc_now as _now
 
 KINDS = ("optimal_replacement", "compare_two", "failure_finding", "demonstration_test",
          "on_condition_interval", "failure_finding_interval", "calendar_replacement", "overhaul_replace",
-         "sequential_test", "comparison_test")
+         "sequential_test", "comparison_test", "release_time")
+
+# The best release time's inputs (a software growth model's Plan ahead), as saved with the model's name and unit.
+RELEASE_INPUTS = ("test_cost", "fix_cost", "field_cost", "life", "reliability", "mission", "data_end")
 
 # The shutdown-calendar calculator's inputs (the endpoint body shape), as saved.
 CALENDAR_INPUTS = (
@@ -71,10 +74,24 @@ class AnalysisNotFound(KeyError):
     """Raised when a saved analysis id is unknown / not visible."""
 
 
-def compute(kind: str, inputs: dict) -> dict:
+def compute(kind: str, inputs: dict, live=None) -> dict:
     """Run the calculator for ``kind`` on ``inputs`` (the endpoint body shape,
     including a fitted model's ``extras`` — offset, LFP fraction, zero
-    inflation — so a saved analysis matches what the calculator showed)."""
+    inflation — so a saved analysis matches what the calculator showed).
+    ``live``: the fitted repairable model a release time is worked out on (its
+    range needs the fit, not only the parameters), read by the caller."""
+    if kind == "release_time":
+        from backend import recurrent_software
+        from backend.fitting import FitError
+
+        if live is None:
+            raise StrategyError("A release time is worked out on a saved software growth model: open the model and "
+                                "save it from Plan ahead.")
+        try:
+            plan = recurrent_software.release_plan(live, **{k: inputs.get(k) for k in RELEASE_INPUTS})
+        except FitError as exc:
+            raise StrategyError(str(exc)) from exc
+        return {**plan, "unit": inputs.get("unit") or ""}
     if kind in ("optimal_replacement", "failure_finding") and inputs.get("clock"):
         # Run from a position: its answer on the calendar too, at the position's duty (running_clock).
         from backend.services import running_clock
@@ -155,12 +172,12 @@ def compute(kind: str, inputs: dict) -> dict:
     raise StrategyError(f"Unknown analysis kind '{kind}'.")
 
 
-def save_analysis(db, name: str, kind: str, inputs: dict, owner_id: str) -> StrategyAnalysis:
+def save_analysis(db, name: str, kind: str, inputs: dict, owner_id: str, live=None) -> StrategyAnalysis:
     if not (name or "").strip():
         raise StrategyError("The analysis needs a name.")
     if kind not in KINDS:
         raise StrategyError(f"kind must be one of: {', '.join(KINDS)}.")
-    results = compute(kind, inputs or {})
+    results = compute(kind, inputs or {}, live)
     doc = StrategyAnalysis(
         id=uuid.uuid4().hex,
         name=name.strip(),
@@ -245,6 +262,11 @@ def headline(doc: StrategyAnalysis) -> str:
         from backend.services import overhaul_replace
 
         return overhaul_replace.headline(r)
+    if doc.kind == "release_time":
+        unit = f" {unit_in_text(r['unit'])}" if r.get("unit") else ""
+        if r.get("reached"):
+            return f"Least-cost release time: before the {_about(r['data_end'])}{unit} tested"
+        return f"Release time: {_about(r['time'])}{unit}" if r.get("time") is not None else "Release time"
     if doc.kind in ("on_condition_interval", "failure_finding_interval"):
         rec = r.get("recommended")
         what = "Check interval" if doc.kind == "on_condition_interval" else "Test interval"

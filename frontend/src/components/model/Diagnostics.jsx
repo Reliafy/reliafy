@@ -106,6 +106,12 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
   // Each candidate's Anderson-Darling statistic, where the ranking carries it (a column, added only then).
   const adOf = Object.fromEntries(candidates.filter((c) => c.ad != null).map((c) => [c.id, c.ad]));
   const hasAd = Object.keys(adOf).length > 0;
+  // Software growth models: the faults each leaves and when it has 95% of them found, a line under its name (two
+  // more columns didn't fit the panel).
+  const faultsOf = Object.fromEntries(candidates.filter((c) => c.faults_left != null).map((c) => [c.id, c]));
+  const faultUnit = result.unit ? ` ${unitInText(result.unit)}` : "";
+  const faultWords = (c) => `${formatNumber(c.faults_left)} faults left`
+    + (c.faults_found_by != null ? ` · 95% found by ${formatNumber(c.faults_found_by)}${faultUnit}` : "");
   const mine = rows.find((r) => r.current);
   let finding;
   if (!selection) {
@@ -128,7 +134,8 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
       {rows.length > 0 && (
         <table className="table table-compact table-numbers">
           <thead><tr><th>Model</th><th>k <ColumnTip about="k">Number of parameters</ColumnTip></th><th>Δ{label}</th>
-            {hasAd && <th>A-D <ColumnTip about="A-D">Anderson-Darling statistic: how far the data sit from each curve, tails weighted. Lower is closer.</ColumnTip></th>}</tr></thead>
+            {hasAd && <th>A-D <ColumnTip about="A-D">Anderson-Darling statistic: how far the data sit from each curve, tails weighted. Lower is closer.</ColumnTip></th>}
+</tr></thead>
           <tbody>
             {rows.map((r) => {
               const pick = onPick && !r.current && r.id !== "self" && !String(r.id).includes(":");
@@ -140,6 +147,7 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
                               title={`Fit ${r.name} to these data instead`}>{r.name}</button>
                     ) : r.name}
                     {r.current && r.id !== "self" && <span className="text-muted xs"> · this model</span>}
+                    {faultsOf[r.id] && <div className="text-muted xs">{faultWords(faultsOf[r.id])}</div>}
                   </td>
                   <td>{r.k ?? "—"}</td>
                   <td>{r.delta === 0 ? "0 (lowest)" : `+${formatDecimals(r.delta, { min: 1, max: 1 })}`}</td>

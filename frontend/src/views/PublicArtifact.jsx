@@ -21,6 +21,8 @@ import ReplacementResult from "../components/ReplacementResult.jsx";
 import CompareResult from "../components/CompareResult.jsx";
 import FfiResult from "../components/FfiResult.jsx";
 import CalendarReplacementResult from "../components/CalendarReplacementResult.jsx";
+import OverhaulReplaceResult from "../components/OverhaulReplaceResult.jsx";
+import ReleaseResult from "../components/ReleaseResult.jsx";
 import DemoTestResult from "../components/DemoTestResult.jsx";
 import { SequentialResult } from "../components/SequentialTestPlan.jsx";
 import { ComparisonResult } from "../components/ComparisonPlan.jsx";
@@ -215,6 +217,8 @@ export function Body({ collection, a, framed = false }) {
           {a.kind === "compare_two" && <CompareResult result={a.results} name={a.name} />}
           {a.kind === "failure_finding" && <FfiResult result={a.results} />}
           {a.kind === "calendar_replacement" && <CalendarReplacementResult result={a.results} />}
+          {a.kind === "overhaul_replace" && <OverhaulReplaceResult result={a.results} name={a.name} />}
+          {a.kind === "release_time" && <ReleaseResult result={a.results} name={a.name} />}
           {a.kind === "demonstration_test" && <DemoTestResult result={a.results} />}
           {a.kind === "sequential_test" && <SequentialResult result={a.results} />}
           {a.kind === "comparison_test" && <ComparisonResult result={a.results} />}
