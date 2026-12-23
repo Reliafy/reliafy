@@ -36,9 +36,9 @@ The answer comes first:
 Two tiles sit under it:
 
 - **Likely range (90% two-sided)** — **34–46**. In nine years out of ten the count falls
-  in this range; in one year in twenty it's above 46. The range comes from
-  simulating the fleet many times, so it includes the chance in *which* items
-  fail and when. For a model fitted to data it also allows for the fit's own
+  in this range; in one year in twenty it's above 46. The range puts together
+  each item's own chances of failing once, twice or not at all, so it includes
+  the chance in *which* items fail and when. For a model fitted to data it also allows for the fit's own
   uncertainty: its parameters are drawn from their covariance, so a fit from
   few failures gives a wider range. A model typed in as parameters has no
   covariance, and its range is chance alone.
@@ -58,8 +58,9 @@ failing at least once, and the expected failures of the item and its
 replacements over its use in the horizon, with planned replacement and a later
 start too. With more distinct ages than can be worked out one by one, they're
 simulated, and a line under the table says so with the number of runs; an item's
-expected failures are never shown below its **P(failure)**. Where the items are exact, the fleet's total, its months and
-their cost add up to them; the likely ranges come from the simulation. Truck 01, the oldest, expects 5.24 failures; Truck 08, at 350
+expected failures are never shown below its **P(failure)**. Where the items are exact, so are the fleet's total and its
+years, with their likely ranges and cost, and a year reads the same on its own as inside a longer forecast. Over many
+months, each month's share of its year and its range are simulated. Truck 01, the oldest, expects 5.24 failures; Truck 08, at 350
 hours, 4.56. With 500 hours a month and a 1,440-hour characteristic life every
 item is nearly certain to fail at least once, and the page says so instead of
 showing a column of 100%s.
@@ -259,7 +260,12 @@ Under **Change settings › Maintenance strategy**, choose how the fleet is run:
 - **Run to failure** — each item is replaced when it fails (the forecast above).
 - **Replace at an age** — each item is also replaced when it reaches the age you
   give, in the model's unit, failed or not. Items already past that age are
-  replaced in the first period: the catch-up.
+  replaced in the first period: the catch-up. The strategy starts with the
+  forecast. If it starts later than today, items run to failure until then, and
+  those still running and past the age when it starts are replaced in its first
+  period. One that fails before the start is replaced before the forecast, so
+  the planned replacements can come to a little less than the number of items
+  past the age.
 
 Add the **Cost of a failure** (and, for planned replacement, the **Cost of a
 planned replacement**) and press **Save & forecast**. A card under the answer

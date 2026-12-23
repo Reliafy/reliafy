@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { countingText, forecastAssumptions, itemChanceText, notListedText, enteredUseText, equalUseText, carriedUseText,
+import { countingText, forecastAssumptions, itemChanceText, notListedText, enteredUseText, equalUseText, carriedUseText, plannedFromText,
   warrantyLeftOutText, warrantyText } from "./fleetAssumptions.js";
 
 const today = "2026-12-22";
@@ -63,4 +63,11 @@ test("a dated month is said to count as the same use as any other", () => {
   assert.equal(equalUseText("months"), "Every month counts as the same use, however many days it has.");
   assert.match(equalUseText("Quarters"), /^Every quarter /);
   for (const label of ["years", "weeks", "cycles", "", null]) assert.equal(equalUseText(label), null);
+});
+
+test("planned replacement starts with the forecast", () => {
+  assert.equal(plannedFromText({ start: null, today }), "Items already past the age are replaced in the first period.");
+  assert.equal(plannedFromText({ start: "2026-01-01", today }), plannedFromText({ start: null, today }));
+  assert.equal(plannedFromText({ start: "2027-07-01", today }),
+    "Until 1 Jul 2027 items run to failure, not counted here; those still running and past the age then are replaced in the first period.");
 });

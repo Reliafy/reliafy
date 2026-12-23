@@ -65,7 +65,7 @@ def test_constant_rate_forecast_is_exact(session):
     ref = _poisson_over_fit(total, 80)
     assert abs(lo - ref[0]) <= 1 and abs(hi - ref[1]) <= 1
     assert f["per_period"] == pytest.approx([total / 12] * 12, rel=1e-9)
-    assert f["interval_method"] == "exact"
+    assert f["interval_method"] == "exact" and f["constant_rate"] is True
     assert all(row["expected"] == pytest.approx(120.0 * lam, rel=1e-9) for row in f["per_item"])
     st = f["strategy"]
     assert st["total"]["failures"]["expected"] == pytest.approx(total, rel=1e-9)
@@ -88,13 +88,13 @@ def test_constant_rate_from_typed_parameters_keeps_the_poisson_range():
     assert f["interval"] == [poisson.ppf(0.05, total), poisson.ppf(0.95, total)]
 
 
-def test_wear_out_forecast_is_still_simulated(session):
+def test_only_a_constant_rate_says_it_is_one(session):
     from backend.services import fleet as fs
 
     model = _make_model(session, A)  # Weibull, wearing out
     items = [{"name": "a", "current_use": 10.0}]
     f = fs.compute(session, _fleet_with(session, A, model, items, "renewals", periods=6, rate=5.0), A)
-    assert f["status"] == "ok" and f.get("interval_method") != "exact"
+    assert f["status"] == "ok" and "constant_rate" not in f
 
 
 @pytest.mark.parametrize("label, block", [

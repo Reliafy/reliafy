@@ -3,8 +3,10 @@
 The renewals forecast (:mod:`backend.services.fleet`) counts failures with each
 failed item replaced by a new one: run to failure. With a planned-replacement
 strategy each item is also replaced when it reaches ``replace_at`` (in the
-model's unit) without failing, and an item already past that age is replaced
-straight away (the catch-up, in the first period). The forecast then counts
+model's unit) without failing. The strategy starts with the forecast: until a
+later start date items run to failure, and an item past the age when the
+forecast starts is replaced then (the catch-up, in the first period). The
+forecast then counts
 failures and planned replacements apart, the parts they need between them, and,
 with prices, what they cost: per period, per year and over the horizon, each
 with its 90% range from the simulation.
@@ -96,16 +98,30 @@ def _spread(samples: np.ndarray) -> dict:
     return {"expected": float(samples.mean()) if samples.size else 0.0, "interval": [float(lo), float(hi)]}
 
 
+def _ended(since, life, replace_at: Optional[float], begins: float):
+    """When units in service since ``since`` end, and whether by plan (at ``replace_at``, planned replacement
+    beginning at ``begins``) rather than failure. All in use from today."""
+    failed = since + life
+    if replace_at is None:
+        return failed, np.zeros(failed.shape, dtype=bool)
+    due = np.maximum(since + replace_at, begins)
+    planned = failed >= due
+    return np.where(planned, due, failed), planned
+
+
 def simulate(dist, ages, rates, periods: int, replace_at: Optional[float], *, seed: int = 12345,
-             lead: float = 0.0) -> dict:
+             lead: float = 0.0, plan_from: Optional[float] = None) -> dict:
     """Every replacement in a simulation over ``periods``: its run (``sim``),
     time in periods from the start (``t``, ascending), item (``item``) and whether it
     was planned (``planned``) rather than a failure. ``replace_at`` None is
     run to failure. ``lead``: the start is that many periods after today; the
-    items run (and are replaced) from today, and only what happens from the
-    start is returned."""
+    items run, fail and are replaced from today, and only what happens from the
+    start is returned. ``plan_from``: when planned replacement begins, in periods
+    from today (None: at the start). Until then items run to failure; an item
+    past the age by then is replaced then."""
     ages = np.asarray(ages, dtype=float)
     rates = np.asarray(rates, dtype=float)
+    plan_from = max(float(lead if plan_from is None else plan_from), 0.0)
     n = len(ages)
     sims = max(200, min(_SIMS, _MAX_DRAWS // max(n, 1)))
     runs, times, which, planned_flags, total = [], [], [], [], 0
@@ -115,23 +131,16 @@ def simulate(dist, ages, rates, periods: int, replace_at: Optional[float], *, se
         if rate <= 0 or use <= 0:
             continue
         rng = np.random.default_rng([seed, i])
-        elapsed = np.zeros(sims)
-        if replace_at is not None and a >= replace_at:
+        begins = rate * plan_from  # planned replacement begins, in use from today
+        if replace_at is not None and a >= replace_at and begins <= 0:
             # Already past the age: replaced now (the catch-up).
-            gap = np.zeros(sims)
-            planned = np.ones(sims, dtype=bool)
+            elapsed, planned = np.zeros(sims), np.ones(sims, dtype=bool)
         else:
             sf_a = max(float(dist.sf(a)), 1e-12)
             ff_a = float(dist.ff(a))
-            life = np.asarray(dist.qf(ff_a + rng.uniform(size=sims) * sf_a), dtype=float) - a
-            life = np.nan_to_num(life, nan=np.inf, posinf=np.inf)
-            if replace_at is None:
-                gap, planned = life, np.zeros(sims, dtype=bool)
-            else:
-                left = replace_at - a
-                planned = life >= left
-                gap = np.where(planned, left, life)
-        elapsed = elapsed + np.maximum(gap, 0.0)
+            life = np.asarray(dist.qf(ff_a + rng.uniform(size=sims) * sf_a), dtype=float)
+            life = np.maximum(np.nan_to_num(life, nan=np.inf, posinf=np.inf), a)
+            elapsed, planned = _ended(-a, life, replace_at, begins)
         alive = elapsed < use
         while alive.any():
             idx = np.flatnonzero(alive)
@@ -145,21 +154,15 @@ def simulate(dist, ages, rates, periods: int, replace_at: Optional[float], *, se
                                          "replacement age) are very short for it.")
             life = np.asarray(dist.qf(rng.uniform(size=sims)[idx]), dtype=float)
             life = np.maximum(np.nan_to_num(life, nan=np.inf, posinf=np.inf), 0.0)
-            if replace_at is None:
-                step, now_planned = life, np.zeros(idx.size, dtype=bool)
-            else:
-                now_planned = life >= replace_at
-                step = np.where(now_planned, replace_at, life)
-            elapsed[idx] += step
-            planned[idx] = now_planned
+            elapsed[idx], planned[idx] = _ended(elapsed[idx], life, replace_at, begins)
             alive[idx] = elapsed[idx] < use
     if not runs:
         empty = np.zeros(0)
         return {"sims": sims, "sim": empty.astype(np.int32), "t": empty, "item": empty.astype(np.int32),
                 "planned": empty.astype(bool)}
     t = np.concatenate(times) - lead
-    keep = t >= 0
-    t = t[keep]
+    keep = t >= -1e-9  # a replacement at the start itself is in the first period
+    t = np.maximum(t[keep], 0.0)
     order = np.argsort(t, kind="stable")
     return {"sims": sims, "sim": np.concatenate(runs)[keep][order], "t": t[order],
             "item": np.concatenate(which)[keep][order], "planned": np.concatenate(planned_flags)[keep][order]}
@@ -230,20 +233,20 @@ def forecast_age(dist, ages, rates, periods: int, items, replace_at: Optional[fl
     lo, hi = np.percentile(per_fail, [Q_LOW * 100, Q_HIGH * 100])
     plan_total = plans.sum(axis=1)
     p_lo, p_hi = np.percentile(plan_total, [Q_LOW * 100, Q_HIGH * 100])
-    # Items already past the age are replaced today: in period 1 when the forecast starts today.
-    catch_up = (int(np.sum(np.asarray(ages, float) >= replace_at))
-                if len(items) and replace_at is not None and lead <= 0 else 0)
+    # Items past the age when the forecast starts are replaced then: in period 1.
+    at_start = np.asarray(ages, float) + np.asarray(rates, float) * lead
+    past = np.zeros(n, dtype=bool) if replace_at is None else at_start >= replace_at
     return {
         "expected": float(per_fail.mean()),
         "interval": [float(lo), float(hi)],
         "sims": sims,
         "per_item": [{"id": it["id"], "expected": float(fail_by_item[i]), "planned": float(plan_by_item[i]),
                       "prob_any": float(any_fail[i]),
-                      "overdue": bool(replace_at is not None and float(ages[i]) >= replace_at)}
+                      "overdue": bool(past[i])}
                      for i, it in enumerate(items)],
         "per_period": [float(x) for x in fails.mean(axis=0)],
         "planned": {"expected": float(plan_total.mean()), "interval": [float(p_lo), float(p_hi)],
-                    "per_period": [float(x) for x in plans.mean(axis=0)], "catch_up": catch_up},
+                    "per_period": [float(x) for x in plans.mean(axis=0)], "catch_up": int(past.sum())},
         "_counts": (fails, plans),
         "_events": events,
     }

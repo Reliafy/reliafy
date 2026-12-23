@@ -69,7 +69,9 @@ def spares_answer(opts: dict, method: str, model, ages, rates, periods: int, lab
 
     running = int(np.count_nonzero(rates > 0))
     if method == "renewals" and opts.get("_replace_at"):
-        events = fleet_strategy.simulate(model, ages, rates, horizon, float(opts["_replace_at"]))
+        # Stock is counted from today; planned replacement begins with the forecast, which may start later.
+        plan_from = float(opts.get("_plan_from") or 0.0)
+        events = fleet_strategy.simulate(model, ages, rates, horizon, float(opts["_replace_at"]), plan_from=plan_from)
         demand = [spares.Demand.from_samples(spares.window_demand(events, a, b) * per) for a, b in bounds]
         fails = ~np.asarray(events["planned"], dtype=bool)
         _wait_in_runs(demand[:periods], events, bounds, per, running, repairable, fails=fails, exact=False)
@@ -79,7 +81,7 @@ def spares_answer(opts: dict, method: str, model, ages, rates, periods: int, lab
         in_hold = int(np.searchsorted(events["t"], protect, side="left"))
         planned_in_hold = float(np.asarray(events["planned"][:in_hold], dtype=float).sum()) * per / max(events["sims"], 1)
         basis = (f"From {events['sims']:,} simulated runs, counting planned replacements at age "
-                 f"{opts['_replace_at']:g} as well as failures.")
+                 f"{opts['_replace_at']:g}{' from the start of the forecast' if plan_from > 0 else ''} as well as failures.")
     elif method == "renewals" and spares.constant_hazard(model) is not None:
         # A constant rate renews to the same rate: each item's failures over a stretch are Poisson with
         # rate x use, whatever its age, so the fleet's count is Poisson and the answer exact (SPC-J02: the

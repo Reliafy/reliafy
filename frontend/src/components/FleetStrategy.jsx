@@ -16,6 +16,9 @@ import { unitInText } from "./unitText.js";
 import { rangeLevelText } from "../levels.js";
 import { firstPeriodsParts, rangeText } from "../fleetStrategy.js";
 import { horizonWords, periodRange, shortYear, yearDetail } from "../fleetPeriods.js";
+import { plannedFromText } from "../fleetAssumptions.js";
+import { laterStart } from "../fleetUsage.js";
+import { formatDate } from "../dates.js";
 import usePhone from "../usePhone.js";
 import { workspaceToday } from "../workspaceDate.js";
 
@@ -56,7 +59,7 @@ export function FleetStrategyFields({ settings, unit, readOnly, onSetting }) {
       </div>
       <p className="text-muted mb-0">
         {kind === "age"
-          ? "Items already past the age are replaced in the first period. With the costs, the forecast adds what the strategy costs a year."
+          ? `${plannedFromText({ start: settings.start_date, today: workspaceToday() })} With the costs, the forecast adds what the strategy costs a year.`
           : "With the cost of a failure, the forecast adds what failures cost a year."}
       </p>
     </>
@@ -182,6 +185,7 @@ export default function FleetStrategyCard({ forecast, note = null }) {
   const partsLabel = q ? `Parts, first ${q.periods} ${q.periods === 1 ? word : forecast.period_label}${qDates ? ` (${qDates})` : ""}` : null;
   const level = rangeLevelText(forecast.interval_level);
   const years = (st.yearly || []).filter((y) => y);
+  const later = laterStart(forecast.start_date, workspaceToday());
 
   return (
     <Card className="mt-4" data-testid="fleet-strategy">
@@ -203,7 +207,8 @@ export default function FleetStrategyCard({ forecast, note = null }) {
       />
       {age && (st.catch_up > 0 || q) && (
         <ResultDetails rows={[
-          st.catch_up > 0 && { label: `Already past the age (replaced in ${word} 1)`, value: `${st.catch_up}` },
+          st.catch_up > 0 && { label: later ? `Past the age by ${formatDate(later)}, if still running (replaced in ${word} 1)`
+                               : `Already past the age (replaced in ${word} 1)`, value: `${st.catch_up}` },
           q && { label: partsLabel,
                  value: `≈ ${formatNumber(q.parts, { sig: 3 })}` },
         ]} />
@@ -240,13 +245,14 @@ export default function FleetStrategyCard({ forecast, note = null }) {
         </ScrollCue>
       )}
       <p className="text-muted sm mt-1 mb-0">
-        {forecast.interval_method === "exact" && !age ? (
+        {later && age && `${plannedFromText({ start: later, today: workspaceToday() })} `}
+        {forecast.constant_rate && !age ? (
           <>Exact for a constant failure rate: each item fails, on average, once per mean life of use, whatever
             its age, and the counts follow a Poisson distribution. Ranges are {level}.</>
         ) : (
-          <>{forecast.per_period_method === "exact" ? "Expected figures are exact, given the model; ranges are simulated"
-            : forecast.expected_method === "exact" ? "The total is exact, given the model; each period's share of it and the ranges are simulated"
-              : "From the forecast's simulation"}: each item's remaining life given its use, then new ones' lives
+          <>{forecast.interval_method !== "exact" ? "From the forecast's simulation"
+            : years.length < 2 || forecast.yearly_method === "exact" ? "Exact, given the model"
+              : "The total and its range are exact, given the model; each year's share of it and its range are simulated"}: each item's remaining life given its use, then new ones' lives
             {age ? `, each cut short at ${formatWithUnit(st.replace_at, unit)}` : ""}. Ranges are {level}.</>
         )}
         {forecast.fit_uncertainty && " The failure ranges also allow for the fit's own uncertainty: its parameters drawn from their covariance."}

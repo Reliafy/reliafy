@@ -701,7 +701,7 @@ export default function FleetForecastPage() {
                 }}
               />
               {periodBand && (
-                <p className="text-muted sm mt-1 mb-0">Whiskers: each {periodWord}’s likely range ({rangeLevelText(forecast.interval_level)}).</p>
+                <p className="text-muted sm mt-1 mb-0">Whiskers: each {periodWord}’s likely range ({rangeLevelText(forecast.interval_level)}){forecast.method === "renewals" && forecast.per_period_method !== "exact" ? ", simulated" : ""}.</p>
               )}
               {dated && equalUseText(forecast.period_label) && <p className="text-muted sm mt-1 mb-0" data-testid="fleet-equal-use">{equalUseText(forecast.period_label)}</p>}
               <ForecastPeriods forecast={forecast} returns={returns} />
