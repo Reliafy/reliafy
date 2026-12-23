@@ -5,6 +5,7 @@ import {
   constantRateCheck, observedSteps, cvmCheck, duanePoints, fittedToData, growingCheck, logSlope, mtbfWords, planViews, recurrentAnswer, recurrentTabs,
   lastStep, resolveRecurrentTab, systemsCheck, trendCheck, poissonUpperTail, scaledParam,
   beyondDataWords, boundsWords, intervalRangeText, restoresRange, clippedPct, signedPct, dataText, fitSystemsHref, ratioCiText, familyOf, growthReading, orderedParams, paramLabel, pct, perUnit, ratioText, terminationText,
+  hasSpreadBand,
 } from "./recurrentResults.js";
 
 test("paramLabel: plain names with the unit, per model", () => {
@@ -417,4 +418,11 @@ test("intervalRangeText: both ends, or no upper limit; nothing without a range",
   assert.equal(intervalRangeText({ ci: [18512, 60210] }, "hours"), "18,500 hours to 60,200 hours");
   assert.equal(intervalRangeText({ ci: null, reason: "No range: built from parameters." }), null);
   assert.equal(intervalRangeText(undefined), null);
+});
+
+test("one system has no spread between systems, so no band is drawn or named", () => {
+  const mcf = { x: [1, 2], mcf: [1, 2], lower: [1, 2], upper: [1, 2] };
+  assert.equal(hasSpreadBand({ n_systems: 1 }, mcf), false);
+  assert.equal(hasSpreadBand({ n_systems: 5 }, mcf), true);
+  assert.equal(hasSpreadBand({ n_systems: 5 }, { x: [1], mcf: [1] }), false);
 });

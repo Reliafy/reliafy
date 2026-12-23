@@ -1,6 +1,7 @@
 // The fit wizard's Data step (#291): what each column holds, what each status
 // value means, the failures-and-running count before a fit, and what is wrong
 // with a mapping, in plain words. Pure, so `node --test src/` covers it.
+import { readMarks } from "./pasteNotation.js";
 import {
   CONVERTIBLE_UNITS, flagHeaderMeaning, guessIntervalPair, guessLateEntry, guessLifeColumns,
   guessStatusMeaning, guessUnit, guessUnitColumn, holdsDates, isNumeric, likelyStatusColumns, looksLikeDate, timeUnitOf,
@@ -942,6 +943,12 @@ export function parsePastedValues(text) {
     const err = new Error(`This paste holds dates (e.g. “${date}”). A fit needs lengths of time: the hours or days from one date to another.`);
     err.fix = "dates";
     throw err;
+  }
+  // The marks Type it in teaches (1000+, <50, 3*200), written out as a time and its flag.
+  const marked = readMarks(lines);
+  if (marked) {
+    if (marked.length < 2) throw new Error("Paste at least two values.");
+    return { csv: `time,censored\n${marked.map((r) => r.join(",")).join("\n")}\n`, rows: marked.length, cols: 2, unit };
   }
   const rows = lines.map((l) => l.cells);
   if (rows.every((r) => r.length === 2)) {

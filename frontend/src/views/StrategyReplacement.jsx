@@ -53,6 +53,9 @@ export default function StrategyReplacement() {
     </p>
   );
   const mode = ["calendar", "next"].includes(params.get("mode")) ? params.get("mode") : "age";
+  // A tool once opened stays, out of sight: a look at the calendar wiped the costs typed for the age and the answer.
+  const [opened, setOpened] = useState([mode]);
+  useEffect(() => { setOpened((o) => (o.includes(mode) ? o : [...o, mode])); }, [mode]);
   const pick = (m) => {
     const next = new URLSearchParams(params);
     if (m === "age") next.delete("mode");
@@ -88,9 +91,13 @@ export default function StrategyReplacement() {
       <Card>
         {/* "Take the tour" started here sets ?model=&planned=&unplanned= on this
             page: a new key starts the tool again from them, so the tour's costs fill in. */}
-        {mode === "calendar" ? <CalendarReplacement />
-          : mode === "next" ? <NextReplacement key={["model", "planned", "unplanned", "age", "every", "due"].map((k) => params.get(k) || "").join("|")} />
-            : <OptimalReplacement key={["model", "planned", "unplanned"].map((k) => params.get(k) || "").join("|")} />}
+        {["age", "calendar", "next"].filter((m) => m === mode || opened.includes(m)).map((m) => (
+          <div key={m} hidden={m !== mode}>
+            {m === "calendar" ? <CalendarReplacement />
+              : m === "next" ? <NextReplacement key={["model", "planned", "unplanned", "age", "every", "due"].map((k) => params.get(k) || "").join("|")} />
+                : <OptimalReplacement key={["model", "planned", "unplanned"].map((k) => params.get(k) || "").join("|")} />}
+          </div>
+        ))}
       </Card>
       {mode !== "next" && <SavedOfKind kind={tool.kind} noun={tool.noun} />}
     </ToolPage>

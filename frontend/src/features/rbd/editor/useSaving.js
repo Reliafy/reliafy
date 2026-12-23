@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { renameRbd, saveRbd } from "../../../api.js";
+import { copyAsked } from "../../../calcMemory.js";
 import { useConfirm } from "../../../components/ConfirmProvider.jsx";
 import { saveEditorPrefs, useEditorPrefs } from "../../../editorPrefs.js";
 import { createAutosaver, leaveLosesChanges, savePending, unloadAction } from "../../../rbdAutosave.js";
@@ -53,6 +54,7 @@ export default function useSaving({
       const graph = saveGraphRef.current;
       const saved = await saveRbd(name, graph, asNew ? null : savedRbdId, asNew ? null : updatedAtRef.current,
         { auto, calc: calcFor(savedRbdId) || (asNew && savedCalcTime ? { evaluate_at: savedCalcTime } : null) });
+      if (asNew && savedRbdId) copyAsked(`rbd:${savedRbdId}`, `rbd:${saved.id}`);
       loadedRef.current = saved.id;
       updatedAtRef.current = saved.updated_at || null;
       setSavedSnap(rbdSaveSnapshot(graph));

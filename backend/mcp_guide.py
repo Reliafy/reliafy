@@ -412,10 +412,14 @@ discount_rate); capacities the production availability; scheduled replacements o
 (unplanned and planned: unavailability, share, hours_a_year; its method). The Monte-Carlo simulation adds only the spread \
 (percentiles, P(no outage) where no_stoppage isn't exact, criticality; from current_state the time to the next \
 failure; downtime_risk (every simulation): the window's downtime, mean, 90% band and p90 (the worst 1 window in 10), its cost and P(above costs.downtime_threshold) once set; \
-contract: P(a period meets costs.contract's target) and the expected penalty per period) and is Pro; it runs \
+contract: P(a period meets costs.contract's target) and the expected penalty per period, both counting the hours \
+the system is up; with capacities, hours with any output, and contract.output has the same chance counted on \
+output: the share of the demand, or of full output, delivered. Say which one you quote) and is Pro; it runs \
 only where a figure needs it unless simulate=true. A saved result is served when one matches. When a response \
 says figures are simulation-only (e.g. one crew for wear-out lives), say so; offer rbd_export_python to run it \
-locally. summary_only gives the headline figures.
+locally. With no window asked for, simulated_long_run is that run's long-run availability, the mean past its start \
+(from, to); settled false means there is no long-run figure. A window's mean is that window's: never scale it to a \
+year. summary_only gives the headline figures.
 - rbd first_failure=true, repairable: the reliability instead of the availability: the time to the first system \
 failure (a redundant block can fail and be repaired before it while its partner runs, so it lasts longer than \
 the same diagram without repairs; a series equals the non-repairable answer). Same shape and options as \
@@ -437,7 +441,8 @@ over_time, shares, joint, rate or uncertainty. Quote `top` with its basis.
 availability / PFDavg / SIL, or a cost cap), each in its task's unit (basis operating: running hours), and \
 returns edit_rbd_ops to apply with change rbd_edit. rbd_cheapest_design: \
 the redundancy with the lowest total cost (needs block acquisition prices, a horizon and a downtime_rate; \
-trains copy whole chains). rbd_compare: design B against A (change rbd_clone A, edit, compare). rbd_allocate_targets: \
+trains copy whole chains). rbd_compare: design B against A (change rbd_clone A, edit, compare); with capacities, output has \
+each one's production availability and, with a contract set, the chance its output falls below the target. rbd_allocate_targets: \
 what each block needs for a system target. rbd_fault_tree: ranked cut sets with common causes. These answer only; apply a choice \
 with change rbd_edit.
 - rbd_system_history: observed availability from the diagram's outage log. rbd_export_python: a standalone script \

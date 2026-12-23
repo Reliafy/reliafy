@@ -4,6 +4,7 @@ import { listRbds, deleteRbd, duplicateRbd, renameRbd, importRbdFile, downloadRb
 import ShareDialog from "../components/ShareDialog.jsx";
 import RbdExcelImportPane from "../components/RbdExcelImportPane.jsx";
 import usePhone from "../usePhone.js";
+import { copyAsked } from "../calcMemory.js";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { relativeTime } from "../instrument.js";
 import Chip from "../components/ui/Chip.jsx";
@@ -110,7 +111,8 @@ export default function RbdHome() {
     setError(null);
     setDuplicating(r.id);
     try {
-      await duplicateRbd(r.id, `${itemName(r)} (copy)`);
+      const copy = await duplicateRbd(r.id, `${itemName(r)} (copy)`);
+      copyAsked(`rbd:${r.id}`, `rbd:${copy.id}`);
       refresh();
     } catch (err) {
       setError(err); // past the Free limit: the upgrade card

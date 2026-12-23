@@ -188,6 +188,12 @@ free a few times a day; the full one is Pro). Once it has run, the answer gives 
 share of simulated windows with **no downtime at all**, which counts planned work
 too, and the simulated availability on a line of its own beside the exact one.
 
+Many blocks sharing busy repair crews have no exact long-run answer either. With
+**Long run** chosen, the simulation runs past its start: failed blocks queue, and the
+first weeks from new say little about later. The answer is the mean over the second half
+of the run, with the times it covers beside it. If that half was still changing, there is
+no long-run figure and the answer gives the window's own, with the hours down in it.
+
 ### A block that may not start
 
 Some blocks have to start when the window begins: a standby generator when the
@@ -263,7 +269,9 @@ downtime a year.
 life, its repair time, its proof-test interval, a common-cause β, one more repair
 crew. Blocks replaced together in a maintenance group have one interval
 lever for the group, moved together, so the group's stop is never split. A
-lever whose step changes nothing is listed as **No effect**, not ranked. On a
+lever whose step changes nothing is listed as **No effect**, not ranked. Blocks that are
+alike and joined the same way (32 identical units at one vote) are one row: *any one of
+the 32*. On a
 simulated diagram, a step the simulation can't tell from no change goes the
 way the lever helps (a longer life, a shorter repair) and ranks below the
 gains it can tell. In the example the pumps' levers are worth about a thirtieth of the

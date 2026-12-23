@@ -898,14 +898,15 @@ def _renewal_calc(model, t: float, start: float | None, level: float = DEFAULT_S
     return out
 
 
-def from_now(model, horizon: float, service_level=None) -> dict:
+def from_now(model, horizon: float, service_level=None, results: dict | None = None) -> dict:
     """The fleet's failures over the next ``horizon`` from where each fitted
     system is now (the end of its record), with each system's share: the
     model's own systems run through the forecast. ``interval`` is the count's
     range (chance and the fit's uncertainty), ``mean_interval`` the expected
     number's; ``stock`` the smallest stock with at least ``service_level``
     (90% unless given) chance of not running out; ``constant_rate`` the
-    same stretch at the record's average rate."""
+    same stretch at the record's average rate. ``results`` are the model's saved ones: a constant rate's
+    exact range is the expected number's too."""
     try:
         h = float(horizon)
     except (TypeError, ValueError):
@@ -935,6 +936,10 @@ def from_now(model, horizon: float, service_level=None) -> dict:
            # One system is no fleet (FLT-J06: one truck's final drive read "fleet rate").
            "note": (f"One system ({ids[0]}), from where its record ends at {ends[0]:,.0f}." if len(ids) == 1
                     else fc["units"]["text"])}
+    # One rate for every system: the expected number's range is that rate's own exact one, as over a window.
+    rate = (results or {}).get("rocof_ci") if (results or {}).get("bounds_method") == "chi_square" else None
+    if rate and all(r.get("rate_factor") == 1.0 for r in fc["per_item"]):
+        out["mean_interval"] = [r * h * len(ids) for r in rate]
     cr = constant_rate(model)
     if cr is not None:
         out["constant_rate"] = {**cr, "expected": cr["rate"] * h * len(ids)}

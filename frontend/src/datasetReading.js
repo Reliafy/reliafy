@@ -19,6 +19,7 @@
 import {
   EMPTY_MAPPING, dataStepIssues, guessMapping, guessStatus, issueRow, pickRange, pickValue, savedMapping, startingMapping,
 } from "./lifeData.js";
+import { unitsNamed } from "./components/unitText.js";
 import { countsFailures, guessLateEntry, guessUnit, isDateColumn, isNumeric, namedTime, saysOutcome } from "./datasetGuess.js";
 import { guessTvc, tvcUnit } from "./tvcData.js";
 import { cleanUnit, defaultSecondUnit } from "./twoClocks.js";
@@ -615,7 +616,7 @@ export function withoutColumn(r, column, facts = {}, nRows = 0, back = "") {
 
 // The unit a dataset's page shows when its reading has none: the one its newest fit was given, or
 // its column names say ("hour"). The fit starts with it, still there to change, and not asked again.
-export const knownUnit = (detail) => (detail?.time_unit ? `${detail.time_unit}s` : "");
+export const knownUnit = (detail) => unitsNamed(detail?.time_unit);
 
 // What a life fit takes from a dataset's reading (datasetReading.js):
 // { mapping, unit, itemTimeline, z }. ``mapping``: the life roles in the Data

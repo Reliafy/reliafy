@@ -43,7 +43,7 @@ from typing import Optional
 import numpy as np
 
 from backend.services import rbd_analysis as ra
-from backend.services import repy_compat
+from backend.services import rbd_compare_output, repy_compat
 from backend.services.rbd_analysis import AnalysisError
 from backend.warn_capture import ignore_warnings
 
@@ -98,6 +98,7 @@ def _design(graph: dict, resolve_model) -> dict:
         "downtime": _long_run_split(graph, rbd, overrides, steady),
         "rbd": rbd,
         "graph": graph,
+        "resolve_model": resolve_model,
         "overrides": overrides,
         "steady": steady,
         # Running costs (the paired run's cost samples), and purchases too:
@@ -501,6 +502,8 @@ def _result(a: dict, b: dict, graph_a: dict, t_sim: float, capped: bool, exact: 
         if costed and row["window_cost"] is not None:
             row["window_running_cost"] = ra._f(row["window_cost"] - design["acquisition"])
         designs[key] = row
+    # What each delivers, where the blocks have capacities: availability alone counts any output as up.
+    output = rbd_compare_output.output_comparison(a, b, float(t_sim))
     return {
         "kind": "repairable_comparison",
         "unit": (graph_a.get("unit") or "").strip(),
@@ -510,6 +513,7 @@ def _result(a: dict, b: dict, graph_a: dict, t_sim: float, capped: bool, exact: 
         "designs": designs,
         "differences": differences,
         "cost_note": cost_note,
+        **({"output": output} if output is not None else {}),
         "n_simulations": (run or {}).get("n_simulations", 0) if simulated_any else 0,
         "max_simulations": (run or {}).get("max_simulations") if simulated_any else None,
         "common_random_numbers": (run or {}).get("common_random_numbers", True) if simulated_any else None,

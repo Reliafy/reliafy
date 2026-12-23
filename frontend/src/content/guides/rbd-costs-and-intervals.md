@@ -165,7 +165,9 @@ its 90% one-sided lower bound), the **Chance a period falls below** it (with
 its 90% one-sided upper bound), the **Expected penalty per period** (and its
 95th percentile) when a penalty is set, the **Expected bonus per period** when there is one, and the
 **Availability per period** with its 90% band, with the periods drawn either
-side of the target. A period of 28 to 31 days is called a month. A point is one percentage point
+side of the target. When the blocks have capacities, the chances come twice: **by
+output** (the share of the demand, or of the full output, delivered) and **by hours**
+(any output counts as up). The penalty goes by hours. A period of 28 to 31 days is called a month. A point is one percentage point
 of availability; part points pay in proportion, and the cap limits each period.
 For the same pump with a 95% target over 100 hours at 1,000 a point short, the
 chance of meeting it is about 91% (e^−0.095) and the expected penalty about
@@ -251,7 +253,10 @@ numerical or simulated). Two tools add the spread:
   copy with one change (a faster repair, a spare unit). Where both allow
   it, the difference is exact; otherwise both are simulated with the same
   random numbers, so the interval measures the change itself. It compares
-  over the window you calculated (1 year, say).
+  over the window you calculated (1 year, say). Where the blocks have
+  capacities it starts with what each design delivers: its production
+  availability, the average output, and, with a guarantee set, the chance a
+  period's output falls below it.
 
 For a non-repairable diagram, the **Confidence band** on the Calculator
 carries the fitted blocks' uncertainty through to the system: see

@@ -22,6 +22,15 @@ Needs a server on the same release.
   smallest groups of blocks whose failing together parts the points. A network built or edited without positions is
   laid out by what joins what.
 
+- **An availability contract counted on output** (server change): when a diagram's blocks have capacities, a
+  simulated `analyse rbd`'s `contract` has `output`: the chance a period delivers at least the target share of the
+  demand (`of: "demand"`) or of the full output (`"full_output"`), with its 90% one-sided bound (`met`), the spread
+  of the periods' shares (`share`) and the amount it's a share of (`against`). It is counted on the same simulated
+  periods. `contract`'s own figures are unchanged and count hours with any output, as its `counts` now says.
+  `analyse rbd_compare` (and `POST /api/rbds/compare`) gives `output` for such diagrams: each design's production
+  availability in the long run and over the window, the average output it comes to, and the chance of falling below
+  the contract's target with the difference's 90% interval.
+
 - **Comparing groups of units that entered late** (server change): `analyse compare_groups` takes `trunc_left`
   (inline) or `trunc_left_column`, the age each unit was first watched at, and counts it only from then on. From a
   dataset, the count and entry-age columns its reading names are now used unless others are given (`""` for none), so

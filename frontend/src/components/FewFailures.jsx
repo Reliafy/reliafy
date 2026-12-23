@@ -7,7 +7,7 @@ import { fewFailures } from "../fewFailures.js";
 //   onPrior      () => void, or null when this data can't take a prior
 //   onPerDemand  ({ demands, failures }) => void, or null when the page has no such form
 export default function FewFailures({ split, onPrior = null, onPerDemand = null }) {
-  const few = fewFailures(split);
+  const few = fewFailures(split, { prior: !!onPrior });
   if (!few || !(onPrior || onPerDemand)) return null;
   return (
     <div className="fit-few stack gap-2" role="group" aria-label="One failure or none">

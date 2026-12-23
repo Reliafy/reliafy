@@ -9,7 +9,7 @@ import Plot from "./Plot.jsx";
 import { COLORWAY, referenceShape } from "../plotTheme.js";
 import { compareGroups, datasetsByGroup } from "../api.js";
 import { downloadCsv } from "../csv.js";
-import { unitInText } from "./unitText.js";
+import { unitInText, unitsNamed } from "./unitText.js";
 import { guessCompareColumns, guessUnit } from "../datasetGuess.js";
 import { statusFromReading, statusMeaning, statusValues, statusValuesWithBlank } from "../lifeData.js";
 import StatusMeanings from "./StatusMeanings.jsx";
@@ -96,7 +96,7 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
   const [countCol, setCountCol] = useState(kept?.countCol ?? (reading.n || ""));
   // The dataset's own unit ("hour" → "hours") when it names one.
   // Failing that, the unit the last model fitted to it used, or the time column's name ("Hours run").
-  const [unit, setUnit] = useState(kept ? kept.unit : first.unit || (dataset.time_unit ? `${String(dataset.time_unit).toLowerCase()}s` : "")
+  const [unit, setUnit] = useState(kept ? kept.unit : first.unit || unitsNamed(dataset.time_unit)
     || unitInText(dataset.last_mapping?.unit || "") || unitInText(guessUnit(first.time) || ""));
   const [tau, setTau] = useState(kept ? kept.tau : "");
   const [reference, setReference] = useState(kept ? kept.reference : null);

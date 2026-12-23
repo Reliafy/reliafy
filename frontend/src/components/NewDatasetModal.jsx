@@ -347,9 +347,11 @@ export default function NewDatasetModal({
       ...(out.recordEnd != null ? { record_end: out.recordEnd } : {}),
       ...(out.status ? { c: out.status, c_map: { failed: 0, running: 1 }, c_invert: false, all_failed: false }
         : { all_failed: !reading.c }),
+      ...(out.observed ? { tl: out.observed } : {}),
     });
     putText(out.text, step === "enter");
     setFixed(`Added “${out.column}” to ${formatCount(out.n)} rows${out.running ? `, ${formatCount(out.running)} of them still running` : ""}`
+      + `${out.observed ? `, and “${out.observed}”: ${formatCount(out.late)} in service before the record started` : ""}`
       + `${out.half ? `. ${out.half === 1 ? "1 that came and went in one year counts" : `${formatCount(out.half)} that came and went in one year count`} half a year` : ""}`
       + `${out.left ? `. ${out.left === 1 ? "1 row with nothing" : `${formatCount(out.left)} rows with nothing`} to count from ${out.left === 1 ? "is" : "are"} left out` : ""}.`);
   };

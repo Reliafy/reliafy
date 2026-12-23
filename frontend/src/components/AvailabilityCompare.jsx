@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { urlAsk } from "../urlAsks.js";
 import { capReason } from "../plan.js";
+import { copyAsked } from "../calcMemory.js";
 import { useCapReached } from "./StorageCap.jsx";
 import { useLocation, useNavigate } from "react-router-dom";
 import Select from "./Select.jsx";
@@ -16,6 +17,7 @@ import ProPrompt from "./ui/ProPrompt.jsx";
 import Reason from "./ui/Reason.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
 import { downtimeSplitRows } from "../rbdCompareSplit.js";
+import RbdCompareOutput from "./RbdCompareOutput.jsx";
 
 // "Compare with…" on a repairable diagram's availability results (#104): pick
 // another saved repairable diagram — typically a copy of this one with one
@@ -75,7 +77,7 @@ function SafetyTable({ designs, nameA, nameB, unit }) {
   const less = (x, y) => (x == null || y == null ? "—" : signed(y - x, (v) => formatNumber(v)));
   const u = unit ? ` ${unitInText(unit)}` : "";
   return (
-    <ScrollCue className="rbd-avail-imp-scroll">
+    <ScrollCue className="rbd-avail-imp-scroll" arrows arrowLabel="Scroll the comparison">
       <table className="table table-numbers">
         <thead>
           <tr>
@@ -184,6 +186,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
     try {
       const name = (rbds || []).find((d) => d.id === rbdId)?.name || "Diagram";
       const saved = await saveRbd(`${name.replace(/\s*\(sample\)\s*$/i, "")} (copy)`, graph, null, null);
+      copyAsked(`rbd:${rbdId}`, `rbd:${saved.id}`);
       navigate(`/systems/b/${saved.id}`, { state: { compareWith: rbdId } });
     } catch (err) {
       setError(err.message);
@@ -241,6 +244,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
       {c?.cost_note && <p className="text-muted m-0">{c.cost_note}</p>}
 
       {c && (c.designs.a.safety || c.designs.b.safety) && <SafetyTable designs={c.designs} nameA={nameA} nameB={nameB} unit={graph.unit} />}
+      {c && <RbdCompareOutput comparison={c} nameA={nameA} nameB={nameB} unit={graph.unit} windowText={windowText} />}
       {c && <DowntimeSplitTable comparison={c} nameA={nameA} nameB={nameB} unit={graph.unit} />}
       {c && QUANTITIES.filter((q) => c.differences?.[q.key]).map((q) => {
         const diff = c.differences[q.key];
@@ -254,14 +258,16 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
         const longRunB = q.designValue(b);
         const longRun = longRunA != null || longRunB != null;
         const longRunBoth = longRunA != null && longRunB != null;
+        // With capacities the output table comes first: say what this one counts.
+        const longRunLabel = c.output && q.key === "availability" ? "Long-run availability, any output" : q.longRun;
         return (
           <div className="stack" key={q.key}>
-            <ScrollCue className="rbd-avail-imp-scroll">
+            <ScrollCue className="rbd-avail-imp-scroll" arrows arrowLabel="Scroll the comparison">
               <table className="table table-numbers">
                 <thead>
                   <tr>
                     <th>Design</th>
-                    {longRun && <th>{q.longRun} <ColumnTip about={q.longRun}>Exact long-run (steady-state) value</ColumnTip></th>}
+                    {longRun && <th>{longRunLabel} <ColumnTip about={longRunLabel}>Exact long-run (steady-state) value</ColumnTip></th>}
                     <th>
                       {q.key === "cost" ? `Owning it for ${windowText}` : `Over ${windowText}`}
                     <ColumnTip about={q.key === "cost" ? `Owning it for ${windowText}` : `Over ${windowText}`}>{`${diff.method === "exact" ? "Exact" : "Simulated"} mean over ${windowText} from new`}</ColumnTip></th>
@@ -342,7 +348,7 @@ function DowntimeSplitTable({ comparison, nameA, nameB, unit }) {
   if (!rows) return null;
   return (
     <div className="stack">
-      <ScrollCue className="rbd-avail-imp-scroll">
+      <ScrollCue className="rbd-avail-imp-scroll" arrows arrowLabel="Scroll the comparison">
         <table className="table table-numbers">
           <thead>
             <tr>

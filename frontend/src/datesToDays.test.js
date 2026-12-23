@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addDays, dateColumns, dayNumber, dayOrder, repeatedItem } from "./datesToDays.js";
+import { addDays, dateColumns, dayNumber, dayOrder, inBefore, repeatedItem } from "./datesToDays.js";
 
 const LOG = "Item,Failure date,Work order\nK-101,2024-07-20,WO-2\nK-101,2024-02-26,WO-1\nK-101,2024-08-21,WO-3";
 const rows = (out) => out.text.split("\n");
@@ -95,4 +95,18 @@ test("ages from calendar years: blank is still running, and in and out in one ye
     "The first year, 2016, is before the start year.");
   const back = addDays(REGISTER.replace("2003,2021", "2003,2001"), { date: "replaced_year", from: { kind: "column", column: "install_year" }, until: "2026", years: true });
   assert.match(back.problem, /“2001” is before the date it's counted from \(“2003”\)\. Check those years/);
+});
+
+test("units that went in before the record starts are watched from their age that day", () => {
+  const units = "Unit,Installed,Removed\nA,2025-01-01,2026-01-11\nB,2025-12-22,2026-02-01\nC,2026-01-21,2026-03-02\nD,2026-01-11,";
+  assert.deepEqual(inBefore(units, { date: "Removed", column: "Installed" }), { n: 2, of: 4, first: "2026-01-11" });
+  const from = { kind: "column", column: "Installed" };
+  const out = addDays(units, { date: "Removed", from, until: "2026-04-01", record: "2026-01-01" });
+  assert.deepEqual(rows(out), ["Unit,Installed,Removed,Days from Installed to Removed,Status from dates,Observed from (days)",
+    "A,2025-01-01,2026-01-11,375,failed,365", "B,2025-12-22,2026-02-01,41,failed,10",
+    "C,2026-01-21,2026-03-02,40,failed,0", "D,2026-01-11,,80,running,0"]);
+  assert.deepEqual([out.observed, out.late], ["Observed from (days)", 2]);
+  // Without it the file is as it was, and a record can't start once a unit has come out.
+  assert.deepEqual([addDays(units, { date: "Removed", from, until: "2026-04-01" }).observed, addDays(units, { date: "Removed", from }).late], [null, 0]);
+  assert.match(addDays(units, { date: "Removed", from, record: "2026-01-11" }).problem, /^The record can't start on 11 Jan 2026: “Removed” has 11 Jan 2026\./);
 });

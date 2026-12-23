@@ -9,6 +9,7 @@ import { formatBound, formatCount, formatNumber } from "../format.js";
 import { intervalWords } from "../levels.js";
 import { hasCapacity } from "../rbdCapacity.js";
 import { meanMovesText } from "../rbdImportance.js";
+import { alikeGroups, leversOnce } from "../rbdAlike.js";
 import Callout from "./ui/Callout.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
@@ -175,7 +176,9 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
     });
   }, [jobId]);
 
-  const rows = data?.status === "ok" ? data.levers || [] : [];
+  // Blocks that are alike are one row: any one of them does the same, and ranking them ranks nothing.
+  const alike = useMemo(() => alikeGroups(graph), [graph]);
+  const rows = useMemo(() => (data?.status === "ok" ? leversOnce(data.levers, alike) : []), [data, alike]);
   const ranked = rows.filter((r) => r.effect);
   const visible = showAll ? rows : ranked.slice(0, SHOWN);
   const withCosts = rows.some((r) => r.cost_to_change);
@@ -208,7 +211,11 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busy, topLever, data]);
 
-  const question = TABS.find((t) => t.value === tab)?.question;
+  // With capacities a gain is in time with any output at all, not in output: the heading and the column say so.
+  const byTime = !safety && hasCapacity(graph);
+  const asked = TABS.find((t) => t.value === tab)?.question;
+  const question = byTime && tab === "levers" ? `${asked.replace(/\?$/, "")} in time with any output?` : asked;
+  const gainHead = byTime ? "Time with any output (pp)" : "Availability (pp)";
   return (
     <div className="rbd-improve">
       <div className="ds-section-h">What to improve</div>
@@ -332,9 +339,9 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
                   </th>
                 ) : (
                   <th>
-                    <span className="rbd-improve-wide">Availability (pp)</span>
-                    <span className="rbd-improve-narrow">Avail. (pp)</span>
-                    <ColumnTip about="Availability change">{`Change in availability, in percentage points (pp). ${data.of === "window" && !sim ? WINDOW_TEXT : BASIS_TEXT[basis] || ""}`}</ColumnTip>
+                    <span className="rbd-improve-wide">{gainHead}</span>
+                    <span className="rbd-improve-narrow">{byTime ? "Any output (pp)" : "Avail. (pp)"}</span>
+                    <ColumnTip about="Availability change">{`Change in ${byTime ? "the share of time with any output at all" : "availability"}, in percentage points (pp). ${data.of === "window" && !sim ? WINDOW_TEXT : BASIS_TEXT[basis] || ""}`}</ColumnTip>
                   </th>
                 )}
                 {priced && (

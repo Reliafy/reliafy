@@ -14,9 +14,13 @@ builder's **Costs…** and shown in the Calculator's results beside the cost of 
   ``repy_compat``); each period's availability is the simulation's, from the same start as the
   Calculator's window (every block new, or the blocks' current states). A period other than the
   window is one more seeded run of the same size. The chance of meeting the target carries its 90%
-  one-sided lower bound.
+  one-sided lower bound. It counts the hours the system is up, which with capacities on the blocks
+  is the hours with any output at all.
+* :func:`contract_output`: the same target counted on output, for a diagram whose blocks have
+  capacities: each simulated period's delivered share of the demand (or of the full output), from
+  the same periods played again with the capacities on.
 
-Both are simulated, so they come only with a simulation (never on the free exact run), and every
+All are simulated, so they come only with a simulation (never on the free exact run), and every
 figure says so. Nothing here is a present value: the contract is priced per period, undiscounted.
 """
 
@@ -28,6 +32,7 @@ from typing import Any, Optional
 import numpy as np
 
 from backend import levels
+from backend.errors import client_message
 from backend.services import repy_compat
 from backend.services.rbd_analysis import AnalysisError
 
@@ -39,6 +44,9 @@ _Z_ONE = levels.Z_ONE  # the 90th
 #: The most simulations a contract period other than the window runs.
 CONTRACT_MAX_SIMS = 4000
 CONTRACT_MIN_SIMS = 200
+#: Seconds the periods may take to play again for their output (a quick run: its own budget). Only
+#: a diagram too slow to repeat them all counts its output on fewer.
+OUTPUT_TIME_BUDGET = 10.0
 
 
 def _blank(v) -> bool:
@@ -200,6 +208,8 @@ def contract_risk(rbd, contract: dict, res, t_sim: float, antithetic: bool, over
     out: dict[str, Any] = {
         **contract, "period": period, "period_basis": "window" if same else "set",
         "n_simulations": int(availability.size), "level": LEVEL, "basis": "simulation",
+        # What the figures below count: the hours up. A period's output is in ``output`` beside them.
+        "counts": "hours",
         "availability": _spread(availability),
         "met": _share(availability >= target - 1e-12, pair, "lower"),
         "expected_penalty": float(np.mean(penalty)),
@@ -210,3 +220,62 @@ def contract_risk(rbd, contract: dict, res, t_sim: float, antithetic: bool, over
     if contract["bonus_per_point"] > 0:
         out["expected_bonus"] = float(np.mean(np.maximum(pay, 0.0)))
     return out
+
+
+def output_shares(graph: dict, resolve_model, state: Optional[dict], period: float, n: int, overrides: dict,
+                  seed: Optional[int] = None, budget: Optional[float] = None) -> Optional[dict]:
+    """Each simulated period's output as a share of the demand (of the full output with no demand
+    set): ``{"delivered" (an array), "pair", "against", "of", "unit"}``. None where no block has a
+    capacity; ``{"note"}`` where the output can't be counted.
+
+    A seeded run draws the same failures and repairs with the capacities on as without, so its
+    periods are the ones the availability run counted from that seed, and two designs' runs share
+    the draws of the blocks they have in common. Slower than the plain run, so it has a time
+    ``budget`` in seconds and plays fewer than ``n`` periods when they don't all fit."""
+    from backend.services import rbd_analysis as ra
+    from backend.services import rbd_capacity
+    from backend.services.rbd_analysis.current_state import _start_mixed
+    from backend.services.rbd_analysis.simulation import _quick_simulation
+
+    if not rbd_capacity.has_capacity(graph):
+        return None
+    try:
+        rbd, labels, *_ = ra._build_repairable_rbd(
+            graph, resolve_model, state=state, capacity=rbd_capacity.graph_capacities(graph))
+        against, of = rbd_capacity.measured_against(rbd, graph, overrides)
+        run, pair, _ = _quick_simulation(
+            _start_mixed(rbd, graph, state, labels, resolve_model), float(period), overrides,
+            OUTPUT_TIME_BUDGET if budget is None else float(budget), int(n),
+            ra._AVAIL_SEED if seed is None else seed, demand=against)
+    except (rbd_capacity.CapacityError, NotImplementedError, ValueError) as exc:
+        return {"note": f"The output of each period can't be counted: {client_message(exc)}"}
+    if getattr(run, "delivered", None) is None:
+        return {"note": "The most this diagram can deliver has no limit: set a demand to count each period's output."}
+    return {"delivered": np.clip(np.asarray(run.delivered, dtype=float), 0.0, 1.0), "pair": pair,
+            "against": float(run.demand), "of": of,
+            "unit": rbd_capacity.parse_production(graph.get("production")).get("unit") or ""}
+
+
+def met(shares: np.ndarray, target: float, pair: bool) -> dict:
+    """The chance a period's share is at least ``target`` (a fraction), with its 90% lower bound."""
+    return _share(shares >= target - 1e-9, pair, "lower")
+
+
+def contract_output(graph: dict, resolve_model, state: Optional[dict], contract: dict, overrides: dict,
+                    seed: Optional[int] = None, budget: Optional[float] = None) -> Optional[dict]:
+    """The contract's target counted on output (:func:`output_shares`), on the periods of
+    :func:`contract_risk`'s answer ``contract``: the chance a period delivers at least that share.
+    None without capacities, ``{"note"}`` where it can't be counted."""
+    made = output_shares(graph, resolve_model, state, contract["period"], contract["n_simulations"], overrides,
+                         seed, budget)
+    if made is None or "note" in made:
+        return made
+    delivered = made["delivered"]
+    target = contract["target"] / 100.0
+    return {
+        "counts": "output", "against": made["against"], "of": made["of"], "unit": made["unit"],
+        "n_simulations": int(delivered.size), "level": LEVEL, "basis": "simulation",
+        "share": _spread(delivered),
+        "met": met(delivered, target, made["pair"]),
+        "periods": _periods(delivered, target),
+    }

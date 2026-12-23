@@ -390,6 +390,8 @@ test("a fit left unsaved is offered for saving on the next visit to Models", asy
 // service 200 days old is kept to the next shut.
 test("replacement over a shutdown calendar: the rule, the next months and one unit now", async ({ page, problems }) => {
   await open(page, "/strategy/replacement");
+  // The age tool stays as it was left while the calendar is open.
+  await page.getByLabel("Planned replacement cost").fill("90");
   await page.getByRole("radio", { name: "Shutdown calendar" }).click();
   await expect(page).toHaveURL(/mode=calendar/);
   await page.getByRole("radio", { name: "Type parameters" }).click();
@@ -419,6 +421,11 @@ test("replacement over a shutdown calendar: the rule, the next months and one un
   await now.getByRole("button", { name: "Check this unit" }).click();
   await expect(now).toContainText("Lowest net cost: At the Annual shutdown", { timeout: 30_000 });
   await expect(now).toContainText("replace now once older than");
+  await page.getByRole("radio", { name: "Age replacement" }).click();
+  await expect(page.getByLabel("Planned replacement cost")).toHaveValue("90");
+  await expect(rule).toBeHidden();
+  await page.getByRole("radio", { name: "Shutdown calendar" }).click();
+  await expect(rule).toBeVisible();
 });
 
 // A photo added to a work order (a nameplate, say) moved to the work order's

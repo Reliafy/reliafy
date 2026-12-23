@@ -416,7 +416,7 @@ class DiagramCosts(BaseModel):
         "exceeded."))
     contract: Optional[AvailabilityContractTerms] = Field(None, description=(
         "Availability contract terms; analyse rbd's contract gives the chance a period meets the target and the "
-        "expected penalty."))
+        "expected penalty, counting hours up, and with capacities the chance on output (contract.output)."))
 
 
 class RepairQuality(BaseModel):

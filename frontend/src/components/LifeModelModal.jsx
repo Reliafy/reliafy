@@ -5,6 +5,7 @@ import { treeBlockPlan } from "../rbdTreePlan.js";
 import FormModal from "./ui/FormModal.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { guardedClose, useTypedLeaveGuard } from "../useLeaveGuard.js";
+import Button from "./ui/Button.jsx";
 import Panel from "./Panel.jsx";
 import "./LifeModelModal.css";
 import ModelPicker from "./ModelPicker.jsx";
@@ -79,9 +80,9 @@ export function BlockNameField({ value, onChange, placeholder = "e.g. Feed pump 
 // Proof test) · Costs. A non-repairable block has only its non-repairable model. In a
 // safety function the proof test comes straight after Failure, open, and the
 // costs stay folded. Pre-filled with the node's current models.
-export default function LifeModelModal({ initial, onClose, onSubmit, repairable = false, crews = false,
+export default function LifeModelModal({ initial, onClose, onSubmit, repairable = false, crews = 0,
                                          safety = false, capacity = false, jointBlock = false, conditions = [],
-                                         nodeId = null, onEditPlan = null, tree = null, onTreeLink = null,
+                                         nodeId = null, onEditPlan = null, onCrews = null, tree = null, onTreeLink = null,
                                          canNeverFail = false, countKind = null, otherLives = null, units = null, together = null,
                                          startSource = null }) {
   // A Series or Parallel (n identical) block: its count is here as well as on its menu.
@@ -373,7 +374,19 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
               <MeanEcho model={repair} unit={unit} label="MTTR" />
             </>
           )}
-          {crews && <PriorityField ctl={ctl} />}
+          {/* The crews are the diagram's, two menus away: said where the repair time is typed. */}
+          {!instant && onCrews && (
+            <div>
+              <p className="text-muted sm">
+                {crews ? `Repair crews, shared by the diagram's blocks: ${crews}.` : "Every repair starts at once: no limit on repair crews."}
+              </p>
+              <Button variant="secondary" size="sm" disabled={!valid} reason="Fill in this block's models first: it is saved, then the crews open."
+                      onClick={() => onCrews(payload())}>
+                Repair crews…
+              </Button>
+            </div>
+          )}
+          {crews > 0 && <PriorityField ctl={ctl} />}
         </Panel.Section>
       )}
       {startsOn && (

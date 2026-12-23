@@ -435,6 +435,11 @@ def _plan_with_crews(db, user: dict, actx, graph: dict, owners: list) -> dict:
         "availability": precision.get("window_availability"),
         "availability_interval": [precision.get("lower"), precision.get("upper")],
     }
+    long_run = payload.get("simulated_long_run") or {}
+    if long_run.get("settled"):  # past its start, not the first weeks from new
+        out["availability"] = long_run["availability"]
+        out["availability_interval"] = [long_run["lower"], long_run["upper"]]
+        out["availability_over"] = [long_run["from"], long_run["to"]]
     safety = payload.get("safety") or {}
     if safety.get("pfd_avg") is not None:
         out["pfd_avg"], out["sil"] = safety["pfd_avg"], safety.get("sil")

@@ -142,7 +142,8 @@ export default function RbdRunsCompare() {
               <tbody>
                 {runs.map((r, i) => {
                   const a = availabilityText(r.availability);
-                  const ss = r.steady_state_availability;
+                  const long = r.simulated_long_run;
+                  const ss = r.steady_state_availability ?? (long?.settled ? long.availability : null);
                   return (
                     <tr key={r.run_id} className="is-clickable" onClick={rowOpen(navigate, `/systems/runs/${r.run_id}`)}>
                       <td>
@@ -153,7 +154,7 @@ export default function RbdRunsCompare() {
                         {a.value}
                         {a.interval && <span className="rbd-runs-ci text-muted sm"> {a.interval}</span>}
                       </td>
-                      <td className="lib-opt lib-n">{ss != null ? availabilityPct(ss) : "—"}</td>
+                      <td className="lib-opt lib-n">{ss != null ? availabilityPct(ss) : "—"}{long?.settled && <span className="text-muted sm"> simulated</span>}</td>
                       <td className="lib-opt lib-n">{r.window != null ? `${formatNumber(r.window)}${u}` : "—"}</td>
                       <td className="lib-opt lib-n">{formatCount(r.replications)}</td>
                       <td className="lib-opt lib-n">{runtimeText(r.runtime_s)}</td>

@@ -755,6 +755,9 @@ export function projectionStats(result, unit, fmt) {
 
 // The time of the last step of a mean cumulative function (the last failure it counts), or null. The curve may run
 // on flat to the end of the record.
+// A band around a step is the spread between systems: one system has none (its bounds sit on the step).
+export const hasSpreadBand = (r, mcf) => r?.n_systems !== 1 && !!mcf?.lower?.length && !!mcf?.upper?.length;
+
 export function lastStep(mcf) {
   const x = mcf?.x || [];
   const y = mcf?.mcf || [];

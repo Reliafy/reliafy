@@ -16,7 +16,7 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import { pText } from "../modelChecks.js";
 import { trialsRange, trialsReliability, trialsShare,
   endNumber, constantRateCheck,
-  ciText, clippedPct, dataText, faultsReading, familyOf, growthReading, lastStep, pct, ratioText, restoresRange,
+  ciText, clippedPct, dataText, faultsReading, familyOf, growthReading, hasSpreadBand, lastStep, pct, ratioText, restoresRange,
   rateWords, scaledParam,
 } from "../recurrentResults.js";
 
@@ -301,11 +301,9 @@ export function CausesSide({ r, chosen, onChoose }) {
                     className={"plain rec-cause-row" + (c === current ? " on" : "")}
                     aria-pressed={c === current} onClick={() => onChoose(c.label)}>
               <Swatch color={COLORWAY[k % COLORWAY.length]} className="rec-cause-k">{c.label}</Swatch>
-              <span className="rec-cause-v">
-                <span className="pnl-v">{c.failures} <span className="text-muted xs">({pct(c.share)})</span></span>
-                <span className="pnl-b text-muted xs">
-                  {[c.fit && `β ${formatNumber(c.fit.beta, { sig: 3 })}`, lastSeen(c, r.unit)].filter(Boolean).join(" · ")}
-                </span>
+              <span className="pnl-v">{c.failures} <span className="text-muted xs">({pct(c.share)})</span></span>
+              <span className="rec-cause-more text-muted xs">
+                {[c.fit && `β ${formatNumber(c.fit.beta, { sig: 3 })}`, lastSeen(c, r.unit)].filter(Boolean).join(" · ")}
               </span>
             </button>
           ))}
@@ -319,7 +317,7 @@ export function CausesSide({ r, chosen, onChoose }) {
       )}
       <p className="life-method text-muted xs">
         {bc.model || "Crow-AMSAA per cause"}{bc.aic != null ? ` · AIC ${formatNumber(bc.aic, { sig: 5 })} (not comparable with the all-failures AIC)` : ""}.
-        {bc.note ? ` ${bc.note}` : ""} Choose a cause to see its {ciPct(r)} band.
+        {bc.note ? ` ${bc.note}` : ""}{causes.some((c) => hasSpreadBand(r, c.mcf)) ? ` Choose a cause to see its ${ciPct(r)} band.` : ""}
       </p>
     </>
   );

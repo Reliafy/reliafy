@@ -11,7 +11,7 @@ import Plot from "./Plot.jsx";
 import { ACCENT, DANGER, SURFACE, referenceShape } from "../plotTheme.js";
 import { hoursPerUnit } from "./rbdModelText.js";
 import { costBasis } from "../features/rbd/calculator/availabilityText.js";
-import { contractBars, contractNote, contractStats, downtimeRiskNote, downtimeRiskStats, periodName, shareWithYearly } from "../rbdDowntimeRisk.js";
+import { contractBars, contractNote, contractParts, contractStats, downtimeRiskNote, downtimeRiskStats, periodName, shareWithYearly } from "../rbdDowntimeRisk.js";
 
 // Cost of ownership (#99) and the failures/maintenance downtime split (#100)
 // in a repairable diagram's availability results. Shown only when the diagram
@@ -211,36 +211,49 @@ export function PlanEffect({ result, unit }) {
   );
 }
 
-// Each simulated period's availability against the contract's target (a guarantee), in view under the
-// answer: the tiles, and the periods drawn either side of the target. Only with a simulation.
-export function ContractResult({ result, unit }) {
-  const c = result.contract;
-  if (!c) return null;
+// Each simulated period against the contract's target (a guarantee), in view under the answer: the
+// tiles, and the periods drawn either side of the target. On a diagram with ``capacities`` it comes
+// twice, on output and then on hours, each headed with what it counts. Only with a simulation.
+const AGAINST = {
+  output: { head: "Output", axis: (one) => `Output in a ${one}, as a share` },
+  hours: { head: "Hours with any output", axis: (one) => `Availability in a ${one}, any output` },
+  null: { head: "Availability", axis: (one) => `Availability in a ${one}` },
+};
+export function ContractResult({ result, unit, capacities }) {
+  const parts = contractParts(result.contract, capacities);
+  if (!parts.length) return null;
   const hpu = hoursPerUnit(unit);
-  const name = periodName(c.period, hpu);
-  const bars = contractBars(c);
-  const target = `${formatNumber(c.target, { sig: 4 })}%`;
+  const name = periodName(result.contract.period, hpu);
+  const target = `${formatNumber(result.contract.target, { sig: 4 })}%`;
   return (
     <section className="rbd-costs stack" aria-label="Availability contract" data-testid="rbd-contract">
-      <div className="ds-section-h">Availability against {target} <span className="rbd-basis simulation">simulated</span></div>
-      <ResultSummary stats={contractStats(c, hpu)}>{contractNote(c, unit, hpu)}</ResultSummary>
-      {bars && (
-        <Plot
-          download={`Availability per ${name.one} against ${target}`}
-          data={bars.map((b) => ({
-            type: "bar", x: b.x, y: b.y, width: b.width, name: b.name,
-            marker: { color: b.below ? DANGER : ACCENT, line: { color: SURFACE, width: 1 },
-                      ...(b.below ? { pattern: { shape: "/", size: 6, solidity: 0.35 } } : {}) },
-            hovertemplate: `%{x:.4~g}%: %{y:.3~g}% of ${name.many}<extra>${b.name}</extra>`,
-          }))}
-          layout={{
-            height: 260, barmode: "overlay", bargap: 0, showlegend: true,
-            xaxis: { title: { text: `Availability in a ${name.one}${c.periods.first_and_below ? " (the first bar holds the worst too)" : ""}` }, ticksuffix: "%" },
-            yaxis: { title: { text: `Share of ${name.many}` }, ticksuffix: "%", rangemode: "tozero" },
-            shapes: [referenceShape({ x: c.target })],
-          }}
-        />
-      )}
+      {parts.map(({ by, c }) => {
+        const bars = contractBars(c);
+        const { head, axis } = AGAINST[by];
+        return (
+          <section className="stack" key={by || "availability"} aria-label={`${head} against ${target}`}>
+            <div className="ds-section-h">{head} against {target} <span className="rbd-basis simulation">simulated</span></div>
+            <ResultSummary stats={contractStats(c, hpu, by)}>{contractNote(c, unit, hpu, by)}</ResultSummary>
+            {bars && (
+              <Plot
+                download={`${head} per ${name.one} against ${target}`}
+                data={bars.map((b) => ({
+                  type: "bar", x: b.x, y: b.y, width: b.width, name: b.name,
+                  marker: { color: b.below ? DANGER : ACCENT, line: { color: SURFACE, width: 1 },
+                            ...(b.below ? { pattern: { shape: "/", size: 6, solidity: 0.35 } } : {}) },
+                  hovertemplate: `%{x:.4~g}%: %{y:.3~g}% of ${name.many}<extra>${b.name}</extra>`,
+                }))}
+                layout={{
+                  height: 260, barmode: "overlay", bargap: 0, showlegend: true,
+                  xaxis: { title: { text: `${axis(name.one)}${c.periods.first_and_below ? " (the first bar holds the worst too)" : ""}` }, ticksuffix: "%" },
+                  yaxis: { title: { text: `Share of ${name.many}` }, ticksuffix: "%", rangemode: "tozero" },
+                  shapes: [referenceShape({ x: c.target })],
+                }}
+              />
+            )}
+          </section>
+        );
+      })}
     </section>
   );
 }

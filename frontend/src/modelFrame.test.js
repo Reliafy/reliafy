@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  SHARED_SHAPE_NOTE, answerParts, baseLevels, chartRow, countsSummary, sharesShape, curveSummary, dataWords, effectText, forestRows, hazardShape, modelTabs,
+  SHARED_SHAPE_NOTE, answerParts, baseLevels, bothWaysRows, chartRow, countsSummary, sharesShape, curveSummary, dataWords, effectText, forestRows, hazardShape, modelTabs,
   groupTestWords, intervalLevel, listN, nextTabIndex, oddUnits, ppSummary, ratioSign, resolveTab, termName,
 } from "./modelFrame.js";
 
@@ -192,6 +192,13 @@ test("effects read as labelled ratios with their intervals", () => {
   assert.match(effectText(forestRows(table(["inland"]))[0]),
     /^route = inland vs coastal: hazard ratio 0\.5 \(0\.4 to 0\.8, .*\); coastal vs inland: 2 \(1\.25 to 2\.5, /);
   assert.doesNotMatch(effectText(forestRows(table(["inland", "mixed"]))[0]), /coastal vs/);
+  assert.match(answerParts(table(["inland"])).join(" · "), /route = inland vs coastal: hazard ratio 0\.5 .*; coastal vs inland: 2 \(1\.25 to 2\.5, /);
+  // The Effects tab gives each side a row of its own, the same size in the list and the chart.
+  const both = bothWaysRows(forestRows(table(["inland"])));
+  assert.deepEqual(both.map((r) => r.label), ["route = inland vs coastal", "route = coastal vs inland"]);
+  assert.match(effectText(both[0]), /^route = inland vs coastal: hazard ratio 0\.5 \(0\.4 to 0\.8, [^;]*\)$/);
+  assert.match(effectText(both[1]), /^route = coastal vs inland: hazard ratio 2 \(1\.25 to 2\.5, [^;]*\)$/);
+  assert.equal(bothWaysRows(forestRows(table(["inland", "mixed"]))).length, 2);
   // An additive model has no ratio.
   const add = forestRows({ kind: "regression", coefficients: [{ name: "x", value: 0.002, ci: [0.001, 0.003] }] });
   assert.equal(add[0].additive, true);

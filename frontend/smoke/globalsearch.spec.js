@@ -103,6 +103,8 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
 
     // ↓ and Tab move through the results; a guide opens in the help drawer.
     await search("rcm study");
+    // The saved records come after the guides and take the first row: pick once they're in.
+    await expect(dialog.getByRole("group").filter({ hasText: "Saved analyses" })).toBeVisible();
     await expect(dialog.getByRole("group").filter({ hasText: "Guides" })).toBeVisible();
     const guide = dialog.getByRole("group").filter({ hasText: "Guides" }).getByRole("option").first();
     for (let i = 0; i < 8 && (await guide.getAttribute("aria-selected")) !== "true"; i++) await page.keyboard.press("Tab");

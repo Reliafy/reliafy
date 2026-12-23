@@ -57,6 +57,7 @@ test("models that need exact ages are greyed for failures found at inspections, 
   const windows = { xl: "last clear", xr: "found" };
   const off = (d, m = windows) => pickerOption(d, m).disabled === true;
   assert.deepEqual(pickerOption({ id: "cox_ph", name: "Cox PH" }, windows), { value: "cox_ph", label: "Cox PH", disabled: true, hint: WINDOWS_BLOCK });
+  assert.match(WINDOWS_BLOCK, /use Weibull PH, or Compare groups/); // what does take them
   assert.ok(off({ id: "proportional_odds", semi: true }) && off({ id: "weibull_frailty", frailty: true }));
   assert.ok(!off({ id: "weibull_ph" }) && !off({ id: "weibull_cure", cure: true }));
   assert.ok(!off({ id: "cox_ph" }, { x: "hours" }));

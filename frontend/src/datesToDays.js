@@ -81,17 +81,31 @@ export function repeatedItem(text, column, noHeader = false) {
   return { column, one: kinds.size === 1 ? items[0] : null };
 }
 
+// How many units went in before the first date in ``date`` (the first removal, say): { n, of, first } with
+// ``first`` an ISO day, or null. Those that also came out before then may not be in the file (late entry).
+export function inBefore(text, { date, column, order = "dmy", noHeader = false }) {
+  if (!text) return null;
+  const { header, rows } = readSheet(text, noHeader);
+  const days = (name) => rows.map((r) => dayNumber(r[header.indexOf(name)], order)).filter((d) => d != null);
+  const [ends, starts] = [days(date), days(column)];
+  if (!ends.length || !starts.length) return null;
+  const first = Math.min(...ends);
+  return { n: starts.filter((d) => d < first).length, of: starts.length, first: isoOf(first) };
+}
+
 // The file with the days added.
 //   date    the column of dates the days run to
 //   from    { kind: "column", column } | { kind: "start", day } (ISO) | { kind: "previous", item } (item: "" for all one)
 //   end     ISO day the record ran on to after the last failure (one start date only), or ""
+//   record  ISO day the record starts on (from a column only), or "": each unit's age that day is added as the column
+//           "Observed from (days)", 0 for one that went in later, so its days before the record aren't counted as watched
 //   until   ISO day: a row with no ``date`` has run to here (from a column only), with a status column added
 //   order   "mdy" for month first
 //   years   the columns hold calendar years, and so do ``day``, ``end`` and ``until``: the ages come out in years. One
 //           that came and went in the same year counts half a year (``half``, how many): 0 would say it never ran
-// Returns { text, column, status, n, running, left, half, recordEnd, problem }: ``left`` rows had nothing to count from
+// Returns { text, column, status, observed, n, running, left, half, recordEnd, problem }: ``left`` rows had nothing to count from
 // and are left out; ``problem`` (with no text) says why it can't be done.
-export function addDays(text, { date, from, until = "", end = "", order = "dmy", noHeader = false, years = false }) {
+export function addDays(text, { date, from, until = "", end = "", record = "", order = "dmy", noHeader = false, years = false }) {
   const sheet = readSheet(text, noHeader);
   const at = sheet.header.indexOf(date);
   const col = (name) => sheet.header.indexOf(name);
@@ -102,6 +116,7 @@ export function addDays(text, { date, from, until = "", end = "", order = "dmy",
   const free = (name) => { let out = name; for (let k = 2; col(out) >= 0; k += 1) out = `${name} (${k})`; return out; };
   if (at < 0) return { problem: `Pick the column of ${years ? "years" : "dates"}.` };
   const today = until ? read(until) : null;
+  const watched = record && from.kind === "column" && !years ? read(record) : null;
   let recordEnd = null;
   let rows = sheet.rows.map((r) => ({ r, d: day(r, at) }));
   let name;
@@ -121,6 +136,11 @@ export function addDays(text, { date, from, until = "", end = "", order = "dmy",
     if (back) {
       return { problem: `“${val(back.r[back.running ? k : at])}” is before the date it's counted ${back.running ? `to (${say(until)})` : `from (“${val(back.r[k])}”)`}. `
         + `Check those ${years ? "years" : "dates"}, or swap the two columns.` };
+    }
+    const early = watched == null ? null : rows.find((x) => (x.d ?? today) <= watched);
+    if (early) {
+      return { problem: `The record can't start on ${say(record)}: ${early.running ? `a unit is still running on ${say(until)}` : `“${date}” has ${say(early.d)}`}. `
+        + "Give a day before the first one in the file." };
     }
   } else {
     const dated = rows.filter((x) => x.d != null).sort((a, b) => a.d - b.d); // in date order, as a record runs
@@ -155,10 +175,13 @@ export function addDays(text, { date, from, until = "", end = "", order = "dmy",
   const running = rows.filter((x) => x.running).length;
   const column = free(name);
   const status = from.kind === "column" && running > 0 ? free(`Status from ${years ? "years" : "dates"}`) : null;
+  const observed = watched == null ? null : free("Observed from (days)");
   const width = sheet.header.length;
   const out = rows.map((x) => [...Array.from({ length: width }, (_, i) => x.r[i] ?? ""), String(tidy(x.days)),
-    ...(status ? [x.running ? "running" : "failed"] : [])]);
-  return { text: writeCsv([...sheet.header, column, ...(status ? [status] : [])], out), column, status, n: rows.length, running, left, half, recordEnd, problem: null };
+    ...(status ? [x.running ? "running" : "failed"] : []), ...(observed ? [String(tidy(Math.max(0, watched - x.s)))] : [])]);
+  const late = observed ? rows.filter((x) => x.s < watched).length : 0;
+  return { text: writeCsv([...sheet.header, column, ...(status ? [status] : []), ...(observed ? [observed] : [])], out),
+    column, status, observed, late, n: rows.length, running, left, half, recordEnd, problem: null };
 }
 // Whole days as they are; with clock times, to a thousandth of a day.
 const tidy = (v) => Math.round(v * 1000) / 1000;

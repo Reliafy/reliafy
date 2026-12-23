@@ -399,7 +399,7 @@ def _run_to_precision(rbd, t_sim: float, overrides: dict, batch: int, max_n: int
 
 
 def _quick_simulation(rbd, t_sim: float, overrides: dict, time_budget_s: float,
-                      max_replications: Optional[int], seed: int = _AVAIL_SEED):
+                      max_replications: Optional[int], seed: int = _AVAIL_SEED, **kwargs):
     """``(result, antithetic, blocks)`` of a time-capped availability run
     (#147): a pilot block of :data:`_QUICK_BLOCK` replications is timed, then
     one run of as many whole blocks as the rest of ``time_budget_s`` pays for,
@@ -411,11 +411,12 @@ def _quick_simulation(rbd, t_sim: float, overrides: dict, time_budget_s: float,
     compute paths agree for a seed, whatever the machine), and its first
     block is the pilot. Plain simulations, as every run here
     (:func:`_simulate`); ``rbd.shards`` / ``availability_from_chunks`` would
-    save the pilot's rework but apply the default (exact) means."""
+    save the pilot's rework but apply the default (exact) means. ``kwargs`` go to each run
+    (:func:`_simulate`), a ``demand``, say."""
     cap = _even(max_replications) if max_replications else None
     block = _QUICK_BLOCK if cap is None else min(_QUICK_BLOCK, cap)
     start = _limits._clock()
-    res, antithetic = _simulate(rbd, t_sim, overrides, block, seed=seed)
+    res, antithetic = _simulate(rbd, t_sim, overrides, block, seed=seed, **kwargs)
     elapsed = max(_limits._clock() - start, 1e-9)
     # Whole blocks that fit what is left of the budget (the rerun repeats the
     # pilot's block, so the run takes about the budget in all), then the cap.
@@ -423,7 +424,7 @@ def _quick_simulation(rbd, t_sim: float, overrides: dict, time_budget_s: float,
     if cap is not None:
         n = min(n, cap)
     if n > block:
-        res, antithetic = _simulate(rbd, t_sim, overrides, n, seed=seed)
+        res, antithetic = _simulate(rbd, t_sim, overrides, n, seed=seed, **kwargs)
     return res, antithetic, -(-n // block)
 
 
@@ -549,11 +550,14 @@ def _availability_horizon(graph: dict, state: Optional[dict] = None) -> float:
     downtime weight (Birnbaum importance × unavailability). A reliable block
     off in a redundant corner, or an exponential block that rarely fails, no
     longer stretches the simulation for every other block. Fallback 1000.
+    Where busy repair crews let a queue build, the blocks settle over their
+    lives instead (:func:`~backend.services.rbd_analysis.settled.crew_settling`).
 
     With a current state (As of now, #155) each block's settling time runs
     from its state now (:func:`_settling_time`), so the window is sized to
     the blocks' remaining life rather than the from-new range.
     """
+    from backend.services.rbd_analysis.settled import crew_settling
     from backend.services.rbd_maintenance import horizon_floor
 
     # Maintenance cycles (#100): cover a few of the longest interval.
@@ -569,10 +573,12 @@ def _availability_horizon(graph: dict, state: Optional[dict] = None) -> float:
     if not settle:
         return max(1000.0, floor)
     keep = set(settle)
+    queue = None
     try:
         # Graph only (no model resolver), so the exported script computes the
         # very same horizon; saved non-repairable models carry their parameters inline.
-        rbd, _, _, working, broken = _build_repairable_rbd(graph)
+        rbd, _, gates, working, broken = _build_repairable_rbd(graph)
+        queue = crew_settling(rbd, gates)
         probs = rbd._probabilities_with_overrides(
             rbd.node_availability(), working, broken)
         birnbaum = rbd._birnbaum_importance(probs)
@@ -587,4 +593,5 @@ def _availability_horizon(graph: dict, state: Optional[dict] = None) -> float:
         left_out("rbd_analysis.simulation._availability_horizon")
         pass
     hi = max((settle[nid] for nid in keep), default=0.0)
+    hi = max(hi, queue or 0.0)
     return max((hi * 10.0) if hi > 0 else 1000.0, floor)

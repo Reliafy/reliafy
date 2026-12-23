@@ -458,6 +458,7 @@ test("a time column beside a mostly blank inspection range is the time, and the 
 test("a fit starts with the unit the dataset's page shows, when its reading has none", async () => {
   const { knownUnit } = await import("./datasetReading.js");
   assert.equal(knownUnit({ time_unit: "hour" }), "hours");
+  assert.equal(knownUnit({ time_unit: "kilometer" }), "kilometres"); // the spelling the fitted models use
   assert.equal(knownUnit({ time_unit: null }), "");
   assert.equal(knownUnit(null), "");
 });

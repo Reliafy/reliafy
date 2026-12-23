@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readStyles } from "./styles/chain.js";
 import {
-  DOWNLOAD_OVER, DOWNLOAD_ROW, MIN_PLOT_AREA, PLOTLY_HEIGHT, chartName, downloadCorner, logTicks, minPlotSize, ownHeight, probabilityHoverText, lineDash, reachesCorner, seriesDash, seriesSymbol, shorterBy, themedLayout,
+  DOWNLOAD_OVER, DOWNLOAD_ROW, MIN_PLOT_AREA, PLOTLY_HEIGHT, chartName, downloadCorner, logTicks, minPlotSize, ownHeight, probabilityHoverText, lineDash, reachesCorner, seriesDash, seriesSymbol, shorterBy, themedLayout, wrapTitle,
 } from "./plotTheme.js";
 
 const box = (left, top, width, height = 14) => ({ left, top, right: left + width, bottom: top + height });
@@ -262,4 +262,19 @@ test("every mark on probability paper carries its percent sign", async () => {
   // Labels that aren't in percent, or none, are left as they are.
   assert.deepEqual(percentTicks(["0.1", "0.5"]), ["0.1", "0.5"]);
   assert.equal(percentTicks(undefined), undefined);
+});
+
+test("on a phone a long x-axis title goes on to a second line; elsewhere, and a short one, stay as they are", () => {
+  const text = "Time (Days) · simulated A(t), smoothed over ≈ 18 days";
+  const layout = { xaxis: { title: { text } }, yaxis: { title: { text: "Availability" } } };
+  assert.equal(themedLayout(layout).xaxis.title.text, text);
+  const phone = themedLayout(layout, { narrow: true });
+  assert.equal(phone.xaxis.title.text, "Time (Days) · simulated A(t), smoothed<br>over ≈ 18 days");
+  const beside = { xaxis: { title: { text: "Hazard ratio: the failure rate × (1 = no effect)" } }, yaxis: { type: "category" } };
+  assert.equal(themedLayout(beside, { narrow: true }).xaxis.title.text, "Hazard ratio: the failure<br>rate × (1 = no effect)");
+  assert.equal(phone.xaxis.title.standoff, 10); // the theme's own title settings stay
+  assert.equal(phone.yaxis.title.text, "Availability");
+  assert.equal(layout.xaxis.title.text, text); // the caller's layout isn't changed
+  assert.equal(themedLayout({ xaxis: { title: { text: "Time (hours)" } } }, { narrow: true }).xaxis.title.text, "Time (hours)");
+  assert.equal(wrapTitle("One line<br>and a second line that is long enough to wrap"), "One line<br>and a second line that is long enough to wrap");
 });

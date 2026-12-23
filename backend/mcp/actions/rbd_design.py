@@ -217,7 +217,7 @@ def compare_rbds(
         raise ToolError(str(exc)) from None
     result["designs"]["a"]["name"] = a.name
     result["designs"]["b"]["name"] = b.name
-    keep = ("unit", "t_simulation", "horizon_shortened", "method", "designs", "differences", "cost_note",
+    keep = ("unit", "t_simulation", "horizon_shortened", "method", "designs", "differences", "output", "cost_note",
             "n_simulations", "common_random_numbers", "shared_blocks")
     return {**head, "available": True, **{k: result[k] for k in keep if result.get(k) is not None}}
 

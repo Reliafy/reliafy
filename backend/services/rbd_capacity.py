@@ -204,6 +204,21 @@ def _summary(dist, demand: Optional[float]) -> dict:
     return out
 
 
+def measured_against(rbd, graph: dict, overrides: dict) -> tuple[Optional[float], str]:
+    """What a share of the output is a share of: ``(the demand, "demand")``, or with none set
+    ``(the most the diagram can deliver, "full_output")``, as :func:`production` takes them. The
+    amount is None where there's no exact distribution to read it from, or no limit to it."""
+    demand = parse_production(graph.get("production")).get("demand")
+    if demand is not None:
+        return demand, "demand"
+    try:
+        dist = rbd.capacity_distribution(working_nodes=overrides.get("working_nodes") or None,
+                                         broken_nodes=overrides.get("broken_nodes") or None)
+    except (ValueError, NotImplementedError):
+        return None, "full_output"
+    return _summary(dist, None).get("full_output"), "full_output"
+
+
 def _output_lost(rbd, graph: dict, dist, against: float, working, broken) -> list[dict]:
     """Each block's part in the output lost in the long run, largest first: what more would be delivered if it
     were never down, as a share of all that's lost (``share``; blocks down together each count the same output, so
