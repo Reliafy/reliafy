@@ -100,8 +100,8 @@ const sizeOf = (n) => ({
   w: n.width ?? (isJunction(n) ? JUNCTION_W : BLOCK.w),
   h: n.height ?? BLOCK.h,
 });
-const boxOf = (n) => ({ ...n.position, ...sizeOf(n) });
-const overlap = (a, b) =>
+export const boxOf = (n) => ({ ...n.position, ...sizeOf(n) });
+export const overlap = (a, b) =>
   a.x < b.x + b.w + PAD && b.x < a.x + a.w + PAD && a.y < b.y + b.h + PAD && b.y < a.y + a.h + PAD;
 
 // An edge id that isn't taken yet.
@@ -113,7 +113,7 @@ function edgeId(source, target, taken) {
 }
 
 // A new edge, keeping the look (type, arrow) of the one it replaces.
-function link(like, source, target, taken) {
+export function link(like, source, target, taken) {
   const { id: _id, selected: _sel, source: _s, target: _t, sourceHandle: _sh, targetHandle: _th, ...look } = like || {};
   return { ...look, id: edgeId(source, target, taken), source, target };
 }
@@ -154,7 +154,7 @@ export function downstreamOf(edges, ids) {
 // right a step if the new block covers anything, and as many steps as it
 // takes to keep each of them to the right of the new block, whatever row
 // they're on: otherwise Output is left behind and the line to it loops back.
-function place(nodes, node, pos, shift = new Set()) {
+export function place(nodes, node, pos, shift = new Set()) {
   let moved = nodes;
   const others = () => moved.filter((n) => n.id !== node.id);
   const box = { ...pos, ...sizeOf(node) };

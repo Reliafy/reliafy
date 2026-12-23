@@ -39,10 +39,12 @@ import useDiagramHistory from "./useDiagramHistory.js";
 import useDiagramState from "./useDiagramState.js";
 import useEditorKeys from "./useEditorKeys.js";
 import useExport from "./useExport.js";
+import useFoldedUnits from "./useFoldedUnits.js";
 import { pictureWords } from "../../../diagramPicture.js";
 import useOpenDiagram from "./useOpenDiagram.js";
 import useSaving from "./useSaving.js";
 import useTreePlan from "./useTreePlan.js";
+import useUnits from "./useUnits.js";
 import useValidation from "./useValidation.js";
 
 export { CCF_TIP, SAMPLE_SUFFIX } from "./constants.js";
@@ -104,20 +106,31 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     loadGraph, applyGraph, restoreGraph, applyDesign,
   } = useDiagramState({ startsNew, startsNetwork: startsNew && !embedded && choiceAsk("kind", ["network"]) === "network",
     fitWhenMeasured, setAutosaveHeld });
+  const { unitsAt, setUnits, setCount } = useUnits({ nodes, setNodes, edges, setEdges, ccfGroups, setCcfGroups, costsField, newId, fitWhenMeasured, setConnectHint });
+  // Identical units are drawn as one box: ``units.drawn`` is what the canvas shows, and everything else reads the
+  // diagram itself. React Flow's own getNodes and getEdges give what's drawn, so they're only for the view.
+  const units = useFoldedUnits({ nodes, setNodes, edges, ccfGroups, costsField, savedRbdId, rebaseRef, liveRef, fitWhenMeasured });
+  const nodesNow = useCallback(() => liveRef.current.nodes, [liveRef]);
+  const edgesNow = useCallback(() => liveRef.current.edges, [liveRef]);
   const {
     onEdgesChangeVotes, makeRepeatOf, keepSeparate, keepAllNeeded, fixVote, autoLayout, changeKind, setNodeState, addComponent,
-    makeKNode, makeBlock, dropBlock, addKNode, addBlock, cloneNode, repeatNode, handleNodesChange, deleteNode,
+    makeKNode, makeBlock, dropBlock, addKNode, addBlock, cloneNode, repeatNode, handleNodesChange, deleteNode, deleteBlocks,
     deleteEdge, everyInstant, toggleAllInstant, groupNames,
   } = useBlockOps({
-    nodes, edges, setNodes, setEdges, onNodesChange, onEdgesChange, getNodes, getEdges, repairable, idRef, newId,
-    fitWhenMeasured, setConnectHint, network, setMode,
+    nodes, edges, setNodes, setEdges, onNodesChange, onEdgesChange, getNodes: nodesNow, getEdges: edgesNow, repairable, idRef, newId,
+    fitWhenMeasured, setConnectHint, network, setMode, inView: units.inView,
   });
+  const { blockChanges, lineChanges, showBlock } = units;
+  const onDrawnNodes = useCallback((changes) => handleNodesChange(blockChanges(changes)), [handleNodesChange, blockChanges]);
+  const onDrawnEdges = useCallback((changes) => onEdgesChangeVotes(lineChanges(changes)), [onEdgesChangeVotes, lineChanges]);
   const {
     menu, setMenu, closeMenu, modal, setModal, modalNodeId, setModalNodeId, connectFrom, setConnectFrom,
     knodeCtx, setKnodeCtx, countCtx, setCountCtx, standbyCtx, setStandbyCtx, loadshareCtx, setLoadshareCtx,
     setSubsystemNodeId, saveFromTab, openBlockModel, unitIds, setUnitIds, togetherIds, setTogetherIds, editTogether, placeNewRef, placeVoteRef, submitKnode, submitCount,
     askCount, submitStandby, submitLoadshare, pickSubsystem, setNodeModel, onNodeDoubleClick,
-  } = useBlockDialogs({ liveRef, setTab, setNodes, getEdges, makeKNode, addKNode, makeBlock, dropBlock });
+  } = useBlockDialogs({
+    liveRef, setTab, setNodes, getEdges: edgesNow, makeKNode, addKNode, makeBlock, dropBlock, setUnits, unitsOf: units.unitsOf, showBlock,
+  });
   const { treePlan, calcNodes } = useTreePlan({ savedRbdId, nodes, rbdUnit, repairable, liveRef });
   // Tree-linked blocks' chips show the plan they're calculated with, not their own unused one.
   const calcData = useMemo(() => calcDataById(nodes, calcNodes), [nodes, calcNodes]);
@@ -134,7 +147,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     calcNodes, edges, rbdUnit, repairable, ccfGroups, costsField, rebasing,
   });
   const { onConnect, connectTo, clickOrder, onSelectionChange } = useConnectBlocks({
-    nodes, setEdges, setConnectHint, tab, modal, menu, ownsKey,
+    nodes: units.drawn.nodes, unitsOf: units.unitsOf, setEdges, setConnectHint, tab, modal, menu, ownsKey,
   });
   // Full screen is the Builder's: another tab (the results) shows on the page.
   useEffect(() => {
@@ -167,11 +180,11 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   });
   const addInPlaceRef = useRef(null);
   const { canvasMenuFor, onPaneContextMenu, onNodeContextMenu, onEdgeContextMenu, renaming, rename } = useCanvasMenu({
-    menu, setMenu, closeMenu, nodes, edges, setNodes, setEdges, getEdges, screenToFlowPosition, liveRef, newId,
+    menu, setMenu, closeMenu, nodes, edges, setNodes, setEdges, getEdges: edgesNow, screenToFlowPosition, liveRef, newId,
     fitWhenMeasured, setConnectHint, network, repairable, treePlan, pane, navigate, addComponent, addKNode, addBlock,
     askCount, autoLayout, deleteNode, deleteEdge, connectTo, setConnectFrom, setNodeState, repeatNode, cloneNode, addInPlaceRef,
     setModal, setModalNodeId, setKnodeCtx, setCountCtx, setStandbyCtx, setLoadshareCtx, setSubsystemNodeId,
-    editTogether,
+    editTogether, units, setCount, deleteBlocks,
   });
   useEditorKeys({
     embedded, network, tab, modal, menu, renaming, rename, ownsKey, liveRef, clickOrder, shellRef, stepHistory, toggleFull,
@@ -182,7 +195,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     addComponentFromMenu,
   } = useAddBlock({
     wrapper, screenToFlowPosition, nodes, edges, setNodes, setEdges, repairable, network, idRef, newId,
-    fitWhenMeasured, setConnectHint, dropBlock, makeBlock, placeNewRef, placeVoteRef, clickOrder, setCcfGroups,
+    fitWhenMeasured, setConnectHint, dropBlock, makeBlock, placeNewRef, placeVoteRef, clickOrder, setCcfGroups, inView: units.inView,
   });
   addInPlaceRef.current = addInPlace; // for a block's right-click menu (useCanvasMenu, above)
   const {
@@ -196,9 +209,10 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     refitSoon();
   }, [refitSoon]);
   const openPlanFor = useCallback((id) => {
+    showBlock(id);
     setNodes((nds) => nds.map((n) => (n.selected === (n.id === id) ? n : { ...n, selected: n.id === id })));
     togglePlan(true);
-  }, [setNodes, togglePlan]);
+  }, [setNodes, togglePlan, showBlock]);
   const setPlanNode = useCallback((id, data) => {
     setNodes((nds) => nds.map((n) => (n.id === id ? { ...n, data } : n)));
   }, [setNodes]);
@@ -255,7 +269,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           autoLayout={autoLayout} network={network} repairable={repairable} setPhasesOpen={setPhasesOpen}
           mission={mission} everyInstant={everyInstant} toggleAllInstant={toggleAllInstant} diagramCosts={diagramCosts}
           rbdUnit={rbdUnit} policies={policies} exportAs={exportAs} exporting={exporting}
-          exportPicture={exportPicture} pane={pane}
+          exportPicture={exportPicture} pane={pane} unitsItems={units.items}
         />
       }
       history={history} undo={undo} redo={redo} dirtySinceStep={dirtySinceStep} rbdUnit={rbdUnit} setRbdUnit={setRbdUnit}
@@ -300,8 +314,8 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         the pane the stage draws no box of its own). On a phone the pane is a sheet over the screen. */}
     <div className={"rbd-stage" + (phasesSide ? " has-side" : "")}>
     <EditorCanvas
-      wrapper={wrapper} canvasSized={canvasSized} canvasH={canvasH} embedded={embedded} network={network} nodes={nodes}
-      edges={edges} unwired={unwired} handleNodesChange={handleNodesChange} onEdgesChangeVotes={onEdgesChangeVotes}
+      wrapper={wrapper} canvasSized={canvasSized} canvasH={canvasH} embedded={embedded} network={network} nodes={units.drawn.nodes}
+      edges={units.drawn.edges} unwired={unwired} handleNodesChange={onDrawnNodes} onEdgesChangeVotes={onDrawnEdges}
       onSelectionChange={onSelectionChange} onConnect={onConnect} onPaneContextMenu={onPaneContextMenu}
       onNodeContextMenu={onNodeContextMenu} onNodeDoubleClick={onNodeDoubleClick} onEdgeContextMenu={onEdgeContextMenu}
       closeMenu={closeMenu} movedRef={movedRef} fitWhenMeasured={fitWhenMeasured} menu={menu}
@@ -315,7 +329,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         groupNames={groupNames} treePlan={treePlan} pane={pane} modalNodeId={modalNodeId}
         setModalNodeId={setModalNodeId} setNodeModel={setNodeModel} openPlanFor={openPlanFor} ccfCtx={ccfCtx}
         setCcfCtx={setCcfCtx} labelFor={labelFor} submitCcf={submitCcf} knodeCtx={knodeCtx} setKnodeCtx={setKnodeCtx}
-        submitKnode={submitKnode} unitIds={unitIds} setUnitIds={setUnitIds} togetherIds={togetherIds} setTogetherIds={setTogetherIds} countCtx={countCtx} setCountCtx={setCountCtx} submitCount={submitCount}
+        submitKnode={submitKnode} drawnList={units.drawnList} voteUnits={knodeCtx?.mode === "edit" ? unitsAt(knodeCtx.nodeId) : null} unitIds={unitIds} setUnitIds={setUnitIds} togetherIds={togetherIds} setTogetherIds={setTogetherIds} countCtx={countCtx} setCountCtx={setCountCtx} submitCount={submitCount}
         loadshareCtx={loadshareCtx} setLoadshareCtx={setLoadshareCtx} submitLoadshare={submitLoadshare}
         standbyCtx={standbyCtx} setStandbyCtx={setStandbyCtx} submitStandby={submitStandby} connectFrom={connectFrom}
         setConnectFrom={setConnectFrom} connectTo={connectTo} setSubsystemNodeId={setSubsystemNodeId}

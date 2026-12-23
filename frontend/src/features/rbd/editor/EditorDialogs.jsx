@@ -17,12 +17,12 @@ import { blockName, connectTargets } from "../../../rbdBuilderOps.js";
 import { hasCapacity } from "../../../rbdCapacity.js";
 import { treeRow } from "../../../rbdTreePlan.js";
 import ConnectToModal from "./ConnectToModal.jsx";
-import { SAMPLE_SUFFIX, policyFields } from "./constants.js";
+import { SAMPLE_SUFFIX, crewLimit, policyFields } from "./constants.js";
 
 export default function EditorDialogs({
   modal, setModal, nodes, edges, rbdUnit, repairable, policies, setPolicies, setRepairable, conditions, groupNames,
   treePlan, pane, modalNodeId, setModalNodeId, setNodeModel, openPlanFor, ccfCtx, setCcfCtx, labelFor, submitCcf,
-  unitIds = null, setUnitIds, togetherIds = null, setTogetherIds, knodeCtx, setKnodeCtx, submitKnode, countCtx, setCountCtx, submitCount, loadshareCtx, setLoadshareCtx,
+  unitIds = null, setUnitIds, togetherIds = null, setTogetherIds, knodeCtx, setKnodeCtx, submitKnode, voteUnits = null, drawnList, countCtx, setCountCtx, submitCount, loadshareCtx, setLoadshareCtx,
   submitLoadshare, standbyCtx, setStandbyCtx, submitStandby, connectFrom, setConnectFrom, connectTo,
   setSubsystemNodeId, pickSubsystem, diagramCosts, setDiagramCosts, savedRbdId, savedRbdName, saveError, onSaveRbd,
 }) {
@@ -34,7 +34,7 @@ export default function EditorDialogs({
           units={unitIds?.length ?? null}
           together={togetherIds?.length ?? null}
           repairable={repairable}
-          crews={Number(policies.repair_crews?.crews ?? policies.repair_crews) || 0}
+          crews={crewLimit(policies)}
           groups={groupNames}
           safety={repairable && !!policies.safety_function}
           capacity={nodes.find((n) => n.id === modalNodeId)?.type === "component"}
@@ -73,6 +73,7 @@ export default function EditorDialogs({
       {modal === "knode" && (
         <KNodeModal
           initial={knodeCtx}
+          units={voteUnits}
           onClose={() => {
             setModal(null);
             setKnodeCtx(null);
@@ -112,7 +113,7 @@ export default function EditorDialogs({
       {connectFrom && (
         <ConnectToModal
           from={blockName(nodes.find((n) => n.id === connectFrom) || { id: connectFrom })}
-          targets={connectTargets(nodes, edges, connectFrom)}
+          targets={drawnList(connectTargets(nodes, edges, connectFrom))}
           onClose={() => setConnectFrom(null)}
           onConnect={(target) => { connectTo(connectFrom, target); setConnectFrom(null); }}
         />

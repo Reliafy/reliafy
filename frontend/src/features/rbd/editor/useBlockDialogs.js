@@ -9,7 +9,7 @@ import { fillUnits } from "../../../rbdBuilderOps.js";
 
 // ``liveRef``: the canvas as it is now (useDiagramState). The block makers are useBlockOps'.
 export default function useBlockDialogs({
-  liveRef, setTab, setNodes, getEdges, makeKNode, addKNode, makeBlock, dropBlock,
+  liveRef, setTab, setNodes, getEdges, makeKNode, addKNode, makeBlock, dropBlock, setUnits = null, unitsOf, showBlock,
 }) {
   const [menu, setMenu] = useState(null); // { kind, x, y, flow?, id? }
   const [modal, setModal] = useState(null); // 'lifemodel'|'knode'|'count'|...|null
@@ -33,6 +33,7 @@ export default function useBlockDialogs({
     const node = nodes.find((x) => x.id === id);
     if (!node) return;
     setTab("builder");
+    showBlock(id);
     if (node.type === "standby") {
       setStandbyCtx({ nodeId: id, ...node.data });
       setModal("standby");
@@ -40,14 +41,15 @@ export default function useBlockDialogs({
     }
     setModalNodeId(originalId(nodes, id));
     setModal("lifemodel");
-  }, [liveRef, setTab]);
+  }, [liveRef, setTab, showBlock]);
 
   // Apply the n/k from the modal: add a new node or update the edited one.
   const placeNewRef = useRef(null);
   const placeVoteRef = useRef(null);
   const submitKnode = useCallback(
-    ({ n, k, label }) => {
+    ({ n, k, label, units = null }) => {
       if (knodeCtx?.mode === "edit") {
+        if (units != null) setUnits?.(knodeCtx.nodeId, units);
         setNodes((nds) =>
           nds.map((node) => {
             if (node.id !== knodeCtx.nodeId) return node;
@@ -63,7 +65,7 @@ export default function useBlockDialogs({
       setModal(null);
       setKnodeCtx(null);
     },
-    [knodeCtx, setNodes, addKNode, makeKNode]
+    [knodeCtx, setNodes, addKNode, makeKNode, setUnits]
   );
 
   // Set the count n on a series/parallel block; or, for a new one, add it with that n:
@@ -203,6 +205,9 @@ export default function useBlockDialogs({
           setModalNodeId(originalId(liveRef.current.nodes, node.id));
           setModal("lifemodel");
           break;
+        case "units": // identical units drawn as one
+          editTogether(unitsOf(node.id));
+          break;
         case "knode":
           setKnodeCtx({
             mode: "edit",
@@ -229,7 +234,7 @@ export default function useBlockDialogs({
           break; // input/output have nothing to edit
       }
     },
-    [closeMenu, liveRef]
+    [closeMenu, liveRef, getEdges, editTogether, unitsOf]
   );
 
   return {

@@ -13,7 +13,7 @@ import FullScreenButton from "../../../components/FullScreenButton.jsx";
 import IconButton from "../../../components/ui/IconButton.jsx";
 import { formatPercent } from "../../../format.js";
 import { canRedo, canUndo } from "../../../rbdHistory.js";
-import { SAMPLE_SUFFIX, TIME_UNITS } from "./constants.js";
+import { SAMPLE_SUFFIX, TIME_UNITS, crewLimit } from "./constants.js";
 import DiagramSettings from "./DiagramSettings.jsx";
 import { RedoIcon, SaveIcon, UndoIcon } from "./icons.jsx";
 import ValidationStatus from "./ValidationStatus.jsx";
@@ -51,6 +51,8 @@ export default function EditorToolbar({
         onPlan={togglePlan}
         downtimeRate={diagramCosts?.downtime_rate ?? null}
         onCosts={() => setModal("costs")}
+        crews={repairable ? crewLimit(policies) : 0}
+        onCrews={() => setModal("crews")}
       />
         {/* Common-cause groups: a chip that drops the list beneath it. */}
         {ccfGroups.length > 0 && (

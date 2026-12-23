@@ -10,10 +10,11 @@ import { arrangeNetwork } from "../../../api.js";
 import { autoLayoutNodes, isAutoLaid } from "./autoLayout.js";
 import { HORIZONTAL } from "./constants.js";
 
-// ``idRef`` and ``newId``: the id counter new blocks take theirs from (useDiagramState).
+// ``idRef`` and ``newId``: the id counter new blocks take theirs from (useDiagramState). ``getNodes`` and
+// ``getEdges``: the diagram's own, now; ``inView``: blocks as they're drawn, where a new one needs a clear spot.
 export default function useBlockOps({
   nodes, edges, setNodes, setEdges, onNodesChange, onEdgesChange, getNodes, getEdges, repairable, idRef, newId,
-  fitWhenMeasured, setConnectHint, network = false, setMode,
+  fitWhenMeasured, setConnectHint, network = false, setMode, inView = (list) => list,
 }) {
   // Wires removed below what a vote node needs: it's clamped to the inputs left, and the
   // flash says so (never silently). Wiring in never changes it.
@@ -107,12 +108,12 @@ export default function useBlockOps({
             label: `Component ${n}`, model: null,
             ...(repairable && allInstant(nds) ? { instant_repair: true } : {}),
           },
-          position: clearSpot(nds, flowPos || { x: 240, y: 40 + ((n * 70) % 200) }),
+          position: clearSpot(inView(nds), flowPos || { x: 240, y: 40 + ((n * 70) % 200) }),
           ...HORIZONTAL,
         })
       );
     },
-    [setNodes, repairable, idRef]
+    [setNodes, repairable, idRef, inView]
   );
 
   // A new voting node or junction (n = 1), not yet placed.
@@ -162,10 +163,10 @@ export default function useBlockOps({
   const dropBlock = useCallback(
     (block, flowPos) => {
       setNodes((nds) =>
-        nds.concat({ ...block, position: clearSpot(nds, flowPos || { x: 240, y: 40 + ((idRef.current * 70) % 200) }) })
+        nds.concat({ ...block, position: clearSpot(inView(nds), flowPos || { x: 240, y: 40 + ((idRef.current * 70) % 200) }) })
       );
     },
-    [setNodes, idRef]
+    [setNodes, idRef, inView]
   );
   const addKNode = useCallback(
     (flowPos, n, k, label = null) => dropBlock(makeKNode(n, k, label), flowPos),
@@ -183,13 +184,13 @@ export default function useBlockOps({
         return nds.concat({
           ...node,
           id: newId(node.type),
-          position: clearSpot(nds, { x: node.position.x, y: node.position.y + STEP_Y }),
+          position: clearSpot(inView(nds), { x: node.position.x, y: node.position.y + STEP_Y }),
           selected: false,
           data: JSON.parse(JSON.stringify(node.data)),
         });
       });
     },
-    [setNodes, newId]
+    [setNodes, newId, inView]
   );
 
   // Repeated block (#102): a linked copy of a component, drawn again elsewhere
@@ -230,8 +231,16 @@ export default function useBlockOps({
     [setNodes, setEdges]
   );
 
+  // Several at once, as the Delete key takes out a selection.
+  const deleteBlocks = useCallback((ids) => {
+    const gone = new Set(ids);
+    onEdgesChangeVotes(getEdges().filter((e) => gone.has(e.source) || gone.has(e.target)).map((e) => ({ id: e.id, type: "remove" })));
+    handleNodesChange(ids.map((id) => ({ id, type: "remove" })));
+  }, [onEdgesChangeVotes, handleNodesChange, getEdges]);
+
+  // One line, or all those drawn as one.
   const deleteEdge = useCallback(
-    (id) => setEdges((eds) => eds.filter((e) => e.id !== id)),
+    (ids) => setEdges((eds) => eds.filter((e) => ![].concat(ids).includes(e.id))),
     [setEdges]
   );
 
@@ -249,7 +258,7 @@ export default function useBlockOps({
 
   return {
     onEdgesChangeVotes, makeRepeatOf, keepSeparate, keepAllNeeded, fixVote, autoLayout, changeKind, setNodeState, addComponent,
-    makeKNode, makeBlock, dropBlock, addKNode, addBlock, cloneNode, repeatNode, handleNodesChange, deleteNode,
+    makeKNode, makeBlock, dropBlock, addKNode, addBlock, cloneNode, repeatNode, handleNodesChange, deleteNode, deleteBlocks,
     deleteEdge, everyInstant, toggleAllInstant, groupNames,
   };
 }
