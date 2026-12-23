@@ -121,7 +121,10 @@ test("no mean life where it can be infinite", () => {
 
 test("other kinds answer in their own terms", () => {
   assert.deepEqual(answerParts({ kind: "per_demand", per_demand: { p: 0.0075, ci: [0.00155, 0.0218], reliability: 0.9925,
-    demands: 400, failures: 3 } }), ["failure probability per demand 0.75% (0.16% to 2.2%, 95% two-sided)", "reliability 99.25%", "3 failed in 400 demands"]);
+    demands: 400, failures: 3 } }), ["failure probability per demand 0.75% (0.155% to 2.18%, 95% two-sided)", "reliability 99.25%", "3 failed in 400 demands"]);
+  // One finding in 46 checks: the range as the page's card has it, 11.5% and not 12%.
+  assert.equal(answerParts({ kind: "per_demand", per_demand: { p: 1 / 46, ci: [0.00055, 0.11525], reliability: 45 / 46, method: "exact",
+    confidence: 0.95, demands: 46, failures: 1 } })[0], "failure probability per demand 2.17% (0.055% to 11.5%, 95% two-sided)");
   const joint = answerParts({ kind: "joint", n_items: 40, n_events: 22, n_running: 18, n_readings: 300,
     marker: "vibration", risk: [{ id: "P6", risk: [0.1, 0.92] }], horizons: { labels: ["7 days", "30 days"] }, fit_ok: true });
   assert.deepEqual(joint, ["40 units (22 failed, 18 running)", "300 readings of vibration",

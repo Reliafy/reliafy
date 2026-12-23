@@ -13,17 +13,23 @@ called on. A relief valve must lift, a standby generator must start, a fire
 pump must run, an airbag must fire. For these the useful figure is the
 **reliability per demand**: the chance it works on any one demand.
 
+A **check** that finds something or doesn't is the same sum: 46 checks and one
+crack found give the chance of a finding per check. Read "demand" as "check" and
+"failure" as "finding" below.
+
 The data are counts: how many demands, and how many failures. Reliafy turns
 them into a failure probability per demand with exact confidence bounds.
 
 ## Enter the counts
 
-Go to **Modelling → Models → Non-repairable**, press **New model**, choose **Enter
-parameters** and pick **Per-demand (Binomial)** from the distributions. Give
-the model a name.
+Go to **Modelling → Models → Non-repairable**, press **New model** and choose
+**Count checks or demands**. Give the model a name.
 
-Under **Source**, choose **Enter counts** and type the **Demands** and the
-**Failures**. If your counts come from several places (sites, lots, test
+Life data with one failure or none gets here too: the Model step offers
+**Chance per check** with its counts filled in, if each of its rows is one check.
+
+Under **Source**, choose **Enter counts** and type the **Checks or demands** and the
+**Failures or findings**. If your counts come from several places (sites, lots, test
 campaigns), press **+ Add a batch** for each and name them. The batches are
 pooled into one failure probability.
 
@@ -52,7 +58,8 @@ For a relief valve with three batches, 2 failures in 246 demands in all:
 
 The **one-sided** figure ("Reliability, lower bound", 90% one-sided) is the
 one to quote against a requirement: here the device works on at least 97.9%
-of demands, at 90% confidence. The table lists each
+of demands, at 90% confidence. The same bound on the chance of failing ("at most
+2.15%, 90% one-sided") is under the failure probability. The table lists each
 batch's own rate, so a batch far from the pooled figure stands out. Here the
 2025 proof tests (1 in 46) run worse than site B (0 in 80), but with so few
 failures that isn't yet evidence of a real difference.

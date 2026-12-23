@@ -7,7 +7,7 @@
 // line, actions), one row of tabs and the tab's body filling the height left.
 // The same tab name means the same thing on every kind of model, and a tab
 // that doesn't apply is left out, never greyed.
-import { formatBound, formatCount, formatNumber, formatPercent } from "./format.js";
+import { formatBound, formatChanceSig, formatCount, formatNumber, formatPercent } from "./format.js";
 import { hasMeanLife, meanLifeAnswer } from "./meanLife.js";
 import { unitInText } from "./components/unitText.js";
 import { anyAt } from "./competingRisks.js";
@@ -270,10 +270,10 @@ export function answerParts(result, { split = null, saved = null } = {}) {
   switch (r.kind) {
     case "per_demand": {
       const d = r.per_demand || {};
-      add(d.p != null && `failure probability per demand ${formatBound(formatPercent(d.p, { sig: 3 }), { lower: d.ci?.[0], upper: d.ci?.[1] },
-        { level: d.method === "exact" ? (d.confidence ?? 0.95) : 0.95, form: "sentence", fmt: (n) => formatPercent(n, { sig: 2 }) })}`);
-      // Near 100%, four figures: "99.25%", not "99%".
-      add(d.reliability != null && `reliability ${formatNumber(d.reliability * 100, { sig: 4 })}%`);
+      // Rounded as the page's own cards are (ResultView.jsx): one figure, said one way.
+      add(d.p != null && `failure probability per demand ${formatBound(formatChanceSig(d.p), { lower: d.ci?.[0], upper: d.ci?.[1] },
+        { level: d.method === "exact" ? (d.confidence ?? 0.95) : 0.95, form: "sentence", fmt: (v) => formatChanceSig(v) })}`);
+      add(d.reliability != null && `reliability ${formatChanceSig(d.reliability)}`);
       add(d.demands != null && `${d.failures} failed in ${formatCount(Number(d.demands))} demands`);
       break;
     }

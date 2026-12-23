@@ -941,10 +941,10 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
           {onPerDemand && (
             <div className="perdemand-cta">
               <span className="text-muted m-0">
-                Not time-to-failure data? Model one-shot / protective equipment:
+                Counts, not times (1 finding in 46 checks, 2 failed starts in 120)?
               </span>
-              <button type="button" className="secondary" onClick={onPerDemand}>
-                Per-demand
+              <button type="button" className="secondary" onClick={() => onPerDemand()}>
+                Per check or demand
               </button>
             </div>
           )}
