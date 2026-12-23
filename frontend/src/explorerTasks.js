@@ -14,6 +14,7 @@
 
 import { counted } from "./menuStandard.js";
 import { cellText, costWhere, fromRcm, kindText, money, tradeText } from "./lsaTab.js";
+import { costCellText } from "./taskCosts.js";
 import { sig } from "./positionForecast.js";
 import { formatDay } from "./dates.js";
 import { packageExtras, taskExtras } from "./taskExtras.js";
@@ -209,7 +210,7 @@ export function taskCell(t, col) {
     case "due": return dueCell(nextOf(t));
     case "cost": return t.cost?.amount == null
       ? { text: "", blank: "Not set", title: costWhere(t.cost) }
-      : { text: money(t.cost.amount), title: `${money(t.cost.amount)} each time. ${costWhere(t.cost)}` };
+      : { text: costCellText(t.cost, money), title: `${money(t.cost.amount)} each time. ${costWhere(t.cost)}` };
     case "trade": return { text: tradeText(t) };
     case "package": return t.package ? { text: t.package.name, title: `In ${t.package.name}: click to open it` }
       : { text: "", blank: t.why_not ? "On its own" : "", title: t.why_not ? `Stays on its own: ${t.why_not}` : "" };

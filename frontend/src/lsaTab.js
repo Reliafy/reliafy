@@ -10,6 +10,7 @@ import { toCsv } from "./csv.js";
 import { formatCost, prefixCurrency } from "./money.js";
 import { OUTCOME_LABEL, triggerText, whenText } from "./rcmWorksheet.js";
 import { formatDecimals } from "./format.js";
+import { costLeftOut } from "./taskCosts.js";
 
 const DAY = 86400000;
 const toDay = (s) => Date.parse(`${String(s).slice(0, 10)}T00:00:00Z`);
@@ -252,7 +253,7 @@ export function money(v) {
 
 // Where a task's cost came from, in words, and what's missing from it.
 //   typed: "Typed on the task."; lsa: "From its LSA: labour $270, spares and consumables $124.50."
-//   (and "Partial: no rate for Electrician; no price for Gasket." when part of it couldn't be
+//   (and "Not counted: 1 h Electrician (no rate), Gasket (no price)." when part of it couldn't be
 //   priced); none: "Not set yet: …".
 export function costWhere(cost) {
   if (!cost || cost.amount == null) {
@@ -267,11 +268,8 @@ export function costWhere(cost) {
     l.labour_cost != null && `labour ${money(l.labour_cost)}`,
     l.materials_cost != null && `spares and consumables ${money(l.materials_cost)}`,
   ].filter(Boolean);
-  const gaps = [
-    l.missing_rates?.length && `no rate for ${l.missing_rates.join(", ")}`,
-    l.missing_prices?.length && `no price for ${l.missing_prices.join(", ")}`,
-  ].filter(Boolean);
-  return `From its LSA: ${parts.join(", ")}.${gaps.length ? ` Partial: ${gaps.join("; ")}.` : ""}`;
+  const out = costLeftOut(cost);
+  return `From its LSA: ${parts.join(", ")}.${out.length ? ` Not counted: ${out.join(", ")}.` : ""}`;
 }
 
 // The Maintenance tab's foot: what the tasks shown cost each time, together, and how many have

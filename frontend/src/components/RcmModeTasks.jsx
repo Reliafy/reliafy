@@ -18,7 +18,7 @@ import { madeTask, startBody, startWhy, takesStart } from "../taskStart.js";
 import { modeTaskRows, secondTaskHint, taskKey } from "../explorerRcm.js";
 import { explorerPath } from "../assetTree.js";
 import { explorerHere } from "../products.js";
-import { costChangedText, taskCostLine } from "../taskCosts.js";
+import { costChangedText, needsRate, taskCostLine } from "../taskCosts.js";
 import { money } from "../lsaTab.js";
 import { TaskMeasurementField } from "./TaskMeasurement.jsx";
 import TaskChoice from "./TaskChoice.jsx";
@@ -528,6 +528,7 @@ function TaskCosts({ tasks, decision, positionId }) {
         <p key={t.id} className="text-muted rim-cost">
           {taskCostLine(t, money)} <Link to={open(t)}>{t.cost.amount == null ? "Set it" : "Change"}</Link>
         </p>
+          {needsRate(t.cost) && <> · <Link to={explorerHere(location.pathname, location.search, { sel: t.position_id || positionId, tab: "maintenance", rates: "1" })}>Trade rates…</Link></>}
       ))}
       {changed.map((c) => (
         <p key={`${c.task_id}:${c.analysis_id}`} className="rim-cost rim-cost-changed" role="note">{costChangedText(c, money)}</p>

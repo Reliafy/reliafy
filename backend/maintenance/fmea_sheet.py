@@ -18,7 +18,8 @@ working behind its standard, so the Standard working column stays blank (it
 is kept so older files and this one line up). The last columns say how each task is
 done (backend.services.task_needs): labour, trade, tools, spares, consumables, permits,
 downtime and its cost each time; then the measuring point a check reads, with its alarm limits, and the
-P-F interval and time to act its interval was worked out from.
+P-F interval and time to act its interval was worked out from; then the cost worked out for a task with
+none typed, and what that leaves out (an import reads neither).
 """
 
 from __future__ import annotations
@@ -39,6 +40,7 @@ HEADER = [
     "Severity class",
     "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found", "Evidence check",
     "Failure mode notes", "Evidence", "What the evidence shows", *task_needs.COLUMNS, *task_needs.CHECK_COLUMNS,
+    *task_needs.COST_COLUMNS,
 ]
 SHEET = "FMECA"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -103,9 +105,9 @@ def _interval_cells(x: dict, unit) -> list:
 
 
 def _task_cells(task: dict | None, holder: dict | None) -> list:
-    """How a row's task is done, what it reads, and what its interval was worked out from (``holder``: the
-    decision, or its member)."""
-    return [*task_needs.write(task), *task_needs.write_check(task, (holder or {}).get("check_from"))]
+    """How a row's task is done, what it reads, what its interval was worked out from (``holder``: the
+    decision, or its member), and its cost where that's worked out."""
+    return [*task_needs.write(task), *task_needs.write_check(task, (holder or {}).get("check_from")), *task_needs.write_cost(task)]
 
 
 # The columns that are the RCM's, left out for an account with the FME(C)A alone (fmea_read.py).
@@ -113,7 +115,7 @@ RCM_COLUMNS = frozenset((
     "Function notes", "Performance standard", "Standard notes", "Standard working", "Functional failure notes",
     "Caused by (below)", "Consequence", "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit",
     "On found", "Evidence check", "Failure mode notes", "Evidence", "What the evidence shows", *task_needs.COLUMNS,
-    *task_needs.CHECK_COLUMNS,
+    *task_needs.CHECK_COLUMNS, *task_needs.COST_COLUMNS,
 ))
 
 

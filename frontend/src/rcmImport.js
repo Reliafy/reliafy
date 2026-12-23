@@ -8,7 +8,7 @@ import { toCsv } from "./csv.js";
 import { OUTCOME_LABEL, checkLabel, consequenceText, onEventOnly, triggerText } from "./rcmWorksheet.js";
 import { AP_LABEL, CLASS_LABEL, SOURCE_LABEL, cmOf, rpnOf, statusText } from "./fmea.js";
 import { formatCount, roundSig } from "./format.js";
-import { CHECK_HEADER, NEEDS_HEADER, checkCells, needsCells } from "./taskNeedsCells.js";
+import { CHECK_HEADER, COST_HEADER, NEEDS_HEADER, checkCells, costCells, needsCells } from "./taskNeedsCells.js";
 
 // The files the import takes: an Excel workbook or a CSV file.
 export const WORKSHEET_ACCEPT = ".xlsx,.xlsm,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv";
@@ -116,12 +116,15 @@ export const EXPORT_HEADER = [
   ...NEEDS_HEADER,
   // What a check reads and what its interval was worked out from.
   ...CHECK_HEADER,
+  // Its cost where none is typed (Cost each time is blank then: read back, it would come back as typed).
+  ...COST_HEADER,
 ];
-const taskCells = (task, from) => [...needsCells(task), ...checkCells(task, from)];
+const taskCells = (task, from) => [...needsCells(task), ...checkCells(task, from), ...costCells(task)];
 const BLANK_FMEA = FMEA_HEADER.map(() => "");
 
 // The export's columns the import never reads: worked out, or what the evidence says.
-const WORKED_OUT = new Set(["action priority", "mode criticality", "evidence check", "evidence", "what the evidence shows"]);
+const WORKED_OUT = new Set(["action priority", "mode criticality", "evidence check", "evidence", "what the evidence shows",
+  ...COST_HEADER.map((h) => h.toLowerCase())]);
 // How many of a file's columns the import reads, when that's every one it could (the app's own
 // export, say), so the mapping needs no looking over; else 0.
 export function columnsAllMatched(columns, mapping) {
@@ -267,7 +270,7 @@ export const positionRcmCsv = (worksheet) => toCsv(worksheetRows(worksheet));
 // The export's columns that are the RCM's (backend fmea_sheet.py RCM_COLUMNS).
 const RCM_HEADER = new Set(["Function notes", "Performance standard", "Standard notes", "Standard working", "Functional failure notes",
   "Caused by (below)", "Consequence", "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found", "Evidence check",
-  "Failure mode notes", "Evidence", "What the evidence shows", ...NEEDS_HEADER, ...CHECK_HEADER]);
+  "Failure mode notes", "Evidence", "What the evidence shows", ...NEEDS_HEADER, ...CHECK_HEADER, ...COST_HEADER]);
 
 // "Conveyor C-2 RCM.csv": the position's name, without characters a file name
 // can't have; the FME(C)A tab's file is "… FMECA.csv" (or .xlsx). rev: a product's revision, said in

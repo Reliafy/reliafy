@@ -743,7 +743,10 @@ counted in hours needs an hours counter on the pump it's on.
 
 The file's last columns say what each check reads (**Measuring point**,
 **Measuring unit**, **Alarm above**, **Alarm below**) and what its interval was
-worked out from (**P-F interval**, **Time to act**). On the copy, **Interval
+worked out from (**P-F interval**, **Time to act**). **Cost each time** holds a
+cost you typed; one worked out from labour and parts is in **Cost worked out**,
+and **Not in that cost** lists hours with no trade rate and parts with no price.
+On the copy, **Interval
 based on** says the same from the notes until you work it out there.
 
 Each pump then has its own copy. Changing one later doesn't change the others.

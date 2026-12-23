@@ -5,6 +5,7 @@ import { saveErrorText } from "../confirm.js";
 import { costWhere, money } from "../lsaTab.js";
 import { workspaceCurrency } from "../money.js";
 import { explorerHere } from "../products.js";
+import { workedCostLine } from "../taskCosts.js";
 import { costWords, labourWords, partWords } from "../taskExtras.js";
 import { StepLabel } from "./RcmModeTasks.jsx";
 import RateBoxes from "./RateBoxes.jsx";
@@ -96,7 +97,7 @@ export default function RcmTaskNeeds({ taskId, positionId, ops, readOnly = false
           { key: "labour", title: "Labour", summary: labourWords(draft.labour), body: <LabourRows data={data} needs={needs} disabled={off} /> },
           { key: "parts", title: "Parts", summary: partWords(draft.spares), body: <SparesRows data={data} needs={needs} disabled={off} /> },
           { key: "needs", title: "Tools, permits and method", summary: needsTotals(task.resources || {}), body: <NeedsBody data={data} needs={needs} disabled={off} inRcm /> },
-          { key: "cost", title: "Cost", summary: costWords(cost) || (lsa.amount != null ? `${money(lsa.amount)} each time, from its labour and parts` : ""), body: (
+          { key: "cost", title: "Cost", summary: costWords(cost) || workedCostLine(task.cost, money), body: (
             <>
               <Field label="Each time" optional help={cost !== "" && lsa.amount != null ? `Blank: ${money(lsa.amount)}, from its labour and parts.` : null}>
                 <QuantityInput label="Cost each time" min="0" value={cost} suffix={workspaceCurrency()} chars={7} disabled={off} onChange={setCost} />

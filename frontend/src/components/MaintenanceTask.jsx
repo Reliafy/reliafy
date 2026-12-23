@@ -34,6 +34,7 @@ import { taskKey as rcmTaskKey } from "../explorerRcm.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { costWhere, fromRcm, fromText, money, SOURCE_WORDS, typedLabour } from "../lsaTab.js";
 import { taskUnits } from "../maintenanceSubjects.js";
+import { workedCostLine } from "../taskCosts.js";
 import { AGE_NOTE, lengthNote, tooLong } from "../maintenanceText.js";
 import { explorerHere } from "../products.js";
 import { workspaceCurrency } from "../money.js";
@@ -450,7 +451,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   const partSum = needs.ready ? partWords(needs.draft.spares) : partWords(f.spare.trim() ? [{ name: f.spare, qty: f.spareQty }] : []);
   // The cost in force while folded: typed, or (nothing typed) its LSA's, said so.
   const costSum = costWords(f.cost, task?.package ? null : f.visitCost)
-    || (lsaCost != null ? `${money(lsaCost)} each time, from its LSA` : "");
+    || workedCostLine(task?.cost, money);
   const failSum = resp === "failure" ? usedText(loaded.costs?.used) && Object.values(f.fail).some((v) => v !== "")
     ? Object.entries(f.fail).filter(([, v]) => v !== "").map(([k, v]) => figureText(k, Number(v))).join(" · ") : "" : "";
   return (

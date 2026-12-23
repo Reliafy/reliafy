@@ -25,6 +25,7 @@ import {
   renameRow, rollupLines, labourYear, labourYearText, searchTasks, sortParam, sortTasks, tickAll, tickState, toggleRow, visitRuleText, nthVisitsText,
   MAINTENANCE_COLUMNS, costFoot, costWhere, maintenanceOrder, money, tasksHere,
 } from "../lsaTab.js";
+import { costCellText } from "../taskCosts.js";
 import { saveText } from "../sparesPlan.js";
 import { exportFilename } from "../rcmImport.js";
 import LsaTask from "./LsaTask.jsx";
@@ -682,10 +683,9 @@ function TaskCell({ t, col, onPackage, onTask, maint = false }) {
   if (col === "cost") {
     const c = t.cost;
     if (c?.amount == null) return <span className="rw-blank" title={costWhere(c)}>Not set</span>;
-    const partial = c.source === "lsa" && !c.lsa?.complete;
     return (
       <span className="rw-txt pk-num" title={`${money(c.amount)} each time. ${costWhere(c)}`}>
-        {money(c.amount)}{partial ? <span className="rw-sum text-muted xs" aria-label="partial"> *</span> : null}
+        {costCellText(c, money)}
       </span>
     );
   }

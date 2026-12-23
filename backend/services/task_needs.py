@@ -227,6 +227,20 @@ def write_check(task: dict | None, worked_from: dict | None) -> list:
     ]
 
 
+# Worked out, never read back: the cost the screen shows for a task with none typed, and what it leaves out.
+COST_COLUMNS = ["Cost worked out", "Not in that cost"]
+
+
+def write_cost(task: dict | None) -> list:
+    """A task's cells of ``COST_COLUMNS``, from its ``cost`` as the RCM read gives it."""
+    cost = (task or {}).get("cost")
+    if not isinstance(cost, dict) or cost.get("source") == "typed":
+        return ["", ""]
+    left = [f"{_plain(x.get('hours') or 0)} h{' ' + _name(x['trade']) if x.get('trade') else ''} (no rate)"
+            for x in cost.get("unpriced_labour") or []] + [f"{_name(x)} (no price)" for x in cost.get("missing_prices") or []]
+    return [cost["amount"] if cost.get("amount") is not None else "", "; ".join(left)]
+
+
 def read_point(cell, clip) -> dict | None:
     """The measuring point a row's check reads: {name, unit, alarm_above?, alarm_below?}, or None."""
     if not cell("measuring_point"):

@@ -774,7 +774,10 @@ class TaskUseOps:
             cost = self._task_cost(t)
             costs[t["id"]] = {"amount": cost["amount"], "source": cost["source"],
                               "complete": cost["source"] in ("typed", "class") or cost["lsa"]["complete"],
-                              **({"class": cost["class"]} if cost["source"] == "class" else {})}
+                              **({"class": cost["class"]} if cost["source"] == "class" else {}),
+                              # What the amount leaves out: hours of a trade with no rate, parts with no price.
+                              **({k: cost["lsa"][k] for k in ("unpriced_labour", "missing_prices") if cost["lsa"].get(k)}
+                                 if cost["source"] not in ("typed", "class") else {})}
         reads = {t["id"]: self._task_reads(t) for t in tasks if t.get("resources")}
         for row in [*brief, *((decision or {}).get("tasks") or [])]:
             if row.get("id") in costs:

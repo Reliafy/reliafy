@@ -3,6 +3,7 @@
 // (backend/services/task_needs.py, which writes the same cells in the FME(C)A's Excel file), so
 // a like position given the worksheet gets the same jobs, done the same way.
 import { roundSig } from "./format.js";
+import { costLeftOut } from "./taskCosts.js";
 
 export const NEEDS_HEADER = ["Labour hours", "Trade", "Tools", "Spares", "Consumables", "Permits", "Downtime hours", "Cost each time"];
 export const NO_NEEDS = NEEDS_HEADER.map(() => "");
@@ -53,4 +54,13 @@ export function checkCells(task, from) {
   const reads = task?.reads || {};
   return [nameOf(reads.name), reads.unit || "", reads.alarm_above ?? "", reads.alarm_below ?? "",
     amount(from?.pf_interval, from?.pf_unit), amount(from?.act_time, from?.pf_unit)];
+}
+
+// The cost the screen shows for a task with none typed, and what it leaves out, last: worked out,
+// never read back (task_needs.py COST_COLUMNS, write_cost).
+export const COST_HEADER = ["Cost worked out", "Not in that cost"];
+export function costCells(task) {
+  const cost = task?.cost;
+  if (!cost || cost.source === "typed") return ["", ""];
+  return [cost.amount ?? "", costLeftOut(cost).map((x) => x.replaceAll(";", ",")).join("; ")];
 }

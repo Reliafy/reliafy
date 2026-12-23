@@ -161,9 +161,9 @@ test("Maintenance at 400 px: the tree of tasks, a task opened, an old forecast a
   expect(await sideways(page)).toBeLessThanOrEqual(0);
   await shot(page, "maintenance-tree-phone");
   await nameRow(page, `Check the seal ${tag}`).locator(".tp-nm").click();
-  // Its cost, folded, says what's in force: $45 from its LSA.
+  // Its cost, folded, says what's in force: $45, worked out.
   await expect(side(page).getByRole("form", { name: `Task: Check the seal ${tag}` }).getByRole("button", { name: /^Cost/ }))
-    .toContainText("$45 each time, from its LSA");
+    .toContainText("$45 each time, from its labour and parts");
   // When the item is replaced: under More scheduling options (folded, nothing set: no summary),
   // restart or keep, the default named (a task on its own restarts).
   const more = side(page).getByRole("button", { name: "More scheduling options" });

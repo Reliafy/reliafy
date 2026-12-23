@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EXPORT_HEADER, FMEA_HEADER, PLAN_FIELDS, causedBy, columnsAllMatched, exportFilename, fmeaCells, importSummary, isCsvFile, planFields, planImportedText, planMapping, planSummary, positionRcmCsv, positionRcmRows } from "./rcmImport.js";
-import { CHECK_HEADER, NEEDS_HEADER, needsCells } from "./taskNeedsCells.js";
+import { CHECK_HEADER, COST_HEADER, NEEDS_HEADER, needsCells } from "./taskNeedsCells.js";
 
 const F = FMEA_HEADER.length;
 // A row's cells by column name.
@@ -273,9 +273,9 @@ test("a plan's preview and result say tasks only", () => {
 });
 
 test("how each task is done goes in the last columns, on its own row", () => {
-  assert.deepEqual(EXPORT_HEADER.slice(-NEEDS_HEADER.length - CHECK_HEADER.length), [...NEEDS_HEADER, ...CHECK_HEADER]);
+  assert.deepEqual(EXPORT_HEADER.slice(-NEEDS_HEADER.length - CHECK_HEADER.length - COST_HEADER.length), [...NEEDS_HEADER, ...CHECK_HEADER, ...COST_HEADER]);
   const check = { id: "t1", name: "Seal check", text: "Seal check", interval: 2, unit: "weeks", outcome: "on_condition", trade: "Operator",
-    cost: { amount: 6, source: "lsa" }, resources: { labour: [{ trade: "Operator", people: 1, hours: 0.1 }] } };
+    cost: { amount: 6, source: "lsa", complete: false, unpriced_labour: [{ trade: "Operator", hours: 0.1 }], missing_prices: ["Wipes"] }, resources: { labour: [{ trade: "Operator", people: 1, hours: 0.1 }] } };
   const change = { id: "t2", name: "Change the seal", text: "Change the seal", interval: 24, unit: "months", outcome: "fixed_interval", cost: { amount: 1800, source: "typed" },
     resources: { labour: [{ trade: "Fitter", people: 2, hours: 1.5 }, { trade: "Electrician", people: 1, hours: 0.5 }],
       tools: [{ name: "Torque wrench" }, { name: "Feeler gauge", qty: 2 }], spares: [{ part_id: "p", name: "Seal kit SK-75", qty: 1 }],
@@ -284,6 +284,10 @@ test("how each task is done goes in the last columns, on its own row", () => {
     { id: "m", text: "Seal worn", decision: { outcome: "on_condition", task: "Seal check", interval: 2, interval_unit: "weeks", task_id: "t1", tasks: [check, change] } },
     { id: "n", text: "Cracks", decision: { outcome: "accept" } }] }] });
   assert.deepEqual(cells(rows[1], ...NEEDS_HEADER), [0.1, "Operator", "", "", "", "", "", ""]);
+  // A cost that's worked out is said in columns of its own, with what it leaves out: never read back.
+  assert.deepEqual(cells(rows[1], ...COST_HEADER), [6, "0.1 h Operator (no rate); Wipes (no price)"]);
+  assert.deepEqual(cells(rows[2], ...COST_HEADER), ["", ""]);
+  assert.equal(columnsAllMatched(["Task", "Interval", ...COST_HEADER], { task: "Task", interval: "Interval" }), 2);
   // Read back by backend/services/task_needs.py: test_task_needs.py has the same cells.
   assert.deepEqual(cells(rows[2], ...NEEDS_HEADER), ["2 × 1.5; 0.5", "Fitter; Electrician", "Torque wrench; Feeler gauge × 2",
     "Seal kit SK-75 × 1", "Oil, VG 68 × 0.5 L @ 4.5", "Isolation; Hot work", 4, 1800]);

@@ -4,6 +4,7 @@
 
 import { formatDate } from "./dates.js";
 import { formatNumber } from "./format.js";
+import { costLeftOut, needsRate } from "./taskCosts.js";
 
 export const TIME_UNITS = ["hours", "days", "weeks", "months", "years"];
 
@@ -27,7 +28,9 @@ export function taskCostWords(cost, money = (v) => `$${v}`) {
   }
   const where = cost.source === "typed" ? "typed on the task"
     : cost.source === "class" ? `a planned replacement in its class${cost.class ? `, ${cost.class}` : ""}` : "from its LSA";
-  return `The task's cost each time, ${money(cost.amount)} (${where}, on its Maintenance tab). Change it there to change it everywhere.`;
+  const out = costLeftOut(cost);
+  return `The task's cost each time, ${money(cost.amount)} (${where}, on its Maintenance tab). Change it there to change it everywhere.`
+    + (out.length ? ` Not counted: ${out.join(", ")}.${needsRate(cost) ? " Trade rates… on that tab sets one." : ""}` : "");
 }
 
 const ALIASES = {

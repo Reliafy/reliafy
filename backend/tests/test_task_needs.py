@@ -96,6 +96,7 @@ def test_a_worksheet_brings_how_each_task_is_done_to_a_like_position(m):
     got = dict(zip(rows[0], rows[1]))
     assert [got[c] for c in task_needs.COLUMNS] == ["2 × 1.5; 0.5", "Fitter; Electrician", "Torque wrench; Feeler gauge × 2",
                                                     "Seal kit SK-75 × 1", "Oil, VG 68 × 0.5 L @ 4.5", "Isolation; Hot work", 4, 1800]
+    assert [got[c] for c in task_needs.COST_COLUMNS] == ["", ""]  # its cost is typed
     before = m.s.snapshot()
     m.s.rebuild()
     assert m.s.snapshot() == before
@@ -162,3 +163,25 @@ def test_a_checks_point_and_its_p_f_interval_are_columns_and_an_import_says_what
     before = m.s.snapshot()
     m.s.rebuild()
     assert m.s.snapshot() == before
+
+
+def test_a_cost_worked_out_has_its_own_columns_with_the_hours_it_leaves_out(m):
+    pid = m.create_position("Pump P-1")["id"]
+    fm = m.add_failure_mode(pid, "Seal worn")["id"]
+    m.decide_failure_mode(fm, "operational", {"outcome": "fixed_interval", "task": "Change the seal", "interval": 12, "interval_unit": "months"})
+    task = m._tasks_on(pid)[0]["id"]
+    m.set_task_resources(task, {"labour": [{"trade": "Fitter", "people": 1, "hours": 1.5}],
+                                "consumables": [{"name": "Seal kit", "qty": 1, "unit": "", "cost": 180}]})
+    assert m.task_cost(task)["lsa"]["unpriced_labour"] == [{"trade": "Fitter", "hours": 1.5}]
+
+    def row():
+        rows = fmea_sheet.rows(m.rcm_worksheet(pid, "this"))
+        return dict(zip(rows[0], rows[1]))
+
+    # The screen's $180, and what isn't in it; Cost each time stays for one typed (an import reads that back).
+    assert [row()[c] for c in ("Cost each time", *task_needs.COST_COLUMNS)] == ["", 180, "1.5 h Fitter (no rate)"]
+    m.set_trade_rate("Fitter", 100)
+    assert [row()[c] for c in task_needs.COST_COLUMNS] == [330, ""]
+    head = [*task_needs.COLUMNS, *task_needs.COST_COLUMNS]
+    table = excel.read_csv((",".join(["Failure mode", *head]) + "\n" + ",".join(["Seal worn", *(["1"] * len(head))]) + "\n").encode(), "x.csv")
+    assert not set(rcm_sheet.default_options(table)["mapping"].values()) & set(task_needs.COST_COLUMNS)
