@@ -501,6 +501,14 @@ _PHRASE_RUNNING = frozenset({"ok", "okay", "running", "suspended", "suspension",
 _PHRASE_NEGATION = frozenset({"not", "no", "non", "never", "without", "un", "nil"})
 
 
+def says_outcome(values) -> bool:
+    """Do a text column's values say what happened to each unit ("failed", "not failed at end of test")?
+    Every one is about failing or not, and some say failed. Frontend datasetGuess.js ``saysOutcome``."""
+    tokens = [set(re.findall(r"[a-z]+", str(v).lower())) for v in values]
+    return bool(tokens) and all(t & (_PHRASE_FAILED | _PHRASE_RUNNING) for t in tokens) and any(
+        t & _PHRASE_FAILED for t in tokens)
+
+
 def status_code(value, column: str = "") -> int | None:
     """What one status value means: 0 failed, 1 still running, None when it
     can't be told. Words by their meaning ("Failed", "Running", "F" / "S"),

@@ -92,6 +92,7 @@ from backend.services.data.columns import (  # noqa: F401
     _PHRASE_FAILED,
     _PHRASE_RUNNING,
     _PHRASE_NEGATION,
+    says_outcome,
     status_code,
     status_column,
     _word_status,

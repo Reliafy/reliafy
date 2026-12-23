@@ -19,7 +19,7 @@
 import {
   EMPTY_MAPPING, dataStepIssues, guessMapping, guessStatus, issueRow, pickRange, pickValue, savedMapping, startingMapping,
 } from "./lifeData.js";
-import { guessUnit, isDateColumn, isNumeric } from "./datasetGuess.js";
+import { guessUnit, isDateColumn, isNumeric, saysOutcome } from "./datasetGuess.js";
 import { guessTvc, tvcUnit } from "./tvcData.js";
 import { cleanUnit, defaultSecondUnit } from "./twoClocks.js";
 import { roleLetter, roleName, rolePlainName } from "./roleNames.js";
@@ -85,6 +85,7 @@ export function notUsedReason(name, fact = {}, nRows = 0) {
   if (text && (FREE_TEXT_NAMES.test(w) || (nu !== null && nRows >= 6 && nu * 2 > nRows))) return "free text";
   const vals = fact.values ? Object.keys(fact.values).filter((v) => String(v).trim() !== "") : [];
   if (STATUS_NAMES.test(w) && !MODE_NAMES.test(w) && vals.length && vals.every((v) => CODES.has(String(v)))) return "a status";
+  if (text && saysOutcome(name, vals)) return "a status";
   if (MODE_NAMES.test(w) && text) return "a failure mode";
   if (text && vals.length && vals.every((v) => TIME_UNIT_VALUES.test(String(v).trim()))) return "units";
   return null;

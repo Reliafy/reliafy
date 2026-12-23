@@ -253,9 +253,10 @@ _COUNT_NAMES = re.compile(r"^(n|count|counts|qty|quantity|units|how many(?: \w+)
 _CHECKED = re.compile(r"\b(last (?:checked|seen|inspected|tested)|inspected|inspection|checked)\b", re.IGNORECASE)
 _LATE_ENTRY = re.compile(r"\b(entered|entry|enters|observed from|observation start|left truncat\w*|truncat\w*|tl)\b",
                          re.IGNORECASE)
-_EARLIEST = re.compile(r"\b(xl|last(?: (?:checked|seen|inspected|tested|known))? (?:ok|good|working|fine)|passed"
+_EARLIEST = re.compile(r"\b(xl|last(?: (?:checked|seen|inspected|tested|known))? (?:ok|good|working|fine|pass|passed|clean)|passed"
                        r"|earliest|shortest|lower|left)\b", re.IGNORECASE)
-_LATEST = re.compile(r"\b(xr|found failed|found|failed|latest|longest|upper|right)\b", re.IGNORECASE)
+_LATEST = re.compile(r"\b(xr|found failed|found|failed|first (?:fail|failure|bad)|latest|longest|upper|right)\b",
+                     re.IGNORECASE)
 _MODE = re.compile(r"\b(mode|modes|cause|causes)\b", re.IGNORECASE)
 _UNIT_NAMES = [
     (re.compile(r"\b(hours?|hrs?|hr|h)\b", re.I), "Hours"), (re.compile(r"\b(days?)\b", re.I), "Days"),
@@ -554,6 +555,9 @@ def not_used_reason(f: dict, n_rows: int) -> str | None:
     vals = [str(v) for v in (f.get("values") or {}) if str(v).strip()]
     if _STATUS_NAMES.search(words) and not _MODE.search(words) and vals and all(v in ("0", "1", "-1", "2")
                                                                                 for v in vals):
+        return "a status"
+    if not _numeric(dtype) and _STATUS_WORDS.search(words) and not _NOT_STATUS.search(words) and (
+            datasets_service.says_outcome(vals)):
         return "a status"
     if _MODE.search(words) and not _numeric(dtype):
         return "a failure mode"

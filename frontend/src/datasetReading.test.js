@@ -454,3 +454,12 @@ test("a repairable upload asks which system each row belongs to, or for the tick
   assert.equal(wait({ i: "mode" }), null);
   assert.equal(readingWaiting(r, facts, 5), null); // any other upload doesn't need one
 });
+
+test("an outcome in words beside an inspection range isn't a covariate", () => {
+  const fact = (values) => ({ dtype: "str", nUnique: Object.keys(values).length, values });
+  assert.equal(notUsedReason("result", fact({ failed: 36, "not failed at end of test": 4 }), 40), "a status");
+  assert.equal(notUsedReason("Outcome", fact({ "Found failed": 9, "Still OK": 11 }), 20), "a status");
+  assert.equal(notUsedReason("state", fact({ Running: 9, Idle: 11 }), 20), null); // a condition, not an outcome
+  assert.equal(notUsedReason("state", fact({ Operating: 9, Active: 11 }), 20), null); // nothing says failed
+  assert.equal(notUsedReason("Test result code", fact({ failed: 9, passed: 11 }), 20), null); // named a code: left to say
+});

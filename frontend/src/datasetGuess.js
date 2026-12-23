@@ -185,6 +185,15 @@ const PHRASE_RUNNING = new Set(["ok", "okay", "running", "suspended", "suspensio
   "working", "operating", "operational", "serviceable", "good", "healthy", "removed", "retired", "planned",
   "preventive", "still", "active", "unfailed", "pass", "passed"]);
 const PHRASE_NEGATION = new Set(["not", "no", "non", "never", "without", "un", "nil"]);
+// Does a text column say what happened to each unit ("failed", "not failed at end of test")? Every value
+// is about failing or not, and some say failed. Beside a range it isn't the status column a fit reads,
+// but it isn't a covariate either: it's the outcome.
+export function saysOutcome(name, values) {
+  if (!STATUS_WORDS.test(words(name)) || NOT_STATUS.test(words(name)) || !values.length) return false;
+  const tokens = values.map((v) => String(v).toLowerCase().match(/[a-z]+/g) || []);
+  return tokens.every((ts) => ts.some((t) => PHRASE_FAILED.has(t) || PHRASE_RUNNING.has(t)))
+    && tokens.some((ts) => ts.some((t) => PHRASE_FAILED.has(t)));
+}
 function phraseMeaning(v) {
   const tokens = String(v).toLowerCase().match(/[a-z]+/g) || [];
   if (!tokens.length || tokens.some((t) => PHRASE_NEGATION.has(t))) return null;
@@ -301,8 +310,8 @@ export function guessLateEntry(columns, exclude = []) {
 // "last ok" and "found failed", earliest / latest, lower / upper, shortest /
 // longest, xl / xr. Null when no two numeric columns pair up (two usage
 // measures, or the start and stop of an item's rows, aren't an interval).
-const EARLIEST = /\b(xl|last(?: (?:checked|seen|inspected|tested|known))? (?:ok|good|working|fine)|passed|earliest|shortest|lower|left)\b/i;
-const LATEST = /\b(xr|found failed|found|failed|latest|longest|upper|right)\b/i;
+const EARLIEST = /\b(xl|last(?: (?:checked|seen|inspected|tested|known))? (?:ok|good|working|fine|pass|passed|clean)|passed|earliest|shortest|lower|left)\b/i;
+const LATEST = /\b(xr|found failed|found|failed|first (?:fail|failure|bad)|latest|longest|upper|right)\b/i;
 export function guessIntervalPair(columns, exclude = []) {
   const numeric = columns.filter((c) => isNumeric(c.dtype) && !exclude.includes(c.name));
   for (const a of numeric) {
