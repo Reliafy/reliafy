@@ -927,7 +927,13 @@ async function main() {
       async act(page) { await page.locator(".rbd-loadshare").dblclick(); await wait(1500); } },
     // --- Build an RBD (the seeded sample diagram) ---
     { file: "rbd-01-builder.png", url: "/systems/b/sample-rbd-pump-station", settle: 2000, act: arrange },
-    { file: "rbd-02-results.png", url: "/systems/b/sample-rbd-pump-station", settle: 1200, act: calculate },
+    { file: "rbd-02-results.png", url: "/systems/b/sample-rbd-pump-station", settle: 1200,
+      async act(page) {
+        await calculate(page);
+        // The two folds under the answer, open: the guide's words are about them.
+        for (const name of [/Importance at/, /Path sets and cut sets/]) await page.getByRole("button", { name }).click();
+        await wait(300);
+      } },
     // The chance a system lasts from today's ages (guides/rbd-as-it-is-today.md): As of now ticked, the
     // first block given an age, then calculated.
     { file: "rbd-today-01-as-of-now.png", url: "/systems/b/sample-rbd-pump-station", settle: 1200,

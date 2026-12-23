@@ -34,7 +34,15 @@ test("calculate a sample RBD", async ({ page, problems }) => {
   await page.getByRole("tab", { name: "Calculator" }).click();
   await page.locator('[data-wt="rbd-calculate"]').click();
   const panel = page.locator(".rbd-calc-panel").first();
-  await expect(panel.getByText("Minimal cut sets")).toBeVisible({ timeout: 30_000 });
+  // The tables under the answer are folded, each with its own answer on the line, and stay as left.
+  const sets = panel.getByRole("button", { name: /Path sets and cut sets/ });
+  await expect(sets).toContainText("2 path sets, 2 cut sets · Single point of failure: PLC controller", { timeout: 30_000 });
+  await expect(panel.getByRole("button", { name: /Importance at/ })).toContainText("Most to gain: PLC controller");
+  await expect(panel.locator(".rbd-importance table")).toHaveCount(0);
+  await sets.click();
+  await expect(panel.getByText("Minimal cut sets")).toBeVisible();
+  await page.locator('[data-wt="rbd-calculate"]').click();
+  await expect(panel.getByText("Minimal cut sets")).toBeVisible();
   await expect(panel.getByText(/MTTF/).first()).toBeVisible();
   await expectHealthy(page, problems, { label: "calculated RBD", chart: true });
 });
@@ -765,6 +773,7 @@ test("a new diagram: figures as quoted, Save from the leaving question, the weak
   await page.getByRole("tab", { name: "Calculator" }).click();
   await page.getByRole("spinbutton", { name: /^Running time/ }).first().fill("8760");
   await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  await page.locator(".rbd-importance .fold-head").click();
   await expect(page.locator(".rbd-importance tbody tr").first()).toContainText("Weak");
   await page.getByRole("link", { name: "Home" }).first().click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Save…" }).click();
@@ -854,6 +863,8 @@ test("a diagram of one-shot blocks: no time asked, a target typed as 98", async 
   await expect(calculator).toContainText("85.5%");
   await expect(calculator).not.toContainText("No mean life");
   await expect(calculator).toContainText("each one’s reliability, MTTF and B-lives"); // it named 0.15 hours, a time nobody typed
+  await calculator.getByRole("button", { name: "Set one on the Targets tab" }).click();
+  await expect(page.getByRole("tab", { name: "Targets" })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("tab", { name: "Design" }).click();
   const design = page.locator(".rbd-design");
   await expect(design.getByLabel(/^Mission time/)).toHaveCount(0);

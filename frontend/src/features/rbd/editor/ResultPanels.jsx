@@ -50,6 +50,8 @@ export default function ResultPanels({
         onOpenBlock={openBlockModel}
         onFixVote={savedRbdReadOnly ? null : fixVote}
         onCosts={onCosts}
+        // With no target typed on Targets or Design yet: the way to one, beside the result.
+        onTargets={tabKept?.targets?.target || tabKept?.design?.target ? null : () => setTab("targets")}
         onProduction={setProduction}
         onCurrentState={setAsOfState}
         onNodeData={(updates) =>
@@ -105,6 +107,7 @@ export default function ResultPanels({
         graph={{ nodes: calcNodes, edges, unit: rbdUnit, repairable, ccf_groups: ccfGroups, ...costsField }}
         onApply={applyDesign}
         onBuild={toBuilder}
+        needsLife={validation?.needs_model || undefined}
         onCalc={() => setTab("calc")}
         onCosts={onCosts}
         readOnly={savedRbdReadOnly}
@@ -128,6 +131,7 @@ export default function ResultPanels({
         onKeep={setTabKept}
         graph={{ nodes: calcNodes, edges, unit: rbdUnit, repairable, ccf_groups: ccfGroups, ...costsField }}
         onBuild={toBuilder}
+        onDesign={() => setTab("design")}
         needsLife={validation?.needs_model || undefined}
       />
       )}

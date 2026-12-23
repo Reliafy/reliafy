@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { answerAtTime, boundsStatement, formatProbability, formatReliability, oneIn, timeInWords, importanceHeading, importanceOrder, importanceOutOfDate, publicEvalTime, publicRbdAnswer, rbdKeyFigures, reliabilityMethod, reliabilityPct } from "./rbdCalcText.js";
+import { answerAtTime, boundsStatement, formatProbability, formatReliability, oneIn, timeInWords, importanceHeading, importanceOrder, importanceOutOfDate, mostToGain, publicEvalTime, publicRbdAnswer, rbdKeyFigures, reliabilityMethod, reliabilityPct, setsInShort } from "./rbdCalcText.js";
 
 test("a reliability near 1 keeps the digits that show its gap to 1", () => {
   assert.equal(formatReliability(0.99994), "0.99994");
@@ -312,6 +312,23 @@ test("the importance table ranks by what there is to gain, equal blocks in the d
   assert.deepEqual(importanceOrder(imp), ["drive", "gearbox", "motor"]);
   assert.deepEqual(importanceOrder({ birnbaum: { a: 1, b: 1, c: null } }), ["a", "b", "c"]);
   assert.deepEqual(importanceOrder(null), []);
+});
+
+test("folded, the importance table says which block has the most to gain", () => {
+  const imp = { birnbaum: { a: 0.9, b: 0.2, c: 0.2 }, improvement_potential: { a: 0.05678, b: 0.0406, c: 0.0406 } };
+  assert.equal(mostToGain(imp, { a: "Controller" }), "Most to gain: Controller, +0.0568");
+  assert.equal(mostToGain({ ...imp, improvement_potential: { a: 0, b: 0.0406, c: 0.0406 } }), "Most to gain: 2 blocks alike, +0.0406 each");
+  assert.equal(mostToGain({ birnbaum: { a: 0 }, improvement_potential: { a: 0 } }), "");
+  assert.equal(mostToGain(null), "");
+});
+
+test("folded, the path and cut sets say how many and which block fails the system alone", () => {
+  const structure = { min_path_sets: [["C", "A"], ["C", "B"]], n_min_path_sets: 2, min_cut_sets: [["C"], ["A", "B"]], single_points: ["C"] };
+  assert.equal(setsInShort(structure), "2 path sets, 2 cut sets · Single point of failure: C");
+  assert.equal(setsInShort({ ...structure, single_points: ["A", "B", "C", "D", "E"] }),
+    "2 path sets, 2 cut sets · Single points of failure: A, B, C and 2 more");
+  assert.equal(setsInShort({ ...structure, n_min_path_sets: 12000, cut_sets_complete: false, cut_sets_max_order: 2, single_points: [] }),
+    "12,000 path sets, cut sets of up to 2 blocks");
 });
 
 test("a diagram of one-shot blocks alone: one chance, no time and no life", () => {

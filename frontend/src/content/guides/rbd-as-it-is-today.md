@@ -101,8 +101,8 @@ today, it is about 89.4% (the controller and the new pump, with no spare).
 The three together are the case you take to a manager: the figure as it stands,
 the figure if the old pump fails, and the figure with it replaced.
 
-To see which block limits the system as it stands, read the **importance**
-ranking, which runs from now too. It can name a different block from the
+To see which block limits the system as it stands, open **Importance**
+under the chart: its ranking runs from now too. It can name a different block from the
 design ranking, because the old one has less life left.
 
 ## Repairable systems

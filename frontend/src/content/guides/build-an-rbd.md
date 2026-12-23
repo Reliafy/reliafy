@@ -228,7 +228,7 @@ a degrading block: its stages only go one way.
 Some parts don't wear out with time: they work or fail each time they're called
 on. An igniter, a squib, a parachute, a relay. Others come with a reliability for the
 mission and no life behind it ("98%", from a supplier). Choose **Fixed reliability** in the block's
-model and give its **Chance it works per demand** as a percentage (99.95 for 99.95%;
+model and give its **Chance it works** as a percentage (99.95 for 99.95%;
 a value of 1 or less asks "Did you mean 99.95%?" and waits for your answer), or pick a per-demand
 model fitted from test counts (see [one-shot devices](/guides/one-shot-devices)). If your
 figure is a chance of failing (a PFD of 0.05%), choose **Fails** and type it as it is.
@@ -400,10 +400,11 @@ matters to system reliability. This is not the same as which component is least
 reliable — a weak component behind good redundancy may matter far less than a
 mediocre one sitting alone in series. Importance tells you where an improvement
 would actually move the system, which is the question you're usually trying to
-answer. The ranking can change with time — wear-out blocks overtake
+answer. The block with the most to gain is named under the chart; open
+**Importance** there for every measure. The ranking can change with time — wear-out blocks overtake
 constant-rate ones later on — so it's worked out at the time you type in
 **Running time** (a one-year mission, say), or, with none typed, where the
-system reliability falls to 90%. The table's heading says which. When the
+system reliability falls to 90%. The line says which. When the
 time in **Running time** isn't the one the table is at (you changed it, or
 the box holds the automatic time), a note above the table says so, with a
 **Rank at** button that ranks the components at the time in the box.
@@ -473,7 +474,8 @@ block drawn in two of the parts, or a common-cause group across them.
 other saved non-repairable designs: the reliability at your **Running time**,
 MTTF, B10, B50 and single points of failure for each, side by side.
 
-**Minimal cut sets** are the smallest groups of components whose combined failure
+**Path sets and cut sets**, under the chart, says how many there are and names
+any single point of failure; open it for the lists. **Minimal cut sets** are the smallest groups of components whose combined failure
 takes the system down. A cut set of size one is a single point of failure, and
 seeing them listed explicitly is often the most immediately useful output of the
 whole exercise. A block drawn with copies (×2 in parallel, a standby block, a

@@ -53,7 +53,7 @@ const VIEWS = [
 export default function RbdCalculator({
   graph, validation, stale: checkStale, onValidate = null, rbdId = null, name = null, onBuild, onProduction = null,
   onNodeData = null, onConditions = null, onCurrentState = null, onTime = null, savedTime = null, onOpenBlock = null,
-  onFixVote = null, onCosts = null,
+  onFixVote = null, onCosts = null, onTargets = null,
 }) {
   const [calculated, setResult] = useState(null);
   // The diagram the shown result is for. A result is never shown as current
@@ -754,6 +754,7 @@ export default function RbdCalculator({
           // Rank at the time in the box: it becomes a typed time, then the run uses it.
           onRankAt={(at) => { setEvalTAuto(false); calculate(false, { evaluateAt: at }); }}
           ranking={phase === "calculating"}
+          onTargets={onTargets}
         />
       )}
       {result && !stale && result.kind !== "repairable" && !graph.repairable && rbdId && !result.any_time && (

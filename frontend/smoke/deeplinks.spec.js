@@ -6,7 +6,7 @@ test("an RBD link opens on the Calculator, calculated", async ({ page, problems 
   await open(page, "/systems/b/sample-rbd-pump-station?tab=calc&calc=1");
   await expect(page.getByRole("tab", { name: "Calculator" })).toHaveAttribute("aria-selected", "true");
   const panel = page.locator(".rbd-calc-panel").first();
-  await expect(panel.getByText("Minimal cut sets")).toBeVisible({ timeout: 30_000 });
+  await expect(panel.getByRole("button", { name: /Path sets and cut sets/ })).toBeVisible({ timeout: 30_000 });
   await expectHealthy(page, problems, { label: "RBD ?tab=calc&calc=1", chart: true });
 });
 
