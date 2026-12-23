@@ -35,8 +35,9 @@ from backend.maintenance import apply as _apply
 from backend.maintenance import plan_jobs as _plan_jobs
 from backend.maintenance import plan_year as _plan_year
 from backend.maintenance import rcm_decisions
+from backend.maintenance import store as _store
 from backend.maintenance.plans import OFTEN
-from backend.maintenance.store import GraphStore, new_id, scratch_copy
+from backend.maintenance.store import GraphStore, new_id
 from backend.maintenance.core.errors import Changed, Invalid
 from backend.maintenance.core.helpers import _text
 
@@ -364,7 +365,7 @@ class PlanDraftOps:
     def _rehearsal_copy(self, numbers: bool = False):
         """A Maintenance on a throwaway copy of this workspace. numbers: records made on it take their
         numbers from the real workspace's counters (issuing), so none is given twice."""
-        copy = type(self)(scratch_copy(self.s, self.org), self.org, self.actor, limited=self.limited,
+        copy = type(self)(_store.scratch_copy(self.s, self.org), self.org, self.actor, limited=self.limited,
                           time_zone=self.time_zone, as_of=self.as_of)
         copy.free_caps, copy.cmms, copy.signed_in_as = self.free_caps, self.cmms, self.signed_in_as
         copy._checked = True  # the caller's own limits were checked on the way in
