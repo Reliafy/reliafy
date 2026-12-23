@@ -1,6 +1,6 @@
 """Tags and serials compared however they were typed (backend/codes.py)."""
 
-from backend.codes import code_in, code_key, is_code, near_name
+from backend.codes import code_in, code_key, is_code, near_name, typed_two_ways, unit_key
 
 
 def test_a_tag_is_the_same_with_or_without_its_dashes():
@@ -25,3 +25,13 @@ def test_near_name_offers_a_slip_and_never_another_number():
     assert near_name("Inlet scren", names) == "Inlet screen"
     assert near_name("Pump set 3", names) is None
     assert near_name("Chlorine store", names) is None
+
+
+def test_a_serial_typed_two_ways_is_one_unit():
+    assert unit_key("412") == unit_key("0412") == unit_key("SN 00412") == unit_key("s/n 412") == unit_key("SN00412")
+    assert unit_key("Weather Radar") == unit_key("weather radar")
+    assert unit_key("1-01") != unit_key("10-1")  # numbers are read apart, never run together
+    assert unit_key("412A") != unit_key("412") and unit_key("SN") != unit_key("NO")
+    assert unit_key("0") == ("0",) and unit_key(None) == ()
+    assert typed_two_ways(["402", "412", "SN 00412", "412", "0407", "SN 00408"]) == [["412", "SN 00412"]]
+    assert typed_two_ways(["Pump 1", "Pump 2", "--", "??"]) == []

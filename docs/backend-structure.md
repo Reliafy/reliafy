@@ -72,7 +72,7 @@ that replace that name stay as they are.
 | Home | What it is for |
 |---|---|
 | `backend/numbers.py` `finite_or_none` | A value as a float, or `None` when it is not a finite number. |
-| `backend/codes.py` | Tags and serials compared however they were typed: DP-1A, dp1a. |
+| `backend/codes.py` | Tags and serials compared however they were typed: DP-1A, dp1a; 412, SN 00412 (`unit_key`, `typed_two_ways`). |
 | `backend/clock.py` `utc_now` | The server's "now", as an aware UTC datetime. |
 | `backend/hashing.py` `sha256_hex` | The stored form of a token or key. |
 | `backend/levels.py` | The 90% rule: `LEVEL`, `ALPHA`, the quantiles `Z` (two-sided) and `Z_ONE` (one-sided), and the words results use. |

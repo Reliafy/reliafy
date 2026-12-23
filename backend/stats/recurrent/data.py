@@ -12,6 +12,7 @@ import re
 import numpy as np
 import pandas as pd
 
+from backend.codes import typed_two_ways
 from backend.fitting import CENSOR_INVERT_KEY, CENSOR_MAP_KEY, FitError
 from backend.fitting.files import _status_key
 
@@ -232,6 +233,14 @@ def data_notes(df: pd.DataFrame, mapping: dict) -> list[dict]:
                     f"time, or one that isn't a number{what}, so the fit leaves {'them' if many else 'it'} out."})
     good = x.notna() & ~blank
     ids = df[icol].astype(str).str.strip()
+    twice = typed_two_ways(ids[good])
+    if twice:
+        named = "; ".join(" and ".join(f"“{i}”" for i in g) for g in twice[:_LISTED_ROWS])
+        if len(twice) > _LISTED_ROWS:
+            named += f" and {len(twice) - _LISTED_ROWS} more"
+        out.append({"id": "systems_typed_two_ways",
+                    "text": (f"Counted as different systems: {named}. If they are one unit typed two ways, "
+                             "make them the same in the data, because the number of systems sets the rate.")})
     c = None
     if mapping.get("c") and mapping["c"] in df.columns:
         c = censor_flags(df, mapping["c"], mapping).fillna(0)

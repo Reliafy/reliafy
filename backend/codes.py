@@ -36,3 +36,26 @@ def near_name(name, names) -> str | None:
         if near > score:
             best, score = other, near
     return best
+
+
+_SERIAL_WORDS = {"sn", "serial", "no", "number"}
+
+
+def unit_key(text) -> tuple:
+    """A unit's id however it was typed: "412", "0412", "SN 00412" and "s/n 412" are one key. Words and numbers
+    are read apart, leading zeros and a "serial number" in front dropped; 1-01 and 10-1 stay different."""
+    raw = re.sub(r"\bs\s*/\s*n\b", "sn", str(text or "").strip().lower())
+    parts = re.findall(r"\d+|[^\W\d_]+", raw)
+    while len(parts) > 1 and parts[0] in _SERIAL_WORDS:
+        parts.pop(0)
+    return tuple(p.lstrip("0") or "0" if p.isdigit() else p for p in parts)
+
+
+def typed_two_ways(ids) -> list[list[str]]:
+    """The ids that look like one unit typed more than one way, each group in the order met."""
+    groups: dict = {}
+    for one in dict.fromkeys(str(i).strip() for i in ids):
+        key = unit_key(one)
+        if key:
+            groups.setdefault(key, []).append(one)
+    return [g for g in groups.values() if len(g) > 1]
