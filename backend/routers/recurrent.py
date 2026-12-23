@@ -434,7 +434,7 @@ def release_time(
 ) -> JSONResponse:
     """The best time to stop testing and release (Okumoto and Goel) from a
     saved software growth model. JSON ``{test_cost, fix_cost, field_cost,
-    life?, reliability?, mission?}``. Read-only, like the overhaul interval."""
+    life?, reliability?, mission?, per_week?}``. Read-only, like the overhaul interval."""
     from backend import recurrent_software as software
 
     doc, _ = access_service.fetch_readable(session, "recurrent_models", RecurrentModelDoc, model_id, ctx)
@@ -445,7 +445,8 @@ def release_time(
         return JSONResponse(content=software.release_plan(
             live, body.get("test_cost"), body.get("fix_cost"), body.get("field_cost"), life=body.get("life"),
             reliability=body.get("reliability"), mission=body.get("mission"),
-            data_end=(doc.results or {}).get("end_of_observation")))
+            data_end=(doc.results or {}).get("end_of_observation"), per_week=body.get("per_week"),
+            others=((doc.results or {}).get("faults") or {}).get("others")))
     except recurrent_service.ModelNotFound:
         return JSONResponse(status_code=404, content={"detail": "Model not found."})
     except (FitError, ValueError, TypeError) as exc:

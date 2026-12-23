@@ -1,8 +1,8 @@
 """Software reliability growth: the faults found and the faults left.
 
-Holds the note for an S-shaped model fitted to failures that haven't started to slow, and the
+Holds the note for an S-shaped model fitted to failures that haven't started to slow, the
 expected total faults, faults remaining and testing still needed for the models with a finite
-number of faults.
+number of faults, and the same figures from the other growth models fitted to the same data.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 
 from backend.optional import left_out
-from backend.stats.recurrent.models import CI_LEVEL, FAULT_SHARE, FINITE_FAULTS, MODELS
+from backend.stats.recurrent.models import CI_LEVEL, FAULT_SHARE, FINITE_FAULTS, MODELS, SOFTWARE_GROWTH
 from backend.units import canonical_unit
 from backend.warn_capture import ignore_warnings
 
@@ -58,6 +58,43 @@ def _cb_pair(values) -> list | None:
     return [float(a[0]), float(a[1])] if a.size >= 2 and np.all(np.isfinite(a[:2])) else None
 
 
+def _left_and_share_time(para, t_end: float) -> tuple[float, float, float]:
+    """The faults expected by ``t_end``, those left after it, and when 95% of them all are found."""
+    t = np.array([float(t_end)])
+    found = float(np.asarray(para.cif(t), dtype=float).ravel()[0])
+    left = float(np.asarray(para.remaining_faults(t), dtype=float).ravel()[0])
+    at = float(np.asarray(para.inv_cif(np.array([FAULT_SHARE * (found + left)])), dtype=float).ravel()[0])
+    return found, left, at
+
+
+def other_growth(model_id: str, para, t_end: float, refit) -> list[dict]:
+    """The other software growth models on the same data, closest AIC first: each one's AIC less this
+    model's (``delta``), its parameters, the faults it leaves at ``t_end`` and when it has 95% of them
+    found. Two of them an AIC point apart can leave very different numbers of faults, so the page gives
+    them beside the model's own. ``refit(id)`` fits one of them to the same data; one that can't be
+    fitted is listed with ``reason``."""
+    own = float(para.aic())
+    rows, failed = [], []
+    for other in SOFTWARE_GROWTH:
+        if other == model_id:
+            continue
+        row = {"id": other, "name": MODELS[other]["name"]}
+        try:
+            with ignore_warnings(), np.errstate(all="ignore"):
+                model = refit(other)
+                aic = float(model.aic())
+                if not np.isfinite(aic) or getattr(model, "maximum", "verified") != "verified":
+                    raise ValueError("no verified best fit")
+                row.update(aic=aic, delta=aic - own, params=[float(v) for v in np.asarray(model.params, dtype=float)])
+                if other in FINITE_FAULTS:
+                    _, row["remaining"], row["found_by"] = _left_and_share_time(model, t_end)
+            rows.append(row)
+        except Exception:  # noqa: BLE001 - one model failing never stops the fit it's shown beside
+            left_out("recurrent.other_growth")
+            failed.append({"id": other, "name": row["name"], "reason": "couldn't be fitted to this data"})
+    return sorted(rows, key=lambda r: r["aic"]) + failed
+
+
 def growth_faults(model_id: str, para, n_events: int, n_systems: int, t_end: float, cis: dict) -> dict:
     """What a software reliability growth model says about the faults: the
     expected number in all (``total``, the model's ``a``) and how many of them
@@ -87,15 +124,13 @@ def growth_faults(model_id: str, para, n_events: int, n_systems: int, t_end: flo
         return out
     t = np.array([float(t_end)])
     with ignore_warnings(), np.errstate(all="ignore"):
-        expected_found = float(np.asarray(para.cif(t), dtype=float).ravel()[0])
-        remaining = float(np.asarray(para.remaining_faults(t), dtype=float).ravel()[0])
+        expected_found, remaining, target_t = _left_and_share_time(para, t_end)
         total = expected_found + remaining
         try:
             remaining_ci = _cb_pair(para.remaining_faults_cb(t, alpha_ci=1 - CI_LEVEL))
         except Exception:  # noqa: BLE001 - no likelihood (restored without data): no interval
             left_out("recurrent.growth_faults")
             remaining_ci = None
-        target_t = float(np.asarray(para.inv_cif(np.array([FAULT_SHARE * total])), dtype=float).ravel()[0])
     # The expected total can't be fewer than the faults already found: a Wald
     # interval on ``a`` (symmetric on the log) can reach below them, so its
     # lower end is raised to the number found (SWR-J08: 39.8 with 40 found).
@@ -131,6 +166,8 @@ def growth_faults(model_id: str, para, n_events: int, n_systems: int, t_end: flo
             if ok.size >= 0.9 * P.shape[0]:
                 lo, hi = np.quantile(ok, [Q_LOW, Q_HIGH])
                 to["ci"] = [float(lo), float(hi)]
+                # The same range as testing still to do: 0 where 95% may already have been found.
+                to["more_ci"] = [max(0.0, float(lo) - float(t_end)), max(0.0, float(hi) - float(t_end))]
                 to["method"] = "parameter draws"
     out["to_share"] = to
     out["note"] = ("Wald bounds (delta method on the log, from the fit). With few faults found, or little of the "

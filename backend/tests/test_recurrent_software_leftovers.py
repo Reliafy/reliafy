@@ -262,6 +262,7 @@ def test_a_release_time_is_saved_from_the_model_and_goes_in_a_report(api):
     doc = r.json()
     assert doc["results"]["time"] == pytest.approx(live["time"]) and doc["results"]["ci"] == pytest.approx(live["ci"])
     assert doc["inputs"] == {**costs, "model_id": mid, "model_name": "PLC firmware", "unit": "Hours", "data_end": 400.0}
+    assert [o["id"] for o in doc["results"]["others"]] == [o["id"] for o in live["others"]] and live["others"]
     assert doc["headline"] == "Least-cost release time: before the 400 hours tested"  # 171 hours: passed already
     later = api.post("/api/strategy/analyses", json={"name": "Dear faults", "kind": "release_time", "inputs": {
         "model_id": mid, **costs, "field_cost": 50000}}).json()

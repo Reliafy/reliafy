@@ -176,6 +176,16 @@ export default function RecurrentNewPage() {
     () => recurrentMappingFromReading(reading, rd.facts, rd.nRows),
     [reading, rd.facts, rd.nRows],
   );
+  // "Fit another model" reads the columns as the model it starts from did, so the two compare: for this fit
+  // only, where the dataset's own reading is another.
+  const [asFitted, setAsFitted] = useState(null);
+  useEffect(() => {
+    if (!asFitted || !rd.reading || rd.cols == null) return;
+    setAsFitted(null);
+    const as = readingWithRecurrentMapping(rd.reading, savedRecurrentMapping(asFitted, rd.cols.columns), rd.facts, rd.nRows);
+    const read = (r) => JSON.stringify(recurrentMappingFromReading(r, rd.facts, rd.nRows));
+    if (read(as) !== read(rd.reading)) rd.useOnce(as);
+  }, [asFitted, rd]);
   const unit = derived?.unit || "";
 
   const modelEntry = modelOpts.find((m) => m.id === model);
@@ -262,8 +272,9 @@ export default function RecurrentNewPage() {
   // dataset, at the Model step.
   const [params] = useSearchParams();
   const startDataset = params.get("dataset");
-  // ?from=<model id>&system=<id>… (a repairable model's "Fit alone") starts
-  // on that model's data and settings, with only those systems chosen.
+  // ?from=<model id> (a saved model's "Fit another model") starts on that
+  // model's data and settings, its end of record included; &system=<id>…
+  // ("Fit alone") with only those systems chosen.
   const startFrom = params.get("from");
   const started = useRef(false);
   useEffect(() => {
@@ -287,10 +298,13 @@ export default function RecurrentNewPage() {
         setWindows(Object.entries(spec.windows).flatMap(([sid, spans]) => (spans || []).map(([a, b]) => `${sid}, ${a}, ${b}`)).join("\n"));
       }
       const m = spec.mapping || {};
+      setAsFitted({ mapping: m, unit: spec.unit });
       setCosts({ downtime: m.downtime || "", cost: m.cost || "" });
       setRecorded(m.panel ? "inspections" : "times");
-      setSomeOnly(true);
-      setSystems(wanted.length ? wanted : spec.systems || []);
+      // Without a system named ("Fit another model"), every system the model covers.
+      const chosenThen = wanted.length ? wanted : spec.systems || [];
+      setSomeOnly(chosenThen.length > 0);
+      setSystems(chosenThen);
     }).catch((err) => setError(err));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startDataset, startFrom]);

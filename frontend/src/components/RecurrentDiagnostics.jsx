@@ -17,6 +17,7 @@ import {
 } from "../recurrentResults.js";
 import { recurrentPredictionCheck } from "../api.js";
 import Callout from "./ui/Callout.jsx";
+import { ResultDetails } from "./ui/ResultSummary.jsx";
 import { xTitle } from "./RecurrentCharts.jsx";
 import { csvFileName } from "../csv.js";
 import { pBelowText } from "../modelChecks.js";
@@ -140,8 +141,7 @@ function RepairCheck({ rt }) {
 // failures so far, would have predicted each next one (the prequential
 // likelihood, the u-plot and the y-plot, in numbers). Run on a saved model,
 // kept with it.
-function PredictionCheck({ r, modelId }) {
-  const [p, setP] = useState(r.prediction_check || null);
+function PredictionCheck({ r, modelId, p, setP }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   if (!predictionCheckApplies(r) || (!p && !modelId)) return null;
@@ -161,10 +161,11 @@ function PredictionCheck({ r, modelId }) {
   const words = predictionWords(p);
   const finding = words ? words.finding : busy ? "Refitting every model at every failure…" : null;
   return (
-    <CheckCard question="Which software model predicts best?" term="prequential likelihood" finding={finding}
+    <CheckCard question="Which software model predicts best?" term="prequential likelihood" finding={finding} className="rec-prediction"
                footer={(
                  <>
-                   {p && <p className="text-muted">{words?.steps} {p.method}</p>}
+                   {p && <p className="text-muted">{words?.steps}</p>}
+                   {p && <ResultDetails summary="How it is worked out"><p className="text-muted m-0">{p.method}</p></ResultDetails>}
                    {modelId && (
                      <button type="button" className="secondary" onClick={run} disabled={busy}>
                        {busy ? "Checking… (up to a minute)" : p ? "Run the check again" : "Run the prediction check"}
@@ -198,6 +199,10 @@ function PredictionCheck({ r, modelId }) {
 
 export default function RecurrentDiagnostics({ r, name, modelId = null }) {
   const cvm = cvmCheck(r);
+  // The check's table is wide: once it has run, it takes the width of the two charts rather than the side column.
+  const [predicted, setPredicted] = useState(r.prediction_check || null);
+  const prediction = <PredictionCheck r={r} modelId={modelId} p={predicted} setP={setPredicted} />;
+  const wide = predictionRows(predicted) != null;
   return (
     <ChecksGrid
       className="rec-diag"
@@ -211,7 +216,7 @@ export default function RecurrentDiagnostics({ r, name, modelId = null }) {
             <CompareCheck result={r} question="Which repairable model fits best?" showReasons
                           currentId={r.selection.winner?.id ?? r.selection.candidates[0].id} />
           )}
-          <PredictionCheck r={r} modelId={modelId} />
+          {!wide && prediction}
           <RepairCheck rt={r.repair_test} />
           <SystemsCheck r={r} modelId={modelId} />
           <FitStatsCard gof={r.gof} note={dataText(r) ? `Fitted to ${dataText(r)}.` : null} />
@@ -220,6 +225,7 @@ export default function RecurrentDiagnostics({ r, name, modelId = null }) {
     >
       <TrendCheck r={r} name={name} />
       <GrowthCheck r={r} name={name} />
+      {wide && prediction}
     </ChecksGrid>
   );
 }

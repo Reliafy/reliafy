@@ -34,6 +34,7 @@ export default function RecurrentRelease({ modelId, unit: rawUnit, name = null, 
   const [life, setLife] = useState(() => asked("life"));
   const [rel, setRel] = useState(() => asked("reliability"));
   const [mission, setMission] = useState(() => asked("mission"));
+  const [week, setWeek] = useState(() => asked("per_week"));
   const [ran, setRan] = useState(null); // the figures the answer shown was worked out from
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
@@ -48,6 +49,7 @@ export default function RecurrentRelease({ modelId, unit: rawUnit, name = null, 
     try {
       const body = { test_cost: Number(test), fix_cost: Number(fix), field_cost: Number(field) };
       if (Number(life) > 0) body.life = Number(life);
+      if (Number(week) > 0) body.per_week = Number(week);
       if (rel !== "" || mission !== "") Object.assign(body, { reliability: Number(rel), mission: Number(mission) });
       setResult(await recurrentReleaseTime(modelId, body));
       setRan(body);
@@ -100,6 +102,9 @@ export default function RecurrentRelease({ modelId, unit: rawUnit, name = null, 
               <Field size="compact" label={costLabel(`Testing, per ${ut ? ut.replace(/s$/, "") : "unit of time"}`, cur)}
                      help={ut === "hours" ? "Per hour of testing, on the model's clock: divide a week's cost by the hours tested in a week." : null}>
                 <TextInput type="number" inputMode="decimal" min="0" step="any" value={test} onChange={(e) => setTest(e.target.value)} />
+              </Field>
+              <Field size="compact" label={`Testing in a week${u}`} optional help="Gives the testing still to do in weeks too.">
+                <TextInput type="number" inputMode="decimal" min="0" step="any" value={week} onChange={(e) => setWeek(e.target.value)} />
               </Field>
               <Field size="compact" label={costLabel("A fault fixed in testing", cur)}>
                 <TextInput type="number" inputMode="decimal" min="0" step="any" value={fix} onChange={(e) => setFix(e.target.value)} />

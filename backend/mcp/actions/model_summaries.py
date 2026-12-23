@@ -141,7 +141,10 @@ def _faults_evidence(f: dict) -> dict:
             "remaining": _sig(f.get("remaining")), "remaining_ci": sig_all(f.get("remaining_ci")),
             "share_found": _sig(f.get("share_found")), "at": _sig(f.get("at")),
             "time_to_95pct_found": _sig(to.get("at")), "time_to_95pct_ci": sig_all(to.get("ci")),
-            "more_testing_to_95pct": _sig(to.get("more")), "per_system": f.get("per_system")}
+            "more_testing_to_95pct": _sig(to.get("more")), "per_system": f.get("per_system"),
+            **({"other_models": [{"id": o["id"], "aic_difference": _sig(o["delta"]), "remaining": _sig(o.get("remaining")),
+                                  "time_to_95pct_found": _sig(o.get("found_by"))}
+                                 for o in f["others"] if o.get("params")]} if f.get("others") else {})}
 
 
 _CAUSES_LISTED = 12

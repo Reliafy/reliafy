@@ -28,7 +28,7 @@ KINDS = ("optimal_replacement", "compare_two", "failure_finding", "demonstration
          "sequential_test", "comparison_test", "release_time")
 
 # The best release time's inputs (a software growth model's Plan ahead), as saved with the model's name and unit.
-RELEASE_INPUTS = ("test_cost", "fix_cost", "field_cost", "life", "reliability", "mission", "data_end")
+RELEASE_INPUTS = ("test_cost", "fix_cost", "field_cost", "life", "reliability", "mission", "data_end", "per_week")
 
 # The shutdown-calendar calculator's inputs (the endpoint body shape), as saved.
 CALENDAR_INPUTS = (
@@ -74,12 +74,13 @@ class AnalysisNotFound(KeyError):
     """Raised when a saved analysis id is unknown / not visible."""
 
 
-def compute(kind: str, inputs: dict, live=None) -> dict:
+def compute(kind: str, inputs: dict, live=None, others=None) -> dict:
     """Run the calculator for ``kind`` on ``inputs`` (the endpoint body shape,
     including a fitted model's ``extras`` — offset, LFP fraction, zero
     inflation — so a saved analysis matches what the calculator showed).
     ``live``: the fitted repairable model a release time is worked out on (its
-    range needs the fit, not only the parameters), read by the caller."""
+    range needs the fit, not only the parameters), read by the caller, and
+    ``others`` the growth models fitted beside it, for their own answers."""
     if kind == "release_time":
         from backend import recurrent_software
         from backend.fitting import FitError
@@ -88,7 +89,7 @@ def compute(kind: str, inputs: dict, live=None) -> dict:
             raise StrategyError("A release time is worked out on a saved software growth model: open the model and "
                                 "save it from Plan ahead.")
         try:
-            plan = recurrent_software.release_plan(live, **{k: inputs.get(k) for k in RELEASE_INPUTS})
+            plan = recurrent_software.release_plan(live, **{k: inputs.get(k) for k in RELEASE_INPUTS}, others=others)
         except FitError as exc:
             raise StrategyError(str(exc)) from exc
         return {**plan, "unit": inputs.get("unit") or ""}
@@ -172,12 +173,13 @@ def compute(kind: str, inputs: dict, live=None) -> dict:
     raise StrategyError(f"Unknown analysis kind '{kind}'.")
 
 
-def save_analysis(db, name: str, kind: str, inputs: dict, owner_id: str, live=None) -> StrategyAnalysis:
+def save_analysis(db, name: str, kind: str, inputs: dict, owner_id: str, live=None,
+                  others=None) -> StrategyAnalysis:
     if not (name or "").strip():
         raise StrategyError("The analysis needs a name.")
     if kind not in KINDS:
         raise StrategyError(f"kind must be one of: {', '.join(KINDS)}.")
-    results = compute(kind, inputs or {}, live)
+    results = compute(kind, inputs or {}, live, others)
     doc = StrategyAnalysis(
         id=uuid.uuid4().hex,
         name=name.strip(),

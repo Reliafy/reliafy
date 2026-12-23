@@ -2,6 +2,7 @@ import { Meanings, MeaningsButton, useMeanings } from "./FigureMeanings.jsx";
 import { repairableMeanings } from "../figureMeanings.js";
 import { formatNumber, formatWithUnit } from "../format.js";
 import { unitInText } from "./unitText.js";
+import { otherGrowthFacts } from "../otherGrowth.js";
 import { boundWords } from "../lifeResults.js";
 import { COLORWAY } from "../plotTheme.js";
 import { ciLevelOf, ciPct } from "../levels.js";
@@ -57,6 +58,11 @@ export default function RecurrentAside({ r, onStats = null, onData = null, onNex
   return (
     <>
       {r.faults?.finite && <FaultsCard r={r} unit={unit} />}
+      {r.faults?.others?.length > 0 && (
+        <Panel mode="inline" compact className="life-card" title="Other growth models"
+               sub="Same data. AIC against this model’s: lower fits better."
+               facts={otherGrowthFacts(r.faults, unit ? unitInText(unit) : "")} />
+      )}
       {fam !== "renewal" && r.mtbf != null && <NowCard r={r} unit={unit} />}
       {fam === "renewal" && rest && <RepairCard rest={rest} level={ciPct(r)} />}
       {fam === "renewal" && r.next_failure?.units?.length > 0 && <NextCard nf={r.next_failure} unit={unit} onNext={onNext} />}
@@ -144,7 +150,7 @@ function FaultsCard({ r, unit }) {
              { key: "left", label: "Left", value: sig(f.remaining), bound: twoSided(f.remaining_ci, r),
                title: "The faults expected to be left: the expected total less those expected by the end of the test." },
              { key: "total", label: "Expected in all", value: sig(f.total), bound: twoSided(f.total_ci, r),
-               title: `${f.total_floor != null ? "The range starts no lower than the faults already found. " : ""}Each range is worked out on its own: they don't add up.` },
+               title: f.total_floor != null ? "The range starts no lower than the faults already found." : undefined },
              { key: "found", label: "Found", value: formatNumber(f.found, { sig: f.per_system ? 3 : 6 }),
                bound: f.share_found != null ? `${pct(f.share_found)} of the expected total` : null },
              to.at != null && {
@@ -152,10 +158,15 @@ function FaultsCard({ r, unit }) {
                bound: twoSided(to.ci, r) || (to.reached ? "inside the test" : null),
                title: to.reached ? `${share} of all faults were expected to be found within the test.` : "Testing time from the start.",
              },
-             to.at != null && !to.reached && to.more != null && {
+             to.at != null && to.more != null && {
                key: "more", label: `More testing for ${share}${unit ? ` (${unit})` : ""}`, value: sig(to.more),
+               bound: twoSided(to.more_ci, r),
              },
-           ]} />
+           ]}>
+      {f.total_ci && f.remaining_ci && (
+        <p className="text-muted xs mf-pad">Each range is worked out on its own: left and found don’t add up to the range in all.</p>
+      )}
+    </Panel>
   );
 }
 

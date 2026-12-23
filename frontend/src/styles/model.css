@@ -144,6 +144,12 @@
 .rec-plan-panel .gp-card .gp-kind { min-width: 170px; }
 .rec-plan-panel .result-summary .stats { grid-template-columns: minmax(0, 1fr); width: auto; }
 .rec-diag .mf-l3-side > .mf-check { flex: none; }
+/* The prediction check's table, once run, under the two charts at their full width. */
+.rec-diag .mf-l3-main:has(.rec-prediction) { overflow-y: auto; }
+.rec-diag .mf-checks:has(> .rec-prediction) { flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 380px; grid-auto-rows: auto; }
+.mf-checks > .rec-prediction { grid-column: 1 / -1; }
+/* Each growth model's faults take three lines a row: the column scrolls, not the card. */
+.rec-diag .mf-l3-side > .mf-check.mf-check-compare { max-height: none; }
 .rec-diag .mf-l3-side .mf-check.rec-systems .mf-check-body { max-height: 220px; }
 .detail-panel .aside.mf-side.rec-plan-side { width: 330px; }
 .rec-plan-form .rec-plan-inputs { align-items: flex-end; margin: 0; padding: 0 var(--space-4) var(--space-3); gap: var(--space-2) var(--space-3); }

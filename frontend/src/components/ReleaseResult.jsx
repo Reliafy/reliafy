@@ -2,9 +2,11 @@ import Plot from "./Plot.jsx";
 import { fitLine, optimumMarker, referenceShape } from "../plotTheme.js";
 import { unitInText } from "./unitText.js";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
-import { formatBound, formatNumber, formatWithUnit } from "../format.js";
+import ColumnTip from "./ui/ColumnTip.jsx";
+import { formatNumber, formatRange, formatWithUnit } from "../format.js";
 import { formatCost, workspaceCurrency } from "../money.js";
 import { releaseStats, releaseTable } from "../releaseResult.js";
+import { otherReleases } from "../otherGrowth.js";
 
 const BINDING = { cost: "the least expected cost", reliability: "the reliability target", life: "the end of use" };
 const oneOf = (ut) => (ut ? ut.replace(/s$/, "") : "unit of time");
@@ -45,9 +47,10 @@ export function ReleaseFigures({ result, unit = "", actions = null }) {
   const cur = workspaceCurrency();
   const money = (v) => (v == null ? "—" : formatCost(v, cur, { sig: 4 }));
   const range = result.ci
-    ? formatBound(result.time, { lower: result.ci[0], upper: result.ci[1] }, { level: result.ci_level, unit: ut, form: "row" })
+    ? `${formatRange(result.ci[0], result.ci[1])}${ut ? ` ${ut}` : ""}`
     : null;
   const table = releaseTable(result);
+  const others = otherReleases(result);
   const cell = { time: (v) => formatWithUnit(v, ut), money, count: (v) => formatNumber(v),
     rate: (v) => (v == null ? "—" : `${formatNumber(v)} per ${oneOf(ut)}`) };
   return (
@@ -73,10 +76,24 @@ export function ReleaseFigures({ result, unit = "", actions = null }) {
           </table>
         </div>
       )}
+      {others.length > 0 && (
+        <div className="maint-scroll">
+          <table className="table table-compact table-numbers">
+            <thead>
+              <tr><th>Other growth models <ColumnTip about="Other growth models">Fitted to the same data. AIC against this model&rsquo;s: lower fits better.</ColumnTip></th><th>AIC</th><th>Release at</th><th>Expected cost</th></tr>
+            </thead>
+            <tbody>
+              {others.map((o) => (
+                <tr key={o.id}><td>{o.name}</td><td>{o.aic}</td><td>{o.time == null ? "none" : cell.time(o.time)}</td><td>{money(o.cost)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <ResultDetails
         rows={[
           { label: "Set by", value: BINDING[result.binding] || result.binding },
-          { label: "Within 1% of the least cost", value: `${formatWithUnit(result.band[0], ut)} to ${formatWithUnit(result.band[1], ut)}` },
+          result.reached && { label: "Within 1% of the least cost", value: `${formatWithUnit(result.band[0], ut)} to ${formatWithUnit(result.band[1], ut)}` },
           result.binding !== "cost" && { label: "Cheapest time, without the target", value: formatWithUnit(result.cost_time, ut) },
           result.binding !== "cost" && { label: "Least cost, without the target", value: money(result.least_cost) },
           result.reliability_time != null && { label: "Reliability target met at", value: formatWithUnit(result.reliability_time, ut) },

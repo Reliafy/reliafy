@@ -106,6 +106,7 @@ export function inputRows(kind, inputs, currency = "$") {
     add("Time unit", i.unit);
     add("Tested so far", withUnit(i.data_end, unit));
     add(`Testing, per ${each}`, blank(i.test_cost) ? null : formatCost(i.test_cost, currency));
+    add("Testing in a week", withUnit(i.per_week, unit));
     add("A fault fixed in testing", blank(i.fix_cost) ? null : formatCost(i.fix_cost, currency));
     add("A fault found in use", blank(i.field_cost) ? null : formatCost(i.field_cost, currency));
     add("Use ends at", withUnit(i.life, unit));

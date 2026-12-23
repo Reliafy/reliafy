@@ -26,3 +26,19 @@ test("a least-cost time already passed is never a time to release at", () => {
   assert.deepEqual(releaseTable(past).heads, ["Release now"]);
   assert.equal(releaseStats(ahead, { ut: "hours" })[0].label, "Release at");
 });
+
+test("the testing still to do has its range, or weeks when a week's testing is given", () => {
+  const more = (r) => releaseStats(r, { ut: "hours" }).find((s) => s.label === "More testing than the data");
+  const ranged = { ...ahead, more_ci: [85, 810], band: [1060, 1340] };
+  assert.equal(more(ranged).hint, "85–810 hours");
+  assert.equal(more({ ...ranged, weeks: { per_week: 40, more: 9.75, ci: [2.125, 20.25] } }).hint,
+    "9.75 weeks (2.13–20.3), at 40 hours a week");
+  assert.equal(more(ahead).hint, undefined); // a result kept before the range was worked out
+  assert.equal(releaseStats(ranged, { ut: "hours" }).at(-1).hint, "within 1% from 1,060 to 1,340 hours");
+});
+
+test("what the least cost saves is a row beside it", () => {
+  const row = releaseTable(ahead).rows.find((r) => r.label === "Less than releasing now");
+  assert.deepEqual(row.values, [null, 14144]);
+  assert.ok(!releaseTable({ ...ahead, reached: true }).rows.some((r) => r.label === "Less than releasing now"));
+});

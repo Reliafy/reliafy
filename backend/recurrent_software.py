@@ -249,6 +249,7 @@ def jm_faults(live, n_fail: int, t_end: float, cis: dict) -> dict:
         phi_ci = cis.get("phi")
         if phi_ci and phi_ci[1] is not None and phi_ci[1] > 0:
             to["ci"] = [float(k / phi_ci[1]), float(k / phi_ci[0]) if phi_ci[0] and phi_ci[0] > 0 else None]
+            to["more_ci"] = [None if v is None else max(0.0, v - t_end) for v in to["ci"]]
             to["method"] = "likelihood ratio (from phi's interval)"
     return {
         "model": "jelinski_moranda", "finite": True, "at": t_end, "found": float(n_fail), "per_system": False,
@@ -290,8 +291,34 @@ def _number(value, label: str, *, positive: bool = False, required: bool = True)
     return v
 
 
+def _other_releases(others, costs: tuple, kw: dict, end: float | None) -> list[dict]:
+    """The release time by each of the other growth models fitted to the same data (``faults.others`` of
+    the model's results): its time, testing still to do, expected cost and faults left then."""
+    from backend import recurrent as rec
+
+    c3, c1, c2 = costs
+    out = []
+    for o in others or []:
+        if not o.get("params") or (o["id"] == "musa_okumoto" and kw.get("life") is None):
+            continue
+        row = {"id": o["id"], "name": o["name"], "delta": o.get("delta")}
+        try:
+            with ignore_warnings(), np.errstate(all="ignore"):
+                m = rec.MODELS[o["id"]]["fitter"].from_params(list(o["params"]))
+                plan = m.release_time(c3, c1, c2, within=0.01, **kw)
+                t = float(plan["time"])
+                total = float(np.asarray(m.cif(np.array([kw["life"]])), dtype=float)[0]) if kw.get("life") else float(m.params[0])
+                left = max(0.0, total - float(np.asarray(m.cif(np.array([t])), dtype=float)[0]))
+            row.update(time=t, more=None if end is None else max(0.0, t - end), cost=float(plan["cost"]), left=left)
+        except Exception:  # noqa: BLE001 - no best release time by that model: said, never in the way
+            left_out("recurrent_software._other_releases")
+            row["reason"] = "no best release time"
+        out.append(row)
+    return out
+
+
 def release_plan(model, test_cost, fix_cost, field_cost, life=None, reliability=None, mission=None,
-                 data_end=None) -> dict:
+                 data_end=None, per_week=None, others=None) -> dict:
     """The testing time at which releasing costs least, on a fitted software
     growth Poisson process (SurPyval's ``release_time``): ``fix_cost`` per
     fault found in testing, ``field_cost`` per fault found in use, ``test_cost``
@@ -299,7 +326,9 @@ def release_plan(model, test_cost, fix_cost, field_cost, life=None, reliability=
     whose failures never stop); ``reliability`` and ``mission`` a target the
     release must meet too. Its 90% two-sided interval is Wald (the delta
     method on the log of the time) from the fit's covariance. ``data_end`` is
-    where the test stopped: the testing still to do is the time less that."""
+    where the test stopped: the testing still to do is the time less that,
+    in weeks too given ``per_week`` (the testing done in a week). ``others``:
+    the other growth models fitted to the same data, each with its own answer."""
     from backend import recurrent as rec
     from backend import recurrent_forecast as rf
 
@@ -325,6 +354,7 @@ def release_plan(model, test_cost, fix_cost, field_cost, life=None, reliability=
     if kind == "musa_okumoto" and life_v is None:
         raise FitError("Musa-Okumoto expects failures without limit, so the cost of faults found in use needs an "
                        "end: enter how long the software stays in use (on the test's clock).")
+    week = _number(per_week, "the testing done in a week", positive=True, required=False)
     kw = {"life": life_v, "reliability": rel, "mission": mis}
     try:
         with ignore_warnings(), np.errstate(all="ignore"):
@@ -371,10 +401,15 @@ def release_plan(model, test_cost, fix_cost, field_cost, life=None, reliability=
     now = None if end is None or not end > 0 else releasing(end)
     # What is spent by the end of the data, whenever it's released: the faults expected by then and the testing.
     spent = None if now is None else c1 * now["found"] + c3 * end
+    more = None if end is None else max(0.0, t - end)
+    more_ci = None if end is None or ci is None else [max(0.0, v - end) for v in ci]
     out = {
         "model": kind,
         "time": t,
-        "more": None if end is None else max(0.0, t - end),
+        "more": more, "more_ci": more_ci,
+        "weeks": None if week is None or more is None else {
+            "per_week": week, "more": more / week, "ci": None if more_ci is None else [v / week for v in more_ci]},
+        "others": _other_releases(others, (c3, c1, c2), kw, end),
         "reached": None if end is None else t <= end,
         "data_end": end,
         "now": now, "at_release": releasing(t), "spent": spent,
@@ -389,7 +424,7 @@ def release_plan(model, test_cost, fix_cost, field_cost, life=None, reliability=
         "rate_at_release": float(np.asarray(model.iif(np.array([t])), dtype=float)[0]) if t > 0 else None,
         "break_even_rate": c3 / (c2 - c1),
         "inputs": {"test_cost": c3, "fix_cost": c1, "field_cost": c2, "life": life_v, "reliability": rel,
-                   "mission": mis},
+                   "mission": mis, "per_week": week},
         "curve": {"t": grid.tolist(), "cost": cost.tolist()},
         "method": ("Okumoto and Goel (1980): the expected cost of releasing after testing to T is the cost of the "
                    "faults found in testing, plus those left to be found in use, plus the testing. It is least "

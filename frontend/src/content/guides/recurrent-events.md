@@ -276,14 +276,21 @@ coming faster while the rest are steady.
 **A software growth model** adds a **Faults** card beside the chart: the
 faults **left** after the test and the number **expected in all**, each with
 its 90% two-sided range, how many were **found**, and the testing that would
-find **95% of all faults** (its 90% two-sided range from the fit's
-uncertainty). The
+find **95% of all faults** and how much **more testing** that is (each with
+its 90% two-sided range from the fit's uncertainty). **Other growth models**,
+under it, gives what the others fitted to the same data say: the faults each
+leaves, when it has 95% of them found, and its AIC against this model's. The
 **Now** card gives the failure rate at the end of the test; the
 **Calculator**'s window gives the failures to expect over more testing (for
 example from 400 to 600 hours). The range on the faults left is a Wald
 range: with few faults found, or little of the levelling off seen yet, its
 upper end is too low. The range on the number expected in all starts no
-lower than the faults already found. Musa-Okumoto shows no Faults card, and says why.
+lower than the faults already found. Each range is worked out on its own, so
+the faults left and found don't add up to the range in all. Musa-Okumoto shows
+no Faults card, and says why.
+
+To fit another model to the same failures, open **⋯ › Fit another model** on
+the saved model: it starts from the same data, columns and end of test.
 
 Goel-Okumoto refuses data whose failures don't come slower as time goes on.
 The S-shaped models (Yamada delayed and inflection) can still be fitted to
@@ -407,10 +414,13 @@ the model at that tool.
   long the software stays in use (Musa-Okumoto needs it: its failures never
   stop) and a reliability target with its mission. The answer gives the
   release time with its 90% two-sided range, the testing still to do past the
-  data, the expected total cost, and the times within 1% of the least cost. A
+  data (in weeks too, if you give the **testing in a week**), the expected total
+  cost, and the times within 1% of the least cost. A
   table sets **Release now** beside **At the least cost**: the expected cost,
   how much of it is still to come (the testing done and the faults found by now
-  are spent either way), the faults left for use and the failure rate then. If
+  are spent either way), what that saves on releasing now, the faults left for
+  use and the failure rate then. Under it, the release time and cost by each
+  **other growth model** fitted to the same data. If
   the least-cost time is before the testing already done, it's labelled so and
   only releasing now is shown. The testing cost is per unit of the model's
   clock: for a clock in hours, divide a week's cost by the hours tested in a

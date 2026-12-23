@@ -233,7 +233,8 @@ def fit_recurrent_model(
     release_costs: Annotated[Optional[dict[str, float]], Field(description=(
         "Software growth models: adds the best release time (Okumoto-Goel) with its 90% interval. {test: cost "
         "per unit of testing time, fix: per fault fixed in testing, field: per fault found in use; optional "
-        "life (needed for musa_okumoto), reliability with mission}."))] = None,
+        "life (needed for musa_okumoto), reliability with mission, per_week (testing done in a week: the answer "
+        "in weeks too)}."))] = None,
     prediction_check: Annotated[bool, Field(description=(
         "One stream of failures: adds how well each software model and Crow-AMSAA would have predicted each "
         "next failure (prequential likelihood, u-plot, y-plot). Up to a minute."))] = False,
@@ -371,11 +372,16 @@ def _software_extras(live, df, spec: dict, payload: dict, release_costs, check: 
         try:
             plan = software.release_plan(live, rc.get("test"), rc.get("fix"), rc.get("field"), life=rc.get("life"),
                                          reliability=rc.get("reliability"), mission=rc.get("mission"),
-                                         data_end=payload.get("end_of_observation"))
+                                         data_end=payload.get("end_of_observation"), per_week=rc.get("per_week"),
+                                         others=(payload.get("faults") or {}).get("others"))
             out["release"] = {"time": _sig(plan["time"]), "ci": [_sig(v) for v in plan["ci"]] if plan["ci"] else None,
                               "more_testing": _sig(plan["more"]), "expected_cost": _sig(plan["cost"]),
                               "binding": plan["binding"], "near_best_band": [_sig(v) for v in plan["band"]],
-                              "reliability_time": _sig(plan["reliability_time"])}
+                              "reliability_time": _sig(plan["reliability_time"]),
+                              **({"weeks_more": _sig(plan["weeks"]["more"])} if plan["weeks"] else {}),
+                              "other_models": [{"id": o["id"], "aic_difference": _sig(o["delta"]),
+                                                "time": _sig(o.get("time")), "expected_cost": _sig(o.get("cost"))}
+                                               for o in plan["others"]]}
         except FitError as exc:
             out["release"] = {"reason": str(exc)}
     if check:

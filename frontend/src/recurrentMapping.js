@@ -61,7 +61,7 @@ export const NO_RECORD_END = "No end of record is given, so each system's record
 // columns: a refit from a saved dataset starts there, not from a fresh guess.
 export function savedRecurrentMapping(saved, columns) {
   const m = saved?.mapping;
-  if (!m || !m.i || !m.x) return null;
+  if (!m || !m.x || !(m.i || m.one_stream)) return null;
   const have = new Set(columns || []);
   const keys = ["i", "x", "c", "n", "tl", "tr", "mode", "ws", "we"];
   const fields = keys.filter((k) => typeof m[k] === "string" && m[k]);
@@ -70,7 +70,7 @@ export function savedRecurrentMapping(saved, columns) {
   const meant = m.c && m.c_map ? { c_map: m.c_map } : m.c && m.c_invert ? { c_invert: true } : {};
   return {
     mapping: { i: "", x: "", c: "", n: "", tl: "", tr: "", mode: "", ...Object.fromEntries(fields.map((k) => [k, m[k]])),
-               ...meant, ...(z.length ? { z } : {}) },
+               ...meant, ...(!m.i ? { one_stream: true } : {}), ...(z.length ? { z } : {}) },
     unit: saved.unit || "",
     from: saved.model_name || "",
   };
@@ -185,6 +185,7 @@ export function readingWithRecurrentMapping(r, kept, facts = {}, nRows = 0) {
   Object.assign(next, Object.fromEntries(Object.entries(roles).map(([k, v]) => [k, v || ""])));
   next.c_invert = !!m.c_invert;
   next.c_map = m.c_map || null;
+  next.one_stream = !m.i && !!m.one_stream;
   next.unit = kept.unit || r.unit || "";
   const out = withZ(next, r, facts, nRows);
   if (m.z?.length) {
