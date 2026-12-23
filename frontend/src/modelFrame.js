@@ -238,6 +238,8 @@ function strongestEffect(result) {
   const rows = forestRows(result).filter((r) => r.ratio != null);
   if (!rows.length) return null;
   const top = rows.reduce((a, b) => (Math.abs(Math.log(b.ratio)) > Math.abs(Math.log(a.ratio)) ? b : a));
+  // Two groups: from each side, so the way round the reader wants is in the line.
+  if (top.twoWay) return effectText(top, top.ratioLabel || result.ratio_label);
   const per = top.unit ? ` per ${top.unit}` : "";
   const value = formatBound(`${formatNumber(top.ratio)}${per}`, { lower: top.lo, upper: top.hi }, { level: ciLevelOf(result), form: "sentence" });
   return `${top.label || top.name}: ${top.ratioLabel || result.ratio_label || "ratio"} ${value}`;
@@ -445,6 +447,19 @@ export function forestRows(result) {
       ? [f.min, f.max] : null;
     return { name: c.name, label, ratio, lo: ends[0], hi: ends[1], unit, p, level, base, range,
              ...(base != null && twoWay(term.variable) ? { twoWay: true } : {}) };
+  });
+}
+
+// The rows with a category of two groups given from each side, so the way round the reader wants is there at the
+// same size: "inland vs coastal 0.575" and "coastal vs inland 1.74" (which one the fit starts from is A–Z order).
+export function bothWaysRows(rows) {
+  return (rows || []).flatMap((row) => {
+    if (!row.twoWay || !(row.ratio > 0)) return [row];
+    const { twoWay: _both, ...one } = row;
+    const term = termName(row.name);
+    const ends = row.lo > 0 && row.hi > 0 ? [1 / row.hi, 1 / row.lo] : [null, null];
+    return [one, { ...one, name: `${term.variable}[T.${row.base}]`, label: `${termName(`${term.variable}[T.${row.base}]`).label} vs ${term.level}`,
+                   base: term.level, ratio: 1 / row.ratio, lo: ends[0], hi: ends[1] }];
   });
 }
 

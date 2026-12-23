@@ -10,7 +10,7 @@ import { PlotCard, PlotPanel, ScrollCard } from "./ModelLayouts.jsx";
 import Panel from "../Panel.jsx";
 import { ACCENT, DATA_INK, logTicks, referenceShape } from "../../plotTheme.js";
 import { formatBound, formatCount, formatNumber, formatPercent } from "../../format.js";
-import { SHARED_SHAPE_NOTE, chartRow, dataWords, effectText, forestRows } from "../../modelFrame.js";
+import { SHARED_SHAPE_NOTE, bothWaysRows, chartRow, dataWords, effectText, forestRows } from "../../modelFrame.js";
 import { fmtP } from "../RegressionChecks.jsx";
 import { LEVEL_TEXT, ciLevelOf, ciPct } from "../../levels.js";
 import { unitInText } from "../unitText.js";
@@ -230,7 +230,7 @@ function CureEffects({ result, name, split, datasetId }) {
 
 export default function Effects({ result, name, split, datasetId = null }) {
   if (result.cure) return <CureEffects result={result} name={name} split={split} datasetId={datasetId} />;
-  const rows = forestRows(result);
+  const rows = bothWaysRows(forestRows(result));
   return (
     <PlotPanel
       plot={
