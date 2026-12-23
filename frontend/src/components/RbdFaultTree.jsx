@@ -319,6 +319,10 @@ export function TreeCanvas({ result, name, active }) {
   );
 }
 
+// Between events that happen together, as the Calculator writes its cut sets: a "+" reads as OR to a
+// safety engineer (it is the OR of Boolean algebra).
+const AND = " · ";
+
 export function CutSetTable({ result, name = null }) {
   const [all, setAll] = useState(false);
   const cuts = result.cut_sets;
@@ -330,9 +334,11 @@ export function CutSetTable({ result, name = null }) {
   const count = cuts.count;
   // Every cut set listed: their sum, which people add up by hand to check the top event.
   const sum = cuts.basis === "all" && count > 1 ? cuts.probability_sum : null;
+  // As a file, with what the figures come from: each event's own probability, and the top event's.
   const csv = () => [
-    ["Cut set", "Order", "Probability", "Share of top event"],
-    ...cuts.listed.map((c) => [c.events.map((id) => fullLabel(events[id] || { label: id })).join(" + "), c.order, csvNumber(c.probability, 10), csvNumber(c.share, 10)]),
+    ["Cut set", "Order", "Probability", "Share of top event", "Each event's probability", "Top event probability"],
+    ...cuts.listed.map((c) => [c.events.map((id) => fullLabel(events[id] || { label: id })).join(AND), c.order, csvNumber(c.probability, 10), csvNumber(c.share, 10),
+      c.events.map((id) => csvNumber(events[id]?.probability, 10)).join(AND), csvNumber(result.top_event_probability, 10)]),
   ];
   // The count is on the tiles above: the heading says only what's listed.
   const heading =
@@ -368,7 +374,7 @@ export function CutSetTable({ result, name = null }) {
                   <td className="lbl ft-cut">
                     {c.events.map((id, j) => (
                       <span key={id}>
-                        {j > 0 && <span className="ft-and"> + </span>}
+                        {j > 0 && <span className="ft-and">{AND}</span>}
                         {events[id]?.node_type === "ccf" && <span className="ft-cc-badge" title="A common-cause group's shared cause">CC</span>}
                         {fullLabel(events[id] || { label: id })}
                       </span>
@@ -450,7 +456,7 @@ function PrimeImplicantTable({ result, events, all, setAll }) {
                 <td className="lbl ft-cut">
                   {[...c.events.map((id) => ({ id, not: false })), ...(c.not_occurred || []).map((id) => ({ id, not: true }))].map((x, j) => (
                     <span key={`${x.not ? "n" : "o"}:${x.id}`}>
-                      {j > 0 && <span className="ft-and"> + </span>}
+                      {j > 0 && <span className="ft-and">{AND}</span>}
                       {x.not && <span className="ft-not">not </span>}
                       {fullLabel(events[x.id] || { label: x.id })}
                     </span>

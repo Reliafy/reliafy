@@ -12,6 +12,9 @@ export const countWords = (kind) => (kind === "series"
   ? "All of them must work: the block fails at the first unit to fail."
   : "Any one of them working is enough: the block fails when the last unit fails.");
 
+// What a parallel block being added puts on the canvas: one block for 1 of n, separate ones for a vote.
+const ONE_BLOCK = (n) => `They go in as one block, marked ${n} ×. Right-click it to split it into ${n} blocks of their own.`;
+
 // A Parallel block's units fail on their own: it takes no common-cause group. Said where n is set.
 export const PARALLEL_CCF_NOTE = "Its units fail independently: a block of n can't join a common-cause group (β). "
   + "For a shared cause, use the block's right-click › Split into n blocks, then Common-cause group.";
@@ -63,7 +66,7 @@ export default function CountModal({ initial, onClose, onSubmit }) {
         <CountField kind={initial?.kind} value={n} onChange={setN} autoFocus help={voting ? "" : null} />
         {voting && (
           <Field label="How many must work" size="compact" error={badNeed}
-                 help={split ? `${need} of ${n}: they go in as ${n} blocks side by side, joined at a vote.` : `${countWords("parallel")} ${PARALLEL_CCF_NOTE}`}>
+                 help={split ? `${need} of ${n}: they go in as ${n} blocks side by side, joined at a vote.` : `${countWords("parallel")} ${ONE_BLOCK(countError(n) ? "n" : n)} Each unit fails on its own: split it to couple them by a shared cause.`}>
             <TextInput type="number" inputMode="numeric" min="1" step="1" value={need} onChange={(e) => setNeed(e.target.value)} />
           </Field>
         )}

@@ -10,6 +10,8 @@ import { PER_MEASURES, RATE_UNITS, chanceText, demandsHow, oneShotEcho, oneShotM
 import { formatBound } from "../format.js";
 
 const TYPED = "";
+// Whether the last figure typed was a chance of failing: the next block's is most likely the same.
+let lastFails = false;
 
 // A one-shot block's model in the block dialog: the chance it works each time it is called on (typed,
 // or a saved per-demand fit, which keeps its one-sided bound from the test counts), and how often it
@@ -32,7 +34,7 @@ export default function OneShotFields({ value, onChange, unit = "" }) {
     return Number.parseFloat(r) > 1 ? r.replace("%", "") : r;
   });
   // Safety data gives a chance of failing (a PFD), a test a chance of working: either can be typed.
-  const [fails, setFails] = useState(startsFails);
+  const [fails, setFails] = useState(initial ? startsFails : lastFails);
   const [how, setHow] = useState(demandsHow(initial));
   const [count, setCount] = useState(initial?.demands != null ? String(initial.demands) : "");
   const [rate, setRate] = useState(initial?.demand_rate != null ? String(initial.demand_rate) : "");
@@ -56,6 +58,7 @@ export default function OneShotFields({ value, onChange, unit = "" }) {
     if (f === fails) return;
     const text = checkPercent(chance).state === "ok" ? otherChance(chance) : "";
     const next = Number.parseFloat(text) > 1 ? text.replace("%", "") : text;
+    lastFails = f;
     setFails(f);
     setChance(next);
     emit({ chance: next, fails: f });
@@ -99,16 +102,16 @@ export default function OneShotFields({ value, onChange, unit = "" }) {
             <ChoiceChips label="Your figure is the chance it" value={fails ? "fails" : "works"} onChange={turn}
                          options={[{ value: "works", label: "Works" }, { value: "fails", label: "Fails" }]} />
           </Field>
-          <PercentField size="compact" label={fails ? "Chance it fails per demand" : "Chance it works per demand"} allowMax={!fails}
+          <PercentField size="compact" label={fails ? "Chance it fails" : "Chance it works"} allowMax={!fails}
                         value={chance} placeholder={fails ? "e.g. 0.05" : "e.g. 99.95"}
-                        hint="Each time it is called on, it works or it doesn't, however long the mission."
+                        hint="Over the whole mission, or each time it is called on: set which under Called on."
                         onChange={(v) => { setChance(v); emit({ chance: v }); }} />
         </>
       )}
       <Field size="compact" label="Called on" as="fieldset">
         <ChoiceChips label="Called on" value={how}
                      onChange={(v) => { const h = v || "once"; setHow(h); emit({ how: h }); }}
-                     options={[{ value: "once", label: "Once" }, { value: "count", label: "A number of times" },
+                     options={[{ value: "once", label: "Once, or for the mission" }, { value: "count", label: "A number of times" },
                        { value: "rate", label: "At a rate" }, { value: "per", label: "Once per…" }]} />
       </Field>
       {how === "per" && (

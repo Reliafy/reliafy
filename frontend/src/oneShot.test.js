@@ -34,6 +34,7 @@ test("words for the canvas and the echo", () => {
   assert.equal(oneShotLine({ kind: "per_demand", reliability: 0.9995, demand_rate: 40, demand_rate_unit: "Days" }),
     "One-shot · 99.95% · 40 per day");
   assert.equal(oneShotLine({ kind: "per_demand", reliability: 0.9998, demands: 42 }), "One-shot · 99.98% · 42 demands");
+  assert.equal(oneShotLine({ kind: "per_demand", reliability: 0.98 }), "Works 98%");
   assert.equal(demandsHow({ demands: 1 }), "once");
   // ANA-OSD-01's week: 280 demands at 99.95%.
   assert.equal(oneShotEcho({ reliability: 0.9995, demands: 280 }),

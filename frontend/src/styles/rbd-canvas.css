@@ -61,7 +61,7 @@
 .rbd-canvas .react-flow__node.rbd-node {
   box-sizing: border-box;
   width: 171px;
-  height: 95px;
+  min-height: 95px; /* a sub-system's long name takes three lines: the card grows, as a component's does */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -207,7 +207,7 @@
   position: relative;
   box-sizing: border-box;
   width: 171px;
-  height: 95px;
+  min-height: 95px; /* a sub-system's long name takes three lines: the card grows, as a component's does */
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -267,7 +267,7 @@
   position: relative;
   box-sizing: border-box;
   width: 171px;
-  height: 95px;
+  min-height: 95px; /* a sub-system's long name takes three lines: the card grows, as a component's does */
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -309,6 +309,10 @@
 }
 
 .rbd-block-model {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   margin-top: var(--space-0-5);
   font-size: calc(var(--fs-13) * var(--node-scale));
   line-height: 1.25;

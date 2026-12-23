@@ -18,6 +18,8 @@ export default function EditorCanvas({
   closeMenu, movedRef, fitWhenMeasured, menu, canvasMenuFor, ccfOffered, openCcfForSelection, editTogether, selectedComponentIds,
   ccfTip, onSafety = null, idle = [], children,
 }) {
+  const picked = nodes.filter((n) => n.selected);
+  const one = picked.length === 1 && !["input", "output"].includes(picked[0].type) ? picked[0] : null;
   const bare = nodes.every((n) => n.type === "input" || n.type === "output"); // nothing to connect yet
   // A network's connections are drawn without arrows (#160).
   const flowEdges = useMemo(() => (network ? undirectedEdges(edges) : edges), [network, edges]);
@@ -102,7 +104,8 @@ export default function EditorCanvas({
                  }} />
       )}
 
-      {/* How to connect, while anything isn't (#314): until the first line, and
+      {/* With one block selected, how to open it: a click only outlines it.
+          Else how to connect, while anything isn't (#314): until the first line, and
           for as long as a block is left unwired. It names both ways with a mouse
           (drag from a dot; select two and press C) and the way on a touch screen
           (tap a dot, then another). What an action did flashes in the toolbar,
@@ -115,6 +118,13 @@ export default function EditorCanvas({
           {network && !embedded && <>{" · "}<NetworkImport /></>}
           {/* Its switch is in the diagram settings, which nobody starting one knows to open. */}
           {onSafety && <>{" · "}<Button variant="link" size="sm" onClick={onSafety}>Make it a safety function (SIL)</Button></>}
+        </div>
+      ) : one ? (
+        <div className="rbd-hint text-muted sm" role="note">
+          <span className="rbd-hint-mouse">Double-click {one.data?.label || "the block"} to open it · right-click for more</span>
+          <span className="rbd-hint-touch">
+            <Button variant="link" size="sm" onClick={(e) => onNodeDoubleClick(e, one)}>Open {one.data?.label || "this block"}</Button>
+          </span>
         </div>
       ) : (edges.length === 0 || unwired.length > 0) && (
         <div className="rbd-hint text-muted sm" role="note">

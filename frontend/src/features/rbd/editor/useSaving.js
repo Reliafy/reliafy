@@ -13,6 +13,8 @@ import { leaveConfirm } from "../../../confirm.js";
 import { askOnce, opensBeside, useBackGuard } from "../../../useLeaveGuard.js";
 import { useUnsavedSignal } from "../../../useUnsavedSignal.js";
 import { viewOnlyReason } from "../../../treeRowMenu.js";
+import { isBlank } from "../../../oneShot.js";
+import { hasOwnUnits } from "../../../standbyWords.js";
 import { useWorkspace } from "../../../WorkspaceProvider.jsx";
 
 const NO_OP = () => {};
@@ -65,7 +67,11 @@ export default function useSaving({
       setSavedRbdReadOnly(false);
       if (!auto) setModal(null);
       // The first save: where the answer is (Dec 2026).
-      if (!auto && !savedRbdId && !embedded) setConnectHint("Saved. Its reliability is on the Calculator tab.");
+      if (!auto && !savedRbdId && !embedded) {
+        const todo = (graph.nodes || []).filter((n) => isBlank(n) && n.data?.state !== "working" && !hasOwnUnits(n.data)).length;
+        setConnectHint(todo ? `Saved. ${todo === 1 ? "One block has" : `${todo} blocks have`} no life yet: double-click to give ${todo === 1 ? "it" : "each"} one, then calculate.`
+          : "Saved. Its reliability is on the Calculator tab.");
+      }
       if (!auto) setAutosaveHeld(false);
       onSaved?.(saved.id, { auto });
     },

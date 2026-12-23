@@ -11,6 +11,8 @@ export default function ToolbarMenu({ label, title, aria, caret = true, classNam
   const ref = useRef(null);
   const close = useCallback(() => setOpen(false), []);
   useMenuDismiss(open, close, ref);
+  const menuRef = useRef(null);
+  useKeepInHeight(open, menuRef);
   return (
     <div className={"ovm rbd-tb-menu " + className} ref={ref} data-wt={wt}>
       <button
@@ -26,6 +28,7 @@ export default function ToolbarMenu({ label, title, aria, caret = true, classNam
         {label}{caret && <span className="rbd-tb-caret"><Caret /></span>}
       </button>
       <div
+        ref={menuRef}
         className="ovm-menu"
         hidden={!open}
         onClick={(e) => { if (e.target.closest(".ovm-item")) setOpen(false); }}
@@ -34,6 +37,19 @@ export default function ToolbarMenu({ label, title, aria, caret = true, classNam
       </div>
     </div>
   );
+}
+
+// A long menu scrolls inside the window: with a block selected, + Add block's last entry was below a
+// laptop's screen with nothing to scroll.
+function useKeepInHeight(open, menuRef) {
+  useLayoutEffect(() => {
+    const el = menuRef.current;
+    if (!open || !el) return undefined;
+    const fit = () => { el.style.maxHeight = `${Math.max(200, Math.floor(window.innerHeight - el.getBoundingClientRect().top - 12))}px`; };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [open, menuRef]);
 }
 
 // Keep an open popover inside the window (a phone's toolbar wraps, so a trigger can sit

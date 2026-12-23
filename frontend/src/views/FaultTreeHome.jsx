@@ -139,7 +139,7 @@ export default function FaultTreeHome() {
           body: (
             <>
               Start from the top event (what must not happen) and add the gates and basic events beneath it, or import
-              one from Open-PSA or Galileo.
+              one from Open-PSA or Galileo. A block diagram draws its own tree: open the diagram and choose its Fault tree tab.
             </>
           ),
           action: newTree,

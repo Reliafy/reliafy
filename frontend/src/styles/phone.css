@@ -79,9 +79,11 @@
      width: .rbd-builder.is-narrow, below.) */
   .rbd-toolbar .rbd-valid-toggle { height: var(--control-lg); }
   .rbd-toolbar button.rbd-icon-btn, .rbd-toolbar .full-screen-btn { min-width: var(--control-lg); min-height: var(--control-lg); }
-  /* Beside the zoom buttons, not over them. */
+  /* The zoom buttons side by side along the bottom (stacked, they sat over the In node of a new
+     diagram), and the hint above them. */
+  .rbd-builder .rbd-canvas .react-flow__controls { display: flex; }
   .rbd-hint {
-    left: calc(var(--control-lg) + var(--space-6)); right: var(--space-3);
+    left: var(--space-3); right: var(--space-3); bottom: calc(var(--control-lg) + var(--space-6));
     width: auto; max-width: none; transform: none; text-align: left;
   }
 }

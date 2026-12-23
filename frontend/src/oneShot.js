@@ -97,9 +97,11 @@ export function demandsHow(model) {
 
 const singular = (unit) => String(unit || "").toLowerCase().replace(/s$/, "");
 
-// One line for the block on the canvas and in lists: "One-shot · 99.95% · 40 per day".
+// One line for the block on the canvas and in lists: "One-shot · 99.95% · 40 per day"; "Works 98%" for one
+// chance over the whole mission, which is often a part's quoted reliability and no one-shot device.
 export function oneShotLine(model) {
   const how = demandsHow(model);
+  if (how === "once") return `Works ${chanceText(model.reliability)}`;
   const parts = ["One-shot", chanceText(model.reliability)];
   if (how === "count") parts.push(`${formatNumber(Number(model.demands))} demands`);
   if (how === "rate") parts.push(`${formatNumber(Number(model.demand_rate))} per ${singular(model.demand_rate_unit) || "unit"}`);

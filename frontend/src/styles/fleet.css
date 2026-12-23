@@ -251,7 +251,8 @@ button.rbd-icon-btn { width: var(--control-sm); padding-left: 0; padding-right: 
 .rbd-tb-caret { display: inline-flex; margin-left: var(--space-0-5); color: var(--text-secondary); }
 /* The primary + Add block: its caret is the fill's text colour. */
 .rbd-add-menu .rbd-tb-trigger:not(.secondary) .rbd-tb-caret { color: inherit; }
-.rbd-tb-menu .ovm-menu { min-width: 200px; }
+.rbd-tb-menu .ovm-menu { min-width: 200px; overflow-y: auto; }
+.rbd-tb-menu .ovm-menu > * { flex-shrink: 0; }
 /* Each block with what it is under it: wide enough that most take one line. */
 .rbd-tb-menu.rbd-add-menu .ovm-menu { width: 340px; max-width: calc(100vw - var(--space-8)); }
 .rbd-tb-menu .ovm-item:disabled { color: var(--text-tertiary); cursor: not-allowed; }

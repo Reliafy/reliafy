@@ -341,6 +341,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
               return phases ? { ...rest, phases } : rest;
             });
             setPhasesOpen(false);
+            setConnectHint(phases ? "Phases set. The mission's reliability is on the Calculator tab." : "Phases taken off.");
           }}
         />
       </div>
