@@ -166,7 +166,7 @@ test("the Fit dialog's record prior takes the pipe's length", async ({ page, req
   await cov.getByLabel("Pipe length (L)").fill("20000");
   await expect(cov.locator(".cov-out")).toContainText("failures per calendar hour");
   await choose(fit.getByRole("combobox", { name: "Distribution" }), "exponential");
-  await expect(fit.locator("p.ml-lead[role=status]")).toContainText("Pipe length 20000 ft", { timeout: 30_000 });
+  await expect(fit.locator(".fit2-how")).toContainText("Pipe length 20000 ft", { timeout: 30_000 });
   await shot(page, "fit-pipe-prior-1440");
   await expectHealthy(page, problems, { label: "a record prior with its covariates" });
   // At 400 px the pane fits (the fit's chart, unchanged here, logs a Plotly legend warning when it's

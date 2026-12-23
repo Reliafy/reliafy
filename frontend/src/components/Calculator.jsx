@@ -655,7 +655,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
       if (tNum == null) return null;
       lo = hi = tNum + (cond > 0 ? cond : 0);
     }
-    return timeExtrapolation(dataRange, lo, hi, unit ? unitInText(unit) : "");
+    return timeExtrapolation(dataRange, lo, hi, unit ? unitInText(unit) : "", { prior: credible });
   })();
   // A covariate typed past the data's range is the bigger extrapolation often (ANA-DEG-04): said too.
   const covWords = hasCov ? covariateExtrapolation(covariates, series.map((s) => s.values)) : null;

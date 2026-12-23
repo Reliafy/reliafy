@@ -36,6 +36,19 @@ export const AROUND_PARAMS = {
   exponential: [["mean", "Mean life"], ["failure_rate", "Failure rate"]],
   lognormal: [["mu", "mu (log of the median)"], ["sigma", "sigma (spread)"]],
 };
+// A maker's uncertainty is often one number, the standard deviation of the parameter's natural log ("a
+// spread of 0.3 on the log scale"): the 90% range it means, value × e^(±1.645 × spread). mu is a log already,
+// so its range is mu ± 1.645 × spread.
+export const AROUND_BY = [
+  { value: "bounds", label: "Two bounds" },
+  { value: "spread", label: "A spread on the log scale" },
+];
+const Z90 = 1.6448536269514722;
+export function spreadBounds(name, about, spread) {
+  const v = num(about), s = num(spread);
+  if (!Number.isFinite(v) || !(s > 0) || v == null || (name !== "mu" && !(v > 0))) return null;
+  return name === "mu" ? [v - Z90 * s, v + Z90 * s] : [v * Math.exp(-Z90 * s), v * Math.exp(Z90 * s)];
+}
 const aroundDist = (s) => (s.distribution && s.distribution !== "best" ? s.distribution : "weibull");
 const num = (v) => (v === "" || v == null ? null : Number(v));
 
@@ -45,6 +58,13 @@ export function aroundParams(s) {
   const out = {};
   for (const [name, label] of AROUND_PARAMS[aroundDist(s)]) {
     const r = s.around?.[name] || {};
+    if (s.aroundBy === "spread") {
+      if (num(r.about) == null && num(r.spread) == null) continue;
+      const between = spreadBounds(name, r.about, r.spread);
+      if (!between) return { problem: `Give ${label} its value and a spread above 0, or leave it empty.` };
+      out[name] = { about: num(r.about), between };
+      continue;
+    }
     const about = num(r.about), lo = num(r.lo), hi = num(r.hi);
     if (about == null && lo == null && hi == null) continue;
     if (lo == null || hi == null || !Number.isFinite(lo) || !Number.isFinite(hi)) return { problem: `Give ${label} both bounds, or leave it empty.` };

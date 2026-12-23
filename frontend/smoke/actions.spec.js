@@ -145,7 +145,7 @@ test("fit a new model with a prior and save it with its prior", async ({ page, p
   await page.getByLabel("Shape β").fill("2");
   await page.getByRole("button", { name: "Fit with the prior" }).click();
   // Labelled numbers, no sentence about them: the posterior B10 with its one-sided bound.
-  await expect(page.getByRole("status").filter({ hasText: "Posterior B10:" })).toContainText("90% one-sided credible", { timeout: 30_000 });
+  await expect(page.locator(".fit2-numbers tr", { hasText: "B10 life" }).locator("td").nth(1)).toContainText("90% one-sided credible", { timeout: 30_000 });
   await expect(page.getByText("90% credible band")).toBeVisible();
   await expectHealthy(page, problems, { label: "fit with a prior", chart: true });
   // Its numbers scroll inside their own box on a phone, never the page.
@@ -183,6 +183,43 @@ test("one failure in the data: the Model step offers a prior and the chance per 
     await expect(page.getByLabel("Checks or demands")).toHaveValue("12");
     await expect(page.getByLabel("Failures or findings")).toHaveValue("1");
     await expectHealthy(page, problems, { label: "chance per check from one failure" });
+  } finally {
+    await page.request.delete(`/api/datasets/${made.id}`);
+  }
+});
+
+// A crack found at a check began some time before it: the status says so, the prior takes each number's
+// spread, and the age asked about shows the answer beside the prior's own and says it's past the data.
+test("a failure found at a check, with a prior given by its spreads", async ({ page, problems }) => {
+  const rows = Array.from({ length: 12 }, (_, i) => `${6000 + i},${i ? "clear" : "crack"}`).join("\n");
+  const made = await (await page.request.post("/api/datasets/paste", { data: { name: "Smoke checks", content: `hours,result\n${rows}`,
+    reading: { x: "hours", c: "result", c_map: { clear: 1, crack: 0 }, unit: "hours" } } })).json();
+  try {
+    await open(page, `/models/new?dataset=${made.id}`);
+    await page.locator('[data-wt="reading-summary"]').getByRole("button", { name: "Change" }).click();
+    await page.getByRole("radiogroup", { name: "crack is read as" }).getByText("−1 found failed", { exact: true }).click();
+    await page.getByRole("button", { name: "Use this reading" }).click();
+    await expect(page.locator('[data-wt="reading-summary"]')).toContainText("crack = found failed");
+    // A plain fit is refused; the refusal goes when the other method is picked.
+    await page.getByRole("button", { name: "Fit Weibull" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "too few" })).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("radio", { name: "With a prior" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "too few" })).toHaveCount(0);
+    await choose(page.getByLabel("Prior", { exact: true }), "around");
+    await page.getByRole("radiogroup", { name: "How sure, given as" }).getByText("A spread on the log scale").click();
+    for (const [name, about, spread] of [["Characteristic life (alpha)", "45000", "0.3"], ["Shape (beta)", "2.2", "0.2"]]) {
+      await page.getByLabel(`${name} about`).fill(about);
+      await page.getByLabel(`${name} spread`).fill(spread);
+    }
+    await expect(page.locator(".fit2-around")).toContainText("27,500–73,700");
+    await page.getByRole("button", { name: "Fit with the prior" }).click();
+    await expect(page.getByText("1 found failed at 6,000 hours")).toBeVisible({ timeout: 60_000 });
+    await page.getByLabel("Reliability at an age").fill("7500");
+    const answer = page.getByRole("region", { name: "Result" });
+    await expect(answer).toContainText("Chance of failure by 7,500 hours", { timeout: 60_000 });
+    await expect(answer).toContainText("the prior alone");
+    await expect(page.locator(".extrapolation-note")).toContainText("past the oldest age in the data (6,010 hours)");
+    await expectHealthy(page, problems, { label: "a finding at a check with a prior", chart: true });
   } finally {
     await page.request.delete(`/api/datasets/${made.id}`);
   }
