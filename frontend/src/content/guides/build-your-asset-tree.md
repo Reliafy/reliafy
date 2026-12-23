@@ -68,11 +68,16 @@ After you add one, the pump set stays picked and the new row is marked under
 it, so choosing **New position inside** again adds another beside it, not
 inside the one you just made.
 
-Eight motors or four legs alike? **Add several…**, under **Directly inside**
-on a position's Summary, makes them from a name and a count: `Motor {n}` × 8
-makes Motor 1 to Motor 8. **Check** shows the names first, a name already there
-is skipped, and **Undo** takes them back. The tree's last row has it too,
-beside **New position inside**.
+Several parts at once? **Add several…**, under **Directly inside** on a
+position's Summary and beside **New position inside** in the tree's last row,
+takes **A list of parts**: one a row, typed or pasted from a spreadsheet, each
+with its Weibull scale and shape if you know its life. One **Add** makes the
+positions and puts a life model on each part that has one. **Undo** takes them
+all back.
+
+Eight motors or four legs alike? Choose **Like parts, numbered** there: a name
+and a count, so `Motor {n}` × 8 makes Motor 1 to Motor 8. **Check** shows the
+names first, and a name already there is skipped.
 
 ### Add a backup
 

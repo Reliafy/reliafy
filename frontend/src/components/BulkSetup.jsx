@@ -4,6 +4,8 @@ import { addSeveralPositions, fitEveryEmpty, undoAddSeveral, undoFitEveryEmpty }
 import Field from "./ui/Field.jsx";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import Section from "./ui/Section.jsx";
+import SegmentedControl from "./ui/SegmentedControl.jsx";
+import PartsList from "./PartsList.jsx";
 import PositionClassInput from "./PositionClassInput.jsx";
 import { fmtDate } from "./MaintenanceParts.jsx";
 import { saveErrorText } from "../confirm.js";
@@ -14,7 +16,8 @@ import {
 import { formatCount } from "../format.js";
 
 // Many parts at once (#1007), in the Explorer's Summary panel under "Directly inside", never a
-// dialog: Add several… (positions from a name pattern and a count) and Fit every empty position…
+// dialog: Add several… (a list of parts, each with its life if it has one: PartsList; or positions from a
+// name pattern and a count) and Fit every empty position…
 // (a new item in each, all in on one date: the fit action once per position, so the fitments are
 // history as any fit is). Each is checked first (Check lists what it will do and writes nothing),
 // then run, then offers Undo while nothing has changed.
@@ -55,6 +58,7 @@ function Done({ text, onUndo, onClose }) {
 }
 
 export function AddSeveral({ parent, onChanged, onClose }) {
+  const [how, setHow] = useState("list"); // "list": different parts; "numbered": like ones
   const [pattern, setPattern] = useState("");
   const [count, setCount] = useState("");
   const [start, setStart] = useState("1");
@@ -93,13 +97,20 @@ export function AddSeveral({ parent, onChanged, onClose }) {
   return (
     <div ref={shown}>
     <Section title={`Add several inside ${parent.name}`}>
+      {!done && (
+        <SegmentedControl label="What to add" size="sm" value={how} onChange={setHow} disabled={busy}
+                          options={[{ value: "list", label: "A list of parts" }, { value: "numbered", label: "Like parts, numbered" }]} />
+      )}
       {done ? (
-        <Done text={severalDoneText(done.position_ids.length, parent.name)} onClose={onClose}
+        <Done text={done.text || severalDoneText(done.position_ids.length, parent.name)} onClose={onClose}
               onUndo={async () => {
+                if (done.undo) return undoneText(await done.undo(), "position");
                 const out = await undoAddSeveral(done.position_ids);
                 onChanged?.();
                 return undoneText(out.undone, "position");
               }} />
+      ) : how === "list" ? (
+        <PartsList parent={parent} onDone={setDone} onChanged={onChanged} onClose={onClose} />
       ) : (
         <form className="td-fit-form stack gap-3" onSubmit={submit} aria-label={`Add several positions inside ${parent.name}`}>
           <p className="text-muted sm m-0">Like positions at once, numbered: eight motors, four landing legs.</p>

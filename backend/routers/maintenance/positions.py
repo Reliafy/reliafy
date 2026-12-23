@@ -68,10 +68,11 @@ def fit(position_id: str, body: dict = Body(...), m: Maintenance = Depends(tree_
 @router.post("/setup/add-several")
 def add_several(body: dict = Body(...), m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """Add several (#1007): positions inside parent_id named from pattern ("Motor {n}") x count, from
-    start; position_class, tag_pattern optional. dry_run (default true) only lists the names."""
+    start; or from names, a list ("Engine", "Pump"). position_class, tag_pattern optional. dry_run (default
+    true) only lists the names."""
     return _run(m.add_several_positions, body.get("parent_id"), body.get("pattern"), body.get("count"),
                 body.get("start", 1), body.get("position_class") or "", body.get("tag_pattern") or "",
-                body.get("dry_run", True) is not False)
+                body.get("dry_run", True) is not False, body.get("names"))
 
 
 @router.post("/setup/add-several/undo")

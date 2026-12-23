@@ -57,6 +57,24 @@ def test_add_several_previews_makes_skips_and_undoes(m):
     assert out["undone"] == 7 and _names_inside(m, product) == ["Motor 2"]
 
 
+def test_add_several_from_a_list_of_names(m):
+    product = m.create_product("TR-90 haul truck", part_number="TR-90", rev="A")["id"]
+    m.create_position("Engine", parent_id=product)
+    listed = ["Engine", " Transmission ", "", "Hydraulic pump"]
+    dry = m.add_several_positions(product, None, None, names=listed)
+    assert dry["names"] == ["Transmission", "Hydraulic pump"] and dry["skipped"] == ["Engine"]
+    done = m.add_several_positions(product, None, None, names=listed, dry_run=False)
+    assert [p["name"] for p in done["positions"]] == ["Transmission", "Hydraulic pump"]
+    assert _names_inside(m, product) == ["Engine", "Hydraulic pump", "Transmission"]
+    assert m.undo_add_several(done["position_ids"])["undone"] == 2
+    with pytest.raises(Invalid, match="twice"):
+        m.add_several_positions(product, None, None, names=["Pump", "pump"], dry_run=False)
+    for bad in ([], ["  "], "Pump", [f"P{i}" for i in range(101)]):
+        with pytest.raises(Invalid):
+            m.add_several_positions(product, None, None, names=bad)
+    assert _names_inside(m, product) == ["Engine"]
+
+
 def test_undo_add_several_refused_once_changed(m):
     top = m.create_position("Pump station")["id"]
     done = m.add_several_positions(top, "Pump {n}", 2, dry_run=False)
