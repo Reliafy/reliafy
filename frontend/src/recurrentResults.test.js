@@ -371,9 +371,9 @@ test("the growth projection labels the demonstrated MTBF by its basis and marks 
   const { projectionStats } = await import("./recurrentResults.js");
   const f = (v) => String(v);
   const crow = projectionStats({ demonstrated_basis: "crow_amsaa", demonstrated: { mtbf: 313.6 },
-    projected: { mtbf: 736, at_most: true }, growth_potential: { mtbf: 888.9, at_most: true } }, "hours", f);
-  assert.equal(crow[0].label, "Demonstrated at T (hours)");
-  assert.match(crow[0].hint, /Crow-AMSAA at T/);
+    projected: { mtbf: 736, at_most: true }, growth_potential: { mtbf: 888.9, at_most: true } }, "hours", f, 291);
+  assert.equal(crow[0].label, "Demonstrated at T, shape corrected for bias (hours)");
+  assert.match(crow[0].hint, /Crow-AMSAA at T.* The model’s MTBF now, 291, uses the shape as fitted\.$/); // why the two differ
   assert.equal(crow[1].label, "Projected MTBF, at most (hours)");
   assert.equal(crow[2].label, "Growth potential, at most (hours)");
   const plain = projectionStats({ demonstrated_basis: "average", demonstrated: { mtbf: 36.36 },

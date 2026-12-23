@@ -113,7 +113,7 @@ function NowCard({ r, unit }) {
   const level = Math.round((dm?.confidence || 0.9) * 100);
   const fmtT = (v) => `${formatNumber(v)}${unit ? ` ${unit}` : ""}`;
   const mtbfTitle = [
-    "MTBF now: 1 ÷ the failure rate at the end of the data",
+    `MTBF now: 1 ÷ the failure rate at the end of the data${r.model?.id === "crow_amsaa" ? ", with the shape β as fitted" : ""}`,
     dm?.lower != null ? boundWords(level, "lower", dm.lower, null, fmtT) : null,
     ciText(r.mtbf_ci) ? `${ciPct(r)} interval ${ciText(r.mtbf_ci)}` : null,
   ].filter(Boolean).join(". ");

@@ -161,7 +161,7 @@ export default function RecurrentResultView({
       )}
       {plans.some((p) => p.value === "projection") && (
         <div className="rec-plan-tool" hidden={!(tab === "plan" && planView === "projection")}>
-          <RecurrentProjection modelId={modelId} unit={r.unit} />
+          <RecurrentProjection modelId={modelId} unit={r.unit} fitted={r.model?.id === "crow_amsaa" ? r.mtbf : null} />
         </div>
       )}
       {plans.some((p) => p.value === "replace") && (

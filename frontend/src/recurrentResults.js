@@ -747,14 +747,14 @@ export function covariateScale(server, avgAtT) {
 // time over the failures only without BC modes; with them it is Crow-AMSAA's at T with the
 // bias-corrected shape, and is labelled so. Where the A and BC term came out negative and was
 // taken as 0 (``limit``), the projected MTBF and growth potential are upper limits: "at most".
-export function projectionStats(result, unit, fmt) {
+export function projectionStats(result, unit, fmt, fitted = null) {
   const u = unit ? ` (${unit})` : "";
   const crow = result?.demonstrated_basis === "crow_amsaa";
   const most = (part) => (result?.[part]?.at_most ? ", at most" : "");
   return [
     crow
-      ? { label: `Demonstrated at T${u}`, value: fmt(result?.demonstrated?.mtbf),
-          hint: "Crow-AMSAA at T, bias-corrected shape (BC modes fixed in the test)" }
+      ? { label: `Demonstrated at T, shape corrected for bias${u}`, value: fmt(result?.demonstrated?.mtbf),
+          hint: `Crow-AMSAA at T, as BC modes are fixed in the test.${fitted == null ? "" : ` The model’s MTBF now, ${fmt(fitted)}, uses the shape as fitted.`}` }
       : { label: `Average over the test${u}`, value: fmt(result?.demonstrated?.mtbf), hint: "Test time ÷ failures" },
     { label: `Projected MTBF${most("projected")}${u}`, value: fmt(result?.projected?.mtbf) },
     { label: `Growth potential${most("growth_potential")}${u}`, value: fmt(result?.growth_potential?.mtbf) },

@@ -423,3 +423,20 @@ def test_projection_of_a_saved_model_uses_only_its_chosen_systems(env):
     assert out["failures"] == want["failures"]
     assert out["projected"]["mtbf"] == pytest.approx(want["projected"]["mtbf"], rel=1e-12)
     assert out["projected"]["mtbf"] != pytest.approx(whole["projected"]["mtbf"], rel=1e-6)
+
+
+def test_projection_starts_from_the_end_of_test_the_model_was_fitted_to(env):
+    """A model of one stream of events with its end of test typed (or its dataset's) refused to project until
+    the same end was typed again. With none typed it now uses the model's; one typed still wins."""
+    from backend.services import recurrent as recurrent_service
+
+    df = _one_system().drop(columns="sys")
+    doc = _saved(env, df, {"one_stream": True, "x": "t", "mode": "m"})
+    with pytest.raises(recurrent_service.FitError, match="time-terminated"):  # it stopped at the last failure
+        recurrent_service.run_projection(env.db, doc, fef=FEF)
+    doc.spec = {**doc.spec, "record_end": 400}
+    out = recurrent_service.run_projection(env.db, doc, fef=FEF)
+    typed = recurrent_service.run_projection(env.db, doc, fef=FEF, test_end=400)
+    assert out["T"] == typed["T"] == 400
+    assert out["projected"]["mtbf"] == pytest.approx(typed["projected"]["mtbf"], rel=1e-12)
+    assert recurrent_service.run_projection(env.db, doc, fef=FEF, test_end=450)["T"] == 450

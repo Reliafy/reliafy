@@ -413,8 +413,6 @@ saved yet, Plan ahead is there too: its tools work on the saved model, so each
 asks you to **Save to plan ahead**, which saves the fit under its name and opens
 the model at that tool.
 
-- **Next failure** (imperfect repair): each system's chance of running a further
-  time without failing, from where its own history leaves it.
 - **MTBF and target** (minimal repair, a failure rate that changes with time): the
   MTBF against time with its 90% range. Type an **MTBF to reach** for the time it gets
   there, its range, and how much more test time that is than the data. In the growth plan
@@ -423,12 +421,16 @@ the model at that tool.
   repairable model on the same chart, so a growth test sits beside its plan, with
   both MTBFs at the end of the data and both times to the target. For success or
   failure trials the target is a reliability in %, and the answer a number of trials.
+- **Next failure** (imperfect repair): each system's chance of running a further
+  time without failing, from where its own history leaves it.
 - **Growth projection**: for a growth test, the MTBF the system reaches once the
   fixes for each failure mode are in (AMSAA-Crow, MIL-HDBK-189C). It needs a
   column naming each failure's mode, and you mark each mode as not fixed (A),
   fixed after the test (BD) or fixed during it (BC). A field trial whose units
   ended at different times is cut to a common end of test (the earliest, or the
-  one you type), and it says what was left out.
+  one you type), and it says what was left out. With no **End of test** typed it uses the
+  one the model was fitted to. With modes fixed during the test, the demonstrated MTBF uses a
+  shape corrected for bias, so it differs a little from the **MTBF now** in the heading.
 - **Release time** (Goel-Okumoto, the S-shaped models, Musa-Okumoto): the
   cheapest time to stop testing and release (Okumoto and Goel). Enter the
   cost of a unit of testing time, of a fault fixed in testing and of a fault
