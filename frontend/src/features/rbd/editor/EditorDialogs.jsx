@@ -34,7 +34,7 @@ export default function EditorDialogs({
           units={unitIds?.length ?? null}
           together={togetherIds?.length ?? null}
           repairable={repairable}
-          crews={!!policies.repair_crews}
+          crews={Number(policies.repair_crews?.crews ?? policies.repair_crews) || 0}
           groups={groupNames}
           safety={repairable && !!policies.safety_function}
           capacity={nodes.find((n) => n.id === modalNodeId)?.type === "component"}
@@ -52,6 +52,7 @@ export default function EditorDialogs({
             setTogetherIds(null);
           }}
           onSubmit={setNodeModel}
+          onCrews={repairable ? (payload) => { setNodeModel(payload); setModal("crews"); } : null}
           tree={repairable && !togetherIds ? treeRow(treePlan, modalNodeId) : null}
           onTreeLink={pane?.onOpenFull || null}
           onEditPlan={repairable && !togetherIds && nodes.find((n) => n.id === modalNodeId)?.type === "component"
