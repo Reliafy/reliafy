@@ -19,8 +19,11 @@
 .nav-team-settings svg { width: 17px; height: 17px; }
 .nav-team-settings:hover { color: var(--accent-text); background: var(--accent-subtle); }
 .nav-team-settings.active { color: var(--accent-text); }
-/* Phone: a long team name shrinks (the label ellipsises) rather than pushing
-   the bar wider than the screen. */
+/* Phone: a long team name shrinks rather than pushing the bar wider than the screen: its start is cut to an
+   ellipsis and its last word stays, as two clients' teams often start alike. */
+.nav-cut { display: flex; min-width: 0; white-space: pre; }
+.nav-cut-start { min-width: 3ch; overflow: hidden; text-overflow: ellipsis; }
+.nav-cut-end { flex: none; }
 @media (max-width: 720px) {
   .nav-workspace { min-width: 0; }
   .nav-workspace .nav-workspace-select { max-width: 140px; }

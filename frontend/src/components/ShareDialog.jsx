@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { reportHref } from "../reportComposer.js";
 import Modal from "./Modal.jsx";
@@ -6,10 +6,14 @@ import Button from "./ui/Button.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import {
   createShare, listShares, revokeShare,
-  createPublicLink, listPublicLinks, updatePublicLink, revokePublicLink, getRbd, getRbdCalc,
+  createPublicLink, listPublicLinks, updatePublicLink, revokePublicLink, getRbd, getRbdCalc, setRbdCalc, viewReport,
 } from "../api.js";
 import Chip from "./ui/Chip.jsx";
 import { reportTimeText } from "../features/rbd/calculator/calcInputs.js";
+import { sharedChanged } from "../sharedChanged.js";
+import { noTimeChosen } from "../rbdCalcText.js";
+import { unitInText } from "./unitText.js";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import { formatDate } from "../dates.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { RowMore } from "./LibRows.jsx";
@@ -120,25 +124,65 @@ function LinkRow({ link, phrase, busy, onCopy, copied, onChange, onRevoke, onDis
 }
 
 // A diagram's shared page reads its reliability at one time (features/rbd/calculator/ReportTime.jsx keeps
-// it): which one, said before the link is sent. An availability diagram has none: its page shows the
+// it): which one, before the link is sent, and changed here too. A link showed 1,000 hours, the last time
+// tried, when the question was a year. An availability diagram has none: its page shows the
 // figures last calculated for it, so with none that match it as it is now, that's said here too.
 const NO_FIGURES = {
   none: "The page shows the diagram without results: its availability hasn't been calculated yet.",
   changed: "The page shows the diagram without results: it has changed since its availability was last calculated.",
 };
-function DiagramTime({ rbdId }) {
-  const [text, setText] = useState(null);
+function DiagramTime({ rbdId, saveRef }) {
+  const [found, setFound] = useState(null); // { graph, kept }
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
   useEffect(() => {
     let live = true;
     Promise.all([getRbd(rbdId), getRbdCalc(rbdId)]).then(([rbd, kept]) => {
-      const graph = rbd.graph || {};
       if (!live) return;
-      if (!graph.repairable) setText(`${reportTimeText(kept, graph.unit, formatDate, !!graph.network)} To change it, calculate at another time on the Calculator tab.`);
-      else if (NO_FIGURES[kept.availability]) setText(`${NO_FIGURES[kept.availability]} Press Calculate on the Calculator tab and the page shows them.`);
+      setFound({ graph: rbd.graph || {}, kept });
+      setTyped(kept.evaluate_at ? String(kept.evaluate_at) : "");
     }).catch(() => {});
     return () => { live = false; };
   }, [rbdId]);
-  return text && <p className="text-muted">{text}</p>;
+  if (!found) return null;
+  const { graph, kept } = found;
+  if (graph.repairable) {
+    return NO_FIGURES[kept.availability]
+      && <p className="text-muted">{NO_FIGURES[kept.availability]} Press Calculate on the Calculator tab and the page shows them.</p>;
+  }
+  const said = reportTimeText(kept, graph.unit, formatDate, !!graph.network);
+  // A network's is the time typed on its Calculator, saved with it.
+  if (graph.network) return <p className="text-muted">{said} To change it, type another time on the Calculator tab and save.</p>;
+  const t = Number(typed);
+  const ok = typed.trim() !== "" && Number.isFinite(t) && t > 0;
+  // Whether the page shows what's in the box: false when it couldn't be kept.
+  const use = async () => {
+    if (typed.trim() === "" || t === kept.evaluate_at) return true;
+    if (!ok) { setError("Type a time above 0."); return false; }
+    setBusy(true);
+    setError(null);
+    try {
+      setFound({ graph, kept: await setRbdCalc(rbdId, t, kept.band) });
+      sharedChanged();
+      return true;
+    } catch (err) {
+      setError(err.message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  saveRef.current = use;
+  return (
+    <Field label="Running time on the shared page" help={said} error={error}>
+      <div className="cluster">
+        <QuantityInput unit={unitInText(graph.unit || "") || null} min="0" chars={8} value={typed} onChange={(v) => { setTyped(v); setError(null); }}
+                       invalid={typed.trim() !== "" && !ok} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); use(); } }} />
+        <Button variant="secondary" onClick={use} disabled={!ok || busy || t === kept.evaluate_at}>Show this time</Button>
+      </div>
+    </Field>
+  );
 }
 
 // Public links: anyone with the URL can view, no account needed. An
@@ -155,6 +199,7 @@ export function PublicLinks({ collection, artifactId, onError, onReport = null, 
   const [expires, setExpires] = useState("");
   const [requirePassword, setRequirePassword] = useState(false);
   const [ownPassword, setOwnPassword] = useState("");
+  const saveTime = useRef(null);
 
   const refresh = useCallback(() => {
     listPublicLinks(collection, artifactId).then((d) => setLinks(d.links || [])).catch(() => setLinks([]));
@@ -175,6 +220,8 @@ export function PublicLinks({ collection, artifactId, onError, onReport = null, 
 
   const onCreate = () =>
     run(async () => {
+      // A running time typed but not pressed goes with the link it was typed for.
+      if (saveTime.current && !(await saveTime.current())) return;
       const typed = ownPassword.trim();
       const link = await createPublicLink(collection, artifactId, {
         label: label.trim() || null,
@@ -187,6 +234,7 @@ export function PublicLinks({ collection, artifactId, onError, onReport = null, 
       setRequirePassword(false);
       setOwnPassword("");
       refresh();
+      sharedChanged();
     });
 
   const onChange = (link, changes) =>
@@ -203,6 +251,7 @@ export function PublicLinks({ collection, artifactId, onError, onReport = null, 
       await revokePublicLink(link.token);
       if (phrase?.token === link.token) setPhrase(null);
       refresh();
+      sharedChanged();
     });
   };
 
@@ -223,7 +272,7 @@ export function PublicLinks({ collection, artifactId, onError, onReport = null, 
         analyses it relies on too, always as they are now: your later changes appear on it. You can revoke a link at any
         time.
       </p>
-      {collection === "rbds" && <DiagramTime rbdId={artifactId} />}
+      {collection === "rbds" && <DiagramTime rbdId={artifactId} saveRef={saveTime} />}
 
       {(links || []).map((link) => (
         <LinkRow
@@ -399,10 +448,23 @@ export default function ShareDialog({ collection, artifactId, name, notice, onCl
 // and in its row's ⋯ on Reports.
 export function ReportShareDialog({ reportId, title, unsaved = false, onClose }) {
   const [error, setError] = useState(null);
+  // The diagrams whose readers see no reliability, said before the link is made. Without an answer, nothing is.
+  const [noTime, setNoTime] = useState([]);
+  useEffect(() => {
+    let live = true;
+    viewReport(reportId).then((r) => { if (live) setNoTime((r.sections || []).filter(noTimeChosen).map((s) => s.name)); }).catch(() => {});
+    return () => { live = false; };
+  }, [reportId]);
   return (
     <Modal title={`Share — ${title || "Untitled report"}`} className="modal-sm share-modal" onClose={onClose}
            footer={<><span /><Button variant="secondary" onClick={onClose}>Done</Button></>}>
       {unsaved && <Callout tone="warning">Your last changes aren't saved, so a link doesn't show them yet.</Callout>}
+      {noTime.length > 0 && (
+        <Callout title="No reliability among the key figures" className="mt-2">
+          <p>No running time is chosen for {noTime.join(" or ")}, so the report leads with its lives there. To show its
+            reliability, set the time your reader needs under Edit.</p>
+        </Callout>
+      )}
       {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
       <PublicLinks collection="reports" artifactId={reportId} onError={setError} openable />
     </Modal>

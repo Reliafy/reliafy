@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import ReactFlow, { Background, Controls, ReactFlowProvider, getNodesBounds, useReactFlow } from "reactflow";
+import ReactFlow, { Background, Controls, ReactFlowProvider, getNodesBounds, useNodesInitialized, useReactFlow } from "reactflow";
 import "reactflow/dist/style.css";
 import { chipValue } from "../ccfModels.js";
 import { RBD_NODE_TYPES, RbdCcfContext, RbdCountedContext, RbdRepairableContext, RbdSafetyContext, RbdUnitContext } from "./RbdNodes.jsx";
@@ -8,7 +8,7 @@ import { normalizeRbdGraph } from "../rbdGraph.js";
 import { closeColumns } from "../rbdNarrow.js";
 import { countedUnits, isNetwork, undirectedEdges } from "../rbdMission.js";
 import { normalizeUnit } from "../unitConvert.js";
-import { readableStart } from "../rbdFit.js";
+import { fittedHeight, readableStart } from "../rbdFit.js";
 
 // A diagram drawn read-only (pan and zoom, no dragging, connecting or picking) with the builder's
 // own node components: a shared RBD page (PublicRbd.jsx) and a mission's "Show the RBD"
@@ -16,6 +16,7 @@ import { readableStart } from "../rbdFit.js";
 //
 //   graph   the saved graph (its layout kept when every node is placed)
 //   full    in full screen (the diagram fits itself again when it changes)
+//   fitted  as tall as its blocks need, up to the height its style gives it (`max-height`)
 //   dim     block ids drawn faded: a mission phase's blocks it doesn't need
 //   label   the canvas's name for screen readers
 
@@ -46,7 +47,7 @@ export function canvasGraph(graph) {
   return norm;
 }
 
-function Canvas({ graph, full, dim }) {
+function Canvas({ graph, full, dim, fitted }) {
   const { nodes, edges } = useMemo(() => canvasGraph(graph), [graph]);
   const shownNodes = useMemo(() => (dim?.size ? nodes.map((n) => (dim.has(n.id) || dim.has(n.data?.repeat_of)
     ? { ...n, className: `${n.className || ""} rbd-node-dim`.trim() } : n)) : nodes), [nodes, dim]);
@@ -65,6 +66,16 @@ function Canvas({ graph, full, dim }) {
     });
     return () => window.cancelAnimationFrame(id);
   }, [full, fitView, getNodes, setViewport]);
+  // The box takes the diagram's own height once its blocks are measured, then the diagram fits itself again.
+  const measured = useNodesInitialized();
+  useEffect(() => {
+    const frame = fitted && measured ? box.current?.parentElement : null;
+    const tall = frame && fittedHeight(getNodesBounds(getNodes()), frame.clientWidth);
+    if (!tall) return undefined;
+    frame.style.setProperty("--diagram-h", `${tall}px`);
+    let id = window.requestAnimationFrame(() => { id = window.requestAnimationFrame(() => fitView(FIT)); });
+    return () => window.cancelAnimationFrame(id);
+  }, [fitted, measured, fitView, getNodes]);
   // A network's links work both ways: no arrows (#160).
   const shown = useMemo(() => (isNetwork(graph) ? undirectedEdges(edges) : edges), [graph, edges]);
   return (
@@ -78,10 +89,10 @@ function Canvas({ graph, full, dim }) {
 }
 
 // The canvas alone, inside the caller's own contexts (the unit, repairable, common-cause groups).
-export function RbdDiagramCanvas({ graph, full = false, dim = null }) {
+export function RbdDiagramCanvas({ graph, full = false, dim = null, fitted = false }) {
   return (
     <ReactFlowProvider>
-      <Canvas graph={graph} full={full} dim={dim} />
+      <Canvas graph={graph} full={full} dim={dim} fitted={fitted} />
     </ReactFlowProvider>
   );
 }

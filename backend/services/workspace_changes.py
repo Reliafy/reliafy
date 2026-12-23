@@ -377,11 +377,23 @@ def _in_period(value, since, until) -> bool:
     return value is not None and since <= value <= until
 
 
+# Saves this soon after an item was made are its making (a diagram saves itself as it's drawn), not an edit.
+FIRST_SAVES = timedelta(minutes=1)
+
+
 def _who(doc: dict, uid: str):
     by = doc.get("updated_by") or {}
     if not by or by.get("uid") == uid:
         return None
     return by.get("name")
+
+
+def _saved_by(doc: dict, uid: str) -> dict:
+    """Who saved it last, on its row: ``by``, a teammate's name, or ``by_you``."""
+    who = _who(doc, uid)
+    if who:
+        return {"by": who}
+    return {"by_you": True} if (doc.get("updated_by") or {}).get("uid") == uid else {}
 
 
 def _items(db, owners, since, until, uid) -> tuple[list, list, dict]:
@@ -402,13 +414,15 @@ def _items(db, owners, since, until, uid) -> tuple[list, list, dict]:
             created, updated = _aware(doc.get("created_at")), _aware(doc.get("updated_at"))
             row = {"collection": coll, "type": label, "id": doc["_id"], "name": doc.get("name") or "Untitled",
                    "url": prefix + doc["_id"]}
-            who = _who(doc, uid)
+            who = _saved_by(doc, uid)
             if created and since <= created <= until:
-                # Whoever saved it last: its maker, unless it's been saved again since.
-                new.append({**row, "at": created.isoformat(),
-                            **({"by": who, "saved_again": bool(updated and updated > created)} if who else {})})
+                # Whoever saved it last: its maker, unless it's been saved again since. A later edit is
+                # dated (``saved_at``): the row is the item's only one, and "new" alone hid the edit.
+                again = bool(updated and updated > created)
+                new.append({**row, "at": created.isoformat(), **who, **({"saved_again": again} if who else {}),
+                            **({"saved_at": updated.isoformat()} if again and updated - created > FIRST_SAVES else {})})
             elif updated and since <= updated <= until and (created is None or updated > created):
-                changed.append({**row, "at": updated.isoformat(), **({"by": who} if who else {})})
+                changed.append({**row, "at": updated.isoformat(), **who})
     # Tracked fleets change when readings arrive on their items.
     tracked = ids["tracked_fleets"]
     if tracked:

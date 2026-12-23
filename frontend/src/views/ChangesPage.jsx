@@ -40,7 +40,7 @@ export default function ChangesPage() {
     };
   }, [period]);
 
-  const rows = changeRows(data);
+  const rows = changeRows(data, { you: true });
   return (
     <div className="app wc-page">
       <PageHeader

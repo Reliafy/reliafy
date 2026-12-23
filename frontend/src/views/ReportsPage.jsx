@@ -13,6 +13,7 @@ import { useWorkspace } from "../WorkspaceProvider.jsx";
 import Button from "../components/ui/Button.jsx";
 import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import { parseAdd, reportHref } from "../reportComposer.js";
+import { lastEditedText } from "../rbdSaveState.js";
 import Loading from "../components/ui/Loading.jsx";
 import Section from "../components/ui/Section.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
@@ -270,6 +271,7 @@ function OneReport({ reports, openId, editing, add, inTeam, onBack, onChanged })
             {!editing && <button type="button" className="secondary sm" onClick={() => window.print()}>Print</button>}
           </div>
         )}
+        {report && <p className="rc-bar-saved text-muted sm">{lastEditedText(report.updated_at, report.updated_by, "Report last edited")}</p>}
       </div>
       <Suspense fallback={<Loading card />}>
         {openId && !editing ? (

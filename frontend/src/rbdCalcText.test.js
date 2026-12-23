@@ -301,12 +301,13 @@ test("a shared diagram's answer line: at the owner's time, then the lives", asyn
   assert.deepEqual(publicRbdAnswer({ analysis: null }), []);
 });
 
-test("a shared page's tiles: a reliability at a time nobody chose comes last and says so", () => {
+test("a shared page's tiles: a reliability at a time nobody chose is under Details and says so", () => {
   const given = { unit: "Hours", t: 28430, r: 0.06876, mttf: 11200, blife: { b10: 1610 } };
   assert.equal(rbdKeyFigures(given).tiles[0].label, "Reliability over the first 28,430 hours");
-  const { tiles } = rbdKeyFigures({ ...given, timeChosen: false });
-  assert.deepEqual(tiles.map((f) => f.key), ["mttf", "b10", "answer"]);
-  assert.match(tiles[2].hint, /^no time was chosen: this is the middle of the chart/);
+  const { tiles, rows } = rbdKeyFigures({ ...given, timeChosen: false });
+  assert.deepEqual(tiles.map((f) => f.key), ["mttf", "b10"]);
+  assert.deepEqual(rows.find((f) => /^Reliability/.test(f.label)), { label: "Reliability over the first 28,430 hours",
+    value: "6.876% (no time was chosen: this is the middle of the chart · with no repairs)" });
   assert.match(boundsStatement({ band: null, asked: false, reason: "shared-hand" }).text, /every block here was typed in\.$/);
 });
 

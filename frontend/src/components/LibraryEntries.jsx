@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getLibraryEntry, refreshLibraryEntry, removeLibraryEntry, copyLibraryEntry } from "../api.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
+import { useWorkspace } from "../WorkspaceProvider.jsx";
 import Chip from "./ui/Chip.jsx";
 import { Checkbox, Select } from "./ui/Controls.jsx";
 import PreviewTable from "./PreviewTable.jsx";
@@ -9,7 +10,7 @@ import { ErrorNotice } from "./StorageCap.jsx";
 import { isCapRefusal } from "../plan.js";
 import { sig } from "../libraryModels.js";
 import {
-  VISIBILITY_LABEL, countsText, dataLine, entryAnchor, entryTags, filterEntries, entrySource, modelBasis, modelHeadline, previewRowsText,
+  VISIBILITY_LABEL, carriesTimes, countsText, dataLine, entryAnchor, entryTags, filterEntries, entrySource, modelBasis, modelHeadline, previewRowsText,
   usedLinks,
 } from "../libraries.js";
 import "../views/LibraryPages.css";
@@ -134,6 +135,11 @@ function UseEntry({ libraryId, entry, signedIn }) {
   const [busy, setBusy] = useState(false);
   const [made, setMade] = useState(null);
   const [failed, setFailed] = useState(null);
+  // Where the copy goes, said before it's made in a team: work for one client copied into another's.
+  // A published library's own page is outside any workspace.
+  const ws = useWorkspace();
+  const team = ws?.activeTeam?.name;
+  const into = team || (ws ? "your Personal workspace" : "your workspace");
   const label = entry.type === "data" ? "Use this data" : "Use this model";
   if (!signedIn) {
     const next = typeof window === "undefined" ? "" : `?next=${encodeURIComponent(window.location.pathname)}`;
@@ -162,9 +168,12 @@ function UseEntry({ libraryId, entry, signedIn }) {
         <Checkbox className="lib-tick" checked={withData} onChange={(e) => setWithData(e.target.checked)}
                   label="Also copy the dataset it was fitted on" />
       )}
+      {team && !made && (
+        <p className="text-muted sm m-0">Goes into {team}{carriesTimes(entry) ? ", with the failure times it was fitted to" : ""}.</p>
+      )}
       {links.length > 0 && (
         <p className="lib-made" role="status">
-          Copied to your workspace:{" "}
+          Copied to {into}:{" "}
           {links.map((l, i) => (
             <span key={l.what}>
               {i > 0 && " and "}

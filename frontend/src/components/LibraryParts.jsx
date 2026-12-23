@@ -234,7 +234,7 @@ function LibraryForm({ library, onClose, onDone }) {
       {!library && (
         <p className="rw-fhelp text-muted xs">
           A library holds copies of your datasets and models, to keep, share with other workspaces or publish. Add to it
-          with <strong>Add to library…</strong> on a dataset’s page or in a model’s ⋯ menu.
+          with <strong>Add to library…</strong> on a dataset’s or a model’s own page.
         </p>
       )}
       <Field label="Name"><TextInput value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoFocus /></Field>

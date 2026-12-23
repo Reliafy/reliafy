@@ -13,6 +13,17 @@ async function linkTo(request, collection, artifact_id) {
   return (await res.json()).token;
 }
 
+const exp = (hours) => ({ source: "params", distribution: "Exponential", distribution_id: "exponential", params: [{ name: "failure_rate", value: 1 / hours }] });
+// Two blocks in series: a pump of the mean life given, and a motor.
+const pumpAndMotor = (pump) => ({ unit: "Hours",
+  nodes: [
+    { id: "input", type: "input", position: { x: 0, y: 0 }, data: {} },
+    { id: "a", type: "component", position: { x: 240, y: 0 }, data: { label: "Pump", model: typeof pump === "number" ? exp(pump) : pump, model_source: "Maker's datasheet, p. 4" } },
+    { id: "b", type: "component", position: { x: 480, y: 0 }, data: { label: "Motor", model: exp(25000) } },
+    { id: "output", type: "output", position: { x: 720, y: 0 }, data: {} },
+  ],
+  edges: [["input", "a"], ["a", "b"], ["b", "output"]].map(([source, target], i) => ({ id: `e${i}`, source, target })) });
+
 let modelToken;
 let reportToken;
 // Its own name in each worker: these records are made once a worker, and a row is found by its name.
@@ -95,7 +106,7 @@ test("a shared model explains its figures on the page, and its menu opens on a p
   await expectHealthy(page, problems, { label: "/p/<model> on a phone", root: "#root", chart: true });
 });
 
-test("a shared diagram leads with its answer, and its Share says the time a link shows", async ({ page, problems, request }) => {
+test("a shared diagram leads with its answer, and its Share says and sets the time a link shows", async ({ page, problems, request }) => {
   const sample = await (await request.get("/api/rbds/sample-rbd-pump-station")).json();
   const made = await request.post("/api/rbds", { data: { name: "Smoke share — pump station", graph: sample.graph } });
   expect(made.ok(), `diagram: ${await made.text()}`).toBeTruthy();
@@ -106,7 +117,17 @@ test("a shared diagram leads with its answer, and its Share says the time a link
   await page.getByRole("button", { name: "Share", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Share — Smoke share — pump station" });
   await expect(dialog.getByText(/Shared pages and reports show this diagram at 500 hours/)).toBeVisible();
+  // Looked at over 1,000 hours last, and asked about 500: changed where the link is made.
+  const time = dialog.getByRole("spinbutton", { name: "Running time on the shared page" });
+  await expect(time).toHaveValue("500");
+  await time.fill("1000");
+  await dialog.getByRole("button", { name: "Show this time" }).click();
+  await expect(dialog.getByText(/show this diagram at 1,000 hours/)).toBeVisible();
+  await time.fill("500"); // typed and not pressed: the link made next shows it
   await dialog.getByRole("button", { name: "Create public link" }).click();
+  await expect(dialog.getByText(/show this diagram at 500 hours/)).toBeVisible();
+  // The Calculator under the box hears of the link without a reload.
+  await expect(page.locator(".callout", { hasText: "On 1 public link" })).toHaveCount(1);
   const url = await dialog.getByRole("textbox", { name: "Link URL" }).first().inputValue();
   await page.setViewportSize({ width: 400, height: 850 });
   await open(page, new URL(url).pathname);
@@ -116,6 +137,56 @@ test("a shared diagram leads with its answer, and its Share says the time a link
   // No box to type a time in here, so nothing asks for one.
   await expect(page.getByText(/Running time/)).toHaveCount(0);
   await expectHealthy(page, problems, { label: "/p/<diagram>", root: "#root", chart: true });
+});
+
+test("calculating a diagram somebody has a link to says so first, and changes their page only when asked", async ({ page, problems, request }) => {
+  const { id } = await (await request.post("/api/rbds", { data: { name: `Sent skid ${process.pid}-${Date.now()}`, graph: pumpAndMotor(20000) } })).json();
+  expect((await request.put(`/api/rbds/${id}/calc`, { data: { evaluate_at: 2000 } })).ok()).toBeTruthy();
+  const token = await linkTo(request, "rbds", id);
+  const shownAt = async () => (await (await request.get(`/api/public/${token}`)).json()).artifact.evaluated_at;
+  try {
+    await open(page, `/systems/b/${id}`);
+    await page.getByRole("tab", { name: "Calculator" }).click();
+    const note = page.locator(".callout", { hasText: "On 1 public link" });
+    await expect(note).toContainText("Shared pages and reports show this diagram at 2,000 hours");
+    await page.getByRole("spinbutton", { name: /^Running time/ }).first().fill("5000");
+    await page.getByRole("button", { name: "Calculate", exact: true }).click();
+    await expect(page.locator(".rbd-calc .stat").first()).toContainText("Reliability over the first 5,000 hours");
+    await expect(note).toContainText("at 2,000 hours");
+    expect(await shownAt()).toBe(2000);
+    await note.getByRole("button", { name: "Show 5,000 hours on shared pages" }).click();
+    await expect(note).toContainText("at 5,000 hours");
+    expect(await shownAt()).toBe(5000);
+    await expectHealthy(page, problems, { label: "the Calculator of a shared diagram", chart: true });
+  } finally {
+    await request.delete(`/api/public-links/${token}`);
+    await request.delete(`/api/rbds/${id}`);
+  }
+});
+
+test("a design chosen beside this one is compared at once, against the target typed for that time", async ({ page, problems, request }) => {
+  const tag = `${process.pid}-${Date.now()}`;
+  const save = async (name, graph) => (await (await request.post("/api/rbds", { data: { name, graph } })).json()).id;
+  const mine = await save(`Skid A ${tag}`, { ...pumpAndMotor(20000), tab_settings: { targets: { target: "80", t: "5000" } } });
+  const other = await save(`Skid B ${tag}`, pumpAndMotor(200000));
+  try {
+    await open(page, `/systems/b/${mine}`);
+    await page.getByRole("tab", { name: "Calculator" }).click();
+    await page.getByRole("spinbutton", { name: /^Running time/ }).first().fill("5000");
+    await page.getByRole("button", { name: "Calculate", exact: true }).click();
+    const compare = page.locator(".rbd-compare", { hasText: "Compare with other designs" });
+    await compare.getByRole("combobox").click();
+    await page.getByRole("option", { name: `Skid B ${tag}` }).click();
+    const row = (name) => compare.getByRole("row", { name });
+    await expect(row(/^Reliability over the first 5,000 hours/)).toContainText("63.76%"); // exp(-5000 (1/20000 + 1/25000))
+    await expect(row(/^Reliability over the first 5,000 hours/)).toContainText("79.85%"); // exp(-5000 (1/200000 + 1/25000))
+    await expect(row(/^Target 80%/)).toContainText("0.148 points short");
+    await expect(row(/^Pump/)).toContainText("MTTF 200,000 h");
+    await expect(row(/^Motor/)).toHaveCount(0); // the same in both
+    await expectHealthy(page, problems, { label: "designs side by side on the Calculator", chart: true });
+  } finally {
+    for (const id of [mine, other]) await request.delete(`/api/rbds/${id}`);
+  }
 });
 
 test("a shared report opens with every kind it holds", async ({ page, problems }) => {
@@ -170,16 +241,46 @@ test("the guides open with sign-in off", async ({ page, problems }) => {
   await expectHealthy(page, problems, { label: "/guides/share-your-work", root: "#root" });
 });
 
+test("a report of two designs puts their figures and changed blocks side by side, and a short diagram takes a short box", async ({ page, problems, request }) => {
+  const stamp = `${process.pid}-${Date.now()}`;
+  const ids = [];
+  // The same life as a mean of 60,000 h, in the longer words a fitted model has.
+  const weibull = { source: "params", distribution: "Weibull", distribution_id: "weibull", params: [{ name: "alpha", value: 60000 }, { name: "beta", value: 1 }] };
+  for (const [name, life] of [["Handbook pump", 20000], ["Field pump", weibull]]) {
+    const made = await request.post("/api/rbds", { data: { name: `${name} ${stamp}`, graph: pumpAndMotor(life) } });
+    ids.push((await made.json()).id);
+    expect((await request.put(`/api/rbds/${ids.at(-1)}/calc`, { data: { evaluate_at: 2000 } })).ok()).toBeTruthy();
+  }
+  const report = await (await request.post("/api/reports", { data: { title: "Two pumps", author: "", introduction: "",
+    sections: ids.map((id) => ({ collection: "rbds", artifact_id: id, note: "" })) } })).json();
+  const link = await (await request.post("/api/public-links", { data: { collection: "reports", artifact_id: report.id } })).json();
+  try {
+    for (const width of [1280, 400]) {
+      await page.setViewportSize({ width, height: 850 });
+      await open(page, link.path);
+      const card = page.locator(".report-designs");
+      await expect(card.getByRole("row", { name: /Reliability over the first 2,000 hours/ }).getByRole("cell")).toHaveText([/83\.53%/, /89\.29%/]);
+      await expect(card.getByRole("link", { name: `Field pump ${stamp}` })).toHaveAttribute("href", "#report-s1");
+      await expect(card.getByRole("row", { name: /^Pump/ }).getByRole("cell")).toHaveText([/MTTF 20,000\sh/, /Weibull · η 60,000\sh · β 1/]);
+      await expect(page.getByRole("row", { name: /Maker's datasheet, p\. 4/ })).toHaveCount(2);
+      // Both designs' answers are on the screen, a phone's too, not one of them off the table's edge.
+      const cut = await card.locator(".table-scroll").evaluate((e) => e.scrollWidth - e.clientWidth);
+      expect(cut, `the two designs' table at ${width}`).toBeLessThanOrEqual(1);
+      await expect(page.locator(".report-section-kind").first()).toHaveText(/^Block diagram · Last edited \d+ \w+ \d{4}, \d\d:\d\d$/);
+      await expect(card.locator(".js-plotly-plot")).toBeVisible();
+      await expect.poll(() => page.locator(".public-rbd-canvas").first().evaluate((e) => e.offsetHeight)).toBeLessThan(200);
+      await expectHealthy(page, problems, { label: `/p/<report> of two designs at ${width}`, root: "#root", chart: true });
+    }
+  } finally {
+    await request.delete(`/api/public-links/${link.token}`);
+    await request.delete(`/api/reports/${report.id}`);
+    for (const id of ids) await request.delete(`/api/rbds/${id}`);
+  }
+});
+
 test("a shared report leads with the lives when nobody chose a time, and prints without cut tables or empty boxes", async ({ page, request }) => {
-  const exp = (hours) => ({ source: "params", distribution: "Exponential", distribution_id: "exponential", params: [{ name: "failure_rate", value: 1 / hours }] });
-  const rbd = await (await request.post("/api/rbds", { data: { name: `Printed ${Date.now()}`, graph: { unit: "Hours",
-    nodes: [
-      { id: "input", type: "input", position: { x: 0, y: 0 }, data: {} },
-      { id: "a", type: "component", position: { x: 240, y: 0 }, data: { label: "Pump", model: exp(60000) } },
-      { id: "b", type: "component", position: { x: 480, y: 0 }, data: { label: "Motor", model: exp(25000) } },
-      { id: "output", type: "output", position: { x: 720, y: 0 }, data: {} },
-    ],
-    edges: [["input", "a"], ["a", "b"], ["b", "output"]].map(([source, target], i) => ({ id: `e${i}`, source, target })) } } })).json();
+  const rbdName = `Printed ${Date.now()}`;
+  const rbd = await (await request.post("/api/rbds", { data: { name: rbdName, graph: pumpAndMotor(60000) } })).json();
   const { items } = await (await request.get("/api/reports/items")).json();
   const joint = items.find((i) => /condition and life/i.test(i.name));
   const fit = items.find((i) => /Pump life — Weibull/i.test(i.name));
@@ -191,7 +292,17 @@ test("a shared report leads with the lives when nobody chose a time, and prints 
     await page.goto(link.path);
     const first = page.locator(".rbd-calc .stat").first();
     await expect(first).toContainText("Mean life (MTTF)");
-    await expect(page.locator(".rbd-calc .stat", { hasText: "no time was chosen" })).toContainText("Reliability over the first");
+    await expect(page.locator(".rbd-calc .stat", { hasText: "Reliability over the first" })).toHaveCount(0);
+    await page.locator(".rbd-calc").getByRole("button", { name: "Details" }).click();
+    await expect(page.locator(".rbd-calc .rs-dl", { hasText: "Reliability over the first" })).toContainText("no time was chosen: this is the middle of the chart");
+    await expect(page.locator(".plot-fill .js-plotly-plot").first()).toBeVisible();
+
+    // Its Share, inside the app, names the diagram whose readers get no reliability.
+    await page.goto(`/reports?open=${report.id}`);
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    const share = page.getByRole("dialog", { name: "Share — Printed" });
+    await expect(share.locator(".callout", { hasText: "No reliability among the key figures" })).toContainText(rbdName);
+    await page.goto(link.path);
     await expect(page.locator(".plot-fill .js-plotly-plot").first()).toBeVisible();
 
     await page.emulateMedia({ media: "print" });

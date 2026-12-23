@@ -90,6 +90,14 @@ def test_new_and_changed_items_are_the_workspaces_own(client):
     assert [(r["id"], r.get("by")) for r in out["changed"]] == [("skid-diagram", "Bob")]
     assert out["counts"]["items"] == 3
     assert out["sentence"] == "In the last 30 days: 1 item was added and 1 changed."
+    # Its last save says so when it was one's own.
+    put(db, "rbds", "my-diagram", A, ago(minutes=50), ago(minutes=5), updated_by={"uid": A, "name": "Ann"})
+    put(db, "rbds", "just-drawn", A, ago(seconds=50), ago(seconds=20), updated_by={"uid": A, "name": "Ann"})
+    drawn, mine = changes(client)["new"][:2]
+    assert (drawn["id"], drawn["by_you"], "saved_at" in drawn) == ("just-drawn", True, False)
+    # Edited since it was made: the row it's listed on once says when.
+    assert (mine["id"], mine["by_you"], mine["saved_at"][:16]) == ("my-diagram", True, ago(minutes=5).isoformat()[:16])
+    db.rbds.delete_many({"_id": {"$in": ["my-diagram", "just-drawn"]}})
     # A shorter period leaves the five-day-old model out.
     short = changes(client, days=4)
     assert short["new"] == [] and [r["id"] for r in short["changed"]] == ["skid-diagram"]
@@ -521,7 +529,15 @@ def test_prices_kept_with_a_diagram_are_no_edit_and_reports_are_listed(client):
     again = save(tab_settings={"design": {"t": "3000"}})  # and the one after it
     assert again["edited_at"] == kept["edited_at"]
     assert client.get(f"/api/rbds/{saved['id']}").json()["edited_at"][:19] == kept["edited_at"][:19]
+    # The first save from the builder adds what its canvas keeps: a block's size, which is selected, settings that are off.
+    canvas = [{**n, "position": {"x": 0.1, "y": 0}, "selected": n["id"] == "in", "width": 44, "height": 95, "data": {}}
+              for n in graph["nodes"]]
+    placed = save(nodes=[{**n, "position": {"x": 0, "y": 0}} for n in graph["nodes"]])
+    client.db.rbds.update_one({"_id": saved["id"]}, {"$set": {"updated_at": old, "edited": None}})
+    opened = save(nodes=canvas, repairable=False, ccf_groups=[], tab_settings={"design": {"t": "3000"}})
+    assert placed["edited_at"] == placed["updated_at"] and opened["edited_at"][:10] == old.isoformat()[:10]
     assert [c for c in changes(client)["changed"] if c["collection"] == "rbds"] == []
+    graph["nodes"] = canvas
     drawn = save(unit="Days")
     assert drawn["edited_at"] == drawn["updated_at"]
     assert [c["id"] for c in changes(client)["changed"] if c["collection"] == "rbds"] == [saved["id"]]
