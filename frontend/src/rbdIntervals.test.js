@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyIntervals, drawnApart, maintainedBlocks, savedOn, unitCount, unplannedBlocks, withPlannedJobs } from "./rbdIntervals.js";
+import { designNeeds, applyIntervals, drawnApart, maintainedBlocks, savedOn, unitCount, unplannedBlocks, withPlannedJobs } from "./rbdIntervals.js";
 
 const age = (interval) => ({ policy: "age", interval, cost: 2000 });
 const graph = (task) => ({
@@ -61,4 +61,15 @@ test("what a plan saves on running to failure", () => {
   assert.deepEqual(savedOn({ cost_rate: 10 }, { cost_rate: 7 }), { rate: 3, share: 0.3 });
   assert.equal(savedOn(null, { cost_rate: 7 }), null);
   assert.equal(savedOn({ cost_rate: 10 }, { cost_rate: null }), null);
+});
+
+test("Design with nothing to work on names the groups it leaves out, never asking for what they have", () => {
+  const need = "It needs a single, series or parallel block with a life and a repair, or a purchase price (double-click a block).";
+  assert.equal(designNeeds({ nodes: [{ id: "in", type: "input" }, { id: "a", type: "component", data: {} }] }), need);
+  const pumps = { id: "n1", type: "standby", data: { label: "Pumps", model: {}, repair: {}, costs: { acquisition: "22000" } } };
+  assert.equal(designNeeds({ nodes: [pumps] }),
+    `It doesn't work on standby groups, so it leaves out Pumps. The Calculator's Which change gains most? shows what one more standby unit gains. ${need}`);
+  const fans = { id: "n2", type: "loadshare", data: { label: "Fans" } };
+  assert.equal(designNeeds({ nodes: [fans] }), `It doesn't work on load-sharing groups, so it leaves out Fans. ${need}`);
+  assert.match(designNeeds({ nodes: [pumps, fans, pumps, pumps] }), /standby groups or load-sharing groups, so it leaves out Pumps, Fans, Pumps and 1 more\./);
 });

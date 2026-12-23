@@ -25,6 +25,20 @@ export function unplannedBlocks(graph) {
     && !n.data.preventive && !n.data.inspection);
 }
 
+// What the Design tab needs, on a repairable diagram with nothing for it to work on. A group it leaves out
+// is named first: its life, repair and price are all there, so asking for them again helps nobody.
+const LEFT_OUT = { standby: "standby groups", loadshare: "load-sharing groups", subsystem: "sub-systems" };
+export function designNeeds(graph) {
+  const need = "It needs a single, series or parallel block with a life and a repair, or a purchase price (double-click a block).";
+  const out = (graph.nodes || []).filter((n) => LEFT_OUT[n.type]);
+  if (!out.length) return need;
+  const kinds = [...new Set(out.map((n) => LEFT_OUT[n.type]))].join(" or ");
+  const names = out.slice(0, 3).map((n) => n.data?.label || n.id).join(", ") + (out.length > 3 ? ` and ${out.length - 3} more` : "");
+  const spare = out.some((n) => n.type === "standby")
+    ? " The Calculator's Which change gains most? shows what one more standby unit gains." : "";
+  return `It doesn't work on ${kinds}, so it leaves out ${names}.${spare} ${need}`;
+}
+
 const amount = (v) => (String(v ?? "").trim() !== "" && Number(v) > 0 ? Number(v) : null);
 const hasJob = (job) => amount(job?.duration) != null || amount(job?.cost) != null;
 
