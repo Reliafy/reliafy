@@ -562,5 +562,31 @@
   "z": [],
   "z_units": {},
   "not_used": []
+ },
+ "trials": {
+  "x": "trials",
+  "xl": "",
+  "xr": "",
+  "c": "",
+  "n": "failures",
+  "tl": "",
+  "tr": "",
+  "i": "item",
+  "m": "",
+  "e": "",
+  "s": "",
+  "u": "",
+  "x2": "",
+  "c_invert": false,
+  "c_map": null,
+  "all_failed": false,
+  "one_stream": false,
+  "record_end": null,
+  "unit": "Trials",
+  "m_unit": "",
+  "x2_unit": "",
+  "z": [],
+  "z_units": {},
+  "not_used": []
  }
 }

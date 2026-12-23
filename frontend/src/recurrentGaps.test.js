@@ -38,6 +38,7 @@ test("counts at inspections are recognised from 0 counts or a count's name", () 
   assert.equal(looksLikeCounts({ ...m, n: "n" }, { n: { lowRows: { zero: 12 } } }), true);
   assert.equal(looksLikeCounts({ ...m, n: "n" }, { n: { lowRows: { zero: 0 }, nonpositive: 0 } }), false);
   // a status or end of record: each failure's time, not counts
+  assert.equal(looksLikeCounts({ i: "igniter", x: "trials", n: "failures" }, {}), true);
   assert.equal(looksLikeCounts({ ...m, c: "status" }, {}), false);
   assert.equal(looksLikeCounts({ ...m, tr: "end" }, {}), false);
   assert.equal(looksLikeCounts({ i: "meter", x: "week" }, {}), false);

@@ -577,7 +577,7 @@ export default function RecurrentNewPage() {
 
         {file && (
           <NewDatasetModal title="Save the file as a dataset" initialFile={file} initialName={fileStem(file.name)}
-                           withMeasurements={false} onCreated={onCreated} onClose={() => setFile(null)} />
+                           withMeasurements={false} repairable onCreated={onCreated} onClose={() => setFile(null)} />
         )}
 
         {step === 2 && detail && reading && (

@@ -104,11 +104,12 @@ resampling the systems.
 
 Firings, launches or starts that either work or don't are counts too: the clock is
 the number of trials. Give each block of trials one row, with the trials so far
-and the failures in that block, and type **trials** as the unit. Five versions of
-an igniter, each fired 20 times:
+and the failures in that block. Columns named trials and failures are read that
+way, as counts at inspections with trials as the unit. Five versions of an igniter,
+each fired 20 times:
 
 ```
-design,trials,failures
+item,trials,failures
 igniter,20,8
 igniter,40,5
 igniter,60,4
@@ -116,7 +117,7 @@ igniter,80,2
 igniter,100,2
 ```
 
-Fitted as **Counts at inspections**, Crow-AMSAA gives a shape b of 0.569 and a
+Tick **No status column: every row failed**, and Crow-AMSAA gives a shape b of 0.569 and a
 **Failure rate** of 0.12 per trial at the end of the data, so a reliability of about 0.88 a trial
 now. In the calculator, **Over a window** from 140 to 160 gives 2.0 expected
 failures: about 0.90 for the eighth version, if the fixes keep coming at the same

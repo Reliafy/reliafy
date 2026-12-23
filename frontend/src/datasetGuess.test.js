@@ -322,3 +322,14 @@ test("still in service, in use and returned are flags; months in service is a ti
   assert.equal(g.censor, "still_in_service");
   assert.equal(g.invert, false);
 });
+
+test("success or failure trials: the trials are the clock and the failures of each block the count", () => {
+  const int = (name) => ({ name, dtype: "int64", values: null, whole: true });
+  assert.deepEqual(guessLifeColumns([{ name: "design", dtype: "str", values: null }, int("trials"), int("failures")]),
+    { x: "trials", c: "", n: "failures", unit: "Trials" });
+  assert.deepEqual(guessLifeColumns([int("failures"), int("cumulative_firings"), int("misfires")]).x, "cumulative_firings");
+  // A failure count is never the time while there's another number; with hours it stays a covariate to check.
+  assert.deepEqual(guessLifeColumns([int("failures"), { name: "level", dtype: "float64" }]), { x: "level", c: "", n: "", unit: "" });
+  assert.deepEqual(guessLifeColumns([int("failures"), int("hours")]), { x: "hours", c: "", n: "", unit: "Hours" });
+  assert.equal(guessLifeColumns([int("failures")]).x, "failures"); // the only number there is
+});

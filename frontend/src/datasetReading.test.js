@@ -444,3 +444,13 @@ test("a fit starts with the unit the dataset's page shows, when its reading has 
   assert.equal(knownUnit({ time_unit: null }), "");
   assert.equal(knownUnit(null), "");
 });
+
+test("a repairable upload asks which system each row belongs to, or for the tick that there's one", () => {
+  const facts = { hours: { dtype: "float64" }, mode: { dtype: "object" } };
+  const r = { x: "hours", all_failed: true, unit: "Hours", z: [] };
+  const wait = (extra) => readingWaiting({ ...r, ...extra }, facts, 5, { need: ["i"], events: true });
+  assert.match(wait({}), /which system each row belongs to.*No item column/);
+  assert.equal(wait({ one_stream: true }), null);
+  assert.equal(wait({ i: "mode" }), null);
+  assert.equal(readingWaiting(r, facts, 5), null); // any other upload doesn't need one
+});

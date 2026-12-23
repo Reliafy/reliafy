@@ -9,7 +9,7 @@ import { Link } from "react-router-dom";
 import Plot from "./Plot.jsx";
 import { CheckCard, ChecksGrid } from "./model/ModelLayouts.jsx";
 import { CompareCheck, FitStatsCard } from "./model/Diagnostics.jsx";
-import { DATA_INK, REFERENCE, dataPoints, fitLine, legendBg } from "../plotTheme.js";
+import { DATA_INK, REFERENCE, dataPoints, fitLine, legendBg, logTicks } from "../plotTheme.js";
 import { formatDecimals, formatNumber } from "../format.js";
 import {
   cvmCheck, dataText, duanePoints, fitSystemsHref, growingCheck, predictionCheckApplies, predictionRows, systemsCheck,
@@ -24,6 +24,11 @@ import { duaneCsvRows } from "../recurrentCsv.js";
 
 const SMALL = { margin: { t: 6, r: 10, b: 40, l: 54 } };
 const pText = (p) => (p < 0.001 ? "p < 0.001" : `p = ${formatNumber(p, { sig: 2 })}`);
+// Ticks a log axis can read whole ("20", not Plotly's bare "2" between 10 and 100).
+const wholeTicks = (values) => {
+  const v = values.filter((x) => Number.isFinite(x) && x > 0);
+  return v.length ? logTicks(Math.min(...v), Math.max(...v), 5) || {} : {};
+};
 const LEGEND = { x: 0.015, xanchor: "left", y: 0.985, yanchor: "top", bgcolor: legendBg() };
 
 // "Is the failure rate changing?": the data's MCF against a straight line to
@@ -66,8 +71,8 @@ function GrowthCheck({ r, name }) {
         <Plot fill data={traces} download={`${name} — Duane plot`}
               csv={{ rows: () => duaneCsvRows(r), filename: csvFileName(name, "Duane plot") }}
               layout={{ ...SMALL, legend: LEGEND, showlegend: true,
-                        xaxis: { type: "log", dtick: "D2", title: { text: `${xTitle(r.unit)}, log scale` } },
-                        yaxis: { type: "log", dtick: "D2", title: { text: `Cumulative MTBF${unit}` } } }} />
+                        xaxis: { type: "log", ...wholeTicks([...d.observed.x, ...d.fitted.x]), title: { text: `${xTitle(r.unit)}, log scale` } },
+                        yaxis: { type: "log", ...wholeTicks([...d.observed.y, ...d.fitted.y]), title: { text: `Cumulative MTBF${unit}` } } }} />
       ) : <p className="text-muted">Too few failures to draw.</p>}
     </CheckCard>
   );

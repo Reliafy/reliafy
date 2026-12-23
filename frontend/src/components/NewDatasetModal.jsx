@@ -128,10 +128,12 @@ function ListField({ f, v, onChange, disabled, placeholder, broadcast, bad }) {
 // dataset of a split), so building a model from it asks nothing about columns.
 // ``readings``: the file is a table of readings (Measurements), read as which item, when and the
 // value, with no failure status needed (Degradation's "Save the readings as a dataset").
+// ``repairable``: it is saved for a repairable fit, which needs to know which system each row
+// belongs to: asked here, not after the save.
 export default function NewDatasetModal({
   onClose, onCreated, onSplit = null, withMeasurements = true, measurementsOpen = false,
   initialFile = null, initialName = "", title = "New dataset", libraryChoice = false, libraryId: presetLibrary = null,
-  readings = false,
+  readings = false, repairable = false,
 }) {
   // A file chosen and read, or rows typed, is work: Escape, Cancel, × and a link away ask first.
   const confirm = useConfirm();
@@ -356,7 +358,8 @@ export default function NewDatasetModal({
     setFixed(`${formatCount(out.n)} failures are read as ranges, from “${out.xl}” to “${out.xr}”.`);
   };
   const suspectBox = (busy) => <SuspectReadingsNotice suspects={suspects} m={reading?.m} busy={busy} onFix={applyFix} />;
-  const readingWait = reading ? readingWaiting(reading, up.facts, up.nRows, { readings, dates: dateCols.length > 0 })
+  const forFit = repairable ? { need: ["i"], events: true } : {};
+  const readingWait = reading ? readingWaiting(reading, up.facts, up.nRows, { readings, dates: dateCols.length > 0, ...forFit })
     : up.error ? "The columns couldn't be read." : readingSource ? "Reading the columns…" : null;
   const readingBox = (busy) => (readingSource || up.reading) && (
     <section className="ds-reading" aria-label="How the columns are read">
@@ -386,7 +389,7 @@ export default function NewDatasetModal({
         <ReadingEditor key={fixed || ""} columns={readingCols} facts={up.facts} nRows={up.nRows} reading={reading}
                        onChange={up.setReading} disabled={busy} readings={readings}
                        onLeaveOut={readings ? null : leaveOutBlank} onDates={dateCols.length > 0}
-                       extra={readings ? [] : noTime} />
+                       extra={readings ? [] : noTime} {...forFit} />
         </>
       )}
     </section>

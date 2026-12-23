@@ -244,7 +244,7 @@ export function withSummedGaps(columns, rows, x, i) {
 // (n) and no status, start or end of record, with a 0 count (an inspection
 // that found nothing, which only counts at inspections have) or a count
 // column named like counts found per period.
-const COUNT_WORDS = /since|per (week|day|month|period|interval|inspection|upload)|defects|crashes|found|count/i;
+const COUNT_WORDS = /since|per (week|day|month|period|interval|inspection|upload)|defects|crashes|found|failures|faults|misfires|count/i;
 export function looksLikeCounts(mapping, facts = {}) {
   const m = mapping || {};
   if (!m.n || m.c || m.tr || m.tl || m.ws || m.we) return false;

@@ -295,7 +295,9 @@ export function readingIssues(r, facts, nRows, { readings = false, need = [], ev
   const kind = valueKind(r, facts, nRows, { readings, events });
   const name = (role) => roleName(role, kind);
   if (need.includes("i") && !r.i && !r.one_stream) {
-    out.push({ col: null, row: "i", text: `Pick a column for ${name("i")}: which item each row is.` });
+    out.push({ col: null, row: "i", text: kind === "events"
+      ? `Pick a column for ${name("i")}: which system each row belongs to. With one system, or no such column, tick “No item column”.`
+      : `Pick a column for ${name("i")}: which item each row is.` });
   }
   const range = !!(r.xl || r.xr);
   if (!r.x && !range) {

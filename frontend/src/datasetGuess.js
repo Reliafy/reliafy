@@ -142,6 +142,10 @@ const ID_WORDS = /\b(id|ids|no|number|serial|sn|s n|tag|asset|unit|item|equipmen
 // A row counter ("trial", "run", "seq", "obs"): the order the rows were taken in, never the time or the
 // measure.
 const INDEX_WORDS = /^(trial|trials|trial no|run|run no|seq|sequence|obs|observation|order|rank|idx|test|test no|step)$/i;
+// How many failed in a row's block ("failures", "misfires"): a count, never the time.
+const FAILED_COUNT = /^(failures?|failed|fails|faults?|defects?|crashes|misfires?)(?: (?:found|seen|in block))?$/i;
+// Tries counted up: the clock of success or failure trials.
+const TRIALS = /^(?:cumulative |cum |total )?(trials?|firings?|launches|demands|attempts)$/i;
 const CENSOR_WORDS = /\b(censor|censored|censoring|cens)\b/i;
 const COUNT_NAMES = /^(n|count|counts|qty|quantity|units|how many(?: \w+)?|(?:number|no|count) of \w+)$/i;
 // A check that it was still working ("Last checked OK", "Inspected"): the start of an interval at
@@ -267,12 +271,21 @@ export function guessLifeColumns(columns) {
   // A "last checked" or date-named column is the time only when nothing else is.
   const timed = numeric.filter((col) => !CHECKED.test(words(col.name)) && !DATE_NAMES.test(words(col.name)));
   if (timed.some((col) => TIME_WORDS.test(words(col.name)))) numeric = timed;
+  // "trials, failures": the failures in a block are never its clock.
+  const named = (col) => words(col.name).replace(/\s+/g, " ");
+  const clocks = numeric.filter((col) => !FAILED_COUNT.test(named(col)));
+  if (clocks.length) numeric = clocks;
   // A header that carries its unit ("Hours in service") beats a bare "Time in service".
   const x =
     numeric.find((col) => TIME_WORDS.test(words(col.name)) && guessUnit(col.name)) ||
     numeric.find((col) => TIME_WORDS.test(words(col.name))) ||
     numeric.find((col) => !ID_WORDS.test(words(col.name)) && !INDEX_WORDS.test(words(col.name).replace(/\s+/g, " "))) ||
     numeric[0];
+  // Success or failure trials: the failures of each block are its count, and the unit is the trials.
+  if (x && TRIALS.test(named(x))) {
+    const failed = columns.find((col) => col !== x && col.name !== c && isNumeric(col.dtype) && col.whole !== false && FAILED_COUNT.test(named(col)));
+    return { x: x.name, c, n: n || failed?.name || "", unit: "Trials" };
+  }
   return { x: x?.name || "", c, n, unit: guessUnit(x?.name) };
 }
 

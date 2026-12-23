@@ -235,6 +235,11 @@ _PLAIN_STATUS = re.compile(
     r"|suspension|suspensions|running|outcome|survived|alive|dead)\b|" + datasets_service.NOW_STATUS_RE.pattern, re.IGNORECASE)
 _ID_WORDS = re.compile(r"\b(id|ids|no|number|serial|sn|s n|tag|asset|unit|item|equipment|code|row|index)\b",
                        re.IGNORECASE)
+# How many failed in a row's block, never its clock; and tries counted up, the clock of success or failure
+# trials (frontend FAILED_COUNT and TRIALS).
+_FAILED_COUNT = re.compile(r"^(failures?|failed|fails|faults?|defects?|crashes|misfires?)(?: (?:found|seen|in block))?$",
+                           re.IGNORECASE)
+_TRIALS = re.compile(r"^(?:cumulative |cum |total )?(trials?|firings?|launches|demands|attempts)$", re.IGNORECASE)
 # A row counter ("trial", "run", "seq"): never the time or the measure (frontend INDEX_WORDS).
 _INDEX_WORDS = re.compile(r"^(trial|trials|trial no|run|run no|seq|sequence|obs|observation|order|rank|idx|test|test no"
                           r"|step)$", re.IGNORECASE)
@@ -415,11 +420,21 @@ def _life_columns(cols: list[dict]) -> dict:
              and not _DATE_NAMES.search(_words(col["name"]))]
     if any(_TIME_WORDS.search(_words(col["name"])) for col in timed):
         numeric = timed
+    def named(col: dict) -> str:
+        return " ".join(_words(col["name"]).split())
+
+    # "trials, failures": the failures in a block are never its clock.
+    numeric = [col for col in numeric if not _FAILED_COUNT.match(named(col))] or numeric
     x = (next((col for col in numeric if _TIME_WORDS.search(_words(col["name"])) and guess_unit(col["name"])), None)
          or next((col for col in numeric if _TIME_WORDS.search(_words(col["name"]))), None)
          or next((col for col in numeric if not _ID_WORDS.search(_words(col["name"]))
                   and not _INDEX_WORDS.match(" ".join(_words(col["name"]).split()))), None)
          or (numeric[0] if numeric else None))
+    if x and _TRIALS.match(named(x)):
+        # Success or failure trials: the failures of each block are its count, and the unit is the trials.
+        failed = next((col["name"] for col in cols if col is not x and col["name"] != c and _numeric(col.get("dtype"))
+                       and col.get("whole") is not False and _FAILED_COUNT.match(named(col))), "")
+        return {"x": x["name"], "c": c, "n": n or failed, "unit": "Trials"}
     return {"x": x["name"] if x else "", "c": c, "n": n, "unit": guess_unit(x["name"]) if x else ""}
 
 

@@ -246,3 +246,12 @@ test("lines of equal standing: the first solid, and no two of eight share both d
   assert.equal(new Set(looks).size, 8);
   assert.equal(new Set(looks.slice(0, 6).map((l) => l.split(" ")[0])).size, 6);
 });
+
+test("on a phone a legend drawn inside the plot goes above it, clear of the points", () => {
+  const inside = { orientation: "v", x: 0.015, xanchor: "left", y: 0.985, yanchor: "top" };
+  assert.equal(themedLayout({ legend: inside }).legend.y, 0.985);
+  const phone = themedLayout({ legend: inside }, { narrow: true }).legend;
+  assert.deepEqual([phone.orientation, phone.y, phone.yanchor], ["h", 1.02, "bottom"]);
+  // One already placed outside stays where its chart put it.
+  assert.equal(themedLayout({ legend: { y: -0.2 } }, { narrow: true }).legend.y, -0.2);
+});

@@ -194,7 +194,6 @@ async function uploadStep(page, [path, first]) {
   await open(page, path);
   if (first) await page.getByText(first, { exact: true }).first().click();
   await page.getByText("Upload a file", { exact: true }).first().click();
-  await expect(page.locator(".dropzone")).toBeVisible();
 }
 
 for (const fit of FITS) {
@@ -203,6 +202,11 @@ for (const fit of FITS) {
     await uploadStep(page, fit);
     const notice = page.locator(".pro-prompt", { hasText: LIMIT });
     await expect(notice).toContainText("You can still fit a dataset under Saved data.");
+    // The life fit takes no file at the limit: the note stands where the box was, and the button says what's left.
+    if (fit[0].startsWith("/models/new")) {
+      await expect(page.locator(".dropzone")).toHaveCount(0);
+      await expect(page.getByText("Choose Saved data to continue")).toBeVisible();
+    } else await expect(page.locator(".dropzone")).toBeVisible();
     await expect(notice.getByRole("link", { name: "your datasets" })).toHaveAttribute("href", "/data");
     await expectHealthy(page, problems, { label: `${fit[0]} at the limit` });
   });
@@ -415,3 +419,27 @@ for (const width of [1440, 400]) {
     await expectHealthy(page, problems, { label: `whole months at ${width}` });
   });
 }
+
+// Success or failure trials: the trials are the clock and each block's failures its count, with no column to change.
+test("a file of trials and failures fits as counts, and one with no system column is asked about before the save", async ({ page, problems }) => {
+  const pick = async (name, text) => {
+    await open(page, "/models/recurrent/new");
+    await page.getByText("Fit to event data", { exact: true }).first().click();
+    await page.getByText("Upload a file", { exact: true }).first().click();
+    await page.locator('input[type="file"]').first().setInputFiles({ name, mimeType: "text/csv", buffer: Buffer.from(text) });
+    return page.getByRole("dialog");
+  };
+  let form = await pick("phase1.csv", "test_hours,failure_mode\n22.1,C\n83.4,C\n118.4,A\n173.9,D\n216.7,C\n");
+  await form.getByLabel(/^No status column/).check();
+  await expect(form.getByRole("button", { name: "Create dataset" })).toBeDisabled();
+  await form.getByLabel(/^No item column/).check();
+  await expect(form.getByRole("button", { name: "Create dataset" })).toBeEnabled();
+
+  form = await pick("igniter.csv", "item,trials,failures\nigniter,20,8\nigniter,40,5\nigniter,60,4\nigniter,80,2\nigniter,100,2\n");
+  await form.getByLabel(/^No status column/).check();
+  await form.getByRole("button", { name: "Create dataset" }).click();
+  await expect(page.getByRole("radio", { name: "Counts at inspections" })).toBeChecked();
+  await page.getByRole("button", { name: /^Fit Crow/ }).click();
+  await expect(page.getByText(/8\.37/).first()).toBeVisible({ timeout: 30_000 });
+  await expectHealthy(page, problems, { label: "growth from trials", chart: true });
+});

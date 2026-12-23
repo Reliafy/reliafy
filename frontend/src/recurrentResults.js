@@ -682,3 +682,12 @@ export function projectionStats(result, unit, fmt) {
     { label: `Growth potential${most("growth_potential")}${u}`, value: fmt(result?.growth_potential?.mtbf) },
   ];
 }
+
+// The time of the last step of a mean cumulative function (the last failure it counts), or null. The curve may run
+// on flat to the end of the record.
+export function lastStep(mcf) {
+  const x = mcf?.x || [];
+  const y = mcf?.mcf || [];
+  for (let i = y.length - 1; i >= 0; i -= 1) if (y[i] > (i ? y[i - 1] : 0)) return x[i];
+  return null;
+}

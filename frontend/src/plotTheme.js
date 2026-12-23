@@ -138,6 +138,8 @@ const AXIS_KEY = /^[xy]axis\d*$/;
 // The chart's layout over the theme. Extra axes (xaxis2, yaxis2) get the same
 // axis defaults as the first pair. `narrow` (a phone): level tick labels, and
 // fewer of them on x.
+const insidePlot = (l) => !!l && l.y >= 0 && l.y <= 1 && l.x >= 0 && l.x <= 1;
+
 export function themedLayout(layout = {}, { narrow = false } = {}) {
   let base = BASE_LAYOUT;
   for (const k of Object.keys(layout)) {
@@ -155,6 +157,8 @@ export function themedLayout(layout = {}, { narrow = false } = {}) {
     }
   }
   const merged = deepMerge(base, layout);
+  // On a phone a legend inside the plot covers the points beside it: it goes above, as every other one.
+  if (narrow && insidePlot(layout.legend)) merged.legend = BASE_LAYOUT.legend;
   if (narrow) {
     // Fixed ticks (probability paper) ignore nticks: keep every k-th on x.
     for (const k of Object.keys(merged)) {

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   rateWords,
   cvmCheck, duanePoints, fittedToData, growingCheck, logSlope, mtbfWords, planViews, recurrentAnswer, recurrentTabs,
-  resolveRecurrentTab, systemsCheck, trendCheck, poissonUpperTail, scaledParam,
+  lastStep, resolveRecurrentTab, systemsCheck, trendCheck, poissonUpperTail, scaledParam,
   beyondDataWords, boundsWords, restoresRange, clippedPct, signedPct, dataText, fitSystemsHref, ratioCiText, familyOf, growthReading, orderedParams, paramLabel, pct, perUnit, ratioText, terminationText,
 } from "./recurrentResults.js";
 
@@ -361,4 +361,11 @@ test("the strongest effect carries its level, rounded as on the Effects tab", ()
   const line = recurrentAnswer({ kind: "recurrent_regression", family: "regression", ci_level: 0.9, model: { id: "pi", name: "Proportional intensity", family: "regression" },
     coefficients: [{ name: "depot: West", ratio: 1.03, ratio_ci: [0.775, 1.37] }] });
   assert.ok(line.some((p) => /×1\.03 \(0\.775 to 1\.37, 90% two-sided\)/.test(p)), line.join(" | "));
+});
+
+test("a cause was last seen at its curve's last step, not where the record ends", () => {
+  assert.equal(lastStep({ x: [118.4, 423, 3400], mcf: [1, 2, 2] }), 423);
+  assert.equal(lastStep({ x: [10], mcf: [1] }), 10);
+  assert.equal(lastStep({ x: [100], mcf: [0] }), null);
+  assert.equal(lastStep(null), null);
 });

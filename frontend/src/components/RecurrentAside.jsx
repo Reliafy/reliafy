@@ -1,6 +1,7 @@
 import { Meanings, MeaningsButton, useMeanings } from "./FigureMeanings.jsx";
 import { repairableMeanings } from "../figureMeanings.js";
-import { formatNumber } from "../format.js";
+import { formatNumber, formatWithUnit } from "../format.js";
+import { unitInText } from "./unitText.js";
 import { boundWords } from "../lifeResults.js";
 import { COLORWAY } from "../plotTheme.js";
 import { ciLevelOf, ciPct } from "../levels.js";
@@ -10,7 +11,7 @@ import "./RecurrentAside.css";
 import Swatch from "./ui/Swatch.jsx";
 import {
   endNumber,
-  ciText, clippedPct, dataText, faultsReading, familyOf, growthReading, pct, ratioText, restoresRange,
+  ciText, clippedPct, dataText, faultsReading, familyOf, growthReading, lastStep, pct, ratioText, restoresRange,
   rateWords, scaledParam,
 } from "../recurrentResults.js";
 
@@ -209,6 +210,12 @@ function NextCard({ nf, unit, onNext }) {
   );
 }
 
+// "last at 2,870 hours": when a cause was last seen, on its system's clock (the last step of its MCF).
+function lastSeen(cause, unit) {
+  const at = lastStep(cause.mcf);
+  return at == null ? null : `last at ${formatWithUnit(at, unitInText(unit || ""), { sig: 4 })}`;
+}
+
 // The By cause view's panel: each cause (choose one to see its band), its
 // failures and growth shape, and the chosen cause's reading.
 export function CausesSide({ r, chosen, onChoose }) {
@@ -224,7 +231,7 @@ export function CausesSide({ r, chosen, onChoose }) {
     <>
       {/* Choosing a cause picks its band, so its rows are toggle buttons (not the Panel's
           way-deeper rows), laid out as the Panel's ruled rows. */}
-      <Panel mode="inline" compact title="Causes" sub="failures · shape β">
+      <Panel mode="inline" compact title="Causes" sub="failures · shape β · last seen">
         <div className="rec-causes" role="group" aria-label="Choose a cause">
           {causes.map((c, k) => (
             <button type="button" key={c.label}
@@ -233,7 +240,9 @@ export function CausesSide({ r, chosen, onChoose }) {
               <Swatch color={COLORWAY[k % COLORWAY.length]} className="rec-cause-k">{c.label}</Swatch>
               <span className="rec-cause-v">
                 <span className="pnl-v">{c.failures} <span className="text-muted xs">({pct(c.share)})</span></span>
-                {c.fit && <span className="pnl-b text-muted xs">β {formatNumber(c.fit.beta, { sig: 3 })}</span>}
+                <span className="pnl-b text-muted xs">
+                  {[c.fit && `β ${formatNumber(c.fit.beta, { sig: 3 })}`, lastSeen(c, r.unit)].filter(Boolean).join(" · ")}
+                </span>
               </span>
             </button>
           ))}
