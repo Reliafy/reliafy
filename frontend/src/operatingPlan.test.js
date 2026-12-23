@@ -24,8 +24,8 @@ test("specific runs hand over to the background with no extra hours (the server 
 // Two shifts a day, Monday to Friday: 80 hours a week.
 const LONG_DAYS = [{ days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], start: "06:00", stop: "22:00" }];
 
-test("a week starts from 08:00 to 17:00, Monday to Friday", () => {
-  assert.equal(planWords(planFromForm({ ...formFromPlan(null, "2026-11-14"), kind: "shifts" }).plan), "Monday to Friday, 08:00 to 17:00");
+test("a week starts from 06:00 to 22:00, Monday to Friday", () => {
+  assert.equal(planWords(planFromForm({ ...formFromPlan(null, "2026-11-14"), kind: "shifts" }).plan), "Monday to Friday, 06:00 to 22:00");
 });
 
 test("a repeating week: 80 hours, clipped where set runs cover, overnight shifts carry over", () => {

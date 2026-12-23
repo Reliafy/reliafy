@@ -122,7 +122,7 @@ export function formFromPlan(brief, today) {
   return {
     kind: bg.kind,
     shifts: bg.kind === "shifts" ? bg.shifts.map((s) => ({ ...s, days: [...s.days] }))
-      : [{ days: WEEKDAYS.slice(0, 5), start: "08:00", stop: "17:00" }],
+      : [{ days: WEEKDAYS.slice(0, 5), start: "06:00", stop: "22:00" }],
     roster: bg.kind === "roster" ? { on: String(bg.on), off: String(bg.off), anchor: bg.anchor, start: bg.start, stop: bg.stop }
       : { on: "4", off: "4", anchor: today, start: "07:00", stop: "19:00" },
     rate: bg.kind === "rate" ? { amount: String(bg.amount), per: bg.per } : { amount: "3", per: "day" },
