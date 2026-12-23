@@ -76,7 +76,10 @@ Under **It runs**, pick the kind that fits how the position really works:
 
 Under the controls, **Reads as** says what you have entered in words, so a
 mistake (a stop time typed as a start) shows before you save. Beside it are
-the hours in a typical week and a strip of the next two weeks, one bar a day.
+the hours in a typical week, the hours each month for the year (this month whole,
+the days gone included) and a strip of two weeks, one bar a day. The strip opens on
+the first of any runs you've listed; **‹** and **›** beside it step two weeks at a
+time.
 
 Two optional parts:
 

@@ -178,7 +178,8 @@ much. Leave it out for all of it.
 - maintenance get.operating_plan (id: a position or an item; root: the asset opened) gives its plan or the \
 nearest above it inside root (inherited_from), its own plans past and planned, hours_per_week (the background's \
 ordinary week), days: the next 14 days' runs and hours (real hours in the plan's time zone; where set runs hand \
-over to a rate, the rate fills only the time they leave), and against_actual: over the last 90 days, the hours \
+over to a rate, the rate fills only the time they leave), months: its hours in each of 12 months from this one \
+(this month whole, the days gone included), and against_actual: over the last 90 days, the hours \
 the position's hours counter ran as a share of the plan, with a proposal {utilisation} when they differ. Offer \
 it to the user; never save it unasked. meter: the hours counter its ages and dates by use count on (its own, \
 else the nearest above it: meter.on) with its latest reading, read_on and rate_per_day. An item has no plan of its own: it runs as the position it's fitted to.

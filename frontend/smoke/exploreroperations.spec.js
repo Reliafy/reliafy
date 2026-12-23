@@ -71,6 +71,35 @@ test("another tab opens with the operating plan still open beside the table", as
   await expectHealthy(page, problems);
 });
 
+for (const width of [1440, 400]) {
+  test(`how it runs: hours each month, and a campaign that has passed drawn day by day (${width} px)`, async ({ page, request, problems }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+    const pump = await (await request.post(`${M}/positions`, { data: { name: `Campaign pump ${Date.now()}` } })).json();
+    const runs = [-40, -39, -38].map((n) => [`${day(n)}T06:00`, `${day(n + 1)}T02:00`]);
+    const plan = { background: { kind: "rate", amount: 5, per: "day" }, specific: [{ runs, covers: [`${day(-40)}T00:00`, `${day(-37)}T02:00`] }] };
+    expect((await request.put(`${M}/positions/${pump.id}/operating-plan`, { data: { plan, from: day(-60) } })).ok()).toBeTruthy();
+    await open(page, `/asset-register/explorer?arrange=positions&root=${pump.id}&sel=${pump.id}&tab=operations&plan=${pump.id}`);
+    const pane = page.getByRole("region", { name: "Operations" });
+    await expect(pane.getByRole("heading", { name: "Hours each month" })).toBeVisible();
+    await expect(pane.locator('[aria-label="Hours each month"]').first()).toBeVisible();
+    await expect(pane.getByRole("heading", { name: /^The next two weeks · 70 h/ })).toBeVisible();
+    // The set runs, a click away: 06:00 to 02:00, so 18 hours on the first day.
+    await pane.getByRole("button", { name: "Show them" }).click();
+    await expect(pane.locator(".op-day").first()).toContainText("18 h");
+    await pane.getByRole("button", { name: "Two weeks later" }).click();
+    await expect(pane.locator(".op-day").first()).toContainText("5 h");
+    await pane.getByRole("button", { name: "Today", exact: true }).click();
+    await expect(pane.getByRole("heading", { name: /^The next two weeks/ })).toBeVisible();
+    // Changing it, the preview opens on the set runs, and Save is in reach without scrolling to the foot.
+    await pane.getByRole("button", { name: "Change it" }).click();
+    await expect(pane.locator(".op-day").first()).toContainText("18 h");
+    await expect(pane.getByRole("button", { name: "Save", exact: true })).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await expectHealthy(page, problems);
+  });
+}
+
 test("operations at phone width: each row says where its duty comes from", async ({ page, request, problems }) => {
   await page.setViewportSize({ width: 400, height: 800 });
   const tag = `opsp${Date.now()}`;

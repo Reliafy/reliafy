@@ -163,7 +163,7 @@ export function buildPaneSide(scope) {
                         onClose={() => closePane()} onUsed={(text) => { say(text); ptasks.load(); }} />
     </div>
   ) : paneKind === "plan" ? (
-    <div className="rw tt-side">
+    <div className="rw tt-side op-side">
       <OperatingPlanPane key={`${panePosition.id}:${seed?.n || 0}:${pops.byId.get(panePosition.id)?.duty?.plan?.id || ""}`} position={panePosition} root={root || null} phone={phone}
                          headingRef={paneHeading} readOnly={viewOnly || null}
                          title={opsOn ? "Operations" : "Operating plan"}

@@ -871,6 +871,9 @@ button.rw-cklink {
   background: var(--bg-canvas);
   min-height: 0;
 }
+/* How a position runs is a form with a chart and a strip of days: it takes more of the room, the duties
+   beside it keeping their first columns. */
+.tt-main > .tt-side.op-side { width: clamp(300px, 36vw, 640px); }
 .tt-side > .rw-panel {
   flex: 1 1 auto;
   width: auto;

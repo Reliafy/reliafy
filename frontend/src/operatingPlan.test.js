@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dailyRuns, dayRuns, formFromPlan, hoursByDay, hoursWords, parseRuns, planFromForm, planWords, typicalWeek, otherUseWords } from "./operatingPlan.js";
+import { dailyRuns, dayAfter, dayRuns, formFromPlan, hoursByDay, hoursByMonth, hoursWords, parseRuns, planFromForm, planWords, stripStart, typicalWeek, otherUseWords } from "./operatingPlan.js";
 
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
 
@@ -141,4 +141,30 @@ test("a campaign of the same run every day fills the runs box, one line a day", 
   assert.match(dailyRuns({ from: "2026-12-08", to: "2026-12-07", start: "06:00", stop: "02:00" }).problem, /before the first/);
   assert.match(dailyRuns({ from: "2026-12-07", to: "2026-12-20", start: "06:00", stop: "06:00" }).problem, /length/);
   assert.match(dailyRuns({ from: "", to: "2026-12-20", start: "06:00", stop: "02:00" }).problem, /first and last days/);
+});
+
+test("hours by month: this month whole, a campaign that has passed still in it; a plan that starts later from its own day", () => {
+  const { lines } = dailyRuns({ from: "2026-12-07", to: "2026-12-20", start: "06:00", stop: "02:00" });
+  const form = { ...formFromPlan(null, "2026-12-23"), kind: "shifts", specific: lines.join("\n") };
+  const { plan } = planFromForm(form);
+  const months = hoursByMonth(plan, { from: "2026-12-01", today: "2026-12-23" });
+  assert.equal(months.length, 12);
+  assert.deepEqual(months[0], { start: "2026-12-01", hours: 488 });
+  assert.deepEqual(months.slice(1).map((m) => Math.round(m.hours)), [336, 320, 368, 352, 336, 352, 352, 352, 352, 336, 352]);
+  // From today: only what's left of the month. From a later month: that month first.
+  assert.deepEqual(hoursByMonth(plan, { from: "2026-12-23", today: "2026-12-23" })[0], { start: "2026-12-23", hours: 112 });
+  assert.equal(hoursByMonth(plan, { from: "2027-02-15", today: "2026-12-23" })[0].start, "2027-02-15");
+  assert.equal(hoursByMonth(plan, { from: "2027-02-15", today: "2026-12-23" })[1].start, "2027-03-01");
+  assert.equal(hoursByMonth(plan, { from: "2025-01-01", today: "2026-12-23" })[0].start, "2026-12-01");
+});
+
+test("the preview's two weeks start at the first set run, a later start, or today", () => {
+  const shifts = planFromForm({ ...formFromPlan(null, "2026-12-23"), kind: "shifts" }).plan;
+  assert.equal(stripStart(shifts, { from: "2026-12-01", today: "2026-12-23" }), "2026-12-23");
+  assert.equal(stripStart(shifts, { from: "2027-01-04", today: "2026-12-23" }), "2027-01-04");
+  const { lines } = dailyRuns({ from: "2026-12-07", to: "2026-12-08", start: "06:00", stop: "02:00" });
+  const campaign = planFromForm({ ...formFromPlan(null, "2026-12-23"), kind: "shifts", specific: lines.join("\n") }).plan;
+  assert.equal(stripStart(campaign, { from: "2026-12-01", today: "2026-12-23" }), "2026-12-07");
+  assert.equal(dayAfter("2026-12-23", 14), "2027-01-06");
+  assert.equal(dayAfter("2027-01-06", -14), "2026-12-23");
 });

@@ -281,6 +281,31 @@ export function hoursByDay(plan, startIso, days = 14) {
   return Array.from({ length: days }, (_, k) => dayRuns(plan, isoDay(dayMs(startIso) + k * DAY_MS)));
 }
 
+// A day some days on (or back, below zero) from another.
+export const dayAfter = (iso, days) => isoDay(dayMs(iso) + days * DAY_MS);
+
+// Where the preview's two weeks start: at the first set run (a campaign is what's being added, whether it's
+// to come or already running), else the plan's own first day when that's still ahead, else today.
+export function stripStart(plan, { from = "", today }) {
+  const runs = plan.background.kind === "runs" ? plan.background.runs : (plan.specific || []).flatMap((s) => s.runs);
+  const first = runs.map((r) => r[0].slice(0, 10)).sort()[0];
+  return first || (from > today ? from : today);
+}
+
+// The preview's hours in each of 12 calendar months from this one (from the plan's own first month when
+// that's ahead), the days gone since it began included: [{start, hours}], as the server gives a saved plan's.
+export function hoursByMonth(plan, { from = "", today, months = 12 }) {
+  const month = `${today.slice(0, 7)}-01`;
+  const start = from > month ? from : month;
+  const [y, m] = start.split("-").map(Number);
+  const ends = Array.from({ length: months }, (_, k) => isoDay(Date.UTC(y, m + k, 1)));
+  return ends.map((end, k) => {
+    const first = k ? ends[k - 1] : start;
+    const days = hoursByDay(plan, first, Math.round((dayMs(end) - dayMs(first)) / DAY_MS));
+    return { start: first, hours: days.reduce((t, d) => t + d.hours, 0) };
+  });
+}
+
 // The background's hours in an ordinary week (null for runs only).
 export function typicalWeek(plan) {
   const bg = plan.background;

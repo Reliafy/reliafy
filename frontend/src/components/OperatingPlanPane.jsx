@@ -3,13 +3,14 @@ import { endOperatingPlan, getOperatingPlan, setOperatingPlan } from "../api.js"
 import { saveErrorText } from "../confirm.js";
 import { formatDate } from "../dates.js";
 import {
-  PLAN_KINDS, RATE_PER, WEEKDAYS, dailyRuns, formFromPlan, hoursByDay, hoursShort, hoursWords, overnightTimes, parseRuns, planFromForm, planWords,
-  typicalWeek, otherUseWords,
+  PLAN_KINDS, RATE_PER, WEEKDAYS, bookedRuns, bookedWords, dailyRuns, dayAfter, formFromPlan, hoursByDay, hoursByMonth, hoursShort, hoursWords,
+  overnightTimes, parseRuns, planFromForm, planWords, stripStart, typicalWeek, otherUseWords,
 } from "../operatingPlan.js";
 import { today as workspaceToday } from "./MaintenanceParts.jsx";
 import { timeZoneOptions } from "../workspaceDate.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { ShowMe } from "./SectionPage.jsx";
+import MonthHours from "./MonthHours.jsx";
 import TablePane from "./TablePane.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import { Checkbox, Select, TextArea, TextInput } from "./ui/Controls.jsx";
@@ -24,12 +25,14 @@ import EmptyState from "./ui/EmptyState.jsx";
 import { CardHeader } from "./ui/Card.jsx";
 import Legend from "./ui/Legend.jsx";
 import Reason from "./ui/Reason.jsx";
+import IconButton from "./ui/IconButton.jsx";
 
 // A position's operating plan, in the Explorer's table area beside the tree (?plan=<position id>,
 // from the Measurements tab's row menu and the Summary's "Operating plan" line; no modal): how it
 // runs. A background (a repeating week, a roster, a rate, runs only, or all the time) with set
 // runs on top if wanted (typed, pasted or imported from a spreadsheet: on, off). It shows at once
-// "about 80 hours a week" and a strip of the next two weeks. A position with no plan of its own
+// "about 80 hours a week", the hours each month (this one whole, so a campaign that has passed still
+// counts) and a strip of two weeks, stepped earlier or later. A position with no plan of its own
 // runs to the nearest above it inside the asset opened ("From Pump station 1"), with "Give this its
 // own plan". Saved as events (operating_plan.set / ended): a new plan from a date ends the one
 // before it there; nothing earlier is rewritten. Once saved, its hours (the strip, hours a week) are
@@ -41,9 +44,26 @@ import Reason from "./ui/Reason.jsx";
 
 const STRIP_DAYS = 14;
 
+// The strip's heading: which two weeks, their hours, and the steps to the two before or after (`onFrom`
+// takes the first day, or null for today).
+function StripHead({ days, today, onFrom }) {
+  const [first, last] = [days[0].date, days[days.length - 1].date];
+  const span = first === today ? "The next two weeks" : `${formatDate(first, { year: first.slice(0, 4) !== last.slice(0, 4) })} to ${formatDate(last)}`;
+  return (
+    <CardHeader level={3} spaced title={<>{span} · {hoursShort(days.reduce((t, d) => t + d.hours, 0))}</>}
+                actions={(
+                  <div className="cluster gap-1" role="group" aria-label="Which two weeks">
+                    {first !== today && <button type="button" className="ghost sm" onClick={() => onFrom(null)}>Today</button>}
+                    <IconButton size="sm" label="Two weeks earlier" onClick={() => onFrom(dayAfter(first, -STRIP_DAYS))}>‹</IconButton>
+                    <IconButton size="sm" label="Two weeks later" onClick={() => onFrom(dayAfter(first, STRIP_DAYS))}>›</IconButton>
+                  </div>
+                )} />
+  );
+}
+
 function Strip({ days }) {
   return (
-    <ol className="op-strip" aria-label="The next two weeks">
+    <ol className="op-strip" aria-label="Two weeks, day by day">
       {days.map((d) => (
         <li key={d.date} className="op-day">
           <span className="op-day-name text-muted sm">{formatDate(d.date, { weekday: true, year: false })}</span>
@@ -278,6 +298,16 @@ export default function OperatingPlanPane({ position, root = null, phone = false
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(null);
   const [n, setN] = useState(0);
+  // The two weeks on the strip, when they aren't the ones it opens on: the saved plan's come from the
+  // server (its real hours), the preview's are worked out here.
+  const [stripFrom, setStripFrom] = useState(null);
+  const [strip, setStrip] = useState(null);
+  useEffect(() => {
+    if (!stripFrom || form) return undefined;
+    let live = true;
+    getOperatingPlan("position", position.id, root, stripFrom).then((d) => live && setStrip({ from: stripFrom, days: d.days }), () => {});
+    return () => { live = false; };
+  }, [stripFrom, form === null, position.id, root, n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let live = true;
@@ -291,13 +321,19 @@ export default function OperatingPlanPane({ position, root = null, phone = false
     return () => { live = false; };
   }, [position.id, root, n]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const edit = (f) => { setForm(f); setFailed(null); onDirty?.(!!f); };
+  // The form opens at its first question, wherever the plan had been read down to.
+  const body = useRef(null);
+  useEffect(() => { body.current?.scrollTo({ top: 0 }); }, [form === null]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const edit = (f) => { if (!f !== !form) setStripFrom(null); setForm(f); setFailed(null); onDirty?.(!!f); };
   const set = (patch) => edit({ ...form, ...patch });
   const built = form ? planFromForm(form) : null;
   const preview = built?.plan || null;
-  const days = useMemo(() => (preview ? hoursByDay(preview, data?.today || today, STRIP_DAYS) : null), [preview, data?.today]); // eslint-disable-line react-hooks/exhaustive-deps
+  const now = data?.today || today;
+  const said = preview ? JSON.stringify([preview, form.from]) : "";
+  const months = useMemo(() => (preview ? hoursByMonth(preview, { from: form.from, today: now }) : null), [said, now]); // eslint-disable-line react-hooks/exhaustive-deps
+  const days = preview ? hoursByDay(preview, stripFrom || stripStart(preview, { from: form.from, today: now }), STRIP_DAYS) : null;
   const week = preview ? typicalWeek(preview) : null;
-  const total = days ? days.reduce((t, d) => t + d.hours, 0) : 0;
 
   const save = async () => {
     if (!preview) return;
@@ -340,10 +376,12 @@ export default function OperatingPlanPane({ position, root = null, phone = false
 
   const plan = data?.plan;
   const own = plan && !data.inherited_from;
+  const booked = plan ? bookedRuns(plan.plan) : null;
+  const savedDays = (stripFrom && strip?.from === stripFrom ? strip.days : null) || data?.days || [];
   return (
     <TablePane title={title} subject={position.name} phone={phone} busy={saving} headingRef={headingRef} onClose={onClose}
                className="op-pane" actions={<ShowMe help={{ guide: "operating-plans-and-how-often" }} asHelp />}>
-      <div className="op-body">
+      <div className="op-body" ref={body}>
         {error && <LoadFailed what="Couldn't load the operating plan." error={error} />}
         {!data && !error && <Loading />}
         {data && !form && (
@@ -360,10 +398,19 @@ export default function OperatingPlanPane({ position, root = null, phone = false
                 ) : (
                   <p className="text-muted">Its own plan, since {formatDate(plan.from)}{plan.name ? ` (${plan.name})` : ""}. Times are {plan.time_zone || "the site's"} clock times.</p>
                 )}
-                {data.days?.length > 0 && (
+                {booked && (
+                  <p>Set runs: {bookedWords(plan.plan, (d) => formatDate(d))} · <button type="button" className="link" onClick={() => setStripFrom(booked.from)}>Show them</button></p>
+                )}
+                {data.months?.length > 0 && (
                   <>
-                    <CardHeader level={3} spaced title={<>The next two weeks · {hoursShort(data.days.reduce((t, d) => t + d.hours, 0))}</>} />
-                    <Strip days={data.days} />
+                    <CardHeader level={3} spaced title="Hours each month" subtitle={`By the plan, from ${formatDate(data.months[0].start)}${data.months[0].start < now ? ", the days gone included" : ""}`} />
+                    <MonthHours months={data.months} />
+                  </>
+                )}
+                {savedDays.length > 0 && (
+                  <>
+                    <StripHead days={savedDays} today={now} onFrom={setStripFrom} />
+                    <Strip days={savedDays} />
                     <p className="text-muted">Real hours in {plan.time_zone || "the site's"} time{data.hours_basis ? `: ${data.hours_basis}` : ""}. Usage tasks go on dates from these hours.{plan.plan.meters?.length ? ` A life in ${plan.plan.meters.map((m) => m.meter).join(" or ")} goes on dates by that rate instead.` : ""}</p>
                   </>
                 )}
@@ -413,7 +460,7 @@ export default function OperatingPlanPane({ position, root = null, phone = false
               <PlanKind form={form} set={set} disabled={saving} fresh={!plan} />
               <OtherUse form={form} set={set} disabled={saving} />
               <SetRunsFirst form={form} set={set} disabled={saving} />
-              <div className="op-row op-meta">
+              <div className="op-meta">
                 <label htmlFor="op-from">From</label>
                 <DateInput id="op-from" value={form.from} min={own ? plan.from : undefined} onChange={(e) => set({ from: e.target.value })} disabled={saving} />
                 <label htmlFor="op-zone">Time zone</label>
@@ -432,8 +479,9 @@ export default function OperatingPlanPane({ position, root = null, phone = false
                 <p className="op-answer">
                   {otherUseWords(preview) && <><strong>{otherUseWords(preview)}</strong>{" · "}</>}
                   <strong>{week != null ? hoursWords(week)[0].toUpperCase() + hoursWords(week).slice(1) : "Runs only when listed"}</strong>
-                  {" · "}{hoursShort(total)} in the next two weeks
                 </p>
+                <MonthHours months={months} />
+                <StripHead days={days} today={now} onFrom={setStripFrom} />
                 <Strip days={days} />
                 <Legend label="Key to the strip" items={[
                   { label: "set runs", shape: "bar", color: "var(--accent)" },

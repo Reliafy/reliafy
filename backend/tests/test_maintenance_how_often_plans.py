@@ -178,6 +178,36 @@ def test_plans_are_checked():
 
 # ---- operating plans: the records -------------------------------------------------------------
 
+def test_a_plans_hours_each_month_count_this_month_whole_and_a_campaign_that_has_passed(m):
+    """Day shifts with a two-week campaign of 20-hour runs, read after it: this month still holds it, and the
+    strip can be asked for from its first day."""
+    pump = m.create_position("Dredge pump")
+    campaign = [[f"2026-11-{d:02d}T06:00", f"2026-11-{d + 1:02d}T02:00"] for d in range(2, 9)]
+    plan = {**WEEKDAYS_6_TO_22, "specific": [{"runs": campaign, "covers": ["2026-11-02T00:00", "2026-11-09T02:00"]}]}
+    out = m.set_operating_plan(pump["id"], plan, time_zone="Australia/Brisbane", from_="2026-11-01")
+    months = {x["start"]: x["hours"] for x in out["months"]}
+    assert len(months) == 12 and list(months)[:2] == ["2026-11-01", "2026-12-01"]
+    # Nov 2026: 7 runs of 20 h, then the 16 weekdays from Mon 9 Nov at 16 h. Dec 2026 has 23 weekdays.
+    assert months["2026-11-01"] == 7 * 20 + 16 * 16 and months["2026-12-01"] == 23 * 16
+    # The same 14 days as ever by default; asked for from the campaign's first day, its long runs.
+    assert out["days"][0]["date"] == out["today"] and len(out["days"]) == 14
+    then = m.operating_plan(pump["id"], days_from="2026-11-01")
+    assert [d["hours"] for d in then["days"][:3]] == [0, 18, 20] and then["days"][1]["runs"][0]["layer"] == "specific"
+    assert then["months"] == out["months"] and m.operating_plan(m.create_position("Idle")["id"])["months"] == []
+    with pytest.raises(Invalid):
+        m.operating_plan(pump["id"], days_from="soon")
+
+
+def test_a_plan_that_starts_part_way_through_the_month_counts_from_its_first_day(m):
+    pump = m.create_position("Pump")
+    out = m.set_operating_plan(pump["id"], {"background": {"kind": "rate", "amount": 10, "per": "day"}})
+    assert out["months"][0] == {"start": TODAY, "hours": pytest.approx(170, abs=0.01)}  # 14 to 30 Nov
+    # Another plan from a later day: each day's runs are those of the plan in force that day.
+    m.set_operating_plan(pump["id"], {"background": {"kind": "continuous"}}, from_="2026-11-19")
+    days = m.operating_plan(pump["id"])["days"]
+    assert [d["hours"] for d in days[:7]] == [10, 10, 10, 10, 10, 24, 24] and days[5]["runs"] and not days[4]["runs"]
+
+
 def test_a_plan_on_a_position_is_inherited_below_it_and_items_run_as_their_position(m):
     station = m.create_position("Pump station 1")
     pump = m.create_position("Pump P-101", parent_id=station["id"])

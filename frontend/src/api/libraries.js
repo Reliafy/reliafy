@@ -59,8 +59,10 @@ function asJsonBody(method, body) {
 // How a position runs (its operating plan; operatingPlan.js has the shape). A position's or an
 // item's (an item runs as the position it's fitted to); `root`: the asset opened, so a plan
 // above it is never used.
-export function getOperatingPlan(kind, id, root = null) {
-  return request(`/api/maintenance/${kind === "item" ? "items" : "positions"}/${id}/operating-plan${root ? `?root=${encodeURIComponent(root)}` : ""}`);
+// `daysFrom`: the first of the 14 days given day by day (default today).
+export function getOperatingPlan(kind, id, root = null, daysFrom = null) {
+  const q = new URLSearchParams({ ...(root ? { root } : {}), ...(daysFrom ? { days_from: daysFrom } : {}) }).toString();
+  return request(`/api/maintenance/${kind === "item" ? "items" : "positions"}/${id}/operating-plan${q ? `?${q}` : ""}`);
 }
 // The Explorer's Operations tab in one read: each position's duty (its own, or the one it takes
 // from above it), other use, shutdown and outage windows (own and inherited) and time zone, inside
