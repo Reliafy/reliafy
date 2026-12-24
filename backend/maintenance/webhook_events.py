@@ -25,6 +25,8 @@ EVENT_TYPES = {
     "work_order.opened": "Work order opened",
     "work_order.closed": "Work order closed",
     "work_order.cancelled": "Work order cancelled",
+    "asset.stopped": "Asset stopped",
+    "asset.running": "Asset running again",
     "alarm.raised": "Alarm raised",
     "proposal.made": "Proposal made",
     "proposal.decided": "Proposal decided",
@@ -57,6 +59,15 @@ def _of_one(id: str, type: str, at: str, payload: dict) -> list[dict]:
         if payload.get("alarm_point_id"):
             out.append({"id": f"{id}-alarm", "type": "alarm.raised", "at": at, "payload": payload})
         return out
+    if type == "stop.added":
+        # One recorded after the fact is both at once.
+        out = [{"id": id, "type": "asset.stopped", "at": at, "payload": payload}]
+        if payload.get("ended") or payload.get("hours"):
+            out.append({"id": f"{id}-running", "type": "asset.running", "at": at, "payload": payload})
+        return out
+    if type == "stop.changed":
+        # Only the end of one still going: a corrected time isn't something that has just happened.
+        return [{"id": id, "type": "asset.running", "at": at, "payload": payload}] if payload.get("ran_again") else []
     if type in EVENT_TYPES:
         return [{"id": id, "type": type, "at": at, "payload": payload}]
     return []
@@ -72,6 +83,7 @@ def label(event: dict) -> str:
 def body(m: Maintenance, workspace: dict, event: dict) -> dict:
     """The JSON a webhook event is sent as."""
     make = {"work_order.opened": _opened, "work_order.closed": _closed, "work_order.cancelled": _cancelled,
+            "asset.stopped": _stopped, "asset.running": _stopped,
             "alarm.raised": _alarm, "proposal.made": _proposal, "proposal.decided": _proposal}[event["type"]]
     return _wrap(event["id"], event["type"], event["at"], workspace, make(m, event["payload"]))
 
@@ -167,6 +179,20 @@ def _closed(m: Maintenance, p: dict) -> dict:
 def _cancelled(m: Maintenance, p: dict) -> dict:
     return {"work_order": _work_order(m, p["id"], {}) | {
         "status": "cancelled", "closed": p["on"], "cancel_reason": _clip(p.get("reason"))}}
+
+
+def _stopped(m: Maintenance, p: dict) -> dict:
+    """An asset's stop as it is now (what the event says, when it has been taken off since)."""
+    node = m.s.node(m.org, p["id"], "Stop") or p
+    order, report = node.get("work_order_id"), node.get("report_id")
+    found = report and m.s.node(m.org, report, "FailureReport")
+    return {"stop": {
+        "id": p["id"], "started": node.get("started"), "ended": node.get("ended"), "day": node.get("day"),
+        "hours": m._stop_view(node)["hours"], "planned": bool(node.get("planned")), "note": _clip(node.get("note")),
+        "subject": _on(m, m.s.node(m.org, node["position_id"])),
+        "work_order": _work_order(m, order, {}) if order else None,
+        "failure_report": {"id": report, "label": m._report_label(found), "title": found.get("title")} if found else None,
+    }}
 
 
 def _alarm(m: Maintenance, p: dict) -> dict:

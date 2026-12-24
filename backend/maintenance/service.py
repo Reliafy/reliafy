@@ -105,6 +105,7 @@ from backend.maintenance import job_needs as _job_needs
 from backend.maintenance import part_returns as _part_returns
 from backend.maintenance import follow_ups as _follow_ups
 from backend.maintenance import checklist_answers as _checklist_answers
+from backend.maintenance import stops as _stops
 from backend.maintenance import workspace_settings as _workspace_settings
 from backend.maintenance import visit_lateness as _visit_lateness
 from backend.maintenance import visits_owed as _visits_owed
@@ -278,7 +279,7 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   _task_season.TaskSeasonOps, _plan_dates.PlanDateOps, _visit_moves.VisitMoveOps,
                   _working_days.WorkingDaysOps, _service_return.ServiceReturnOps, _first_dates.FirstDatesOps,
                   _job_needs.JobNeedsOps, _part_returns.PartReturnOps, _follow_ups.FollowUpOps,
-                  _checklist_answers.ChecklistAnswerOps,
+                  _checklist_answers.ChecklistAnswerOps, _stops.StopOps,
                   _workspace_settings.WorkspaceSettingsOps, ImportProfileOps, _decision_timing.DecisionTimingOps,
                   _job_lines.JobLineOps, _task_impact.TaskImpactOps, _report_plan.ReportPlanOps,
                   PlanDraftOps, PlanOps):

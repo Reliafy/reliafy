@@ -510,7 +510,7 @@ _MAINTENANCE_AREAS = frozenset({
     "items", "locations", "manufacturers", "packages", "parts", "photo-links", "photos", "plan",
     "plan-drafts", "plans", "points", "position-models", "position-parts", "positions", "products", "proposals",
     "rbd-ages-now", "rbd-tree-plan", "rcm", "readings", "restarts", "schedule", "settings", "setup",
-    "signals", "standards", "stock-counts", "tasks", "trade-rates", "visits", "webhooks",
+    "signals", "standards", "stock-counts", "stops", "tasks", "trade-rates", "visits", "webhooks",
     "work-entries", "work-orders", "working-days",
 })
 # A last path segment that says what a maintenance write does (in place of the

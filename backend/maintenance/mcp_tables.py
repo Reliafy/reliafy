@@ -175,6 +175,9 @@ GET_KINDS: Table = {
         days. can false, with why, when there's nothing to move."""),
     "visit_history": ("id", "", """id = a task or a work package. Its visits, newest first: done, skipped or
         open, each with its original date, deferrals and whether it was done inside its original window."""),
+    "downtime": ("id", "start end", """id = a position. The hours it was stopped from start to end (days; default the
+        last year): planned, unplanned, each stop, and each position inside it that stopped, not added in. Time out
+        of service isn't downtime."""),
     "service_return": ("id", "", """id = a position or an item out of service. Each task on it or inside it, with
         its date kept, carried on (the time out doesn't count) or started again (positions.in_service)."""),
     "working_days": ("", "id", """The working days, holidays and what a visit on a non-working day does; id = a
@@ -701,6 +704,15 @@ VISITS: Table = {
         interval. dry_run (default true) only gives the dates."""),
 }
 
+STOPS: Table = {
+    "add": ("", "work_order_id report_id position_id started ended hours on planned note", """Record when an asset
+        was stopped: started and ended (none: still stopped), or hours and on. One stop is recorded once: a failure
+        report and the jobs of its corrective actions show each other's, so read get.work_order or
+        get.failure_report (stops) first."""),
+    "update": ("stop_id", "started ended hours on planned note position_id", "Change one: ended says when it ran again."),
+    "remove": ("stop_id", "", "Take one off, recorded by mistake."),
+}
+
 MEASUREMENTS: Table = {
     "add_point": ("", "position_id item_id location_id name kind unit source tag alarm_above alarm_below range_min "
                   "range_max", """Something measured on a position (position_id), an item (item_id: a meter it
@@ -1063,7 +1075,7 @@ TABLES: dict[str, tuple[str, Table]] = {
     "maintenance_items": ("action", ITEMS), "maintenance_failure_modes": ("action", FAILURE_MODES),
     "maintenance_tasks": ("action", TASKS), "maintenance_proposals": ("action", PROPOSALS),
     "maintenance_work_orders": ("action", WORK_ORDERS), "maintenance_packages": ("action", PACKAGES),
-    "maintenance_visits": ("action", VISITS),
+    "maintenance_visits": ("action", VISITS), "maintenance_stops": ("action", STOPS),
     "maintenance_failure_reports": ("action", FAILURE_REPORTS), "maintenance_products": ("action", PRODUCTS),
     "maintenance_measurements": ("action", MEASUREMENTS), "maintenance_signals": ("action", SIGNALS),
     "maintenance_signal_data": ("action", SIGNAL_DATA),

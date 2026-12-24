@@ -122,6 +122,11 @@ def _close(m: Maintenance, a: dict, op: dict) -> dict:
                               count_from_done=a.get("count_from_done") or ())
 
 
+def _stop(m: Maintenance, a: dict, op: dict) -> dict:
+    return m.add_stop(a.get("position_id"), a["work_order_id"], None, a.get("started"), a.get("ended"), a.get("on"),
+                      a.get("hours"), a.get("planned"), a.get("note") or "")
+
+
 def _reading(m: Maintenance, a: dict, op: dict) -> dict:
     # Taken at a work order: linked to it, unless it has been cancelled since (the
     # reading is the point's, and is still true).
@@ -148,6 +153,7 @@ COMMANDS: dict[str, tuple[tuple[str, ...], tuple[str, ...], object]] = {
                               _part_used),
     "work_orders.close": (("work_order_id",), ("actions", "on", "notes", "readings", "not_done", "restarts",
                                                "count_from_done"), _close),
+    "stops.add": (("work_order_id",), ("started", "ended", "hours", "on", "planned", "note", "position_id"), _stop),
     "measurements.record": (("point_id", "value"), ("work_order_id", "task_id", "on", "at", "precision", "note"),
                             _reading),
     # Only through the photo route: the image is the request's body.

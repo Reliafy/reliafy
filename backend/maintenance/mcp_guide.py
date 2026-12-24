@@ -653,6 +653,8 @@ be listed again; every other line not ticked still must be.
 append_note for a finding, check to tick a checklist line. A line whose ask says so takes an answer instead: \
 check with value ('pass' or 'fail', a number, or one of its choices) and a note. Set what a task's lines ask with \
 tasks.create or tasks.update checklist: [{text: 'Vibration, drive end', kind: 'number', unit: 'mm/s', highest: 4.5}].
+- How long the asset was stopped: maintenance stops.add (work_order_id, started and ended, or hours and on). Ask \
+once; get.work_order's stops already has a linked failure report's. get.downtime adds an asset's up over a period.
 - What it took: labour (hours, who, rate), part_used (pick part_id from maintenance get.work_order's \
 suggested_parts; from_location_id issues it from stock there), cost (a contractor, hire, call-out).
 - close, with the actions in order: replace (it failed: name failure_mode_id, or failure_mode_text when none \
@@ -667,7 +669,7 @@ reading_points lists what it asks for: its tasks' tools' points, a trigger's poi
 there). Example: the seasonal change-over work order records the new chlorinator output, {action: \
 'work_orders.close', work_order_id, actions: [{kind: 'other'}], readings: [{point_id: <CHL-SET>, value: 60}]}: \
 the point's changes then say "60 from 45, WO #123". update with readings records them before closing. Read \
-maintenance get.work_order first for the failure-mode ids. Never record a failure as planned: it corrupts the life data. Nothing is saved if any action is \
+maintenance get.work_order first for the failure-mode ids. Never record a failure as planned, or a replacement when nothing was replaced (an oil change is other): it corrupts the life data. get.work_order's closes_as is the action it most likely is; ask when unsure. Nothing is saved if any action is \
 invalid. A location's work order (a round) takes only repair, inspect and other: open a work order on the \
 position for anything to replace.
 - What closing it restarts: maintenance work_orders.close_preview takes close's actions, on and not_done and saves \

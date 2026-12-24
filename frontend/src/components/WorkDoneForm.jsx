@@ -50,7 +50,7 @@ export default function WorkDoneForm({
   const kinds = actionKinds(KINDS, wo);
   // A replacement can only be recorded at a position (an item's: where it's fitted now).
   const atPosition = wo.can_replace !== false;
-  // Starts from the task's kind: a check is "Checked, nothing done", a fixed-interval task a replacement.
+  // Starts from what the work order most likely records (closes_as): a replacement only where its task replaces the item.
   // A work package's work order: its lines say what was done (a problem is recorded at its line's
   // position), so it starts with no action of its own.
   const lines = wo.package ? wo.lines || [] : null;

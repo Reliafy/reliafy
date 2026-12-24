@@ -173,6 +173,7 @@ class FailureReportReadOps:
             "fitted_since": self._fitted_since(r),
             "history": r.get("history") or [],
             "photos": self.photos_of(r["id"]), "open_actions": self._open_actions(r), "can": self._report_can(r),
+            **self._report_stops(r),  # when its asset was stopped (stops.py)
         }
 
     def _rejected_view(self, r: dict) -> dict | None:

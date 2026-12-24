@@ -299,6 +299,10 @@ closed POST /api/maintenance/work-orders/{work_order_id}/close
 closed GET /api/maintenance/work-orders/{work_order_id}/after-closing
 closed POST /api/maintenance/work-orders/{work_order_id}/follow-ups
 closed PUT /api/maintenance/work-orders/{work_order_id}/lines/{task_id}
+open GET /api/maintenance/positions/{position_id}/downtime
+open POST /api/maintenance/stops
+open PATCH /api/maintenance/stops/{stop_id}
+open DELETE /api/maintenance/stops/{stop_id}
 closed GET /api/maintenance/tasks/{task_id}/restarts
 closed PUT /api/maintenance/tasks/{task_id}/restarts
 closed GET /api/maintenance/packages/{package_id}/steps

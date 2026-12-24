@@ -9,7 +9,7 @@ actions are the maintenance tool's ``<area>.<action>``; without, the function is
 from backend.maintenance.mcp_tables import (
     ATTACHMENTS, FAILURE_MODES, FAILURE_REPORTS, FITMENTS, GET_KINDS, ITEMS, ITEM_CLASSES, LIST_KINDS, LOCATIONS,
     MANUFACTURERS, MEASUREMENTS, PACKAGES, PARTS, POSITIONS, POSITION_MODELS, PRODUCTS, PROPOSALS, RCM, RELIABILITY,
-    SIGNALS, SIGNAL_DATA, TASKS, TOPOLOGY, VISITS, WORKSPACE, WORK_ORDERS,
+    SIGNALS, SIGNAL_DATA, STOPS, TASKS, TOPOLOGY, VISITS, WORKSPACE, WORK_ORDERS,
 )
 from backend.maintenance.mcp_tools.actions.attachments import maintenance_attachments
 from backend.maintenance.mcp_tools.actions.failure_modes import maintenance_failure_modes
@@ -31,6 +31,7 @@ from backend.maintenance.mcp_tools.actions.reads import (
 )
 from backend.maintenance.mcp_tools.actions.plans import maintenance_plan_data, maintenance_plans
 from backend.maintenance.mcp_tools.actions.reliability import maintenance_models, maintenance_reliability
+from backend.maintenance.mcp_tools.actions.stops import maintenance_stops
 from backend.maintenance.mcp_tools.actions.tasks import maintenance_proposals, maintenance_tasks
 from backend.maintenance.mcp_tools.actions.topology import maintenance_topology
 from backend.maintenance.mcp_tools.actions.visits import maintenance_visits
@@ -73,6 +74,7 @@ AREA_FUNCTIONS = (
     _area("maintenance_packages", _WRITE, "Work packages: tasks done on one visit", maintenance_packages, PACKAGES),
     _area("maintenance_visits", _WRITE, "Put visits off, skip them, notice and working days", maintenance_visits,
           VISITS),
+    _area("maintenance_stops", _WRITE, "When an asset was stopped", maintenance_stops, STOPS),
     _area("maintenance_measurements", _WRITE, "Measurement points and readings", maintenance_measurements,
           MEASUREMENTS),
     _area("maintenance_signals", _WRITE, "Signal channels: snapshots, bands and levels", maintenance_signals, SIGNALS),

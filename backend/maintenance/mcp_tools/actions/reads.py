@@ -126,7 +126,8 @@ def maintenance_get(kind: _choice(GET_KINDS), ctx: Context,
                     window: Annotated[dict[str, Any] | None, Field(description=(
                         "forecast: {value, unit: days|weeks|months|hours} in place of months; hours go on "
                         "dates by the position's duty or hours rate, else refused."))] = None,
-                    start: Annotated[str | None, Field(description="forecast: the window's first day.")] = None,
+                    start: Annotated[str | None, Field(description="forecast: the window's first day. downtime: the first day.")] = None,
+                    end: Annotated[str | None, Field(description="downtime: the last day.")] = None,
                     working_at_start: Annotated[bool | None, Field(description=(
                         "forecast, with start: true takes every item in place today as working then."))] = None,
                     plan_whatif: Annotated[dict[str, Any] | None, Field(description=(
@@ -200,6 +201,8 @@ def maintenance_get(kind: _choice(GET_KINDS), ctx: Context,
         return run(tv.layered, m, _db(), reader.read_owners, reader.hidden, rid, light_task_id, deep_task_id)
     if kind == "task_impact":
         return run(m.task_impact, rid, change, changes, _d(months, 12))
+    if kind == "downtime":
+        return run(m.downtime, rid, start, end)
     if kind == "operating_plan":
         return run(m.operating_plan, rid, root)
     if kind == "operations":

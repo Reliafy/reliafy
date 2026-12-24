@@ -393,6 +393,14 @@ def _actions(r: Reader) -> Iterator[Row]:
                "started_fitment_id": r.one(a["id"], "STARTS")}
 
 
+def _stops(r: Reader) -> Iterator[Row]:
+    for x in r.nodes("Stop"):
+        if not x.get("removed"):
+            report = x.get("report_id") and r.s.node(r.org, x["report_id"])
+            yield {**x, "position": r.path(x["position_id"]), "number": r.number(x.get("work_order_id")),
+                   "report_number": report.get("number") if report else None, "hours": r.m._stop_view(x)["hours"]}
+
+
 def _entries(label: str, more: Callable[[dict], Row]) -> Callable[[Reader], Iterator[Row]]:
     def rows(r: Reader) -> Iterator[Row]:
         for e in r.nodes(label):
@@ -638,6 +646,10 @@ TABLES: tuple[Table, ...] = (
         _ID, *_ORDER, ("On", "on"), ("Done", "kind"), ("Finding", "finding"), ("Failure mode", "failure_mode"),
         ("Failure mode id", "failure_mode_id"), ("Notes", "notes"), ("Fitment ended", "ended_fitment_id"),
         ("Fitment started", "started_fitment_id")), _actions, True),
+    Table("Stops", "stops", "When each asset was stopped, planned or not, and what for.", (
+        _ID, *_POSITION, ("Stopped (UTC)", "started"), ("Ran again (UTC)", "ended"), ("Day", "day"), ("Hours", "hours"),
+        ("Planned", "planned"), ("Note", "note"), *_ORDER, ("Report", "report_number"), ("Report id", "report_id"),
+        ("Recorded on", "on")), _stops),
     Table("Labour", "labour", "Hours booked to work orders.", (
         _ID, *_ORDER, ("On", "on"), ("Who", "who"), ("Hours", "hours"), ("Rate", "rate"), ("Cost", "cost"),
         ("Note", "note")), _labour, True),

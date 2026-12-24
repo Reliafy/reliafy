@@ -1270,6 +1270,9 @@ events that always carried them):
 | `work_order.line_marked` | id, task_id, state (todo, done, not_done, problem), reason?, finding?, on | the task line's `done` and `mark` {state, reason?, finding?, on} (replaced each time; todo and done clear it) |
 | `task.checklist_answers_set` | id, answers [{text, kind (pass_fail, number, choice), unit?, lowest?, highest?, choices?, point_id?}], on | `checklist_answers` on the task: what its lines ask for, by their words. A line not in it is a tick. New work orders copy it on to their lines (`ask`, `key`) |
 | `work_order.line_answered` | id, index, key, value (null clears it), ok, note, on, reading_id | the line's `done` and `answer`. `reading_id`: the reading the number was also recorded as |
+| `stop.added` | id, position_id, started, ended (UTC; null: still stopped) or day, hours, planned, note, work_order_id, report_id, on, by | a `Stop` node, `STOPPED` at its position and `DURING` its work order or failure report |
+| `stop.changed` | id, changes, ran_again, on, by | those on the `Stop`; `STOPPED` moved with `position_id`. `ran_again`: this ends one still going |
+| `stop.removed` | id, on, by | `removed` on the `Stop`: read nowhere |
 | `work_order.line_taken_off` | id, task_id, name, reason, on, by | the task's line, its steps and its `FOR` edge removed from a work order that hasn't started (the plan changed); kept under `taken_off`. The task isn't owed, unlike `work_order.task_released`. A work order only for that task is `work_order.cancelled` instead |
 
 Projectors write only through `put_node`, `patch_node`, `put_edge` and

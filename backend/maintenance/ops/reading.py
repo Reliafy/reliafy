@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import Counter
 
-from backend.maintenance import plan_dates
+from backend.maintenance import close_preset, plan_dates
 from backend.maintenance.core.dates_costs import warranty_view
 from backend.maintenance.core.errors import Invalid, NotFound, work_management_on
 from backend.maintenance.core.helpers import _PRODUCT_MARKS, _add_status, _blank_status, _product_marks, _walk_down
@@ -1001,8 +1001,7 @@ class ReadingOps:
             **self._wo_brief(w), "notes": w.get("notes", ""), "note_history": w.get("note_history") or [],
             "close_notes": w.get("close_notes", ""), "cancel_reason": w.get("cancel_reason", ""),
             "actions": actions,
-            # Its kind (on_condition, fixed_interval, failure_finding...): what closing it
-            # most likely records (a check finds; a fixed-interval task replaces).
+            # Its kind (on_condition, fixed_interval, failure_finding...).
             "task": {"id": task[0]["id"], "name": task[0]["name"], "outcome": task[0].get("outcome")} if task else None,
             "fitted": position["fitted"] if position else None,
             "failure_modes": position["failure_modes"] if position else [],
@@ -1055,4 +1054,6 @@ class ReadingOps:
             out["can_replace"] = bool(position_id or out["line_positions"])
         # What it restarted and did as well (restart_links.py); findings that still need a repair job, with
         # the one raised, and what this one was raised from (follow_ups.py).
-        return out | self._wo_restarts(w) | self._follow_up_view(out)
+        # What closing it most likely records (close_preset.py), and when its asset was stopped (stops.py).
+        out |= self._work_order_stops(out, position_id)
+        return out | self._wo_restarts(w) | self._follow_up_view(out) | close_preset.with_preset(self, out, task)

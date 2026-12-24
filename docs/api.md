@@ -772,6 +772,14 @@ reading_id}`. `work_orders.check` (`POST
 number outside its limits is saved with `ok: false`, and is one of the job's
 `follow_ups` straight away, before it's closed. Nothing is raised by itself.
 
+`closes_as` on an open work order is the action closing it most likely records, as
+the close takes it: `{kind: "replace"}` only where its task replaces the item (a
+replace-at-age decision that leaves it as new), `{kind: "inspect", finding: "ok"}`
+for a check, `{kind: "other"}` for any other work, which replaces nothing, and
+`null` for a breakdown. Each line of a package's work order has its own, and
+`work_orders.close_preview` says it too. It's where a form starts, never recorded
+by itself: a close records the `actions` it's sent.
+
 A closed work order's findings that nobody fixed on it (found failed, degraded,
 or a visit's problem) are its `follow_ups`: `[{key, finding, subject, line,
 notes, job: {title, notes}, work_order}]`. `work_order` is the repair job raised
@@ -782,6 +790,24 @@ returns it. Each finding gets one: asked again, or by two people at once, you
 get the first job back with `already_raised: true` and a `message` saying so. The
 repair job's own `raised_from` `{id, number, title}` is the work order it came
 from.
+
+**Stops and downtime.** `stops.add` (`POST /api/maintenance/stops`) records when an
+asset was stopped: `started` and `ended` (a time like `2026-11-02T13:20`, in the
+workspace's time zone unless it has an offset; no `ended`: still stopped), or
+`hours` and `on`, the day. It takes one of `work_order_id`, `report_id` or
+`position_id`; with either of the first two, `position_id` says what stopped when
+that isn't what the job or report is on. `planned` is false on a breakdown's job, a
+failure report or the asset itself, and true on any other job, unless said.
+`stops.update` (`PATCH /api/maintenance/stops/{id}`) and `stops.remove` (`DELETE`)
+change it. A work order and a failure report read their `stops`, and
+`stop_starts`, what a new one begins from. There is one record of a stop: a
+report shows those of the jobs its corrective actions link, and such a job the
+report's. `get.downtime` (`GET
+/api/maintenance/positions/{id}/downtime?start=&end=`, days, by default the last
+year) adds an asset's stops up: `unplanned_hours`, `planned_hours`,
+`total_hours`, `stops`, and `inside`, the same for each position inside it, not
+added in. Time under two stops counts once, as unplanned if either is. A stop
+while it's out of service isn't downtime (`counted_hours`).
 
 `work_orders.remove_entry` takes a labour, part or cost line off a work order.
 Parts that came from stock go back to their store: `parts[].stock` on the work
@@ -1084,7 +1110,7 @@ entry in the links and `candidates`) has a `note`: a restart doesn't record it a
 A task in a package with `on_replace: "restart"` restarts when its item (or one above it) is
 replaced, and visits that would come too soon leave it off. `work_orders.close_preview` (`POST
 /api/maintenance/work-orders/{id}/close/preview`) takes a close's `actions`, `on`, `not_done` and
-`restarts` and saves nothing: `restarted` (each with its date `before` and `after`; a packaged task's
+`restarts` and saves nothing: `closes_as`, `restarted` (each with its date `before` and `after`; a packaged task's
 `visits` say which it's left off and whether it `needs_choice`), `kept`, `skipped`, `open_jobs` that
 could be cancelled, `also_did`, the planned tasks at that position and inside it that aren't on
 the job, and `later`, of the `also_did` ones sent those a law requires whose next date falls late (below:
@@ -1606,6 +1632,8 @@ never its address or secret); nothing over the API can change them.
 | `work_order.opened` | A work order is opened: by hand, from a task coming due, by a work package or by an alarm. |
 | `work_order.closed` | It's closed, with what was done. |
 | `work_order.cancelled` | It's cancelled. |
+| `asset.stopped` | A stop is recorded on an asset, on a job, a failure report or the asset itself. |
+| `asset.running` | It ran again: the end of a stop that was still going, or of one recorded after the fact (sent with its `asset.stopped`). |
 | `alarm.raised` | A reading past a measurement point's alarm limit opened an inspection. The inspection is a `work_order.opened` of its own, sent just before. |
 | `proposal.made` | A change to a task is proposed (its interval, or retiring it). |
 | `proposal.decided` | Someone accepted or rejected it. |
@@ -1639,6 +1667,8 @@ Every body has the same outside, and the record in `data`:
 - `work_order.opened` from a work package also has `lines` (its tasks, the first 100) and `lines_total`.
 - `work_order.closed` has `closed`, `close_notes` and `actions` (each with `kind`, `finding`, `failure_mode`
   and `notes`), and `answers` where its checklist asked for some (`text`, `value`, `unit`, `ok`, `note`); `work_order.cancelled` has `closed` and `cancel_reason`.
+- `asset.stopped` and `asset.running` have `stop`: `started`, `ended` (UTC, or null), or `day`, with `hours`, `planned`,
+  `note`, `subject`, and the `work_order` and `failure_report` it was recorded on. A correction to a stop sends nothing.
 - `alarm.raised` has `alarm` (`message`, which says the reading and the limit; `point` with its unit and
   limits; `subject`) and the `work_order` it opened.
 - `proposal.made` and `proposal.decided` have `proposal`: `kind` (`interval` or `retire`), `current`,

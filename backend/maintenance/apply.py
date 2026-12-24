@@ -72,7 +72,7 @@ DELETES = {
     "attachments.remove_photo": "photo_id", "attachments.unlink_photo": "photo_id",
     "attachments.remove_document": "document_id", "attachments.clear_coords": "target_id",
     "packages.retire": "package_id", "signals.retire_channel": "channel_id", "signals.remove_band": "point_id",
-    "products.clear": "product_id",
+    "products.clear": "product_id", "stops.remove": "stop_id",
 }
 
 #: Creates, and the delete that undoes each: (action, the argument it takes).
@@ -92,7 +92,7 @@ CREATES = {
     "item_classes.create_condition": ("item_classes.retire_condition", "condition_id"),
     "manufacturers.create": ("manufacturers.retire", "manufacturer_id"),
     "attachments.add_document": ("attachments.remove_document", "document_id"),
-    "packages.create": ("packages.retire", "package_id"),
+    "packages.create": ("packages.retire", "package_id"), "stops.add": ("stops.remove", "stop_id"),
 }
 
 #: Retires and the restore that undoes each (and back).

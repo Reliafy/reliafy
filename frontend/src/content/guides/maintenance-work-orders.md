@@ -187,12 +187,13 @@ work order came from:
 
 - a check (an on-condition task, a failure-finding test, or a task that asks
   for a reading) starts at **Checked, nothing done**;
-- a fixed-interval task starts at **Replaced it**;
+- a task that replaces the item (**Replace at age**, and it leaves the item as
+  new) starts at **Replaced it**;
 - a corrective (breakdown) work order starts at nothing: choose what was done,
   and **Close work order** stays greyed out, saying what's missing, until you
   do;
-- other work with no task starts at a replacement on a position, or a repair
-  elsewhere.
+- anything else, such as an oil change, greasing or work with no task, starts
+  at **Other work**: done, with nothing replaced.
 
 Change it to what really happened: **Replaced it**, **Repaired it**,
 **Inspected it** (with what you found: OK, degraded or found failed) or
