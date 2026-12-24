@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  assetText, beforeOf, byDay, factsOf, isRecord, jobAddress, leftOutText, lineOnPaper, needOf, partRows, pileTitle,
+  assetText, beforeOf, byDay, factsOf, isRecord, jobAddress, leftOutText, lineOnPaper, needOf, partRows, picksJobs, pileTitle,
   readingsOf, relatedOnPaper, sheetName, sheetPath, sheetsAsked, sheetsPath, workOf,
 } from "./jobSheet.js";
 
@@ -18,6 +18,7 @@ test("a sheet's address, and several's from the ticked ones or a calendar's days
   assert.equal(days, "/maintenance/work-orders/print?start=2026-11-09&end=2026-11-15&trade=Fitter");
   assert.deepEqual(sheetsAsked(undefined, new URLSearchParams(days.split("?")[1])), { start: "2026-11-09", end: "2026-11-15", trade: "Fitter" });
   assert.deepEqual(sheetsAsked("w1", new URLSearchParams("start=2026-11-09")), { ids: "w1" });
+  assert.deepEqual([{ ids: "w1" }, { start: "2026-11-09", end: "2026-11-15" }, {}, { trade: "Fitter" }].map(picksJobs), [true, true, false, false]);
 });
 
 test("the code on a sheet is the job's address and says nothing of the job", () => {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { getJobSheets } from "../api.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import JobSheet from "../components/jobsheet/JobSheet.jsx";
@@ -9,9 +9,9 @@ import { Checkbox } from "../components/ui/Controls.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import usePageTitle from "../components/usePageTitle.js";
-import { assetText, byDay, leftOutText, pileTitle, sheetName, sheetsAsked } from "../jobSheet.js";
-import { ORDERS_PATH, workOrderPath } from "../maintenanceOrders.js";
-import { ORDERS_LABEL } from "../navigation.js";
+import { assetText, byDay, leftOutText, picksJobs, pileTitle, sheetName, sheetsAsked } from "../jobSheet.js";
+import { CALENDAR_PATH, ORDERS_PATH, workOrderPath } from "../maintenanceOrders.js";
+import { CALENDAR_LABEL, ORDERS_LABEL } from "../navigation.js";
 import { formatDate } from "../dates.js";
 import { personName } from "../maintenancePeople.js";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
@@ -30,10 +30,12 @@ export default function JobSheets() {
   const [read, setRead] = useState(null);
   const [error, setError] = useState(null);
   const asked = JSON.stringify(sheetsAsked(id, params));
+  const picked = picksJobs(JSON.parse(asked));
   const load = useCallback(() => {
     let live = true;
     setRead(null);
     setError(null);
+    if (!picksJobs(JSON.parse(asked))) return undefined;
     getJobSheets(JSON.parse(asked)).then((r) => live && setRead(r), (e) => live && setError(e.message));
     return () => { live = false; };
   }, [asked]);
@@ -61,7 +63,9 @@ export default function JobSheets() {
                     onChange={(e) => setParams({ ...Object.fromEntries(params), late: String(e.target.checked) }, { replace: true, ...back })} />
         )}
       </div>
-      {error ? <LoadFailed what={several ? "Couldn't load these work orders." : "Couldn't load the work order."} error={error} onRetry={load} /> : !read ? <Loading card />
+      {!picked ? <EmptyState level={2} title="Nothing to print yet"
+                             body={<>Tick some work orders on <Link to={ORDERS_PATH}>{ORDERS_LABEL}</Link>, or open a week on the <Link to={CALENDAR_PATH}>{CALENDAR_LABEL}</Link>, then choose Print there.</>} />
+        : error ? <LoadFailed what={several ? "Couldn't load these work orders." : "Couldn't load the work order."} error={error} onRetry={load} /> : !read ? <Loading card />
         : !sheets.length ? <EmptyState level={2} title="Nothing to print" body={left || "There are no open work orders on these days."} /> : (
           <div className="jsheets stack gap-4">
             {several && <FrontPage read={read} title={title} left={left} {...one} />}

@@ -34,6 +34,9 @@ export function sheetsAsked(id, params) {
     .map((k) => [k, params.get(k)]).filter(([, v]) => v));
 }
 
+// Whether that says which jobs: the address typed on its own doesn't.
+export const picksJobs = (asked) => !!(asked.ids || (asked.start && asked.end));
+
 // What a sheet's code opens: the job's page, by its id alone. It says nothing about the job.
 export const jobAddress = (id, origin) => `${origin}${workOrderPath(id)}`;
 
