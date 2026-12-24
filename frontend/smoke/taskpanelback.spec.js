@@ -40,7 +40,7 @@ test("the RCM tab: a task's details, across the table, come back after following
   await expect(heading).toBeVisible();
   // Interval based on: the saved calculation's answer and inputs, its status, one action.
   const basis = panel(page).getByRole("group", { name: "Interval based on" });
-  await expect(basis).toContainText("Check every 60 hours · from a P-F interval of 120 hours");
+  await expect(basis).toContainText("Check interval: 60 hours · from a P-F interval of 120 hours");
   await expect(basis).toContainText("Supported");
   await basis.getByRole("button", { name: /^Change: how often/ }).click();
   const calc = basis.getByRole("group", { name: "Calculate the check interval" });
@@ -71,7 +71,7 @@ test("the Maintenance tab: a task's details, across the table, come back after O
   const form = page.getByRole("form", { name: `Task: Check the belt ${tag}` });
   await expect(form).toBeVisible();
   // The same one line for what the interval rests on, the way to its calculation in RCM.
-  await expect(form.locator(".mt-basis")).toContainText("Check every 60 hours · from a P-F interval of 120 hours");
+  await expect(form.locator(".mt-basis")).toContainText("Check interval: 60 hours · from a P-F interval of 120 hours");
   await page.getByRole("button", { name: "Expand the details" }).click();
   await expect.poll(() => query(page).get("wide")).toBe("1");
   await form.getByRole("link", { name: "Open in RCM ›" }).click();
