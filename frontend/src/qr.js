@@ -1,3 +1,26 @@
+/*!
+ * The steps in this file follow the QR Code generator library by Project Nayuki.
+ *
+ * Copyright (c) Project Nayuki. (MIT License)
+ * https://www.nayuki.io/page/qr-code-generator-library
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of
+ * this software and associated documentation files (the "Software"), to deal in
+ * the Software without restriction, including without limitation the rights to
+ * use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+ * the Software, and to permit persons to whom the Software is furnished to do so,
+ * subject to the following conditions:
+ * - The above copyright notice and this permission notice shall be included in
+ *   all copies or substantial portions of the Software.
+ * - The Software is provided "as is", without warranty of any kind, express or
+ *   implied, including but not limited to the warranties of merchantability,
+ *   fitness for a particular purpose and noninfringement. In no event shall the
+ *   authors or copyright holders be liable for any claim, damages or other
+ *   liability, whether in an action of contract, tort or otherwise, arising from,
+ *   out of or in connection with the Software or the use or other dealings in the
+ *   Software.
+ */
+
 // A QR code (ISO/IEC 18004) as one SVG path, so labels and job sheets need no library and no other service
 // sees what's in them.
 //
@@ -9,9 +32,6 @@
 //
 // Text goes in as UTF-8 bytes. The code is the smallest that still reads with 15% of it damaged ("M"), and
 // with 25% ("Q") where that takes no more squares.
-//
-// The steps follow Project Nayuki's QR Code generator (https://www.nayuki.io/page/qr-code-generator-library),
-// Copyright (c) Project Nayuki, MIT License.
 
 const QUIET = 4; // squares of white around it
 // By version, 1 to 40: how many correction codewords each block has, and how many blocks there are.
