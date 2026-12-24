@@ -305,6 +305,30 @@ def test_a_service_done_a_little_early_by_its_meter_does_not_come_round_again(m,
     assert got["next_visit_hours"] == 1000 and got["owed_visit"] is None
 
 
+def test_a_service_done_between_two_readings_does_not_come_round_again(m, today):
+    # The meter is read every Monday, 100 h apart, and nobody types a reading in at the service.
+    today.set("2026-11-23")
+    p = m.create_position("Compressor")["id"]
+    meter = m.add_point(p, "Hours", kind="counter", unit="hours")["id"]
+    for on, value in (("2026-11-23", 143), ("2026-11-30", 243), ("2026-12-07", 343), ("2026-12-14", 443)):
+        today.set(on)
+        m.record_reading(meter, value, on=on)
+    t = m.create_task(p, "Service", 500, "hours")["id"]
+    pkg = m.create_package("Service", position_id=p, every=500, unit="hours", anchor_reading=0, tasks=[t])["id"]
+    today.set("2026-12-17")
+    wo = m.raise_package_visit(pkg)["work_order"]
+    assert _hours(m, wo) == 500 and wo["visit_on"] == "2026-12-17"
+    _close(m, wo["id"])
+    assert m.package(pkg)["next_visit_hours"] == 1000
+    # Monday's reading is the first to say it's past 450 h, a tenth short of the service. It was by the Thursday.
+    today.set("2026-12-21")
+    m.record_reading(meter, 543, on="2026-12-21")
+    got = m.package(pkg)
+    assert got["next_visit_hours"] == 1000 and got["owed_visit"] is None
+    assert m.generate(14)["work_orders"] == []
+    _same_after_rebuild(m, pkg)
+
+
 def test_done_well_short_of_its_reading_the_visit_is_still_to_come(m, today):
     # One reading, so it's assumed to run all day: 500 h on 25 Nov. It hardly ran at all.
     x = _mower(m, today, read_on="2026-11-21")

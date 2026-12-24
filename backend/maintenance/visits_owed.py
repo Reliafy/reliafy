@@ -116,8 +116,13 @@ class VisitsOwedOps:
             out.through = max(closed, visit_on, covers_to)
             return out
         out.through = max(closed, covers_to) if covers_to > visit_on else closed
-        reached, _ = self._meter_day(self._cadence(root), float(hours) - DONE_EARLY * float(root["every"]))
-        if reached is not None and reached.isoformat() <= max(closed, visit_on):
+        cad, day = self._cadence(root), max(closed, visit_on)
+        enough = float(hours) - DONE_EARLY * float(root["every"])
+        reached, _ = self._meter_day(cad, enough)
+        # A passed figure is dated by the first reading at or over it, which can be days after a job done
+        # between two readings: the counter that day is worked out from the readings either side.
+        if (reached is not None and reached.isoformat() <= day) or (
+                cad.readings and (cad.reading_on(day) or 0.0) >= enough - 1e-9):
             out.hours = float(hours)
         return out
 
