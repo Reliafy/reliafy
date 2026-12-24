@@ -899,7 +899,12 @@ and what was done about it, from the report through investigation, corrective
 actions and verification to closure. A list is scoped to a position (and, by
 default, every position inside it), a location, an item or a part number, or
 the whole workspace, with filters by status, consequence, failure mode and
-date; `maintenance guide` topic `failures` has the loop.
+date; `maintenance guide` topic `failures` has the loop. A report closes once a
+verification says the fix worked. Until then `failure_reports.set_status` with
+`status: "closed"` needs `without_check`, why it's closed all the same, which
+stays on the report (`closed.without_check`, with what the last verification
+said in `closed.check`); `can.without_check` on the read says that's all it
+needs. Corrective actions still open refuse the closing either way.
 
 Past failure reports come in with the history import:
 `maintenance workspace.import_history` with `sheet: "failure_reports"` and one

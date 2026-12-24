@@ -5,16 +5,18 @@ import {
   saveFailureReportInvestigation, setFailureReportStatus, updateCorrectiveAction, verifyFailureReport,
 } from "../api.js";
 import {
-  STATUSES, canMoveTo, closeBlock, consequenceLabel, fmtWhen, historyRows, isOpen, itemText, lifeDataText, reportLink, resultLabel, rootCauseLabel,
+  STATUSES, canMoveTo, consequenceLabel, fmtWhen, historyRows, isOpen, itemText, lifeDataText, reportLink, resultLabel, rootCauseLabel,
   signOffText, stageOf, statusLabel,
 } from "../failureReports.js";
+import { closeSummary, withoutCheckText } from "../reportEnds.js";
 import { isMe, positionPath, withFact, workRecorded } from "../reportHandover.js";
 import { useAuth } from "../AuthProvider.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import MaintenancePhotos from "./MaintenancePhotos.jsx";
 import { explorerCmms } from "../explorerTabs.js";
 import { fmtDate } from "./MaintenanceParts.jsx";
-import { Actions, Attached, Close, Investigation, NoFaultFound, Notes, Reject, Said, Verification } from "./FailureReportCards.jsx";
+import { Actions, Attached, Investigation, Notes, Said, Verification } from "./FailureReportCards.jsx";
+import Ends from "./FailureReportEnds.jsx";
 import { AttachModal, CheckModal, DoneModal, EditActionModal, GiveModal, MoveModal, useTeamMembers } from "./FailureReportForms.jsx";
 import NewFailureReportModal from "./NewFailureReportModal.jsx";
 import ReportPlanChanges from "./ReportPlanChanges.jsx";
@@ -30,15 +32,16 @@ import LoadFailed from "./LoadFailed.jsx";
 // › Closed, with Rejected and No fault found aside), the facts, then the loop's cards in order,
 // the one for the stage it's at open: Investigation (notes, root cause, the
 // whys), Corrective actions (what, who, by when, done or dropped), Verification
-// (did it work? with the repeat check beside it), Close (who did what, the sign-off), No fault
-// found (tested, nothing wrong: kept as a removal) and Reject (the reason, a duplicate). The cards are in
-// FailureReportCards.jsx, the dialogs in FailureReportForms.jsx. Notes and the attached analyses sit with them.
+// (did it work? with the repeat check beside it), then Close, its three ends in one card: closed (who did
+// what, the sign-off), no fault found (tested, nothing wrong: kept as a removal) or rejected (the reason, a
+// duplicate). The cards are in FailureReportCards.jsx and FailureReportEnds.jsx, the dialogs in FailureReportForms.jsx. Notes and the attached analyses sit with them.
 // "Give to…" hands it to the person who has it next. Photos, then every change at the bottom.
 // Every save shows a short message and the report as the server now has it;
 // a refusal shows the server's words. `onStatusChanged`: the tree's roll-up
 // counts open reports, so it's read again when a report opens or closes.
 
 const HISTORY_ROWS = 8; // the latest ones; the rest under "Show all"
+const ENDED = { closed: (r) => `Closed ${r}.`, no_fault_found: (r) => `${r}: no fault found.`, rejected: (r) => `Rejected ${r}.` };
 const CARD_OF_STAGE = { investigating: "investigation", corrective_action: "actions", verifying: "verification" };
 
 // What happened, in a few words, when a save fails.
@@ -199,7 +202,6 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
   const invSummary = inv ? ([rootCauseLabel(inv.root_cause_category), inv.root_cause].filter(Boolean).join(": ") || "Notes recorded") : "Not started";
   const actSummary = actions.length ? `${actions.length} ${actions.length === 1 ? "action" : "actions"}${openActions ? `, ${openActions} open` : ", all done"}` : "None yet";
   const verSummary = report.verification ? `${resultLabel(report.verification.result)} · ${fmtDate(report.verification.verified_on)}` : "Not yet";
-  const closeSummary = report.closed ? signOffText("Closed", report.closed, fmtDate) : closeBlock(report) ? "Not yet" : "Ready to close";
   const p = report.position || {};
   const notes = report.notes || [];
   // (One to look at says it isn't counted on its own card.)
@@ -218,7 +220,12 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
       {signOffText("Rejected", report.rejected, fmtDate)}
       {duplicate && <> · the same failure as <Link to={reportLink(duplicate)}>{duplicate.label} {duplicate.title}</Link></>}
     </span>
-  ) : report.status === "closed" && report.closed ? <span className="fr-signoff td-ok">{signOffText("Closed", report.closed, fmtDate)}</span>
+  ) : report.status === "closed" && report.closed ? (
+    <span className="fr-signoff td-ok">
+      {signOffText("Closed", report.closed, fmtDate)}
+      {report.closed.without_check && <span className="text-muted sm"> · {withoutCheckText(report.closed)}</span>}
+    </span>
+  )
     : report.status === "no_fault_found" && report.no_fault_found ? (
       <span className="fr-signoff">
         {signOffText("No fault found", report.no_fault_found, fmtDate)}
@@ -325,26 +332,10 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
                       onSave={(body) => run(() => verifyFailureReport(report.id, body), "Verification saved.", { card: "verification" })} />
       </Fold>
       {open && (
-        <Fold id="close" title="Close" summary={closeSummary} open={!isFolded("close")} onToggle={toggle}>
+        <Fold id="close" title="Close" summary={closeSummary(report)} open={!isFolded("close")} onToggle={toggle}>
           {editable ? (
-            <Close report={report} user={user} today={today} busy={busy} onGive={() => setDialog({ what: "give" })}
-                   onClose={(note) => run(() => setFailureReportStatus(report.id, { status: "closed", note }), `Closed ${report.label}.`)} />
-          ) : <p className="text-muted">{viewOnly}</p>}
-        </Fold>
-      )}
-      {open && (
-        <Fold id="nff" title="No fault found" summary="Tested and nothing wrong: kept as a removal" open={!isFolded("nff")} onToggle={toggle}>
-          {editable ? (
-            <NoFaultFound busy={busy}
-                          onSave={(note, testedWith) => run(() => setFailureReportStatus(report.id, { status: "no_fault_found", note, tested_with: testedWith || undefined }), `${report.label}: no fault found.`)} />
-          ) : <p className="text-muted">{viewOnly}</p>}
-        </Fold>
-      )}
-      {open && (
-        <Fold id="reject" title="Reject" summary="Not a failure (no removal), or a duplicate" open={!isFolded("reject")} onToggle={toggle} className="fr-reject">
-          {editable ? (
-            <Reject report={report} busy={busy}
-                    onReject={(note, duplicateOf) => run(() => setFailureReportStatus(report.id, { status: "rejected", note, duplicate_of: duplicateOf }), `Rejected ${report.label}.`)} />
+            <Ends key={report.id} report={report} user={user} today={today} busy={busy} onGive={() => setDialog({ what: "give" })}
+                  onEnd={(body) => run(() => setFailureReportStatus(report.id, body), ENDED[body.status](report.label))} />
           ) : <p className="text-muted">{viewOnly}</p>}
         </Fold>
       )}

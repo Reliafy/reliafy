@@ -120,6 +120,7 @@ button.fr-step-btn:focus-visible {  }
 .fr-whys-read { margin: 0; padding-left: 1.4em; text-align: left; font-weight: 400; }
 .fr-pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 var(--space-2); }
 .fr-repeat { margin: 0 0 var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
+.fr-still-open { margin: var(--space-1) 0 0; padding-left: var(--space-5); font-size: var(--fs-13); line-height: var(--lh-13); }
 .fr-block { margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); color: var(--danger-text); }
 /* What's to be done gets the room; a long web address wraps under it instead of pushing the owner out. */
 .fr-action-what { width: 45%; min-width: 12rem; overflow-wrap: anywhere; }

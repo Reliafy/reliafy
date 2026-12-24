@@ -514,6 +514,7 @@ def _reports(r: Reader) -> Iterator[Row]:
         closed = x.get("closed") or {}
         yield {**x, "position": r.path(x.get("position_id")), "failure_mode": r.name(x.get("failure_mode_id")),
                "closed_on": closed.get("on") if isinstance(closed, dict) else closed,
+               "without_check": closed.get("without_check") if isinstance(closed, dict) else None,
                "with_name": (x.get("with") or {}).get("name"), "with_note": (x.get("with") or {}).get("note"),
                "with_due": (x.get("with") or {}).get("due"), "to_look_at": bool(x.get("to_look_at"))}
 
@@ -685,7 +686,8 @@ TABLES: tuple[Table, ...] = (
         ("Answer due", "with_due"), ("Notes", "notes"), ("Attached", "links"), ("Investigation", "investigation"),
         ("Planned check", "check"), ("Check", "verification"), ("Earlier checks", "earlier_checks"),
         ("No fault found", "no_fault_found"),
-        ("Closed on", "closed_on"), ("Closing", "closed"), ("Rejected", "rejected"), ("Reference", "reference")),
+        ("Closed on", "closed_on"), ("Closing", "closed"),
+        ("Closed without a check that worked", "without_check"), ("Rejected", "rejected"), ("Reference", "reference")),
         _reports),
     Table("Report actions", "report_actions", "The corrective actions on failure reports.", (
         _ID, ("Report", "report_number"), ("Report id", "report_id"), ("Action", "what"), ("Owner", "owner"),

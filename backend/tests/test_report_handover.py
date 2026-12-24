@@ -350,3 +350,59 @@ def test_a_failure_reported_after_the_swap_is_on_the_item_that_failed(m):  # noq
     m.replace(pos, new_item={"name": "Belt", "serial": "B-4"}, on="2026-02-01", reason="planned")
     assert m.file_failure_report(pos, "Squeals", occurred_on="2026-02-01")["item"]["serial"] == "B-4"
     _rebuilt(m)
+
+
+def test_a_report_isnt_closed_until_a_check_says_it_worked_or_somebody_says_why(m):  # noqa: F811
+    """"Too early to say" isn't a check that it worked: the last action done or dropped doesn't close it on its own."""
+    ids = _plant(m)
+    r = _file(m, ids["pump"])
+    rid = r["id"]
+    r = m.add_corrective_action(rid, "Replace the seal")
+    m.verify_failure_report(rid, "unclear", "Two weeks isn't enough", "2026-02-01")
+    can = m.failure_report(rid)["can"]
+    assert can["close"] is False and "without_check" not in can  # an open action stops it whatever is said
+    assert "too early to say" in can["reasons"][0] and "still open (Replace the seal)" in can["reasons"][1]
+    with pytest.raises(Invalid, match="still open"):
+        m.set_failure_report_status(rid, "closed", without_check="We're replacing the pump")
+    m.update_corrective_action(rid, r["actions"][0]["id"], status="dropped")
+    can = m.failure_report(rid)["can"]  # the check is still listed as open
+    assert can["close"] is False and can["without_check"] is True and "too early to say" in can["reasons"][0]
+    with pytest.raises(Invalid, match="too early to say") as refused:
+        m.set_failure_report_status(rid, "closed", note="Signed off")
+    assert "without_check" in refused.value.agent and "without_check" not in str(refused.value)
+    done = m.set_failure_report_status(rid, "closed", note="Signed off", by="Ana",
+                                       without_check="The pump is being replaced in March")
+    assert done["status"] == "closed" and done["closed"] == {
+        "on": m.today(), "by": "Ana", "note": "Signed off", "check": "unclear",
+        "without_check": "The pump is being replaced in March"}
+    assert done["history"][-1]["change"] == ("Closed without a verification that worked: The pump is being replaced "
+                                             "in March (Signed off)")
+    _rebuilt(m)
+    # Reopened, nothing is kept of it; checked and worked, it closes as it always did and has nothing to explain.
+    assert m.set_failure_report_status(rid, "verifying")["closed"] is None
+    m.verify_failure_report(rid, "worked")
+    with pytest.raises(Invalid, match="closes on that"):
+        m.set_failure_report_status(rid, "closed", without_check="No need")
+    assert m.set_failure_report_status(rid, "closed", note="Fine")["closed"] == {
+        "on": m.today(), "by": "tester", "note": "Fine"}
+    _rebuilt(m)
+
+
+def test_why_theres_no_check_goes_only_with_closing_a_failure(m):  # noqa: F811
+    ids = _plant(m)
+    rid = _file(m, ids["pump"])["id"]
+    for status in ("rejected", "no_fault_found", "verifying"):
+        with pytest.raises(Invalid, match="goes with status closed"):
+            m.set_failure_report_status(rid, status, note="x", without_check="why")
+    # None made at all, and one that said it didn't work: the same way out.
+    done = m.set_failure_report_status(rid, "closed", without_check="Nobody could get to it before it was sold")
+    assert done["closed"]["check"] is None
+    other = _file(m, ids["pump"])["id"]
+    m.verify_failure_report(other, "not_worked")
+    assert m.failure_report(other)["can"]["without_check"] is True
+    assert m.set_failure_report_status(other, "closed", without_check="We'll live with it")["closed"]["check"] == "not_worked"
+    look = m.file_failure_report(ids["pump"], "A noise", to_look_at=True)["id"]
+    with pytest.raises(Invalid, match="goes with status closed"):
+        m.set_failure_report_status(look, "closed", note="A loose guard", without_check="why")
+    assert m.set_failure_report_status(look, "closed", note="A loose guard")["closed"]["note"] == "A loose guard"
+    _rebuilt(m)

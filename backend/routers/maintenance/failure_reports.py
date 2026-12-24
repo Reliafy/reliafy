@@ -96,10 +96,12 @@ def update_failure_report(report_id: str, body: dict = Body(...), ctx: AccessCtx
 @router.post("/failure-reports/{report_id}/status")
 def set_failure_report_status(report_id: str, body: dict = Body(...), ctx: AccessCtx = Depends(get_access),
                               m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
-    """Move it along: {status, note?, duplicate_of?, tested_with?}. closed needs a verification;
+    """Move it along: {status, note?, duplicate_of?, tested_with?, without_check?}. closed needs a verification that
+    worked, or without_check (why it's closed without one);
     rejected and no_fault_found need a note (the reason; the finding)."""
     return _run(m.set_failure_report_status, report_id, body.get("status"), body.get("note", ""),
-                body.get("duplicate_of"), body.get("tested_with", ""), by=_who(ctx, body))
+                body.get("duplicate_of"), body.get("tested_with", ""), by=_who(ctx, body),
+                without_check=body.get("without_check") or "")
 
 
 @router.put("/failure-reports/{report_id}/investigation")

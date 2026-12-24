@@ -130,14 +130,22 @@ under the facts, and the card for the current stage is open.
   adds a later check and keeps the earlier one with its own name and date.
 - **Close** — a table of who did what and when, so the person signing can see
   it's all there, then their note. It says whose name the sign-off will carry,
-  and what of it they did themselves. A report can't be closed until it's
-  verified and every corrective action is done or dropped (the Close card
-  lists any still open). If the verification says the fix didn't work, add
-  another action and verify again, or reject the report. Rejecting a report,
-  or recording no fault found, doesn't need the actions finished.
+  and what of it they did themselves. A report can't be closed until a check
+  says the fix worked and every corrective action is done or dropped. The card
+  lists what's still open, and **Too early to say** leaves the check on that
+  list. To close it without a check that worked (the pump is being scrapped,
+  say), write why: the reason stays on the report.
 
-- **No fault found** — when the removed item was tested and nothing was
-  wrong, record what the test found and how it was tested.
+The Close card has three ends. Choose the one that's true:
+
+- **Close it** — it failed, and it's dealt with.
+- **No fault found** — an item was taken off and tested, and nothing was wrong
+  with it. Record what the test found and how it was tested. It counts as a
+  removal, never as a failure.
+- **Reject it** — it shouldn't be a report: nothing failed and nothing came
+  off, or it repeats another report. Say why, and name the other one.
+
+The last two don't need the actions finished.
 
 A closed, rejected or no-fault-found report can be reopened at any stage; its sign-off stays in
 the history.

@@ -1042,9 +1042,9 @@ the earlier check in earlier_checks. The report's \
 repeat_check then says how many failures at the same position occurred after the fix (since the latest action \
 done, else the verification, else the report), and how many of the same failure mode; waiting is how many actions \
 are still open, so no repeat yet isn't the whole fix's doing.
-- Close: set_status closed, note = the sign-off. Refused without a verification, after one that didn't \
-work (add another action and verify again, or reject the report), or while any corrective action is still open \
-(mark each done or dropped first). Rejecting and no_fault_found don't need the actions finished.
+- Close: set_status closed, note = the sign-off. Refused while any corrective action is still open (mark each \
+done or dropped first), and until a verification says it worked. When the user closes it without one (none yet, too \
+early to say, or it didn't work), without_check = why, in their words: it's kept on the report (closed.without_check). Rejecting and no_fault_found don't need the actions finished.
 - Reading: maintenance get.failure_report (everything, with history: who, when, what); list.failure_reports by \
 position_id (below true: everything inside it; each row's level names the way down), by location_id, by \
 item_id or by part_id, with status (open by default in the app; all here), consequence, failure_mode_id, \

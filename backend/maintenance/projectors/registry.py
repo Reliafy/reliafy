@@ -30,7 +30,7 @@ from backend.maintenance.projectors.classes_conditions import (
 )
 from backend.maintenance.projectors.failure_reports import (
     _failure_report_action_added, _failure_report_action_updated, _failure_report_filed, _failure_report_imported,
-    _failure_report_investigated, _failure_report_no_fault_found, _failure_report_status,
+    _failure_report_closed_without_check, _failure_report_investigated, _failure_report_no_fault_found, _failure_report_status,
     _failure_report_updated, _failure_report_verified,
 )
 from backend.maintenance.projectors.notes import (
@@ -297,6 +297,7 @@ PROJECTORS = {
     "failure_report.updated": _failure_report_updated,
     "failure_report.status": _failure_report_status,
     "failure_report.no_fault_found": _failure_report_no_fault_found,
+    "failure_report.closed_without_check": _failure_report_closed_without_check,
     "failure_report.investigated": _failure_report_investigated,
     "failure_report.action_added": _failure_report_action_added,
     "failure_report.action_updated": _failure_report_action_updated,

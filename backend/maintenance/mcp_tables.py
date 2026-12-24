@@ -484,9 +484,9 @@ FAILURE_REPORTS: Table = {
                "item_id position_id to_look_at", """Change a report's own fields while it's open ('' clears the failure mode or
         item). position_id moves it to the position it's really about, with the item fitted there that day;
         to_look_at false says something reported to look at was a failure: from here it counts as one."""),
-    "set_status": ("report_id status", "note duplicate_of tested_with", """Move it along: reported, investigating,
-        corrective_action, verifying (any direction), closed (needs a verification that worked or was unclear;
-        note = the sign-off), rejected (note = the reason; duplicate_of = the other report's id) or
+    "set_status": ("report_id status", "note duplicate_of tested_with without_check", """Move it along: reported,
+        investigating, corrective_action, verifying (any direction), closed (needs a verification that worked, or
+        without_check: why it's closed without one; note = the sign-off), rejected (note = the reason; duplicate_of = the other report's id) or
         no_fault_found (tested, nothing wrong: note = the finding, tested_with = how; kept as a removal, never a
         failure). From closed, rejected or no_fault_found the only move is back to an open status."""),
     "investigate": ("report_id", "notes root_cause_category root_cause whys", """The investigation, saved whole (a
