@@ -65,6 +65,9 @@ ACTIONS: dict[str, str] = {"apply": EACH} | _by_name({
                     "settle"},
     "proposals": {PLAN: "accept", RECORD: "reject"},
     # Issuing a draft makes the changes it holds; until then the plan is what it was.
+    # Who usually does a task and how urgent it is move no date and change nothing it says to do, and each job
+    # raised with them can be given to somebody else: not a plan change.
+    "people": {WORK: "assign take set_priority plan hand_over", RECORD: "set_usual", SETUP: "set_rate"},
     "plans": {EACH: "issue_draft", RECORD: "create update retire mark_version",
               FREE: "open_draft edit_draft preview_draft withdraw_draft"},
     # The days a place works, and how early a job is raised, decide when each visit is held.
@@ -86,9 +89,13 @@ ACTIONS: dict[str, str] = {"apply": EACH} | _by_name({
     "signals": {PLAN: "add_band update_band add_level remove_band", RECORD: "add_snapshot",
                 SETUP: "add_channel update_channel retire_channel storage_cap"},
     "locations": {PLAN: "retire restore", RECORD: "create update"},
-    "parts": {RECORD: "create stock count reorder link unlink retire restore add_to_position update "
+    "parts": {SETUP: "reorder",
+              RECORD: "create stock count link unlink retire restore add_to_position update "
                       "update_on_position remove_listing add_component update_component remove_component set_level "
                       "set_levels import_bom build_positions"},
+    # Where parts are kept and how many are set-up; what's there and what's coming are records.
+    "stores": {SETUP: "set_levels set_place_store", WORK: "set_job_store plan_part",
+               RECORD: "move order update_order receive undo_receipt cancel_order"},
     "reliability": {RECORD: "class_costs fit_class_model"},
     "models": {RECORD: "link unlink"},
     "topology": {PLAN: "set_duty", FREE: "generate_rbd",
@@ -199,7 +206,10 @@ _ROUTES = _by_name({
                                "mark_line"},
     "parts": {RECORD: "create_part set_part_levels import_bom add_component update_component remove_component "
                       "positions_from_structure set_part_level update_part adjust_stock count_stock count_stock_sheet "
-                      "set_reorder_point supersede_part mark_interchangeable"},
+                      "supersede_part mark_interchangeable", SETUP: "set_reorder_point"},
+    "stores": {SETUP: "set_stock_levels set_place_store", WORK: "set_job_store plan_job_part",
+               RECORD: "move_stock place_part_order update_part_order receive_part_order undo_part_receipt "
+                       "cancel_part_order"},
     "classes": {SETUP: "create_item_class import_item_classes load_starter_item_classes update_item_class "
                        "retire_item_class", RECORD: "assign_item_class"},
     "conditions": {SETUP: "create_condition import_conditions update_condition retire_condition",
@@ -210,6 +220,8 @@ _ROUTES = _by_name({
     "packages": {PLAN: "create_packages create_package update_package set_package_overlap set_operating_plan "
                        "end_operating_plan add_package_task remove_package_task change_package accept_task_limit",
                  WORK: "out_of_service back_in_service"},
+    "people": {WORK: "hand_over assign_work_orders take_work_order prioritise_work_orders plan_work_orders",
+               RECORD: "set_usual", SETUP: "set_usual_rate"},
     "plans": {EACH: "issue_plan_draft", RECORD: "create_plan update_plan retire_plan mark_plan_version",
               FREE: "open_plan_draft edit_plan_draft preview_plan_draft withdraw_plan_draft"},
     "visits": {PLAN: "set_visit_settings spread_first_dates set_working_days", WORK: "defer_visit skip_visit put_visit_back"},
@@ -268,17 +280,18 @@ EVENTS: dict[str, str] = _by_name({
     "interface": {RECORD: "added removed restored updated"},
     "item": {RECORD: "created fitted part_set placed removed updated", PLAN: "restored retired"},
     "item_class": {RECORD: "assigned", SETUP: "created restored retired updated"},
-    "location": {RECORD: "carried created design_declared updated", PLAN: "restored retired"},
+    "location": {SETUP: "store_set", RECORD: "carried created design_declared updated", PLAN: "restored retired"},
     "manufacturer": {SETUP: "created linked merged restored retired updated"},
     "meter": {RECORD: "added read"},
     "note": {RECORD: "appended"},
     "op": {EACH: "applied"},
     "operating_plan": {PLAN: "ended set"},
     "package": {PLAN: "created non_working_set notice_set overlap_set paused restored resumed retired shutdown_set "
-                      "task_added task_limit_accepted task_limit_reopened task_removed updated", RECORD: "visit_cost_set"},
+                      "task_added task_limit_accepted task_limit_reopened task_removed updated", RECORD: "usual_set visit_cost_set"},
     "part": {RECORD: "component_added component_removed component_updated created restored retired superseded "
                      "supersession_cleared updated"},
     "part_levels": {RECORD: "set"},
+    "part_order": {RECORD: "cancelled changed placed receipt_undone received"},
     "parts": {RECORD: "interchangeable not_interchangeable"},
     "photo": {RECORD: "added linked removed unlinked updated"},
     "placement": {RECORD: "ended reinstated"},
@@ -299,20 +312,21 @@ EVENTS: dict[str, str] = _by_name({
     "signal_channel": {SETUP: "added restored retired updated"},
     "signal_settings": {SETUP: "set"},
     "standard": {RECORD: "added moved notes_set removed restored updated"},
-    "stock": {RECORD: "adjusted counted reorder_set"},
+    "stock": {RECORD: "adjusted counted moved", SETUP: "kept reorder_set"},
     "stop": {WORK: "added changed removed"},
     # What a checklist line asks for, and the limits an answer is judged by, are what the work says to do.
     "task": {PLAN: "added basis_set checklist_answers_set counts_from_set linked moved non_working_set notice_set on_replace_set rescheduled resources_set "
                    "restoration_set restored retired rule_set season_set shutdown_age_set support_set trigger_set "
                    "unlinked updated",
-             RECORD: "cost_set visit_cost_set", WORK: "credited done_before_fit done_for overdue_carried"},
+             RECORD: "cost_set usual_set visit_cost_set", WORK: "credited done_before_fit done_for overdue_carried"},
     "trade": {SETUP: "rate_set"},
     "tree": {PLAN: "deleted restored"},
     "visit": {WORK: "deferred put_back skipped"},
     "work_order": {RECORD: "imported",
-                   WORK: "cancelled check closed cost entry_removed follow_up_raised labour line_answered line_marked line_taken_off moved "
-                         "needs_copied opened package_lines_added package_opened part_issued part_returned part_used "
-                         "plan_changed status task_released uncancelled updated visit_set"},
+                   WORK: "assigned cancelled check closed cost entry_removed follow_up_raised labour labour_by line_answered "
+                         "line_marked line_taken_off moved needs_copied opened package_lines_added package_opened part_issued "
+                         "part_planned part_returned part_used plan_changed priority_set status store_set task_released "
+                         "uncancelled updated visit_set"},
     "workspace": {PLAN: "working_days_cleared working_days_set"},
     "workspace_settings": {SETUP: "set"},
 })
@@ -332,7 +346,8 @@ def class_of_route(name: str, given: dict) -> str:
 DAY_OF: dict[str, str] = {
     **dict.fromkeys(("work_orders.close", "work_orders.labour", "fitments.fit", "fitments.remove", "fitments.move",
                      "items.place", "measurements.record", "measurements.meter_replaced", "parts.stock", "parts.count",
-                     "positions.log_event", "work_orders.check", "stops.add"), "on"),
+                     "stores.move", "stores.order", "stores.receive", "positions.log_event", "work_orders.check",
+                     "stops.add"), "on"),
     "positions.out_of_service": "start", "items.out_of_service": "start", "tasks.restart": "on"}
 #: The app's own that say a day in their body.
 _DAY_IN_BODY = frozenset({f"{SCREEN_AREA}.close_work_order", f"{SCREEN_AREA}.restart_schedule", f"{SCREEN_AREA}.replace_meter"})

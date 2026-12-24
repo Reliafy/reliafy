@@ -32,6 +32,7 @@ from backend.maintenance.core.measurements import _is_calendar, _on_event_only
 from backend.maintenance.core.errors import work_management_on
 from backend.maintenance.core.terms import OPEN_STATUSES
 from backend.maintenance.hierarchy import SEP  # a path reads as it does in the asset tree's own export
+from backend.maintenance.part_orders import status_of, to_come
 from backend.services import time_zones
 from backend.services.table_files import MAX_CELL_TEXT, XlsxWriter, plain, write_csv
 
@@ -200,8 +201,9 @@ def _positions(r: Reader) -> Iterator[Row]:
 def _locations(r: Reader) -> Iterator[Row]:
     for x in r.locations.values():
         spot = x.get("coordinates") or {}
+        store = r.one(x["id"], "DRAWS_ON")
         yield {**x, "path": r.path(x["id"]), "parent_id": r.one(x["id"], "PART_OF"), "lat": spot.get("lat"),
-               "lon": spot.get("lon"), "retired": bool(x.get("retired"))}
+               "lon": spot.get("lon"), "store_id": store, "store": r.path(store), "retired": bool(x.get("retired"))}
 
 
 def _items(r: Reader) -> Iterator[Row]:
@@ -281,7 +283,7 @@ def _tasks(r: Reader) -> Iterator[Row]:
                    "cost_each": (view.get("cost") or {}).get("amount"),
                    "package_id": package, "package": r.name(package),
                    "failure_mode_ids": modes, "failure_modes": [r.name(x) for x in modes],
-                   "retired": bool(t.get("retired"))}
+                   "usual": _names(t.get("usual_people")), "retired": bool(t.get("retired"))}
 
 
 def _packages(r: Reader) -> Iterator[Row]:
@@ -295,7 +297,8 @@ def _packages(r: Reader) -> Iterator[Row]:
             due = None
         yield {**p, **r.subject(on), "timing_text": m._cadence_text(p), "parent_id": parent, "parent": r.name(parent),
                "season_text": m._season_text(p["season"]) if p.get("season") else "", "next_visit": due,
-               "paused": bool(p.get("paused")), "retired": bool(p.get("retired"))}
+               "usual": _names(p.get("usual_people")), "paused": bool(p.get("paused")),
+               "retired": bool(p.get("retired"))}
 
 
 def _package_tasks(r: Reader) -> Iterator[Row]:
@@ -313,20 +316,26 @@ def _money(value) -> float:
     return round(value, 2)
 
 
+def _names(people: list[dict] | None) -> list[str]:
+    return [x["name"] for x in people or []]
+
+
 def _order_costs(r: Reader) -> dict[str, list[float]]:
-    """Each work order's hours, labour, parts and other costs."""
+    """Each work order's hours, labour, parts and other costs, and its hours whose rate is private to whoever
+    runs the workspace and so isn't in any of them (assigned.py ``with_rates``)."""
     out: dict[str, list[float]] = {}
     for label, at, amount in (("Labour", 1, lambda e: (e.get("rate") or 0) * e["hours"]),
                               ("PartUse", 2, lambda e: (e.get("unit_cost") or 0) * e["quantity"]),
                               ("Cost", 3, lambda e: e["amount"])):
-        for e in r.nodes(label):
+        for e in r.m.with_rates(r.nodes(label)):
             order = r.one(e["id"], "OF")
             if e.get("removed") or not order:
                 continue
-            sums = out.setdefault(order, [0.0, 0.0, 0.0, 0.0])
+            sums = out.setdefault(order, [0.0, 0.0, 0.0, 0.0, 0.0])
             sums[at] += amount(e)
             if label == "Labour":
                 sums[0] += e["hours"]
+                sums[4] += e["hours"] if e.get("rate_private") and e["rate"] is None else 0
     return out
 
 
@@ -354,15 +363,17 @@ def work_order_rows(r: Reader, keep: Callable[[dict], bool] = lambda w: True, fe
         on, package = r.one(w["id"], "ON"), r.one(w["id"], "RAISED_FROM")
         location = area(on)
         if few:
-            totals = r.m._wo_costs(w["id"])["totals"]
-            costs = {w["id"]: [totals[k] for k in ("hours", "labour", "parts", "other")]}
-        hours, labour, parts, other = costs.get(w["id"]) or (0, 0, 0, 0)
+            found = r.m._wo_costs(w["id"])
+            costs = {w["id"]: [*(found["totals"][k] for k in ("hours", "labour", "parts", "other")),
+                               sum(x["hours"] for x in found["labour"] if x.get("rate_private") and x["rate"] is None)]}
+        hours, labour, parts, other, private = costs.get(w["id"]) or (0, 0, 0, 0, 0)
         yield {**w, **r.subject(on), "location_id": location, "location": r.path(location),
                "task_ids": r.out(w["id"], "FOR"), "package_id": package, "package": r.name(package),
-               "alarm_point_id": r.one(w["id"], "ALARM_FOR"),
+               "alarm_point_id": r.one(w["id"], "ALARM_FOR"), "store": r.path(w.get("parts_store")),
                "overdue": w["status"] in OPEN_STATUSES and r.m._wo_overdue(w),
                "hours": round(hours, 2), "labour_cost": _money(labour), "parts_cost": _money(parts),
-               "other_cost": _money(other), "total_cost": _money(labour + parts + other)}
+               "other_cost": _money(other), "total_cost": _money(labour + parts + other),
+               "others": _names((w.get("people") or [])[1:]), "private_hours": round(private, 2) or None}
 
 
 def _order_lines(r: Reader) -> Iterator[Row]:
@@ -410,10 +421,18 @@ def _entries(label: str, more: Callable[[dict], Row]) -> Callable[[Reader], Iter
     return rows
 
 
-_labour = _entries("Labour", lambda e: {"cost": None if e.get("rate") is None else _money(e["rate"] * e["hours"])})
+_labour = _entries("Labour", lambda e: {"cost": None if e.get("rate") is None else _money(e["rate"] * e["hours"]),
+                                        "rate_private": bool(e.get("rate_private")) or None})
 _part_uses = _entries("PartUse", lambda e: {
     "cost": None if e.get("unit_cost") is None else _money(e["unit_cost"] * e["quantity"])})
 _costs = _entries("Cost", lambda e: {})
+
+
+def _planned_parts(r: Reader) -> Iterator[Row]:
+    for w in r.nodes("WorkOrder"):
+        for part, quantity in (w.get("planned_parts") or {}).items():
+            yield {"work_order_id": w["id"], "number": w["number"], "part_id": part, "part": r.name(part),
+                   "quantity": quantity}
 
 
 def _consumables(r: Reader) -> Iterator[Row]:
@@ -473,6 +492,21 @@ def _stock_moves(r: Reader) -> Iterator[Row]:
         for move in x.get("moves") or []:
             yield {**move, "stock_id": x["id"], "part": r.name(part), "location": r.path(at),
                    "number": r.number(move.get("work_order_id"))}
+
+
+def _part_orders(r: Reader) -> Iterator[Row]:
+    for o in r.nodes("PartOrder"):
+        part, at, over = r.one(o["id"], "ORDER_OF"), r.one(o["id"], "COMES_TO"), o.get("cancelled") or {}
+        yield {**o, "part_id": part, "part": r.name(part), "location_id": at, "location": r.path(at),
+               "status": status_of(o).replace("_", " "), "to_come": to_come(o), "cancelled_on": over.get("on"),
+               "cancelled_reason": over.get("reason")}
+
+
+def _part_receipts(r: Reader) -> Iterator[Row]:
+    for o in r.nodes("PartOrder"):
+        for x in o["receipts"]:
+            yield {**x, "order_id": o["id"], "part": r.name(r.one(o["id"], "ORDER_OF")),
+                   "location": r.path(x["location_id"])}
 
 
 def _parts_lists(r: Reader) -> Iterator[Row]:
@@ -589,7 +623,8 @@ TABLES: tuple[Table, ...] = (
         ("Created", "created"), *_RETIRED), _positions),
     Table("Places", "places", "Locations, inside one another.", (
         _ID, ("Name", "name"), ("Path", "path"), ("Parent id", "parent_id"), ("Description", "description"),
-        ("Latitude", "lat"), ("Longitude", "lon"), *_RETIRED), _locations),
+        ("Latitude", "lat"), ("Longitude", "lon"), ("Parts come from", "store"), ("Parts come from id", "store_id"),
+        *_RETIRED), _locations),
     Table("Items", "items", "The things that are fitted: each with its serial number and where it is now.", (
         _ID, ("Name", "name"), ("Serial", "serial"), ("Part number", "part_number"), ("Part id", "part_id"),
         ("Manufacturer", "manufacturer"), ("Model", "model"), ("Item class", "item_class"),
@@ -615,14 +650,14 @@ TABLES: tuple[Table, ...] = (
         ("What its lines ask for", "checklist_answers"),
         ("Cost each time", "cost_each"), ("Needs", "resources"), ("Failure mode", "failure_modes"),
         ("Failure mode ids", "failure_mode_ids"),
-        *_RETIRED), _tasks),
+        *_RETIRED, ("Usually done by", "usual"), ("Priority", "priority")), _tasks),
     Table("Packages", "packages", "Work packages: tasks done together on one visit.", (
         _ID, ("Package", "name"), *SUBJECT, ("Interval", "timing_text"), ("Counted from", "timing"), ("Every", "every"),
         ("Unit", "unit"), ("Pattern", "pattern"), ("First visit", "anchor"), ("Season", "season_text"),
         ("Tolerance", "tolerance"), ("Next visit", "next_visit"), ("On top of", "parent"),
         ("On top of id", "parent_id"), ("Trade", "trade"), ("Notes", "notes"), ("Paused", "paused"),
-        ("Paused until", "paused_until"), ("Paused because", "paused_reason"), ("Created", "created"), *_RETIRED),
-        _packages),
+        ("Paused until", "paused_until"), ("Paused because", "paused_reason"), ("Created", "created"), *_RETIRED,
+        ("Usually done by", "usual"), ("Priority", "priority")), _packages),
     Table("Package tasks", "package_tasks", "Which tasks are in which package, and on which of its visits.", (
         ("Package id", "package_id"), ("Task id", "task_id"), ("Package", "package"), ("Task", "task"),
         ("Visits", "visits"), ("Every Nth visit", "every_nth"), ("Stands in for", "stands_in_for"),
@@ -635,7 +670,9 @@ TABLES: tuple[Table, ...] = (
         ("Task ids", "task_ids"), ("Alarm point id", "alarm_point_id"), ("Hours", "hours"),
         ("Labour cost", "labour_cost"), ("Parts cost", "parts_cost"), ("Other cost", "other_cost"),
         ("Total cost", "total_cost"), ("Notes", "notes"), ("Instructions", "instructions"),
-        ("Closing notes", "close_notes"), ("Cancelled because", "cancel_reason")), work_order_rows, True),
+        ("Closing notes", "close_notes"), ("Cancelled because", "cancel_reason"),
+        ("Priority", "priority"), ("Also assigned", "others"), ("Hours at a private rate (not in the costs)", "private_hours"),
+        ("Parts chosen from", "store"), ("Parts chosen from id", "parts_store")), work_order_rows, True),
     Table("Work order lines", "work_order_lines", "Each work order's checklist, a row a line.", (
         ("Work order id", "work_order_id"), ("Line", "line"), ("Work order", "number"), ("Text", "text"),
         ("Done", "done"), ("Answer", "state"), ("Reason", "reason"), ("Finding", "finding"),
@@ -652,10 +689,13 @@ TABLES: tuple[Table, ...] = (
         ("Recorded on", "on")), _stops),
     Table("Labour", "labour", "Hours booked to work orders.", (
         _ID, *_ORDER, ("On", "on"), ("Who", "who"), ("Hours", "hours"), ("Rate", "rate"), ("Cost", "cost"),
-        ("Note", "note")), _labour, True),
+        ("Note", "note"), ("Rate is private", "rate_private")), _labour, True),
     Table("Parts used", "parts_used", "Parts used on work orders.", (
         _ID, *_ORDER, ("Part", "part"), ("Part number", "part_number"), ("Part id", "part_id"),
         ("Quantity", "quantity"), ("Cost each", "unit_cost"), ("Cost", "cost"), ("Note", "note")), _part_uses, True),
+    Table("Planned parts", "planned_parts", "How many of a part a work order plans, where it says other than its tasks.", (
+        ("Work order id", "work_order_id"), ("Part id", "part_id"), ("Work order", "number"), ("Part", "part"),
+        ("Quantity", "quantity")), _planned_parts, True),
     Table("Other costs", "other_costs", "Anything else a work order cost.", (
         _ID, *_ORDER, ("Description", "description"), ("Amount", "amount")), _costs, True),
     Table("Consumables used", "consumables_used", "Consumables added at a position.", (
@@ -680,10 +720,20 @@ TABLES: tuple[Table, ...] = (
     Table("Stock", "stock", "How many of each part are where.", (
         _ID, ("Part", "part"), ("Part id", "part_id"), ("Location", "location"), ("Location id", "location_id"),
         ("Quantity", "quantity"), ("Reorder point", "reorder_point"), ("Counted on", "counted_on"),
-        ("Counted", "counted_quantity")), _stock),
+        ("Counted", "counted_quantity"), ("Shelf", "shelf"), ("Keep up to", "keep_up_to")), _stock),
     Table("Stock moves", "stock_moves", "The last 200 changes to each part's stock at each place.", (
         ("Stock id", "stock_id"), ("Part", "part"), ("Location", "location"), ("On", "on"), ("Change", "delta"),
         ("Reason", "reason"), *_ORDER), _stock_moves),
+    Table("Part orders", "part_orders", "Parts ordered: from whom, for which store, and when they're expected.", (
+        _ID, ("Part", "part"), ("Part id", "part_id"), ("Location", "location"), ("Location id", "location_id"),
+        ("Status", "status"), ("Quantity", "quantity"), ("Received", "received"), ("Still to come", "to_come"),
+        ("Supplier", "supplier"), ("Reference", "reference"), ("Ordered on", "placed"), ("Expected", "expected"),
+        ("Price each", "unit_cost"), ("Note", "note"), ("Noted by", "by_name"), ("Cancelled on", "cancelled_on"),
+        ("Cancelled because", "cancelled_reason")), _part_orders),
+    Table("Parts received", "part_receipts", "Each time parts on order arrived.", (
+        ("Receipt id", "receipt_id"), ("Part order id", "order_id"), ("Part", "part"), ("Location", "location"),
+        ("Location id", "location_id"), ("On", "on"), ("Quantity", "quantity"), ("Price each", "unit_cost"),
+        ("Note", "note"), ("Received by", "by_name"), ("Taken back on", "undone")), _part_receipts),
     Table("Position parts", "position_parts", "The parts listed for each position.", (
         _ID, *_POSITION, ("Part", "part"), ("Part id", "part_id"), ("Role", "role"), ("Quantity", "quantity"),
         ("Critical", "critical"), ("Keep at least", "min_on_hand"), ("Notes", "notes")), _parts_lists),

@@ -8,6 +8,7 @@ import {
 } from "./routes.js";
 import { RBDS_LABEL, RBDS_PATH } from "../src/navigation.js";
 import { ORDERS_PATH, PACKAGES_PATH } from "../src/maintenanceOrders.js";
+import { MY_WORK_PATH } from "../src/maintenancePeople.js";
 import { workManagementOn } from "../src/workManagement.js";
 
 // With work management turned off (SMOKE_WORK_MANAGEMENT=off): Orders and a work
@@ -49,7 +50,7 @@ for (const route of appRoutes()) {
       await test.step(path, async () => {
         problems.length = 0;
         await open(page, path);
-        if (woOff && (route.path === WORK_ORDER_PAGE || route.path === ORDERS_PATH)) {
+        if (woOff && [WORK_ORDER_PAGE, ORDERS_PATH, MY_WORK_PATH].includes(route.path)) {
           await expect.poll(() => new URL(page.url()).pathname, { message: `${path} → ${PACKAGES_PATH}` })
             .toBe(PACKAGES_PATH);
         } else if (woOff && route.redirect && route.target === ORDERS_PATH) {

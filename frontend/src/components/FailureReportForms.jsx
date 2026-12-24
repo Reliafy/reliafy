@@ -37,29 +37,44 @@ export function useTeamMembers() {
 }
 
 // A person: one of the team by name, or somebody else's name typed. `value`: {name, uid}.
-export function PersonField({ label, value, onChange, members, emptyLabel = "Nobody yet", optional = false }) {
-  const known = (members || []).find((m) => (value.uid ? m.uid === value.uid : m.name && m.name === value.name));
+// `exact`: only somebody picked is a member (a typed name that reads like one's isn't), and one who has left
+// the team stays listed, saying so. `typedHelp`: the line under a typed name.
+export function PersonField({ label, value, onChange, members, emptyLabel = "Nobody yet", optional = false, exact = false, groups = [],
+  typedHelp = "They have no Home page here to see it on: tell them yourself." }) {
+  const known = (members || []).find((m) => (value.uid ? m.uid === value.uid : !exact && m.name && m.name === value.name));
+  const group = value.group_id ? groups.find((g) => g.id === value.group_id) : null;
+  const gone = value.group_id && !group ? `group:${value.group_id}` : null;
+  const left = exact && !!value.uid && !known;
   const [typing, setTyping] = useState(false);
-  const typed = !members?.length || typing || (!!value.name && !known);
+  const typed = !members?.length || typing || (!!value.name && !known && !left && !value.group_id);
   return (
     <>
       {members?.length > 0 && (
         <Field label={label} optional={optional}>
-          <Select value={typed ? SOMEONE_ELSE : known?.uid || ""} onChange={(e) => {
+          <Select value={typed ? SOMEONE_ELSE : value.group_id ? `group:${value.group_id}` : known?.uid || (left ? value.uid : "")} onChange={(e) => {
             const v = e.target.value;
             setTyping(v === SOMEONE_ELSE);
+            const g = groups.find((x) => `group:${x.id}` === v);
+            if (g || (gone && v === gone)) {
+              if (g) onChange({ name: g.name, uid: null, group_id: g.id });
+              return;
+            }
             const m = members.find((x) => x.uid === v);
+            if (left && v === value.uid) return;
             onChange(m ? { name: m.name || m.email, uid: m.uid } : { name: "", uid: null });
           }}>
             <option value="">{emptyLabel}</option>
             {members.map((m) => <option key={m.uid} value={m.uid}>{m.name || m.email}</option>)}
+            {groups.map((g) => <option key={g.id} value={`group:${g.id}`}>Anyone in {g.name}</option>)}
+            {left && <option value={value.uid}>{value.name} (left the team)</option>}
+            {gone && <option value={gone}>Anyone in {value.name} (nobody is in it now)</option>}
             <option value={SOMEONE_ELSE}>Someone not in this workspace…</option>
           </Select>
         </Field>
       )}
       {typed && (
         <Field label={members?.length ? "Their name" : label} text={value.name} max={SHORT_TEXT} optional={optional && !members?.length}
-               help={members?.length ? "They have no Home page here to see it on: tell them yourself." : null}>
+               help={members?.length ? typedHelp : null}>
           <TextInput value={value.name} onChange={(e) => onChange({ name: e.target.value, uid: null })} />
         </Field>
       )}

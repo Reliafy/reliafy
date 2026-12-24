@@ -94,6 +94,7 @@ class PackageVisitOps:
                     | ({"visit_hours": hours} if root["unit"] == "hours" else {}))
                 self.note_visit(wid, root=root, day=day)
                 self._copy_needs(wid, [t for t, _, _ in found])
+                self._give_usual(wid, root)
                 if day < today:
                     # It had passed: the visits since are on it too, as on any open job.
                     self._generate_package(root, until, today, out)

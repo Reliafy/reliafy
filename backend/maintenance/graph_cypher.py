@@ -533,7 +533,8 @@ CONVENTIONS = [
     "A mode's FME(C)A scores "
     "(severity, occurrence, detection, cause, failure_rate, mode_ratio, loss_probability...) are on the node.",
     "Parts: (listing:PartListing)-[:LISTED_AT]->(position), (listing)-[:LISTS]->(part); (s:Stock)-[:OF]->(part), "
-    "(s)-[:AT]->(location); (part)-[:SUPERSEDED_BY]->(part); (part)-[:INTERCHANGEABLE]->(part).",
+    "(s)-[:AT]->(location); (part)-[:SUPERSEDED_BY]->(part); (part)-[:INTERCHANGEABLE]->(part). On order: "
+    "(o:PartOrder)-[:ORDER_OF]->(part), (o)-[:COMES_TO]->(location); a place's store: (place)-[:DRAWS_ON]->(location).",
     "Product structure: (assembly:Part)-[r:CONTAINS]->(component:Part), one line per pair, its qty (how many in one "
     "assembly) and ref in r.props (JSON text); no loops. part.level is its indenture level. Whole BOM below a part: "
     "(top)-[:CONTAINS]->{1,}(x); totals multiply along the path, so take them from maintenance get.part_structure "

@@ -136,6 +136,10 @@ from backend.routers.maintenance.work_orders import (
     list_work_orders, export_work_orders, due_tasks, open_work_order, generate_work_orders, update_work_order,
     record_work_order_readings, set_work_status, log_labour, add_part_used,
 )
+from backend.routers.maintenance.people import (
+    list_people, hand_over, set_usual_rate, my_work, get_usual, set_usual, assign_work_orders,
+    take_work_order, prioritise_work_orders, plan_work_orders,
+)
 from backend.routers.maintenance.parts import (
     list_parts, create_part, part_levels, set_part_levels, import_bom, part_structure, add_component,
     update_component, remove_component, positions_from_structure, where_used, set_part_level, get_part,
@@ -183,6 +187,11 @@ from backend.routers.maintenance.plans import (
     list_plans, create_plan, plan_on, get_plan, update_plan, retire_plan, mark_plan_version,
     compare_plan_versions, list_plan_drafts, open_plan_draft, get_plan_draft, edit_plan_draft,
     look_at_plan_draft, preview_plan_draft, issue_plan_draft, withdraw_plan_draft,
+)
+from backend.routers.maintenance.stores import (
+    stores, stores_run_out, stores_to_buy, visits_short, move_stock, set_stock_levels, list_part_orders,
+    place_part_order, get_part_order, update_part_order, receive_part_order, undo_part_receipt, cancel_part_order,
+    place_store, set_place_store, job_parts, set_job_store, plan_job_part,
 )
 from backend.routers.maintenance.photos import (
     add_photo, get_photo, delete_photo, link_photo, unlink_photo, move_photo, set_coordinates,

@@ -329,7 +329,7 @@ READS = {
 
 def _routes_by_gate(app):
     from backend.routers import maintenance_exports, webhooks
-    from backend.routers.maintenance import _base, approvals
+    from backend.routers.maintenance import _base, approvals, people
 
     def gates_of(dependant):  # approvals ask theirs through a dependency of their own
         for d in dependant.dependencies:
@@ -341,6 +341,7 @@ def _routes_by_gate(app):
     # Webhooks: whoever runs the workspace changes them, on Pro, and may always delete one.
     gates = {webhooks.reader: "read", webhooks.owner: "webhook_delete", webhooks.manager: "webhooks",
              maintenance_exports.exporter: "tree", approvals.answering: "answer",
+             people.rates_write: "rates",  # an hourly rate: as a change, by whoever runs the workspace
              _base.maintenance: "read", _base.maintenance_write: "write", _base.tree_maintenance: "tree",
              _base.tree_maintenance_write: "tree_write", _base.maintenance_keep_reports: "keep_reports"}
     out = []
@@ -361,7 +362,7 @@ def test_every_route_that_changes_something_asks_who_may_change_it(on):
         if method in ("GET", "HEAD"):
             assert gate in ("read", "tree") or path.endswith("/deliveries"), f"{path} reads"
         elif path not in READS:
-            assert gate in ("write", "tree_write", "keep_reports", "webhooks", "webhook_delete", "answer"), \
+            assert gate in ("write", "tree_write", "keep_reports", "webhooks", "webhook_delete", "rates", "answer"), \
                 f"{method} {path} changes the workspace"
 
 
@@ -383,23 +384,24 @@ CLOSED = (402, "pro_required")
 VIEW = (402, "member_pro_required")
 FROZEN = (402, "team_frozen")
 ENDS = (402, "maintenance_ended")
-GATES = ("read", "write", "keep_reports", "tree", "tree_write", "webhooks", "webhook_delete", "answer")
+GATES = ("read", "write", "rates", "keep_reports", "tree", "tree_write", "webhooks", "webhook_delete", "answer")
 OWNERS = dict.fromkeys(("webhooks", "webhook_delete"), (403, None))  # a member can't change a team's webhooks
 WALK_ON = [
     (None, None, dict.fromkeys(GATES, (401, None))),
-    (FREE, None, dict.fromkeys(("read", "write", "keep_reports", "webhooks", "webhook_delete", "answer"), CLOSED)),
-    (ENDED, None, {"write": ENDS, "webhooks": CLOSED}),
+    (FREE, None, dict.fromkeys(("read", "write", "rates", "keep_reports", "webhooks", "webhook_delete", "answer"), CLOSED)),
+    (ENDED, None, {"write": ENDS, "rates": ENDS, "webhooks": CLOSED}),
     (PRO, None, {}),
     (OPERATOR, None, {}),
     (OWNER, "t-live", {}),
-    (MEMBER_PRO, "t-live", OWNERS),
-    (MEMBER_FREE, "t-live", {"write": VIEW, "keep_reports": VIEW, "tree_write": VIEW, **OWNERS}),
-    (MEMBER_PRO, "t-frozen", {"write": FROZEN, "keep_reports": FROZEN, "tree_write": FROZEN, "answer": FROZEN, **OWNERS}),
-    (LAPSED, "t-frozen", {"write": FROZEN, "keep_reports": FROZEN, "tree_write": FROZEN, "answer": FROZEN,
-                          "webhooks": FROZEN}),
+    (MEMBER_PRO, "t-live", {"rates": (403, None), **OWNERS}),
+    (MEMBER_FREE, "t-live", {"write": VIEW, "rates": VIEW, "keep_reports": VIEW, "tree_write": VIEW, **OWNERS}),
+    (MEMBER_PRO, "t-frozen", {"write": FROZEN, "rates": FROZEN, "keep_reports": FROZEN, "tree_write": FROZEN,
+                              "answer": FROZEN, **OWNERS}),
+    (LAPSED, "t-frozen", {"write": FROZEN, "rates": FROZEN, "keep_reports": FROZEN, "tree_write": FROZEN,
+                          "answer": FROZEN, "webhooks": FROZEN}),
 ]
 NOT_THERE = (404, None)
-SHUT = dict.fromkeys(("read", "write", "keep_reports", "webhooks", "webhook_delete", "answer"), NOT_THERE)
+SHUT = dict.fromkeys(("read", "write", "rates", "keep_reports", "webhooks", "webhook_delete", "answer"), NOT_THERE)
 WALK_OFF = [
     (None, None, WALK_ON[0][2]),
     (FREE, None, SHUT),

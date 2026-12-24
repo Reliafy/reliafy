@@ -627,6 +627,8 @@ class TaskResourceOps:
         if stock:
             why.append(f"Stock is on hand at {loc['name']}: issue or write it off first (maintenance parts.stock "
                        "with a negative quantity).")
+        if self.part_orders("open", location_id=location_id):
+            why.append(f"Parts are on order for {loc['name']}: change the store on those orders, or cancel them, first.")
         if any(w["label"] == "WorkOrder" and w["status"] in OPEN_STATUSES
                for w in self.s.inn(self.org, location_id, "ON")):
             why.append(_open_work_why(f"{loc['name']} has", self))

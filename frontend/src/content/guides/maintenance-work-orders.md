@@ -24,11 +24,44 @@ latest at the top, with how many days late it is. The rest follow by due date.
 A work order from a package shows how many of its lines are answered so far.
 
 Pick a location to see only the work there and in the places inside it, or a
-kind to see only the work raised by tasks, by packages or added by hand. Type
-in the search box to find one by its number, title or what it's on.
+kind to see only the work raised by tasks, by packages or added by hand. Once
+work orders have people or a priority, you can pick those too: **Me**, **Nobody**
+or one person, and **Urgent** to **Low**. Type in the search box to find one by
+its number, title, who it's assigned to or what it's on.
+
+To change several at once, tick them. A bar at the bottom of the window offers
+**Assign…**, **Priority…** and **Planned date…**.
 
 **Export to Excel** downloads the list as it's filtered, with each work order's
 hours, costs and id.
+
+## Who does it, and how urgent it is
+
+On a work order, choose **Change** beside its status. **Assigned to** takes one
+person who leads and up to nine others: pick somebody from the team, or type the
+name of a contractor. A name you type is never matched to somebody in the team.
+**Priority** is Urgent, High, Normal or Low. Both are optional.
+
+The one who leads can also be a **group** of your team's people, such as
+Fitters. It's then in the **My work** of everyone in the group, until one of them
+chooses **Take it** or starts it: from then on it's theirs. The team's owner or an
+administrator makes groups in the team's settings, under **Approvals**. You don't
+need any approval rules to use one.
+
+A task or a package can say who **usually** does it, and how urgent its jobs
+are, under **Who does it**. Each work order raised from it starts with them. A
+change there leaves the jobs already open as they are, unless you tick to change
+the ones that haven't started. A task in a package has its work on the package's
+jobs, so the package says who does it.
+
+If you work in a team, **My work** in the menu shows what's assigned to you:
+late first, then this week, then later, with the most urgent at the top of each.
+A job says **Short of parts**, and which, when the stores won't have what it needs
+by its day. Press **Start** when you begin one. It's made for a phone. If changes are waiting
+for your approval, a line at the top takes you to them.
+
+When somebody leaves the team, Orders says what is still in their name and
+offers to give all of it to somebody else at once.
 
 ## What's due
 
@@ -210,6 +243,17 @@ parts have been taken from stock.
 Cancelling a planned visit's work order doesn't settle the visit. It's still
 due, and a new work order is raised on the next run. If it won't be held, choose
 **Skip this visit** in the cancel form and say why.
+
+## Hours, and what they cost
+
+**Log labour**, under **Labour, parts and costs**, records the hours, who worked
+them and an hourly rate. In a team, **Who** offers its members. The team's owner
+or an administrator can give each member a **usual hourly rate** on the
+[Team page](/team): it fills the rate in, and they can change it for those
+hours. Nobody else sees a usual rate, or what those hours cost: for everyone
+else the line says **Private**, and the total says how many lines it leaves out.
+An approval rule that starts at a cost does count them, and says only that the job
+reaches the rule's amount.
 
 ## Parts taken from stock
 

@@ -28,6 +28,17 @@ const SIGNED_IN = [
   ["GET", "/api/maintenance/performance"], // Maintenance › Performance
   ["GET", "/api/maintenance/performance/rows?figure=visits"],
   ["GET", "/api/maintenance/performance/export"],
+  // Who does the work: the team, My work, several work orders at once, who usually does a task, usual rates.
+  ["GET", "/api/maintenance/people"],
+  ["GET", "/api/maintenance/my-work"],
+  ["POST", "/api/maintenance/work-orders/assign"],
+  ["POST", "/api/maintenance/work-orders/x/take"],
+  ["POST", "/api/maintenance/work-orders/priority"],
+  ["POST", "/api/maintenance/work-orders/planned"],
+  ["POST", "/api/maintenance/people/hand-over"],
+  ["GET", "/api/maintenance/usual/none"],
+  ["PUT", "/api/maintenance/usual/none"],
+  ["PUT", "/api/maintenance/people/none/rate"],
   // The asset tree in a spreadsheet, both ways (the Explorer's Import from Excel and Export).
   ["GET", "/api/maintenance/hierarchy/export"],
   ["GET", "/api/maintenance/approvals/settings"], // Team settings › Approvals
@@ -158,6 +169,14 @@ const SIGNED_IN = [
   ["PATCH", "/api/maintenance/plan-drafts/smoke"],
   ["POST", "/api/maintenance/plan-drafts/smoke/preview"],
   ["POST", "/api/maintenance/plan-drafts/smoke/issue"],
+  ["GET", "/api/maintenance/stores"], // Maintenance › Stores: stock, what runs out, what to buy, and parts on order
+  ["GET", "/api/maintenance/stores/run-out?days=30"],
+  ["GET", "/api/maintenance/stores/to-buy?days=30"],
+  ["GET", "/api/maintenance/part-orders"],
+  ["POST", "/api/maintenance/part-orders"],
+  ["POST", "/api/maintenance/part-orders/smoke/receive"],
+  ["POST", "/api/maintenance/parts/smoke/move"],
+  ["GET", "/api/maintenance/work-orders/smoke/parts-needed"], // a job's parts against its store
   ["GET", "/api/maintenance/tasks/smoke/lsa"], // a task's LSA (what it needs to be done)
   ["GET", "/api/maintenance/packages/smoke"],
   ["POST", "/api/maintenance/packages"],

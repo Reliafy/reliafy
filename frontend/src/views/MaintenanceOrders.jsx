@@ -30,6 +30,12 @@ import Chip from "../components/ui/Chip.jsx";
 import { horizonText, rememberHorizon, rememberedHorizon } from "../horizon.js";
 import DueHorizon from "../components/DueHorizon.jsx";
 import OrdersExport from "../components/OrdersExport.jsx";
+import OrdersPickBar, { WhoLeft } from "../components/OrdersBulk.jsx";
+import { PriorityChip, usePeople } from "../components/PeopleParts.jsx";
+import {
+  PRIORITY_FILTER, isPersons, isPriority, leadText, peopleText, personFilter, stillTicked, usesPeople, usesPriority,
+} from "../maintenancePeople.js";
+import { Checkbox } from "../components/ui/Controls.jsx";
 import usePhone from "../usePhone.js";
 import { explorerPath } from "../assetTree.js";
 import { ORDERS_LABEL } from "../navigation.js";
@@ -68,7 +74,10 @@ export default function MaintenanceOrders() {
   const horizon = dueHorizon(params, remembered);
   const days = dueDays(horizon);
   const locationId = params.get("location") || "";
+  // Whose, and how urgent: the same two on the Open and Closed tabs.
+  const who = { person: params.get("person") || "", priority: params.get("priority") || "" };
 
+  const people = usePeople();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [modal, setModal] = useState(null); // "position" | "wo"
@@ -118,6 +127,12 @@ export default function MaintenanceOrders() {
     }
     setParams(next, { replace: true });
   };
+  // Several changed at once, or given to somebody else.
+  const changed = (text) => {
+    setSaid(text);
+    refresh();
+    people.refresh();
+  };
   const toggleDigest = async (on) => {
     setDigest(on);
     await setMaintenanceSettings({ digest: on }).catch(() => setDigest(!on));
@@ -156,19 +171,21 @@ export default function MaintenanceOrders() {
           <p className="maint-answer">
             {ordersSummary({ open: data.open_work_orders || [], due, horizon, today: data.today, late: data.late })}
           </p>
+          <WhoLeft team={people} viewOnly={!!viewOnly} onDone={changed} />
           <Tabs tabs={ORDER_TABS} value={tab} onChange={(id) => setParam("tab", id === "open" ? "" : id)}
                 label="Work orders" idPrefix="orders" />
           <div role="tabpanel" id={panelId("orders")} aria-labelledby={tabId("orders", tab)}>
             {tab === "open" && (
               <OpenTab rows={openWork} today={data.today} locations={locations} locationId={locationId}
-                       onLocation={(v) => setParam("location", v)} navigate={navigate} onChanged={refresh} />
+                       onLocation={(v) => setParam("location", v)} navigate={navigate} onChanged={refresh}
+                       who={who} onWho={setParam} team={people} onTogether={changed} />
             )}
             {tab === "due" && (
               <DueTab rows={due} undated={data?.undated} horizon={horizon} days={days} onHorizon={setHorizon}
                       locations={locations} locationId={locationId} onLocation={(v) => setParam("location", v)}
                       onCreated={refresh} onError={setError} navigate={navigate} />
             )}
-            {tab === "closed" && <ClosedTab navigate={navigate} />}
+            {tab === "closed" && <ClosedTab navigate={navigate} who={who} onWho={setParam} team={people} />}
           </div>
 
           {digest !== null && (
@@ -193,15 +210,34 @@ export default function MaintenanceOrders() {
   );
 }
 
+// The two filters of who does the work and how urgent it is, each there once a work order on the list has one
+// (or the address asks).
+function WhoFilters({ rows, team, who, onWho }) {
+  return (
+    <>
+      {(who.person || usesPeople(rows)) && (
+        <ListFilter label="Assigned to" value={who.person} onChange={(v) => onWho("person", v)} options={personFilter(rows, team, who.person)} />
+      )}
+      {(who.priority || usesPriority(rows)) && (
+        <ListFilter label="Priority" value={who.priority} onChange={(v) => onWho("priority", v)} options={PRIORITY_FILTER} />
+      )}
+    </>
+  );
+}
+
 // Open: the overdue ones first (only when something is late), then the rest by due date.
-function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onChanged }) {
+//   who {person, priority}, onWho(key, value): the filters in the address
+//   onTogether(said): several were changed at once (OrdersBulk.jsx)
+function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onChanged, who, onWho, team, onTogether }) {
   const viewOnly = useViewOnly();
+  const { person, priority } = who;
+  const me = team.members?.find((m) => m.me)?.uid || null;
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("");
   const shown = useMemo(() => (rows || []).filter((w) =>
-    (!kind || orderKind(w) === kind)
-    && matches(query, String(w.number), `#${w.number}`, w.title, w.subject?.name, w.location?.name, w.trade, w.package?.name)),
-  [rows, query, kind]);
+    (!kind || orderKind(w) === kind) && isPersons(w, person, me) && isPriority(w, priority)
+    && matches(query, String(w.number), `#${w.number}`, w.title, w.subject?.name, w.location?.name, w.trade, w.package?.name, w.assignee)),
+  [rows, query, kind, person, priority, me]);
   const { overdue, open } = splitOpen(shown, today);
   // On a phone each work order is a card row (title, then "18 days late · place"): the
   // table's Due column fell off the side of a narrow card.
@@ -213,6 +249,12 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onC
   const actionsOf = (w) => orderRowActions(w, navigate, {
     onEdit: viewOnly ? null : () => setEditing(w), onCancel: viewOnly ? null : () => setCancelling(w),
   });
+  // The rows ticked, to change together; none for somebody who may only read.
+  const [marks, setMarks] = useState(() => new Set());
+  const ticked = stillTicked(marks, shown);
+  const tick = (ids, on) => setMarks(new Set([...ticked.map((w) => w.id).filter((id) => !ids.includes(id)), ...(on ? ids : [])]));
+  const pick = viewOnly ? null : { ticked: new Set(ticked.map((w) => w.id)), tick };
+  const list = { today, navigate, actionsOf, pick, people: usesPeople(rows) };
   return (
     <>
       <SectionToolbar
@@ -228,7 +270,8 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onC
           </label>
         )}
         <ListFilter label="Kind" value={kind} onChange={setKind} options={KINDS} />
-        <OrdersExport tab="open" locationId={locationId} kind={kind} query={query} disabled={!shown.length} />
+        <WhoFilters rows={rows || []} team={team} who={who} onWho={onWho} />
+        <OrdersExport tab="open" locationId={locationId} kind={kind} query={query} person={person} priority={priority} disabled={!shown.length} />
       </SectionToolbar>
       {rows == null ? null : rows.length === 0 ? (
         <EmptyState inline>{locationId ? "None open there." : "None open."}</EmptyState>
@@ -238,14 +281,16 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onC
         <>
           {overdue.length > 0 && (
             <Section className="ruled" title={<span className="maint-overdue">Late</span>} label="Late" count={overdue.length}>
-              <List rows={overdue} today={today} navigate={navigate} actionsOf={actionsOf} />
+              <List rows={overdue} {...list} />
             </Section>
           )}
           {open.length > 0 && (overdue.length > 0 ? (
             <Section className="ruled" title="Open" count={open.length}>
-              <List rows={open} today={today} navigate={navigate} actionsOf={actionsOf} />
+              <List rows={open} {...list} />
             </Section>
-          ) : <List rows={open} today={today} navigate={navigate} actionsOf={actionsOf} />)}
+          ) : <List rows={open} {...list} />)}
+          <OrdersPickBar rows={ticked} team={team} onClear={() => setMarks(new Set())}
+                         onDone={(text) => { setMarks(new Set()); onTogether(text); }} />
         </>
       )}
       {editing && (
@@ -275,20 +320,37 @@ function orderRowActions(w, navigate, { onEdit = null, onCancel = null } = {}) {
   };
 }
 
-function OpenTable({ rows, today, navigate, actionsOf }) {
+//   pick    {ticked (ids), tick(ids, on)}, or null: no tick boxes
+//   people  somebody on the list is assigned: the column shows
+function OpenTable({ rows, today, navigate, actionsOf, pick, people }) {
+  const n = pick ? rows.filter((w) => pick.ticked.has(w.id)).length : 0;
+  const all = n === rows.length;
   return (
     <div className="lib maint-scroll"><table className="table">
-      <thead><tr><th>#</th><th>Title</th><th>On</th><th>Location</th><th>Trade</th><th>Due</th><th>Lines</th>
+      <thead><tr>
+        {pick && (
+          <th className="lib-pick">
+            <Checkbox aria-label="Tick every work order here" checked={all} ref={(el) => { if (el) el.indeterminate = n > 0 && !all; }}
+                      onChange={() => pick.tick(rows.map((w) => w.id), !all)} />
+          </th>
+        )}
+        <th>#</th><th>Title</th><th>On</th><th>Location</th><th>Trade</th>{people && <th>Assigned to</th>}<th>Due</th><th>Lines</th>
         <th><span className="sr-only">Actions</span></th></tr></thead>
       <tbody>
         {rows.map((w) => {
           const late = orderLateText(w, today);
           return (
             <tr key={w.id} className="is-clickable" onClick={rowOpen(navigate, workOrderPath(w.id))}>
+              {pick && (
+                <td className="lib-pick" onClick={(e) => e.stopPropagation()}>
+                  <Checkbox aria-label={`Tick #${w.number} ${w.title}`} checked={pick.ticked.has(w.id)} onChange={(e) => pick.tick([w.id], e.target.checked)} />
+                </td>
+              )}
               <td>{w.number}</td>
               <td>
                 <div className="lib-name">
                   <RowLink to={workOrderPath(w.id)}>{w.title}</RowLink>
+                  {w.priority && <> <span><PriorityChip priority={w.priority} /></span></>}
                   {w.under_warranty && <span className="maint-badge">warranty</span>}
                 </div>
                 {w.package && <div className="text-muted sm">{w.package.name}</div>}
@@ -296,6 +358,7 @@ function OpenTable({ rows, today, navigate, actionsOf }) {
               <td><SubjectCell subject={w.subject} at={w.item_at} link={false} /></td>
               <td className="text-muted sm">{w.location?.name || "—"}</td>
               <td className="text-muted sm">{w.trade || "—"}</td>
+              {people && <td className="text-muted sm" title={peopleText(w.people)}>{leadText(w.people) || "—"}</td>}
               <td className="maint-nowrap">
                 <span className="text-muted sm">{fmtDate(w.due)}</span>
                 {late
@@ -313,7 +376,7 @@ function OpenTable({ rows, today, navigate, actionsOf }) {
 }
 
 // The open work orders on a phone: one card row each, "#12 Title", then when and where.
-function OpenCards({ rows, today, actionsOf }) {
+function OpenCards({ rows, today, actionsOf, pick }) {
   return (
     <ul className="maint-cards">
       {rows.map((w) => {
@@ -321,12 +384,17 @@ function OpenCards({ rows, today, actionsOf }) {
         const a = actionsOf(w);
         return (
           <li key={w.id}>
+            {pick && (
+              <Checkbox className="maint-card-pick" aria-label={`Tick #${w.number} ${w.title}`} checked={pick.ticked.has(w.id)}
+                        onChange={(e) => pick.tick([w.id], e.target.checked)} />
+            )}
             <Link to={workOrderPath(w.id)} className="maint-card-row">
               <span className="maint-card-title">#{w.number} {w.title}
+                {w.priority && <> <PriorityChip priority={w.priority} /></>}
                 {w.under_warranty && <> <span className="maint-badge">warranty</span></>}</span>
               <span className="maint-card-meta text-muted sm">
                 <span className={m.late ? "maint-card-late" : undefined}>{m.when}</span>
-                {[m.where, w.package?.name, linesText(w)].filter(Boolean).map((t) => ` · ${t}`).join("")}
+                {[m.where, w.package?.name, leadText(w.people), linesText(w)].filter(Boolean).map((t) => ` · ${t}`).join("")}
               </span>
             </Link>
             <RowMore name={a.name} actions={[{ id: "open", label: "Open", onSelect: a.open }, ...a.actions]}
@@ -349,7 +417,7 @@ function ClosedCards({ rows, actionsOf }) {
           <Link to={workOrderPath(w.id)} className="maint-card-row">
             <span className="maint-card-title">#{w.number} {w.title}</span>
             <span className="maint-card-meta text-muted sm">
-              {[`Closed ${fmtDate(w.closed)}`, doneText(w), w.subject?.name].filter(Boolean).join(" · ")}
+              {[`Closed ${fmtDate(w.closed)}`, doneText(w), w.subject?.name, leadText(w.people)].filter(Boolean).join(" · ")}
             </span>
           </Link>
           <RowMore name={a.name} actions={[{ id: "open", label: "Open", onSelect: a.open }, ...a.actions]} />
@@ -522,7 +590,8 @@ function DueTab({ rows, undated, horizon, days, onHorizon, locations, locationId
 }
 
 // Closed: every closed and cancelled work order, newest first, searched on the server.
-function ClosedTab({ navigate }) {
+function ClosedTab({ navigate, who, onWho, team }) {
+  const { person, priority } = who;
   const actionsOf = (w) => orderRowActions(w, navigate);
   const [query, setQuery] = useState("");
   const [found, setFound] = useState(null);
@@ -532,13 +601,14 @@ function ClosedTab({ navigate }) {
     let live = true;
     setFailed(null);
     const wait = setTimeout(() => {
-      listMaintenanceWorkOrders({ status: "done", query, limit: CLOSED_LIMIT })
+      listMaintenanceWorkOrders({ status: "done", query, limit: CLOSED_LIMIT, person, priority })
         .then((d) => { if (live) { setFound(d); setFailed(null); } })
         .catch((e) => live && setFailed(e));
     }, query ? 250 : 0);
     return () => { live = false; clearTimeout(wait); };
-  }, [query, attempt]);
+  }, [query, attempt, person, priority]);
   const rows = found?.work_orders;
+  const people = usesPeople(rows);
   const phone = usePhone();
   return (
     <>
@@ -548,14 +618,15 @@ function ClosedTab({ navigate }) {
           ? `The newest ${rows.length} of ${found.total}` : `${found.total} ${found.total === 1 ? "work order" : "work orders"}`}
         search={{ value: query, onChange: setQuery, placeholder: "Search closed orders…" }}
       >
-        <OrdersExport tab="done" query={query} disabled={!rows?.length} />
+        <WhoFilters rows={rows || []} team={team} who={who} onWho={onWho} />
+        <OrdersExport tab="done" query={query} person={person} priority={priority} disabled={!rows?.length} />
       </SectionToolbar>
       {failed && <LoadFailed what="Couldn't load the closed work orders." error={failed} onRetry={() => setAttempt((n) => n + 1)} />}
       {rows == null ? null : rows.length === 0 ? (
-        <EmptyState inline>{query ? "Nothing closed matches." : "None closed yet."}</EmptyState>
+        <EmptyState inline>{query || person || priority ? "Nothing closed matches." : "None closed yet."}</EmptyState>
       ) : phone ? <ClosedCards rows={rows} actionsOf={actionsOf} /> : (
         <div className="lib maint-scroll"><table className="table">
-          <thead><tr><th>#</th><th>Title</th><th>On</th><th>Closed</th><th>What was done</th>
+          <thead><tr><th>#</th><th>Title</th><th>On</th>{people && <th>Assigned to</th>}<th>Closed</th><th>What was done</th>
             <th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {rows.map((w) => (
@@ -563,9 +634,11 @@ function ClosedTab({ navigate }) {
                 <td>{w.number}</td>
                 <td>
                   <RowLink to={workOrderPath(w.id)}>{w.title}</RowLink>
+                  {w.priority && <> <span><PriorityChip priority={w.priority} /></span></>}
                   {w.package && <div className="text-muted sm">{w.package.name}</div>}
                 </td>
                 <td><SubjectCell subject={w.subject} at={w.item_at} link={false} /></td>
+                {people && <td className="text-muted sm" title={peopleText(w.people)}>{leadText(w.people) || "—"}</td>}
                 <td className="text-muted sm maint-nowrap">{fmtDate(w.closed)}</td>
                 <td className={w.status === "cancelled" ? "text-muted sm" : undefined}>{doneText(w)}</td>
                 <RowActions item={w} {...actionsOf(w)} />

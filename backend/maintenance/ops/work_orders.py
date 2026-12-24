@@ -111,6 +111,7 @@ class WorkOrderOps:
           | ({"round": self._round(node["id"])} if include_positions else {}))
         self.note_visit(wid, task=task)
         self._copy_needs(wid, [task] if task else [])
+        self._give_usual(wid, task)
         return self.work_order(wid)
 
     def generate(self, horizon_days: int = 30, location_id: str | None = None) -> dict:
@@ -353,7 +354,7 @@ class WorkOrderOps:
         parts = sum((used[0].get("unit_cost") or 0) * used[1] for *_, used, _ in plans if used)
         done = [f"{len(plans)} action{'s' if len(plans) != 1 else ''} recorded"] if plans else []
         return self.decide_one("close_job", {
-            "work_order_ids": [wo["id"]], "cost": self._wo_costs(wo["id"])["totals"]["total"] + parts,
+            "work_order_ids": [wo["id"]], "cost": self.cost_for_everyone(wo["id"]) + parts, "private_labour": self.private_labour(wo["id"]),
             "job_type": wo.get("type"), "says": [", ".join([f"Close job #{wo['number']} “{wo['title']}”, done "
                                                             f"{date_text(day, 'exact')}", *done])]}, change, wo["id"], write)
 

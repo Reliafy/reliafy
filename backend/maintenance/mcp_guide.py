@@ -653,13 +653,21 @@ be listed again; every other line not ticked still must be.
 append_note for a finding, check to tick a checklist line. A line whose ask says so takes an answer instead: \
 check with value ('pass' or 'fail', a number, or one of its choices) and a note. Set what a task's lines ask with \
 tasks.create or tasks.update checklist: [{text: 'Vibration, drive end', kind: 'number', unit: 'mm/s', highest: 4.5}].
+- Who does it: maintenance people.assign (work_order_ids, people [{uid} or {name}], the lead first, up to ten; [] \
+nobody), people.set_priority (urgent, high, normal, low) and people.plan (planned_for) change several at once. A typed \
+name is never a member of the team: take uids from people_data.team ('me' is the user). people_data.my_work is the \
+user's own: late, this week, later; people_data.work_orders filters by person and priority. people.set_usual says who \
+usually does a task or a package and how urgent it is, which each job raised from it takes; open_jobs true changes the \
+open jobs not started too: ask first. people.hand_over gives somebody's jobs to another when they leave. The lead can be \
+{group_id}, one of the team's groups (people_data.team): anyone in it may take the job (people.take). None of these \
+are in the tool's action list.
 - How long the asset was stopped: maintenance stops.add (work_order_id, started and ended, or hours and on). Ask \
 once; get.work_order's stops already has a linked failure report's. get.downtime adds an asset's up over a period.
 - How maintenance went: maintenance list.performance (since, until: days, default the last 12 months; position_id or \
 location_id), figures visits (done on time), overdue, work (planned or not), repair, downtime, cost, put_off, parts. \
 Each has answer, how (how it's counted) and notes: pass them on with the number. Under 5 there's no percentage or \
 average (share null): say it's not enough yet. figure lists what's behind one, with part, month, asset_id or key.
-- What it took: labour (hours, who, rate), part_used (pick part_id from maintenance get.work_order's \
+- What it took: labour (hours, who, rate; or uid for a member, priced at their usual rate: people.set_rate), part_used (pick part_id from maintenance get.work_order's \
 suggested_parts; from_location_id issues it from stock there), cost (a contractor, hire, call-out).
 - close, with the actions in order: replace (it failed: name failure_mode_id, or failure_mode_text when none \
 fits; reason 'failure' when it failed and the mode isn't known; none named and no reason = a planned \
@@ -900,7 +908,8 @@ change, and nothing written. Tell the user, and if they want it, send it: approv
 [{do, args}], reason: why it's wanted, for whoever approves it). now true makes it at once and has it approved after, \
 only where the answer's now is true. waiting names a request already waiting for the same thing: one at a time.
 - A dry run (apply, plans.preview_draft, workspace.import_history) says needs_approval too: check there before a \
-big change. A rule that starts at a cost doesn't hold a change with no known cost.
+big change. A rule that starts at a cost doesn't hold a change with no known cost. A job's counts hours at private \
+rates; the figure given leaves them out, and cost_note says so. Don't work out or guess the rest.
 - Sent, it becomes a request. It keeps the steps it was sent with; the current plan carries on \
 until the last yes, and then the change is made.
 - Reading: maintenance list.approvals (status: waiting, approved, rejected, sent_back, withdrawn) and \
@@ -1151,6 +1160,32 @@ offset). get.item and get.position say which product an item or position belongs
 - A design's tasks are its maintenance programme, with their LSA records (tasks.set_resources): they never fall \
 due, raise no work orders and join no work packages (list.task_table says why_not). Items built later carry \
 copies, resources included, which do."""),
+    "stores": ("Stock, parts on order, whether the stores run out, and what to buy.", """\
+The stores. A store is any location parts are kept at. None of these actions is in the tool's action list; \
+guide(action=...) has their arguments.
+- What's there: maintenance store_data.stock: on hand, needed, free and on order, a row for each part at each store. \
+needed is what the open jobs still have to use: worked out from the jobs each time, never reserved, so cancelling a \
+job frees its parts.
+- Which store a job draws on: the one chosen on it (stores.set_job_store), else the only store there is, else the one \
+set for the place it's at or the nearest place above (stores.set_place_store), else none: its parts are listed under \
+no_store.
+- Will it run out: store_data.run_out (days, 1 to 365): each part short, the first day, how many, and for which jobs \
+and visits. Visits fall on the plan's own dates. What's due first gets the parts first. An order counts from its \
+expected date; one that's late or has no date isn't counted on. lands: when an order makes it up. elsewhere: other \
+stores with some free. alike: interchangeable parts there. A part's need falls on what superseded it once its own \
+stock is used up. store_data.visits_short (subject_id or package_id) says the same for one plan's visits; \
+store_data.job for one job.
+- What to buy: store_data.to_buy (days). It counts what's on order and what the work in those days needs, and buys up \
+to keep_up_to, else back to the reorder point (stores.set_levels).
+- On order: stores.order notes what's been ordered, from whom and when it's expected. It writes to nobody and approves \
+no spending: a person places the order. stores.receive puts all or part of it into stock; stores.update_order changes \
+it; stores.cancel_order says the rest isn't coming; stores.undo_receipt takes back a receipt made by mistake.
+- Cost: a price paid that isn't the part's cost comes back as cost_offer. Ask the user before set_unit_cost: the part's \
+cost is what people set.
+- Issuing to a job is still work_orders.part_used with from_location_id; counting is parts.count. stores.move takes \
+stock from one store to another, which isn't use. stores.plan_part says how many a job will use when its tasks don't.
+- get.spares_year is another question: how many to hold for a year of failures and jobs, all the stores together. A \
+critical spare's min_on_hand is its own rule. Neither changes with what's on order or needed."""),
     "import": IMPORT_TOPIC,
 }
 

@@ -72,12 +72,14 @@ const MaintainabilityHome = lazy(() => import("./views/MaintainabilityHome.jsx")
 const MaintainabilityNewPage = lazy(() => import("./views/MaintainabilityNewPage.jsx"));
 const MaintainabilityPage = lazy(() => import("./views/MaintainabilityPage.jsx"));
 const MaintenanceOrders = lazy(() => import("./views/MaintenanceOrders.jsx"));
+const MyWork = lazy(() => import("./views/MyWork.jsx"));
 const MaintenancePackages = lazy(() => import("./views/MaintenancePackages.jsx"));
 const MaintenanceFieldReports = lazy(() => import("./views/MaintenanceFieldReports.jsx"));
 const MaintenancePerformance = lazy(() => import("./views/MaintenancePerformance.jsx"));
 const MaintenanceApprovals = lazy(() => import("./views/MaintenanceApprovals.jsx"));
 const MaintenancePackage = lazy(() => import("./views/MaintenancePackage.jsx"));
 const MaintenancePlans = lazy(() => import("./views/MaintenancePlans.jsx"));
+const MaintenanceStores = lazy(() => import("./views/MaintenanceStores.jsx"));
 const MaintenancePlan = lazy(() => import("./views/MaintenancePlan.jsx"));
 const MaintenancePlanDraft = lazy(() => import("./views/MaintenancePlanDraft.jsx"));
 const RcmHome = lazy(() => import("./views/RcmHome.jsx"));
@@ -307,6 +309,10 @@ function Shell() {
                      element={<MaintenanceDoor title="Orders" workOrders><MaintenanceOrders /></MaintenanceDoor>} />
             )}
             {maintenanceEnabled && (
+              <Route path="/maintenance/my-work"
+                     element={<MaintenanceDoor title="My work" workOrders><MyWork /></MaintenanceDoor>} />
+            )}
+            {maintenanceEnabled && (
               <Route path="/maintenance/packages"
                      element={<MaintenanceDoor title="Packages"><MaintenancePackages /></MaintenanceDoor>} />
             )}
@@ -331,6 +337,9 @@ function Shell() {
             {maintenanceEnabled && (
               <Route path="/maintenance/plans/drafts/:id"
                      element={<MaintenanceDoor title="Draft"><MaintenancePlanDraft /></MaintenanceDoor>} />
+            )}
+            {maintenanceEnabled && (
+              <Route path="/maintenance/stores" element={<MaintenanceDoor title="Stores"><MaintenanceStores /></MaintenanceDoor>} />
             )}
             {maintenanceEnabled && (
               <Route path="/maintenance/work-orders/:id"

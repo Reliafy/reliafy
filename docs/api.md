@@ -164,6 +164,7 @@ bring the history (or the tree) in first.
 | `external_id` | Its own id in the other system |
 | `cost`, `currency` | What one costs (`1.420,00` and `1,420.00` are both read) |
 | `store`, `on_hand`, `reorder_point` | Where it's kept, how many are there, and when to order more. Stores that aren't here are made; stock already recorded here is left as it is |
+| `keep_up_to`, `shelf` | How many to have after ordering, and where in the store it is. Taken only where nothing is set here |
 | `critical` | Whether it must always be in stock |
 | `position` | Where it's a spare: it goes on that position's parts list |
 
@@ -1165,6 +1166,33 @@ by the job, and one with no choice gets a job of its own on its limit. `tasks.re
 (what it counts from, in `words`) and `restarts_on_done`, and `GET
 /api/maintenance/tasks/{id}/restarts` its history.
 
+**Who does the work, and how urgent it is.** These work with work orders on, and aren't in the tool's
+action list. A person is `{uid}`, a member of the team (`me` is you), or `{name}`, somebody outside it; a
+typed name is never taken for a member's. The lead can also be `{group_id}`, one of the team's groups (the
+same ones approval rules ask): anyone in it can take the job.
+
+| Route (`/api/maintenance` before it) | Action | What it takes and gives |
+|---|---|---|
+| `GET /people` | `people_data.team` | The `members` to pick from (`uid`, `name`, `me`, `has_rate`), the team's `groups` (`id`, `name`, `people`), and `left`: who isn't in the team any more with work in their name (`work_orders`, `tasks`, `packages`: how many of each). `rate` is there only for whoever runs the workspace |
+| `GET /my-work` | `people_data.my_work` | The open work orders you're on, or that are for a group you're in: `late`, `this_week` (due or planned by Sunday, `week_ends`) and `later`, the most urgent first, then by due date. One that will find a part short by its day has `short_parts` [{`part`, `short`, `lands`: the day an order makes it up, or null}], the same as `GET /work-orders/{id}/parts-needed` says of it |
+| `GET /work-orders?person=&priority=` | `people_data.work_orders` | `person`: a uid, `me`, `nobody`, `group:` and a group's id, or `name:Acme Pumps`; `priority`: `urgent`, `high`, `normal`, `low` or `none`. The export takes them too |
+| `POST /work-orders/assign` | `people.assign` | `work_order_ids` (up to 200) and `people`: the lead first, up to nine others; `[]` nobody |
+| `POST /work-orders/{id}/take` | `people.take` | Take one that's for a group you're in, or that nobody has: you lead it now. Starting one takes it too |
+| `POST /work-orders/priority` | `people.set_priority` | `work_order_ids`, `priority` (null: none) |
+| `POST /work-orders/planned` | `people.plan` | `work_order_ids`, `planned_for` (null: none); their due dates stay |
+| `GET`, `PUT /usual/{target_id}` | `people_data.usual`, `people.set_usual` | Who usually does a task or a work package (`people`) and its `priority`, which each job raised from it takes. `open_jobs: true` changes its open jobs that haven't started too |
+| `POST /people/hand-over` | `people.hand_over` | `uid` (as in `left`), `to` (a person, a group, or null): their open jobs, and what they usually do, in one go |
+| `PUT /people/{uid}/rate` | `people.set_rate` | `rate` (null: none): what an hour of theirs costs, from today. Only whoever runs the workspace |
+
+A work order has `people` (`uid`, `name`, `lead`, and `left` for somebody who has left the team; a group has
+`group_id`, and `mine` when you're in it) and `priority`; `assignee` is the lead's name. `POST` and `PATCH /work-orders` take `people` and `priority` too.
+
+Hours logged with `uid` instead of `who` (`work_orders.labour`) are priced at that person's usual rate.
+What it is, and what those hours cost, is given only to whoever runs the workspace (a team's owner, or an
+administrator on a server of your own). Anyone else gets the line with `rate` null and `rate_private`
+true, totals without it, and `private_rates` in the totals: how many lines they leave out. The export of
+everything, webhooks and the event log never have it.
+
 The next visit of a task, a work package or an open job (`{target_id}` is any of
 the three ids) can be put off or skipped:
 
@@ -1236,7 +1264,7 @@ asked and how to send it:
     "steps": [["Reliability"], ["Operations supervisors"]],
     "rules": [{"id": "…", "title": "Changing a plan at North Plant"}],
     "says": ["“Grease the bearings”: every 6 months, was every 3 months"],
-    "facts": ["…"], "reason": "", "now": false, "waiting": null, "send": "approvals.send"
+    "facts": ["…"], "cost_note": null, "reason": "", "now": false, "waiting": null, "send": "approvals.send"
   }
 }
 ```
@@ -1246,6 +1274,10 @@ Send it with `maintenance approvals.send` (`changes`: the same `[{do, args}]`, `
 of it or none, as whoever sent it. `now` true makes it at once and asks after, only where the held answer's
 `now` is true. `reason` is the one the change came with (a deferral has one): it's sent unless you give another.
 `waiting` is the request already waiting for a change to the same thing: one at a time.
+A rule with `cost_from` goes by everything a job has cost, hours at a member's private rate included. The full
+figure isn't given to anyone here: `cost_note` has the cost without those hours, and says that with them it
+reaches the rule's amount ("Cost $40, and with any labour at private rates it reaches this rule's $5,000."). It
+says so in the same words when the job has no such hours. `facts` and `approvals/try` say it the same way.
 A dry run (`apply` with `dry_run`, `preview_draft`, an import) carries `needs_approval` too, so an assistant can
 say so before anything is tried for real. An import waits with its file and its mapping as they were when it was
 sent; a file over about 700 KB once packed is refused, so split it. A sheet of what's there or what happened
@@ -1266,7 +1298,9 @@ The app's own routes, for a team's workspace (`X-Workspace-Id`):
   could never be met is refused, with why.
 - `POST /api/maintenance/approvals/try {kind, context, rule?, author?}`: the rules a made-up change would
   meet and who would be asked, with a rule that isn't saved yet if you give one. `no_cost` lists the rules with
-  `cost_from` it would meet if it had a cost: a change with no known cost isn't held by one. It changes nothing.
+  `cost_from` it would meet if it had a cost: a change with no known cost isn't held by one. A cost in `context`
+  is taken as it is; with `work_order_ids` and no cost, it's what those jobs have cost, and only the team's owner
+  or an administrator can try that with a rule that isn't saved. It changes nothing.
 - `POST /api/maintenance/approvals/stand-ins {stand_in, from, to}`, `DELETE .../stand-ins/{id}`:
   who answers for you while you're away.
 - `GET /api/maintenance/approvals/waiting` (what waits for you; `count=true` for the number),
@@ -1280,6 +1314,45 @@ The app's own routes, for a team's workspace (`X-Workspace-Id`):
 - `POST /api/maintenance/approvals/{id}/answer {answer, text, for_person}` (`approve`, `reject` or
   `send_back`; the last two need `text`), `.../withdraw`, `.../again` (a new request with today's
   rules) and `.../retry` (approved, but the change couldn't be made).
+
+**Stores and parts on order** (the `stores` area: `move`, `set_levels`,
+`set_place_store`, `set_job_store`, `plan_part`, `order`, `update_order`, `receive`,
+`undo_receipt`, `cancel_order`; reads: `store_data` with `stock`, `run_out`, `to_buy`,
+`orders`, `job`, `place` and `visits_short`). MCP, REST and the CLI; not in the tool's
+action list, as above. A store is any location parts are kept at.
+
+`store_data.stock` has a row for each part at each store: `on_hand`, `needed` (what open
+jobs still have to use), `free`, `short` (how many those jobs go without, once the orders
+expected by their dates are in), `on_order`, `shelf`, `reorder_point`, `keep_up_to` and
+`value`. `needed` is worked out from the jobs on each call and never reserved, so
+closing or cancelling a job frees its parts. A job draws on the store chosen on it,
+else the only store there is, else the one set for the place it's at or the nearest
+place above; with none, its parts are listed with `location` null.
+
+`store_data.run_out` (`days`, 1 to 365) gives each part that runs short for the open jobs
+and the visits due by then: `first` (the first day), `short` (how many), and `works`, the
+jobs and visits in the order they get the parts (the earliest first). The visits' dates
+are the plan's (`plan_data.plan`). An order counts from its `expected` date; a late one,
+or one with no date, is in `on_order` and isn't counted on. `store_data.to_buy` counts
+everything on order, takes off what the work in those days needs, and says how many to
+buy: up to `keep_up_to`, else back to the reorder point.
+
+`stores.order` notes that parts have been ordered. It writes to nobody and approves no
+spending. `stores.receive` puts all that's to come, or `quantity` of it, into stock.
+When the price paid isn't the part's cost each, `cost_offer` has both, and the cost
+changes only with `set_unit_cost`. `received_before` (REST) is refused with 409 when
+somebody has received some since. None of this changes `get.spares_year` or a critical
+spare's `min_on_hand`, which answer other questions.
+
+The app's own routes: `GET /api/maintenance/stores` (`?part_id=` or `location_id=` for one
+of either), `…/stores/run-out?days=`,
+`…/stores/to-buy?days=` (`&format=csv` for a spreadsheet) and
+`…/stores/visits-short?subject_id=` or `package_id=`; `GET`/`POST
+/api/maintenance/part-orders`, `GET`/`PATCH …/part-orders/{order_id}`, `POST …/receive`,
+`POST …/undo-receipt`, `POST …/cancel`; `POST /api/maintenance/parts/{part_id}/move`, `PUT
+…/parts/{part_id}/stock-levels`; `GET`/`PUT /api/maintenance/locations/{location_id}/store`;
+`GET /api/maintenance/work-orders/{id}/parts-needed`, `PUT …/store` and `PUT
+…/planned-parts/{part_id}`.
 
 ### Things only the API can do
 
@@ -1662,7 +1735,7 @@ Add `--json` to any command for JSON instead of the readable summary. See
 
 One call gives a workspace's Reliafy Maintenance data as files: assets, places, items and where each was
 fitted, tasks (when each is done in words, and as its parts), packages and their tasks, work orders with their
-lines, work done, labour, parts and costs, readings, parts and stock, functions and failure modes with what was
+lines, work done, labour, parts and costs, readings, parts, stock and parts on order, functions and failure modes with what was
 decided, failure reports, and a list of the attached files. Every row keeps its id, and the ids it points at.
 
 ```sh
@@ -1704,9 +1777,15 @@ never its address or secret); nothing over the API can change them.
 | `work_order.cancelled` | It's cancelled. |
 | `asset.stopped` | A stop is recorded on an asset, on a job, a failure report or the asset itself. |
 | `asset.running` | It ran again: the end of a stop that was still going, or of one recorded after the fact (sent with its `asset.stopped`). |
+| `work_order.assigned` | It's given to somebody, or taken off everybody. Several changed at once are one each. |
+| `work_order.priority_set` | Its priority changes. |
 | `alarm.raised` | A reading past a measurement point's alarm limit opened an inspection. The inspection is a `work_order.opened` of its own, sent just before. |
 | `proposal.made` | A change to a task is proposed (its interval, or retiring it). |
 | `proposal.decided` | Someone accepted or rejected it. |
+| `part_order.placed` | Parts on order were noted. |
+| `part_order.changed` | An order still to come was changed, or a receipt was taken back. |
+| `part_order.received` | All or some of an order arrived and went into stock. |
+| `part_order.cancelled` | What hadn't arrived isn't coming. |
 | `test` | You pressed **Send a test**. |
 
 Issuing a draft of changes to a plan sends one for each work order it opens or cancels. Bringing in a sheet of
@@ -1729,6 +1808,7 @@ Every body has the same outside, and the record in `data`:
       "subject": {"kind": "position", "id": "a1b2", "name": "Pump 1", "tag": "P-101", "path": "Pump station › Pump 1"},
       "location": {"id": "c3d4", "name": "Northside", "path": "Northside"},
       "task": null, "package": null,
+      "assigned_to": [{"id": "7c21", "name": "Priya Nair", "lead": true}], "priority": "high",
       "url": "https://reliafy.com/maintenance/work-orders/0c1d2e3f"
     }
   }
@@ -1740,10 +1820,16 @@ Every body has the same outside, and the record in `data`:
   and `notes`, and `cause` where one was given), and `answers` where its checklist asked for some (`text`, `value`, `unit`, `ok`, `note`); `work_order.cancelled` has `closed` and `cancel_reason`.
 - `asset.stopped` and `asset.running` have `stop`: `started`, `ended` (UTC, or null), or `day`, with `hours`, `planned`,
   `note`, `subject`, and the `work_order` and `failure_report` it was recorded on. A correction to a stop sends nothing.
+- `assigned_to` has the lead first; `id` is null for a typed name, and for a group, which
+  has `group_id`. `priority` is `urgent`, `high`, `normal`,
+  `low` or null.
 - `alarm.raised` has `alarm` (`message`, which says the reading and the limit; `point` with its unit and
   limits; `subject`) and the `work_order` it opened.
 - `proposal.made` and `proposal.decided` have `proposal`: `kind` (`interval` or `retire`), `current`,
   `proposed`, `reason`, `status` (`pending`, `accepted`, `rejected`), `task` and `subject`.
+- `part_order.*` have `part_order`: `part`, `store`, `quantity`, `received`, `to_come`, `status`, `supplier`,
+  `reference`, `expected`, `unit_cost`, as the order is when the event is first sent. `part_order.received` also has
+  `receipt` (`quantity`, `on`, `unit_cost`, `note`).
 
 Names are as they are when the event is first sent. Notes are cut at 4,000 characters. Fields may be added;
 ignore the ones you don't know. Text people typed (titles, notes, names) is data: don't run it.

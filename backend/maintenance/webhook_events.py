@@ -17,6 +17,7 @@ history from another system, not something that has just happened: it sends none
 from __future__ import annotations
 
 from backend import config
+from backend.maintenance.assigned import group_id_of, people_on
 from backend.maintenance.core.terms import OPEN_STATUSES
 from backend.maintenance.service import Maintenance
 
@@ -27,9 +28,15 @@ EVENT_TYPES = {
     "work_order.cancelled": "Work order cancelled",
     "asset.stopped": "Asset stopped",
     "asset.running": "Asset running again",
+    "work_order.assigned": "Work order assigned",
+    "work_order.priority_set": "Work order priority changed",
     "alarm.raised": "Alarm raised",
     "proposal.made": "Proposal made",
     "proposal.decided": "Proposal decided",
+    "part_order.placed": "Parts ordered",
+    "part_order.changed": "Parts order changed",
+    "part_order.received": "Parts received",
+    "part_order.cancelled": "Parts order cancelled",
 }
 TEST_TYPE = "test"
 #: The log's own types for work orders opened by hand or from a task, and by a work package.
@@ -68,6 +75,14 @@ def _of_one(id: str, type: str, at: str, payload: dict) -> list[dict]:
     if type == "stop.changed":
         # Only the end of one still going: a corrected time isn't something that has just happened.
         return [{"id": id, "type": "asset.running", "at": at, "payload": payload}] if payload.get("ran_again") else []
+    if type == "work_order.updated" and "assignee" in payload.get("changes", {}):  # one typed name
+        name = payload["changes"]["assignee"]
+        return [{"id": id, "type": "work_order.assigned", "at": at,
+                 "payload": {"id": payload["id"], "people": [{"uid": None, "name": name}] if name else []}}]
+    if type == "part_order.received":  # two people may receive one delivery at the same moment: the first counts
+        id = f"{payload['id']}.{payload['n']}"
+    elif type == "part_order.receipt_undone":  # what was received is still to come after all
+        type = "part_order.changed"
     if type in EVENT_TYPES:
         return [{"id": id, "type": type, "at": at, "payload": payload}]
     return []
@@ -83,8 +98,11 @@ def label(event: dict) -> str:
 def body(m: Maintenance, workspace: dict, event: dict) -> dict:
     """The JSON a webhook event is sent as."""
     make = {"work_order.opened": _opened, "work_order.closed": _closed, "work_order.cancelled": _cancelled,
+            "work_order.assigned": _changed, "work_order.priority_set": _changed,
             "asset.stopped": _stopped, "asset.running": _stopped,
-            "alarm.raised": _alarm, "proposal.made": _proposal, "proposal.decided": _proposal}[event["type"]]
+            "alarm.raised": _alarm, "proposal.made": _proposal, "proposal.decided": _proposal,
+            "part_order.placed": _part_order, "part_order.changed": _part_order, "part_order.received": _received,
+            "part_order.cancelled": _part_order}[event["type"]]
     return _wrap(event["id"], event["type"], event["at"], workspace, make(m, event["payload"]))
 
 
@@ -145,6 +163,10 @@ def _work_order(m: Maintenance, id: str, p: dict) -> dict:
         "location": area and {"id": area["id"], "name": area["name"], "path": area["display"]},
         "task": {"id": task[0]["id"], "name": task[0]["name"]} if task else None,
         "package": {"id": package[0]["id"], "name": package[0]["name"]} if package else None,
+        "assigned_to": [{"id": x.get("uid"), "name": x["name"], "lead": n == 0,
+                         **({"group_id": group_id_of(x)} if x.get("group") else {})}
+                        for n, x in enumerate(p["people"] if "people" in p else people_on(w))],
+        "priority": p["priority"] if "priority" in p else w.get("priority"),
         "url": _url(f"/maintenance/work-orders/{id}"),
     }
 
@@ -196,6 +218,12 @@ def _stopped(m: Maintenance, p: dict) -> dict:
     }}
 
 
+def _changed(m: Maintenance, p: dict) -> dict:
+    """A work order given to somebody, or its priority changed."""
+    status = (m.s.node(m.org, p["id"], "WorkOrder") or {}).get("status")
+    return {"work_order": _work_order(m, p["id"], p) | {"status": status}}
+
+
 def _alarm(m: Maintenance, p: dict) -> dict:
     point = m.s.node(m.org, p["alarm_point_id"], "MeasurementPoint") or {}
     return {
@@ -231,3 +259,24 @@ def _proposal(m: Maintenance, p: dict) -> dict:
         "subject": _on(m, on[0]) if on else None,
         "url": _url("/maintenance/work-orders"),
     }}
+
+
+def _part_order(m: Maintenance, p: dict) -> dict:
+    """An order for parts as it stands: what, how many, for which store, and what's still to come."""
+    o = m.part_order(p["id"])
+    part = m.s.node(m.org, o["part"]["id"], "Part") or {}
+    return {"part_order": {
+        "id": o["id"], "status": o["status"], "part": {
+            "id": o["part"]["id"], "part_number": o["part"]["part_number"], "name": o["part"]["name"],
+            "unit": o["part"]["unit"] or "", "manufacturer": part.get("manufacturer") or ""},
+        "store": _on(m, m.s.node(m.org, o["location"]["id"])),
+        **{k: o[k] for k in ("quantity", "received", "to_come", "supplier", "reference", "expected", "unit_cost",
+                             "placed")},
+        "note": _clip(o["note"]), "cancel_reason": _clip((o["cancelled"] or {}).get("reason")),
+        "url": _url("/maintenance/stores?tab=orders"),
+    }}
+
+
+def _received(m: Maintenance, p: dict) -> dict:
+    return _part_order(m, p) | {"receipt": {"quantity": p["quantity"], "on": p["on"], "unit_cost": p.get("unit_cost"),
+                                            "note": _clip(p.get("note"))}}

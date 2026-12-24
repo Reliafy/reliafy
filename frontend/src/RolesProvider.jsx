@@ -97,13 +97,15 @@ export function RolesProvider({ children }) {
   }, []);
 
   const value = useMemo(() => {
+    const orders = !!(maintenanceEnabled && access.allowed && access.workOrders && workOrders);
     const has = {
       maintenance: !!(maintenanceEnabled && access.allowed), agent: !!agentEnabled, preview: !!previewOn,
       tree: !!(maintenanceEnabled && access.tree),
       risk: !!(uses.risk || previewOn),
       graph: !!(maintenanceEnabled && access.graph),
       approvals: !!(maintenanceEnabled && access.allowed && (approvals.on || uses.approvals)),
-      work_orders: !!(maintenanceEnabled && access.allowed && access.workOrders && workOrders),
+      work_orders: orders,
+      my_work: orders && !!workspace && workspace !== "personal",
     };
     const inUse = rolesInUse(state, !!rolesOn);
     return {
@@ -114,7 +116,7 @@ export function RolesProvider({ children }) {
       menu: buildMenu({ roles: inUse.roles, has }),
     };
   }, [state, saveRoles, dismissOffer, noteUse, uses, maintenanceEnabled, access, refreshAccess, agentEnabled, configLoaded,
-    previewOn, rolesOn, workOrders, approvals.on, approvals.count]);
+    previewOn, rolesOn, workOrders, workspace, approvals.on, approvals.count]);
   return (
     <RolesContext.Provider value={value}>
       <WorkspaceWorkOrders on={access.workOrders}>{children}</WorkspaceWorkOrders>

@@ -19,6 +19,7 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import ResultSummary, { ResultDetails } from "../components/ui/ResultSummary.jsx";
 import { formatCount, formatFailureChance, formatNumber, formatPercent } from "../format.js";
 import { PlusIcon, itemName } from "../components/LibRows.jsx";
+import PickBar from "../components/PickBar.jsx";
 import { unitInText } from "../components/unitText.js";
 import { convertPeriod, horizonCheck, itemsWithoutUsage, periodDays, periodsText, periodWord as periodName, usageInputValue } from "../fleetUsage.js";
 import ScrollCue from "../components/ui/ScrollCue.jsx";
@@ -734,9 +735,8 @@ export default function FleetForecastPage() {
           )
         ) : (
           <>
-          {!readOnly && selected.size > 0 && (
-            <div className="fleet-bulk-bar" role="group" aria-label="Change the selected items" data-testid="fleet-bulk-bar">
-              <b>{selected.size} selected</b>
+          {!readOnly && (
+            <PickBar count={selected.size} onClear={() => setSelected(new Set())} data-testid="fleet-bulk-bar">
               <Field label="Current use" size="compact">
                 <QuantityInput label={`Current use${unit ? ` (${unit})` : ""}`} suffix={unit || null} min="0" value={bulk.current_use}
                                onChange={(text) => setBulk((b) => ({ ...b, current_use: text }))}
@@ -754,8 +754,7 @@ export default function FleetForecastPage() {
               <button className="secondary sm danger" onClick={() => replaceItems(removeSelected(items, selected))}>
                 Remove {selected.size}
               </button>
-              <button className="secondary sm" onClick={() => setSelected(new Set())}>Clear</button>
-            </div>
+            </PickBar>
           )}
           <ScrollCue className={"fleet-items-scroll" + (repairable ? " repairable" : "")} data-wt="fleet-items">
             <table className="table">

@@ -12,7 +12,7 @@ from backend.maintenance.approvals import kinds as _kinds
 from backend.maintenance.approvals import people as _people
 from backend.maintenance.approvals import rules as _rules
 from backend.maintenance.approvals import words as _words
-from backend.maintenance.approvals.facts import facts_of
+from backend.maintenance.approvals.facts import about_a_job, facts_of, judged_cost
 from backend.maintenance.approvals.people import PERSONAL_WHY, Team
 from backend.maintenance.approvals.requests import days_after
 from backend.maintenance.core.errors import Changed, Invalid, NotFound
@@ -108,20 +108,27 @@ class ApprovalSetupOps:
 
     # ---- what a rule means for a change ------------------------------------------------
 
-    def _approval_plan(self, kind: str, context: dict | None, rules: list[dict] | None = None) -> dict:
+    def _approval_plan(self, kind: str, context: dict | None, rules: list[dict] | None = None,
+                       made_up: bool = False) -> dict:
         """What the rules make of a change: ``{facts, rules (those that apply), steps, after, refused}``.
         A batch can be several kinds of change at once (``also`` in its context): a rule that covers any
         of them applies. ``refused``: why it can't be done at all, when it goes past a limit and no rule
-        allows that."""
+        allows that. A rule that starts at a cost goes by a job's full cost, hours at private rates and all;
+        the facts have the cost without those, and ``cost_from``: the amounts it reaches with them.
+        ``made_up``: a change somebody is trying (:meth:`try_approval`)."""
         context = context or {}
-        parts = [facts_of(self, kind, context)]
-        parts += [facts_of(self, x["kind"], x) for x in context.get("also") or []
-                  if isinstance(x, dict) and x.get("kind") in _kinds.KINDS]
+        changes = [(kind, context), *((x["kind"], x) for x in context.get("also") or []
+                                      if isinstance(x, dict) and x.get("kind") in _kinds.KINDS)]
+        parts = [facts_of(self, k, c) for k, c in changes]
+        judged = [{**f, "cost": judged_cost(self, f, c, made_up)} for f, (_, c) in zip(parts, changes)]
         rules = self._approval_rules() if rules is None else rules
-        found = [r for r in rules if any(_rules.applies(r, f) for f in parts)]
+        found = [r for r in rules if any(_rules.applies(r, f) for f in judged)]
         past = any(f["past_limit"] and not any("past_limit" in r["what"] and _rules.applies(r, f) for r in rules)
-                   for f in parts)
+                   for f in judged)
         facts = parts[0] if len(parts) == 1 else _together(parts)
+        starts = {r["id"]: (r.get("when") or {}).get(_kinds.COST) for r in found}
+        facts["cost_from"] = sorted({starts[r["id"]] for r in found if starts[r["id"]] is not None
+                                     and any(about_a_job(f) and _rules.applies(r, f) for f in judged)})
         return {"facts": facts, "rules": found, "refused": context.get("past_why") or PAST_LIMIT_WHY if past else None,
                 "steps": _rules.together(found, self._approval_groups(), self._approval_team()) if found else [],
                 "after": bool(found) and all(r["after"] for r in found)}
@@ -339,8 +346,13 @@ class ApprovalSetupOps:
             rules = [draft if r["id"] == rule_id else r for r in rules]
             if draft not in rules:
                 rules.append(draft)
+            also = [x for x in (context or {}).get("also") or [] if isinstance(x, dict)] if isinstance(context, dict) else []
+            if draft["when"].get(_kinds.COST) is not None and not (self.people and self.people.runs) \
+                    and any(x.get("work_order_ids") for x in (context or {}, *also) if isinstance(x, dict)):
+                raise NotYours("Only the team's owner or an administrator can try a rule that isn't saved on what a "
+                               "job has cost. Give the made-up change a cost instead, and no job.")
         author = author or self.actor
-        plan = self._approval_plan(kind, context, rules)
+        plan = self._approval_plan(kind, context, rules, made_up=True)
         request = {"status": "waiting" if plan["steps"] else "approved", "step": 0, "answers": [], "reminders": [], "authors": [author],
                    "steps": [{**s, "since": self.today()} for s in plan["steps"]]}
 
@@ -351,7 +363,7 @@ class ApprovalSetupOps:
         no_cost = [r for r in rules if r not in plan["rules"] and _rules.applies(r, {**facts, "cost": math.inf})] \
             if facts["cost"] is None else []
         return {"kind": kind, "waits": bool(plan["steps"]), "author": self._person(author),
-                "facts": _words.facts_texts(facts, team.currency),
+                "facts": _words.facts_texts(facts, team.currency), "cost_note": _words.cost_note(facts, team.currency),
                 "rules": [shown(r) for r in plan["rules"]], "no_cost": [shown(r) for r in no_cost],
                 "steps": self._steps_view(request, groups, team), "after": plan["after"], "problems": wrong,
                 "refused": plan["refused"]}

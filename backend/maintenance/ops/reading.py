@@ -834,6 +834,7 @@ class ReadingOps:
         out["is_visit"] = self.is_visit(w)  # its due date goes later by Defer: visit_moves.py
         # Open with its due date passed (the same rule as its task's row, and every count).
         out["overdue"] = self._wo_overdue(w)
+        out |= self._who_and_priority(w)
         return out
 
     _MAX_INSIDE = 60
@@ -909,7 +910,7 @@ class ReadingOps:
                 "visit_number": w.get("visit_number"), "covers_to": w.get("covers_to")}
 
     def work_orders(self, status: str | None = None, location_id: str | None = None,
-                    q: str | None = None) -> list[dict]:
+                    q: str | None = None, person: str | None = None, priority: str | None = None) -> list[dict]:
         """Work orders, newest first. status 'open' means every not-yet-done status, and
         lists them by due date instead, the most overdue first (those with no due date
         last; the lower number first on a tie): each carries overdue. status 'done':
@@ -918,7 +919,9 @@ class ReadingOps:
         location_id: only the work in that area (at that location or a location inside
         it): on positions there, on items there now (fitted or placed), and on the
         location itself or one inside it.
-        q: only those whose number, title, notes or what they're on contain it (any case)."""
+        q: only those whose number, title, notes or what they're on contain it (any case).
+        person, priority: one person's (a member's id, "me", "nobody" or "name:<as typed>"), of one
+        priority ("none": those with none)."""
         def keep(w):
             if not status:
                 return True
@@ -927,7 +930,7 @@ class ReadingOps:
             if status == "done":
                 return w["status"] in DONE_STATUSES
             return w["status"] == status
-        wos = [w for w in self.s.nodes(self.org, "WorkOrder") if keep(w)]
+        wos = self._narrowed([w for w in self.s.nodes(self.org, "WorkOrder") if keep(w)], person, priority)
         needle = (q or "").strip().lower()
         if needle:
             def found(w):
