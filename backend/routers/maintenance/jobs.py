@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from fastapi import Body, Depends
+from fastapi import Body, Depends, Query
 from fastapi.responses import JSONResponse
 
 from backend.maintenance.service import Maintenance
@@ -61,7 +61,8 @@ def link_work_orders(work_order_id: str, body: dict = Body(...), m: Maintenance 
 
 
 @router.delete("/work-orders/{work_order_id}/links/{other_id}", dependencies=WORK_ORDERS)
-def unlink_work_orders(work_order_id: str, other_id: str, how: str, m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def unlink_work_orders(work_order_id: str, other_id: str, how: str = Query(...),
+                       m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     """Take the link that is ``how`` off, as the job's related list says it. MCP and CLI: maintenance
     work_orders.unlink."""
     return _run(m.unlink_jobs, work_order_id, other_id, how)
