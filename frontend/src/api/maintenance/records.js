@@ -44,9 +44,10 @@ export function logPositionEvent(positionId, body) {
 export function getTaskMeasurement(id, positionId = null) {
   return request(`/api/maintenance/tasks/${id}/measurement${positionId ? `?position_id=${encodeURIComponent(positionId)}` : ""}`);
 }
-// Whether an interval in `unit` on a position would have nothing to count it: {position, unit, needs_counter}.
-export function getCounterNeed(positionId, unit) {
-  return request(`/api/maintenance/positions/${positionId}/counter-need?unit=${encodeURIComponent(unit)}`);
+// Whether an interval in `unit` on a position would have nothing to count it: {position, unit, needs_counter,
+// by_date}. taskId: the task it's being set on, whose second limit by the calendar (by_date) still dates it.
+export function getCounterNeed(positionId, unit, taskId = null) {
+  return request(`/api/maintenance/positions/${positionId}/counter-need?unit=${encodeURIComponent(unit)}${taskId ? `&task_id=${encodeURIComponent(taskId)}` : ""}`);
 }
 export function createMaintenanceTask(positionId, body) {
   return postJson(`/api/maintenance/positions/${positionId}/tasks`, body);

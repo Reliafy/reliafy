@@ -47,14 +47,14 @@ SHEET = "FMECA"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 _OUTCOME = {o["id"]: o["label"] for o in rcm_decisions.OUTCOME_OPTIONS}
-_STATUS = {"supported": "Supported", "contradicted": "Contradicted", "inconclusive": "Inconclusive",
-           "stale": "Stale link", "partly": "Partly evidenced",
-           "shorter_than_evidence": "Shorter than its evidence", "longer_than_evidence": "Longer than its evidence"}
+_EVIDENCE = {"supported": "Supported", "contradicted": "Contradicted", "inconclusive": "Inconclusive",
+             "stale": "Stale link", "partly": "Partly evidenced",
+             "shorter_than_evidence": "Shorter than its evidence", "longer_than_evidence": "Longer than its evidence"}
 # Linked, not checked: what's linked says which ("Report linked", "Notes linked": a function's notes and rationale).
 _LINKED = {"report": "Report linked", "working": "Notes linked", "history": "History linked",
            "point": "Readings linked", "failure_report": "Failure report linked"}
 _AP = fmea.AP_LABELS
-_STATUS = {x["id"]: x["label"] for x in fmea.ACTION_STATUS_OPTIONS}
+_ACTION_STATUS = {x["id"]: x["label"] for x in fmea.ACTION_STATUS_OPTIONS}
 _FILENAME_BAD = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
 
 
@@ -90,8 +90,8 @@ def _scores(m: dict) -> list:
         m.get("detection_method") or "", m.get("severity"), m.get("occurrence"), m.get("detection"), m.get("rpn"),
         _AP.get(m.get("ap") or "", ""), m.get("action") or "", m.get("action_owner") or "", m.get("action_due") or "",
         # An action nobody has given a status is still to do: open, as the tab counts it.
-        _STATUS.get(m.get("action_status") or ("open" if m.get("action") else ""), ""), _rate(m), m.get("time_unit") or "",
-        _rate_source(m), m.get("mode_ratio"), m.get("loss_probability"), m.get("operating_time"),
+        _ACTION_STATUS.get(m.get("action_status") or ("open" if m.get("action") else ""), ""), _rate(m),
+        m.get("time_unit") or "", _rate_source(m), m.get("mode_ratio"), m.get("loss_probability"), m.get("operating_time"),
         # A product of four figures: 0.012, not the 0.012000000000000002 of floating point.
         m.get("cm") if m.get("cm") is None else float(f"{m['cm']:.6g}"), m.get("severity_class") or "",
     ]
@@ -168,7 +168,7 @@ def _rows(worksheet: dict) -> list[list]:
                 _OUTCOME.get(d.get("outcome") or "", ""), d.get("rtf_basis") or "", d.get("task") or "",
                 *_interval_cells(d, d.get("interval_unit")),
                 ((d.get("outcomes") or [{}])[0].get("on_found") if d.get("outcomes") else d.get("on_found")) or "",
-                (_LINKED.get(d.get("evidence_kind"), "Linked") if status == "linked" else _STATUS.get(status, status))
+                (_LINKED.get(d.get("evidence_kind"), "Linked") if status == "linked" else _EVIDENCE.get(status, status))
                 if status and status != "unevidenced" else "",
                 (m or {}).get("notes") or "",
                 # What's linked to the decision and what it shows, as the RCM tab's columns say them.
