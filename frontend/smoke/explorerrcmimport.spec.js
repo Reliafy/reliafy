@@ -162,8 +162,9 @@ test("an export's names come back as they were entered, from the CSV and from th
     return p.functions.map((f) => [f.text, f.modes.map((m) => [m.text, m.effects, m.severity])]);
   };
   await page.setViewportSize({ width: 1440, height: 900 });
-  await open(page, `/asset-register/explorer?arrange=positions&sel=${from.id}&tab=rcm`);
-  for (const [label, mimeType] of [["Export CSV", "text/csv"], ["Export Excel", XLSX.mimeType]]) {
+  // The workbook is the FME(C)A tab's.
+  for (const [label, tab, mimeType] of [["Export CSV", "rcm", "text/csv"], ["Export Excel", "fmea", XLSX.mimeType]]) {
+    await open(page, `/asset-register/explorer?arrange=positions&sel=${from.id}&tab=${tab}`);
     const item = await headItem(page, label);
     const [download] = await Promise.all([page.waitForEvent("download"), item.click()]);
     const like = await postOk(request, `${M}/positions`, { name: `Like pump ${label} ${tag}` });
@@ -172,7 +173,7 @@ test("an export's names come back as they were entered, from the CSV and from th
     const said = await res.json();
     expect(said.errors, label).toEqual([]);
     expect(await entered(like.id), label).toEqual(await entered(from.id));
-    expect((await entered(like.id))[0][1].map((m) => m[0]), label).toEqual(names);
+    expect((await entered(like.id))[0][1], label).toEqual(names.map((n) => [n, n, 7]));
   }
   await expectHealthy(page, problems, { label: "an export's names" });
 });
