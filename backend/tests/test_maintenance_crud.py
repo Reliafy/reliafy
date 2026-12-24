@@ -460,3 +460,15 @@ def test_a_position_says_which_asset_it_is_in(m):
     skid = m.create_position("Dosing skid", parent_id=tree)["id"]
     valve = m.create_position("Valve", parent_id=skid)["id"]
     assert m.position(valve)["asset"] == tree and m.position(tree)["asset"] == tree
+
+
+def test_a_positions_failure_modes_say_which_functional_failure_theyre_under(m):
+    pump = m.create_position("Pump")["id"]
+    flow = m.add_functional_failure(m.add_function(pump, "Pump water")["id"], "No flow")["id"]
+    under = m.add_failure_mode(pump, "Seal worn", functional_failure_id=flow)["id"]
+    m.add_failure_mode(pump, "Trips", failure="Stops")
+    modes = {x["text"]: (x["functional_failure"], x["failure"]) for x in m.position(pump)["failure_modes"]}
+    # The one it's under in the RCM, and apart from it the words typed with the mode itself.
+    assert modes == {"Seal worn": ({"id": flow, "text": "No flow"}, ""), "Trips": (None, "Stops")}
+    m.assign_failure_mode(under, None)
+    assert [x["functional_failure"] for x in m.position(pump)["failure_modes"]] == [None, None]
