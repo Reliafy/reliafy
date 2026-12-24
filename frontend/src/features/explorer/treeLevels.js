@@ -1,5 +1,5 @@
 // The Explorer's tree controls: levels, the arrangement, Reset view.
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { madeTask } from "../../taskStart.js";
 import { rpnLabel } from "../../fmeaWorksheet.js";
 import { tabForArrangement } from "../../explorerTabs.js";
@@ -43,8 +43,10 @@ export function useTreeLevels(scope) {
   // A level chosen in the ⋯ menu stays chosen until a row is opened or closed by hand
   // (levelBy is null then): rows that arrive after it was chosen (the RCM read after the
   // tree, a read again after a write) open to it too (keepLevel), nothing is closed.
+  // In the same step as they're drawn (useLayoutEffect): a row closed by hand between the two
+  // would open again.
   const chosenLevel = Object.prototype.hasOwnProperty.call(levelBy, mode) ? levelBy[mode] : null;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (filter || typeof chosenLevel !== "number" || !(chosenLevel > 0)) return;
     setOpenBy((o) => {
       const cur = o[mode] || defaultOpen;
