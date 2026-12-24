@@ -143,6 +143,25 @@ def test_put_off_and_done_after_its_own_window_is_deferred_not_on_time_and_not_p
     _same_after_rebuild(m)
 
 
+def test_a_visit_moved_before_its_job_was_raised_and_a_job_planned_for_another_day(m, today):
+    """As the calendar moves them: a visit is put off, with why; a job's planned day says nothing about its window."""
+    moved, planned = _pump(m, name="Moved", tolerance=2), _pump(m, name="Planned", tolerance=2)
+    today.set("2026-09-05")
+    m.defer_visit(moved["pkg"], to="2026-09-20", reason="Two fitters away")
+    wo = _raise(m, today, planned, "2026-09-10")
+    m.plan_work_orders([wo], "2026-09-16")
+    today.set("2026-09-13")
+    # Both windows ended on the 12th.
+    assert _visits(m) == {"deferred": 1, "late": 1}
+    assert [r["work_order"] is None for r in m.performance_rows("visits", part="deferred")["rows"]] == [True]
+    _do(m, today, wo, "2026-09-16")
+    _do(m, today, _raise(m, today, moved, "2026-09-19"), "2026-09-19")
+    assert _visits(m) == {"deferred": 1, "late": 1}
+    [row] = m.performance_rows("visits", part="deferred")["rows"]
+    assert (row["due"], row["done_on"], row["days_late"], row["missed_new"]) == ("2026-09-10", "2026-09-19", 7, False)
+    _same_after_rebuild(m)
+
+
 def test_putting_one_visit_off_does_not_excuse_a_later_one_that_passed(m, today):
     x = _pump(m)
     wo = _raise(m, today, x, "2026-09-10")
