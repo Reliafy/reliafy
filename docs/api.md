@@ -1434,7 +1434,10 @@ A request is a problem somebody reported, from the browser or as a field report,
 with how urgent it is and what became of it: `new` (nobody has answered it),
 `taken_up` (it's on a job, or was marked read or done) or `declined`.
 
-| Action (`reliafy maintenance …`, `POST /api/v1/maintenance/…`, the maintenance tool) | Does |
+Each is an action of the maintenance tool, `POST /api/v1/maintenance/requests.make` in the API and
+`reliafy maintenance requests.make` in the CLI:
+
+| Action | Does |
 |---|---|
 | `requests.make` | Reports a problem: `words`, what's wrong; optionally `on_id` (a position, an item or a location), `priority` and `key` (8 to 100 characters you make up: sent again, it answers the same request). |
 | `requests.raise_job` | Raises the corrective job it asks for. Left out, `title`, `notes`, `on_id` and `priority` are as the request says; `due` and `people` are yours to give. Its photos go on the job. One request has one job: asked again, that job comes back with `already_raised`. An approval rule may hold it. |
