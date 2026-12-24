@@ -147,8 +147,8 @@ people you share the diagram with or on a public link.
 ## Simulation runs
 
 A different kind of history: every availability simulation you run on a
-repairable diagram is recorded. On the **Calculator** tab, open **Details**
-after a simulation and follow **Run history**. The **[Simulation runs](/systems/runs)** page
+repairable diagram is recorded. On the **Calculator** tab, open **Details
+and simulation** after a simulation and follow **Run history**. The **[Simulation runs](/systems/runs)** page
 lists them, newest first, with the availability over the window, the method,
 the runtime and who ran each one, from the app or a connected AI agent.
 
