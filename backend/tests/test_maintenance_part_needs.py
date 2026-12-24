@@ -149,7 +149,8 @@ def test_the_store_is_the_jobs_own_then_the_only_one_then_the_places(m, w):
     job = _job(m)
     assert m.job_parts(job)["store"] is None  # nothing is kept anywhere yet
     rows = m.stores()["rows"]
-    assert _row(rows, w.seal)["location"] is None and _row(rows, w.seal)["needed"] == 1  # and it's still listed
+    row = _row(rows, w.seal)  # still listed, and whether it's short isn't known
+    assert (row["location"], row["needed"], row["free"]) == (None, 1, None)
     m.adjust_stock(w.seal, w.store, 1, "received")
     assert m.job_parts(job)["store"] == {"id": w.store, "name": "Main store", "how": "only"}
     quarry = m.create_location("Quarry store")["id"]
@@ -158,6 +159,9 @@ def test_the_store_is_the_jobs_own_then_the_only_one_then_the_places(m, w):
     assert m.run_out(30)["no_store"][0]["elsewhere"] == [
         {"location": {"id": w.store, "name": "Main store"}, "free": 1},
         {"location": {"id": quarry, "name": "Quarry store"}, "free": 1}]
+    assert m.run_out(30)["no_store"][0]["works"][0]["short"] is None
+    rows = [r for r in m.stores()["rows"] if r["part"]["id"] == w.seal]
+    assert [(r["location"] or {}).get("name") for r in rows] == ["Main store", "Quarry store", None]
     m.set_place_store(w.site, quarry)
     assert m.job_parts(job)["store"]["how"] == "place"
     assert _row(m.stores()["rows"], w.seal, quarry)["needed"] == 1
@@ -228,6 +232,16 @@ def test_an_order_covers_what_comes_after_its_date_only(m, w, today):
     today.set("2026-11-16")
     row = m.run_out(90)["short"][0]
     assert (row["short"], row["on_order"], row["late"]) == (2, 5, 5)
+
+
+def test_stock_says_whats_short_for_the_open_jobs(m, w):
+    w.task(parts={w.seal: 1})
+    _job(m)  # due 20 November
+    order = m.place_part_order(w.seal, w.store, 2, expected="2026-11-18")["id"]
+    row = _row(m.stores()["rows"], w.seal, w.store)
+    assert (row["on_hand"], row["free"], row["short"]) == (0, -1, 0)  # the order comes first
+    m.update_part_order(order, expected="2026-11-25")
+    assert _row(m.stores()["rows"], w.seal, w.store)["short"] == 1
 
 
 def test_a_superseded_part_is_used_up_first(m, w):
@@ -337,6 +351,10 @@ def test_with_no_store_chosen_any_stores_spare_ones_will_do(m, w):
     m.adjust_stock(w.filter, w.store, 1, "received")
     [row] = m.to_buy(30)["rows"]
     assert (row["location"], row["buy"]) == (None, 1)
+    # Only what's over that store's own reorder point is spare, and the row says what was counted.
+    m.set_stock_levels(w.seal, quarry, reorder_point=1)
+    [row] = [r for r in m.to_buy(30)["rows"] if r["part"]["id"] == w.seal and r["location"] is None]
+    assert (row["buy"], row["elsewhere"]) == (2, [])
 
 
 def test_the_list_is_a_spreadsheet(m, w):
@@ -359,6 +377,26 @@ def test_stocks_value_says_what_has_no_cost(m, w):
     out = m.stores()
     assert out["value"] == {"total": 360, "no_cost": 1}
     assert out["stores"] == [{"id": w.store, "name": "Main store", "parts": 2, "value": 360}]
+
+
+def test_the_stores_answer_for_one_part_or_one_store(m, w):
+    quarry = m.create_location("Quarry store")["id"]
+    m.adjust_stock(w.seal, w.store, 3, "received")
+    m.adjust_stock(w.seal, quarry, 1, "received")
+    m.adjust_stock(w.filter, quarry, 2, "received")
+    whole = m.stores()
+    one = m.stores(part_id=w.seal)
+    assert one["rows"] == [r for r in whole["rows"] if r["part"]["id"] == w.seal] and len(one["rows"]) == 2
+    assert one["stores"] == whole["stores"] and one["value"]["total"] == 480
+    here = m.stores(location_id=quarry)["rows"]
+    assert {r["part"]["id"] for r in here} == {w.seal, w.filter} and {r["location"]["id"] for r in here} == {quarry}
+    with pytest.raises(NotFound):
+        m.stores(part_id="nope")
+
+
+def test_with_no_store_theres_nothing_to_look_in(m, w):
+    w.task(parts={w.seal: 1})
+    assert m.visits_short(w.pump) == {"visits": [], "no_store": 0, "stores": 0}
 
 
 def test_work_orders_off_leaves_the_visits(m, w, monkeypatch):

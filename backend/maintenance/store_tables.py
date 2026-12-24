@@ -28,8 +28,9 @@ STORES: dict[str, tuple[str, str, str]] = {
 }
 
 STORE_DATA: dict[str, tuple[str, str, str]] = {
-    "stock": ("", "", """Every part in every store: on_hand, needed (by open jobs), free, on_order, shelf, reorder_point,
-        keep_up_to, value; location null: needed by a job with no store chosen, or kept nowhere."""),
+    "stock": ("", "part_id location_id", """Every part in every store (or one of either): on_hand, needed (by
+        open jobs), free, short, on_order, shelf, reorder_point, keep_up_to, value; location null: needed by a job with
+        no store chosen, or kept nowhere."""),
     "run_out": ("", "days", """Will the stores run out? The parts short for open jobs and the visits due in the next
         days (1 to 365, 30 if left out): first day, how many, for which. no_store: work with no store to look in."""),
     "to_buy": ("", "days", """What to buy and how many, counting what's on order and what the work in the next days

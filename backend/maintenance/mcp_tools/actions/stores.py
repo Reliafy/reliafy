@@ -69,7 +69,7 @@ def maintenance_store_data(
     """Read the stores: stock and what's free, whether it runs out, what to buy, and parts on order."""
     m = m_for(ctx)
     if action == "stock":
-        return run(m.stores)
+        return run(m.stores, part_id, location_id)
     if action == "run_out":
         return run(m.run_out, days)
     if action == "to_buy":

@@ -216,13 +216,15 @@ class StockPlaceOps:
         return found[0]["id"] if found else None
 
     def place_store(self, location_id: str) -> dict:
-        """The store set for a place, and the one it draws on when that comes from somewhere else."""
+        """The store set for a place, the one it draws on when that comes from somewhere else, and the
+        ``stores`` there are."""
         self._get(location_id, "Location")
         found = StoreFinder(self)
         own = self._store_set_at(location_id)
         used = found.only or found.of_place(location_id)
         return {"location_id": location_id, "store": found.brief(own), "draws_on": found.brief(used),
-                "how": None if not used else "only" if found.only else "own" if used == own else "above"}
+                "how": None if not used else "only" if found.only else "own" if used == own else "above",
+                "stores": sorted((found.brief(i) for i in found.stores), key=lambda x: x["name"].lower())}
 
     def set_job_store(self, work_order_id: str, store_id: str | None) -> dict:
         """The store a job's parts come from; null: the usual one for where it is."""

@@ -62,7 +62,8 @@ class Need:
 
     def view(self) -> dict:
         return {**self.work, "on": self.on, "due": self.due, "quantity": _tidy(self.quantity),
-                "short": _tidy(self.short), "lands": self.lands}
+                # With no store to look in, whether it's short isn't known.
+                "short": _tidy(self.short) if self.store_id else None, "lands": self.lands}
 
 
 @dataclass
@@ -285,12 +286,14 @@ class _Stores:
                 for loc, pool in self.at_store[part_id] if loc != store_id and pool.on_hand - pool.needed > SMALL]
         return sorted(rows, key=lambda r: (-r["free"], r["location"]["name"].lower()))
 
-    def spare(self, part_id: str) -> float:
-        """How many of a part the stores could do without between them: over each one's reorder point, with what's
-        on order, once its own needs are met."""
-        return sum(max(0.0, pool.on_hand + pool.on_order - pool.needed
-                       - ((self.stock.get((loc, part_id)) or {}).get("reorder_point") or 0))
-                   for loc, pool in self.at_store[part_id])
+    def spare(self, part_id: str) -> list[dict]:
+        """How many of a part each store could do without: over its reorder point, with what's on order, once its
+        own needs are met. As ``elsewhere`` says it."""
+        rows = [{"location": self.find.brief(loc), "free": _tidy(
+                    pool.on_hand + pool.on_order - pool.needed
+                    - ((self.stock.get((loc, part_id)) or {}).get("reorder_point") or 0))}
+                for loc, pool in self.at_store[part_id]]
+        return sorted((r for r in rows if r["free"] > SMALL), key=lambda r: (-r["free"], r["location"]["name"].lower()))
 
     def alike(self, store_id: str | None, part_id: str) -> list[dict]:
         """The interchangeable parts this store has some of, free."""
@@ -451,11 +454,16 @@ def _days(days) -> int:
 class PartNeedOps:
     """Mixed into :class:`~backend.maintenance.service.Maintenance`: what's needed from the stores."""
 
-    def stores(self) -> dict:
-        """Every part in every store: ``rows`` [{part, location (null: in no store, or needed by a job with no
-        store chosen), shelf, on_hand, needed (by open jobs), free, on_order, late, expected, reorder_point,
-        keep_up_to, low, counted_on, value}], ``stores`` and their value, and ``value`` {total, no_cost}. The
-        value is what's on hand at each part's own cost; ``no_cost``: the parts on hand that have none."""
+    def stores(self, part_id: str | None = None, location_id: str | None = None) -> dict:
+        """Every part in every store, or one part's or one store's: ``rows`` [{part, location (null: in no store, or
+        needed by a job with no store chosen), shelf, on_hand, needed (by open jobs), free (null where there's no
+        store), short (the most those jobs are ever short by, counting what's on order from the day it's expected;
+        null with no store), on_order, late, expected, reorder_point, keep_up_to, low, counted_on, value}], ``stores`` (every
+        one) and what each one's stock is worth, and ``value`` {total, no_cost} of the rows. The value is what's on
+        hand at each part's own cost; ``no_cost``: the parts on hand that have none."""
+        for ref, label in ((part_id, "Part"), (location_id, "Location")):
+            if ref:
+                self._get(ref, label)
         st = _Stores(self, 0, visits=False)
         rows, seen = [], set()
         for (loc, pid), pool in st.pools.items():
@@ -465,24 +473,28 @@ class PartNeedOps:
             seen.add(pid)
             cost = st.parts[pid].get("unit_cost")
             reorder = node.get("reorder_point")
-            free = _tidy(pool.on_hand - pool.needed)
+            free = _tidy(pool.on_hand - pool.needed) if loc else None
             rows.append({
                 "part": st.part(pid), "location": st.find.brief(loc), "shelf": node.get("shelf") or "",
                 "on_hand": _tidy(pool.on_hand), "needed": _tidy(pool.needed), "free": free,
+                "short": _tidy(max(0.0, pool.peak)) if loc else None,
                 "on_order": _tidy(pool.on_order), "late": _tidy(pool.late),
                 "expected": pool.arrivals[0][0] if pool.arrivals else None,
                 "reorder_point": reorder, "keep_up_to": node.get("keep_up_to"),
                 "low": reorder is not None and pool.on_hand <= reorder,
                 "counted_on": (node.get("counted") or {}).get("on"),
                 "value": None if cost is None else round(pool.on_hand * cost, 2)})
-        rows += [{"part": st.part(pid), "location": None, "shelf": "", "on_hand": 0.0, "needed": 0.0, "free": 0.0,
+        rows += [{"part": st.part(pid), "location": None, "shelf": "", "on_hand": 0.0, "needed": 0.0, "free": None, "short": None,
                   "on_order": 0.0, "late": 0.0, "expected": None, "reorder_point": None, "keep_up_to": None,
                   "low": False, "counted_on": None, "value": None}
                  for pid, pt in st.parts.items() if pid not in seen and not pt.get("retired")]
-        rows.sort(key=lambda r: ((r["part"]["part_number"] or "").lower(), (r["location"] or {}).get("name", "").lower()))
+        rows.sort(key=lambda r: ((r["part"]["part_number"] or "").lower(), r["location"] is None,
+                                 (r["location"] or {}).get("name", "").lower()))
         stores = sorted(({**st.find.brief(i), "parts": sum(1 for r in rows if (r["location"] or {}).get("id") == i),
                           "value": round(sum(r["value"] or 0 for r in rows if (r["location"] or {}).get("id") == i), 2)}
                          for i in st.find.stores), key=lambda x: x["name"].lower())
+        rows = [r for r in rows if (not part_id or r["part"]["id"] == part_id)
+                and (not location_id or (r["location"] or {}).get("id") == location_id)]
         return {"today": st.today, "rows": rows, "stores": stores, "value": {
             "total": round(sum(r["value"] or 0 for r in rows), 2),
             "no_cost": len({r["part"]["id"] for r in rows if r["on_hand"] and r["value"] is None})}}
@@ -492,7 +504,8 @@ class PartNeedOps:
         ``short`` [{part, location, on_hand, on_order, late, needed, short (the most it's ever short by), first
         (the first day), works [{kind: job | visit, id, number, title, subject, on, due, quantity, short, lands
         (the day an order makes it up; null: none does)}], elsewhere, alike}], soonest first; ``no_store``, the
-        parts of work with no store chosen; ``covered``, how many parts are needed and there in time."""
+        parts of work with no store chosen (whether they're short isn't known); ``covered``, how many parts are needed
+        and there in time."""
         days = _days(days)
         st = _Stores(self, days)
         last, short, none, covered = st._last(), [], [], 0
@@ -525,7 +538,8 @@ class PartNeedOps:
         visits in the next ``days`` need, is what's left. Below the reorder point (or below nothing, without one)
         it's bought: up to ``keep_up_to`` when that's set, else back to the reorder point. ``rows`` [{part,
         location, buy, on_hand, on_order, needed, left, reorder_point, keep_up_to, first (the first day it's
-        short), cost, supplier (its last), lead_time_days}], and ``cost`` {total, no_cost}."""
+        short), cost, supplier (its last), lead_time_days, elsewhere (what other stores have free; for work with no store
+        chosen, what they have over their own reorder points, which it counts)}], and ``cost`` {total, no_cost}."""
         days = _days(days)
         st = _Stores(self, days)
         last, rows = st._last(), []
@@ -538,8 +552,9 @@ class PartNeedOps:
             if pt.get("retired") or st.successor(pid):
                 continue  # it isn't bought any more: what's needed falls on what took its place
             left = pool.on_hand + pool.on_order - pool.needed
+            others = st.spare(pid) if loc is None else st.elsewhere(loc, pid)
             if loc is None:  # no store to look in, so any store's spare ones will do
-                left += st.spare(pid)
+                left += sum(x["free"] for x in others)
             floor = reorder if reorder is not None else up_to if up_to is not None else 0.0
             # At the reorder point is time to buy when there's a level to buy up to; without one there's nothing to add.
             due = left <= floor + SMALL if up_to is not None and reorder is not None else left < floor - SMALL
@@ -556,7 +571,7 @@ class PartNeedOps:
                 "needed": _tidy(pool.needed), "left": _tidy(left), "reorder_point": reorder, "keep_up_to": up_to,
                 "first": first and first.on, "cost": None if cost is None else round(buy * cost, 2),
                 "supplier": suppliers.get(pid, ""), "lead_time_days": pt.get("lead_time_days"),
-                "elsewhere": st.elsewhere(loc, pid)})
+                "elsewhere": others})
         rows.sort(key=lambda r: (r["first"] or "9999", (r["part"]["part_number"] or "").lower(),
                                  (r["location"] or {}).get("name", "").lower()))
         return {"today": st.today, "days": days, "to": last, "rows": rows,
@@ -630,8 +645,12 @@ class PartNeedOps:
     def visits_short(self, subject_id: str | None = None, package_id: str | None = None) -> dict:
         """The visits (and jobs raised for them) of a plan, or of one package, that will find a part short in the
         next year: ``visits`` [{for: {kind: package | task, id}, on, job, parts [{part, quantity, short, lands,
-        location}]}]. ``no_store``: how many have parts and no store to look in."""
+        location}]}]. ``no_store``: how many have parts and no store to look in. ``stores``: how many stores there
+        are; with none there's nothing to look in, and nothing is worked out."""
         inside = self._short_scope(subject_id, package_id)
+        stores = len(StoreFinder(self).stores)
+        if not stores:
+            return {"visits": [], "no_store": 0, "stores": 0}
         st = _Stores(self, MAX_DAYS)
         found: dict[tuple, dict] = {}
         for (loc, pid), pool in st.pools.items():
@@ -651,7 +670,8 @@ class PartNeedOps:
         rows = sorted(found.values(), key=lambda v: (v["on"] or "", v["title"].lower()))
         for v in rows:
             v["parts"].sort(key=lambda r: (r["part"]["part_number"] or "").lower())
-        return {"visits": [v for v in rows if v["parts"]], "no_store": sum(1 for v in rows if v["no_store"])}
+        return {"visits": [v for v in rows if v["parts"]], "no_store": sum(1 for v in rows if v["no_store"]),
+                "stores": stores}
 
     def _short_scope(self, subject_id, package_id) -> set[tuple[str, str]]:
         """The packages and lone tasks asked about, as a need's ``for`` names them."""

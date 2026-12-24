@@ -15,10 +15,12 @@ ORDER_FIELDS = ("location_id", "quantity", "supplier", "reference", "expected", 
 
 
 @router.get("/stores")
-def stores(m: Maintenance = Depends(maintenance), ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
-    """Every part in every store: on hand, needed by open jobs, free and on order, with its shelf and levels; the
-    stores and what their stock is worth. MCP and CLI: maintenance store_data.stock."""
-    return _run(lambda: m.stores() | _can_edit(ctx))
+def stores(part_id: str | None = None, location_id: str | None = None, m: Maintenance = Depends(maintenance),
+           ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
+    """Every part in every store, or one part's or one store's: on hand, needed by open jobs, free and on order,
+    with its shelf and levels; the stores and what their stock is worth. MCP and CLI: maintenance
+    store_data.stock."""
+    return _run(lambda: m.stores(part_id, location_id) | _can_edit(ctx))
 
 
 @router.get("/stores/run-out")
@@ -91,7 +93,7 @@ def get_part_order(order_id: str, m: Maintenance = Depends(maintenance)) -> JSON
 @router.patch("/part-orders/{order_id}")
 def update_part_order(order_id: str, body: dict = Body(...),
                       m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
-    """Change an order that's still to come. MCP and CLI: maintenance stores.change_order."""
+    """Change an order that's still to come. MCP and CLI: maintenance stores.update_order."""
     return _run(lambda: m.update_part_order(order_id, **_fields(body, ORDER_FIELDS)))
 
 

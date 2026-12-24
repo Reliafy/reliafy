@@ -150,10 +150,12 @@ def test_a_place_draws_on_its_own_store_or_the_nearest_above_it(m, seal, stores)
     shed = m.create_location("Pump shed", parent_id=site)["id"]
     m.adjust_stock(seal, main, 1, "received")
     assert m.place_store(shed) | {"location_id": None} == {
-        "location_id": None, "store": None, "draws_on": {"id": main, "name": "Main store"}, "how": "only"}
+        "location_id": None, "store": None, "draws_on": {"id": main, "name": "Main store"}, "how": "only",
+        "stores": [{"id": main, "name": "Main store"}]}
     m.set_place_store(site, quarry)
     out = m.place_store(shed)
     assert (out["store"], out["draws_on"]["id"], out["how"]) == (None, quarry, "above")
+    assert [x["name"] for x in out["stores"]] == ["Main store", "Quarry store"]
     assert m.set_place_store(shed, main)["how"] == "own"
     assert m.set_place_store(shed, None)["draws_on"]["id"] == quarry
     _same_after_rebuild(m)

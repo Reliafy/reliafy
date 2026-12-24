@@ -1172,7 +1172,8 @@ records nothing), `POST …/preview`, `POST …/issue` and `POST …/withdraw`.
 action list, as above. A store is any location parts are kept at.
 
 `store_data.stock` has a row for each part at each store: `on_hand`, `needed` (what open
-jobs still have to use), `free`, `on_order`, `shelf`, `reorder_point`, `keep_up_to` and
+jobs still have to use), `free`, `short` (how many those jobs go without, once the orders
+expected by their dates are in), `on_order`, `shelf`, `reorder_point`, `keep_up_to` and
 `value`. `needed` is worked out from the jobs on each call and never reserved, so
 closing or cancelling a job frees its parts. A job draws on the store chosen on it,
 else the only store there is, else the one set for the place it's at or the nearest
@@ -1193,7 +1194,8 @@ changes only with `set_unit_cost`. `received_before` (REST) is refused with 409 
 somebody has received some since. None of this changes `get.spares_year` or a critical
 spare's `min_on_hand`, which answer other questions.
 
-The app's own routes: `GET /api/maintenance/stores`, `…/stores/run-out?days=`,
+The app's own routes: `GET /api/maintenance/stores` (`?part_id=` or `location_id=` for one
+of either), `…/stores/run-out?days=`,
 `…/stores/to-buy?days=` (`&format=csv` for a spreadsheet) and
 `…/stores/visits-short?subject_id=` or `package_id=`; `GET`/`POST
 /api/maintenance/part-orders`, `GET`/`PATCH …/part-orders/{order_id}`, `POST …/receive`,
