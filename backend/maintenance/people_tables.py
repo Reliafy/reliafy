@@ -28,7 +28,7 @@ PEOPLE_DATA: dict[str, tuple[str, str, str]] = {
     "team": ("", "", """The people to pick from, by uid, and the team's groups; and left, those who aren't in the team any
         more with work still in their name."""),
     "my_work": ("", "", """The open work orders I'm on, or that are for a group I'm in: late, this week (due or planned by Sunday) and later, the most
-        urgent first."""),
+        urgent first, with short_parts on one the stores won't have the parts for by its day."""),
     "usual": ("target_id", "", """Who usually does a task or a package, its priority, and the open jobs raised from it,
         each with why it counts as started."""),
     "work_orders": ("", "person priority status location_id", """Work orders (list.work_orders) of one person: a uid,

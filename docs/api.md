@@ -1092,7 +1092,7 @@ same ones approval rules ask): anyone in it can take the job.
 | Route (`/api/maintenance` before it) | Action | What it takes and gives |
 |---|---|---|
 | `GET /people` | `people_data.team` | The `members` to pick from (`uid`, `name`, `me`, `has_rate`), the team's `groups` (`id`, `name`, `people`), and `left`: who isn't in the team any more with work in their name (`work_orders`, `tasks`, `packages`: how many of each). `rate` is there only for whoever runs the workspace |
-| `GET /my-work` | `people_data.my_work` | The open work orders you're on, or that are for a group you're in: `late`, `this_week` (due or planned by Sunday, `week_ends`) and `later`, the most urgent first, then by due date |
+| `GET /my-work` | `people_data.my_work` | The open work orders you're on, or that are for a group you're in: `late`, `this_week` (due or planned by Sunday, `week_ends`) and `later`, the most urgent first, then by due date. One that will find a part short by its day has `short_parts` [{`part`, `short`, `lands`: the day an order makes it up, or null}], the same as `GET /work-orders/{id}/parts-needed` says of it |
 | `GET /work-orders?person=&priority=` | `people_data.work_orders` | `person`: a uid, `me`, `nobody`, `group:` and a group's id, or `name:Acme Pumps`; `priority`: `urgent`, `high`, `normal`, `low` or `none`. The export takes them too |
 | `POST /work-orders/assign` | `people.assign` | `work_order_ids` (up to 200) and `people`: the lead first, up to nine others; `[]` nobody |
 | `POST /work-orders/{id}/take` | `people.take` | Take one that's for a group you're in, or that nobody has: you lead it now. Starting one takes it too |

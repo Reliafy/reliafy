@@ -642,6 +642,27 @@ class PartNeedOps:
         out["short"] = sum(1 for r in out["parts"] if r["short"])
         return out
 
+    def jobs_short(self, work_orders: list[dict]) -> dict[str, list[dict]]:
+        """Which of these open jobs will find a part short, as each one's own page says it (:meth:`job_parts`), read
+        once for them all: {job id: [{part, short, lands}]}, with only those that will. Nothing is worked out where
+        there's no store, or none of them plans a part."""
+        if not work_orders or not StoreFinder(self).stores:
+            return {}
+        with self._read_in_bulk(JOB_LABELS, JOB_TYPES):
+            planned = {pid for wo in work_orders for pid, r in job_parts(self, wo).items() if r["left"] > SMALL}
+        if not planned:
+            return {}
+        today, wanted = self.today(), {wo["id"] for wo in work_orders}
+        last = max(max(wo.get("planned_for") or wo.get("due") or today, today) for wo in work_orders)
+        ahead = (date.fromisoformat(last) - date.fromisoformat(today)).days
+        st = _Stores(self, min(ahead, MAX_DAYS), only=self._family(planned))
+        out: dict[str, list[dict]] = defaultdict(list)
+        for (loc, pid), pool in st.pools.items():
+            for n in pool.needs:
+                if loc and n.short and n.work["kind"] == "job" and n.work["id"] in wanted:
+                    out[n.work["id"]].append({"part": st.part(pid), "short": _tidy(n.short), "lands": n.lands})
+        return {id: sorted(rows, key=lambda r: (r["part"]["part_number"] or "").lower()) for id, rows in out.items()}
+
     def visits_short(self, subject_id: str | None = None, package_id: str | None = None) -> dict:
         """The visits (and jobs raised for them) of a plan, or of one package, that will find a part short in the
         next year: ``visits`` [{for: {kind: package | task, id}, on, job, parts [{part, quantity, short, lands,

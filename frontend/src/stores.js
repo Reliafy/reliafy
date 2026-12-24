@@ -279,6 +279,11 @@ export const shortKey = (id, on) => `${id}:${on || ""}`;
 export function shortByVisit(data) {
   return Object.fromEntries((data?.visits || []).map((v) => [shortKey(v.for.id, v.on), visitShortText(v)]));
 }
+// A job's own line in a list (My work): the first two parts, then how many more.
+export function shortPartsText(parts = []) {
+  const more = parts.length - 2;
+  return visitShortText({ parts: parts.slice(0, 2) }) + (more > 0 ? ` and ${plural(more, "more part")}` : "");
+}
 export const visitShortText = (v) => v.parts.map((p) => `${p.part.part_number} short by ${amount(p.short, p.part)}`).join(", ");
 
 // ---- the store a place draws on -------------------------------------------------------------------------
