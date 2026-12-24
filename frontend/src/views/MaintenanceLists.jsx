@@ -84,6 +84,9 @@ import EmptyState from "../components/ui/EmptyState.jsx";
 import { orderLateText } from "../maintenanceOrders.js";
 import Section from "../components/ui/Section.jsx";
 import { useViewOnly, ViewOnlyNote } from "../components/MaintenanceDoor.jsx";
+import PhoneAsset from "../components/PhoneAsset.jsx";
+import ReportProblem from "../components/ReportProblem.jsx";
+import { labelsPath } from "../labels.js";
 
 const crumbs = [{ label: "Assets", to: "/asset-register" }];
 
@@ -203,13 +206,19 @@ export function MaintenanceLocation() {
         title={loc.name} id={loc.id}
         meta={[loc.description, countsText({ ...loc.counts, open_work_orders: 0 })].filter(Boolean).join(" · ")
           || (loc.path.length ? "Location" : "Asset")}
-        actions={<button disabled={!!treeOnly} className="secondary" onClick={() => setModal("child")}><PlusIcon /> Location inside</button>}
+        actions={(
+          <>
+            <button disabled={!!treeOnly} className="secondary" onClick={() => setModal("child")}><PlusIcon /> Location inside</button>
+            {!loc.design_of && <ReportProblem desktop on={loc} />}
+          </>
+        )}
         primary={canHoldPositions
           ? <button disabled={!!treeOnly} onClick={() => setModal("position")}><PlusIcon /> Add a position here</button>
           : <button disabled={!!treeOnly} onClick={() => setModal("rename")}>Rename</button>}
         menu={treeOnly ? null : (
           <>
             {canHoldPositions && <button className="ovm-item" onClick={() => setModal("rename")}>Rename…</button>}
+            {!loc.design_of && <button className="ovm-item" onClick={() => navigate(labelsPath({ inside: loc.id, only: true }))}>Print a label…</button>}
             <button className="ovm-item danger" onClick={async () => {
               // Gone with the places inside and the positions there: the Assets list shows the toast with Undo.
               const done = await deleteTree({ kind: "location", id: loc.id, name: loc.name });
@@ -218,7 +227,8 @@ export function MaintenanceLocation() {
           </>
         )}
       />
-      <ViewOnlyNote />
+      <ViewOnlyNote report={!loc.design_of} />
+      {!loc.design_of && <PhoneAsset on={loc} view={loc} onChanged={refresh} />}
       {/* The record as one Panel at page width: its parts as Panel sections (Panel.jsx). */}
       <Panel mode="inline" bare className="maint-record" ariaLabel={`${loc.name}: the place`}>
       {loc.design_of && (

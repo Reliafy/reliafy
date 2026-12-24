@@ -8,6 +8,8 @@ import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { ViewOnlyNote, useViewOnly } from "../components/MaintenanceDoor.jsx";
 import { fmtDate } from "../components/MaintenanceParts.jsx";
 import { PriorityChip } from "../components/PeopleParts.jsx";
+import ReportProblem from "../components/ReportProblem.jsx";
+import WhatIReported from "../components/WhatIReported.jsx";
 import Button from "../components/ui/Button.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import Chip from "../components/ui/Chip.jsx";
@@ -41,6 +43,7 @@ export default function MyWork() {
   const [loadError, setLoadError] = useState(null);
   const [failed, setFailed] = useState(null);
   const [busy, setBusy] = useState(null); // the work order being started or taken
+  const [reports, setReports] = useState(0); // problems reported from here: what I reported is read again
 
   const refresh = useCallback(() => {
     setLoadError(null);
@@ -80,8 +83,9 @@ export default function MyWork() {
   return (
     <div className="app">
       <SectionHeader section="maintenance" title={MY_WORK_LABEL} help={HELP}
-                     purpose={`The open work orders assigned to you${activeTeam?.name ? ` in ${activeTeam.name}` : ""}.`} />
-      <ViewOnlyNote />
+                     purpose={`The open work orders assigned to you${activeTeam?.name ? ` in ${activeTeam.name}` : ""}.`}
+                     actions={team ? <ReportProblem onSent={() => setReports((n) => n + 1)} /> : null} />
+      <ViewOnlyNote report={team} />
       {team && waiting > 0 && <p className="maint-answer"><Link to={APPROVALS_PATH}>{approvalsText(waiting)}</Link></p>}
       {!team ? (
         <EmptyState level={2} title="My work is for a team's workspace"
@@ -114,6 +118,7 @@ export default function MyWork() {
           ))}
         </>
       )}
+      {team && <WhatIReported stamp={reports} />}
     </div>
   );
 }

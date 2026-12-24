@@ -61,6 +61,7 @@ NO_DATE = frozenset(f"{area}.{name}" for area, names in {
     "approval": "answered finished moved_on reminded requested withdrawn", "approval_group": "removed saved",
     "approval_rule": "removed saved", "approval_stand_in": "removed set",
     "capture": "created expired kept media_added status", "note": "appended",
+    "request": "declined linked made raised reopened",
     "document": "added removed restored updated uploaded", "photo": "added linked removed unlinked updated",
     "plan": "created issued retired updated", "plan_draft": "edited opened previewed returned sent withdrawn",
     # A copy is for no task (job_copy.py); a link says what jobs have to do with each other.

@@ -114,13 +114,13 @@ workspace, never a team's.
 The app asks `GET /api/maintenance/access` for the workspace in `X-Workspace-Id`: `allowed` (all of
 Maintenance, to read at least), `tree` (the asset tree and its failure reports), `edit` and `edit_tree`
 (whether each may be changed) with `why` not and its `code`, `keep_reports` (whether a field report may be
-kept or deleted), `pro` (whether your own Pro would open more of it), `graph` and `work_orders`. A change that's refused is `402` with the same `code`:
+kept or deleted), `report` (whether you may report a problem), `pro` (whether your own Pro would open more of it), `graph` and `work_orders`. A change that's refused is `402` with the same `code`:
 
 | `code` | Why |
 |---|---|
 | `pro_required` | a Free account, for anything past the tree and its failure reports |
 | `maintenance_ended` | your Pro has ended: everything still reads, and nothing is deleted for it. The tree and failure reports still change, within the Free limits, and a field report can still be kept or deleted |
-| `member_pro_required` | a team's member without Pro: they read, those with Pro change |
+| `member_pro_required` | a team's member without Pro: they read, those with Pro change. They may still report a problem, with photos |
 | `team_frozen` | the team owner's Pro has ended: the team reads only |
 
 While a plan has ended the daily run raises no work orders in the workspace. A field report's content is
@@ -1424,15 +1424,16 @@ have no MCP twin, on purpose:
 
 A field report is what someone saw, as they recorded it: notes, photos, sound
 recordings and PDFs, optionally about positions, locations, items or work
-orders. It changes nothing else and proposes nothing; a person or their agent
-reads it later and makes any changes with the ordinary tools, then marks it
-`parsed` and `done`. Reliafy Maintenance only. These routes are REST and CLI
+orders. It changes nothing else and proposes nothing. Each one is also a
+request (below): a planner raises a job from it, adds it to one that's open or
+declines it, or a person or their agent makes any changes with the ordinary
+tools and marks it `parsed` and `done`. Reliafy Maintenance only. These routes are REST and CLI
 only: a report and its attachments are sent together, and bytes can't travel
 in an MCP tool call.
 
 | Call | Does |
 |---|---|
-| `PUT /api/v1/maintenance/captures/{capture_id}` | Makes a report under an id the sender made (a UUID). Body: `notes`, `taken_at` (device time with offset), `device_tz`, `about` (ids), `location` (`{lat, lon, accuracy_m}`, only when its author chose to add it), `media_expected`. Sending it again answers the same report, unchanged (`created: false`). |
+| `PUT /api/v1/maintenance/captures/{capture_id}` | Makes a report under an id the sender made (a UUID). Body: `notes`, `taken_at` (device time with offset), `device_tz`, `about` (ids), `location` (`{lat, lon, accuracy_m}`, only when its author chose to add it), `media_expected`, `priority` (`urgent`, `high`, `normal` or `low`; left out, normal). Sending it again answers the same report, unchanged (`created: false`). |
 | `POST …/captures/{capture_id}/media/{media_id}` | Says what an attachment is: `kind` (`photo`, `audio`, `file`), `size`, and optionally `sha256`, `name`, `mime`, `duration_s`, `caption`. Answers `received` (how many bytes the server has) and `complete`. Safe to call at any time to ask where an upload got to. |
 | `PUT …/captures/{capture_id}/media/{media_id}?offset=N` | Sends one piece (the raw body, at most 8 MB; 4 MB suggested) starting at byte `N`. A piece that has already arrived is accepted and ignored; one that starts past `received` answers `409` with `received`. The last piece records the attachment: a photo is cleaned like any other (turned upright, at most 1600 px, JPEG, no camera or location metadata); sound is kept as it came (AAC in .m4a, Opus in WebM or Ogg, MP3, WAV; no video) with its length; a file must be a PDF. |
 | `GET /api/v1/maintenance/captures` | Reports, newest first: `status`, `mine`, `about_id`, `limit`. |
@@ -1460,6 +1461,29 @@ reliafy capture list --status new
 reliafy capture get REPORT_ID --json
 reliafy capture status REPORT_ID --status done --note "Reading added, job 412 opened"
 ```
+
+#### Requests
+
+A request is a problem somebody reported, from the browser or as a field report,
+with how urgent it is and what became of it: `new` (nobody has answered it),
+`taken_up` (it's on a job, or was marked read or done) or `declined`.
+
+| Action (`reliafy maintenance …`, `POST /api/v1/maintenance/…`, the maintenance tool) | Does |
+|---|---|
+| `requests.make` | Reports a problem: `words`, what's wrong; optionally `on_id` (a position, an item or a location), `priority` and `key` (8 to 100 characters you make up: sent again, it answers the same request). |
+| `requests.raise_job` | Raises the corrective job it asks for. Left out, `title`, `notes`, `on_id` and `priority` are as the request says; `due` and `people` are yours to give. Its photos go on the job. One request has one job: asked again, that job comes back with `already_raised`. An approval rule may hold it. |
+| `requests.link` | It's about a job that's open already (`work_order_id`): what it says is added to the job's notes, with its photos. |
+| `requests.decline` | Says no, with a `reason` that whoever made it reads. |
+| `requests.reopen` | Puts it back with the new ones: declined, added to the wrong job, or its job was cancelled. |
+| `request_data.list` | Requests with `counts` of each state: `state`, `on_id`, `limit`. |
+| `request_data.get` | One request: all it says, its photos and what became of it. |
+| `request_data.already` | What's open on an asset or place already (`on_id`): its jobs, and the requests waiting. |
+| `request_data.mine` | What you reported, and what became of each. |
+
+What a request says is copied onto its job, words and photos, so the job keeps it after the report's own
+content is deleted. In a team, a member who may only view the workspace can make a request and add photos to
+their own (up to 10 a request, and 50 waiting at once); everything else stays closed to them. With work
+orders turned off, problems can still be reported and declined.
 
 ### Support replies (operators only)
 
@@ -1835,6 +1859,8 @@ never its address or secret); nothing over the API can change them.
 | `alarm.raised` | A reading past a measurement point's alarm limit opened an inspection. The inspection is a `work_order.opened` of its own, sent just before. |
 | `proposal.made` | A change to a task is proposed (its interval, or retiring it). |
 | `proposal.decided` | Someone accepted or rejected it. |
+| `request.made` | Somebody reported a problem. |
+| `request.answered` | A job was raised for it, it was added to a job that's open, or it was declined. |
 | `part_order.placed` | Parts on order were noted. |
 | `part_order.changed` | An order still to come was changed, or a receipt was taken back. |
 | `part_order.received` | All or some of an order arrived and went into stock. |
@@ -1880,6 +1906,10 @@ Every body has the same outside, and the record in `data`:
   limits; `subject`) and the `work_order` it opened.
 - `proposal.made` and `proposal.decided` have `proposal`: `kind` (`interval` or `retire`), `current`,
   `proposed`, `reason`, `status` (`pending`, `accepted`, `rejected`), `task` and `subject`.
+- `request.made` and `request.answered` have `request`: `number`, `words`, `priority`, `reported_by`, `reported_at`,
+  `photos` (how many), `subject` (null when it names none) and `url`. `request.answered` also has `answer`
+  (`job_raised`, `added_to_job` or `declined`), `answered_by`, `reason` and, for the first two, the `work_order`.
+  A job raised for one is a `work_order.opened` of its own, sent just after.
 - `part_order.*` have `part_order`: `part`, `store`, `quantity`, `received`, `to_come`, `status`, `supplier`,
   `reference`, `expected`, `unit_cost`, as the order is when the event is first sent. `part_order.received` also has
   `receipt` (`quantity`, `on`, `unit_cost`, `note`).

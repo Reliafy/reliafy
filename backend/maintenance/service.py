@@ -50,6 +50,7 @@ import unicodedata  # noqa: F401
 from collections import Counter  # noqa: F401
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone  # noqa: F401
+from typing import Callable
 
 from dateutil.relativedelta import relativedelta  # noqa: F401
 
@@ -81,6 +82,7 @@ from backend.maintenance.position_models import PositionModelOps
 from backend.maintenance.captures import PROJECTORS as _CAPTURE_PROJECTORS  # noqa: F401
 from backend.maintenance import task_costs as _task_costs  # noqa: F401
 from backend.maintenance.captures import CaptureOps
+from backend.maintenance.work_requests import RequestOps
 from backend.maintenance import restoration as _restoration
 from backend.maintenance import supporting as _supporting
 from backend.maintenance import failure_costs as _failure_costs
@@ -278,7 +280,7 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   PackageProposalOps, OperatingPlanOps, TaskResourceOps, ItemClassOps, ConditionOps, ConsumableOps,
                   LoopOps, InterfaceOps, DocumentOps, ReadingOps, FailureReportOps, FailureReportReadOps, ReportHandoverOps,
                   SignalOps, ProgressionOps, ProductOps, DesignApplyOps, DesignMeterOps, TreeDeleteOps, RcmDeleteOps,
-                  PositionModelOps, CaptureOps,
+                  PositionModelOps, CaptureOps, RequestOps,
                   AssetSearchOps, _restoration.RestorationOps, _supporting.SupportOps, _shutdowns.ShutdownOps,
                   _operations.OperationsOps, _failure_costs.FailureCostOps, _visit_costs.VisitCostOps, _package_overlap.PackageOverlapOps,
                   _visit_lateness.VisitLatenessOps, _visits_owed.VisitsOwedOps, _package_limits.PackageLimitOps,
@@ -360,7 +362,8 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
         changes this minute, or holds MAX_EVENTS events. Counted per change
         (one request, one tool call), not per event, so a large import is one.
         Refused outright for someone who may only read the workspace."""
-        self._may_write()
+        if self.may_still is None:  # else each event is looked at as it's written
+            self._may_write()
         self._checked = True
         if not self.limited:
             return
@@ -386,9 +389,12 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
     # Access.read_only); None: they may. Every way in refuses their changes itself, with the
     # reason: this is what stops one that forgot to.
     read_only: tuple[str, str] | None = None
+    # What they may write all the same: ``may(m, event type, payload)``, set only by the routes that make a
+    # request (work_requests.reporter_may). Everything else stays refused, wherever it's tried from.
+    may_still: Callable[[Maintenance, str, dict], bool] | None = None
 
-    def _may_write(self) -> None:
-        if self.read_only is not None:
+    def _may_write(self, type: str = "", payload: dict | None = None) -> None:
+        if self.read_only is not None and not (type and self.may_still and self.may_still(self, type, payload)):
             raise _errors.ReadOnly(*self.read_only)
 
     def _quota(self, label: str, limit: int, adding: int = 1, what: str = "") -> None:
@@ -397,7 +403,7 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
         _free_caps.check(self, label, adding)
 
     def _emit(self, type: str, payload: dict) -> None:
-        self._may_write()
+        self._may_write(type, payload)
         if not self._checked:
             self.check_limits()
         _gate.check(self, type, payload)

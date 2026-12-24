@@ -5,7 +5,9 @@ on a phone (often with no signal) or sent through the API. It may be *about*
 something (positions, locations, items or work orders) or about nothing yet.
 It is a plain data dump: it changes nothing else in the workspace and proposes
 nothing. A person, or their agent, reads it later and makes any changes with
-the ordinary screens and tools, then marks it ``parsed`` and ``done``.
+the ordinary screens and tools, then marks it ``parsed`` and ``done``. It is
+also a request for work: how urgent it is, and the job raised for it or why
+not, are in work_requests.py.
 
 Three rules shape this module:
 
@@ -62,6 +64,7 @@ import threading
 from datetime import date, datetime, timedelta, timezone
 
 from backend import config
+from backend.maintenance.assigned import priority_of
 from backend.maintenance.store import GraphStore
 from backend.clock import utc_now as _now
 from backend.maintenance.core import errors as _errors
@@ -310,9 +313,11 @@ class CaptureOps:
         node = self._capture(capture_id)
         if node.get("expired"):
             return {"photos_removed": [], "media": []}
+        self.keep_on_job(node)  # work_requests.py
         removed = []
         for photo in self.photos_of(capture_id):
-            if photo["also_on"]:
+            # Anywhere else it is, a job hidden while work orders are off too.
+            if any(n["id"] != capture_id for n in self.s.out(self.org, photo["id"], "OF")):
                 self._emit("photo.unlinked", {"id": photo["id"], "target_id": capture_id, "on": self.today()})
             else:
                 self._emit("photo.removed", {"id": photo["id"], "on": self.today()})
@@ -633,18 +638,21 @@ class Captures:
         return {"lat": round(lat, 6), "lon": round(lon, 6), "accuracy_m": accuracy}
 
     def create(self, capture_id: str, notes: str = "", taken_at=None, device_tz=None, about=None, location=None,
-               media_expected=None, by_name: str = "", via: str = "app") -> dict:
+               media_expected=None, by_name: str = "", via: str = "app", priority=None) -> dict:
         """A new report; or, for an id that already has one, that report as it
-        is (``created`` False): sending it again changes nothing."""
+        is (``created`` False): sending it again changes nothing. ``priority``: how
+        urgent what it asks for is (a report is a request too: work_requests.py)."""
         capture_id = clean_id(capture_id, "report id")
         existing = self.m.s.node(self.m.org, capture_id, "Capture")
         if existing is not None:
+            if existing.get("by") == self.m.actor and existing["created_on"] == self.m.today():
+                self.m.request_made(capture_id, priority)  # cut off just after it arrived
             return self.get(capture_id) | {"created": False}
         notes = str(notes or "").replace("\r\n", "\n").replace("\r", "\n").strip()
         if len(notes) > MAX_NOTES:
             raise _errors.Invalid(f"A field report's notes are at most {MAX_NOTES:,} characters; these are {len(notes):,}. "
                              "Shorten them, or send the rest as a second report.")
-        where = self._location(location)
+        where, priority = self._location(location), priority_of(priority)
         if isinstance(about, str):
             about = [about]
         self.m.check_limits()
@@ -655,6 +663,7 @@ class Captures:
             _, created = self.m.record_capture(
                 capture_id, taken_at=taken_at, device_tz=device_tz, about=about, has_notes=bool(notes),
                 has_location=where is not None, media_expected=media_expected, by_name=by_name, via=via)
+            self.m.request_made(capture_id, priority)
         except Exception:
             if self.m.s.node(self.m.org, capture_id, "Capture") is None:
                 self.files.delete_content(capture_id)

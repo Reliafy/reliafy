@@ -286,11 +286,11 @@ def test_the_answer_the_app_loads_with(on):
     on["as_"](FREE)
     assert client.get(f"{M}/access").json() == {
         "allowed": False, "tree": True, "graph": False, "edit": False, "edit_tree": True, "keep_reports": False,
-        "code": "pro_required", "why": PRO_MSG, "pro": True, "work_orders": True}
+        "report": False, "code": "pro_required", "why": PRO_MSG, "pro": True, "work_orders": True}
     there = on["as_"](MEMBER_FREE, "t-live")
     got = client.get(f"{M}/access", headers=there).json()
     assert got == {"allowed": True, "tree": True, "graph": False, "edit": False, "edit_tree": False,
-                   "keep_reports": False, "code": "member_pro_required", "why": MEMBER_PRO_MSG, "pro": False,
+                   "keep_reports": False, "report": True, "code": "member_pro_required", "why": MEMBER_PRO_MSG, "pro": False,
                    "work_orders": True}
     # The app's first load carries the same answer, for the workspace it asks about.
     boot = client.get("/api/me/bootstrap", headers=there).json()
@@ -309,6 +309,7 @@ OTHER_GATES = {
     f"{M}/graph/query": "graph_query_allowed, 404 for everyone else (test_graph_query.py)",
     f"{M}/graph/schema": "as above",
     f"{M}/graph/design": "as above",
+    f"{M}/scan/{{id}}": "whoever is signed in, in the workspaces they are in (test_labels.py)",
     "/internal/maintenance/export/run": "the job queue's own signed call (test_maintenance_export_all.py)",
 }
 PUBLIC = ("/photos/up/", f"{M}/document-links/")  # the link's token is the credential
@@ -343,7 +344,8 @@ def _routes_by_gate(app):
              maintenance_exports.exporter: "tree", approvals.answering: "answer",
              people.rates_write: "rates",  # an hourly rate: as a change, by whoever runs the workspace
              _base.maintenance: "read", _base.maintenance_write: "write", _base.tree_maintenance: "tree",
-             _base.tree_maintenance_write: "tree_write", _base.maintenance_keep_reports: "keep_reports"}
+             _base.tree_maintenance_write: "tree_write", _base.maintenance_keep_reports: "keep_reports",
+             _base.maintenance_report: "report"}
     out = []
     for r in routes(app):
         if r.path in OTHER_GATES or r.path.startswith(PUBLIC + API):
@@ -362,7 +364,8 @@ def test_every_route_that_changes_something_asks_who_may_change_it(on):
         if method in ("GET", "HEAD"):
             assert gate in ("read", "tree") or path.endswith("/deliveries"), f"{path} reads"
         elif path not in READS:
-            assert gate in ("write", "tree_write", "keep_reports", "webhooks", "webhook_delete", "rates", "answer"), \
+            assert gate in ("write", "tree_write", "keep_reports", "webhooks", "webhook_delete", "rates", "answer",
+                            "report"), \
                 f"{method} {path} changes the workspace"
 
 
@@ -379,29 +382,35 @@ def test_only_answering_a_request_and_a_stand_in_are_open_to_someone_who_may_onl
         ("DELETE", f"{M}/approvals/stand-ins/{{stand_in_id}}")}
 
 
+def test_only_reporting_a_problem_is_open_to_a_view_only_member_besides(on):
+    """Their own request and its photos (test_work_requests_access.py holds them to that)."""
+    assert {(method, path) for method, path, gate in _routes_by_gate(on["app"]) if gate == "report"} == {
+        ("POST", f"{M}/requests"), ("POST", f"{M}/requests/{{request_id}}/photos/{{key}}")}
+
+
 # Who, where, and what each gate answers them: None (let in), or (status, code).
 CLOSED = (402, "pro_required")
 VIEW = (402, "member_pro_required")
 FROZEN = (402, "team_frozen")
 ENDS = (402, "maintenance_ended")
-GATES = ("read", "write", "rates", "keep_reports", "tree", "tree_write", "webhooks", "webhook_delete", "answer")
+GATES = ("read", "write", "rates", "keep_reports", "tree", "tree_write", "webhooks", "webhook_delete", "answer", "report")
 OWNERS = dict.fromkeys(("webhooks", "webhook_delete"), (403, None))  # a member can't change a team's webhooks
 WALK_ON = [
     (None, None, dict.fromkeys(GATES, (401, None))),
-    (FREE, None, dict.fromkeys(("read", "write", "rates", "keep_reports", "webhooks", "webhook_delete", "answer"), CLOSED)),
-    (ENDED, None, {"write": ENDS, "rates": ENDS, "webhooks": CLOSED}),
+    (FREE, None, dict.fromkeys(("read", "write", "rates", "keep_reports", "webhooks", "webhook_delete", "answer", "report"), CLOSED)),
+    (ENDED, None, {"write": ENDS, "rates": ENDS, "report": ENDS, "webhooks": CLOSED}),
     (PRO, None, {}),
     (OPERATOR, None, {}),
     (OWNER, "t-live", {}),
     (MEMBER_PRO, "t-live", {"rates": (403, None), **OWNERS}),
     (MEMBER_FREE, "t-live", {"write": VIEW, "rates": VIEW, "keep_reports": VIEW, "tree_write": VIEW, **OWNERS}),
     (MEMBER_PRO, "t-frozen", {"write": FROZEN, "rates": FROZEN, "keep_reports": FROZEN, "tree_write": FROZEN,
-                              "answer": FROZEN, **OWNERS}),
+                              "answer": FROZEN, "report": FROZEN, **OWNERS}),
     (LAPSED, "t-frozen", {"write": FROZEN, "rates": FROZEN, "keep_reports": FROZEN, "tree_write": FROZEN,
-                          "answer": FROZEN, "webhooks": FROZEN}),
+                          "answer": FROZEN, "report": FROZEN, "webhooks": FROZEN}),
 ]
 NOT_THERE = (404, None)
-SHUT = dict.fromkeys(("read", "write", "rates", "keep_reports", "webhooks", "webhook_delete", "answer"), NOT_THERE)
+SHUT = dict.fromkeys(("read", "write", "rates", "keep_reports", "webhooks", "webhook_delete", "answer", "report"), NOT_THERE)
 WALK_OFF = [
     (None, None, WALK_ON[0][2]),
     (FREE, None, SHUT),

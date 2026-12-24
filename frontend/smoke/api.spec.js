@@ -46,6 +46,19 @@ const SIGNED_IN = [
   ["GET", "/api/maintenance/usual/none"],
   ["PUT", "/api/maintenance/usual/none"],
   ["PUT", "/api/maintenance/people/none/rate"],
+  // Report a problem, the requests and their answers, and what a printed label is on.
+  ["POST", "/api/maintenance/requests"],
+  ["POST", "/api/maintenance/requests/none/photos/none"],
+  ["GET", "/api/maintenance/requests"],
+  ["GET", "/api/maintenance/requests/count"],
+  ["GET", "/api/maintenance/requests/mine"],
+  ["GET", "/api/maintenance/requests/already?on_id=none"],
+  ["GET", "/api/maintenance/requests/none"],
+  ["POST", "/api/maintenance/requests/none/job"],
+  ["POST", "/api/maintenance/requests/none/link"],
+  ["POST", "/api/maintenance/requests/none/decline"],
+  ["POST", "/api/maintenance/requests/none/reopen"],
+  ["GET", "/api/maintenance/scan/none"],
   // The asset tree in a spreadsheet, both ways (the Explorer's Import from Excel and Export).
   ["GET", "/api/maintenance/hierarchy/export"],
   ["GET", "/api/maintenance/approvals/settings"], // Team settings › Approvals

@@ -992,6 +992,8 @@ SPA_ROOTS = frozenset({
     "forecasts", "predictions", "reports",
     "maintainability", "libraries",
     "agent", "team", "settings", "tokens", "billing", "changes", "data-model",
+    # What the code on a printed label opens (backend/maintenance/labels.py).
+    "a",
     # Local accounts (self-hosted): the administrators' page of people.
     "organisation",
     # Placeholder pages (frontend/src/plannedPages.js).

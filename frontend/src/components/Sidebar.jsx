@@ -103,7 +103,8 @@ const listId = (key) => "side-list-" + String(key).replace(/[^a-z0-9-]/gi, "-");
 // entry's children. Sub-pages are links; a group's entry
 // with children of its own is a toggle with its list beneath it.
 function SubList({ items, trail, pathname, open, onToggle, id, level = 2 }) {
-  const { waiting } = useRoles();
+  const { waiting, newRequests } = useRoles();
+  const counts = { waiting: { n: waiting, what: "waiting for you" }, new_requests: { n: newRequests, what: "new" } };
   return (
     <div id={id} className={"side-children" + (level === 3 ? " side-grandchildren" : "")}>
       {items.map((c) => {
@@ -137,8 +138,8 @@ function SubList({ items, trail, pathname, open, onToggle, id, level = 2 }) {
               aria-current={pathname === c.to ? "page" : undefined}
             >
               {c.label}
-              {c.count === "waiting" && waiting > 0 && (
-                <span className="side-count">{waiting}<span className="sr-only"> waiting for you</span></span>
+              {counts[c.count]?.n > 0 && (
+                <span className="side-count">{counts[c.count].n}<span className="sr-only"> {counts[c.count].what}</span></span>
               )}
             </Link>
           </div>

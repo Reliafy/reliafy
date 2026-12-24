@@ -269,7 +269,8 @@ def test_a_webhooks_events_all_come_from_the_log():
     m.cancel_work_order(ids["work_order_id"])
     m.add_corrective_action(ids["report_id"], "Raise it")
     logged = {w["type"]: w for e in m.s.log.since(0) for w in webhook_events.of_logged({"id": str(e["seq"]), "at": SENT, **e})}
-    # An alarm and what a feed proposes have tests of their own (test_webhooks.py).
-    assert set(webhook_events.EVENT_TYPES) - set(logged) == {"alarm.raised", "proposal.made", "proposal.decided"}
+    # An alarm, what a feed proposes and a request have tests of their own (test_webhooks.py).
+    assert set(webhook_events.EVENT_TYPES) - set(logged) == {"alarm.raised", "proposal.made", "proposal.decided",
+                                                             "request.made", "request.answered"}
     for type, event in logged.items():
         assert webhook_events.body(m, {"id": "u", "name": "Demo"}, event)["type"] == type

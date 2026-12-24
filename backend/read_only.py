@@ -31,8 +31,10 @@ _ALLOWED_PATTERNS = (
 
 # What a read-only account may still send though it changes something: its answer to a request for
 # approval it was named in, and who answers for it while it's away. Who may answer is decided there
-# (maintenance/approvals/people.py), not here.
-_ACCOUNT_MAY = re.compile(r"^/api/maintenance/approvals/([^/]+/answer|stand-ins(/[^/]+)?)$")
+# (maintenance/approvals/people.py), not here. And a problem it reports, with its photos: the route
+# holds it to that (routers/maintenance/work_requests.py).
+_ACCOUNT_MAY = re.compile(r"^/api/maintenance/(approvals/([^/]+/answer|stand-ins(/[^/]+)?)"
+                          r"|requests|requests/[^/]+/photos/[^/]+)$")
 
 READ_ONLY_MESSAGE = (
     "Your account is read-only: you can view and export, but not save or run analyses. "

@@ -4,8 +4,8 @@
 import { MENU_ENTRIES, RBDS_PATH } from "./navigation.js";
 
 const PAGES = new Set(MENU_ENTRIES.flatMap((e) => [e.to, ...(e.children || []).map((c) => c.to)]));
-// An item's address with no page of its own above it.
-const LIST_OF = { "/systems": RBDS_PATH, "/maintenance": "/maintenance/rcm" };
+// An item's address with no page of its own above it (/a: a printed label's).
+const LIST_OF = { "/systems": RBDS_PATH, "/maintenance": "/maintenance/rcm", "/a": "/asset-register" };
 const NEW_DIAGRAM = "/systems/b";
 // Settings of the workspace itself: Personal has none.
 const TEAM_ONLY = "/team";

@@ -83,6 +83,9 @@ import { TreeCapNotice, useTreeFull } from "../components/StorageCap.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import { useViewOnly, ViewOnlyNote } from "../components/MaintenanceDoor.jsx";
+import PhoneAsset from "../components/PhoneAsset.jsx";
+import ReportProblem from "../components/ReportProblem.jsx";
+import { labelsPath } from "../labels.js";
 
 // One position: what's fitted, its failure modes and tasks (from RCM or added
 // here), its work orders, and the life data its fitments give.
@@ -131,6 +134,7 @@ export default function MaintenancePosition() {
         menu={treeOnly ? null : (
           <>
             <button className="ovm-item" onClick={() => setModal("edit")}>Edit position</button>
+            {!p.in_design && <button className="ovm-item" onClick={() => navigate(labelsPath({ inside: p.id, only: true }))}>Print a label…</button>}
             {cmms && !viewOnly && !p.in_design && <button className="ovm-item" onClick={() => setModal("restart")}>Restart everything here…</button>}
             <button className="ovm-item danger" onClick={async () => {
               // Gone from the tree with everything inside it: the Explorer shows the toast with Undo.
@@ -144,6 +148,7 @@ export default function MaintenancePosition() {
             {/* Back to the tree, this position picked (its tabs: RCM, Modelling, Failure reports…). */}
             <button className="secondary" onClick={() => navigate(explorerPath("positions", { root: p.asset || null, sel: p.id }))}>Open in the Explorer</button>
             <button disabled={!!treeOnly} className="secondary" onClick={openChild}><PlusIcon /> Position inside</button>
+            {!p.in_design && <ReportProblem desktop on={p} />}
           </>
         }
         primary={workOrders ? <button disabled={!!viewOnly} onClick={() => setModal("wo")}>New work order</button> : null}
@@ -151,7 +156,8 @@ export default function MaintenancePosition() {
         {/* A long description folds to three lines, with Show all: the actions stay near the top. */}
         {p.description && <ClampLines text={p.description} lines={3} what="the description" className="ph-desc" />}
       </PageHeader>
-      <ViewOnlyNote />
+      <ViewOnlyNote report={!p.in_design} />
+      {!p.in_design && <PhoneAsset on={p} view={p} onChanged={refresh} />}
       {error && <Callout tone="danger">{error}</Callout>}
       {/* The record as one Panel at page width: its parts as Panel sections (Panel.jsx). */}
       <Panel mode="inline" bare className="maint-record" ariaLabel={`${p.name}: the position`}>

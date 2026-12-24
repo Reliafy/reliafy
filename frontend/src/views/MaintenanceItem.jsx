@@ -28,6 +28,9 @@ import { MeasurementsCard } from "./MaintenancePosition.jsx";
 import { ItemKindCard, useKinds } from "../components/MaintenanceItemClasses.jsx";
 import { ConditionsCard } from "../components/MaintenanceConditions.jsx";
 import { ItemPartStructureCard } from "../components/MaintenanceStructure.jsx";
+import PhoneAsset from "../components/PhoneAsset.jsx";
+import ReportProblem from "../components/ReportProblem.jsx";
+import { labelsPath } from "../labels.js";
 import "./Maintenance.css";
 import "./MaintenanceProducts.css";
 import { tooLong } from "../maintenanceText.js";
@@ -107,18 +110,21 @@ export default function MaintenanceItem() {
             {!item.fitted_to && <button disabled={!!treeOnly} className="secondary" onClick={() => setModal("place")}>Place at a location</button>}
             <button disabled={!!treeOnly} className="secondary" onClick={() => setModal("move")}>Move to a position</button>
             <button disabled={!!treeOnly} className="secondary" onClick={() => setModal("more")}>Dates, cost and warranty</button>
+            <ReportProblem desktop on={item} />
           </>
         )}
         primary={item.retired ? <button onClick={restore} disabled={!!treeOnly || restoring}>{restoring ? "Restoring…" : "Restore"}</button>
           : <button disabled={!!treeOnly} onClick={() => setModal("edit")}>Edit details</button>}
         // Delete… (last in the menu): the item is retired, its history kept; a built item takes its tree.
-        menu={item.retired || treeOnly ? null : (
+        menu={item.retired || treeOnly ? null : (<>
+          <button type="button" className="ovm-item" onClick={() => navigate(labelsPath({ item: item.id }))}>Print a label…</button>
           <button type="button" className="ovm-item danger" onClick={async () => {
             if (await deleteItem(item)) { refresh(); window.scrollTo?.(0, 0); }
           }}>Delete…</button>
-        )}
+        </>)}
       />
-      <ViewOnlyNote />
+      <ViewOnlyNote report={!item.retired} />
+      {!item.retired && <PhoneAsset on={item} view={item} onChanged={refresh} />}
       {error && <Callout tone="danger">{error}</Callout>}
       {/* The record as one Panel at page width: its parts as Panel sections (Panel.jsx). */}
       <Panel mode="inline" bare className="maint-record" ariaLabel={`${item.name}: the item`}>

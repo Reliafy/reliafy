@@ -231,6 +231,35 @@ def test_parts_ordered_and_received(db, m, receiver):
     assert state(db, id)["cursor"] == webhook_runner.position(m.s)
 
 
+def test_a_problem_reported_and_what_became_of_it(db, m, receiver, tmp_path, monkeypatch):
+    from backend.maintenance import captures, photos, runtime
+    from backend.maintenance.runtime import requests_for
+
+    monkeypatch.setattr(runtime, "_capture_store", captures.FileCaptureStore(str(tmp_path / "captures")))
+    monkeypatch.setattr(runtime, "_photo_store", photos.FilePhotoStore(str(tmp_path / "photos")))
+    pump = m.create_position("Pump 1", tag="P-101")["id"]
+    hook(db, m)
+    r = requests_for(m)
+    a, b, c = (r.make(f"request-{n}", words, pump, "high", "Sam")["id"]
+               for n, words in enumerate(("Seal leaking", "Paint chipped", "Puddle")))
+    job = r.raise_job(a)
+    r.decline(b, "In March")
+    r.link(c, job["id"])
+    r.reopen(b)
+    webhook_runner.run(db, m.s, ORG)
+    assert receiver.types() == ["request.made"] * 3 + [
+        "request.answered", "work_order.opened", "work_order.priority_set", "request.answered",
+        "request.answered"]  # opened again: nobody's answer yet
+    made, raised, declined, linked = (receiver.sent[n]["json"]["data"]["request"] for n in (0, 3, 6, 7))
+    assert (made["number"], made["words"], made["priority"], made["reported_by"]) == (
+        1, "Seal leaking", "high", {"id": "tester", "name": "Sam"})
+    assert made["subject"]["tag"] == "P-101" and made["url"] == f"https://app.example/maintenance/inbox/{a}"
+    assert "answer" not in made
+    assert (raised["answer"], raised["work_order"]["number"], raised["answered_by"]) == ("job_raised", 1, "Someone")
+    assert (declined["answer"], declined["reason"]) == ("declined", "In March") and "work_order" not in declined
+    assert (linked["answer"], linked["work_order"]["id"]) == ("added_to_job", job["id"])
+
+
 def test_an_alarm_is_the_work_order_and_the_alarm(db, m, receiver):
     pump = m.create_position("Pump")["id"]
     point = m.add_point(pump, "Vibration", kind="condition", unit="mm/s", alarm_above=7.1)["id"]

@@ -23,6 +23,7 @@ import { rememberHorizon, rememberedHorizon, wholeDays } from "../horizon.js";
 import usePhone from "../usePhone.js";
 import { workOrderPath } from "../maintenanceOrders.js";
 import { exactCost } from "../money.js";
+import { labelsPath } from "../labels.js";
 import { STORES_LABEL } from "../navigation.js";
 import {
   AHEAD_KEY, AHEAD_MAX, AHEAD_MAX_WHY, AHEAD_PRESETS, AHEAD_UNITS, ORDER_SHOWS, STOCK_SHOWS, STORE_TABS, aheadFrom, aheadParams, amount, buySentence, comingText,
@@ -39,6 +40,7 @@ const HELP = { guide: "parts-and-stores" };
 // and the plan each time (backend/maintenance/part_needs.py).
 export default function MaintenanceStores() {
   const viewOnly = useViewOnly();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = storeTab(params.get("tab"));
   const [data, setData] = useState(null);
@@ -80,6 +82,7 @@ export default function MaintenanceStores() {
           <button className="secondary" disabled={!!viewOnly} onClick={() => setModal({ is: "new" })}>New part…</button>
         </>}
         primary={<button disabled={!!viewOnly || !parts.length} onClick={() => setModal({ is: "order" })}>Order parts…</button>}
+        menu={data?.stores.length ? <button className="ovm-item" onClick={() => navigate(labelsPath({ store: params.get("store") || "all" }))}>Print shelf labels…</button> : null}
       />
       <ViewOnlyNote />
       {error ? <LoadFailed what="Couldn't load the stores." error={error} onRetry={load} /> : importing ? (

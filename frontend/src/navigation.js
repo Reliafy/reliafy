@@ -30,6 +30,7 @@
 import { APPROVALS_PATH } from "./approvals.js";
 import { CALENDAR_PATH, ORDERS_PATH, PACKAGES_PATH, PERFORMANCE_PATH, PLANS_PATH, STORES_PATH } from "./maintenanceOrders.js";
 import { MY_WORK_PATH } from "./maintenancePeople.js";
+import { REQUESTS_PATH } from "./maintenanceRequests.js";
 
 // System models' block diagrams: the menu's word, the list page's title
 // (so the two agree) and its address. Change them here, in this one place.
@@ -52,6 +53,8 @@ export const PLANS_LABEL = "Plans";
 export const CALENDAR_LABEL = "Calendar";
 export const STORES_LABEL = "Stores";
 export const PERFORMANCE_LABEL = "Performance";
+// The problems people report, for somebody to take up.
+export const REQUESTS_LABEL = "Requests";
 export { ORDERS_PATH, PACKAGES_PATH };
 
 // The Explorer, Assets' tree pane over the register: its name on the page and
@@ -78,8 +81,9 @@ export const STRUCTURE_PATH = "/systems/structure";
 // "my_work" (work orders, in a team's workspace),
 // "approvals" (a team's workspace with an approval rule, or a request ever sent).
 //
-// `count`: the number shown beside it, "waiting" (the requests waiting for
-// this person's approval; RolesProvider), nothing at 0.
+// `count`: the number shown beside it (RolesProvider), nothing at 0: "waiting" (the
+// requests waiting for this person's approval) or "new_requests" (the problems
+// reported that nobody has answered, for whoever can).
 //
 // `landingNeeds`: the entry's own landing page needs that; without it the
 // entry opens on its first live child instead, and that child isn't repeated
@@ -125,6 +129,8 @@ export const ENTRIES = [
       { to: MY_WORK_PATH, label: MY_WORK_LABEL, needs: "my_work" },
       { to: CALENDAR_PATH, label: CALENDAR_LABEL, needs: "work_orders" },
       { to: PACKAGES_PATH, label: PACKAGES_LABEL, needs: "maintenance" },
+      // After Packages: with work orders off Maintenance opens on its first entry, the plan.
+      { to: REQUESTS_PATH, label: REQUESTS_LABEL, needs: "maintenance", count: "new_requests" },
       { to: PLANS_PATH, label: PLANS_LABEL, needs: "maintenance" },
       { to: STORES_PATH, label: STORES_LABEL, needs: "maintenance" },
       // How it went over a period. Not "Reports": that's saved analyses, field reports and failure reports.
@@ -133,7 +139,6 @@ export const ENTRIES = [
       // Standalone RCM worksheets, for every account: without Reliafy
       // Maintenance, "Maintenance" opens on them.
       { to: "/maintenance/rcm", label: "RCM studies" },
-      { to: "/maintenance/inbox", label: "Requests", needs: "preview" },
     ],
   },
 

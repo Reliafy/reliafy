@@ -26,6 +26,9 @@ within the Free limits; a team's is read-only. The daily run raises nothing in e
 (captures.retention_run), so the person whose workspace it is may still keep one or delete it
 (``keep_reports``). With Pro again everything carries on from where it was.
 
+Somebody who may only view a team's workspace may still report a problem in it (``report``,
+work_requests.py): a request of their own and its photos, and nothing else. Not in a frozen team.
+
 Every way in (the app's routes, MCP, API tokens, the CLI, ingest, the phone upload page,
 field reports, offline sync, the daily run, search, Home, the menu) asks
 :func:`access_of`, about a request's :class:`~backend.services.access.AccessCtx` or about
@@ -64,6 +67,7 @@ class Access:
     edit: bool = False  # all of Maintenance, to change
     edit_tree: bool = False  # the tree and its failure reports, to change
     keep_reports: bool = False  # a field report's last day, to change: keep it, or delete it now
+    report: bool = False  # to report a problem, whether or not anything else may be changed
     code: str | None = None  # why something here can't be changed: the refusal's code
     why: str | None = None  # ... and in words
 
@@ -178,19 +182,19 @@ def access_of(who, org: str | None = None) -> Access:
     may = at.member and code is None
     if not config.MAINTENANCE_FOR_PRO:
         return Access(tree=True, all=person, edit=person and may, edit_tree=may, keep_reports=person and may,
-                      code=code, why=why)
+                      report=person and at.member and not at.frozen and not at.public, code=code, why=why)
     if at.public or not at.member:
         return NONE
     if at.personal:
         if person or _has_pro(user):
-            return Access(tree=True, all=True, edit=True, edit_tree=True, keep_reports=True)
+            return Access(tree=True, all=True, edit=True, edit_tree=True, keep_reports=True, report=True)
         if holds_records(at.org):
             return Access(tree=True, all=True, edit_tree=True, keep_reports=True, code="maintenance_ended",
                           why=ENDED_MSG)
         return Access(tree=True, edit_tree=True, code="pro_required", why=PRO_MSG)
     everything = person or not at.frozen or holds_records(at.org)
     return Access(tree=True, all=everything, edit=everything and may, edit_tree=may,
-                  keep_reports=everything and may, code=code, why=why)
+                  keep_reports=everything and may, report=everything and not at.frozen, code=code, why=why)
 
 
 def allowed(who, org: str | None = None) -> bool:
@@ -241,11 +245,12 @@ def access_payload(who) -> dict:
     ``allowed`` (all of Maintenance, to read at least), ``tree`` (the asset tree and failure
     reports), ``graph``; ``edit`` and ``edit_tree``, whether each may be changed, with ``why``
     not (and its ``code``); ``keep_reports``, whether a field report may be kept or deleted;
+    ``report``, whether a problem may be reported;
     ``pro``, whether Pro would add something here; ``work_orders``, whether this workspace shows
     them."""
     a = access_of(who)
     return {"allowed": a.all, "tree": a.tree, "graph": graph_query_allowed(who), "edit": a.edit,
-            "edit_tree": a.edit_tree, "keep_reports": a.keep_reports, "code": a.code, "why": a.why,
+            "edit_tree": a.edit_tree, "keep_reports": a.keep_reports, "report": a.report, "code": a.code, "why": a.why,
             "pro": a.code in ("pro_required", "maintenance_ended"), "work_orders": _work_orders(who, a)}
 
 

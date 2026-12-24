@@ -6,6 +6,7 @@ import { useWorkspace } from "./WorkspaceProvider.jsx";
 import { buildMenu, crumbsFor, liveEntries, rolesInUse } from "./navigation.js";
 import { setExplorerCmms } from "./explorerTabs.js";
 import useApprovalCount from "./useApprovalCount.js";
+import useRequestCount from "./useRequestCount.js";
 import { NO_ANSWER, accessFrom } from "./maintenanceAccess.js";
 
 const RolesContext = createContext({
@@ -17,6 +18,7 @@ const RolesContext = createContext({
   dismissOffer: () => Promise.resolve(),
   has: {},
   waiting: 0,
+  newRequests: 0,
   access: NO_ANSWER,
   refreshAccess: () => Promise.resolve(),
   accessLoaded: false,
@@ -86,6 +88,8 @@ export function RolesProvider({ children }) {
 
   // The requests for approval waiting for this person (a team that uses approvals only).
   const approvals = useApprovalCount({ allowed: !!(maintenanceEnabled && access.allowed), workspace });
+  // The problems reported that nobody has answered, for whoever can.
+  const newRequests = useRequestCount({ on: !!(maintenanceEnabled && access.allowed && access.edit), workspace });
 
   const saveRoles = useCallback(
     (roles) => setMyRoles(roles).then((d) => setState({ roles: d.roles || [], offer: false, loaded: true })),
@@ -110,13 +114,13 @@ export function RolesProvider({ children }) {
     const inUse = rolesInUse(state, !!rolesOn);
     return {
       ...state, ...inUse, saveRoles, dismissOffer, has, access, refreshAccess, noteUse,
-      waiting: approvals.count,
+      waiting: approvals.count, newRequests,
       accessLoaded: access.loaded || (!!configLoaded && !maintenanceEnabled),
       live: liveEntries(has),
       menu: buildMenu({ roles: inUse.roles, has }),
     };
   }, [state, saveRoles, dismissOffer, noteUse, uses, maintenanceEnabled, access, refreshAccess, agentEnabled, configLoaded,
-    previewOn, rolesOn, workOrders, workspace, approvals.on, approvals.count]);
+    previewOn, rolesOn, workOrders, workspace, approvals.on, approvals.count, newRequests]);
   return (
     <RolesContext.Provider value={value}>
       <WorkspaceWorkOrders on={access.workOrders}>{children}</WorkspaceWorkOrders>

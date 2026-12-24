@@ -1,0 +1,154 @@
+// Report a problem, and what becomes of it: from a scanned label on a phone, with a photo; a job raised from it with
+// its words, priority and photo; a second report added to that job; one declined, and why, in My work. Then somebody
+// who may only view: they report, and nothing else on the page is offered. At 400 px nothing scrolls sideways.
+//
+// With SMOKE_SHOTS_DIR set, it saves screenshots.
+import { test, expect, open, expectHealthy, postOk } from "./health.js";
+import { choose } from "./select.js";
+import { asks, day, healthy, sendIt, sideways, team } from "./team.js";
+
+const M = "/api/maintenance";
+const PHONE = { width: 400, height: 860 }, DESK = { width: 1280, height: 900 };
+// A one pixel image, for a photo.
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC", "base64");
+// The access answer for a team's member without Pro (backend/maintenance/access.py). What the server then refuses is in
+// backend/tests/test_work_requests_access.py.
+const VIEWER = {
+  allowed: true, tree: true, graph: false, edit: false, edit_tree: false, keep_reports: false, report: true, code: "member_pro_required",
+  why: "Editing in a team needs your own Pro subscription.", pro: false, work_orders: true,
+};
+const form = (page) => page.getByRole("dialog", { name: "Report a problem" });
+const report = (page) => page.getByRole("button", { name: "Report a problem", exact: true });
+const words = (page) => form(page).getByRole("textbox", { name: "What's wrong?" });
+
+test("scanned on a phone, reported with a photo, raised as a job, and seen in My work", async ({ page, request, problems }) => {
+  const t = await team(page, request, null);
+  await page.setViewportSize(PHONE);
+  await open(page, `/a/${t.position.id}`);
+  await expect(page).toHaveURL(new RegExp(`/asset-register/positions/${t.position.id}$`));
+  await report(page).click();
+  await expect(form(page).getByRole("button", { name: "Send", exact: true })).toBeDisabled(); // one thing is needed
+  await words(page).fill("Seal leaking\nAbout a cup a day");
+  await form(page).getByRole("radio", { name: "High" }).click();
+  await form(page).locator("input[type=file]").setInputFiles({ name: "seal.png", mimeType: "image/png", buffer: PNG });
+  await expect(form(page).getByRole("button", { name: "Take photo 1 off" })).toBeVisible();
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await form(page).getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("Request #1 sent with 1 photo.")).toBeVisible();
+
+  // The planner sees it's new, and raises the job.
+  await page.setViewportSize(DESK);
+  await open(page, "/maintenance/inbox");
+  await expect(page.getByRole("navigation").getByRole("link", { name: /^Requests/ })).toContainText("1");
+  await page.getByRole("link", { name: "#1 Seal leaking" }).click();
+  await expect(page.getByText("About a cup a day")).toBeVisible();
+  await expect(page.getByRole("main").getByText("High", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Raise a job…" }).click();
+  const raise = page.getByRole("dialog", { name: "Raise a job from request #1" });
+  await expect(raise.getByRole("textbox", { name: "What needs doing" })).toHaveValue("Seal leaking");
+  await raise.getByRole("textbox", { name: "What needs doing" }).fill("Replace the seal");
+  await raise.getByRole("button", { name: "Raise the job" }).click();
+  await page.getByRole("button", { name: "Open the job" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /Replace the seal/ })).toBeVisible();
+  await expect(page.getByText(/^Reported by .+: request #1\.$/)).toBeVisible();
+  await expect(page.getByText("About a cup a day")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Open photo 1 of 1/ })).toBeVisible();
+  const job = (await t.send("get", "/requests")).requests[0].answer.work_order;
+  await t.send("post", "/work-orders/planned", { work_order_ids: [job.id], planned_for: day(4) });
+
+  // Whoever reported it: where its job has got to.
+  await page.setViewportSize(PHONE);
+  await open(page, "/maintenance/my-work");
+  const mine = page.getByRole("region", { name: /What you reported/ });
+  await expect(mine.getByRole("link")).toContainText(`job #${job.number}, planned for`);
+  await expect(mine.getByText("Taken up")).toBeVisible();
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await healthy(page, problems, "My work with a report");
+  await t.gone();
+});
+
+test("reported twice: the second is added to the job, a third is declined and opened again", async ({ page, request, problems }) => {
+  const t = await team(page, request, null);
+  const job = await t.send("post", "/work-orders", { position_id: t.position.id, title: "Replace the seal", due: day(3) });
+  await page.setViewportSize(DESK);
+  await open(page, `/asset-register/positions/${t.position.id}`);
+  await report(page).click();
+  // What's open already is said while it's written, and never in the way.
+  await expect(form(page).getByRole("link", { name: `#${job.number} Replace the seal` })).toBeVisible();
+  await words(page).fill("Seal still leaking");
+  await form(page).getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("Request #1 sent.")).toBeVisible();
+
+  await open(page, "/maintenance/inbox");
+  await page.getByRole("link", { name: "#1 Seal still leaking" }).click();
+  await page.getByRole("button", { name: `Add to job #${job.number}` }).click();
+  await expect(page.getByText(`Request #1 added to job #${job.number}.`)).toBeVisible();
+  await expect(page.getByRole("link", { name: `Job #${job.number} Replace the seal` })).toBeVisible();
+
+  // From nowhere in particular, then declined from the list.
+  await open(page, "/maintenance/my-work");
+  await report(page).click();
+  await words(page).fill("Drips when it lifts");
+  await expect(form(page).getByRole("combobox", { name: /On which asset or place/ })).toBeVisible();
+  await form(page).getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("Request #2 sent.")).toBeVisible();
+  await expect(page.getByRole("region", { name: /What you reported/ }).getByText("Waiting")).toBeVisible();
+  await open(page, "/maintenance/inbox");
+  const row = page.getByRole("row", { name: /#2 Drips when it lifts/ });
+  await row.getByRole("button", { name: /^Actions for/ }).click();
+  await page.getByRole("menuitem", { name: "Decline…" }).click();
+  const no = page.getByRole("dialog", { name: "Decline request #2" });
+  await expect(no.getByRole("button", { name: "Decline", exact: true })).toBeDisabled();
+  await no.getByRole("textbox", { name: "Why?" }).fill("It's meant to.");
+  await no.getByRole("button", { name: "Decline", exact: true }).click();
+  await expect(page.getByText("Request #2 declined.")).toBeVisible();
+  await expect(row).toContainText("It's meant to.");
+  await choose(page.getByRole("combobox", { name: "Status" }), "declined");
+  await expect(page.getByRole("row", { name: /#1/ })).toHaveCount(0);
+  await page.getByRole("link", { name: "#2 Drips when it lifts" }).click();
+  await page.getByRole("button", { name: "Open again" }).click();
+  await expect(page.getByRole("button", { name: "Raise a job…" })).toBeEnabled();
+  await healthy(page, problems, "a request opened again");
+  await t.gone();
+});
+
+test("a rule on new jobs holds one raised from a request", async ({ page, request, problems }) => {
+  const t = await team(page, request, ["raise_job"]);
+  const made = await t.send("post", "/requests", { key: `smoke-${Date.now()}`, words: "Seal leaking", on_id: t.position.id });
+  await page.setViewportSize(DESK);
+  await open(page, `/maintenance/inbox/${made.id}`);
+  await page.getByRole("button", { name: "Raise a job…" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Raise the job" }).click();
+  await expect(asks(page)).toBeVisible();
+  await sendIt(page);
+  await expect(page.getByText("New", { exact: true })).toBeVisible();
+  await t.approve();
+  await open(page, `/maintenance/inbox/${made.id}`);
+  await expect(page.getByRole("link", { name: /^Job #1 Seal leaking/ })).toBeVisible();
+  await healthy(page, problems, "a request whose job was approved");
+  await t.gone();
+});
+
+test("somebody who may only view reports a problem, and is offered nothing else", async ({ page, request, problems }) => {
+  const pump = await postOk(request, `${M}/positions`, { name: `Pump v${Date.now()}` });
+  await page.route("**/api/me/bootstrap", async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    body.parts.maintenance_access = VIEWER;
+    await route.fulfill({ response: res, json: body });
+  });
+  await page.route(`**${M}/access`, (route) => route.fulfill({ json: VIEWER }));
+  await page.setViewportSize(PHONE);
+  await open(page, `/asset-register/positions/${pump.id}`);
+  await expect(page.getByText("You can still report a problem.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "New work order" })).toBeDisabled();
+  await report(page).click();
+  await words(page).fill("Seal leaking");
+  await form(page).getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText(/^Request #\d+ sent\.$/)).toBeVisible();
+  const id = (await (await request.get(`${M}/requests?on_id=${pump.id}`)).json()).requests[0].id;
+  await open(page, `/maintenance/inbox/${id}`);
+  for (const name of ["Raise a job…", "Decline…", "Add to an open job…"]) await expect(page.getByRole("button", { name })).toBeDisabled();
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await expectHealthy(page, problems, { label: "a request, view only" });
+});

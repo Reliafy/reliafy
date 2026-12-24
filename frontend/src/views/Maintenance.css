@@ -395,28 +395,19 @@
   .pkg-page.is-editing { grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); }
 }
 
-/* Field reports: one report opened under its row. */
-.field-report {
+/* Requests: the list's first column, then one request's words, photos and sound. */
+.request-name { min-width: 200px; overflow-wrap: anywhere; }
+.request-said {
   display: grid;
   gap: var(--space-2);
   max-width: 900px;
 }
-/* The open report: a Panel inline (Panel.jsx) under the table. */
-.field-report-panel { margin-top: var(--space-3); }
-.field-report-name {
-  min-width: 200px;
-}
-tr.field-report-open {
-  background: var(--accent-subtle);
-}
-.field-report-notes {
+.request-words {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.field-report-sound audio {
-  max-width: 100%;
-}
+.request-sound audio { max-width: 100%; }
 
 /* A package group's "Raise this visit" in Due soon: beside its name, wrapping on a phone. */
 .maint-group-btn { margin-left: var(--space-2); vertical-align: middle; }

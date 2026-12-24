@@ -59,6 +59,15 @@ test("a field report can still be kept or deleted after a person's own plan ends
   assert.ok(viewOnlyText(accessFrom({ ...ENDED, keep_reports: undefined }), null, keep));
 });
 
+test("somebody who may only read can still report a problem, where the answer says so", () => {
+  assert.equal(accessFrom({ ...MEMBER, report: true }).report, true);
+  assert.equal(accessFrom({ ...ENDED, report: false }).report, false);
+  assert.equal(accessFrom({ ...FREE, report: true }).report, false); // not open to them at all
+  // An answer without it says what `edit` says.
+  assert.equal(accessFrom(PRO).report, true);
+  assert.equal(accessFrom(MEMBER).report, false);
+});
+
 test("a frozen team says so in the words of its chip", () => {
   const team = { id: "t1", name: "Ops", role: "member", frozen: true };
   const a = accessFrom({ ...MEMBER, code: "team_frozen", why: "The owner's Pro plan has ended." });

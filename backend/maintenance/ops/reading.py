@@ -1061,4 +1061,6 @@ class ReadingOps:
         # What closing it most likely records (close_preset.py), and when its asset was stopped (stops.py).
         out |= self._work_order_stops(out, position_id)
         out["related"] = self.related_jobs(w)  # the jobs linked with it, and the one it's a copy of (job_links.py)
+        # The requests it answers (work_requests.py), where there are any.
+        out |= self._requests_view(id)
         return out | self._wo_restarts(w) | self._follow_up_view(out) | close_preset.with_preset(self, out, task)

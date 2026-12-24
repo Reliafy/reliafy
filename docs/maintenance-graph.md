@@ -939,6 +939,34 @@ their agent acts on it with the ordinary tools and marks it `parsed`, then
 Events: `capture.created`, `capture.media_added`, `capture.status`,
 `capture.kept`, `capture.expired`.
 
+### Requests: what becomes of one
+
+Every field report is a request for work (`work_requests.py`), whichever way
+it was sent. New events add how urgent it is and what became of it to the
+`Capture`; one from before them is a request nobody has answered.
+
+- `Capture` also has `made`, `priority`, `answers` (how many it has had) and
+  `answer` {kind (raised, linked, declined), work_order_id or reason, by,
+  by_name, on}; none once it's opened again.
+- `WorkOrder ANSWERS Capture`: the job raised for it, or the open one it was
+  added to.
+- `request.made` {id, priority, on} follows the report's own
+  `capture.created`. `request.raised`, `request.linked`, `request.declined`
+  and `request.reopened` each carry `after`, how many answers there were: the
+  projector takes one only while that still holds. So of two people who
+  answer at once, on however many servers, the first in the log stands, and
+  the other opens no job.
+- `request.raised` is written just before its job's `work_order.opened`, with
+  the job's id. A claim whose job never opened, or was cancelled, doesn't
+  stand: the request can be answered again.
+- What it says is copied onto the job as it's raised (into the notes; the
+  photos by `photo.linked`), so the report's content can go on its day.
+- **The one thing somebody who may only view can write.** `Access.report` lets
+  them through to a `Maintenance` that still refuses every write, but for the
+  events `reporter_may` names: a report of their own, `request.made` for it,
+  and photos on it. The check is on the event as it's emitted, so it holds
+  whatever a route or a tool does.
+
 ## Approvals: a team's own say on which changes wait
 
 Off until a team adds a rule. The code is `backend/maintenance/approvals/`

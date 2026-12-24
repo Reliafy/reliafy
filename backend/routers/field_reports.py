@@ -24,6 +24,7 @@ from starlette.concurrency import run_in_threadpool
 from backend.errors import client_message
 from backend.maintenance import captures as captures_mod
 from backend.maintenance import documents as documents_mod
+from backend.maintenance.assigned import PRIORITIES
 from backend.maintenance.service import Maintenance
 from backend.maintenance.runtime import captures_for, get_capture_store, retention_run  # noqa: F401 (moved there)
 from backend.routers import maintenance as maintenance_router
@@ -147,7 +148,7 @@ def _create(c: captures_mod.Captures, capture_id: str, body: dict, by_name: str,
         about = [body["about_id"]]
     return c.create(capture_id, notes=body.get("notes") or "", taken_at=body.get("taken_at"),
                     device_tz=body.get("device_tz"), about=about, location=body.get("location"),
-                    media_expected=body.get("media_expected"), by_name=by_name, via=via)
+                    media_expected=body.get("media_expected"), by_name=by_name, via=via, priority=body.get("priority"))
 
 
 def _declare(c: captures_mod.Captures, capture_id: str, media_id: str, body: dict) -> dict:
@@ -318,7 +319,8 @@ def spec_paths(error: dict) -> dict:
                   "description": "Ids of the positions, locations, items or work orders it is about."},
         "location": {"type": "object", "description": "Only when the author chose to add it.", "properties": {
             "lat": {"type": "number"}, "lon": {"type": "number"}, "accuracy_m": {"type": "number"}}},
-        "media_expected": {"type": "integer", "description": "How many attachments will follow."}})
+        "media_expected": {"type": "integer", "description": "How many attachments will follow."},
+        "priority": {"type": "string", "enum": list(PRIORITIES), "description": "How urgent it is (left out: normal)."}})
     declare = json_body({
         "kind": {"type": "string", "enum": list(captures_mod.MEDIA_KINDS)}, "size": {"type": "integer"},
         "mime": text, "sha256": text, "name": text, "duration_s": {"type": "number"}, "caption": text},

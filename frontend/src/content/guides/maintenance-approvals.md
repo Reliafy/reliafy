@@ -34,7 +34,7 @@ everyone in it, until one of them takes it.
 Choose **Add a rule**. A rule has four parts:
 
 - **What waits:** changing a plan, deferring a visit, skipping a visit, going
-  past a limit, changing or retiring a legal or safety task, or closing a job.
+  past a limit, changing or retiring a legal or safety task, closing a job, or raising a job from a request.
 - **When:** at an asset or place and everything in it, for tasks required by
   law, for tasks that prevent a safety or environmental failure, from a cost
   up, or from a number of days deferred. All you fill in must be true. Leave it

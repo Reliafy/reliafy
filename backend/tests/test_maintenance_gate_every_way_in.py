@@ -18,7 +18,8 @@ from backend.maintenance import write_classes as wc
 from backend.maintenance.service import Maintenance
 from backend.tests.approvals_support import on_the_app
 
-RULED = ["plan_change", "change_legal_or_safety_task", "close_job", "defer_visit", "skip_visit", "past_limit"]
+RULED = ["plan_change", "change_legal_or_safety_task", "close_job", "defer_visit", "skip_visit", "past_limit",
+         "raise_job"]
 
 
 @pytest.fixture()
@@ -204,8 +205,10 @@ def _send(web, route: APIRoute, uid: str, **headers):
     return r
 
 
-#: Open to somebody who can only view: answering, naming who answers for them, their own digest emails.
-OPEN_TO_VIEWERS = {"answer_approval", "set_stand_in", "remove_stand_in", "set_settings"}
+#: Open to somebody who can only view: answering, naming who answers for them, their own digest emails, and a photo
+#: with a request of their own (test_work_requests_access.py). make_request stays: it lets them in too, and what it's
+#: stood in for, a change to a task, is still refused.
+OPEN_TO_VIEWERS = {"answer_approval", "set_stand_in", "remove_stand_in", "set_settings", "send_request_photo"}
 
 
 def test_saying_its_for_approval_lets_nobody_in_who_may_not_change_it(web, grease, stands_in):
